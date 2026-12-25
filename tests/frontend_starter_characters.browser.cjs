@@ -18,6 +18,13 @@ const options = process.env.SYLVIA_STARTER_OPTIONS
     content_sha256: '1'.repeat(64), starter_preview: { authored_profile: row.authored_profile,
       participant: row.participant, entity_state: { ...row.entity_state, armor_class: 12, speed: 30 } } })),
   companions: [] };
+// The Ruleset's names for two carried things: one plain, one that says where the count goes.
+const rules = { kind: 'ruleset', id: 'rules', selection_id: 'rules',
+  item_names: { rope: 'Hempen Rope', silver: '{count} silver marks' } };
+const counted = { ...options,
+  player_archetypes: options.player_archetypes.map((row, index) => index ? row : { ...row, starter_preview: {
+    ...row.starter_preview, entity_state: { ...row.starter_preview.entity_state,
+      inventory: ['rope', 'silver', 'odd_charm', 'torch'], inventory_quantities: { rope: 1, silver: 18, torch: 5 } } } }) };
 
 for (const width of [1280, 640]) test(`Starter chooser, preview and editable copy at ${width}px`, async () => {
   const browser = await chromium.launch({ headless: true, args: ['--disable-gpu'],
@@ -80,7 +87,23 @@ for (const width of [1280, 640]) test(`Starter chooser, preview and editable cop
       assert.doesNotMatch(details, /entity_state|weapon_sets|resource_maxima/);
       assert.equal(await page.locator('#delete-reusable-player-btn').isVisible(), false);
     }
+    await page.evaluate(({ options, rules }) => {
+      const { state, renderCampaignPartyOptions } = window.starterQA;
+      state.campaignCreationCatalog = [rules];
+      document.getElementById('construction-package').add(new Option('Rules', 'rules', true, true));
+      renderCampaignPartyOptions(options);
+    }, { options: counted, rules });
     await chooser.selectOption(rows[0].id);
+    assert.match(await page.locator('#starter-character-data').textContent(),
+      /Equipment: Hempen Rope, 18 silver marks, Odd Charm, Torch × 5\n/);
+    // A Ruleset that declares no names still shows a readable pack.
+    await page.evaluate((options) => {
+      window.starterQA.state.campaignCreationCatalog = [{ kind: 'ruleset', id: 'rules', selection_id: 'rules' }];
+      window.starterQA.renderCampaignPartyOptions(options);
+    }, counted);
+    await chooser.selectOption(rows[0].id);
+    assert.match(await page.locator('#starter-character-data').textContent(),
+      /Equipment: Rope, Silver × 18, Odd Charm, Torch × 5\n/);
     await page.getByText('Character preview', { exact: true }).click();
     assert.equal(await page.locator('#starter-character-profile').isVisible(), true);
     assert.equal(await page.locator('body').evaluate(el => el.scrollWidth > innerWidth), false);

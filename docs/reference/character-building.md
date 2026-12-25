@@ -3,9 +3,9 @@
 A Ruleset says, as data, which choices a new character or a new level asks for, and which of its
 own tools turns the answers into the character. One path reads that declaration
 (`sylvia_app::character_building::Rules`). The try-everything check builds characters through it,
-and so does the action the Game Master takes a level with. The level-up card's own offer, New
-Campaign's starting levels and Builder are to move onto it; until each does, it still works its own
-way.
+the player's level-up card asks its choices from it, and one action takes the level, for the player
+and for the Game Master. New Campaign's new characters and Builder are to move onto it; until each
+does, it still works its own way.
 
 The choices are offered from the declaration and the answers are checked against it. The
 Ruleset's own tool applies them. No model assembles a character, and nothing in the path knows
@@ -39,6 +39,7 @@ character_building:
     choices: [...]
     apply: advance_wanderer
     action: take_rank                 # optional: the public tool that takes a level in play
+    awarded_by: [award_marks]         # optional: the public tools whose result announces a level
   derive:                             # optional: state computed after every apply
   - set: {field: max_vigor, value: '4 + character.data.attributes.grit * 2 + state.rank'}
 ```
@@ -58,6 +59,8 @@ then `choices`, then `apply`.
   condition of `requires` reads, or the award could never open a level. Leave `earned` out when a
   level needs no award. [Content formats](content-formats.md#what-an-award-leaves-and-an-example-campaign)
   has a worked example.
+- **`action`** and **`awarded_by`** put the level in the player's story. See
+  [the action](#the-action-that-takes-a-level) and [the card](#the-level-up-card).
 - **`facts`** names an internal tool with the apply tool's two parameters. It runs on a copy of
   the character that is thrown away, and what it `publish`es is read as `facts`. Put work here
   that an expression can't do, such as a loop over the character's lists. If it fails, the flow
@@ -75,11 +78,13 @@ then `choices`, then `apply`.
   label_from: facts.oath_label # optional: the label as an expression, when the data words it
   pick: one                    # one | many | allocate | assign | text
   when: definitions.ranks[next_level].oath == true   # optional: the choice exists only then
+  default: state.oath          # optional: the answer the player's card starts with
   options:
     from: definitions.oaths    # a list, or a mapping whose keys become the ids
     id: option.id              # optional; the default is the row's `id`, or the key
     label: option.name
-    detail: option.summary     # optional
+    detail: option.summary     # optional: a line under the label
+    aside: text(option.price)  # optional: a few characters at the option's edge
     requires:                  # optional: an unmet one makes the option unavailable
     - {condition: 'option.oath == pick.oath', reason: '{option.name} belongs to another oath.'}
     needs: option.builds_on    # optional, `many` only: the ids of the options it is picked with
@@ -95,6 +100,15 @@ then `choices`, then `apply`.
 | `allocate` | `{option id: points}` | `points` (the exact total cost); per option `max`, and `cost` over `amount` (default: `amount`) |
 | `assign` | `{option id: value}`, each value used once | `values` (the list to place) |
 | `text` | the player's own words | `max_length` (at most 200), `into` (the sheet field it is copied to) |
+
+**`default`** is for the player's card alone. The action never fills in an answer: a pick that isn't
+given is missing. A default the choice can't take, such as an unavailable option, is left out, and
+`null` means there is none.
+
+Give a `default` only where one answer is the usual one and taking it loses nothing, such as Hit
+Points by the fixed value. Never give one to a pick the character keeps, such as a feat, a skill, a
+spell, a subclass or an ability: the button applies the level at once, so a pick that was already
+made for the player is one they didn't make.
 
 A `text` answer is copied into the sheet and is never read by a rule.
 
@@ -230,6 +244,33 @@ the choices on offer.
 The tool may do what any action does, such as a result card or a `log`. It must reach the apply tool
 with `picks` and `chosen`.
 
+## The level-up card
+
+A Ruleset with an `action` gets a card in the player's story when a character they play has a level
+due. You write no card: it is drawn from the choices.
+
+- **What it asks** is the offer, read again after every answer, so a `when`, a `then` or a count that
+  reads `pick` takes effect at once. An answer whose choice or option is gone is dropped.
+- **Where it shows** is under the last result of a tool in `awarded_by` for that character, or at the
+  end of the story when there is none.
+- **How far it goes** is in its heading when more than one level is earned, such as "Starting level 3 of
+  5": the highest level for which the conditions that read what `earned` sets all hold.
+- **Its button** names the level, applies it once and runs the `action` with the character and the picks, with `confirm` false. Nothing is
+  sent to the Game Master.
+- **What the level gives** shows once every answer is in: the `summary` and `details` rows of the
+  action's own result card, from a run on a copy. A number that depends on a roll shows as its range.
+  When the action would refuse, the card says its reason instead and the button stays off.
+- **List everything the level changes in those rows.** The player presses one button and is not asked
+  again. Comparing the sheet before and after is safer than writing each change down.
+- **The button** says `Level up to 5`. When the first choice has an answer other than its `default`, it
+  names that answer instead, such as `Level up to Navigator 1`.
+- **When something other than the award closes the level,** such as a fight, the card shows that
+  condition's `reason` and no choices. The path knows the award from the conditions of `requires` that
+  read a field `earned` sets. While one of those fails there is no card.
+
+A campaign on rules without an `action` has no card. The story then says that a level is due and
+points to the rules update.
+
 ## What refuses, and whose fault it is
 
 `check` returns every problem that stops `apply`, and `apply` checks first. Nothing changes
@@ -244,7 +285,7 @@ unless every answer passes.
   `ruleset_level`, `ruleset_award` (an award that couldn't be worked out),
   `ruleset_result_schema`, `ruleset_unwritable` and `ruleset_derive`.
 - **Reported, never refusing:** a label or reason that can't be written (`ruleset_label`,
-  `ruleset_reason_placeholder`), and `choice_unanswerable`. The latter is a choice none of whose
+  `ruleset_reason_placeholder`), a `default` that can't be read (`ruleset_default`), and `choice_unanswerable`. The latter is a choice none of whose
   options could be taken, such as every one already known, or an `assign` whose `values` don't
   match its options in number. It isn't offered, and the level goes ahead without it. If the apply tool can't do without that pick, the level is
   `checked_then_refused`, which counts against the Ruleset.
@@ -268,6 +309,7 @@ and what to change:
 | `character_building_expression_root` | an expression reading a root not listed above, or `option`/`item` where there is none |
 | `character_building_apply_tool` | an `apply` or `facts` tool that is missing, isn't internal, or has the wrong parameters |
 | `character_building_action` | an `action` that is missing, isn't public, takes other inputs than the character and the picks, or never calls the apply tool with the checked answers |
+| `character_building_award_tool` | a tool in `awarded_by` that isn't declared |
 | `character_building_literal_id` | the apply tool or the declaration compares an answer or a row with a written-in id, such as `picks.path == 'warrior'`, instead of reading the option's data |
 | `award_unread` | `earned` sets a field that no condition of `requires` reads |
 | `character_building_empty` | a flow with nothing to do |

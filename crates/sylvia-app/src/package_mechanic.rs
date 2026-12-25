@@ -442,16 +442,14 @@ impl PackageMechanic {
 
     /// Run one tool of this runtime once against `context`. `name` is the declared tool for an
     /// ordinary call; the host's guarantees run others (a completion's dry run, a boundary's
-    /// resolution), each with `salt` added to the seed's basis so its dice are its own. An
-    /// `isolated` run (a dry run, a measurement) draws every roll from its own seeded stream, even
-    /// when a scripted or recorded source is installed for the process, so the rolls that stream
-    /// gives the real calls don't move; its result is thrown away.
+    /// resolution), each with `salt` added to the seed's basis so its dice are its own. A
+    /// run that isn't [`Rolls::Campaign`] (a dry run, a measurement, a preview) is thrown away.
     pub(crate) fn run(
         &self,
         name: &str,
         context: &MechanicContext,
         salt: Option<&str>,
-        isolated: bool,
+        rolls: Rolls,
     ) -> Result<MechanicOutcome, MechanicFailure> {
         let inner = &*self.0;
         let host = inner.host.get_or_init(|| PackageHost::shared(&inner.runtime)).clone();
@@ -534,11 +532,18 @@ impl PackageMechanic {
                 )
             })
         };
-        let executed = if isolated {
-            // A source of the run's own takes precedence over an installed one.
-            dice.use_roll_source(Box::new(sylvia_engine::dice_stream::DiceStream::from_u64(seed)), execute).0
-        } else {
-            execute(&mut dice)
+        // A source of the run's own takes precedence over an installed one.
+        let executed = match rolls {
+            Rolls::Campaign => execute(&mut dice),
+            Rolls::Isolated => {
+                dice.use_roll_source(
+                    Box::new(sylvia_engine::dice_stream::DiceStream::from_u64(seed)),
+                    execute,
+                )
+                .0
+            }
+            Rolls::Lowest => dice.use_roll_source(Box::new(Edge { highest: false }), execute).0,
+            Rolls::Highest => dice.use_roll_source(Box::new(Edge { highest: true }), execute).0,
         };
         let result = match executed {
             Ok(result) => result,
@@ -739,6 +744,31 @@ impl PackageMechanic {
             consequences,
             choice: None,
         })
+    }
+}
+
+/// Where a run's rolls come from ([`PackageMechanic::run`]). All but the first leave the campaign's
+/// dice, and a scripted or recorded source installed for the process, where they were.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Rolls {
+    /// The action's own dice.
+    Campaign,
+    /// The run's own seeded stream.
+    Isolated,
+    /// Every die at its lowest face.
+    Lowest,
+    /// Every die at its highest face.
+    Highest,
+}
+
+/// Every roll at one end of its range.
+struct Edge {
+    highest: bool,
+}
+
+impl sylvia_engine::dice::RollSource for Edge {
+    fn randint(&mut self, a: i128, b: i128) -> sylvia_engine::error::EngineResult<i128> {
+        Ok(if self.highest { b } else { a })
     }
 }
 

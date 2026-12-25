@@ -510,6 +510,133 @@ fn a_level_keeps_spent_slots_and_adds_up_two_spellcasting_classes() {
     assert_eq!(slots(&short)[1], printed(WHOLE_CASTER, 5));
 }
 
+/// Text as words: lowercase, without apostrophes, every other mark a space.
+fn words(text: &str) -> String {
+    let text = text.replace(['\'', '’'], "").to_lowercase();
+    let marks = |mark: char| !mark.is_alphanumeric();
+    text.split(marks).filter(|word| !word.is_empty()).collect::<Vec<_>>().join(" ")
+}
+
+/// Everything the level changed that no row of `context` names, as `field: what`.
+fn untold(before: &Character, after: &Character, context: &J) -> Vec<String> {
+    let rows = context["changes"].as_array().expect("the level lists its changes");
+    let text = |value: &J| value.as_str().map(str::to_owned).unwrap_or_default();
+    let labels: Vec<(String, String)> =
+        rows.iter().map(|row| (words(&text(&row["label"])), text(&row["value"]))).collect();
+    let mut told: Vec<String> = ["new", "new_spells", "expertise"].map(|key| text(&context[key])).to_vec();
+    told.extend(labels.iter().map(|(_, value)| value.clone()));
+    let told = format!(" {} ", words(&told.join(" | ")));
+    let labelled = |label: &str| labels.iter().any(|(held, _)| held == label);
+    let mut missing = Vec::new();
+    let both = [("sheet", &before.data, &after.data), ("state", &before.state, &after.state)];
+    let fields = both.into_iter().flat_map(|(part, before, after)| {
+        let keys = [before, after].into_iter().flat_map(|side| side.as_object().unwrap().keys());
+        let keys: BTreeSet<&String> = keys.filter(|key| before.get(*key) != after.get(*key)).collect();
+        keys.into_iter().map(move |key| (part, key, &before[key.as_str()], &after[key.as_str()]))
+    });
+    for (part, field, before, after) in fields {
+        let mut need = |held: bool, what: &str| {
+            if !held {
+                missing.push(format!("{part} {field}: {what}"));
+            }
+        };
+        match field.as_str() {
+            // The card's own Level and Maximum HP rows, uses left, how each spell is cast, and the
+            // record of levels taken.
+            "level" | "max_hp" | "hp" | "resources" | "spellcasting_grants" | "advancements" => {}
+            "classes" | "fighter_level" => need(labelled("class"), "Class"),
+            "hit_dice_pools" => need(labelled("hit dice"), "Hit Dice"),
+            "abilities" | "constitution_modifier" => need(labelled("abilities"), "Abilities"),
+            "subclasses" => need(labelled("subclass"), "Subclass"),
+            "saving_throw_modifiers" => need(labelled("saving throws"), "Saving throws"),
+            "initiative_modifier" => need(labelled("initiative"), "Initiative"),
+            "armor_untrained" => need(labelled("armor training"), "Armor training"),
+            "armor_class" | "speed" | "climb_speed" | "swim_speed" => {
+                let label = words(&field.replace('_', " "));
+                need(labelled(&label), &label);
+            }
+            "resource_maxima" => {
+                let counts = |value: &J| value.as_object().cloned().unwrap_or_default();
+                let (before, after) = (counts(before), counts(after));
+                for (id, count) in after.iter().filter(|(id, count)| before.get(*id) != Some(count)) {
+                    let label = match (id.as_str(), id.strip_prefix("spell_slot_")) {
+                        (_, Some(level)) => format!("level {level} spell slots"),
+                        ("hit_die", _) => "hit dice".to_owned(),
+                        _ => id.replace('_', " "),
+                    };
+                    let number = if count == 0 { "None".to_owned() } else { count.to_string() };
+                    let shown = |value: &str| value.split(' ').next() == Some(number.as_str());
+                    let named = labels.iter().any(|(held, value)| held.starts_with(&label) && shown(value));
+                    // A maximum of none that was never written isn't a change.
+                    let none = before.get(id).is_none() && count == 0;
+                    need(named || none, &format!("{id} {count}"));
+                }
+            }
+            "skill_proficiencies"
+            | "tool_proficiencies"
+            | "weapon_proficiencies"
+            | "weapon_masteries"
+            | "saving_throw_proficiencies"
+            | "wizard_spellbook"
+            | "fighting_styles"
+            | "cleric_order"
+            | "druid_order"
+            | "origin_feats"
+            | "class_options"
+            | "expertise_skills"
+            | "prepared_spells" => {
+                let ids = |value: &J| -> BTreeSet<String> {
+                    let listed = value.as_array().cloned().unwrap_or_else(|| vec![value.clone()]);
+                    let id = |item: &J| item.as_str().or_else(|| item["id"].as_str()).map(str::to_owned);
+                    listed.iter().filter_map(id).collect()
+                };
+                for id in ids(before).symmetric_difference(&ids(after)) {
+                    let name = words(id.trim_start_matches("musical_instrument_"));
+                    need(told.contains(&format!(" {name} ")), id);
+                }
+            }
+            _ => need(false, &format!("a change no row is held to ({before} to {after})")),
+        }
+    }
+    missing
+}
+
+/// The player presses one button on the strength of this list, so nothing a level does may be missing.
+#[test]
+fn a_level_lists_everything_it_changes() {
+    let table = srd_lite();
+    let able = json!({"abilities": {"strength": 15, "dexterity": 15, "constitution": 15, "intelligence": 15,
+                                    "wisdom": 15, "charisma": 15}});
+    let classes: Vec<String> = {
+        let rows = listed("In a class the character has");
+        rows.iter().map(|row| row[0].clone()).collect::<BTreeSet<_>>().into_iter().collect()
+    };
+    assert_eq!(classes.len(), 12);
+    let mut wrong = Vec::new();
+    let mut level = |character: &Character, class: &str, at: &str| {
+        let earned = table.rules.earn(character, &table.campaign).expect("the level is earned");
+        let picks = table.complete(&earned, &json!({"class": class}));
+        let applied = table
+            .rules
+            .apply(Stage::Advancement, &earned, &picks, &table.campaign, "levels")
+            .unwrap_or_else(|refusal| panic!("{at}: {picks}: {:#?}", refusal.findings));
+        for change in untold(&earned, &applied.character, &applied.context) {
+            wrong.push(format!("{at}: {change}\n    {}", applied.context));
+        }
+        applied.character
+    };
+    for class in &classes {
+        let mut character = starting(&table, class, &json!({}));
+        for number in 2..=20 {
+            character = level(&character, class, &format!("{class} {number}"));
+        }
+        for second in classes.iter().filter(|second| *second != class) {
+            level(&starting(&table, class, &able), second, &format!("{class} then {second}"));
+        }
+    }
+    assert!(wrong.is_empty(), "{} changes have no row:\n{}", wrong.len(), wrong.join("\n"));
+}
+
 #[test]
 fn a_level_brings_the_scores_and_saves_its_class_gives() {
     let table = srd_lite();

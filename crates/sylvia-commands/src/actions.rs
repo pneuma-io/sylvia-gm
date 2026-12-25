@@ -10,15 +10,15 @@ use sylvia_domain::authority::{
     ActionCommand, MechanicsExecutionReceipt, ResolveMechanicsChoiceCommand, WriterRole,
 };
 
-/// `parameters`: absent is empty; anything else must be an object.
+/// `parameters` or `picks`: absent is empty; anything else must be an object.
 pub struct ActionParameters(JsonMap);
 
 impl Param for ActionParameters {
-    fn read(value: Option<&Json>, _: &str) -> CodedResult<Self> {
+    fn read(value: Option<&Json>, key: &str) -> CodedResult<Self> {
         match value {
             None => Ok(Self(JsonMap::new())),
             Some(Json::Object(parameters)) => Ok(Self(parameters.clone())),
-            Some(_) => Err(protocol("parameters must be an object")),
+            Some(_) => Err(protocol(&format!("{key} must be an object"))),
         }
     }
 }
@@ -362,6 +362,19 @@ fn answer_value(answer: PlayerActionAnswer) -> CodedResult<Json> {
         }
         PlayerActionAnswer::Preview(preview) => crate::owner_json::json_value(&Json::Object(preview)),
     }
+}
+
+params! {
+    pub struct CharacterOffer { campaign_id: String, character: String, picks: ActionParameters }
+}
+
+/// A player character's level-up card with the answers so far: a read, which changes nothing.
+pub async fn handle_character_offer(ctx: &CommandHost, p: CharacterOffer) -> CodedResult<Json> {
+    use sylvia_app::authority::advancement::character_offer;
+    let offer = character_offer(&ctx.store, &p.campaign_id, &p.character, Json::Object(p.picks.0))
+        .await
+        .map_err(action_error)?;
+    crate::owner_json::json_value(&Json::Object(offer))
 }
 
 params! {

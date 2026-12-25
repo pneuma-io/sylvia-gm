@@ -26,7 +26,7 @@
 //! Every run goes through `PackageMechanic::run`: the same mechanic, state copies and dice as an
 //! ordinary call. Its seed adds a salt naming the run, so the ordinary call's dice are unchanged.
 
-use crate::package_mechanic::{MechanicFailure, PackageMechanic};
+use crate::package_mechanic::{MechanicFailure, PackageMechanic, Rolls};
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{MechanicContext, MechanicOutcome};
 use sylvia_domain::error::DomainError;
@@ -45,13 +45,15 @@ pub(crate) fn execute(
     context: &MechanicContext,
 ) -> Result<MechanicOutcome, MechanicFailure> {
     let name = mechanic.tool_name();
-    let Some(guarantees) = mechanic.guarantees() else { return mechanic.run(name, context, None, false) };
+    let Some(guarantees) = mechanic.guarantees() else {
+        return mechanic.run(name, context, None, Rolls::Campaign);
+    };
     let mut working = context.clone();
     let mut resolved = Vec::new();
     if let Some(boundary) = guarantees.boundary(name) {
         resolve_open(mechanic, &guarantees, boundary, &mut working, &mut resolved)?;
     }
-    let outcome = mechanic.run(name, &working, None, false)?;
+    let outcome = mechanic.run(name, &working, None, Rolls::Campaign)?;
     let mut gaps = Vec::new();
     let mut after_boundary = Vec::new();
     let mut left_open = Vec::new();
@@ -94,24 +96,25 @@ fn resolve_after(
         }
         let exit = kind.boundary_exit();
         let context = exit_context(after, exit, &id);
-        let reason = match mechanic.run(&exit.tool, &context, Some(&salt("after", kind, &id)), false) {
-            Ok(outcome) if outcome.choice.is_some() => {
-                "It needs a player's choice; complete it next.".to_owned()
-            }
-            Ok(outcome) => {
-                *after = applied(namespace, after, &outcome);
-                resolved.push((exit.tool.clone(), outcome));
-                if open_of(namespace, kind, &after.state).iter().any(|(_, open)| *open == id) {
-                    return Err(MechanicFailure::package_runtime(
-                        "A boundary exit left its pending state open",
-                        Some(format!("{} {}", kind.kind, id)),
-                    ));
+        let reason =
+            match mechanic.run(&exit.tool, &context, Some(&salt("after", kind, &id)), Rolls::Campaign) {
+                Ok(outcome) if outcome.choice.is_some() => {
+                    "It needs a player's choice; complete it next.".to_owned()
                 }
-                continue;
-            }
-            Err(MechanicFailure::Rejected(error)) => error.message().to_owned(),
-            Err(other) => return Err(other),
-        };
+                Ok(outcome) => {
+                    *after = applied(namespace, after, &outcome);
+                    resolved.push((exit.tool.clone(), outcome));
+                    if open_of(namespace, kind, &after.state).iter().any(|(_, open)| *open == id) {
+                        return Err(MechanicFailure::package_runtime(
+                            "A boundary exit left its pending state open",
+                            Some(format!("{} {}", kind.kind, id)),
+                        ));
+                    }
+                    continue;
+                }
+                Err(MechanicFailure::Rejected(error)) => error.message().to_owned(),
+                Err(other) => return Err(other),
+            };
         let mut entry = JsonMap::new();
         entry.insert("kind".into(), kind.kind.as_str().into());
         entry.insert("id".into(), id.clone());
@@ -238,7 +241,7 @@ fn dry_run(
     after: &MechanicContext,
 ) -> Result<(), MechanicFailure> {
     let context = exit_context(after, &kind.complete, id);
-    match mechanic.run(&kind.complete.tool, &context, Some(&salt("dry_run", kind, id)), true) {
+    match mechanic.run(&kind.complete.tool, &context, Some(&salt("dry_run", kind, id)), Rolls::Isolated) {
         Ok(_) => Ok(()),
         Err(MechanicFailure::Failed { class, message, cause }) => Err(MechanicFailure::Failed {
             class,
@@ -296,7 +299,7 @@ fn resolve_open(
         let mut done = false;
         for exit in exits {
             let context = exit_context(working, exit, &id);
-            match mechanic.run(&exit.tool, &context, Some(&salt("boundary", kind, &id)), false) {
+            match mechanic.run(&exit.tool, &context, Some(&salt("boundary", kind, &id)), Rolls::Campaign) {
                 Ok(outcome) if outcome.choice.is_some() => {
                     return Err(rejected(&format!(
                         "The open {} needs a player's choice before {ends} can end; resolve it first.",
@@ -470,7 +473,7 @@ pub fn measure_facts(
     // for says so (`measurement_failed`, with a model-safe reason), the GM's values stand, and a
     // required fact the GM didn't give is refused.
     let (answers, failed): (Vec<Json>, Option<String>) =
-        match mechanic.run(&tool, &measuring, Some("facts"), true) {
+        match mechanic.run(&tool, &measuring, Some("facts"), Rolls::Isolated) {
             Ok(outcome) => (
                 outcome
                     .result

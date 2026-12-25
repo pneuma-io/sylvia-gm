@@ -26,8 +26,9 @@ model_decision_boundary:
     queue_field: initial_advancement_queue
     intent: level_up_character
     actor_parameter: character
-    prompt: Resolve the queued starting levels before beginning the adventure. Ask for unresolved choices
-      and obtain normal confirmation for each level. Original character cards remain unchanged.
+    prompt: Take each queued starting level with level_up_character before beginning the adventure, one at a
+      time. Choose for a companion yourself, in character for them. For a character the player plays, use the
+      choices they gave and ask only for what is left. Original character cards remain unchanged.
   advancement:
     options: read_srd_advancement_options
     intent: level_up_character
@@ -12312,6 +12313,316 @@ definition_row_schemas:
     - creature_type
     additionalProperties: false
 definitions:
+  srd_advancement_subclass_features:
+    berserker:
+    - level: 3
+      features:
+      - Frenzy
+    - level: 6
+      features:
+      - Mindless Rage
+    - level: 10
+      features:
+      - Retaliation
+    - level: 14
+      features:
+      - Intimidating Presence
+    college_of_lore:
+    - level: 3
+      features:
+      - Bonus Proficiencies
+      - Cutting Words
+    - level: 6
+      features:
+      - Magical Discoveries
+    - level: 14
+      features:
+      - Peerless Skill
+    life_domain:
+    - level: 3
+      features:
+      - Disciple of Life
+      - Life Domain Spells
+      - Preserve Life
+    - level: 6
+      features:
+      - Blessed Healer
+    - level: 17
+      features:
+      - Supreme Healing
+    circle_of_land:
+    - level: 3
+      features:
+      - Circle of the Land Spells
+      - Land's Aid
+    - level: 6
+      features:
+      - Natural Recovery
+    - level: 10
+      features:
+      - Nature's Ward
+    - level: 14
+      features:
+      - Nature's Sanctuary
+    champion:
+    - level: 3
+      features:
+      - Improved Critical
+      - Remarkable Athlete
+    - level: 7
+      features:
+      - Additional Fighting Style
+    - level: 10
+      features:
+      - Heroic Warrior
+    - level: 15
+      features:
+      - Superior Critical
+    - level: 18
+      features:
+      - Survivor
+    warrior_of_the_open_hand:
+    - level: 3
+      features:
+      - Open Hand Technique
+    - level: 6
+      features:
+      - Wholeness of Body
+    - level: 11
+      features:
+      - Fleet Step
+    - level: 17
+      features:
+      - Quivering Palm
+    oath_of_devotion:
+    - level: 3
+      features:
+      - Oath of Devotion Spells
+      - Sacred Weapon
+    - level: 7
+      features:
+      - Aura of Devotion
+    - level: 15
+      features:
+      - Smite of Protection
+    - level: 20
+      features:
+      - Holy Nimbus
+    hunter:
+    - level: 3
+      features:
+      - Hunter's Lore
+      - Hunter's Prey
+    - level: 7
+      features:
+      - Defensive Tactics
+    - level: 11
+      features:
+      - Superior Hunter's Prey
+    - level: 15
+      features:
+      - Superior Hunter's Defense
+    thief:
+    - level: 3
+      features:
+      - Fast Hands
+      - Second-Story Work
+    - level: 9
+      features:
+      - Supreme Sneak
+    - level: 13
+      features:
+      - Use Magic Device
+    - level: 17
+      features:
+      - Thief's Reflexes
+    draconic_sorcery:
+    - level: 3
+      features:
+      - Draconic Resilience
+      - Draconic Spells
+    - level: 6
+      features:
+      - Elemental Affinity
+    - level: 14
+      features:
+      - Dragon Wings
+    - level: 18
+      features:
+      - Dragon Companion
+    fiend_patron:
+    - level: 3
+      features:
+      - Dark One's Blessing
+      - Fiend Spells
+    - level: 6
+      features:
+      - Dark One's Own Luck
+    - level: 10
+      features:
+      - Fiendish Resilience
+    - level: 14
+      features:
+      - Hurl Through Hell
+    evoker:
+    - level: 3
+      features:
+      - Evocation Savant
+      - Potent Cantrip
+    - level: 6
+      features:
+      - Sculpt Spells
+    - level: 10
+      features:
+      - Empowered Evocation
+    - level: 14
+      features:
+      - Overchannel
+  srd_level_change_labels:
+    numbers:
+    - id: armor_class
+      label: Armor Class
+      unit: ''
+      signed: false
+    - id: speed
+      label: Speed
+      unit: ' feet'
+      signed: false
+    - id: climb_speed
+      label: Climb Speed
+      unit: ' feet'
+      signed: false
+    - id: swim_speed
+      label: Swim Speed
+      unit: ' feet'
+      signed: false
+    - id: initiative_modifier
+      label: Initiative
+      unit: ''
+      signed: true
+    lists:
+    - id: skill_proficiencies
+      label: Skills
+    - id: tool_proficiencies
+      label: Tools
+    - id: weapon_proficiencies
+      label: Weapons
+    - id: saving_throw_proficiencies
+      label: Saving throw proficiency
+    names:
+      acrobatics: Acrobatics
+      animal_handling: Animal Handling
+      arcana: Arcana
+      athletics: Athletics
+      deception: Deception
+      history: History
+      insight: Insight
+      intimidation: Intimidation
+      investigation: Investigation
+      medicine: Medicine
+      nature: Nature
+      perception: Perception
+      performance: Performance
+      persuasion: Persuasion
+      religion: Religion
+      sleight_of_hand: Sleight of Hand
+      stealth: Stealth
+      survival: Survival
+      alchemists_supplies: Alchemist's Supplies
+      brewers_supplies: Brewer's Supplies
+      calligraphers_supplies: Calligrapher's Supplies
+      carpenters_tools: Carpenter's Tools
+      cartographers_tools: Cartographer's Tools
+      cobblers_tools: Cobbler's Tools
+      cooks_utensils: Cook's Utensils
+      disguise_kit: Disguise Kit
+      forgery_kit: Forgery Kit
+      gaming_set_dice: Gaming Set (Dice)
+      gaming_set_dragonchess: Gaming Set (Dragonchess)
+      gaming_set_playing_cards: Gaming Set (Playing Cards)
+      gaming_set_three_dragon_ante: Gaming Set (Three Dragon Ante)
+      glassblowers_tools: Glassblower's Tools
+      herbalism_kit: Herbalism Kit
+      jewelers_tools: Jeweler's Tools
+      leatherworkers_tools: Leatherworker's Tools
+      masons_tools: Mason's Tools
+      musical_instrument_bagpipes: Bagpipes
+      musical_instrument_drum: Drum
+      musical_instrument_dulcimer: Dulcimer
+      musical_instrument_flute: Flute
+      musical_instrument_horn: Horn
+      musical_instrument_lute: Lute
+      musical_instrument_lyre: Lyre
+      musical_instrument_pan_flute: Pan Flute
+      musical_instrument_shawm: Shawm
+      musical_instrument_viol: Viol
+      navigators_tools: Navigator's Tools
+      painters_supplies: Painter's Supplies
+      poisoners_kit: Poisoners Kit
+      potters_tools: Potter's Tools
+      smiths_tools: Smith's Tools
+      thieves_tools: Thieves' Tools
+      tinkers_tools: Tinker's Tools
+      weavers_tools: Weaver's Tools
+      woodcarvers_tools: Woodcarver's Tools
+      simple_weapons: Simple weapons
+      martial_weapons: Martial weapons
+      strength: Strength
+      dexterity: Dexterity
+      constitution: Constitution
+      intelligence: Intelligence
+      wisdom: Wisdom
+      charisma: Charisma
+    armor:
+      light: Light armor
+      medium: Medium armor
+      heavy: Heavy armor
+      shield: Shields
+    resources:
+    - id: action_surge
+      label: Action Surge
+    - id: arcane_recovery
+      label: Arcane Recovery
+    - id: bardic_inspiration
+      label: Bardic Inspiration
+    - id: channel_divinity
+      label: Channel Divinity
+    - id: focus_point
+      label: Focus Points
+    - id: indomitable
+      label: Indomitable
+    - id: lay_on_hands
+      label: Lay on Hands
+    - id: rage
+      label: Rage
+    - id: second_wind
+      label: Second Wind
+    - id: sorcery_point
+      label: Sorcery Points
+    - id: wholeness_of_body
+      label: Wholeness of Body
+    - id: wild_shape
+      label: Wild Shape
+    - id: hit_die
+      label: Hit Dice
+    - id: spell_slot_1
+      label: Level 1 spell slots
+    - id: spell_slot_2
+      label: Level 2 spell slots
+    - id: spell_slot_3
+      label: Level 3 spell slots
+    - id: spell_slot_4
+      label: Level 4 spell slots
+    - id: spell_slot_5
+      label: Level 5 spell slots
+    - id: spell_slot_6
+      label: Level 6 spell slots
+    - id: spell_slot_7
+      label: Level 7 spell slots
+    - id: spell_slot_8
+      label: Level 8 spell slots
+    - id: spell_slot_9
+      label: Level 9 spell slots
   srd_level_save_proficiencies:
     rogue:
     - level: 15
@@ -19962,7 +20273,9 @@ definitions:
   - charisma
   srd_advancement_hit_point_methods:
   - id: fixed
+    rolled: false
   - id: roll
+    rolled: true
   srd_class_option_sets:
     cleric:
     - id: divine_order
@@ -40723,9 +41036,12 @@ character_building:
       label: Class
       label_from: definitions.srd_advancement_card_labels.class
       pick: one
+      default: if(len(character.data.classes) == 1, character.data.classes[0].id, null)
       options:
         from: facts.classes
-        label: option.name
+        label: if(option.eligible, option.name + ' ' + text(option.class_level), option.name)
+        detail: option.card_note
+        aside: if(option.eligible, 'd' + text(option.hit_die), null)
         requires:
         - condition: option.eligible
           reason: '{option.reason}'
@@ -40734,9 +41050,15 @@ character_building:
         label: Hit Points
         label_from: definitions.srd_advancement_card_labels.hit_points
         pick: one
+        default: '''fixed'''
         options:
           from: definitions.srd_advancement_hit_point_methods
           label: definitions.srd_advancement_card_labels[option.id]
+          detail: if(option.rolled == false, text(chosen.class.hp_fixed) + if(character.data.abilities.constitution < 10, ' − ', ' + ')
+            + definitions.srd_advancement_card_labels.bonus + ' ' + text(abs((character.data.abilities.constitution - 10) // 2)),
+            definitions.srd_advancement_card_labels.roll_note)
+          aside: if(option.rolled == false, '+' + text(max(1, chosen.class.hp_fixed + (character.data.abilities.constitution - 10) // 2)),
+            '1d' + text(chosen.class.hit_die) + if(character.data.abilities.constitution < 10, ' − ', ' + ') + text(abs((character.data.abilities.constitution - 10) // 2)))
       - id: subclass
         label: Subclass
         label_from: definitions.srd_advancement_card_labels.subclass
@@ -40787,6 +41109,7 @@ character_building:
           options:
             from: chosen.feat.increase.abilities
             label: definitions.srd_advancement_ability_names[option.id]
+            aside: text(character.data.abilities[option.id])
             max: max(0, min(chosen.feat.increase.amount, chosen.feat.increase.maximum - character.data.abilities[option.id]))
         - id: feat_choice
           label: Feat choice
@@ -41073,6 +41396,7 @@ character_building:
           label: definitions.srd_advancement_ability_names[option.id]
     apply: advance_srd_character
     action: level_up_character
+    awarded_by: [award_srd_advancement, award_srd_party_advancement]
 state_kinds:
   anchor:
     type: object
@@ -48703,39 +49027,52 @@ tools:
                                   store_as: _ao_cantrip_options
                                 on_false: []
                           on_false: []
-                        - condition: _ao_spell_gain > 0 or _ao_spell_swaps > 0 or _ao_book_gain > 0
-                          on_true:
+                    - condition: _ao_spell_gain > 0 or _ao_spell_swaps > 0 or _ao_book_gain > 0
+                      on_true:
+                      - set:
+                          field: _ao_spell_levels
+                          value: indices(_ao_max + 1)
+                      - for_each:
+                          collection: _ao_spell_levels
+                          as: _ao_spell_level
+                          do:
                           - set:
-                              field: _ao_spell_levels
-                              value: indices(_ao_max + 1)
+                              field: _ao_level_spells
+                              value: []
                           - for_each:
-                              collection: _ao_spell_levels
-                              as: _ao_spell_level
+                              collection: _ao_lists
+                              as: _ao_list
                               do:
                               - set:
+                                  field: _ao_by_level
+                                  value: definitions.srd_advancement_spell_lists[_ao_list]
+                              - set:
                                   field: _ao_level_spells
-                                  value: _ao_by_level[_ao_spell_level]
-                              - for_each:
-                                  collection: _ao_level_spells
-                                  as: _ao_spell
-                                  do:
-                                  - condition: _ao_spell_level >= _ao_min and not (_ao_spell in _ao_known) and not (_ao_spell
-                                        in _ao_spell_ids) and (_ao_grant.book != true or not (_ao_spell in _ao_book))
-                                    on_true:
-                                    - list_push:
-                                        list: _ao_spell_ids
-                                        value: _ao_spell
-                                      store_as: _ao_spell_ids
-                                    - list_push:
-                                        list: _ao_spell_options
-                                        value:
-                                          id: _ao_spell
-                                          name: definitions.srd_lite_spell_display_names[_ao_spell]
-                                          level: _ao_spell_level
-                                          school: definitions.spell_casting[_ao_spell].school
-                                      store_as: _ao_spell_options
-                                    on_false: []
-                          on_false: []
+                                  value: joined(_ao_level_spells, _ao_by_level[_ao_spell_level])
+                          - set:
+                              field: _ao_level_spells
+                              value: ordered(_ao_level_spells)
+                          - for_each:
+                              collection: _ao_level_spells
+                              as: _ao_spell
+                              do:
+                              - condition: _ao_spell_level >= _ao_min and not (_ao_spell in _ao_known) and not (_ao_spell
+                                    in _ao_spell_ids) and (_ao_grant.book != true or not (_ao_spell in _ao_book))
+                                on_true:
+                                - list_push:
+                                    list: _ao_spell_ids
+                                    value: _ao_spell
+                                  store_as: _ao_spell_ids
+                                - list_push:
+                                    list: _ao_spell_options
+                                    value:
+                                      id: _ao_spell
+                                      name: definitions.srd_lite_spell_display_names[_ao_spell]
+                                      level: _ao_spell_level
+                                      school: definitions.spell_casting[_ao_spell].school
+                                  store_as: _ao_spell_options
+                                on_false: []
+                      on_false: []
                     - for_each:
                         collection: _ao_book
                         as: _ao_spell
@@ -49424,6 +49761,8 @@ tools:
         _applied_hp_roll: _applied_hp_roll
         _applied_hp_modifier: _applied_hp_modifier
         _level_up_new_row: _level_up_new_row
+        _level_up_spells_row: _level_up_spells_row
+        _level_changes: _level_changes
         _xp_names: _xp_names
         _summary: _summary
     - log:
@@ -49443,6 +49782,8 @@ tools:
           hit_points_roll: _applied_hp_roll
           hit_points_modifier: _applied_hp_modifier
           new: _level_up_new_row
+          new_spells: _level_up_spells_row
+          changes: _level_changes
           expertise: _xp_names
     metadata:
       category: advancement
@@ -49502,11 +49843,17 @@ tools:
           value:
             path: context.new
           optional: true
+        - label: New spells
+          value:
+            path: context.new_spells
+          optional: true
         - label: Expertise
           value:
             path: context.expertise
           optional: true
-        details: []
+        details_label: What changed
+        details:
+          path: context.changes
     parameters:
     - name: character
       resolve: participant
@@ -51451,19 +51798,57 @@ tools:
         value: ''''''
     - set:
         field: _level_up_features
+        value: []
+    - set:
+        field: _level_up_printed
         value: _level_row.features
+    - for_each:
+        collection: _level_up_printed
+        as: _level_up_feature
+        do:
+        - list_push:
+            list: _level_up_features
+            value: _level_up_feature
+          store_as: _level_up_features
+          condition: _level_up_feature != 'Subclass feature' and _level_up_feature != _level_up_class_name + ' Subclass'
+    - set:
+        field: _level_up_subclasses
+        value: {}
+    - set:
+        field: _level_up_subclasses
+        value: _prior_character.subclasses
+      condition: _prior_character.subclasses != null
+    - set:
+        field: _level_up_subclasses
+        value: _build.subclasses
+      condition: _build.subclasses != null
+    - condition: class_id in _level_up_subclasses
+      on_true:
+      - set:
+          field: _level_up_subclass
+          value: _level_up_subclasses[class_id]
+      - set:
+          field: _level_up_subclass_rows
+          value: definitions.srd_advancement_subclass_features[_level_up_subclass]
+      - for_each:
+          collection: _level_up_subclass_rows
+          as: _level_up_subclass_row
+          do:
+          - set:
+              field: _level_up_features
+              value: joined(_level_up_features, _level_up_subclass_row.features)
+            condition: _level_up_subclass_row.level == _class_level
+      on_false: []
     - for_each:
         collection: _level_up_features
         as: _level_up_feature
         do:
         - set:
             field: _level_up_new
-            value: _level_up_new + ', ' + _level_up_feature
-          condition: _level_up_new != ''
-        - set:
-            field: _level_up_new
-            value: _level_up_feature
-          condition: _level_up_new == ''
+            value: if(_level_up_new == '', _level_up_feature, _level_up_new + ', ' + _level_up_feature)
+    - set:
+        field: _level_up_new_row
+        value: if(_level_up_new == '', null, _level_up_new)
     - set:
         field: _level_up_prior_spells
         value: []
@@ -51522,12 +51907,8 @@ tools:
         value: _level_up_summary + '; ' + _level_up_new
       condition: _level_up_new != ''
     - set:
-        field: _level_up_new_row
-        value: null
-    - set:
-        field: _level_up_new_row
-        value: _level_up_new
-      condition: _level_up_new != ''
+        field: _level_up_spells_row
+        value: if(_level_up_spells == '', null, _level_up_spells)
     - set:
         field: _level_up_outcome
         value: '''cancel'''
@@ -53137,12 +53518,30 @@ tools:
                 value: merge(_survey_style, _survey_style_change)
             on_false: []
           - set:
+              field: _survey_note
+              value: ''''''
+          - set:
+              field: _survey_features
+              value: _survey_class.features
+          - for_each:
+              collection: _survey_features
+              as: _survey_feature
+              do:
+              - set:
+                  field: _survey_note
+                  value: if(_survey_note == '', _survey_feature, _survey_note + ' · ' + _survey_feature)
+          - set:
+              field: _survey_note
+              value: definitions.srd_advancement_card_labels.multiclass
+            condition: _survey_class.multiclass == true
+          - set:
               field: _survey_change
               value:
                 fighting_style: _survey_style
                 spell_replacements: _survey_choices.replacements
                 spell_learning: _survey_choices.learning
                 spellbook: _survey_choices.spellbook
+                card_note: _survey_note
           - list_push:
               list: _survey_rows
               value: merge(merge(_survey_class, _survey_change), _survey_class_options)
@@ -54703,6 +55102,15 @@ tools:
         field: _prior
         value: character.data
     - set:
+        field: _prior_state
+        value: character_state
+    - set:
+        field: _choice_rows
+        value: []
+    - set:
+        field: _level_changes
+        value: []
+    - set:
         field: _offer
         value: chosen.class
     - set:
@@ -54795,35 +55203,35 @@ tools:
         value: []
     - set:
         field: _skills
-        value: _prior.skill_proficiencies
+        value: joined(_skills, _prior.skill_proficiencies)
       condition: _prior.skill_proficiencies != null
     - set:
         field: _tools
         value: []
     - set:
         field: _tools
-        value: _prior.tool_proficiencies
+        value: joined(_tools, _prior.tool_proficiencies)
       condition: _prior.tool_proficiencies != null
     - set:
         field: _weapons
         value: []
     - set:
         field: _weapons
-        value: _prior.weapon_proficiencies
+        value: joined(_weapons, _prior.weapon_proficiencies)
       condition: _prior.weapon_proficiencies != null
     - set:
         field: _masteries
         value: []
     - set:
         field: _masteries
-        value: _prior.weapon_masteries
+        value: joined(_masteries, _prior.weapon_masteries)
       condition: _prior.weapon_masteries != null
     - set:
         field: _saves
         value: []
     - set:
         field: _saves
-        value: _prior.saving_throw_proficiencies
+        value: joined(_saves, _prior.saving_throw_proficiencies)
       condition: _prior.saving_throw_proficiencies != null
     - set:
         field: _save_rows
@@ -55002,6 +55410,7 @@ tools:
             value:
               id: _descriptor.id
               names: _slot_names
+              label: if(_descriptor.kind == 'skill' or _descriptor.kind == 'tool' or _descriptor.kind == 'expertise', '', _descriptor.label)
           store_as: _answered
           condition: _slot_names != ''
     - set:
@@ -55045,6 +55454,7 @@ tools:
                 value:
                   id: _option_swap.id + '_replaced'
                   names: _slot_row.name
+                  label: '''Replaced'''
               store_as: _answered
           condition: _slot_rows != null
     - set:
@@ -55136,6 +55546,7 @@ tools:
               value:
                 id: _option_set.id
                 names: _slot_names
+                label: _option_set.label
             store_as: _answered
             condition: _slot_names != ''
           on_false: []
@@ -55196,7 +55607,7 @@ tools:
         value: []
     - set:
         field: _origin_feats
-        value: _prior.origin_feats
+        value: joined(_origin_feats, _prior.origin_feats)
       condition: _prior.origin_feats != null
     - set:
         field: _option_feat_rows
@@ -55249,6 +55660,23 @@ tools:
               source: _class_id
               choice: if(_slot_names == '', 'none', _slot_names)
           store_as: _features
+    - list_push:
+        list: _choice_rows
+        value:
+          label: '''Class'''
+          value: _class_name + ' ' + text(_class_level)
+      store_as: _choice_rows
+    - for_each:
+        collection: _answered
+        as: _answer
+        do:
+        - list_push:
+            list: _choice_rows
+            value:
+              label: _answer.label
+              value: _answer.names
+          store_as: _choice_rows
+          condition: _answer.label != ''
     - set:
         field: _feature_ids
         value: _row.feature_ids
@@ -55321,6 +55749,12 @@ tools:
           field: _build_subclasses
           value: _subclasses
       - list_push:
+          list: _choice_rows
+          value:
+            label: '''Subclass'''
+            value: chosen.subclass.name
+        store_as: _choice_rows
+      - list_push:
           list: _features
           value:
             id: '''subclass'''
@@ -55374,6 +55808,13 @@ tools:
                     choice: _subclass_names
                 store_as: _features
                 condition: _subclass_names != ''
+              - list_push:
+                  list: _choice_rows
+                  value:
+                    label: _subclass_descriptor.label
+                    value: _subclass_names
+                store_as: _choice_rows
+                condition: _subclass_names != '' and _subclass_descriptor.kind != 'skill'
               on_false: []
         on_false: []
       on_false: []
@@ -55385,6 +55826,13 @@ tools:
           choice: chosen.lineage.name
       store_as: _features
       condition: picks.lineage != null
+    - list_push:
+        list: _choice_rows
+        value:
+          label: '''Lineage'''
+          value: chosen.lineage.name
+      store_as: _choice_rows
+      condition: picks.lineage != null
     - set:
         field: _styles
         value: null
@@ -55393,7 +55841,7 @@ tools:
         value: []
     - set:
         field: _style_records
-        value: _prior.fighting_styles
+        value: joined(_style_records, _prior.fighting_styles)
       condition: _prior.fighting_styles != null
     - condition: picks.style_replacement != null and len(picks.style_replacement) > 0
       on_true:
@@ -55423,6 +55871,12 @@ tools:
             source: _class_id
             choice: chosen.style_replacement[0].name + ' instead of ' + _offer.style_swap.held_name
         store_as: _features
+      - list_push:
+          list: _choice_rows
+          value:
+            label: '''Fighting Style'''
+            value: chosen.style_replacement[0].name + ' instead of ' + _offer.style_swap.held_name
+        store_as: _choice_rows
       on_false: []
     - condition: picks.fighting_style != null and picks.fighting_style != _offer.fighting_style.alternative
       on_true:
@@ -55442,6 +55896,12 @@ tools:
             source: _offer.fighting_style.source
             choice: chosen.fighting_style.name
         store_as: _features
+      - list_push:
+          list: _choice_rows
+          value:
+            label: '''Fighting Style'''
+            value: chosen.fighting_style.name
+        store_as: _choice_rows
       on_false: []
     - condition: picks.feat != null
       on_true:
@@ -55534,6 +55994,12 @@ tools:
                 store_as: _tools
                 condition: _feat_descriptor.kind == 'skill_or_tool' and not (_feat_id in definitions.srd_advancement_skill_names)
                   and not (_feat_id in _tools)
+      - list_push:
+          list: _choice_rows
+          value:
+            label: '''Feat'''
+            value: chosen.feat.name + if(_feat_text == '', '', ' (' + _feat_text + ')')
+        store_as: _choice_rows
       - set:
           field: _feat_text
           value: '''none'''
@@ -55794,7 +56260,28 @@ tools:
         _applied_hp_roll: _applied_hp_roll
         _applied_hp_modifier: _applied_hp_modifier
         _level_up_new_row: _level_up_new_row
+        _level_up_spells_row: _level_up_spells_row
         _xp_names: _xp_names
+    - condition: _level_up_outcome != 'cancel'
+      on_true:
+      - set:
+          field: _sheet_list
+          value:
+          - _prior
+      - set:
+          field: _state_list
+          value:
+          - _prior_state
+      - call: list_srd_level_changes
+        params:
+          character: '{_character_id}'
+          character_state: '{_character_state_id}'
+          sheet_before: '{_sheet_list}'
+          state_before: '{_state_list}'
+          choices: '{_choice_rows}'
+        export_context:
+          _level_changes: _level_changes
+      on_false: []
     - set:
         field: _new_level
         value: _prior.level + 1
@@ -55804,6 +56291,10 @@ tools:
           class: _class_id
           class_level: _class_level
           hit_points_gained: _applied_hp_gain
+          new: _level_up_new_row
+          new_spells: _level_up_spells_row
+          expertise: _xp_names
+          changes: _level_changes
     metadata:
       category: internal
       visible_to_player: false
@@ -55818,6 +56309,357 @@ tools:
       required: false
       default: false
       description: Whether to ask the player before applying the level.
+  list_srd_level_changes:
+    description: 'Internal. What a level changed, as rows a player reads: the choices made, then every difference
+      between the sheet and state before (sheet_before, state_before) and now. Exports _level_changes. Changes nothing.'
+    effects:
+    - set:
+        field: _level_changes
+        value: choices
+    - set:
+        field: _lc_labels
+        value: definitions.srd_level_change_labels
+    - set:
+        field: _lc_old
+        value: sheet_before[0]
+    - set:
+        field: _lc_new
+        value: character.data
+    - set:
+        field: _lc_was
+        value: state_before[0]
+    - set:
+        field: _lc_abilities
+        value: definitions.srd_advancement_abilities
+    - set:
+        field: _lc_ability_names
+        value: definitions.srd_advancement_ability_names
+    - set:
+        field: _lc_text
+        value: ''''''
+    - for_each:
+        collection: _lc_abilities
+        as: _lc_ability
+        do:
+        - set:
+            field: _lc_before
+            value: _lc_old.abilities[_lc_ability]
+        - set:
+            field: _lc_now
+            value: _lc_new.abilities[_lc_ability]
+        - set:
+            field: _lc_text
+            value: if(_lc_text == '', _lc_ability_names[_lc_ability] + ' ' + text(_lc_now) + ' (was ' + text(_lc_before)
+              + ')', _lc_text + ', ' + _lc_ability_names[_lc_ability] + ' ' + text(_lc_now) + ' (was ' + text(_lc_before)
+              + ')')
+          condition: _lc_now != _lc_before
+    - list_push:
+        list: _level_changes
+        value:
+          label: '''Abilities'''
+          value: _lc_text
+      store_as: _level_changes
+      condition: _lc_text != ''
+    - set:
+        field: _lc_before
+        value: 2 + (_lc_old.level - 1) // 4
+    - set:
+        field: _lc_now
+        value: 2 + (_lc_new.level - 1) // 4
+    - list_push:
+        list: _level_changes
+        value:
+          label: '''Proficiency Bonus'''
+          value: '''+'' + text(_lc_now) + '' (was +'' + text(_lc_before) + '')'''
+      store_as: _level_changes
+      condition: _lc_now != _lc_before
+    - set:
+        field: _lc_numbers
+        value: _lc_labels.numbers
+    - for_each:
+        collection: _lc_numbers
+        as: _lc_number
+        do:
+        - set:
+            field: _lc_before
+            value: null
+        - set:
+            field: _lc_before
+            value: _lc_was[_lc_number.id]
+          condition: _lc_number.id in _lc_was
+        - set:
+            field: _lc_before
+            value: '0'
+          condition: _lc_before == null
+        - set:
+            field: _lc_now
+            value: null
+        - set:
+            field: _lc_now
+            value: character_state[_lc_number.id]
+          condition: _lc_number.id in character_state
+        - set:
+            field: _lc_now
+            value: '0'
+          condition: _lc_now == null
+        - list_push:
+            list: _level_changes
+            value:
+              label: _lc_number.label
+              value: if(_lc_number.signed, if(_lc_now < 0, '−', '+') + text(abs(_lc_now)), text(_lc_now)) + _lc_number.unit
+                + ' (was ' + if(_lc_number.signed, if(_lc_before < 0, '−', '+') + text(abs(_lc_before)), text(_lc_before))
+                + ')'
+          store_as: _level_changes
+          condition: _lc_now != _lc_before
+    - set:
+        field: _lc_text
+        value: ''''''
+    - condition: _lc_was.saving_throw_modifiers != null and character_state.saving_throw_modifiers != null
+      on_true:
+      - for_each:
+          collection: _lc_abilities
+          as: _lc_ability
+          do:
+          - set:
+              field: _lc_before
+              value: _lc_was.saving_throw_modifiers[_lc_ability]
+          - set:
+              field: _lc_now
+              value: character_state.saving_throw_modifiers[_lc_ability]
+          - set:
+              field: _lc_text
+              value: if(_lc_text == '', _lc_ability_names[_lc_ability] + ' ' + if(_lc_now < 0, '−', '+') + text(abs(_lc_now)),
+                _lc_text + ', ' + _lc_ability_names[_lc_ability] + ' ' + if(_lc_now < 0, '−', '+') + text(abs(_lc_now)))
+            condition: _lc_now != null and _lc_now != _lc_before
+      on_false: []
+    - list_push:
+        list: _level_changes
+        value:
+          label: '''Saving throws'''
+          value: _lc_text
+      store_as: _level_changes
+      condition: _lc_text != ''
+    - set:
+        field: _lc_lists
+        value: _lc_labels.lists
+    - for_each:
+        collection: _lc_lists
+        as: _lc_list
+        do:
+        - set:
+            field: _lc_text
+            value: ''''''
+        - set:
+            field: _lc_before
+            value: null
+        - set:
+            field: _lc_before
+            value: _lc_old[_lc_list.id]
+          condition: _lc_list.id in _lc_old
+        - set:
+            field: _lc_before
+            value: []
+          condition: _lc_before == null
+        - set:
+            field: _lc_now
+            value: null
+        - set:
+            field: _lc_now
+            value: _lc_new[_lc_list.id]
+          condition: _lc_list.id in _lc_new
+        - set:
+            field: _lc_now
+            value: []
+          condition: _lc_now == null
+        - for_each:
+            collection: _lc_now
+            as: _lc_item
+            do:
+            - set:
+                field: _lc_text
+                value: if(_lc_text == '', if(_lc_item in _lc_labels.names, _lc_labels.names[_lc_item], _lc_item),
+                  _lc_text + ', ' + if(_lc_item in _lc_labels.names, _lc_labels.names[_lc_item], _lc_item))
+              condition: not (_lc_item in _lc_before)
+        - list_push:
+            list: _level_changes
+            value:
+              label: _lc_list.label
+              value: _lc_text
+          store_as: _level_changes
+          condition: _lc_text != ''
+    - condition: len(_lc_new.classes) > len(_lc_old.classes)
+      on_true:
+      - set:
+          field: _lc_held
+          value: []
+      - set:
+          field: _lc_position
+          value: '0'
+      - set:
+          field: _lc_classes
+          value: _lc_old.classes
+      - for_each:
+          collection: _lc_classes
+          as: _lc_class
+          do:
+          - set:
+              field: _lc_armor
+              value: if(_lc_position == 0, definitions.srd_starting_armor_training[_lc_class.id], definitions.srd_multiclass_armor_training[_lc_class.id])
+          - set:
+              field: _lc_held
+              value: joined(_lc_held, _lc_armor)
+          - set:
+              field: _lc_position
+              value: _lc_position + 1
+      - set:
+          field: _lc_entered
+          value: _lc_new.classes[len(_lc_new.classes) - 1]
+      - set:
+          field: _lc_armor
+          value: definitions.srd_multiclass_armor_training[_lc_entered.id]
+      - set:
+          field: _lc_text
+          value: ''''''
+      - for_each:
+          collection: _lc_armor
+          as: _lc_item
+          do:
+          - set:
+              field: _lc_text
+              value: if(_lc_text == '', _lc_labels.armor[_lc_item], _lc_text + ', ' + _lc_labels.armor[_lc_item])
+            condition: not (_lc_item in _lc_held)
+      - list_push:
+          list: _level_changes
+          value:
+            label: '''Armor training'''
+            value: _lc_text
+        store_as: _level_changes
+        condition: _lc_text != ''
+      on_false: []
+    - set:
+        field: _lc_text
+        value: ''''''
+    - set:
+        field: _lc_before
+        value: _lc_was.prepared_spells
+    - set:
+        field: _lc_before
+        value: []
+      condition: _lc_before == null
+    - set:
+        field: _lc_now
+        value: character_state.prepared_spells
+    - set:
+        field: _lc_now
+        value: []
+      condition: _lc_now == null
+    - set:
+        field: _lc_spell_names
+        value: definitions.srd_lite_spell_display_names
+    - for_each:
+        collection: _lc_before
+        as: _lc_item
+        do:
+        - set:
+            field: _lc_text
+            value: if(_lc_text == '', if(_lc_item in _lc_spell_names, _lc_spell_names[_lc_item], _lc_item), _lc_text
+              + ', ' + if(_lc_item in _lc_spell_names, _lc_spell_names[_lc_item], _lc_item))
+          condition: not (_lc_item in _lc_now)
+    - list_push:
+        list: _level_changes
+        value:
+          label: '''Spells given up'''
+          value: _lc_text
+      store_as: _level_changes
+      condition: _lc_text != ''
+    - set:
+        field: _lc_text
+        value: ''''''
+    - set:
+        field: _lc_before
+        value: _lc_old.wizard_spellbook
+    - set:
+        field: _lc_before
+        value: []
+      condition: _lc_before == null
+    - set:
+        field: _lc_now
+        value: _lc_new.wizard_spellbook
+    - set:
+        field: _lc_now
+        value: []
+      condition: _lc_now == null
+    - for_each:
+        collection: _lc_now
+        as: _lc_item
+        do:
+        - set:
+            field: _lc_text
+            value: if(_lc_text == '', if(_lc_item in _lc_spell_names, _lc_spell_names[_lc_item], _lc_item), _lc_text
+              + ', ' + if(_lc_item in _lc_spell_names, _lc_spell_names[_lc_item], _lc_item))
+          condition: not (_lc_item in _lc_before)
+    - list_push:
+        list: _level_changes
+        value:
+          label: '''Added to the spellbook'''
+          value: _lc_text
+      store_as: _level_changes
+      condition: _lc_text != ''
+    - set:
+        field: _lc_resources
+        value: _lc_labels.resources
+    - for_each:
+        collection: _lc_resources
+        as: _lc_resource
+        do:
+        - set:
+            field: _lc_before
+            value: '0'
+        - set:
+            field: _lc_before
+            value: _lc_was.resource_maxima[_lc_resource.id]
+          condition: _lc_was.resource_maxima != null and _lc_resource.id in _lc_was.resource_maxima
+        - set:
+            field: _lc_now
+            value: '0'
+        - set:
+            field: _lc_now
+            value: character_state.resource_maxima[_lc_resource.id]
+          condition: character_state.resource_maxima != null and _lc_resource.id in character_state.resource_maxima
+        - list_push:
+            list: _level_changes
+            value:
+              label: _lc_resource.label
+              value: if(_lc_now == 0, 'None', text(_lc_now)) + if(_lc_before == 0, '', ' (was ' + text(_lc_before)
+                + ')')
+          store_as: _level_changes
+          condition: _lc_now != _lc_before
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: character
+      resolve: participant
+    - name: character_state
+      kind: creature
+      resolve: entity
+    - name: sheet_before
+      type: array
+      items:
+        type: object
+      min_items: 1
+      max_items: 1
+    - name: state_before
+      type: array
+      items:
+        type: object
+      min_items: 1
+      max_items: 1
+    - name: choices
+      type: array
+      items:
+        type: object
+      max_items: 40
   resolve_srd_profile_equipment:
     description: Internal shared Armor Class and Speed for a character profile (its classes, abilities,
       subclasses, Fighting Styles and orders) in its worn equipment; reads the state, changes nothing.
@@ -60284,6 +61126,22 @@ tools:
         - set:
             field: _trade_item
             value: _trade_entry.inventory_item
+        - for_each:
+            collection: definitions.srd_coins
+            as: _trade_coin
+            do:
+            - condition: _trade_entry.quantity > 1 and ('_' + _trade_coin.id) in _trade_item
+              on_true:
+              - call: read_srd_coin_amount
+                params:
+                  item: '{_trade_item}'
+                  coin: '{_trade_coin.id}'
+                export_context:
+                  _trade_amount: _coin_amount
+              - require:
+                  condition: _trade_amount == null
+                  error: 'Correct received: {_trade_item} names an amount already. Write {_trade_coin.id} with
+                    the number of coins as its quantity.'
         - set:
             field: _trade_have
             value: 0
@@ -64426,6 +65284,10 @@ tools:
       - set:
           field: _is_alive_after
           value: target.is_alive
+    - call: observe_srd_attack_mark_zero
+      params:
+        target_state: '{target}'
+      condition: target.hp == 0 and target.has_attack_rider_sources == true
     - set:
         field: _conditions_after
         value: target.conditions
@@ -68357,6 +69219,7 @@ tools:
               _conjure_minor_amount: _conjure_minor_amount
               _conjure_minor_type: _conjure_minor_type
               _conjure_minor_roll: _conjure_minor_roll
+              _mark_damage_text: _mark_damage_text
     - log:
         message: The Reaction attack resolves immediately before the provoking creature leaves reach.
     - set:
@@ -68550,6 +69413,10 @@ tools:
         - label: Sneak Attack ally
           value:
             path: context._sneak_attack_ally_name
+          optional: true
+        - label: Added damage
+          value:
+            path: context._mark_damage_text
           optional: true
         - label: Damage modifier
           value:
@@ -69061,6 +69928,9 @@ tools:
     - require:
         condition: use_martial_arts_die == false or _martial_arts_available == true
         error: The Martial Arts die requires a Monk without armor or a shield, wielding only Monk weapons.
+    - set:
+        field: _mark_damage_text
+        value: null
     - set:
         field: _unarmed_damage_roll
         value: null
@@ -70061,6 +70931,7 @@ tools:
         _unarmed_success: _unarmed_success
         _unarmed_target_armor_class: _unarmed_target_armor_class
         _unarmed_damage_roll: _unarmed_damage_roll
+        _mark_damage_text: _mark_damage_text
         _martial_arts_die: _martial_arts_die
         _unarmed_damage_type: _unarmed_damage_type
         _stunning_outcome: _stunning_outcome
@@ -70192,6 +71063,10 @@ tools:
         - label: Damage dice
           value:
             path: context._unarmed_damage_roll.results
+          optional: true
+        - label: Added damage
+          value:
+            path: context._mark_damage_text
           optional: true
         - label: Damage type
           value:
@@ -70382,6 +71257,7 @@ tools:
         _unarmed_success: _unarmed_success
         _unarmed_target_armor_class: _unarmed_target_armor_class
         _unarmed_damage_roll: _unarmed_damage_roll
+        _mark_damage_text: _mark_damage_text
         _martial_arts_die: _martial_arts_die
         _unarmed_damage_type: _unarmed_damage_type
         _stunning_outcome: _stunning_outcome
@@ -70520,6 +71396,10 @@ tools:
         - label: Damage dice
           value:
             path: context._unarmed_damage_roll.results
+          optional: true
+        - label: Added damage
+          value:
+            path: context._mark_damage_text
           optional: true
         - label: Damage type
           value:
@@ -73803,6 +74683,10 @@ tools:
           value:
             path: context._sneak_attack_ally_name
           optional: true
+        - label: Added damage
+          value:
+            path: context._mark_damage_text
+          optional: true
         - label: Damage modifier
           value:
             path: context._damage_modifier
@@ -74766,6 +75650,7 @@ tools:
             _conjure_minor_amount: _conjure_minor_amount
             _conjure_minor_type: _conjure_minor_type
             _conjure_minor_roll: _conjure_minor_roll
+            _mark_damage_text: _mark_damage_text
           params:
             target: '{_target_id}'
             amount: '{_size_final_hit_damage}'
@@ -74939,6 +75824,7 @@ tools:
                 _conjure_minor_amount: _conjure_minor_amount
                 _conjure_minor_type: _conjure_minor_type
                 _conjure_minor_roll: _conjure_minor_roll
+                _mark_damage_text: _mark_damage_text
               params:
                 target: '{_target_id}'
                 amount: '{_size_final_hit_damage}'
@@ -75028,6 +75914,7 @@ tools:
                 _conjure_minor_amount: _conjure_minor_amount
                 _conjure_minor_type: _conjure_minor_type
                 _conjure_minor_roll: _conjure_minor_roll
+                _mark_damage_text: _mark_damage_text
               params:
                 target: '{_target_id}'
                 amount: '{_size_final_hit_damage}'
@@ -75327,6 +76214,10 @@ tools:
           value:
             path: context._sneak_attack_ally_name
           optional: true
+        - label: Added damage
+          value:
+            path: context._mark_damage_text
+          optional: true
         - label: Damage modifier
           value:
             path: context._damage_modifier
@@ -75564,6 +76455,9 @@ tools:
     - set:
         field: _lite_weapon_target_sees
         value: _scene_can_see
+    - set:
+        field: _mark_damage_text
+        value: null
     - set:
         field: _visual_original_form_damage_roll
         value: null
@@ -76111,6 +77005,7 @@ tools:
                   _conjure_minor_amount: _conjure_minor_amount
                   _conjure_minor_type: _conjure_minor_type
                   _conjure_minor_roll: _conjure_minor_roll
+                  _mark_damage_text: _mark_damage_text
                   _form_extra_damage_roll: _form_extra_damage_roll
                   _form_extra_damage_amount: _form_extra_damage_amount
                   _form_primary_damage_amount: _form_primary_damage_amount
@@ -76259,6 +77154,7 @@ tools:
                               _conjure_minor_amount: _conjure_minor_amount
                               _conjure_minor_type: _conjure_minor_type
                               _conjure_minor_roll: _conjure_minor_roll
+                              _mark_damage_text: _mark_damage_text
                             params:
                               target: '{_target_id}'
                               amount: '{_actor_call_expression_1}'
@@ -76357,6 +77253,7 @@ tools:
                               _conjure_minor_amount: _conjure_minor_amount
                               _conjure_minor_type: _conjure_minor_type
                               _conjure_minor_roll: _conjure_minor_roll
+                              _mark_damage_text: _mark_damage_text
                             params:
                               target: '{_target_id}'
                               amount: '{_actor_call_expression_1}'
@@ -76458,6 +77355,7 @@ tools:
                               _conjure_minor_amount: _conjure_minor_amount
                               _conjure_minor_type: _conjure_minor_type
                               _conjure_minor_roll: _conjure_minor_roll
+                              _mark_damage_text: _mark_damage_text
                             params:
                               target: '{_target_id}'
                               amount: '{_actor_call_expression_1}'
@@ -76556,6 +77454,7 @@ tools:
                               _conjure_minor_amount: _conjure_minor_amount
                               _conjure_minor_type: _conjure_minor_type
                               _conjure_minor_roll: _conjure_minor_roll
+                              _mark_damage_text: _mark_damage_text
                             params:
                               target: '{_target_id}'
                               amount: '{_actor_call_expression_1}'
@@ -76621,6 +77520,7 @@ tools:
                   _conjure_minor_amount: _conjure_minor_amount
                   _conjure_minor_type: _conjure_minor_type
                   _conjure_minor_roll: _conjure_minor_roll
+                  _mark_damage_text: _mark_damage_text
                   _form_extra_damage_roll: _form_extra_damage_roll
                   _form_extra_damage_amount: _form_extra_damage_amount
                   _form_primary_damage_amount: _form_primary_damage_amount
@@ -76769,6 +77669,7 @@ tools:
                               _conjure_minor_amount: _conjure_minor_amount
                               _conjure_minor_type: _conjure_minor_type
                               _conjure_minor_roll: _conjure_minor_roll
+                              _mark_damage_text: _mark_damage_text
                             params:
                               target: '{_target_id}'
                               amount: 1
@@ -76867,6 +77768,7 @@ tools:
                               _conjure_minor_amount: _conjure_minor_amount
                               _conjure_minor_type: _conjure_minor_type
                               _conjure_minor_roll: _conjure_minor_roll
+                              _mark_damage_text: _mark_damage_text
                             params:
                               target: '{_target_id}'
                               amount: 1
@@ -76968,6 +77870,7 @@ tools:
                               _conjure_minor_amount: _conjure_minor_amount
                               _conjure_minor_type: _conjure_minor_type
                               _conjure_minor_roll: _conjure_minor_roll
+                              _mark_damage_text: _mark_damage_text
                             params:
                               target: '{_target_id}'
                               amount: 1
@@ -77066,6 +77969,7 @@ tools:
                               _conjure_minor_amount: _conjure_minor_amount
                               _conjure_minor_type: _conjure_minor_type
                               _conjure_minor_roll: _conjure_minor_roll
+                              _mark_damage_text: _mark_damage_text
                             params:
                               target: '{_target_id}'
                               amount: 1
@@ -77342,6 +78246,10 @@ tools:
         - label: Damage dice
           value:
             path: context._damage_roll.results
+          optional: true
+        - label: Added damage
+          value:
+            path: context._mark_damage_text
           optional: true
         - label: Damage modifier
           value:
@@ -84287,6 +85195,13 @@ tools:
     - require:
         condition: len(_turn_effects) < 128
         error: Resolve existing next-turn spell effects before adding more.
+    - set:
+        field: _turn_effect_source_caster
+        value: null
+    - set:
+        field: _turn_effect_source_caster
+        value: _spell_cast_owner_id
+      condition: _spell_cast_owner_id != null
     - list_push:
         list: _turn_effects
         value:
@@ -84304,7 +85219,7 @@ tools:
           damage_die: damage_die
           damage_type: damage_type
           cast_id: spell_cast_id
-          source_caster_id: _spell_cast_owner_id
+          source_caster_id: _turn_effect_source_caster
           ongoing_duration: spell_cast_id != ''
           spell_level: actual_spell_level
     - set:
@@ -86076,6 +86991,32 @@ tools:
       visible_to_player: false
     parameters:
     - name: text
+  record_srd_added_damage_text:
+    effects:
+    - set:
+        field: _added_damage_name
+        value: spell
+    - set:
+        field: _added_damage_name
+        value: definitions.srd_lite_spell_display_names[spell]
+      condition: spell in definitions.srd_lite_spell_display_names
+    - call: record_srd_result_text
+      params:
+        text: '{_added_damage_name} dice {dice}; {amount} {damage_type}.'
+      export_context:
+        _recorded_result_text: _recorded_result_text
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: spell
+    - name: dice
+      type: array
+      items:
+        type: integer
+    - name: amount
+      type: integer
+    - name: damage_type
   record_srd_spell_target_result:
     effects:
     - set:
@@ -87650,6 +88591,10 @@ tools:
         definitions.srd_lite_aliases[spell], spell)].casting_time == 'bonus_action' and caster_state.pending_srd_completion_id
         == null and casting_mode != 'ritual'
     effects:
+    - set:
+        field: lasting_state.lasting_tick
+        value: 0
+      condition: lasting_state.lasting_tick == null
     - set:
         field: _cast_recipient_ids
         value: []
@@ -99190,6 +100135,9 @@ tools:
       - call: initialize_srd_lite_constants_edf6727b634f
         export_context: '*'
       - set:
+          field: _mark_damage_text
+          value: null
+      - set:
           field: _card_hp_before
           value: target.hp
       - set:
@@ -100235,6 +101183,7 @@ tools:
                   _conjure_minor_amount: _conjure_minor_amount
                   _conjure_minor_type: _conjure_minor_type
                   _conjure_minor_roll: _conjure_minor_roll
+                  _mark_damage_text: _mark_damage_text
               - call: install_srd_starry_wisp_light
                 params:
                   caster_state: '{_caster_state_id}'
@@ -100287,6 +101236,12 @@ tools:
             export_context:
               _card_damage_roll_text: _recorded_result_text
             condition: _spell_damage != null
+          - call: record_srd_result_text
+            params:
+              text: '{_card_damage_roll_text} {_mark_damage_text}'
+            export_context:
+              _card_damage_roll_text: _recorded_result_text
+            condition: _mark_damage_text != null
           - call: record_srd_spell_target_result
             params:
               target: '{_target_id}'
@@ -100621,8 +101576,8 @@ tools:
               missing: actual_spell_level == null
               value: actual_spell_level
             - key: '''spell_cast_owner'''
-              missing: spell_cast_owner == null
-              value: spell_cast_owner
+              missing: _spell_cast_owner_id == null
+              value: _spell_cast_owner_id
         - for_each:
             collection: _retained_nullable_capture_rows
             as: _retained_nullable_capture_row
@@ -100836,6 +101791,7 @@ tools:
         _conjure_minor_amount: _conjure_minor_amount
         _conjure_minor_type: _conjure_minor_type
         _conjure_minor_roll: _conjure_minor_roll
+        _mark_damage_text: _mark_damage_text
     narrative:
       on_success: One ray's damage is applied in official defense order.
       on_failure: The ray damage cannot be applied.
@@ -100854,6 +101810,9 @@ tools:
     - param_minor_elementals_damage_type_9c99a3aafb5abaaa
   resolve_spell_multi_attack_target:
     effects:
+    - set:
+        field: _mark_damage_text
+        value: null
     - set:
         field: _spell_target_armor_class
         value: null
@@ -101648,6 +102607,7 @@ tools:
                 _spell_concentration_save_dc: _concentration_save_dc
                 _spell_concentration_save_outcome: _concentration_save_outcome
                 _spell_concentration_save_roll: _concentration_save_roll
+                _mark_damage_text: _mark_damage_text
       on_false:
       - set:
           field: _spell_target_armor_class
@@ -101723,6 +102683,12 @@ tools:
         export_context:
           _card_damage_roll_text: _recorded_result_text
         condition: _spell_damage != null
+      - call: record_srd_result_text
+        params:
+          text: '{_card_damage_roll_text} {_mark_damage_text}'
+        export_context:
+          _card_damage_roll_text: _recorded_result_text
+        condition: _mark_damage_text != null
       - call: record_srd_spell_target_result
         params:
           target: '{_target_id}'
@@ -106455,6 +107421,7 @@ tools:
         _unarmed_success: _unarmed_success
         _unarmed_target_armor_class: _unarmed_target_armor_class
         _unarmed_damage_roll: _unarmed_damage_roll
+        _mark_damage_text: _mark_damage_text
         _martial_arts_die: _martial_arts_die
         _unarmed_damage_type: _unarmed_damage_type
         _stunning_outcome: _stunning_outcome
@@ -106621,6 +107588,10 @@ tools:
         - label: Damage dice
           value:
             path: context._unarmed_damage_roll.results
+          optional: true
+        - label: Added damage
+          value:
+            path: context._mark_damage_text
           optional: true
         - label: Focus spent
           value:
@@ -119690,10 +120661,12 @@ tools:
         collection: _hit_rider_receipts
         as: _hit_card_component
         do:
-        - call: record_srd_result_text
+        - call: record_srd_added_damage_text
           params:
-            text: Dice {_hit_card_component.roll.results}; incoming {_hit_card_component.amount} {_hit_card_component.damage_type};
-              received for this damage type {_hit_card_component.effective_type_amount}.
+            spell: '{_hit_card_component.spell}'
+            dice: '{_hit_card_component.roll.results}'
+            amount: '{_hit_card_component.amount}'
+            damage_type: '{_hit_card_component.damage_type}'
           export_context:
             _recorded_result_text: _recorded_result_text
         - list_push:
@@ -138103,6 +139076,7 @@ tools:
         _conjure_minor_amount: _conjure_minor_amount
         _conjure_minor_type: _conjure_minor_type
         _conjure_minor_roll: _conjure_minor_roll
+        _mark_damage_text: _mark_damage_text
     - set:
         field: _hp_lost
         value: max(0, _hp_before - _hp_after)
@@ -142820,6 +143794,9 @@ tools:
   complete_srd_spell_attack_hit:
     effects:
     - set:
+        field: _mark_damage_text
+        value: null
+    - set:
         field: _visual_original_spell_damage
         value: null
     - set:
@@ -143455,6 +144432,7 @@ tools:
                 _conjure_minor_amount: _conjure_minor_amount
                 _conjure_minor_type: _conjure_minor_type
                 _conjure_minor_roll: _conjure_minor_roll
+                _mark_damage_text: _mark_damage_text
             - call: install_srd_starry_wisp_light
               params:
                 caster_state: '{_caster_state_id}'
@@ -143507,6 +144485,12 @@ tools:
           export_context:
             _card_damage_roll_text: _recorded_result_text
           condition: _spell_damage != null
+        - call: record_srd_result_text
+          params:
+            text: '{_card_damage_roll_text} {_mark_damage_text}'
+          export_context:
+            _card_damage_roll_text: _recorded_result_text
+          condition: _mark_damage_text != null
         - call: record_srd_spell_target_result
           params:
             target: '{_target_id}'
@@ -143829,8 +144813,8 @@ tools:
               missing: actual_spell_level == null
               value: actual_spell_level
             - key: '''spell_cast_owner'''
-              missing: spell_cast_owner == null
-              value: spell_cast_owner
+              missing: _spell_cast_owner_id == null
+              value: _spell_cast_owner_id
             - key: '''pending_action_id'''
               missing: pending_action_id == null
               value: pending_action_id
@@ -147614,6 +148598,7 @@ tools:
         _steed_slam_original_roll: _steed_slam_original_roll
         _steed_slam_display_modifier: _steed_slam_display_modifier
         _visual_original_form_damage_roll: _visual_original_form_damage_roll
+        _mark_damage_text: _mark_damage_text
     - set:
         field: _lite_form_attack_modifier
         value: null
@@ -147718,6 +148703,10 @@ tools:
         - label: Damage dice
           value:
             path: context._damage_roll.results
+          optional: true
+        - label: Added damage
+          value:
+            path: context._mark_damage_text
           optional: true
         - label: Hit Points lost
           value:
@@ -159873,6 +160862,7 @@ tools:
         _conjure_minor_amount: _conjure_minor_amount
         _conjure_minor_type: _conjure_minor_type
         _conjure_minor_roll: _conjure_minor_roll
+        _mark_damage_text: _mark_damage_text
     - set:
         field: _hp_lost
         value: max(0, _hp_before - _hp_after)
@@ -159992,6 +160982,7 @@ tools:
         _steed_slam_original_roll: _steed_slam_original_roll
         _steed_slam_display_modifier: _steed_slam_display_modifier
         _visual_original_form_damage_roll: _visual_original_form_damage_roll
+        _mark_damage_text: _mark_damage_text
     - set:
         field: _lite_form_attack_modifier
         value: null
@@ -160070,6 +161061,10 @@ tools:
         - label: Damage dice
           value:
             path: context._damage_roll.results
+          optional: true
+        - label: Added damage
+          value:
+            path: context._mark_damage_text
           optional: true
         - label: Hit Points lost
           value:
@@ -244671,6 +245666,171 @@ tools:
     - param_attacker_state_2bddc090a7763f44
     - param_target_state_cb03a83d0b3e524f
     - param_critical_hit_c66e922090478bac
+  resolve_srd_attack_mark_damage:
+    effects:
+    - set:
+        field: _mark_incoming_damage
+        value: 0
+    - set:
+        field: _mark_effective_damage
+        value: 0
+    - set:
+        field: _mark_effective_components
+        value: []
+    - set:
+        field: _mark_remaining_penalty
+        value: roll_penalty
+    - set:
+        field: _mark_damage_text
+        value: null
+    - set:
+        field: _rider_components
+        value: []
+    - call: roll_srd_attack_mark_components
+      params:
+        attacker_state: '{_attacker_state_id}'
+        target_state: '{_target_state_id}'
+        critical_hit: '{critical_hit}'
+      export_context:
+        _rider_components: _rider_components
+      condition: attacker_state.has_attack_rider_owned_sources == true
+    - condition: len(_rider_components) > 0
+      on_true:
+      - call: resolve_srd_superior_defense
+        params:
+          target_state: '{_target_state_id}'
+        export_context:
+          _superior_defense_active: _superior_defense_active
+      - set:
+          field: _actor_defense_damage_immunities
+          value: []
+      - call: resolve_srd_timed_actor_defenses
+        params:
+          target_state: '{_target_state_id}'
+          lasting_state: state
+        export_context:
+          _actor_defense_damage_immunities: _actor_defense_damage_immunities
+        condition: target_state.has_timed_actor_defenses == true
+      - set:
+          field: _ward_bond_effective
+          value: false
+      - set:
+          field: _ward_life_effective
+          value: false
+      - call: resolve_srd_spell_ward_benefits
+        params:
+          target_state: '{_target_state_id}'
+        export_context:
+          _ward_bond_effective: _ward_bond_effective
+          _ward_life_effective: _ward_life_effective
+        condition: lasting_state.has_spell_wards == true
+      - set:
+          field: _hallow_resistances
+          value: []
+      - set:
+          field: _hallow_vulnerabilities
+          value: []
+      - call: resolve_srd_hallow_benefits
+        params:
+          target_state: '{_target_state_id}'
+        export_context:
+          _hallow_resistances: _hallow_resistances
+          _hallow_vulnerabilities: _hallow_vulnerabilities
+        condition: lasting_state.has_hallow_sources == true
+      - for_each:
+          collection: _rider_components
+          as: _mark_component
+          do:
+          - set:
+              field: _mark_type
+              value: _mark_component.damage_type
+          - set:
+              field: _mark_amount
+              value: max(0, _mark_component.amount - _mark_remaining_penalty)
+          - set:
+              field: _mark_remaining_penalty
+              value: max(0, _mark_remaining_penalty - _mark_component.amount)
+          - set:
+              field: _mark_received
+              value: _mark_amount
+          - set:
+              field: _mark_received
+              value: 0
+            condition: _mark_type in target_state.damage_immunities or _mark_type in _actor_defense_damage_immunities
+          - set:
+              field: _mark_resisted
+              value: false
+          - condition: _mark_received > 0 and target_state.concentration_resistance_source_ids != null
+            on_true:
+            - call: resolve_srd_concentration_damage_resistance
+              params:
+                target_state: '{_target_state_id}'
+                lasting_state: state
+                damage_type: '{_mark_type}'
+              export_context:
+                _mark_resisted: _lasting_damage_resistance
+                _mark_reduction_source_id: _lasting_damage_reduction_source_id
+                _mark_reduction_die: _lasting_damage_reduction_die
+            - call: apply_srd_once_per_turn_damage_reduction
+              params:
+                target_state: '{_target_state_id}'
+                lasting_state: state
+                damage_amount: '{_mark_received}'
+                reduction_die: '{_mark_reduction_die}'
+              export_context:
+                _mark_received: _damage_after_reduction
+              condition: _mark_reduction_source_id != null
+          - set:
+              field: _mark_received
+              value: _mark_received // 2
+            condition: _mark_resisted == true or _mark_type in target_state.damage_resistances or (_superior_defense_active
+              == true and _mark_type != 'force') or (target_state.timed_damage_resistances != null and _mark_type
+              in target_state.timed_damage_resistances) or 'petrified' in target_state.conditions or _ward_bond_effective
+              == true or (_ward_life_effective == true and _mark_type == 'necrotic') or _mark_type in _hallow_resistances
+          - set:
+              field: _mark_received
+              value: _mark_received * 2
+            condition: _mark_type in target_state.damage_vulnerabilities or _mark_type in _hallow_vulnerabilities
+          - set:
+              field: _mark_incoming_damage
+              value: _mark_incoming_damage + _mark_amount
+          - set:
+              field: _mark_effective_damage
+              value: _mark_effective_damage + _mark_received
+          - list_push:
+              list: _mark_effective_components
+              value:
+                damage_type: _mark_type
+                amount: _mark_received
+          - call: record_srd_added_damage_text
+            params:
+              spell: '{_mark_component.spell}'
+              dice: '{_mark_component.roll.results}'
+              amount: '{_mark_amount}'
+              damage_type: '{_mark_type}'
+            export_context:
+              _mark_component_text: _recorded_result_text
+          - call: record_srd_result_text
+            params:
+              text: '{_mark_damage_text} {_mark_component_text}'
+            export_context:
+              _mark_component_text: _recorded_result_text
+            condition: _mark_damage_text != null
+          - set:
+              field: _mark_damage_text
+              value: _mark_component_text
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_attacker_state_2bddc090a7763f44
+    - param_target_state_cb03a83d0b3e524f
+    - param_critical_hit_c66e922090478bac
+    - param_lasting_state_f791c68f01bb49c8
+    - name: roll_penalty
+      type: integer
+      minimum: 0
+      default: 0
   check_srd_attack_rider_d20:
     effects:
     - call: initialize_srd_lite_constants_73ddd7ad409a
@@ -269500,6 +270660,10 @@ tools:
         field: _is_alive_after
         value: target.is_alive
       condition: _tp_received_object != true
+    - call: observe_srd_attack_mark_zero
+      params:
+        target_state: '{_target_id}'
+      condition: target.hp == 0 and target.has_attack_rider_sources == true
     - set:
         field: _conditions_after
         value: target.conditions
@@ -278373,6 +279537,10 @@ tools:
         field: _is_alive_after
         value: target.is_alive
       condition: _tp_received_object != true
+    - call: observe_srd_attack_mark_zero
+      params:
+        target_state: '{target}'
+      condition: target.hp == 0 and target.has_attack_rider_sources == true
     - set:
         field: _conditions_after
         value: target.conditions
@@ -283320,6 +284488,12 @@ tools:
   execute_srd_qualified_scalar_packet:
     effects:
     - set:
+        field: _mark_damage_text
+        value: null
+    - set:
+        field: _mark_effective_components
+        value: []
+    - set:
         field: _concentration_save_total
         value: null
     - set:
@@ -283600,6 +284774,34 @@ tools:
               field: _source_observed_type_damage
               value: _source_observed_type_damage + _minor_effective_damage
             condition: _conjure_minor_type == observe_damage_type
+      - condition: actual_attack_hit == true and source_state_id != null and len(source_state_id) > 0
+        on_true:
+        - call: resolve_srd_attack_mark_damage
+          params:
+            attacker_state: '{source_state_id}'
+            target_state: '{target}'
+            critical_hit: '{critical_hit}'
+            roll_penalty: '{_attack_component_remaining_penalty}'
+          export_context:
+            _mark_incoming_damage: _mark_incoming_damage
+            _mark_effective_damage: _mark_effective_damage
+            _mark_effective_components: _mark_effective_components
+            _mark_damage_text: _mark_damage_text
+            _attack_component_remaining_penalty: _mark_remaining_penalty
+        - set:
+            field: _incoming_damage
+            value: _incoming_damage + _mark_incoming_damage
+        - set:
+            field: _effective_damage
+            value: _effective_damage + _mark_effective_damage
+        - for_each:
+            collection: _mark_effective_components
+            as: _mark_effective_component
+            do:
+            - set:
+                field: _source_observed_type_damage
+                value: _source_observed_type_damage + _mark_effective_component.amount
+              condition: _mark_effective_component.damage_type == observe_damage_type
       - condition: (_incoming_damage > 0 or unallocated_roll_penalty > 0 or game_damage_roll == true)
           and lasting_state.has_affliction_damage_curses == true and source_state_id != null and len(source_state_id)
           > 0
@@ -283771,6 +284973,16 @@ tools:
                   value:
                     damage_type: _conjure_minor_type
                     amount: _minor_effective_damage
+          - for_each:
+              collection: _mark_effective_components
+              as: _mark_effective_component
+              do:
+              - set:
+                  field: _bond_base_damage
+                  value: _bond_base_damage - _mark_effective_component.amount
+              - list_push:
+                  list: _bond_damage_components
+                  value: _mark_effective_component
           - condition: (_incoming_damage > 0 or unallocated_roll_penalty > 0 or game_damage_roll == true)
               and lasting_state.has_affliction_damage_curses == true and source_state_id != null and len(source_state_id)
               > 0
@@ -284158,6 +285370,10 @@ tools:
         field: _is_alive_after
         value: target.is_alive
       condition: _tp_received_object != true
+    - call: observe_srd_attack_mark_zero
+      params:
+        target_state: '{target}'
+      condition: target.hp == 0 and target.has_attack_rider_sources == true
     - condition: render_damage_snapshot == true
       on_true:
       - set:
@@ -284244,6 +285460,12 @@ tools:
     - param_disintegrate_spell_packet_548915a4e98fc654
   execute_srd_qualified_composite_packet:
     effects:
+    - set:
+        field: _mark_damage_text
+        value: null
+    - set:
+        field: _mark_effective_components
+        value: []
     - set:
         field: _source_observed_type_damage
         value: 0
@@ -284621,6 +285843,34 @@ tools:
               field: _source_observed_type_damage
               value: _source_observed_type_damage + _minor_effective_damage
             condition: _conjure_minor_type == observe_damage_type
+      - condition: actual_attack_hit == true and source_state_id != null and len(source_state_id) > 0
+        on_true:
+        - call: resolve_srd_attack_mark_damage
+          params:
+            attacker_state: '{source_state_id}'
+            target_state: '{target}'
+            critical_hit: '{critical_hit}'
+            roll_penalty: '{_attack_component_remaining_penalty}'
+          export_context:
+            _mark_incoming_damage: _mark_incoming_damage
+            _mark_effective_damage: _mark_effective_damage
+            _mark_effective_components: _mark_effective_components
+            _mark_damage_text: _mark_damage_text
+            _attack_component_remaining_penalty: _mark_remaining_penalty
+        - set:
+            field: _incoming_damage
+            value: _incoming_damage + _mark_incoming_damage
+        - set:
+            field: _effective_damage
+            value: _effective_damage + _mark_effective_damage
+        - for_each:
+            collection: _mark_effective_components
+            as: _mark_effective_component
+            do:
+            - set:
+                field: _source_observed_type_damage
+                value: _source_observed_type_damage + _mark_effective_component.amount
+              condition: _mark_effective_component.damage_type == observe_damage_type
       - condition: (_incoming_damage > 0 or unallocated_roll_penalty > 0 or game_damage_roll == true)
           and lasting_state.has_affliction_damage_curses == true and source_state_id != null and len(source_state_id)
           > 0
@@ -284795,6 +286045,13 @@ tools:
                   damage_type: _conjure_minor_type
                   amount: _minor_effective_damage
               condition: _conjure_minor_qualifies == true
+          - for_each:
+              collection: _mark_effective_components
+              as: _mark_effective_component
+              do:
+              - list_push:
+                  list: _bond_damage_components
+                  value: _mark_effective_component
           - condition: (_incoming_damage > 0 or unallocated_roll_penalty > 0 or game_damage_roll == true)
               and lasting_state.has_affliction_damage_curses == true and source_state_id != null and len(source_state_id)
               > 0
@@ -285111,6 +286368,10 @@ tools:
         field: _is_alive_after
         value: target.is_alive
       condition: _tp_received_object != true
+    - call: observe_srd_attack_mark_zero
+      params:
+        target_state: '{target}'
+      condition: target.hp == 0 and target.has_attack_rider_sources == true
     - condition: render_damage_snapshot == true
       on_true:
       - set:
@@ -288232,6 +289493,10 @@ tools:
         field: _is_alive_after
         value: target.is_alive
       condition: _tp_received_object != true
+    - call: observe_srd_attack_mark_zero
+      params:
+        target_state: '{target}'
+      condition: target.hp == 0 and target.has_attack_rider_sources == true
     - set:
         field: _conditions_after
         value: target.conditions
@@ -290633,6 +291898,10 @@ tools:
         field: _is_alive_after
         value: target.is_alive
       condition: _tp_received_object != true
+    - call: observe_srd_attack_mark_zero
+      params:
+        target_state: '{target}'
+      condition: target.hp == 0 and target.has_attack_rider_sources == true
     - set:
         field: _conditions_after
         value: target.conditions
@@ -300585,10 +301854,6 @@ tools:
           - call: finish_srd_summoned_creature_at_zero
             params:
               summon_state: '{_target_id}'
-          - call: observe_srd_attack_mark_zero
-            params:
-              target_state: '{_target_id}'
-            condition: target.hp == 0 and target.has_attack_rider_sources == true
           - condition: lasting_state.has_clone_bodies == true
             on_true:
             - call: observe_srd_contingency_damage
@@ -300615,10 +301880,6 @@ tools:
         - call: record_srd_actual_death
           params:
             target_state: '{_target_id}'
-        - call: observe_srd_attack_mark_zero
-          params:
-            target_state: '{_target_id}'
-          condition: target.hp == 0 and target.has_attack_rider_sources == true
         - condition: lasting_state.has_clone_bodies == true
           on_true:
           - call: observe_srd_contingency_damage
@@ -300641,10 +301902,6 @@ tools:
         - call: record_srd_actual_death
           params:
             target_state: '{_target_id}'
-        - call: observe_srd_attack_mark_zero
-          params:
-            target_state: '{_target_id}'
-          condition: target.hp == 0 and target.has_attack_rider_sources == true
         - condition: lasting_state.has_clone_bodies == true
           on_true:
           - call: observe_srd_contingency_damage
@@ -300697,10 +301954,6 @@ tools:
           - call: record_srd_actual_death
             params:
               target_state: '{_target_id}'
-          - call: observe_srd_attack_mark_zero
-            params:
-              target_state: '{_target_id}'
-            condition: target.hp == 0 and target.has_attack_rider_sources == true
           - condition: lasting_state.has_clone_bodies == true
             on_true:
             - call: observe_srd_contingency_damage
@@ -300794,6 +302047,10 @@ tools:
         field: _is_alive_after
         value: target.is_alive
       condition: _tp_received_object != true
+    - call: observe_srd_attack_mark_zero
+      params:
+        target_state: '{_target_id}'
+      condition: target.hp == 0 and target.has_attack_rider_sources == true
     - set:
         field: _conditions_after
         value: target.conditions
@@ -301451,10 +302708,6 @@ tools:
           - call: finish_srd_summoned_creature_at_zero
             params:
               summon_state: '{_target_id}'
-          - call: observe_srd_attack_mark_zero
-            params:
-              target_state: '{_target_id}'
-            condition: target.hp == 0 and target.has_attack_rider_sources == true
           - condition: lasting_state.has_clone_bodies == true
             on_true:
             - call: observe_srd_contingency_damage
@@ -301487,10 +302740,6 @@ tools:
         - call: record_srd_actual_death
           params:
             target_state: '{_target_id}'
-        - call: observe_srd_attack_mark_zero
-          params:
-            target_state: '{_target_id}'
-          condition: target.hp == 0 and target.has_attack_rider_sources == true
         - condition: lasting_state.has_clone_bodies == true
           on_true:
           - call: observe_srd_contingency_damage
@@ -301518,10 +302767,6 @@ tools:
         - call: record_srd_actual_death
           params:
             target_state: '{_target_id}'
-        - call: observe_srd_attack_mark_zero
-          params:
-            target_state: '{_target_id}'
-          condition: target.hp == 0 and target.has_attack_rider_sources == true
         - condition: lasting_state.has_clone_bodies == true
           on_true:
           - call: observe_srd_contingency_damage
@@ -301579,10 +302824,6 @@ tools:
           - call: record_srd_actual_death
             params:
               target_state: '{_target_id}'
-          - call: observe_srd_attack_mark_zero
-            params:
-              target_state: '{_target_id}'
-            condition: target.hp == 0 and target.has_attack_rider_sources == true
           - condition: lasting_state.has_clone_bodies == true
             on_true:
             - call: observe_srd_contingency_damage
@@ -301684,6 +302925,10 @@ tools:
         field: _is_alive_after
         value: target.is_alive
       condition: _tp_received_object != true
+    - call: observe_srd_attack_mark_zero
+      params:
+        target_state: '{_target_id}'
+      condition: target.hp == 0 and target.has_attack_rider_sources == true
     - set:
         field: _conditions_after
         value: target.conditions
@@ -312032,6 +313277,7 @@ tools:
                   _conjure_minor_amount: _conjure_minor_amount
                   _conjure_minor_type: _conjure_minor_type
                   _conjure_minor_roll: _conjure_minor_roll
+                  _mark_damage_text: _mark_damage_text
                   _true_strike_extra_faces: _true_strike_extra_faces
                   _true_strike_extra_raw: _true_strike_extra_raw
                   _true_strike_radiant_amount: _true_strike_radiant_amount
@@ -312050,6 +313296,7 @@ tools:
                   _conjure_minor_amount: _conjure_minor_amount
                   _conjure_minor_type: _conjure_minor_type
                   _conjure_minor_roll: _conjure_minor_roll
+                  _mark_damage_text: _mark_damage_text
                 params:
                   target: '{_target_id}'
                   amount: '{_size_final_hit_damage}'
@@ -312187,6 +313434,7 @@ tools:
                   _conjure_minor_amount: _conjure_minor_amount
                   _conjure_minor_type: _conjure_minor_type
                   _conjure_minor_roll: _conjure_minor_roll
+                  _mark_damage_text: _mark_damage_text
                   _true_strike_extra_faces: _true_strike_extra_faces
                   _true_strike_extra_raw: _true_strike_extra_raw
                   _true_strike_radiant_amount: _true_strike_radiant_amount
@@ -312205,6 +313453,7 @@ tools:
                   _conjure_minor_amount: _conjure_minor_amount
                   _conjure_minor_type: _conjure_minor_type
                   _conjure_minor_roll: _conjure_minor_roll
+                  _mark_damage_text: _mark_damage_text
                 params:
                   target: '{_target_id}'
                   amount: '{_size_final_hit_damage}'
@@ -348185,6 +349434,9 @@ tools:
               field: '{_unarmed_saved_row.key}'
               value: _unarmed_saved_row.value
     - set:
+        field: _mark_damage_text
+        value: null
+    - set:
         field: _hit_rider_receipts
         value: []
     - set:
@@ -348250,6 +349502,7 @@ tools:
             _conjure_minor_amount: _conjure_minor_amount
             _conjure_minor_type: _conjure_minor_type
             _conjure_minor_roll: _conjure_minor_roll
+            _mark_damage_text: _mark_damage_text
       - call: clear_srd_help
         params:
           helper_state: '{actor_state.help_source}'
@@ -372100,10 +373353,16 @@ tools:
           or 'petrified' in reactor_state.conditions or 'stunned' in reactor_state.conditions or 'unconscious'
           in reactor_state.conditions)
     - set:
+        field: _coordinate_reactor_attitude
+        value: null
+    - set:
+        field: _coordinate_reactor_attitude
+        value: reactor_state.attitudes[_mover_state_id]
+      condition: reactor_state.attitudes != null and _mover_state_id in reactor_state.attitudes
+    - set:
         field: _coordinate_reactor_hostile
-        value: (reactor_state.attitudes == null or reactor_state.attitudes[_mover_state_id] != 'friendly')
-          and ((reactor_state.attitudes != null and reactor_state.attitudes[_mover_state_id] == 'hostile')
-          or (reactor_state.fighting_actor_ids != null and _mover_state_id in reactor_state.fighting_actor_ids))
+        value: _coordinate_reactor_attitude == 'hostile' or (_coordinate_reactor_attitude != 'friendly'
+          and reactor_state.fighting_actor_ids != null and _mover_state_id in reactor_state.fighting_actor_ids)
     - condition: _coordinate_reactor_ready and _coordinate_reactor_capable and _coordinate_reactor_hostile
       on_true:
       - call: srd_information_scene_entity
@@ -373059,6 +374318,9 @@ tools:
     pre_conditions: []
     effects:
     - set:
+        field: _mark_damage_text
+        value: null
+    - set:
         field: _lite_ray_event
         value: lasting_state.pending_srd_actions[pending_action_id]
     - set:
@@ -373372,6 +374634,7 @@ tools:
               _spell_concentration_save_dc: _concentration_save_dc
               _spell_concentration_save_outcome: _concentration_save_outcome
               _spell_concentration_save_roll: _concentration_save_roll
+              _mark_damage_text: _mark_damage_text
     - set:
         field: _card_hp_lost
         value: max(0, _card_hp_before - target.hp)
@@ -373419,6 +374682,12 @@ tools:
       export_context:
         _card_damage_roll_text: _recorded_result_text
       condition: _spell_damage != null
+    - call: record_srd_result_text
+      params:
+        text: '{_card_damage_roll_text} {_mark_damage_text}'
+      export_context:
+        _card_damage_roll_text: _recorded_result_text
+      condition: _mark_damage_text != null
     - call: record_srd_spell_target_result
       params:
         target: '{_target_id}'

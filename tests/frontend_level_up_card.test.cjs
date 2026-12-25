@@ -1,235 +1,190 @@
-// The level-up card: a player character's earned level, chosen in the story from the
-// Ruleset's options, sent as the player's picks.
+// The level-up card: the choices the rules offer, drawn by how each is answered, and its place in
+// the story. The card never works out a rule: what it shows is the owner's answer.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { runFrontend } = require('./frontend_sources.cjs');
+const { cardFor, choice, oldRulesOffer, option, waitingOffer } = require('./level_up_rules.cjs');
 
 const sandbox = { window: {}, document: { addEventListener() {} } };
 runFrontend(sandbox, {
-  expose: { levelUpTest: ['state', 'levelUpChoice', 'levelUpDraft', 'levelUpCardMarkup', 'withLevelUpCards'] },
+  expose: { levelUpTest: ['state', 'draftOf', 'levelUpCardMarkup', 'pressed', 'withAnswer', 'withLevelUpCards'] },
 });
-const { state, levelUpChoice, levelUpDraft, levelUpCardMarkup, withLevelUpCards } = sandbox.window.levelUpTest;
-
-// The Ruleset's card wording, as SRD Lite gives it (srd_advancement_card_labels).
-const LABELS = {
-  award_title: 'Advancement earned',
-  class: 'Class',
-  multiclass: 'Multiclass',
-  locked_one: "1 class {name} can't take yet",
-  locked_many: "{count} classes {name} can't take yet",
-  hit_points: 'Hit Points',
-  hit_points_request: 'Hit points',
-  fixed: 'Fixed',
-  roll: 'Roll',
-  roll_note: 'When the level is applied',
-  bonus: 'Con',
-  fixed_request: 'the fixed {fixed} plus Constitution modifier',
-  roll_request: 'roll 1d{die} plus Constitution modifier',
-  subclass: 'Subclass',
-  fighting_style: 'Fighting Style',
-  style_alternative: 'Instead of a style',
-  style_alternative_request: '{option} instead of a style',
-  feat: 'Feat',
-  increase_split: '+{amount} to one ability, or +1 to two.',
-  increase_one: '+{amount} to one ability.',
-  increase_maximum: 'Up to {maximum}.',
-  spells: '{source} spells',
-  cantrips: 'New cantrips',
-  new_spells: 'New spells, up to level {max_level}',
-  spellbook: 'Add to the spellbook',
-  savant: 'Evocation Savant',
-  prepare: 'Newly prepared',
-  swap_cantrip: 'Optional: swap a cantrip',
-  swap_spell: 'Optional: swap a spell',
-  keep_all: 'Keep all',
-  choose: 'Choose',
-  cantrips_request: 'new cantrips',
-  new_spells_request: 'new spells',
-  spellbook_request: 'add to the spellbook',
-  savant_request: 'Evocation Savant spells',
-  prepare_request: 'newly prepared',
-  replace_request: 'replace {from} with {to}',
-};
-
-// A bard's second level as the options tool reads it, with a locked Wizard (the shape the app's
-// own tests use).
-function offer(extra = {}) {
-  const spells = {
-    source: 'bard',
-    name: 'Bard',
-    choice: '',
-    book: false,
-    cantrips: 0,
-    spells: 1,
-    cantrip_swaps: 0,
-    spell_swaps: 1,
-    spellbook: 0,
-    savant: 0,
-    max_level: 1,
-    known: ['vicious_mockery', 'sleep'],
-    known_names: [{ id: 'sleep', name: 'Sleep' }],
-    cantrip_options: [],
-    spell_options: [
-      { id: 'bane', name: 'Bane', level: 1 },
-      { id: 'command', name: 'Command', level: 1 },
-    ],
-    prepare_options: [],
-  };
-  const expertise = {
-    id: 'expertise',
-    label: 'Expertise',
-    kind: 'expertise',
-    choose: 2,
-    options: [
-      { id: 'performance', name: 'Performance' },
-      { id: 'persuasion', name: 'Persuasion' },
-      { id: 'insight', name: 'Insight' },
-    ],
-  };
-  return {
-    character: 'neri',
-    name: 'Neri Vale',
-    level: 1,
-    next_level: 2,
-    blocked: '',
-    campaign_revision: 7,
-    constitution_modifier: 1,
-    labels: LABELS,
-    abilities: { strength: 8, dexterity: 14, constitution: 13, intelligence: 11, wisdom: 12, charisma: 17 },
-    classes: [
-      {
-        id: 'bard',
-        name: 'Bard',
-        class_level: 2,
-        multiclass: false,
-        eligible: true,
-        reason: '',
-        hit_die: 8,
-        hp_fixed: 5,
-        features: ['Expertise', 'Jack of All Trades'],
-        ability_budget: 0,
-        feat_slot: '',
-        feats: [],
-        subclasses: [],
-        fighting_style: null,
-        choices: [expertise],
-        spells: [spells],
-      },
-      {
-        id: 'rogue',
-        name: 'Rogue',
-        class_level: 1,
-        multiclass: true,
-        eligible: true,
-        reason: '',
-        hit_die: 8,
-        hp_fixed: 5,
-        features: [],
-        ability_budget: 0,
-        feat_slot: '',
-        feats: [],
-        subclasses: [],
-        fighting_style: null,
-        choices: [],
-        spells: [],
-      },
-      {
-        id: 'wizard',
-        name: 'Wizard',
-        class_level: 1,
-        multiclass: true,
-        eligible: false,
-        reason: 'Needs Intelligence 13.',
-      },
-    ],
-    ...extra,
-  };
-}
+const { state, draftOf, levelUpCardMarkup, pressed, withAnswer, withLevelUpCards } = sandbox.window.levelUpTest;
+const plain = (value) => JSON.parse(JSON.stringify(value));
 
 function fresh() {
   state.levelUpDrafts.clear();
 }
 
-test('the open card shows the Ruleset’s classes, locked classes with their reasons, hit points and the level’s choices', () => {
+test('the open card shows the choices, the answers it starts with, and the locked options with their reasons', () => {
   fresh();
-  const html = levelUpCardMarkup('session-1', offer(), false);
+  const html = levelUpCardMarkup('session-1', cardFor());
   assert.match(html, /Level 2 earned/);
   assert.match(html, /Neri Vale: level 1 → 2/);
-  // The continuing class is chosen to start with; a multiclass option is offered beside it.
-  assert.match(html, /class="lu-option selected"[^>]*data-lu-pick="class_id" data-lu-value="bard"/);
-  assert.match(html, /data-lu-value="rogue"/);
-  assert.match(html, /1 class Neri Vale can&#39;t take yet/);
+  assert.match(html, /<span>Bard 2<\/span><\/div>/);
+  assert.match(html, /class="lu-option selected"[^>]*data-lu-pick="class" data-lu-value="bard"/);
+  assert.match(html, /class="lu-option selected"[^>]*data-lu-pick="hit_points" data-lu-value="fixed"/);
+  assert.match(html, /Expertise · Jack of All Trades/);
+  assert.match(html, /2 options Neri Vale can&#39;t take now/);
   assert.match(html, /Wizard: <span>Needs Intelligence 13\.<\/span>/);
   assert.doesNotMatch(html, /data-lu-value="wizard"/);
-  // Fixed is 5 + Con 1 (+6); a roll is 1d8 + 1 when the level is applied.
   assert.match(html, /5 \+ Con 1/);
-  assert.match(html, /\+6/);
   assert.match(html, /1d8 \+ 1/);
-  assert.match(html, /Expertise/);
-  assert.match(html, /0 of 2/);
-  assert.match(html, /Bard spells/);
-  assert.match(html, /Optional: swap a spell/);
-  // Send waits for every needed choice.
-  assert.match(html, /data-level-up-send[^>]*disabled/);
+  assert.match(html, /<b>Expertise<\/b><span class="lu-state need">0 of 2</);
+  assert.match(html, /<b>Replace a Bard spell<\/b><span class="lu-state done">Optional</);
+  assert.match(html, /Make each needed choice first\./);
+  assert.match(html, /data-level-up-take[^>]*disabled/);
+  assert.doesNotMatch(html, /What this level gives/);
 });
 
-test('a complete card sends only the player’s picks, in the shape the app checks', () => {
+test('a complete card says what the level gives and opens its button', () => {
   fresh();
-  const card = offer();
-  const draft = levelUpDraft('session-1', card);
-  draft.choices = { expertise: ['performance', 'persuasion'] };
-  draft.spells = { bard: { spells: ['bane'], swap_spell: { from: 'sleep', to: 'command' } } };
-  assert.deepEqual(JSON.parse(JSON.stringify(levelUpChoice(card, draft))), {
-    character: 'neri',
-    level: 2,
-    class_id: 'bard',
-    hp_method: 'fixed',
-    choices: { expertise: ['performance', 'persuasion'] },
-    spells: [{ source: 'bard', spells: ['bane'], replace: [{ from: 'sleep', to: 'command' }] }],
+  const ready = cardFor({
+    choice: { expertise: ['performance', 'persuasion'] },
+    spell_learning: { bard_spells: ['bane'] },
+    hit_points: 'roll',
   });
-  const html = levelUpCardMarkup('session-1', card, false);
-  assert.doesNotMatch(html, /data-level-up-send[^>]*disabled/);
-  // A busy turn or a fight keeps Send off, with the reason.
-  assert.match(levelUpCardMarkup('session-1', card, true), /data-level-up-send[^>]*disabled/);
-  const fighting = levelUpCardMarkup('session-1', offer({ blocked: 'combat' }), false);
-  assert.match(fighting, /Finish the fight before choosing the new level\./);
-  assert.match(fighting, /data-level-up-send[^>]*disabled/);
+  const html = levelUpCardMarkup('session-1', ready);
+  assert.match(html, /What this level gives/);
+  assert.match(html, /<dt>Maximum HP<\/dt><dd>11 to 18<\/dd>/);
+  // The card's head has the name already.
+  assert.doesNotMatch(html, /<dt>Character<\/dt>/);
+  assert.match(html, /This applies at once\./);
+  assert.doesNotMatch(html, /data-level-up-take[^>]*disabled/);
+
+  const busy = levelUpCardMarkup('session-1', ready, { busy: true });
+  assert.match(busy, /Sylvia is working\. You can level up when the turn ends\./);
+  assert.match(busy, /data-level-up-take[^>]*disabled/);
+  const asked = levelUpCardMarkup('session-1', ready, { choicePending: true });
+  assert.match(asked, /Answer the question that is waiting first\./);
+  assert.match(asked, /data-level-up-take[^>]*disabled/);
 });
 
-test('a locked class is never sent, and a multiclass pick leaves the continuing class’s choices behind', () => {
+test('the button names a class the character is new to', () => {
   fresh();
-  const card = offer();
-  const draft = levelUpDraft('session-1', card);
-  draft.class_id = 'wizard';
-  assert.equal(levelUpChoice(card, draft), null);
-  draft.class_id = 'rogue';
-  assert.deepEqual(JSON.parse(JSON.stringify(levelUpChoice(card, draft))), {
-    character: 'neri',
-    level: 2,
-    class_id: 'rogue',
-    hp_method: 'fixed',
+  assert.match(levelUpCardMarkup('session-1', cardFor({})), />Level up to 2<\/button>/);
+  fresh();
+  const html = levelUpCardMarkup('session-1', cardFor({ class: 'rogue' }));
+  assert.match(html, />Level up to Rogue 1<\/button>/);
+  assert.match(html, /<dt>Tools<\/dt><dd>Thieves(?:'|&#39;) Tools<\/dd>/);
+});
+
+test('an action that would refuse says so on the card before the press', () => {
+  fresh();
+  const html = levelUpCardMarkup(
+    's',
+    cardFor({}, { ready: false, missing: [], refused: 'These rules need a free hand.' }),
+  );
+  assert.match(html, /These rules need a free hand\./);
+  assert.match(html, /data-level-up-take[^>]*disabled/);
+});
+
+test('a level earned in a fight waits and says why, with nothing to press', () => {
+  fresh();
+  const html = levelUpCardMarkup('session-1', waitingOffer());
+  assert.match(html, /Level 2 earned/);
+  assert.match(html, /Finish the fight before levelling up\./);
+  assert.doesNotMatch(html, /<button/);
+});
+
+test('a campaign on earlier rules gets the note and the update button', () => {
+  fresh();
+  const html = levelUpCardMarkup('session-1', oldRulesOffer());
+  assert.match(html, /This campaign uses an earlier version of its rules\./);
+  assert.match(html, /data-level-up-update>Update campaign rules<\/button>/);
+  assert.doesNotMatch(html, /data-level-up-take/);
+});
+
+test('a choice with nothing left says so and holds nothing up', () => {
+  fresh();
+  const knowledge = choice('choice', 'Primal Knowledge', 'many', [], { row: 'primal_knowledge', count: [0, 0] });
+  const html = levelUpCardMarkup('s', cardFor({}, { choices: [knowledge], missing: [], ready: true }));
+  assert.match(html, /<b>Primal Knowledge<\/b><span class="lu-state done">Nothing left</);
+  assert.match(html, /There(?:'|&#39;)s nothing left on this list for Neri Vale\. The level goes ahead without it\./);
+  assert.doesNotMatch(html, /data-level-up-take[^>]*disabled/);
+});
+
+test('each kind of choice is drawn by how it is answered', () => {
+  fresh();
+  const drawn = (item, picks) =>
+    levelUpCardMarkup('s', cardFor({}, { character: item.id, choices: [item], picks, missing: [] }));
+  const many = Array.from({ length: 9 }, (_, index) => option(`feat_${index}`, `Feat ${index}`));
+  // A long plain list reads as chips, a short one as rows.
+  assert.match(drawn(choice('feat', 'Feat', 'one', many), { feat: 'feat_3' }), /lu-chip selected"[^>]*="feat_3"/);
+  assert.match(drawn(choice('oath', 'Oath', 'one', many.slice(0, 3)), {}), /class="lu-option"/);
+  const points = drawn(
+    choice('increase', 'Ability increase', 'allocate', [option('strength', 'Strength', { aside: '15', max: 2 })], {
+      points: 2,
+    }),
+    { increase: { strength: 2 } },
+  );
+  assert.match(points, /Points to place: 2\./);
+  assert.match(points, /Strength 15 \+2/);
+  const linked = [option('parry', 'Parry', { needs: ['stance'] }), option('stance', 'Stance')];
+  assert.match(
+    drawn(choice('technique', 'Techniques', 'many', linked, { count: [2, 2] }), {}),
+    />Parry<small>With Stance<\/small>/,
+  );
+  const name = drawn(choice('motto', 'Motto', 'text', [], { max_length: 40 }), { motto: 'Hold "fast"' });
+  assert.match(name, /<input type="text"[^>]*maxlength="40"[^>]*value="Hold &quot;fast&quot;"/);
+  const scores = drawn(choice('scores', 'Scores', 'assign', [option('might', 'Might')], { values: [15, 12] }), {
+    scores: { might: 12 },
+  });
+  assert.match(scores, /<option value="1" selected>12<\/option>/);
+});
+
+test('pressing an option changes only the answer it belongs to', () => {
+  const two = choice('choice', 'Expertise', 'many', [], { row: 'expertise', count: [2, 2] });
+  assert.deepEqual(plain(pressed(two, undefined, 'a')), ['a']);
+  assert.deepEqual(plain(pressed(two, ['a', 'b'], 'c')), ['a', 'b'], 'a full list keeps what it has');
+  assert.deepEqual(plain(pressed(two, ['a', 'b'], 'a')), ['b']);
+  const swap = choice('swap', 'Swap', 'many', [], { count: [0, 1] });
+  assert.deepEqual(plain(pressed(swap, ['a'], 'b')), ['b'], 'a choice of one moves');
+  assert.equal(pressed(choice('class', 'Class', 'one', []), 'bard', 'rogue'), 'rogue');
+
+  const raise = choice(
+    'increase',
+    'Increase',
+    'allocate',
+    [option('str', 'S', { max: 2 }), option('dex', 'D', { max: 1 })],
+    { points: 2 },
+  );
+  assert.deepEqual(plain(pressed(raise, undefined, 'str')), { str: 1 });
+  assert.deepEqual(plain(pressed(raise, { str: 1 }, 'str')), { str: 2 });
+  assert.deepEqual(plain(pressed(raise, { str: 1 }, 'dex')), { str: 1, dex: 1 });
+  assert.deepEqual(plain(pressed(raise, { str: 2 }, 'str')), {}, 'pressing a full option clears it');
+  assert.deepEqual(plain(pressed(raise, { str: 2 }, 'dex')), { dex: 1 }, 'with no point left it starts over');
+
+  assert.deepEqual(plain(withAnswer({ class: 'bard', choice: { style: ['x'] } }, two, ['a'])), {
+    class: 'bard',
+    choice: { style: ['x'], expertise: ['a'] },
   });
 });
 
-test('the card follows the award that earned it; sent choices leave a marker and the card waits for the turn', () => {
+test('the page keeps its answers for a level until the owner has them, by session, character and level', () => {
   fresh();
-  const award = {
-    message_id: 'award',
-    kind: 'evidence',
-    content: {
-      result: { result_card: { title: 'Advancement earned', summary: [{ label: 'Character', value: 'Neri Vale' }] } },
-    },
-  };
+  const draft = draftOf('s', cardFor());
+  draft.asked = 1;
+  draft.picks = { class: 'rogue' };
+  assert.equal(draftOf('s', cardFor()).picks.class, 'rogue');
+  assert.equal(draftOf('other', cardFor()).picks.class, 'bard');
+  assert.equal(draftOf('s', cardFor({}, { next_level: 3 })).picks.class, 'bard');
+});
+
+test('the card follows the award that earned it, or ends the story', () => {
+  fresh();
+  const award = { message_id: 'award', kind: 'evidence', content: { tool_name: 'award_srd_advancement' } };
   const later = { message_id: 'later', kind: 'assistant', content: {} };
-  const html = withLevelUpCards([award, later], ['AWARD', 'LATER'], [offer()], { sessionId: 's' }).join('');
+  const html = withLevelUpCards([award, later], ['AWARD', 'LATER'], [cardFor()], { sessionId: 's' }).join('');
   assert(html.indexOf('AWARD') < html.indexOf('level-up-card'));
   assert(html.indexOf('level-up-card') < html.indexOf('LATER'));
-
-  // Without the award in the loaded history the card sits at the end.
-  const end = withLevelUpCards([later], ['LATER'], [offer()], { sessionId: 's' });
+  const end = withLevelUpCards([later], ['LATER'], [cardFor()], { sessionId: 's' });
   assert.equal(end.length, 2);
   assert.match(end[1], /level-up-card/);
+});
 
+test('choices sent from an earlier version keep their marker in the story', () => {
+  fresh();
   const sent = {
     message_id: 'sent',
     kind: 'user',
@@ -238,34 +193,20 @@ test('the card follows the award that earned it; sent choices leave a marker and
       ooc_text: 'Level-up choices for Neri Vale, character level 2:\n- Class: Bard 2',
     },
   };
-  const working = withLevelUpCards([award, sent], ['AWARD', 'SENT'], [offer()], { sessionId: 's', busy: true }).join(
-    '',
-  );
-  assert.match(working, /Neri Vale's level 2 choices sent/);
-  assert(working.indexOf('choices sent') < working.indexOf('SENT'));
-  assert.doesNotMatch(working, /level-up-card/);
-  // While the engine's confirmation waits, the card stays away too.
-  assert.doesNotMatch(
-    withLevelUpCards([award, sent], ['AWARD', 'SENT'], [offer()], { sessionId: 's', choicePending: true }).join(''),
-    /level-up-card/,
-  );
-  // Kept, or refused: the card opens again after the choices it last sent.
-  const reopened = withLevelUpCards([award, sent], ['AWARD', 'SENT'], [offer()], { sessionId: 's' }).join('');
-  assert(reopened.indexOf('SENT') < reopened.indexOf('level-up-card'));
-
-  // Applied: the level is gone from the offers, so no card; the engine's own result card says so.
-  const applied = withLevelUpCards([award, sent], ['AWARD', 'SENT'], [], { sessionId: 's' }).join('');
-  assert.doesNotMatch(applied, /level-up-card/);
+  const html = withLevelUpCards([sent], ['SENT'], [], { sessionId: 's' }).join('');
+  assert.match(html, /Neri Vale's level 2 choices sent/);
+  assert(html.indexOf('choices sent') < html.indexOf('SENT'));
+  assert.doesNotMatch(html, /level-up-card/);
 });
 
-test('an older campaign with no offers gets no card and no error', () => {
+test('a story with no offers gets no card and no error', () => {
   assert.equal(withLevelUpCards([{ message_id: 'a' }], ['A'], undefined).join('|'), 'A');
   assert.equal(withLevelUpCards([{ message_id: 'a' }], ['A'], []).join('|'), 'A');
 });
 
-test('the page escapes the Ruleset’s text', () => {
+test('the page escapes the rules’ text', () => {
   fresh();
-  const html = levelUpCardMarkup('s', offer({ name: '<b>Neri</b>' }), false);
+  const html = levelUpCardMarkup('s', cardFor({}, { name: '<b>Neri</b>' }));
   assert.doesNotMatch(html, /<b>Neri<\/b>/);
   assert.match(html, /&lt;b&gt;Neri&lt;\/b&gt;/);
 });

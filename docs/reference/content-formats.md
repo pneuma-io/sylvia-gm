@@ -450,6 +450,44 @@ tools:
 [Character building](character-building.md#the-action-that-takes-a-level) says what the engine checks
 before it, what it gives the tool, and how to ask the player first.
 
+## What the level card starts with and shows
+
+The player's card for a level is drawn from the choices, so there is nothing to lay out. Four optional
+keys shape it. The sailor's Ruleset uses each:
+
+```yaml
+character_building:
+  advancement:
+    awarded_by: [finish_voyage]        # the card stands under this action's result in the story
+    choices:
+    - id: pay
+      label: Pay
+      pick: one
+      default: "'share'"               # the answer the card starts with
+      options:
+        from: definitions.pay
+        label: option.name
+        aside: text(option.coins)      # a few characters at the option's edge
+    - id: knots
+      label: New knots
+      pick: many
+      count: {min: '2', max: '2'}
+      options:
+        from: definitions.knots
+        label: option.name
+        needs: if(option.builds_on == null, null, one(option.builds_on))  # picked with this one
+```
+
+- **`awarded_by`** lists public actions. The ruleset check reports a name that isn't one.
+- **`default`** goes only where one answer is the usual one and taking it loses nothing. Never give one
+  to a pick the character keeps, such as a skill or a knot: the button applies the level at once.
+- **`aside`** is text or null.
+- **`needs`** gives a list of option ids or null, and only a choice with `pick: many` may have it.
+
+The ruleset check reports a key in the wrong place and an expression that doesn't parse. One that gives
+the wrong kind of value is reported when the choice is offered.
+[Character building](character-building.md#the-level-up-card) has the whole of the card.
+
 ## What a tool costs: resources and spends
 
 A runtime's `resources` names each counted resource a tool can spend. A resource is a field

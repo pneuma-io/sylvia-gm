@@ -105,6 +105,10 @@ pub const RULES: &[Rule] = &[
         requires: "the action that takes a level is a public tool whose inputs are the character, its state and the picks, and it calls the apply tool with the checked answers",
     },
     Rule {
+        code: "character_building_award_tool",
+        requires: "each tool character_building.advancement.awarded_by names is declared",
+    },
+    Rule {
         code: "award_unread",
         requires: "each field character_building.advancement.earned sets is read by a condition of its requires",
     },

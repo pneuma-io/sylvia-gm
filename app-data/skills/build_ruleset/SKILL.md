@@ -170,6 +170,12 @@ out internal names, file names and anything the player won't meet. Keep the earl
 campaign may skip a version: when you revise from an installed package, carry them forward from its
 `ui/player-changes.json`. If nothing changes for the player, add no entry.
 
+When characters gain levels, declare `character_building.advancement`: its choices, the internal tool
+that applies them and the public `action` that takes a level. The player's level card is drawn from it.
+List the actions that award a level in `awarded_by`. Give an option `needs` when it can only be picked
+with another, and `aside` for a few characters at its edge. Give a choice a `default` only where one
+answer is usual and loses nothing, never where the character keeps the pick.
+
 For a deliberately small Ruleset or advanced low-level control, the guarded direct-runtime layout
 (`package.json` plus `files/runtime/ruleset.yaml`) remains available. Treat it as the explicit
 advanced path, not the entry requirement for ordinary creation.

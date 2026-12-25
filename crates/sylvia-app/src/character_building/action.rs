@@ -35,6 +35,30 @@ pub(crate) struct Level<'a> {
 }
 
 impl Rules {
+    /// The character `id` as the campaign holds them, or why these rules can't level them.
+    pub(crate) fn character_of(
+        &self,
+        id: &str,
+        state: &JsonMap,
+        participants: &JsonMap,
+    ) -> Result<Character, &'static str> {
+        let participant = participants.get(id).ok_or("That character isn't in this campaign.")?;
+        let text = |key: &str| participant.get(key).and_then(Json::as_str).unwrap_or_default().to_owned();
+        if text("kind") != self.building.participant_kind {
+            return Err("These rules don't give levels to that kind of character.");
+        }
+        let held = state
+            .get(&format!("{}.entities", self.package_id))
+            .and_then(|entities| entities.get(id))
+            .ok_or("That character isn't in play yet.")?;
+        Ok(Character {
+            kind: text("kind"),
+            schema_id: text("schema_id"),
+            data: participant.get("data").cloned().unwrap_or_else(|| json!({})),
+            state: held.clone(),
+        })
+    }
+
     /// Check the picks in `parameters` for the character they name, in the campaign as it stands.
     pub(crate) fn begin_level(
         &self,
@@ -51,22 +75,9 @@ impl Rules {
         if id != state_id {
             return refuse("Input 'character' and input 'character_state' must name the same character.");
         }
-        let Some(participant) = participants.get(id) else {
-            return refuse("That character isn't in this campaign.");
-        };
-        let text = |key: &str| participant.get(key).and_then(Json::as_str).unwrap_or_default().to_owned();
-        if text("kind") != self.building.participant_kind {
-            return refuse("These rules don't give levels to that kind of character.");
-        }
-        let root = |key: &str| state.get(&format!("{}.{key}", self.package_id));
-        let Some(held) = root("entities").and_then(|entities| entities.get(id)) else {
-            return refuse("That character isn't in play yet.");
-        };
-        let before = Character {
-            kind: text("kind"),
-            schema_id: text("schema_id"),
-            data: participant.get("data").cloned().unwrap_or_else(|| json!({})),
-            state: held.clone(),
+        let before = match self.character_of(id, state, participants) {
+            Ok(before) => before,
+            Err(reason) => return refuse(reason),
         };
         let campaign = campaign_of(&self.package_id, state);
         let empty = json!({});

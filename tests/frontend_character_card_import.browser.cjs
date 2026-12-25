@@ -18,7 +18,7 @@ test('card preview is escaped, explicit, guarded against duplicate clicks and re
   state.campaignCreationCatalog=[];renderCharacterProfiles();
   document.getElementById('connecting-overlay').style.display='none';
   document.getElementById('character-card-preview').hidden=false;
-  window.cardCalls=[];state.bridge={preview_character_card_file:async()=>{cardCalls.push('preview');await new Promise(resolve=>setTimeout(resolve,30));return {status:'preview',source_sha256:'a'.repeat(64),name:'<img src=x onerror=alert(1)>',conversion_preview:{imported:['description'],transformed:[],preserved_only:['system_prompt'],unsupported:['foreign execution'],omitted:[],missing:['Personality','Tags'],left_out:['Lorebook entry "<b>Bell</b>" (not text)'],warnings:['This file holds something that looks like a key or password.']}}},confirm_character_card_import:async sha=>{cardCalls.push(sha);return {status:'imported',profile:{id:'source',name:'Vela'}}},campaign_creation_catalog:async()=>[{kind:'character_profile',id:'source',name:'Vela',summary:'A saved universal source.'}]};
+  window.cardCalls=[];state.bridge={preview_character_card_file:async()=>{cardCalls.push('preview');await new Promise(resolve=>setTimeout(resolve,30));return {status:'preview',source_sha256:'a'.repeat(64),name:'<img src=x onerror=alert(1)>',conversion_preview:{imported:['description','character_book: text'],transformed:[],preserved_only:['system_prompt'],unsupported:['foreign execution'],omitted:[],missing:['Personality','Tags'],left_out:['Lorebook entry "<b>Bell</b>" (not text)'],warnings:['This file holds something that looks like a key or password.']}}},confirm_character_card_import:async sha=>{cardCalls.push(sha);return {status:'imported',profile:{id:'source',name:'Vela'}}},campaign_creation_catalog:async()=>[{kind:'character_profile',id:'source',name:'Vela',summary:'A saved universal source.'}]};
   document.getElementById('settings-overlay').style.display='flex';
   document.querySelectorAll('[data-settings-tab]').forEach(el=>el.hidden=false);
   document.getElementById('import-character-card-btn').closest('[hidden]')?.removeAttribute('hidden');
@@ -27,6 +27,7 @@ test('card preview is escaped, explicit, guarded against duplicate clicks and re
  await page.waitForFunction(()=>window.cardCalls.length===1&&window.cardTest.state.pendingCharacterCard);
  assert.match(await page.locator('#character-card-preview-title').innerText(),/Universal character card/);
  assert.equal(await page.locator('#character-card-preview-status').innerText(),'Needs ruleset adaptations');
+ assert.match(await page.locator('#character-card-preview-next').innerText(),/Its lorebook comes too: New Campaign offers it with your party\.$/);
  assert.equal(await page.locator('#character-card-preview-details').getAttribute('open'),null);
  assert.match(await page.locator('#character-card-preview-notices').innerText(),/foreign execution/);
  assert.equal(await page.locator('#character-card-preview-warnings').innerText(),'This file holds something that looks like a key or password.');

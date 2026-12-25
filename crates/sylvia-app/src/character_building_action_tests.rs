@@ -2,7 +2,7 @@
 //! Game Master call, run as any package tool is.
 
 use super::*;
-use crate::package_mechanic::{materialize_package_mechanic, MechanicFailure, PackageMechanic};
+use crate::package_mechanic::{materialize_package_mechanic, MechanicFailure, PackageMechanic, Rolls};
 use sylvia_domain::authority::{MechanicContext, MechanicOutcome, MechanicsChoiceResolution};
 use sylvia_domain::package_library::ToolDeclaration;
 
@@ -119,7 +119,7 @@ fn in_play(role: &str, picks: Json) -> MechanicContext {
 }
 
 fn run(context: &MechanicContext) -> Result<MechanicOutcome, MechanicFailure> {
-    action(&playable()).run("take_rank", context, None, false)
+    action(&playable()).run("take_rank", context, None, Rolls::Campaign)
 }
 
 /// `ash` as the outcome leaves its state.
@@ -285,7 +285,8 @@ fn a_disagreement_is_told_with_the_result() {
 fn without_a_control_declaration_every_level_is_confirmed() {
     let runtime = playable();
     let runtime = runtime.split("model_decision_boundary:").next().unwrap();
-    let outcome =
-        action(runtime).run("take_rank", &in_play("ally", json!({"oath": "ward"})), None, false).unwrap();
+    let outcome = action(runtime)
+        .run("take_rank", &in_play("ally", json!({"oath": "ward"})), None, Rolls::Campaign)
+        .unwrap();
     assert!(outcome.choice.is_some());
 }

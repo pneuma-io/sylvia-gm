@@ -57,13 +57,13 @@ impl SessionInputKind {
     }
 }
 
-/// The level-up card's choices sent with a campaign start, and the request the card's own check
-/// wrote for them.
+/// The starting level's choices saved with a campaign start before 0.5, and the request written for
+/// them.
 #[derive(Debug, Clone, PartialEq)]
 pub struct StartingLevelChoice {
     /// The card's choices object, as the player sent it.
     pub choice: Json,
-    /// The checked request the GM reads.
+    /// The request the GM reads.
     pub text: String,
 }
 
@@ -83,10 +83,8 @@ pub struct SessionRunRequest {
     /// The player chose to leave the interrupted turn behind this input instead of retrying it.
     pub discard_interruption: bool,
     pub campaign_ending_choice: Option<JsonMap>,
-    /// The level-up card's choices, which the owner writes as the player's OOC request.
-    pub level_up_choice: Option<JsonMap>,
-    /// A campaign start's level-up card choices, which the opening's application event carries
-    /// to the GM; never player speech.
+    /// The starting level's choices a campaign start saved before 0.5 carries, so that the same
+    /// start is appended again; never player speech.
     pub starting_level_choice: Option<StartingLevelChoice>,
     pub builder_question_answers: Option<Vec<JsonMap>>,
 }
@@ -113,7 +111,6 @@ impl SessionRunRequest {
             redirect_interruption_id: None,
             discard_interruption: false,
             campaign_ending_choice: None,
-            level_up_choice: None,
             starting_level_choice: None,
             builder_question_answers: None,
         }
