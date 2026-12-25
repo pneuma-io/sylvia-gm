@@ -11101,6 +11101,39 @@ fn arrows_bought_before_the_update_are_shot() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
+/// Under 0.4.2 Bram shot his twenty arrows and found ten again. The pack went on saying twenty, and nothing
+/// wrote down the ten he lost. After the update he has them back, once: he shoots one of twenty.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn arrows_lost_before_the_update_come_back_once() {
+    let (bram, state) = bram_who_shot(10, 20, 0);
+    let mut shot = vec![json!({"subject": "receipt", "path": ["status"], "equals": "committed"})];
+    shot.extend(arrows_left(19).as_array().unwrap().iter().cloned());
+    let result = play_updating(
+        "shipped-0.4.2",
+        json!({
+            "id": "arrows-lost-before-the-update", "description": "A saved campaign takes the rules update.",
+            "covers": [], "participants": [bram], "rolls": fight_rolls(&[(20, 15), (6, 1)]),
+            "initial_state": [{"key": "entities", "value": {"bram": state}},
+                              {"key": "state", "value": rift_state("shipped-0.4.2")}],
+            "steps": [
+                {"kind": "gm_turn", "message": "I look around.", "expect": [],
+                 "replies": [{"kind": "narration", "text": "The road is quiet."}]},
+                {"kind": "rules_update", "expect": [
+                    {"subject": "receipt", "path": ["preview", "compatible"], "equals": true},
+                    {"subject": "receipt", "path": ["adoption", "status"], "equals": "committed"},
+                    {"subject": "receipt", "path": ["state_kept"], "equals": true}]},
+                {"kind": "resume", "expect": []},
+                aims_at_the_wolf("shortbow"),
+                shoots("attack-ranged-dexterity", J::Array(shot))
+            ]
+        }),
+        |_| BundledSources::from_repository_root(&repository()),
+        passes_startup_check,
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
 /// The same purchase, and the next thing Bram buys is something else. Every arrow stays, whether he had
 /// shot his first twenty or none.
 #[test]
