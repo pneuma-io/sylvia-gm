@@ -1,6 +1,6 @@
 # A Bardic Inspiration die lasts an hour
 
-- Part: SRD Lite
+- Part: Playing
 - Why: the die ended half an hour after the bard gave it. Its text, the card and the book say one
   hour (#1293).
 - Test: `sylvia-owner/tests/srd_lite_scenarios.rs`, `a_bardic_inspiration_die_lasts_an_hour`.

@@ -1,6 +1,6 @@
 # Danger Sense and Remarkable Athlete work
 
-- Part: SRD Lite
+- Part: Playing
 - Why: both features were on the character sheet and did nothing.
 - Test: `sylvia-owner/tests/srd_lite_features/mod.rs`, which plays every declared feature against
   what the book says of it (`book.json`).
