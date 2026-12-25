@@ -3,8 +3,11 @@
 //! `scenario_owner`) on a small made-up Ruleset.
 
 use serde_json::{json, Value as J};
-use std::path::PathBuf;
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use sylvia_agent::builder::ruleset_tests::run_scenario;
+use sylvia_agent::context_ledger::journal::{chain, genesis};
 use sylvia_app::package_materialization::materialize_package_archive;
 use sylvia_app::ruleset_source::compile_ruleset_source;
 use sylvia_owner::ruleset_test_worker::scenario_owner;
@@ -218,16 +221,34 @@ async fn play_and_read<T>(
     steps: J,
     read: impl FnOnce(&rusqlite::Connection) -> T,
 ) -> (J, T) {
+    play_reopened(name, rolls, steps, |_| (), read).await
+}
+
+/// [`play_and_read`], with `reopened` given the saved campaign's file each time it is opened again.
+async fn play_reopened<T>(
+    name: &str,
+    rolls: J,
+    steps: J,
+    reopened: impl Fn(&Path) + Sync + 'static,
+    read: impl FnOnce(&rusqlite::Connection) -> T,
+) -> (J, T) {
     let _one = ONE_AT_A_TIME.lock().await;
     let scratch = Scratch::new(name);
     let scenario = json!({
         "id": name, "description": name, "covers": [], "participants": [], "rolls": rolls,
         "initial_state": [{"key": "state", "value": {"coins": 3, "health": 10, "guards": 1, "stones": 1, "tide": 0}}], "steps": steps
     });
-    let result =
-        J::Object(run_scenario(&archive(), scenario.as_object().unwrap(), &scratch.0, &scenario_owner).await);
+    let file = scratch.0.join("campaign.sqlite3");
+    let (opened, saved_campaign) = (AtomicBool::new(false), file.clone());
+    let owner = move |store: sylvia_store::StoreHandle, id: &str| {
+        if opened.swap(true, Ordering::Relaxed) {
+            reopened(&saved_campaign);
+        }
+        scenario_owner(store, id)
+    };
+    let result = J::Object(run_scenario(&archive(), scenario.as_object().unwrap(), &scratch.0, &owner).await);
     // Whatever happened to the question, the saved campaign passes the check Sylvia opens it with.
-    let saved = rusqlite::Connection::open(scratch.0.join("campaign.sqlite3")).unwrap();
+    let saved = rusqlite::Connection::open(&file).unwrap();
     if let Err(error) = sylvia_store::stored::verify_stored_authority(&saved) {
         panic!("{name}: the saved campaign can't be opened again: {error:?}\n{result:#}");
     }
@@ -815,6 +836,88 @@ async fn the_game_master_remembers_a_message_whose_reply_was_retried() {
         // The Game Master's own words are also in the call that settled them, and in its result.
         let once: Vec<&str> = reads.iter().copied().filter(|read| *read != words).collect();
         assert_told_once(name, &requests, &[&once[..], &["I take my seat."]].concat());
+    }
+}
+
+/// Writes the campaign's saved request history as 0.4.2 left it: without what `lost` names.
+fn lose_from_history(file: &Path, lost: &str) {
+    let saved = rusqlite::Connection::open(file).unwrap();
+    let mut rows =
+        saved.prepare("SELECT rowid, content_json FROM agent_session_messages ORDER BY sequence").unwrap();
+    let rows: Vec<(i64, String)> =
+        rows.query_map([], |row| Ok((row.get(0)?, row.get(1)?))).unwrap().map(Result::unwrap).collect();
+    let mut heads: HashMap<String, (usize, String)> = HashMap::new();
+    let mut left_out = 0;
+    for (row, content) in rows {
+        let mut record: J = serde_json::from_str(&content).unwrap();
+        if record["kind"] != "gm_wire_journal" {
+            continue;
+        }
+        let (count, head) = heads
+            .entry(format!("{} {}", record["epoch"], record["generation"]))
+            .or_insert_with(|| (0, genesis(record["epoch"].as_str().unwrap(), &record["generation"])));
+        let mut entries = record["entries"].as_array().unwrap().clone();
+        let before = entries.len();
+        entries.retain(|entry| !entry["k"].as_str().is_some_and(|key| key.contains(lost)));
+        left_out += before - entries.len();
+        record["base_count"] = json!(count);
+        record["previous_head"] = json!(head);
+        *head = chain(head, &entries);
+        *count += entries.len();
+        record["head"] = json!(head);
+        record["entries"] = J::Array(entries);
+        let content = sylvia_base::json::dumps(&record, sylvia_base::json::Dump::CANONICAL);
+        saved
+            .execute("UPDATE agent_session_messages SET content_json = ?1 WHERE rowid = ?2", (content, row))
+            .unwrap();
+    }
+    assert!(left_out > 0, "nothing in the saved history names {lost}");
+}
+
+/// Campaigns saved by 0.4.2, whose request history lacks a message with its reply after a Retry, or only
+/// the action when the Game Master wrote words before the question. The first request after opening one
+/// holds what was lost, where it was said and done, and the requests after it go on from that one.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_older_save_gets_back_what_its_history_lost() {
+    let four = json!({"sides": 6, "value": 4});
+    let waves_back = json!({"kind": "narration", "text": "The dealer waves back."});
+    let told = ["I wave to the dealer.", "The dealer waves back."];
+    let answered = ["I bet a coin.", "\"player_answer\":{\"answer\":\"keep\",\"question\":\"keep-roll\"}"];
+    let mut bets = a_bet_is_asked_about();
+    bets["replies"][0]["text"] = json!("The table goes quiet.");
+    let keeps = json!({"kind": "resolve_choice", "option": "keep", "expect": [coins(2), state("shown", 4)]});
+    let plays = [
+        (
+            "lost-at-a-retry",
+            json!([]),
+            [reply_fails(told[0], &[]), retried(waves_back)],
+            "scenario-message-0",
+            told,
+        ),
+        ("lost-at-a-question", json!([four, four]), [bets, keeps], "scenario-call-0-", answered),
+    ];
+    for (name, rolls, begins, lost, reads) in plays {
+        let mut steps = Vec::from(begins);
+        steps.extend([
+            talks_on("I take my seat.", &[]),
+            json!({"kind": "reopen"}),
+            talks_on("I leave the table.", &reads),
+            talks_on("I walk home.", &reads),
+        ]);
+        let forget = move |file: &Path| lose_from_history(file, lost);
+        let (result, requests) = play_reopened(name, rolls, J::Array(steps), forget, requests_sent).await;
+        assert_eq!(result["status"], "passed", "{name}: {result:#}");
+        let restored = |request: &J| request["reset"] == "message_restored";
+        assert_eq!(requests.iter().filter(|request| restored(request)).count(), 1, "{name}");
+        let from = requests.iter().position(restored).unwrap();
+        assert_told_once(name, &requests[from..], &[reads[0], "I take my seat.", "I leave the table."]);
+        let said: Vec<&str> = requests[from]["entries"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|entry| entry["k"].as_str()?.strip_prefix("user:"))
+            .collect();
+        assert!(said.is_sorted() && said.len() == 3, "{name}: {said:?}");
     }
 }
 

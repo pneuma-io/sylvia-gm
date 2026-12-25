@@ -53,6 +53,15 @@ impl<'a> Replies<'a> {
         let mut replies = Self::default();
         for message in messages {
             let content = message.content();
+            // What a reply saves on its way names it too, so its words are found when its end couldn't be
+            // recorded.
+            if let Some(activity) = content.get("activity").and_then(Json::as_object) {
+                if let (Some(attempt), Some(answers)) =
+                    (text(activity, "attempt_id"), text(activity, "basis_message_id"))
+                {
+                    replies.answers.insert(attempt, answers);
+                }
+            }
             let Some(attempt) = text(content, "attempt_id") else { continue };
             let ended = matches!(text(content, "activity"), Some("turn_completed" | "campaign_opened"));
             let answers = match (message.kind(), message.content_kind()) {

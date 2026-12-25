@@ -8,8 +8,9 @@
   what was done and the reply you read were gone from what the Game Master read next.
 - Test: `the_game_master_remembers_a_message_that_led_to_a_question`,
   `the_game_master_remembers_a_message_whose_question_was_set_aside`,
-  `the_game_master_remembers_a_message_whose_reply_was_retried` and
-  `the_game_master_remembers_an_opening_that_led_to_a_question` in
+  `the_game_master_remembers_a_message_whose_reply_was_retried`,
+  `the_game_master_remembers_an_opening_that_led_to_a_question` and
+  `an_older_save_gets_back_what_its_history_lost` in
   `crates/sylvia-owner/tests/question_set_aside.rs`; `a_journal_that_lacks_an_earlier_message_starts_again`
   and `a_journal_that_lacks_an_earlier_call_starts_again` in
   `crates/sylvia-agent/tests/send_once_vectors.rs`.
