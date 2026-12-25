@@ -50,7 +50,7 @@ pub(super) fn fill(
             serde_json::from_value(declared.clone()).unwrap_or_default();
         let Some(data) = surface.get_mut("data").and_then(Json::as_object_mut) else { continue };
         let mut lines: BTreeMap<String, BTreeMap<&str, Group>> = BTreeMap::new();
-        for character in shown(data) {
+        for character in shown(data.values()) {
             let Some(participant) =
                 campaign.participants.iter().find(|item| item.participant_id() == character)
             else {
@@ -84,8 +84,8 @@ pub(super) fn fill(
 }
 
 /// The characters a panel may show: every id in the lists of its data. Only a participant's is used.
-fn shown(data: &JsonMap) -> Vec<String> {
-    let lists = data.values().filter_map(Json::as_array);
+fn shown<'a>(data: impl Iterator<Item = &'a Json>) -> Vec<String> {
+    let lists = data.filter_map(Json::as_array);
     let mut ids: Vec<String> =
         lists.flatten().filter_map(|item| item["id"].as_str().map(str::to_owned)).collect();
     ids.sort_unstable();
