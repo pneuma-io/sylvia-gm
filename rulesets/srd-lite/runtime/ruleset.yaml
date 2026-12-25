@@ -28,7 +28,8 @@ model_decision_boundary:
     actor_parameter: character
     prompt: Take each queued starting level with level_up_character before beginning the adventure, one at a
       time. Choose for a companion yourself, in character for them. For a character the player plays, use the
-      choices they gave and ask only for what is left. Original character cards remain unchanged.
+      choices they gave and ask only for what is left. The player confirms each level. Original character
+      cards remain unchanged.
   advancement:
     options: read_srd_advancement_options
     intent: level_up_character
@@ -48304,9 +48305,8 @@ tools:
       description: Played event satisfying the policy, including allocation.
   read_srd_advancement_options:
     description: The choices of a Player Character's next earned level, for the level-up card, from the
-      class-level, feat and spell tables apply_srd_level_build applies. It changes nothing. Exports _advancement_options;
-      its blocked is empty when the level can be chosen, combat while a fight runs, and otherwise not_earned,
-      queued, maximum or policy, when the card has nothing to offer.
+      class-level, feat and spell tables apply_srd_level_build applies. It changes nothing. Exports _advancement_options.
+      character_building's advancement says when a level may be taken.
     pre_conditions:
     - condition: _character_id == _character_state_id
       error: Character profile and mechanical state must identify the same character.
@@ -48320,31 +48320,6 @@ tools:
     - set:
         field: _ao_next_level
         value: _ao_character.level + 1
-    - set:
-        field: _ao_blocked
-        value: ''''''
-    - set:
-        field: _ao_blocked
-        value: '''combat'''
-      condition: combat.encounter_active == true
-    - set:
-        field: _ao_blocked
-        value: '''not_earned'''
-      condition: _ao_state.advancement_target == null or _ao_state.advancement_target < _ao_next_level
-    - set:
-        field: _ao_blocked
-        value: '''queued'''
-      condition: _ao_state.initial_advancement_queue != null and len(_ao_state.initial_advancement_queue)
-        > 0
-    - set:
-        field: _ao_blocked
-        value: '''maximum'''
-      condition: _ao_next_level > 20 or (policy != null and policy.maximum_level != null and _ao_next_level >
-        policy.maximum_level)
-    - set:
-        field: _ao_blocked
-        value: '''policy'''
-      condition: policy == null or not (policy.method == 'milestone' or policy.method == 'xp')
     - set:
         field: _ao_classes
         value: []
@@ -48459,7 +48434,7 @@ tools:
     - set:
         field: _ao_constitution
         value: (_ao_character.abilities.constitution - 10) // 2
-    - condition: _ao_blocked == '' or _ao_blocked == 'combat'
+    - condition: _ao_next_level <= 20
       on_true:
       - set:
           field: _ao_class_ids
@@ -49030,7 +49005,6 @@ tools:
           name: _ao_character.name
           level: _ao_character.level
           next_level: _ao_next_level
-          blocked: _ao_blocked
           abilities: _ao_character.abilities
           constitution_modifier: _ao_constitution
           classes: _ao_classes
@@ -49041,7 +49015,6 @@ tools:
     parameters:
     - param_character_46d8a27d7576c33c
     - param_character_state_809d60742dbb9d5c
-    - param_policy_ba7ffd01a64e74dc
   offer_srd_level_choices:
     description: The choices of one level's rows, each with the options still open to the character - what they
       have already is left out, as is a row for another subclass. It changes nothing. Exports _offered_choices.
@@ -49607,8 +49580,7 @@ tools:
     description: 'Take one earned or queued starting level for a character. Give the choices as picks: each choice''s
       id with its answer. Call it with the picks the player has made. If one is missing or not allowed, nothing
       changes, and the refusal lists every choice still open and what each allows. The engine works out the rest:
-      proficiencies, spell slots, Hit Points, Armor Class and Speed. The player confirms a level for a character
-      they play.'
+      proficiencies, spell slots, Hit Points, Armor Class and Speed. The player confirms each level you propose.'
     effects:
     - call: advance_srd_character
       params:

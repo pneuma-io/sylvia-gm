@@ -109,11 +109,6 @@ pub(crate) fn campaign_of(package_id: &str, state: &JsonMap) -> Json {
 }
 
 impl Level<'_> {
-    /// The character who takes the level.
-    pub(crate) fn character(&self) -> &str {
-        &self.id
-    }
-
     /// `parameters` as the action's run reads them: the checked picks, without text answers, in
     /// place of the caller's, and the engine's own inputs.
     pub(crate) fn inputs(&self, parameters: &Dict, confirm: bool) -> Dict {
