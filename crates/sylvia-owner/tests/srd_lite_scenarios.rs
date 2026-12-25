@@ -7660,8 +7660,8 @@ fn a_level_up_card_replaces_a_spell_and_learns_one() {
         "mage_hand",
         "cure_wounds",
         "dissonant_whispers",
-        "command",
         "thunderwave",
+        "command",
         "bane",
     ];
     let result = play_then(
