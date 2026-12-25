@@ -575,6 +575,8 @@ test('click-through basic play: a caster and a martial character each play a who
     const note = inventory.locator('.map-queue-note');
     await note.waitFor();
     assert.match(await note.innerText(), /Queued a switch to the Ranged set · 1 waiting in the queue/);
+    // The map says the same, not the last turn's final step (#1381).
+    assert.match(await mapPanel(page).locator('.map-queue-note').innerText(), /Queued a switch to the Ranged set · 1 waiting/);
     await page.waitForFunction(
       () =>
         document.querySelector('[data-panel-id="dnd-inventory"] [data-equipment-row="ranged"] [data-panel-action-id]')
