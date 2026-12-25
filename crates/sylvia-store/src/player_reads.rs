@@ -6,15 +6,24 @@ use crate::authority_store::AuthorityStore;
 use crate::error::StoreResult;
 use crate::json_text::load_payload;
 use crate::rows::{named_rows, stored_text, Named};
-use crate::sessions::{message_from_row, read_messages, read_session};
+use crate::sessions::{message_from_row, read_messages, read_session, table_exists};
 use rusqlite::types::Value;
 use sylvia_base::json::{self, Dump};
 use sylvia_base::{Json, JsonMap};
-use sylvia_domain::session::SessionContext;
+use sylvia_domain::session::{SessionContext, RECORDS_SAVED_ID, RECORDS_UNSAVED_ID};
 
 /// A list of strings as JSON text in the default form (`", "` separators, ASCII escapes).
 fn json_list(values: &[&str]) -> String {
     json::dumps(&Json::Array(values.iter().map(|value| Json::from(*value)).collect()), Dump::DEFAULT)
+}
+
+/// The first text after every text that begins with `prefix`: `prefix` with its last character
+/// raised.
+fn after_prefix(prefix: &str) -> String {
+    let mut characters: Vec<char> = prefix.chars().collect();
+    let raised = characters.pop().and_then(|last| char::from_u32(u32::from(last) + 1));
+    characters.extend(raised);
+    characters.into_iter().collect()
 }
 
 impl AuthorityStore {
@@ -27,18 +36,7 @@ impl AuthorityStore {
     ) -> StoreResult<Vec<SessionContext>> {
         let connection = self.connect_read_only()?;
         connection.execute_batch("BEGIN")?;
-        let has_sessions = connection
-            .query_row(
-                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'agent_sessions'",
-                [],
-                |_| Ok(()),
-            )
-            .map(|()| true)
-            .or_else(|error| match error {
-                rusqlite::Error::QueryReturnedNoRows => Ok(false),
-                error => Err(error),
-            })?;
-        if !has_sessions {
+        if !table_exists(&connection, "agent_sessions")? {
             connection.execute_batch("ROLLBACK")?;
             return Ok(Vec::new());
         }
@@ -73,6 +71,34 @@ impl AuthorityStore {
         }
         connection.execute_batch("COMMIT")?;
         Ok(contexts)
+    }
+
+    /// What the campaign's finished replies told and the game couldn't save, by its kinds: the
+    /// `unsaved` of each [`ReplyRecordsUnsaved`](ContentKind::ReplyRecordsUnsaved) evidence whose
+    /// [`ReplyRecordsSaved`](ContentKind::ReplyRecordsSaved) hasn't followed. Both are found by
+    /// their message ids, which are indexed, so a long campaign costs no more than a new one.
+    pub fn unsaved_records(&self, campaign_id: &str) -> StoreResult<Vec<String>> {
+        let connection = self.connect_read_only()?;
+        if !table_exists(&connection, "agent_sessions")? {
+            return Ok(Vec::new());
+        }
+        let (columns, rows) = named_rows(
+            &connection,
+            "SELECT * FROM agent_session_messages AS unsaved WHERE session_id = \
+             (SELECT session_id FROM agent_sessions WHERE campaign_id = ?1 AND role = 'dm' \
+             ORDER BY rowid DESC LIMIT 1) AND message_id >= ?2 AND message_id < ?4 \
+             AND NOT EXISTS (SELECT 1 FROM agent_session_messages AS saved \
+             WHERE saved.session_id = unsaved.session_id \
+             AND saved.message_id = ?3 || substr(unsaved.message_id, length(?2) + 1)) ORDER BY sequence",
+            &[&campaign_id, &RECORDS_UNSAVED_ID, &RECORDS_SAVED_ID, &after_prefix(RECORDS_UNSAVED_ID)],
+        )?;
+        let mut unsaved = Vec::new();
+        for values in rows {
+            let message = message_from_row(&Named { columns: &columns, values })?;
+            let kinds = message.content().get("unsaved").and_then(Json::as_array);
+            unsaved.extend(kinds.into_iter().flatten().filter_map(|kind| kind.as_str().map(str::to_owned)));
+        }
+        Ok(unsaved)
     }
 
     /// The actions since the last ordinary TALK at the cursor, a TALK of a response attempt not

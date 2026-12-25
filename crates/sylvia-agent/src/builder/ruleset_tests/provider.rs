@@ -105,6 +105,17 @@ fn raised(message: &str) -> ProviderError {
     ProviderError::new(ErrorKind::Internal, message)
 }
 
+/// Whether a request's messages hold a tool call that none of them gives the result of.
+fn holds_an_unanswered_call(messages: &[Json]) -> bool {
+    let answered: BTreeSet<String> =
+        messages.iter().filter_map(|message| message.get("tool_call_id").map(python_text)).collect();
+    messages
+        .iter()
+        .flat_map(|message| listed(message.get("tool_calls")))
+        .filter_map(|call| call.get("id").map(python_text))
+        .any(|id| !answered.contains(&id))
+}
+
 /// The model of a reply's `connection` (Sylvia's own scenarios): a transport's name, or `ollama`
 /// for a local model server.
 fn connection_model(connection: &str) -> ModelInfo {
@@ -332,6 +343,10 @@ impl RulesetTestProvider {
         {
             return Err(self.fail("The request carries text the saved expectation omits."));
         }
+        // A model service refuses a request that holds a call and no result for it.
+        if holds_an_unanswered_call(messages) {
+            return Err(self.fail("The request carries a tool call without its result."));
+        }
         // `shown` (Sylvia's own scenarios): the words the player's story shows when the model is
         // asked for this reply, exactly.
         if let Some(wanted) = expected.get("shown") {
@@ -369,7 +384,14 @@ impl RulesetTestProvider {
         let text = |key: &str| reply.get(key).map(python_text).unwrap_or_default();
         let (name, arguments) = if reply.get("kind").and_then(Json::as_str) == Some("tool") {
             let tool = reply.get("tool").and_then(Json::as_str).unwrap_or_default();
-            let matches = aliases_of(tool);
+            // A tool reply's `not_offered` (Sylvia's own scenarios): the model calls a tool this
+            // request doesn't let it call.
+            let not_offered = reply.get("not_offered") == Some(&Json::Bool(true));
+            let matches = match aliases_of(tool) {
+                offered if not_offered && offered.is_empty() => vec![tool.to_owned()],
+                _ if not_offered => return Err(self.fail("The scripted operation is available here.")),
+                offered => offered,
+            };
             if matches.len() != 1 {
                 return Err(self.fail("The scripted operation is not uniquely available at this request."));
             }
@@ -581,5 +603,14 @@ mod tests {
         assert_eq!((kept.get("attack"), kept.get("hide")), (Some(&true), Some(&false)));
         // A full record ends the chain: changes before it stop applying.
         assert!(said(&[&full, &add]).is_empty());
+    }
+
+    #[test]
+    fn a_call_without_its_result_is_seen() {
+        let calls = serde_json::json!({"role": "assistant", "tool_calls": [{"id": "a"}, {"id": "b"}]});
+        let result = |id: &str| serde_json::json!({"role": "tool", "tool_call_id": id, "content": "{}"});
+        assert!(holds_an_unanswered_call(&[calls.clone(), result("a")]));
+        assert!(!holds_an_unanswered_call(&[calls, result("a"), result("b")]));
+        assert!(!holds_an_unanswered_call(&[]));
     }
 }
