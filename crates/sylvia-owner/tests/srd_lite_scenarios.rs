@@ -261,25 +261,34 @@ fn play_package(
         println!("{line}");
     }
     saved(&scratch.0);
-    without_known_gaps(result)
+    without_known_gaps(result, &[&KNOWN_GAPS])
 }
 
 /// The values the shipped SRD Lite is known not to work out, by rule. Each is one its rule never
 /// uses, or one that may rightly be missing and doesn't say so with `value_or`.
-static KNOWN_GAPS: LazyLock<BTreeMap<String, BTreeSet<String>>> = LazyLock::new(|| {
+static KNOWN_GAPS: LazyLock<Gaps> = LazyLock::new(|| {
     serde_json::from_str(include_str!("vectors/srd_lite_known_failed_values.json")).expect("the known gaps")
 });
 
+/// The values the rules 0.4.1 and 0.4.2 shipped don't work out, met before a scenario's rules
+/// update. Those rules can't be corrected; only a scenario that starts on them may meet these.
+static SHIPPED_GAPS: LazyLock<Gaps> = LazyLock::new(|| {
+    serde_json::from_str(include_str!("vectors/shipped_rules_failed_values.json")).expect("the shipped gaps")
+});
+
+/// Values by the rule that doesn't work them out.
+type Gaps = BTreeMap<String, BTreeSet<String>>;
+
 /// A scenario whose steps all passed and that met only known gaps passes. Any other value a rule
 /// can't work out keeps failing it.
-fn without_known_gaps(mut result: JsonMap) -> JsonMap {
+fn without_known_gaps(mut result: JsonMap, gaps: &[&Gaps]) -> JsonMap {
     let steps_passed = result["steps"]
         .as_array()
         .is_some_and(|steps| !steps.is_empty() && steps.iter().all(|step| step["status"] == "passed"));
     let known = |failure: &J| {
         let text = |key: &str| failure[key].as_str().unwrap_or_default();
         text("code") == "value_not_worked_out"
-            && KNOWN_GAPS.get(text("rule")).is_some_and(|values| values.contains(text("value")))
+            && gaps.iter().filter_map(|gaps| gaps.get(text("rule"))).any(|values| values.contains(text("value")))
     };
     let Some(failures) = result.get("failures").and_then(J::as_array) else { return result };
     if steps_passed && failures.iter().all(known) {
@@ -2593,7 +2602,7 @@ fn play_through_updates(
         println!("{line}");
     }
     saved(&scratch.0);
-    without_known_gaps(result)
+    without_known_gaps(result, &[&KNOWN_GAPS, &SHIPPED_GAPS])
 }
 
 /// SRD Lite as it ships, copied into `folder`, whose character state schema gains the optional
