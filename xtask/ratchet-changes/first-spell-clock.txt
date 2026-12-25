@@ -1,0 +1,5 @@
+# The test casts every lasting spell SRD Lite declares as a new campaign's first action, with the materials, spell
+# slots and party each one needs.
+ruleset-names crates/sylvia-app +14
+# Hex and Hunter's Mark played as a first action, and one Hex 0.4.2 saved half-way through that turn.
+ruleset-names crates/sylvia-owner +22
