@@ -4,9 +4,8 @@ use serde_json::json;
 use std::path::PathBuf;
 use sylvia_app::character_chat::chat_catalog;
 use sylvia_app::character_deletion::delete_character_profile;
-use sylvia_app::character_profiles::{
-    character_profile_catalog, save_character_profile, MAX_SAVED_CHARACTERS,
-};
+use sylvia_app::character_list::saved_characters;
+use sylvia_app::character_profiles::{save_character_profile, MAX_SAVED_CHARACTERS};
 
 struct Folder(PathBuf);
 impl Drop for Folder {
@@ -40,9 +39,11 @@ fn a_full_library_still_lists_its_characters() {
     assert_eq!(save("Corin").unwrap(), corin, "a character already saved is answered again");
 
     let mut skipped = 0;
-    let listed = character_profile_catalog(&folder.0, &mut |_, _| skipped += 1).unwrap();
+    let listed = saved_characters(&folder.0, &mut |_, _| skipped += 1).unwrap();
     assert_eq!(listed.len(), 2);
-    assert!(listed.contains(&tamsin) && listed.contains(&corin));
+    for character in [&tamsin, &corin] {
+        assert!(listed.iter().any(|listed| listed.item == character.catalog_payload()));
+    }
     // The unreadable folders and the other file.
     assert_eq!(skipped, MAX_SAVED_CHARACTERS - 2 + 1);
     let chat = chat_catalog(&folder.0).unwrap();
