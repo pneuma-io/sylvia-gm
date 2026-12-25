@@ -5,6 +5,7 @@ use crate::provider_session::tagged::Tagged;
 use crate::stateless_mcp::ModelMechanicsTool;
 use indexmap::{IndexMap, IndexSet};
 use sylvia_app::actor_decisions::ActorDecisionRequest;
+use sylvia_app::authority::narration_attempts::ResultLine;
 use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
 use sylvia_domain::authority::{CampaignHead, ModelDecisionBoundary, ModelToolBehavior, Participant};
 use sylvia_domain::session::SessionMessage;
@@ -132,9 +133,9 @@ pub struct TurnLocals {
     /// closing round, with nothing carried out since. The Campaign File update then records only
     /// the file's changes, and can't revise them; after [`ShownRefusal::Untold`] it can add to them.
     pub closing_words_shown: bool,
-    /// The lines the Ruleset chose for the player in calls it carried out, not yet shown: shown as
-    /// their results are presented ([`sylvia_app::package_mechanic::PLAYER_FACING_STYLE`]).
-    pub outcome_lines: Vec<String>,
+    /// The lines the Ruleset chose for the player in calls it carried out, not yet shown: each is
+    /// shown after its own call's card as the results are presented ([`sylvia_app::package_mechanic::PLAYER_FACING_STYLE`]).
+    pub outcome_lines: Vec<ResultLine>,
     pub facts: Option<JsonMap>,
     pub finish_reason: String,
     /// The campaign's head as a mechanic call is prepared: its parameters are derived and its

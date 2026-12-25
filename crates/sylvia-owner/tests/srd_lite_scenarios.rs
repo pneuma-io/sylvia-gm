@@ -5181,9 +5181,10 @@ fn a_line_the_ruleset_chose_is_shown_with_its_result() {
     let (bard, bard_state) = rift_member(0, "neri", None);
     let words = "Something moves at the edge of the trees.";
     let close = "It watches you, ears flat.";
-    let beat = format!("{words}\n\n{CHOSEN_LINE}");
-    let mut closing =
-        when_shown(json!({"kind": "narration", "text": close}), json!([beat, "card: prepare_srd_creature"]));
+    let mut closing = when_shown(
+        json!({"kind": "narration", "text": close}),
+        json!([words, "card: prepare_srd_creature", CHOSEN_LINE]),
+    );
     closing["expect_request"]["contains"] = json!(["shown_to_player", GM_GUIDANCE]);
     let scenario = json!({
         "id": "outcome-line-shown", "description": "A line the Ruleset chose is shown with its result.",
@@ -5197,7 +5198,7 @@ fn a_line_the_ruleset_chose_is_shown_with_its_result() {
              "replies": [when_shown(in_narrate(wolf(), words), json!([])), closing]},
             {"kind": "gm_turn", "message": "I wait.", "expect": [], "replies": [
                 when_shown(json!({"kind": "narration", "text": "The wolf does not move."}),
-                           json!([beat, "card: prepare_srd_creature", close]))]}
+                           json!([words, "card: prepare_srd_creature", CHOSEN_LINE, close]))]}
         ]
     });
     let result = play_package(scenario, srd_lite_with_lines, passes_startup_check);
@@ -5227,9 +5228,9 @@ fn a_line_the_ruleset_chose_is_shown_beside_refused_words() {
              "replies": [
                 narrated(wolf(), unknown),
                 when_shown(tool("narrate", json!({"blocks": hunter_speaks()})),
-                           json!([CHOSEN_LINE, "card: prepare_srd_creature"])),
+                           json!(["card: prepare_srd_creature", CHOSEN_LINE])),
                 when_shown(json!({"kind": "narration", "text": close}),
-                           json!([CHOSEN_LINE, "card: prepare_srd_creature", HUNTER_SHOWN]))]}
+                           json!(["card: prepare_srd_creature", CHOSEN_LINE, HUNTER_SHOWN]))]}
         ]
     });
     let result = play_package(scenario, srd_lite_with_lines, passes_startup_check);
@@ -8487,6 +8488,19 @@ fn wolf_attacks(extra: J) -> J {
 fn wolf_goes_first(
     id: &str,
     bard_hp: i64,
+    mut turn: Vec<J>,
+    rolls: Vec<J>,
+    expect: J,
+    saved: impl FnOnce(&Path),
+) -> JsonMap {
+    turn.push(ends_the_fight());
+    wolf_goes_first_until(id, bard_hp, turn, rolls, expect, saved)
+}
+
+/// [`wolf_goes_first`], where the last of the `turn` replies ends the fight.
+fn wolf_goes_first_until(
+    id: &str,
+    bard_hp: i64,
     turn: Vec<J>,
     rolls: Vec<J>,
     expect: J,
@@ -8509,7 +8523,6 @@ fn wolf_goes_first(
         ),
     ];
     replies.extend(turn);
-    replies.push(ends_the_fight());
     replies.push(json!({"kind": "narration", "text": "The wolf slinks back into the trees."}));
     let mut all_rolls = vec![json!({"sides": 20, "value": 15}), json!({"sides": 20, "value": 5})];
     all_rolls.extend(rolls);
@@ -8650,6 +8663,61 @@ fn a_hit_on_a_target_already_at_0_writes_its_hit_line() {
         |directory| only_the_chosen_line_is_saved(directory, ON_HIT),
     );
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// The player sees a monster's roll before the words that tell how it turned out. The lead-in
+/// comes first, then the attack's card, then the line for a hit, a miss or a kill. The line for how
+/// the turn ends follows that call's own card in the same way, before the next turn begins.
+fn the_card_stands_before(id: &str, bard_hp: i64, rolls: Vec<J>, line: &str, ends: Option<&str>) {
+    let lead = "The wolf lunges, low and fast.";
+    let mut shown = vec![
+        json!("card: prepare_srd_creature"),
+        json!("card: start_combat_encounter_entities"),
+        json!("card: begin_combat_turn"),
+    ];
+    let mut turn = vec![when_shown(in_narrate(wolf_attacks(outcome_lines()), lead), json!(shown))];
+    shown.extend([json!(lead), json!("card: resolve_adjudicated_creature_attack"), json!(line)]);
+    if let Some(ends) = ends {
+        turn.push(when_shown(tool("end_combat_turn", json!({"narration": ends})), json!(shown)));
+        shown.extend([
+            json!("card: end_combat_turn"),
+            json!(ends),
+            json!("card: advance_combat_encounter_turn"),
+            json!("card: begin_combat_turn"),
+        ]);
+    }
+    turn.push(when_shown(ends_the_fight(), json!(shown)));
+    let result = wolf_goes_first_until(id, bard_hp, turn, rolls, json!([]), |_| {});
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+fn d(sides: i64, value: i64) -> J {
+    json!({"sides": sides, "value": value})
+}
+
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_monsters_hit_is_told_after_its_card() {
+    the_card_stands_before("card-first-hit", 9, vec![d(20, 15), d(4, 1), d(4, 1)], ON_HIT, None);
+}
+
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_monsters_miss_is_told_after_its_card() {
+    the_card_stands_before("card-first-miss", 9, vec![d(20, 2)], ON_MISS, None);
+}
+
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_monsters_kill_is_told_after_its_card() {
+    the_card_stands_before("card-first-kill", 9, vec![d(20, 15), d(4, 4), d(4, 4)], ON_KILL, None);
+}
+
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn how_a_monsters_turn_ends_is_told_after_its_card() {
+    let ends = "The wolf circles, waiting for an opening.";
+    the_card_stands_before("card-first-turn-end", 9, vec![d(20, 2)], ON_MISS, Some(ends));
 }
 
 /// SRD Lite before the outcome lines: the saved engine results of a wolf's attack and the end of

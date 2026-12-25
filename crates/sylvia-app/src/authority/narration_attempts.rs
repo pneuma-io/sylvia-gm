@@ -27,6 +27,14 @@ use sylvia_store::StoreHandle;
 
 type Key = (String, String);
 
+/// A line the Ruleset wrote for the player in one action's result. The story shows it right after
+/// that action's own card, so a roll is seen before the words that tell how it turned out.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ResultLine {
+    pub action_id: String,
+    pub text: String,
+}
+
 fn conflict(message: &str) -> ActionError {
     DomainError::authority("IdempotencyConflict", message).into()
 }
@@ -190,9 +198,10 @@ async fn capture(store: &StoreHandle, campaign_id: &str, sequence: i64, start_re
 }
 
 /// Show the player the live attempt's response so far: commit its buffered TALK as a
-/// segment, as [`flush_narration`] does, then move its presentation point to the campaign's latest
-/// canonical event and capture the panels there. Returns the canonical events the move presents,
-/// in sequence order and projected as `canonical_replay` projects them.
+/// segment, as [`flush_narration`] does, and each of `lines` as one of its own, then move its
+/// presentation point to the campaign's latest canonical event and capture the panels there.
+/// Returns the canonical events the move presents, in sequence order and projected as
+/// `canonical_replay` projects them.
 ///
 /// An attempt has no point until its first call, which sets it where the campaign is and presents
 /// nothing: from then on the player sees the response only as it is presented. An attempt that is
@@ -201,13 +210,14 @@ pub async fn present_narration(
     store: &StoreHandle,
     campaign_id: &str,
     attempt_id: &str,
+    lines: &[ResultLine],
 ) -> Result<Vec<CanonicalEvent>, ActionError> {
-    present(store, campaign_id, attempt_id, None).await
+    present(store, campaign_id, attempt_id, None, lines).await
 }
 
 /// [`present_narration`] for a Game Master session: the session is given its references to what
-/// the move presents, a beat's words before the result cards they describe, before the point
-/// moves. The story is then never behind the panels: a read between the two sees the references
+/// the move presents before the point moves: a beat's words, then the result cards, each followed
+/// by its own action's [`ResultLine`]s. The story is then never behind the panels: a read between the two sees the references
 /// with the panels still where they were, never the panels moved with the story not yet given
 /// what they show. Returns the presented events in that story order.
 pub async fn present_narration_to_session(
@@ -215,8 +225,33 @@ pub async fn present_narration_to_session(
     campaign_id: &str,
     attempt_id: &str,
     session_id: &str,
+    lines: &[ResultLine],
 ) -> Result<Vec<CanonicalEvent>, ActionError> {
-    present(store, campaign_id, attempt_id, Some(session_id)).await
+    present(store, campaign_id, attempt_id, Some(session_id), lines).await
+}
+
+/// The presented events in story order: the beat's words, then every result, each action's last
+/// event followed by the lines written for it (`(sequence, action_id)` each), in their own order.
+/// A line whose action presents nothing here comes last.
+fn story_order(events: Vec<CanonicalEvent>, lines: &[(i64, String)]) -> Vec<CanonicalEvent> {
+    let (told, events): (Vec<_>, Vec<_>) =
+        events.into_iter().partition(|event| lines.iter().any(|(sequence, _)| *sequence == event.sequence));
+    let (mut story, results): (Vec<_>, Vec<_>) =
+        events.into_iter().partition(|event| event.event_type == CanonicalEventType::Talk);
+    let mut told: Vec<(&str, CanonicalEvent)> =
+        lines.iter().map(|(_, action)| action.as_str()).zip(told).collect();
+    for index in 0..results.len() {
+        let action = results[index].action_id.clone();
+        story.push(results[index].clone());
+        if results[index + 1..].iter().any(|later| later.action_id == action) {
+            continue;
+        }
+        let (own, rest) = told.into_iter().partition(|(line, _)| Some(*line) == action.as_deref());
+        story.extend(Vec::into_iter(own).map(|(_, event)| event));
+        told = rest;
+    }
+    story.extend(told.into_iter().map(|(_, event)| event));
+    story
 }
 
 async fn present(
@@ -224,6 +259,7 @@ async fn present(
     campaign_id: &str,
     attempt_id: &str,
     session_id: Option<&str>,
+    lines: &[ResultLine],
 ) -> Result<Vec<CanonicalEvent>, ActionError> {
     let _operation = store.operation()?;
     let narration = store.narration();
@@ -237,6 +273,16 @@ async fn present(
     })?;
     if buffered {
         flush_buffer(store, &key).await?;
+    }
+    let mut told = Vec::with_capacity(lines.len());
+    for line in lines {
+        attempt(narration, &key, |attempt| {
+            attempt.channel = Some(ProseChannel::Talk);
+            attempt.buffer.push_str(&line.text);
+        })?;
+        if let Some(event) = flush_buffer(store, &key).await? {
+            told.push((event.sequence, line.action_id.clone()));
+        }
     }
     // The head and only the events after the attempt's point (all of them when it has none, which
     // presents nothing), without the private tool inputs.
@@ -261,10 +307,8 @@ async fn present(
     };
     let mut presented: Vec<CanonicalEvent> = events;
     if let Some(session_id) = session_id.filter(|_| !presented.is_empty()) {
-        // The canonical sequence itself is unchanged; the story shows the words first.
-        let (words, results): (Vec<_>, Vec<_>) =
-            presented.into_iter().partition(|event| event.event_type == CanonicalEventType::Talk);
-        presented = words.into_iter().chain(results).collect();
+        // The canonical sequence itself is unchanged; only the story's order is set here.
+        presented = story_order(presented, &told);
         let (session, references) = (session_id.to_owned(), presented.clone());
         store.call(move |store| store.append_canonical_references(&session, &references)).await?;
     }
@@ -273,8 +317,8 @@ async fn present(
     Ok(presented)
 }
 
-/// Commit the attempt's prose as its next segment.
-async fn flush_buffer(store: &StoreHandle, key: &Key) -> Result<(), ActionError> {
+/// Commit the attempt's prose as its next segment, and return its event when there was any.
+async fn flush_buffer(store: &StoreHandle, key: &Key) -> Result<Option<CanonicalEvent>, ActionError> {
     let narration = store.narration();
     let segment = attempt(narration, key, |attempt| match attempt.channel {
         Some(channel) if !attempt.buffer.is_empty() => Some(NarrationSegment {
@@ -291,13 +335,14 @@ async fn flush_buffer(store: &StoreHandle, key: &Key) -> Result<(), ActionError>
             None
         }
     })?;
-    let Some(segment) = segment else { return Ok(()) };
-    store.call(move |store| store.append_narration_segment(&segment)).await?;
+    let Some(segment) = segment else { return Ok(None) };
+    let event = store.call(move |store| store.append_narration_segment(&segment)).await?;
     attempt(narration, key, |attempt| {
         attempt.ordinal += 1;
         attempt.buffer.clear();
         attempt.response_blocks = None;
-    })
+    })?;
+    Ok(Some(event))
 }
 
 /// Add streamed prose to the live attempt, first committing what it streamed on another channel.
@@ -463,7 +508,9 @@ async fn complete_attempt(
         Ok((attempt.retry_basis_id.clone(), talk, attempt.last_action_id.clone(), at_choice))
     })?;
     match retry_basis {
-        None => flush_buffer(store, &key).await?,
+        None => {
+            flush_buffer(store, &key).await?;
+        }
         Some(interruption_id) => {
             // A Retry or redirected turn that stopped at a player choice (no TALK left: the loop
             // flushed its prose before the tool call) presents the choice's prompt as its TALK,

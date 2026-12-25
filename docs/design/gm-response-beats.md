@@ -170,7 +170,8 @@ The agent drives the point with one new event:
 before the calls. For a reply with words, the agent sends `Talk` after the batch instead, so the
 canonical order is the true one: calls, then words, then `Present`. Within one presented step,
 `present_narration` appends the session's reference to the words before the references to that
-step's result cards, so the story reads words, then cards, then the panels change. The canonical
+step's result cards, so the story reads words, then cards, then the panels change. A line the
+Ruleset chose follows its own card (section 13). The canonical
 sequence is not reordered; only the story's references for one step are.
 
 A response's events, for the example in section 1:
@@ -431,13 +432,17 @@ another model request: the GM gives a line for each outcome (a hit, a miss) and 
 the one that happened. The engine's `narrate` effect already writes narrative directives into a
 call's result; a directive of style `player_facing` is such a line (`beats::PLAYER_FACING_STYLE`).
 
-**Shown with the call's result.** In a response shown in beats, the text of each `player_facing`
-directive of a carried-out call is shown as words, before the results they describe: a narration
-block after the reply's `narrate` blocks, in the same passage (words shown one after another would
-run together), or on its own when the reply has no words to show. The Ruleset chose it from what
-was carried out, so it is shown even when
-other words of the same reply were refused or held back (rule 1 holds back the GM's words, which
-were written before the outcome was known).
+**Shown after the call's card.** In a response shown in beats, the text of a carried-out call's
+`player_facing` directives is shown as words of its own, right after that call's result card. The
+line tells how a roll turned out, so the player sees the roll first. One reply with two attacks
+reads: the GM's lead-in, the first card, its line, the second card, its line. Several lines of one
+call read as one passage. The Ruleset chose the line from what was carried out, so it is shown even
+when other words of the same reply were refused or held back (rule 1 holds back the GM's words,
+which were written before the outcome was known), and when the reply has no words at all.
+
+The agent gives the lines to `Present`, each with its call's action, and
+`authority::narration_attempts::present` saves each as a TALK segment and places its reference
+after the last event of its action. The canonical sequence is not reordered.
 
 **What the GM is told.** The call's result lists the lines in `shown_to_player`, with an
 instruction to continue after them rather than repeat them; they are taken out of its
@@ -450,5 +455,6 @@ that writes no `player_facing` directive changes nothing.
 
 Tests: `sylvia-owner` `srd_lite_scenarios` (`a_line_the_ruleset_chose_is_shown_with_its_result`,
 `a_line_the_ruleset_chose_is_shown_beside_refused_words`,
+`a_monsters_hit_is_told_after_its_card` and its miss, kill and turn-end cases,
 `a_ruleset_without_lines_for_the_player_shows_as_before`), on a copy of SRD Lite whose
 `prepare_srd_creature` writes a line for the player and one for the GM, and on SRD Lite as it ships.

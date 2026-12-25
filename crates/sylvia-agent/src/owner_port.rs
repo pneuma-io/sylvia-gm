@@ -12,6 +12,7 @@
 
 use crate::session_loop::SessionFailure;
 use std::sync::Arc;
+use sylvia_app::authority::narration_attempts::ResultLine;
 use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
 use sylvia_domain::authority::{
     ActionReceipt, CampaignConstructionBasis, CampaignDisplaySnapshot, CampaignHead, CampaignSnapshot,
@@ -406,7 +407,8 @@ pub trait TurnOwner: OpeningReads {
     ) -> BoxFuture<'a, Result<(), AuthorityFailure>>;
 
     /// Show the player the live response so far: commit its buffered TALK, give the session its
-    /// references to what the move presents (a beat's words before its result cards), then move
+    /// references to what the move presents (a beat's words, then its result cards, each followed
+    /// by the `lines` the Ruleset wrote for its action), then move
     /// the presentation point to the latest canonical event, so the story is never behind the
     /// panels. Returns the presented events in that story order.
     fn present_narration<'a>(
@@ -414,6 +416,7 @@ pub trait TurnOwner: OpeningReads {
         campaign_id: &'a str,
         attempt_id: &'a str,
         session_id: &'a str,
+        lines: &'a [ResultLine],
     ) -> BoxFuture<'a, Result<Vec<CanonicalEvent>, AuthorityFailure>>;
 
     fn bind_narration_action<'a>(

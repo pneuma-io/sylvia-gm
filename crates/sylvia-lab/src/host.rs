@@ -10,7 +10,7 @@ use sylvia_app::authority::actions::{
 use sylvia_app::authority::content_reads::{catalog, CatalogTool};
 use sylvia_app::authority::narration_attempts::{
     complete_narration_attempt, emit_narration_token, present_narration_to_session, start_narration_attempt,
-    NarrationStart,
+    NarrationStart, ResultLine,
 };
 use sylvia_app::authority::{player_reads, snapshots};
 use sylvia_app::package_mechanic::take_player_facing_lines;
@@ -147,7 +147,7 @@ async fn open(host: &CommandHost, response: &Response) -> CodedResult<()> {
         interruption_id: None,
     };
     start_narration_attempt(&host.store, start).await.map_err(action_error)?;
-    present(host, response).await
+    present(host, response, &[]).await
 }
 
 /// Set the fight up in a new campaign: its calls, the story's first words, then the enemy's turns
@@ -161,7 +161,7 @@ pub async fn set_up(host: &CommandHost, fight: &Fight, mut response: Response) -
     }
     open(host, &response).await?;
     say(host, &response, &fight.opening, None).await?;
-    present(host, &response).await?;
+    present(host, &response, &[]).await?;
     automatic_steps(host, &mut response).await?;
     while step(host, fight, &mut response).await? {}
     finish(host, fight, &response).await?;
@@ -189,12 +189,13 @@ async fn say(host: &CommandHost, response: &Response, text: &str, blocks: Option
         .map_err(action_error)
 }
 
-async fn present(host: &CommandHost, response: &Response) -> CodedResult<()> {
+async fn present(host: &CommandHost, response: &Response, lines: &[ResultLine]) -> CodedResult<()> {
     present_narration_to_session(
         &host.store,
         &response.campaign_id,
         &response.attempt_id,
         &response.session_id,
+        lines,
     )
     .await
     .map_err(action_error)?;
@@ -223,7 +224,7 @@ async fn automatic_steps(host: &CommandHost, response: &mut Response) -> CodedRe
             .await?
             .map_err(|reason| refused(format!("{}: {reason}", call.tool)))?;
         response.calls += 1;
-        present(host, response).await?;
+        present(host, response, &[]).await?;
     }
 }
 
@@ -246,10 +247,12 @@ pub async fn step(host: &CommandHost, fight: &Fight, response: &mut Response) ->
         match execute(host, &fight.package, response, call, &format!("{identity}-{index}"), revision).await? {
             Ok(lines) => {
                 response.calls += 1;
-                if !lines.is_empty() {
-                    say(host, response, &lines.join("\n\n"), None).await?;
-                }
-                present(host, response).await?;
+                // As the app shows them: each line after the card of the call it tells of.
+                let told = (!lines.is_empty()).then(|| ResultLine {
+                    action_id: format!("{identity}-{index}"),
+                    text: lines.join("\n\n"),
+                });
+                present(host, response, told.as_slice()).await?;
                 automatic_steps(host, response).await?;
                 return Ok(true);
             }
@@ -269,7 +272,7 @@ pub async fn finish(host: &CommandHost, fight: &Fight, response: &Response) -> C
     let text = &fight.at(&state).closing(response.answered);
     let block = json!([{"kind": "narration", "text": text}]);
     say(host, response, text, Some(&block)).await?;
-    present(host, response).await?;
+    present(host, response, &[]).await?;
     complete(host, response).await
 }
 
@@ -283,7 +286,7 @@ pub async fn complete(host: &CommandHost, response: &Response) -> CodedResult<Js
 }
 
 /// One call as the campaign's Game Master makes it, each choice it asks for answered with the first
-/// option. Gives the lines the Ruleset chose for the player, which the app shows before the call's
+/// option. Gives the lines the Ruleset chose for the player, which the app shows after the call's
 /// result; the inner error is the Ruleset's refusal.
 pub async fn execute(
     host: &CommandHost,
