@@ -8,6 +8,7 @@
   const {
     actionBindsActor,
     displayIdentifier,
+    gameName,
     gamePanels,
     panelIdentifierLabel,
     projectedActorEntity,
@@ -574,7 +575,7 @@
       ],
     ].filter(([, value]) => value != null && value !== '');
     return (
-      `<div class="weapon-card"><div class="weapon-card-top"><strong>${escapeHtml(panelIdentifierLabel(weapon.label || weapon.id || 'Weapon'))}</strong>` +
+      `<div class="weapon-card"><div class="weapon-card-top"><strong>${escapeHtml(weapon.label ? panelIdentifierLabel(weapon.label) : gameName('items', weapon.id || 'Weapon'))}</strong>` +
       tags
         .map(
           ([text, tone]) => `<span class="panel-tag"${tone ? ` data-tone="${tone}"` : ''}>${escapeHtml(text)}</span>`,

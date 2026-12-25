@@ -11,8 +11,8 @@
 //! authoring check themselves; they move onto `check_package` next, after which no caller runs
 //! a rule on its own.
 //!
-//! [`check_shipped_pack`] holds the characters shipped with the app to their ruleset; only
-//! `cargo xtask ruleset check` runs it.
+//! [`check_shipped_pack`] and [`check_shipped_names`] hold the characters shipped with the app to
+//! their ruleset; only `cargo xtask ruleset check` runs them.
 //!
 //! The rules are listed in [`RULES`]. Each finding's `code` is its rule's code. A rule reads only
 //! what the package declares; nothing here names a ruleset, a tool or a campaign.
@@ -24,15 +24,18 @@ mod rules;
 pub mod rules_character_lines;
 pub mod rules_controls;
 mod rules_item_names;
+pub mod rules_panel_names;
 mod rules_resources;
 mod shipped_characters;
 pub mod state_draft;
 
 pub use rules::{input_schema, resolved_runtime_tools};
+pub use rules_panel_names::{check_shipped_names, NamesByKind};
 pub use shipped_characters::{check_shipped_pack, is_character_of};
 
 use crate::package_runtime::PACKAGE_RUNTIME_PATH;
 use locate::LineIndex;
+use std::collections::BTreeMap;
 use sylvia_domain::error::RulesetDiagnostic;
 use sylvia_domain::package_archive::{AdmittedPackageArchive, ArchiveFile};
 use sylvia_domain::package_library::PackageManifest;
@@ -195,6 +198,14 @@ pub const RULES: &[Rule] = &[
         requires: "an item's name has {count} at most once and no other placeholder",
     },
     Rule {
+        code: "panel_names_invalid",
+        requires: "a panel's names are given by kind, each as a map from id to name or the path of one in the definitions",
+    },
+    Rule {
+        code: "panel_name_missing",
+        requires: "every spell, condition, resource, class or other id a panel can show has a name",
+    },
+    Rule {
         code: "character_lines_invalid",
         requires: "a panel's character lines are well formed and read only the character, the definitions and the row",
     },
@@ -271,6 +282,19 @@ pub fn check_package(admitted: &AdmittedPackageArchive) -> Vec<RulesetDiagnostic
         findings.extend(player_changes_findings(admitted, index, manifest));
     }
     order(dedupe(findings))
+}
+
+/// The names the panels of each package in `admitted` show, by package id.
+pub fn names_by_package(admitted: &AdmittedPackageArchive) -> BTreeMap<String, NamesByKind> {
+    let runtime = |index: usize| {
+        let mut files = admitted.files.iter();
+        let file = files.find(|file| file.manifest == index && file.file.path() == PACKAGE_RUNTIME_PATH)?;
+        admitted.read_file(file).ok()
+    };
+    let packages = admitted.manifests.iter().enumerate().filter_map(|(index, manifest)| {
+        Some((manifest.package_id.clone(), rules_panel_names::shown_names(manifest, &runtime(index)?)))
+    });
+    packages.collect()
 }
 
 /// What is wrong with a package's lines about what each version changes for the player.
@@ -383,6 +407,8 @@ mod tests;
 mod tests_character_lines;
 #[cfg(test)]
 mod tests_controls;
+#[cfg(test)]
+mod tests_panel_names;
 #[cfg(test)]
 mod tests_resources;
 #[cfg(test)]

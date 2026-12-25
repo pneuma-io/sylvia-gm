@@ -815,7 +815,7 @@
       .map((condition) =>
         asleep && condition === 'unconscious'
           ? '<span class="panel-condition" data-condition-rest>asleep</span>'
-          : `<span class="panel-condition">${escapeHtml(condition)}</span>`,
+          : `<span class="panel-condition">${escapeHtml(gameName('conditions', condition))}</span>`,
       )
       .join('')}</div>`;
   }
@@ -1178,7 +1178,7 @@
   /** @param {JsonRecord} step @param {JsonRecord | null} action */
   function queuedStepName(step, action) {
     const spell = step.selection?.spell;
-    if (typeof spell === 'string' && spell) return `Cast ${panelIdentifierLabel(spell)}`;
+    if (typeof spell === 'string' && spell) return `Cast ${gameName('spells', spell)}`;
     return step.label || action?.label || action?.id || 'an earlier action';
   }
   /**
@@ -1228,7 +1228,7 @@
     }
     const left = entity?.resources?.[/** @type {string} */ (cost.slot)];
     if (cost.slot && Number.isInteger(left) && left - slots <= 0)
-      return `No ${panelIdentifierLabel(cost.slot).toLowerCase()} left after the spells already queued.`;
+      return `No ${resourceWords(cost.slot)} left after the spells already queued.`;
     if (cost.economy === 'movement' && movement > 0 && !dash) {
       const remaining = movementLeft(combat);
       if (remaining !== undefined && movement >= remaining) return 'Your movement is already queued.';
@@ -1377,7 +1377,7 @@
       !(Number(maxima[resource]) > 0) &&
       !(Number(entity.resources?.[resource]) > 0)
     )
-      return `No ${panelIdentifierLabel(resource)}.`;
+      return `No ${gameName('resources', resource)}.`;
     return '';
   }
   // An action that only offers the player words for the GM: it runs no rules of its own.
@@ -1414,7 +1414,7 @@
     if (Number.isFinite(uses) && uses <= 0) return 'No uses left.';
     if (cost.item && actorId) {
       if (!(carriedCount(entity, cost.item) >= 1))
-        return `No ${action.label || panelIdentifierLabel(cost.item)} carried.`;
+        return `No ${action.label || gameName('items', cost.item)} carried.`;
       if (entity[`${cost.item}_uses`] === 0) return 'No uses left.';
     }
     const economy = cost.economy || 'none';
@@ -1674,7 +1674,7 @@
     }
     const slot = choice?.slot;
     if (slot && Number.isInteger(entity.resources?.[slot]) && entity.resources[slot] <= 0)
-      return `No ${panelIdentifierLabel(slot).toLowerCase()} left.`;
+      return `No ${resourceWords(slot)} left.`;
     return queuedSpendReason([bodyId, actorRef], action, { spell: choice?.spell, slot }, entity);
   }
   /**
@@ -1742,7 +1742,7 @@
     if (!slot) return '';
     if (/^cantrips?$/i.test(slot)) return 'Cantrip';
     const number = /_(\d+)$/.exec(slot);
-    return number ? `Level ${Number(number[1])}` : panelIdentifierLabel(slot);
+    return number ? `Level ${Number(number[1])}` : gameName('resources', slot);
   }
   /**
    * One spell card, the same in the Character panel and on the Combat map: the spell's full name
@@ -2052,6 +2052,40 @@
       ? text.replace(/[_-]/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase())
       : text;
   }
+  /**
+   * The Ruleset's own name for one of its ids, from the `names` its panels declare by kind; a carried
+   * item's is in the inventory panel's `item_names`. "" when no panel names it.
+   * @param {string} kind @param {unknown} id @param {JsonRecord[]} [surfaces]
+   */
+  function declaredName(kind, id, surfaces = state.panelProjection?.surfaces || []) {
+    const key = String(id ?? '');
+    for (const surface of surfaces) {
+      const names = kind === 'items' ? surface?.data?.item_names : surface?.data?.names?.[kind];
+      if (!names || typeof names !== 'object' || !Object.hasOwn(names, key)) continue;
+      const name = names[key];
+      if (typeof name === 'string' && name && !name.includes('{count}')) return name;
+    }
+    return '';
+  }
+  // The name a player reads for a Ruleset's id: the Ruleset's own, or the id's words from one that
+  // names none.
+  /** @param {string} kind @param {unknown} id */
+  function gameName(kind, id) {
+    return declaredName(kind, id) || panelIdentifierLabel(id);
+  }
+  // The same where a heading or a list wants a capital: only words made from an id are changed.
+  /** @param {string} kind @param {unknown} id @param {JsonRecord[]} [surfaces] */
+  function gameTitle(kind, id, surfaces) {
+    return (
+      declaredName(kind, id, surfaces) ||
+      panelIdentifierLabel(id).replace(/\b\w/g, (/** @type {string} */ letter) => letter.toUpperCase())
+    );
+  }
+  // A resource inside a sentence: "No spell slot 1 left."
+  /** @param {string} id */
+  function resourceWords(id) {
+    return declaredName('resources', id) || panelIdentifierLabel(id).toLowerCase();
+  }
   // Present only the selected actor's saved values; selection never runs mechanics.
   /** @param {JsonRecord} surface @param {JsonRecord} selection */
   function selectedMapActorMarkup(surface, selection) {
@@ -2097,7 +2131,7 @@
         ['party', 'unit_list'].includes(item.renderer) && item.data?.entities?.[actorId],
     )?.data.entities[actorId];
     if (['fire', 'burst', 'full-auto'].includes(action.id) && entity?.weapon?.id) {
-      return `${action.label || action.id} · ${panelIdentifierLabel(entity.weapon.id)}`;
+      return `${action.label || action.id} · ${gameName('items', entity.weapon.id)}`;
     }
     const set = entity?.weapon_sets?.[entity.weapon_sets.active_set];
     if (
@@ -2107,7 +2141,7 @@
         (action.params?.attack_mode === 'melee' && entity.weapon_sets.active_set !== 'ranged'))
     ) {
       // The weapon in hand names the attack; the ability stays beside it when the mode has two.
-      const weapon = capitalized(panelIdentifierLabel(set.main_hand));
+      const weapon = capitalized(gameName('items', set.main_hand));
       const ability = /\((Str|Dex)\)/.exec(action.label || '')?.[1];
       return ability ? `${weapon} (${ability})` : weapon;
     }
@@ -2309,7 +2343,7 @@
           icon: suiteIcon(suiteActionIcon(action) || 'burstarea'),
           label: choice.label,
           level: spellLevelLabel(slot),
-          school: school ? panelIdentifierLabel(school).replace(/\b\w/g, (letter) => letter.toUpperCase()) : '',
+          school: school ? gameTitle('schools', school) : '',
           left: Number.isInteger(count) ? count : null,
           reason: spellCardBlockedReason(surface, action, actor, { spell: choice.spell, slot }),
           compact: true,
@@ -2599,7 +2633,7 @@
     const sets = entity?.weapon_sets;
     if (!sets || typeof sets !== 'object') return '';
     const active = sets.active_set;
-    const held = active ? heldWeapons(entity, active).map(panelIdentifierLabel) : [];
+    const held = active ? heldWeapons(entity, active).map((weapon) => gameName('items', weapon)) : [];
     if (!active || !held.length) return '<div class="weapon-set-line panel-unit-meta">No weapon set in hand</div>';
     return `<div class="weapon-set-line"><span>${escapeHtml(panelIdentifierLabel(active))}</span> ${escapeHtml(held.join(' / '))}</div>`;
   }
@@ -2893,7 +2927,7 @@
           : '';
     return (
       `<span class="sq-weap">${chamber ? `<i class="cdot" data-chamber="${escapeHtml(chamber)}" title="Chamber ${escapeHtml(chamber)}"></i>` : ''}` +
-      `${escapeHtml(panelIdentifierLabel(weapon.label || weapon.id || 'Weapon'))}` +
+      `${escapeHtml(weapon.label ? panelIdentifierLabel(weapon.label) : gameName('items', weapon.id || 'Weapon'))}` +
       `${Number.isFinite(rounds) ? ` · ${escapeHtml(rounds)}${Number.isFinite(capacity) ? `/${escapeHtml(capacity)}` : ''}` : ''} ${warn}</span>`
     );
   }
@@ -3970,11 +4004,14 @@
     confirmPlayerAction,
     controlOffered,
     currentPanelRenderContext,
+    declaredName,
     displayIdentifier,
     entityTone,
     creatureDefeated,
     existingPanelHost,
+    gameName,
     gamePanels,
+    gameTitle,
     hpPanelMarkup,
     inspectableCharacters,
     mapActingActorId,

@@ -132,6 +132,7 @@ impl Package<'_> {
             declarations.as_ref(),
         ));
         found.extend(super::rules_item_names::placeholders(id, self.manifest));
+        found.extend(super::rules_panel_names::panel_names(self.manifest, &record, &raw));
         found.extend(super::rules_resources::resources(
             id,
             self.manifest,

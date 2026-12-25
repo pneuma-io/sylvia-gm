@@ -168,6 +168,7 @@ public_actions:
 private_mechanics: []
 definitions:
   flags: [blue, black]
+  tides: {spring_tide: Spring Tide, neaps: The Neaps}
   drills:
   - {label: Rowing, weight: 2, rank: 1, note: Keeps the stroke.}
   - {label: Steering, weight: 3, rank: 2}
@@ -204,6 +205,12 @@ ui_surfaces:
     fields:
       participants: {kind: participants, kinds: [rower]}
       entities: {kind: state, namespace: example.rowing, key: entities}
+      names:
+        kind: literal
+        value:
+          conditions: {sea_sick: Green at the Gills}
+          spells: [definitions.tides, {neaps: Neap Tide}]
+          skills: definitions.flags
       character_lines:
         kind: literal
         value:
@@ -604,6 +611,24 @@ fn a_panel_shows_each_characters_lines_worked_out() {
         assert_eq!(
             crew.unwrap()["data"]["character_lines"],
             json!({"ann": {"drills": drills(4, 6, true), "songs": songs}, "bo": {"drills": drills(2, 3, false)}})
+        );
+        close(store, thread).await;
+    });
+}
+
+/// The panel's data holds the names the ruleset's own table gives, not the table's path; a name listed
+/// after it stands, and a path to something else names nothing.
+#[test]
+fn a_panel_holds_the_names_the_rules_give() {
+    runtime().block_on(async {
+        let directory = scratch("options-names");
+        let (store, thread) = crew(directory.path()).await;
+        let panels = json!(campaign_panels(&store, CAMPAIGN, None).await.unwrap());
+        let crew = panels["surfaces"].as_array().unwrap().iter().find(|surface| surface["id"] == "crew");
+        assert_eq!(
+            crew.unwrap()["data"]["names"],
+            json!({"conditions": {"sea_sick": "Green at the Gills"}, "skills": {},
+                   "spells": {"neaps": "Neap Tide", "spring_tide": "Spring Tide"}})
         );
         close(store, thread).await;
     });

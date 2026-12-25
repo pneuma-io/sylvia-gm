@@ -17,6 +17,7 @@
     ACTION_QUEUE_PANEL_ID,
     existingPanelHost,
     gamePanels,
+    gameTitle,
     panelActionAvailable,
     panelActionSelection,
     panelIdentifierLabel,
@@ -340,7 +341,7 @@
   function droppedStepName(step) {
     const spell = step.selection?.spell;
     return typeof spell === 'string' && spell
-      ? `Cast ${spell.replace(/[_-]+/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase())}`
+      ? `Cast ${gameTitle('spells', spell)}`
       : step.label || 'an action';
   }
   /** @param {Set<string>} [previousSteps] @param {{ queue: ActionQueue | null, busy: boolean, note?: string } | null} [view] */
@@ -419,7 +420,7 @@
       (mapSurface?.data?.entities || [])
         .find((/** @type {JsonRecord} */ entity) => bodyNames(entity).includes(actor))
         ?.castable_spells?.find((/** @type {JsonRecord} */ choice) => choice.spell === spell)?.label ||
-      spell.replace(/[_-]/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
+      gameTitle('spells', spell);
     /** @type {Map<string, { title: string, reach: string }>} */
     const words = new Map();
     for (const step of steps) {

@@ -18,8 +18,9 @@
   const { closeSettings } = window.SylviaSettingsProviders;
   const { updateModelSwitchButtons } = window.SylviaSettingsModels;
   // Defined in scripts that load after this one: looked up when called.
-  const { askInApp, gamePanels, panelIdentifierLabel, renderRulesetPanelProjection } = lateBound('SylviaGamePanels', [
+  const { askInApp, declaredName, gamePanels, panelIdentifierLabel, renderRulesetPanelProjection } = lateBound('SylviaGamePanels', [
     'askInApp',
+    'declaredName',
     'gamePanels',
     'panelIdentifierLabel',
     'renderRulesetPanelProjection',
@@ -158,9 +159,9 @@
   function homeRecapKey(campaign) {
     return `${campaign.revision ?? ''}:${campaign.session_activity_ordinal ?? ''}`;
   }
-  /** @param {unknown} value */
-  function homeClassLabel(value) {
-    const text = String(panelIdentifierLabel(value));
+  /** @param {unknown} value @param {JsonRecord[]} surfaces */
+  function homeClassLabel(value, surfaces) {
+    const text = declaredName('classes', value, surfaces) || String(panelIdentifierLabel(value));
     return text === text.toLowerCase() || text === text.toUpperCase()
       ? text.toLowerCase().replace(/(^|\s)(\p{L})/gu, (_match, space, letter) => space + letter.toUpperCase())
       : text;
@@ -187,7 +188,7 @@
     if (!name) return '';
     const classId = details.class_id || details.class || chosen.entity.class_id;
     const level = details.level ?? chosen.entity.level;
-    return [name, classId ? homeClassLabel(classId) : '', Number.isFinite(level) ? `Level ${level}` : '']
+    return [name, classId ? homeClassLabel(classId, surfaces) : '', Number.isFinite(level) ? `Level ${level}` : '']
       .filter(Boolean)
       .join(' · ');
   }

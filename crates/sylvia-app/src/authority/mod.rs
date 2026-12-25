@@ -24,6 +24,7 @@ pub mod narration_attempts;
 pub mod options;
 pub mod owner_close;
 pub mod package_candidates;
+mod panel_names;
 pub mod player_projection;
 pub mod player_reads;
 pub mod portable;

@@ -392,6 +392,36 @@ The characters Sylvia ships are held to the same list: each item in a shipped ch
 `inventory` has a name there and a number in `inventory_quantities`, and an amount is a counted
 item ("bead", 9), not an item of its own ("9 glass beads"). A player's own character isn't.
 
+## What a panel calls the ruleset's things
+
+The panels show many of a ruleset's own ids: a spell a character has prepared, a condition, a
+resource, a class. Their names come from the `names` field of a panel's data (a source of kind
+`object`), by kind. Every panel uses them, so one panel declares them for all.
+
+```json
+{"kind": "object", "fields": {
+  "crew": {"kind": "participants", "kinds": ["sailor"]},
+  "names": {"kind": "literal", "value": {
+    "spells": "definitions.knot_names",
+    "conditions": {"sea_sick": "Seasick"},
+    "proficiencies": ["definitions.tool_names", {"any_boat": "Any boat"}]}}}}
+```
+
+- A kind is given as a map from id to name, as the path of one in the ruleset's definitions, or as a
+  list of these, where a later one stands over an earlier. Use the path of the table the rules
+  themselves read, so that a name is written once. The page gets the finished names.
+- The kinds are `abilities`, `backgrounds`, `classes`, `conditions`, `feats`, `proficiencies`,
+  `resources`, `schools`, `skills`, `species` and `spells`. A spell and an item may share an id;
+  a carried item's name stays in the inventory panel's `item_names`.
+- Numbered resources (`rations_1`, `rations_2`) stand in one row. It is headed by the name of
+  the id they share, `rations`.
+
+An id without a name is shown as its own words, which loses what the id can't hold: "Hunters Mark".
+The ruleset check reports each id a panel can show without a name (`panel_name_missing`): every id a
+character's schemas, its entity's kind or `spell_categories` list and, for the characters Sylvia
+ships, every id they hold. It also reports a declaration that can't be read or a path that
+leads to no map of names (`panel_names_invalid`).
+
 ## What a panel says about each character
 
 A panel that shows characters can have lines worked out for each of them, such as a skill with its
