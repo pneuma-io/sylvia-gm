@@ -11355,6 +11355,44 @@ fn a_042_open_freezing_sphere_finishes_after_the_rules_update() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
+/// The tools that record a Planar Ally's patron and an Instant Summons gem are offered to a
+/// campaign from 0.4.2 only once someone in it has the spell.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_spells_own_tool_is_offered_with_its_spell() {
+    const PATRON: &str = "record_srd_planar_patron";
+    const GEM: &str = "record_srd_spell_material_object";
+    let offers = |id: &str, spell: Option<&str>, available: &[&str], withheld: &[&str]| {
+        let (bard, mut bard_state) = rift_member(0, "neri", None);
+        bard_state["prepared_spells"].as_array_mut().unwrap().extend(spell.map(|spell| json!(spell)));
+        let looks = offered(json!({"kind": "narration", "text": "The road is quiet."}), available, withheld);
+        let before = offered(json!({"kind": "narration", "text": "Rain comes on."}), &[PATRON, GEM], &[]);
+        let result = play_updating(
+            "shipped-0.4.2",
+            json!({
+                "id": id, "description": "A campaign from 0.4.2 looks at what it is offered.", "covers": [],
+                "initial_state": [{"key": "entities", "value": {"neri": bard_state}},
+                                  {"key": "state", "value": rift_state("shipped-0.4.2")}],
+                "participants": [bard], "rolls": [],
+                "steps": [
+                    {"kind": "gm_turn", "message": "I watch the sky.", "replies": [before], "expect": []},
+                    {"kind": "rules_update", "expect": [
+                        {"subject": "receipt", "path": ["preview", "conflicts"], "equals": []},
+                        {"subject": "receipt", "path": ["adoption", "status"], "equals": "committed"}]},
+                    {"kind": "resume", "expect": []},
+                    {"kind": "gm_turn", "message": "I look down the road.", "replies": [looks], "expect": []}
+                ]
+            }),
+            |_| BundledSources::from_repository_root(&repository()),
+            passes_startup_check,
+        );
+        assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+    };
+    offers("offered-no-spell", None, &[], &[PATRON, GEM]);
+    offers("offered-planar-ally", Some("planar_ally"), &[PATRON], &[GEM]);
+    offers("offered-instant-summons", Some("instant_summons"), &[GEM], &[PATRON]);
+}
+
 /// A character saved by 0.4.2 takes these rules between fights and has their species' traits from
 /// then on, with nothing about them changed by the update.
 #[test]
