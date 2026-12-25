@@ -185,6 +185,27 @@ fn an_answer_reads_only_what_it_is_given() {
     );
 }
 
+/// A change is text when it reads no name the answer has, as in any rule, and the author is asked to
+/// say so with quotes.
+#[test]
+fn a_text_that_isnt_quoted_is_found() {
+    let help = "$.character_features.features.light_feet.answers[1].changes.help";
+    for (text, names) in [("lantern", "'lantern'"), ("fire-bolt", "'bolt'")] {
+        let found = findings_with("help: \"'A short cut'\"", &format!("help: {text}"));
+        let words = found.iter().filter(|finding| finding.path.as_deref() == Some(help));
+        let words: Vec<_> = words.filter(|finding| finding.message.contains(names)).collect();
+        let [finding] = &words[..] else { panic!("one finding naming {names}: {found:#?}") };
+        assert!(finding.guidance.as_deref().is_some_and(|advice| advice.contains("quote it")), "{finding:?}");
+    }
+    let subtracted = findings_with("changes: {bonus: level // 3}", "changes: {bonus: level-errand}");
+    only(
+        &subtracted,
+        FEATURE_INVALID,
+        "$.character_features.features.night_eyes.answers.changes.bonus",
+        &["is a subtraction"],
+    );
+}
+
 #[test]
 fn a_comparison_that_can_never_be_true_is_found() {
     only(

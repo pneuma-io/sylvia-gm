@@ -21,6 +21,7 @@ use sylvia_engine::ruleset::character_features::{
     self, entry_path, Answer, CharacterFeatures, Feature, Given, GivenType, HeldRow, Moment, Source, LEVEL,
     MOMENT_STEP, RECORD_ROOT, ROW, SAID, SECTION,
 };
+use sylvia_engine::ruleset::expression_names::{hyphenated_parts, TABLES};
 use sylvia_engine::ruleset::resources::ENTITY_ROOT;
 use sylvia_engine::ruleset::schema_validator::suggest;
 use sylvia_engine::ruleset::state_kinds::{Declarations, Root, COMBAT_KIND, STATE_KIND};
@@ -30,6 +31,9 @@ const FEATURE_INVALID: &str = "feature_invalid";
 const STEP_INVALID: &str = "moment_step_invalid";
 const NEVER_RAISED: &str = "moment_never_raised";
 pub(super) const DEFINITIONS: &str = "definitions";
+/// What an author does about a change's text that reads a name the answer hasn't, or doesn't parse.
+const TEXT_OR_FORMULA: &str = "A text that reads no name the answer has is given as that text: \
+    quote it ('text') if you mean that, or correct the name.";
 
 /// The names an answer reads besides what its moment gives, which no given value may take.
 const OWN_ROOTS: [&str; 7] = [RECORD_ROOT, ENTITY_ROOT, LEVEL, ROW, DEFINITIONS, STATE_KIND, COMBAT_KIND];
@@ -416,11 +420,36 @@ impl Check<'_> {
             let mut texts = Vec::new();
             expressions(value, &at, &mut texts);
             for (at, text) in texts {
-                found.extend(self.expression(FEATURE_INVALID, feature, text, &at, &scope));
+                let mut read = self.expression(FEATURE_INVALID, feature, text, &at, &scope);
+                for finding in read.iter_mut().filter(|finding| finding.code == FEATURE_INVALID) {
+                    finding.guidance = Some(TEXT_OR_FORMULA.to_owned());
+                }
+                found.extend(read);
+                found.extend(self.subtracts(feature, text, &at, &scope));
                 found.extend(self.compared(feature, &answer.at, moment, text, &at));
             }
         }
         found
+    }
+
+    /// A change that is a word with hyphens and also a subtraction, because each part of it is a name
+    /// the answer has.
+    fn subtracts(
+        &self,
+        feature: &str,
+        text: &str,
+        at: &str,
+        scope: &BTreeMap<&str, Root>,
+    ) -> Option<RulesetDiagnostic> {
+        let value = |part: &&str| scope.contains_key(part) && !TABLES.contains(part);
+        hyphenated_parts(text)?.iter().all(value).then(|| {
+            self.finding(
+                FEATURE_INVALID,
+                at.to_owned(),
+                format!("{feature}: {text:?} is a subtraction here, because each of its parts is a value"),
+                "Quote it ('text') if you mean the word, or put spaces round the minus sign.",
+            )
+        })
     }
 
     /// Each comparison of a given value with a text it can never be: the feature would never

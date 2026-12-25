@@ -2811,6 +2811,11 @@ html[data-host-platform='linux']
   border-top: 1px solid var(--border-color);
   font-size: 0.8rem;
 }
+.result-card-note {
+  margin: 8px 0 0;
+  color: var(--text-dim);
+  font-size: 0.8rem;
+}
 .result-card-details > summary {
   cursor: pointer;
   color: var(--text-dim);
@@ -7968,7 +7973,7 @@ html[data-host-platform='linux']
 /* Compact readonly previews fit the map's bounded preview area without chronology animation. */
 .ruleset-map-panel .tactical-preview .result-card {
   margin: 0;
-  padding: 3px 4px;
+  padding: 0 4px;
   border: 0;
   background: transparent;
   box-shadow: none;
@@ -7977,6 +7982,9 @@ html[data-host-platform='linux']
 }
 .ruleset-map-panel .tactical-preview .result-card-top {
   gap: 2px;
+}
+.ruleset-map-panel .tactical-preview .result-card-facts {
+  margin-top: 0;
 }
 .ruleset-map-panel .tactical-preview .story-header {
   font-size: 0.7rem;

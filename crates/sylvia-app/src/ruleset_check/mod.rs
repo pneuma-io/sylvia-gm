@@ -19,7 +19,9 @@
 
 mod finding;
 pub mod locate;
+pub mod panel_characters;
 mod rules;
+pub mod rules_character_lines;
 pub mod rules_controls;
 mod rules_feature_uses;
 mod rules_features;
@@ -73,6 +75,10 @@ pub const RULES: &[Rule] = &[
     Rule {
         code: "runtime_expression_name_unknown",
         requires: "every name an expression reads is a parameter, a variable the tool sets, or an engine value",
+    },
+    Rule {
+        code: "runtime_hyphenated_word_reads_names",
+        requires: "a word with hyphens is quoted when each of its parts is also a value the tool has",
     },
     Rule {
         code: "runtime_placeholder_name_unknown",
@@ -181,6 +187,10 @@ pub const RULES: &[Rule] = &[
     Rule {
         code: "item_name_placeholder",
         requires: "an item's name has {count} at most once and no other placeholder",
+    },
+    Rule {
+        code: "character_lines_invalid",
+        requires: "a panel's character lines are well formed and read only the character, the definitions and the row",
     },
     Rule {
         code: "shipped_item_unnamed",
@@ -384,6 +394,8 @@ fn order(mut findings: Vec<RulesetDiagnostic>) -> Vec<RulesetDiagnostic> {
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_character_lines;
 #[cfg(test)]
 mod tests_controls;
 #[cfg(test)]
