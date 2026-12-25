@@ -120,7 +120,11 @@ const has = (html, id) =>
 
 test('a control the owner says the character has is shown and open, whatever the panel’s hints say', () => {
   const { api, sheet, answer, action } = setup();
-  answer([{ action: 'vent', cost: 'Costs 1 Pressure' }, { action: 'sing', asks_gm: true }, { action: 'tar' }]);
+  answer([
+    { action: 'vent', cost: { text: 'Costs 1 Pressure', spends: [] } },
+    { action: 'sing', asks_gm: true },
+    { action: 'tar' },
+  ]);
   const html = api.panelMarkup(sheet);
   assert.match(html, /aria-label="Features and items"/);
   assert.match(html, /Vent the Boiler<\/span><small class="feature-why"[^>]*>Costs 1 Pressure</);
