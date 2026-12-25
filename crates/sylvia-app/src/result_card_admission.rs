@@ -3,11 +3,35 @@
 
 use sylvia_base::text::strip;
 use sylvia_base::Json;
-use sylvia_domain::content::{validate_content_shape, ContentShapeError};
+use sylvia_domain::content::{catalog, validate_content_shape, ContentShapeError};
 use sylvia_domain::error::RulesetDiagnostic;
 use sylvia_engine::ruleset::data_ops::str_is_alnum;
 
 const FILE: &str = "runtime/ruleset.yaml";
+
+/// The most rows a card may have in `section`: `summary`, `details` or `equations`. The
+/// `result_card` definition holds the number.
+pub(crate) fn row_limit(section: &str) -> usize {
+    let card = catalog::definition("result_card").expect("the installed result_card definition");
+    let limit = card.schema["properties"][section]["oneOf"][0]["maxItems"].as_u64();
+    usize::try_from(limit.expect("a section of rows has a limit")).expect("a small limit")
+}
+
+/// One diagnostic for each section with more rows than a card holds.
+fn row_count_issues(value: &Json, path: &str) -> Vec<RulesetDiagnostic> {
+    let too_many = |section: &str| {
+        let count = value.get(section)?.as_array()?.len();
+        let limit = row_limit(section);
+        (count > limit).then(|| {
+            diagnostic(
+                &format!("{path}.{section}"),
+                &format!("This card has {count} {section} rows; a card holds at most {limit}."),
+                "Remove rows, or move those a player needs less to details.",
+            )
+        })
+    };
+    ["summary", "details", "equations"].into_iter().filter_map(too_many).collect()
+}
 
 fn diagnostic(path: &str, message: &str, guidance: &str) -> RulesetDiagnostic {
     RulesetDiagnostic {
@@ -118,6 +142,10 @@ pub fn validate_result_card_declaration(
     path: &str,
     tool_names: Option<&[&str]>,
 ) -> Result<(), ContentShapeError> {
+    let too_many = row_count_issues(value, path);
+    if !too_many.is_empty() {
+        return Err(ContentShapeError::new(too_many));
+    }
     if let Err(error) = validate_content_shape("result_card", value, Some(FILE)) {
         return Err(ContentShapeError::new(
             error

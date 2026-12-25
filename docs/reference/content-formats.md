@@ -150,7 +150,7 @@ converted. Declare or repair missing categories explicitly through the existing 
 | `inventory_holding` | Authored holdings; quantity, identity, ownership and the selected Ruleset's inventory contract also apply. |
 | `panel_declaration` | Package UI surface declaration; package admission checks state/tool references. |
 | `panel_layout` | Initial panel layout; layout admission checks placement and surface references. |
-| `result_card` | Result presentation metadata; package admission checks tool names and public paths. |
+| `result_card` | Result presentation metadata; package admission checks tool names and public paths. A card holds at most 24 `summary` rows, 128 `details` rows and 16 `equations`; admission names a card with more. Show what the player needs to follow the result, not everything there is room for. |
 | `spatial_scene` | Structured scene; spatial admission and later party-placement checks. |
 | `tactical_grid_source` | Map source declaration; package and Plan spatial admission. |
 | `interview_contribution` | Authored questions; owner-kind, question identity and reference checks. |

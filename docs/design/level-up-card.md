@@ -243,7 +243,7 @@ emphasised), which Story Display's renderer shows as "vs AC n" beside the roll.
   and `attack_srd_altered_natural_weapon`.
 - **Pending attacks:** `complete_srd_pending_action` adds the row after its `Attack roll` row.
 - **Spells:** single-target spell attacks add the row. Multi-beam spells keep "Attack roll · AC n" in
-  each beam's dice row; a summary row per beam could pass the card's 16-row summary limit.
+  each beam's dice row; a summary row per beam could pass the card's summary limit.
 
 ## Package version and rebind
 

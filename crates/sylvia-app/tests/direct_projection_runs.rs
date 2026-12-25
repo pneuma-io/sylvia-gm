@@ -86,6 +86,10 @@ fn recorded_test_projections_match_python() {
     let mut failures = Vec::new();
     for case in cases {
         let kind = case["kind"].as_str().unwrap();
+        // 0.4.1 refused a card at 17 summary rows. The card's own test below has the limit now.
+        if kind == "card" && case["public_context"]["order"].as_array().is_some_and(|rows| rows.len() == 17) {
+            continue;
+        }
         let actual = if kind == "admission" {
             admission(case)
         } else if kind == "shot" {
@@ -131,4 +135,38 @@ fn recorded_test_projections_match_python() {
         cases.len(),
         &failures[..failures.len().min(6)]
     );
+}
+
+/// A card with `count` summary rows of its own, and one that reads as many from its result.
+fn summary_of(count: usize) -> [(Json, Json); 2] {
+    let rows: Vec<Json> =
+        (0..count).map(|at| serde_json::json!({"label": format!("Row {at}"), "value": at})).collect();
+    [
+        (serde_json::json!({"version": 1, "title": "Tally", "summary": rows}), serde_json::json!({})),
+        (
+            serde_json::json!({"version": 1, "title": "Tally", "summary": {"path": "context.rows"}}),
+            serde_json::json!({"rows": rows}),
+        ),
+    ]
+}
+
+/// The declaration's check and the card shown agree on how many summary rows a card holds.
+#[test]
+fn a_card_holds_24_summary_rows_and_one_more_is_refused_by_its_count() {
+    let none = serde_json::Map::new();
+    let shown = |(card, context): &(Json, Json)| {
+        project_result_card(Some(card), &none, context.as_object().unwrap())
+            .map(|card| card["summary"].as_array().unwrap().len())
+    };
+    let path = "$.tools.count_the_hold.metadata.result_card";
+    for full in &summary_of(24) {
+        assert!(validate_result_card_declaration(&full.0, path, None).is_ok());
+        assert_eq!(shown(full), Some(24));
+    }
+    let [written, recorded] = summary_of(25);
+    assert_eq!((shown(&written), shown(&recorded)), (None, None));
+    let refused = validate_result_card_declaration(&written.0, path, None).unwrap_err();
+    assert_eq!(refused.diagnostics.len(), 1);
+    assert_eq!(refused.diagnostics[0].path.as_deref(), Some(format!("{path}.summary").as_str()));
+    assert_eq!(refused.diagnostics[0].message, "This card has 25 summary rows; a card holds at most 24.");
 }
