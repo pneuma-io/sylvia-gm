@@ -88,7 +88,7 @@ fn a_list_taken_from_the_map_and_changed_is_the_rules_own() {
     assert_eq!(saved["entities"].as_array().unwrap().len(), 2);
 
     // The same when another rule's run gave it the new snapshot, and that rule never sees it.
-    let call = json!({"call": {"tool": "nested"}, "export_context": "*"});
+    let call = json!({"call": {"name": "nested"}, "export_context": "*"});
     let (results, saved) = run(json!([take(mine, map), push, call, count]));
     assert_eq!((&results["_seen"], &results["_map"]), (&json!(2), &json!(2)));
     assert_eq!(saved["entities"].as_array().unwrap().len(), 2);
@@ -107,7 +107,7 @@ fn a_list_taken_from_the_map_and_changed_is_the_rules_own() {
 fn a_loop_over_the_map_sees_the_map_it_started_with() {
     let body = json!([
         {"list_push": {"list": "_ids", "value": "_one.id"}},
-        {"call": {"tool": "nested"}},
+        {"call": {"name": "nested"}},
         {"list_push": {"list": "_rows", "value": "'bear'"}},
     ]);
     let (results, saved) = run(json!([
