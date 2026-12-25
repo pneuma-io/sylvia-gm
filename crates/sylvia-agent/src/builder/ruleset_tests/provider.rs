@@ -51,6 +51,10 @@ struct State {
 }
 
 pub struct RulesetTestProvider {
+    /// The step of the played scenario the replies belong to; `None` outside one.
+    step: Option<usize>,
+    /// The connection the replies come from, when a reply names one.
+    model: Option<ModelInfo>,
     replies: Vec<JsonMap>,
     decision_owner: DecisionOwner,
     state: Mutex<State>,
@@ -95,6 +99,29 @@ fn raised(message: &str) -> ProviderError {
     ProviderError::new(ErrorKind::Internal, message)
 }
 
+/// Whether a request's messages hold a tool call that none of them gives the result of.
+fn holds_an_unanswered_call(messages: &[Json]) -> bool {
+    let answered: BTreeSet<String> =
+        messages.iter().filter_map(|message| message.get("tool_call_id").map(python_text)).collect();
+    messages
+        .iter()
+        .flat_map(|message| listed(message.get("tool_calls")))
+        .filter_map(|call| call.get("id").map(python_text))
+        .any(|id| !answered.contains(&id))
+}
+
+/// The model of a reply's `connection` (Sylvia's own scenarios): a transport's name, or `ollama`
+/// for a local model server.
+fn connection_model(connection: &str) -> ModelInfo {
+    let (transport, mode) = match connection {
+        "ollama" => (sylvia_provider::types::transport::CHAT_COMPLETIONS, "ollama"),
+        transport => (transport, "hosted"),
+    };
+    let mut model = ModelInfo::new("scripted/model", "Scripted", "Scripted", connection, mode);
+    model.transport = transport.to_owned();
+    model.post_init()
+}
+
 /// The items of `expected.get(key, ())`; only text can name an available tool.
 fn listed(value: Option<&Json>) -> &[Json] {
     value.and_then(Json::as_array).map_or(&[], Vec::as_slice)
@@ -109,19 +136,22 @@ impl RulesetTestProvider {
     /// `RulesetTestProvider(replies, decision_owner=decision_owner)`: the step's saved replies,
     /// copied.
     pub fn new(replies: &[JsonMap], decision_owner: DecisionOwner) -> Arc<Self> {
-        Self::stopping(replies, decision_owner, None, None)
+        Self::stopping(replies, None, decision_owner, None, None)
     }
 
-    /// [`Self::new`], with a `stopped` step's signal (a request past the script's end notifies
+    /// [`Self::new`], for `step` of a played scenario, with a `stopped` step's signal (a request past the script's end notifies
     /// `stop_at_end` and then waits for the turn to be stopped) and the story a `shown`
     /// expectation reads.
     pub fn stopping(
         replies: &[JsonMap],
+        step: Option<usize>,
         decision_owner: DecisionOwner,
         stop_at_end: Option<Arc<tokio::sync::Notify>>,
         story: Option<StoryReader>,
     ) -> Arc<Self> {
         Arc::new(Self {
+            step,
+            model: replies.iter().find_map(|reply| reply.get("connection")?.as_str()).map(connection_model),
             replies: replies.to_vec(),
             decision_owner,
             state: Mutex::new(State::default()),
@@ -226,6 +256,16 @@ impl RulesetTestProvider {
         } else {
             exposed.retain(|alias, _| changed(alias, true));
         }
+        // Every call goes to the model once: a history that repeats one is changed on its way there
+        // by some connections (Claude Code puts words of its own in its place).
+        let mut calls = BTreeSet::new();
+        for call in request.messages.iter().filter_map(|message| message.get("tool_calls")) {
+            for id in call.as_array().into_iter().flatten().filter_map(|call| call.get("id")) {
+                if !calls.insert(python_text(id)) {
+                    return Err(self.fail("The request carries one tool call twice."));
+                }
+            }
+        }
         let names: BTreeSet<String> = exposed.values().flatten().cloned().collect();
         let owner = (self.decision_owner)().await.map_err(|error| {
             let message = error.message.clone();
@@ -295,6 +335,10 @@ impl RulesetTestProvider {
         {
             return Err(self.fail("The request carries text the saved expectation omits."));
         }
+        // A model service refuses a request that holds a call and no result for it.
+        if holds_an_unanswered_call(messages) {
+            return Err(self.fail("The request carries a tool call without its result."));
+        }
         // `shown` (Sylvia's own scenarios): the words the player's story shows when the model is
         // asked for this reply, exactly.
         if let Some(wanted) = expected.get("shown") {
@@ -324,7 +368,14 @@ impl RulesetTestProvider {
         let text = |key: &str| reply.get(key).map(python_text).unwrap_or_default();
         let (name, arguments) = if reply.get("kind").and_then(Json::as_str) == Some("tool") {
             let tool = reply.get("tool").and_then(Json::as_str).unwrap_or_default();
-            let matches = aliases_of(tool);
+            // A tool reply's `not_offered` (Sylvia's own scenarios): the model calls a tool this
+            // request doesn't let it call.
+            let not_offered = reply.get("not_offered") == Some(&Json::Bool(true));
+            let matches = match aliases_of(tool) {
+                offered if not_offered && offered.is_empty() => vec![tool.to_owned()],
+                _ if not_offered => return Err(self.fail("The scripted operation is available here.")),
+                offered => offered,
+            };
             if matches.len() != 1 {
                 return Err(self.fail("The scripted operation is not uniquely available at this request."));
             }
@@ -350,10 +401,13 @@ impl RulesetTestProvider {
             });
             (disposition[0].clone(), arguments)
         };
+        // A played scenario has a provider for each turn, and a model's call ids are its own across
+        // turns.
+        let turn = self.step.map_or_else(String::new, |step| format!("{step}-"));
         let call = |index: usize, name: &str, arguments: &Json| {
             let id = match index {
-                0 => format!("scenario-call-{position}"),
-                _ => format!("scenario-call-{position}-{index}"),
+                0 => format!("scenario-call-{turn}{position}"),
+                _ => format!("scenario-call-{turn}{position}-{index}"),
             };
             serde_json::json!({
                 "index": index,
@@ -397,7 +451,7 @@ impl RulesetTestProvider {
 
 impl Provider for RulesetTestProvider {
     fn model_info(&self) -> Option<&ModelInfo> {
-        None
+        self.model.as_ref()
     }
 
     /// `generate`: scenarios only stream.
@@ -533,5 +587,14 @@ mod tests {
         assert_eq!((kept.get("attack"), kept.get("hide")), (Some(&true), Some(&false)));
         // A full record ends the chain: changes before it stop applying.
         assert!(said(&[&full, &add]).is_empty());
+    }
+
+    #[test]
+    fn a_call_without_its_result_is_seen() {
+        let calls = serde_json::json!({"role": "assistant", "tool_calls": [{"id": "a"}, {"id": "b"}]});
+        let result = |id: &str| serde_json::json!({"role": "tool", "tool_call_id": id, "content": "{}"});
+        assert!(holds_an_unanswered_call(&[calls.clone(), result("a")]));
+        assert!(!holds_an_unanswered_call(&[calls, result("a"), result("b")]));
+        assert!(!holds_an_unanswered_call(&[]));
     }
 }

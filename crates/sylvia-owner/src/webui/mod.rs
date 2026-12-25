@@ -29,7 +29,7 @@ pub const REMOTE_SESSION_SECONDS: u64 = 12 * 60 * 60;
 /// it passes, so it is as right on a slow computer as on a fast one.
 pub const STOP_ANSWER_SECONDS: u64 = 5;
 /// How long an owner that never opened anything for the player may take to leave before it is ended.
-pub const UNUSED_OWNER_EXIT_SECONDS: u64 = 15;
+pub const UNUSED_OWNER_EXIT_SECONDS: u64 = 25;
 
 /// `EXPORTS`: the path-taking export commands the host answers with a download instead.
 pub const EXPORTS: &[(&str, &str, &str)] = &[

@@ -314,9 +314,16 @@
         layout.sidebar_width != null && Number.isFinite(Number(layout.sidebar_width))
           ? Number(layout.sidebar_width)
           : null,
+      ...cleanSidebarView(layout.sidebar_view),
       views: cleanViews(layout.views),
       inspection: cleanInspection(layout.inspection),
     };
+  }
+
+  /** The view the player chose for the split, where the layout holds one. @param {any} view */
+  function cleanSidebarView(view) {
+    if (!['story', 'balanced'].includes(view?.mode)) return {};
+    return { sidebar_view: { mode: view.mode, dragged: view.dragged === true } };
   }
 
   /** @param {JsonRecord | null | undefined} view */
@@ -576,6 +583,7 @@
       ...copy(/** @type {JsonRecord} */ (original)),
       known: Array.from(new Set([...saved.known, .../** @type {JsonRecord} */ (original).known])),
       sidebar_width: saved.sidebar_width,
+      ...cleanSidebarView(saved.sidebar_view),
       views: copy(saved.views),
       inspection: copy(saved.inspection),
     };
@@ -759,6 +767,8 @@
         current.panel_sizes[command.panelId] = Math.max(48, Math.round(Number(command.height)));
       } else if (command.type === 'sidebar-width' && Number.isFinite(Number(command.width))) {
         current.sidebar_width = Math.max(180, Math.round(Number(command.width)));
+        delete current.sidebar_view;
+        Object.assign(current, cleanSidebarView(command.view));
       } else if (command.type === 'inspection') {
         current.inspection = cleanInspection(command.value);
       } else if (command.type === 'placement') {
