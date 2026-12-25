@@ -8956,6 +8956,138 @@ fn rage_lasts_while_she_attacks_and_ends_when_she_stops() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
+/// The first line of the last card, which is the turn that just began.
+fn turn_card_says(label: &str, value: &str) -> J {
+    json!({"subject": "receipt", "path": ["result", "result_card", "details", 0],
+           "equals": {"label": label, "value": value, "emphasis": false}})
+}
+
+/// A raging Barbarian who is Stunned is Incapacitated, which ends the Rage at once; her next turn's
+/// card says why.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_stunned_barbarian_stops_raging_and_her_card_says_why() {
+    let result = barbarian_fight(
+        "rage-stunned",
+        |_| {},
+        vec![
+            step(
+                "I rage and stare it down.",
+                vec![rage(), saves("mara", "wisdom", "stunned")],
+                json!([
+                    committed(2),
+                    committed(3),
+                    mara(&["conditions"], json!(["stunned"])),
+                    mara(&["rage_active"], json!(false)),
+                    mara(&["damage_resistances"], json!([]))
+                ]),
+            ),
+            step(
+                "I can't move.",
+                vec![ends_the_turn(), ends_the_turn()],
+                json!([turn_card_says("Rage ended", "Being Stunned ended it")]),
+            ),
+        ],
+        vec![d20(1)],
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// `kind`'s starter as `mara`, whose saved state is `edit`ed, put to sleep by the bard 20 ft away:
+/// first her own turn with `first`, then the spell, which leaves her `expect`ed, then her next turn,
+/// whose card says `then`.
+fn put_to_sleep(kind: &str, edit: impl FnOnce(&mut J), first: Vec<J>, expect: Vec<J>, then: J) {
+    let (hero, mut state) = starter(kind, "mara");
+    edit(&mut state);
+    let (bard, bard_state) = rift_member(0, "neri", Some("companion"));
+    let start = tool(
+        "start_combat_encounter_entities",
+        json!({
+        "first_actor": "mara", "second_actor": "neri", "first_surprised": false,
+        "second_surprised": false, "tie_winner": "first",
+        "combat_scenes": [field(vec![body("mara", [0.0, 0.0, 0.0], "humanoid"),
+                                     body("neri", [20.0, 0.0, 0.0], "humanoid")])]}),
+    );
+    let sleep = tool(
+        "begin_srd_spell_action",
+        json!({
+        "spell": "sleep", "caster": "neri", "caster_state": "neri",
+        "slot_resource": "spell_slot_1", "verbal_component_available": true,
+        "somatic_component_available": true, "material_component_available": true,
+        "material_item_ids": ["lute"], "spell_arguments": {"environment_origin": [0, 0, 0]}}),
+    );
+    let finish = tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"}));
+    let asleep = [vec![mara(&["conditions"], json!(["incapacitated"]))], expect].concat();
+    let result = play(json!({
+        "id": format!("put-to-sleep-{kind}"), "description": "The bard's Sleep finds a friend.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"mara": state, "neri": bard_state}}],
+        "participants": [hero, bard], "rolls": [d20(15), d20(5), d20(1)],
+        "steps": [
+            step("I wait for it.", [vec![start], first, vec![ends_the_turn(), sleep, finish]].concat(),
+                 J::Array(asleep)),
+            step("I nod off.", vec![ends_the_turn()], json!([then]))
+        ]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Sleep leaves a raging Barbarian Incapacitated, by a rule that keeps its own time: the Rage ends.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_barbarian_put_to_sleep_stops_raging() {
+    let ended = vec![mara(&["rage_active"], json!(false)), mara(&["damage_resistances"], json!([]))];
+    let said = turn_card_says("Rage ended", "Being Incapacitated ended it");
+    put_to_sleep("barbarian", |_| {}, vec![rage()], ended, said);
+}
+
+/// A Monk's Superior Defense lasts until they are Incapacitated too, asleep among it.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_monk_put_to_sleep_loses_superior_defense() {
+    let defended = |state: &mut J| state["superior_defense_expires_tick"] = json!(10);
+    let ended = mara(&["superior_defense_expires_tick"], json!(null));
+    put_to_sleep("monk", defended, vec![], vec![ended.clone()], ended);
+}
+
+/// A Rage extended on every turn ends after 10 minutes (100 turns), and the card says so.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_rage_ends_after_ten_minutes_however_often_it_is_extended() {
+    let physical = json!(["bludgeoning", "piercing", "slashing"]);
+    let result = barbarian_fight(
+        "rage-ten-minutes",
+        |state| {
+            let raging = json!({
+                "rage_active": true, "rage_damage_bonus": 2, "damage_resistances": physical,
+                "rage_added_resistances": physical, "turns_started": 99, "rage_started_turn": 1,
+                "rage_renewed_turn": 99
+            });
+            for (field, value) in raging.as_object().unwrap() {
+                state[field] = value.clone();
+            }
+        },
+        vec![
+            step(
+                "I swing at it.",
+                vec![mara_swings()],
+                json!([mara(&["turns_started"], json!(100)), mara(&["rage_active"], json!(true))]),
+            ),
+            step(
+                "I keep at it.",
+                vec![ends_the_turn(), ends_the_turn()],
+                json!([
+                    mara(&["turns_started"], json!(101)),
+                    mara(&["rage_active"], json!(false)),
+                    mara(&["damage_resistances"], json!([])),
+                    turn_card_says("Rage ended", "It has lasted 10 minutes")
+                ]),
+            ),
+        ],
+        vec![d20(2)],
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
 /// Outside a fight a Rage gives Advantage on a Strength check (both d20s roll, the higher kept; no
 /// Bonus Action is spent), and advancing time ends it.
 #[test]

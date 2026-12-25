@@ -43129,6 +43129,9 @@ state_kinds:
                 inventory_item: {}
                 material_id: {}
             target_state_id: {}
+      srd_ended_rages:
+        type: object
+        additionalProperties: {type: [string, 'null']}
       srd_last_minor_earth_shroud:
         type: object
         properties:
@@ -61099,10 +61102,10 @@ tools:
           - set:
               field: target.superior_defense_expires_tick
               value: null
-          - call: end_srd_rage
-            params:
-              actor_state: '{target}'
-            condition: target.rage_active == true
+        - call: end_srd_rage
+          params:
+            actor_state: '{target}'
+          condition: target.rage_active == true
       - condition: _hp_before == 0 and _effective_damage > 0 and target.creature_kind == 'character' and
           target.is_alive == true
         on_true:
@@ -75464,7 +75467,8 @@ tools:
     - param_time_stop_state_ffde41c75687f2dd
   end_srd_rage:
     description: 'End actor_state''s Rage: drop the damage resistances the Rage added and its markers, and
-      take it off the register of raging creatures. Exports _rage_ended.'
+      take it off the register of raging creatures. A condition that ended it in a fight is kept, in the player''s
+      words, for the card of actor_state''s next turn. Exports _rage_ended.'
     effects:
     - set:
         field: _rage_ended
@@ -75519,6 +75523,25 @@ tools:
       - set:
           field: _rage_ended
           value: true
+      - set:
+          field: _rage_ended_by
+          value: null
+      - set:
+          field: _rage_ended_by
+          value: if('unconscious' in actor_state.conditions, 'Falling Unconscious ended it', if('petrified' in actor_state.conditions,
+            'Being Petrified ended it', if('paralyzed' in actor_state.conditions, 'Being Paralyzed ended it',
+            if('stunned' in actor_state.conditions, 'Being Stunned ended it', if('incapacitated' in actor_state.conditions,
+            'Being Incapacitated ended it', null)))))
+        condition: combat.encounter_active == true and actor_state.conditions != null
+      - condition: _rage_ended_by != null
+        on_true:
+        - set:
+            field: state.srd_ended_rages
+            value: {}
+          condition: state.srd_ended_rages == null
+        - set:
+            field: state.srd_ended_rages.{_actor_state_id}
+            value: _rage_ended_by
     - condition: state.srd_raging_creature_ids != null and _actor_state_id in state.srd_raging_creature_ids
       on_true:
       - set:
@@ -75565,6 +75588,10 @@ tools:
         field: lasting_state.srd_raging_creature_ids
         value: []
       condition: lasting_state.srd_raging_creature_ids != null
+    - set:
+        field: lasting_state.srd_ended_rages
+        value: {}
+      condition: lasting_state.srd_ended_rages != null
     metadata:
       category: internal
       visible_to_player: false
@@ -76129,10 +76156,11 @@ tools:
       - set:
           field: target.superior_defense_expires_tick
           value: null
-      - call: end_srd_rage
-        params:
-          actor_state: '{target}'
-        condition: target.rage_active == true
+    - call: end_srd_rage
+      params:
+        actor_state: '{target}'
+      condition: target.rage_active == true and (condition == 'incapacitated' or condition == 'paralyzed'
+        or condition == 'petrified' or condition == 'stunned' or condition == 'unconscious')
     - condition: _concentration_target_state_id != null and (condition == 'incapacitated' or condition
         == 'paralyzed' or condition == 'petrified' or condition == 'stunned' or condition == 'unconscious')
       on_true:
@@ -80552,10 +80580,10 @@ tools:
         - set:
             field: target_state.superior_defense_expires_tick
             value: null
-        - call: end_srd_rage
-          params:
-            actor_state: '{_target_state_id}'
-          condition: target_state.rage_active == true
+      - call: end_srd_rage
+        params:
+          actor_state: '{_target_state_id}'
+        condition: target_state.rage_active == true
       - condition: target_state.concentration_spell_id != null
         on_true:
         - call: end_srd_concentration_from_incapacitation
@@ -81910,15 +81938,6 @@ tools:
       - apply_condition:
           target: target_state
           condition: incapacitated
-      - condition: target_state.superior_defense_expires_tick != null
-        on_true:
-        - set:
-            field: target_state.superior_defense_expires_tick
-            value: null
-        - call: end_srd_rage
-          params:
-            actor_state: '{_target_state_id}'
-          condition: target_state.rage_active == true
     - set:
         field: target_state.timed_condition_incapacitated
         value: _timed_incapacitated
@@ -81996,15 +82015,6 @@ tools:
       - apply_condition:
           target: target_state
           condition: paralyzed
-      - condition: target_state.superior_defense_expires_tick != null
-        on_true:
-        - set:
-            field: target_state.superior_defense_expires_tick
-            value: null
-        - call: end_srd_rage
-          params:
-            actor_state: '{_target_state_id}'
-          condition: target_state.rage_active == true
     - remove_condition:
         target: target_state
         condition: stunned
@@ -82014,15 +82024,6 @@ tools:
       - apply_condition:
           target: target_state
           condition: stunned
-      - condition: target_state.superior_defense_expires_tick != null
-        on_true:
-        - set:
-            field: target_state.superior_defense_expires_tick
-            value: null
-        - call: end_srd_rage
-          params:
-            actor_state: '{_target_state_id}'
-          condition: target_state.rage_active == true
     - set:
         field: target_state.timed_condition_stunned
         value: _timed_stunned
@@ -82110,15 +82111,6 @@ tools:
       - apply_condition:
           target: target_state
           condition: petrified
-      - condition: target_state.superior_defense_expires_tick != null
-        on_true:
-        - set:
-            field: target_state.superior_defense_expires_tick
-            value: null
-        - call: end_srd_rage
-          params:
-            actor_state: '{_target_state_id}'
-          condition: target_state.rage_active == true
     - set:
         field: target_state.timed_condition_petrified
         value: _timed_petrified
@@ -82177,6 +82169,16 @@ tools:
         params:
           target_state: '{_target_state_id}'
           lasting_state: '{_lasting_state_id}'
+    - condition: (target_state.superior_defense_expires_tick != null or target_state.rage_active == true)
+        and ('incapacitated' in target_state.conditions or 'paralyzed' in target_state.conditions or 'petrified'
+        in target_state.conditions or 'stunned' in target_state.conditions or 'unconscious' in target_state.conditions)
+      on_true:
+      - set:
+          field: target_state.superior_defense_expires_tick
+          value: null
+      - call: end_srd_rage
+        params:
+          actor_state: '{_target_state_id}'
     - condition: _mount_balance_was_prone != true and 'prone' in target_state.conditions
       on_true:
       - call: queue_srd_otherworldly_prone_actor
@@ -94538,6 +94540,10 @@ tools:
           - apply_condition:
               target: target_state
               condition: unconscious
+          - call: end_srd_rage
+            params:
+              actor_state: '{_target_state_id}'
+            condition: target_state.rage_active == true
           - set:
               field: target_state.death_successes
               value: 0
@@ -346857,6 +346863,37 @@ tools:
         _life_bond_restored: _life_bond_restored
         _life_bond_steed_name: _life_bond_steed_name
         _aura_life_healed: _aura_life_healed
+    - condition: actor.rage_active == true
+      on_true:
+      - set:
+          field: actor.rage_started_turn
+          value: actor.turns_started - 1
+        condition: actor.rage_started_turn == null or actor.rage_started_turn < 0
+      - condition: actor.turns_started >= actor.rage_started_turn + 100
+        on_true:
+        - call: end_srd_rage
+          params:
+            actor_state: '{_actor_id}'
+        - list_push:
+            list: _turn_effect_rows
+            value:
+              label: '''Rage ended'''
+              value: '''It has lasted 10 minutes'''
+    - condition: state.srd_ended_rages != null and _actor_id in state.srd_ended_rages
+      on_true:
+      - set:
+          field: _rage_ended_by
+          value: state.srd_ended_rages[_actor_id]
+      - condition: _rage_ended_by != null
+        on_true:
+        - list_push:
+            list: _turn_effect_rows
+            value:
+              label: '''Rage ended'''
+              value: _rage_ended_by
+        - set:
+            field: state.srd_ended_rages.{_actor_id}
+            value: null
     - condition: actor.form_has_recharge == true
       on_true:
       - call: start_srd_form_recharge_turn
