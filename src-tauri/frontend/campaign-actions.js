@@ -637,7 +637,7 @@
       measuringStarts.delete(start.sessionId);
     }
   }
-  /** Whether a measurement no longer describes the open chat. @param {PendingStart} start @param {string} measuredFor */
+  /** Whether the open chat has changed since it was measured. @param {PendingStart} start @param {string} measuredFor */
   function waitingStartMovedOn(start, measuredFor) {
     return (
       state.activeSessionId !== start.sessionId ||

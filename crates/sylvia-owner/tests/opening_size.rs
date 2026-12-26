@@ -424,7 +424,7 @@ async fn a_model_loaded_again_is_measured_with_its_new_window() {
     with_campaign("loaded-again", &server, Some(200_000), |game| async move {
         loaded.window.store(8_192, Ordering::SeqCst);
         declare_as(&game.context, "lm_studio", &url, None).await;
-        for (window, too_large) in [(8_192, true), (65_536, false), (8_192, true), (200_000, false)] {
+        for (window, too_large) in [(8_192, true), (65_536, false), (8_192, true), (131_072, false)] {
             loaded.window.store(window, Ordering::SeqCst);
             let size = game.size().await;
             assert_eq!(size["window"], window, "{size}");
