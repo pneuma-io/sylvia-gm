@@ -22,10 +22,55 @@ use std::path::PathBuf;
 use sylvia_base::yaml::safe_load;
 use sylvia_base::Json;
 
-fn definitions() -> Json {
+fn runtime() -> Json {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../rulesets/srd-lite/runtime/ruleset.yaml");
     let text = std::fs::read_to_string(path).unwrap();
-    safe_load(&text).unwrap().to_json().unwrap()["definitions"].clone()
+    safe_load(&text).unwrap().to_json().unwrap()
+}
+
+fn definitions() -> Json {
+    runtime()["definitions"].clone()
+}
+
+/// Every result card's own words for a value: its `labels`, wherever they are declared.
+fn card_labels<'a>(value: &'a Json, found: &mut Vec<(&'a str, &'a str)>) {
+    match value {
+        Json::Object(fields) => {
+            for (key, inner) in fields {
+                match inner.as_object().filter(|_| key == "labels") {
+                    Some(labels) => {
+                        found.extend(
+                            labels.iter().filter_map(|(id, name)| Some((id.as_str(), name.as_str()?))),
+                        );
+                    }
+                    None => card_labels(inner, found),
+                }
+            }
+        }
+        Json::Array(items) => items.iter().for_each(|item| card_labels(item, found)),
+        _ => {}
+    }
+}
+
+#[test]
+fn a_skill_or_tool_has_one_name_on_every_card() {
+    let runtime = runtime();
+    let definitions = &runtime["definitions"];
+    let options = definitions["srd_advancement_option_sets"]["skills_and_tools"].as_array().unwrap();
+    let names: BTreeMap<&str, &str> = options
+        .iter()
+        .map(|option| (option["id"].as_str().unwrap(), option["name"].as_str().unwrap()))
+        .collect();
+    let mut shown = Vec::new();
+    card_labels(&runtime["tools"], &mut shown);
+    let changed = definitions["srd_level_change_labels"]["names"].as_object().unwrap();
+    shown.extend(changed.iter().map(|(id, name)| (id.as_str(), name.as_str().unwrap())));
+    let tools: Vec<_> = shown.into_iter().filter(|(id, _)| names.contains_key(id)).collect();
+    assert!(tools.len() > names.len(), "the cards name the tools");
+    for (id, name) in tools {
+        assert_eq!(name, names[id], "{id}");
+        assert!(!name.contains('_'), "{name}");
+    }
 }
 
 fn strings(value: &Json) -> BTreeSet<String> {
