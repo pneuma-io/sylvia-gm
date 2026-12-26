@@ -91,10 +91,18 @@ pub fn provider_error_reply(error: &ProviderError, submitted_message_id: Option<
     } else if error.busy {
         // Before the kinds a busy service's error may have: a connection, a rate limit.
         BUSY_MESSAGE.into()
+    } else if let Some(why) = error.request_refused {
+        // Before the kinds it may have, which are for a refused key or a lost connection.
+        why.after_a_reply(error.opening)
+    } else if let Some(needed) = &error.sign_in {
+        needed.sign_in.after_a_reply(error.opening)
     } else if is(ErrorKind::Authentication) {
+        // Only an error that never passed through one of the owner's connections.
         "The provider rejected authentication. Sign in again or check the API key \
          for this connection in Settings. Saved work is kept."
             .into()
+    } else if let Some(allowance) = error.allowance {
+        allowance_text(allowance.resets_at.and_then(|at| at.checked_sub(crate::retry::now_seconds())))
     } else if is(ErrorKind::RateLimit) {
         let mut text = String::from(
             "The provider reported a rate or usage limit. Check your provider's \
@@ -104,6 +112,9 @@ pub fn provider_error_reply(error: &ProviderError, submitted_message_id: Option<
             if 0.0 < delay && delay < 604_800.0 {
                 text.push_str(&format!(" Retry delay: {} seconds.", seconds_text(delay)));
             }
+        }
+        if error.may_be_credits {
+            text.push_str(&format!(" {}", crate::sign_in::CHECK_CREDITS));
         }
         text
     } else if is(ErrorKind::ModelNotFound) {
@@ -160,6 +171,40 @@ pub fn provider_error_reply(error: &ProviderError, submitted_message_id: Option<
     ProviderErrorReply { code, message }
 }
 
+/// The sentence for an account allowance that is used up. `resets_in` is the seconds until it resets;
+/// a time that has passed says nothing of when play can go on, so it reads as none given.
+fn allowance_text(resets_in: Option<i64>) -> String {
+    let resets = match resets_in.filter(|seconds| *seconds > 0) {
+        Some(seconds) => format!("It resets in {}.", time_left(seconds)),
+        None => {
+            "The provider didn't say when it resets; your account page with the provider can show it.".into()
+        }
+    };
+    format!(
+        "Your allowance with this provider is used up. {resets} To play on before then, choose another \
+         model for this chat. Saved work is kept."
+    )
+}
+
+/// A wait as players read it, never shorter than it is: minutes under an hour, hours and minutes under two
+/// days, then days and hours.
+fn time_left(seconds: i64) -> String {
+    let count = |number: i64, unit: &str| format!("{number} {unit}{}", if number == 1 { "" } else { "s" });
+    let two = |large: i64, large_unit: &str, small: i64, small_unit: &str| match small {
+        0 => count(large, large_unit),
+        _ => format!("{} {}", count(large, large_unit), count(small, small_unit)),
+    };
+    let minutes = seconds / 60 + i64::from(seconds % 60 > 0);
+    if minutes < 60 {
+        return count(minutes, "minute");
+    }
+    if minutes < 48 * 60 {
+        return two(minutes / 60, "hour", minutes % 60, "minute");
+    }
+    let hours = minutes / 60 + i64::from(minutes % 60 > 0);
+    two(hours / 24, "day", hours % 24, "hour")
+}
+
 /// A retry delay in seconds as players read it: six significant digits, without trailing zeros
 /// (`30`, `1.5`, `2.33333`, `604800`). The delay is above 0 and below a week; from 0.0001 s up
 /// this is the text 0.4.1 showed (Python's `:g`), and below it is written out in full.
@@ -176,7 +221,27 @@ fn seconds_text(delay: f64) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::seconds_text;
+    use super::{allowance_text, seconds_text, time_left};
+
+    #[test]
+    fn a_used_up_allowance_says_when_it_resets() {
+        for (seconds, shown) in [
+            (1, "1 minute"),
+            (61, "2 minutes"),
+            (3_599, "1 hour"),
+            (3_660, "1 hour 1 minute"),
+            (12_000, "3 hours 20 minutes"),
+            (172_800, "2 days"),
+            (180_001, "2 days 3 hours"),
+            (561_600, "6 days 12 hours"),
+        ] {
+            assert_eq!(time_left(seconds), shown, "{seconds}");
+        }
+        assert!(allowance_text(Some(12_000)).contains("It resets in 3 hours 20 minutes."));
+        for none in [None, Some(0), Some(-5)] {
+            assert!(allowance_text(none).contains("didn't say when it resets"), "{none:?}");
+        }
+    }
 
     #[test]
     fn retry_delays_read_as_they_did() {

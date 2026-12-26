@@ -164,6 +164,11 @@ fn settings_writes_match_python() {
                         let parts = value.as_object_mut().unwrap();
                         parts.shift_remove("presets");
                         parts.shift_remove("model_defaults");
+                        // The words for an account that nobody is signed in to:
+                        // `settings-marks-a-refused-sign-in.md`.
+                        for provider in parts["configured"].as_array_mut().unwrap() {
+                            provider.as_object_mut().unwrap().shift_remove("signed_out_mark");
+                        }
                     }
                     json!({"op": step["op"], "value": value})
                 }
