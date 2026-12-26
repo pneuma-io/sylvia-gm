@@ -192,10 +192,16 @@ fn without_added<'a>(items: &[&'a str]) -> Vec<&'a str> {
     items.iter().copied().filter(|item| !ADDED_STEPS.contains(item)).collect()
 }
 
-/// Fields added to existing steps since 0.4.1: a step's kind of entity (row VE6), and a loop that prices
-/// or walks a route (`docs/rust-port/differences/a-crowd-is-walked-through.md`). The comparison leaves
-/// each out after checking it is the step's last field.
-const ADDED_FIELDS: [(&str, &str); 2] = [("create_entity", "kind"), ("for_each", "along_route")];
+/// Fields added to existing steps since 0.4.1 (row VE6): a step's kind of entity, a loop that prices or
+/// walks a route (`differences/a-crowd-is-walked-through.md`), an offer's option that means "no"
+/// (`differences/question-set-aside.md`), and that a name in a `set` may never have been set. The
+/// comparison leaves each out after checking it is the step's last field.
+const ADDED_FIELDS: [(&str, &str); 4] = [
+    ("create_entity", "kind"),
+    ("for_each", "along_route"),
+    ("request_choice", "decline"),
+    ("set", "unset_names"),
+];
 
 fn without_added_fields<'a>(step: &str, fields: &[&'a str]) -> Vec<&'a str> {
     let mut fields = fields.to_vec();

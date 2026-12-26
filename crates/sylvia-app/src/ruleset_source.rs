@@ -22,7 +22,8 @@ use sylvia_domain::package_library::canonical_json_bytes;
 use sylvia_domain::package_library::{
     ENGINE_FEATURE_EFFECTS, ENGINE_FEATURE_PANEL_WORKSPACES, ENGINE_FEATURE_SHOT_EFFECTS,
     ENGINE_FEATURE_SPATIAL_CLEARANCE, ENGINE_FEATURE_SPATIAL_MUTATION,
-    ENGINE_FEATURE_SPATIAL_PATH_MOVING_ENTITY, ENGINE_FEATURE_TACTICAL_GRID,
+    ENGINE_FEATURE_SPATIAL_PATH_MOVING_ENTITY, ENGINE_FEATURE_SPATIAL_ROUTE_PRICING,
+    ENGINE_FEATURE_TACTICAL_GRID,
 };
 use sylvia_domain::panel_layout::PANEL_LAYOUT_PATH;
 use sylvia_domain::player_changes::{check_player_changes, PLAYER_CHANGES_PATH};
@@ -31,6 +32,7 @@ use sylvia_domain::starting_state::{
     PRIVATE_STATE_FEATURE, REQUIRED_STARTING_STATE_FEATURE, STARTING_STATE_FEATURE,
 };
 use sylvia_domain::yaml_bounds::{validate_yaml_graph, YamlGraphLimits};
+use sylvia_engine::ruleset::runtime_tables::FAILED_VALUES;
 
 pub const COMPACT_RULESET_SOURCE: &str = "ruleset-source.yaml";
 const SOURCE_DEPTH_LIMIT: usize = 64;
@@ -713,6 +715,9 @@ fn required_engine_features(value: &Py) -> BTreeSet<String> {
                     add(ENGINE_FEATURE_SPATIAL_MUTATION);
                     add(ENGINE_FEATURE_TACTICAL_GRID);
                 }
+                if item.get("for_each").is_some_and(|step| step.contains("along_route")) {
+                    add(ENGINE_FEATURE_SPATIAL_ROUTE_PRICING);
+                }
                 if let Some(query) = item.get("spatial_query").filter(|query| query.as_dict().is_some()) {
                     add(ENGINE_FEATURE_TACTICAL_GRID);
                     let is_path = query.get("operation").is_some_and(|operation| operation.eq_str("path"));
@@ -720,6 +725,9 @@ fn required_engine_features(value: &Py) -> BTreeSet<String> {
                         add(ENGINE_FEATURE_SPATIAL_CLEARANCE);
                     }
                     let path_query = query.get("query");
+                    if path_query.as_ref().is_some_and(|route| route.contains("thorough")) {
+                        add(ENGINE_FEATURE_SPATIAL_ROUTE_PRICING);
+                    }
                     if is_path && path_query.is_some_and(|path_query| path_query.contains("moving_entity_id"))
                     {
                         add(ENGINE_FEATURE_SPATIAL_PATH_MOVING_ENTITY);
@@ -906,8 +914,10 @@ fn compile_operation(
         ("effects".into(), expanded.item("effects")),
         ("narrative".into(), expanded.item("narrative")),
     ]);
-    if let Some(spends) = expanded.get("spends") {
-        runtime_tool.set("spends", spends);
+    for key in ["spends", FAILED_VALUES] {
+        if let Some(declared) = expanded.get(key) {
+            runtime_tool.set(key, declared);
+        }
     }
     if let Some(metadata) = expanded.get("metadata") {
         runtime_tool.set("metadata", metadata);
@@ -1051,7 +1061,7 @@ pub fn compile_ruleset_source(source_bytes: &[u8]) -> DomainResult<CompiledRules
         require_fields(
             &family,
             &["parameters", "pre_conditions", "effects", "narrative"],
-            &["metadata", "spends"],
+            &["metadata", "spends", FAILED_VALUES],
             &family_path,
             Some(package),
         )?;

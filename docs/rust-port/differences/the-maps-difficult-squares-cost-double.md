@@ -12,4 +12,4 @@ and swimming add their own extra foot, as before. Flying and jumping creatures p
 ground below, and neither does one that is pushed, pulled or falling. A square on one floor does not count on
 another. The map shows the cost before the player commits, and it is what is taken.
 
-A move that is too dear is refused as before, and the refusal now ends "Choose a nearer place."
+A move that is too dear is refused as before, and the refusal now ends "Choose a nearer spot."

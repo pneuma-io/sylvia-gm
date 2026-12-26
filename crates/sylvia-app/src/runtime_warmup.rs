@@ -11,7 +11,7 @@
 //! result, and a runtime that fails to parse fails again, the same way, for the read that needs
 //! it.
 
-use crate::bundled_packages::BundledPackages;
+use crate::bundled_packages::{BundledPackages, SRD_PACKAGE_ID};
 use crate::package_runtime::{
     warm_execution_parse, WarmupPriority, PACKAGE_RUNTIME_BYTE_LIMIT, PACKAGE_RUNTIME_PATH,
 };
@@ -23,8 +23,6 @@ use sylvia_store::{AuthorityStore, StoreResult};
 /// At most this many runtimes are warmed: the few a player opens first. Every one is parsed in
 /// turn, and each stays in the cache until newer parses push it out.
 pub const WARMED_RUNTIMES: usize = 3;
-
-const SRD_PACKAGE_ID: &str = "sylvia.srd-lite.bg3";
 
 /// The packages whose runtimes to warm: the primary packages of the active campaigns, most
 /// recently played first, then the bundled SRD Lite, which a new campaign uses. Each package
@@ -92,6 +90,24 @@ pub fn read_runtime(store: &AuthorityStore, package: &PackageIdentity) -> StoreR
             bytes
         }
     })))
+}
+
+/// The bundled Rulesets later than those in `runtimes`: what an older campaign's options ask who
+/// has a control. Read from the app's own files, so it needs no store.
+pub fn newer_bundled(
+    runtimes: &[(PackageIdentity, Arc<Vec<u8>>)],
+    bundled: &BundledPackages,
+) -> Vec<(PackageIdentity, Arc<Vec<u8>>)> {
+    let mut newer: Vec<(PackageIdentity, Arc<Vec<u8>>)> = Vec::new();
+    for ((package_id, version, _), _) in runtimes {
+        let Some(rules) = bundled.newer_rules(package_id, version) else { continue };
+        let (id, version, sha256) = rules.manifest.identity();
+        let identity = (id.to_owned(), version.to_owned(), sha256.to_owned());
+        if !runtimes.iter().chain(&newer).any(|(held, _)| *held == identity) {
+            newer.push((identity, Arc::clone(&rules.runtime)));
+        }
+    }
+    newer
 }
 
 /// Parse each runtime into the process-wide cache, one after another. Off the store thread, on a

@@ -29,7 +29,8 @@
       "spatial_circle_overlap.v1",
       "player_action_preflight.v1",
       "spatial_circle_route.v1",
-      "player_action_preflight_path.v1"
+      "player_action_preflight_path.v1",
+      "spatial_route_pricing.v1"
     ],
     "runtime_format": 1
   },

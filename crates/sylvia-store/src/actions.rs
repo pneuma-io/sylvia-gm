@@ -15,7 +15,8 @@ use rusqlite::{params, Connection, OptionalExtension};
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{
     canonical_payload_is_safe, mechanic_outcome_is_safe, ActionReceipt, ActionStatus, CanonicalEventType,
-    LifecycleState, MechanicOutcome, TurnStatus, WriterRole,
+    LifecycleState, MechanicOutcome, MechanicsChoiceAnswer, MechanicsChoiceRequest,
+    MechanicsChoiceResolution, PendingMechanicsAction, TurnStatus, WriterRole,
 };
 use sylvia_domain::state_ownership::owner_matches_package_lock;
 
@@ -44,20 +45,39 @@ pub struct CommitAction {
     pub parameters: JsonMap,
     pub outcome: MechanicOutcome,
     pub status: ActionStatus,
-    /// `choice_resolution_id`, `choice_resolution` and `choice_resolution_session_id`: the
-    /// answer that completes a pending mechanics choice, when this commit resolves one.
+    /// `choice_resolution_id`, `choice_resolution` and `choice_resolution_session_id`: how a
+    /// pending mechanics choice ends, when this commit ends one.
     pub choice_resolution: Option<ChoiceCommit>,
     /// `campaign_file_commands`: a Campaign File update's continuity commands, committed in this
     /// action's transaction at the revisions right after it (a character update's bookkeeping).
     pub campaign_file_commands: Vec<sylvia_domain::authority::CampaignContinuityCommand>,
 }
 
-/// The answer a commit resolves a pending mechanics choice with.
+/// The answer a commit resolves a pending mechanics choice with, or the player setting it aside.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ChoiceCommit {
     pub resolution_id: String,
-    pub resolution: sylvia_domain::authority::MechanicsChoiceResolution,
+    pub end: ChoiceEnd,
     pub session_id: Option<String>,
+}
+
+/// How a pending mechanics choice ends. `record` is what the saved result keeps, under
+/// `set_aside`, of a question the player set aside.
+#[derive(Debug, Clone, PartialEq)]
+pub enum ChoiceEnd {
+    Answered(MechanicsChoiceResolution),
+    /// An offer set aside: the action goes on with the offer's own "no".
+    Declined {
+        resolution: MechanicsChoiceResolution,
+        record: JsonMap,
+    },
+    /// The action that asked doesn't happen. It commits as a failed action at the campaign's
+    /// current revision: the question may be older than that.
+    Dropped {
+        question: MechanicsChoiceRequest,
+        prior_answers: Vec<MechanicsChoiceAnswer>,
+        record: JsonMap,
+    },
 }
 
 /// What `commit_action`'s resolution branch decided before the ordinary commit.
@@ -65,19 +85,16 @@ enum Resolution {
     /// The resolution identity was already committed: its receipt.
     Replay(ActionReceipt),
     /// The command to commit (its first transport alias and saved answers), the further aliases,
-    /// and the resolution and descriptor digests to record.
-    Commit {
-        command: Box<CommitAction>,
-        aliases: Vec<String>,
-        resolution_sha256: String,
-        descriptor_sha256: String,
-    },
+    /// and the option taken with the digests to record; a dropped action took none.
+    Commit { command: Box<CommitAction>, aliases: Vec<String>, taken: Option<Taken> },
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct IdempotencyHit {
     pub payload_hash: String,
     pub receipt: ActionReceipt,
+    /// The action asked the player a question before it was carried out or dropped.
+    pub asked_first: bool,
 }
 
 /// A stored enum value; an unknown one is a value refusal.
@@ -132,6 +149,14 @@ pub(crate) fn package_uses_content_declarations(
     Ok(matches!(manifest.get("content_declarations"), Some(Json::String(_))))
 }
 
+/// The option that settled a choice, as `mechanics_choice_resolutions` records it.
+struct Taken {
+    choice_id: String,
+    option_id: String,
+    resolution_sha256: String,
+    descriptor_sha256: String,
+}
+
 /// `commit_action`'s resolution branch: a resolution identity already committed is its receipt;
 /// otherwise the pending choice must be exactly this command's reservation, and the command
 /// commits under its first transport alias with the saved answers in its result.
@@ -140,11 +165,15 @@ fn resolution_on(
     command: &CommitAction,
     choice: &ChoiceCommit,
 ) -> StoreResult<Resolution> {
-    use crate::mechanics_choices::{
-        pending_from_row, request_descriptor_sha256, resolution_sha256, ResolutionIdentity,
-    };
+    use crate::mechanics_choices::{request_descriptor_sha256, resolution_sha256, ResolutionIdentity};
     let campaign_id = command.campaign_id.as_str();
-    let resolution = &choice.resolution;
+    let (resolution, record) = match &choice.end {
+        ChoiceEnd::Answered(resolution) => (resolution, None),
+        ChoiceEnd::Declined { resolution, record } => (resolution, Some(record)),
+        ChoiceEnd::Dropped { question, prior_answers, record } => {
+            return dropped_on(connection, command, question, prior_answers, record)
+        }
+    };
     let identity = ResolutionIdentity {
         campaign_id,
         resolution_id: &choice.resolution_id,
@@ -186,24 +215,13 @@ fn resolution_on(
         };
         return Ok(Resolution::Replay(receipt_from(campaign_id, &action)?));
     }
-    let (columns, rows) = crate::rows::named_rows(
+    let stored = reserved_on(connection, command)?;
+    let matches = crate::mechanics_choices::answers_still_fit(
         connection,
-        "SELECT * FROM pending_mechanics_actions WHERE campaign_id = ? AND action_id = ?",
-        &[&campaign_id, &command.action_id],
-    )?;
-    let Some(values) = rows.into_iter().next() else {
-        return Err(rejected("Mechanics choice reservation is unavailable", "mechanics_choice_unavailable"));
-    };
-    let stored = pending_from_row(&crate::rows::Named { columns: &columns, values })?;
-    let matches = stored.basis_revision == command.expected_revision
-        && stored.writer == command.writer
-        && stored.turn_id == command.turn_id
-        && stored.package_id == command.package_id
-        && stored.package_version == command.package_version
-        && stored.package_sha256 == command.package_sha256
-        && stored.tool_name == command.tool_name
-        && Json::Object(stored.parameters.clone()) == Json::Object(command.parameters.clone())
-        && stored.payload_hash == command.payload_hash
+        campaign_id,
+        stored.basis_revision,
+        command.expected_revision,
+    )? && same_action(&stored, command)
         && stored.choice == resolution.expected_request
         && stored.prior_answers == resolution.prior_answers
         && stored.choice.choice_id == resolution.choice_id
@@ -212,6 +230,81 @@ fn resolution_on(
     if !matches {
         return Err(conflict("Mechanics choice resolution does not match its reservation"));
     }
+    let taken = Taken {
+        choice_id: resolution.choice_id.clone(),
+        option_id: resolution.option_id.clone(),
+        resolution_sha256: digest,
+        descriptor_sha256,
+    };
+    settled_on(connection, command, &stored, record, Some(taken))
+}
+
+/// The pending choice `command` settles.
+fn reserved_on(connection: &Connection, command: &CommitAction) -> StoreResult<PendingMechanicsAction> {
+    let (columns, rows) = crate::rows::named_rows(
+        connection,
+        "SELECT * FROM pending_mechanics_actions WHERE campaign_id = ? AND action_id = ?",
+        &[&command.campaign_id, &command.action_id],
+    )?;
+    let Some(values) = rows.into_iter().next() else {
+        return Err(rejected("Mechanics choice reservation is unavailable", "mechanics_choice_unavailable"));
+    };
+    crate::mechanics_choices::pending_from_row(&crate::rows::Named { columns: &columns, values })
+}
+
+/// Whether `command` is the action whose choice is pending.
+fn same_action(stored: &PendingMechanicsAction, command: &CommitAction) -> bool {
+    stored.writer == command.writer
+        && stored.turn_id == command.turn_id
+        && stored.package_id == command.package_id
+        && stored.package_version == command.package_version
+        && stored.package_sha256 == command.package_sha256
+        && stored.tool_name == command.tool_name
+        && Json::Object(stored.parameters.clone()) == Json::Object(command.parameters.clone())
+        && stored.payload_hash == command.payload_hash
+}
+
+/// The action that asked, dropped: exactly the question the player saw, on an action that changes
+/// nothing. Its basis revision is not compared, because nothing it worked out is kept.
+fn dropped_on(
+    connection: &Connection,
+    command: &CommitAction,
+    question: &MechanicsChoiceRequest,
+    prior_answers: &[MechanicsChoiceAnswer],
+    record: &JsonMap,
+) -> StoreResult<Resolution> {
+    let stored = reserved_on(connection, command)?;
+    let outcome = &command.outcome;
+    let changes_nothing = command.status == ActionStatus::Failed
+        && outcome.mutations.is_empty()
+        && outcome.participant_mutations.is_empty()
+        && command.campaign_file_commands.is_empty();
+    if !changes_nothing
+        || !same_action(&stored, command)
+        || stored.choice != *question
+        || stored.prior_answers != prior_answers
+    {
+        return Err(coded(
+            "IdempotencyConflict",
+            "idempotency_conflict",
+            "Mechanics choice set aside does not match its reservation",
+        ));
+    }
+    settled_on(connection, command, &stored, Some(record), None)
+}
+
+/// The command as it commits: under the reservation's first transport alias, with the answers given
+/// before and the record of a question set aside in its result. Its payload hash names the revision
+/// it commits at, as every saved action's does: notes may have been saved since the question was
+/// asked, and a campaign whose saved action names another revision is refused when it is opened.
+fn settled_on(
+    connection: &Connection,
+    command: &CommitAction,
+    stored: &PendingMechanicsAction,
+    record: Option<&JsonMap>,
+    taken: Option<Taken>,
+) -> StoreResult<Resolution> {
+    let campaign_id = command.campaign_id.as_str();
     let aliases: Vec<String> = crate::rows::named_rows(
         connection,
         "SELECT idempotency_key FROM pending_mechanics_action_aliases WHERE campaign_id = ? AND action_id = ? \
@@ -229,6 +322,21 @@ fn resolution_on(
     };
     let mut prepared = command.clone();
     prepared.idempotency_key = first.clone();
+    if command.expected_revision != stored.basis_revision {
+        prepared.payload_hash = crate::stored_campaigns::StoredAction {
+            campaign_id,
+            action_id: &command.action_id,
+            writer: command.writer.as_str(),
+            expected_revision: command.expected_revision,
+            turn_id: &command.turn_id,
+            package_id: &command.package_id,
+            package_version: &command.package_version,
+            package_sha256: &command.package_sha256,
+            tool_name: &command.tool_name,
+            parameters: &command.parameters,
+        }
+        .hash();
+    }
     if !stored.prior_answers.is_empty() {
         let answers: Vec<Json> = stored
             .prior_answers
@@ -237,12 +345,10 @@ fn resolution_on(
             .collect();
         prepared.outcome.result.insert("mechanics_choice_answers".into(), Json::Array(answers));
     }
-    Ok(Resolution::Commit {
-        command: Box::new(prepared),
-        aliases: rest.to_vec(),
-        resolution_sha256: digest,
-        descriptor_sha256,
-    })
+    if let Some(record) = record {
+        prepared.outcome.result.insert("set_aside".into(), Json::Object(record.clone()));
+    }
+    Ok(Resolution::Commit { command: Box::new(prepared), aliases: rest.to_vec(), taken })
 }
 
 /// The package a mechanic acts as, for `owner_for_mutation`.
@@ -302,6 +408,16 @@ pub(crate) fn owner_for_mutation(
 impl AuthorityStore {
     /// One atomic action at the expected revision, or the stored receipt of an idempotent replay.
     pub fn commit_action(&self, command: &CommitAction) -> StoreResult<ActionReceipt> {
+        self.committed(command, "COMMIT")
+    }
+
+    /// Whether `command` would be saved: everything [`Self::commit_action`] does and refuses, taken
+    /// back at the end.
+    pub fn try_commit_action(&self, command: &CommitAction) -> StoreResult<()> {
+        self.committed(command, "ROLLBACK").map(drop)
+    }
+
+    fn committed(&self, command: &CommitAction, end: &str) -> StoreResult<ActionReceipt> {
         if !canonical_payload_is_safe(&Json::Object(command.parameters.clone()))
             || !mechanic_outcome_is_safe(&command.outcome)
         {
@@ -311,7 +427,7 @@ impl AuthorityStore {
             ));
         }
         let connection = self.connect()?;
-        let result = self.commit_action_in(&connection, command);
+        let result = self.commit_action_in(&connection, command, end);
         if !connection.is_autocommit() {
             let _ = connection.execute_batch("ROLLBACK");
         }
@@ -322,6 +438,7 @@ impl AuthorityStore {
         &self,
         connection: &Connection,
         command: &CommitAction,
+        end: &str,
     ) -> StoreResult<ActionReceipt> {
         let campaign_id = command.campaign_id.as_str();
         connection.execute_batch("BEGIN IMMEDIATE")?;
@@ -338,9 +455,7 @@ impl AuthorityStore {
                     connection.execute_batch("ROLLBACK")?;
                     return Ok(receipt);
                 }
-                Resolution::Commit { command, aliases, resolution_sha256, descriptor_sha256 } => {
-                    resolving = Some((command, aliases, resolution_sha256, descriptor_sha256));
-                }
+                Resolution::Commit { command, aliases, taken } => resolving = Some((command, aliases, taken)),
             }
         }
         let command = resolving.as_ref().map_or(command, |(command, ..)| command.as_ref());
@@ -598,9 +713,7 @@ impl AuthorityStore {
                 resulting_revision
             ],
         )?;
-        if let (Some((_, aliases, resolution_sha256, descriptor_sha256)), Some(choice)) =
-            (&resolving, &command.choice_resolution)
-        {
+        if let (Some((_, aliases, taken)), Some(choice)) = (&resolving, &command.choice_resolution) {
             for alias in aliases {
                 connection.execute(
                     "INSERT INTO idempotency_records VALUES (?, ?, ?, ?, ?, ?, ?)",
@@ -615,20 +728,22 @@ impl AuthorityStore {
                     ],
                 )?;
             }
-            connection.execute(
-                "INSERT INTO mechanics_choice_resolutions VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                params![
-                    campaign_id,
-                    choice.resolution_id,
-                    command.action_id,
-                    choice.resolution.choice_id,
-                    choice.resolution.option_id,
-                    resolution_sha256,
-                    descriptor_sha256,
-                    choice.session_id,
-                    resulting_revision
-                ],
-            )?;
+            if let Some(taken) = taken {
+                connection.execute(
+                    "INSERT INTO mechanics_choice_resolutions VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    params![
+                        campaign_id,
+                        choice.resolution_id,
+                        command.action_id,
+                        taken.choice_id,
+                        taken.option_id,
+                        taken.resolution_sha256,
+                        taken.descriptor_sha256,
+                        choice.session_id,
+                        resulting_revision
+                    ],
+                )?;
+            }
             connection.execute(
                 "DELETE FROM pending_mechanics_actions WHERE campaign_id = ? AND action_id = ?",
                 params![campaign_id, command.action_id],
@@ -654,7 +769,7 @@ impl AuthorityStore {
         if let Some(fault) = &self.faults.before_commit {
             fault()?;
         }
-        connection.execute_batch("COMMIT")?;
+        connection.execute_batch(end)?;
         Ok(ActionReceipt {
             campaign_id: campaign_id.to_owned(),
             action_id: command.action_id.clone(),
@@ -769,10 +884,16 @@ impl AuthorityStore {
         let Some(row) = one_row(&connection, query, &[&campaign_id, &key])? else {
             return Ok(None);
         };
-        Ok(Some(IdempotencyHit {
-            payload_hash: stored_text(&row[0])?,
-            receipt: receipt_from(campaign_id, &row[1..])?,
-        }))
+        let receipt = receipt_from(campaign_id, &row[1..])?;
+        let asked_first = receipt.result.contains_key("set_aside")
+            || (crate::mechanics_choices::table_exists(&connection, "mechanics_choice_resolutions")?
+                && one_row(
+                    &connection,
+                    "SELECT 1 FROM mechanics_choice_resolutions WHERE campaign_id = ? AND action_id = ?",
+                    &[&campaign_id, &receipt.action_id],
+                )?
+                .is_some());
+        Ok(Some(IdempotencyHit { payload_hash: stored_text(&row[0])?, receipt, asked_first }))
     }
 
     /// `BEGIN IMMEDIATE`, the work, `COMMIT`; rolled back on any failure.

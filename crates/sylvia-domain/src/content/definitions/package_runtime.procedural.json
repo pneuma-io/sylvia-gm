@@ -154,7 +154,8 @@
     ],
     "set": [
      "field",
-     "value"
+     "value",
+     "unset_names"
     ],
     "set_participant": [
      "participant",
@@ -467,6 +468,7 @@
     "replaced",
     "text",
     "total",
+    "value_or",
     "without"
    ],
    "maximum_characters": 500,
@@ -476,7 +478,11 @@
     "There is no attribute or function-call escape beyond this parser.",
     "Available root identifiers depend on the owning tool, calculation, or procedure context.",
     "len(value) counts array elements, object fields or string characters. It takes one argument.",
-    "if(condition, a, b) gives a when the condition is true and b otherwise, and works out only that one. The condition is true by the rule a step's condition uses: null, false, 0, empty text, an empty list and an empty object are false; anything else is true."
+    "if(condition, a, b) gives a when the condition is true and b otherwise, and works out only that one. The condition is true by the rule a step's condition uses: null, false, 0, empty text, an empty list and an empty object are false; anything else is true.",
+    "A value an effect writes is a formula when it reads a name its rule has: an input it declares or is passed, a name its steps set, a name it compares with something (mood == null) or a name the engine gives. Any other text is plain text. Quotes make anything text.",
+    "A formula that fails, or that reads a name never set, gives null and the action goes on; its private record names the value, the player is told, and a Ruleset test that meets one fails. A tool with failed_values: refuse is refused whole instead, with nothing saved.",
+    "value_or(value, otherwise) says that a value may rightly be missing: it gives otherwise when the value is null, was never set, or is under a key or position that isn't there.",
+    "set with unset_names: empty says that a name its value reads by itself may never have been set, and is null then. Use it where a rule keeps many of its names at once and only some routes set them all. A formula that fails is still a mistake."
    ]
   },
   "procedures": {

@@ -32,7 +32,7 @@ impl ExecError {
     /// A route was found but walking it takes more than one action may run: a refusal in plain
     /// words, since nothing the caller declared is wrong.
     pub fn no_way() -> Self {
-        Self::precondition("route", "There is no way there that Sylvia can work out. Choose a nearer place.")
+        Self::precondition("route", "The rules can't find a way there. Choose a nearer spot.")
     }
 
     pub fn effect(effect_type: impl Into<String>, message: impl Into<String>) -> Self {
@@ -56,9 +56,8 @@ impl ExecError {
         Self::Python { class: "ValueError", message: message.into() }
     }
 
-    /// An expression that failed at run time under
-    /// [`super::context::ExpressionFailure::Refuse`]: a ruleset mistake, so the call fails and
-    /// commits nothing.
+    /// An expression that can't be left empty (a cost's condition): a ruleset mistake, so the call
+    /// fails and commits nothing.
     pub fn ruleset_expression(message: impl Into<String>) -> Self {
         Self::Python { class: RULESET_EXPRESSION_ERROR, message: message.into() }
     }

@@ -144,6 +144,37 @@ fn entry_text<'a>(entry: &'a JsonMap, key: &str) -> Option<&'a str> {
     entry.get(key).and_then(Json::as_str)
 }
 
+/// A message's `tool_calls`, compared by what they ask for rather than how it is written.
+fn calls_of(calls: Option<&Json>) -> Vec<(Option<&str>, Option<&str>, Option<Json>)> {
+    let Some(Json::Array(calls)) = calls else { return Vec::new() };
+    let one = |call: &'_ Json| {
+        let arguments = call["function"]["arguments"].as_str();
+        arguments.map(|text| serde_json::from_str(text).unwrap_or_else(|_| text.into()))
+    };
+    calls.iter().map(|call| (call["id"].as_str(), call["function"]["name"].as_str(), one(call))).collect()
+}
+
+/// Whether the journal holds one of this request's tool exchanges twice: the same calls under a key
+/// of the conversation, and under a key that isn't one of the conversation's and follows another
+/// message. A model that uses a call id again makes another call, or makes it again after the same
+/// message; neither is a repeat.
+fn repeats_an_exchange(entries: &[JsonMap], keys: &HashSet<&String>) -> bool {
+    let follows = |key: &str| {
+        let after = key.rsplit_once('@').map_or("", |(_, anchor)| anchor);
+        after.split('#').next().unwrap_or_default().to_owned()
+    };
+    let (current, others): (Vec<_>, Vec<_>) = entries
+        .iter()
+        .filter_map(|entry| entry_text(entry, "k").map(|key| (key, entry_message(entry).get("tool_calls"))))
+        .filter(|(key, _)| key.starts_with("calls:"))
+        .partition(|(key, _)| keys.contains(&(*key).to_owned()));
+    others.iter().any(|(key, calls)| {
+        current
+            .iter()
+            .any(|(kept, asked)| follows(kept) != follows(key) && calls_of(*asked) == calls_of(*calls))
+    })
+}
+
 fn entry_message(entry: &JsonMap) -> &JsonMap {
     entry.get("m").and_then(Json::as_object).expect("a journal entry's message")
 }
@@ -498,6 +529,13 @@ impl ContextLedger {
             state = JournalState::fresh(&epoch, Json::from(journal_int(&state.generation)? + 1));
             journaled.clear();
             reset = Some("identity_missing".into());
+        }
+        if repeats_an_exchange(&state.entries, &key_set) {
+            // A journal saved when a response's calls were journaled again after it ended.
+            state = JournalState::fresh(&epoch, Json::from(journal_int(&state.generation)? + 1));
+            journaled.clear();
+            reset = Some("exchange_repeated".into());
+            sylvia_provider::log::warning_code(sylvia_provider::log::HISTORY_REPAIRED);
         }
         if native_reset {
             // Claude Code's own context records for an earlier request are unknown.
