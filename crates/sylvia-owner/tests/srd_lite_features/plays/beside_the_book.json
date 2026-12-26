@@ -1420,7 +1420,7 @@
           }
         ],
         "asks": true,
-        "shows": [{"at": "answered.choice.choice_id", "equals": "srd-second-chance"}]
+        "shows": [{"at": "answered.choice.choice_id", "equals": "srd-second-chance"}, {"at": "answered.choice.prompt", "equals": "The roll missed by 4. Roll 1d10 for Tactical Mind and add it? A Second Wind is used only if the check then succeeds."}]
       },
       {
         "answer": "keep",
@@ -1459,6 +1459,40 @@
           {"at": "hero.resources.second_wind", "equals": 2}
         ]
       }
+    ]
+  },
+  "tactical_mind/a-look-says-no-number": {
+    "situation": "A failed Perception check asks without saying what it missed by.",
+    "class": "fighter",
+    "hero": {"level": 2, "abilities": {"wisdom": 10}, "pools": {"second_wind": [2, 2]}},
+    "rolls": [[20, 8], [10, 9]],
+    "steps": [
+      {"do": [{"ability_check": {"actor": "hero", "actor_state": "hero", "ability": "wisdom", "skill": "perception", "target_number": 15, "circumstantial_modifier": 0, "advantage": false, "disadvantage": false}}],
+       "asks": true,
+       "shows": [{"at": "answered.choice.choice_id", "equals": "srd-second-chance"},
+                 {"at": "answered.choice.prompt", "equals": "The check failed. Roll 1d10 for Tactical Mind and add it? A Second Wind is used only if the check then succeeds."}]},
+      {"answer": "use",
+       "shows": [{"at": "answered.status", "equals": "committed"},
+                 {"at": "answered.context._adjusted_total", "equals": 17},
+                 {"at": "answered.context._outcome", "equals": "success"},
+                 {"at": "hero.resources.second_wind", "equals": 1}]}
+    ]
+  },
+  "tactical_mind/a-look-out-of-reach-asks-too": {
+    "situation": "A Perception check that a d10 can't save asks in the same words, so the question tells nothing. Rolling costs nothing.",
+    "class": "fighter",
+    "hero": {"level": 2, "abilities": {"wisdom": 10}, "pools": {"second_wind": [2, 2]}},
+    "rolls": [[20, 8], [10, 9]],
+    "steps": [
+      {"do": [{"ability_check": {"actor": "hero", "actor_state": "hero", "ability": "wisdom", "skill": "perception", "target_number": 30, "circumstantial_modifier": 0, "advantage": false, "disadvantage": false}}],
+       "asks": true,
+       "shows": [{"at": "answered.choice.choice_id", "equals": "srd-second-chance"},
+                 {"at": "answered.choice.prompt", "equals": "The check failed. Roll 1d10 for Tactical Mind and add it? A Second Wind is used only if the check then succeeds."}]},
+      {"answer": "use",
+       "shows": [{"at": "answered.status", "equals": "committed"},
+                 {"at": "answered.context._adjusted_total", "equals": 17},
+                 {"at": "answered.context._outcome", "equals": "failure"},
+                 {"at": "hero.resources.second_wind", "equals": 2}]}
     ]
   },
   "tactical_mind/with-bardic-inspiration": {
