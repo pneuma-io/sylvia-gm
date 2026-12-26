@@ -452,7 +452,7 @@ fn a_trap_hurts_and_poisons_and_a_skeleton_is_immune() {
         "resolve_srd_creature_effect",
         json!({"entry": "Poison Darts", "targets": ["neri", "bones-1"], "effect": [{
             "cost": "none", "save_ability": "constitution", "save_dc": 12, "half_on_success": true,
-            "damage": [{"dice": "d4", "type": "piercing"}, {"dice": "2d6", "type": "poison"}],
+            "damage": [{"dice": "d4", "damage_type": "piercing"}, {"dice": "2d6", "damage_type": "poison"}],
             "condition": "poisoned", "condition_ends": "one_hour"}]}),
     );
     let bones = creature("bones-1", "Bones", json!({"stat_block": "Skeleton", "creature_type": "undead"}));
@@ -513,7 +513,7 @@ fn a_traps_name_is_text_and_its_numbers_are_bounded() {
             "resolve_srd_creature_effect",
             json!({"entry": name, "targets": ["neri"], "effect": [{
                 "cost": "none", "save_ability": "dexterity", "save_dc": dc,
-                "damage": [{"dice": dice, "type": "fire"}]}]}),
+                "damage": [{"dice": dice, "damage_type": "fire"}]}]}),
         )
     };
     let named = "<b>Flame</b> _jet_";

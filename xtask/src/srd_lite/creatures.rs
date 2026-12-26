@@ -86,7 +86,7 @@ struct Damage {
     /// "2d6", "d8", or "" for a flat amount, which is then the modifier.
     dice: String,
     modifier: i64,
-    #[serde(rename = "type")]
+    #[serde(rename = "damage_type")]
     kind: String,
 }
 
@@ -1211,15 +1211,15 @@ mod tests {
             of(&hound, "Bite"),
             serde_json::json!({"usable": true, "cost": "action",
                 "attack": {"mode": "melee", "to_hit": 5, "reach": 5},
-                "hit": {"damage": [{"dice": "d8", "modifier": 3, "type": "piercing"},
-                                   {"dice": "d6", "modifier": 0, "type": "fire"}]}})
+                "hit": {"damage": [{"dice": "d8", "modifier": 3, "damage_type": "piercing"},
+                                   {"dice": "d6", "modifier": 0, "damage_type": "fire"}]}})
         );
         assert_eq!(
             of(&hound, "Fire Breath"),
             serde_json::json!({"usable": true, "cost": "action", "recharge": 5,
                 "effects": [{"only": {}, "targets": {"area": {"shape": "cone", "feet": 15}},
                     "save": {"ability": "dexterity", "dc": 12},
-                    "failure": {"damage": [{"dice": "5d6", "modifier": 0, "type": "fire"}]},
+                    "failure": {"damage": [{"dice": "5d6", "modifier": 0, "damage_type": "fire"}]},
                     "half_on_success": true}]})
         );
     }
