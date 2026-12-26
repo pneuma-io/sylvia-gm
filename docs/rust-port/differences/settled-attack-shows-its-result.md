@@ -1,6 +1,6 @@
 # An attack settled in two steps shows its result
 
-- Part: SRD Lite
+- Part: Playing
 - Why: a spell attack that a Reaction could answer left two cards saying "awaiting defense", and none said
   whether it hit, against what, or for how much (#1699).
 - Test: `a_ray_of_frost_settled_in_steps_shows_its_result` and the ten scenarios after it in

@@ -9452,7 +9452,7 @@ fn no_card(index: usize) -> J {
     json!({"subject": "tool_results", "path": [index, "result", "result", "result_card"], "equals": null})
 }
 
-/// Ray of Frost settled in two steps (#1699): only the settled attack has a card. It says that the ray hit,
+/// Ray of Frost settled in two steps: only the settled attack has a card. It says that the ray hit,
 /// against what, and for how much, with the roll. 15 + 5 against the wolf's AC 12.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
@@ -9489,7 +9489,8 @@ fn a_chromatic_orb_settled_in_steps_shows_its_result() {
         "two-steps-chromatic-orb",
         &NeriCast::new("chromatic_orb", "cast-spell", "spell_slot_1", json!({}))
             .edit(|neri| carries_material(neri, "diamond", "chromatic_orb.1", 5000)),
-        json!({"target": "wolf-1", "selected_damage_type": "fire"}),
+        json!({"target": "wolf-1", "selected_damage_type": "fire", "material_component_available": true,
+               "material_item_ids": ["diamond"]}),
         2,
         [rolled(20, &[15]), rolled(8, &[2, 3, 5])].concat(),
         json!([
@@ -9500,6 +9501,8 @@ fn a_chromatic_orb_settled_in_steps_shows_its_result() {
                 json!([
                     plain("Caster", json!("Neri Vale")),
                     plain("Spell slots spent", json!(1)),
+                    plain("Slot level", json!(1)),
+                    plain("Slots remaining", json!(1)),
                     plain("Wolf", json!("Hit; damage 10")),
                     plain("Target AC", json!(12))
                 ])
@@ -9531,7 +9534,8 @@ fn a_chromatic_orb_that_can_leap_says_so() {
             tool("begin_srd_spell_action", json!({
                 "spell": "chromatic_orb", "caster": "neri", "caster_state": "neri", "slot_resource": "spell_slot_1",
                 "target": "wolf-1", "selected_damage_type": "fire", "verbal_component_available": true,
-                "somatic_component_available": true})),
+                "somatic_component_available": true, "material_component_available": true,
+                "material_item_ids": ["diamond"]})),
             completes(),
             completes(),
             tool("choose_srd_chromatic_orb_leap", json!({"caster_state": "neri", "pending_action_id": "action-1"})),
@@ -9542,6 +9546,8 @@ fn a_chromatic_orb_that_can_leap_says_so() {
             card_summary(4, json!([
                 plain("Caster", json!("Neri Vale")),
                 plain("Spell slots spent", json!(1)),
+                plain("Slot level", json!(1)),
+                plain("Slots remaining", json!(1)),
                 plain("Wolf", json!("Hit; damage 7")),
                 plain("Target AC", json!(12)),
                 plain("Leap", json!("Two dice match: the orb can leap"))
@@ -9571,6 +9577,8 @@ fn scorching_rays_settled_in_steps_share_one_card() {
                 json!([
                     plain("Caster", json!("Neri Vale")),
                     plain("Spell slots spent", json!(1)),
+                    plain("Slot level", json!(2)),
+                    plain("Slots remaining", json!(1)),
                     plain("Wolf", json!("Miss; damage 0")),
                     plain("Wolf", json!("Hit against AC 12; damage 6")),
                     plain("Wolf", json!("Hit against AC 12; damage 4"))
@@ -9580,8 +9588,8 @@ fn scorching_rays_settled_in_steps_share_one_card() {
     );
 }
 
-/// Hex is on the wolf when the spell is begun and settled in steps: the one settled card names the mark's die
-/// `hits` times, once for each hit. Every damage die shows 1.
+/// Hex is on the wolf when the spell is begun and settled in steps: only the settled attack has a card, and it
+/// names the mark's die `hits` times, once for each hit. Every damage die shows 1.
 fn a_marked_wolf_is_hit_in_steps(id: &str, cast: &NeriCast, aim: J, steps: usize, dice: Vec<J>, hits: usize) {
     let (mut neri, mut neri_state) = cast.caster(Some("companion"));
     learns(&mut neri, &mut neri_state, ("hex", 1, "charisma", "warlock"));
@@ -9630,6 +9638,7 @@ fn a_marked_wolf_is_hit_in_steps(id: &str, cast: &NeriCast, aim: J, steps: usize
     let named: Vec<usize> =
         cards.iter().map(|card| card.matches("Hex dice 1; 1 necrotic.").count()).collect();
     assert_eq!(named, [vec![0; steps - 1], vec![hits]].concat(), "{cards:?}");
+    assert!(cards[..steps - 1].iter().all(|card| card == "null"), "{cards:?}");
 }
 
 /// The mark's line stays on the settled card of a spell attack, once.
@@ -9774,7 +9783,8 @@ fn the_players_own_opportunity_attack_is_offered_on_a_card() {
             tool(
                 "trigger_opportunity_attack",
                 json!({"reactor_state": "neri", "actor_can_see_target": true,
-                       "target_can_see_actor": true, "attack_distance": 5, "weapon": "dagger"}),
+                       "target_can_see_actor": true, "attack_distance": 5, "weapon": "dagger",
+                       "attack_ability": "dexterity"}),
             ),
             tool(
                 "resolve_opportunity_attack",
@@ -9801,11 +9811,11 @@ fn the_players_own_opportunity_attack_is_offered_on_a_card() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
-/// Neri leaves the wolf's reach: no card says that the wolf may strike.
+/// Neri, a companion, leaves the wolf's reach: no card says that the wolf may strike.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn an_enemys_opportunity_attack_is_not_given_away() {
-    let (bard, bard_state) = rift_member(0, "neri", None);
+    let (bard, bard_state) = rift_member(0, "neri", Some("companion"));
     let result = play(json!({
         "id": "enemy-opportunity", "description": "The bard leaves the wolf's reach.", "covers": [],
         "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
