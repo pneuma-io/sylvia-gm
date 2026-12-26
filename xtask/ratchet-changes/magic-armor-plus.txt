@@ -2,4 +2,4 @@
 ruleset-names crates/sylvia-owner +39
 # The Inventory panel names the Shield it puts on or takes off.
 ruleset-names src-tauri/frontend +4
-ruleset-names tests +9
+ruleset-names tests +12
