@@ -3916,8 +3916,11 @@ fn looks_ten_times_and_walks(directory: &Path) {
         drop(store);
         let _ = tokio::task::spawn_blocking(move || thread.join()).await;
     });
-    let lines = trace(directory);
-    assert!(lines.contains(&r#"BODY "neri" at [-10.0,0.0,0.0]"#.to_owned()), "{}", lines.join("\n"));
+    let bodies = saved_state(&database, "spatial_scene")["entities"].clone();
+    let neri = bodies.as_array().unwrap().iter().find(|entity| entity["id"] == "neri").expect("Neri's body");
+    let stands: Vec<f64> =
+        neri["position"].as_array().unwrap().iter().map(|at| at.as_f64().unwrap()).collect();
+    assert_eq!(stands, [-10.0, 0.0, 0.0], "{}", trace(directory).join("\n"));
 }
 
 /// Neri, with levels in `class`, has `spell` on her when the player looks at routes and walks:
