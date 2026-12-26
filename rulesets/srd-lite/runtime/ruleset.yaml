@@ -131152,17 +131152,19 @@ tools:
           - set:
               field: _route_cost
               value: _route_cost + _route_piece_cost
-        - set:
-            field: _route_here
-            value:
-              plants: _route_here.plants + _route_cut.turn * _route_cut.counts.plants
-              growth: _route_here.growth + _route_cut.turn * _route_cut.counts.growth
-              other: _route_here.other + _route_cut.turn * _route_cut.counts.other
-          condition: _route_cut.counts != null
-        - set:
-            field: _route_ground_cost
-            value: _route_cut.ground
-          condition: _route_cut.ground != null
+        - condition: _route_cut.counts != null
+          on_true:
+          - set:
+              field: _route_here
+              value:
+                plants: _route_here.plants + _route_cut.turn * _route_cut.counts.plants
+                growth: _route_here.growth + _route_cut.turn * _route_cut.counts.growth
+                other: _route_here.other + _route_cut.turn * _route_cut.counts.other
+          on_false:
+          - set:
+              field: _route_ground_cost
+              value: _route_cut.ground
+            condition: _route_cut.ground != null
         - set:
             field: _route_previous
             value: _route_cut.t

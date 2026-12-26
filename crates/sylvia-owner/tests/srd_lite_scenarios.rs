@@ -4194,7 +4194,7 @@ fn walks_from_the_map(to: f64, cost: f64) -> [J; 2] {
                "selection": {"map_revision": 1, "actor": "neri", "aim_point": [to, 2.5, 0]}})
     };
     [
-        walk(true, json!([{"subject": "receipt", "path": ["map_preview", "path_cost"], "equals": cost}])),
+        walk(true, json!([{"subject": "receipt", "path": ["map_preview", "path", "cost"], "equals": cost}])),
         walk(
             false,
             json!([{"subject": "receipt", "path": ["status"], "equals": "committed"},
@@ -4270,7 +4270,7 @@ fn flying_over_the_maps_difficult_squares_costs_nothing_extra() {
         json!({"actor_state": "neri", "destination": [14.5, 2.5, 5], "mode": "fly"}),
     );
     let left = json!([committed(0),
-        {"subject": "state", "path": [ENTITIES, "neri", "movement_remaining"], "equals": 47}]);
+        {"subject": "state", "path": [ENTITIES, "neri", "movement_remaining"], "equals": 47.0}]);
     let steps = vec![step("I fly over it.", vec![flies], left)];
     over_rubble("rubble-flown-over", beside_rubble(2), json!({"flying_speed": 60}), steps);
 }
@@ -4285,7 +4285,8 @@ fn a_pushed_creature_pays_nothing_for_difficult_squares() {
         field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"), body("wolf-1", [20.0, 0.0, 0.0], "beast")]);
     let squares = [[14, 11], [15, 11], [14, 12], [15, 12]];
     scene["terrain"] = json!(squares.map(|cell| json!({"cell": cell, "layer_id": "ground", "cost": 2})));
-    let left = json!({"subject": "state", "path": [ENTITIES, "wolf-1", "movement_remaining"], "equals": 20});
+    let left =
+        json!({"subject": "state", "path": [ENTITIES, "wolf-1", "movement_remaining"], "equals": 20.0});
     let mut replies = the_two_meet(scene);
     replies.extend([wolf_moves_to(10.0), ends_the_turn()]);
     let result = play(json!({
