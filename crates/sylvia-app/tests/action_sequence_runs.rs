@@ -680,12 +680,12 @@ impl SequenceOwner for Scripted {
     fn declared_panel<'a>(
         &'a self,
         campaign_id: &'a str,
-        panel_id: &'a Json,
+        panel: &'a Json,
     ) -> SequenceFuture<'a, Option<JsonMap>> {
         Box::pin(async move {
             let panels = self.call("campaign_panels", json!([campaign_id]))?;
             let surfaces = panels["surfaces"].as_array().unwrap();
-            Ok(surfaces.iter().find(|surface| surface["id"] == *panel_id).map(object))
+            Ok(surfaces.iter().find(|surface| surface["id"] == *panel).map(object))
         })
     }
 

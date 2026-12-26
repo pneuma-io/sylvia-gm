@@ -424,7 +424,7 @@ pub trait SequenceOwner: Sync {
     fn declared_panel<'a>(
         &'a self,
         campaign_id: &'a str,
-        panel_id: &'a Json,
+        panel: &'a Json,
     ) -> SequenceFuture<'a, Option<JsonMap>>;
 
     fn player_action_in_owned_work<'a>(
