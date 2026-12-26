@@ -9375,6 +9375,7 @@ fn a_chromatic_orb_settled_in_steps_shows_its_result() {
                     plain("Spell slots spent", json!(1)),
                     plain("Slot level", json!(1)),
                     plain("Slots remaining", json!(1)),
+                    plain("Material used", json!("diamond (retained)")),
                     plain("Wolf", json!("Hit; damage 10")),
                     plain("Target AC", json!(12))
                 ])
@@ -9420,6 +9421,7 @@ fn a_chromatic_orb_that_can_leap_says_so() {
                 plain("Spell slots spent", json!(1)),
                 plain("Slot level", json!(1)),
                 plain("Slots remaining", json!(1)),
+                plain("Material used", json!("diamond (retained)")),
                 plain("Wolf", json!("Hit; damage 7")),
                 plain("Target AC", json!(12)),
                 plain("Leap", json!("Two dice match: the orb can leap"))

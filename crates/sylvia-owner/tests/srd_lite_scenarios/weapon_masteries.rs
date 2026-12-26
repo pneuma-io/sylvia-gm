@@ -539,7 +539,7 @@ fn smites_and_goes_on(id: &str, smite: Vec<J>, dice: &[J], damage: &str, wolf_le
         state["prepared_spells"].as_array_mut().unwrap().push(json!("divine_smite"));
         state["inventory"].as_array_mut().unwrap().push(json!("greataxe"));
         state["inventory_quantities"]["greataxe"] = json!(1);
-        state.remove("worn_shield");
+        state.insert("worn_shield".into(), J::Null);
         state["weapon_sets"]["melee"] = json!({"main_hand": "greataxe", "off_hand": "greataxe"});
     });
     let mut second = sturdy_wolf();
