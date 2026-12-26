@@ -362,7 +362,7 @@
               <section class="ruleset-panel-host" id="ruleset-panel-host" hidden aria-label="Ruleset panels">
                 <div id="ruleset-panels"></div>
               </section>
-              <div class="construction-panel" id="construction-panel" hidden>
+              <div class="construction-panel" id="construction-panel" data-story-form hidden>
                 <div class="tutorial-entry">
                   <button type="button" class="btn btn-secondary btn-sm" data-tutorial-offer="customize">
                     Guide: customize a campaign
@@ -742,11 +742,13 @@
                     </div>
                   </div>
                 </section>
+                <p id="construction-party-needed" class="inline-feedback" role="status" aria-live="polite"></p>
                 <div class="construction-actions">
                   <button class="btn btn-secondary btn-sm" id="construction-back-btn" hidden>Back</button>
                   <button class="btn btn-primary btn-sm" id="construction-next-btn">Continue</button>
                   <button class="btn btn-primary btn-sm" id="begin-construction-btn" hidden>Ready to Begin</button>
-                  <button class="btn btn-secondary btn-sm" id="cancel-construction-btn">Cancel</button>
+                  <button class="btn btn-secondary btn-sm" id="cancel-construction-btn">Keep for later</button>
+                  <button class="btn btn-secondary btn-sm" id="discard-construction-btn">Discard draft</button>
                 </div>
                 <p id="construction-status" class="inline-feedback" role="status" aria-live="polite"></p>
               </div>
