@@ -81445,6 +81445,41 @@ tools:
     parameters:
     - param_target_state_cb03a83d0b3e524f
     - param_lasting_state_7bff8d20c3cf7d0f
+  free_srd_creature_from_poison:
+    description: A creature is cured of its poison, so what a stat block ties to that poison ends with it. No save is
+      made.
+    effects:
+    - set:
+        field: _freed_ids
+        value: []
+    - set:
+        field: _freed_ids
+        value: lasting_state.creature_condition_source_ids
+      condition: lasting_state.creature_condition_source_ids != null
+    - for_each:
+        collection: _freed_ids
+        as: _freed_id
+        do:
+        - set:
+            field: _freed
+            value: lasting_state.timed_condition_sources[_freed_id]
+        - condition: _freed.installed == true and _freed.creature_sequence == _freed.sequence and _freed.tied_to == 'poisoned'
+            and _freed.target_state_id == _target_state_id
+          on_true:
+          - call: retire_srd_timed_condition_source
+            params:
+              lasting_state: '{_lasting_state_id}'
+              source_id: '{_freed_id}'
+          - call: refresh_srd_timed_condition_target
+            params:
+              target_state: '{_target_state_id}'
+              lasting_state: '{_lasting_state_id}'
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_target_state_cb03a83d0b3e524f
+    - param_lasting_state_7bff8d20c3cf7d0f
   settle_srd_creature_condition:
     description: A condition from a stat block has come to its end. One that asks for another save rolls it now, and
       a second failure brings what the stat block says.
@@ -87334,8 +87369,9 @@ tools:
             target_state: '{target}'
             lasting_state: state
             condition: poisoned
-        - call: end_srd_creature_conditions
+        - call: free_srd_creature_from_poison
           params:
+            target_state: '{target}'
             lasting_state: state
           condition: lasting_state.has_creature_conditions == true
     - condition: lasting_state.travel_exile_targets != null and len(lasting_state.travel_exile_targets)
