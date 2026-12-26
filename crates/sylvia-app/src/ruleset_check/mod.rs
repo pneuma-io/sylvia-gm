@@ -75,6 +75,10 @@ pub const RULES: &[Rule] = &[
         requires: "every name an expression reads is a parameter, a variable the tool sets, or an engine value",
     },
     Rule {
+        code: "runtime_hyphenated_word_reads_names",
+        requires: "a word with hyphens is quoted when each of its parts is also a value the tool has",
+    },
+    Rule {
         code: "runtime_placeholder_name_unknown",
         requires: "every name a {placeholder} in text reads is a parameter, a variable the tool sets, or an engine value",
     },

@@ -1,7 +1,8 @@
 // Bringing characters in from other apps, in the real app: a character file with its picture, a
 // persona, a name-only file, a file holding a key and files Sylvia refuses; then a No Ruleset
-// campaign played as the persona, where the imported companion speaks with her own picture. Real
-// rendered UI, the Rust host and owner, and a stand-in model whose call marker writes her line.
+// campaign played as the persona, where the imported companion speaks with her own picture; then she
+// is deleted from the library and the campaign played on. Real rendered UI, the Rust host and owner,
+// and a stand-in model whose call marker writes her line.
 //
 // Every file is made here: the pictures are drawn in the page and the words are this test's own.
 const { test } = require('node:test');
@@ -205,6 +206,9 @@ test('characters and a persona from other apps are brought in and played with th
     assert.equal(await page.locator('#character-chat-user-name').inputValue(), 'Wren');
     assert.doesNotMatch(await chat.innerText(), /adaptation required/, "the importer's own note is not for a player");
     await shot(page, '6-character-chat');
+    await page.locator('#character-chat-start').click();
+    await page.locator('#character-chat-log').getByText('You are the last one tonight, Wren.').waitFor();
+    assert.doesNotMatch(await chat.innerText(), /adaptation required/, 'nor once the chat has started');
     await page.locator('#character-chat-close').click();
 
     // A No Ruleset campaign, played as the persona with her as a companion.
@@ -265,6 +269,84 @@ test('characters and a persona from other apps are brought in and played with th
     await page.locator('.npc-dialogue').last().scrollIntoViewIfNeeded();
     await shot(page, '10-speaking-phone');
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
+    await page.setViewportSize({ width: 1280, height: 900 });
+
+    // Another campaign, ready to begin with Old Bram in its party.
+    await page.locator('#home-btn').click();
+    await page.locator('#home-new-campaign-btn').click();
+    await page.locator('#construction-panel:not([hidden])').waitFor();
+    await page.locator('#construction-package').selectOption('');
+    await next(page);
+    await page.locator('#construction-template').selectOption('open-story');
+    await page.locator('#construction-name').fill('The Net Mender');
+    await next(page);
+    await player.selectOption({ label: 'Wren (you)' });
+    const bram = page.locator('#no-ruleset-companions .companion-choice', { hasText: 'Old Bram' });
+    await bram.locator('input').check();
+    await next(page);
+    await next(page);
+
+    // Tamsin and Old Bram are deleted from the library.
+    const characters = page.locator('#saved-characters-list > li');
+    const question = page.getByRole('dialog').filter({ hasText: 'Campaigns with this character keep their own copy.' });
+    await page.locator('#rail-library-btn').click();
+    assert.equal(await page.locator('#character-card-outcome').innerText(), '', 'an old refusal is gone');
+    await page.locator('#saved-characters').scrollIntoViewIfNeeded();
+    assert.deepEqual((await characters.locator('strong').allInnerTexts()).sort(), [
+      'Old Bram',
+      'Tamsin Rook',
+      'Wren (you)',
+    ]);
+    await shot(page, '11-your-characters');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.locator('#saved-characters').scrollIntoViewIfNeeded();
+    await shot(page, '12-your-characters-phone');
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    for (const name of ['Tamsin Rook', 'Old Bram']) {
+      await page.getByRole('button', { name: `Delete ${name}` }).click();
+      await question.waitFor({ state: 'visible' });
+      if (name === 'Tamsin Rook') await shot(page, '13-delete');
+      await question.getByRole('button', { name: 'Delete' }).click();
+      await page.getByText(`Deleted ${name}.`).waitFor();
+    }
+    assert.deepEqual(await characters.locator('strong').allInnerTexts(), ['Wren (you)']);
+    await page.locator('#close-settings-btn').click();
+
+    // The campaign being set up asks for its party again, before and after it is reopened.
+    const gone = page.getByText('A character you chose is no longer in your library. Check your party, then Continue.');
+    await gone.first().waitFor();
+    assert.equal(await page.locator('[data-step-id="participants"]').isVisible(), true);
+    await shot(page, '14-party-again');
+    const reopen = async (/** @type {string} */ name) => {
+      await page.reload();
+      await page.locator('#connecting-overlay').waitFor({ state: 'hidden' });
+      await page.locator('[data-home-campaign-id]', { hasText: name }).first().click();
+    };
+    await reopen('The Net Mender');
+    await gone.first().waitFor();
+    assert.equal(await page.locator('[data-step-id="participants"]').isVisible(), true);
+
+    // Her campaign goes on as it was, picture and all.
+    await reopen('The Last Ferry');
+    await page.locator('.npc-dialogue').first().waitFor();
+    line.revised_player_facing_response[1].spoken_words = 'Mind the third plank.';
+    await input.fill(`I sit down. [call:update_campaign_file ${JSON.stringify(line)}]`);
+    await page.locator('#send-btn').click();
+    await page.locator('.npc-dialogue', { hasText: 'Mind the third plank.' }).waitFor({ timeout: 120000 });
+    await page.locator('.npc-dialogue').last().scrollIntoViewIfNeeded();
+    await pictured(page, '.npc-dialogue .speaker-portrait');
+    await pictured(page, '[data-record-id="companion-tamsin-rook"] .character-face');
+    await shot(page, '15-played-after-deleting');
+
+    // The chat with her can be read, and says why it stops there.
+    await page.locator('#home-btn').click();
+    await page.locator('#home-character-chat-btn').click();
+    await page.locator('#character-chat-saved button').first().click();
+    await page.getByText('This character card is no longer in your library.').waitFor();
+    await page.locator('#character-chat-log').getByText('You are the last one tonight, Wren.').waitFor();
+    assert.equal(await page.locator('#character-chat-input').isVisible(), false, 'nothing to type into');
+    await shot(page, '16-chat-to-read');
     assert.deepEqual(errors, []);
   } catch (error) {
     await shot(page, 'failure');

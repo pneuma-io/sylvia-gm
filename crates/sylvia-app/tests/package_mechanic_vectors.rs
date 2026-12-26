@@ -31,21 +31,25 @@ fn package_mechanics_run_as_python() {
         riichi: hex(catalog["riichi"]["runtime_hex"].as_str().unwrap()),
     };
     // Where the engine now differs from these records on purpose (a port difference row), by
-    // `case <index>`.
+    // `case <index>` or `recorded <index>`.
     let differences: Json =
         serde_json::from_str(include_str!("vectors/package_mechanic_vectors.port-differences.json"))
             .expect("valid JSON");
     let mut failures = Vec::new();
     let cases = vectors["cases"].as_array().unwrap();
+    let inputs = vectors["recorded_inputs"].as_array().unwrap();
     for key in differences["records"].as_object().unwrap().keys() {
-        let index = key.strip_prefix("case ").and_then(|index| index.parse::<usize>().ok());
-        assert!(index.is_some_and(|index| index < cases.len()), "{key} names no case");
+        let named = |prefix: &str, count: usize| {
+            key.strip_prefix(prefix)
+                .and_then(|index| index.parse::<usize>().ok())
+                .is_some_and(|index| index < count)
+        };
+        assert!(named("case ", cases.len()) || named("recorded ", inputs.len()), "{key} names no case");
     }
     for (index, case) in cases.iter().enumerate() {
         let wanted = differences["records"].get(format!("case {index}")).unwrap_or(case);
         compare(case["name"].as_str().unwrap(), &record(case, &runtimes), wanted, &mut failures);
     }
-    let inputs = vectors["recorded_inputs"].as_array().unwrap();
     let recorded = vectors["recorded"].as_array().unwrap();
     assert_eq!(inputs.len(), recorded.len());
     for (index, (input, wanted)) in inputs.iter().zip(recorded).enumerate() {
@@ -54,6 +58,7 @@ fn package_mechanics_run_as_python() {
             input["package_id"].as_str().unwrap(),
             input["declaration"]["name"]
         );
+        let wanted = differences["records"].get(format!("recorded {index}")).unwrap_or(wanted);
         compare(&name, &record(input, &runtimes), wanted, &mut failures);
     }
     assert!(cases.len() > 100);
