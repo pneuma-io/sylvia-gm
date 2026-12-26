@@ -490,8 +490,7 @@
       {
         "answer": "use",
         "shows": [
-          {"at": "answered.status", "equals": "committed"},
-          {"at": "answered.choice", "equals": null, "book": "allowed"},
+          {"at": "answered.status", "equals": "committed", "book": "allowed"},
           {"at": "answered.context._outcome", "equals": "failure"},
           {"at": "hero.resources.second_wind", "book": "second_wind"}
         ]
@@ -585,17 +584,16 @@
   "fighter.tactical_mind/bonus-action": {
     "hero": {"level": 2, "abilities": {"strength": 16}, "pools": {"second_wind": [2, 2]}},
     "fight": true,
-    "rolls": [[10, 1], [20, 8], [20, 8], [10, 6]],
+    "rolls": [[10, 1], [20, 5], [20, 5], [10, 6]],
     "steps": [
       {
         "do": [
-          {"use_srd_second_wind": {"actor": "hero", "actor_state": "hero"}},
+          {"use_srd_second_wind": {"actor": "hero"}},
           {
-            "ability_check": {
+            "study_srd_action": {
               "actor": "hero",
-              "actor_state": "hero",
-              "ability": "strength",
-              "target_number": 15,
+              "skill": "arcana",
+              "target_number": 10,
               "circumstantial_modifier": 0,
               "advantage": false,
               "disadvantage": false
