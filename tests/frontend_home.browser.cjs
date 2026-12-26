@@ -74,7 +74,7 @@ async function openHome(browser, viewport, { empty = false, recap = null } = {})
         restore_archived_campaign: call('restore_archived_campaign', (_op, id) => { campaign(id).lifecycle = 'active'; }),
         restore_trashed_campaign: call('restore_trashed_campaign', (_op, id, revision) => {
           window.trashCalls.push([id, revision]);
-          campaign(id).lifecycle = 'active';
+          campaign(id).lifecycle = window.trashedFrom || 'active';
         }),
         purge_campaign: call('purge_campaign', (_op, id, revision, confirmation) => {
           window.trashCalls.push([id, revision, confirmation]);
@@ -484,6 +484,18 @@ test('the Trash on Home lists, restores and deletes a campaign that is not open'
     assert.equal(await status.innerText(), '“The Drowned Mill” restored.');
     assert.match(await list.innerText(), /The Trash is empty/);
 
+    // One that was archived before the Trash goes back there, and the line says where.
+    await page.evaluate(() => {
+      const { state } = window.homeTest;
+      state.campaigns.find((entry) => entry.campaign_id === 'mill').lifecycle = 'tombstoned';
+      window.trashedFrom = 'archived';
+      window.homeTest.renderHome();
+    });
+    await page.getByRole('button', { name: 'Restore The Drowned Mill' }).click();
+    await status.filter({ hasText: 'Archived' }).waitFor();
+    assert.equal(await status.innerText(), '“The Drowned Mill” restored. It is back under Archived.');
+    assert.equal(await page.locator('.campaign-shelf-item[data-home-campaign-id="mill"]').count(), 0);
+
     // Deleting asks first; Cancel, and an owner that refuses, keep the campaign in the list.
     await page.evaluate(async () => {
       const { state } = window.homeTest;
@@ -508,7 +520,7 @@ test('the Trash on Home lists, restores and deletes a campaign that is not open'
     await status.filter({ hasText: 'permanently deleted' }).waitFor();
     assert.equal(await page.locator('#trash-items-count').innerText(), '(0)');
     assert.deepEqual(await page.evaluate(() => window.trashCalls),
-      [['mill', 23], ['mill', 23, 'permanently purge mill'], ['mill', 23, 'permanently purge mill']]);
+      [['mill', 23], ['mill', 23], ['mill', 23, 'permanently purge mill'], ['mill', 23, 'permanently purge mill']]);
 
     // Narrow: the two buttons and a long name stay on the page.
     await page.evaluate((name) => {
