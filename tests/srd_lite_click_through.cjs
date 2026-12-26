@@ -61,14 +61,16 @@ const body = (id, label, position) => ({
     player: { label, kind: 'creature' },
   },
 });
-/** The GM's setup for a fight: the wolf `distance` ft east of the hero, the hero first; with `behind`,
- * the Briar Wolf stands that far east of the hero too, outside the initiative order; with
- * `wolfFirst`, the wolf's initiative is the highest the rules allow, so it goes first. */
+/** The GM's setup for a fight: the hero in the middle of a square, or `at` the place given, and the wolf
+ * `distance` ft east, the hero first; with `behind`, the Briar Wolf stands that far east of the hero
+ * too, outside the initiative order; with `wolfFirst`, the wolf's initiative is the highest the rules
+ * allow, so it goes first. */
 const fightMarkers = (
   /** @type {{id: string, name: string}} */ hero,
   /** @type {number} */ distance,
   /** @type {number | undefined} */ behind = undefined,
   wolfFirst = false,
+  at = [2.5, 2.5, 0],
 ) =>
   `[call:prepare_srd_creature ${JSON.stringify(wolfFirst ? { ...wolf, initiative_modifier: 20 } : wolf)}] ${
     behind === undefined ? '' : `[call:prepare_srd_creature ${JSON.stringify(briar)}] `
@@ -89,9 +91,9 @@ const fightMarkers = (
           layers: [{ id: 'ground', min_elevation: 0, max_elevation: 20 }],
         },
         entities: [
-          body(hero.id, hero.name, [0, 0, 0]),
-          body(WOLF, wolf.name, [distance, 0, 0]),
-          ...(behind === undefined ? [] : [body(BRIAR, briar.name, [behind, 0, 0])]),
+          body(hero.id, hero.name, at),
+          body(WOLF, wolf.name, [at[0] + distance, at[1], 0]),
+          ...(behind === undefined ? [] : [body(BRIAR, briar.name, [at[0] + behind, at[1], 0])]),
         ],
         geometry: [],
         zones: [],
@@ -314,21 +316,40 @@ async function castAtWolf(page, hero, spell, name) {
   return result;
 }
 
-/** Click a map point `feet` ft east of the hero's token (negative: west). */
-async function clickMapEast(page, hero, feet) {
-  // The map is drawn anew after a click on it: wait for both tokens, and read them in one go.
-  const boxes = await page.waitForFunction(
-    (ids) => {
-      const found = ids.map((id) =>
-        document.querySelector(`.ruleset-map-panel [data-tactical-entity="${id}"]`)?.getBoundingClientRect(),
-      );
-      return found.every((box) => box?.width) && found.map(({ x, y, width, height }) => ({ x, y, width, height }));
+/** Press the mouse on the map at the place [x, y] of the road, in feet. */
+async function clickMap(page, hero, [x, y]) {
+  // The map is drawn anew after a click on it: wait for both tokens and for open ground at the place.
+  const spot = await page.waitForFunction(
+    ([ids, x, y]) => {
+      const world = document.querySelector('.ruleset-map-panel .tactical-world');
+      const drawn = ids.every((id) => world?.querySelector(`[data-tactical-entity="${id}"]`)?.getBoundingClientRect().width);
+      const box = world?.getBoundingClientRect();
+      // The road runs from -30 to 40 ft east and from -30 to 30 ft south.
+      const at = drawn && { x: box.x + ((x + 30) / 70) * box.width, y: box.y + ((y + 30) / 60) * box.height };
+      return at && document.elementFromPoint(at.x, at.y) === world && at;
     },
-    [hero.id, WOLF],
+    [[hero.id, WOLF], x, y],
   );
-  const [own, foe] = await boxes.jsonValue();
-  const perFoot = (foe.x - own.x) / hero.wolfDistance;
-  await page.mouse.click(own.x + own.width / 2 + perFoot * feet, own.y + own.height / 2);
+  const at = await spot.jsonValue();
+  await page.mouse.click(at.x, at.y);
+}
+
+/** Click in the square round [x, y], off its middle, move there, and look where the hero then stands: in
+ * the middle, in line with everyone else, `feet` ft further on. The queued row's text. */
+async function moveTo(page, hero, [x, y], feet) {
+  const movement = async () => (await combat(page, hero.campaign)).movement_remaining;
+  const before = await movement();
+  await mapPanel(page).locator('[data-tactical-action="move-walk"]').click();
+  await clickMap(page, hero, [x + 1.4, y - 1.2]);
+  await stripReady(page);
+  const row = await commit(page);
+  await until(page, hero, (state) => state.movement_remaining < before, `the move to ${x}, ${y}`);
+  await settled(page);
+  const bodies = JSON.parse(await mapBodies(page, hero.campaign)).flatMap((map) => map.bodies);
+  const stands = bodies.find((body) => [body.id, body.actor_ref, body.participant_ref].includes(hero.id));
+  assert.deepEqual(stands?.position, [x, y, 0], `${hero.name} stands in the middle of the square clicked`);
+  assert.ok(Math.abs(before - (await movement()) - feet) < 0.01, `the move took ${feet} ft`);
+  return row;
 }
 
 /** The campaign's player character, read from its party panel. */
@@ -525,7 +546,7 @@ test('click-through basic play: a caster and a martial character each play a who
     await openCampaign(page, caster);
     await characterPanelShows(page, caster);
     await shot(page, 'caster-opened');
-    await gm(page, `A wolf steps out of the trees. ${fightMarkers(caster, caster.wolfDistance)}`);
+    await gm(page, `A wolf steps out of the trees. ${fightMarkers(caster, caster.wolfDistance, undefined, false, [0, 0, 0])}`);
     await heroTurn(page, caster);
     await characterPanelShows(page, caster);
     await comes(
@@ -570,10 +591,9 @@ test('click-through basic play: a caster and a martial character each play a who
       await comes(() => mapWhispers.first().getAttribute('aria-disabled'), /^true$/, 'the map card is off too');
     await shot(page, 'caster-action-spent');
 
-    await mapPanel(page).locator('[data-tactical-action="move-walk"]').click();
-    await clickMapEast(page, caster, -10);
-    await stripReady(page);
-    const moveRow = await commit(page);
+    // From a corner between four squares, where an earlier version left a character: three squares off,
+    // the click brings her into the middle of one. The next move is diagonal, to the square beside it.
+    const moveRow = await moveTo(page, caster, [-12.5, 2.5], Math.hypot(12.5, 2.5));
     if (moveRow) {
       assert.match(
         moveRow,
@@ -582,8 +602,7 @@ test('click-through basic play: a caster and a martial character each play a who
       );
       assert.doesNotMatch(moveRow, /\[/, 'no raw coordinates');
     }
-    await until(page, caster, (state) => state.movement_spent > 0 || state.movement_remaining < 30, 'the move');
-    await settled(page);
+    await moveTo(page, caster, [-17.5, 7.5], Math.hypot(5, 5));
     await comes(
       () => mapPanel(page).innerText(),
       (text) => !/remaining \d+\.\d/.test(text),
@@ -602,12 +621,7 @@ test('click-through basic play: a caster and a martial character each play a who
     await characterPanelShows(page, martial);
     await shot(page, 'martial-turn');
 
-    await mapPanel(page).locator('[data-tactical-action="move-walk"]').click();
-    await clickMapEast(page, martial, 5);
-    await stripReady(page);
-    await commit(page);
-    await until(page, martial, (state) => state.movement_spent > 0 || state.movement_remaining < 30, 'the step in');
-    await settled(page);
+    await moveTo(page, martial, [7.5, 2.5], 5);
 
     // Inventory: the set in hand offers nothing; switching sets queues one step, says so, and can't be queued twice.
     await page.locator('[role="tab"]', { hasText: 'Inventory' }).first().click();
@@ -689,9 +703,8 @@ test('click-through basic play: a caster and a martial character each play a who
     // decision. The GM's answer to the move leaves it unsettled, so the rest of the queue waits with
     // one sentence and Execute on; the player asks in the message box, the GM settles it, and Execute
     // ends the turn. The player never needs Clear queue to get the turn back.
-    martial.wolfDistance = 5;
     await mapPanel(page).locator('[data-tactical-action="move-walk"]').click();
-    await clickMapEast(page, martial, -10);
+    await clickMap(page, martial, [-2.5, 2.5]);
     await comes(() => stripReady(page), /^Queue\b/, 'the step away can be queued');
     await strip(page).click();
     await mapPanel(page).getByRole('button', { name: 'Show queue' }).waitFor();
