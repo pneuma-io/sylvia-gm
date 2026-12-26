@@ -71992,10 +71992,6 @@ tools:
         sneak_attack_ally: '{_sneak_attack_ally_id}'
         use_haste_action: '{use_haste_action}'
       export_context: '*'
-    - narrate:
-        text: 'Counted once: {_weapon_plus_once}.'
-        style: system
-      condition: _weapon_plus_once != null
     - call: finish_srd_shared_action_settlements
       params:
         lasting_state: '{_lasting_state_id}'
@@ -72168,7 +72164,7 @@ tools:
           optional: true
         - label: Circumstance
           value:
-            path: context._circumstance
+            path: parameters.circumstantial_modifier
           optional: true
           omit_zero: true
         - label: Stat block modifier
@@ -72284,7 +72280,7 @@ tools:
     - param_attack_ability_8ad8df8d4806a546
     - param_wielding_two_handed_c089916e088d7976
     - param_mounted_33a78d7f7574e0f9
-    - param_circumstantial_modifier_cace8f21d2bc2c8b
+    - param_weapon_circumstantial_modifier_5d0e7b1c94a2f638
     - param_advantage_1bc980e86d23955c
     - param_disadvantage_55ed3fc7c0f2b749
     - param_actor_can_see_target_6c7087194082c09b
@@ -72612,30 +72608,20 @@ tools:
     - set:
         field: _actual_weapon_attack_ability
         value: attack_ability
-    - set:
-        field: _circumstance
-        value: circumstantial_modifier
     - call: read_srd_actor_weapon_spell
       params:
         actor_state: '{_actor_state_id}'
         lasting_state: state
         weapon: '{_equipped_weapon}'
         weapon_copy_serial: '{_equipped_copy_serial}'
-        by_hand: '{circumstantial_modifier}'
       export_context:
         _weapon_item_name: _weapon_item_name
-        _weapon_plus_once: _weapon_plus_once
-        _circumstance: _weapon_by_hand
         _weapon_spell_bonus: _weapon_spell_bonus
         _weapon_spell_ability: _weapon_spell_ability
         _weapon_spell_modifier: _weapon_spell_modifier
         _weapon_spell_die: _weapon_spell_die
         _weapon_spell_magic: _weapon_spell_magic
       condition: actor_state.has_actor_weapon_modifiers == true or actor_state.magic_items != null
-    - narrate:
-        text: 'Counted once: {_weapon_plus_once}.'
-        style: system
-      condition: _weapon_plus_once != null
     - set:
         field: _attack_target_fire_shield_mode
         value: target.spell_fire_shield
@@ -72777,7 +72763,7 @@ tools:
       condition: '''archery'' in _style_selected and _equipped_weapon_info.kind == ''ranged'''
     - set:
         field: _attack_modifier
-        value: _ability_modifier + _weapon_proficiency_modifier + _circumstance + _archery_bonus
+        value: _ability_modifier + _weapon_proficiency_modifier + circumstantial_modifier + _archery_bonus
     - set:
         field: _damage_modifier
         value: _ability_modifier
@@ -73723,7 +73709,7 @@ tools:
           optional: true
         - label: Circumstance
           value:
-            path: context._circumstance
+            path: parameters.circumstantial_modifier
           optional: true
           omit_zero: true
         - label: Stat block modifier
@@ -73839,7 +73825,7 @@ tools:
     - param_attack_ability_8ad8df8d4806a546
     - param_wielding_two_handed_c089916e088d7976
     - param_mounted_33a78d7f7574e0f9
-    - param_circumstantial_modifier_cace8f21d2bc2c8b
+    - param_weapon_circumstantial_modifier_5d0e7b1c94a2f638
     - param_advantage_1bc980e86d23955c
     - param_disadvantage_55ed3fc7c0f2b749
     - param_actor_can_see_target_6c7087194082c09b
@@ -113264,30 +113250,20 @@ tools:
     - set:
         field: _actual_weapon_attack_ability
         value: attack_ability
-    - set:
-        field: _circumstance
-        value: circumstantial_modifier
     - call: read_srd_actor_weapon_spell
       params:
         actor_state: '{_actor_state_id}'
         lasting_state: state
         weapon: '{_equipped_weapon}'
         weapon_copy_serial: '{_equipped_copy_serial}'
-        by_hand: '{circumstantial_modifier}'
       export_context:
         _weapon_item_name: _weapon_item_name
-        _weapon_plus_once: _weapon_plus_once
-        _circumstance: _weapon_by_hand
         _weapon_spell_bonus: _weapon_spell_bonus
         _weapon_spell_ability: _weapon_spell_ability
         _weapon_spell_modifier: _weapon_spell_modifier
         _weapon_spell_die: _weapon_spell_die
         _weapon_spell_magic: _weapon_spell_magic
       condition: actor_state.has_actor_weapon_modifiers == true or actor_state.magic_items != null
-    - narrate:
-        text: 'Counted once: {_weapon_plus_once}.'
-        style: system
-      condition: _weapon_plus_once != null
     - set:
         field: _attack_target_fire_shield_mode
         value: target.spell_fire_shield
@@ -113433,7 +113409,7 @@ tools:
       condition: '''archery'' in _style_selected and _equipped_weapon_info.kind == ''ranged'''
     - set:
         field: _attack_modifier
-        value: _ability_modifier + _weapon_proficiency_modifier + _circumstance + _archery_bonus
+        value: _ability_modifier + _weapon_proficiency_modifier + circumstantial_modifier + _archery_bonus
     - set:
         field: _damage_modifier
         value: _ability_modifier
@@ -113720,8 +113696,8 @@ tools:
           missing: mounted == null
           value: mounted
         - key: '''circumstantial_modifier'''
-          missing: _circumstance == null
-          value: _circumstance
+          missing: circumstantial_modifier == null
+          value: circumstantial_modifier
         - key: '''advantage'''
           missing: advantage == null
           value: advantage
@@ -113946,7 +113922,7 @@ tools:
     - param_attack_ability_8ad8df8d4806a546
     - param_wielding_two_handed_c089916e088d7976
     - param_mounted_33a78d7f7574e0f9
-    - param_circumstantial_modifier_cace8f21d2bc2c8b
+    - param_weapon_circumstantial_modifier_5d0e7b1c94a2f638
     - param_advantage_1bc980e86d23955c
     - param_disadvantage_55ed3fc7c0f2b749
     - param_actor_can_see_target_6c7087194082c09b
@@ -136714,9 +136690,6 @@ tools:
       export_context:
         _weapon_item: _weapon_copy_item
         _weapon_item_shown: _weapon_copy_name
-    - set:
-        field: _weapon_by_hand
-        value: if(by_hand == null, 0, by_hand)
     # The Magic Weapon spell needs a nonmagical weapon, so it never raises a magic one's own plus.
     - condition: _weapon_item != null
       on_true:
@@ -136729,15 +136702,6 @@ tools:
       - set:
           field: _weapon_spell_magic
           value: true
-      # The Game Master sent the item's own plus by hand as well: it counts once.
-      - condition: by_hand == _weapon_spell_bonus
-        on_true:
-        - set:
-            field: _weapon_by_hand
-            value: 0
-        - set:
-            field: _weapon_plus_once
-            value: _weapon_item_name + ' already adds its +' + text(_weapon_spell_bonus)
     metadata:
       category: internal
       visible_to_player: false
@@ -136749,9 +136713,6 @@ tools:
       type: integer
       required: false
       minimum: 1
-    - name: by_hand
-      type: integer
-      required: false
   retire_srd_released_shillelagh:
     effects:
     - set:
@@ -309806,20 +309767,14 @@ tools:
     - set:
         field: _actual_weapon_attack_ability
         value: attack_ability
-    - set:
-        field: _circumstance
-        value: circumstantial_modifier
     - call: read_srd_actor_weapon_spell
       params:
         actor_state: '{_actor_state_id}'
         lasting_state: state
         weapon: '{_equipped_weapon}'
         weapon_copy_serial: '{_equipped_copy_serial}'
-        by_hand: '{circumstantial_modifier}'
       export_context:
         _weapon_item_name: _weapon_item_name
-        _weapon_plus_once: _weapon_plus_once
-        _circumstance: _weapon_by_hand
         _weapon_spell_bonus: _weapon_spell_bonus
         _weapon_spell_ability: _weapon_spell_ability
         _weapon_spell_modifier: _weapon_spell_modifier
@@ -309986,7 +309941,7 @@ tools:
       condition: '''archery'' in _style_selected and _equipped_weapon_info.kind == ''ranged'''
     - set:
         field: _attack_modifier
-        value: _ability_modifier + _weapon_proficiency_modifier + _circumstance + _archery_bonus
+        value: _ability_modifier + _weapon_proficiency_modifier + circumstantial_modifier + _archery_bonus
     - set:
         field: _damage_modifier
         value: _ability_modifier
@@ -365688,9 +365643,6 @@ tools:
     - set:
         field: _weapon_item_name
         value: null
-    - set:
-        field: _weapon_plus_once
-        value: null
   initialize_srd_lite_constants_a2985a58e4f4:
     description: Initialize the shared immutable context values.
     metadata:
@@ -383424,6 +383376,10 @@ parameter_declarations:
   param_circumstantial_modifier_cace8f21d2bc2c8b:
     name: circumstantial_modifier
     type: integer
+  param_weapon_circumstantial_modifier_5d0e7b1c94a2f638:
+    name: circumstantial_modifier
+    type: integer
+    description: 'Leave out the plus of a weapon carried as +1, +2 or +3, like a +1 Longsword: the rules already count it.'
   param_close_enemy_can_see_caster_7c4c0b7b3ed07907:
     name: close_enemy_can_see_caster
     type: boolean

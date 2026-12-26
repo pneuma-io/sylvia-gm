@@ -538,41 +538,33 @@ fn a_magic_weapon_given_to_a_companion_counts_for_them() {
     );
 }
 
-/// The Game Master adds the plus by hand as well, twice, and then once doesn't. No call is refused, and
-/// each hit counts the plus once: 6 + 5 + 1 to hit, 5 + 3 + 1 damage. Only the Game Master is told.
+/// A bonus the Game Master sends for something else counts beside the weapon's own plus, also when the two
+/// are equal: 5 + 1 to hit without it, 5 + 1 + 1 and 5 + 1 + 2 with it. Damage has the weapon's plus alone.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
-fn a_plus_added_by_hand_counts_once() {
-    let told = json!([{"text": "Counted once: +1 Longsword already adds its +1.", "style": "system",
-                       "priority": "normal", "source": "tool:resolve_combat_attack"}]);
-    let hits = |by_hand: i64, wolf: i64, told: J| {
-        (
-            swings("bram", "longsword", json!({"circumstantial_modifier": by_hand})),
-            json!([
-                committed(2),
-                equation(2, 6, 6),
-                wolf_hp(wolf),
-                {"subject": "tool_results", "path": [2, "result", "result", "narrative_directives"], "equals": told},
-                {"subject": "tool_results", "path": [2, "result", "result", "result_card", "summary", 6],
-                 "equals": {"label": "Attack", "value": "Melee", "emphasis": false}}
-            ]),
+fn a_bonus_from_something_else_counts_beside_the_plus() {
+    let swing = |sent: i64| swings("bram", "longsword", json!({"circumstantial_modifier": sent}));
+    let again = |sent: i64, wolf: i64| {
+        step(
+            "I strike again.",
+            vec![ends_the_turn(), ends_the_turn(), swing(sent)],
+            json!([committed(2), equation(2, 6, 6 + sent), wolf_hp(wolf)]),
         )
     };
-    let again = |by_hand: i64, wolf: i64, told: J| {
-        let (swing, expect) = hits(by_hand, wolf, told);
-        step("I strike again.", vec![ends_the_turn(), ends_the_turn(), swing], expect)
-    };
-    let (first, expect) = hits(1, 31, told.clone());
     plays(
-        "magic-by-hand",
+        "magic-another-bonus",
         bram(),
         starts((0..3).flat_map(|_| [d20(6), d8(5)]).collect()),
         vec![
             award("bram", "+1 longsword", vec![]),
             readies("bram", "melee", "+1 longsword", ""),
-            fight("I cut at the wolf.", vec![first], expect),
-            again(1, 22, told),
-            again(0, 13, json!([])),
+            fight(
+                "I cut at the wolf.",
+                vec![swing(1)],
+                json!([committed(2), equation(2, 6, 7), wolf_hp(31)]),
+            ),
+            again(2, 22),
+            again(0, 13),
         ],
     );
 }

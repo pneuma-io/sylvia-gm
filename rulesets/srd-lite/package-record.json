@@ -21339,6 +21339,7 @@
             "x-sylvia-gm-role": "ruling"
           },
           "circumstantial_modifier": {
+            "description": "Leave out the plus of a weapon carried as +1, +2 or +3, like a +1 Longsword: the rules already count it.",
             "type": "integer",
             "x-sylvia-gm-role": "ruling"
           },
@@ -51575,6 +51576,7 @@
             "x-sylvia-gm-role": "ruling"
           },
           "circumstantial_modifier": {
+            "description": "Leave out the plus of a weapon carried as +1, +2 or +3, like a +1 Longsword: the rules already count it.",
             "type": "integer",
             "x-sylvia-gm-role": "ruling"
           },
@@ -51859,6 +51861,7 @@
             "x-sylvia-gm-role": "ruling"
           },
           "circumstantial_modifier": {
+            "description": "Leave out the plus of a weapon carried as +1, +2 or +3, like a +1 Longsword: the rules already count it.",
             "type": "integer",
             "x-sylvia-gm-role": "ruling"
           },
