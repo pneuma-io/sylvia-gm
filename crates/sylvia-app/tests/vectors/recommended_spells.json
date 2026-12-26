@@ -30,7 +30,7 @@
  "before": {"greater_restoration": {"friend": {"exhaustion_level": 1, "conditions": ["exhaustion"]}}, "spare_the_dying": {"friend": {"hp": 0, "death_successes": 0, "death_failures": 0, "stable": false}}},
  "about_answers": "Spells that answer something in a fight. srd_lite_scenarios.rs plays each, in the test named.",
  "answers": {
-  "counterspell": "a_counterspell_stops_a_spell",
+  "counterspell": "a_players_counterspell_stops_a_spell",
   "divine_smite": "a_divine_smite_adds_its_dice_to_the_hit",
   "shield": "shield_answers_before_the_mages_first_turn"
  },
