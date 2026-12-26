@@ -5775,11 +5775,12 @@ fn a_divine_smite_adds_its_dice_to_the_hit() {
     let mut attack = bard_dagger_attack("begin_srd_character_attack", "melee", false);
     attack["arguments"]["request_after_hit_smite"] = json!(true);
     let finish = |action: &str| tool("complete_srd_pending_action", json!({"pending_action_id": action}));
+    let rolls = [rolled(20, &[15, 5, 15]), rolled(8, &[3, 4]), rolled(4, &[1])].concat();
     let result = play(json!({
         "id": "divine-smite-on-a-hit", "description": "A hit is answered with Divine Smite.", "covers": [],
         "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
         "participants": [bard],
-        "rolls": [rolled(20, &[15, 5, 15]), rolled(8, &[3, 4]), rolled(4, &[1])].concat(),
+        "rolls": rolls,
         "steps": [step("I stab the wolf and smite it.", vec![
             wolf(),
             tool("start_combat_encounter_entities", json!({
