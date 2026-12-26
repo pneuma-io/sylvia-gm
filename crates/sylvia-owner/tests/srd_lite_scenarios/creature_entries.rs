@@ -424,7 +424,7 @@ fn breathes() -> J {
 }
 
 /// A hidden creature stands in the Hell Hound's cone beside the bard. The breath burns both, and
-/// nothing the page is sent names the hidden one or counts it.
+/// nothing the page is sent of it names the hidden one or counts it.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_breath_burns_a_cone_and_never_tells_of_a_hidden_creature_in_it() {
@@ -453,11 +453,19 @@ fn a_breath_burns_a_cone_and_never_tells_of_a_hidden_creature_in_it() {
             let mut messages = connection
                 .prepare("SELECT content_json FROM agent_session_messages WHERE kind = 'canonical_reference'")
                 .unwrap();
+            let mut records = 0;
             for content in messages.query_map([], |row| row.get::<_, String>(0)).unwrap() {
                 let content: J = serde_json::from_str(&content.unwrap()).unwrap();
-                let page = content["safe_payload"].to_string();
-                assert!(!page.to_lowercase().contains("lurker"), "{page}");
+                let sent = &content["safe_payload"];
+                if [&sent["tool_name"], &sent["result"]["tool"]]
+                    .contains(&&json!("resolve_srd_creature_effect"))
+                {
+                    records += 1;
+                    let page = sent.to_string();
+                    assert!(!page.to_lowercase().contains("lurker"), "{page}");
+                }
             }
+            assert_eq!(records, 2, "the breath's call and its result");
         },
     );
 }

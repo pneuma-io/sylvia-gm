@@ -83259,6 +83259,10 @@ tools:
       params:
         lasting_state: '{_lasting_state_id}'
       export_context: '*'
+    - publish:
+        fields:
+          _creature_effect_rows: _creature_effect_rows
+          _creature_effect_more: _creature_effect_more
     metadata:
       category: combat
       model_behavior: optional
