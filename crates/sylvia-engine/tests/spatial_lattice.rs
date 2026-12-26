@@ -5,7 +5,7 @@ use serde_json::{json, Value as Json};
 use std::collections::HashMap;
 use sylvia_engine::exec::context::NestedMode;
 use sylvia_engine::exec::{execute_tool, Combat, ExecTool, MemoryStateBridge, ToolHost};
-use sylvia_engine::expr::value::{Dict, Value};
+use sylvia_engine::expr::value::Value;
 use sylvia_engine::spatial::{
     admit_spatial_query, admit_spatial_result, admit_spatial_scene, resolve_spatial_query,
     AdmittedSpatialScene,
