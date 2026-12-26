@@ -409,12 +409,16 @@ impl LocalDiagnostics {
 
     /// Loads the last snapshot. A closing owner whose last write outlasted [`CLOSE_WAIT`] leaves it
     /// finished but not yet published; its `owner_stopped` line says so, and it is loaded instead.
+    /// It must also hold the last published record: a snapshot cut off after an earlier session's
+    /// `owner_stopped` lacks it.
     fn load(&self) {
         let now = (self.shared.clock)();
-        let unpublished = read_snapshot(&self.shared.pending_path, now)
-            .filter(|records| last_event(records).as_deref() == Some("owner_stopped"));
-        let records = unpublished.or_else(|| read_snapshot(&self.shared.path, now));
-        self.lock().records = records.unwrap_or_default();
+        let published = read_snapshot(&self.shared.path, now).unwrap_or_default();
+        let unpublished = read_snapshot(&self.shared.pending_path, now).filter(|records| {
+            last_event(records).as_deref() == Some("owner_stopped")
+                && published.last().is_none_or(|(last, _)| records.iter().any(|(key, _)| key == last))
+        });
+        self.lock().records = unpublished.unwrap_or(published);
     }
 
     /// `record(event, ...)`: aggregate one minute of matching outcomes. Returns the record's
@@ -1039,6 +1043,34 @@ mod tests {
             left_behind("killed", "command_completed"),
             ["owner_started", "owner_interrupted", "owner_started", "owner_stopped"]
         );
+    }
+
+    #[test]
+    fn a_killed_owners_snapshot_cut_after_any_line_loses_nothing_published() {
+        let root = folder("cut");
+        let clock = 1_800_000_000.0;
+        for session in 0..2 {
+            let owner = LocalDiagnostics::with_clock(&root, fixed_clock(clock + f64::from(session)));
+            owner.record("command_completed", Fields::default());
+            owner.close();
+        }
+        let killed = LocalDiagnostics::with_clock(&root, fixed_clock(clock + 2.0));
+        killed.record("command_completed", Fields::default());
+        let whole = written_when(&root, |text| events_in(text).len() == 8);
+        killed.kill();
+        let (log, pending) =
+            (root.join("diagnostics/runtime.jsonl"), root.join("diagnostics/runtime.pending.jsonl"));
+        let mut expected = events_in(&whole);
+        expected.extend(["owner_interrupted", "owner_started", "owner_stopped"].map(str::to_owned));
+        for lines in 0..=8 {
+            let cut: String = whole.lines().take(lines).map(|line| format!("{line}\n")).collect();
+            std::fs::write(&log, &whole).unwrap();
+            std::fs::write(&pending, cut).unwrap();
+            LocalDiagnostics::with_clock(&root, fixed_clock(clock + 100.0)).close();
+            let text = std::fs::read_to_string(&log).unwrap();
+            assert_eq!(events_in(&text), expected, "cut after {lines} lines");
+        }
+        let _ = std::fs::remove_dir_all(root);
     }
 
     /// The `event` of each snapshot row, in order.
