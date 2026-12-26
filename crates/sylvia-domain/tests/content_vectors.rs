@@ -143,25 +143,28 @@ fn catalogue_matches_python_bytes() {
         ),
         (
             "package_archive",
-            "9cde47a6aa6736a25ad57d2c741bcf221c65921a1065ceff8de7170a140afdf5",
+            "de193b69391a1a82592aa12277ec4d0f718fdb8695b8c13a8c62ab0a2c5dd4c9",
             "VD12, VD13, VD14: spell, slot, recipients and direction on a coordinate map (#607, #1089); a panel action may carry a cost or a message; \
-             VD20: who has a control, where its choices come from, a participant's entity kind (#1152)",
+             VD20: who has a control, where its choices come from, a participant's entity kind (#1152); \
+             a line a control keeps on its character (docs/rust-port/differences/held-line-warning-and-own-token.md)",
         ),
         (
             "package_draft_record",
-            "a4ea7c5e72e34c8e64a15023276ca87958aca863b4e1c8d69060985a1acdc59f",
+            "4222821646821fd8bcc0b2beb158911eb2287e248c02b16c8f01ac3674ecb278",
             "VD12, VD13, VD14: spell, slot, recipients and direction on a coordinate map (#607, #1089); a panel action may carry a cost or a message; \
-             VD20: who has a control, where its choices come from, a participant's entity kind (#1152)",
+             VD20: who has a control, where its choices come from, a participant's entity kind (#1152); \
+             a line a control keeps on its character (docs/rust-port/differences/held-line-warning-and-own-token.md)",
         ),
         (
             "panel_declaration",
-            "219ab08a639b0cf25338c97ef71629166b1b8c7172a02838aad7acfec5727045",
+            "166ccc544496e9ddf5c89c089a485399c7be1a31119bac314a09fdd76098766d",
             "VD12, VD13, VD14: spell, slot, recipients and direction on a coordinate map (#607, #1089); a panel action may carry a cost or a message; \
-             VD20: who has a control, where its choices come from (#1152)",
+             VD20: who has a control, where its choices come from (#1152); \
+             a line a control keeps on its character (docs/rust-port/differences/held-line-warning-and-own-token.md)",
         ),
         (
             "ruleset_source",
-            "22bacad31385ec40f3723bdd64ebe4721be12726e70faa0c91b7b4fea80af59f",
+            "fa520620b4a101f60ca8138ac3f4d5f6957674349b54b05343da6aa80af326bb",
             "VD12, VD13, VD14: spell, slot, recipients and direction on a coordinate map (#607, #1089); a panel action may carry a cost or a message; \
              VD16: the play_effect step (#917); VD17: the effects section (#917); VD19: state kinds and a parameter's kind (#1152); \
              VD20: who has a control, where its choices come from, a participant's entity kind (#1152); \
@@ -169,7 +172,8 @@ fn catalogue_matches_python_bytes() {
              VD23: a source may declare the action guarantees, among them the turn starts (#1152); \
              VD24: a tool may say it costs nothing (#1152); \
              what a version changes for the player (docs/rust-port/differences/update-says-what-changes.md); \
-             a tool may be refused whole (docs/rust-port/differences/action-refused-whole.md)",
+             a tool may be refused whole (docs/rust-port/differences/action-refused-whole.md); \
+             a line a control keeps on its character (docs/rust-port/differences/held-line-warning-and-own-token.md)",
         ),
     ];
     for (name, expected) in hashes {
