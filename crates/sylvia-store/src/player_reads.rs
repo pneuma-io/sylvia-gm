@@ -27,27 +27,6 @@ fn after_prefix(prefix: &str) -> String {
 }
 
 impl AuthorityStore {
-    /// Whether a reply handed the story back to the player since they last had a say in the session:
-    /// wrote, or pressed something. Only the messages since then are looked at.
-    pub fn story_went_back(&self, session_id: &str) -> StoreResult<bool> {
-        let connection = self.connect_read_only()?;
-        let mut messages = connection.prepare(
-            "SELECT kind, json_extract(content_json, '$.kind') FROM agent_session_messages \
-             WHERE session_id = ? AND kind != 'canonical_reference' ORDER BY sequence DESC",
-        )?;
-        let mut rows = messages.query([session_id])?;
-        while let Some(row) = rows.next()? {
-            let (kind, content): (String, Option<String>) = (row.get(0)?, row.get(1)?);
-            match content.as_deref() {
-                Some("provider_story_goes_back") => return Ok(true),
-                Some("campaign_start" | "player_action_response") => return Ok(false),
-                _ if kind == "user" => return Ok(false),
-                _ => {}
-            }
-        }
-        Ok(false)
-    }
-
     /// Every session of the campaign with its messages, or, when `evidence_kinds` is given, only
     /// its evidence messages of those kinds.
     pub fn campaign_session_contexts(
