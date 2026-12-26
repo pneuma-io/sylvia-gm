@@ -910,10 +910,13 @@
     if (!state.activeSessionId) return 'Open the campaign’s play chat to act.';
     const unfinished = unfinishedCreatureTurnReason();
     if (unfinished) return unfinished;
+    // The press that started a reply waits for all of it, other creatures' turns included, long after it was sent.
+    if (selectedSessionIsWorking())
+      return otherTurnReason() || 'Sylvia is responding. Actions return when the reply ends.';
+    // Execute can be pressed while the press that queued its last step is still finishing.
+    if (state.sequencePending) return 'Sylvia is running your queued actions.';
     if (state.panelCommitPending || panelIntentPending()) return 'Sending your last action…';
     if (pendingPanelCommand()) return 'An earlier action is still being confirmed. Retry or dismiss it first.';
-    if (selectedSessionIsWorking()) return 'Sylvia is responding. Actions return when the reply ends.';
-    if (state.sequencePending) return 'Finishing queued actions.';
     if (campaignDisplayPending()) return 'The campaign is still loading.';
     return '';
   }
@@ -3296,6 +3299,44 @@
       if (node.isConnected) Object.assign(node, { scrollTop: top, scrollLeft: left });
     }
   }
+  // A redraw replaces every button, and the browser drops a click whose button went between the press
+  // and its release. The same button drawn again takes the press; if it is off by then, it says why.
+  // A touch presses whatever is there when it lifts, so only the mouse needs this.
+  /** @type {{ button: HTMLButtonElement, key: string } | null} */
+  let pressedControl = null;
+  let pressesKept = false;
+  /** @param {Element} container @param {HTMLButtonElement} button */
+  function controlKey(container, button) {
+    const key = (/** @type {HTMLButtonElement} */ item) =>
+      JSON.stringify([
+        item.closest('[data-panel-id]')?.getAttribute('data-panel-id'),
+        Object.entries(item.dataset).sort(),
+      ]);
+    const own = key(button);
+    const same = Array.from(container.querySelectorAll('button')).filter((item) => key(item) === own);
+    return JSON.stringify([own, same.indexOf(button)]);
+  }
+  /** @param {PanelElement} container */
+  function keepPressAcrossRedraw(container) {
+    if (pressesKept || typeof container.addEventListener !== 'function') return;
+    pressesKept = true;
+    const under = (/** @type {Event} */ event) => {
+      const button = /** @type {Element | null} */ (event.target)?.closest?.('button');
+      return button && container.contains(button) ? button : null;
+    };
+    container.addEventListener('pointerdown', (/** @type {PointerEvent} */ event) => {
+      const button = event.button === 0 && event.pointerType === 'mouse' ? under(event) : null;
+      pressedControl = button && !button.disabled ? { button, key: controlKey(container, button) } : null;
+    });
+    container.addEventListener('pointerup', (/** @type {PointerEvent} */ event) => {
+      const pressed = pressedControl;
+      pressedControl = null;
+      const button = under(event);
+      if (!pressed || pressed.button.isConnected || !button || controlKey(container, button) !== pressed.key) return;
+      if (button.disabled) setInlineStatus(button.title || 'That changed as you pressed it.', 'panels');
+      else button.click();
+    });
+  }
   /** @param {JsonRecord | null} projection */
   function renderRulesetPanelProjection(projection) {
     projection = queueProjection(projection);
@@ -3376,6 +3417,7 @@
         }
       : null;
     disconnectTacticalObservers();
+    keepPressAcrossRedraw(container);
     container.innerHTML = recovery + markup + effectsNotice;
     for (const saved of savedCharacterGroups) {
       const panel = container.querySelector(`[data-panel-id="${CSS.escape(/** @type {string} */ (saved.surfaceId))}"]`);
@@ -3636,11 +3678,13 @@
       ...container.querySelectorAll('[data-table-discard]'),
     ]).forEach((button) => {
       button.addEventListener('click', async () => {
+        const blocked = panelGateReason();
+        if (blocked) setInlineStatus(blocked, 'panels');
         if (
+          blocked ||
           button.disabled ||
           !state.activeCampaignId ||
           !state.activeSnapshot ||
-          selectedSessionIsWorking() ||
           (!sequenceModeActive() && (!state.bridge.execute_panel_action || !state.bridge.preview_panel_action))
         )
           return;
@@ -3656,8 +3700,13 @@
           surface && Array.isArray(surface.actions)
             ? surface.actions.find((/** @type {JsonRecord} */ entry) => entry.id === button.dataset.panelActionId)
             : null;
-        if (!action || !panelActionAvailable(surface, action, button.dataset.panelActorId, button.dataset.panelPieceId))
+        const refusal = action
+          ? panelActionBlockedReason(surface, action, button.dataset.panelActorId, button.dataset.panelPieceId)
+          : 'Not available right now.';
+        if (refusal) {
+          setInlineStatus(refusal, 'panels');
           return;
+        }
         button.disabled = true;
         const selection = JSON.parse(
           JSON.stringify(
@@ -3745,7 +3794,9 @@
           }
           await respondToPlayerAction(campaignId, sessionId, command.operation_id);
         } catch (error) {
-          selectedStatus(activity, friendlyCommandError('Panel action could not be completed', error), 'panels');
+          // Said even where a newer reply has begun since the press: a press never fails in silence.
+          if (sessionStillOpen(campaignId, sessionId))
+            setInlineStatus(friendlyCommandError('Panel action could not be completed', error), 'panels');
         } finally {
           if (state.panelIntentPending === pendingIntent) state.panelIntentPending = null;
           state.panelCommitPending = false;
@@ -3910,6 +3961,26 @@
     // A panel window is given the main window's answers, which say which queue they were asked about.
     return options.revision >= revision ? { queue_asked: asked, ...options } : null;
   }
+  /** @type {string | null} */
+  let answersBehind = null;
+  /**
+   * Read the answers for panels already drawn at `revision`, and draw those panels again with them.
+   * One read for each saved state: the draws of a long reply neither repeat it nor drop it.
+   * @param {string} campaignId @param {number} revision
+   */
+  async function readAnswersBehind(campaignId, revision) {
+    const wanted = JSON.stringify([campaignId, revision]);
+    if (answersBehind === wanted) return;
+    answersBehind = wanted;
+    const answers = await readPanelOptions(campaignId, revision);
+    if (answersBehind === wanted) answersBehind = null;
+    const drawn = state.panelProjection;
+    // The end of the run reads its own, and a newer state has its own read on the way.
+    if (!answers || !state.sequencePending || drawn?.campaign_id !== campaignId || drawn.revision !== revision) return;
+    state.panelOptions = answers;
+    state.panelProjectionKey = null;
+    renderRulesetPanelProjection(drawn);
+  }
   /**
    * @param {string} campaignId @param {boolean} [force] @param {string | null} [loadId]
    * @param {Promise<JsonRecord> | null} [read] a panel read already made, drawn in place of a new one
@@ -3943,7 +4014,13 @@
       state.actionSequence = sequence;
       if (state.panelProjection?.campaign_id === campaignId && projection.revision < state.panelProjection.revision)
         return;
-      const options = projection ? await readPanelOptions(campaignId, projection.revision) : null;
+      // While the queue runs, and through the reply that tells it, every control is off: what a step
+      // changed is drawn at once, over the answers of before it, and the new answers follow.
+      const options = !projection
+        ? null
+        : state.sequencePending && state.panelOptions?.campaign_id === campaignId
+          ? state.panelOptions
+          : await readPanelOptions(campaignId, projection.revision);
       // A panel window shows what the main window was told about this host.
       if (window.__sylviaPanelContext) state.applicationInfo = await state.bridge.application_info();
       if (
@@ -3976,6 +4053,8 @@
       state.panelProjectionKey = key;
       state.panelOptions = options;
       renderRulesetPanelProjection(projection);
+      if (projection && options && options.revision < projection.revision)
+        void readAnswersBehind(campaignId, projection.revision);
       return true;
     } catch {
       if (

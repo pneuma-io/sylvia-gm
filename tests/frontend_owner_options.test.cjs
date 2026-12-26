@@ -61,6 +61,7 @@ function setup(extra = {}) {
         'dispatchPanelWindowRequest',
         'ensureSessionActivity',
         'queueProjection',
+        'actionReadinessMarkup',
       ],
     },
     inject: [
@@ -295,6 +296,21 @@ test('a control a queued step brings back is open, stays in its place and can be
   assert.deepEqual(JSON.parse(JSON.stringify(composed)), [['hoist', 'reload']]);
 });
 
+test('while a reply runs, the panels say whose turn is being played, not that the press is still being sent', () => {
+  const { api, sheet, answer, action, projection } = setup();
+  const reason = () => api.panelActionBlockedReason(sheet, action('vent'), 'hero');
+  answer([{ action: 'vent' }]);
+  Object.assign(api.state, { view: 'session', panelIntentPending: { campaignId: projection.campaign_id, sessionId: 'gm' } });
+  const activity = api.ensureSessionActivity({ sessionId: 'gm', sessionRole: 'dm', campaignId: projection.campaign_id });
+  assert.equal(reason(), 'Sending your last action…', 'until it is saved');
+  activity.phase = 'working';
+  assert.equal(reason(), 'Sylvia is responding. Actions return when the reply ends.');
+  const encounter = projection.surfaces.find((/** @type {any} */ item) => item.renderer === 'encounter').data;
+  Object.assign(encounter.combat, { encounter_active: true, current_actor: 'stoker', active_actor: 'stoker' });
+  encounter.participants = [{ id: 'stoker', data: { name: 'The Stoker' } }];
+  assert.equal(reason(), 'It’s The Stoker’s turn. Your actions return on your turn.');
+});
+
 test('a panel window opens the controls the main window opens while steps are queued', () => {
   const main = setup();
   MAP_ID = main.map.id;
@@ -477,6 +493,52 @@ test('the options are read with the panels, after the queue’s waiting steps, a
   give({ ...options, closed: 'The tide is out.' });
   await drawing;
   assert.equal(context.drawn.length, draws + 1);
+  // While the queue runs and its reply is told, what a finished step changed is drawn without waiting for an
+  // answer. The answers follow: the acting creature's turn says what the step spent before the reply ends.
+  const encounter = projection.surfaces.find((/** @type {any} */ item) => item.renderer === 'encounter');
+  Object.assign(encounter.data.combat, { encounter_active: true, turn_active: true, active_actor: 'hero' });
+  const turn = (/** @type {number} */ left) => [
+    { id: 'hero', turn: [{ label: 'Oar stroke', left, full: 1 }], options: [] },
+  ];
+  api.state.panelOptions = { ...api.state.panelOptions, characters: turn(1) };
+  let reads = 0;
+  api.state.bridge.player_options = () => ((reads += 1), new Promise((resolve) => (give = resolve)));
+  api.state.sequencePending = {};
+  const settled = () => new Promise((resolve) => setImmediate(resolve));
+  projection.revision += 1;
+  assert.equal(await api.renderRulesetPanels(projection.campaign_id), true);
+  assert.equal(context.drawn.length, draws + 2, 'drawn before the owner has answered');
+  assert.match(api.actionReadinessMarkup({}, 'hero'), /Oar stroke ready/);
+  // The page draws again and again through a reply: that neither repeats the read nor loses its answer.
+  assert.equal(await api.renderRulesetPanels(projection.campaign_id, true), true);
+  assert.equal(await api.renderRulesetPanels(projection.campaign_id, true), true);
+  assert.equal(reads, 1);
+  give({ ...options, revision: projection.revision, characters: turn(0) });
+  await settled();
+  assert.equal(context.drawn.length, draws + 5, 'the answers draw the panels once more');
+  assert.match(api.actionReadinessMarkup({}, 'hero'), /Oar stroke spent/);
+  assert.equal(await api.renderRulesetPanels(projection.campaign_id, true), true);
+  assert.equal(reads, 1, 'nothing has changed since');
+  // Answers about an earlier step never replace what a later one drew, and the end of the run reads its own.
+  projection.revision += 1;
+  await api.renderRulesetPanels(projection.campaign_id);
+  const early = give;
+  projection.revision += 1;
+  await api.renderRulesetPanels(projection.campaign_id);
+  assert.equal(reads, 3);
+  early({ ...options, revision: projection.revision - 1, characters: turn(1) });
+  await settled();
+  assert.match(api.actionReadinessMarkup({}, 'hero'), /Oar stroke spent/);
+  const late = give;
+  api.state.sequencePending = false;
+  api.state.bridge.player_options = async () => ((reads += 1), { ...options, revision: projection.revision });
+  assert.equal(await api.renderRulesetPanels(projection.campaign_id, true), true);
+  assert.equal(reads, 4);
+  const ended = api.state.panelOptions;
+  assert.equal(ended.revision, projection.revision);
+  late({ ...options, revision: projection.revision, characters: turn(1) });
+  await settled();
+  assert.equal(api.state.panelOptions, ended);
   // An answer that never arrives is counted, and the panels are drawn by their hints.
   /** @type {string[]} */
   const faults = [];
