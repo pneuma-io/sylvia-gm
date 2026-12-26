@@ -52980,6 +52980,9 @@ tools:
         message: One d{_rest_die} Hit Die was spent; Short Rest healing was applied.
     metadata:
       model_behavior: resolves_player_intent
+      player_controls:
+        confirmation: none
+        response: automatic
       category: recovery
       result_card:
         version: 1
@@ -55820,6 +55823,18 @@ tools:
       player_controls:
         confirmation: required
         response: automatic
+        preview:
+          version: 1
+          title:
+            path: parameters.kind
+            labels:
+              short: Short Rest
+              long: Long Rest
+          subtitle:
+            path: parameters.kind
+            labels:
+              short: 1 hour passes for the whole party.
+              long: 8 hours pass for the whole party.
       result_card:
         version: 1
         footprint: compact
@@ -249705,9 +249720,9 @@ tools:
                     <= _sunbeam_y + 30 * abs(_cone_axis[1]) + 2.5 * abs(_cone_axis[0])
               - set:
                   field: _srd_cone_intersects
-                  value: _sunbeam_horizontal_intersection == true and _cone_target.position[2] <= _srd_cone_origin[2]
-                    + sunbeam_height * 0.5 and _cone_target.position[2] + _cone_target.height >= _srd_cone_origin[2]
-                    - sunbeam_height * 0.5
+                  value: _cone_target.id != _cone_source.id and _sunbeam_horizontal_intersection == true and _cone_target.position[2]
+                    <= _srd_cone_origin[2] + sunbeam_height * 0.5 and _cone_target.position[2] + _cone_target.height
+                    >= _srd_cone_origin[2] - sunbeam_height * 0.5
             - condition: _srd_cone_intersects == true
               on_true:
               - require:

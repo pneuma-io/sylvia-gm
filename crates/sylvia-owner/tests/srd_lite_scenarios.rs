@@ -14,6 +14,7 @@ use sylvia_app::character_building::{Character, Rules, Stage};
 use sylvia_app::initial_character_state::{
     materialize_initial_character_state, verify_initial_character_state,
 };
+use sylvia_app::result_cards::project_result_card;
 use sylvia_base::JsonMap;
 use sylvia_domain::package_library::manifest_from_record;
 use sylvia_owner::ruleset_test_worker::scenario_owner;
@@ -3231,12 +3232,14 @@ impl NeriCast {
             "find_steed" => ("paladin", 5, "charisma"),
             "revivify" => ("cleric", 5, "wisdom"),
             "mass_cure_wounds" | "flame_strike" => ("cleric", 9, "wisdom"),
+            "cone_of_cold" => ("sorcerer", 9, "charisma"),
             "fog_cloud" | "fire_bolt" | "shield" | "thunderwave" | "burning_hands" => {
                 ("sorcerer", 1, "charisma")
             }
-            "web" | "cloud_of_daggers" | "scorching_ray" => ("sorcerer", 3, "charisma"),
-            "lightning_bolt" | "fireball" => ("sorcerer", 5, "charisma"),
+            "web" | "cloud_of_daggers" | "scorching_ray" | "dragons_breath" => ("sorcerer", 3, "charisma"),
+            "lightning_bolt" | "fireball" | "fear" => ("sorcerer", 5, "charisma"),
             "fly" | "vitriolic_sphere" | "ice_storm" => ("sorcerer", 7, "charisma"),
+            "summon_dragon" => ("wizard", 9, "intelligence"),
             "freezing_sphere" => ("sorcerer", 11, "charisma"),
             "sunburst" => ("sorcerer", 15, "charisma"),
             _ => panic!("no class grants {spell} here"),
@@ -4069,27 +4072,129 @@ fn map_lightning_bolt_runs_along_the_chosen_direction() {
         );
 }
 
-/// An area that starts at its caster leaves her out, whichever way she turns it: only the wolf is hit.
+/// Four ways to turn an area that aren't along the map's grid, each with the wolf in its path.
+type Turn = (&'static str, fn(&mut J), [i64; 3]);
+const TURNS: [Turn; 4] = [
+    ("slantwise", |scene| scene["entities"][1]["position"] = json!([10, 5, 0]), [2, 1, 0]),
+    ("steep", |scene| scene["entities"][1]["position"] = json!([5, 10, 0]), [1, 2, 0]),
+    ("corner", |scene| scene["entities"][1]["position"] = json!([10, 10, 0]), [1, 1, 0]),
+    ("back", |scene| scene["entities"][1]["position"] = json!([-10, -5, 0]), [-2, -1, 0]),
+];
+
+/// An area that starts at its caster leaves her out, whichever way she turns it: only the wolf is hit,
+/// and only the wolf rolls a save. The wolf makes its save.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn an_area_that_starts_at_its_caster_leaves_her_out() {
     let hp = rift_member(0, "neri", None).1["hp"].clone();
-    let turns: [(&str, fn(&mut J), J); 4] = [
-        ("slantwise", |scene| scene["entities"][1]["position"] = json!([10, 5, 0]), json!([2, 1])),
-        ("steep", |scene| scene["entities"][1]["position"] = json!([5, 10, 0]), json!([1, 2])),
-        ("corner", |scene| scene["entities"][1]["position"] = json!([10, 10, 0]), json!([1, 1])),
-        ("back", |scene| scene["entities"][1]["position"] = json!([-10, -5, 0]), json!([-2, -1])),
+    let spells: [(&str, &str, Vec<J>, i64); 5] = [
+        ("thunderwave", "spell_slot_1", rolled(8, &[1, 2]), 10),
+        ("burning_hands", "spell_slot_1", rolled(6, &[1; 3]), 10),
+        ("lightning_bolt", "spell_slot_3", rolled(6, &[1; 8]), 7),
+        ("fear", "spell_slot_3", vec![], 11),
+        ("cone_of_cold", "spell_slot_5", rolled(8, &[1; 8]), 7),
     ];
-    let spells: [(&str, i64, &[i64], i64); 2] =
-        [("thunderwave", 8, &[1, 2], 10), ("burning_hands", 6, &[1, 1, 1], 10)];
-    for (spell, sides, dice, left) in spells {
-        for (turn, stage, orientation) in &turns {
-            let id = format!("caster-left-out-{spell}-{turn}");
-            NeriCast::new(spell, "cast-direction", "spell_slot_1", json!({"orientation": orientation}))
-                .stage(*stage)
-                .dice([rolled(sides, dice), rolled(20, &[19])].concat())
-                .passes(&id, json!([wolf_hp_is(left), holds("neri", "hp", hp.clone())]));
+    for (spell, slot, damage, left) in spells {
+        for (turn, stage, [x, y, _]) in TURNS {
+            NeriCast::new(spell, "cast-direction", slot, json!({"orientation": [x, y]}))
+                .stage(stage)
+                .dice([damage.clone(), rolled(20, &[19])].concat())
+                .passes(
+                    &format!("caster-left-out-{spell}-{turn}"),
+                    json!([wolf_hp_is(left), holds("neri", "hp", hp.clone())]),
+                );
         }
+    }
+}
+
+/// So does Dragon's Breath, which Neri casts on herself and breathes the same turn.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn dragons_breath_leaves_out_the_one_who_breathes_it() {
+    let hp = rift_member(0, "neri", None).1["hp"].clone();
+    for (turn, stage, direction) in TURNS {
+        let calls = vec![
+            tool(
+                "begin_srd_spell_action",
+                json!({"spell": "dragons_breath", "caster": "neri", "caster_state": "neri", "target": "neri",
+                    "slot_resource": "spell_slot_2", "selected_damage_type": "fire",
+                    "verbal_component_available": true, "somatic_component_available": true,
+                    "material_component_available": true}),
+            ),
+            tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"})),
+            tool("use_srd_dragon_breath", json!({"breather_state": "neri", "breath_direction": direction})),
+        ];
+        let result = NeriCast::new("dragons_breath", "", "spell_slot_2", json!({}))
+            .stage(stage)
+            .dice([rolled(6, &[1; 3]), rolled(20, &[19])].concat())
+            .play_steps(
+                &format!("caster-left-out-dragons-breath-{turn}"),
+                vec![step(
+                    "I breathe fire at the wolf.",
+                    calls,
+                    json!([committed(1), committed(2), wolf_hp_is(10), holds("neri", "hp", hp.clone())]),
+                )],
+            );
+        assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+    }
+}
+
+/// So does the breath of a dragon Neri summons beside the wolf, on the dragon's own turn. The wolf makes
+/// its save: half of 4.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_summoned_dragons_breath_leaves_the_dragon_out() {
+    for (turn, stage, direction) in TURNS {
+        let calls = vec![
+            tool(
+                "begin_srd_spell_action",
+                json!({"spell": "summon_dragon", "caster": "neri", "caster_state": "neri",
+                    "slot_resource": "spell_slot_5", "selected_damage_type": "fire", "summon_id": "dragon-1",
+                    "created_actor_placement": "In the open.", "created_actor_position": [0, 30, 0],
+                    "created_actor_height": 8, "created_actor_distance": 30,
+                    "created_actor_space_unoccupied": true, "created_actor_space_visible": true,
+                    "created_actor_clear_path": true, "verbal_component_available": true,
+                    "somatic_component_available": true, "material_component_available": true}),
+            ),
+            tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"})),
+            tool(
+                "command_srd_summoned_creature",
+                json!({"caster_state": "neri", "summon_state": "dragon-1", "command": "attack"}),
+            ),
+            tool("end_combat_turn", json!({})),
+            tool(
+                "resolve_srd_summon_breath",
+                json!({"actor_state": "dragon-1", "breath_direction": direction}),
+            ),
+        ];
+        let mut neri = NeriCast::new("summon_dragon", "", "spell_slot_5", json!({}))
+            .edit(|neri| carries_material(neri, "engraved_dragon", "summon_dragon.1", 50000))
+            .stage(|scene| {
+                scene["zones"] = json!([{"id": "daylight", "map_id": "field",
+                    "shape": {"kind": "box", "min": [-60, -60, 0], "max": [60, 60, 20]},
+                    "metadata": {"plane": "material", "lighting": "bright"}}]);
+            })
+            .dice([rolled(6, &[1, 3]), rolled(20, &[19])].concat());
+        let mut beside_neri = json!({"entities": [{}, {}]});
+        stage(&mut beside_neri);
+        let at = &beside_neri["entities"][1]["position"];
+        neri.wolf_at = [at[0].as_f64().unwrap(), at[1].as_f64().unwrap() + 30.0, 0.0];
+        let result = neri.play_steps(
+            &format!("caster-left-out-summoned-dragon-{turn}"),
+            vec![step(
+                "I call a dragon, and it breathes fire at the wolf.",
+                calls,
+                json!([
+                    committed(1),
+                    committed(2),
+                    committed(3),
+                    committed(4),
+                    wolf_hp_is(9),
+                    holds("dragon-1", "hp", json!(50))
+                ]),
+            )],
+        );
+        assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
     }
 }
 
@@ -8841,6 +8946,124 @@ fn the_party_rests_together() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
+/// How SRD Lite says a press on this tool's control runs.
+fn declared_control(tool: &str) -> J {
+    let text = std::fs::read_to_string(repository().join("rulesets/srd-lite/runtime/ruleset.yaml")).unwrap();
+    let runtime = sylvia_base::yaml::safe_load(&text).unwrap().to_json().unwrap();
+    runtime["tools"][tool]["metadata"]["player_controls"].clone()
+}
+
+/// What the page shows before a rest runs: the `player_controls.preview` card SRD Lite declares for
+/// the party's rest, for a press on this `kind`.
+fn rest_question(kind: &str) -> JsonMap {
+    let card = &declared_control("take_srd_party_rest")["preview"];
+    let parameters = JsonMap::from_iter([("kind".to_owned(), json!(kind))]);
+    project_result_card(Some(card), &parameters, &JsonMap::new()).expect("the rest declares its card")
+}
+
+/// The rules' clock in the saved campaign: two ticks to a round, ten rounds to a minute.
+fn hours_on_the_clock(directory: &Path) -> i64 {
+    let connection = rusqlite::Connection::open(directory.join("campaign.sqlite3")).unwrap();
+    let saved: String = connection
+        .query_row("SELECT value_json FROM campaign_state WHERE state_key = 'state'", [], |row| row.get(0))
+        .unwrap();
+    let state: J = serde_json::from_str(&saved).unwrap();
+    let ticks = state["lasting_tick"].as_i64().expect("the rest moved the clock");
+    assert_eq!(ticks % (2 * 10 * 60), 0, "a rest takes whole hours");
+    ticks / (2 * 10 * 60)
+}
+
+/// The question before a rest names the hours that rest really takes: each kind is played from a
+/// fresh clock, and the clock is read against the first number of its sentence.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_rest_takes_the_hours_its_question_names() {
+    for (kind, title) in [("short", "Short Rest"), ("long", "Long Rest")] {
+        let question = rest_question(kind);
+        assert_eq!(question["title"], json!(title));
+        let sentence = question["subtitle"].as_str().unwrap();
+        let named: i64 =
+            sentence.split(' ').next().unwrap().parse().expect("the sentence starts with its hours");
+        let (bard, bard_state) = rift_member(0, "neri", None);
+        let (fighter, fighter_state) = rift_member(1, "bram", None);
+        let scenario = json!({
+            "id": format!("party-{kind}-rest-hours"),
+            "description": format!("Neri and Bram take a {title}."),
+            "covers": [],
+            "initial_state": [{"key": "entities", "value": {"neri": bard_state, "bram": fighter_state}}],
+            "participants": [bard, fighter],
+            "rolls": [],
+            "steps": [{
+                "kind": "gm_turn",
+                "message": "We rest here.",
+                "replies": [
+                    tool("take_srd_party_rest", json!({"kind": kind, "members": ["neri", "bram"]})),
+                    {"kind": "narration", "text": "The party rests."}
+                ],
+                "expect": [
+                    {"subject": "tool_results", "path": [0, "result", "status"], "equals": "action_committed"}
+                ]
+            }]
+        });
+        let result = play_then(scenario, |directory| {
+            passes_startup_check(directory);
+            assert_eq!(hours_on_the_clock(directory), named, "{sentence}");
+        });
+        assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+    }
+}
+
+/// After a Short Rest, each press on Spend a Hit Die runs by itself, with no question: one die
+/// rolled, one die gone, and the healing in place before the player decides on the next.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn each_press_on_spend_a_hit_die_spends_one() {
+    let control = declared_control("take_srd_short_rest_hit_die");
+    assert_eq!(control, json!({"confirmation": "none", "response": "automatic"}));
+    let (fighter, mut state) = ready_member("last-cart-through", 0, "bram", None);
+    let dice = state["resources"]["hit_die"].as_i64().unwrap();
+    let bonus = state["constitution_modifier"].as_i64().unwrap();
+    assert_eq!(dice, 2);
+    state["hp"] = json!(1);
+    let press = |left: i64, hp: i64| {
+        let mut press = sheet_action("spend-hit-die", "bram");
+        press["expect"] = json!([
+            {"subject": "receipt", "path": ["status"], "equals": "committed"},
+            {"subject": "state", "path": [ENTITIES, "bram", "resources", "hit_die"], "equals": left},
+            {"subject": "state", "path": [ENTITIES, "bram", "hp"], "equals": hp}]);
+        press
+    };
+    // The page asks for this answer by itself, because the control runs on its press.
+    let answer = |words: &str, left: i64| {
+        json!({"kind": "player_action_response", "automatic": true,
+               "replies": [{"kind": "narration", "text": words}],
+               "expect": [{"subject": "state", "path": [ENTITIES, "bram", "resources", "hit_die"],
+                           "equals": left}]})
+    };
+    let scenario = json!({
+        "id": "hit-dice-one-by-one",
+        "description": "Bram takes a Short Rest and spends his Hit Dice one press at a time.",
+        "covers": [],
+        "initial_state": [{"key": "entities", "value": {"bram": state}}],
+        "participants": [fighter],
+        "rolls": [{"sides": 10, "value": 4}, {"sides": 10, "value": 3}],
+        "steps": [{
+            "kind": "gm_turn",
+            "message": "We take an hour.",
+            "replies": [
+                tool("take_srd_party_rest", json!({"kind": "short", "members": ["bram"]})),
+                {"kind": "narration", "text": "An hour passes."}
+            ],
+            "expect": [
+                {"subject": "tool_results", "path": [0, "result", "status"], "equals": "action_committed"}
+            ]
+        }, press(1, 5 + bonus), answer("The ache eases.", 1),
+           press(0, 8 + 2 * bonus), answer("He laces his boots.", 0)]
+    });
+    let result = play(scenario);
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
 /// A whole-party milestone is one call: the two characters still owed it earn their target level,
 /// the one who already has it is named on the card and left as he was, and the same award again
 /// reaches no one and is refused.
@@ -10163,7 +10386,7 @@ fn an_elf_finishes_a_long_rest_in_four_hours_of_trance() {
 }
 
 /// Neri casts Thunderwave east at the wolf ten feet away, whose save shows `save`, with `walls` on
-/// the map. The wolf ends at `x`, and the card's push row says `push`.
+/// the map. The wolf ends at `x`, and the card's push row says `push`; without one, its save succeeded.
 fn thunderwave_against_the_wolf(id: &str, walls: Vec<J>, save: i64, x: f64, push: Option<&str>) {
     let (bard, bard_state) = rift_member(0, "neri", None);
     let mut scene =
@@ -10177,10 +10400,11 @@ fn thunderwave_against_the_wolf(id: &str, walls: Vec<J>, save: i64, x: f64, push
         json!({"subject": "state", "path": [LASTING, "spatial_scene", "entities", 1, "position", 0], "equals": x}),
         json!({"subject": "state", "path": [LASTING, "thunderwave_current_cast", "origin"], "equals": [0.0, 0.0, 0.0]}),
     ];
-    if let Some(push) = push {
-        expect.push(json!({"subject": "receipt", "path": ["result", "context", "_spell_detail_rows", 2],
-                           "equals": {"label": "Wolf", "value": push}}));
-    }
+    expect.push(match push {
+        Some(push) => json!({"subject": "receipt", "path": ["result", "context", "_spell_detail_rows", 2],
+                             "equals": {"label": "Wolf", "value": push}}),
+        None => card_row(7, "Wolf", json!("Save success; damage 1")),
+    });
     let result = play(json!({
         "id": id, "description": "A bard's Thunderwave rolls over a wolf.", "covers": [],
         "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
@@ -10216,7 +10440,28 @@ fn thunderwave_pushes_who_fails_the_save() {
     thunderwave_against_the_wolf("thunderwave-push", vec![], 2, 20.0, Some("Pushed 10 feet away"));
 }
 
-/// A creature that makes the save stays where it is.
+/// Two creatures between the map's squares both fail the save: each goes ten feet from where it
+/// stood, and the card has a row for each.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn thunderwave_pushes_two_creatures_between_the_squares() {
+    let stands = |entity: usize, at: [f64; 3]| json!({"subject": "state", "path": [LASTING, "spatial_scene", "entities", entity, "position"], "equals": at});
+    NeriCast::new("thunderwave", "cast-direction", "spell_slot_1", json!({"orientation": [1, 0]}))
+        .stage(|scene| scene["entities"][1]["position"] = json!([5.5, 1, 0]))
+        .with_bram([7.0, -2.0, 0.0])
+        .dice([rolled(8, &[1, 2]), rolled(20, &[2, 2])].concat())
+        .passes(
+            "thunderwave-two-between-squares",
+            json!([
+                stands(1, [15.5, 1.0, 0.0]),
+                stands(2, [17.0, -7.0, 0.0]),
+                card_detail(2, json!("Pushed 10 feet away")),
+                card_detail(5, json!("Pushed 10 feet away"))
+            ]),
+        );
+}
+
+/// A creature that makes the save stays where it is, and the card says that it made it.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn thunderwave_leaves_who_makes_the_save_in_place() {
