@@ -1329,8 +1329,8 @@
   }
   /**
    * Why the acting creature's saved record rules out a map move or attack before anything is
-   * chosen, or ''. Only facts the record carries count: Fly with a Speed but no Fly Speed, a
-   * ranged attack with saved weapon sets that hold nothing in the ranged pair, a ranged attack
+   * chosen, or ''. Only facts the record carries count: Fly with a Speed but no Fly Speed, Climb
+   * with a Speed but no Climb Speed and no Spider Climb, a ranged attack with saved weapon sets that hold nothing in the ranged pair, a ranged attack
    * while another set is in hand (the attack uses the weapon in hand; a ranged weapon only goes in
    * the ranged set), unless a set switch is already queued for the creature, and an action that
    * spends a resource the record has neither a maximum nor any uses of (a fighter's Bardic Inspiration).
@@ -1341,6 +1341,10 @@
     if (params.mode === 'fly' && Number.isFinite(entity.speed)) {
       const fly = [entity.flying_speed, entity.spell_flying_speed];
       if (!fly.some((value) => Number.isFinite(value) && value > 0)) return 'No Fly Speed.';
+    }
+    if (params.mode === 'climb' && Number.isFinite(entity.speed)) {
+      const climbs = Number.isFinite(entity.climb_speed) && entity.climb_speed > 0;
+      if (!climbs && entity.spell_spider_climb !== true) return 'No Climb Speed.';
     }
     const sets = entity.weapon_sets;
     const ranged = sets?.ranged;

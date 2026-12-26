@@ -923,6 +923,54 @@ test('Fly and a ranged attack are off when the acting creature has no Fly Speed 
   assert.equal(api.panelActionBlockedReason(map, action('move-fly')) === 'No Fly Speed.', false);
 });
 
+test('Climb is off before a point is chosen when the acting creature has no Climb Speed', () => {
+  const { api, map, projection } = setup({ queueing: true });
+  const climb = map.actions.find((/** @type {any} */ item) => item.id === 'move-climb');
+  const hero = (/** @type {Record<string, unknown>} */ fields) =>
+    projection.surfaces
+      .filter((/** @type {any} */ surface) => surface.data?.entities?.hero && !Array.isArray(surface.data.entities))
+      .forEach((/** @type {any} */ surface) => Object.assign(surface.data.entities.hero, fields));
+  const off = () => {
+    assert.equal(api.panelActionBlockedReason(map, climb), 'No Climb Speed.');
+    assert.match(
+      api.panelMarkup(map),
+      /data-tactical-action="move-climb" aria-pressed="false" title="Climb: No Climb Speed\." disabled aria-description="No Climb Speed\."/,
+    );
+  };
+  const on = () => {
+    assert.notEqual(api.panelActionBlockedReason(map, climb), 'No Climb Speed.');
+    assert.doesNotMatch(api.panelMarkup(map), /data-tactical-action="move-climb"[^>]* disabled/);
+  };
+  off();
+  assert.match(api.panelMarkup(map), /data-tactical-action="move-walk" aria-pressed="true" title="Move">/);
+  // A move waiting in the queue doesn't bring it back.
+  api.state.actionSequence = {
+    session_id: api.state.activeSessionId,
+    status: 'ready',
+    steps: [
+      {
+        step_id: 'walk',
+        status: 'pending',
+        actor: 'hero',
+        source: { kind: 'panel', surface_id: map.id, action_id: 'move-walk' },
+        selection: { aim_point: [5, 0, 0] },
+      },
+    ],
+  };
+  off();
+  api.state.actionSequence = null;
+  // A Climb Speed or the Spider Climb spell makes Climb a choice.
+  hero({ climb_speed: 30 });
+  on();
+  hero({ climb_speed: 0 });
+  off();
+  hero({ climb_speed: null, spell_spider_climb: true });
+  on();
+  // A creature whose record gives no Speed is left to the rules.
+  hero({ speed: undefined, climb_speed: undefined, spell_spider_climb: undefined });
+  on();
+});
+
 test('a ranged attack is off while another weapon set is in hand, unless a switch to it is queued', () => {
   const { api, map, projection } = setup();
   const ranged = map.actions.find((/** @type {any} */ item) => item.id === 'attack-ranged-dexterity');
