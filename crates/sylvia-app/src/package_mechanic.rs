@@ -27,11 +27,13 @@ use sylvia_engine::exec::ExecutionContext;
 use sylvia_engine::exec::{
     execute_tool, Combat, ExecError, ExecTool, FailedValue, MemoryStateBridge, StateBridge, ToolHost,
 };
+use sylvia_engine::expr::eval::{Limit, RanOut, RanOutAt};
 use sylvia_engine::expr::value::{Dict, Value};
 use sylvia_engine::expr::ExecutionBudget;
 use sylvia_engine::ruleset::action_guarantees::ActionGuarantees;
 use sylvia_engine::ruleset::expression_names::{roots_read, step_names, tool_names};
 use sylvia_engine::ruleset::runtime_tables::RuntimeTables;
+use sylvia_store::narration::NarrationState;
 
 /// The kind of a consequence that records one value a rule couldn't work out: `rule`, `value` as
 /// the ruleset writes it, `reason` and `player_told`. It is private: the player's page and the Game
@@ -40,6 +42,9 @@ pub const VALUE_NOT_WORKED_OUT: &str = "value_not_worked_out";
 /// The result field that says part of an action's rule couldn't be worked out. The player's page
 /// shows a sentence of its own for it.
 pub const PART_NOT_WORKED_OUT: &str = "part_not_worked_out";
+/// The kind of the kept diagnostic for an action that looked for a way and ran out
+/// ([`RunNotes::keep_ran_out`]).
+pub const RAN_OUT_ON_THE_WAY: &str = "ran_out_on_the_way";
 const NOT_WORKED_OUT_FOR_THE_GM: &str =
     "Part of this rule couldn't be worked out, so that part did nothing. The \
      action went ahead. Narrate only what the result shows.";
@@ -82,6 +87,43 @@ pub(crate) fn not_worked_out(failed: FailedValue, refused: bool) -> JsonMap {
         "player_told": refused || failed.felt,
         "refused": refused,
     }))
+}
+
+/// What a run leaves beside its outcome or its failure, the steps it resolves first included.
+#[derive(Default)]
+pub(crate) struct RunNotes {
+    /// The dice it rolled.
+    pub(crate) rolled: Vec<RolledDie>,
+    /// Each time it looked for a way and ran out.
+    ran_out: Vec<RanOut>,
+}
+
+impl RunNotes {
+    /// Keeps a private record of each time the run of `tool_name` looked for a way and ran out: which
+    /// limit, where, and what it had used. The player is only told to choose a nearer spot.
+    pub(crate) fn keep_ran_out(&self, narration: &NarrationState, package_id: &str, tool_name: &str) {
+        for ran_out in &self.ran_out {
+            narration.record_mechanics_diagnostic(object(json!({
+                "kind": RAN_OUT_ON_THE_WAY,
+                "package_id": package_id,
+                "tool_name": tool_name,
+                "limit": match ran_out.limit {
+                    Limit::Operations => "operations",
+                    Limit::Price => "price_of_the_way",
+                    Limit::MapRecords => "map_records",
+                },
+                "at": match ran_out.at {
+                    RanOutAt::BeforeTheMove => "before_the_move",
+                    RanOutAt::OnTheRoute => "on_the_way",
+                    RanOutAt::AfterTheMove => "after_the_move",
+                },
+                "operations": ran_out.operations,
+                "route_operations": ran_out.route_operations,
+                "legs": ran_out.legs,
+                "zones": ran_out.zones,
+            })));
+        }
+    }
 }
 
 /// A Ruleset refusal, or a failure when its reason is not model-safe.
@@ -416,16 +458,16 @@ impl PackageMechanic {
     /// Run the tool once against `context`, with the host's action guarantees when its runtime
     /// declares them (`crate::action_guarantees`).
     pub fn execute(&self, context: &MechanicContext) -> Result<MechanicOutcome, MechanicFailure> {
-        self.execute_noting(context, &mut Vec::new())
+        self.execute_noting(context, &mut RunNotes::default())
     }
 
-    /// [`Self::execute`], with every die the action rolls added to `rolled`.
+    /// [`Self::execute`], adding to `notes`.
     pub(crate) fn execute_noting(
         &self,
         context: &MechanicContext,
-        rolled: &mut Vec<RolledDie>,
+        notes: &mut RunNotes,
     ) -> Result<MechanicOutcome, MechanicFailure> {
-        crate::action_guarantees::execute(self, context, rolled)
+        crate::action_guarantees::execute(self, context, notes)
     }
 
     /// The dice an action had rolled when it stopped to ask `context`'s question, which is still
@@ -436,9 +478,9 @@ impl PackageMechanic {
         context: &MechanicContext,
         question: &MechanicsChoiceRequest,
     ) -> Option<Vec<RolledDie>> {
-        let mut rolled = Vec::new();
-        let outcome = self.execute_noting(context, &mut rolled).ok()?;
-        (outcome.choice.as_ref() == Some(question)).then_some(rolled)
+        let mut notes = RunNotes::default();
+        let outcome = self.execute_noting(context, &mut notes).ok()?;
+        (outcome.choice.as_ref() == Some(question)).then_some(notes.rolled)
     }
 
     pub(crate) fn tool_name(&self) -> &str {
@@ -474,17 +516,17 @@ impl PackageMechanic {
         salt: Option<&str>,
         isolated: bool,
     ) -> Result<MechanicOutcome, MechanicFailure> {
-        self.run_noting(name, context, salt, isolated, &mut Vec::new())
+        self.run_noting(name, context, salt, isolated, &mut RunNotes::default())
     }
 
-    /// [`Self::run`], with every die it rolls added to `rolled`.
+    /// [`Self::run`], adding to `notes`.
     pub(crate) fn run_noting(
         &self,
         name: &str,
         context: &MechanicContext,
         salt: Option<&str>,
         isolated: bool,
-        rolled: &mut Vec<RolledDie>,
+        notes: &mut RunNotes,
     ) -> Result<MechanicOutcome, MechanicFailure> {
         let inner = &*self.0;
         let host = inner.host.get_or_init(|| PackageHost::shared(&inner.runtime)).clone();
@@ -553,7 +595,8 @@ impl PackageMechanic {
         } else {
             execute(&mut dice)
         };
-        rolled.extend_from_slice(dice.rolled());
+        notes.rolled.extend_from_slice(dice.rolled());
+        notes.ran_out.extend(budget.ran_out_on.take());
         let result = match executed {
             Ok(result) => result,
             Err(ExecError::Suspended(request)) => {
@@ -890,6 +933,10 @@ impl StateBridge for PlayerViewBridge {
     fn spatial_snapshot(&mut self, scene_path: &str) -> Result<Value, ExecError> {
         let scene = self.player_scene(scene_path)?;
         Ok(Value::from_json(&self.inner.spatial_mut().snapshot(scene_path, &scene)?))
+    }
+
+    fn spatial_zones(&mut self, scene_path: &str) -> u64 {
+        self.inner.spatial_mut().zones(scene_path)
     }
 
     fn spatial_query(

@@ -29,7 +29,8 @@
       "spatial_circle_overlap.v1",
       "player_action_preflight.v1",
       "spatial_circle_route.v1",
-      "player_action_preflight_path.v1"
+      "player_action_preflight_path.v1",
+      "spatial_route_pricing.v1"
     ],
     "runtime_format": 1
   },
@@ -21506,6 +21507,11 @@
               "main",
               "off"
             ],
+            "type": "string",
+            "x-sylvia-gm-role": "choice"
+          },
+          "weapon_mastery_choice": {
+            "description": "For a weapon whose mastery is Push, Topple or Cleave, 'on' uses it when the attack hits and 'off' doesn't. For Cleave, the id of a second creature within 5 feet of the target attacks that one; 'on' is enough when only one enemy is in place. Leave it out unless the player chose for this attack; it then follows their last choice, which starts on.",
             "type": "string",
             "x-sylvia-gm-role": "choice"
           },
@@ -51742,6 +51748,11 @@
             "type": "string",
             "x-sylvia-gm-role": "choice"
           },
+          "weapon_mastery_choice": {
+            "description": "For a weapon whose mastery is Push, Topple or Cleave, 'on' uses it when the attack hits and 'off' doesn't. For Cleave, the id of a second creature within 5 feet of the target attacks that one; 'on' is enough when only one enemy is in place. Leave it out unless the player chose for this attack; it then follows their last choice, which starts on.",
+            "type": "string",
+            "x-sylvia-gm-role": "choice"
+          },
           "wielding_two_handed": {
             "description": "Saved equipped weapons determine actual hands; this legacy input cannot override an active prepared set.",
             "type": "boolean",
@@ -52024,6 +52035,11 @@
               "main",
               "off"
             ],
+            "type": "string",
+            "x-sylvia-gm-role": "choice"
+          },
+          "weapon_mastery_choice": {
+            "description": "For a weapon whose mastery is Push, Topple or Cleave, 'on' uses it when the attack hits and 'off' doesn't. For Cleave, the id of a second creature within 5 feet of the target attacks that one; 'on' is enough when only one enemy is in place. Leave it out unless the player chose for this attack; it then follows their last choice, which starts on.",
             "type": "string",
             "x-sylvia-gm-role": "choice"
           },
@@ -52391,6 +52407,11 @@
           "use_stunning_strike": {
             "description": "Spend one Focus Point on a hit for Monk level 5 Stunning Strike, at most once this combat turn.",
             "type": "boolean",
+            "x-sylvia-gm-role": "choice"
+          },
+          "weapon_mastery_choice": {
+            "description": "For a weapon whose mastery is Push, Topple or Cleave, 'on' uses it when the attack hits and 'off' doesn't. For Cleave, the id of a second creature within 5 feet of the target attacks that one; 'on' is enough when only one enemy is in place. Leave it out unless the player chose for this attack; it then follows their last choice, which starts on.",
+            "type": "string",
             "x-sylvia-gm-role": "choice"
           },
           "witness_state_ids": {
@@ -59128,7 +59149,7 @@
                   "sets": [
                     "melee"
                   ],
-                  "versatile": false
+                  "versatile": true
                 },
                 {
                   "hands": 2,

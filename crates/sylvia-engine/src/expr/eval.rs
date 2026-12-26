@@ -66,6 +66,161 @@ fn expression_error(message: impl Into<String>) -> EvalError {
     EvalError::Expression(ExpressionError::new(message))
 }
 
+/// The most legs of a route that bring operations of their own. The most found past fifteen
+/// creatures is 41.
+pub const MAX_ROUTE_LEGS: u64 = 48;
+/// What each of them brings: nearly twice the dearest leg measured on bare ground, 1,566 operations
+/// (SRD Lite, fifteen hostile creatures that can't see the mover, among four walls).
+pub const OPERATIONS_PER_LEG: u64 = 3_000;
+/// What each leg brings besides for each zone on the map: the dearest measured, 198 operations (a
+/// patch of Difficult Terrain with edges of its own, priced once and walked once), and 30% more.
+pub const OPERATIONS_PER_ZONE: u64 = 260;
+/// The most a route's legs and the zones they are priced over bring together.
+pub const MAX_ROUTE_OPERATIONS: u64 = MAX_ROUTE_LEGS * OPERATIONS_PER_LEG;
+
+/// What walking a leg may take besides its zones: the dearest measured, 1,380, and 30% more, so that a
+/// rule can ask something new of every leg.
+pub const OPERATIONS_TO_WALK_A_LEG: u64 = 1_800;
+
+/// The most that may be spent on a route of `legs` legs before anything on the map has moved, that is
+/// on pricing it. Walking takes [`OPERATIONS_TO_WALK_A_LEG`] and, for the zones, at most a third more
+/// than pricing them took (a fifth, measured); both together fit in [`MAX_ROUTE_OPERATIONS`]. So what
+/// is priced within this can be walked, and a check, which ends before the walk, refuses what the
+/// move would.
+pub fn operations_to_price(legs: u64) -> u64 {
+    MAX_ROUTE_OPERATIONS.saturating_sub(legs.saturating_mul(OPERATIONS_TO_WALK_A_LEG)) * 3 / 7
+}
+
+/// Operations for the legs of a route a spatial search of this action found, on top of the
+/// action's own. Only a loop over that route's points that says it goes `along_route` spends them, so
+/// the most an action can run is `max_operations + MAX_ROUTE_OPERATIONS`. No ruleset sets them.
+#[derive(Debug, Clone, Default)]
+pub struct RouteAllowance {
+    /// Whether this action has looked for a route.
+    sought: Cell<bool>,
+    /// The points of the latest route found.
+    points: std::cell::RefCell<Option<Value>>,
+    /// What the dearest route found has brought, spent or not.
+    brought: Cell<u64>,
+    left: Cell<u64>,
+    walking: Cell<bool>,
+    /// Whether anything on the map has moved in this action.
+    moved: Cell<bool>,
+    /// What the loops that moved nothing have spent, and the loop under way.
+    priced: Cell<u64>,
+    in_loop: Cell<u64>,
+    /// What a leg may take. A loop that is walking spends up to this before it moves.
+    a_leg: Cell<u64>,
+    /// [`operations_to_price`] the latest route found.
+    to_price: Cell<u64>,
+    /// The legs of the latest route found, and the zones on its map.
+    size: Cell<(u64, u64)>,
+}
+
+/// What an action that looked for a route had too little of.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Limit {
+    /// Its own operations, `max_operations`.
+    Operations,
+    /// What may be spent on pricing the route, [`operations_to_price`].
+    Price,
+    /// The spatial results one action may store.
+    MapRecords,
+}
+
+/// How far an action that ran out had come.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RanOutAt {
+    /// Off the route, before anything on the map had moved.
+    BeforeTheMove,
+    /// In a loop `along_route`, pricing the route or walking it.
+    OnTheRoute,
+    /// Off the route, once something on the map had moved.
+    AfterTheMove,
+}
+
+/// An action that looked for a route and ran out. The player is told to choose a nearer spot, which
+/// is no help when the rule itself never ends, so this is what says so.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RanOut {
+    pub limit: Limit,
+    pub at: RanOutAt,
+    /// The action's own operations used, and the route's.
+    pub operations: u64,
+    pub route_operations: u64,
+    pub legs: u64,
+    pub zones: u64,
+}
+
+impl RouteAllowance {
+    /// A search began, whatever it finds.
+    pub fn seek(&self) {
+        self.sought.set(true);
+    }
+
+    /// Whether this action is a move: it has looked for a route.
+    pub fn is_sought(&self) -> bool {
+        self.sought.get()
+    }
+
+    /// A search found the route through `points`, on a map with so many zones.
+    pub fn found(&self, points: &Value, zones: u64) {
+        let Value::List(items) = points else { return };
+        let legs = (items.len() as u64).saturating_sub(1);
+        self.to_price.set(operations_to_price(legs));
+        self.size.set((legs, zones));
+        let legs = legs.min(MAX_ROUTE_LEGS);
+        let a_leg = OPERATIONS_PER_LEG + zones * OPERATIONS_PER_ZONE;
+        self.a_leg.set(a_leg);
+        let brings = (legs * a_leg).min(MAX_ROUTE_OPERATIONS);
+        let more = brings.saturating_sub(self.brought.get());
+        self.brought.set(self.brought.get() + more);
+        self.left.set(self.left.get() + more);
+        *self.points.borrow_mut() = Some(points.clone());
+    }
+
+    /// Starts on `list` if it is the route found, and says whether it did: then `arrive` ends it.
+    pub fn set_out(&self, list: &Value) -> bool {
+        let starts =
+            !self.walking.get() && self.points.borrow().as_ref().is_some_and(|points| py_eq(points, list));
+        if starts {
+            self.walking.set(true);
+            self.in_loop.set(0);
+        }
+        starts
+    }
+
+    /// The loop has ended. Whether what is priced so far leaves enough to walk it.
+    pub fn arrive(&self) -> bool {
+        self.walking.set(false);
+        if self.moved.get() {
+            return true;
+        }
+        self.priced.set(self.priced.get() + self.in_loop.get());
+        self.priced.get() <= self.to_price.get()
+    }
+
+    /// Something on the map moved: from here the route's operations are for walking.
+    pub fn moves(&self) {
+        self.moved.set(true);
+    }
+
+    /// Whether pricing has gone past what [`Self::arrive`] would allow, however the loop ends.
+    fn is_too_dear(&self) -> bool {
+        let spent = self.priced.get() + self.in_loop.get();
+        self.walking.get() && !self.moved.get() && spent >= self.to_price.get() + self.a_leg.get()
+    }
+
+    fn spend(&self) -> bool {
+        let spends = self.walking.get() && self.left.get() > 0;
+        if spends {
+            self.left.set(self.left.get() - 1);
+            self.in_loop.set(self.in_loop.get() + 1);
+        }
+        spends
+    }
+}
+
 /// One operation and call-depth bound for a whole package action. Counters are cells so the
 /// evaluator can consume through a shared reference.
 #[derive(Debug, Clone)]
@@ -80,6 +235,11 @@ pub struct ExecutionBudget {
     /// missing one isn't refused, and a precondition or cost that reads one is left to the
     /// check on the pick. Empty for every run that does something.
     pub open_inputs: BTreeSet<String>,
+    pub route: RouteAllowance,
+    /// Whether the action has gone past a limit.
+    pub ran_out: Cell<bool>,
+    /// The first limit it went past, if it had looked for a route by then.
+    pub ran_out_on: RefCell<Option<RanOut>>,
     /// What a value stands as when it can't be worked out, by its rule and its text. Empty but for
     /// rules that are already published and can't be corrected.
     pub stands_as: StandsAs,
@@ -126,6 +286,9 @@ impl Default for ExecutionBudget {
             private_random_sampled: Cell::new(false),
             preflight_only: false,
             open_inputs: BTreeSet::new(),
+            route: RouteAllowance::default(),
+            ran_out: Cell::new(false),
+            ran_out_on: RefCell::default(),
             stands_as: StandsAs::new(),
             failed_values: RefCell::default(),
             failures: Cell::new(0),
@@ -137,14 +300,39 @@ impl Default for ExecutionBudget {
 
 impl ExecutionBudget {
     pub fn consume_operation(&self) -> Result<(), EngineError> {
+        let too_dear = self.route.is_too_dear();
+        if !too_dear && self.route.spend() {
+            return Ok(());
+        }
         self.operations.set(self.operations.get() + 1);
-        if self.operations.get() > self.max_operations {
+        if too_dear || self.operations.get() > self.max_operations {
+            self.runs_out(if too_dear { Limit::Price } else { Limit::Operations });
             return Err(EngineError::of(
                 ErrorKind::RuntimeError,
                 "Package runtime operation budget exceeded",
             ));
         }
         Ok(())
+    }
+
+    /// The action has gone past `limit`: whatever its rules make of it, it is refused.
+    pub(crate) fn runs_out(&self, limit: Limit) {
+        if !self.ran_out.replace(true) && self.route.is_sought() {
+            let (legs, zones) = self.route.size.get();
+            let at = match (limit, self.route.walking.get(), self.route.moved.get()) {
+                (Limit::Price, ..) | (_, true, _) => RanOutAt::OnTheRoute,
+                (_, false, true) => RanOutAt::AfterTheMove,
+                (_, false, false) => RanOutAt::BeforeTheMove,
+            };
+            *self.ran_out_on.borrow_mut() = Some(RanOut {
+                limit,
+                at,
+                operations: self.operations.get().min(self.max_operations),
+                route_operations: self.route.brought.get() - self.route.left.get(),
+                legs,
+                zones,
+            });
+        }
     }
 
     /// Whether the value at `path` (`name`, `name.field`) is, holds or is part of one that couldn't be

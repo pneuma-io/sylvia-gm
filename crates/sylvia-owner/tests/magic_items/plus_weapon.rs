@@ -253,7 +253,7 @@ fn an_opportunity_attack_counts_it() {
                 json!([
                     wolf_hp(31),
                     equation(4, 6, 6),
-                    {"subject": "tool_results", "path": [4, "result", "result", "result_card", "summary", 4],
+                    {"subject": "tool_results", "path": [4, "result", "result", "result_card", "summary", 5],
                      "equals": {"label": "Magic weapon", "value": "+1 Longsword", "emphasis": false}}
                 ]),
             ),
@@ -456,7 +456,8 @@ fn a_thrown_magic_dagger_leaves_the_plain_ones() {
 }
 
 /// Pip's Light extra attack with a +1 dagger in the off hand adds the plus, and still no ability
-/// modifier: shortsword 4 + 3, dagger 3 + 1.
+/// modifier: shortsword 4 + 3, dagger 3 + 1. The shortsword's Vex gives the dagger Advantage,
+/// and with it Sneak Attack: 2 more.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn the_off_hand_attack_counts_it() {
@@ -471,7 +472,7 @@ fn the_off_hand_attack_counts_it() {
     plays(
         "magic-off-hand",
         pip(),
-        starts(vec![d20(14), d6(4), d20(6), json!({"sides": 4, "value": 3})]),
+        starts(vec![d20(14), d6(4), d20(6), d20(2), d6(2), json!({"sides": 4, "value": 3})]),
         vec![
             award("pip", "+1 dagger", vec![holds_name("pip", "+1 Dagger", "dagger", 5)]),
             step(
@@ -485,7 +486,7 @@ fn the_off_hand_attack_counts_it() {
             step(
                 "I strike with both.",
                 fights,
-                json!([committed(2), committed(3), wolf_hp(29), equation(3, 6, 6)]),
+                json!([committed(2), committed(3), wolf_hp(27), equation(3, 6, 6)]),
             ),
         ],
     );
@@ -743,6 +744,12 @@ fn an_older_pack_is_read_once_and_the_player_is_told() {
                "equals": {"main_hand": "battleaxe", "off_hand": null}}),
         json!({"subject": "state", "path": [ENTITIES, "bram", "magic_items_to_tell"], "equals": []}),
         count("bram", "+1 shield", 1),
+        json!({"subject": "receipt", "path": ["result", "result_card", "summary"], "equals": [
+            {"label": "Creature", "value": "Bram Alder", "emphasis": false},
+            {"label": "Melee set", "value": "+1 Battleaxe", "emphasis": false},
+            {"label": "Active set", "value": "Melee", "emphasis": false},
+            {"label": "Magic weapon", "emphasis": false,
+             "value": "+1 Longsword, +2 Dagger, +1 Battleaxe. The plus now counts on attack and damage rolls."}]}),
     ]);
     plays(
         "magic-older-pack",
