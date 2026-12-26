@@ -264,6 +264,35 @@ fn a_greataxe_tile_goes_on_to_the_second_wolf_once_a_turn() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
+/// The same swing with a +1 Greataxe: the plus counts on the second attack as on the first, on its
+/// roll and on its damage.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_plus_one_greataxe_goes_on_with_its_plus() {
+    let (bram, mut state) = axe_fighter();
+    state["magic_items"] = json!([{"item": "weapon_plus_1", "name": "+1 Greataxe", "weapon": "greataxe",
+                                   "copy": 1, "counted": "+1 to attack and damage rolls"}]);
+    let result = meets_a_pack(
+        "mastery-cleave-magic",
+        (bram, state),
+        &["Grey Wolf"],
+        vec![d20(15), axe(6), d20(14), axe(4)],
+        vec![shoots(
+            "attack-melee-strength",
+            json!([
+                {"subject": "receipt", "path": ["status"], "equals": "committed"},
+                {"subject": "receipt", "path": ["result", "result_card", "summary", 8],
+                 "equals": row("Extra attack", json!("Cleave hits Grey Wolf, 5 damage"), false)},
+                {"subject": "receipt", "path": ["result", "result_card", "details", 0, "value"],
+                 "equals": "Cleave: 14 + (7) = 21 against Armor Class 12"},
+                wolf_hp(30),
+                left_with("wolf-2", 35)
+            ]),
+        )],
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
 /// The second attack has its own roll, which can miss. The card says so, with the roll under
 /// Calculation.
 #[test]
