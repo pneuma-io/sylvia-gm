@@ -27,6 +27,9 @@ map.actions = [{ id: 'charm', intent: 'work_charm', label: 'Charm', available: t
 { id: 'poke', intent: 'poke_it', label: 'Poke', available: true, spatial_preview: 'segment',
   bindings: { user: 'actor', at: 'target' } }];
 sheet.actions = [{ id: 'douse', intent: 'put_out_lamp', label: 'Put out', available: true, bindings: { bearer: 'actor' } }];
+// What the app adds to a control whose rules can check it, and to one with a line to draw.
+for (const action of [...map.actions, ...sheet.actions])
+  Object.assign(action, { checks_required: true, map_preview_enabled: Boolean(action.spatial_preview) });
 map.data.entities.find(({ id }) => id === 'hero').castable_spells = [
   { spell: 'glow', label: 'Glow', slots: ['free'], targeting: { action: 'charm', self: true } },
   { spell: 'sting', label: 'Sting', slots: ['free'], targeting: { action: 'charm' } },
