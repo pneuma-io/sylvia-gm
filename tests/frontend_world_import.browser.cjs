@@ -271,7 +271,7 @@ test('closing the screen while it saves lets it finish, and the answer is there 
   assert.equal(await page.locator('#world-import-done-failed').innerText(), '1 item could not be brought in. The list says why.');
   await page.locator('#world-import-more').click();
   await rows(page).nth(3).getByText('Not brought in: Your character library is full.', { exact: true }).waitFor();
-  await page.locator('#world-import-close').click();
+  await page.keyboard.press('Escape');
   await page.waitForFunction(() => window.calls.some((call) => call[0] === 'close'));
   await page.locator('#home-world-import-btn').click();
   assert.equal(await page.locator('#world-import-choose').isVisible(), true, 'the next time starts again');
