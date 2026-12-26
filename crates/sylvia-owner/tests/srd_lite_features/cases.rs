@@ -44,6 +44,7 @@
 //! where it stands (`"at": [0, 20]`), and with `"others_fight": true` they have turns too, in the order
 //! `initiative` rolls. `"ally": {"class": "fighter", "level": 1, ...}`, said as the
 //! hero is, is a second character, `ally`, who then stands where the wolf would.
+//! `elsewhere`, said the same way, is a character of the party who isn't in the fight.
 //! What is done `before_the_fight` is written as a step's `do` is.
 //!
 //! What every caster's class has alike is in `plays/every_class.json`: a play for each case by the
@@ -474,6 +475,13 @@ fn played(class: &str, case: &J, play_of_it: &J) -> Result<Option<String>, Strin
             .unwrap_or_else(|refused| panic!("{id}: the ally can't be made: {refused}"));
         participants.push(character);
         entities[ALLY] = state;
+    }
+    if let Some(absent) = play_of_it.get("elsewhere") {
+        let class = absent["class"].as_str().expect("the class of the one elsewhere");
+        let (character, state) = cast("elsewhere", class, absent)
+            .unwrap_or_else(|refused| panic!("{id}: the one elsewhere can't be made: {refused}"));
+        participants.push(character);
+        entities["elsewhere"] = state;
     }
     let mut rolls = Vec::new();
     let mut before = Vec::new();
