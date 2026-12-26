@@ -3925,7 +3925,7 @@ fn looks_ten_times_and_walks(directory: &Path) {
 
 /// Neri, with levels in `class`, has `spell` on her when the player looks at routes and walks:
 /// from `before` the fight, or by `turn` in it. A spell cast before it is cast after an earlier
-/// fight on the same field, because a touch spell needs a map to measure on (#1269).
+/// fight on the same field, because a touch spell needs a map to measure on.
 fn walks_under(
     spell: &'static str,
     class: (&'static str, i64, &'static str),
