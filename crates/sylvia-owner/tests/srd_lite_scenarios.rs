@@ -15792,12 +15792,14 @@ fn a_042_warlock_puts_the_invocation_from_their_notes_on_the_sheet() {
 }
 
 /// A Cleric saved on 0.4.2 whose Divine Order isn't on the sheet: the player picks it on the card once it is
-/// theirs to choose, it goes where every rule that reads it looks, and the next level doesn't ask for it.
+/// theirs to choose, it goes where every rule that reads it looks with the weapon training it gives, and the
+/// next level doesn't ask for it.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_042_clerics_missing_divine_order_is_recorded_once() {
     let (mut cleric, state) = starter_with("cleric", "oren", |_, _| {});
     cleric["data"].as_object_mut().unwrap().remove("cleric_order");
+    cleric["data"]["weapon_proficiencies"] = json!(["simple_weapons"]);
     let protector = json!(["protector"]);
     let refuses = |options: J, reason: &str| refuses_options("oren", "divine_order", &options, reason);
     let award = tool(
@@ -15841,7 +15843,9 @@ fn a_042_clerics_missing_divine_order_is_recorded_once() {
         |_| BundledSources::from_repository_root(&repository()),
         |directory| {
             passes_startup_check(directory);
-            assert_eq!(saved_sheet(directory, "oren")["cleric_order"], "protector");
+            let sheet = saved_sheet(directory, "oren");
+            assert_eq!(sheet["cleric_order"], "protector");
+            assert_eq!(sheet["weapon_proficiencies"], json!(["simple_weapons", "martial_weapons"]));
         },
     );
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
