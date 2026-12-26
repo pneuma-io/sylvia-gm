@@ -14,15 +14,18 @@ const frontend = path.resolve(__dirname, '../src-tauri/frontend');
 const projection = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/srd-lite-combat-projection.json'), 'utf8'));
 const shots = process.env.SYLVIA_TEST_SHOTS;
 const TYPES = { '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml' };
-const LAMP = 'Carrying a lit lamp';
-const ASKED = 'Put out the lamp? It goes dark now.';
-const WARNING = 'This puts out your lamp.';
+// The rules' words are shown as they are written, markup and all.
+const LAMP = 'Carrying a lit <b>lamp</b>';
+const ASKED = 'Put out the <b>lamp</b>? It goes dark now.';
+const WARNING = 'This puts out your <b>lamp</b>.';
 
 const find = (renderer) => projection.surfaces.find((surface) => surface.renderer === renderer);
 const map = find('coordinate_map');
 const sheet = find('unit_list');
 map.actions = [{ id: 'charm', intent: 'work_charm', label: 'Charm', available: true, spatial_preview: 'segment',
-  bindings: { user: 'actor', at: 'target', charm: 'spell', cost: 'slot' } }];
+  bindings: { user: 'actor', at: 'target', charm: 'spell', cost: 'slot' } },
+{ id: 'poke', intent: 'poke_it', label: 'Poke', available: true, spatial_preview: 'segment',
+  bindings: { user: 'actor', at: 'target' } }];
 sheet.actions = [{ id: 'douse', intent: 'put_out_lamp', label: 'Put out', available: true, bindings: { bearer: 'actor' } }];
 map.data.entities.find(({ id }) => id === 'hero').castable_spells = [
   { spell: 'glow', label: 'Glow', slots: ['free'], targeting: { action: 'charm', self: true } },
@@ -33,9 +36,29 @@ const OPTIONS = [
     status: { text: LAMP, confirm: ASKED } },
   { surface: map.id, action: 'charm', granted: true, asks_gm: false, cost_declared: true, available: true,
     cautions: [{ input: 'charm', value: 'glow', text: WARNING }] },
+  { surface: map.id, action: 'poke', granted: true, asks_gm: false, cost_declared: true, available: true },
 ];
+const OTHER = map.data.entities.find(({ id }) => id !== 'hero').id;
+/** The same fight with a second creature of the player's own on the map. */
+function withAFriend() {
+  const shown = structuredClone(projection);
+  const { entities } = shown.surfaces.find(({ id }) => id === map.id).data;
+  const { castable_spells: _, ...friend } = structuredClone(entities.find(({ id }) => id === 'hero'));
+  entities.push({ ...friend, id: 'friend', position: [15, -10, 0] });
+  shown.player_control.actors.push({ id: 'friend', name: 'Friend' });
+  return shown;
+}
 
-async function open(browser) {
+/** The same fight under rules that say of no spell whether it can go to its caster. */
+function unmarked() {
+  const shown = structuredClone(projection);
+  const { entities } = shown.surfaces.find(({ id }) => id === map.id).data;
+  for (const { targeting } of entities.find(({ id }) => id === 'hero').castable_spells) delete targeting.self;
+  return shown;
+}
+
+/** @param refuses what the rules answer for a cast on this creature, or nothing */
+async function open(browser, shown = projection, refuses = null) {
   const page = loadTolerant(await browser.newPage({ viewport: { width: 1920, height: 1080 } }));
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
@@ -47,7 +70,7 @@ async function open(browser) {
     await route.fulfill({ body, contentType: TYPES[path.extname(file)] || 'text/html' });
   });
   await page.goto('https://sylvia-lamp.test/app.html');
-  await page.evaluate(({ projection, options }) => {
+  await page.evaluate(({ projection, options, refuses }) => {
     const api = window.lampQA;
     document.getElementById('connecting-overlay').classList.add('hidden');
     document.getElementById('session-frame').style.display = 'flex';
@@ -66,7 +89,8 @@ async function open(browser) {
             expected_revision: projection.revision, steps: command.steps.map((step) => ({ ...step, status: 'pending', label: 'Put out' })) };
         },
         player_action_availability: async (command) => ({ campaign_id: projection.campaign_id,
-          revision: command.expected_revision, results: command.requests.map(() => ({ available: true })) }),
+          revision: command.expected_revision, results: command.requests.map(({ selection }) => (refuses && selection?.target === refuses.target
+            ? { available: false, reason: refuses.reason } : { available: true })) }),
       } });
     api.ensureSessionActivity({ sessionId: 'gm', sessionRole: 'dm', campaignId: projection.campaign_id });
     api.state.panelProjection = projection;
@@ -74,7 +98,7 @@ async function open(browser) {
       queue_asked: api.queueAsked(), queue_counted: true, characters: [{ id: 'hero', turn: [], options }], shared: [] };
     api.wireControls(); api.initSidebarResize(); api.showSessionView();
     api.renderRulesetPanelProjection(projection); api.renderSidebarState();
-  }, { projection, options: OPTIONS });
+  }, { projection: shown, options: OPTIONS, refuses });
   return { page, errors, panel: (id) => page.locator(`.ruleset-panel[data-panel-id="${id}"]`) };
 }
 const launch = () => chromium.launch({ headless: true, args: ['--disable-gpu'],
@@ -93,7 +117,7 @@ test('a character keeps a line, and its button asks before it runs', { timeout: 
     assert.equal(await panel(sheet.id).locator('[data-panel-action-id="douse"]').count(), 1, 'not among the ordinary buttons too');
     // A party of one has no party panel; its card carries the line all the same.
     const card = await page.evaluate((party) => window.lampQA.panelMarkup(party), find('party'));
-    assert.equal(card.split(LAMP + '</span>').length, 2);
+    assert.equal(card.split('Carrying a lit &lt;b&gt;lamp&lt;/b&gt;</span>').length, 2);
     if (shots) await panel(sheet.id).screenshot({ path: path.join(shots, 'held-line.png') });
     if (shots) await panel(find('encounter').id).screenshot({ path: path.join(shots, 'held-line-turn.png') });
     // From another panel than the control's own, so the button must know whose control it runs.
@@ -144,7 +168,7 @@ test('a charm that may be used on its user is aimed there by one click, and warn
     await page.waitForFunction(() => window.composed.length > 0);
     const [[{ selection }]] = await composed(page);
     assert.deepEqual([selection.actor, selection.target, selection.spell], ['hero', 'hero', 'glow']);
-    // A charm that doesn't say so keeps the old meaning of the click: act with this character.
+    // A charm that doesn't say so isn't aimed at its user by that click.
     const again = await open(browser);
     const other = again.panel(map.id);
     await other.locator('[data-tactical-action="charm"][data-cast-spell="sting"]').first().click();
@@ -154,6 +178,94 @@ test('a charm that may be used on its user is aimed there by one click, and warn
     await token.click();
     assert.equal(await other.locator('.tactical-entity.target').count(), 0);
     assert.deepEqual([...errors, ...again.errors], []);
+  } finally {
+    await browser.close();
+  }
+});
+
+test('rules that mark no spell for its caster answer the click themselves', { timeout: TEST_TIMEOUT_MS }, async () => {
+  const browser = await launch();
+  try {
+    const REFUSED = 'Nobody may sting themselves.';
+    for (const refuses of [null, { target: 'hero', reason: REFUSED }]) {
+      const { page, errors, panel } = await open(browser, unmarked(), refuses);
+      const board = panel(map.id);
+      const aimed = () => board.locator('.tactical-entity.target').evaluateAll((nodes) => nodes.map((node) => node.dataset.tacticalEntity));
+      await board.locator('[data-tactical-action="charm"][data-cast-spell="sting"]').first().click();
+      assert.equal(await board.locator('[data-tactical-self]').count(), 0, 'nothing is offered that the rules don’t say');
+      await board.locator(`[data-tactical-entity="${OTHER}"]`).first().click();
+      await board.locator('[data-tactical-entity="hero"]').first().click();
+      assert.deepEqual(await aimed(), ['hero'], 'the click is taken, not the older target');
+      assert.equal(await page.getByText('can’t target your own character').count(), 0, 'the page doesn’t answer for the rules');
+      const queue = board.locator('.map-commit-strip [data-panel-action-id="charm"]');
+      if (refuses) {
+        await board.locator('.map-commit-strip').getByText(REFUSED).waitFor();
+        assert.ok(await queue.evaluate((button) => button.disabled || button.getAttribute('aria-disabled') === 'true'));
+        if (shots) await board.screenshot({ path: path.join(shots, 'the-rules-refuse-yourself.png') });
+      } else {
+        await board.locator('.map-commit-strip [data-panel-action-id="charm"]:not([disabled]):not([aria-disabled="true"])').click();
+        await page.waitForFunction(() => window.composed.length > 0);
+        assert.equal((await composed(page)).at(-1).at(-1).selection.target, 'hero');
+      }
+      assert.deepEqual(errors, []);
+      await page.close();
+    }
+  } finally {
+    await browser.close();
+  }
+});
+
+test('a target already used is never what the next charm goes to, and a click that can’t aim says so', { timeout: TEST_TIMEOUT_MS }, async () => {
+  const browser = await launch();
+  try {
+    const { page, errors, panel } = await open(browser, withAFriend());
+    const board = panel(map.id);
+    const strip = board.locator('.map-commit-strip');
+    const ready = (charm) => board.locator(`[data-tactical-action="charm"][data-cast-spell="${charm}"]`).first().click();
+    const poke = () => board.locator('[data-tactical-action="poke"]').first().click();
+    const pick = (id) => board.locator(`[data-tactical-entity="${id}"]`).first().click();
+    const aimed = () => board.locator('.tactical-entity.target').evaluateAll((nodes) => nodes.map((node) => node.dataset.tacticalEntity));
+    const act = async (id) => {
+      const before = (await composed(page)).length;
+      await strip.locator(`[data-panel-action-id="${id}"]:not([disabled]):not([aria-disabled="true"])`).click();
+      await page.waitForFunction((count) => window.composed.length > count, before);
+      return (await composed(page)).at(-1).at(-1).selection.target;
+    };
+    // The card aims at its user by itself.
+    await ready('glow');
+    await board.locator('[data-tactical-self]').click();
+    assert.deepEqual(await aimed(), ['hero']);
+    assert.equal(await act('charm'), 'hero');
+    // Used, so the next one is aimed anew.
+    assert.deepEqual(await aimed(), [], 'after the charm went');
+    await ready('glow');
+    assert.deepEqual(await aimed(), [], 'the same charm again');
+    // A creature the player controls too is a target here, not a change of who acts.
+    await pick('friend');
+    assert.deepEqual(await aimed(), ['friend']);
+    assert.deepEqual(await board.locator('.tactical-entity.actor').evaluateAll((nodes) => nodes.map((node) => node.dataset.tacticalEntity)), ['hero']);
+    // A charm that can't be aimed at its user: the click there says so and keeps the target already chosen.
+    await ready('sting');
+    assert.equal(await board.locator('[data-tactical-self]').count(), 0);
+    await pick(OTHER);
+    assert.deepEqual(await aimed(), [OTHER]);
+    await pick('hero');
+    await page.getByText('This can’t target your own character. Choose another target.').waitFor();
+    assert.deepEqual(await aimed(), [OTHER]);
+    if (shots) await page.screenshot({ path: path.join(shots, 'cant-target-yourself.png') });
+    // An ordinary action keeps its target for the next one, but a charm doesn't take it over.
+    await poke();
+    await pick(OTHER);
+    assert.equal(await act('poke'), OTHER);
+    assert.deepEqual(await aimed(), [OTHER], 'to poke again');
+    await ready('sting');
+    assert.deepEqual(await aimed(), [], 'a charm after the poke');
+    // Picked before the charm and not used yet, it stays.
+    await poke();
+    await pick(OTHER);
+    await ready('sting');
+    assert.deepEqual(await aimed(), [OTHER]);
+    assert.deepEqual(errors, []);
   } finally {
     await browser.close();
   }

@@ -55,6 +55,7 @@
     tacticalSelection,
     tacticalSelectionGuidance,
     lostTargetNote,
+    targetUsed,
     tacticalWorldPoint,
     updateTacticalPreviewDisplay,
     wireTacticalGrid,
@@ -73,6 +74,7 @@
     'tacticalSelection',
     'tacticalSelectionGuidance',
     'lostTargetNote',
+    'targetUsed',
     'tacticalWorldPoint',
     'updateTacticalPreviewDisplay',
     'wireTacticalGrid',
@@ -1413,8 +1415,7 @@
     const uses = cost.resource ? entity.resources?.[cost.resource] : null;
     if (Number.isFinite(uses) && uses <= 0) return 'No uses left.';
     if (cost.item && actorId) {
-      if (!(carriedCount(entity, cost.item) >= 1))
-        return `No ${action.label || gameName('items', cost.item)} carried.`;
+      if (!(carriedCount(entity, cost.item) >= 1)) return `No ${action.label || gameName('items', cost.item)} carried.`;
       if (entity[`${cost.item}_uses`] === 0) return 'No uses left.';
     }
     const economy = cost.economy || 'none';
@@ -3765,6 +3766,7 @@
                 ? `Queued ${mapCommitLabel(surface, action)}`
                 : button.dataset.queueNote || `Queued ${named || action.label || action.id}`,
             };
+            if (['tactical_grid', 'coordinate_map'].includes(surface.renderer)) targetUsed(surface, action);
             return;
           }
           // Streamed mechanics can advance after the last full campaign refresh.
@@ -3800,6 +3802,8 @@
           if (receipt.status === 'committed') controllers.tutorials?.notify('action-committed', sessionId);
           if (selectedActivityMatches(activity)) clearPanelRecovery();
           if (receipt.status !== 'failed' && surface.renderer === 'inventory') state.equipmentDrafts?.clear();
+          if (receipt.status !== 'failed' && ['tactical_grid', 'coordinate_map'].includes(surface.renderer))
+            targetUsed(surface, action);
           selectedStatus(
             activity,
             receipt.status === 'failed' ? 'Panel action failed' : 'Panel action completed',

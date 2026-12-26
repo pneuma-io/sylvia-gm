@@ -141,8 +141,8 @@
     return selection;
   }
   // What the last draw of each map knew about the player's target: who it was, what it was picked for, who was
-  // down, and what to say about the one let go.
-  /** @typedef {{ target: string | null, name: string, map: string, pickedFor: string, down: string[], lost: string }} AimRecord */
+  // down, what to say about the one let go, and the one an action has already gone to since it was picked.
+  /** @typedef {{ target: string | null, name: string, map: string, pickedFor: string, down: string[], lost: string, used: string | null }} AimRecord */
   /** @type {Map<string, AimRecord>} */
   const aimRecords = new Map();
   /** @param {JsonRecord} surface */
@@ -162,7 +162,15 @@
     const now = JSON.stringify([turn, view?.previewActionId, view?.castChoice?.spell]);
     const map = surface.data.map?.id;
     /** @type {AimRecord} */
-    const next = { target: null, name: '', map, pickedFor: now, down, lost: last?.lost || '' };
+    const next = {
+      target: null,
+      name: '',
+      map,
+      pickedFor: now,
+      down,
+      lost: last?.lost || '',
+      used: last?.used || null,
+    };
     if (selection.target) {
       const body = bodies.find((item) => item.id === selection.target);
       const picked = last?.target === selection.target ? last : null;
@@ -178,7 +186,26 @@
       } else Object.assign(next, { target: body.id, name: tacticalBodyName(body), lost: '' });
     }
     if (Array.isArray(selection.targets)) selection.targets = selection.targets.filter((id) => !fell(id));
+    if (next.used !== selection.target) next.used = null;
     aimRecords.set(aimRecordKey(surface), next);
+  }
+  /** The player picks a target, or none. @param {JsonRecord} surface @param {string | null} targetId */
+  function pickTarget(surface, targetId) {
+    updateTacticalSelection(surface, tacticalTargetSelection(surface, targetId));
+    const record = aimRecords.get(aimRecordKey(surface));
+    if (record) record.used = null;
+  }
+  // An action went to the chosen target. A spell lets it go, so the next cast is aimed anew; anything else keeps
+  // it for the next attack, but a spell readied later doesn't take it over.
+  /** @param {JsonRecord} surface @param {JsonRecord} action */
+  function targetUsed(surface, action) {
+    const { target } = tacticalSelection(surface);
+    if (Object.values(action.bindings || {}).includes('spell'))
+      updateTacticalSelection(surface, { target: null, targets: [], aim_point: null });
+    else {
+      const record = aimRecords.get(aimRecordKey(surface));
+      if (record) record.used = target || null;
+    }
   }
   /** What became of the last target, before the words that ask for another. @param {JsonRecord} surface */
   function lostTargetNote(surface) {
@@ -385,6 +412,16 @@
       (/** @type {JsonRecord} */ item) => item.spell === choice.spell,
     )?.targeting;
     return aim && aim.action === view?.previewActionId ? aim : null;
+  }
+  // Whether the Ruleset says the readied spell may be cast on its caster. Null when it says so of none of the
+  // caster's spells: then the page doesn't know, and only the rules can answer.
+  /** @param {JsonRecord} surface @returns {boolean | null} */
+  function spellTakesItsCaster(surface) {
+    if (selectedCastAim(surface)?.self) return true;
+    const { actor } = tacticalSelection(surface);
+    const caster = surface.data.entities.find((/** @type {JsonRecord} */ item) => item.id === actor);
+    const says = (/** @type {JsonRecord} */ item) => typeof item?.targeting?.self === 'boolean';
+    return Array.isArray(caster?.castable_spells) && caster.castable_spells.some(says) ? false : null;
   }
   /** @param {JsonRecord} surface @param {JsonRecord} selection */
   function castDirection(surface, selection) {
@@ -610,7 +647,14 @@
     const selected = tacticalPreviewState(surface, view);
     if (!selected.action) return 'No Ruleset map preview is available.';
     const guidance = tacticalSelectionGuidance(surface, selected.action);
-    if (guidance) return `<div class="tactical-preview-guidance">${escapeHtml(guidance)}</div>`;
+    if (guidance) {
+      const { actor, target } = tacticalSelection(surface);
+      const self =
+        actor && !target && selectedCastAim(surface)?.self
+          ? ' <button type="button" class="btn btn-secondary btn-sm" data-tactical-self>Cast on yourself</button>'
+          : '';
+      return `<div class="tactical-preview-guidance">${escapeHtml(guidance)}${self}</div>`;
+    }
     if (!selected.check || selected.check.pending) {
       // While Sylvia is busy no check answers, even one already asked; say so rather than look stuck.
       const gate = panelGateReason();
@@ -1777,7 +1821,13 @@
         const targetId = /** @type {HTMLSelectElement} */ (event.target).value;
         if (targetId && !surface.data.entities.some((/** @type {JsonRecord} */ entity) => entity.id === targetId))
           return;
-        updateTacticalSelection(surface, tacticalTargetSelection(surface, targetId));
+        pickTarget(surface, targetId);
+        renderRulesetPanelProjection(projection);
+      });
+      // The preview's words are drawn again on their own, so its button is heard from the area it stands in.
+      preview?.addEventListener('click', (event) => {
+        if (!(/** @type {HTMLElement} */ (event.target).closest('[data-tactical-self]'))) return;
+        pickTarget(surface, tacticalSelection(surface).actor);
         renderRulesetPanelProjection(projection);
       });
       panel.querySelector('[data-tactical-zone]')?.addEventListener('change', (event) => {
@@ -1799,17 +1849,26 @@
           const entityId = button.dataset.tacticalEntity;
           const hasScope = Boolean(projection.player_control);
           const aim = selectedCastAim(surface);
-          const chooseActor =
+          const inputs = Object.values(tacticalPreviewState(surface, view).action?.bindings || {});
+          const aimsSpell = inputs.includes('target') && inputs.includes('spell') && tacticalCastChoice(surface);
+          const own = selection.actor === entityId;
+          if (aimsSpell && own && spellTakesItsCaster(surface) === false) {
+            // This click aims at nobody: the target already chosen stays, and the player is told what to do.
+            panelStatus('This can’t target your own character. Choose another target.');
+            return;
+          }
+          if (
+            // A readied spell that wants a target takes the creature clicked, one the player controls too; the
+            // rules answer for it.
+            !aimsSpell &&
             !aim?.limits &&
             !aim?.shape &&
-            !(aim?.self && selection.actor === entityId) &&
             tacticalControlsActor(surface, entityId) &&
-            (hasScope || !selection.actor || selection.actor === entityId);
-          // Choosing the actor keeps the target: a creature can still be targeted by another, or itself.
-          updateTacticalSelection(
-            surface,
-            chooseActor ? tacticalActorChoice(surface, entityId) : tacticalTargetSelection(surface, entityId),
-          );
+            (hasScope || !selection.actor || own)
+          )
+            // Choosing the actor keeps the target: a creature can still be targeted by another, or itself.
+            updateTacticalSelection(surface, tacticalActorChoice(surface, entityId));
+          else pickTarget(surface, entityId);
           renderRulesetPanelProjection(projection);
         });
       });
@@ -1831,6 +1890,8 @@
           view.previewActionId = actionId;
           if (button.dataset.castSpell) {
             updateTacticalSelection(surface, { targets: [] });
+            if (aimRecords.get(aimRecordKey(surface))?.used)
+              updateTacticalSelection(surface, { target: null, aim_point: null });
             view.castChoice = { spell: button.dataset.castSpell, slot: button.dataset.castSlot };
             const aim = selectedCastAim(surface);
             if (
@@ -2026,6 +2087,7 @@
     tacticalSelection,
     tacticalSelectionGuidance,
     lostTargetNote,
+    targetUsed,
     tacticalTurn,
     tacticalWorldPoint,
     updateTacticalPreviewDisplay,

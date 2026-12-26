@@ -862,7 +862,9 @@
     // never "Elf Soldier", which reads as one ancestry.
     const species = typeof details.species === 'string' && details.species ? gameTitle('species', details.species) : '';
     const background =
-      typeof details.background === 'string' && details.background ? `${gameTitle('backgrounds', details.background)} background` : '';
+      typeof details.background === 'string' && details.background
+        ? `${gameTitle('backgrounds', details.background)} background`
+        : '';
     const fraction =
       Number.isFinite(entity.hp) && Number.isFinite(entity.max_hp) && entity.max_hp > 0
         ? Math.max(0, Math.min(1, entity.hp / entity.max_hp))
@@ -1154,10 +1156,7 @@
     const chevrons = [classId ? gameName('classes', classId) : '', Number.isFinite(level) ? `L${level}` : ''].filter(
       Boolean,
     );
-    const description = [
-      classId ? gameName('classes', classId) : '',
-      Number.isFinite(level) ? `Level ${level}` : '',
-    ]
+    const description = [classId ? gameName('classes', classId) : '', Number.isFinite(level) ? `Level ${level}` : '']
       .filter(Boolean)
       .map((value) => escapeHtml(value))
       .join(' · ');

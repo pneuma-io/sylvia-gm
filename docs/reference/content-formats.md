@@ -342,13 +342,18 @@ with its button, on every card that shows the character, and not among the ordin
             "confirm": "'Put out the ' + actor_state.lamp + '? It goes dark now.'"}}
 ```
 
-A tool can name up to 8 things to read before it is used, in `player_controls.cautions`. A caution
+What the player reads or sees about a tool, beyond using it, goes in the tool's `metadata` under
+`player_notes`, beside `player_controls`. A Sylvia that doesn't know a note passes over it; inside
+`player_controls` it would take the tool's buttons off the panels, so the ruleset check reports it there
+(`control_note_misplaced`).
+
+A tool can name up to 8 things to read before it is used, in `player_notes.cautions`. A caution
 never turns a control off. Each has a condition (`when`) and its words (`text`, written like a
 precondition's `reason`). With `per` it is worked out for each value of that input and shown only
 while that value is picked; without it, it is about the control as a whole.
 
 ```yaml
-player_controls:
+player_notes:
   cautions:
   - per: charm
     when: bearer_state.lamp != none and definitions.charms[charm].needs_dark == true
@@ -359,12 +364,18 @@ A caution is worked out on the campaign as the queued steps leave it. One that r
 still to pick, or can't be worked out, isn't shown.
 
 A spell in `castable_spells` says that its caster can be its target with `targeting.self: true`.
-While it is readied, a click on the caster's own token aims it there; without it that click means
-"act with this character".
+While it is readied, a click on the caster's own token aims it there, and the
+map offers "Cast on yourself". `self: false`, or no `self` on a spell while another of the same
+character's spells has one, says that it can't: that click changes nothing and answers "This can't target
+your own character. Choose another target." When none of the character's spells has a `self`, the page
+doesn't know: the click aims the spell there and the rules answer, as for any other target. So say it of
+every spell that takes one target, or of none.
 
 The ruleset check reports a status that doesn't parse or reads what it may not
 (`control_status_invalid`), and a caution without a condition or words, with a `per` that isn't an
-input, or that reads an input still to pick (`control_caution_invalid`).
+input, or that reads an input still to pick (`control_caution_invalid`). Once one spell has a `self`, it
+reports every one-target `targeting` the runtime writes without one (`cast_self_mark_missing`); Builder's
+`check_ruleset_draft` lists those under `warnings` and accepts the draft.
 
 ## What a carried item is called
 

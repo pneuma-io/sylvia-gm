@@ -340,9 +340,7 @@
   /** @param {QueueStep} step */
   function droppedStepName(step) {
     const spell = step.selection?.spell;
-    return typeof spell === 'string' && spell
-      ? `Cast ${gameTitle('spells', spell)}`
-      : step.label || 'an action';
+    return typeof spell === 'string' && spell ? `Cast ${gameTitle('spells', spell)}` : step.label || 'an action';
   }
   /** @param {Set<string>} [previousSteps] @param {{ queue: ActionQueue | null, busy: boolean, note?: string } | null} [view] */
   function sequenceMarkup(previousSteps = new Set(), view = null) {

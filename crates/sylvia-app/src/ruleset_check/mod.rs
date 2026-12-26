@@ -21,6 +21,7 @@ mod finding;
 pub mod locate;
 pub mod panel_characters;
 mod rules;
+mod rules_cast_marks;
 pub mod rules_character_lines;
 pub mod rules_controls;
 mod rules_item_names;
@@ -34,9 +35,10 @@ pub use rules::{input_schema, resolved_runtime_tools};
 pub use rules_panel_names::{check_shipped_names, NamesByKind};
 pub use shipped_characters::{check_shipped_pack, is_character_of};
 
-use crate::package_runtime::PACKAGE_RUNTIME_PATH;
+use crate::package_runtime::{load_authored_runtime_yaml, PACKAGE_RUNTIME_PATH};
 use locate::LineIndex;
 use std::collections::BTreeMap;
+use sylvia_base::Json;
 use sylvia_domain::error::RulesetDiagnostic;
 use sylvia_domain::package_archive::{AdmittedPackageArchive, ArchiveFile};
 use sylvia_domain::package_library::PackageManifest;
@@ -183,6 +185,10 @@ pub const RULES: &[Rule] = &[
         requires: "a tool's caution has a condition that parses and words, and its per names an input of the tool",
     },
     Rule {
+        code: "cast_self_mark_missing",
+        requires: "when any spell says whether it can go to its caster, every spell that takes one target does",
+    },
+    Rule {
         code: "precondition_reason_missing",
         requires: "every precondition of a tool a control runs has a reason in the player's words",
     },
@@ -273,11 +279,7 @@ pub const RULES: &[Rule] = &[
 pub fn check_package(admitted: &AdmittedPackageArchive) -> Vec<RulesetDiagnostic> {
     let mut findings = rules::admission(admitted);
     for (index, manifest) in admitted.manifests.iter().enumerate() {
-        let runtime = admitted
-            .files
-            .iter()
-            .find(|file| file.manifest == index && file.file.path() == PACKAGE_RUNTIME_PATH)
-            .and_then(|file| admitted.read_file(file).ok());
+        let runtime = runtime_of(admitted, index);
         let package = rules::Package { manifest, runtime: runtime.as_deref() };
         let mut found = package.findings();
         if let Some(text) = runtime.as_deref().and_then(|bytes| std::str::from_utf8(bytes).ok()) {
@@ -291,15 +293,34 @@ pub fn check_package(admitted: &AdmittedPackageArchive) -> Vec<RulesetDiagnostic
 
 /// The names the panels of each package in `admitted` show, by package id.
 pub fn names_by_package(admitted: &AdmittedPackageArchive) -> BTreeMap<String, NamesByKind> {
-    let runtime = |index: usize| {
-        let mut files = admitted.files.iter();
-        let file = files.find(|file| file.manifest == index && file.file.path() == PACKAGE_RUNTIME_PATH)?;
-        admitted.read_file(file).ok()
-    };
     let packages = admitted.manifests.iter().enumerate().filter_map(|(index, manifest)| {
-        Some((manifest.package_id.clone(), rules_panel_names::shown_names(manifest, &runtime(index)?)))
+        let runtime = runtime_of(admitted, index)?;
+        Some((manifest.package_id.clone(), rules_panel_names::shown_names(manifest, &runtime)))
     });
     packages.collect()
+}
+
+/// The runtime file of the package at `index`, when it has one that can be read.
+fn runtime_of(admitted: &AdmittedPackageArchive, index: usize) -> Option<Vec<u8>> {
+    let file = |file: &&ArchiveFile| file.manifest == index && file.file.path() == PACKAGE_RUNTIME_PATH;
+    admitted.files.iter().find(file).and_then(|file| admitted.read_file(file).ok())
+}
+
+/// What a draft's author should know of a package that works all the same: findings of
+/// [`check_package`] that Builder tells and never refuses a draft for.
+pub fn draft_warnings(admitted: &AdmittedPackageArchive) -> Vec<RulesetDiagnostic> {
+    let mut findings = Vec::new();
+    for (index, manifest) in admitted.manifests.iter().enumerate() {
+        let Some(bytes) = runtime_of(admitted, index) else { continue };
+        let Some(runtime) = load_authored_runtime_yaml(&bytes) else { continue };
+        let record: Json = serde_json::from_str(&manifest.canonical_json).unwrap_or(Json::Null);
+        let mut found = rules_cast_marks::unmarked(&manifest.package_id, &record, &runtime);
+        if let (false, Ok(text)) = (found.is_empty(), std::str::from_utf8(&bytes)) {
+            locate_lines(&mut found, PACKAGE_RUNTIME_PATH, text);
+        }
+        findings.extend(found);
+    }
+    findings
 }
 
 /// What is wrong with a package's lines about what each version changes for the player.
@@ -408,6 +429,8 @@ fn order(mut findings: Vec<RulesetDiagnostic>) -> Vec<RulesetDiagnostic> {
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_cast_marks;
 #[cfg(test)]
 mod tests_character_lines;
 #[cfg(test)]

@@ -222,7 +222,7 @@ fn a_caution_that_cant_be_shown_is_found() {
         ("{when: sailor.rank > 1}", Some("needs when and text")),
     ] {
         let declared = format!(
-            "    narrative: {{}}\n    metadata:\n      player_controls:\n        cautions:\n        - {caution}\n"
+            "    narrative: {{}}\n    metadata:\n      player_notes:\n        cautions:\n        - {caution}\n"
         );
         let found = findings_after(replaced("    narrative: {}\n", &declared));
         let Some(says) = says else {
@@ -232,6 +232,20 @@ fn a_caution_that_cant_be_shown_is_found() {
         let finding = only(&found, "control_caution_invalid");
         assert!(finding.message.contains(says), "{finding:?}");
     }
+}
+
+#[test]
+fn a_note_among_the_controls_is_found() {
+    let declared = |place: &str| {
+        let note = "cautions: [{when: 'true', text: Mind the mast.}]";
+        let text = format!("    narrative: {{}}\n    metadata:\n      {place}:\n        {note}\n");
+        findings_after(replaced("    narrative: {}\n", &text))
+    };
+    assert_eq!(declared("player_notes"), Vec::new());
+    let found = declared("player_controls");
+    let finding = only(&found, "control_note_misplaced");
+    assert!(finding.path.as_deref().unwrap().ends_with(".metadata.player_controls.cautions"), "{finding:?}");
+    assert!(finding.guidance.as_deref().unwrap().contains("player_notes"), "{finding:?}");
 }
 
 #[test]

@@ -1123,7 +1123,10 @@ impl ControlInner {
     ) -> Result<Self, PackageRuntimeFailure> {
         let runtime = parse_runtime(package_id, runtime_bytes)?;
         let metadata = crate::package_runtime::tool_metadata_of(&runtime, &declaration.name)?;
-        let policy = crate::player_actions::parse_player_controls(metadata.get("player_controls"));
+        let policy = crate::player_actions::controls_and_notes(
+            metadata.get("player_controls"),
+            metadata.get("player_notes"),
+        );
         Ok(Self {
             package_id: package_id.to_owned(),
             tool_name: declaration.name.clone(),

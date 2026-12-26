@@ -30,6 +30,9 @@ const INPUT_UNFILLED: &str = "control_input_unfilled";
 const CHOICE_INVALID: &str = "control_choice_invalid";
 const STATUS_INVALID: &str = "control_status_invalid";
 const CAUTION_INVALID: &str = "control_caution_invalid";
+const NOTE_MISPLACED: &str = "control_note_misplaced";
+/// What a tool says under `player_notes`.
+const NOTES: [&str; 1] = ["cautions"];
 const REASON_MISSING: &str = "precondition_reason_missing";
 const REASON_READS: &str = "precondition_reason_reads";
 const ACTOR_KIND: &str = "control_actor_kind";
@@ -186,6 +189,7 @@ pub(super) fn controls(
         if let Some(tool) = runtime_tool(runtime, name) {
             found.extend(reasons(id, name, tool));
             found.extend(reason_reads(id, name, tool, &acting));
+            found.extend(misplaced_notes(id, name, tool));
             found.extend(cautions(id, name, tool, &picked));
         }
     }
@@ -500,14 +504,36 @@ fn reasons(id: &str, name: &str, tool: &Data) -> Vec<RulesetDiagnostic> {
         .collect()
 }
 
+/// Each note a tool gives inside `player_controls`: a key there that isn't a control's takes the tool's
+/// buttons off the panels, and nothing on the panel says why.
+fn misplaced_notes(id: &str, name: &str, tool: &Data) -> Vec<RulesetDiagnostic> {
+    let controls = tool.get_str("metadata").and_then(|metadata| metadata.get_str("player_controls"));
+    let misplaced =
+        NOTES.iter().filter(|note| controls.is_some_and(|controls| controls.get_str(note).is_some()));
+    misplaced
+        .map(|note| {
+            finding(
+                NOTE_MISPLACED,
+                id,
+                PACKAGE_RUNTIME_PATH,
+                Some(format!("$.tools.{name}.metadata.player_controls.{note}")),
+                format!(
+                    "tool '{name}': {note} is inside player_controls, so the tool's buttons aren't shown"
+                ),
+                "Move it to player_notes, beside player_controls in the tool's metadata.",
+            )
+        })
+        .collect()
+}
+
 /// Each line a tool has the player read before using it: its shape, that `per` is an input, that
 /// `when` parses, and that it reads no input still to pick.
 fn cautions(id: &str, name: &str, tool: &Data, picked: &BTreeSet<String>) -> Vec<RulesetDiagnostic> {
-    let controls = tool.get_str("metadata").and_then(|metadata| metadata.get_str("player_controls"));
-    let Some(declared) = controls.and_then(|controls| controls.get_str("cautions")) else {
+    let notes = tool.get_str("metadata").and_then(|metadata| metadata.get_str("player_notes"));
+    let Some(declared) = notes.and_then(|notes| notes.get_str("cautions")) else {
         return Vec::new();
     };
-    let at = format!("$.tools.{name}.metadata.player_controls.cautions");
+    let at = format!("$.tools.{name}.metadata.player_notes.cautions");
     let invalid = |at: String, message: String, guidance: &str| {
         finding(CAUTION_INVALID, id, PACKAGE_RUNTIME_PATH, Some(at), message, guidance)
     };
