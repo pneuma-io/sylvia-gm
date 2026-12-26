@@ -4246,11 +4246,14 @@ fn a_mark_adds_its_die_to_the_attack_button() {
 }
 
 /// Against a creature that resists the mark's damage, is immune or is vulnerable, the result says
-/// what the mark's die left. The knife's 1 + 2 is Piercing and stays whole.
+/// what the mark's die left. The knife's 1 + 2 is Piercing and stays whole. The Attack button rolls
+/// the knife's die first, the attack in two steps the mark's.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_marks_line_says_what_the_creatures_defenses_left() {
-    let dice = || [rolled(20, &[15]), rolled(4, &[1]), rolled(6, &[5])].concat();
+    let [to_hit, knife, curse] = [rolled(20, &[15]), rolled(4, &[1]), rolled(6, &[5])];
+    let knife_first = [to_hit.clone(), knife.clone(), curse.clone()].concat();
+    let mark_first = [to_hit, curse, knife].concat();
     for mark in MARKS {
         let (name, kind) = mark_kind(mark);
         for (defense, left) in
@@ -4268,10 +4271,14 @@ fn a_marks_line_says_what_the_creatures_defenses_left() {
             let finish = tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"}));
             let finishes = step("And the knife goes in.", vec![finish], says(2));
             all_pass(vec![
-                fight.play(&format!("{mark}-{defense}"), dice(), vec![fight.marks("wolf-1"), button]),
+                fight.play(
+                    &format!("{mark}-{defense}"),
+                    knife_first.clone(),
+                    vec![fight.marks("wolf-1"), button],
+                ),
                 fight.play(
                     &format!("{mark}-{defense}-two-steps"),
-                    dice(),
+                    mark_first.clone(),
                     vec![fight.marks("wolf-1"), begins, finishes],
                 ),
             ]);

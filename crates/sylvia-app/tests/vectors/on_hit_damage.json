@@ -50,7 +50,7 @@
   },
   "friend": {
    "classes": {
-    "cleric": 1
+    "cleric": 7
    },
    "sheet": {
     "wizard_spellbook": [
@@ -1147,8 +1147,7 @@
        "action": "begin_combat_turn",
        "inputs": {}
       }
-     ],
-     "times": 2
+     ]
     },
     {
      "action": "cast_spell",
@@ -1171,7 +1170,7 @@
        "inputs": {}
       }
      ],
-     "times": 2
+     "times": 3
     }
    ]
   }
