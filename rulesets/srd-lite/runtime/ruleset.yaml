@@ -46921,7 +46921,8 @@ tools:
             != null and (_space_body.metadata.plane == _space_mover.metadata.plane or ((_space_body.metadata.plane
             == null or _space_body.metadata.plane == 'material') and (_space_mover.metadata.plane == null
             or _space_mover.metadata.plane == 'material'))) and _space_body.metadata.creature_type !=
-            'spell_force'
+            'spell_force' and _space_body.metadata.creature_type != 'object' and _space_body.metadata.is_object
+            != true
           on_true:
           - call: read_srd_space_body_alive
             params:
@@ -62933,6 +62934,9 @@ tools:
     - set:
         field: _encounter_self_restoration
         value: null
+    - set:
+        field: combat.last_end_reason
+        value: end_reason
     - call: end_combat_turn
       params:
         actor: '{combat.active_actor}'
@@ -62988,9 +62992,6 @@ tools:
     - set:
         field: combat.active_actor_kind
         value: null
-    - set:
-        field: combat.last_end_reason
-        value: end_reason
     - log:
         message: Combat encounter ended.
     - set:
@@ -347802,7 +347803,8 @@ tools:
     - set:
         field: _space_end_conditions
         value: null
-    - condition: state.spatial_scene != null
+    - condition: state.spatial_scene != null and (combat.encounter_active != true or combat.last_end_reason
+        == null)
       on_true:
       - call: resolve_srd_occupied_space_turn_end
         params:
@@ -357463,6 +357465,79 @@ tools:
     - name: subject
       kind: creature
       resolve: entity
+  admit_srd_lite_scene_bodies:
+    description: A map's bodies as a fight takes them in. An object stands for no creature, so a creature
+      reference on one is dropped. A creature that is new to the map must be a saved one.
+    effects:
+    - set:
+        field: _admitted_bodies
+        value: []
+    - set:
+        field: _admitted_changed
+        value: false
+    - set:
+        field: _admitted_known
+        value: []
+    - for_each:
+        collection: saved_bodies
+        as: _admitted_saved
+        do:
+        - list_push:
+            list: _admitted_known
+            value: _admitted_saved.id
+    - for_each:
+        collection: bodies
+        as: _admitted_body
+        do:
+        - condition: _admitted_body.metadata.participant_ref != null and _admitted_body.metadata.participant_ref
+            != ''
+          on_true:
+          - condition: _admitted_body.metadata.is_object == true
+            on_true:
+            - set:
+                field: _admitted_no_creature
+                value:
+                  participant_ref: null
+            - set:
+                field: _admitted_patch
+                value:
+                  metadata: merge(_admitted_body.metadata, _admitted_no_creature)
+            - set:
+                field: _admitted_body
+                value: merge(_admitted_body, _admitted_patch)
+            - set:
+                field: _admitted_changed
+                value: true
+            on_false:
+            - call: check_srd_lite_scene_creature
+              params:
+                participant_ref: '{_admitted_body.metadata.participant_ref}'
+              condition: _admitted_body.id not in _admitted_known
+        - list_push:
+            list: _admitted_bodies
+            value: _admitted_body
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: bodies
+      type: array
+      items:
+        type: object
+    - name: saved_bodies
+      type: array
+      items:
+        type: object
+  check_srd_lite_scene_creature:
+    description: Refuse a map whose body stands for a creature nobody has saved, before the fight starts.
+    effects: []
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: participant_ref
+      kind: creature
+      resolve: entity
   admit_srd_lite_combat_scene:
     effects:
     - require:
@@ -357477,6 +357552,23 @@ tools:
     - set:
         field: _reentry_saved
         value: lasting_state.spatial_scene
+    - condition: _reentry_saved != null
+      on_true:
+      - call: admit_srd_lite_scene_bodies
+        params:
+          bodies: '{_reentry_saved.entities}'
+          saved_bodies: '{_reentry_saved.entities}'
+        export_context:
+          _admitted_bodies: _admitted_bodies
+          _admitted_changed: _admitted_changed
+      - condition: _admitted_changed == true
+        on_true:
+        - set:
+            field: lasting_state.spatial_scene.entities
+            value: _admitted_bodies
+        - set:
+            field: _reentry_saved
+            value: lasting_state.spatial_scene
     - set:
         field: _reentry_map_changed
         value: false
@@ -357531,8 +357623,22 @@ tools:
               list: _reentry_shape_zones
               value: _reentry_shape_filled
       - set:
+          field: _reentry_saved_bodies
+          value: []
+      - set:
+          field: _reentry_saved_bodies
+          value: _reentry_saved.entities
+        condition: _reentry_saved != null
+      - call: admit_srd_lite_scene_bodies
+        params:
+          bodies: '{_reentry_shape_scene.entities}'
+          saved_bodies: '{_reentry_saved_bodies}'
+        export_context:
+          _admitted_bodies: _admitted_bodies
+      - set:
           field: _reentry_shape_changes
           value:
+            entities: _admitted_bodies
             geometry: _reentry_shape_geometry
             zones: _reentry_shape_zones
       - set:
