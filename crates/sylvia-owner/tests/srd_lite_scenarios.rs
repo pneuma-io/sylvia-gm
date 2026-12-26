@@ -1211,7 +1211,7 @@ fn wolf_bites(extra: J) -> J {
     let mut arguments = json!({
         "target": "neri", "attack_mode": "melee", "normal_range": 5, "long_range": 5,
         "target_is_charmer": false, "fear_source_in_sight": false, "attack_name": "Bite",
-        "attack_modifier": 4, "damage_expression": "1d6", "damage_modifier": 2,
+        "attack_modifier": 4, "damage_expression": "d6", "damage_modifier": 2,
         "damage_type": "piercing", "advantage": false, "disadvantage": false});
     for (key, value) in extra.as_object().unwrap() {
         arguments[key] = value.clone();
