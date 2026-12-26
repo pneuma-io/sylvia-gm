@@ -91,14 +91,10 @@ const SylviaGMFrontend = (() => {
   } = window.SylviaSettingsModels;
   const {
     compareRulesetCandidates,
-    confirmSelectedCharacterCard,
     exportRulesetCandidate,
     inspectSelectedRulesetCandidate,
     installSelectedPackage,
     previewRulesetFile,
-    previewSelectedCharacterCard,
-    editCharacterNote,
-    renderCharacterCardPreview,
     refreshRulesetBrowser,
     selectRulesetPackage,
     startImportRepair,
@@ -106,6 +102,7 @@ const SylviaGMFrontend = (() => {
   } = window.SylviaRulesetBrowser;
   const { initSavedCharacterControls } = window.SylviaSavedCharacters;
   const { initLorebookControls } = window.SylviaLorebooks;
+  const { initWorldImport, openWorldImport } = window.SylviaWorldImport;
   const {
     discardConstructionDraft,
     keepConstructionDraft,
@@ -220,6 +217,7 @@ const SylviaGMFrontend = (() => {
     },
     { capture: true },
   );
+  /** @type {ReturnType<typeof window.SylviaCharacterChat.create> | null} */
   let characterChat = null;
 
   // The main window's bridge to the desktop host (or the local WebUI): host-commands.js.
@@ -494,19 +492,6 @@ const SylviaGMFrontend = (() => {
     $('install-package-btn').addEventListener('click', () => {
       void installSelectedPackage();
     });
-    $('import-character-card-btn').addEventListener('click', () => {
-      void previewSelectedCharacterCard();
-    });
-    $('character-card-preview-item').addEventListener('change', renderCharacterCardPreview);
-    $('character-card-preview-note-text').addEventListener('input', editCharacterNote);
-    $('confirm-character-card-btn').addEventListener('click', () => {
-      void confirmSelectedCharacterCard();
-    });
-    $('cancel-character-card-btn').addEventListener('click', () => {
-      if (state.characterCardBusy) return;
-      state.pendingCharacterCard = null;
-      $('character-card-preview').hidden = true;
-    });
     initSavedCharacterControls();
     initLorebookControls();
     $('repair-import-btn').addEventListener('click', () => {
@@ -769,7 +754,7 @@ const SylviaGMFrontend = (() => {
       void controllers.readyCampaigns?.open();
     });
     // Character chat is created on first use, so startup does no extra work.
-    $('home-character-chat-btn')?.addEventListener('click', () => {
+    const openCharacterChat = (/** @type {string} */ characterId = '') => {
       characterChat ||=
         window.SylviaCharacterChat?.create({
           document,
@@ -778,8 +763,21 @@ const SylviaGMFrontend = (() => {
           models: () => state.modelChoices,
           defaultModel: defaultModelChoice,
           error: friendlyCommandError,
+          bringIn: openWorldImport,
         }) || null;
-      void characterChat?.open();
+      void characterChat?.open(characterId);
+    };
+    $('home-character-chat-btn')?.addEventListener('click', () => openCharacterChat());
+    initWorldImport({
+      startCampaign: () => {
+        characterChat?.close();
+        closeSettings();
+        void startCampaignBuilder();
+      },
+      chatWith: (/** @type {string} */ characterId) => {
+        closeSettings();
+        openCharacterChat(characterId);
+      },
     });
     $('home-build-btn').addEventListener('click', () => {
       void startBuilderChat();

@@ -256,7 +256,8 @@
     "webui-bridge.js",
     "webui-login.html",
     "webui-mobile.css",
-    "webui-mobile.js"
+    "webui-mobile.js",
+    "world-import.js"
   ],
   "format": 1
 }

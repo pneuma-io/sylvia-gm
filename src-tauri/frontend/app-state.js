@@ -74,9 +74,6 @@
     starterPlans: [],
     startersRequested: false,
     pendingImportRepair: null,
-    pendingCharacterCard: null,
-    pendingLorebook: null,
-    characterCardBusy: false,
     hasDerivedCampaignPlan: false,
     activeCreationSubflow: null,
     builderCampaignReturn: null, // the Interview an open Builder chat was started from, and what it saved
