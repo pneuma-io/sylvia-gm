@@ -3372,6 +3372,9 @@ impl NeriCast {
             .as_array_mut()
             .unwrap()
             .push(json!({"ability": ability, "source": class, "spells": [self.spell]}));
+        if class == "wizard" {
+            bard["data"]["wizard_spellbook"] = json!([self.spell]);
+        }
         bard_state["prepared_spells"].as_array_mut().unwrap().push(json!(self.spell));
         bard_state["inventory"].as_array_mut().unwrap().push(json!("component_pouch"));
         bard_state["inventory_quantities"]["component_pouch"] = json!(1);
