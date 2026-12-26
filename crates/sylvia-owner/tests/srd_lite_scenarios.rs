@@ -3315,14 +3315,9 @@ impl NeriCast {
                "selection":selection,"expect":expect})
     }
 
-    /// Play `id`: the fight starts, then `cast`.
-    fn play(&self, id: &str, cast: J) -> JsonMap {
-        self.play_steps(id, vec![cast])
-    }
-
-    /// Play `id`: the fight starts, then `then`, in order.
-    fn play_steps(&self, id: &str, then: Vec<J>) -> JsonMap {
-        let (mut bard, mut bard_state) = rift_member(0, "neri", None);
+    /// Neri with the class levels, spell, slots and component pouch the cast needs.
+    fn caster(&self, role: Option<&str>) -> (J, J) {
+        let (mut bard, mut bard_state) = rift_member(0, "neri", role);
         let (class, levels, ability) = self.class;
         bard["data"]["classes"].as_array_mut().unwrap().push(json!({"id": class, "level": levels}));
         bard["data"]["level"] = json!(1 + levels);
@@ -3341,6 +3336,17 @@ impl NeriCast {
             bard_state["resource_maxima"][self.slot] = json!(2);
         }
         (self.edit)(&mut bard_state);
+        (bard, bard_state)
+    }
+
+    /// Play `id`: the fight starts, then `cast`.
+    fn play(&self, id: &str, cast: J) -> JsonMap {
+        self.play_steps(id, vec![cast])
+    }
+
+    /// Play `id`: the fight starts, then `then`, in order.
+    fn play_steps(&self, id: &str, then: Vec<J>) -> JsonMap {
+        let (bard, bard_state) = self.caster(None);
         let mut entities = json!({"neri": bard_state});
         let mut bodies =
             vec![body("neri", [0.0, 0.0, 0.0], "humanoid"), body("wolf-1", self.wolf_at, "beast")];
@@ -3813,6 +3819,299 @@ fn map_shillelagh_empowers_the_held_staff() {
     NeriCast::new("shillelagh", "cast-self", "cantrip", json!({}))
         .edit(holds_a_quarterstaff)
         .passes("map-cast-shillelagh", json!([card_row(3, "Neri Vale", json!("shillelagh: active"))]));
+}
+
+/// Every row the campaign has saved, table by table.
+fn saved_rows(database: &Path) -> Vec<String> {
+    let connection = rusqlite::Connection::open(database).unwrap();
+    let tables: Vec<String> = connection
+        .prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")
+        .unwrap()
+        .query_map([], |row| row.get(0))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    let mut saved = Vec::new();
+    for table in tables {
+        let mut rows = connection.prepare(&format!("SELECT * FROM \"{table}\"")).unwrap();
+        let width = rows.column_count();
+        let mut found = rows.query([]).unwrap();
+        while let Some(row) = found.next().unwrap() {
+            let values: Vec<rusqlite::types::Value> =
+                (0..width).map(|index| row.get(index).unwrap()).collect();
+            saved.push(format!("{table} {values:?}"));
+        }
+    }
+    saved
+}
+
+/// `key`'s saved value (`state`, `entities` or `combat`).
+fn saved_value(database: &Path, key: &str) -> J {
+    let read = "SELECT value_json FROM campaign_state WHERE state_key = ?1";
+    let value: String =
+        rusqlite::Connection::open(database).unwrap().query_row(read, [key], |row| row.get(0)).unwrap();
+    serde_json::from_str(&value).unwrap()
+}
+
+/// One field of the campaign's shared state, as saved.
+fn saved_state(database: &Path, field: &str) -> J {
+    saved_value(database, "state")[field].clone()
+}
+
+/// The player looks at ten routes for Neri and leaves each, asks for one that is too long, and
+/// presses one without confirming it. The saved campaign is the same to the last byte. Then she
+/// walks 10 feet to the place and for the price the map showed, and what lasts on her lasts as long
+/// as before.
+fn looks_ten_times_and_walks(directory: &Path) {
+    use sylvia_app::authority::direct_actions::{player_action, PlayerActionAnswer, PlayerActionRequest};
+    const CAMPAIGN: &str = "scenario-campaign";
+    let database = directory.join("campaign.sqlite3");
+    let runtime = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build().unwrap();
+    runtime.block_on(async {
+        let path = database.clone();
+        let (store, thread) = tokio::task::spawn_blocking(move || {
+            sylvia_store::StoreHandle::spawn(move || {
+                sylvia_store::AuthorityStore::open_for_application_owner(&path, None)
+            })
+        })
+        .await
+        .unwrap()
+        .unwrap();
+        let revision = sylvia_app::authority::snapshots::snapshot(&store, CAMPAIGN).await.unwrap().state.revision;
+        let map = saved_state(&database, "spatial_scene")["map"]["revision"].clone();
+        let movement = || saved_value(&database, "combat")["movement_remaining"].as_f64().unwrap();
+        let had = movement();
+        let walk = |to: [i64; 2], id: &str, confirmation: Option<String>, preview_only: bool| PlayerActionRequest {
+            campaign_id: CAMPAIGN.into(),
+            source: json!({"kind": "panel", "surface_id": "srd-coordinate-map", "action_id": "move-walk"}),
+            operation_id: id.into(),
+            expected_revision: revision,
+            selection: json!({"actor": "neri", "aim_point": [to[0], to[1], 0], "map_revision": map}),
+            session_id: Some("scenario-session".into()),
+            confirmation,
+            preview_only,
+        };
+        let (saved, lasting) = (saved_rows(&database), saved_state(&database, "turn_effects"));
+        assert!(lasting.as_array().is_some_and(|effects| !effects.is_empty()), "a spell lasts: {lasting}");
+
+        let bundled = std::sync::Arc::new(BundledPackages::new(BundledSources::from_repository_root(&repository())));
+        sylvia_app::authority::options::player_options(&store, &bundled, CAMPAIGN, &json!([])).await.unwrap();
+        for (index, to) in
+            [[-5, 0], [-10, 0], [0, 5], [0, 10], [0, -5], [0, -10], [-5, 5], [-5, -5], [-10, 5], [-10, -5]]
+                .into_iter()
+                .enumerate()
+        {
+            let look = walk(to, &format!("look-{index}"), None, true);
+            let answer = player_action(&store, "scenario-owner", &look).await;
+            assert!(matches!(answer, Ok(PlayerActionAnswer::Preview(_))), "{to:?}: {answer:?}");
+        }
+        let too_far = player_action(&store, "scenario-owner", &walk([-55, 0], "too-far", None, true)).await;
+        assert!(too_far.is_err(), "{too_far:?}");
+        let unconfirmed = player_action(&store, "scenario-owner", &walk([-10, 0], "walk", None, false)).await;
+        assert!(unconfirmed.is_err(), "{unconfirmed:?}");
+        assert_eq!(saved_rows(&database), saved, "looking changed the saved campaign");
+
+        let Ok(PlayerActionAnswer::Preview(preview)) =
+            player_action(&store, "scenario-owner", &walk([-10, 0], "walk", None, true)).await
+        else {
+            panic!("the walk is offered")
+        };
+        let shown = &preview["map_preview"];
+        assert_eq!(shown["map_revision"], map, "the preview is of the map the player sees");
+        let end = shown["path"]["points"].as_array().and_then(|points| points.last()).cloned();
+        let end: Vec<f64> = end.iter().flat_map(|at| at.as_array().unwrap()).filter_map(J::as_f64).collect();
+        assert_eq!(end, [-10.0, 0.0, 0.0], "{shown}");
+        let price = shown["path"]["cost"].as_f64().expect("the preview has a price");
+        let confirmation = preview["confirmation"].as_str().map(str::to_owned);
+        let walked = player_action(&store, "scenario-owner", &walk([-10, 0], "walk", confirmation, false)).await;
+        assert!(matches!(walked, Ok(PlayerActionAnswer::Receipt(_))), "{walked:?}");
+        assert_eq!(had - movement(), price, "the price shown is the price paid");
+        assert_eq!(saved_state(&database, "turn_effects"), lasting, "the spell lasts as long as before");
+        drop(store);
+        let _ = tokio::task::spawn_blocking(move || thread.join()).await;
+    });
+    let bodies = saved_state(&database, "spatial_scene")["entities"].clone();
+    let neri = bodies.as_array().unwrap().iter().find(|entity| entity["id"] == "neri").expect("Neri's body");
+    let stands: Vec<f64> =
+        neri["position"].as_array().unwrap().iter().map(|at| at.as_f64().unwrap()).collect();
+    assert_eq!(stands, [-10.0, 0.0, 0.0], "{}", trace(directory).join("\n"));
+}
+
+/// Neri, with levels in `class`, has `spell` on her when the player looks at routes and walks:
+/// from `before` the fight, or by `turn` in it. A spell cast before it is cast after an earlier
+/// fight on the same field, because a touch spell needs a map to measure on. The only such spell
+/// here is Foresight.
+fn walks_under(
+    spell: &'static str,
+    class: (&'static str, i64, &'static str),
+    slot: &'static str,
+    before: Vec<J>,
+    turn: Vec<J>,
+) {
+    let caster = NeriCast { spell, class, ..NeriCast::new("shillelagh", "cast-self", slot, json!({})) }
+        .edit(holds_a_quarterstaff);
+    walks_after(spell, caster.caster(None), before, turn, looks_ten_times_and_walks);
+}
+
+/// [`walks_under`] for `neri` as she is given, then `saved` on the campaign's folder.
+fn walks_after(spell: &str, (neri, state): (J, J), before: Vec<J>, turn: Vec<J>, saved: impl FnOnce(&Path)) {
+    let starts_the_fight = || {
+        let bodies =
+            vec![body("neri", [0.0, 0.0, 0.0], "humanoid"), body("wolf-1", [30.0, 0.0, 0.0], "beast")];
+        tool(
+            "start_combat_encounter_entities",
+            json!({"first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+                   "second_surprised": false, "tie_winner": "first", "combat_scenes": [field(bodies)]}),
+        )
+    };
+    let mut opening = vec![wolf()];
+    let mut initiative = rolled(20, &[15, 5]);
+    if !before.is_empty() {
+        opening.extend([starts_the_fight(), ends_the_fight()]);
+        opening.extend(before);
+        // Foresight gives Advantage on Initiative.
+        initiative.extend(rolled(20, if spell == "foresight" { &[15, 12, 5] } else { &[15, 5] }));
+    }
+    opening.push(starts_the_fight());
+    let last = opening.len() - 1;
+    let mut steps = vec![step("I face the wolf.", opening, J::Array((0..=last).map(committed).collect()))];
+    steps.extend(turn);
+    let result = play_then(
+        json!({
+            "id": format!("walks-under-{spell}"), "description": "Neri walks while a spell lasts on her.",
+            "covers": [], "initial_state": [{"key": "entities", "value": {"neri": state}}],
+            "participants": [neri], "rolls": initiative, "steps": steps
+        }),
+        saved,
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Neri casts `spell` on herself in words, with `extra` inputs, by `tool_name`.
+fn on_herself(tool_name: &str, spell: &str, slot: &str, extra: J) -> J {
+    let mut call = json!({"spell": spell, "caster": "neri", "caster_state": "neri", "slot_resource": slot,
+        "verbal_component_available": true, "somatic_component_available": true,
+        "material_component_available": true});
+    call.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
+    tool(tool_name, call)
+}
+
+/// One turn of the fight: `spell` on Neri herself.
+fn casts_on_herself(spell: &str, slot: &str, extra: J) -> Vec<J> {
+    vec![step(
+        "I cast it on myself.",
+        vec![
+            on_herself("begin_srd_spell_action", spell, slot, extra),
+            tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"})),
+        ],
+        json!([committed(0), committed(1)]),
+    )]
+}
+
+/// Neri walks on the map while Shillelagh lasts. The map's look at a route refused every step then.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn neri_walks_under_shillelagh() {
+    let cast = NeriCast::new("shillelagh", "cast-self", "cantrip", json!({})).commits(json!([]));
+    walks_under("shillelagh", ("druid", 1, "wisdom"), "cantrip", vec![], vec![cast]);
+}
+
+/// The same under Beacon of Hope.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn neri_walks_under_beacon_of_hope() {
+    let extra = json!({"targets": ["neri"], "all_targets_willing": true, "origin_distance": 0});
+    let turn = casts_on_herself("beacon_of_hope", "spell_slot_3", extra);
+    walks_under("beacon_of_hope", ("cleric", 5, "wisdom"), "spell_slot_3", vec![], turn);
+}
+
+/// The same under Freedom of Movement.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn neri_walks_under_freedom_of_movement() {
+    let extra =
+        json!({"target": "neri", "target_willing": true, "all_targets_willing": true, "origin_distance": 0});
+    let turn = casts_on_herself("freedom_of_movement", "spell_slot_4", extra);
+    walks_under("freedom_of_movement", ("cleric", 7, "wisdom"), "spell_slot_4", vec![], turn);
+}
+
+/// The same under Fire Shield.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn neri_walks_under_fire_shield() {
+    let turn = casts_on_herself(
+        "fire_shield",
+        "spell_slot_4",
+        json!({"target": "neri", "actor_spell_choice": "warm"}),
+    );
+    walks_under("fire_shield", ("sorcerer", 7, "charisma"), "spell_slot_4", vec![], turn);
+}
+
+/// The same under Foresight, which takes a minute to cast and was cast before the fight.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn neri_walks_under_foresight() {
+    let willing = json!({"target": "neri", "all_targets_willing": true});
+    let before = vec![
+        on_herself("begin_srd_spell_cast", "foresight", "spell_slot_9", willing),
+        tool(
+            "continue_srd_spell_cast",
+            json!({"caster_state": "neri", "elapsed_rounds": 10, "uninterrupted": true,
+                   "verbal_component_available": true, "somatic_component_available": true,
+                   "material_component_available": true}),
+        ),
+        on_herself(
+            "cast_spell_outside_combat",
+            "foresight",
+            "spell_slot_9",
+            json!({"target": "neri", "target_willing": true, "all_targets_willing": true, "target_distance": 0,
+                   "caster_can_see_target": true, "caster_can_touch_target": true,
+                   "origin_distance": 0, "cover": "none"}),
+        ),
+    ];
+    walks_under("foresight", ("druid", 17, "wisdom"), "spell_slot_9", before, vec![]);
+}
+
+/// Neri walks when a Zone of Truth she cast has run out and is still saved as lasting. The look at her
+/// route ends it on its own copy, which takes the zone off that copy's map; the walk then ends it for
+/// good. SRD Lite ends a spell in the same step that moves the clock, so the test sets the zone's end
+/// to now in the saved fight.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn neri_walks_when_a_spell_has_run_out() {
+    let caster = NeriCast {
+        spell: "freedom_of_movement",
+        class: ("cleric", 7, "wisdom"),
+        ..NeriCast::new("shillelagh", "cast-self", "spell_slot_4", json!({}))
+    };
+    let (mut neri, mut state) = caster.caster(None);
+    let grants = neri["data"]["spellcasting_grants"].as_array_mut().unwrap();
+    grants.last_mut().unwrap()["spells"].as_array_mut().unwrap().push(json!("zone_of_truth"));
+    state["prepared_spells"].as_array_mut().unwrap().push(json!("zone_of_truth"));
+    state["resources"]["spell_slot_2"] = json!(1);
+    state["resource_maxima"]["spell_slot_2"] = json!(1);
+    let before = vec![on_herself(
+        "cast_spell_outside_combat",
+        "freedom_of_movement",
+        "spell_slot_4",
+        json!({"target": "neri", "target_willing": true, "all_targets_willing": true, "target_distance": 0,
+               "caster_can_see_target": true, "caster_can_touch_target": true, "origin_distance": 0}),
+    )];
+    let far_off = json!({"target": "neri", "dialogue_position": [0, 40, 0], "known_area": true});
+    let turn = casts_on_herself("zone_of_truth", "spell_slot_2", far_off);
+    walks_after("spell-that-has-run-out", (neri, state), before, turn, |directory| {
+        let database = directory.join("campaign.sqlite3");
+        assert_eq!(saved_value(&database, "state")["has_truth_zones"], true);
+        change_saved(&rusqlite::Connection::open(&database).unwrap(), "state", |state| {
+            let now = state["lasting_tick"].clone();
+            let sources = state["timed_condition_sources"].as_object_mut().unwrap();
+            let zone =
+                sources.values_mut().find(|source| source["dialogue_profile"] == "truth_zone").unwrap();
+            zone["expires_tick"] = now;
+        });
+        looks_ten_times_and_walks(directory);
+        assert_eq!(saved_value(&database, "state")["has_truth_zones"], false, "the walk ended the zone");
+    });
 }
 
 /// Shillelagh needs a Club or Quarterstaff in hand; a dagger won't do.
@@ -10302,7 +10601,8 @@ fn the_options_and_the_run_agree_on_every_queue_that_does_not_roll() {
     });
 }
 
-/// `key`'s saved value (`state`, `entities` or `combat`), changed in a copy of the campaign.
+/// `key`'s saved value (`state`, `entities` or `combat`), changed in a copy of the campaign. The last
+/// record of a change to it is changed too, because a campaign whose value and records differ won't open.
 fn change_saved(connection: &rusqlite::Connection, key: &str, change: impl FnOnce(&mut J)) {
     let read = "SELECT value_json FROM campaign_state WHERE state_key = ?1";
     use sylvia_base::json::{dumps, Dump};
@@ -10310,13 +10610,14 @@ fn change_saved(connection: &rusqlite::Connection, key: &str, change: impl FnOnc
         connection.query_row(read, [key], |row| Ok(row.get_ref(0)?.as_bytes().unwrap().to_vec())).unwrap();
     let mut value: J = serde_json::from_slice(&saved).unwrap();
     change(&mut value);
-    let changed = connection
-        .execute(
-            "UPDATE campaign_state SET value_json = ?1 WHERE state_key = ?2",
-            rusqlite::params![dumps(&value, Dump::CANONICAL), key],
-        )
-        .unwrap();
-    assert_eq!(changed, 1);
+    for update in [
+        "UPDATE campaign_state SET value_json = ?1 WHERE state_key = ?2",
+        "UPDATE mutations SET after_json = ?1 WHERE rowid = (SELECT max(rowid) FROM mutations WHERE state_key = ?2)",
+    ] {
+        let changed =
+            connection.execute(update, rusqlite::params![dumps(&value, Dump::CANONICAL), key]).unwrap();
+        assert_eq!(changed, 1, "{update}");
+    }
 }
 
 /// Nothing the player doesn't know shows in what a queue refuses or allows: not a creature hidden on

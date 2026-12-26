@@ -770,6 +770,8 @@ type Control<T> = Result<T, ControlError>;
 struct PlayerViewBridge {
     inner: MemoryStateBridge,
     combat: Dict,
+    /// The maps as saved, apart from the maps the player sees: the two can differ at one revision.
+    saved: sylvia_engine::exec::spatial_bridge::SpatialBridge,
 }
 
 /// The player-known view of an execution value.
@@ -815,7 +817,7 @@ impl PlayerViewBridge {
         let Value::Dict(combat) = player_known(&Value::dict(inner.combat().clone()))? else {
             unreachable!("a dict projects to a dict")
         };
-        Ok(Self { inner, combat: (*combat).clone() })
+        Ok(Self { inner, combat: (*combat).clone(), saved: Default::default() })
     }
 }
 
@@ -918,16 +920,13 @@ impl StateBridge for PlayerViewBridge {
         ))
     }
 
+    /// A look changes its copy of the map as saved, so it can also end what the player doesn't see.
+    /// Reads stay the player's view, and only what the ruleset declares for its preview is shown.
     fn spatial_mutation(&mut self, scene_path: &str, request: &Value) -> Result<Value, ExecError> {
-        let Value::Dict(_) = request else {
-            return Err(ExecError::package_runtime("Spatial mutation input must be an object"));
-        };
-        let request = json_safe(request)?;
-        let scene = self.player_scene(scene_path)?;
-        let (advanced, result) = self.inner.spatial_mut().mutation(scene_path, &scene, &request)?;
-        let field = scene_path.strip_prefix("state.").unwrap_or(scene_path);
-        self.write_field("state", field, Value::from_json(&Json::Object(advanced)))?;
-        Ok(Value::from_json(&result))
+        std::mem::swap(self.inner.spatial_mut(), &mut self.saved);
+        let result = self.inner.spatial_mutation(scene_path, request);
+        std::mem::swap(self.inner.spatial_mut(), &mut self.saved);
+        result
     }
 
     fn register_spatial_private_variable(&mut self, name: &str) {
@@ -1592,13 +1591,23 @@ impl PlayerActionPreviewer {
         };
         let (calculated, queries, results) = calculated;
         let bound = runtime_parameters(tool, &dict_of(parameters), &bridge, false)?;
+        // The maps as saved: a look may change its own copy, and a preview belongs to the map shown.
+        let path_scene = match &policy.preflight_path {
+            Some(path) => Some(bridge.scene_snapshot(&path.scene)?),
+            None => None,
+        };
+        let mut scenes = JsonMap::new();
+        if policy.map_preview.is_some() {
+            for query in &policy.queries {
+                scenes.insert(query.store_as.clone(), Json::Object(bridge.scene_snapshot(&query.scene)?));
+            }
+        }
         let (preflight, selected_route) =
             player_preflight(&host, policy, &bound, &mut bridge, true, &BTreeSet::new())?;
         let mut map_preview = Json::Null;
-        if let Some(path) = &policy.preflight_path {
+        if let (Some(path), Some(scene)) = (&policy.preflight_path, &path_scene) {
             // The preflight path, projected through its scene's engine.
             let cost = preflight.get(&path.cost).cloned().unwrap_or(Value::None);
-            let scene = bridge.scene_snapshot(&path.scene)?;
             let route = match &selected_route {
                 Value::Dict(_) => Some(json_safe(&selected_route).map_err(|_| ControlError::Other)?),
                 _ => None,
@@ -1610,17 +1619,12 @@ impl PlayerActionPreviewer {
             let projected = crate::spatial_preview::project_preflight_path(
                 route.as_ref().and_then(Json::as_object),
                 cost.as_ref(),
-                &scene,
+                scene,
             )
             .map_err(|_| ControlError::Other)?;
             map_preview = Json::Object(projected);
         }
         if let Some(declaration) = &policy.map_preview {
-            let mut scenes = JsonMap::new();
-            for query in &policy.queries {
-                let scene = bridge.scene_snapshot(&query.scene)?;
-                scenes.insert(query.store_as.clone(), Json::Object(scene));
-            }
             let projected =
                 crate::spatial_preview::project_spatial_preview(declaration, &results, &queries, &scenes)
                     .map_err(|_| ControlError::Other)?;
