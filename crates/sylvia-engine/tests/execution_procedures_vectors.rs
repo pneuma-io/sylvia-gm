@@ -10,5 +10,5 @@ mod exec_common;
 fn procedures_execute_as_python() {
     let vectors =
         serde_json::from_str(include_str!("vectors/execution_procedures_vectors.json")).expect("valid JSON");
-    exec_common::check_all(&vectors, 2000);
+    exec_common::check_all("execution_procedures_vectors", &vectors, 2000);
 }

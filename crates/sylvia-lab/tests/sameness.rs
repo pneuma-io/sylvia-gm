@@ -172,7 +172,11 @@ fn is_enemy_action(text: &str) -> bool {
 
 /// What only a control that may be used now has, or that says whether it may: none may while the
 /// desktop's Game Master answers.
-const OFFERS: [&str; 5] = ["available", "direct_actions_available", "map_preview", "preview", "reason"];
+const OFFERS: [&str; 6] =
+    ["available", "closed", "direct_actions_available", "map_preview", "preview", "reason"];
+
+/// The page's reads of what is offered now: the panels, and the answer for every control on them.
+const OFFER_READS: [&str; 2] = ["campaign_panels", "player_options"];
 
 /// What an answer about one control has only when the control may be used now. In the panels the
 /// same name is what the ruleset declares, which both have always, so there it stays.
@@ -561,7 +565,7 @@ async fn on_the_desktop(play: &Play) -> Vec<String> {
                 // Between turns the app sees to its model's history, and nothing is offered while it
                 // does. The page reads the panels again after; so does this.
                 for _ in 0..40 {
-                    if ended || name != "campaign_panels" || comparable(expected) == comparable(&found) {
+                    if ended || !OFFER_READS.contains(&name) || comparable(expected) == comparable(&found) {
                         break;
                     }
                     tokio::time::sleep(std::time::Duration::from_millis(50)).await;
@@ -573,8 +577,8 @@ async fn on_the_desktop(play: &Play) -> Vec<String> {
         let difference = if name == "session_history_page" {
             let whole = whole_story(&context, raw).await;
             history_difference(raw["beforeSequence"].is_null(), expected, &found, &whole)
-        } else if ended && ["campaign_panels", "player_action_availability"].contains(&name) {
-            let also: &[&str] = if name == "player_action_availability" { &ANSWERED } else { &[] };
+        } else if ended && (OFFER_READS.contains(&name) || name == "player_action_availability") {
+            let also: &[&str] = if name == "campaign_panels" { &[] } else { &ANSWERED };
             json_difference(&unoffered(&comparable(expected), also), &unoffered(&comparable(&found), also))
         } else {
             json_difference(&comparable(expected), &comparable(&found))

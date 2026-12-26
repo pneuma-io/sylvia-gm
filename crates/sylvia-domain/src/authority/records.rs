@@ -232,6 +232,9 @@ pub struct PendingMechanicsAction {
     pub descriptor_sha256: String,
     pub player_action_origin: Option<JsonMap>,
     pub prior_answers: Vec<MechanicsChoiceAnswer>,
+    /// The action had rolled dice when it asked. A question saved before this was kept says `false`
+    /// either way; what may be done with the question is decided from the dice themselves.
+    pub after_roll: bool,
 }
 
 /// One interrupted narration.

@@ -52,8 +52,8 @@ async fn the_owner_warms_the_bundled_srd_then_the_campaigns_rulesets() {
 
     // Two campaigns on the same Ruleset: still one runtime, theirs, which is the bundled one.
     let catalog = ready_campaign_catalog(&bundled).unwrap();
-    for (index, template) in ["a-debt-in-iron", "last-cart-through"].into_iter().enumerate() {
-        let row = catalog.iter().find(|row| row["id"] == template).unwrap();
+    for (index, row) in catalog.iter().take(2).enumerate() {
+        let template = row["id"].as_str().unwrap();
         let request = ReadyStart {
             operation_id: format!("warm-{index}"),
             template_id: template.into(),
