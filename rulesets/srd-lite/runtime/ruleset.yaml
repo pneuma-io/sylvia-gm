@@ -76490,6 +76490,8 @@ tools:
     parameters:
     - name: damage
       type: array
+      items:
+        type: object
     - name: critical_hit
       type: boolean
       required: false
@@ -76626,6 +76628,8 @@ tools:
     - param_target_state_cb03a83d0b3e524f
     - name: parts
       type: array
+      items:
+        type: object
     - name: source_state_id
       required: false
       default: ''
@@ -77034,6 +77038,8 @@ tools:
     - name: outcome
     - name: parts
       type: array
+      items:
+        type: object
       required: false
       default: []
     - name: attack_dealt
@@ -77183,6 +77189,8 @@ tools:
     - param_target_state_cb03a83d0b3e524f
     - name: parts
       type: array
+      items:
+        type: object
     - param_save_ability_58cce8b0d33cf3ad
     - name: save_outcome
       type: string
