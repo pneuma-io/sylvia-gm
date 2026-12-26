@@ -114,11 +114,13 @@ for (const [view, spells] of [['beside a spell list', true], ['without one', fal
           heading: Boolean(node.querySelector('.character-ready-actions')?.checkVisibility()),
           keyboard: shown && document.activeElement === details.querySelector('summary') };
       });
-      const WAITING = '(pull) (signal) (stroke) (ship)';
+      const ALL = 'pull signal stroke ship';
+      const asking = () => page.evaluate(() => window.asked.length);
 
-      // Drawn again while the rules are asked: still in the open, off for the moment.
+      // Drawn again while the rules are asked: still in the open. With the queue on, they can be pressed meanwhile.
       await draw(1);
-      assert.deepEqual(await seen(), { open: WAITING, folded: '', fold: '', heading: true, keyboard: false });
+      assert.ok(await asking(), 'no answer yet');
+      assert.deepEqual(await seen(), { open: ALL, folded: '', fold: '', heading: true, keyboard: false });
       await shot('asking');
       await page.evaluate(() => { window.kept = document.querySelector('[data-panel-action-id="signal"]'); });
       await answer(['signal', 'ship']);
@@ -131,7 +133,8 @@ for (const [view, spells] of [['beside a spell list', true], ['without one', fal
       await fold.locator('summary').focus();
       await draw(2);
       await draw(2);
-      assert.deepEqual(await seen(), { open: '(pull) (stroke)', folded: '(signal) (ship)', fold: '2 unavailable now, open', heading: true, keyboard: true });
+      assert.deepEqual(await seen(), { open: 'pull stroke', folded: 'signal ship', fold: '2 unavailable now, open', heading: true, keyboard: true });
+      assert.ok(await asking(), 'no answer yet');
       await answer(['pull', 'ship']);
       assert.deepEqual(await seen(), { open: 'signal stroke', folded: '(pull) (ship)', fold: '2 unavailable now, open', heading: true, keyboard: true });
       await shot('changed');
@@ -144,11 +147,22 @@ for (const [view, spells] of [['beside a spell list', true], ['without one', fal
       // Everything refused leaves only the fold; everything given leaves none, and the keyboard goes on in the open.
       await draw(4);
       await answer(ACTIONS);
-      assert.deepEqual(await seen(), { open: '', folded: WAITING, fold: '4 unavailable now, open', heading: false, keyboard: true });
+      assert.deepEqual(await seen(), { open: '', folded: '(pull) (signal) (stroke) (ship)', fold: '4 unavailable now, open', heading: false, keyboard: true });
       await draw(5);
       await answer([]);
-      assert.deepEqual(await seen(), { open: 'pull signal stroke ship', folded: '', fold: '', heading: true, keyboard: false });
+      assert.deepEqual(await seen(), { open: ALL, folded: '', fold: '', heading: true, keyboard: false });
       assert.equal(await page.evaluate(() => document.activeElement.dataset.panelActionId), 'pull');
+
+      // The keyboard is on an action that is refused, then on the fold's line, then on an action that comes back.
+      await draw(6);
+      await panel.locator('[data-panel-action-id="stroke"]').focus();
+      await answer(['stroke']);
+      assert.equal((await seen()).keyboard, true);
+      await draw(7);
+      await panel.locator('[data-panel-action-id="stroke"]').focus();
+      await answer(['pull']);
+      assert.equal((await seen()).open, 'signal stroke ship');
+      assert.equal(await page.evaluate(() => document.activeElement.dataset.panelActionId), 'stroke');
 
       // An action that moved still works.
       await panel.locator('[data-panel-action-id="ship"]').click();

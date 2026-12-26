@@ -62,6 +62,11 @@
   /**
    * The pieces of a character sheet that the detail view has already worked out.
    * @typedef {{ participant: JsonRecord | undefined, entity: JsonRecord, name: string, details: JsonRecord, level?: unknown, values: string }} SheetParts
+   * An element of the drawn panels; the elements found from it are panel elements too.
+   * @typedef {{ dataset: Record<string, string>, open: boolean,
+   *   querySelector(selectors: string): PanelElement | null,
+   *   querySelectorAll(selectors: string): NodeListOf<PanelElement>,
+   *   closest(selectors: string): PanelElement | null } & HTMLElement} PanelElement
    */
 
   // The resources a character has: a resource whose recorded maximum is 0 belongs to a feature the
@@ -628,33 +633,41 @@
     );
   }
   // Moves each answered action to where its answer puts it. The buttons themselves move, so what is wired to
-  // them and a fold the player opened are kept. The keyboard leaves a fold only when it empties.
+  // them and a fold the player opened are kept. The keyboard follows a button that comes into the open, and
+  // goes to the fold's own line when its button is folded away.
   /** @param {PanelElement} container @param {JsonRecord} projection */
   function placeAnsweredActions(container, projection) {
-    container.querySelectorAll('.character-action-groups').forEach((group) => {
+    container.querySelectorAll('.character-action-groups').forEach((/** @type {PanelElement} */ group) => {
       const open = group.querySelector?.('.character-ready-actions');
       const fold = group.querySelector?.('.character-handling');
       const surface = projection.surfaces.find((/** @type {JsonRecord} */ item) => item.id === group.dataset.panelId);
       if (!open || !fold || !surface) return;
       const summary = fold.querySelector('summary');
-      const [openList, foldList] = [open, fold].map((place) => place.querySelector('.ruleset-panel-actions'));
+      const openList = open.querySelector('.ruleset-panel-actions');
+      const foldList = fold.querySelector('.ruleset-panel-actions');
+      if (!summary || !openList || !foldList) return;
+      const buttonsIn = (/** @type {PanelElement} */ list) => [...list.querySelectorAll('[data-panel-action-id]')];
       const order = (/** @type {PanelElement} */ button) =>
         surface.actions.findIndex((/** @type {JsonRecord} */ item) => item.id === button.dataset.panelActionId);
-      for (const button of [...openList.children, ...foldList.children]) {
+      /** @type {PanelElement | null} */
+      let refocus = null;
+      for (const button of [...buttonsIn(openList), ...buttonsIn(foldList)]) {
         const action = surface.actions[order(button)];
         const actorId = button.dataset.panelActorId;
         if (!action || (action.checks_required && !checkedAnswer(surface, action, actorId))) continue;
         const list = actionFolded(surface, action, actorId) ? foldList : openList;
         if (button.parentElement === list) continue;
-        const next = [...list.children].find((/** @type {PanelElement} */ item) => order(item) > order(button));
+        const focused = document.activeElement === button;
+        const next = buttonsIn(list).find((item) => order(item) > order(button));
         list.insertBefore(button, next || null);
+        if (focused) refocus = list === openList ? button : summary;
       }
       const count = foldList.children.length;
-      const leaving = !count && document.activeElement === summary;
+      if (!count && document.activeElement === summary) refocus = openList.querySelector('button:not(:disabled)');
       summary.textContent = foldedCountText(count);
       open.hidden = !openList.children.length;
       fold.hidden = !count;
-      if (leaving) openList.querySelector('button:not(:disabled)')?.focus({ preventScroll: true });
+      refocus?.focus({ preventScroll: true });
     });
   }
   // Use the owning admitted surface so inventory shortcuts retain native bindings and checks.
