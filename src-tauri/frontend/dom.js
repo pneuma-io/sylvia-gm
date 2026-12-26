@@ -276,6 +276,17 @@
   }
 
   /**
+   * The owner's words about an open question, with the ways on that the card on the page shows. After the
+   * rules refuse an answer, the card offers "Set aside" although the dice are rolled; only the page knows.
+   * @param {string} text
+   */
+  function fitOpenQuestion(text) {
+    const answer = 'Answer the open question first.';
+    if (!text.includes(answer) || !document.querySelector('[data-action="set-mechanics-choice-aside"]')) return text;
+    return text.replace(answer, 'Answer or set aside the open question first.');
+  }
+
+  /**
    * @param {string} fallback
    * @param {unknown} error
    */
@@ -285,7 +296,7 @@
       .replace(/^[a-z]+(?:_[a-z]+)+:\s+/, '')
       .trim();
     if (!detail || detail === '[object Object]') return fallback;
-    return `${fallback}: ${detail}`;
+    return `${fallback}: ${fitOpenQuestion(detail)}`;
   }
 
   /**
@@ -317,6 +328,7 @@
   window.SylviaDom = {
     $,
     escapeHtml,
+    fitOpenQuestion,
     friendlyCommandError,
     narrationProjectionIdentity,
     ownerErrorText,

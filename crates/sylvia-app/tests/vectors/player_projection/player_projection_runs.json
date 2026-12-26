@@ -919,17 +919,6 @@
        }
       ]
      }
-    },
-    {
-     "step": {
-      "op": "stop",
-      "session": "gm"
-     },
-     "outcome": {
-      "error": "CommandRejected",
-      "code": "mechanics_choice_pending",
-      "message": "Campaign is awaiting a mechanics choice"
-     }
     }
    ]
   }

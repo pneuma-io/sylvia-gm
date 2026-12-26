@@ -160,7 +160,7 @@ function harness(savedStorage = new Map(), { shippedDom = false } = {}) {
       'stop', 'retry', 'reconnect', 'initDictation', 'createHostBridge', 'editQueuedSend',
       'signalActiveStreamDisconnect', 'restoreDisconnectedStream', 'renderBuilderSession',
       'renderDMSession', 'ensureSessionActivity', 'finalizeSelectedConstruction', 'renameBuilderChat',
-      'deleteBuilderChat', 'setBuilderArchived', 'setCampaignArchived', 'renderHome', 'renderBuilderChatRail',
+      'deleteBuilderChat', 'setBuilderArchived', 'setCampaignArchived', 'archiveSelectedCampaign', 'renderHome', 'renderBuilderChatRail',
       'deleteReusableLibraryEntry', 'respondToPlayerAction', 'openBuilderMode',
       'showSettingsTab', 'closeSettings', 'updateChatGPTConnection', 'selectChatGPTModel',
       'refreshAdminAudit', 'exportAdminAudit', 'selectDiscoveredProviderModel', 'exportSelectedCampaign',
@@ -302,6 +302,26 @@ test('Home archives a campaign through its existing owner lifecycle and filters 
   await h.setCampaignArchived('campaign', false);
   assert.match(h.node('builder-chat-rail').innerHTML, /data-builder-session-id="interview"/);
   assert.match(h.node('home-campaign-count').textContent, /1 ongoing/);
+});
+
+test('a stopped campaign with a question open is archived, a playing one says to stop first', async () => {
+  const h = harness();
+  const [chat] = [{ session_id: 'gm', role: 'dm', status: 'active' }];
+  h.state.campaigns = [{ campaign_id: 'campaign', display_name: 'Synthetic', revision: 4,
+    lifecycle: 'active', availability: 'ready', turn_status: 'open', sessions: [chat] }];
+  Object.assign(h.state, { activeCampaignId: 'campaign', activeSessionId: 'gm',
+    activeSnapshot: { campaign_id: 'campaign', revision: 4 } });
+  const asked = [];
+  h.state.bridge.archive_campaign = async (...args) => { asked.push(args.slice(1)); throw new Error('Still saving'); };
+  await h.archiveSelectedCampaign();
+  assert.deepEqual(asked, []);
+  assert.match(h.node('campaign-management-status').textContent, /Press Stop Session first, then Archive/);
+  chat.status = 'stopped';
+  await h.archiveSelectedCampaign();
+  assert.equal(asked.length, 1);
+  assert.match(h.node('campaign-management-status').textContent, /The campaign was not archived: Still saving/);
+  await h.setCampaignArchived('campaign', true);
+  assert.match(h.node('archive-action-status').textContent, /“Synthetic” was not archived.*: Still saving/);
 });
 
 test('reasoning picker shows owner defaults and saves the effort for this chat only', async () => {

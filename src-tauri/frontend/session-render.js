@@ -51,13 +51,19 @@
     'returnCreationSubflow',
     'updateCampaignReturnControl',
   ]);
-  const { pendingCampaignStart, refreshSessionInputAdmission, settlePendingCampaignStart, startPendingCampaign } =
-    lateBound('SylviaCampaignActions', [
-      'pendingCampaignStart',
-      'refreshSessionInputAdmission',
-      'settlePendingCampaignStart',
-      'startPendingCampaign',
-    ]);
+  const {
+    pendingCampaignStart,
+    refreshSessionInputAdmission,
+    selectedSessionEntry,
+    settlePendingCampaignStart,
+    startPendingCampaign,
+  } = lateBound('SylviaCampaignActions', [
+    'pendingCampaignStart',
+    'refreshSessionInputAdmission',
+    'selectedSessionEntry',
+    'settlePendingCampaignStart',
+    'startPendingCampaign',
+  ]);
   const { openConnectionSettings, openSettings } = lateBound('SylviaSettingsProviders', [
     'openConnectionSettings',
     'openSettings',
@@ -2282,6 +2288,14 @@
       ? `Go on without this offer, as with “${goesOnWith}”.`
       : 'Go on without answering. The action that asked does not happen, and nothing is spent.';
   }
+  /** What an open question waits for before it can be answered, or '' while the player is in play. */
+  function questionWaits() {
+    const lifecycle = state.activeSnapshot?.lifecycle?.value || state.activeSnapshot?.lifecycle || 'active';
+    if (lifecycle !== 'active') return 'The question is saved: restore the campaign to answer it.';
+    if (selectedSessionEntry()?.status === 'stopped')
+      return 'Session stopped. The question is saved: press Resume Session to answer it.';
+    return '';
+  }
   /** @param {JsonRecord} p */
   function renderProjection(p, activity = selectedActivity()) {
     // p is a PlayerProjection-shaped object: {kind, sequence, text,
@@ -2330,17 +2344,21 @@
         `data-basis-revision="${escapeHtml(String(payload.basis_revision ?? ''))}" ` +
         `data-choice-id="${escapeHtml(payload.choice_id || '')}" ` +
         `data-choice-sequence="${escapeHtml(String(payload.choice_sequence ?? 0))}"`;
+      // Out of play, no Game Master could tell what the answer does.
+      const waits = questionWaits();
+      const held = waits ? 'disabled ' : '';
       // Dice the player has seen are not taken back: an answer is the way on, unless none works.
       const asked = { actionId: payload.action_id || p.action_id, choiceSequence: payload.choice_sequence ?? 0 };
       const rollStands = payload.roll_stands === true && state.refusedQuestion !== questionKey(asked);
+      const stands = 'The dice are already rolled, so the roll stands. Choose one of the answers to go on.';
       const aside = rollStands
-        ? '<span>The dice are already rolled, so the roll stands. Choose one of the answers to go on.</span>'
-        : `<button class="btn btn-secondary btn-sm" data-action="set-mechanics-choice-aside" ${question}>` +
-          `Set aside</button><span>${escapeHtml(setAsideMeans(payload.goes_on_with))}</span>`;
+        ? `<span>${escapeHtml(waits || stands)}</span>`
+        : `<button class="btn btn-secondary btn-sm" data-action="set-mechanics-choice-aside" ${held}${question}>` +
+          `Set aside</button><span>${escapeHtml(waits || setAsideMeans(payload.goes_on_with))}</span>`;
       const buttons = options
         .map(
           (/** @type {JsonRecord} */ option) =>
-            `<button class="btn btn-primary btn-sm" data-action="resolve-mechanics-choice" ${question} ` +
+            `<button class="btn btn-primary btn-sm" data-action="resolve-mechanics-choice" ${held}${question} ` +
             `data-option-id="${escapeHtml(option.option_id || '')}">` +
             `${escapeHtml(option.label || option.option_id || '')}</button>`,
         )

@@ -1,7 +1,8 @@
 //! The player's projection and a session's stop against 0.4.1: two scenarios, each step replayed
 //! through `sylvia_app::authority::player_projection` and `StoreHandle::stop_agent_session`, each
 //! answer compared with `json_difference` (interruption identities by order of appearance), then
-//! the final database row for row.
+//! the final database row for row. One of the original steps is not here: it refused to stop a session
+//! with a question from the rules open, which stops now (`sylvia-owner`'s `question_set_aside`).
 
 use flate2::read::GzDecoder;
 use serde_json::json;

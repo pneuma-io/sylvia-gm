@@ -253,10 +253,8 @@ impl crate::authority_store::AuthorityStore {
             let exists = |query: &str| -> StoreResult<bool> {
                 Ok(!named_rows(connection, query, &[&fields.campaign_id])?.1.is_empty())
             };
-            if exists("SELECT 1 FROM pending_mechanics_actions WHERE campaign_id = ?")? {
-                return Err(command_rejected(
-                    "Resolve the pending game action before appending an adventure",
-                ));
+            if let Some(pending) = crate::mechanics_choices::pending_on(connection, &fields.campaign_id)? {
+                return Err(command_rejected(crate::mechanics_choices::question_first(&pending)));
             }
             if exists("SELECT 1 FROM narration_interruptions WHERE campaign_id = ? AND status = 'retryable'")?
             {

@@ -670,14 +670,9 @@ fn project(
             ),
         );
         // The offer's own "no": setting the question aside goes on with it.
-        let declined = pending
-            .choice
-            .decline
-            .as_deref()
-            .and_then(|decline| pending.choice.options.iter().find(|option| option.option_id == decline));
-        if let Some(declined) = declined {
+        if let Some(declined) = pending.goes_on_with() {
             payload.insert("goes_on_with".into(), declined.label.as_str().into());
-        } else if pending.after_roll {
+        } else if pending.roll_stands() {
             // Setting it aside would take the roll back, so the card asks for an answer.
             payload.insert("roll_stands".into(), true.into());
         }

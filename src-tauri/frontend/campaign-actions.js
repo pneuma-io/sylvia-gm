@@ -839,8 +839,8 @@
       );
       await refreshSelectedCampaign();
       setInlineStatus('Campaign renamed', 'campaign-management');
-    } catch {
-      setInlineStatus('Rename rejected', 'campaign-management');
+    } catch (error) {
+      setInlineStatus(friendlyCommandError('The campaign was not renamed', error), 'campaign-management');
     }
   }
   async function stopSelectedSession() {
@@ -853,8 +853,8 @@
       await state.bridge.stop_agent_session(sessionId);
       if (state.activeSessionId === sessionId) await refreshSelectedCampaign();
       selectedStatus(activity, 'DM stopped · Builder remains available', 'campaign-management');
-    } catch {
-      selectedStatus(activity, 'Stop Session rejected', 'campaign-management');
+    } catch (/** @type {any} */ error) {
+      selectedStatus(activity, friendlyCommandError('The session was not stopped', error), 'campaign-management');
     }
   }
   async function resumeSelectedSession() {
@@ -864,15 +864,17 @@
       await state.bridge.resume_agent_session(state.activeSessionId);
       await refreshSelectedCampaign();
       setInlineStatus('Session resumed', 'campaign-management');
-    } catch {
-      setInlineStatus('Resume Session rejected', 'campaign-management');
+    } catch (error) {
+      setInlineStatus(friendlyCommandError('The session was not resumed', error), 'campaign-management');
     }
   }
   async function archiveSelectedCampaign() {
     const entry = selectedIndexEntry();
     if (!entry || !state.activeSnapshot || !state.bridge || !state.bridge.archive_campaign) return;
-    if (entry.turn_status === 'open') {
-      setInlineStatus('Complete current work before Archive', 'campaign-management');
+    // A stopped session keeps its turn open only for a question from the rules, which is saved.
+    const playing = (entry.sessions || []).some((session) => session.role === 'dm' && session.status === 'active');
+    if (entry.turn_status === 'open' && playing) {
+      setInlineStatus('Press Stop Session first, then Archive', 'campaign-management');
       return;
     }
     try {
@@ -884,8 +886,8 @@
       );
       await refreshSelectedCampaign();
       setInlineStatus('Campaign archived', 'campaign-management');
-    } catch {
-      setInlineStatus('Archive rejected', 'campaign-management');
+    } catch (error) {
+      setInlineStatus(friendlyCommandError('The campaign was not archived', error), 'campaign-management');
     }
   }
   async function restoreSelectedCampaign() {
@@ -910,8 +912,8 @@
       }
       await refreshSelectedCampaign();
       setInlineStatus('Campaign restored', 'campaign-management');
-    } catch {
-      setInlineStatus('Restore rejected', 'campaign-management');
+    } catch (error) {
+      setInlineStatus(friendlyCommandError('The campaign was not restored', error), 'campaign-management');
     }
   }
   async function trashSelectedCampaign() {
@@ -925,8 +927,8 @@
       );
       await refreshSelectedCampaign();
       setInlineStatus('Campaign moved to Trash', 'campaign-management');
-    } catch {
-      setInlineStatus('Trash rejected', 'campaign-management');
+    } catch (error) {
+      setInlineStatus(friendlyCommandError('The campaign was not moved to Trash', error), 'campaign-management');
     }
   }
   async function purgeSelectedCampaign() {
@@ -969,8 +971,8 @@
       $('chronology').innerHTML =
         '<div class="empty-state"><div class="empty-icon">◆</div><div>Campaign permanently deleted.</div></div>';
       setInlineStatus('Campaign permanently deleted', 'campaign-deletion');
-    } catch {
-      setInlineStatus('Permanent deletion could not be completed', 'campaign-deletion');
+    } catch (error) {
+      setInlineStatus(friendlyCommandError('The campaign was not deleted', error), 'campaign-deletion');
     }
   }
   // ---- Start a no-rules campaign through the standard Builder construction path ----

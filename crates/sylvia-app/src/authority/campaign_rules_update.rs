@@ -43,6 +43,7 @@ use sylvia_domain::session::ContentKind;
 use sylvia_domain::session::SessionMessageKind;
 use sylvia_domain::DomainError;
 use sylvia_engine::ruleset::state_kinds::STATE_KINDS;
+use sylvia_store::mechanics_choices::question_first;
 use sylvia_store::{AuthorityStore, StoreHandle};
 
 type Outcome<T> = Result<T, ActionError>;
@@ -1439,14 +1440,14 @@ fn preview_on(store: &AuthorityStore, campaign_id: &str, candidate_id: &str) -> 
     if state.lifecycle != LifecycleState::Active || state.writer != WriterRole::Dm {
         report.report("campaign", "Select an active, playable campaign.");
     }
-    if store.current_open_turn(campaign_id)?.is_some()
+    // Stopping the session keeps the TURN of an open question, so only the question is named.
+    if let Some(pending) = store.pending_mechanics_action(campaign_id)? {
+        report.report("session", question_first(&pending));
+    } else if store.current_open_turn(campaign_id)?.is_some()
         || !snapshot.turns.iter().any(|(_, status)| *status == TurnStatus::Completed)
     {
         report
             .report("session", "Use Stop Session to reach a completed TURN checkpoint, then preview again.");
-    }
-    if store.pending_mechanics_action(campaign_id)?.is_some() {
-        report.report("session", "Resolve the pending rules decision before updating.");
     }
     for context in store.campaign_session_contexts(campaign_id, &[])? {
         let queue = context.messages.iter().rev().find(|message| {

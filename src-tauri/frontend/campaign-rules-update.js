@@ -58,6 +58,7 @@
     let operationId = null;
     let generation = 0;
     const doc = root.ownerDocument;
+    const { fitOpenQuestion } = window.SylviaDom;
     root.innerHTML =
       '<h3>Update campaign rules</h3>' +
       '<p>Choose an installed snapshot, review its changes, then adopt it for this campaign. ' +
@@ -78,10 +79,12 @@
     };
     // The desktop host rejects with "owner_code: message"; show only the owner's words.
     const words = (/** @type {any} */ error) =>
-      String(error?.message || error || '')
-        .replace(/^Error:\s*/, '')
-        .replace(/^[a-z]+(?:_[a-z]+)+:\s+/, '')
-        .trim();
+      fitOpenQuestion(
+        String(error?.message || error || '')
+          .replace(/^Error:\s*/, '')
+          .replace(/^[a-z]+(?:_[a-z]+)+:\s+/, '')
+          .trim(),
+      );
     /**
      * @param {HTMLElement} parent
      * @param {string} tag
@@ -180,7 +183,9 @@
           text(box, 'h4', 'Update blocked');
           const list = doc.createElement('ul');
           box.append(list);
-          result.conflicts.forEach((conflict) => text(list, 'li', `${conflict.message} (${conflict.path})`));
+          result.conflicts.forEach((conflict) =>
+            text(list, 'li', `${fitOpenQuestion(conflict.message)} (${conflict.path})`),
+          );
         }
         el('adopt').hidden = !result.compatible;
         el('cancel').hidden = false;
