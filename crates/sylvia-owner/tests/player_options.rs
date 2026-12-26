@@ -577,7 +577,7 @@ fn signals_with_reach(states: &str) -> String {
     SOURCE
         .replace("action_guarantees:\n  format: 1\n", MEASURED_GUARANTEES)
         .replace("mechanic_families:\n", MEASURING_FAMILY)
-        .replace("private_mechanics: []\n", MEASURING_TOOL)
+        .replace("private_mechanics:\n", MEASURING_TOOL)
         .replace(flag, &format!("{flag}    - {{name: reach, type: number, source: choice}}\n"))
         .replace(action, &format!("{action}{states}"))
 }
