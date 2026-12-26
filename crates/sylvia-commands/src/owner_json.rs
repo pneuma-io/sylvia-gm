@@ -7,13 +7,15 @@
 //!   `{"status":"session_history_read"}`;
 //! - `provider_tool_calls`: a `read_session_history` call's arguments become `{}`;
 //! - `working_context_checkpoint`: only its marker (the continuation notes stay private);
+//! - `action_sequence`: without the refusal's words for the GM, which can name what the player
+//!   doesn't know of;
 //! - `gm_wire_journal` and `gm_native_records`: only the context ledger's markers
 //!   (`journal_marker` and `native_marker`, with `_stub_marker`, from
 //!   `sylvia_app::context_markers`).
 
 use sylvia_app::context_markers::{journal_marker, native_marker, JOURNAL_KIND, NATIVE_KIND};
 use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
-use sylvia_domain::session::SessionMessage;
+use sylvia_domain::session::{ContentKind, SessionMessage};
 
 /// A failure the owner does not catch: its internal-error reply, with the class.
 fn internal(class: &'static str, message: String) -> CodedError {
@@ -92,6 +94,9 @@ fn mapping_value(value: &JsonMap) -> CodedResult<Json> {
             value =
                 with(&value, "assistant", Json::Object(with(&assistant, "tool_calls", Json::Array(calls))));
         }
+    }
+    if is(ContentKind::ActionSequence.as_str()) {
+        value.shift_remove(sylvia_app::action_sequences::GM_ERROR);
     }
     if is("working_context_checkpoint") {
         // Continuation notes can contain GM-private facts; only the marker crosses the wire.

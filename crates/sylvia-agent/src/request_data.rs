@@ -14,10 +14,11 @@ pub fn player_message_guidance() -> &'static str {
 }
 
 /// Labels of records that carry application data.
-pub(crate) const DATA_PREFIXES: [&str; 9] = [
+pub(crate) const DATA_PREFIXES: [&str; 10] = [
     "SYLVIA_GM_CAMPAIGN_PREPARATION ",
     "SYLVIA_GM_FRESH_CAMPAIGN_STATE ",
     "SYLVIA_PLAYER_CONTROL_RESULTS ",
+    "SYLVIA_PLAYER_CONTROL_REFUSALS ",
     "SYLVIA_GM_RELEVANT_CHARACTER_FILES ",
     "SYLVIA_GM_AUTOMATIC_ENGINE_TRANSITION_RESULT ",
     "SYLVIA_GM_EXACT_NARRATION_FACTS ",

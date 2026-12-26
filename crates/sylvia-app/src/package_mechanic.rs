@@ -575,21 +575,29 @@ impl PackageMechanic {
                 return Err(MechanicFailure::NotWorkedOut(budget.failed_values.into_inner()));
             }
             let kind = result.failure_kind.as_deref();
-            if kind == Some("precondition") {
-                if let Some(error) = &result.error {
-                    return Err(rejected(error, &result.failure_reasons));
-                }
-            }
-            if kind == Some("parameter_validation") && !result.unknown_references.is_empty() {
-                // The model chose a target the campaign holds no game state for: a refusal it
-                // can act on, not a Ruleset defect.
+            if matches!(kind, Some("precondition" | "parameter_validation"))
+                && !result.unknown_references.is_empty()
+            {
+                // The model chose a target the campaign holds no game state for, itself or on the
+                // map a rule read: a refusal it can act on, not a Ruleset defect.
                 let inputs = unknown_reference_inputs(
                     tool,
                     &inner.model_inputs,
                     |name| context.parameters.get(name),
                     &result.unknown_references,
                 );
-                return Err(rejected(&unknown_reference_reason(&result.unknown_references, &inputs), &[]));
+                let refusal = rejected(&unknown_reference_reason(&result.unknown_references, &inputs), &[]);
+                return Err(match refusal {
+                    MechanicFailure::Rejected(error) => {
+                        MechanicFailure::Rejected(error.for_a_missing_subject())
+                    }
+                    other => other,
+                });
+            }
+            if kind == Some("precondition") {
+                if let Some(error) = &result.error {
+                    return Err(rejected(error, &result.failure_reasons));
+                }
             }
             let cause = result.error.clone().filter(|e| !e.is_empty());
             return Err(MechanicFailure::package_runtime(

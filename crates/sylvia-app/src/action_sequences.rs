@@ -468,11 +468,27 @@ fn is_authority_error(error: &ActionError) -> bool {
 
 fn error_text(error: &ActionError) -> String {
     match error {
-        ActionError::Domain(error) => error.message().to_owned(),
+        ActionError::Domain(error) => error.player_message().to_owned(),
         ActionError::Store(error) => {
             error.rejection().map_or_else(|| error.to_string(), |coded| coded.message)
         }
     }
+}
+
+/// The saved queue's field that keeps a refusal's words for the GM where the player's are others.
+/// It never reaches the player's page.
+pub const GM_ERROR: &str = "gm_error";
+
+/// `queue` as the GM reads it: a refusal the player was told in other words is in the GM's own.
+pub fn in_the_gms_words(mut queue: JsonMap) -> JsonMap {
+    let Some(reason) = queue.shift_remove(GM_ERROR).filter(|reason| !reason.is_null()) else { return queue };
+    let told = queue.insert("error".into(), reason.clone());
+    for step in queue.get_mut("steps").and_then(Json::as_array_mut).into_iter().flatten() {
+        if let Some(step) = step.as_object_mut().filter(|step| step.get("error") == told.as_ref()) {
+            step.insert("error".into(), reason.clone());
+        }
+    }
+    queue
 }
 
 fn reject(message: &str) -> ActionError {
@@ -838,6 +854,7 @@ async fn recover<O: SequenceOwner>(
             set(step, "status", STEP_COMMITTED);
             set(step, "error", Json::Null);
             set(queue, "error", Json::Null);
+            queue.shift_remove(GM_ERROR);
             set(queue, "expected_revision", receipt.resulting_revision);
             set(queue, "event_watermark", watermark(&snapshot));
             set(queue, "status", PAUSED);
@@ -1357,6 +1374,11 @@ async fn execute_in_lane<O: SequenceOwner>(owner: &O, request: &ExecuteRequest) 
                         set(step, "status", PENDING);
                         set(step, "error", message.as_str());
                         set(&mut queue, "status", FAILED);
+                        if let ActionError::Domain(error) = &error {
+                            if error.message() != message {
+                                set(&mut queue, GM_ERROR, error.message());
+                            }
+                        }
                         set(&mut queue, "error", message);
                         return save(owner, &mut queue).await;
                     }

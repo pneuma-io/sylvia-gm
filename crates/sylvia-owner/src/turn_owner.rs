@@ -157,7 +157,8 @@ impl TurnOwner for OwnerReads {
                 Some(Json::String(identity)) => Some(identity.as_str()),
                 Some(_) => Some(""),
             };
-            action_sequences::action_sequence(&owner, session_id, wanted).await.map_err(authority_failure)
+            let queue = action_sequences::action_sequence(&owner, session_id, wanted).await;
+            Ok(queue.map_err(authority_failure)?.map(action_sequences::in_the_gms_words))
         })
     }
 
@@ -177,7 +178,8 @@ impl TurnOwner for OwnerReads {
     ) -> BoxFuture<'a, Result<JsonMap, AuthorityFailure>> {
         Box::pin(async move {
             let owner = AuthoritySequences::new(self.store(), self.owner_id());
-            action_sequences::execute_action_sequence(&owner, request, true).await.map_err(authority_failure)
+            let queue = action_sequences::execute_action_sequence(&owner, request, true).await;
+            Ok(action_sequences::in_the_gms_words(queue.map_err(authority_failure)?))
         })
     }
 

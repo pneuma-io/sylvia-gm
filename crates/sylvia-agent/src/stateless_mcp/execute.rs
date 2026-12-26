@@ -134,6 +134,7 @@ pub fn castable_spell_refusal(
         state_changed: details.state_changed,
         refusal_reasons: Vec::new(),
         derived_facts: Vec::new(),
+        missing_subject: false,
     };
     Some(DomainError::mechanics_rejected(message, "spell_unavailable", details).expect("no refusal reasons"))
 }
@@ -381,6 +382,7 @@ fn refusal_from_payload(
         state_changed,
         refusal_reasons,
         derived_facts,
+        missing_subject: false,
     };
     // Constructing it raises `ValueError` when a reason is not model-safe.
     let (Ok(error) | Err(error)) = DomainError::mechanics_rejected(message, code, details);

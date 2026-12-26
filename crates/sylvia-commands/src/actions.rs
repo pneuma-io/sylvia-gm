@@ -92,8 +92,17 @@ fn execution_value(execution: ActionExecution) -> CodedResult<Json> {
     crate::owner_json::receipt_value(&receipt)
 }
 
+/// An action's failure as the page is told it: the player's own words where a refusal has them.
 fn action_error(error: ActionError) -> CodedError {
-    error.into_coded()
+    let told = match &error {
+        ActionError::Domain(error) => Some(error.player_message().to_owned()),
+        ActionError::Store(_) => None,
+    };
+    let mut coded = error.into_coded();
+    if let Some(told) = told {
+        coded.message = told;
+    }
+    coded
 }
 
 params! {
@@ -436,4 +445,20 @@ pub async fn handle_player_action_availability(
             .await
             .map_err(action_error)?;
     crate::owner_json::json_value(&Json::Object(answer))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::action_error;
+    use sylvia_domain::error::{DomainError, MISSING_SUBJECT};
+
+    /// A press sent without a queue is refused in the player's words too, and any other refusal in its own.
+    #[test]
+    fn a_direct_press_doesnt_name_who_is_missing() {
+        let refused = || {
+            DomainError::ruleset_precondition_rejected("Nothing is saved for 'gravecaller'.", &[]).unwrap()
+        };
+        assert_eq!(action_error(refused().for_a_missing_subject().into()).message, MISSING_SUBJECT);
+        assert_eq!(action_error(refused().into()).message, "Nothing is saved for 'gravecaller'.");
+    }
 }

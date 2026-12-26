@@ -1,0 +1,4 @@
+# Two played scenarios: a press refused for a creature nobody prepared, and for one the player can't see.
+ruleset-names crates/sylvia-owner +7
+# The saved queue is a JSON map; one small function gives the Game Master its own words back.
+json-maps crates/sylvia-app +2
