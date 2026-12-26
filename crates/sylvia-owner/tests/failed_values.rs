@@ -5,12 +5,13 @@
 use serde_json::{json, Value as J};
 use std::path::{Path, PathBuf};
 use sylvia_agent::builder::ruleset_tests::{prepare_campaign, run_scenario};
+use sylvia_app::authority::actions::set_aside::set_mechanics_choice_aside;
 use sylvia_app::authority::actions::{execute_action, ActionError, ActionExecution};
 use sylvia_app::authority::campaign_creation::create_campaign;
 use sylvia_app::authority::snapshots;
 use sylvia_app::package_materialization::materialize_package_archive;
 use sylvia_app::ruleset_source::compile_ruleset_source;
-use sylvia_domain::authority::{ActionCommand, CampaignSnapshot, WriterRole};
+use sylvia_domain::authority::{ActionCommand, CampaignSnapshot, SetMechanicsChoiceAsideCommand, WriterRole};
 use sylvia_domain::DomainError;
 use sylvia_owner::ruleset_test_worker::scenario_owner;
 use sylvia_store::{AuthorityStore, StoreHandle, StoreThread};
@@ -58,6 +59,14 @@ mechanic_families:
                 metadata_filter: {key: plane, value: material, missing_matches: true}, max_tests: 64}
       store_as: _way
     - set: {field: _points, value: _way.points}
+    - condition: part == 'once asked'
+      on_true:
+      - request_choice:
+          choice_id: rest
+          prompt: Rest at the rail on the way back?
+          options: [{id: rest, label: Rest}, {id: go_on, label: Go on}]
+          decline: go_on
+        store_as: _rest
     - condition: part == 'on the way'
       on_true:
       - for_each:
@@ -73,7 +82,7 @@ mechanic_families:
         target: {kind: entity, id: hand}
         patch: {position: [20, 0, 0]}
       store_as: _moved
-    - condition: part == 'after it'
+    - condition: part == 'after it' or part == 'once asked'
       on_true:
       - for_each: {collection: _steps, as: _step, do: [{list_push: {list: _steps, value: _step}}]}
     - for_each:
@@ -235,20 +244,23 @@ async fn an_action_that_must_be_right_is_refused_whole() {
     tokio::task::spawn_blocking(move || thread.join()).await.unwrap();
 }
 
-/// Whichever part of a walk never ends, the call is refused in the words for a spot too far away and
-/// nothing changes. Full Audit keeps which limit it was and where, which says that the rule is at fault.
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_rule_that_never_ends_is_refused_in_plain_words_and_leaves_a_record() {
-    let folder = Scratch::new("walks");
+/// The deck the hand walks.
+fn deck() -> J {
     let hand = json!({"id": "hand", "map_id": "deck", "position": [0, 0, 0], "facing": [1, 0], "height": 5.5,
                       "footprint": {"kind": "circle", "radius": 1}, "active": true, "movement": "blocking",
                       "visibility": "opaque", "metadata": {}});
     let map = json!({"id": "deck", "revision": 1, "bounds": {"min": [-30, -30, 0], "max": [30, 30, 10]},
                      "grid": {"cell_size": 5, "unit": "ft", "origin": [-30, -30]},
                      "layers": [{"id": "boards", "min_elevation": 0, "max_elevation": 10}]});
-    let deck =
-        json!({"format": 1, "map": map, "geometry": [], "entities": [hand], "zones": [], "terrain": []});
-    let (store, thread) = ferry(&folder.0, json!({"deck": deck})).await;
+    json!({"format": 1, "map": map, "geometry": [], "entities": [hand], "zones": [], "terrain": []})
+}
+
+/// Whichever part of a walk never ends, the call is refused in the words for a spot too far away and
+/// nothing changes. Full Audit keeps which limit it was and where, which says that the rule is at fault.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_rule_that_never_ends_is_refused_in_plain_words_and_leaves_a_record() {
+    let folder = Scratch::new("walks");
+    let (store, thread) = ferry(&folder.0, json!({"deck": deck()})).await;
     let before = snapshot(&store).await;
     // Each walk's part, the limit it goes past and where, and what it had used of its own and of the way's.
     let walks = [
@@ -282,6 +294,45 @@ async fn a_rule_that_never_ends_is_refused_in_plain_words_and_leaves_a_record() 
     }
     let after = snapshot(&store).await;
     assert_eq!((after.state.revision, log(&after)), (before.state.revision, log(&before)));
+    drop(store);
+    tokio::task::spawn_blocking(move || thread.join()).await.unwrap();
+}
+
+/// The player says no to the offer on the way, and the rest of the walk never ends. The walk is dropped
+/// with the plain reason, and Full Audit keeps the same record as for any other walk that ran out.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_offer_whose_no_never_ends_leaves_a_record_too() {
+    let folder = Scratch::new("asked");
+    let (store, thread) = ferry(&folder.0, json!({"deck": deck()})).await;
+    let before = snapshot(&store).await;
+    let Ok(ActionExecution::AwaitingChoice(_)) =
+        call(&store, "walk_deck", json!({"part": "once asked"})).await
+    else {
+        panic!("the walk asks first")
+    };
+    let no = SetMechanicsChoiceAsideCommand {
+        campaign_id: CAMPAIGN.into(),
+        action_id: "call-walk_deck".into(),
+        request_id: "no-rest".into(),
+        owner_id: OWNER.into(),
+        choice_id: "rest".into(),
+        choice_sequence: 0,
+        session_id: None,
+    };
+    let Ok(ActionExecution::Receipt(receipt)) = set_mechanics_choice_aside(&store, OWNER, &no).await else {
+        panic!("the walk is dropped")
+    };
+    assert_eq!(
+        receipt.result["set_aside"]["decline_refused"],
+        "The rules can't find a way there. Choose a nearer spot."
+    );
+    let kept = store.narration().mechanics_diagnostics();
+    let [record] = &kept[..] else { panic!("one record, not {kept:?}") };
+    assert_eq!(
+        (&record["kind"], &record["tool_name"], &record["limit"], &record["at"]),
+        (&json!("ran_out_on_the_way"), &json!("walk_deck"), &json!("operations"), &json!("after_the_move"))
+    );
+    assert_eq!(log(&snapshot(&store).await), log(&before));
     drop(store);
     tokio::task::spawn_blocking(move || thread.join()).await.unwrap();
 }
