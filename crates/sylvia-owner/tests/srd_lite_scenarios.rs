@@ -4045,7 +4045,8 @@ fn neri_walks_under_foresight() {
             "foresight",
             "spell_slot_9",
             json!({"target": "neri", "target_willing": true, "all_targets_willing": true, "target_distance": 0,
-                   "caster_can_see_target": true, "caster_can_touch_target": true, "cover": "none"}),
+                   "caster_can_see_target": true, "caster_can_touch_target": true,
+                   "origin_distance": 0, "cover": "none"}),
         ),
     ];
     walks_under("foresight", ("druid", 17, "wisdom"), "spell_slot_9", before, vec![]);
