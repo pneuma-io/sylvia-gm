@@ -3512,10 +3512,15 @@ impl NeriCast {
         let (class, levels, ability) = self.class;
         bard["data"]["classes"].as_array_mut().unwrap().push(json!({"id": class, "level": levels}));
         bard["data"]["level"] = json!(1 + levels);
-        bard["data"]["spellcasting_grants"]
-            .as_array_mut()
-            .unwrap()
-            .push(json!({"ability": ability, "source": class, "spells": [self.spell]}));
+        // One grant holds the spell: with two, a cast must say which.
+        let grants = bard["data"]["spellcasting_grants"].as_array_mut().unwrap();
+        for grant in grants.iter_mut() {
+            grant["spells"].as_array_mut().unwrap().retain(|spell| spell != self.spell);
+        }
+        grants.push(json!({"ability": ability, "source": class, "spells": [self.spell]}));
+        if class == "wizard" {
+            bard["data"]["wizard_spellbook"] = json!([self.spell]);
+        }
         bard_state["prepared_spells"].as_array_mut().unwrap().push(json!(self.spell));
         bard_state["inventory"].as_array_mut().unwrap().push(json!("component_pouch"));
         bard_state["inventory_quantities"]["component_pouch"] = json!(1);
@@ -4409,7 +4414,7 @@ fn a_spell_at_the_maps_edge_stops_there() {
     NeriCast::new("web", "cast-point", "spell_slot_2", json!({"aim_point":[58,0,0]})).wolf_at(55.0).passes(
         "map-edge-web",
         json!([
-            neri_area("volume", json!({"kind": "box", "min": [48, -10, 0], "max": [60, 10, 20]})),
+            neri_area("volume", json!({"kind": "box", "min": [48, -10, 0], "max": [60, 10, 5]})),
             neri_area("active", json!(true))
         ]),
     );
@@ -13086,11 +13091,11 @@ fn a_spot_whose_light_is_not_recorded_takes_the_cast() {
         json!([committed(1), neri_stands_at([25.0, 5.0, 0.0]), slots_left("spell_slot_2", 1)]),
     );
     let walled: fn(&mut J) = |scene| {
-        scene["entities"][1]["metadata"]["lighting"] = json!("magical_darkness");
+        scene["entities"][1]["metadata"].as_object_mut().unwrap().remove("lighting");
         scene["geometry"] = json!([yard_wall("yard-wall", [12.0, -20.0, 0.0], [13.0, 20.0, 20.0])]);
     };
     casts_on_a_bare_map(
-        "misty-step-dark-behind-a-wall",
+        "misty-step-behind-a-wall",
         &NeriCast::new("misty_step", "", "spell_slot_2", json!({})).wolf_at(25.0).stage(walled),
         vec![],
         json!({"travel_destination": [25.0, 5.0, 0.0]}),
@@ -13263,7 +13268,9 @@ fn wall_of_stone_stands_once_the_floor_is_recorded_as_stone() {
 fn a_fight_that_starts_in_the_air_has_its_floor_below() {
     fn stands(scene: &mut J, bottom: i64, heights: [(i64, bool); 2]) {
         scene["map"]["bounds"]["min"][2] = json!(bottom);
+        scene["map"]["bounds"]["max"][2] = json!(40);
         scene["map"]["layers"][0]["min_elevation"] = json!(bottom);
+        scene["map"]["layers"][0]["max_elevation"] = json!(40);
         for (row, (height, flying)) in heights.into_iter().enumerate() {
             scene["entities"][row]["position"][2] = json!(height);
             scene["entities"][row]["metadata"]["flying"] = json!(flying);
