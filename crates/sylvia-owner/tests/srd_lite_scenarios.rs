@@ -4971,6 +4971,35 @@ fn an_unknown_actor_is_refused_naming_its_field() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
+/// The map names a second wolf that nobody has prepared, and the turn's end looks everyone on it up,
+/// one rule inside another. The Game Master is told who is missing and what to do.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn the_game_master_is_told_who_is_missing_from_the_map() {
+    let (bram, state) = rift_member(1, "bram", Some("player_character"));
+    let bodies = vec![
+        body("bram", [0.0, 0.0, 0.0], "humanoid"),
+        body("wolf-1", [30.0, 0.0, 0.0], "beast"),
+        body("wolf-2", [30.0, 10.0, 0.0], "beast"),
+    ];
+    let result = play(json!({
+        "id": "a-wolf-missing-from-the-campaign", "description": "A second wolf stands on the map.",
+        "covers": [], "initial_state": [{"key": "entities", "value": {"bram": state}}],
+        "participants": [bram], "rolls": rolled(20, &[15, 5]),
+        "steps": [step("I wait.", vec![
+            wolf(),
+            tool("start_combat_encounter_entities", json!({
+                "first_actor": "bram", "second_actor": "wolf-1", "first_surprised": false,
+                "second_surprised": false, "tie_winner": "first", "combat_scenes": [field(bodies)]})),
+            tool("end_combat_turn", json!({}))
+        ], json!([
+            {"subject": "tool_results", "path": [2, "result", "reason"],
+             "equals": "This campaign has no saved game statistics for 'wolf-2'. This action only works on creatures and objects in the campaign's game state. Choose one that is listed there, add the missing one first if a tool for that is offered, or narrate the outcome without this action."}
+        ]))]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
 /// The wolf Hides with its recorded Stealth +4 (its Dexterity alone gives +2): 11 + 4 meets
 /// DC 15, and the check total is kept for a later Search.
 #[test]
