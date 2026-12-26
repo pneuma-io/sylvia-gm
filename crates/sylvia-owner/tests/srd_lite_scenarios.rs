@@ -7666,6 +7666,39 @@ fn a_level_chosen_on_the_card_applies_after_the_players_confirmation() {
     );
 }
 
+/// A player who has their Hit Points rolled learns the number once the level is theirs. Keeping the
+/// current level and asking again shows the same question, and the level applies with the one roll.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_declined_level_gives_no_second_hit_point_roll() {
+    let bard = [NERI_BARD.as_slice(), &["bane"]].concat();
+    let mut level = neri_bard_2(&bard);
+    level["arguments"]["hp_method"] = json!("roll");
+    let mut card = neri_card(json!([{"source": "bard", "spells": ["bane"]}]));
+    card["hp_method"] = json!("roll");
+    let proposed = offered_as(
+        the_level_is_proposed(json!({"kind": "gm_turn", "message": "", "level_up_choice": card,
+                                     "replies": [level]})),
+        "Neri Vale reaches level 2 (Bard 2): 1d8 + 1 HP, rolled when you apply it; Expertise, Jack of All \
+         Trades; new spell: Bane.",
+    );
+    let applies = json!({"kind": "resolve_choice", "option": "apply", "expect": [
+        {"subject": "receipt", "path": ["status"], "equals": "committed"},
+        {"subject": "receipt", "path": ["result", "result_card", "equation"],
+         "equals": {"die_sides": 8, "roll": 3, "modifier": 1, "total": 4}},
+        {"subject": "state", "path": [ENTITIES, "neri", "max_hp"], "equals": 13},
+        {"subject": "state", "path": [ENTITIES, "neri", "hp"], "equals": 13}]});
+    let mut scenario = levelling(
+        "level-up-one-roll",
+        "Keeping the current level gives no second Hit Point roll.",
+        vec![proposed.clone(), the_level_is_declined(), proposed, applies],
+    );
+    // The dice of the whole scenario: a roll before the answer would leave none for the level.
+    scenario["rolls"] = json!([{"sides": 8, "value": 3}]);
+    let result = play(scenario);
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
 /// A level raises current Hit Points by the gain, as it does the maximum: Neri, hurt at 4 of 9,
 /// is at 10 of 15 after her bard level 2.
 #[test]

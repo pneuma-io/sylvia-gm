@@ -48840,19 +48840,16 @@ tools:
       - set:
           field: _hit_die
           value: definitions.srd_advancement_hit_dice[class_id]
-      - dice:
-          expression: 1d{_hit_die}
-        store_as: _hp_roll
       - set:
           field: _hp_base
-          value: _hp_roll.total
+          value: 1
       on_false: []
     - set:
-        field: _hp_gain
-        value: max(1, _hp_base + _new_con) + (_new_con - _old_con) * _prior_character.level
+        field: _hp_added
+        value: (_new_con - _old_con) * _prior_character.level + _build.feature_hp_gain
     - set:
         field: _hp_gain
-        value: _hp_gain + _build.feature_hp_gain
+        value: max(1, _hp_base + _new_con) + _hp_added
     - require:
         condition: _hp_gain >= 1
         error: Level-up choices cannot reduce maximum HP.
@@ -49355,7 +49352,9 @@ tools:
         value: '''+'' + text(_hp_gain) + '' HP ('' + text(_proposed_max_hp) + '' total)'''
     - set:
         field: _level_up_summary
-        value: '''+'' + text(_hp_gain) + '' HP, rolled ('' + text(_proposed_max_hp) + '' total)'''
+        value: '''1d'' + text(_hit_die) + if(_hp_added == 0 - _new_con, '''', if(_hp_added > 0 - _new_con,
+          '' + '' + text(_new_con + _hp_added), '' - '' + text(0 - _new_con - _hp_added))) + '' HP, rolled
+          when you apply it'''
       condition: hp_method == 'roll'
     - set:
         field: _level_up_new
@@ -49462,11 +49461,14 @@ tools:
       - set:
           field: _level_up_outcome
           value: text(_new_level)
-      - set:
-          field: _applied_hp_gain
-          value: _hp_gain
       - condition: hp_method == 'roll'
         on_true:
+        - dice:
+            expression: 1d{_hit_die}
+          store_as: _hp_roll
+        - set:
+            field: _hp_gain
+            value: max(1, _hp_roll.total + _new_con) + _hp_added
         - set:
             field: _applied_hp_roll
             value: _hp_roll
@@ -49474,6 +49476,9 @@ tools:
             field: _applied_hp_modifier
             value: _hp_gain - _hp_roll.total
         on_false: []
+      - set:
+          field: _applied_hp_gain
+          value: _hp_gain
       - set_participant:
           participant: _character_id
           field: level
