@@ -336,14 +336,9 @@ pub fn verify_stored_authority(connection: &Connection) -> StoreResult<()> {
     verify_stored_rows(connection)
 }
 
-/// SQLite's own check of the file, whose damage is never one campaign's.
+/// SQLite's own check of the file and of each table's rules for its values.
 pub(crate) fn verify_integrity(connection: &Connection) -> StoreResult<()> {
-    let integrity: Vec<String> = named_rows(connection, "PRAGMA integrity_check", &[])?
-        .1
-        .iter()
-        .map(|row| stored_text(&row[0]).map(|text| sylvia_base::text::casefold(&text)))
-        .collect::<StoreResult<_>>()?;
-    if integrity != ["ok"] {
+    if !crate::set_aside::integrity_holds(connection)? {
         return Err(invalid());
     }
     Ok(())

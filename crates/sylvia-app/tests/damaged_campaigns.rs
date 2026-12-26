@@ -299,8 +299,7 @@ async fn a_damaged_campaign_can_be_kept_as_a_file() {
 /// A damaged package: the campaigns that use it are put to one side with the package named, the
 /// others play, and importing the same package again brings every campaign back.
 async fn a_package_is_imported_again(name: &str, sql: &str) {
-    let healthy = Profile::opened(&format!("{name}-healthy"), "");
-    let archive = healthy.package_archive().await;
+    let archive = Profile::opened(&format!("{name}-healthy"), "").package_archive().await;
     let mut profile = Profile::opened(name, sql);
     assert_eq!(profile.set_aside(), [CLOCKWORK, STORY], "{name}");
     let set_aside = profile.store().set_aside();
@@ -313,7 +312,7 @@ async fn a_package_is_imported_again(name: &str, sql: &str) {
     assert!(candidates.is_empty(), "{name}: the damaged package isn't offered for a new campaign");
 
     profile.import(archive, "install-again").await;
-    assert!(profile.set_aside().is_empty(), "{name}");
+    assert!(profile.set_aside().is_empty(), "{name}: {:?}", profile.store().set_aside());
     profile.plays(CLOCKWORK).await;
     profile.plays(STORY).await;
     profile.close();
@@ -334,16 +333,34 @@ async fn a_damaged_package_is_imported_again() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_missing_package_is_imported_again() {
-    a_package_is_imported_again(
-        "package-lost",
-        "DELETE FROM packages WHERE package_id = 'synthetic.actions'; \
-         DELETE FROM package_dependencies WHERE package_id = 'synthetic.actions'; \
-         DELETE FROM package_manifests; DELETE FROM package_manifest_files; DELETE FROM package_capabilities; \
-         DELETE FROM package_tools; DELETE FROM package_blob_chunks; DELETE FROM package_blobs; \
-         DELETE FROM package_candidate_memberships; DELETE FROM package_candidates; \
-         DELETE FROM package_staging_chunks; DELETE FROM package_staging",
-    )
-    .await;
+    a_package_is_imported_again("package-lost", PACKAGE_LOST).await;
+}
+
+const PACKAGE_LOST: &str = "DELETE FROM packages WHERE package_id = 'synthetic.actions'; \
+     DELETE FROM package_manifests; DELETE FROM package_manifest_files; DELETE FROM package_capabilities; \
+     DELETE FROM package_tools; DELETE FROM package_blob_chunks; DELETE FROM package_blobs";
+
+/// With the import itself gone too, only the campaign that names it can't be put right by importing
+/// the package again: it isn't told so, and can still be deleted.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_campaign_whose_import_is_gone_is_not_told_to_import_it_again() {
+    let archive = Profile::opened("import-lost-healthy", "").package_archive().await;
+    let import_lost = "DELETE FROM package_candidate_memberships; DELETE FROM package_candidates; \
+        DELETE FROM package_staging_chunks; DELETE FROM package_staging";
+    let profile = Profile::opened("import-lost", &format!("{PACKAGE_LOST}; {import_lost}"));
+    let told: Vec<_> = profile
+        .store()
+        .set_aside()
+        .campaigns()
+        .iter()
+        .map(|damaged| (damaged.campaign_id.clone(), damaged.packages.len()))
+        .collect();
+    assert_eq!(told, [(CLOCKWORK.to_owned(), 1), (STORY.to_owned(), 0)]);
+    profile.import(archive, "install-again").await;
+    assert_eq!(profile.set_aside(), [STORY]);
+    profile.plays(CLOCKWORK).await;
+    profile.delete(STORY).await.unwrap();
+    assert!(profile.set_aside().is_empty());
 }
 
 /// The files of packages stay while any campaign is damaged: its own list of those it needs can't be

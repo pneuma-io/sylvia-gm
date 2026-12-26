@@ -9,7 +9,7 @@
 use crate::authority_store::AuthorityStore;
 use crate::error::{authority_coded, rejected, schema_identity, StoreError, StoreResult};
 use crate::guided_start::{campaign_operation_hit_on, insert_campaign_operation, NewOperation};
-use crate::rows::{exists, named_rows, stored_text, text_is, value_int};
+use crate::rows::{exists, named_rows, text_is, value_int};
 use crate::schema::{self, Known, CAMPAIGN_SCHEMA_VERSION, PURGE_EXTENSION_NAME};
 use crate::stored_construction::OperationResult;
 use rusqlite::Connection;
@@ -179,9 +179,7 @@ fn verify_campaign_purge_cleanup(connection: &Connection, campaign_id: &str) -> 
     if !crate::set_aside::foreign_keys_hold(connection)? {
         return Err(schema_identity("Campaign purge left invalid foreign keys"));
     }
-    let integrity = named_rows(connection, "PRAGMA integrity_check", &[])?.1;
-    let ok = integrity.len() == 1 && sylvia_base::text::casefold(&stored_text(&integrity[0][0])?) == "ok";
-    if !ok {
+    if !crate::set_aside::integrity_holds(connection)? {
         return Err(schema_identity("Campaign purge failed integrity verification"));
     }
     Ok(())
@@ -316,6 +314,7 @@ impl AuthorityStore {
         let others = set_aside.without(campaign_id);
         // A damaged campaign's own list of the package files it needs can't be relied on.
         if others.is_empty() {
+            crate::set_aside::delete_strays(connection)?;
             crate::packages::reclaim(connection)?;
         }
         others.marking(connection, |connection| verify_campaign_purge_cleanup(connection, campaign_id))?;

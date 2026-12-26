@@ -4,7 +4,6 @@
 //! `sqlite_master` text and existing profiles keep their exact schema identity.
 
 use crate::error::StoreResult;
-use crate::rows::stored_text;
 use crate::sql;
 use rusqlite::types::Value;
 use rusqlite::Connection;
@@ -265,6 +264,7 @@ pub fn apply_purge_extension(connection: &Connection) -> StoreResult<()> {
     }
     let ordered = format!("{PURGE_OPERATION_COLUMNS} ORDER BY operation_id");
     let before = all_rows(connection, &ordered)?;
+    let broken = broken_references(connection)?;
     connection.execute("PRAGMA defer_foreign_keys = ON", [])?;
     connection.execute(
         "CREATE TEMP TABLE campaign_operations_purge_shadow AS \
@@ -289,18 +289,19 @@ pub fn apply_purge_extension(connection: &Connection) -> StoreResult<()> {
     if all_rows(connection, &ordered)? != before {
         return Err(crate::error::value_error("Campaign operation receipt rebuild changed existing rows"));
     }
-    if !all_rows(connection, "PRAGMA foreign_key_check")?.is_empty() {
+    if broken_references(connection)? > broken {
         return Err(crate::error::value_error("Campaign purge extension has invalid foreign keys"));
     }
-    if !integrity_ok(connection)? {
+    if crate::set_aside::tables_breaking_checks(connection)?.is_none() {
         return Err(crate::error::value_error("Campaign purge extension failed integrity verification"));
     }
     Ok(())
 }
 
-fn integrity_ok(connection: &Connection) -> StoreResult<bool> {
-    let rows = all_rows(connection, "PRAGMA integrity_check")?;
-    Ok(rows.len() == 1 && casefold_equals(&stored_text(&rows[0][0])?, "ok"))
+/// How many saved references lead nowhere. An upgrade must add none; those a damaged campaign already
+/// has are for the check after it, which puts that campaign to one side ([`crate::set_aside`]).
+fn broken_references(connection: &Connection) -> StoreResult<usize> {
+    Ok(all_rows(connection, "PRAGMA foreign_key_check")?.len())
 }
 
 /// A case-insensitive (Unicode case folding) comparison with an ASCII name, as `PRAGMA
@@ -323,6 +324,7 @@ pub fn apply_mechanics_choice_migration(connection: &Connection) -> StoreResult<
 }
 
 pub fn apply_draft_lifecycle_migration(connection: &Connection) -> StoreResult<()> {
+    let broken = broken_references(connection)?;
     let before_operations = all_rows(connection, "SELECT * FROM campaign_operations ORDER BY operation_id")?;
     let before_constructions =
         all_rows(connection, "SELECT * FROM campaign_constructions ORDER BY campaign_id")?;
@@ -339,7 +341,7 @@ pub fn apply_draft_lifecycle_migration(connection: &Connection) -> StoreResult<(
             "Draft lifecycle migration changed campaign construction history",
         ));
     }
-    if !all_rows(connection, "PRAGMA foreign_key_check")?.is_empty() {
+    if broken_references(connection)? > broken {
         return Err(crate::error::value_error("Draft lifecycle migration has invalid foreign keys"));
     }
     Ok(())

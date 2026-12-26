@@ -114,8 +114,8 @@ pub(crate) fn saved_revision(connection: &Connection, campaign_id: &str) -> Stor
     if let Some(revision) = revision.as_i64() {
         return Ok(Some(revision));
     }
-    let newest = one("SELECT MAX(resulting_revision) FROM campaign_revisions \
-         WHERE campaign_id = ? AND typeof(resulting_revision) = 'integer'")?;
+    let newest = one("SELECT MAX(revision) FROM campaign_revisions \
+         WHERE campaign_id = ? AND typeof(revision) = 'integer'")?;
     Ok(Some(newest.and_then(|value| value.as_i64()).unwrap_or(0)))
 }
 

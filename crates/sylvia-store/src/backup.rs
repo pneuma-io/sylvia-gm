@@ -670,7 +670,6 @@ fn verify_backup_authority(connection: &Connection) -> StoreResult<SetAside> {
         return Err(crate::error::StoreError::Other("synthetic verification failure".into()));
     }
     let version = verify_backup_identity(connection)?;
-    crate::stored::verify_integrity(connection)?;
     crate::damaged_campaigns::damaged_campaigns(connection, version)
 }
 

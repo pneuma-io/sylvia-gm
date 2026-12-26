@@ -70,7 +70,12 @@ impl AuthorityStore {
 
 /// The campaigns, packages and imports of a store at schema `version` that are damaged.
 pub(crate) fn damaged_campaigns(connection: &Connection, version: i64) -> StoreResult<SetAside> {
+    // Reading the whole file again for each campaign is only worth it when a value in it is at fault.
+    let file_holds = crate::set_aside::integrity_holds(connection)?;
     check(connection, |connection| {
+        if !file_holds {
+            crate::stored::verify_integrity(connection)?;
+        }
         crate::stored::verify_every_row(connection, version)?;
         crate::campaigns::verify_listing(connection)
     })
@@ -97,15 +102,21 @@ fn check(connection: &Connection, verify: impl Fn(&Connection) -> StoreResult<()
     let campaigns = ids(column("SELECT campaign_id FROM campaigns ORDER BY campaign_id")?);
     let packages: Vec<[Value; 3]> = column(
         "SELECT package_id, version, sha256 FROM packages \
-         UNION SELECT package_id, version, content_sha256 FROM package_manifests",
+         UNION SELECT package_id, version, sha256 FROM package_dependencies \
+         UNION SELECT package_id, version, content_sha256 FROM package_manifests \
+         UNION SELECT package_id, version, content_sha256 FROM package_manifest_files",
     )?
     .into_iter()
     .filter_map(|row| row.try_into().ok())
     .collect();
     let installs = ids(column("SELECT install_id FROM package_staging ORDER BY install_id")?);
 
-    let mut all =
-        Hidden { campaigns: campaigns.clone(), packages: packages.clone(), installs: installs.clone() };
+    let mut all = Hidden {
+        campaigns: campaigns.clone(),
+        packages: packages.clone(),
+        installs: installs.clone(),
+        strays: true,
+    };
     if fails_without(&all)? {
         return Err(refusal);
     }
@@ -146,8 +157,11 @@ fn check(connection: &Connection, verify: impl Fn(&Connection) -> StoreResult<()
         }
         // A campaign with no readable id can't be named or listed.
         let Value::Text(campaign_id) = campaign else { return Err(refusal) };
-        let mut packages = damaged_packages_of(connection, &all.packages, campaign_id)?;
-        packages.extend(missing_packages_of(connection, campaign_id)?);
+        let mut packages = Vec::new();
+        if !lost_its_import(connection, campaign_id)? {
+            packages = damaged_packages_of(connection, &all.packages, campaign_id)?;
+            packages.extend(missing_packages_of(connection, campaign_id)?);
+        }
         for package in &packages {
             if !known.contains(package) {
                 known.push(package.clone());
@@ -187,6 +201,26 @@ fn damaged_package(connection: &Connection, identity: &[Value; 3]) -> StoreResul
         sha256: sha256.clone(),
         label: label.unwrap_or_else(|| package_id.clone()),
     }))
+}
+
+/// Whether the import the campaign was made from is gone. The campaign names it, and importing the
+/// package again makes another one, so that doesn't put this campaign right.
+fn lost_its_import(connection: &Connection, campaign_id: &str) -> StoreResult<bool> {
+    if !crate::sessions::table_exists(connection, "builder_dm_handoffs")? {
+        return Ok(false);
+    }
+    Ok(connection
+        .query_row(
+            "SELECT 1 FROM (SELECT package_candidate_id AS named FROM builder_dm_handoffs WHERE campaign_id = ?1 \
+             UNION ALL SELECT CASE WHEN json_valid(semantic_payload_json) \
+             THEN json_extract(semantic_payload_json, '$.package_candidate_id') END \
+             FROM campaign_operations WHERE campaign_id = ?1) WHERE named IS NOT NULL \
+             AND named NOT IN (SELECT candidate_id FROM package_candidates) LIMIT 1",
+            [campaign_id],
+            |_| Ok(()),
+        )
+        .optional()?
+        .is_some())
 }
 
 /// The packages the campaign is or was locked to that aren't installed at all. One saved under the

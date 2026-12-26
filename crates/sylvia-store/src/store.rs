@@ -259,7 +259,6 @@ impl AuthorityStore {
     /// Check everything saved and put to one side what fails on its own. The one place that
     /// decides it: start-up, and [`Self::check_saved_data_again`].
     pub(crate) fn find_damaged_campaigns(&self, connection: &Connection, version: i64) -> StoreResult<()> {
-        crate::stored::verify_integrity(connection)?;
         self.set_aside_only(crate::damaged_campaigns::damaged_campaigns(connection, version)?);
         Ok(())
     }

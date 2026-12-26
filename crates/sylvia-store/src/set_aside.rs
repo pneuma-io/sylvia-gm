@@ -12,7 +12,7 @@
 
 use crate::error::{StoreError, StoreResult};
 use crate::rows::{named_rows, stored_text};
-use rusqlite::types::Value;
+use rusqlite::types::{ToSqlOutput, Value};
 use rusqlite::{Connection, ErrorCode, OptionalExtension};
 use std::sync::{Arc, Mutex, PoisonError};
 use sylvia_base::CodedError;
@@ -47,12 +47,14 @@ pub struct SetAside {
 }
 
 /// The rows out of sight: campaigns by id, packages by id, version and hash, and imports by
-/// install id, each as it is saved.
+/// install id, each as it is saved. With any of them go the strays, rows whose own session, lock or
+/// import is gone; `strays` is for when they are all there is.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub(crate) struct Hidden {
     pub(crate) campaigns: Vec<Value>,
     pub(crate) packages: Vec<[Value; 3]>,
     pub(crate) installs: Vec<Value>,
+    pub(crate) strays: bool,
 }
 
 impl SetAside {
@@ -79,6 +81,10 @@ impl SetAside {
         let mut rest = self.clone();
         rest.campaigns.retain(|damaged| damaged.campaign_id != campaign_id);
         rest.hidden.campaigns.retain(|id| *id != Value::Text(campaign_id.to_owned()));
+        if (Hidden { strays: false, ..rest.hidden.clone() }).is_empty() {
+            // The last deletion takes the strays with it ([`delete_strays`]).
+            return Self::default();
+        }
         rest
     }
 
@@ -92,7 +98,7 @@ impl SetAside {
     }
 
     /// Run `write`, which may change saved rows, with every row still in sight and only
-    /// [`foreign_keys_hold`] passing over the ones set aside.
+    /// [`foreign_keys_hold`] and [`integrity_holds`] passing over the ones set aside.
     pub(crate) fn marking<T>(
         &self,
         connection: &Connection,
@@ -120,6 +126,7 @@ const IS_HIDDEN_CAMPAIGN: &str = "campaign_id IN (SELECT campaign_id FROM temp.h
 
 /// A candidate of an import set aside, or one that holds a package set aside.
 const IS_HIDDEN_CANDIDATE: &str = "(install_id IN (SELECT install_id FROM temp.hidden_installs) \
+     OR install_id NOT IN (SELECT install_id FROM main.package_staging) \
      OR candidate_id IN (SELECT held.candidate_id FROM main.package_candidate_memberships AS held \
      JOIN temp.hidden_packages AS hidden ON hidden.package_id = held.package_id \
      AND hidden.version = held.version AND hidden.sha256 = held.content_sha256))";
@@ -136,13 +143,13 @@ fn hidden_rows(table: &str, has_campaign_id: bool) -> Option<String> {
     };
     Some(match table {
         "agent_session_messages" => {
-            format!("session_id IN (SELECT session_id FROM main.agent_sessions WHERE {IS_HIDDEN_CAMPAIGN})")
+            format!("session_id NOT IN (SELECT session_id FROM main.agent_sessions WHERE ({IS_HIDDEN_CAMPAIGN}) IS NOT TRUE)")
         }
         "provider_private_records" => format!(
-            "agent_session_id IN (SELECT session_id FROM main.agent_sessions WHERE {IS_HIDDEN_CAMPAIGN})"
+            "agent_session_id NOT IN (SELECT session_id FROM main.agent_sessions WHERE ({IS_HIDDEN_CAMPAIGN}) IS NOT TRUE)"
         ),
         "campaign_lock_memberships" => {
-            format!("lock_id IN (SELECT lock_id FROM main.campaign_locks WHERE {IS_HIDDEN_CAMPAIGN})")
+            format!("lock_id NOT IN (SELECT lock_id FROM main.campaign_locks WHERE ({IS_HIDDEN_CAMPAIGN}) IS NOT TRUE)")
         }
         // An adaptation belongs to the campaigns that play the character it made, and to the one
         // the character came from only when none does.
@@ -163,10 +170,11 @@ fn hidden_rows(table: &str, has_campaign_id: bool) -> Option<String> {
         | "package_participant_artifacts" => package("content_sha256"),
         "package_candidates" => IS_HIDDEN_CANDIDATE.to_owned(),
         "package_candidate_memberships" => format!(
-            "candidate_id IN (SELECT candidate_id FROM main.package_candidates WHERE {IS_HIDDEN_CANDIDATE})"
+            "candidate_id NOT IN (SELECT candidate_id FROM main.package_candidates WHERE ({IS_HIDDEN_CANDIDATE}) IS NOT TRUE)"
         ),
         "package_staging" | "package_staging_chunks" => format!(
-            "install_id IN (SELECT install_id FROM temp.hidden_installs) OR install_id IN \
+            "install_id IN (SELECT install_id FROM temp.hidden_installs) \
+             OR install_id NOT IN (SELECT install_id FROM main.package_staging) OR install_id IN \
              (SELECT install_id FROM main.package_candidates WHERE {IS_HIDDEN_CANDIDATE})"
         ),
         // With a package set aside, only the files the others name are left.
@@ -201,7 +209,7 @@ fn conditions(connection: &Connection) -> StoreResult<Vec<(String, String)>> {
     // An old profile lacks some of the tables the conditions read; nothing in it needs those.
     let has = |name: &str| found.iter().any(|(table, _)| table == name);
     let missing: Vec<&str> =
-        ["participants", "package_candidates", "package_manifest_files", "agent_sessions"]
+        ["participants", "package_candidates", "package_staging", "package_manifest_files", "agent_sessions"]
             .into_iter()
             .filter(|name| !has(name))
             .collect();
@@ -218,7 +226,7 @@ fn drop_tables(connection: &Connection) -> StoreResult<()> {
 
 impl Hidden {
     fn is_empty(&self) -> bool {
-        self.campaigns.is_empty() && self.packages.is_empty() && self.installs.is_empty()
+        self.campaigns.is_empty() && self.packages.is_empty() && self.installs.is_empty() && !self.strays
     }
 
     fn create_tables(&self, connection: &Connection) -> StoreResult<()> {
@@ -276,14 +284,103 @@ impl Hidden {
     }
 }
 
+/// Delete the strays of campaigns: messages and private records whose session is gone, and packages
+/// of a lock that is gone. While another campaign is damaged they may be what is left of it.
+pub(crate) fn delete_strays(connection: &Connection) -> StoreResult<()> {
+    Ok(connection.execute_batch(
+        "DELETE FROM agent_session_messages WHERE session_id NOT IN (SELECT session_id FROM agent_sessions); \
+         DELETE FROM provider_private_records \
+         WHERE agent_session_id NOT IN (SELECT session_id FROM agent_sessions); \
+         DELETE FROM campaign_lock_memberships WHERE lock_id NOT IN (SELECT lock_id FROM campaign_locks);",
+    )?)
+}
+
+/// Whether rows are set aside on this connection now.
+fn is_hiding(connection: &Connection) -> StoreResult<bool> {
+    Ok(connection
+        .query_row("SELECT 1 FROM sqlite_temp_master WHERE name = 'hidden_campaigns'", [], |_| Ok(()))
+        .optional()?
+        .is_some())
+}
+
+/// The tables with a row that breaks a `CHECK` of its own, by SQLite's `integrity_check`; `None`
+/// when it finds anything else, which is damage to the file and never one campaign's.
+pub(crate) fn tables_breaking_checks(connection: &Connection) -> StoreResult<Option<Vec<String>>> {
+    // One line per row, and by default only the first hundred.
+    let found = named_rows(connection, &format!("PRAGMA integrity_check({})", i32::MAX), &[])?.1;
+    let mut tables = Vec::new();
+    for line in &found {
+        let line = stored_text(&line[0])?;
+        if found.len() == 1 && sylvia_base::text::casefold(&line) == "ok" {
+            break;
+        }
+        let Some(table) = line.strip_prefix("CHECK constraint failed in ") else { return Ok(None) };
+        if !tables.iter().any(|known| known == table) {
+            tables.push(table.to_owned());
+        }
+    }
+    Ok(Some(tables))
+}
+
+/// `PRAGMA integrity_check` over what is in sight. It names only the table of a row that breaks a
+/// `CHECK`, so the rows in sight of that table are tried against it again.
+pub(crate) fn integrity_holds(connection: &Connection) -> StoreResult<bool> {
+    let Some(tables) = tables_breaking_checks(connection)? else { return Ok(false) };
+    if tables.is_empty() {
+        return Ok(true);
+    }
+    if !is_hiding(connection)? {
+        return Ok(false);
+    }
+    let conditions = conditions(connection)?;
+    for table in &tables {
+        let Some((_, condition)) = conditions.iter().find(|(name, _)| name == table) else {
+            return Ok(false);
+        };
+        if !rows_in_sight_hold(connection, table, condition)? {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
+/// Whether the rows of `table` that aren't set aside can be saved into an empty table like it.
+fn rows_in_sight_hold(connection: &Connection, table: &str, condition: &str) -> StoreResult<bool> {
+    let empty = Connection::open_in_memory()?;
+    empty.execute_batch("PRAGMA foreign_keys = OFF")?;
+    let create: String = connection.query_row(
+        "SELECT sql FROM main.sqlite_master WHERE type = 'table' AND name = ?",
+        [table],
+        |row| row.get(0),
+    )?;
+    empty.execute_batch(&create)?;
+    let mut saved =
+        connection.prepare(&format!("SELECT * FROM main.\"{table}\" WHERE ({condition}) IS NOT TRUE"))?;
+    let width = saved.column_count();
+    let mut insert =
+        empty.prepare(&format!("INSERT INTO \"{table}\" VALUES ({})", vec!["?"; width].join(", ")))?;
+    let mut rows = saved.query([])?;
+    while let Some(row) = rows.next()? {
+        let values = (0..width)
+            .map(|index| Ok(ToSqlOutput::Borrowed(row.get_ref(index)?)))
+            .collect::<Result<Vec<_>, rusqlite::Error>>()?;
+        match insert.execute(rusqlite::params_from_iter(values)) {
+            Ok(_) => {}
+            Err(rusqlite::Error::SqliteFailure(failure, _))
+                if failure.code == ErrorCode::ConstraintViolation =>
+            {
+                return Ok(false);
+            }
+            Err(error) => return Err(error.into()),
+        }
+    }
+    Ok(true)
+}
+
 /// `PRAGMA foreign_key_check` over what is in sight. The pragma reads the saved tables, views or
 /// not, so a violation inside a row set aside is passed over here.
 pub(crate) fn foreign_keys_hold(connection: &Connection) -> StoreResult<bool> {
-    let hiding = connection
-        .query_row("SELECT 1 FROM sqlite_temp_master WHERE name = 'hidden_campaigns'", [], |_| Ok(()))
-        .optional()?
-        .is_some();
-    if !hiding {
+    if !is_hiding(connection)? {
         return Ok(connection.query_row("PRAGMA foreign_key_check", [], |_| Ok(())).optional()?.is_none());
     }
     let conditions = conditions(connection)?;

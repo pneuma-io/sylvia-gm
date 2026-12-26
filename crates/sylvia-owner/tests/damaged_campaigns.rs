@@ -132,7 +132,7 @@ async fn a_damaged_campaign_is_listed_refused_kept_and_deleted() {
     let backup = owner.ask(Method::BackupDatabase, json!({"backup_id": "everything"})).await.unwrap();
     assert_eq!(backup["damaged_campaigns"].as_array().unwrap().len(), 1, "{backup}");
 
-    let export = json!({"export_id": "kept", "campaign_id": STORY});
+    let export = json!({"export_id": "kept", "operation_id": "keep", "campaign_id": STORY});
     let kept = owner.ask(Method::ExportCampaignFile, export).await.unwrap();
     assert_eq!(kept["export"]["damaged"], json!(true), "{kept}");
     assert!(owner.root.join("exports/kept.sylvia-gm-campaign").is_file());
