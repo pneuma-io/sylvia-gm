@@ -21,7 +21,7 @@ const FAILURE = 'provider_error: Your message was saved. Sylvia could not connec
   "Check your network and this connection's settings in Settings, then retry. Saved work is kept.";
 
 // Failures that every try meets: the owner's sentence, and what the turn's saved end keeps of it.
-const RESETS_IN_SECONDS = 3 * 86_400;
+const RESETS_AT = Math.floor(Date.now() / 1000) + 3 * 86_400;
 const CANT_BE_USED = 'Its models can’t be used until that is put right.';
 const PLAY_ON = ' To play on before then, choose another model for this chat. Saved work is kept.';
 const refused = (provider_id, words) => {
@@ -41,7 +41,7 @@ const LASTING = {
     end: { failure_category: 'rate_limit', allowance_used: { resets_at: null } } }),
   '[limit-told]': () => ({ sentence: 'Your allowance with this provider is used up. It resets in 3 days.' + PLAY_ON,
     end: { failure_category: 'rate_limit',
-      allowance_used: { resets_at: Math.floor(Date.now() / 1000) + RESETS_IN_SECONDS } } }),
+      allowance_used: { resets_at: RESETS_AT } } }),
 };
 const lasting = text => Object.entries(LASTING).find(([marker]) => text.includes(marker))?.[1]();
 
@@ -461,4 +461,4 @@ class ScriptedOwner {
   };
 }
 
-module.exports = { ScriptedOwner, HOLD, FAIL, LATE, RESETS_IN_SECONDS, reply };
+module.exports = { ScriptedOwner, HOLD, FAIL, LATE, RESETS_AT, reply };
