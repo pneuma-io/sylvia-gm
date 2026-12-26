@@ -1,2 +1,2 @@
-# Scenarios that cast on a map drawn with no floor and no lit zone, and one that falls there.
-ruleset-names crates/sylvia-owner +20
+# Scenarios that cast on a map drawn with no floor and no lit zone, near its edge, and that fall there.
+ruleset-names crates/sylvia-owner +91
