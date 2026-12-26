@@ -163,7 +163,7 @@ fn the_recommended_answers_are_the_first_ones_left() {
     let level = rules.recommend(Stage::Advancement, &ash, &given, &campaign());
     let choices = level.choices.iter().map(|choice| json!([choice.label, choice.options, choice.from]));
     assert_eq!(choices.collect::<Vec<_>>(), [oath, json!(["Boon", ["Salve"], "player"])]);
-    let yours: Vec<_> = level.yours.iter().map(|choice| &choice.label).collect();
+    let yours: Vec<_> = level.yours.iter().map(|choice| choice.label.as_str()).collect();
     assert_eq!((yours, level.card.ready), (vec!["Boon"], true));
 }
 
