@@ -212,10 +212,9 @@ fn messages(reply: &Json) -> Vec<Json> {
     messages
 }
 
-/// How a page of the session's story differs. The desktop's `story`, up to its newest message, has the
-/// page's messages in the same order with nothing between them, and the newest page ends where the
-/// story does.
-fn history_difference(newest: bool, lab: &Json, desktop: &Json, story: &[Json]) -> Option<String> {
+/// How a page of the session's story differs. The desktop's `whole` story has the page's messages in
+/// the same order with nothing between them, and the newest page ends where the story does.
+fn history_difference(newest: bool, lab: &Json, desktop: &Json, whole: &[Json]) -> Option<String> {
     let rest = |reply: &Json| {
         let mut rest = comparable(reply);
         for counted in ["messages", "latest_sequence", "latest_user_sequence", "next_before_sequence"] {
@@ -224,10 +223,10 @@ fn history_difference(newest: bool, lab: &Json, desktop: &Json, story: &[Json]) 
         Some(rest)
     };
     let page = messages(lab);
-    let start = story.iter().position(|message| message["message_id"] == page[0]["message_id"]);
+    let start = whole.iter().position(|message| message["message_id"] == page[0]["message_id"]);
     let Some(start) = start else { return Some(format!("the desktop has no {}", page[0])) };
-    let end = if newest { story.len() } else { story.len().min(start + page.len()) };
-    json_difference(&Json::from(page), &Json::from(story[start..end].to_vec()))
+    let end = if newest { whole.len() } else { whole.len().min(start + page.len()) };
+    json_difference(&Json::from(page), &Json::from(whole[start..end].to_vec()))
         .or_else(|| json_difference(&rest(lab)?, &rest(desktop)?))
 }
 
@@ -466,10 +465,8 @@ async fn offered_reply(context: &DispatchContext, method: Method, params: &JsonM
     }
 }
 
-/// The messages of the desktop's session, as [`messages`] gives them, from the newest back to the one
-/// `page`, the Lab's, starts with. All of them when it isn't there.
-async fn story_back_to(page: &Json, context: &DispatchContext, raw: &Json) -> Vec<Json> {
-    let first = messages(page).first().map(|message| message["message_id"].clone());
+/// Every message of the desktop's session, as [`messages`] gives them.
+async fn whole_story(context: &DispatchContext, raw: &Json) -> Vec<Json> {
     let mut story = Vec::new();
     let mut before = Json::Null;
     loop {
@@ -478,7 +475,7 @@ async fn story_back_to(page: &Json, context: &DispatchContext, raw: &Json) -> Ve
         let page = desktop_reply(context, Method::SessionHistoryPage, &params).await;
         story.splice(0..0, messages(&page));
         before = page["result"]["next_before_sequence"].clone();
-        if before.is_null() || story.iter().any(|message| Some(&message["message_id"]) == first.as_ref()) {
+        if before.is_null() {
             return story;
         }
     }
@@ -634,8 +631,8 @@ async fn on_the_desktop(play: &Play) -> Vec<String> {
             }
         };
         let difference = if name == "session_history_page" {
-            let story = story_back_to(expected, &context, raw).await;
-            history_difference(raw["beforeSequence"].is_null(), expected, &found, &story)
+            let whole = whole_story(&context, raw).await;
+            history_difference(raw["beforeSequence"].is_null(), expected, &found, &whole)
         } else if ended && OFFER_READS.contains(&name) {
             json_difference(&unoffered(&comparable(expected)), &unoffered(&comparable(&found)))
         } else {

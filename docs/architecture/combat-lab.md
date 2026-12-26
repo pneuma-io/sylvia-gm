@@ -63,10 +63,6 @@ page doesn't parse them.
 SQLite and zlib are C, so the build needs a C compiler for the browser. `xtask/src/lab.rs` pins one
 by address and hash and keeps it in the target folder; nothing else in the repository uses it.
 
-The page belongs at an address of its own. Each time it loads it clears everything the browser's tab keeps
-for that address (`sessionStorage.clear()` in `lab/page/lab.js`), so on a shared address it would clear the
-other site's too.
-
 The page's address needs `'wasm-unsafe-eval'` in its `script-src`, to compile the engine, and
 `style-src-attr 'unsafe-inline'`, because the map sets its positions in `style` attributes. Style
 blocks in the page stay refused. `tests/lab_server.cjs` has the whole policy, and the tests use it.
