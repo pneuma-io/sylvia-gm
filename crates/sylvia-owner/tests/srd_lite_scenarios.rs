@@ -14587,7 +14587,8 @@ fn records_a_tear() -> J {
     )
 }
 
-/// `key` of the `index`th body on the map, whose bodies are saved in the order of their names.
+/// `key` of the `index`th body on the map. A new one is last until the whole map is saved again, which
+/// puts them in the order of their names.
 fn body_holds(index: usize, key: &[&str], equals: J) -> J {
     let mut path = json!([LASTING, "spatial_scene", "entities", index]);
     path.as_array_mut().unwrap().extend(key.iter().map(|part| json!(part)));
@@ -14621,8 +14622,8 @@ fn mage_hand_is_cast_in_a_fight_with_nothing_recorded_before_it() {
                 committed(1),
                 committed(2),
                 holds("neri", "action", json!(0)),
-                body_holds(1, &["id"], json!("pale-hand")),
-                body_holds(1, &["position"], json!([5, 5, 0]))
+                body_holds(2, &["id"], json!("pale-hand")),
+                body_holds(2, &["position"], json!([5, 5, 0]))
             ]),
         )],
     );
@@ -14709,7 +14710,8 @@ fn a_tear_found_in_a_fight_is_mended_after_it() {
                 committed(3),
                 committed(4),
                 committed(5),
-                body_holds(0, &["metadata", "srd_object_breaks"], json!([]))
+                json!({"subject": "state", "equals": [], "path": [LASTING, "lite_exploration_objects",
+                       "lantern", "body", "metadata", "srd_object_breaks"]})
             ]),
         )],
     );
@@ -14737,12 +14739,12 @@ fn an_object_named_in_a_fight_needs_a_place_on_the_map() {
             ], json!([
                 refused(0, "Nobody on the map is called 'bram'. Name the creature that carries or wears this object."),
                 committed(1),
-                body_holds(0, &["id"], json!("lantern")),
-                body_holds(0, &["map_id"], json!("field")),
-                body_holds(0, &["position"], json!([10.0, 0.0, 0.0])),
-                body_holds(0, &["metadata", "worn_by"], json!("wolf-1")),
-                body_holds(0, &["metadata", "plane"], json!("material")),
-                body_holds(0, &["metadata", "lighting"], json!("bright"))
+                body_holds(2, &["id"], json!("lantern")),
+                body_holds(2, &["map_id"], json!("field")),
+                body_holds(2, &["position"], json!([10.0, 0.0, 0.0])),
+                body_holds(2, &["metadata", "worn_by"], json!("wolf-1")),
+                body_holds(2, &["metadata", "plane"], json!("material")),
+                body_holds(2, &["metadata", "lighting"], json!("bright"))
             ])),
         ],
     );
@@ -14874,7 +14876,8 @@ fn a_fact_about_the_map_can_be_recorded_in_a_fight() {
         scene["geometry"].as_array_mut().unwrap().push(
             json!({"id": "pond", "map_id": "field", "active": true,
             "volume": {"kind": "box", "min": [20, 20, 0], "max": [40, 40, 5]}, "movement": "passable",
-            "visibility": "clear", "metadata": {"plane": "material"}}),
+            "visibility": "clear", "metadata": {"plane": "material"},
+            "destroyed": {"active": false, "movement": "passable", "visibility": "clear"}}),
         );
     });
     let facts = vec![

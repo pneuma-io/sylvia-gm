@@ -1,2 +1,2 @@
 # Scenarios that record a fact during a fight, and cast Mage Hand and Mending with it.
-ruleset-names crates/sylvia-owner +45
+ruleset-names crates/sylvia-owner +75
