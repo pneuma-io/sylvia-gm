@@ -1260,6 +1260,8 @@ pub struct UsedFeature {
     pub choices: Json,
     /// The inputs the panel fills with what the player chose on it.
     pub chosen: BTreeSet<String>,
+    /// The older control its own stands in for.
+    pub replaces: Option<String>,
 }
 
 /// The names a control's own declaration reads, with their values.
@@ -1387,6 +1389,7 @@ impl PlayerActionChecker {
                         .and_then(|used| serde_json::to_value(&used.picks).ok())
                         .unwrap_or_default(),
                     chosen: feature.used.iter().flat_map(|used| used.chosen.keys().cloned()).collect(),
+                    replaces: feature.used.as_ref().and_then(|used| used.replaces.clone()),
                 })
                 .collect(),
         })
