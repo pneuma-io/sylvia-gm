@@ -92,6 +92,9 @@ async function open(browser, shown = projection, refuses = null, lined = false) 
     document.getElementById('connecting-overlay').classList.add('hidden');
     document.getElementById('session-frame').style.display = 'flex';
     window.composed = [];
+    // What the owner answers on every read, as the app's does: the page reads again after each queued step.
+    const answers = { campaign_id: projection.campaign_id, revision: projection.revision, closed: null,
+      queue_counted: true, characters: [{ id: 'hero', turn: [], options }], shared: [] };
     Object.assign(api.state, { view: 'session', activeCampaignId: projection.campaign_id, activeSessionId: 'gm',
       activeSessionRole: 'dm', activeSnapshot: { revision: projection.revision },
       campaigns: [{ campaign_id: projection.campaign_id, display_name: 'Lamp', lifecycle: 'active', turn_id: 'turn-1',
@@ -99,6 +102,7 @@ async function open(browser, shown = projection, refuses = null, lined = false) 
       bridge: {
         snapshot: async () => ({ campaign_id: projection.campaign_id, revision: projection.revision }),
         campaign_panels: async () => projection,
+        player_options: async () => structuredClone(answers),
         action_sequence: async () => null,
         compose_action_sequence: async (command) => {
           window.composed.push(command.steps.map(({ source, selection }) => ({ source, selection })));
@@ -112,8 +116,7 @@ async function open(browser, shown = projection, refuses = null, lined = false) 
       } });
     api.ensureSessionActivity({ sessionId: 'gm', sessionRole: 'dm', campaignId: projection.campaign_id });
     api.state.panelProjection = projection;
-    api.state.panelOptions = { campaign_id: projection.campaign_id, revision: projection.revision, closed: null,
-      queue_asked: api.queueAsked(), queue_counted: true, characters: [{ id: 'hero', turn: [], options }], shared: [] };
+    api.state.panelOptions = { ...structuredClone(answers), queue_asked: api.queueAsked() };
     api.wireControls(); api.initSidebarResize(); api.showSessionView();
     api.renderRulesetPanelProjection(projection); api.renderSidebarState();
   }, { projection: shown, options: OPTIONS, refuses });
