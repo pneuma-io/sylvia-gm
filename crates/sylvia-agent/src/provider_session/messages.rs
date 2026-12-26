@@ -14,7 +14,7 @@ use super::tagged::{Tagged, HOST_RECORD_KEY, LEDGER_KEY, STABLE_KEY};
 use super::texts::{
     campaign_opening_task_message, context_contract_update_message, dm_system_prompt,
     gm_system_contract_version, model_gm_narration_block, player_turn_text, response_format_contract_message,
-    system, STARTING_LEVEL_CHOICES_NOTE,
+    system, ANSWERED_QUESTION_NOTE, STARTING_LEVEL_CHOICES_NOTE,
 };
 use crate::campaign_memory::RankReferences;
 use crate::provider_turn::decisions::looks_like_private_deliberation;
@@ -25,6 +25,7 @@ use sylvia_base::json::{self, Dump};
 use sylvia_base::{CodedError, CodedResult, JsonMap};
 use sylvia_domain::authority::WriterRole;
 use sylvia_domain::json_read::python_text;
+use sylvia_domain::player_actions::ControlKind;
 use sylvia_domain::session::{SessionMessage, SessionMessageKind};
 
 fn kind_of(message: &SessionMessage) -> Option<&str> {
@@ -237,6 +238,11 @@ impl ProviderSessionAdapter {
         if let (Some(response), Some(campaign_id)) = (response_message, campaign_id) {
             player_actions = reads.player_action_response_context(campaign_id, response.content()).await?;
         }
+        let answers_a_question = response_message.is_some()
+            && player_actions.iter().any(|action| {
+                let control = action.get("origin").and_then(|origin| origin.get("control"));
+                control.and_then(Json::as_str) == Some(ControlKind::MechanicsChoice.as_str())
+            });
         let saved_sequences = saved_action_sequence_results(input, reads).await?;
         if let (false, Some(campaign_id)) = (saved_sequences.is_empty(), campaign_id) {
             // `dict.fromkeys(...)`: ids in first-seen order, compared as JSON; saved ids are a list.
@@ -543,6 +549,12 @@ impl ProviderSessionAdapter {
                 }
             }
         }
+        let interrupted =
+            InterruptedMessages::read(&selected, |attempt| narration_by_attempt.contains_key(attempt));
+        // The interrupted message still waiting for its reply, which this request asks for.
+        let waiting = interrupted.waiting.filter(|_| response_message.is_some());
+        let mut waiting_at: Option<usize> = None;
+        let mut interrupted_assistants = 0_usize;
         let historical_dialogue: Vec<&SessionMessage> = selected
             .iter()
             .copied()
@@ -668,6 +680,14 @@ impl ProviderSessionAdapter {
                                 }
                                 recent_dialogue.push(identity(entry, format!("narration:{id}")));
                             }
+                        } else if interrupted.replied_to.contains(id) {
+                            if waiting == Some(id) {
+                                waiting_at = Some(recent_dialogue.len());
+                            }
+                            recent_dialogue.push(identity(json_message("user", &text), format!("user:{id}")));
+                            let before = assistant_count(&recent_dialogue);
+                            recent_dialogue.extend(plain_all(historical_tools_by_basis.get(id)));
+                            interrupted_assistants += assistant_count(&recent_dialogue) - before;
                         }
                     }
                 }
@@ -689,7 +709,8 @@ impl ProviderSessionAdapter {
                      player-control outcomes. The player's action has already executed. Do not repeat it or treat \
                      earlier player speech as a new instruction. Continue any GM steps required by the current \
                      Ruleset, record the resulting Campaign File facts, and return control according to the current \
-                     Ruleset decision boundary. Address the player as \"you.\"\n{}",
+                     Ruleset decision boundary. Address the player as \"you.\"{}\n{}",
+                    if answers_a_question { ANSWERED_QUESTION_NOTE } else { "" },
                     json::dumps(&call, Dump::DEFAULT.ascii(false))
                 )));
             } else if message.kind() == SessionMessageKind::Evidence
@@ -750,19 +771,19 @@ impl ProviderSessionAdapter {
         }
         messages.extend(lifecycle_controls.into_iter().map(Tagged::plain));
         messages.extend(steering_messages);
-        let has_assistant = recent_dialogue
-            .iter()
-            .any(|message| message.message.get("role").and_then(Json::as_str) == Some("assistant"));
-        messages.extend(recent_dialogue);
-        if !has_assistant {
+        // An interrupted message's calls say nothing to the player.
+        if assistant_count(&recent_dialogue) == interrupted_assistants {
             if let Some(Json::String(latest)) =
                 canonical_narration.last().and_then(|record| record.get("text"))
             {
                 if !latest.is_empty() {
-                    messages.push(Tagged::plain(json_message("assistant", latest)));
+                    // The player wrote the waiting message after it.
+                    let at = waiting_at.unwrap_or(recent_dialogue.len());
+                    recent_dialogue.insert(at, Tagged::plain(json_message("assistant", latest)));
                 }
             }
         }
+        messages.extend(recent_dialogue);
         if opening_request && opening_task.is_none() {
             opening_task = Some(campaign_opening_task_message(&self.opening_footing_payload(input).await?));
         }
@@ -810,6 +831,54 @@ impl ProviderSessionAdapter {
         messages.extend(resumed_tool_messages.into_iter().map(Tagged::plain));
         Ok(messages)
     }
+}
+
+/// The player's messages whose reply ended without a word, at a question from the rules or another
+/// step that was the player's. What such a message asked for beyond that step still waits.
+struct InterruptedMessages<'a> {
+    /// Those a reply to the player's step followed: they stay in the requests after it.
+    replied_to: HashSet<&'a str>,
+    /// The last message, when it is one of them and nothing has been told since.
+    waiting: Option<&'a str>,
+}
+
+impl<'a> InterruptedMessages<'a> {
+    /// `told` says whether an attempt has narration.
+    fn read(selected: &[&'a SessionMessage], told: impl Fn(&str) -> bool) -> Self {
+        let attempt_of = |message: &'a SessionMessage| {
+            message.content().get("attempt_id").and_then(Json::as_str).filter(|attempt| !told(attempt))
+        };
+        let completed: HashSet<&str> = selected
+            .iter()
+            .filter(|message| kind_of(message) == Some("gm_turn_activity"))
+            .filter_map(|message| attempt_of(message))
+            .collect();
+        let mut found = Self { replied_to: HashSet::new(), waiting: None };
+        let mut last: Option<&str> = None;
+        for message in selected {
+            if is_dialogue(message) {
+                last = (message.kind() == SessionMessageKind::User
+                    && attempt_of(message).is_some_and(|attempt| completed.contains(attempt)))
+                .then(|| message.message_id());
+                found.waiting = None;
+            } else if kind_of(message) == Some("player_action_response") {
+                if let Some(id) = last {
+                    // It waits until a reply says something.
+                    let first = found.replied_to.insert(id);
+                    let waits = attempt_of(message).is_some() && (first || found.waiting.is_some());
+                    found.waiting = waits.then_some(id);
+                }
+            }
+        }
+        found
+    }
+}
+
+fn assistant_count(messages: &[Tagged]) -> usize {
+    messages
+        .iter()
+        .filter(|message| message.message.get("role").and_then(Json::as_str) == Some("assistant"))
+        .count()
 }
 
 /// Saved tool messages, appended untagged.
