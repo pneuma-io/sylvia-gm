@@ -1,0 +1,9 @@
+# New format word `replaces`: the ruleset check reads a panel's other controls, untyped until the panels
+# are typed, to find the one a newer control replaces.
+json-maps crates/sylvia-app +2
+# New format word `replaces`: its tests' made-up rulesets use the format's own word actor_state.
+ruleset-names crates/sylvia-app +1
+ruleset-names crates/sylvia-owner +3
+# New format word `where`: its tests' made-up rulesets use the format's own word actor_state.
+ruleset-names crates/sylvia-app +1
+ruleset-names crates/sylvia-owner +1

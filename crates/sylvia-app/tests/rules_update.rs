@@ -341,6 +341,103 @@ async fn installed_update(name: &str) {
     );
 }
 
+/// A campaign on the shipped SRD Lite takes a next version in which a newer control `replaces` the
+/// map's first control that only gives the player words. A next version that rewords that control or
+/// drops it, with nothing in its place, is still refused.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_shipped_campaign_takes_a_newer_control_beside_the_one_it_replaces() {
+    use sylvia_app::authority::campaign_creation::{create_campaign, CampaignCreate};
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let bundled = BundledPackages::new(BundledSources::from_repository_root(&root));
+    let (ruleset, reference) = bundled.srd_drafts().unwrap();
+    // The next version, after `edit` changes the map's controls.
+    let next = |version: &str, edit: &dyn Fn(&mut Vec<Json>)| {
+        let mut drafts = [ruleset.clone(), reference.clone()];
+        for draft in &mut drafts {
+            if let Some(Json::Array(dependencies)) = draft.record.get_mut("dependencies") {
+                for item in dependencies.iter_mut().filter(|item| item["kind"] == "ruleset_snapshot") {
+                    item["version"] = version.into();
+                }
+            }
+        }
+        let primary = drafts.iter_mut().find(|draft| draft.record["role"] == "primary").unwrap();
+        primary.record.insert("version".into(), version.into());
+        let panels = primary.record.get_mut("ui_surfaces").and_then(Json::as_array_mut).unwrap();
+        let map = panels.iter_mut().find(|panel| panel["renderer"] == "coordinate_map").unwrap();
+        edit(map["actions"].as_array_mut().unwrap());
+        materialize_package_archive(&drafts).expect("it archives").archive
+    };
+    let words = |controls: &[Json]| {
+        controls.iter().position(|control| control.get("intent").is_none()).expect("one gives words")
+    };
+    let archives = [
+        materialize_package_archive(&[ruleset.clone(), reference.clone()]).unwrap().archive,
+        next("90.0.0", &|controls| {
+            let older = words(controls);
+            controls[older]["label"] = "Reworded".into();
+        }),
+        next("91.0.0", &|controls| {
+            let older = words(controls);
+            controls.remove(older);
+        }),
+        next("92.0.0", &|controls| {
+            let older = words(controls);
+            let acts = |control: &&Json| {
+                control["bindings"].as_object().is_some_and(|bound| {
+                    !bound.is_empty() && bound.values().all(|selection| selection == "actor")
+                })
+            };
+            let mut newer = controls.iter().find(acts).expect("one is the character's alone").clone();
+            newer["id"] = "stands-in".into();
+            newer["granted_when"] = "true".into();
+            newer["replaces"] = controls[older]["id"].clone();
+            controls.insert(older + 1, newer);
+        }),
+    ];
+    let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("sylvia-app").join("rules-update-stands-in");
+    let _ = std::fs::remove_dir_all(&folder);
+    std::fs::create_dir_all(&folder).unwrap();
+    let database = folder.join("authority.sqlite3");
+    let (store, thread) =
+        StoreHandle::spawn(move || AuthorityStore::open_for_application_owner(&database, None)).unwrap();
+    let mut candidates = Vec::new();
+    for (index, archive) in archives.into_iter().enumerate() {
+        let install = format!("srd-{index}");
+        let installed = store.call(move |store| install_package_archive(store, &archive, &install)).await;
+        candidates.push(installed.unwrap());
+    }
+    let lock = candidates[0].package_lock().clone();
+    let create = CampaignCreate::new("The map", sylvia_domain::authority::WriterRole::Dm, lock, "turn-0");
+    let campaign = create_campaign(&store, &create).await.unwrap();
+    let id = campaign.campaign_id.as_str();
+    sylvia_app::authority::turns::complete_turn(&store, id, "turn-0").await.unwrap();
+    for refused in &candidates[1..3] {
+        let preview = preview_campaign_rules_update(&store, id, refused.candidate_id()).await.unwrap();
+        assert_eq!(preview["compatible"], false);
+        assert_eq!(
+            preview["conflicts"][0]["message"],
+            "An existing panel is removed or its saved view/binding becomes incompatible."
+        );
+    }
+    let taken = &candidates[3];
+    let preview = preview_campaign_rules_update(&store, id, taken.candidate_id()).await.unwrap();
+    assert_eq!(preview["conflicts"], json!([]));
+    let adoption = RulesUpdateAdoption {
+        campaign_id: id,
+        candidate_id: taken.candidate_id(),
+        activation_id: "take-the-newer-control",
+        expected_revision: preview["expected_revision"].as_i64().unwrap(),
+        expected_lock_id: preview["expected_lock_id"].as_str().unwrap(),
+        confirmation: preview["confirmation"].as_str().unwrap(),
+    };
+    adopt_campaign_rules_update(&store, &adoption).await.unwrap();
+    let campaign_id = campaign.campaign_id.clone();
+    let locked = store.call(move |store| store.current_package_lock(&campaign_id)).await.unwrap();
+    assert_eq!(locked.closure_sha256, taken.closure_sha256());
+    drop(store);
+    tokio::task::spawn_blocking(move || thread.join()).await.unwrap();
+}
+
 /// A one-action ruleset whose action calls a tool of its own.
 const BELL: &str = "format: 1
 id: example.bell-rules
