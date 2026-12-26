@@ -118,6 +118,12 @@
       const [kind, accept] = uploads[method];
       const files = await chooseFiles(accept, kind === 'builder');
       if (!files.length) return { status: 'cancelled' };
+      if (kind === 'recovery')
+        window.dispatchEvent(
+          new CustomEvent('campaign-recovery-reading', {
+            detail: { recovery_id: params.recoveryId, file_name: files[0].name },
+          }),
+        );
       const body = new FormData();
       body.append('params', JSON.stringify(params));
       files.forEach((file) => body.append('file', file));
