@@ -15701,8 +15701,47 @@ fn insect_plague_shows_its_turn_end_throw_once() {
             card_part(4, "summary", 0, "Saving throws", json!(1)),
             {"subject": "tool_results", "path": [4, "result", "result", "result_card", "details", 0, "label"],
              "equals": "Wolf · Insect Plague"},
+            {"subject": "tool_results", "path": [4, "result", "result", "result_card", "details", 1, "value"],
+             "equals": "Insect Plague · raw piercing damage dice · applied 8 after save and defenses"},
+            {"subject": "tool_results", "path": [4, "result", "result", "result_card", "details", 1, "equation", "total"],
+             "equals": 8},
         ]),
     );
+}
+
+/// A Stunned creature fails a Dexterity throw without rolling. No spell in SRD Lite repeats one at a turn's
+/// end, so the effect is a saved one: the row says that it failed, and never that it succeeded.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_throw_failed_without_a_roll_says_so_at_the_turns_end() {
+    let (member, mut state) = rift_member(0, "neri", None);
+    let held = json!({"conditions": ["stunned"], "timed_condition_source_ids": ["tc01"],
+                      "timed_condition_unowned_stunned": false});
+    state.as_object_mut().unwrap().extend(held.as_object().unwrap().clone());
+    let hold = json!({"installed": true, "spell_id": "power_word_stun", "target_state_id": "neri",
+                      "condition": "stunned", "save_ability": "dexterity", "save_dc": 13,
+                      "repeat_save_timing": "end_of_target_turn", "control_profile": "none",
+                      "started_tick": 0, "sequence": 1});
+    let start = json!({"first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+                       "second_surprised": false, "tie_winner": "first",
+                       "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
+                                                    body("wolf-1", [10.0, 0.0, 0.0], "beast")])]});
+    let result = play(json!({
+        "id": "turn-end-automatic-failure", "covers": [],
+        "description": "A Stunned bard's turn ends with a Dexterity throw to repeat.",
+        "initial_state": [
+            {"key": "entities", "value": {"neri": state}},
+            {"key": "state", "value": {"lasting_tick": 0, "lasting_serial": 1,
+                "timed_condition_sources": {"tc01": hold}, "timed_condition_active_target_ids": ["neri"]}}
+        ],
+        "participants": [member], "rolls": rolled(20, &[15, 5]),
+        "steps": [{"kind": "gm_turn", "message": "I reel.", "replies": [
+            wolf(), tool("start_combat_encounter_entities", start), ends_the_turn(), ends_the_turn(),
+            {"kind": "narration", "text": "The moment passes."}],
+            "expect": [card_part(2, "details", 0, "Neri Vale · Power Word Stun",
+                                 json!("Automatic failure. No roll. Power Word Stun continues."))]}]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
 /// The wolf hid before Sleep reached it: the player is shown no card when it shakes the spell off,

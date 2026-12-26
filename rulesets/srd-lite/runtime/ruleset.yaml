@@ -84884,10 +84884,17 @@ tools:
     - condition: save_d20 == null
       on_true:
       - set:
+          field: _end_turn_save_unrolled
+          value: '''Automatic failure. No roll'''
+      - set:
+          field: _end_turn_save_unrolled
+          value: '''Automatic success. No roll'''
+        condition: save_outcome == 'success'
+      - set:
           field: _end_turn_save_row
           value:
             label: _end_turn_save_label
-            value: '''Automatic success. No roll'' + _end_turn_save_after'
+            value: _end_turn_save_unrolled + _end_turn_save_after
       on_false:
       - call: format_srd_information_projection
         params:
@@ -175570,6 +175577,9 @@ tools:
             condition: _environment_area.mode == 'woodland' or _environment_area.mode == 'animals'
           - call: initialize_srd_lite_constants_7eb4f21460ba
             export_context: '*'
+          - set:
+              field: _insect_damage_row
+              value: null
           - call: resolve_srd_environment_sphere_event
             params:
               target_state: '{_target_state_id}'
@@ -175582,11 +175592,12 @@ tools:
               _lite_insect_child_summary_rows: _lite_insect_summary_rows
               _lite_insect_child_detail_rows: _lite_insect_detail_rows
               _lite_insect_child_applied: _lite_insect_applied
+              _insect_damage_row: _lite_insect_damage_row
               _insect_save_roll: _d20_test
               _insect_save_outcome: _outcome
               _insect_save_modifier: _lite_insect_save_modifier
               _insect_save_total: _lite_insect_save_total
-          - condition: _environment_area.mode == 'insects' and len(_lite_insect_child_detail_rows) > 2
+          - condition: _environment_area.mode == 'insects' and _insect_damage_row != null
             on_true:
             - call: show_srd_end_turn_save
               params:
@@ -175606,7 +175617,7 @@ tools:
                 value: _end_turn_save_row
             - list_push:
                 list: _hazard_end_rows
-                value: _lite_insect_child_detail_rows[2]
+                value: _insect_damage_row
           - set:
               field: _lite_insect_summary_rows
               value: _lite_insect_summary_rows + _lite_insect_child_summary_rows
@@ -212441,6 +212452,9 @@ tools:
         field: _outcome
         value: null
     - set:
+        field: _lite_insect_damage_row
+        value: null
+    - set:
         field: _lite_insect_save_modifier
         value: null
     - set:
@@ -212677,8 +212691,8 @@ tools:
                   after save and defenses
               export_context:
                 _info_projection_message: _info_projection_message
-            - list_push:
-                list: _lite_insect_detail_rows
+            - set:
+                field: _lite_insect_damage_row
                 value:
                   label: _spell_target_detail.label
                   value: _info_projection_message
@@ -212688,6 +212702,9 @@ tools:
                     roll: _sphere_damage_roll.total
                     modifier: 0
                     total: _sphere_damage_roll.total
+            - list_push:
+                list: _lite_insect_detail_rows
+                value: _lite_insect_damage_row
             - set:
                 field: _lite_insect_applied
                 value: _effective_damage
