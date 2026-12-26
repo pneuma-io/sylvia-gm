@@ -399,7 +399,7 @@
   },
   "fighter.tactical_mind/succeeds": {
     "hero": {"level": 2, "abilities": {"strength": 16}, "pools": {"second_wind": [2, 2]}},
-    "rolls": [[20, 8], [10, 6]],
+    "rolls": [[20, 8], [20, 8], [10, 6]],
     "steps": [
       {
         "do": [
@@ -435,7 +435,7 @@
   },
   "fighter.tactical_mind/still-fails": {
     "hero": {"level": 2, "abilities": {"strength": 16}, "pools": {"second_wind": [2, 2]}},
-    "rolls": [[20, 8], [10, 2]],
+    "rolls": [[20, 8], [20, 8], [10, 2]],
     "steps": [
       {
         "do": [
@@ -468,7 +468,7 @@
   },
   "fighter.tactical_mind/second-try": {
     "hero": {"level": 2, "abilities": {"strength": 16}, "pools": {"second_wind": [2, 2]}},
-    "rolls": [[20, 8], [10, 2]],
+    "rolls": [[20, 8], [20, 8], [10, 2]],
     "steps": [
       {
         "do": [
@@ -553,7 +553,7 @@
       "pools": {"second_wind": [2, 2]},
       "state": {"hp": 8}
     },
-    "rolls": [[20, 8], [10, 6]],
+    "rolls": [[20, 8], [20, 8], [10, 6]],
     "steps": [
       {
         "do": [
@@ -585,7 +585,7 @@
   "fighter.tactical_mind/bonus-action": {
     "hero": {"level": 2, "abilities": {"strength": 16}, "pools": {"second_wind": [2, 2]}},
     "fight": true,
-    "rolls": [[10, 1], [20, 8], [10, 6]],
+    "rolls": [[10, 1], [20, 8], [20, 8], [10, 6]],
     "steps": [
       {
         "do": [
