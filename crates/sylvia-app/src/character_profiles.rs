@@ -308,6 +308,11 @@ fn validate_v2(value: &Json) -> DomainResult<()> {
 
 /// The same published definition for checks, saves and retained-source reads.
 pub fn validate_character_profile(source: &[u8]) -> DomainResult<Json> {
+    validated(source).map(|(profile, _)| profile)
+}
+
+/// A valid profile and its canonical bytes.
+fn validated(source: &[u8]) -> DomainResult<(Json, Vec<u8>)> {
     let value = parse(source)?;
     let v2 = value.is_object() && is_int(value.get("format_version"), 2);
     let definition = if v2 { "character_profile_v2" } else { "character_profile" };
@@ -315,14 +320,15 @@ pub fn validate_character_profile(source: &[u8]) -> DomainResult<Json> {
     if v2 {
         validate_v2(&value)?;
     }
-    if canonical_json_bytes(&value).len() > MAX_PROFILE_BYTES {
+    let canonical = canonical_json_bytes(&value);
+    if canonical.len() > MAX_PROFILE_BYTES {
         return Err(profile_error(
             "profile_bytes_invalid",
             "Canonical profile must fit within 256 KiB; do not truncate.",
             "$",
         ));
     }
-    Ok(value)
+    Ok((value, canonical))
 }
 
 /// `CharacterProfile`: one exact unbound source and its safe catalog projection.
@@ -381,6 +387,27 @@ impl CharacterProfile {
             "adaptation_required": true,
         })
     }
+
+    /// What Character chat shows of it.
+    pub fn chat_card(&self) -> Json {
+        let mut card = serde_json::json!({
+            "artifact_id": self.artifact_id,
+            "content_sha256": self.content_sha256,
+            "name": self.profile["name"],
+            "summary": self.profile.get("summary").cloned().unwrap_or_else(|| "".into()),
+            "has_greeting": !greeting(&self.profile).is_empty(),
+        });
+        self.looks().add_to(&mut card);
+        card
+    }
+}
+
+/// The words a character opens a chat with, or nothing.
+pub(crate) fn greeting(profile: &Json) -> &str {
+    if !is_int(profile.get("format_version"), 2) {
+        return "";
+    }
+    profile["greetings"]["default"].as_str().map_or("", text::strip)
 }
 
 /// The asset that says a character's picture is in its kept original.
@@ -461,15 +488,28 @@ pub fn profile_from_snapshot(value: &Json) -> DomainResult<CharacterProfile> {
     else {
         return Err(DomainError::value("Character profile snapshot is invalid"));
     };
-    let (Some(artifact_id), Some(digest)) = (map["artifact_id"].as_str(), map["content_sha256"].as_str())
-    else {
-        return Err(DomainError::value("Character profile identity is invalid"));
-    };
-    if !is_profile_id(artifact_id) || !is_sha256(digest) {
-        return Err(DomainError::value("Character profile identity is invalid"));
+    let (artifact_id, digest) = identity(&map["artifact_id"], &map["content_sha256"])?;
+    let (profile, canonical) = validated(&canonical_json_bytes(&map["profile"]))?;
+    confirmed(artifact_id, digest, profile, &canonical)
+}
+
+fn identity<'a>(artifact_id: &'a Json, digest: &'a Json) -> DomainResult<(&'a str, &'a str)> {
+    match (artifact_id.as_str(), digest.as_str()) {
+        (Some(artifact_id), Some(digest)) if is_profile_id(artifact_id) && is_sha256(digest) => {
+            Ok((artifact_id, digest))
+        }
+        _ => Err(DomainError::value("Character profile identity is invalid")),
     }
-    let profile = validate_character_profile(&canonical_json_bytes(&map["profile"]))?;
-    if sha256_hex(canonical_json_bytes(&profile)) != digest {
+}
+
+/// The valid `profile` with these canonical bytes, if they are the ones its identity names.
+fn confirmed(
+    artifact_id: &str,
+    digest: &str,
+    profile: Json,
+    canonical: &[u8],
+) -> DomainResult<CharacterProfile> {
+    if sha256_hex(canonical) != digest {
         return Err(DomainError::value("Character profile digest is invalid"));
     }
     if !artifact_id.ends_with(&format!("-{}", &digest[..16])) {
@@ -543,6 +583,19 @@ pub fn load_character_profile(
         ));
     };
     validate_owned_files(&target, &FILES)?;
+    let source = read_profile(&target, artifact_id)?;
+    if expected_content_sha256.is_some_and(|expected| source.content_sha256 != expected) {
+        return Err(DomainError::command_rejected_with(
+            "Refresh the library; the selected profile does not match",
+            "stale_character_profile",
+            Vec::new(),
+        ));
+    }
+    Ok(source)
+}
+
+/// The character in `target`, a folder the caller has checked, with all its bytes verified.
+pub(crate) fn read_profile(target: &Path, artifact_id: &str) -> DomainResult<CharacterProfile> {
     let record = parse(&read(&target.join("record.json"))?)?;
     let valid = record.as_object().is_some_and(|map| {
         has_exactly(map, &["format_id", "format_version", "artifact_id", "content_sha256"])
@@ -553,20 +606,14 @@ pub fn load_character_profile(
     if !valid {
         return Err(DomainError::value("Character profile record is invalid"));
     }
-    let profile = validate_character_profile(&read(&target.join("profile.json"))?)?;
-    let source = profile_from_snapshot(&serde_json::json!({
-        "artifact_id": artifact_id,
-        "content_sha256": record["content_sha256"],
-        "profile": profile,
-    }))?;
-    if expected_content_sha256.is_some_and(|expected| source.content_sha256 != expected) {
-        return Err(DomainError::command_rejected_with(
-            "Refresh the library; the selected profile does not match",
-            "stale_character_profile",
-            Vec::new(),
-        ));
+    let saved = read(&target.join("profile.json"))?;
+    let (mut profile, mut canonical) = validated(&saved)?;
+    let (artifact_id, digest) = identity(&record["artifact_id"], &record["content_sha256"])?;
+    // Sylvia saves the canonical bytes, so this is only for a file something else wrote.
+    if canonical != saved {
+        (profile, canonical) = validated(&canonical)?;
     }
-    Ok(source)
+    confirmed(artifact_id, digest, profile, &canonical)
 }
 
 /// A temporary folder name: the prefix and eight random characters.
@@ -684,7 +731,7 @@ pub(crate) fn is_saved_by(storage_root: &Path, operation_id: &str) -> DomainResu
     Ok(false)
 }
 
-/// The classes `character_profile_catalog` reports and skips: `OSError` (and its subclasses),
+/// The classes [`crate::character_list::saved_characters`] reports and skips: `OSError` (and its subclasses),
 /// `UnicodeError`, `ValueError` (and its subclasses) and `CommandRejected`.
 pub(crate) fn reported_in_catalog(error: &DomainError) -> bool {
     error.is_value_error()
@@ -712,28 +759,6 @@ pub(crate) fn library_names(root: &Path) -> DomainResult<Vec<String>> {
         .map_err(|error| os_error(&error, root))?;
     names.sort();
     Ok(names)
-}
-
-/// Keep good entries discoverable while reporting unsafe or malformed sources.
-pub fn character_profile_catalog(
-    storage_root: &Path,
-    on_invalid: &mut dyn FnMut(&str, &DomainError),
-) -> DomainResult<Vec<CharacterProfile>> {
-    let root = library_root(storage_root)?;
-    if !root.exists() {
-        return Ok(Vec::new());
-    }
-    let mut result = Vec::new();
-    for name in library_names(&root)? {
-        match load_character_profile(storage_root, &name, None) {
-            Ok(profile) => result.push(profile),
-            Err(error) if reported_in_catalog(&error) => {
-                on_invalid(if is_profile_id(&name) { &name } else { "invalid-entry" }, &error)
-            }
-            Err(error) => return Err(error),
-        }
-    }
-    Ok(result)
 }
 
 #[cfg(test)]
