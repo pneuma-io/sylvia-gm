@@ -1,6 +1,8 @@
 //! What answers the player in the Lab: the fight's own rules, where the desktop app has its Game
 //! Master. A response is saved the way the app saves one, so the page shows it the same way: the
-//! request, then each committed call shown as it lands, then the end of the response.
+//! request, then each committed call shown as it lands, then the end of the response. It ends where the
+//! app's does too: where the player is owed a say before another turn begins, the story goes back to
+//! them, and **Go on** lets that turn begin.
 
 use crate::fight::{Call, Fight};
 use serde_json::json;
@@ -12,6 +14,7 @@ use sylvia_app::authority::narration_attempts::{
     complete_narration_attempt, emit_narration_token, present_narration_to_session, start_narration_attempt,
     NarrationStart,
 };
+use sylvia_app::authority::turn_end::{gm_turn_up, open_turn, TurnUp};
 use sylvia_app::authority::{player_reads, snapshots};
 use sylvia_app::package_mechanic::take_player_facing_lines;
 use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
@@ -37,6 +40,10 @@ pub struct Response {
     /// How many responses came before it.
     answered: usize,
     calls: usize,
+    /// The creatures' turns that have come up in it, in order.
+    turns_up: Vec<TurnUp>,
+    /// The story goes back to the player: no further turn begins in this response.
+    story_goes_back: bool,
 }
 
 impl Response {
@@ -50,6 +57,8 @@ impl Response {
             attempt_id: own("setup"),
             answered: 0,
             calls: 0,
+            turns_up: Vec::new(),
+            story_goes_back: false,
         }
     }
 
@@ -86,19 +95,25 @@ pub async fn ending(host: &CommandHost, fight: &Fight, campaign_id: &str) -> Cod
     Ok(fight.at(&state).ending().map_or(Json::Null, Json::from))
 }
 
-/// Begin the response `submit_session_input` asks for: only an answer to the player's own saved
-/// action, since nobody here reads a message.
+/// Begin the response `submit_session_input` asks for: an answer to the player's own saved action, or
+/// the turn that waited for them. Nobody here reads a message, so one sent at any other time is refused.
 pub async fn begin(host: &CommandHost, params: &JsonMap, answered: usize) -> CodedResult<Response> {
     let action_id: Option<String> = field(params, "player_action_id")?;
-    let Some(action_id) = action_id else {
-        return Err(refused("This fight has no Game Master to read a message"));
-    };
     let session_id: String = field(params, "session_id")?;
     let automatic: bool = field(params, "automatic_response")?;
-    let basis = player_reads::player_action_response_basis(&host.store, &session_id, &action_id, automatic)
-        .await
-        .map_err(store_error)?;
-    let turn_id = basis.get("turn_id").and_then(Json::as_str).unwrap_or_default().to_owned();
+    let turn_id = if let Some(action_id) = &action_id {
+        let basis =
+            player_reads::player_action_response_basis(&host.store, &session_id, action_id, automatic)
+                .await
+                .map_err(store_error)?;
+        basis.get("turn_id").and_then(Json::as_str).unwrap_or_default().to_owned()
+    } else {
+        let session = session_id.clone();
+        if !host.store.call(move |store| store.story_went_back(&session)).await.map_err(store_error)? {
+            return Err(refused("This fight has no Game Master to read a message"));
+        }
+        field(params, "turn_id")?
+    };
     let session = host.store.session_context(&session_id).await.map_err(store_error)?.session;
     let campaign_id = session.campaign_id().unwrap_or_default().to_owned();
     let mut response = Response {
@@ -108,29 +123,38 @@ pub async fn begin(host: &CommandHost, params: &JsonMap, answered: usize) -> Cod
         attempt_id: field(params, "attempt_id")?,
         answered,
         calls: 0,
+        turns_up: Vec::new(),
+        story_goes_back: false,
     };
-    let answered: Vec<Json> = player_reads::player_action_context(&host.store, &campaign_id)
-        .await
-        .map_err(store_error)?
-        .iter()
-        .filter_map(|record| record.get("action_id").cloned())
-        .collect();
     let from =
         snapshots::campaign_head(&host.store, &campaign_id).await.map_err(store_error)?.last_event_sequence;
-    let request = json!({
-        "kind": "player_action_response",
-        "event": "player_action_response",
-        "player_action_id": action_id,
-        "player_action_ids": answered,
-        "automatic_response": automatic,
+    let mut request = json!({
         "canonical_start_sequence": from,
         "input_id": response.attempt_id,
         "attempt_id": response.attempt_id,
         "turn_id": turn_id,
-        "input_kind": "player_action_response",
     });
+    let kind = if action_id.is_some() {
+        let answered: Vec<Json> = player_reads::player_action_context(&host.store, &campaign_id)
+            .await
+            .map_err(store_error)?
+            .iter()
+            .filter_map(|record| record.get("action_id").cloned())
+            .collect();
+        for name in ["kind", "event", "input_kind"] {
+            request[name] = "player_action_response".into();
+        }
+        request["player_action_id"] = json!(action_id);
+        request["player_action_ids"] = answered.into();
+        request["automatic_response"] = automatic.into();
+        SessionMessageKind::Evidence
+    } else {
+        request["input_kind"] = "user".into();
+        request["text"] = field::<String>(params, "user_text")?.into();
+        SessionMessageKind::User
+    };
     let message_id: String = field(params, "message_id")?;
-    append(host, &session_id, message_id, request).await?;
+    append(host, &session_id, message_id, kind, request).await?;
     open(host, &response).await?;
     automatic_steps(host, &mut response).await?;
     Ok(response)
@@ -168,14 +192,18 @@ pub async fn set_up(host: &CommandHost, fight: &Fight, mut response: Response) -
     Ok(())
 }
 
-async fn append(host: &CommandHost, session_id: &str, message_id: String, content: Json) -> CodedResult<()> {
+async fn append(
+    host: &CommandHost,
+    session_id: &str,
+    message_id: String,
+    kind: SessionMessageKind,
+    content: Json,
+) -> CodedResult<()> {
     let _operation = host.operation()?;
     let session_id = session_id.to_owned();
     let content = content.as_object().cloned().unwrap_or_default();
     host.store
-        .call(move |store| {
-            store.append_agent_message(&session_id, &message_id, SessionMessageKind::Evidence, &content, None)
-        })
+        .call(move |store| store.append_agent_message(&session_id, &message_id, kind, &content, None))
         .await
         .map_err(store_error)?;
     Ok(())
@@ -203,9 +231,13 @@ async fn present(host: &CommandHost, response: &Response) -> CodedResult<()> {
 
 /// The steps the Ruleset marks as the engine's own, like opening the next creature's turn. The app
 /// takes them as soon as they are due, before its Game Master decides anything, so they are shown with
-/// the call that led to them.
+/// the call that led to them. None is taken once the story goes back to the player.
 async fn automatic_steps(host: &CommandHost, response: &mut Response) -> CodedResult<()> {
     loop {
+        check_second_turn(host, response).await?;
+        if response.story_goes_back {
+            return Ok(());
+        }
         let mut due: Vec<CatalogTool> = catalog(&host.store, &response.campaign_id, false)
             .await
             .map_err(store_error)?
@@ -216,6 +248,7 @@ async fn automatic_steps(host: &CommandHost, response: &mut Response) -> CodedRe
         if !due.is_empty() {
             return Err(refused("the Ruleset has more than one automatic step due"));
         }
+        let players_turn = players_open_turn(host, response).await?;
         let (revision, _) = head(host, &response.campaign_id).await?;
         let call = Call { tool: tool.name, parameters: json!({}) };
         let identity = response.next_identity()?;
@@ -223,13 +256,55 @@ async fn automatic_steps(host: &CommandHost, response: &mut Response) -> CodedRe
             .await?
             .map_err(|reason| refused(format!("{}: {reason}", call.tool)))?;
         response.calls += 1;
+        if let Some(actor_id) = players_turn {
+            if players_open_turn(host, response).await?.as_ref() != Some(&actor_id) {
+                go_back(host, response, &actor_id).await?;
+            }
+        }
         present(host, response).await?;
     }
 }
 
+/// The character the player controls whose turn is open, if one's is.
+async fn players_open_turn(host: &CommandHost, response: &Response) -> CodedResult<Option<String>> {
+    let open = open_turn(&host.store, &response.campaign_id).await.map_err(store_error)?;
+    Ok(open.filter(|turn| turn.is_the_players).map(|turn| turn.actor_id))
+}
+
+/// A creature's turn that has come up in a second round, with no say for the player between the two,
+/// waits for them.
+async fn check_second_turn(host: &CommandHost, response: &mut Response) -> CodedResult<()> {
+    if response.story_goes_back {
+        return Ok(());
+    }
+    let up = gm_turn_up(&host.store, &response.campaign_id).await.map_err(store_error)?;
+    let Some(up) = up else { return Ok(()) };
+    let before = response.turns_up.iter().rfind(|turn| turn.actor_id == up.actor_id);
+    if before.is_some_and(|before| before.round != up.round) {
+        return go_back(host, response, &up.actor_id).await;
+    }
+    if response.turns_up.last() != Some(&up) {
+        response.turns_up.push(up);
+    }
+    Ok(())
+}
+
+/// The story goes back to the player, because of `actor_id`'s turn. Saved as the app saves it, which is
+/// where the page reads that the next turn waits.
+async fn go_back(host: &CommandHost, response: &mut Response, actor_id: &str) -> CodedResult<()> {
+    response.story_goes_back = true;
+    let message_id = format!("{}-story-goes-back", response.attempt_id);
+    let record =
+        json!({"kind": "provider_story_goes_back", "turn_id": response.turn_id, "actor_id": actor_id});
+    append(host, &response.session_id, message_id, SessionMessageKind::Evidence, record).await
+}
+
 /// The response's next call and the automatic steps it leads to, saved and shown. `false` once no
-/// rule applies or the fight has ended.
+/// rule applies, the story goes back to the player or the fight has ended.
 pub async fn step(host: &CommandHost, fight: &Fight, response: &mut Response) -> CodedResult<bool> {
+    if response.story_goes_back {
+        return Ok(false);
+    }
     let (_, state) = head(host, &response.campaign_id).await?;
     if fight.at(&state).ending().is_some() {
         return Ok(false);

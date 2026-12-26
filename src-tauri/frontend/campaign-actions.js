@@ -712,6 +712,11 @@
       state.activeSessionRole === 'builder'
         ? 'Enter to send a follow-up while the Builder works · Shift+Enter for a new line'
         : 'Enter to queue a message for when the Game Master finishes · Shift+Enter for a new line';
+    // The card that says what the player can do now offers what the message box does, once a message. A host
+    // with no Game Master has no message box, and the card stands alone.
+    const next = /** @type {HTMLElement | null} */ ($('chronology')?.querySelector?.('.whats-next-card'));
+    const canGoOn = canSubmit || Boolean(state.applicationInfo?.no_game_master_note);
+    if (next) next.hidden = !canGoOn || activityIsWorking(activity);
     const queued = activity?.queuedSend;
     if ($('composer-queued')) {
       $('composer-queued').hidden = !queued;
