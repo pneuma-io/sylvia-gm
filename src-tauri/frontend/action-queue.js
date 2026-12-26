@@ -70,6 +70,7 @@
         actor: step.actor,
         actor_name: step.actor_name,
         response_policy: step.response_policy,
+        runs_at_once: step.runs_at_once === true,
         source:
           step.source?.kind === 'panel'
             ? { kind: 'panel', surface_id: step.source.surface_id, action_id: step.source.action_id }
@@ -288,6 +289,17 @@
       queue.steps.at(-1)?.response_policy === 'automatic',
     );
   }
+  // The one step a queue held, which ran as it was pressed: its card is in the Story, the next request
+  // to the Game Master says what happened, and nothing is left in the queue to show or run.
+  /** @param {ActionQueue | null | undefined} queue */
+  function ranAtOnce(queue) {
+    return (
+      queue?.status === 'completed' &&
+      queue.steps.length === 1 &&
+      queue.steps[0].status === 'committed' &&
+      queue.steps[0].runs_at_once === true
+    );
+  }
   // The owner keeps a choice or recovered-commitment pause after it settles (a resolved choice is
   // read back as "Saved commitment recovered"); once every step is committed, that pause is
   // history, not a decision still to make. Turn-boundary and Ruleset-decision pauses still show.
@@ -355,7 +367,8 @@
     const value = view ? view.queue : state.actionSequence;
     const queue = value?.session_id === state.activeSessionId ? value : null;
     const busy = view?.busy || state.sequencePending || selectedSessionIsWorking() || campaignDisplayPending();
-    const steps = queue?.steps || [];
+    const atOnce = ranAtOnce(queue);
+    const steps = atOnce ? [] : queue?.steps || [];
     const pending = steps.filter((step) => step.status !== 'committed').length;
     const multipleActors = new Set(steps.map((step) => step.actor).filter(Boolean)).size > 1;
     const stepReason = (/** @type {QueueStep} */ step) =>
@@ -524,10 +537,11 @@
     const clearable =
       steps.some((step) => step.status === 'pending') &&
       (fightOver || ['failed', 'paused', 'stale'].includes(queue?.status || ''));
+    const offer = queueResponseAction();
     const canRun =
       (steps.some((step) => ['pending', 'executing'].includes(step.status)) &&
         ['ready', 'running'].includes(queue?.status)) ||
-      Boolean(queueResponseAction()) ||
+      Boolean(offer && !(atOnce && queue?.committed_action_ids?.includes(offer.action_id))) ||
       (!window.__sylviaPanelContext &&
         (heldForGm(queue, state.activeSessionId) ||
           (decisionPause(queue) && steps.some((step) => step.status === 'pending'))));
@@ -724,7 +738,7 @@
   async function executeQueuedActions(
     context,
     queue,
-    { describeCommittedPrefix = false, endingTurn = false, holdForGm = false } = {},
+    { describeCommittedPrefix = false, endingTurn = false, holdForGm = false, atOnceStep = '' } = {},
   ) {
     if (!queue?.steps.some((step) => ['pending', 'executing'].includes(step.status))) return queue;
     const committedBefore = queue.steps.filter((step) => step.status === 'committed').length;
@@ -738,6 +752,7 @@
       sequence_id: queue.sequence_id,
       expected_version: queue.version,
       confirmation: queue.confirmation,
+      ...(atOnceStep ? { at_once_step_id: atOnceStep } : {}),
     });
     context.check();
     state.actionSequence = result;
@@ -822,6 +837,8 @@
       describeCommittedPrefix &&
       result.status === 'paused' &&
       result.pause_reason === 'Native action reached a control or turn boundary';
+    // Nobody is asked for the story of an action that ran at once.
+    if (atOnceStep && !decisionPause(result)) return shown;
     if (
       (((complete || confirmedBoundary) && result.steps.every((step) => step.status === 'committed')) ||
         confirmedPrefix) &&
@@ -947,6 +964,10 @@
           steps.push({ step_id: command.operation_id, source: command.source, selection: command.selection });
           queue = await composeQueuedActions(context, queue, steps);
         }
+        // With nothing else waiting, an action its Ruleset marks runs as it is pressed.
+        const [only, ...others] = queue.steps;
+        if (!flush && !others.length && only?.status === 'pending' && only.runs_at_once === true)
+          return executeQueuedActions(context, queue, { atOnceStep: only.step_id });
         return flush || queue.steps.at(-1)?.response_policy === 'automatic'
           ? executeQueuedActions(context, queue)
           : queue;

@@ -473,6 +473,23 @@ pub(super) fn check_player_action(
     decide_player_action(tool, parameters, &seen_of(campaign, player_view)?, &BTreeSet::new()).map(drop)
 }
 
+/// Whether an action runs as it is pressed now ([`PlayerActionChecker::runs_at_once`]), with the facts
+/// Sylvia measures filled in. `None` when it doesn't declare that.
+///
+/// [`PlayerActionChecker::runs_at_once`]: crate::package_mechanic::PlayerActionChecker::runs_at_once
+pub(super) fn runs_at_once(
+    tool: &super::content_reads::CatalogTool,
+    parameters: &JsonMap,
+    campaign: &sylvia_domain::authority::CampaignState,
+) -> Result<Option<bool>, Failure> {
+    let Some(checker) = &tool.check_player_action else { return Ok(None) };
+    let seen = seen_of(campaign, false)?;
+    Ok(match measured_parameters(tool, parameters, campaign) {
+        Ok(measured) => checker.runs_at_once(&measured, &seen),
+        Err(_) => checker.runs_at_once(parameters, &seen).map(|_| false),
+    })
+}
+
 /// The campaign's state and participants as a package check reads them: whole, or as the
 /// player's view, which sees only known geometry. Made once for every check of one read.
 fn seen_of(campaign: &sylvia_domain::authority::CampaignState, player_view: bool) -> Result<Seen, Failure> {

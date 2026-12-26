@@ -389,6 +389,17 @@ pub trait SequenceOwner: Sync {
         snapshot: &'a CampaignSnapshot,
     ) -> SequenceFuture<'a, ()>;
 
+    /// Whether this action runs as it is pressed now, without waiting for the Game Master, or `None`
+    /// when its Ruleset doesn't say (`runs_at_once`).
+    fn runs_at_once<'a>(
+        &'a self,
+        _tool: &'a CatalogTool,
+        _parameters: &'a JsonMap,
+        _snapshot: &'a CampaignSnapshot,
+    ) -> SequenceFuture<'a, Option<bool>> {
+        Box::pin(async { Ok(None) })
+    }
+
     fn player_action_preview<'a>(
         &'a self,
         tool: &'a CatalogTool,
@@ -437,6 +448,8 @@ const STALE: &str = "stale";
 const PENDING: &str = "pending";
 const EXECUTING: &str = "executing";
 const AWAITING_CHOICE: &str = "awaiting_choice";
+/// A queued step's mark, when its Ruleset gives one: whether it runs as it is pressed.
+const RUNS_AT_ONCE: &str = "runs_at_once";
 
 /// The error classes a sequence step treats as an authority refusal.
 const AUTHORITY_CLASSES: [&str; 13] = [
@@ -1044,6 +1057,7 @@ async fn compose_held<O: SequenceOwner>(
             Err(error) if is_authority_error(&error) => Json::from(error_text(&error)),
             Err(error) => return Err(error),
         };
+        let at_once = owner.runs_at_once(&control.tool, &control.parameters, &snapshot).await?;
         // A later intention can become legal after an earlier native commit.
         let presentation = match owner
             .player_action_preview(&control.tool, &control.parameters, &snapshot, &source, &selection)
@@ -1087,6 +1101,9 @@ async fn compose_held<O: SequenceOwner>(
         set(&mut queued, "actor", actor_id);
         set(&mut queued, "actor_name", actor_name);
         set(&mut queued, "preview", preview);
+        if let Some(at_once) = at_once {
+            set(&mut queued, RUNS_AT_ONCE, at_once);
+        }
         result.push(Json::Object(queued));
     }
     let mut queue = JsonMap::new();
@@ -1137,6 +1154,64 @@ pub async fn execute_action_sequence<O: SequenceOwner>(
             owner.with_direct_action_work(&request.campaign_id, Box::pin(execute_held(owner, request))),
         )
         .await
+}
+
+/// Run a queue's only step as it is pressed, without a Game Master's reply. The page names the step
+/// and nothing more: whether it runs at once is worked out again here, and when it doesn't, or the
+/// queue holds anything else, nothing runs and the queue is returned as it is saved.
+pub async fn execute_step_at_once<O: SequenceOwner>(
+    owner: &O,
+    request: &ExecuteRequest,
+    step_id: &str,
+) -> SequenceResult<JsonMap> {
+    let campaign = Json::from(request.campaign_id.as_str());
+    context(owner, &request.session_id, Some(&campaign), true).await?;
+    let held = Box::pin(async move {
+        let queue = load(owner, &request.session_id, Some(&request.sequence_id)).await?;
+        let Some(queue) = queue.filter(|queue| !queue.is_empty()) else {
+            return Err(reject("Action sequence does not exist"));
+        };
+        if only_step_runs_at_once(owner, request, &queue, step_id).await? {
+            return execute_in_lane(owner, request).await;
+        }
+        project(&queue)
+    });
+    owner
+        .with_operation(owner.with_direct_action_work(
+            &request.campaign_id,
+            Box::pin(owner.with_lane(&request.campaign_id, held)),
+        ))
+        .await
+}
+
+/// Whether `step_id` is all the queue holds, still waiting, and its action runs at once as the
+/// campaign is now.
+async fn only_step_runs_at_once<O: SequenceOwner>(
+    owner: &O,
+    request: &ExecuteRequest,
+    queue: &JsonMap,
+    step_id: &str,
+) -> SequenceResult<bool> {
+    let [step] = steps_of(queue)?.as_slice() else { return Ok(false) };
+    let step = object(step)?;
+    let waiting = is(field(queue, "status")?, READY)
+        && same_value(field(queue, "campaign_id")?, &Json::from(request.campaign_id.as_str()))
+        && same_value(field(step, "step_id")?, &Json::from(step_id))
+        && is(field(step, "status")?, PENDING)
+        && step.get(RUNS_AT_ONCE) == Some(&Json::Bool(true));
+    if !waiting {
+        return Ok(false);
+    }
+    let snapshot = owner.snapshot(&request.campaign_id).await?;
+    let (source, selection) = (field(step, "source")?, field(step, "selection")?);
+    let control = match resolve(owner, &snapshot, source, selection, false).await {
+        Ok(control) => control,
+        Err(error) if is_authority_error(&error) => return Ok(false),
+        Err(error) => return Err(error),
+    };
+    Ok(same_value(&Json::from(control.tool.name.as_str()), field(step, "tool")?)
+        && same_value(&Json::from(control.tool.package_sha256.as_str()), field(step, "package_sha256")?)
+        && owner.runs_at_once(&control.tool, &control.parameters, &snapshot).await? == Some(true))
 }
 
 async fn execute_held<O: SequenceOwner>(owner: &O, request: &ExecuteRequest) -> SequenceResult<JsonMap> {

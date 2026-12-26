@@ -306,16 +306,17 @@ pub async fn handle_compose_action_sequence(
 params! {
     pub struct ExecuteActionSequence {
         campaign_id: String, session_id: String, sequence_id: String, expected_version: i64,
-        confirmation: Option<String>,
+        confirmation: Option<String>, at_once_step_id: Option<String>,
     }
 }
 
-/// The player executes a queue; never as the GM's agent.
+/// The player executes a queue; never as the GM's agent. With `at_once_step_id`, only that step, and
+/// only if the owner finds that it runs at once.
 pub async fn handle_execute_action_sequence(
     ctx: &CommandHost,
     p: ExecuteActionSequence,
 ) -> CodedResult<Json> {
-    use sylvia_app::action_sequences::{execute_action_sequence, ExecuteRequest};
+    use sylvia_app::action_sequences::{execute_action_sequence, execute_step_at_once, ExecuteRequest};
     use sylvia_app::authority::sequence_owner::AuthoritySequences;
     let owner = AuthoritySequences::new(&ctx.store, &ctx.owner_id);
     let request = ExecuteRequest {
@@ -325,7 +326,11 @@ pub async fn handle_execute_action_sequence(
         expected_version: Json::from(p.expected_version),
         confirmation: p.confirmation,
     };
-    let result = execute_action_sequence(&owner, &request, false).await.map_err(action_error)?;
+    let result = match &p.at_once_step_id {
+        Some(step_id) => execute_step_at_once(&owner, &request, step_id).await,
+        None => execute_action_sequence(&owner, &request, false).await,
+    }
+    .map_err(action_error)?;
     crate::owner_json::json_value(&Json::Object(result))
 }
 
