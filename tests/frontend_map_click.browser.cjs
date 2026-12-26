@@ -15,7 +15,8 @@ const fixture = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/srd-li
 const MAP = 'srd-coordinate-map';
 const TYPES = { '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml' };
 
-/** The shipped page on `projection`, with an owner that says yes to every action. */
+/** The shipped page on `projection`. The owner says yes to every action, except a place where the hero's
+ * space would overlap another creature's: it refuses that in the rules' words. */
 async function open(browser, projection) {
   const page = loadTolerant(await browser.newPage({ viewport: { width: 1920, height: 1080 } }));
   const errors = [];
@@ -44,8 +45,15 @@ async function open(browser, projection) {
         compose_action_sequence: async () => null,
         player_action_availability: async (command) => {
           window.asked.push(...command.requests);
+          const { entities } = projection.surfaces.find((surface) => surface.id === 'srd-coordinate-map').data;
+          const wide = (body) => body.occupied_space.diameter;
+          const hero = entities.find((body) => body.id === 'hero');
+          const taken = ([x, y]) => entities.some((body) => body !== hero &&
+            Math.max(Math.abs(body.position[0] - x), Math.abs(body.position[1] - y)) < (wide(body) + wide(hero)) / 2);
           return { campaign_id: projection.campaign_id, revision: command.expected_revision,
-            results: command.requests.map(() => ({ available: true })) };
+            results: command.requests.map(({ selection }) => (selection.aim_point && taken(selection.aim_point)
+              ? { available: false, reason: "A willing move cannot end in another creature's occupied space." }
+              : { available: true })) };
         },
       } });
     api.ensureSessionActivity({ sessionId: 'gm', sessionRole: 'dm', campaignId: projection.campaign_id });
@@ -136,6 +144,37 @@ test('a click on open ground goes to the middle of the square', { timeout: TEST_
     await wide.page.locator(`[data-panel-id="${MAP}"] [data-tactical-action="move-walk"]`).click();
     assert.deepEqual(await press(wide.page, [18.5, 3.5]), [20, 5, 0]);
     assert.deepEqual(wide.errors, []);
+  } finally {
+    await browser.close();
+  }
+});
+
+test('a free square between an ally and an enemy can be chosen to move to', { timeout: TEST_TIMEOUT_MS }, async () => {
+  const browser = await chromium.launch({ headless: true, args: ['--disable-gpu'],
+    channel: process.env.SYLVIA_TEST_BROWSER_CHANNEL || (process.platform === 'win32' ? 'msedge' : undefined) });
+  try {
+    const projection = fight(5);
+    const { entities } = projection.surfaces.find((surface) => surface.id === MAP).data;
+    const guard = entities.find((body) => body.id === 'guard');
+    guard.position = [22.5, 2.5, 0];
+    entities.push({ ...structuredClone(guard), id: 'ally', position: [12.5, 2.5, 0] });
+    const { page, errors } = await open(browser, projection);
+    const map = page.locator(`[data-panel-id="${MAP}"]`);
+    const go = (state) => page.locator(`.ruleset-map-panel .map-commit-strip [data-panel-action-id]${state}`);
+    await map.locator('[data-tactical-action="move-walk"]').click();
+    // The middle of the free square, then a little to each side: each corner is in a neighbour's space.
+    for (const spot of [[17.5, 2.5], [16.6, 1.6], [18.4, 3.4]]) {
+      // From the ally's own square, which is refused with the reason.
+      await page.evaluate((id) => {
+        const api = window.clickQA;
+        api.state.tacticalSelections[id].aim_point = [12.5, 2.5, 0];
+        api.renderRulesetPanelProjection(api.state.panelProjection);
+      }, MAP);
+      await go(':disabled[aria-description*="another creature\'s occupied space"]').waitFor({ timeout: 5000 });
+      assert.deepEqual(await press(page, spot), [17.5, 2.5, 0]);
+      await go(':enabled').waitFor({ timeout: 5000 });
+    }
+    assert.deepEqual(errors, []);
   } finally {
     await browser.close();
   }
