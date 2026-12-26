@@ -74738,6 +74738,8 @@ tools:
           field: _condition_advantage
           value: true
         condition: _attack_features.advantage == true
+      - feature: {action: end, holder: actor_state, feature: steady_aimed}
+        condition: _attack_features.next_attack_only == true
     - set:
         field: _condition_disadvantage
         value: (actor_state.armor_untrained == true or _illumination_actor_can_see_target == false or

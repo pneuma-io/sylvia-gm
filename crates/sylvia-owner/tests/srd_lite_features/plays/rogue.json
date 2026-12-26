@@ -325,10 +325,10 @@
     "fight": true,
     "at": 30,
     "steps": [
-      {"do": [{"spend_combat_movement": {"distance": 5, "difficult_terrain": false, "movement_kind": "walk"}}, {"use": "steady_aim"}], "shows": [
+      {"do": [{"spend_combat_movement": {"distance": 5, "difficult_terrain": false, "movement_kind": "walk"}}, {"use": "steady_aim"}, {"spend_srd_bonus_action": {"actor": "hero", "bonus_action": "disengage"}}], "shows": [
         {"at": "did.0.status", "equals": "action_committed"},
         {"at": "did.1.status", "equals": "rejected", "book": "can_use"},
-        {"at": "hero.bonus_action", "equals": 1}
+        {"at": "did.2.status", "equals": "action_committed", "why": "The Bonus Action is still there."}
       ]}
     ]
   },
