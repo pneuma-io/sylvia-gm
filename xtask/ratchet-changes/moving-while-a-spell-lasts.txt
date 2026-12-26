@@ -1,2 +1,2 @@
-# One played scenario: a caster under Shillelagh walks on the map.
-ruleset-names crates/sylvia-owner +8
+# Five played scenarios: a caster under one of five lasting spells looks at routes on the map and walks.
+ruleset-names crates/sylvia-owner +38

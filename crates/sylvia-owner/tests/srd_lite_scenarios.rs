@@ -3853,9 +3853,9 @@ fn saved_value(database: &Path, key: &str) -> J {
     serde_json::from_str(&value).unwrap()
 }
 
-/// The effects lasting on the fight's creatures, as saved.
-fn lasting_effects(database: &Path) -> J {
-    saved_value(database, "state")["turn_effects"].clone()
+/// One field of the campaign's shared state, as saved.
+fn saved_state(database: &Path, field: &str) -> J {
+    saved_value(database, "state")[field].clone()
 }
 
 /// The player looks at ten routes for Neri and leaves each, asks for one that is too long, and
@@ -3878,7 +3878,7 @@ fn looks_ten_times_and_walks(directory: &Path) {
         .unwrap()
         .unwrap();
         let revision = sylvia_app::authority::snapshots::snapshot(&store, CAMPAIGN).await.unwrap().state.revision;
-        let map = saved_value(&database, "state")["spatial_scene"]["map"]["revision"].clone();
+        let map = saved_state(&database, "spatial_scene")["map"]["revision"].clone();
         let movement = || saved_value(&database, "combat")["movement_remaining"].as_f64().unwrap();
         let had = movement();
         let walk = |to: [i64; 2], id: &str, confirmation: Option<String>, preview_only: bool| PlayerActionRequest {
@@ -3891,7 +3891,7 @@ fn looks_ten_times_and_walks(directory: &Path) {
             confirmation,
             preview_only,
         };
-        let (saved, lasting) = (saved_rows(&database), lasting_effects(&database));
+        let (saved, lasting) = (saved_rows(&database), saved_state(&database, "turn_effects"));
         assert!(lasting.as_array().is_some_and(|effects| !effects.is_empty()), "a spell lasts: {lasting}");
 
         let bundled = std::sync::Arc::new(BundledPackages::new(BundledSources::from_repository_root(&repository())));
@@ -3926,16 +3926,21 @@ fn looks_ten_times_and_walks(directory: &Path) {
         let walked = player_action(&store, "scenario-owner", &walk([-10, 0], "walk", confirmation, false)).await;
         assert!(matches!(walked, Ok(PlayerActionAnswer::Receipt(_))), "{walked:?}");
         assert_eq!(had - movement(), price, "the price shown is the price paid");
-        assert_eq!(lasting_effects(&database), lasting, "the spell lasts as long as before");
+        assert_eq!(saved_state(&database, "turn_effects"), lasting, "the spell lasts as long as before");
         drop(store);
         let _ = tokio::task::spawn_blocking(move || thread.join()).await;
     });
-    let lines = trace(directory);
-    assert!(lines.contains(&r#"BODY "neri" at [-10,0,0]"#.to_owned()), "{}", lines.join("\n"));
+    let bodies = saved_state(&database, "spatial_scene")["entities"].clone();
+    let neri = bodies.as_array().unwrap().iter().find(|entity| entity["id"] == "neri").expect("Neri's body");
+    let stands: Vec<f64> =
+        neri["position"].as_array().unwrap().iter().map(|at| at.as_f64().unwrap()).collect();
+    assert_eq!(stands, [-10.0, 0.0, 0.0], "{}", trace(directory).join("\n"));
 }
 
 /// Neri, with levels in `class`, has `spell` on her when the player looks at routes and walks:
-/// `before` the fight, or by `turn` in it.
+/// from `before` the fight, or by `turn` in it. A spell cast before it is cast after an earlier
+/// fight on the same field, because a touch spell needs a map to measure on. The only such spell
+/// here is Foresight.
 fn walks_under(
     spell: &'static str,
     class: (&'static str, i64, &'static str),
@@ -3950,22 +3955,32 @@ fn walks_under(
 
 /// [`walks_under`] for `neri` as she is given, then `saved` on the campaign's folder.
 fn walks_after(spell: &str, (neri, state): (J, J), before: Vec<J>, turn: Vec<J>, saved: impl FnOnce(&Path)) {
+    let starts_the_fight = || {
+        let bodies =
+            vec![body("neri", [0.0, 0.0, 0.0], "humanoid"), body("wolf-1", [30.0, 0.0, 0.0], "beast")];
+        tool(
+            "start_combat_encounter_entities",
+            json!({"first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+                   "second_surprised": false, "tie_winner": "first", "combat_scenes": [field(bodies)]}),
+        )
+    };
     let mut opening = vec![wolf()];
-    opening.extend(before);
-    let casts = opening.len();
-    let bodies = vec![body("neri", [0.0, 0.0, 0.0], "humanoid"), body("wolf-1", [30.0, 0.0, 0.0], "beast")];
-    opening.push(tool(
-        "start_combat_encounter_entities",
-        json!({"first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
-               "second_surprised": false, "tie_winner": "first", "combat_scenes": [field(bodies)]}),
-    ));
-    let mut steps = vec![step("I face the wolf.", opening, J::Array((0..=casts).map(committed).collect()))];
+    let mut initiative = rolled(20, &[15, 5]);
+    if !before.is_empty() {
+        opening.extend([starts_the_fight(), ends_the_fight()]);
+        opening.extend(before);
+        // Foresight gives Advantage on Initiative.
+        initiative.extend(rolled(20, if spell == "foresight" { &[15, 12, 5] } else { &[15, 5] }));
+    }
+    opening.push(starts_the_fight());
+    let last = opening.len() - 1;
+    let mut steps = vec![step("I face the wolf.", opening, J::Array((0..=last).map(committed).collect()))];
     steps.extend(turn);
     let result = play_then(
         json!({
             "id": format!("walks-under-{spell}"), "description": "Neri walks while a spell lasts on her.",
             "covers": [], "initial_state": [{"key": "entities", "value": {"neri": state}}],
-            "participants": [neri], "rolls": rolled(20, &[15, 5]), "steps": steps
+            "participants": [neri], "rolls": initiative, "steps": steps
         }),
         saved,
     );
@@ -4050,7 +4065,8 @@ fn neri_walks_under_foresight() {
             "foresight",
             "spell_slot_9",
             json!({"target": "neri", "target_willing": true, "all_targets_willing": true, "target_distance": 0,
-                   "caster_can_see_target": true, "caster_can_touch_target": true, "cover": "none"}),
+                   "caster_can_see_target": true, "caster_can_touch_target": true,
+                   "origin_distance": 0, "cover": "none"}),
         ),
     ];
     walks_under("foresight", ("druid", 17, "wisdom"), "spell_slot_9", before, vec![]);
@@ -4079,7 +4095,7 @@ fn neri_walks_when_a_spell_has_run_out() {
         "freedom_of_movement",
         "spell_slot_4",
         json!({"target": "neri", "target_willing": true, "all_targets_willing": true, "target_distance": 0,
-               "caster_can_see_target": true, "caster_can_touch_target": true, "cover": "none"}),
+               "caster_can_see_target": true, "caster_can_touch_target": true, "origin_distance": 0}),
     )];
     let far_off = json!({"target": "neri", "dialogue_position": [0, 40, 0], "known_area": true});
     let turn = casts_on_herself("zone_of_truth", "spell_slot_2", far_off);
