@@ -16,13 +16,14 @@ use crate::bundled::index::BundledPackages;
 use crate::character_card_import::imported_portrait;
 use crate::character_profiles::{load_character_profile, PlayerLooks};
 use crate::no_ruleset_party::PARTY_INPUT_KEY;
-use crate::reusable_participants::source_profile_id;
+use crate::reusable_participants::{kept_picture, source_profile_id};
 use serde_json::json;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 use std::sync::Arc;
 use sylvia_base::hash::sha256_hex;
 use sylvia_base::Json;
+use sylvia_domain::authority::CampaignConstructionBasis;
 use sylvia_store::snapshots::DisplayQuery;
 use sylvia_store::{AuthorityStore, StoreHandle, StoreResult};
 
@@ -465,6 +466,53 @@ pub async fn campaign_cast(store: &StoreHandle, campaign_id: &str) -> StoreResul
     store.call(move |store| cast_on(store, &campaign)).await
 }
 
+/// The key of a party member's Character File, in how a campaign was made, that holds the art id of the
+/// picture it was imported with.
+pub const PICTURE_INPUT_KEY: &str = "picture";
+
+/// Write the imported picture of each Character File in a new campaign's party into how the campaign is
+/// made, so it stays the campaign's own whatever leaves the library.
+pub fn record_pictures(storage_root: &Path, selected_party: &mut [Json]) {
+    for member in selected_party {
+        let file = member.pointer("/character_file/source_id").and_then(Json::as_str);
+        if let Some(art) = file.and_then(|file| file_picture(storage_root, file)) {
+            member["character_file"][PICTURE_INPUT_KEY] = art.into();
+        }
+    }
+}
+
+/// The picture a library file shows: its saved character's, or the one it keeps once that is deleted.
+fn file_picture(storage_root: &Path, file: &str) -> Option<String> {
+    match source_profile_id(storage_root, file)
+        .and_then(|id| load_character_profile(storage_root, &id, None).ok())
+    {
+        Some(character) => character.looks().portrait,
+        None => kept_picture(storage_root, file),
+    }
+}
+
+/// The imported pictures a campaign's party shows, by art id.
+pub async fn party_pictures(store: &StoreHandle, campaign_id: &str) -> Vec<String> {
+    let campaign = campaign_id.to_owned();
+    let basis = store.call(move |store| store.campaign_construction_basis(&campaign)).await;
+    basis.map(|basis| recorded_pictures(&basis).into_values().collect()).unwrap_or_default()
+}
+
+/// The imported pictures in how a campaign was made, by the member's id in the campaign. A No Ruleset
+/// party holds its cards whole; the others hold the art id ([`record_pictures`]).
+fn recorded_pictures(basis: &CampaignConstructionBasis) -> BTreeMap<String, String> {
+    let party = |key| basis.canonical_input.get(key).and_then(Json::as_array).into_iter().flatten();
+    let cards = party(PARTY_INPUT_KEY).filter_map(|member| {
+        let card = member.pointer("/card/profile")?;
+        Some((member["record_id"].as_str()?, PlayerLooks::of(|key| card.get(key)).portrait?))
+    });
+    let files = party("selected_party").filter_map(|member| {
+        let art = member.get("character_file")?.get(PICTURE_INPUT_KEY)?.as_str()?;
+        Some((member["participant_id"].as_str()?, art.to_owned()))
+    });
+    cards.chain(files).map(|(id, art)| (id.to_owned(), art)).collect()
+}
+
 /// Who in `cast` has a portrait, as [`resolve`] answers. Reads the catalogue and the bundled Plan's
 /// starting entities once each, then answers from memory, and the saved characters the party was
 /// made from (none without a `storage_root`): call it off the store thread.
@@ -475,11 +523,8 @@ pub fn portraits_for(
 ) -> CastPortraits {
     if let Some(storage_root) = storage_root {
         for member in cast.members.iter_mut().filter(|member| member.imported_art.is_none()) {
-            member.imported_art = member
-                .character_file_id
-                .as_deref()
-                .and_then(|id| source_profile_id(storage_root, id))
-                .and_then(|id| load_character_profile(storage_root, &id, None).ok()?.looks().portrait);
+            let Some(file) = member.character_file_id.as_deref() else { continue };
+            member.imported_art = file_picture(storage_root, file);
         }
     }
     if let Some(plan_id) = cast.plan_id.clone() {
@@ -505,7 +550,6 @@ fn cast_on(store: &AuthorityStore, campaign_id: &str) -> StoreResult<Cast> {
     // The party's Character Files, from how the campaign was made. A campaign without that record
     // keeps initials for its party.
     let mut character_files: BTreeMap<String, String> = BTreeMap::new();
-    // A No Ruleset party's cards are saved in it whole.
     let mut imported: BTreeMap<String, String> = BTreeMap::new();
     if let Ok(basis) = store.campaign_construction_basis(campaign_id) {
         let input = &basis.canonical_input;
@@ -523,13 +567,7 @@ fn cast_on(store: &AuthorityStore, campaign_id: &str) -> StoreResult<Cast> {
                 }
             }
         }
-        for member in input.get(PARTY_INPUT_KEY).and_then(Json::as_array).into_iter().flatten() {
-            let art = member.pointer("/card/profile").map(|card| PlayerLooks::of(|key| card.get(key)));
-            let id = member.get("record_id").and_then(Json::as_str);
-            if let (Some(id), Some(art)) = (id, art.and_then(|looks| looks.portrait)) {
-                imported.insert(id.to_owned(), art);
-            }
-        }
+        imported = recorded_pictures(&basis);
     }
     let private =
         crate::authority::snapshots::engine_private_keys(store, &state.package_lock).unwrap_or_default();

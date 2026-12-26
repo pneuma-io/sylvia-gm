@@ -16,7 +16,7 @@ use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
 use sylvia_domain::authority::{
     ActionReceipt, CampaignConstructionBasis, CampaignDisplaySnapshot, CampaignHead, CampaignSnapshot,
     CanonicalEvent, CanonicalReplay, ManualRetryResult, ModelDecisionBoundary, ModelToolBehavior,
-    NarrationInterruption, ProseChannel,
+    NarrationInterruption, PendingMechanicsAction, ProseChannel,
 };
 use sylvia_domain::error::{DomainError, MechanicsDetails};
 use sylvia_domain::package_library::PackageLockRecord;
@@ -245,6 +245,41 @@ pub trait TurnOwner: OpeningReads {
         &'a self,
         campaign_id: &'a str,
     ) -> BoxFuture<'a, CodedResult<Option<sylvia_app::authority::turn_end::GmActorTurnEnd>>> {
+        let _ = campaign_id;
+        Box::pin(async { Ok(None) })
+    }
+
+    /// The question from the rules the campaign is waiting on, if any. An owner without one never
+    /// lists the operation that sets it aside.
+    fn open_question<'a>(
+        &'a self,
+        campaign_id: &'a str,
+    ) -> BoxFuture<'a, CodedResult<Option<PendingMechanicsAction>>> {
+        let _ = campaign_id;
+        Box::pin(async { Ok(None) })
+    }
+
+    /// `question` set aside because the player asked for it in words
+    /// (`sylvia_app::authority::actions::set_aside::set_open_question_aside`).
+    fn set_question_aside<'a>(
+        &'a self,
+        session_id: &'a str,
+        request_id: &'a str,
+        question: &'a PendingMechanicsAction,
+    ) -> BoxFuture<'a, Result<sylvia_app::authority::actions::ActionExecution, AuthorityFailure>> {
+        let _ = (session_id, request_id, question);
+        Box::pin(async {
+            Err(AuthorityFailure::Domain(DomainError::command_rejected_with(
+                "Questions from the rules can't be set aside here",
+                "mechanics_choice_unavailable",
+                Vec::new(),
+            )))
+        })
+    }
+
+    /// The operation whose question was set aside, while that is the last thing the rules did
+    /// (`sylvia_app::authority::actions::set_aside::dropped_last`).
+    fn dropped_last<'a>(&'a self, campaign_id: &'a str) -> BoxFuture<'a, CodedResult<Option<String>>> {
         let _ = campaign_id;
         Box::pin(async { Ok(None) })
     }

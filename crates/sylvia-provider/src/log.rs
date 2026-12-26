@@ -4,7 +4,11 @@
 //! The Python owner configures no logging handler, so a `WARNING` record reaches stderr through
 //! `logging.lastResort` as the bare message. This keeps that one observable effect.
 
-use std::sync::{Arc, OnceLock};
+use std::collections::HashSet;
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
+
+/// The runtime log's code for a request whose saved conversation was put right before it was sent.
+pub const HISTORY_REPAIRED: &str = "provider_history_repaired";
 
 /// Where coded warnings go: the owner's runtime log, set once at start-up.
 pub type WarningSink = Arc<dyn Fn(&str) + Send + Sync>;
@@ -27,5 +31,19 @@ pub fn warning_code(code: &str) {
     match WARNING_SINK.get() {
         Some(sink) => sink(code),
         None => warning(code),
+    }
+}
+
+/// [`warning_code`] the first time `code` is said of the campaign (or session) `of` while the program runs:
+/// for something that stays true from one request to the next.
+pub fn warning_code_once(code: &'static str, of: &str) {
+    static SAID: Mutex<Option<HashSet<(&'static str, String)>>> = Mutex::new(None);
+    let first = SAID
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .get_or_insert_with(HashSet::new)
+        .insert((code, of.to_owned()));
+    if first {
+        warning_code(code);
     }
 }
