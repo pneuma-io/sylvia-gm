@@ -26,8 +26,8 @@ use sylvia_base::hash::sha256_hex;
 use sylvia_base::yaml::{data_key_eq, Data};
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{
-    owned_payload, LifecycleState, MechanicOutcome, ModelToolBehavior, PackageLock, PackageRole, Participant,
-    ParticipantMutation, TurnStatus, WriterRole,
+    owned_payload, CampaignState, LifecycleState, MechanicOutcome, ModelToolBehavior, PackageLock,
+    PackageRole, Participant, ParticipantMutation, TurnStatus, WriterRole,
 };
 use sylvia_domain::character_corrections::CHARACTER_CORRECTIONS_PATH;
 use sylvia_domain::corrections::ValueCorrection;
