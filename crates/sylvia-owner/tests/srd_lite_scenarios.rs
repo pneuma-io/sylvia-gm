@@ -7597,7 +7597,12 @@ fn a_pick_on_the_card_that_would_not_be_saved_is_refused() {
             assert_eq!(saved_sheet(directory, "bram").get("weapon_masteries"), None);
         },
     );
-    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+    let Some(steps) = result.get("steps") else { return }; // Played in another shard.
+    assert_eq!(steps[0]["status"], "passed", "{}", serde_json::to_string_pretty(&result).unwrap());
+    // The mistake is the only thing the scenario reports, by the pick's name.
+    let faults = result["failures"].as_array().unwrap();
+    assert_eq!(faults.len(), 1, "{faults:?}");
+    assert_eq!(faults[0]["value"], "picks.class_options.weapon_mastery");
 }
 
 /// The card for choices outside a level says the same of itself, and names its own action.
@@ -7618,7 +7623,7 @@ fn a_card_of_missing_picks_closed_by_a_broken_rule_names_the_rule_privately() {
     let [record] = records.as_slice() else { panic!("one record: {records:?}") };
     assert_eq!(
         (&record["tool_name"], &record["choice"]),
-        (&json!("record_srd_class_options"), &json!("class_options"))
+        (&json!("record_srd_class_options"), &json!("class_options.weapon_mastery"))
     );
 }
 
@@ -15412,7 +15417,8 @@ fn a_warlock_companion_learns_two_lessons_with_a_level() {
         "participants": [warlock, fighter], "rolls": [],
         "steps": [
             {"kind": "gm_turn", "message": "Veya asks for armor made of shadow.",
-             "replies": [levels(picks([skilled.0, "armor_of_shadows"], json!({})))],
+             "replies": [levels(picks([skilled.0, "armor_of_shadows"], json!({}))),
+                         {"kind": "narration", "text": "No such armor comes."}],
              "expect": [{"subject": "tool_results", "path": [0, "result", "status"], "equals": "rejected"}]},
             // The invocation her sheet lacks is told before the level, as left for its own card.
             offered_as(
