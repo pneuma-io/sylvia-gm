@@ -15588,6 +15588,51 @@ fn a_042_fighter_chooses_their_weapon_masteries_on_the_card() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
+/// A Barbarian who reached level 4 on 0.4.2 was never asked for their third weapon mastery (#1761). After the
+/// update a card offers the one that is missing, and the sheet keeps the two they had.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_042_barbarian_chooses_the_mastery_level_4_never_asked_for() {
+    let (mut mara, mut state) = starter("barbarian", "mara");
+    mara["data"]["level"] = json!(4);
+    mara["data"]["classes"] = json!([{"id": "barbarian", "level": 4}]);
+    for (field, value) in [("max_hp", 41), ("hp", 41)] {
+        state[field] = json!(value);
+    }
+    for pool in ["resources", "resource_maxima"] {
+        state[pool]["hit_die"] = json!(4);
+        state[pool]["rage"] = json!(3);
+    }
+    let result = play_updating(
+        "shipped-0.4.2",
+        json!({
+            "id": "barbarian-042-third-mastery", "description": "A 0.4.2 Barbarian 4 chooses their third mastery.",
+            "covers": [],
+            "initial_state": [{"key": "entities", "value": {"mara": state}},
+                              {"key": "state", "value": rift_state("shipped-0.4.2")}],
+            "participants": [mara], "rolls": [],
+            "steps": [
+                step("I carry the awkward bag.", vec![], json!([{"subject": "level_up_offers", "path": [], "equals": []}])),
+                updates_the_rules(),
+                resumes(),
+                step("I test the weight of a maul.", vec![], json!(card_offers(0, "mara", 1))),
+                saves_options("mara", "weapon_mastery", &json!(["maul"]), json!([
+                    {"subject": "receipt", "path": ["result", "context", "options"], "equals": "Maul"}])),
+                step("I walk on.", vec![], json!([{"subject": "level_up_offers", "path": [], "equals": []}]))
+            ]
+        }),
+        |_| BundledSources::from_repository_root(&repository()),
+        |directory| {
+            passes_startup_check(directory);
+            assert_eq!(
+                saved_sheet(directory, "mara")["weapon_masteries"],
+                json!(["greataxe", "handaxe", "maul"])
+            );
+        },
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
 /// A companion's missing picks have a card too, and a level that is due shows alone.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
