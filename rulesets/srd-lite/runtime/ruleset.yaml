@@ -80062,7 +80062,6 @@ tools:
     pre_conditions:
     - condition: actor.validation_status == 'validated'
       error: A quarantined Player Character cannot use a class feature.
-      reason: This character can't be played yet.
     - condition: actor_state.is_alive == true and actor_state.hp >= 1
       error: A dead or dying character cannot use a class feature.
       reason: You can't do that at 0 Hit Points.
