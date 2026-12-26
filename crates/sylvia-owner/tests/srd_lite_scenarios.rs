@@ -12721,9 +12721,9 @@ fn round_body(id: &str, at: [f64; 3], creature_type: &str, radius: f64) -> J {
     round
 }
 
-/// A round barrel: scenery, so it stays round.
+/// A round barrel: scenery, so it stays round. A move sorts the map's bodies by name, and it is the last.
 fn barrel(at: [f64; 3]) -> J {
-    let mut barrel = round_body("barrel", at, "object", 1.0);
+    let mut barrel = round_body("wooden-barrel", at, "object", 1.0);
     barrel["metadata"] = json!({"plane": "material", "is_object": true,
                                 "player": {"label": "Barrel", "kind": "object"}});
     barrel
