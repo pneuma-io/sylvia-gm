@@ -1179,8 +1179,8 @@
         {"at": "did.0.status", "equals": "action_committed"},
         {"at": "did.1.status", "equals": "action_committed"},
         {"at": "wolf.conditions", "equals": ["incapacitated", "frightened"]},
-        {"at": "map.entities.1.position", "equals": [50.0, 0.0, 0.0]},
-        {"at": "wolf.movement_remaining", "equals": 0}
+        {"at": "map.entities.17.position", "equals": [50.0, 0.0, 0.0]},
+        {"at": "wolf.movement_remaining", "feet": true, "equals": 0}
       ]}
     ]
   },
