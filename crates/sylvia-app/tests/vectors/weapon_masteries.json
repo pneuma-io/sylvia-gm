@@ -1448,6 +1448,59 @@
     "not_by": "one attack"
    },
    {
+    "name": "with two in place, an attack can be made without Cleave",
+    "third_at": [
+     "$nearer",
+     -5,
+     0
+    ],
+    "attacks": [
+     {
+      "with": {
+       "weapon_mastery_choice": "none_chosen"
+      },
+      "d20": [
+       15
+      ],
+      "hurt": [
+       "brute"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "an attack made without Cleave is only that one: the next asks again",
+    "asks": true,
+    "third_at": [
+     "$nearer",
+     -5,
+     0
+    ],
+    "attacks": [
+     {
+      "with": {
+       "weapon_mastery_choice": "none_chosen"
+      },
+      "d20": [
+       15
+      ],
+      "hurt": [
+       "brute"
+      ]
+     },
+     {
+      "turn": "hero",
+      "refuses": [
+       "only one of these creatures: ",
+       "'second'",
+       "'third'",
+       "'none_chosen'"
+      ]
+     }
+    ],
+    "not_by": "one attack"
+   },
+   {
     "name": "with two in place and none chosen, one attack is only itself",
     "only_by": "one attack",
     "third_at": [

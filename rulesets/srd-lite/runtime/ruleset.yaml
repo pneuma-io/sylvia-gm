@@ -73425,8 +73425,9 @@ tools:
             value: null
       - require:
           condition: weapon_mastery_choice == 'none_chosen' or _cleave_count < 2
-          error: 'Cleave can go on to only one of these creatures: {_cleave_names}. Choose one, or turn Cleave off for
-            this attack. Nothing was spent. Check input ''weapon_mastery_choice'': the player''s choice of ''{_cleave_ids}''.'
+          error: 'Cleave can go on to only one of these creatures: {_cleave_names}. Choose one, or make this attack without
+            Cleave. Nothing was spent. Check input ''weapon_mastery_choice'': the player''s choice of ''{_cleave_ids}'',
+            or ''none_chosen'' for no Cleave with this one attack.'
       - condition: _cleave_target_id != null
         on_true:
         - list_push:
