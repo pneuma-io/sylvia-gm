@@ -140,7 +140,7 @@ fn opening(game: &mut Game, weapon: &str, info: &J, with: &J, knows: bool) -> Fi
 
 /// End turns until `who`'s next one begins.
 fn to_the_turn_of(game: &mut Game, fight: &mut Fight, who: &J) -> Result<(), String> {
-    for _ in 0..4 {
+    for _ in 0..6 {
         take(game, fight, &game.table["next_turn"].clone())?;
         if fight.at(&game.table["whose_turn"]) == *who {
             return Ok(());
