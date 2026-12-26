@@ -770,7 +770,7 @@
       if (!currentActivity(activity)) return;
       activity.retryBasis = null;
       finishSessionActivity(activity, 'completed', 'Completed');
-    } catch {
+    } catch (e) {
       let nextBasis = null;
       try {
         nextBasis = await state.bridge.retryable_interruption(campaignId, retryId);
@@ -783,7 +783,7 @@
       finishSessionActivity(
         activity,
         stopped ? 'stopped' : 'interrupted',
-        nextBasis ? 'Retry interrupted · Retry available' : stopped ? 'Stopped' : 'Retry rejected',
+        stopped ? 'Stopped' : friendlyCommandError('Retry failed', e),
       );
     } finally {
       stopStreamHeartbeat(activity);

@@ -185,6 +185,13 @@ async fn the_probe_matches_python() {
         for key in ["name", "user", "request", "replies"] {
             expected.as_object_mut().unwrap().shift_remove(key);
         }
+        // docs/rust-port/differences/settings-marks-a-refused-sign-in.md: a 403 without a reason says
+        // nothing of the key, which the list of models took.
+        if case["name"] == "stream-401" {
+            expected["value"]["authentication"] = "passed".into();
+            expected["value"]["message"] =
+                "The service refused the test request: it gave no reason that Sylvia knows.".into();
+        }
         let actual = token(actual);
         // Differences row VPR6 (#628): `tool_calls` that isn't a list holds no calls, so the
         // model fails the tool-calling check instead of the probe failing with a TypeError.
