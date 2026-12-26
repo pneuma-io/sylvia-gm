@@ -124,7 +124,12 @@ fn catalogue_matches_python_bytes() {
     let hashes = catalogue["definition_sha256"].as_object().unwrap();
     assert_eq!(hashes.len(), 24);
     // Definitions changed on purpose since Python recorded them (docs/rust-port/differences.md).
-    const CHANGED: [(&str, &str, &str); 6] = [
+    const CHANGED: [(&str, &str, &str); 7] = [
+        (
+            "campaign_plan",
+            "594231a2eae8d3d2f16242c2eebb48ae9117775d845d7d0aa316b1b4c287d89f",
+            "a Plan may offer itself to a new player (docs/rust-port/differences/adventures-for-new-players.md)",
+        ),
         (
             "character_profile_v2",
             "3f6a516b24eefc1f312a24008d53cb1a73ab208175ea9085753bcde73cf20c93",

@@ -213,6 +213,12 @@
   color: var(--text-bright);
   font-weight: 600;
 }
+.plan-browser-starter {
+  align-self: flex-start;
+  color: var(--brand);
+  font-size: 12px;
+  font-weight: 600;
+}
 .plan-browser-meta {
   color: var(--text-dim);
   font-size: 12px;
@@ -1190,6 +1196,47 @@ html[data-host-platform='linux']
 }
 .home-view .btn:disabled {
   opacity: 0.45;
+}
+
+/* First adventures, while the player has no campaign. */
+.home-starters {
+  margin-top: 24px;
+  padding: 20px 22px;
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--brand) 7%, transparent), transparent 120px), var(--bg-secondary);
+  box-shadow: inset 3px 0 0 var(--brand);
+}
+.home-starters[hidden] {
+  display: none;
+}
+.home-starter {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px 24px;
+  margin-top: 6px;
+}
+.home-starter + .home-starter {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border-color);
+}
+.home-starter-copy h3 {
+  color: var(--text-bright);
+  font-family: var(--font-sans);
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.home-starter-copy p {
+  margin: 6px 0 0;
+  color: var(--text-dim);
+  font-size: 14px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
 }
 
 /* Continue card: the most recently played campaign. */
@@ -7105,6 +7152,12 @@ html[data-host-platform='linux']
   .home-recent {
     grid-template-columns: 1fr;
     padding: 16px;
+  }
+  .home-starters {
+    padding: 16px;
+  }
+  .home-starter {
+    grid-template-columns: 1fr;
   }
   .home-continue {
     width: 100%;

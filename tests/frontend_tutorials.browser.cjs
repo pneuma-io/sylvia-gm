@@ -25,7 +25,19 @@ test('every lesson expression resolves to preserved, explicitly packaged artwork
   }
 });
 
-async function fixture(browser, { legacy, saved, existing = false, configured = false, brokenStorage = false } = {}) {
+// The player chooses the adventure, so a lesson that describes one is wrong whenever another is chosen.
+test('no lesson names an adventure', () => {
+  const titles = JSON.parse(fs.readFileSync(path.join(__dirname, '../campaign-plans/catalogue.json'), 'utf8'))
+    .map(row => row.title);
+  assert.ok(titles.length > 0);
+  for (const [id, lesson] of Object.entries(lessons)) {
+    const words = JSON.stringify(lesson).toLowerCase();
+    assert.deepEqual(titles.filter(title => words.includes(title.toLowerCase())), [], id);
+  }
+});
+
+async function fixture(browser, { legacy, saved, existing = false, configured = false, brokenStorage = false,
+  library = [] } = {}) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const page = await context.newPage();
   loadTolerant(page);
@@ -50,7 +62,7 @@ async function fixture(browser, { legacy, saved, existing = false, configured = 
       name.endsWith('.css') ? 'text/css' : name.endsWith('.png') ? 'image/png' : 'text/html' });
   });
   await page.goto('https://sylvia-tutorial.test/');
-  await page.evaluate(({ existing, configured }) => {
+  await page.evaluate(({ existing, configured, library }) => {
     const { state, wireControls, showHome } = window.tutorialTest;
     document.getElementById('connecting-overlay').style.display = 'none';
     document.getElementById('session-frame').style.display = 'flex';
@@ -65,6 +77,7 @@ async function fixture(browser, { legacy, saved, existing = false, configured = 
     window.commandCalls = [];
     state.bridge = {
       chatgpt_connection: async action => { window.commandCalls.push(action); return { signed_in: false }; },
+      campaign_creation_catalog: async () => library,
       ready_campaign_catalog: async () => [{
         id: 'last-cart-through', title: 'Last Cart Through', summary: 'A driver needs help.',
         content_sha256: 'synthetic', party: [{ name: 'Bram', role: 'player_character',
@@ -75,7 +88,7 @@ async function fixture(browser, { legacy, saved, existing = false, configured = 
     };
     wireControls();
     showHome();
-  }, { existing, configured });
+  }, { existing, configured, library });
   return { page, context, errors };
 }
 async function next(page) { await page.locator('#tutorial-next-btn').click(); }
@@ -125,7 +138,7 @@ test('optional tutorial suite in the shipped shell', { timeout: 120000 }, async 
       await screenshot(page, 'welcome-desktop');
       await page.locator('#tutorial-welcome-explore').click();
       await page.locator('#home-tutorials-btn').click();
-      assert.equal(await page.locator('.tutorial-lesson').count(), 12);
+      assert.equal(await page.locator('.tutorial-lesson').count(), 13);
       for (const id of mainLessons) assert.ok(await page.getByText(lessons[id].title, { exact: true }).count());
       await screenshot(page, 'tutorial-library-desktop');
       await page.locator('#tutorial-hub-close').click();
@@ -153,6 +166,75 @@ test('optional tutorial suite in the shipped shell', { timeout: 120000 }, async 
       assert.equal(saved.lessons.subscription.index, 1);
       await start(page, 'subscription');
       assert.match(await page.locator('#tutorial-title').innerText(), /Sign in/);
+      assert.deepEqual(errors, []);
+      await context.close();
+    });
+    await t.test('the Claude lesson follows the Accounts page and names its controls as the page does', async () => {
+      const { page, context, errors } = await fixture(browser, { existing: true });
+      await page.evaluate(() => {
+        const { bridge } = window.tutorialTest.state;
+        window.claudeCalls = [];
+        bridge.claude_connection = async action => {
+          window.claudeCalls.push(action);
+          return { supported: true, installed: true, signed_in: action === 'login', auth_method: 'claude.ai', billing: 'subscription' };
+        };
+      });
+      await start(page, 'connect');
+      await next(page);
+      // The same order as the Models page.
+      assert.deepEqual(await page.locator('#tutorial-routes button').allInnerTexts(),
+        ['ChatGPT subscription', 'Claude subscription', 'API service', 'Local model server']);
+      await screenshot(page, 'connect-choices');
+      await page.locator('#tutorial-routes').getByText('Claude subscription', { exact: true }).click();
+      assert.match(await page.locator('#tutorial-title').innerText(), /Use your Claude account/);
+      assert.equal(await page.locator('#account-view-claude').isVisible(), true);
+      assert.equal(await page.locator('#account-view-chatgpt').isVisible(), false);
+      const words = lessons.claude.steps.map(item => item.copy).join(' ');
+      const named = await page.evaluate(() => ['status', 'install', 'login', 'add_model'].map(action =>
+        document.querySelector(`[data-claude-action="${action}"]:not([data-claude-account])`).textContent.trim()));
+      for (const label of named) assert.ok(words.includes(label), label);
+      assert.deepEqual(named, ['Check Claude Code', 'Install Claude Code for Sylvia', 'Sign in with Claude Code', 'Add model']);
+      assert.match(await page.locator('#claude-install-help').textContent(), /few hundred MB/);
+      await next(page);
+      assert.match(await page.locator('#tutorial-title').innerText(), /Set up Claude Code and sign in/);
+      assert.equal(await page.locator('#tutorial-next-btn').isDisabled(), true);
+      // The lesson starts nothing by itself.
+      assert.deepEqual(await page.evaluate(() => window.claudeCalls), []);
+      await screenshot(page, 'claude-sign-in');
+      await page.locator('[data-claude-action="status"]').click();
+      await page.locator('[data-claude-action="login"]:not([data-claude-account])').click();
+      await page.waitForFunction(() => document.getElementById('tutorial-title').textContent === 'Add a model');
+      await screenshot(page, 'claude-add-model');
+      await page.evaluate(() => {
+        const { state, controller } = window.tutorialTest;
+        state.modelChoices = [{ provider_id: 'mine', model_id: 'sonnet' }];
+        state.providerSettings.configured = [{ provider_id: 'mine', preset_id: 'claude_runtime', models: [{ id: 'sonnet' }] }];
+        controller().refresh();
+      });
+      await page.waitForFunction(() => document.getElementById('tutorial-title').textContent === 'Use it for new chats');
+      assert.deepEqual(errors, []);
+      await context.close();
+    });
+    await t.test('with nothing connected the default step leads back to the choices', async () => {
+      const { page, context, errors } = await fixture(browser, { existing: true });
+      await start(page, 'connect');
+      await next(page);
+      await next(page);
+      assert.match(await page.locator('#tutorial-title').innerText(), /Set your default/);
+      assert.match(await page.locator('#tutorial-copy').innerText(), /nothing is connected/);
+      assert.equal(await page.locator('#tutorial-waiting').innerText(), '');
+      await screenshot(page, 'connect-nothing-yet');
+      await page.getByRole('button', { name: 'Choose a connection' }).click();
+      assert.match(await page.locator('#tutorial-title').innerText(), /Choose a connection/);
+      await next(page);
+      await page.evaluate(() => {
+        const { state, controller } = window.tutorialTest;
+        state.modelChoices = [{ provider_id: 'fixture', model_id: 'fixture' }];
+        controller().refresh();
+      });
+      await page.waitForFunction(() => /Found a model you like/.test(document.getElementById('tutorial-copy').textContent));
+      assert.equal(await page.locator('#tutorial-routes button').count(), 0);
+      assert.equal(await page.locator('#tutorial-waiting').innerText(), 'Save a default model to continue.');
       assert.deepEqual(errors, []);
       await context.close();
     });
@@ -217,13 +299,13 @@ test('optional tutorial suite in the shipped shell', { timeout: 120000 }, async 
       await next(page);
       await pause(page);
       await page.locator('#home-tutorials-btn').click();
-      assert.equal(await page.locator('.tutorial-lesson').count(), 12);
+      assert.equal(await page.locator('.tutorial-lesson').count(), 13);
       assert.deepEqual(errors, []);
       await context.close();
     });
-    await t.test('subscription, API and local guides are independently reachable', async () => {
+    await t.test('subscription, Claude, API and local guides are independently reachable', async () => {
       const { page, context, errors } = await fixture(browser, { existing: true });
-      for (const id of ['subscription', 'api', 'local']) {
+      for (const id of ['subscription', 'claude', 'api', 'local']) {
         await start(page, id);
         assert.equal(await page.locator('#home-tutorial').isVisible(), true);
         await pause(page);
@@ -372,6 +454,62 @@ test('optional tutorial suite in the shipped shell', { timeout: 120000 }, async 
       assert.deepEqual(errors, []);
       await context.close();
     });
+    // The guided start leads to an adventure; the player may take another way into a campaign.
+    for (const way of ['the Ready campaigns lesson', 'no lesson']) {
+      await t.test(`after a campaign started through ${way}, the guided start goes on to playing it`, async () => {
+        const { page, context, errors } = await fixture(browser, { configured: true,
+          library: [{ kind: 'campaign_plan', id: 'lantern', title: 'The Lantern Errand',
+            summary: 'A lantern goes up a hill.', starter: { pitch: 'Carry one lantern up one hill.' } }] });
+        await page.evaluate(() => {
+          const { state } = window.tutorialTest;
+          const campaign = { campaign_id: 'copy', display_name: 'My copy', lifecycle: 'active', availability: 'ready',
+            sessions: [{ session_id: 'copy-dm', role: 'dm', status: 'active', provider_id: 'fixture', model_id: 'fixture' }] };
+          let started = false;
+          Object.assign(state.bridge, {
+            start_ready_campaign: async () => {
+              window.commandCalls.push('start');
+              started = true;
+              return { local_ready: true, campaign_id: 'copy', dm_session_id: 'copy-dm', dm_turn_id: 'turn', dm_attempt_id: 'attempt' };
+            },
+            campaign_index: async () => (started ? [campaign] : []),
+            builder_chat_index: async () => [],
+            snapshot: async () => ({ campaign_id: 'copy', revision: 0, lifecycle: 'active', display_name: 'My copy' }),
+            session_context: async () => ({ session: campaign.sessions[0], messages: [] }),
+            session_history_page: async () => ({ messages: [], latest_sequence: 0 }),
+          });
+        });
+        const heading = (text) => page.waitForFunction(
+          (wanted) => document.getElementById('tutorial-title').textContent === wanted, text);
+        await page.locator('#tutorial-welcome-play').click();
+        await heading('Pick your adventure');
+        await pause(page);
+        if (way === 'no lesson') {
+          await session(page);
+          await page.waitForFunction(() => JSON.parse(localStorage.getItem('sylvia-gm-tutorials-v1')).journey === 'play');
+          await page.evaluate(() => window.tutorialTest.showHome());
+          assert.equal(await page.locator('#tutorial-resume-btn').innerText(), 'Resume: Play with your Game Master');
+          await start(page, 'home');
+          while (await page.locator('#home-tutorial').isVisible()) await next(page);
+        } else {
+          await page.evaluate(() => window.tutorialTest.controller().hub());
+          await page.locator('.tutorial-lesson', { hasText: 'Start a ready campaign' }).click();
+          await next(page); await next(page); await next(page);
+          await page.locator('#ready-campaign-start').click();
+          await page.locator('#chat-start-confirm').click();
+          await page.locator('#tutorial-finished').waitFor({ state: 'visible' });
+          assert.deepEqual(await page.evaluate(() => window.commandCalls), ['start']);
+          assert.equal(await page.evaluate(() => window.tutorialTest.state.activeCampaignId), 'copy');
+          await screenshot(page, 'ready-campaign-finished');
+        }
+        assert.match(await page.locator('#tutorial-finished-copy').innerText(), /Our campaign has its own saved home now/);
+        assert.equal(await page.locator('#tutorial-continue-btn').innerText(), 'Play your first scene');
+        await page.locator('#tutorial-continue-btn').click();
+        // From Home the player opens the campaign first.
+        await heading(way === 'no lesson' ? 'Open your adventure' : 'Read the scene');
+        assert.deepEqual(errors, []);
+        await context.close();
+      });
+    }
     await t.test('connection handoff preserves the guided journey without creating a campaign', async () => {
       const { page, context, errors } = await fixture(browser);
       await page.locator('#tutorial-welcome-play').click();
