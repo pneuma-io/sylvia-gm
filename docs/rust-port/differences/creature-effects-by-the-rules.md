@@ -23,9 +23,8 @@ A creature prepared from the book, or whose name is a book creature's, has its s
 A trap, or a creature of a Plan's own, has no stat block to read. The Game Master gives the same facts
 once, within bounds, and the rules carry them out.
 
-What the rules can't carry out yet is listed in `docs/design/creature-entries-not-built.md`. Preparing
-such a creature names those entries to the Game Master, and using one is refused; nothing is narrated in
-its place.
+What the rules can't carry out yet is listed in `docs/design/creature-entries-not-built.md`. Using such
+an entry is refused, and nothing is narrated in its place.
 
 The data is `creature_entries` in `rulesets/srd-lite/runtime/ruleset.yaml`, written from the book's own
 text by `cargo xtask srd-lite creatures`.
