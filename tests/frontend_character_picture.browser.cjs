@@ -123,6 +123,15 @@ test('a picture is taken off and put back wherever the character is shown', asyn
     await settings.getByRole('button', { name: 'Remove picture: Wren' }).click();
     await settings.getByRole('alert').waitFor();
     assert.match(await settings.getByRole('alert').innerText(), /^The picture was not changed/);
+    // In a narrow window the message leaves the name its room.
+    await page.setViewportSize({ width: 420, height: 800 });
+    const name = await settings.locator('strong', { hasText: 'Wren' }).boundingBox();
+    const [button, said] = await Promise.all(
+      [settings.getByRole('button', { name: 'Remove picture: Wren' }), settings.getByRole('alert')].map((one) => one.boundingBox()),
+    );
+    assert.ok(said.y >= button.y + button.height, 'the message is under the button');
+    assert.ok(name.width > 100 && name.height < 30, `the name has ${name.width} by ${name.height}`);
+    await page.setViewportSize({ width: 1280, height: 900 });
     await shown(3);
     await page.evaluate(() => { window.refuse = false; });
 

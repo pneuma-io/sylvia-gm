@@ -4868,7 +4868,7 @@ html[data-host-platform='linux']
   margin: 0 0 8px;
 }
 #saved-characters-list > .companion-choice {
-  grid-template-columns: 40px minmax(0, 1fr) auto;
+  grid-template-columns: 40px minmax(0, 1fr) fit-content(50%);
 }
 #saved-characters-list > .companion-choice > .character-face {
   grid-column: 1;
@@ -4887,6 +4887,9 @@ html[data-host-platform='linux']
   display: grid;
   gap: 4px;
   justify-items: start;
+}
+.picture-choice > small {
+  grid-column: 1;
 }
 .character-row > :has(> .picture-choice),
 .character-row > .picture-choice,
