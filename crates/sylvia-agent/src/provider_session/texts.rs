@@ -90,6 +90,10 @@ pub(crate) const STARTING_LEVEL_CHOICES_NOTE: &str = "The player chose these on 
 the start. They answer that level-up's required choices: apply exactly these, and don't ask the \
 player for them again.";
 
+/// In the task to reply to a saved step of the player's, when their last message ended at that step.
+pub(crate) const INTERRUPTED_MESSAGE_NOTE: &str = " The player's last message had no reply yet, because it \
+stopped at the step they have now taken. Go on with whatever else it asked for that isn't done.";
+
 /// The one-time opening task, with the footing last.
 pub fn campaign_opening_task_message(opening_footing: &Json) -> JsonMap {
     system(format!("{}{}", text("opening_task_prefix"), json::dumps(opening_footing, Dump::CANONICAL)))

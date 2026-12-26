@@ -9717,7 +9717,7 @@ fn both_companions_asked_for_in_one_message_are_levelled() {
             hit_points("mara", mara), hit_points("brand", brand)]})
     };
     let mut second = barbarian_3(&brand);
-    second["expect_request"] = json!({"contains": [asks, "SYLVIA_PLAYER_CONTROL_RESULTS"]});
+    second["expect_request"] = json!({"contains": [asks, "Go on with whatever else it asked for"]});
     let result = play(json!({
         "id": "both-companions-levelled", "description": "Two companions are levelled from one message.",
         "covers": [],
