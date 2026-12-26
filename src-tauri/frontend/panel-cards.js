@@ -1422,7 +1422,7 @@
         );
       const shields =
         set.id === policy.shield_set && entity.worn_shield?.inventory_item
-          ? [{ id: entity.worn_shield.inventory_item, label: policy.shield_label || 'Shield' }]
+          ? [{ id: entity.worn_shield.inventory_item, label: shownShield(policy, entity, inventory) }]
           : [];
       // A choice that has left the pack since it was made is dropped: Equip sends only what the list offers.
       const offered = [...shields, ...options];
@@ -1498,13 +1498,13 @@
     return (
       `<section class="prepared-equipment" aria-label="Prepared equipment"><h4>Equipment</h4>` +
       `${sets.active_set ? '' : '<p class="panel-unit-meta">Choose a weapon set before attacking.</p>'}${rows.join('')}${(() => {
-        const item = policy.shield_inventory_item;
-        if (!item || !inventory.includes(item)) return '';
+        const shield = shownShield(policy, entity, inventory);
+        if (!shield) return '';
         const id = entity.worn_shield ? policy.remove_shield_action : policy.wear_shield_action;
         const action = surface.actions?.find((/** @type {JsonRecord} */ candidate) => candidate.id === id);
         if (!action || !controlOffered(surface, action, participant.id)) return '';
         return (
-          `<div class="equipment-shield"><span>${entity.worn_shield ? 'Shield equipped' : 'Shield carried'}</span>` +
+          `<div class="equipment-shield"><span>${escapeHtml(shield)} ${entity.worn_shield ? 'equipped' : 'carried'}</span>` +
           `<button type="button" class="btn btn-secondary btn-sm ruleset-panel-action" data-panel-action-id="${escapeHtml(id)}" ` +
           `data-panel-actor-id="${escapeHtml(participant.id)}" ${panelActionState(surface, action, participant.id)}>` +
           `${entity.worn_shield ? 'Remove shield' : 'Equip shield'}</button></div>`
@@ -1596,6 +1596,44 @@
    * @param {JsonRecord} policy @param {unknown[]} inventory
    */
   function namedWeapons(policy, inventory) {
+    return namedItems(policy, policy.weapons, inventory).map(({ id, item, label }) => ({ id, weapon: item, label }));
+  }
+  /**
+   * What to call the Shield a player has: the worn one, or the best of the carried ones, which is the one the Ruleset
+   * puts on. Null without one. A plus in its name or on the worn Shield is part of what it's called. A Shield with a
+   * name of its own is called that; the Ruleset keeps the last one taken off as `last_shield`.
+   * @param {JsonRecord} policy @param {JsonRecord} entity @param {unknown[]} inventory
+   */
+  function shownShield(policy, entity, inventory) {
+    const item = policy.shield_inventory_item;
+    if (!item) return null;
+    const label = policy.shield_label || 'Shield';
+    const marks = policy.weapon_marks || [];
+    const known = (/** @type {unknown[]} */ names) => namedItems(policy, [{ id: item, label }], names);
+    const called = (/** @type {JsonRecord} */ shield) => {
+      const name = shield.inventory_item;
+      if (name && name !== item && !known([name]).length) return panelIdentifierLabel(name);
+      return Number(shield.magic_bonus) > 0 ? `+${Number(shield.magic_bonus)} ${label}` : label;
+    };
+    if (entity.worn_shield) return called(entity.worn_shield);
+    const best = known(inventory)
+      .filter(({ id }) => carriedCount(entity, id) > 0)
+      .sort((a, b) => marks.indexOf(b.mark) - marks.indexOf(a.mark))[0];
+    const last = entity.last_shield;
+    if (
+      last &&
+      inventory.includes(last.inventory_item) &&
+      carriedCount(entity, last.inventory_item) > 0 &&
+      Number(last.magic_bonus) >= Number(best?.mark || 0)
+    )
+      return called(last);
+    return best?.label || (inventory.includes(item) ? label : null);
+  }
+  /**
+   * The carried names that say one of `items` and one of the policy's marks, in either order.
+   * @param {JsonRecord} policy @param {JsonRecord[]} items @param {unknown[]} inventory
+   */
+  function namedItems(policy, items, inventory) {
     const marks = Array.isArray(policy.weapon_marks) ? policy.weapon_marks : [];
     return inventory.flatMap((id) => {
       if (typeof id !== 'string') return [];
@@ -1610,11 +1648,11 @@
           : id.endsWith(mark)
             ? id.slice(0, -mark.length).replace(/(, | |_)$/, '')
             : '';
-      const weapon = policy.weapons.find((/** @type {JsonRecord} */ item) => {
-        const spellings = itemSpellings(item);
+      const item = items.find((/** @type {JsonRecord} */ known) => {
+        const spellings = itemSpellings(known);
         return spellings.has(named) || spellings.has(named.replace(/s$/i, ''));
       });
-      return weapon ? [{ id, weapon, label: `${mark} ${weapon.label || panelIdentifierLabel(weapon.id)}` }] : [];
+      return item ? [{ id, mark, item, label: `${mark} ${item.label || panelIdentifierLabel(item.id)}` }] : [];
     });
   }
   /**
