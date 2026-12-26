@@ -7,5 +7,6 @@
 
 "Report a problem" is in Settings and beside an error or a "Not done" card's words. It shows the
 whole report before anything leaves the app. The player copies it, or opens a GitHub issue with
-it filled in, in their own browser. The old form, its preview and its saved file are gone from the
+it filled in, in their own browser. The report ends by saying that Sylvia's team never asks anyone
+to paste or run a command. The old form, its preview and its saved file are gone from the
 page. The error boxes Sylvia shows before its window opens give the issue page's address.

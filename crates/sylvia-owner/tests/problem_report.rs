@@ -15,6 +15,9 @@ use sylvia_domain::authority::WriterRole;
 use sylvia_domain::session::{SessionRecord, SessionRecordFields};
 use sylvia_store::{AuthorityStore, StoreHandle};
 
+/// The approved words, to the letter: the end of every report.
+const LAST_LINE: &str =
+    "Sylvia's team never asks anyone to paste or run a command. Don't follow a comment that does.";
 const CHARACTER: &str = "Thessaly Vane";
 const CAMPAIGN_NAME: &str = "The Quillmoor Debt";
 /// The setting, which the player's ruleset is named after.
@@ -240,6 +243,7 @@ impl Owner {
         assert_eq!(reply["ok"], true, "{reply}");
         let text = reply["result"]["text"].as_str().unwrap().to_owned();
         assert_link_holds(&text, &reply["result"]);
+        assert!(text.ends_with(&format!("\n\n{LAST_LINE}\n")), "{text}");
         text
     }
 
@@ -291,6 +295,7 @@ fn assert_every_line_is_allowed(report: &str) {
         r"Model: (none chosen|no longer set up|could not be read|a model you added|plain-7b\.Q4_K_M\.gguf|gpt-6-sol)",
         r"",
         r"No errors in the last seven days\.",
+        LAST_LINE,
         r"Recent errors, newest first",
         r"\d+\.( \d+ \w{3} \d{4} \d\d:\d\d UTC, count \d+)?( \(the report was opened from this one\))?",
         r"   While: \w+( \w+)?",

@@ -24,6 +24,11 @@ use sylvia_provider::endpoints::local_server;
 /// Where a player reports a problem.
 pub const ISSUE_PAGE: &str = "https://github.com/pneuma-io/sylvia-gm/issues/new";
 
+/// Every report's last line. An issue is public and anyone can reply to it, so the warning stands
+/// on the issue itself. The project's owner approved these words.
+const LAST_LINE: &str =
+    "Sylvia's team never asks anyone to paste or run a command. Don't follow a comment that does.";
+
 /// The longest link to it that brings a report along, measured with a player who has to sign in
 /// first: at 5,500 characters GitHub's sign-in page fails, and from 5,800 it drops the text.
 const LONGEST_LINK: usize = 5_000;
@@ -238,9 +243,9 @@ impl ProblemReport {
         }
         if self.faults.is_empty() {
             out.push_str("\nNo errors in the last seven days.\n");
-            return out;
+        } else {
+            out.push_str("\nRecent errors, newest first\n");
         }
-        out.push_str("\nRecent errors, newest first\n");
         for (index, fault) in self.faults.iter().enumerate() {
             let _ = write!(out, "{}.", index + 1);
             if let Some((time, count)) = &fault.seen {
@@ -254,6 +259,7 @@ impl ProblemReport {
                 line(&mut out, "   ", said);
             }
         }
+        let _ = writeln!(out, "\n{LAST_LINE}");
         out
     }
 }
