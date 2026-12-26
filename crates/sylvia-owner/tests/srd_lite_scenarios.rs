@@ -15023,7 +15023,7 @@ fn no_fact_is_recorded_while_a_spell_waits() {
 fn a_fact_about_the_map_can_be_recorded_in_a_fight() {
     let neri = neri_fights("mending").stage(|scene| {
         scene["entities"].as_array_mut().unwrap().push(json!({"id": "chest", "map_id": "field",
-            "position": [0, 10, 0], "footprint": {"kind": "box", "half_extents": [1, 1]}, "height": 2,
+            "position": [0, 5, 0], "footprint": {"kind": "box", "half_extents": [1, 1]}, "height": 2,
             "facing": [1, 0], "active": true, "movement": "blocking", "visibility": "clear",
             "metadata": {"is_object": true, "plane": "material", "lighting": "bright"}}));
         scene["geometry"].as_array_mut().unwrap().push(
