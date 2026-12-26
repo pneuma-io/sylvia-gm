@@ -31,12 +31,14 @@ pub enum Function {
     Replaced,
     Text,
     Total,
+    /// Lazy: the second value is evaluated only when the first isn't there.
+    ValueOr,
     Without,
 }
 
 impl Function {
     /// Every function, sorted by name as the unknown-function message lists them.
-    pub const ALL: [Self; 21] = [
+    pub const ALL: [Self; 22] = [
         Self::Abs,
         Self::Ceil,
         Self::Completions,
@@ -57,6 +59,7 @@ impl Function {
         Self::Replaced,
         Self::Text,
         Self::Total,
+        Self::ValueOr,
         Self::Without,
     ];
 
@@ -82,6 +85,7 @@ impl Function {
             Self::Replaced => "replaced",
             Self::Text => "text",
             Self::Total => "total",
+            Self::ValueOr => "value_or",
             Self::Without => "without",
         }
     }
@@ -395,6 +399,12 @@ impl Parser {
         if function == Function::If && args.len() != 3 {
             return Err(ExpressionError::new(format!(
                 "if() takes exactly three arguments, a condition and the value for each answer ({} given)",
+                args.len()
+            )));
+        }
+        if function == Function::ValueOr && args.len() != 2 {
+            return Err(ExpressionError::new(format!(
+                "value_or() takes exactly two arguments, a value and what to use when it isn't there ({} given)",
                 args.len()
             )));
         }
