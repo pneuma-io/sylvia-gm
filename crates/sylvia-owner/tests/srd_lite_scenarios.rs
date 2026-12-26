@@ -10605,3 +10605,288 @@ fn a_queue_never_tells_what_the_player_does_not_know() {
         assert_eq!((ran[0].0.as_str(), ran[1].0.as_str()), ("committed", "pending"));
     });
 }
+
+// ── a reply hands the story back before the next turn ───────────────────────────────────────
+
+/// Neri as the player's character, at 0 hit points, with `edit` changing her saved state first.
+fn fallen_neri(edit: impl FnOnce(&mut J)) -> (J, J) {
+    let (bard, mut state) = rift_member(0, "neri", None);
+    state["hp"] = json!(0);
+    state["conditions"] = json!(["unconscious", "prone"]);
+    edit(&mut state);
+    (bard, state)
+}
+
+/// The fight with `members` in the order given; the wolf comes first when it is named first. Its
+/// Initiative rolls are [`falling_order`].
+fn fight_in_order(order: &[&str]) -> Vec<J> {
+    let bodies = order
+        .iter()
+        .enumerate()
+        .map(|(place, id)| {
+            let at = [5.0 * place as f64, 0.0, 0.0];
+            body(id, at, if *id == "wolf-1" { "beast" } else { "humanoid" })
+        })
+        .collect();
+    let scenes = json!([field(bodies)]);
+    let start = match order {
+        [first, second] => tool(
+            "start_combat_encounter_entities",
+            json!({"first_actor": first, "second_actor": second, "first_surprised": false,
+                   "second_surprised": false, "tie_winner": "first", "combat_scenes": scenes}),
+        ),
+        _ => tool("start_group_combat_encounter", json!({"combatants": order, "combat_scenes": scenes})),
+    };
+    vec![wolf(), start]
+}
+
+/// One Initiative roll each, high enough apart that the order is the one the fight names.
+fn falling_order(count: usize) -> Vec<J> {
+    rolled(20, &[20, 14, 8, 2][..count])
+}
+
+fn ends_turn() -> J {
+    tool("end_combat_turn", json!({}))
+}
+
+/// How often the saved campaign ran `name`.
+fn runs_of(directory: &Path, name: &str) -> i64 {
+    let connection = rusqlite::Connection::open(directory.join("campaign.sqlite3")).unwrap();
+    connection
+        .query_row(
+            "SELECT count(*) FROM actions WHERE status = 'committed' AND tool_name = ?",
+            [name],
+            |row| row.get(0),
+        )
+        .unwrap()
+}
+
+/// `participants` play `steps` with `rolls`; `saves` Death Saving Throws are saved.
+fn falls(id: &str, participants: Vec<(J, J)>, rolls: Vec<J>, steps: Vec<J>, saves: i64) {
+    let mut entities = JsonMap::new();
+    let mut members = Vec::new();
+    for (member, state) in participants {
+        let name = member["participant_id"].as_str().or_else(|| member["id"].as_str()).unwrap().to_owned();
+        entities.insert(name, state);
+        members.push(member);
+    }
+    let made = std::cell::Cell::new(None);
+    let result = play_then(
+        json!({
+            "id": id, "description": "The player's character has fallen.", "covers": [],
+            "initial_state": [{"key": "entities", "value": entities}],
+            "participants": members, "rolls": rolls, "steps": steps
+        }),
+        |directory| {
+            passes_startup_check(directory);
+            made.set(Some(runs_of(directory, "death_saving_throw")));
+        },
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+    // Nothing is counted in a run that plays other scenarios.
+    assert_eq!(made.get().unwrap_or(saves), saves, "Death Saving Throws");
+}
+
+fn neri_is(field: &str, value: J) -> J {
+    json!({"subject": "state", "path": [ENTITIES, "neri", field], "equals": value})
+}
+
+/// The player's only character has fallen and the GM only ends turns: each reply holds one of her
+/// saves, the page says that the next turn waits, and the player writes before it.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_fallen_character_alone_makes_one_save_a_reply() {
+    let mut opening = fight_in_order(&["wolf-1", "neri"]);
+    opening.push(ends_turn());
+    let mut rolls = falling_order(2);
+    rolls.extend(rolled(20, &[12, 5]));
+    let waits = json!({"subject": "whats_next", "path": [], "equals": {"kind": "next_turn"}});
+    falls(
+        "fallen-alone",
+        vec![fallen_neri(|_| {})],
+        rolls,
+        vec![
+            step("I try to hold on.", opening, json!([neri_is("death_successes", json!(1)), waits])),
+            step("I hold on.", vec![ends_turn()], json!([neri_is("death_failures", json!(1)), waits])),
+        ],
+        2,
+    );
+}
+
+/// The same with two companions, whose turns the GM ends too.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_fallen_character_in_a_party_makes_one_save_a_reply() {
+    let mut opening = fight_in_order(&["wolf-1", "neri", "bram", "oren"]);
+    opening.push(ends_turn());
+    let mut rolls = falling_order(4);
+    rolls.extend(rolled(20, &[12, 5]));
+    falls(
+        "fallen-in-party",
+        vec![
+            fallen_neri(|_| {}),
+            rift_member(1, "bram", Some("companion")),
+            rift_member(2, "oren", Some("companion")),
+        ],
+        rolls,
+        vec![
+            step("Help me!", opening, json!([neri_is("death_successes", json!(1))])),
+            step(
+                "I hold on.",
+                vec![ends_turn(), ends_turn(), ends_turn()],
+                json!([neri_is("death_failures", json!(1))]),
+            ),
+        ],
+        2,
+    );
+}
+
+/// The reply fails after the save, before its words. A Retry tells the save and makes no other.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_retry_after_a_fallen_characters_save_makes_no_other() {
+    let mut opening = fight_in_order(&["wolf-1", "neri"]);
+    opening.extend([ends_turn(), json!({"kind": "fail"})]);
+    let mut rolls = falling_order(2);
+    rolls.extend(rolled(20, &[12]));
+    falls(
+        "fallen-retry",
+        vec![fallen_neri(|_| {})],
+        rolls,
+        vec![
+            json!({"kind": "gm_turn", "message": "I try to hold on.", "replies": opening, "fails": true,
+                   "expect": [{"subject": "receipt", "path": ["retry_offered"], "equals": true}]}),
+            json!({"kind": "gm_turn", "retry": true,
+                   "replies": [{"kind": "narration", "text": "You are still breathing."}],
+                   "expect": [{"subject": "receipt", "path": ["retried"], "equals": true},
+                              neri_is("death_successes", json!(1))]}),
+        ],
+        1,
+    );
+}
+
+/// The save asks the player whether to roll again, which ends that reply. The reply to what they
+/// write after answering makes the next save, and only that one.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_fallen_characters_answered_save_is_followed_by_one_a_reply() {
+    let mut opening = fight_in_order(&["wolf-1", "neri"]);
+    opening.push(ends_turn());
+    let mut rolls = falling_order(2);
+    // Answering runs the save again from its beginning, on the same die.
+    rolls.extend(rolled(20, &[3, 3, 12]));
+    // Her training lets her answer a failed save.
+    let (mut neri, mut state) = fallen_neri(|state| {
+        state["resources"]["focus_point"] = json!(14);
+        state["resource_maxima"]["focus_point"] = json!(14);
+    });
+    neri["data"]["classes"] = json!([{"id": "monk", "level": 14}]);
+    neri["data"]["level"] = json!(14);
+    state["level"] = json!(14);
+    falls(
+        "fallen-choice",
+        vec![(neri, state)],
+        rolls,
+        vec![
+            json!({"kind": "gm_turn", "message": "I try to hold on.", "replies": opening, "expect": [
+                {"subject": "receipt", "path": ["choice", "choice_id"], "equals": "disciplined-survivor"}]}),
+            json!({"kind": "resolve_choice", "option": "keep", "expect": [
+                {"subject": "receipt", "path": ["status"], "equals": "committed"}]}),
+            step(
+                "I hold on.",
+                vec![ends_turn()],
+                json!([neri_is("death_failures", json!(1)), neri_is("death_successes", json!(1))]),
+            ),
+        ],
+        2,
+    );
+}
+
+/// The player's character dies and a companion fights on. No turn is the player's any more, so a
+/// reply plays one round: nobody's turn begins twice before the player writes.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn after_the_player_character_dies_a_reply_plays_one_round() {
+    let mut opening = fight_in_order(&["wolf-1", "neri", "bram"]);
+    opening.push(ends_turn());
+    let mut rolls = falling_order(3);
+    rolls.extend(rolled(20, &[5]));
+    let round = || vec![ends_turn(), ends_turn()];
+    falls(
+        "dead-player-round",
+        vec![
+            fallen_neri(|state| state["death_failures"] = json!(2)),
+            rift_member(1, "bram", Some("companion")),
+        ],
+        rolls,
+        vec![
+            step("I try to hold on.", opening, json!([neri_is("is_alive", json!(false))])),
+            step(
+                "Bram, run!",
+                round(),
+                json!([{"subject": "control", "path": ["actor_id"], "equals": "bram"}]),
+            ),
+            step("Run!", round(), json!([{"subject": "control", "path": ["actor_id"], "equals": "bram"}])),
+        ],
+        1,
+    );
+}
+
+/// A companion fights while the player's character isn't in the fight: one round a reply too.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_fight_without_the_player_character_plays_one_round_a_reply() {
+    let mut opening = fight_in_order(&["wolf-1", "bram"]);
+    opening.extend([ends_turn(), ends_turn()]);
+    falls(
+        "fight-without-player",
+        vec![rift_member(0, "neri", None), rift_member(1, "bram", Some("companion"))],
+        falling_order(2),
+        vec![
+            step(
+                "I watch from the wall as Bram meets the wolf.",
+                opening,
+                json!([{"subject": "control", "path": ["actor_id"], "equals": "wolf-1"}]),
+            ),
+            step(
+                "Come on, Bram!",
+                vec![ends_turn(), ends_turn()],
+                json!([{"subject": "control", "path": ["actor_id"], "equals": "wolf-1"}]),
+            ),
+        ],
+        0,
+    );
+}
+
+/// She falls, the player calls for help, and in the next reply the fight stops, a companion gives
+/// first aid and she wakes.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_fallen_character_is_helped_in_the_next_reply() {
+    let mut opening = fight_in_order(&["wolf-1", "neri", "oren"]);
+    opening.push(ends_turn());
+    let mut rolls = falling_order(3);
+    rolls.extend(rolled(20, &[12, 15]));
+    rolls.extend(rolled(4, &[2]));
+    falls(
+        "fallen-helped",
+        vec![fallen_neri(|_| {}), rift_member(2, "oren", Some("companion"))],
+        rolls,
+        vec![
+            step("Help me!", opening, json!([neri_is("death_successes", json!(1))])),
+            step(
+                "Oren, please.",
+                vec![
+                    ends_the_fight(),
+                    tool(
+                        "stabilize_srd_creature",
+                        json!({"target": "neri", "actor_state": "oren", "advantage": false, "disadvantage": false}),
+                    ),
+                    tool("advance_stable_recovery", json!({"target": "neri", "elapsed_hours": 4})),
+                ],
+                json!([neri_is("hp", json!(1))]),
+            ),
+        ],
+        1,
+    );
+}

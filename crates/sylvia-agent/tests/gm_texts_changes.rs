@@ -94,6 +94,16 @@ const CHANGED: &[(&str, &str, &str)] = &[
          and words beside calls without it are never shown",
     ),
     (
+        "story_goes_back_prefix",
+        "63bd65cfb25a226e20badffbf1a5efde4c80476da9944770c23fd093b60f1897",
+        "#1423: new, the player is owed a say before another turn begins",
+    ),
+    (
+        "story_goes_back_suffix",
+        "0c77d9c371c0b51c2f6a1ac3d8505bc58a99ad6b0af882d7672b14b443d2c173",
+        "#1423: new, tell what happened and stop for the player",
+    ),
+    (
         "unsettled_beats_control",
         "e40ea199555c10e54df48caa0470c5b26815b1c881d7afcff4ca7d313b629fea",
         "#956: new, the words a stopped response already showed",

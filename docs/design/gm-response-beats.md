@@ -63,6 +63,11 @@ receives only `arguments`. Use the separate narrator for speech and multi-block 
    When the response ends, in any way, everything saved is shown.
 5. **Shown means true.** A beat on screen is part of the story for good: a Stop, a failure, a Retry
    or a resume keeps it, and the GM carries on after it.
+6. **The player has a say before the next turn (#1423).** A response stops at the player's own turn.
+   It also stops when a step the engine ran by itself closed the turn of a character the player
+   plays, and when a GM-controlled actor would begin a second turn since the player's last message
+   or press. It tells what happened and closes as in rule 4, and the next turn begins in the
+   response to what the player writes. A Retry counts from the same point.
 
 **A GM that never writes words beside its calls** (some connections and many small local models
 do this) gives a response like this: *thinking…*; then the map and initiative as the fight starts;
