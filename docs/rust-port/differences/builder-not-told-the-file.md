@@ -2,7 +2,8 @@
 
 - Part: Builder
 - Why: no model needs to know which file or picture a saved character came with.
-- Test: `the_builder_is_not_told_which_file_or_picture_a_character_came_with`.
+- Test: `the_builder_is_not_told_which_file_or_picture_a_character_came_with`; the recorded reader case
+  `examples_profile`, whose copy of the character already left out the kept settings (D240).
 
 What the Builder reads of an imported character leaves out `import_source` (the file's checksum, format,
 container and size) and the asset that stands for its picture: the section reader, the import's preview and
