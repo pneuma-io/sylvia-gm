@@ -770,6 +770,8 @@ type Control<T> = Result<T, ControlError>;
 struct PlayerViewBridge {
     inner: MemoryStateBridge,
     combat: Dict,
+    /// The maps as saved, apart from the maps the player sees: the two can differ at one revision.
+    saved: sylvia_engine::exec::spatial_bridge::SpatialBridge,
 }
 
 /// The player-known view of an execution value.
@@ -815,7 +817,7 @@ impl PlayerViewBridge {
         let Value::Dict(combat) = player_known(&Value::dict(inner.combat().clone()))? else {
             unreachable!("a dict projects to a dict")
         };
-        Ok(Self { inner, combat: (*combat).clone() })
+        Ok(Self { inner, combat: (*combat).clone(), saved: Default::default() })
     }
 }
 
@@ -918,16 +920,13 @@ impl StateBridge for PlayerViewBridge {
         ))
     }
 
+    /// A look changes its copy of the map as saved, so it can also end what the player doesn't see.
+    /// Reads stay the player's view, and only what the ruleset declares for its preview is shown.
     fn spatial_mutation(&mut self, scene_path: &str, request: &Value) -> Result<Value, ExecError> {
-        let Value::Dict(_) = request else {
-            return Err(ExecError::package_runtime("Spatial mutation input must be an object"));
-        };
-        let request = json_safe(request)?;
-        let scene = self.player_scene(scene_path)?;
-        let (advanced, result) = self.inner.spatial_mut().mutation(scene_path, &scene, &request)?;
-        let field = scene_path.strip_prefix("state.").unwrap_or(scene_path);
-        self.write_field("state", field, Value::from_json(&Json::Object(advanced)))?;
-        Ok(Value::from_json(&result))
+        std::mem::swap(self.inner.spatial_mut(), &mut self.saved);
+        let result = self.inner.spatial_mutation(scene_path, request);
+        std::mem::swap(self.inner.spatial_mut(), &mut self.saved);
+        result
     }
 
     fn register_spatial_private_variable(&mut self, name: &str) {

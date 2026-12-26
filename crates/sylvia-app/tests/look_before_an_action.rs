@@ -173,19 +173,24 @@ fn a_look_still_refuses_in_the_rulesets_words() {
     assert!(reason.contains("The boat is still moored."), "{reason}");
 }
 
-/// The channel: the tern lies at the quay, and the dredger works in the middle.
-fn channel(tide: i64) -> JsonMap {
+/// The channel: the tern lies at the quay, and the dredger works in the middle, where the player sees it
+/// or, in fog, doesn't.
+fn channel(tide: i64, seen: bool) -> JsonMap {
     let vessel = |id: &str, at: i64| {
         json!({"id": id, "map_id": "channel", "position": [at, 0, 0],
                "footprint": {"kind": "box", "half_extents": [1, 1]}, "height": 2, "facing": [1, 0],
                "active": true, "movement": "blocking", "visibility": "clear",
                "metadata": {"player": {"label": id, "kind": "vessel"}}})
     };
+    let mut dredger = vessel("dredger", 15);
+    if !seen {
+        dredger["metadata"] = json!({});
+    }
     let chart = json!({"format": 1,
         "map": {"id": "channel", "revision": 4, "bounds": {"min": [-10, -10, 0], "max": [40, 10, 10]},
                 "grid": {"cell_size": 5, "unit": "ft", "origin": [-10, -10]},
                 "layers": [{"id": "water", "min_elevation": 0, "max_elevation": 10}]},
-        "entities": [vessel("tern", 0), vessel("dredger", 15)], "geometry": [], "zones": [], "terrain": []});
+        "entities": [vessel("tern", 0), dredger], "geometry": [], "zones": [], "terrain": []});
     let mut roots = harbour(tide);
     roots.insert(
         format!("{NAMESPACE}.state"),
@@ -195,16 +200,17 @@ fn channel(tide: i64) -> JsonMap {
 }
 
 /// A dredger whose time is up still lies in the channel as saved. The look takes it away on its own
-/// copy, so the preview shows the way and the price the player then gets, on the map they see.
+/// copy, so the preview shows the way and the price the player then gets, on the map they see. It is the
+/// same when they don't see the dredger, and nothing in the preview tells them of it.
 #[test]
 fn a_preview_past_something_overdue_is_what_the_press_does() {
-    for (tide, fuel, dredgers) in [(5, 30, 0), (4, 50, 1)] {
-        let saved = channel(tide);
+    for (tide, seen, fuel, dredgers) in [(5, true, 30, 0), (4, true, 50, 1), (5, false, 30, 0)] {
+        let saved = channel(tide, seen);
         let sail = for_the_boat("sail_out");
         let previewer = materialize_player_action_previewer(NAMESPACE, &sail, RUNTIME.as_bytes()).unwrap();
         for _ in 0..10 {
             let preview = previewer.preview(&the_tern(), &saved, &JsonMap::new()).expect("a preview");
-            assert_eq!(saved, channel(tide), "the look saved nothing");
+            assert_eq!(saved, channel(tide, seen), "the look saved nothing");
             assert_eq!(
                 preview["map_preview"]["path"],
                 json!({"found": true, "truncated": false, "points": [[0, 0, 0], [30, 0, 0]], "cost": fuel}),
@@ -213,6 +219,7 @@ fn a_preview_past_something_overdue_is_what_the_press_does() {
             assert_eq!(preview["map_preview"]["map_revision"], 4, "the map the player sees");
             let keys: Vec<&String> = preview.keys().collect();
             assert_eq!(keys, ["preview", "map_preview"], "nothing else of the look comes out");
+            assert!(!json!(preview).to_string().contains("dredger"), "{preview:?}");
         }
 
         let mechanic =
