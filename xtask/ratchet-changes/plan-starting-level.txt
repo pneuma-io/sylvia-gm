@@ -2,5 +2,5 @@
 # the package format, spelled like that Ruleset's own fields, so the lines that read or test them count.
 ruleset-names crates/sylvia-domain +13
 ruleset-names crates/sylvia-owner +4
-ruleset-names src-tauri/frontend +2
-ruleset-names tests +9
+ruleset-names src-tauri/frontend +1
+ruleset-names tests +8
