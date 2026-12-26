@@ -50,6 +50,7 @@ state_kinds:
             turn_of: {type: string}
             until_turn: {type: integer}
             through: {type: boolean}
+            kept: {type: object}
 resources:
   oil: {label: Oil, kind: courier, field: oil, granted_by: [learn_knack]}
 character_features:
@@ -180,6 +181,16 @@ character_features:
       text: A quick step carries you further.
       held_by: {trade: runner, level: 3, while: quick_step}
       answers: {at: errand_roll, changes: {bonus: 2}}
+    moth_shape:
+      label: Moth Shape
+      text: Become a moth you know for a while, and sneak as quietly as it flies.
+      held_by: {trade: lampwright, level: 3}
+      answers: {at: errand_roll, when: errand == 'sneak', changes: {bonus: 'definitions.trades.lampwright.quiet[kept.moth]'}}
+      use:
+        picks:
+          moth: {from: definitions.trades.lampwright.moths, label: "'The ' + value + ' moth'"}
+        lasts: {minutes: 10}
+        keeps: moth
 action_guarantees:
   format: 1
 mechanic_families:
@@ -262,10 +273,11 @@ mechanic_families:
   knack_use:
     parameters:
     - {name: courier, type: entity_id, source: choice, resolve: entity, kind: courier}
-    - {name: feature, type: enum, enum_values: [flare, hooded_lamp, quick_step, deep_breath, dash, share_oil, shine], source: choice}
+    - {name: feature, type: enum, enum_values: [flare, hooded_lamp, quick_step, deep_breath, dash, share_oil, shine, moth_shape], source: choice}
     - {name: friend, type: entity_id, source: choice, resolve: entity, kind: courier, required: false}
     - {name: street, type: string, source: choice, required: false}
     - {name: measures, type: integer, source: choice, required: false}
+    - {name: moth, type: string, source: choice, required: false}
     pre_conditions: []
     effects: []
     narrative: {}
@@ -417,7 +429,7 @@ private_mechanics:
   configure: {}
 definitions:
   trades:
-    lampwright: {label: Lampwright}
+    lampwright: {label: Lampwright, moths: [dusk, hawk], quiet: {dusk: 3, hawk: 1}}
     runner: {label: Runner, friends: [The baker, The ferryman], streets: [mill, quay]}
   knacks:
     light_feet: {label: Light Feet}
@@ -465,6 +477,7 @@ participant_artifacts:
             turn_of: {type: string}
             until_turn: {type: integer}
             through: {type: boolean}
+            kept: {type: object}
           additionalProperties: false
     additionalProperties: false
   initial_state_calculations: []

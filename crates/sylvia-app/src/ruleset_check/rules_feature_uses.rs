@@ -15,7 +15,7 @@ use sylvia_base::Json;
 use sylvia_domain::error::RulesetDiagnostic;
 use sylvia_domain::package_library::PackageManifest;
 use sylvia_engine::ruleset::character_features::{
-    saved_fields, Clock, Count, Feature, Lasts, Use, Uses, LEVEL, SECTION, WHILE,
+    saved_fields, Clock, Count, Feature, Lasts, Use, Uses, FEATURES_IN_EFFECT, KEPT, LEVEL, SECTION, WHILE,
 };
 use sylvia_engine::ruleset::state_kinds::{Root, COMBAT_KIND, STATE_KIND};
 
@@ -342,6 +342,53 @@ impl Check<'_> {
             ));
         }
         found.extend(self.limit(name, used, &at));
+        found.extend(self.keeps(name, used, &at));
+        found
+    }
+
+    /// What a use remembers is something it was given, for a time, in a field that can hold it.
+    fn keeps(&self, name: &str, used: &Use, at: &str) -> Vec<RulesetDiagnostic> {
+        let at = format!("{at}.keeps");
+        let given: Vec<&str> = used.picks.keys().chain(used.chosen.keys()).map(String::as_str).collect();
+        let mut found: Vec<RulesetDiagnostic> = used
+            .keeps
+            .iter()
+            .filter(|input| !given.contains(&input.as_str()))
+            .map(|input| {
+                self.wrong(
+                    at.clone(),
+                    format!(
+                        "{name}: '{input}' is nothing this use picks or is given.{} It has: {}",
+                        meant(input, &given),
+                        if given.is_empty() { "none".to_owned() } else { given.join(", ") }
+                    ),
+                    "Name one of its picks or chosen.",
+                )
+            })
+            .collect();
+        if used.keeps.is_empty() {
+            return found;
+        }
+        if used.lasts.is_none() {
+            found.push(self.wrong(
+                at.clone(),
+                format!("{name}: it lasts no time, so nothing is left to remember its picks"),
+                "Say how long it lasts, or leave keeps out: its steps read what was picked by name.",
+            ));
+        }
+        let held = self.declarations.kinds.get(self.declared.kind.as_str());
+        let rows = held.and_then(|kind| kind.properties.get(FEATURES_IN_EFFECT)?.items.as_deref());
+        if rows.is_some_and(|row| !row.properties.is_empty() && !row.properties.contains_key(KEPT)) {
+            found.push(self.wrong(
+                at,
+                format!(
+                    "{name}: the rows of {FEATURES_IN_EFFECT} on kind '{}' declare no '{KEPT}', where the engine \
+                     saves what it remembers",
+                    self.declared.kind
+                ),
+                "Declare kept as an object beside feature and from.",
+            ));
+        }
         found
     }
 
