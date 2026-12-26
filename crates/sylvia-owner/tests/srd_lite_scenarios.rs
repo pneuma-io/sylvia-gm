@@ -7482,6 +7482,28 @@ fn cards_on_broken_rules(id: &str, character: (J, J), edit: fn(&str) -> String) 
     read
 }
 
+/// The card for choices outside a level says the same of itself, and names its own action.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_card_of_missing_picks_closed_by_a_broken_rule_names_the_rule_privately() {
+    let fighter = starter_with("fighter", "bram", |data, _| {
+        data.remove("weapon_masteries");
+    });
+    let read = cards_on_broken_rules("missing-picks-broken-rule", fighter, |yaml| {
+        let from = "from: item.options\n        label: option.name\n        needs: if(option.need == null or option.need_held";
+        assert_eq!(yaml.matches(from).count(), 1);
+        yaml.replace(from, &from.replace("item.options", "definitions.no_such_table"))
+    });
+    let Some((cards, records)) = read else { return }; // Played in another shard.
+    assert_eq!(cards[0]["stage"], "between_levels", "{cards}");
+    assert_eq!(cards[0]["reason"], "These rules have a mistake, so this can't be chosen now.");
+    let [record] = records.as_slice() else { panic!("one record: {records:?}") };
+    assert_eq!(
+        (&record["tool_name"], &record["choice"]),
+        (&json!("record_srd_class_options"), &json!("class_options"))
+    );
+}
+
 /// A level's card that a mistake in the rules closes tells the player so in plain words. The owner's private
 /// records name the rule that failed, once, so that a problem report can say it.
 #[test]
@@ -15692,6 +15714,48 @@ fn a_042_barbarian_chooses_the_mastery_level_4_never_asked_for() {
                 saved_sheet(directory, "mara")["weapon_masteries"],
                 json!(["greataxe", "handaxe", "maul"])
             );
+        },
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A Sorcerer's level 2 gives Metamagic, and no option of it has a rule yet. The card doesn't ask for one, the
+/// level is taken without it, and no card asks for it afterwards. The pick stays owed until an option works.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_sorcerers_level_2_is_taken_while_no_metamagic_option_works() {
+    let (luma, mut state) = starter("sorcerer", "luma");
+    state["advancement_target"] = json!(2);
+    let card = |picks: &J, missing: J| {
+        json!({"kind": "level_up_card", "character": "luma", "picks": picks,
+               "expect": [{"subject": "receipt", "path": ["missing"], "equals": missing}]})
+    };
+    let open = json!({"class": "sorcerer", "hit_points": "fixed"});
+    let mut picks = open.clone();
+    picks["spell_learning"] = json!({"sorcerer_spells": ["burning_hands", "sleep"]});
+    let nothing = json!([{"subject": "level_up_offers", "path": [], "equals": []}]);
+    let result = play_then(
+        json!({
+            "id": "sorcerer-2-no-metamagic", "description": "A Sorcerer's level 2 while no Metamagic option works.",
+            "covers": [],
+            "initial_state": [{"key": "entities", "value": {"luma": state}},
+                              {"key": "state", "value": rift_041_state()}],
+            "participants": [luma], "rolls": [],
+            "steps": [
+                card(&open, json!(["spell_learning.sorcerer_spells"])),
+                card(&picks, json!([])),
+                {"kind": "player_action", "source": {"kind": "level_up"},
+                 "selection": {"character": "luma", "picks": picks},
+                 "expect": [{"subject": "receipt", "path": ["status"], "equals": "committed"}]},
+                step("I warm my hands.", vec![], nothing)
+            ]
+        }),
+        |directory| {
+            passes_startup_check(directory);
+            assert_eq!(saved_sheet(directory, "luma")["level"], 2);
+            let options = saved_state(directory, "luma")["class_options"].clone();
+            let chosen = options.as_array().into_iter().flatten();
+            assert_eq!(chosen.filter(|option| option["set"] == "metamagic").count(), 0, "{options}");
         },
     );
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
