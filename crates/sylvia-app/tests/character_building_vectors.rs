@@ -30,6 +30,11 @@ fn read_json(path: &str) -> J {
     serde_json::from_str(&text).unwrap_or_else(|error| panic!("{path}: {error}"))
 }
 
+/// The text of a changed `runtime`. The rules are read as YAML, where JSON's `1e-6` is a word and not a number.
+fn altered(runtime: &J) -> Vec<u8> {
+    runtime.to_string().replace("1e-6", "0.000001").into_bytes()
+}
+
 /// A runtime file as JSON.
 fn runtime_of(path: &str) -> J {
     let text = std::fs::read_to_string(repository(path)).expect("the runtime reads");
@@ -356,7 +361,7 @@ fn srd_lite_with_every_option() -> Table {
 fn with_built(vectors: &J, change: impl FnOnce(&mut J)) -> Table {
     let mut runtime = runtime_of(vectors["runtime"].as_str().expect("runtime is text"));
     change(&mut runtime["definitions"][BUILT]);
-    Table::on(vectors, &serde_json::to_vec(&runtime).expect("the runtime is JSON"))
+    Table::on(vectors, &altered(&runtime))
 }
 
 /// The table of `vectors` with every option of its rules built.
@@ -367,7 +372,7 @@ fn with_every_option(vectors: &J) -> Table {
     let sets = sets.values().filter_map(J::as_array).flatten();
     let ids: Vec<J> = sets.map(|set| set["id"].clone()).collect();
     definitions[BUILT] = json!({"class_option_sets": ids});
-    Table::on(vectors, &serde_json::to_vec(&runtime).expect("the runtime is JSON"))
+    Table::on(vectors, &altered(&runtime))
 }
 
 #[test]

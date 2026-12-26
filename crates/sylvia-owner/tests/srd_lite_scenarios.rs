@@ -7609,7 +7609,7 @@ fn a_card_of_missing_picks_closed_by_a_broken_rule_names_the_rule_privately() {
     let read = cards_on_broken_rules("missing-picks-broken-rule", fighter, |yaml| {
         let from = "from: item.options\n        label: option.name\n        needs: if(option.need == null or option.need_held";
         assert_eq!(yaml.matches(from).count(), 1);
-        yaml.replace(from, &from.replace("item.options", "definitions.no_such_table"))
+        yaml.replace(from, &from.replace("item.options", "definitions.no_such_table['options']"))
     });
     let Some((cards, records)) = read else { return }; // Played in another shard.
     assert_eq!(cards[0]["stage"], "between_levels", "{cards}");
