@@ -969,6 +969,42 @@ for (const viewport of [{ width: 1920, height: 1080 }, { width: 1366, height: 76
       }
     });
 
+test('every New Campaign page opens at its top', { timeout: TEST_TIMEOUT_MS }, async () => {
+  const browser = await launch();
+  try {
+    const { page, errors } = await openHome(browser);
+    // A laptop's window: the party page is longer than it.
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await page.locator('#home-new-campaign-btn').click();
+    await page.locator('#construction-panel:not([hidden])').waitFor();
+    await page.waitForFunction(() => document.getElementById('construction-package').value !== '');
+    const opensAtItsTop = async () => {
+      // The page can still be filling in, and Story settles in animation frames.
+      await page.evaluate(() => new Promise((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      const name = await progress(page);
+      const above = await page.evaluate(() => document.getElementById('chronology').getBoundingClientRect().top
+        - document.getElementById('construction-panel').getBoundingClientRect().top);
+      assert.ok(above <= 1, `${name} opens at its top, not ${above} px down`);
+      assert.equal(await page.locator('#story-jump-btn').isVisible(), false, `${name} has no latest reply`);
+    };
+    await opensAtItsTop();
+    await next(page);
+    await page.locator(`[data-plan-choice="${CART}"]`).click();
+    await next(page);
+    await page.waitForFunction(() => document.getElementById('rift-archetype').options.length > 1);
+    await opensAtItsTop();
+    await page.locator('#rift-archetype').selectOption('starter-ranger');
+    await next(page);
+    await opensAtItsTop();
+    await next(page);
+    await opensAtItsTop();
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+});
+
 test('a character made in Builder from the party step comes back chosen and previewed, and Begin asks for no second model',
   { timeout: TEST_TIMEOUT_MS }, async () => {
     const browser = await launch();
@@ -1073,3 +1109,207 @@ test('a character made in Builder from the party step comes back chosen and prev
       await browser.close();
     }
   });
+
+// Made-up Plans that offer themselves to a new player. Each line is an author's own text.
+const starterPlan = (id, title, pitch, extra = {}) => ({ kind: 'campaign_plan', id, title,
+  summary: `The premise of ${title}.`, content_sha256: 'd'.repeat(64), starter: { pitch }, ruleset: RULESET,
+  campaign_setting: SETTING, starting_party: { player_character: { mode: 'compatible' }, required_companions: [],
+    custom_companions: { minimum: 0, maximum: 2 } }, ...extra });
+const LANTERN = starterPlan('lantern-errand', 'The Lantern Errand', 'Carry one lantern up one hill before dark.');
+/** Home with these Plans beside the ready campaigns, each with its party's choices. */
+const openWith = (browser, plans, viewport) => openHome(browser, viewport,
+  Object.fromEntries([...catalog(), ...plans].map(({ id }) => [id, partyOptions(id)])), plans);
+const offered = (page) => page.locator('#home-starters h3').allInnerTexts();
+
+test('a new player starts the adventure Home offers without writing anything', { timeout: TEST_TIMEOUT_MS }, async () => {
+  const browser = await launch();
+  try {
+    const { page, errors } = await openWith(browser, [LANTERN]);
+    await page.locator('#home-starters:not([hidden])').waitFor();
+    assert.match(await page.locator('#home-starters').innerText(), /New here\? Start with/i);
+    assert.deepEqual(await offered(page), ['The Lantern Errand']);
+    assert.match(await page.locator('#home-starters').innerText(), /Carry one lantern up one hill before dark\./);
+    await shot(page, 'starter-1-home');
+    // The live campaign list renders Home again: the button the player is on stays.
+    await page.locator('#home-starters button').focus();
+    await page.evaluate(() => window.SylviaCampaignIndex.renderHome());
+    assert.equal(await page.evaluate(() => document.activeElement.textContent), 'Start');
+
+    await page.locator('#home-starters button').click();
+    await page.locator('#construction-panel:not([hidden])').waitFor();
+    await page.waitForFunction(() => document.getElementById('construction-template').value === 'lantern-errand');
+    assert.equal(await page.locator('#construction-package').inputValue(), RULESET.id);
+    assert.equal(await page.locator('#construction-setting').inputValue(), SETTING.id);
+    await next(page);
+    assert.equal(await page.locator('[data-plan-choice][aria-pressed="true"]').getAttribute('data-plan-choice'),
+      'lantern-errand');
+    assert.equal(await page.locator('[data-plan-choice]').first().getAttribute('data-plan-choice'), 'lantern-errand');
+    assert.match(await page.locator('[data-plan-choice]').first().innerText(), /Good first adventure/);
+    assert.equal(await page.locator('.plan-browser-starter').count(), 1, 'only the marked Plan has the mark');
+    assert.equal(await page.locator('#construction-name').inputValue(), 'The Lantern Errand');
+    await shot(page, 'starter-2-adventure');
+    await next(page);
+
+    // The party page says that characters are waiting, and one choice is enough.
+    await page.waitForFunction(() => document.getElementById('rift-archetype').options.length > 1);
+    const count = await page.locator('#rift-archetype option[value^="starter-"]').count();
+    assert.equal(await page.locator('#ready-made-characters').innerText(),
+      `${count} ready-made characters are in this list, ready to play as they are. Pick one, or create your own.`);
+    await shot(page, 'starter-3-party');
+    // The list and the line about it are in view without scrolling.
+    assert.equal(await page.evaluate(() => {
+      const story = document.getElementById('chronology').getBoundingClientRect();
+      return ['construction-progress', 'ready-made-characters', 'rift-archetype'].every((id) => {
+        const box = document.getElementById(id).getBoundingClientRect();
+        return box.height > 0 && box.top >= story.top && box.bottom <= story.bottom;
+      });
+    }), true);
+    await page.locator('#rift-archetype').selectOption('starter-fighter');
+    await shot(page, 'starter-4-party-chosen');
+    await next(page);
+    await next(page);
+    assert.equal(await page.locator('#begin-construction-btn').isEnabled(), true);
+
+    // A player who has a campaign is not offered one.
+    await page.evaluate(() => window.SylviaCampaignIndex.showHome());
+    await page.locator('#home-recent:not([hidden])').waitFor();
+    assert.equal(await page.locator('#home-starters').isVisible(), false);
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+});
+
+test('a new player who discards the first draft is offered the adventure again, and one who keeps it is not',
+  { timeout: TEST_TIMEOUT_MS }, async () => {
+    const browser = await launch();
+    try {
+      const { page, errors } = await openWith(browser, [LANTERN]);
+      const start = async () => {
+        await page.locator('#home-starters button').click();
+        await page.locator('#construction-panel:not([hidden])').waitFor();
+        await page.waitForFunction(() => document.getElementById('construction-template').value === 'lantern-errand');
+      };
+      await start();
+      await page.getByRole('button', { name: 'Discard draft', exact: true }).click();
+      await page.locator('#home-starters:not([hidden])').waitFor();
+      assert.deepEqual(await offered(page), ['The Lantern Errand']);
+      await shot(page, 'starter-after-discard');
+
+      // Kept, the draft is the player's campaign: Home shows that, and it opens on the same adventure.
+      await page.evaluate(() => window.secondDraft());
+      await page.locator('#home-starters:not([hidden])').waitFor();
+      await start();
+      await page.getByRole('button', { name: 'Keep for later', exact: true }).click();
+      await page.waitForFunction(() => document.getElementById('home-starters').hidden);
+      await page.locator('#campaign-shelves [data-home-campaign-id="draft-2"]').click();
+      await page.locator('#construction-panel:not([hidden])').waitFor();
+      await page.waitForFunction(() => document.getElementById('construction-template').value === 'lantern-errand');
+      assert.deepEqual(errors, []);
+    } finally {
+      await browser.close();
+    }
+  });
+
+test('Home without a marked Plan is as it was, and offers three at most, Sylvia\'s own first', { timeout: TEST_TIMEOUT_MS }, async () => {
+  const browser = await launch();
+  try {
+    const plain = await openHome(browser);
+    await plain.page.evaluate(() => window.SylviaCampaignIndex.readStarterPlans());
+    assert.equal(await plain.page.locator('#home-starters').isVisible(), false);
+    assert.equal(await plain.page.locator('#home-starters').evaluate((section) => section.childElementCount), 0);
+
+    const own = (id) => starterPlan(id, `Own ${id}`, 'Mine.', { reusable: true });
+    const { page, errors } = await openWith(browser, [own('one'), own('two'), own('three'), LANTERN]);
+    await page.locator('#home-starters:not([hidden])').waitFor();
+    assert.deepEqual(await offered(page), ['The Lantern Errand', 'Own one', 'Own two']);
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+});
+
+test('an author\'s line is only ever text, and the longest one fits a phone', { timeout: TEST_TIMEOUT_MS }, async () => {
+  const browser = await launch();
+  try {
+    const markup = '<img src=x onerror="window.injected=true"><b>Bold</b> & "quoted"';
+    const longest = 'W'.repeat(160);
+    const { page, errors } = await openWith(browser, [
+      starterPlan('imported', '<i>Imported</i>', markup, { reusable: true }),
+      starterPlan('long', 'L'.repeat(160), longest, { reusable: true })], { width: 360, height: 740 });
+    await page.locator('#home-starters:not([hidden])').waitFor();
+    assert.deepEqual(await offered(page), ['<i>Imported</i>', 'L'.repeat(160)]);
+    assert.deepEqual(await page.locator('#home-starters p').allInnerTexts(), [markup, longest]);
+    assert.equal(await page.locator('#home-starters img, #home-starters b, #home-starters i').count(), 0);
+    const fits = await page.evaluate(() => {
+      const section = document.getElementById('home-starters');
+      return [...section.querySelectorAll('h3, p, button')].every((element) => {
+        const box = element.getBoundingClientRect();
+        return box.left >= 0 && box.right <= window.innerWidth && element.scrollWidth <= element.clientWidth + 1;
+      }) && document.documentElement.scrollWidth <= window.innerWidth;
+    });
+    await page.locator('#home-starters').scrollIntoViewIfNeeded();
+    await shot(page, 'starter-phone');
+    assert.equal(fits, true, 'nothing runs off the side');
+    // The Plan page shows the same line the same way.
+    await page.evaluate((plans) => {
+      const list = document.createElement('div');
+      document.body.append(list);
+      window.SylviaPlanBrowser.create(list, () => {}).update({ plans, selectedId: 'imported', contextKey: 'x' });
+      list.id = 'marked-list';
+    }, [{ id: 'imported', title: '<i>Imported</i>', starter: { pitch: markup } }]);
+    assert.equal(await page.locator('#marked-list .plan-browser-pitch').innerText(), markup);
+    assert.equal(await page.locator('#marked-list img, #marked-list b, #marked-list i').count(), 0);
+    assert.equal(await page.evaluate(() => window.injected), undefined);
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+});
+
+test('a marked No Ruleset adventure opens without a Ruleset', { timeout: TEST_TIMEOUT_MS }, async () => {
+  const browser = await launch();
+  try {
+    const { page, errors } = await openWith(browser, [
+      starterPlan('tale', 'A Quiet Tale', 'Talk to one old friend.', { reusable: true, ruleset: null,
+        campaign_setting: null })]);
+    await page.locator('#home-starters button').click();
+    await page.locator('#construction-panel:not([hidden])').waitFor();
+    await page.waitForFunction(() => document.getElementById('construction-template').value === 'tale');
+    assert.equal(await page.locator('#construction-package').inputValue(), '');
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+});
+
+test('Help me start playing leads to the marked adventure and on into the Interview', { timeout: TEST_TIMEOUT_MS }, async () => {
+  const browser = await launch();
+  try {
+    const heading = (page, text) => page.waitForFunction(
+      (wanted) => document.getElementById('tutorial-title').textContent === wanted, text);
+    const { page, errors } = await openWith(browser, [LANTERN]);
+    await page.locator('#home-get-started-btn').click();
+    await heading(page, 'Pick your adventure');
+    assert.equal(await page.locator('#home-starters').isVisible(), true);
+    await shot(page, 'starter-guide');
+    await page.locator('#home-starters button').click();
+    await heading(page, 'Look it over');
+    await next(page);
+    await next(page);
+    await heading(page, 'Choose your character');
+    await page.locator('#rift-archetype').selectOption('starter-wizard');
+    await next(page);
+    await heading(page, 'Boundaries and requests');
+    await next(page);
+    await heading(page, 'Begin when you’re ready');
+    assert.deepEqual(errors, []);
+
+    // With no Plan marked it opens Ready campaigns, as before.
+    const plain = await openHome(browser);
+    await plain.page.locator('#home-get-started-btn').click();
+    await heading(plain.page, 'Choose an adventure');
+  } finally {
+    await browser.close();
+  }
+});

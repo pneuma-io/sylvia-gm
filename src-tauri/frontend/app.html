@@ -232,13 +232,14 @@
         <section class="tutorial-entry home-learning" aria-label="Getting started">
           <div>
             <strong>Ready for an adventure together?</strong>
-            <p>I can help you connect AI, meet a prepared party, or find your way around.</p>
+            <p>I can help you connect AI, start a first adventure, or find your way around.</p>
           </div>
           <div class="tutorial-entry-actions">
             <button type="button" class="btn btn-primary" id="home-get-started-btn">Help me start playing</button>
             <button type="button" class="btn btn-secondary" id="tutorial-resume-btn" hidden>Resume tutorial</button>
           </div>
         </section>
+        <section class="home-starters" id="home-starters" aria-labelledby="home-starters-title" hidden></section>
         <section class="home-recent" id="home-recent" aria-labelledby="home-recent-title">
           <h2 class="visually-hidden" id="home-recent-title">Most recently updated campaign</h2>
           <div class="home-empty-copy">Your most recently active campaign will appear here.</div>
@@ -511,7 +512,8 @@
                   </div>
                   <p class="construction-summary" id="rift-description"></p>
                   <label for="rift-archetype" id="campaign-player-label">Player Character archetype</label>
-                  <select id="rift-archetype"></select>
+                  <p class="construction-summary" id="ready-made-characters" hidden></p>
+                  <select id="rift-archetype" aria-describedby="ready-made-characters"></select>
                   <section id="starter-character-preview" hidden aria-live="polite">
                     <strong id="starter-character-heading"></strong>
                     <p class="construction-summary" id="starter-character-guidance"></p>
@@ -1134,8 +1136,8 @@
         adventure to life, while the game engine keeps track of the rules and results. I can’t wait to see what you try.
       </p>
       <p>
-        If this is your first AI adventure, I’ll help you connect a model and meet a prepared party. Or you can explore
-        at your own pace. Every guide is optional, and I’m always here in Tutorials if you need me.
+        If this is your first AI adventure, I’ll help you connect a model and start playing. Or you can explore at your
+        own pace. Every guide is optional, and I’m always here in Tutorials if you need me.
       </p>
       <div class="tutorial-welcome-choices">
         <button type="button" class="btn btn-primary" id="tutorial-welcome-play">Help me start playing</button>
