@@ -19,7 +19,7 @@ use sylvia_engine::expr::parse_expression;
 use sylvia_engine::expr::parser::{BinaryOp, Literal, Node};
 use sylvia_engine::ruleset::character_features::{
     self, entry_path, Answer, CharacterFeatures, Feature, Given, GivenType, HeldRow, Moment, Source, Unread,
-    LEVEL, MOMENT_STEP, RECORD_ROOT, ROW, SAID, SECTION,
+    KEPT, LEVEL, MOMENT_STEP, RECORD_ROOT, ROW, SAID, SECTION,
 };
 use sylvia_engine::ruleset::expression_names::{hyphenated_parts, TABLES};
 use sylvia_engine::ruleset::resources::ENTITY_ROOT;
@@ -38,7 +38,8 @@ const TEXT_OR_FORMULA: &str = "A text that reads no name the answer has is given
     quote it ('text') if you mean that, or correct the name.";
 
 /// The names an answer reads besides what its moment gives, which no given value may take.
-const OWN_ROOTS: [&str; 7] = [RECORD_ROOT, ENTITY_ROOT, LEVEL, ROW, DEFINITIONS, STATE_KIND, COMBAT_KIND];
+const OWN_ROOTS: [&str; 8] =
+    [RECORD_ROOT, ENTITY_ROOT, LEVEL, KEPT, ROW, DEFINITIONS, STATE_KIND, COMBAT_KIND];
 
 /// The findings about the package's features, their sources and moments, and the steps that raise
 /// them.
@@ -426,6 +427,12 @@ impl Check<'_> {
         };
         let mut scope = self.holder_scope();
         scope.insert(LEVEL, Root::Unchecked);
+        let keeps = |feature: &Feature| feature.used.as_ref().map(|used| used.keeps.clone());
+        if let Some(keeps) =
+            self.declared.features.get(feature).and_then(keeps).filter(|kept| !kept.is_empty())
+        {
+            scope.insert(KEPT, Root::Of(keeps));
+        }
         scope.insert(DEFINITIONS, Root::Unchecked);
         let kind = |name: &str| if self.known { Root::Kind(name.to_owned()) } else { Root::Unchecked };
         scope.insert(STATE_KIND, kind(STATE_KIND));
