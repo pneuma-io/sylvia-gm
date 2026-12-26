@@ -56872,7 +56872,7 @@ tools:
         - focus_point
         - hit_die
         - indomitable
-        - innate_sorcery
+        - '''innate_sorcery'''
         - lay_on_hands
         - rage
         - second_wind
