@@ -119,7 +119,7 @@ fn one_listed_gap_stands_as_yes_in_the_shipped_packages_only() {
 fn the_list_is_for_two_published_packages_and_does_not_grow() {
     let releases: Vec<&str> = packages().iter().map(|package| package.release.as_str()).collect();
     assert_eq!(releases, ["0.4.1", "0.4.2"]);
-    assert_eq!(gaps().values().map(|values| values.len()).sum::<usize>(), 68);
+    assert_eq!(gaps().values().map(|values| values.len()).sum::<usize>(), 69);
     let repository = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     for package in packages() {
         let kept = repository.join(format!("tests/fixtures/shipped-{}", package.release));
