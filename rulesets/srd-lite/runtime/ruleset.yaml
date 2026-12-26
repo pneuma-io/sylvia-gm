@@ -12315,6 +12315,10 @@ definitions:
   srd_divine_spark:
     ways: [heal, radiant, necrotic]
     labels: {heal: Restore Hit Points, radiant: Radiant damage, necrotic: Necrotic damage}
+  srd_focus_uses:
+    ways: [[free], [free, spend]]
+    patient_defense: {free: Disengage, spend: 'Disengage and Dodge, for 1 Focus Point'}
+    step_of_the_wind: {free: Dash, spend: 'Dash and Disengage, for 1 Focus Point'}
   srd_sensed_types: {celestial: Celestial, fiend: Fiend, undead: Undead}
   srd_natures_ward:
     none: []
@@ -47031,6 +47035,85 @@ character_features:
         - list_push:
             list: _feature_rows
             value: {label: "'Resistance to'", value: resistance_to}
+    patient_defense:
+      label: Patient Defense
+      text: As a Bonus Action, take the Disengage action. For 1 Focus Point, take the Dodge action with it, and from
+        level 10 gain Temporary Hit Points.
+      held_by: {class: monk, level: 2}
+      use:
+        picks:
+          focus_use:
+            from: definitions.srd_focus_uses.ways[if(value_or(actor_state.resources.focus_point, 0) >= 1, 1, 0)]
+            label: definitions.srd_focus_uses.patient_defense[value]
+        needs:
+        - {condition: combat.turn_active == true, reason: There is no fight.}
+        - {condition: focus_use != 'spend' or actor_state.resources.focus_point >= 1, reason: You have no Focus Points left.}
+        spends:
+        - {resource: bonus_action, amount: 1}
+        - {resource: action, amount: 1, when: actor_state.spell_slow == true}
+        steps:
+        - set:
+            field: _spends_focus
+            value: focus_use == 'spend'
+        - call: apply_srd_monk_focus
+          params:
+            actor: '{_actor_id}'
+            actor_state: '{_actor_state_id}'
+            feature: patient_defense
+            spend_focus: '{_spends_focus}'
+          export_context:
+            _focus_effect: _focus_effect
+            _focus_temp_hp_after: _focus_temp_hp_after
+            _focus_movement_remaining: _focus_movement_remaining
+        - list_push:
+            list: _feature_rows
+            value: {label: "'Effect'", value: _focus_effect}
+        - list_push:
+            list: _feature_rows
+            value: {label: "'Temporary Hit Points'", value: _focus_temp_hp_after}
+          condition: _focus_temp_hp_after != null
+        - list_push:
+            list: _feature_rows
+            value: {label: "'Focus Points left'", value: actor_state.resources.focus_point}
+    step_of_the_wind:
+      label: Step of the Wind
+      text: As a Bonus Action, take the Dash action. For 1 Focus Point, take the Disengage action with it, and your
+        jump distance is doubled for the turn.
+      held_by: {class: monk, level: 2}
+      use:
+        picks:
+          focus_use:
+            from: definitions.srd_focus_uses.ways[if(value_or(actor_state.resources.focus_point, 0) >= 1, 1, 0)]
+            label: definitions.srd_focus_uses.step_of_the_wind[value]
+        needs:
+        - {condition: combat.turn_active == true, reason: There is no fight.}
+        - {condition: focus_use != 'spend' or actor_state.resources.focus_point >= 1, reason: You have no Focus Points left.}
+        spends:
+        - {resource: bonus_action, amount: 1}
+        - {resource: action, amount: 1, when: actor_state.spell_slow == true}
+        steps:
+        - set:
+            field: _spends_focus
+            value: focus_use == 'spend'
+        - call: apply_srd_monk_focus
+          params:
+            actor: '{_actor_id}'
+            actor_state: '{_actor_state_id}'
+            feature: step_of_the_wind
+            spend_focus: '{_spends_focus}'
+          export_context:
+            _focus_effect: _focus_effect
+            _focus_temp_hp_after: _focus_temp_hp_after
+            _focus_movement_remaining: _focus_movement_remaining
+        - list_push:
+            list: _feature_rows
+            value: {label: "'Effect'", value: _focus_effect}
+        - list_push:
+            list: _feature_rows
+            value: {label: "'Movement left'", value: "text(_focus_movement_remaining) + ' feet'"}
+        - list_push:
+            list: _feature_rows
+            value: {label: "'Focus Points left'", value: actor_state.resources.focus_point}
 tools:
   prepare_srd_creature_space_route:
     pre_conditions:
@@ -77755,6 +77838,8 @@ tools:
       - divine_sense
       - divine_sense_again
       - fiendish_resilience
+      - patient_defense
+      - step_of_the_wind
     - name: target_state
       kind: creature
       resolve: entity
@@ -77773,6 +77858,11 @@ tools:
       type: enum
       enum_values: [heal, radiant, necrotic]
       description: What Divine Spark does to the creature.
+      required: false
+    - name: focus_use
+      type: enum
+      enum_values: [free, spend]
+      description: Whether Patient Defense or Step of the Wind is used free or for 1 Focus Point.
       required: false
     - name: resistance_to
       type: enum
@@ -106733,31 +106823,8 @@ tools:
       visible_to_player: false
     parameters:
     - param_actor_state_d3c054b169a46c77
-  use_monk_focus_action:
-    description: Use Monk’s Focus as one Bonus Action, preserving the normal Action. Patient Defense grants
-      Disengage, plus Dodge for one Focus. Step of the Wind grants Dash, plus Disengage and doubled jump
-      distance this turn for one Focus. At Monk 10 a paid Patient Defense also rolls temporary HP; paid
-      Step may carry one willing nearby Large-or-smaller creature. Fixed benefits derive from saved class
-      data. Supply actual proximity and willingness; no armor restriction applies to these Focus features.
-    pre_conditions:
-    - condition: actor.validation_status == 'validated'
-      error: A quarantined Player Character cannot Disengage.
-    - condition: combat.turn_active == true and combat.active_actor == actor.participant_id
-      error: Only the active creature can take the Disengage action.
-    - condition: not ('incapacitated' in actor_state.conditions or 'paralyzed' in actor_state.conditions
-        or 'petrified' in actor_state.conditions or 'stunned' in actor_state.conditions or 'unconscious'
-        in actor_state.conditions)
-      error: The creature cannot take the Disengage action while incapacitated.
-    - condition: _actor_id == _actor_state_id
-      error: Use the acting Monk’s own saved state.
-    spends:
-    - resource: bonus_action
-      amount: 1
-      holder: actor_state
-    - resource: action
-      amount: 1
-      holder: actor_state
-      when: actor_state.spell_slow == true
+  apply_srd_monk_focus:
+    description: Patient Defense or Step of the Wind, once its Bonus Action is taken. The caller owns the time it takes.
     effects:
     - call: derive_srd_martial_arts
       params:
@@ -106868,6 +106935,89 @@ tools:
     - set:
         field: _focus_movement_remaining
         value: actor_state.movement_remaining
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_626cffaede114fb6
+    - param_actor_state_d3c054b169a46c77
+    - name: feature
+      type: enum
+      enum_values:
+      - patient_defense
+      - step_of_the_wind
+    - name: spend_focus
+      type: boolean
+    - name: temporary_hp_choice
+      type: enum
+      enum_values:
+      - higher
+      - new
+      - keep
+      required: false
+      default: higher
+    - name: companion
+      type: array
+      required: false
+      default: []
+      max_items: 1
+      items:
+        type: object
+        properties:
+          entity_id:
+            type: string
+          distance:
+            type: number
+            minimum: 0
+            maximum: 5
+          willing:
+            type: boolean
+        required:
+        - entity_id
+        - distance
+        - willing
+        additionalProperties: false
+  use_monk_focus_action:
+    description: Use Monk’s Focus as one Bonus Action, preserving the normal Action. Patient Defense grants
+      Disengage, plus Dodge for one Focus. Step of the Wind grants Dash, plus Disengage and doubled jump
+      distance this turn for one Focus. At Monk 10 a paid Patient Defense also rolls temporary HP; paid
+      Step may carry one willing nearby Large-or-smaller creature. Fixed benefits derive from saved class
+      data. Supply actual proximity and willingness; no armor restriction applies to these Focus features.
+    pre_conditions:
+    - condition: actor.validation_status == 'validated'
+      error: A quarantined Player Character cannot Disengage.
+    - condition: combat.turn_active == true and combat.active_actor == actor.participant_id
+      error: Only the active creature can take the Disengage action.
+    - condition: not ('incapacitated' in actor_state.conditions or 'paralyzed' in actor_state.conditions
+        or 'petrified' in actor_state.conditions or 'stunned' in actor_state.conditions or 'unconscious'
+        in actor_state.conditions)
+      error: The creature cannot take the Disengage action while incapacitated.
+    - condition: _actor_id == _actor_state_id
+      error: Use the acting Monk’s own saved state.
+    spends:
+    - resource: bonus_action
+      amount: 1
+      holder: actor_state
+    - resource: action
+      amount: 1
+      holder: actor_state
+      when: actor_state.spell_slow == true
+    effects:
+    - call: apply_srd_monk_focus
+      params:
+        actor: '{_actor_id}'
+        actor_state: '{_actor_state_id}'
+        feature: '{feature}'
+        spend_focus: '{spend_focus}'
+        temporary_hp_choice: '{temporary_hp_choice}'
+        companion: '{companion}'
+      export_context:
+        _focus_effect: _focus_effect
+        _focus_spent: _focus_spent
+        _focus_temp_hp_roll: _focus_temp_hp_roll
+        _focus_temp_hp_after: _focus_temp_hp_after
+        _focus_companion_name: _focus_companion_name
+        _focus_movement_remaining: _focus_movement_remaining
     metadata:
       category: combat
       model_behavior: resolves_player_intent
