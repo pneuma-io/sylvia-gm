@@ -13,9 +13,9 @@
 //! name every lasting choice of the printed rules and the choice that asks it.
 
 use serde_json::{json, Value as J};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use sylvia_app::character_building::recommend::{AnswerFrom, Recommendation};
-use sylvia_app::character_building::{Character, OfferedChoice, Rules, Stage};
+use sylvia_app::character_building::{Character, Offer, OfferedChoice, Rules, Stage};
 use sylvia_app::initial_character_state::{
     initialize_campaign_character_state, materialize_initial_character_state,
 };
@@ -30,6 +30,12 @@ fn read_json(path: &str) -> J {
     serde_json::from_str(&text).unwrap_or_else(|error| panic!("{path}: {error}"))
 }
 
+/// A runtime file as JSON.
+fn runtime_of(path: &str) -> J {
+    let text = std::fs::read_to_string(repository(path)).expect("the runtime reads");
+    sylvia_base::yaml::safe_load(&text).expect("the runtime parses").to_json().expect("as JSON")
+}
+
 /// One package's rules, its starting characters and the campaign they level up in: the one its
 /// own `state` example describes.
 struct Table {
@@ -41,6 +47,12 @@ struct Table {
 
 impl Table {
     fn new(vectors: &J) -> Self {
+        let path = vectors["runtime"].as_str().expect("runtime is text");
+        Self::on(vectors, &std::fs::read(repository(path)).expect("the runtime reads"))
+    }
+
+    /// The package's table on another `runtime`.
+    fn on(vectors: &J, runtime: &[u8]) -> Self {
         let text = |key: &str| vectors[key].as_str().unwrap_or_else(|| panic!("{key} is text")).to_owned();
         let manifest = manifest_from_record(&read_json(&text("record")), None).expect("the record loads");
         let kind = text("kind");
@@ -52,8 +64,7 @@ impl Table {
             .clone();
         let campaign = manifest.state_schemas.iter().find(|item| item.key == "state");
         let campaign = campaign.and_then(|item| item.example.as_ref()).expect("the package gives an example");
-        let runtime = std::fs::read(repository(&text("runtime"))).expect("the runtime reads");
-        let rules = Rules::load(&text("package"), &runtime, Some(&declaration))
+        let rules = Rules::load(&text("package"), runtime, Some(&declaration))
             .unwrap_or_else(|unavailable| panic!("character_building doesn't load: {unavailable:#?}"));
         Self { rules, declaration, starters: read_json(&text("starters")), campaign: campaign.clone() }
     }
@@ -326,14 +337,35 @@ fn starting(table: &Table, class: &str, changed: &J) -> Character {
     character
 }
 
+const SRD_LITE: &str = "rulesets/srd-lite/runtime/ruleset.yaml";
+/// The options the rules carry out, by list.
+const BUILT: &str = "srd_built_options";
+
 fn srd_lite() -> Table {
     let vectors = read_json("crates/sylvia-app/tests/vectors/character_building_vectors.json");
     Table::new(&vectors[0])
 }
 
+/// SRD Lite as it is once every option has its rule: what the printed rules ask at each level.
+fn srd_lite_with_every_option() -> Table {
+    let vectors = read_json("crates/sylvia-app/tests/vectors/character_building_vectors.json");
+    with_every_option(&vectors[0])
+}
+
+/// The table of `vectors` with every option of its rules built.
+fn with_every_option(vectors: &J) -> Table {
+    let mut runtime = runtime_of(vectors["runtime"].as_str().expect("runtime is text"));
+    let definitions = &mut runtime["definitions"];
+    let Some(sets) = definitions["srd_class_option_sets"].as_object() else { return Table::new(vectors) };
+    let sets = sets.values().filter_map(J::as_array).flatten();
+    let ids: Vec<J> = sets.map(|set| set["id"].clone()).collect();
+    definitions[BUILT] = json!({"class_option_sets": ids});
+    Table::on(vectors, &serde_json::to_vec(&runtime).expect("the runtime is JSON"))
+}
+
 #[test]
 fn every_level_of_a_class_asks_the_lasting_choices_the_printed_rules_give() {
-    let table = srd_lite();
+    let table = srd_lite_with_every_option();
     let rows = listed("In a class the character has");
     let classes: BTreeSet<&str> = rows.iter().map(|row| row[0].as_str()).collect();
     assert_eq!(classes.len(), 12);
@@ -361,7 +393,7 @@ fn every_level_of_a_class_asks_the_lasting_choices_the_printed_rules_give() {
 
 #[test]
 fn entering_a_class_asks_the_lasting_choices_the_printed_rules_give() {
-    let table = srd_lite();
+    let table = srd_lite_with_every_option();
     let rows = listed("In a class new to the character");
     let able = json!({"abilities": {"strength": 15, "dexterity": 15, "constitution": 15, "intelligence": 15,
                                     "wisdom": 15, "charisma": 15}});
@@ -387,7 +419,7 @@ fn entering_a_class_asks_the_lasting_choices_the_printed_rules_give() {
 
 #[test]
 fn a_choice_that_brings_another_asks_it() {
-    let table = srd_lite();
+    let table = srd_lite_with_every_option();
     let mut wrong = Vec::new();
     for row in listed("Brought by another choice") {
         let [class, level, with, _, key] = &row[..] else { panic!("{row:?}") };
@@ -415,10 +447,8 @@ fn raised(table: &Table, character: &Character, class: &str) -> Character {
 /// Fly Speed before level 8: 4 known at level 2, 6 at level 4 and 8 at level 8.
 #[test]
 fn a_druid_is_offered_the_forms_their_level_allows_and_sylvia_can_run() {
-    let table = srd_lite();
-    let text =
-        std::fs::read_to_string(repository("rulesets/srd-lite/runtime/ruleset.yaml")).expect("it reads");
-    let rules = sylvia_base::yaml::safe_load(&text).expect("it parses").to_json().expect("as JSON");
+    let table = srd_lite_with_every_option();
+    let rules = runtime_of(SRD_LITE);
     let beasts = rules["definitions"]["beast_forms"].as_object().expect("the Beasts");
     let known = |character: &Character| -> BTreeSet<String> {
         let options = character.state["class_options"].as_array().expect("the options");
@@ -461,7 +491,7 @@ fn a_druid_is_offered_the_forms_their_level_allows_and_sylvia_can_run() {
 /// form is read by its whole name, and one that Sylvia can't run is asked again.
 #[test]
 fn a_druid_is_asked_only_for_the_forms_no_level_names() {
-    let table = srd_lite();
+    let table = srd_lite_with_every_option();
     let mut druid = raised(&table, &starting(&table, "druid", &json!({})), "druid");
     druid.state.as_object_mut().unwrap().shift_remove("class_options");
     let mut asked = |named: &str| {
@@ -669,7 +699,7 @@ fn untold(before: &Character, after: &Character, context: &J) -> Vec<String> {
 /// The player presses one button on the strength of this list, so nothing a level does may be missing.
 #[test]
 fn a_level_lists_everything_it_changes() {
-    let table = srd_lite();
+    let table = srd_lite_with_every_option();
     let able = json!({"abilities": {"strength": 15, "dexterity": 15, "constitution": 15, "intelligence": 15,
                                     "wisdom": 15, "charisma": 15}});
     let classes: Vec<String> = {
@@ -936,9 +966,7 @@ fn every_second_class_is_entered_on_the_recommended_choices() {
 /// Every id on a recommended list is an option of its class.
 #[test]
 fn the_recommended_lists_name_options_the_rules_have() {
-    let text =
-        std::fs::read_to_string(repository("rulesets/srd-lite/runtime/ruleset.yaml")).expect("it reads");
-    let rules = sylvia_base::yaml::safe_load(&text).expect("it parses").to_json().expect("as JSON");
+    let rules = runtime_of(SRD_LITE);
     let tables = &rules["definitions"];
     fn ids(value: &J, found: &mut BTreeSet<String>) {
         match value {
@@ -1009,10 +1037,8 @@ fn kept(character: &Character, class: &str, set: &J) -> [Vec<J>; 2] {
 /// levels. When neither says it, the next level asks for it as something the character has.
 #[test]
 fn a_lasting_level_choice_is_kept_once_and_asked_for_when_it_is_missing() {
-    let table = srd_lite();
-    let runtime = std::fs::read_to_string(repository("rulesets/srd-lite/runtime/ruleset.yaml"));
-    let runtime = sylvia_base::yaml::safe_load(&runtime.expect("the runtime reads")).expect("it parses");
-    let sets = runtime.to_json().expect("it is JSON")["definitions"]["srd_class_option_sets"].clone();
+    let table = srd_lite_with_every_option();
+    let sets = runtime_of(SRD_LITE)["definitions"]["srd_class_option_sets"].clone();
     let mut checked = 0;
     for (class, sets) in sets.as_object().expect("sets by class") {
         let sets: Vec<&J> = sets.as_array().expect("a class's sets").iter().collect();
@@ -1055,4 +1081,146 @@ fn a_lasting_level_choice_is_kept_once_and_asked_for_when_it_is_missing() {
         }
     }
     assert_eq!(checked, 7);
+}
+
+/// The ids on one list of `srd_built_options`.
+fn built(definitions: &J, list: &str) -> BTreeSet<String> {
+    let ids = definitions[BUILT][list].as_array().unwrap_or_else(|| panic!("{list} isn't in {BUILT}"));
+    ids.iter().map(|id| id.as_str().expect("an id").to_owned()).collect()
+}
+
+/// The options of the rules' lists that no rule carries out, by the choice that would offer them.
+fn unbuilt(definitions: &J) -> BTreeMap<String, BTreeSet<String>> {
+    let mut hidden = BTreeMap::new();
+    let whole = built(definitions, "class_option_sets");
+    let ids = |rows: &J| -> BTreeSet<String> {
+        rows.as_array().unwrap().iter().map(|row| row["id"].as_str().unwrap().to_owned()).collect()
+    };
+    for set in
+        definitions["srd_class_option_sets"].as_object().unwrap().values().flat_map(J::as_array).flatten()
+    {
+        let (id, list) = (set["id"].as_str().unwrap(), set["option_set"].as_str().unwrap());
+        if list.is_empty() {
+            if !whole.contains(id) {
+                hidden.insert(id.to_owned(), BTreeSet::from(["*".to_owned()]));
+            }
+        } else {
+            let all = ids(&definitions["srd_advancement_option_sets"][list]);
+            hidden.insert(id.to_owned(), &all - &built(definitions, list));
+        }
+    }
+    let properties = built(definitions, "weapon_mastery");
+    let weapons = ids(&definitions["srd_advancement_option_sets"]["weapons"]);
+    let works =
+        |weapon: &String| properties.contains(definitions["weapons"][weapon]["mastery"].as_str().unwrap());
+    hidden.insert("weapon_mastery".into(), weapons.into_iter().filter(|weapon| !works(weapon)).collect());
+    hidden.insert("feat".into(), &ids(&definitions["srd_advancement_feats"]) - &built(definitions, "feats"));
+    hidden
+}
+
+/// No card offers an option that would do nothing: at every level of every class, and in every second
+/// class. A level asks for no more than the options that work, and can always be taken.
+#[test]
+fn a_level_offers_only_options_the_rules_carry_out() {
+    let table = srd_lite();
+    let hidden = unbuilt(&runtime_of(SRD_LITE)["definitions"]);
+    let mut wrong = BTreeSet::new();
+    let mut look = |class: &str, offer: &Offer| {
+        for choice in &offer.choices {
+            let set = choice.row.as_ref().unwrap_or(&choice.id);
+            let Some(hidden) = hidden.get(set) else { continue };
+            // An option taken with a cantrip or a feat is offered as `<option>_<cantrip>`.
+            let is = |id: &str, option: &str| id == option || id.starts_with(&format!("{option}_"));
+            for option in &choice.options {
+                if hidden.contains("*") || hidden.iter().any(|unbuilt| is(&option.id, unbuilt)) {
+                    wrong.insert(format!("{class}: {} offers {}", choice.key(), option.id));
+                }
+            }
+        }
+    };
+    let rows = listed("In a class the character has");
+    let classes: BTreeSet<&str> = rows.iter().map(|row| row[0].as_str()).collect();
+    let able = json!({"abilities": {"strength": 15, "dexterity": 15, "constitution": 15, "intelligence": 15,
+                                    "wisdom": 15, "charisma": 15}});
+    for class in classes {
+        let mut character = starting(&table, class, &able);
+        for _ in 2..=20 {
+            let (earned, next, picks) = next_level(&table, &character, &json!({"class": class}));
+            look(class, &table.rules.offer(Stage::Advancement, &earned, &picks, &table.campaign));
+            look(class, &table.rules.offer(Stage::BetweenLevels, &next, &json!({}), &table.campaign));
+            character = next;
+        }
+        let from = if class == "monk" { "fighter" } else { "monk" };
+        let (earned, _, picks) = next_level(&table, &starting(&table, from, &able), &json!({"class": class}));
+        look(class, &table.rules.offer(Stage::Advancement, &earned, &picks, &table.campaign));
+    }
+    assert!(wrong.is_empty(), "{}", Vec::from_iter(wrong).join("\n"));
+}
+
+/// A pick a level couldn't offer isn't lost: the version that builds the option asks for it on the
+/// "Choices to make" card, as many as the printed levels gave.
+#[test]
+fn a_pick_no_option_was_there_for_is_asked_once_one_is_built() {
+    let (now, later) = (srd_lite(), srd_lite_with_every_option());
+    for (class, set, known) in [("sorcerer", "metamagic", 4), ("warlock", "eldritch_invocations", 7)] {
+        let mut character = starting(&now, class, &json!({}));
+        for _ in 2..=10 {
+            character = raised(&now, &character, class);
+        }
+        let held = character.state["class_options"].as_array().expect("the options").iter();
+        let held = held.filter(|row| row["set"] == set).count() as i64;
+        let offer = later.rules.offer(Stage::BetweenLevels, &character, &json!({}), &later.campaign);
+        let asked = offer.choices.iter().find(|choice| choice.key() == format!("class_options.{set}"));
+        let asked = asked.map_or(0, |choice| choice.count.expect("a count").1);
+        assert_eq!(held + asked, known, "{class}: {held} known and {asked} asked");
+    }
+}
+
+/// The list of options that work names only options there are, brings along what each of them needs, and
+/// holds every recommended one. Every set a class picks from has its list.
+#[test]
+fn the_list_of_working_options_is_whole() {
+    let definitions = &runtime_of(SRD_LITE)["definitions"];
+    let hidden = unbuilt(definitions);
+    let ids = |rows: &J| -> BTreeSet<String> {
+        rows.as_array().unwrap().iter().map(|row| row["id"].as_str().unwrap().to_owned()).collect()
+    };
+    let mut wrong = Vec::new();
+    for (list, rows) in definitions[BUILT].as_object().expect("lists by name") {
+        let named: Vec<&str> = rows.as_array().expect("a list").iter().filter_map(J::as_str).collect();
+        let there: BTreeSet<String> = match list.as_str() {
+            "class_option_sets" => {
+                let sets =
+                    definitions["srd_class_option_sets"].as_object().unwrap().values().flat_map(J::as_array);
+                sets.flatten().map(|set| set["id"].as_str().unwrap().to_owned()).collect()
+            }
+            "weapon_mastery" => {
+                let weapons = definitions["weapons"].as_object().unwrap().values();
+                weapons.filter_map(|weapon| weapon["mastery"].as_str()).map(str::to_owned).collect()
+            }
+            "feats" => ids(&definitions["srd_advancement_feats"]),
+            set => ids(&definitions["srd_advancement_option_sets"][set]),
+        };
+        assert_eq!(named.iter().collect::<BTreeSet<_>>().len(), named.len(), "{list} names one twice");
+        for id in &named {
+            if !there.contains(*id) {
+                wrong.push(format!("{list}: there is no {id}"));
+            }
+            if let Some(need) = definitions["srd_class_option_needs"][id].as_str() {
+                if !named.contains(&need) {
+                    wrong.push(format!("{list}: {id} needs {need}, which isn't built"));
+                }
+            }
+        }
+    }
+    for (class, lists) in definitions["srd_recommended_choices"].as_object().expect("lists by class") {
+        for (choice, listed) in lists.as_object().expect("lists by choice") {
+            let Some(hidden) = hidden.get(choice) else { continue };
+            let listed = listed.as_array().unwrap().iter().filter_map(J::as_str);
+            wrong.extend(
+                listed.filter(|id| hidden.contains(*id)).map(|id| format!("{class}: {id} is recommended")),
+            );
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }

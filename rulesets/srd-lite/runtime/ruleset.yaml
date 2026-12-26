@@ -20301,6 +20301,12 @@ definitions:
     rolled: false
   - id: roll
     rolled: true
+  # The options a player may pick that the rules carry out, by list: an option set's id, `feats`, `weapon_mastery`
+  # by mastery property, or `class_option_sets` for a set whose options aren't listed one by one. An option that
+  # isn't here is never offered; a later version that adds it asks for it. A list that isn't named here, such as
+  # skills or languages, is offered whole.
+  srd_built_options:
+#BUILT#
   srd_class_option_sets:
     cleric:
     - id: divine_order
@@ -41464,7 +41470,7 @@ character_building:
         when: item.gain > 0 or (pick.option_replacement != null and item.id in pick.option_replacement and len(pick.option_replacement[item.id])
           > 0)
         count:
-          min: item.gain + if(pick.option_replacement != null and item.id in pick.option_replacement, len(pick.option_replacement[item.id]),
+          min: item.gain_min + if(pick.option_replacement != null and item.id in pick.option_replacement, len(pick.option_replacement[item.id]),
             0)
           max: item.gain + if(pick.option_replacement != null and item.id in pick.option_replacement, len(pick.option_replacement[item.id]),
             0)
@@ -48989,6 +48995,12 @@ tools:
               - set:
                   field: _ao_feat_rows
                   value: definitions.srd_advancement_feats
+              - call: keep_srd_built_options
+                params:
+                  option_list: feats
+                  options: '{_ao_feat_rows}'
+                export_context:
+                  _ao_feat_rows: _built_options
               - for_each:
                   collection: _ao_feat_rows
                   as: _ao_feat
@@ -49361,6 +49373,51 @@ tools:
     parameters:
     - param_character_46d8a27d7576c33c
     - param_character_state_809d60742dbb9d5c
+  keep_srd_built_options:
+    description: The options of one list that the rules carry out, by definitions.srd_built_options, and any of them
+      the character has already. A list that isn't named there is kept whole. It changes nothing. Exports
+      _built_options.
+    effects:
+    - set:
+        field: _built_options
+        value: options
+    - condition: option_list in definitions.srd_built_options
+      on_true:
+      - set:
+          field: _built_options
+          value: []
+      - set:
+          field: _built_ids
+          value: definitions.srd_built_options[option_list]
+      - for_each:
+          collection: options
+          as: _option
+          do:
+          - set:
+              field: _built_id
+              value: if(option_list == 'weapon_mastery', definitions.weapons[_option.id].mastery, _option.id)
+          - list_push:
+              list: _built_options
+              value: _option
+            store_as: _built_options
+            condition: _built_id in _built_ids or _option.id in held
+      on_false: []
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: option_list
+      type: string
+    - name: options
+      type: array
+      items:
+        type: object
+    - name: held
+      type: array
+      items:
+        type: string
+      required: false
+      default: []
   offer_srd_level_choices:
     description: The choices of one level's rows, each with the options still open to the character - what they
       have already is left out, as is a row for another subclass. It changes nothing. Exports _offered_choices.
@@ -49400,6 +49457,15 @@ tools:
                 field: _listed
                 value: definitions.srd_advancement_option_sets[_row.option_set]
               condition: _row.option_set != ''
+            - set:
+                field: _option_list
+                value: if(_row.kind == 'weapon_mastery', _row.kind, _row.option_set)
+            - call: keep_srd_built_options
+              params:
+                option_list: '{_option_list}'
+                options: '{_listed}'
+              export_context:
+                _listed: _built_options
             - for_each:
                 collection: _listed
                 as: _option
@@ -54163,6 +54229,9 @@ tools:
         - set:
             field: _swap_options
             value: []
+        - set:
+            field: _pickable
+            value: 0
         - condition: (_set.kind == 'options' and (_gain > 0 or _swappable == true)) or (_set.kind == 'level_choice'
             and _missing > 0)
           on_true:
@@ -54173,12 +54242,25 @@ tools:
               field: _listed
               value: definitions.srd_advancement_option_sets[_set.option_set]
             condition: _set.option_set in definitions.srd_advancement_option_sets
+          - set:
+              field: _kept
+              value: []
+          - call: keep_srd_built_options
+            params:
+              option_list: '{_set.option_set}'
+              options: '{_listed}'
+            export_context:
+              _kept: _built_options
+            condition: _listed != null
           - for_each:
               collection: _listed
               as: _option
               do:
               - condition: _option.min_level <= _class_level
                 on_true:
+                - set:
+                    field: _built
+                    value: lookup(_kept, 'id', _option.id, 'id', null) != null
                 - set:
                     field: _need
                     value: null
@@ -54267,6 +54349,12 @@ tools:
                   - set:
                       field: _feats
                       value: definitions.srd_advancement_feats
+                  - call: keep_srd_built_options
+                    params:
+                      option_list: feats
+                      options: '{_feats}'
+                    export_context:
+                      _feats: _built_options
                   - for_each:
                       collection: _feats
                       as: _feat
@@ -54334,12 +54422,17 @@ tools:
                         list: _options
                         value: _variant
                       store_as: _options
-                      condition: not (_variant.id in _held_ids)
+                      condition: _built == true and not (_variant.id in _held_ids)
+                    - set:
+                        field: _pickable
+                        value: _pickable + 1
+                      condition: _built == true and not (_variant.id in _held_ids) and (_variant.cantrip == null or _variant.cantrip_known
+                        == true) and (_variant.feat == null or not (_variant.feat in _feats_held))
                     - list_push:
                         list: _recordable
                         value: _variant
                       store_as: _recordable
-                      condition: _missing > 0 and _option.min_level < _class_level and not (_variant.id in _held_ids)
+                      condition: _built == true and _missing > 0 and _option.min_level < _class_level and not (_variant.id in _held_ids)
                         and (_variant.cantrip == null or _variant.cantrip_known == true) and (_variant.feat == null
                         or _variant.feat in _feats_held)
                     - list_push:
@@ -54355,7 +54448,10 @@ tools:
                     != null)
                 on_false: []
           on_false: []
-        - condition: _set.kind == 'forms' and _gain > 0
+        - set:
+            field: _whole
+            value: (_set.kind == 'forms' or _set.kind == 'spellbook') and _set.id in definitions.srd_built_options.class_option_sets
+        - condition: _set.kind == 'forms' and _gain > 0 and _whole == true
           on_true:
           - set:
               field: _form_ids
@@ -54388,7 +54484,7 @@ tools:
                 condition: _tellable > 0 and _open_now == true and _form.challenge_rating_eighths <= _set.challenge_rating_eighths[_class_level
                   - 2] and (_form.other_speeds.fly == null or _class_level > _set.fly_level)
           on_false: []
-        - condition: _set.kind == 'spellbook' and _gain > 0
+        - condition: _set.kind == 'spellbook' and _gain > 0 and _whole == true
           on_true:
           - for_each:
               collection: _book
@@ -54413,7 +54509,8 @@ tools:
               id: _set.id
               label: _set.label
               kind: _set.kind
-              gain: _gain
+              gain: if(_set.kind == 'options', min(_gain, len(_options)), _gain)
+              gain_min: if(_set.kind == 'options', min(_gain, _pickable), _gain)
               missing: _missing
               recorded_label: _set.recorded_label
               book: _set.kind == 'spellbook'
@@ -54424,7 +54521,7 @@ tools:
               recordable: _recordable
               tellable: _tellable
           store_as: _learning
-          condition: len(_options) > 0 or (_set.kind == 'spellbook' and _gain > 0)
+          condition: len(_options) > 0 or (_set.kind == 'spellbook' and _gain > 0 and _whole == true)
         - list_push:
             list: _swaps
             value:
@@ -54432,7 +54529,7 @@ tools:
               label: _set.swap_label + _unmet
               options: _swap_options
           store_as: _swaps
-          condition: _swappable == true and (len(_swap_options) > 0 or _missing > 0)
+          condition: _swappable == true and (len(_swap_options) > 0 or _missing > 0) and _pickable > min(_gain, _pickable)
       condition: _sets != null
     - set:
         field: _choices
