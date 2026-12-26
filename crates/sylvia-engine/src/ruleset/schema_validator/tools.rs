@@ -5,6 +5,7 @@ use crate::error::{EngineResult, ErrorKind};
 use crate::ruleset::data_ops::{
     self, contains, declared, has_keys, in_str_set, keys_equal, keys_except, to_str,
 };
+use crate::ruleset::runtime_tables::{named_values, WORKS_OUT};
 use sylvia_base::text::strip;
 use sylvia_base::yaml::Data;
 
@@ -39,6 +40,9 @@ fn validate_tool(tool_name: &Data, tool_def: &Data) -> EngineResult<Errors> {
             Data::List(params) => errors.extend(validate_tool_params(&name, &params)?),
             Data::None => {}
             _ => errors.push(format!("Tool '{name}': 'parameters' must be a list")),
+        }
+        if let Some(works_out) = tool_def.get_str(WORKS_OUT) {
+            errors.extend(validate_works_out(&name, works_out));
         }
         if let Data::List(pre_conditions) =
             tool_def.get_str("pre_conditions").cloned().unwrap_or(Data::List(Vec::new()))
@@ -508,6 +512,28 @@ fn validate_tool_params(tool_name: &str, params: &[Data]) -> EngineResult<Errors
         }
     }
     Ok(errors)
+}
+
+/// A tool's `works_out`: a list of names of the tool's own (`_name`), each given once, with an
+/// expression that parses.
+fn validate_works_out(tool_name: &str, works_out: &Data) -> Errors {
+    let mut errors = Errors::new();
+    let named = named_values(works_out);
+    if !matches!(works_out, Data::List(entries) if entries.len() == named.len()) {
+        errors.push(format!("Tool '{tool_name}': 'works_out' must be a list of a name and a value each"));
+    }
+    for (index, (name, value)) in named.iter().enumerate() {
+        let own = name.strip_prefix('_').is_some_and(is_snake_tool_name);
+        if !own || named[..index].iter().any(|(earlier, _)| earlier == name) {
+            errors.push(format!(
+                "Tool '{tool_name}': works_out {index} needs a name of its own that starts with '_', not '{name}'"
+            ));
+        }
+        if let Some(error) = expression_error(value) {
+            errors.push(format!("Tool '{tool_name}': '{name}' has an invalid expression '{value}': {error}"));
+        }
+    }
+    errors
 }
 
 fn validate_pre_conditions(tool_name: &str, pre_conditions: &[Data]) -> Errors {

@@ -205,7 +205,8 @@ pub fn turn_counts(
 
 /// Whether a payment is part of this run's cost.
 enum Applies {
-    Yes,
+    /// With its amount worked out.
+    Yes(Payment),
     No,
     /// It reads an input an option's check leaves open.
     OnThePick,
@@ -215,21 +216,23 @@ enum Applies {
 /// whose amount works out to 0, is no part of it: not charged, not stated, and passed over
 /// inside `one_of`; an entry left with no payment costs nothing. An entry with a payment that
 /// reads an input in `open` (its `when`, amount, holder or key) is left to the check on the
-/// pick, which decides whether that payment applies and pays. `holds` gives a `when`'s value,
-/// or `None` when it reads an open input.
+/// pick, which decides whether that payment applies and pays. `holds` gives a `when`'s value and
+/// `comes_to` an amount expression's, or `None` when it reads an open input; the entries come
+/// back with the number.
 pub fn applying(
     spends: &[Spend],
     params: &Dict,
     open: &BTreeSet<String>,
     holds: &dyn Fn(&str) -> Result<Option<bool>, ExecError>,
+    comes_to: &dyn Fn(&str) -> Result<Option<i64>, ExecError>,
 ) -> Result<Vec<Spend>, ExecError> {
     let mut cost = Vec::new();
     for spend in spends {
         let mut kept = Vec::new();
         let mut on_the_pick = false;
         for payment in spend.payments() {
-            match applies(payment, params, open, holds)? {
-                Applies::Yes => kept.push(payment.clone()),
+            match applies(payment, params, open, holds, comes_to)? {
+                Applies::Yes(payment) => kept.push(payment),
                 Applies::No => {}
                 Applies::OnThePick => on_the_pick = true,
             }
@@ -246,6 +249,7 @@ fn applies(
     params: &Dict,
     open: &BTreeSet<String>,
     holds: &dyn Fn(&str) -> Result<Option<bool>, ExecError>,
+    comes_to: &dyn Fn(&str) -> Result<Option<i64>, ExecError>,
 ) -> Result<Applies, ExecError> {
     if let Some(when) = &payment.when {
         match holds(when)? {
@@ -254,6 +258,11 @@ fn applies(
             None => return Ok(Applies::OnThePick),
         }
     }
+    let mut payment = payment.clone();
+    if let Some(expression) = payment.amount_expression() {
+        let Some(amount) = comes_to(expression)? else { return Ok(Applies::OnThePick) };
+        payment.amount = Amount::Number(amount);
+    }
     let to_pick = |name: &str| open.contains(name);
     let amount_to_pick = matches!(&payment.amount, Amount::Text(name) if to_pick(name));
     Ok(if !amount_to_pick && amount_of(&payment.amount, params).is_some_and(|amount| amount <= 0) {
@@ -261,7 +270,7 @@ fn applies(
     } else if amount_to_pick || to_pick(&payment.holder) || payment.key.as_deref().is_some_and(to_pick) {
         Applies::OnThePick
     } else {
-        Applies::Yes
+        Applies::Yes(payment)
     })
 }
 
@@ -610,7 +619,7 @@ mod tests {
                 _ => None,
             })
         };
-        let cost = applying(spends, &params(), &open, &holds).expect("decided");
+        let cost = applying(spends, &params(), &open, &holds, &|_| Ok(None)).expect("decided");
         let names = |spend: &Spend| spend.payments().iter().map(|pay| pay.resource.clone()).collect();
         cost.iter().map(names).collect()
     }
@@ -625,7 +634,9 @@ mod tests {
         let mut given = params();
         given.insert("none".into(), Value::Int(0));
         let holds = |when: &str| Ok(Some(when == "yes"));
-        let cost = |spends: &[Spend]| applying(spends, &given, &BTreeSet::new(), &holds).expect("decided");
+        let cost = |spends: &[Spend]| {
+            applying(spends, &given, &BTreeSet::new(), &holds, &|_| Ok(None)).expect("decided")
+        };
         assert!(cost(&[Spend::Pay(pay_when("nerve", "no")), Spend::Pay(free.clone())]).is_empty());
         assert_eq!(cost(&[Spend::Pay(pay_when("nerve", "yes"))]).len(), 1);
         // Inside one_of each is passed over, and one with nothing left costs nothing.
@@ -660,6 +671,27 @@ mod tests {
         let never = Payment { when: Some("no".into()), ..effort() };
         let either = Spend::OneOf { one_of: vec![never, stamina()] };
         assert_eq!(costs(&[either], &["effort"]), [["stamina"]]);
+    }
+
+    #[test]
+    fn an_amount_may_be_worked_out() {
+        let nerve = || Spend::Pay(pay("nerve", Amount::Text("effort - 1".into())));
+        let cost = |comes_to: Option<i64>| {
+            let comes_to = |expression: &str| {
+                assert_eq!(expression, "effort - 1");
+                Ok(comes_to)
+            };
+            applying(&[nerve()], &params(), &BTreeSet::new(), &|_| Ok(None), &comes_to).expect("decided")
+        };
+        let Ok(Plan::Pay { cost: stated, charges }) =
+            plan(&cost(Some(2)), &resources(), &params(), &counts(&[("nerve", 3)]), true)
+        else {
+            panic!("payable")
+        };
+        assert_eq!((charges[0].amount, cost_text(&stated).as_str()), (2, "2 Nerve"));
+        assert!(cost(Some(0)).is_empty(), "nothing to pay is no cost");
+        assert!(cost(Some(-1)).is_empty());
+        assert!(cost(None).is_empty(), "left to the pick");
     }
 
     #[test]

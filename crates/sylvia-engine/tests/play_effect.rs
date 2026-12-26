@@ -77,6 +77,7 @@ fn run(body: Json) -> MemoryStateBridge {
     let tool = ExecTool {
         name: "cast".into(),
         parameters: Vec::new(),
+        works_out: Vec::new(),
         pre_conditions: Value::None,
         effects: Value::from_json(&effects),
         range: Value::None,

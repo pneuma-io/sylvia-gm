@@ -34,6 +34,7 @@ state_kinds:
       line: {type: integer}
       hands: {type: integer}
       windless: {type: boolean}
+      crates: {type: array}
 resources:
   stamina:
     label: Stamina
@@ -139,6 +140,21 @@ tools:
           - {resource: shots, amount: 1, holder: sailor, when: grip == 'hooked'}
     effects:
       - set: {field: state.climbed, value: true}
+  stow:
+    parameters:
+      - {name: sailor, type: string, resolve: entity, kind: sailor}
+      - {name: left, type: integer}
+    works_out:
+      - {name: _held, value: len(sailor.crates)}
+      - {name: _stowed, value: _held - left}
+    pre_conditions:
+      - {condition: _stowed >= 0, error: 'The sailor holds {_held} crates.'}
+    spends:
+      - one_of:
+          - {resource: nerve, amount: _stowed, holder: sailor}
+          - {resource: shots, amount: 1, holder: sailor, when: _stowed > 0}
+    effects:
+      - set: {field: state.stowed, value: _stowed}
   begin_turn:
     parameters:
       - {name: sailor, type: string, resolve: entity, kind: sailor}
@@ -173,6 +189,10 @@ fn mechanic(name: &str) -> PackageMechanic {
     if name == "climb" {
         properties.insert("grip".into(), json!({"type": "string"}));
         required.push("grip");
+    }
+    if name == "stow" {
+        properties.insert("left".into(), json!({"type": "integer"}));
+        required.push("left");
     }
     if name == "heave" {
         properties.insert("effort".into(), json!({"type": "integer"}));
@@ -356,6 +376,28 @@ fn a_payment_is_charged_only_when_its_condition_holds() {
     assert_eq!(left("hooked"), (json!(3), json!(1), json!(0)));
     // No entry applies, inside one_of or out of it: the climb costs nothing.
     assert_eq!(left("ladder"), (json!(3), json!(1), json!(1)));
+}
+
+#[test]
+fn an_amount_is_worked_out_from_the_inputs() {
+    let watch = |nerve: i64| {
+        Watch::new(json!({"ann": {"shots": 1, "nerve": nerve, "crates": ["rum", "salt", "rope"]}})).running()
+    };
+    let stow = |left: i64| json!({"sailor": "ann", "left": left});
+    let held = |after: Watch| {
+        (after.entities["ann"]["nerve"].as_i64().unwrap(), after.entities["ann"]["shots"].as_i64().unwrap())
+    };
+    assert_eq!(held(watch(3).after("stow", stow(1))), (1, 1));
+    // One of three crates' worth isn't enough, so the other way pays for all of them.
+    assert_eq!(held(watch(1).after("stow", stow(0))), (1, 0));
+    // Nothing to stow costs nothing.
+    assert_eq!(held(watch(0).after("stow", stow(3))), (0, 1));
+    let PlayerDecision { cost, .. } = watch(3).decide("stow", stow(1), &[]);
+    assert_eq!(sylvia_engine::exec::spending::cost_text(&cost), "2 Nerve or 1 Loaded shot");
+    // Before the player picks how many stay, what is worked out from it is left to the pick.
+    let open = watch(0).decide("stow", json!({"sailor": "ann"}), &["left"]);
+    assert_eq!((open.reason, open.cost.len()), (None, 0));
+    assert_eq!(watch(3).refusal("stow", stow(4)), "The sailor holds 3 crates.");
 }
 
 #[test]

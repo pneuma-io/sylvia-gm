@@ -58,6 +58,7 @@ impl Host {
             let tool = ExecTool {
                 name: name.into(),
                 parameters: Vec::new(),
+                works_out: Vec::new(),
                 pre_conditions: Value::None,
                 effects: Value::from_json(&effects),
                 range: Value::None,

@@ -30,6 +30,7 @@ use super::authoring_shape::EVALUATED_VALUE_FIELDS;
 use super::data_ops::to_str;
 use super::expression_names::placeholders;
 use super::resources;
+use super::runtime_tables::{worked_out, WORKS_OUT};
 use crate::exec::bridge::MAX_HP;
 use crate::expr::parser::{parse_expression, BinaryOp, Function, Literal, Node, UnaryOp};
 use std::collections::{BTreeMap, BTreeSet};
@@ -401,6 +402,9 @@ fn walk_tool(name: &str, tool: &Data, out: &mut StateDraft) {
             holder.defaults.extend(declared.default.clone());
         }
     }
+    for (index, (_, value)) in worked_out(tool).into_iter().enumerate() {
+        walk.expression(value, &format!("$.tools.{name}.{WORKS_OUT}[{index}].value"));
+    }
     if let Some(Data::List(conditions)) = tool.get_str("pre_conditions") {
         for (index, condition) in conditions.iter().enumerate() {
             let path = format!("$.tools.{name}.pre_conditions[{index}]");
@@ -425,6 +429,9 @@ fn walk_tool(name: &str, tool: &Data, out: &mut StateDraft) {
         for (path, payment) in spend.located(&format!("$.tools.{name}.{}[{index}]", resources::SPENDS)) {
             if let Some(when) = &payment.when {
                 walk.expression(when, &format!("{path}.when"));
+            }
+            if let Some(amount) = payment.amount_expression() {
+                walk.expression(amount, &format!("{path}.amount"));
             }
         }
     }

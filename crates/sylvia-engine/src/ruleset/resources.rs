@@ -112,6 +112,7 @@ fn one_or_more<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Vec<Refill>
 #[serde(deny_unknown_fields)]
 pub struct Payment {
     pub resource: String,
+    /// A number, an integer input's name, or an expression over what `when` reads.
     pub amount: Amount,
     pub holder: String,
     /// For a keyed resource: the tool input that picks the count.
@@ -130,6 +131,22 @@ pub enum Spend {
         one_of: Vec<Payment>,
     },
     Pay(Payment),
+}
+
+impl Payment {
+    /// The expression its amount is worked out from; `None` for a number or an input's name.
+    pub fn amount_expression(&self) -> Option<&str> {
+        match &self.amount {
+            Amount::Text(text) if !names_an_input(text) => Some(text),
+            _ => None,
+        }
+    }
+}
+
+/// Whether a payment's `amount` is an input's name, and no expression.
+pub fn names_an_input(text: &str) -> bool {
+    text.starts_with(|first: char| first.is_ascii_lowercase())
+        && text.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
 }
 
 impl Spend {

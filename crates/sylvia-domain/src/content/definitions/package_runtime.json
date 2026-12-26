@@ -721,7 +721,7 @@
       "description": "The resource paid."
      },
      "amount": {
-      "description": "How much: a positive number, or the name of an integer input of the tool or an integer measured fact it declares.",
+      "description": "How much: a positive number, the name of an integer input of the tool or an integer measured fact it declares, or an expression over the tool's inputs and definitions that comes to a whole number. When it comes to 0 or less the payment is no part of the cost.",
       "anyOf": [
        {
         "type": "integer",
@@ -729,7 +729,8 @@
        },
        {
         "type": "string",
-        "pattern": "^[a-z][a-z0-9_]*$"
+        "minLength": 1,
+        "maxLength": 1000
        }
       ]
      },
@@ -1015,6 +1016,32 @@
           "minLength": 1,
           "maxLength": 300,
           "description": "The words a player reads when the condition fails: why the action can't be taken now, in the game's own terms."
+         }
+        },
+        "additionalProperties": false
+       }
+      },
+      "works_out": {
+       "description": "Values the tool works out before anything else, in order, each under a name of its own that starts with '_'. Its pre-conditions, its cost, its effects and the values after it read them by that name.",
+       "type": "array",
+       "minItems": 1,
+       "maxItems": 32,
+       "items": {
+        "type": "object",
+        "required": [
+         "name",
+         "value"
+        ],
+        "properties": {
+         "name": {
+          "type": "string",
+          "pattern": "^_[a-z][a-z0-9_]*$"
+         },
+         "value": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000,
+          "description": "An expression over the tool's inputs and what the earlier entries gave."
          }
         },
         "additionalProperties": false

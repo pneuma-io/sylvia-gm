@@ -476,6 +476,57 @@ fn a_spend_whose_amount_is_no_integer_input_is_found() {
 }
 
 #[test]
+fn a_spends_amount_may_be_worked_out_from_what_a_condition_can_read() {
+    let costing = |amount: &str| {
+        let priced = format!("amount: '{amount}',");
+        move |text: &str| replaced("amount: effort,", &priced)(text)
+    };
+    for amount in ["effort - 1", "if(sailor.hands > 1, 1, effort)", "definitions.easy + 1"] {
+        assert_eq!(all_findings_after(costing(amount)), Vec::new(), "{amount}");
+    }
+    for (amount, says) in [("effort -", "doesn't parse"), ("efort - 1", "'efort'")] {
+        let finding = only(&findings_after(costing(amount)), "spends_invalid");
+        assert_eq!(finding.path.as_deref(), Some("$.tools.invoke_charm.spends[1].amount"));
+        assert!(finding.message.contains(says), "{finding:?}");
+    }
+    let finding = only(&findings_after(costing("sailor.arms - 1")), "state_field_undeclared");
+    assert_eq!(finding.path.as_deref(), Some("$.tools.invoke_charm.spends[1].amount"));
+}
+
+/// Tidewatch with `invoke_charm` paying the nerve it works out from `value`, under `name`.
+fn working_out<'a>(name: &'a str, value: &'a str) -> impl FnOnce(&str) -> String + 'a {
+    move |text: &str| {
+        let costs = "    spends:\n    - {resource: charm_use";
+        assert!(text.contains(costs) && text.contains("amount: effort,"), "Tidewatch holds {costs:?}");
+        text.replacen(costs, &format!("    works_out:\n    - {{name: {name}, value: '{value}'}}\n{costs}"), 1)
+            .replacen("amount: effort,", "amount: _strain,", 1)
+    }
+}
+
+#[test]
+fn a_spend_may_read_what_the_tool_works_out() {
+    assert_eq!(all_findings_after(working_out("_strain", "effort + sailor.hands")), Vec::new());
+    let finding = only(&findings_after(working_out("_effort", "effort + 1")), "spends_invalid");
+    assert_eq!(finding.path.as_deref(), Some("$.tools.invoke_charm.spends[1].amount"));
+    let finding = only(&findings_after(working_out("_strain", "sailor.arms")), "state_field_undeclared");
+    assert_eq!(finding.path.as_deref(), Some("$.tools.invoke_charm.works_out[0].value"));
+}
+
+/// An app that can't work a value out is told so, and doesn't play on with the wrong cost.
+#[test]
+fn a_ruleset_that_works_values_out_says_so() {
+    let requires = |source: &str| {
+        let compiled = compile_ruleset_source(source.as_bytes()).expect("Tidewatch compiles");
+        compiled.required_engine_features.iter().any(|name| name == "worked_out_values.v1")
+    };
+    assert!(!requires(SOURCE));
+    assert!(requires(&replaced("amount: effort,", "amount: effort - 1,")(SOURCE)));
+    let named =
+        "    works_out:\n    - {name: _strain, value: effort}\n    spends:\n    - {resource: charm_use";
+    assert!(requires(&replaced("    spends:\n    - {resource: charm_use", named)(SOURCE)));
+}
+
+#[test]
 fn a_spend_may_cost_an_integer_the_engine_measures() {
     assert_eq!(findings_with_a_measured_cost("integer"), Vec::new());
     let found = findings_with_a_measured_cost("number");

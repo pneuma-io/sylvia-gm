@@ -24,6 +24,7 @@ use sylvia_engine::ruleset::expression_names::roots_read;
 use sylvia_engine::ruleset::resources::{
     self, Amount, Payment, Refill, Resource, ENTITY_ROOT, SECTION, SPENDS, TURN_START,
 };
+use sylvia_engine::ruleset::runtime_tables::worked_out;
 use sylvia_engine::ruleset::state_draft::Access;
 use sylvia_engine::ruleset::state_kinds::{writes_to, Declarations, Root, COMBAT_KIND, STATE_KIND};
 
@@ -297,31 +298,47 @@ impl Check<'_> {
             for (at, payment) in spend.located(&format!("$.tools.{tool}.{SPENDS}[{index}]")) {
                 found.extend(self.payment(tool, definition, payment, &facts, &at));
                 if let Some(when) = &payment.when {
-                    found.extend(self.when(tool, definition, when, &facts, &format!("{at}.when")));
+                    found.extend(self.reads(
+                        tool,
+                        definition,
+                        ("condition", when),
+                        &facts,
+                        &format!("{at}.when"),
+                    ));
+                }
+                if let Some(amount) = payment.amount_expression() {
+                    found.extend(self.reads(
+                        tool,
+                        definition,
+                        ("amount", amount),
+                        &facts,
+                        &format!("{at}.amount"),
+                    ));
                 }
             }
         }
         found
     }
 
-    /// A payment's `when`: it parses, and it reads only the tool's inputs (the holder among
-    /// them) and the ruleset's definitions. A field an input's kind doesn't declare is the state
-    /// check's finding, which reads every tool's expressions.
-    fn when(
+    /// A payment's `when` or worked-out `amount` (what it is, and its text): it parses, and it
+    /// reads only the tool's inputs (the holder among them), what it works out from them and the
+    /// ruleset's definitions. A field an input's kind doesn't declare is the state check's finding, which reads every tool's
+    /// expressions.
+    fn reads(
         &self,
         tool: &str,
         definition: &Data,
-        when: &str,
+        (what, text): (&str, &str),
         facts: &BTreeMap<String, String>,
         at: &str,
     ) -> Vec<RulesetDiagnostic> {
         let invalid = |message: String, guidance: &str| {
             self.finding(SPENDS_INVALID, at.to_owned(), format!("tool '{tool}': {message}"), guidance)
         };
-        let Some(roots) = roots_read(when) else {
+        let Some(roots) = roots_read(text) else {
             return vec![invalid(
-                format!("the condition {when:?} doesn't parse"),
-                "Write a condition over the tool's inputs, such as an input compared with a value.",
+                format!("the {what} {text:?} doesn't parse"),
+                "Write an expression over the tool's inputs, such as an input compared with a value.",
             )];
         };
         let mut names = inputs(definition);
@@ -333,8 +350,8 @@ impl Check<'_> {
             .map(|root| {
                 invalid(
                     format!(
-                        "the condition {when:?} reads '{root}', which it can't: it reads only the tool's inputs and \
-                         {DEFINITIONS}"
+                        "the {what} {text:?} reads '{root}', which it can't: it reads only the tool's \
+                         inputs, what it works out from them and {DEFINITIONS}"
                     ),
                     "Read an input of the tool, or a value under definitions.",
                 )
@@ -396,6 +413,7 @@ impl Check<'_> {
                 "Spend a positive number, or name an integer input.",
             )),
             Amount::Number(_) => {}
+            Amount::Text(_) if payment.amount_expression().is_some() => {}
             Amount::Text(name) => {
                 let input = parameter(definition, name)
                     .is_some_and(|input| text(input.get_str("type")) == Some("integer"));
@@ -621,10 +639,12 @@ fn parameter<'a>(definition: &'a Data, name: &str) -> Option<&'a Data> {
     parameters.iter().find(|parameter| text(parameter.get_str("name")) == Some(name))
 }
 
-/// The names a tool's inputs are read by: each input's, and `_<name>_id` for one that resolves.
+/// The names a tool's inputs are read by: each input's, `_<name>_id` for one that resolves, and what
+/// the tool works out from them.
 fn inputs(definition: &Data) -> BTreeSet<String> {
-    let Some(Data::List(parameters)) = definition.get_str("parameters") else { return BTreeSet::new() };
-    let mut names = BTreeSet::new();
+    let mut names: BTreeSet<String> =
+        worked_out(definition).into_iter().map(|(name, _)| name.to_owned()).collect();
+    let Some(Data::List(parameters)) = definition.get_str("parameters") else { return names };
     for parameter in parameters {
         let Some(name) = text(parameter.get_str("name")) else { continue };
         names.insert(name.to_owned());

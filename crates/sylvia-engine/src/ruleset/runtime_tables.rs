@@ -32,6 +32,26 @@ pub struct ToolParameter {
 /// The key a tool declares its [`ToolDef::failed_values`] under.
 pub const FAILED_VALUES: &str = "failed_values";
 
+/// The key a tool declares its [`ToolDef::works_out`] under.
+pub const WORKS_OUT: &str = "works_out";
+
+/// The names a tool's `works_out` gives, with the expression each is worked out from, in order.
+pub fn worked_out(tool: &Data) -> Vec<(&str, &str)> {
+    tool.get_str(WORKS_OUT).map(named_values).unwrap_or_default()
+}
+
+/// [`worked_out`] from the declaration itself ([`ToolDef::works_out`]).
+pub fn named_values(works_out: &Data) -> Vec<(&str, &str)> {
+    let Data::List(entries) = works_out else { return Vec::new() };
+    entries
+        .iter()
+        .filter_map(|entry| match (entry.get_str("name"), entry.get_str("value")) {
+            (Some(Data::Str(name)), Some(Data::Str(value))) => Some((name.as_str(), value.as_str())),
+            _ => None,
+        })
+        .collect()
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct ToolDef {
     pub name: Data,
@@ -42,6 +62,9 @@ pub struct ToolDef {
     pub narrative: Data,
     pub metadata: Data,
     pub range: Data,
+    /// Named values worked out from the inputs before the pre-conditions, which they, the cost and
+    /// the effects read.
+    pub works_out: Data,
     /// What a run the player or GM decided pays (`resources.rs`); `None` when it pays nothing.
     pub spends: Data,
     /// `refuse` when a value the tool can't work out refuses the whole run
@@ -168,6 +191,7 @@ pub fn tables_of_resolved(ruleset: Vec<(Data, Data)>) -> EngineResult<RuntimeTab
                 narrative: get_or(definition, "narrative", Data::Dict(Vec::new())),
                 metadata: get_or(definition, "metadata", Data::Dict(Vec::new())),
                 range: get(definition, "range", Data::None),
+                works_out: get(definition, WORKS_OUT, Data::None),
                 spends: get(definition, "spends", Data::None),
                 failed_values: get(definition, FAILED_VALUES, Data::None),
             };

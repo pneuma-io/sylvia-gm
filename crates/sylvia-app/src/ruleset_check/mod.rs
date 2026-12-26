@@ -212,8 +212,8 @@ pub const RULES: &[Rule] = &[
     Rule {
         code: "spends_invalid",
         requires: "a spend's holder is an input of the resource's kind, its amount a positive number, an integer \
-                   input or an integer measured fact, its key given exactly when the resource is keyed, and its when \
-                   a condition over the tool's inputs and definitions",
+                   input, an integer measured fact or an expression, its key given exactly when the resource is \
+                   keyed, and its when and an amount expression read only the tool's inputs and definitions",
     },
     Rule {
         code: "resource_written_outside_spends",

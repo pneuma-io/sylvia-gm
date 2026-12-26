@@ -402,14 +402,31 @@ A tool's `spends` lists what it costs. Each entry is a payment, `{resource, amou
 or `one_of`, a list of payments of which the first the holder can pay pays, in the order
 written; the player doesn't choose which. `holder` is the tool input holding the resource,
 and its `kind` must be the resource's. `amount` is a positive number, an integer input of
-the tool, or an integer measured fact the tool declares (`x-sylvia-gm-fact`, such as the
-length of a path). A keyed resource's payment names the input that picks the count in `key`.
+the tool, an integer measured fact the tool declares (`x-sylvia-gm-fact`, such as the
+length of a path), or an expression over what `when` can read (`len(sailor.crates) - 1`) that
+comes to a whole number. A keyed resource's payment names the input that picks the count in `key`.
 
 A payment may say when it applies: `when` is a condition over the tool's inputs (an entity
 input's fields included, the holder's among them) and `definitions`. A payment whose `when` is
 false is no part of the cost: it isn't charged or stated, and `one_of` passes over it. An
 amount that works out to 0 is the same. A `one_of` in which nothing applies costs nothing; one
 in which something applies but can't be paid is unpaid.
+
+A tool that reads the same value in several places works it out once: `works_out` is a list of
+`{name, value}`, each `name` starting with `_` and each `value` an expression over the inputs and
+the names before it. They're worked out before anything else, and the pre-conditions, the cost and
+the effects read them. A Ruleset that uses `works_out` or an `amount` with an expression requires
+`worked_out_values.v1`.
+
+```yaml
+stow:
+  works_out:
+  - {name: _stowed, value: len(sailor.crates) - left}
+  pre_conditions:
+  - {condition: _stowed >= 0, error: The sailor doesn't hold that many.}
+  spends:
+  - {resource: nerve, amount: _stowed, holder: sailor}
+```
 
 ```yaml
 resources:
