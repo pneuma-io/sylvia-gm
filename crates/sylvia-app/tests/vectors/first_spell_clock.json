@@ -553,7 +553,7 @@
   "shield": "Its one round runs from a reaction, which only a fight offers, and a fight's own turns start the clock."
  },
  "bare_map": {
-  "about": "The fight of the second opening on a map drawn with no floor and no lit zone. The Game Master only says what the ground is made of.",
+  "about": "The fight of the second opening on a map drawn with no floor and no lit zone. The Game Master only says what the ground is made of. The spells under not_cast_in_a_fight aren't cast on the drawn map either: they take longer than an action, answer something, or need an aim of their own.",
   "opening": {
    "steps": [
     {
@@ -710,6 +710,12 @@
      }
     },
     {
+     "action": "begin_combat_turn",
+     "inputs": {
+      "actor": "caster"
+     }
+    },
+    {
      "action": "record_srd_earth_material",
      "inputs": {
       "geometry_id": "map-floor",
@@ -735,6 +741,41 @@
     ]
    }
   },
-  "not_cast_in_a_fight": {}
+  "not_cast_in_a_fight": {
+   "acid_splash": true,
+   "chain_lightning": true,
+   "chromatic_orb": true,
+   "circle_of_death": true,
+   "commune": true,
+   "cone_of_cold": true,
+   "contact_other_plane": true,
+   "counterspell": true,
+   "divine_smite": true,
+   "find_steed": true,
+   "fire_storm": true,
+   "fireball": true,
+   "flame_strike": true,
+   "foresight": true,
+   "freezing_sphere": true,
+   "geas": true,
+   "greater_restoration": true,
+   "ice_knife": true,
+   "ice_storm": true,
+   "legend_lore": true,
+   "lesser_restoration": true,
+   "light": true,
+   "lightning_bolt": true,
+   "mage_hand": true,
+   "mending": true,
+   "shatter": true,
+   "shield": true,
+   "sleep": true,
+   "spare_the_dying": true,
+   "summon_dragon": true,
+   "sunburst": true,
+   "thaumaturgy": true,
+   "thunderwave": true,
+   "vitriolic_sphere": true
+  }
  }
 }
