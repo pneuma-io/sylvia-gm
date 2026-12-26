@@ -2,3 +2,5 @@
 ruleset-names crates/sylvia-owner +57
 # One page test: every kind of ammunition reads as a name in the pack.
 ruleset-names tests +3
+# The check that every kind of ammunition a weapon shoots is counted reads the two lists by name.
+ruleset-names crates/sylvia-app +2
