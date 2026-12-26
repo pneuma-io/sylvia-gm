@@ -19,14 +19,14 @@ use crate::character_profiles::{
     validate_character_profile, PlayerLooks, IMPORTED_ART, LINKED_LOREBOOK, LOREBOOK_ENTRIES,
     MAX_PROFILE_BYTES, PORTRAIT_URI,
 };
-use crate::lorebook::is_lorebook;
-use crate::lorebook_library::{is_saved_from, preview_lorebook, save_lorebook};
+use crate::lorebook::{entries_with_text, is_lorebook, MAX_ENTRIES};
+use crate::lorebook_library::{is_saved_from, preview_lorebook, save_lorebook, MAX_LOREBOOK_BYTES};
 use crate::reusable_library_deletion::{is_link_or_reparse, validate_owned_files};
 use crate::workspace_files::os_error;
 use std::borrow::Cow;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, MutexGuard};
 use sylvia_base::hash::sha256_hex;
 use sylvia_base::{text, Json, JsonMap};
 use sylvia_domain::json_read::same_value;
@@ -42,6 +42,10 @@ pub(crate) const KEY_LEFT_OUT: &str =
     out of its own copy. Your file still has it, so take it out before you share the file.";
 /// One staging or confirmation at a time in this process.
 static PREVIEW_LOCK: Mutex<()> = Mutex::new(());
+/// The kept files, by checksum.
+pub(crate) const ORIGINALS: &str = "character-card-imports";
+/// Held from keeping a file until its character or lorebook is saved, and while an unneeded one is removed.
+pub(crate) static ORIGINALS_LOCK: Mutex<()> = Mutex::new(());
 
 /// The lorebook entry fields a saved character has a place for.
 const ENTRY_FIELDS: [&str; 14] = [
@@ -347,10 +351,17 @@ fn convert(
             );
         } else {
             let count = book["entries"].as_array().map_or(0, Vec::len);
-            p_map["import_source"][LOREBOOK_ENTRIES] = count.into();
-            report.left_out.push(format!(
-                "Lorebook ({count} entries, too large to save with the character; the kept original has it)"
-            ));
+            if count > MAX_ENTRIES || canonical_json_bytes(&book["entries"]).len() > MAX_LOREBOOK_BYTES {
+                report.left_out.push(format!(
+                    "Lorebook ({count} entries, more than a campaign can use; split it into smaller lorebooks in \
+                     its app, then export and import those)"
+                ));
+            } else {
+                p_map["import_source"][LOREBOOK_ENTRIES] = entries_with_text(&book["entries"]).into();
+                report.left_out.push(format!(
+                    "Lorebook ({count} entries, too large to save with the character; the kept original has it)"
+                ));
+            }
         }
     }
     if let Some(Json::Array(assets)) = data.get("assets") {
@@ -516,7 +527,7 @@ fn original_path(storage_root: &Path, digest: &str) -> DomainResult<PathBuf> {
     if !is_hex64(digest) {
         return Err(value_error("Invalid import source identity"));
     }
-    let root = storage_root.join("character-card-imports");
+    let root = storage_root.join(ORIGINALS);
     if lexists(&root) && (is_link_or_reparse(&root)? || !root.is_dir()) {
         return Err(value_error("Unsafe imported-source library"));
     }
@@ -630,7 +641,7 @@ fn save_with_note(
     note: Option<&str>,
 ) -> DomainResult<JsonMap> {
     let preview = preview_item(source, item, note)?;
-    keep_original(storage_root, &preview.source_sha256, preview.kept(source))?;
+    let _kept = keep_original(storage_root, &preview.source_sha256, preview.kept(source))?;
     let saved = save_character_profile(
         storage_root,
         operation_id,
@@ -639,8 +650,11 @@ fn save_with_note(
     Ok(imported_payload(&saved, &preview.source_sha256, &preview))
 }
 
-/// The file's bytes kept once, under their checksum.
-pub(crate) fn keep_original(storage_root: &Path, digest: &str, source: &[u8]) -> DomainResult<()> {
+/// The file's bytes kept once, under their checksum. No kept file is removed while the answer is held:
+/// hold it until what came from the file is saved.
+#[must_use = "the kept file may be removed before anything is saved from it"]
+fn keep_original(storage_root: &Path, digest: &str, source: &[u8]) -> DomainResult<MutexGuard<'static, ()>> {
+    let guard = ORIGINALS_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     let target = original_path(storage_root, digest)?;
     if target.exists() {
         if load_import_original(storage_root, digest)? != source {
@@ -667,10 +681,10 @@ pub(crate) fn keep_original(storage_root: &Path, digest: &str, source: &[u8]) ->
             Err(error) => return Err(os_error(&error, &staged)),
         }
     }
-    Ok(())
+    Ok(guard)
 }
 
-fn preview_root(storage_root: &Path) -> DomainResult<PathBuf> {
+pub(crate) fn preview_root(storage_root: &Path) -> DomainResult<PathBuf> {
     let root = storage_root.join("character-card-previews");
     if lexists(&root) && (is_link_or_reparse(&root)? || !root.is_dir()) {
         return Err(value_error("Unsafe preview storage"));
@@ -678,7 +692,7 @@ fn preview_root(storage_root: &Path) -> DomainResult<PathBuf> {
     Ok(root)
 }
 
-fn read_pending_preview(target: &Path, digest: &str) -> DomainResult<Vec<u8>> {
+pub(crate) fn read_pending_preview(target: &Path, digest: &str) -> DomainResult<Vec<u8>> {
     if is_link_or_reparse(target)? || !target.is_file() {
         return Err(value_error("Unsafe preview entry"));
     }
@@ -719,7 +733,7 @@ fn retire_pending_preview(storage_root: &Path, digest: &str, source: &[u8]) -> D
         return Err(value_error("Original-source conflict"));
     }
     if read_card_file(source).is_ok_and(|file| is_lorebook(&file.value)) {
-        if !is_saved_from(storage_root, digest)? {
+        if !is_saved_from(storage_root, digest, "")? {
             return Err(value_error("Pending preview is not confirmed"));
         }
         return remove_pending_preview(storage_root, digest, source);
@@ -868,7 +882,7 @@ pub fn confirm_lorebook_preview(storage_root: &Path, digest: &str, name: &str) -
     if preview.read.lorebook.name.is_empty() {
         return Err(value_error("Give the lorebook a name, then save it."));
     }
-    keep_original(storage_root, digest, &source)?;
+    let _kept = keep_original(storage_root, digest, &source)?;
     let saved = save_lorebook(storage_root, digest, &preview.read.lorebook)?;
     if pending {
         retire_pending_preview(storage_root, digest, &source)?;

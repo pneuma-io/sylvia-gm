@@ -124,6 +124,9 @@ async fn the_game_master_neither_finds_nor_reads_the_line() {
     let mut content: Json =
         serde_json::from_str(record["setup_tables"]["campaign_plans"][0][5].as_str().unwrap()).unwrap();
     content["campaign_plan"]["starter"] = json!({"pitch": PITCH});
+    // The recorded Plan holds only what its own runs read; the list of adventures names these two.
+    content["campaign_plan"]["title"] = json!("The Harbour Crossing");
+    content["campaign_plan"]["structure"] = json!([]);
     let bytes = canonical_json_bytes(&content);
     let changed = rusqlite::Connection::open(&database)
         .unwrap()
@@ -134,12 +137,19 @@ async fn the_game_master_neither_finds_nor_reads_the_line() {
         .unwrap();
     assert_eq!(changed, 1);
     let source = json!("campaign_plan");
-    let whole =
-        read_campaign_reference(&handle, campaign, &source, &json!("structured"), None).await.unwrap();
-    let whole = Json::Object(whole).to_string();
-    assert!(whole.contains("bindings"), "the rest of the Plan is still read: {whole}");
-    assert!(!whole.contains("starter") && !whole.contains(PITCH), "{whole}");
-    for path in ["structured/starter", "structured/starter/pitch"] {
+    for (path, part) in [
+        ("structured", "bindings"),
+        ("readable", "campaign_plan"),
+        ("adventures", "structure"),
+        ("adventures/1/structured", "bindings"),
+        ("adventures/1/markdown", "campaign_plan"),
+    ] {
+        let read = read_campaign_reference(&handle, campaign, &source, &json!(path), None).await.unwrap();
+        let read = Json::Object(read).to_string();
+        assert!(read.contains(part), "the rest of {path} is still read: {read}");
+        assert!(!read.contains("starter\\\"") && !read.contains(PITCH), "{path}: {read}");
+    }
+    for path in ["structured/starter", "structured/starter/pitch", "adventures/1/structured/starter"] {
         let read = read_campaign_reference(&handle, campaign, &source, &json!(path), None).await;
         assert!(read.is_err(), "{path} was read");
     }

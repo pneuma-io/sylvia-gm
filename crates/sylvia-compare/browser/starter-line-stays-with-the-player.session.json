@@ -1,0 +1,72 @@
+{
+ "name": "starter-line-stays-with-the-player",
+ "description": "tests/starter_line_stays_with_the_player.cjs against the Rust host and owner: Home offers two marked adventures by their line, then a No Ruleset campaign is played on one to its ending, shortened with /compact and continued with the other, while every request to the stand-in model is kept. No request has either line. The test makes both adventures.",
+ "webui": true,
+ "standin": true,
+ "steps": [
+  {
+   "http": {
+    "method": "GET",
+    "path": "/app.html",
+    "headers": [
+     [
+      "Sec-Fetch-Site",
+      "none"
+     ],
+     [
+      "Sec-Fetch-Mode",
+      "navigate"
+     ],
+     [
+      "Sec-Fetch-Dest",
+      "document"
+     ]
+    ]
+   },
+   "save_cookie": true
+  },
+  {
+   "id": "browser",
+   "run": {
+    "argv": [
+     "node",
+     "--test",
+     "tests/starter_line_stays_with_the_player.cjs"
+    ],
+    "env": {
+     "SYLVIA_TEST_WEBUI_ORIGIN": "${origin}",
+     "SYLVIA_TEST_STANDIN_URL": "${standin_url}",
+     "SYLVIA_TEST_STANDIN_KEY": "${standin_key}",
+     "SYLVIA_TEST_STANDIN_MODEL": "${standin_model}",
+     "SYLVIA_TEST_DATA": "${work}/data"
+    }
+   },
+   "timeout_s": 600
+  },
+  {
+   "http": {
+    "method": "POST",
+    "path": "/api/stop",
+    "headers": [
+     [
+      "Origin",
+      "${origin}"
+     ],
+     [
+      "X-Sylvia-WebUI",
+      "1"
+     ],
+     [
+      "Content-Type",
+      "application/json"
+     ],
+     [
+      "Cookie",
+      "${cookie}"
+     ]
+    ],
+    "json": {}
+   }
+  }
+ ]
+}
