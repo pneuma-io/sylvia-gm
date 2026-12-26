@@ -249,6 +249,30 @@
       ]}
     ]
   },
+  "monk.heightened_focus/patient": {
+    "hero": {"level": 10, "pools": {"focus_point": [10, 10]}},
+    "fight": true,
+    "rolls": [[8, 5], [8, 7]],
+    "steps": [
+      {"press": "patient_defense", "picks": {"focus_use": "spend"}, "shows": [
+        {"at": "hero.temp_hp", "book": "temporary_hit_points"},
+        {"at": "hero.dodging", "equals": true},
+        {"at": "hero.resources.focus_point", "equals": 9}
+      ]}
+    ]
+  },
+  "monk.heightened_focus/patient-free": {
+    "hero": {"level": 10, "pools": {"focus_point": [10, 10]}},
+    "fight": true,
+    "rolls": [],
+    "steps": [
+      {"press": "patient_defense", "picks": {"focus_use": "free"}, "shows": [
+        {"at": "hero.temp_hp", "book": "temporary_hit_points"},
+        {"at": "hero.dodging", "equals": false},
+        {"at": "hero.resources.focus_point", "equals": 10}
+      ]}
+    ]
+  },
   "monk.monks_focus/step-free": {
     "hero": {"level": 3, "pools": {"focus_point": [0, 3]}},
     "fight": true,
