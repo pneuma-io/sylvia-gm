@@ -45987,6 +45987,9 @@ character_features:
               definitions.srd_slot_choices[if(value_or(actor_state.resources.spell_slot_9, 0) > 0, 9, 0)]
             label: "'Level ' + text(value) + ' spell slot'"
         needs:
+        # Once on each turn of a fight. Outside one nobody takes turns, and it can be done again.
+        - condition: combat.encounter_active != true or value_or(actor_state.feature_uses.wild_resurgence, 0) == 0
+          reason: Wild Resurgence is spent. It comes back on your next turn.
         - condition: actor_state.resources.wild_shape == 0
           reason: You still have a use of Wild Shape.
         - condition: value_or(actor_state.resources.spell_slot_1, 0) > 0 or
@@ -46001,7 +46004,7 @@ character_features:
           reason: You have no spell slots left.
         - condition: slot_level == null or value_or(actor_state.resources['spell_slot_' + text(slot_level)], 0) > 0
           reason: You have no spell slot of that level left.
-        limit: {times: "if(combat.encounter_active == true, 1, 99)", per: turn}
+        limit: {times: 99, per: turn}
         steps:
         - set:
             field: _slot_spent
@@ -62858,6 +62861,8 @@ tools:
       - call: observe_srd_phantom_steed_damage
         params:
           target_state: '{target}'
+    - call: settle_srd_fallen_feature_holders
+      condition: state.has_turned_undead == true or state.has_divine_sense == true
     narrative:
       on_success: Damage is applied in official SRD order.
       on_failure: The damage action is rejected.
@@ -64625,6 +64630,9 @@ tools:
           hound_bite_choices: '{hound_bite_choices}'
           known_spell_effect: '{known_spell_effect}'
         export_context: '*'
+      - log:
+          message: '{_flee_log}'
+        condition: _flee_log != null
     - set:
         field: _otherworldly_start_rows
         value: []
@@ -77717,6 +77725,7 @@ tools:
     pre_conditions:
     - condition: actor.validation_status == 'validated'
       error: A quarantined Player Character cannot use a class feature.
+      reason: This character can't be played yet.
     - condition: actor_state.is_alive == true and actor_state.hp >= 1
       error: A dead or dying character cannot use a class feature.
       reason: You can't do that at 0 Hit Points.
@@ -77931,14 +77940,12 @@ tools:
             - list_push:
                 list: _guard_added
                 value: _guarded
-      - condition: _guard_now != _guard_before or _guard_added != _guard_own
-        on_true:
-        - set:
-            field: target_state.damage_resistances
-            value: _guard_now
-        - set:
-            field: target_state.feature_resistances
-            value: _guard_added
+      - set:
+          field: target_state.damage_resistances
+          value: _guard_now
+      - set:
+          field: target_state.feature_resistances
+          value: _guard_added
     - condition: len(_guard.condition_immunities) > 0 or (target_state.feature_condition_immunities != null and len(target_state.feature_condition_immunities) > 0)
       on_true:
       - set:
@@ -77981,14 +77988,12 @@ tools:
             - list_push:
                 list: _guard_added
                 value: _guarded
-      - condition: _guard_now != _guard_before or _guard_added != _guard_own
-        on_true:
-        - set:
-            field: target_state.condition_immunities
-            value: _guard_now
-        - set:
-            field: target_state.feature_condition_immunities
-            value: _guard_added
+      - set:
+          field: target_state.condition_immunities
+          value: _guard_now
+      - set:
+          field: target_state.feature_condition_immunities
+          value: _guard_added
     metadata:
       category: internal
       visible_to_player: false
@@ -78237,6 +78242,17 @@ tools:
       visible_to_player: false
     parameters:
     - param_actor_state_d3c054b169a46c77
+  settle_srd_fallen_feature_holders:
+    description: Ends what lasts only while a class feature's holder stands, where one of them falls. An action
+      settles it at its end too, but a fall, a spell or damage given by itself doesn't end that way.
+    effects:
+    - call: settle_srd_turned_undead
+      condition: state.has_turned_undead == true
+    - call: settle_srd_divine_sense
+      condition: state.has_divine_sense == true and state.spatial_scene != null
+    metadata:
+      category: internal
+      visible_to_player: false
   settle_srd_turned_undead:
     description: Ends the turning of every Undead whose Cleric is Incapacitated or dead.
     effects:
@@ -78326,11 +78342,15 @@ tools:
   flee_srd_turned_creature:
     description: Runs a turned creature as far from the character who turned it as its movement allows,
       at the start of its turn and again when a Reaction that paused it is settled. Exports _flee_row,
-      the turn card's row for it, or null when it isn't turned or the player's map doesn't show it. The
-      log line tells the Game Master the whole run either way; the player never sees it.
+      the turn card's row for it, or null when it isn't turned or the player's map doesn't show it, and
+      _flee_log, the line for the action that calls this to log. It tells the Game Master the whole run
+      either way; the player never sees it.
     effects:
     - set:
         field: _flee_row
+        value: null
+    - set:
+        field: _flee_log
         value: null
     - call: read_srd_turner
       params:
@@ -78391,9 +78411,10 @@ tools:
               and _flee_token.metadata.player != null
       - set:
           field: _flee_told
-          value: if(run_before + _away_distance > 0, 'It runs ' + text(floor(run_before + _away_distance +
-            0.5)) + ' feet away.', if(_away_free != true, 'It tries to run, but can’t move.', if(state.pending_srd_movement
-            != null, 'It starts to run.', 'It has nowhere farther to run.')))
+          value: if(state.pending_srd_movement != null, 'It starts to run.', if(run_before + _away_distance
+            >= 1.5, 'It runs ' + text(floor(run_before + _away_distance + 0.5)) + ' feet away.', if(run_before
+            + _away_distance > 0, 'It runs 1 foot away.', if(_away_free != true, 'It tries to run, but can’t
+            move.', 'It has nowhere farther to run.'))))
       - set:
           field: _flee_row
           value:
@@ -78405,8 +78426,6 @@ tools:
           value: target_state.name + if(_away_from == null, ' is Turned. ', ' is Turned by ' + _away_from + '. ') + _flee_told
             + if(state.pending_srd_movement != null, ' An Opportunity Attack holds it up; it runs on afterwards.', '')
             + ' Its turn isn’t over.' + if(_flee_shown == true, '', ' The player can’t see it.')
-      - log:
-          message: '{_flee_log}'
     metadata:
       category: internal
       visible_to_player: false
@@ -79133,6 +79152,8 @@ tools:
         actor_state: '{target}'
       condition: target.rage_active == true and (condition == 'incapacitated' or condition == 'paralyzed'
         or condition == 'petrified' or condition == 'stunned' or condition == 'unconscious')
+    - call: settle_srd_fallen_feature_holders
+      condition: state.has_turned_undead == true or state.has_divine_sense == true
     - condition: _concentration_target_state_id != null and (condition == 'incapacitated' or condition
         == 'paralyzed' or condition == 'petrified' or condition == 'stunned' or condition == 'unconscious')
       on_true:
@@ -83556,6 +83577,8 @@ tools:
         params:
           actor_state: '{_target_state_id}'
         condition: target_state.rage_active == true
+      - call: settle_srd_fallen_feature_holders
+        condition: state.has_turned_undead == true or state.has_divine_sense == true
       - condition: target_state.concentration_spell_id != null
         on_true:
         - call: end_srd_concentration_from_incapacitation
@@ -94097,6 +94120,8 @@ tools:
                 value:
                   label: _ignition_object
                   value: '''Ordinary flame ignited.'''
+    - call: settle_srd_fallen_feature_holders
+      condition: state.has_turned_undead == true or state.has_divine_sense == true
     metadata:
       model_behavior: resolves_player_intent
       player_controls:
@@ -95673,6 +95698,8 @@ tools:
           value:
             label: '''Mount'''
             value: _mount_balance_pending_steed_name
+    - call: settle_srd_fallen_feature_holders
+      condition: state.has_turned_undead == true or state.has_divine_sense == true
     metadata:
       category: spells
       costs_action: true
@@ -157876,6 +157903,24 @@ tools:
     - param_record_6f8a25da8bc52225
     - param_caster_state_5310b8b23a525eea
     - param_lasting_state_f791c68f01bb49c8
+  read_srd_unseen_feature:
+    description: Whether a class feature makes a creature Invisible. An object has no features, so nothing asks
+      this of one. Exports _feature_invisible.
+    effects:
+    - moment:
+        name: body
+        holder: subject_state
+      store_as: _features
+    - set:
+        field: _feature_invisible
+        value: _features.invisible == true
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: subject_state
+      kind: creature
+      resolve: entity
   check_srd_illumination_subject:
     effects:
     - call: initialize_srd_lite_constants_cbfb5a0e14c5
@@ -157937,18 +157982,26 @@ tools:
       - set:
           field: _illumination_invisible
           value: _illumination_invisible == true or _mask_sequestered == true
-    - moment:
-        name: body
-        holder: subject
-      store_as: _features
+    - set:
+        field: _feature_invisible
+        value: false
+    - call: read_srd_unseen_feature
+      params:
+        subject_state: '{subject}'
+      export_context:
+        _feature_invisible: _feature_invisible
+      condition: subject_is_object != true and subject != null
     - set:
         field: _illumination_invisible
         value: true
-      condition: _features.invisible == true
+      condition: _feature_invisible == true
     metadata:
       category: internal
       visible_to_player: false
     parameters:
+    - name: subject_is_object
+      type: boolean
+      required: false
     - param_subject_3f9e3ffc3bfe8ffd
     - param_lasting_state_7bff8d20c3cf7d0f
   sync_srd_illumination_invisible:
@@ -158439,6 +158492,7 @@ tools:
     - call: check_srd_illumination_subject
       params:
         subject: '{object_id}'
+        subject_is_object: true
       export_context:
         _illumination_invisible: _illumination_invisible
         _illumination_suppressed: _illumination_suppressed
@@ -328407,6 +328461,7 @@ tools:
     - call: retained_spell_query_check_srd_illumination_subject
       params:
         subject: '{object_id}'
+        subject_is_object: true
         lasting_state: '{_lasting_state_id}'
       export_context:
         _illumination_invisible: _illumination_invisible
@@ -328700,18 +328755,26 @@ tools:
       - set:
           field: _illumination_invisible
           value: _illumination_invisible == true or _mask_sequestered == true
-    - moment:
-        name: body
-        holder: subject
-      store_as: _features
+    - set:
+        field: _feature_invisible
+        value: false
+    - call: read_srd_unseen_feature
+      params:
+        subject_state: '{subject}'
+      export_context:
+        _feature_invisible: _feature_invisible
+      condition: subject_is_object != true and subject != null
     - set:
         field: _illumination_invisible
         value: true
-      condition: _features.invisible == true
+      condition: _feature_invisible == true
     metadata:
       category: internal
       visible_to_player: false
     parameters:
+    - name: subject_is_object
+      type: boolean
+      required: false
     - param_subject_3f9e3ffc3bfe8ffd
     - param_lasting_state_7bff8d20c3cf7d0f
   retained_spell_query_check_srd_illusion_record:
@@ -350638,6 +350701,9 @@ tools:
       - set:
           field: _aura_life_hp_after
           value: actor.hp
+    - set:
+        field: _flee_log
+        value: null
     - condition: state.has_turned_undead == true
       on_true:
       - call: flee_srd_turned_creature
@@ -350645,6 +350711,7 @@ tools:
           target_state: '{_actor_id}'
         export_context:
           _flee_row: _flee_row
+          _flee_log: _flee_log
       - set:
           field: _turn_effect_rows
           value: []
@@ -354988,6 +355055,7 @@ tools:
       - call: check_srd_illumination_subject
         params:
           subject: '{object_id}'
+          subject_is_object: true
         export_context:
           _illumination_faerie: _illumination_faerie
           _illumination_invisible: _illumination_invisible
@@ -372856,6 +372924,10 @@ tools:
           run_before: '{_coordinate_resumed_feet}'
         export_context:
           _flee_row: _flee_row
+          _flee_log: _flee_log
+      - log:
+          message: '{_flee_log}'
+        condition: _flee_log != null
     metadata:
       category: combat
       model_behavior: required_ruleset_decision

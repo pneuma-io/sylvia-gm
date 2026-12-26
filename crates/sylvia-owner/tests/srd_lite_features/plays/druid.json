@@ -497,7 +497,7 @@
     "ally": {"class": "fighter", "level": 1, "max_hp": 20, "state": {"hp": 5}},
     "rolls": [[8, 1], [8, 1]],
     "steps": [
-      {"do": [{"cast_spell": {"spell": "cure_wounds", "caster": "hero", "caster_state": "hero", "spell_grant": "druid", "slot_resource": "spell_slot_1", "verbal_component_available": true, "somatic_component_available": true, "target": "ally"}}], "shows": [
+      {"do": [{"cast_spell_outside_combat": {"spell": "cure_wounds", "caster": "hero", "caster_state": "hero", "spell_grant": "druid", "slot_resource": "spell_slot_1", "verbal_component_available": true, "somatic_component_available": true, "target": "ally", "caster_can_touch_target": true, "target_distance": 5}}], "shows": [
         {"at": "did.0.status", "equals": "action_committed", "book": "can_cast"},
         {"at": "hero.worn_armor.armor_type", "equals": "chain_shirt"},
         {"at": "ally.hp", "equals": 10}

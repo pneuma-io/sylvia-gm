@@ -225,7 +225,7 @@
       {"do": [{"resolve_srd_fall": {"target_state": "wolf-1", "distance": 10, "landing": "ground"}}], "shows": [
         {"at": "did.0.status", "equals": "action_committed"},
         {"at": "wolf.hp", "equals": 39},
-        {"at": "wolf.conditions", "equals": [], "book": "still_turned"}
+        {"at": "wolf.conditions", "equals": ["prone"], "book": "still_turned"}
       ]}
     ]
   },
@@ -273,8 +273,8 @@
           {
             "at": "wolf.conditions",
             "equals": [
-              "frightened",
-              "incapacitated"
+              "incapacitated",
+              "frightened"
             ]
           },
           {
@@ -386,15 +386,16 @@
   "cleric.channel_divinity/turn-incapacitated": {
     "hero": {"level": 2, "abilities": {"wisdom": 16}, "pools": {"channel_divinity": [2, 2]}},
     "ally": {"class": "bard", "level": 15, "knows": {"bard": ["power_word_stun"]}, "pools": {"spell_slot_8": [1, 1]}},
+    "at": 20,
     "fight": true,
-    "wolf": {"name": "Zombie", "creature_type": "undead", "wisdom_save": 0},
+    "others": [{"creature_id": "wolf-1", "at": [10, 0], "name": "Zombie", "creature_type": "undead", "wisdom_save": 0}],
     "rolls": [[20, 2]],
     "steps": [
       {"do": [{"use": "turn_undead"}], "shows": [
         {"at": "did.0.status", "equals": "action_committed"},
         {"at": "wolf.conditions", "equals": ["incapacitated", "frightened"]}
       ]},
-      {"do": [{"ends_the_turn": true}, {"cast_spell": {"spell": "power_word_stun", "caster": "ally", "caster_state": "ally", "spell_grant": "bard", "slot_resource": "spell_slot_8", "verbal_component_available": true, "targets": ["hero"]}}], "shows": [
+      {"do": [{"ends_the_turn": true}, {"cast_spell": {"spell": "power_word_stun", "caster": "ally", "caster_state": "ally", "spell_grant": "bard", "slot_resource": "spell_slot_8", "verbal_component_available": true, "target": "hero"}}], "shows": [
         {"at": "did.0.status", "equals": "action_committed"},
         {"at": "did.1.status", "equals": "action_committed"},
         {"at": "hero.conditions", "equals": ["stunned"]},
@@ -500,7 +501,7 @@
       ]},
       {"do": [{"resolve_srd_fall": {"target_state": "wolf-1", "distance": 10, "landing": "ground"}}], "shows": [
         {"at": "did.0.status", "equals": "action_committed"},
-        {"at": "wolf.conditions", "equals": [], "book": "still_turned"}
+        {"at": "wolf.conditions", "equals": ["prone"], "book": "still_turned"}
       ]}
     ]
   },

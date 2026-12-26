@@ -71,7 +71,8 @@
      },
      {
       "at": "wolf.movement_remaining",
-      "equals": 0
+      "equals": 0,
+      "feet": true
      }
     ]
    },
@@ -166,7 +167,8 @@
      },
      {
       "at": "wolf.movement_remaining",
-      "equals": 0
+      "equals": 0,
+      "feet": true
      }
     ]
    },
@@ -751,7 +753,8 @@
      },
      {
       "at": "wolf.movement_remaining",
-      "equals": 0
+      "equals": 0,
+      "feet": true
      },
      {
       "at": "combat.active_actor",
@@ -917,7 +920,8 @@
      },
      {
       "at": "wolf.movement_remaining",
-      "equals": 0
+      "equals": 0,
+      "feet": true
      },
      {
       "at": "combat.active_actor",
@@ -1086,7 +1090,7 @@
   "rage/held": {
     "situation": "Hold Person paralyzes a raging Barbarian: the Rage ends at once.",
     "class": "barbarian",
-    "hero": {"level": 1},
+    "hero": {"level": 1, "state": {"creature_type": "humanoid"}},
     "ally": {"class": "bard", "level": 3, "pools": {"spell_slot_2": [2, 2]}, "knows": {"bard": ["hold_person"]}},
     "at": 20,
     "fight": true,

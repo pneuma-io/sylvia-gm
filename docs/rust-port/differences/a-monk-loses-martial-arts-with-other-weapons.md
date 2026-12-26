@@ -1,6 +1,6 @@
 # A Monk holding a weapon that isn't a Monk weapon loses Martial Arts
 
-- Part: Rules
+- Part: Playing
 - Why: an Unarmed Strike took the weapons in hand from the call alone, so a call that left the Longsword
   out still gave the Martial Arts die and the free strike.
 - Test: `srd_lite_scenarios` `plays_the_book::monk` (`longsword`) and `the_plays_beside_the_book_come_out`

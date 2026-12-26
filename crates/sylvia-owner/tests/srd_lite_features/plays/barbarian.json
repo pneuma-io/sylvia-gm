@@ -191,7 +191,7 @@
     "fight": true,
     "rolls": [],
     "steps": [
-      {"do": [{"use_srd_rage": {"actor": "hero"}}, {"ends_the_turn": true}, {"cast_spell": {"spell": "power_word_stun", "caster": "ally", "caster_state": "ally", "spell_grant": "bard", "slot_resource": "spell_slot_8", "verbal_component_available": true, "targets": ["hero"]}}], "shows": [
+      {"do": [{"use_srd_rage": {"actor": "hero"}}, {"ends_the_turn": true}, {"cast_spell": {"spell": "power_word_stun", "caster": "ally", "caster_state": "ally", "spell_grant": "bard", "slot_resource": "spell_slot_8", "verbal_component_available": true, "target": "hero"}}], "shows": [
         {"at": "did.0.status", "equals": "action_committed"},
         {"at": "did.2.status", "equals": "action_committed"},
         {"at": "hero.conditions", "equals": ["stunned"], "book": "stunned"}
@@ -350,7 +350,7 @@
       {"do": [{"ends_the_turn": true}, {"ends_the_turn": true}, {"cast_spell": {"spell": "guidance", "caster": "hero", "caster_state": "hero", "spell_grant": "magic_initiate_cleric", "slot_resource": "cantrip", "verbal_component_available": true, "somatic_component_available": true, "target": "hero", "target_willing": true, "caster_can_touch_target": true, "selected_skill": "stealth"}}], "shows": [
         {"at": "hero.rage_active", "equals": true},
         {"at": "did.2.status", "equals": "rejected", "book": "can_cast"},
-        {"at": "hero.action", "equals": null}
+        {"at": "hero.action", "equals": 1}
       ]}
     ]
   },
@@ -423,7 +423,7 @@
         {"at": "hero.hp", "equals": 13},
         {"at": "hero.rage_active", "equals": true}
       ]},
-      {"do": [{"move_srd_scene_creature": {"actor_state": "hero", "destination": [0.0, 5.0, 0.0]}}, {"ends_the_turn": true}], "shows": [
+      {"do": [{"move_srd_scene_creature": {"actor_state": "hero", "destination": [5.0, 5.0, 0.0]}}, {"ends_the_turn": true}], "shows": [
         {"at": "did.0.status", "equals": "action_committed"},
         {"at": "did.1.status", "equals": "action_committed"},
         {"at": "hero.rage_active", "equals": false, "book": "rage_active_after_turn"}
@@ -437,7 +437,7 @@
     "fight": true,
     "rolls": [],
     "steps": [
-      {"do": [{"use_srd_rage": {"actor": "hero"}}, {"ends_the_turn": true}, {"cast_spell": {"spell": "power_word_stun", "caster": "ally", "caster_state": "ally", "spell_grant": "bard", "slot_resource": "spell_slot_8", "verbal_component_available": true, "targets": ["hero"]}}], "shows": [
+      {"do": [{"use_srd_rage": {"actor": "hero"}}, {"ends_the_turn": true}, {"cast_spell": {"spell": "power_word_stun", "caster": "ally", "caster_state": "ally", "spell_grant": "bard", "slot_resource": "spell_slot_8", "verbal_component_available": true, "target": "hero"}}], "shows": [
         {"at": "did.0.status", "equals": "action_committed"},
         {"at": "did.2.status", "equals": "action_committed"},
         {"at": "hero.conditions", "equals": ["stunned"]},
@@ -450,7 +450,7 @@
     "hero": {"level": 1, "abilities": {"strength": 16}},
     "rolls": [[20, 4], [20, 11]],
     "steps": [
-      {"do": [{"use_srd_rage": {"actor": "hero"}}, {"d20_test": {"actor": "hero", "actor_state": "hero", "kind": "saving_throw", "ability": "strength", "target_number": 10, "circumstantial_modifier": 0, "advantage": false, "disadvantage": false}}], "shows": [
+      {"do": [{"use_srd_rage": {"actor": "hero"}}, {"resolve_srd_condition_saving_throw": {"target": "hero", "ability": "strength", "condition": "paralyzed", "source_save_dc": 10, "circumstantial_modifier": 0, "disadvantage": false}}], "shows": [
         {"at": "did.0.status", "equals": "action_committed"},
         {"at": "did.1.status", "equals": "action_committed"},
         {"at": "did.1.context._adjusted_total", "book": "total"}
