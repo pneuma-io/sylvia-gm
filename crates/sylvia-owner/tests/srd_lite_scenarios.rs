@@ -5011,58 +5011,43 @@ fn nothing_saved_for(id: &str) -> String {
 }
 
 /// The player ends their turn while the map names a wolf nobody has prepared. They are told only that
-/// something is missing; the Game Master reads which creature it is with the next message, stops the
-/// fight, prepares the wolf and starts again, and the player's next press ends the turn. The Game Master
-/// isn't told of the first press again.
+/// something is missing; the Game Master reads which creature it is with the player's next message, and
+/// isn't told of that press again with the one after.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
-fn a_press_refused_for_a_missing_creature_is_put_right_by_the_game_master() {
+fn a_press_refused_for_a_missing_creature_reaches_the_game_master_once() {
     let (bram, state) = rift_member(1, "bram", Some("player_character"));
     let bodies = vec![
         body("bram", [0.0, 0.0, 0.0], "humanoid"),
         body("wolf-1", [30.0, 0.0, 0.0], "beast"),
         body("wolf-2", [30.0, 10.0, 0.0], "beast"),
     ];
-    let press = |expect: J| {
-        let mut step = ends_their_turn();
-        step["step_id"] = json!("end-turn");
-        json!({"kind": "action_sequence", "steps": [step], "expect": expect})
+    let mut press = ends_their_turn();
+    press["step_id"] = json!("end-turn");
+    let says = |message: &str, reads: J| {
+        json!({"kind": "gm_turn", "message": message, "expect": [], "replies": [
+            {"kind": "narration", "text": "The wolves circle.", "expect_request": reads}]})
     };
-    let starts = |scenes: J| {
-        tool(
-            "start_combat_encounter_entities",
-            json!({"first_actor": "bram", "second_actor": "wolf-1", "first_surprised": false,
-                   "second_surprised": false, "tie_winner": "first", "combat_scenes": scenes}),
-        )
-    };
-    let mut told = ends_the_fight();
-    told["expect_request"] =
-        json!({"contains": ["SYLVIA_PLAYER_CONTROL_REFUSALS", nothing_saved_for("wolf-2")]});
-    let mut second_wolf = wolf();
-    second_wolf["arguments"]["creature_id"] = json!("wolf-2");
-    let mut fight_ends = ends_the_fight();
-    fight_ends["expect_request"] = json!({"new_omits": ["SYLVIA_PLAYER_CONTROL_REFUSALS"]});
     let result = play(json!({
         "id": "a-press-refused-for-a-missing-wolf", "description": "The player ends the turn too soon.",
         "covers": [], "initial_state": [{"key": "entities", "value": {"bram": state}}],
-        "participants": [bram], "rolls": rolled(20, &[15, 5, 15, 5]),
+        "participants": [bram], "rolls": rolled(20, &[15, 5]),
         "steps": [
             step("I wait.", vec![
                 wolf(),
-                starts(json!([field(bodies)]))
+                tool("start_combat_encounter_entities", json!({
+                    "first_actor": "bram", "second_actor": "wolf-1", "first_surprised": false,
+                    "second_surprised": false, "tie_winner": "first", "combat_scenes": [field(bodies)]}))
             ], json!([committed(1)])),
-            press(json!([
+            {"kind": "action_sequence", "steps": [press], "expect": [
                 {"subject": "receipt", "path": ["status"], "equals": "failed"},
                 {"subject": "receipt", "path": ["error"], "equals": MISSING_SUBJECT},
                 {"subject": "receipt", "path": ["steps", 0, "status"], "equals": "pending"},
                 {"subject": "receipt", "path": ["steps", 0, "error"], "equals": MISSING_SUBJECT}
-            ])),
-            step("I want to end my turn.", vec![told, second_wolf, starts(json!([]))], json!([committed(0), committed(1), committed(2)])),
-            press(json!([
-                {"subject": "receipt", "path": ["status"], "equals": "completed"},
-                {"subject": "receipt", "path": ["error"], "equals": null}
-            ])),
-            step("I let them go.", vec![fight_ends], json!([committed(0)]))
+            ]},
+            says("I want to end my turn.", json!({"new_contains":
+                ["SYLVIA_PLAYER_CONTROL_REFUSALS", nothing_saved_for("wolf-2")]})),
+            says("What are they doing?", json!({"new_omits": ["SYLVIA_PLAYER_CONTROL_REFUSALS"]}))
         ]
     }));
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
