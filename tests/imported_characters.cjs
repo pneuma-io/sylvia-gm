@@ -127,11 +127,29 @@ test('characters and a persona from other apps are brought in and played with th
     await shot(page, '0-nobody-yet');
     await page.locator('#character-chat-bring-in').click();
     await shot(page, '1-choose');
-    const [chooser] = await Promise.all([
-      page.waitForEvent('filechooser'),
-      page.locator('#world-import-files').click(),
-    ]);
-    await chooser.setFiles([
+    const choose = async (/** @type {ReturnType<typeof file>[]} */ files) => {
+      const [chooser] = await Promise.all([
+        page.waitForEvent('filechooser'),
+        page.locator('#world-import-files').click(),
+      ]);
+      await chooser.setFiles(files);
+      await page.locator('#world-import-review').waitFor();
+    };
+    const unreadList = page.locator('#world-import-unread-list');
+
+    // A name this computer can't keep, chosen by itself: the screen says so, and the player chooses again.
+    const asked = 'Where is Bram?.json';
+    await choose([file(asked, card('Old Bram', {}))]);
+    assert.equal(await page.locator('#world-import-found').innerText(), 'Nothing here can be brought in.');
+    await page.locator('#world-import-unread-title').click();
+    const cannot = `${asked} Its name has characters Sylvia can't use. Rename it, then choose it again.`;
+    assert.equal(await unreadList.innerText(), cannot);
+    await page.locator('#world-import-back').click();
+
+    // Among others, only that file stays out.
+    const long = `${'a'.repeat(190)}.json`;
+    await choose([
+      file(asked, card('Old Bram', {})),
       file('Tamsin Rook.png', cardPicture(tamsin, person)),
       file('Wren.json', {
         type: 'marinara_persona',
@@ -143,17 +161,19 @@ test('characters and a persona from other apps are brought in and played with th
       file('secrets.json', { api_key_openai: [{ id: 'one', value: SECRET, label: SECRET, active: true }] }),
       file('theme.json', { theme: 'Dusk', accent: '#7fa8c9' }),
       file('cut off.png', cardPicture(tamsin, card('Cut Off', {})).subarray(0, 90)),
+      file(long, card('Too Long', {})),
     ]);
-    await page.locator('#world-import-review').waitFor();
     const rows = page.locator('#world-import-rows > li');
     assert.deepEqual(await rows.locator('strong').allTextContents(), ['Tamsin Rook', 'Old Bram', 'Corin', 'Wren']);
     await pictured(page, '#world-import-rows > li:nth-child(1)');
     await shot(page, '2-list');
 
     // What can't be read says why, and a file of keys is never opened.
-    await page.locator('#world-import-unread-title').click();
-    const unread = await page.locator('#world-import-unread-list').innerText();
-    for (const name of ['secrets.json', 'theme.json', 'cut off.png'])
+    assert.equal(await page.locator('#world-import-unread-title').innerText(), '5 files could not be read');
+    if (!(await unreadList.isVisible())) await page.locator('#world-import-unread-title').click();
+    const unread = await unreadList.innerText();
+    const tooLong = `${long} Its name is too long. Rename it, then choose it again.`;
+    for (const name of ['secrets.json', 'theme.json', 'cut off.png', cannot, tooLong])
       assert(unread.includes(name), `${name} in ${unread}`);
     await page.locator('#world-import-unread').scrollIntoViewIfNeeded();
     await shot(page, '3-not-read');

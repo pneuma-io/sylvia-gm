@@ -135,6 +135,23 @@ test('a folder becomes one list, by kind, with what was left alone below it', as
   await page.close();
 });
 
+test('a long file name stays inside the list on a phone', async () => {
+  const file = `${'a'.repeat(190)}.json`;
+  const page = await app(browser, { unread: [{ file, reason: 'Its name is too long. Rename it, then choose it again.' }] });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await choose(page, '#world-import-files');
+  await page.locator('#world-import-unread-title').click();
+  assert.match(await page.locator('#world-import-unread-list').innerText(), /Its name is too long/);
+  await page.locator('#world-import-unread').scrollIntoViewIfNeeded();
+  await shot(page, 'long-name');
+  const widths = await page.locator('#world-import-dialog').evaluate((dialog) =>
+    [dialog, ...dialog.querySelectorAll('*')].filter((part) => getComputedStyle(part).overflowX !== 'visible' && part.scrollWidth > part.clientWidth + 1).map((part) => part.id || part.className));
+  const [list, dialog] = await Promise.all(['#world-import-unread-list li', '#world-import-dialog'].map((at) => page.locator(at).boundingBox()));
+  assert.ok(list.x + list.width <= dialog.x + dialog.width, 'the row ends inside the dialog');
+  assert.deepEqual(widths, [], 'nothing scrolls sideways');
+  await page.close();
+});
+
 test('rows are found by name and kind, and tick together', async () => {
   const page = await app(browser);
   await choose(page);

@@ -7296,6 +7296,9 @@ dialog.world-import .world-import-warning {
   color: var(--text-bright);
   font-weight: 600;
 }
+.world-import-unread {
+  overflow-wrap: anywhere;
+}
 .world-import summary {
   cursor: pointer;
 }
