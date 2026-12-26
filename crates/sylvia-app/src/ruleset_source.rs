@@ -725,7 +725,10 @@ fn required_engine_features(value: &Py) -> BTreeSet<String> {
                         add(ENGINE_FEATURE_SPATIAL_CLEARANCE);
                     }
                     let path_query = query.get("query");
-                    if is_path && path_query.is_some_and(|path_query| path_query.contains("moving_entity_id"))
+                    if is_path
+                        && path_query
+                            .as_ref()
+                            .is_some_and(|path_query| path_query.contains("moving_entity_id"))
                     {
                         add(ENGINE_FEATURE_SPATIAL_PATH_MOVING_ENTITY);
                     }
