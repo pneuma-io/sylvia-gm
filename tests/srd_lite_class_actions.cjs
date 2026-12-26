@@ -103,6 +103,11 @@ function combatOf(projection) {
   return (projection?.surfaces || []).find((surface) => surface.renderer === 'encounter')?.data?.combat || {};
 }
 
+/** Whose turn it is in the fight. @param {any} combat */
+function onTurn(combat) {
+  return combat.current_actor || combat.active_actor;
+}
+
 /** @param {any} projection @param {string} id */
 function entityOf(projection, id) {
   return (projection?.surfaces || []).find((surface) => surface.id === 'dnd-character')?.data?.entities?.[id] || {};
@@ -138,11 +143,12 @@ async function untilPanels(
 
 /**
  * Sends the player's words; the stand-in GM acts on their call markers. Starting a fight or ending
- * the player's turn may hand the turn to the wolf, whose move the markers can't know: `wolfMayAct`
- * then accepts the GM's "needs the player" stop, and `turnOf` ends the wolf's turn.
- * @param {import('playwright').Page} page @param {string} text @param {boolean} [wolfMayAct]
+ * the player's turn may hand the turn to the wolf, whose move the markers can't know: given the fight's
+ * campaign as `wolfMayAct`, the GM's "needs the player" stop is then accepted on the wolf's turn alone,
+ * and `turnOf` ends that turn.
+ * @param {import('playwright').Page} page @param {string} text @param {string} [wolfMayAct]
  */
-async function say(page, text, wolfMayAct = false) {
+async function say(page, text, wolfMayAct = '') {
   // A turn the GM was owed and left (see wolfMayAct) offers to stop there first.
   const stop = page.locator('button').filter({ hasText: /^Stop here$/ });
   if (await stop.count()) await stop.first().click();
@@ -162,6 +168,8 @@ async function say(page, text, wolfMayAct = false) {
       .waitFor({ state: 'visible', timeout: 10000 })
       .then(() => stop.first().click())
       .catch(() => {});
+    const combat = combatOf(await panels(page, wolfMayAct));
+    assert.equal(onTurn(combat), WOLF, "only the wolf's turn may stop the reply");
   } else assert.equal(answer.ok, true, JSON.stringify(answer).slice(0, 600));
   await settled(page);
 }
@@ -281,7 +289,7 @@ async function turnOf(
     const projection = await panels(page, campaignId);
     const combat = combatOf(projection);
     assert.ok(combat.encounter_active, 'the fight is on');
-    if ((combat.current_actor || combat.active_actor) !== id) {
+    if (onTurn(combat) !== id) {
       assert.ok((wolfTurns += 1) <= 6, `${id} never got the turn`);
       // A wolf turn the GM couldn't play waits on Stop here (offered, or already chosen by `say`): the
       // next message ends it with no call of its own, since a GM end-turn call would then end the
@@ -293,7 +301,7 @@ async function turnOf(
             document.getElementById('chronology')?.innerText || '',
           ),
       );
-      await say(page, waiting ? 'The wolf hangs back.' : `The wolf circles. ${endTurnMarker}`, true);
+      await say(page, waiting ? 'The wolf hangs back.' : `The wolf circles. ${endTurnMarker}`, campaignId);
     } else if ((projection.player_control?.actors || []).some((/** @type {any} */ actor) => actor.id === id)) {
       // The turn is the player's to play once the GM's reply has handed it back.
       await page.waitForFunction(
@@ -416,7 +424,7 @@ test("a fighter's features, the rests, the standard actions and a companion's fe
         combat_scenes: scene([body(fighter, 'Fighter', [0, 0, 0]), body(WOLF, 'Rift Wolf', [5, 0, 0])]),
       }) +
       ']';
-    await say(page, `The wolf bursts out of the brush. ${wolfMarker} ${fight}`, true);
+    await say(page, `The wolf bursts out of the brush. ${wolfMarker} ${fight}`, cartId);
     await turnOf(page, cartId, fighter);
     await inspect(page, fighter);
     await shot(page, 'cart-5-fighter-turn');
@@ -527,7 +535,7 @@ test("a companion's features, a bard's Bardic Inspiration on an ally, and Help a
         ]),
       }) +
       ']';
-    await say(page, `The wolf steps out of the rift. ${wolfMarker} ${fight}`, true);
+    await say(page, `The wolf steps out of the rift. ${wolfMarker} ${fight}`, riftId);
     await turnOf(page, riftId, bard);
     await inspect(page, bard);
     const before = await inspiration();
@@ -603,7 +611,7 @@ test("a rogue's Cunning Action from the Character panel", async () => {
         combat_scenes: scene([body(rogue, 'Pip Venn', [0, 0, 0]), body(WOLF, 'Rift Wolf', [25, 0, 0])]),
       }) +
       ']';
-    await say(page, `The wolf lopes out of the fog. ${wolfMarker} ${fight}`, true);
+    await say(page, `The wolf lopes out of the fog. ${wolfMarker} ${fight}`, wakeId);
     await turnOf(page, wakeId, rogue);
     await inspect(page, rogue);
 
