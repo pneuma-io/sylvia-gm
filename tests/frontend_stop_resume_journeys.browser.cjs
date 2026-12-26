@@ -8,7 +8,7 @@
 const { test } = require('node:test');
 const { TEST_TIMEOUT_MS } = require('./browser_timeouts.cjs');
 const assert = require('node:assert/strict');
-const { RESETS_IN_SECONDS, ScriptedOwner } = require('./stop_resume/scripted-owner.cjs');
+const { RESETS_AT, ScriptedOwner } = require('./stop_resume/scripted-owner.cjs');
 const path = require('node:path');
 const { launchBrowser, hostContext, openSylvia, controls, contrast, focusLook, focusShown, placement } =
   require('./stop_resume/journey-page.cjs');
@@ -203,16 +203,29 @@ test('Settings marks a saved account that nobody is signed in to, before anythin
 
 test('a used-up allowance says when it resets on the player’s clock, or where to look, on every try',
   { timeout: TEST_TIMEOUT_MS }, async () => {
-    // The same reset, written as each player's system writes a date and time, in their own time zone.
+    // The same reset, written as each player's system writes a date and time, in their own time zone. Edge on
+    // Windows writes it as the computer it runs on does, whatever language a test asks for. There the weekday,
+    // day, month and time still have to be the right ones, in whatever order that computer puts them.
+    const exactly = said => said.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s/g, '\\s');
+    const anyOrder = parts => parts.map(part =>
+      `(?=.*(?<![\\p{L}\\d:])${exactly(part)}(?![\\p{L}\\d:]).*\\. Retry then)`).join('') + '.*';
+    const PARTS = [{ weekday: 'long' }, { day: 'numeric' }, { month: 'long' }, { hour: 'numeric', minute: '2-digit' }];
     for (const [locale, timezoneId, written] of [
-      ['en-US', 'America/New_York', (weekday, day, month) => `${weekday}, ${month} ${day} at \\d{1,2}:\\d{2}\\s[AP]M`],
-      ['en-AU', 'Australia/Brisbane', (weekday, day, month) => `${weekday},? ${day} ${month} at \\d{1,2}:\\d{2}\\s[ap]m`],
+      ['en-US', 'America/New_York', ([weekday, day, month, time]) => `${weekday}, ${month} ${day} at ${time}`],
+      ['en-AU', 'Australia/Brisbane', ([weekday, day, month, time]) => `${weekday},? ${day} ${month} at ${time}`],
     ]) await journey(async (played) => {
-      const reset = new Date(Date.now() + RESETS_IN_SECONDS * 1000);
-      const part = options => new Intl.DateTimeFormat('en', { timeZone: timezoneId, ...options }).format(reset);
-      const time = written(part({ weekday: 'long' }), part({ day: 'numeric' }), part({ month: 'long' }));
+      // Each part by itself, first as the asked language writes it and then as this browser does.
+      const [asked, own] = await played.page.evaluate(([at, language, timeZone, wanted]) =>
+        [language, undefined].map(writer => wanted.map(options =>
+          new Date(at * 1000).toLocaleString(writer, { timeZone, ...options }))),
+      [RESETS_AT, locale, timezoneId, PARTS]);
+      const followsTheTest = await played.page.evaluate(language => {
+        const writes = writer => new Date(0).toLocaleString(writer, { dateStyle: 'full', timeStyle: 'short' });
+        return writes(undefined) === writes(language);
+      }, locale);
+      const time = followsTheTest ? written(asked.map(exactly)) : anyOrder(own);
       await failsOnEveryTry(played, { marker: '[limit-told]', picture: `allowance-reset-told-${locale}`,
-        says: 'It resets in 3 days.', boxSays: new RegExp(`is used up\\. It resets on ${time}\\. Retry then, or`) });
+        says: 'It resets in 3 days.', boxSays: new RegExp(`is used up\\. It resets on ${time}\\. Retry then, or`, 'u') });
     }, { locale, timezoneId });
     await journey(async (played) => {
       await failsOnEveryTry(played, { marker: '[limit]', picture: 'allowance-reset-not-told',
