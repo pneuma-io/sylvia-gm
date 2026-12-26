@@ -71457,7 +71457,8 @@ tools:
             value: _effective_advantage == true and _effective_disadvantage != true
         - call: roll_srd_creature_attack_extras
           params:
-            entry: '{_creature_attack_entry}'
+            entry:
+            - '{_creature_attack_entry}'
             damage_type: '{damage_type}'
             critical_hit: '{_critical_hit}'
             had_advantage: '{_creature_had_advantage}'
@@ -71548,7 +71549,8 @@ tools:
                 lasting_state: state
                 amount: '{_actor_call_expression_1}'
                 adjustment: 0
-                second: '{_creature_second}'
+                second:
+                - '{_creature_second}'
                 damage_type: '{damage_type}'
                 critical_hit: '{_critical_hit}'
                 witness_state_ids: '{witness_state_ids}'
@@ -71602,10 +71604,12 @@ tools:
       params:
         actor_state: '{_actor_state_id}'
         target_state: '{_target_state_id}'
-        entry: '{_creature_attack_entry}'
+        entry:
+        - '{_creature_attack_entry}'
         entry_name: '{_creature_attack_entry_name}'
         dealt: '{_damage_applied}'
-        second: '{_creature_second}'
+        second:
+        - '{_creature_second}'
         second_dealt: '{_creature_second_dealt}'
         moved_feet: '{_creature_moved_feet}'
       export_context:
@@ -80285,6 +80289,9 @@ tools:
       creature that makes it has moved this turn.
     effects:
     - set:
+        field: _limits_given
+        value: value_or(limits[0], null)
+    - set:
         field: _fit_size
         value: 2
     - set:
@@ -80300,9 +80307,9 @@ tools:
       condition: target_state.creature_type != null
     - set:
         field: _creature_fits
-        value: (limits.max_size_rank == null or _fit_size <= limits.max_size_rank) and (limits.types == null or _fit_type
-          in limits.types) and (limits.not_types == null or _fit_type not in limits.not_types)
-    - condition: _creature_fits == true and limits.not_species != null
+        value: (_limits_given.max_size_rank == null or _fit_size <= _limits_given.max_size_rank) and (_limits_given.types == null or _fit_type
+          in _limits_given.types) and (_limits_given.not_types == null or _fit_type not in _limits_given.not_types)
+    - condition: _creature_fits == true and _limits_given.not_species != null
       on_true:
       - set:
           field: _fit_species
@@ -80316,18 +80323,20 @@ tools:
         condition: target_state.creature_kind == 'character'
       - set:
           field: _creature_fits
-          value: _fit_species == null or _fit_species not in limits.not_species
+          value: _fit_species == null or _fit_species not in _limits_given.not_species
     - set:
         field: _creature_fits
-        value: moved_feet >= limits.charged_feet
-      condition: _creature_fits == true and limits.charged_feet != null
+        value: moved_feet >= _limits_given.charged_feet
+      condition: _creature_fits == true and _limits_given.charged_feet != null
     metadata:
       category: internal
       visible_to_player: false
     parameters:
     - param_target_state_cb03a83d0b3e524f
     - name: limits
-      type: object
+      type: array
+      items:
+        type: object
     - name: moved_feet
       type: number
       required: false
@@ -80435,12 +80444,18 @@ tools:
       the words for the card.
     effects:
     - set:
+        field: _row_given
+        value: value_or(row[0], null)
+    - set:
+        field: _second_failure_given
+        value: value_or(second_failure[0], null)
+    - set:
         field: _imposed_name
-        value: definitions.srd_condition_names[row.condition]
+        value: definitions.srd_condition_names[_row_given.condition]
     - call: check_srd_target_condition_immunity
       params:
         target_state: '{_target_state_id}'
-        condition: '{row.condition}'
+        condition: '{_row_given.condition}'
         source_state_id: '{source_state_id}'
         source_is_magical: false
       export_context:
@@ -80454,26 +80469,26 @@ tools:
       - set:
           field: _creature_condition_text
           value: _imposed_name
-      - condition: row.ends.turn == null and row.ends.with == null and row.ends.rounds == null and row.ends.save_each_turn
-          != true and row.ends.long_rest_save == null
+      - condition: _row_given.ends.turn == null and _row_given.ends.with == null and _row_given.ends.rounds == null and _row_given.ends.save_each_turn
+          != true and _row_given.ends.long_rest_save == null
         on_true:
         - call: apply_srd_condition
           params:
             target: '{_target_state_id}'
-            condition: '{row.condition}'
+            condition: '{_row_given.condition}'
             source_state_id: '{source_state_id}'
             source_is_magical: false
-        - condition: row.condition == 'grappled'
+        - condition: _row_given.condition == 'grappled'
           on_true:
           - set:
               field: target_state.grappled_by
               value: source_state_id
           - set:
               field: target_state.grapple_escape_dc
-              value: row.ends.escape_dc
+              value: _row_given.ends.escape_dc
           - set:
               field: _creature_condition_text
-              value: _imposed_name + ' (escape DC ' + text(row.ends.escape_dc) + ')'
+              value: _imposed_name + ' (escape DC ' + text(_row_given.ends.escape_dc) + ')'
           - call: refresh_srd_movement_budget
             params:
               actor_state: '{_target_state_id}'
@@ -80483,10 +80498,12 @@ tools:
             target_state: '{_target_state_id}'
             source_state_id: '{source_state_id}'
             source_turns: '{source_turns}'
-            row: '{row}'
+            row:
+            - '{_row_given}'
             save_ability: '{save_ability}'
             save_dc: '{save_dc}'
-            second_failure: '{second_failure}'
+            second_failure:
+            - '{_second_failure_given}'
             entry_name: '{entry_name}'
           export_context:
             _creature_condition_text: _creature_condition_text
@@ -80496,7 +80513,9 @@ tools:
     parameters:
     - param_target_state_cb03a83d0b3e524f
     - name: row
-      type: object
+      type: array
+      items:
+        type: object
     - name: source_state_id
       required: false
       default: ''
@@ -80512,9 +80531,11 @@ tools:
       minimum: 1
       maximum: 40
     - name: second_failure
-      type: object
+      type: array
+      items:
+        type: object
       required: false
-      default: null
+      default: []
     - name: entry_name
       type: string
     - param_lasting_state_7bff8d20c3cf7d0f
@@ -80523,23 +80544,29 @@ tools:
       end of each turn, or with a Grapple.
     effects:
     - set:
+        field: _row_given
+        value: value_or(row[0], null)
+    - set:
+        field: _second_failure_given
+        value: value_or(second_failure[0], null)
+    - set:
         field: _held_rounds
         value: 0
     - set:
         field: _held_rounds
-        value: row.ends.rounds
-      condition: row.ends.rounds != null
+        value: _row_given.ends.rounds
+      condition: _row_given.ends.rounds != null
     - set:
         field: _held_rounds
         value: 2
-      condition: row.ends.turn != null
+      condition: _row_given.ends.turn != null
     - set:
         field: _held_saves
         value: '''none'''
     - set:
         field: _held_saves
         value: '''end_of_target_turn'''
-      condition: row.ends.save_each_turn == true
+      condition: _row_given.ends.save_each_turn == true
     - set:
         field: _held_save
         value:
@@ -80547,14 +80574,14 @@ tools:
           dc: save_dc
     - set:
         field: _held_save
-        value: row.ends.long_rest_save
-      condition: row.ends.long_rest_save != null
+        value: _row_given.ends.long_rest_save
+      condition: _row_given.ends.long_rest_save != null
     - call: install_srd_timed_condition_source
       params:
         target_state: '{_target_state_id}'
         lasting_state: '{_lasting_state_id}'
         spell: creature_entry
-        condition: '{row.condition}'
+        condition: '{_row_given.condition}'
         duration_rounds: '{_held_rounds}'
         save_dc: '{_held_save.dc}'
         repeat_save_timing: '{_held_saves}'
@@ -80567,7 +80594,7 @@ tools:
     - set:
         field: _held_turn
         value: null
-    - condition: row.ends.turn != null
+    - condition: _row_given.ends.turn != null
       on_true:
       - set:
           field: _held_owner
@@ -80575,7 +80602,7 @@ tools:
       - set:
           field: _held_turn
           value: source_turns + 1
-      - condition: row.ends.whose == 'target' or source_state_id == ''
+      - condition: _row_given.ends.whose == 'target' or source_state_id == ''
         on_true:
         - set:
             field: _held_owner
@@ -80592,12 +80619,12 @@ tools:
         value: null
     - set:
         field: _held_second
-        value: second_failure
-      condition: row.ends.repeats_save == true
+        value: _second_failure_given
+      condition: _row_given.ends.repeats_save == true
     - set:
         field: _held_phase
-        value: row.ends.turn
-    - condition: row.ends.long_rest_save != null
+        value: _row_given.ends.turn
+    - condition: _row_given.ends.long_rest_save != null
       on_true:
       - set:
           field: _held_phase
@@ -80607,7 +80634,7 @@ tools:
           value: []
       - list_push:
           list: _held_again
-          value: row
+          value: _row_given
       - set:
           field: _held_second
           value:
@@ -80621,9 +80648,9 @@ tools:
           ends_owner: _held_owner
           ends_phase: _held_phase
           over_at_turn: _held_turn
-          tied_to: row.ends.with
+          tied_to: _row_given.ends.with
           second_failure: _held_second
-          wakes: row.ends.wakes == true
+          wakes: _row_given.ends.wakes == true
           dispel_ongoing: false
           source_is_magical: false
           ongoing_duration: false
@@ -80655,7 +80682,7 @@ tools:
       params:
         target_state: '{_target_state_id}'
         lasting_state: '{_lasting_state_id}'
-    - condition: row.condition == 'unconscious'
+    - condition: _row_given.condition == 'unconscious'
       on_true:
       - call: apply_srd_condition
         params:
@@ -80674,61 +80701,63 @@ tools:
         condition: target_state.concentration_spell_id != null
     - set:
         field: _held_name
-        value: definitions.srd_condition_names[row.condition]
+        value: definitions.srd_condition_names[_row_given.condition]
     - set:
         field: _creature_condition_text
         value: _held_name
     - set:
         field: _creature_condition_text
-        value: _held_name + ' until the ' + row.ends.turn + ' of its next turn'
-      condition: row.ends.turn != null and _held_owner == _target_state_id
+        value: _held_name + ' until the ' + _row_given.ends.turn + ' of its next turn'
+      condition: _row_given.ends.turn != null and _held_owner == _target_state_id
     - set:
         field: _creature_condition_text
-        value: _held_name + ' until the ' + row.ends.turn + " of the attacker's next turn"
-      condition: row.ends.turn != null and _held_owner != _target_state_id
+        value: _held_name + ' until the ' + _row_given.ends.turn + " of the attacker's next turn"
+      condition: _row_given.ends.turn != null and _held_owner != _target_state_id
     - set:
         field: _creature_condition_text
         value: _held_name + ', then another save'
-      condition: row.ends.repeats_save == true
+      condition: _row_given.ends.repeats_save == true
     - set:
         field: _creature_condition_text
-        value: _held_name + ' for ' + text(row.ends.rounds // 10) + ' minutes'
-      condition: row.ends.rounds != null and row.ends.rounds > 10
+        value: _held_name + ' for ' + text(_row_given.ends.rounds // 10) + ' minutes'
+      condition: _row_given.ends.rounds != null and _row_given.ends.rounds > 10
     - set:
         field: _creature_condition_text
         value: _held_name + ' for 1 hour'
-      condition: row.ends.rounds != null and row.ends.rounds == 600
+      condition: _row_given.ends.rounds != null and _row_given.ends.rounds == 600
     - set:
         field: _creature_condition_text
-        value: _held_name + ' for ' + text(row.ends.rounds // 600) + ' hours'
-      condition: row.ends.rounds != null and row.ends.rounds > 600
+        value: _held_name + ' for ' + text(_row_given.ends.rounds // 600) + ' hours'
+      condition: _row_given.ends.rounds != null and _row_given.ends.rounds > 600
     - set:
         field: _creature_condition_text
         value: _held_name + ' for 1 minute'
-      condition: row.ends.rounds != null and row.ends.rounds == 10
+      condition: _row_given.ends.rounds != null and _row_given.ends.rounds == 10
     - set:
         field: _creature_condition_text
         value: _held_name + ' while Grappled'
-      condition: row.ends.with == 'grappled'
+      condition: _row_given.ends.with == 'grappled'
     - set:
         field: _creature_condition_text
         value: _creature_condition_text + ', with a save at the end of each of its turns'
-      condition: row.ends.save_each_turn == true
+      condition: _row_given.ends.save_each_turn == true
     - set:
         field: _creature_condition_text
         value: _creature_condition_text + ', or until damage ends it'
-      condition: row.ends.wakes == true
+      condition: _row_given.ends.wakes == true
     - set:
         field: _creature_condition_text
         value: _creature_condition_text + ', with a save after each Long Rest'
-      condition: row.ends.long_rest_save != null
+      condition: _row_given.ends.long_rest_save != null
     metadata:
       category: internal
       visible_to_player: false
     parameters:
     - param_target_state_cb03a83d0b3e524f
     - name: row
-      type: object
+      type: array
+      items:
+        type: object
     - name: source_state_id
       required: false
       default: ''
@@ -80739,9 +80768,11 @@ tools:
     - param_save_ability_58cce8b0d33cf3ad
     - param_save_dc_8e909d1d20f2b892
     - name: second_failure
-      type: object
+      type: array
+      items:
+        type: object
       required: false
-      default: null
+      default: []
     - name: entry_name
       type: string
     - param_lasting_state_7bff8d20c3cf7d0f
@@ -80749,6 +80780,12 @@ tools:
     description: What one outcome of a stat block entry does to one creature, damage first. Exports the words for the
       card and the damage taken.
     effects:
+    - set:
+        field: _outcome_given
+        value: value_or(outcome[0], null)
+    - set:
+        field: _second_failure_given
+        value: value_or(second_failure[0], null)
     - set:
         field: _outcome_texts
         value: []
@@ -80776,7 +80813,7 @@ tools:
               list: _outcome_texts
               value: text(_outcome_type.amount) + ' ' + definitions.srd_damage_type_names[_outcome_type.damage_type] + '
                 damage'
-    - condition: outcome.lowers_maximum != null
+    - condition: _outcome_given.lowers_maximum != null
       on_true:
       - set:
           field: _outcome_lowered
@@ -80784,7 +80821,7 @@ tools:
       - set:
           field: _outcome_lowered
           value: _outcome_dealt
-        condition: outcome.lowers_maximum == 'all'
+        condition: _outcome_given.lowers_maximum == 'all'
       - for_each:
           collection: _outcome_types
           as: _outcome_type
@@ -80792,11 +80829,11 @@ tools:
           - set:
               field: _outcome_lowered
               value: _outcome_type.amount
-            condition: _outcome_type.damage_type == outcome.lowers_maximum
+            condition: _outcome_type.damage_type == _outcome_given.lowers_maximum
       - set:
           field: _outcome_lowered
           value: attack_extra_dealt
-        condition: len(parts) == 0 and outcome.lowers_maximum != 'all'
+        condition: len(parts) == 0 and _outcome_given.lowers_maximum != 'all'
       - condition: _outcome_lowered > 0 and target_state.is_alive == true
         on_true:
         - call: lower_srd_hit_point_maximum
@@ -80806,24 +80843,24 @@ tools:
         - list_push:
             list: _outcome_texts
             value: '''Hit Point maximum '' + text(_outcome_lowered) + '' lower'''
-    - condition: outcome.moves != null and target_state.is_alive == true and source_state_id != ''
+    - condition: _outcome_given.moves != null and target_state.is_alive == true and source_state_id != ''
       on_true:
       - call: push_srd_subject_away
         params:
           subject: '{_target_state_id}'
           source: '{source_state_id}'
-          feet: '{outcome.moves.feet}'
-          toward: '{outcome.moves.toward}'
+          feet: '{_outcome_given.moves.feet}'
+          toward: '{_outcome_given.moves.toward}'
         export_context:
           _outcome_moved: _push_text
       - list_push:
           list: _outcome_texts
           value: _outcome_moved
-    - condition: outcome.conditions != null
+    - condition: _outcome_given.conditions != null
       on_true:
       - set:
           field: _outcome_conditions
-          value: outcome.conditions
+          value: _outcome_given.conditions
       - for_each:
           collection: _outcome_conditions
           as: _outcome_condition
@@ -80833,12 +80870,14 @@ tools:
             - call: impose_srd_creature_condition
               params:
                 target_state: '{_target_state_id}'
-                row: '{_outcome_condition}'
+                row:
+                - '{_outcome_condition}'
                 source_state_id: '{source_state_id}'
                 source_turns: '{source_turns}'
                 save_ability: '{save_ability}'
                 save_dc: '{save_dc}'
-                second_failure: '{second_failure}'
+                second_failure:
+                - '{_second_failure_given}'
                 entry_name: '{entry_name}'
               export_context:
                 _creature_condition_text: _creature_condition_text
@@ -80851,7 +80890,9 @@ tools:
     parameters:
     - param_target_state_cb03a83d0b3e524f
     - name: outcome
-      type: object
+      type: array
+      items:
+        type: object
     - name: parts
       type: array
       items:
@@ -80881,15 +80922,20 @@ tools:
       minimum: 1
       maximum: 40
     - name: second_failure
-      type: object
+      type: array
+      items:
+        type: object
       required: false
-      default: null
+      default: []
     - name: entry_name
       type: string
     - param_lasting_state_7bff8d20c3cf7d0f
   roll_srd_creature_effect:
     description: Roll all the damage of one effect of a stat block entry once, for every creature it touches.
     effects:
+    - set:
+        field: _effect_given
+        value: value_or(effect[0], null)
     - set:
         field: _effect_always
         value: []
@@ -80910,23 +80956,23 @@ tools:
         value: []
     - call: roll_srd_creature_damage
       params:
-        damage: '{effect.always.damage}'
+        damage: '{_effect_given.always.damage}'
       export_context:
         _effect_always: _creature_damage_parts
         _effect_always_rolls: _creature_damage_rolls
-      condition: effect.always.damage != null
+      condition: _effect_given.always.damage != null
     - call: roll_srd_creature_damage
       params:
-        damage: '{effect.failure.damage}'
+        damage: '{_effect_given.failure.damage}'
       export_context:
         _effect_failure: _creature_damage_parts
         _effect_failure_rolls: _creature_damage_rolls
-      condition: effect.failure.damage != null
-    - condition: effect.failure_also != null
+      condition: _effect_given.failure.damage != null
+    - condition: _effect_given.failure_also != null
       on_true:
       - set:
           field: _effect_also_rows
-          value: effect.failure_also
+          value: _effect_given.failure_also
       - for_each:
           collection: _effect_also_rows
           as: _effect_also_row
@@ -80971,7 +81017,9 @@ tools:
       visible_to_player: false
     parameters:
     - name: effect
-      type: object
+      type: array
+      items:
+        type: object
   save_srd_creature_damage:
     description: What each type of rolled damage comes to for one creature after its save, Evasion included.
     effects:
@@ -81021,6 +81069,12 @@ tools:
       touched. Exports a row for the card, or null when the effect can't touch this creature.
     effects:
     - set:
+        field: _effect_given
+        value: value_or(effect[0], null)
+    - set:
+        field: _rolls_given
+        value: value_or(rolls[0], null)
+    - set:
         field: _creature_effect_row
         value: null
     - set:
@@ -81032,24 +81086,26 @@ tools:
     - call: fits_srd_creature_limits
       params:
         target_state: '{_target_state_id}'
-        limits: '{effect.only}'
+        limits:
+        - '{_effect_given.only}'
         moved_feet: '{moved_feet}'
       export_context:
         _affected_fits: _creature_fits
     - call: fits_srd_creature_limits
       params:
         target_state: '{_target_state_id}'
-        limits: '{effect.targets}'
+        limits:
+        - '{_effect_given.targets}'
       export_context:
         _affected_fits: _creature_fits
-      condition: _affected_fits == true and effect.targets != null
-    - condition: effect.targets.has_condition != null and _affected_fits == true
+      condition: _affected_fits == true and _effect_given.targets != null
+    - condition: _effect_given.targets.has_condition != null and _affected_fits == true
       on_true:
       - set:
           field: _affected_fits
-          value: effect.targets.has_condition in target_state.conditions and (effect.targets.held_by_source != true
+          value: _effect_given.targets.has_condition in target_state.conditions and (_effect_given.targets.held_by_source != true
             or target_state.grappled_by == source_state_id)
-    - condition: _affected_fits == true and effect.targets.not_while_affected == true and target_state.has_creature_conditions
+    - condition: _affected_fits == true and _effect_given.targets.not_while_affected == true and target_state.has_creature_conditions
         == true
       on_true:
       - set:
@@ -81087,13 +81143,14 @@ tools:
               value: _creature_effect_texts
     - condition: _affected_fits == true and target_state.is_alive == true
       on_true:
-      - condition: effect.always != null
+      - condition: _effect_given.always != null
         on_true:
         - call: apply_srd_creature_outcome
           params:
             target_state: '{_target_state_id}'
-            outcome: '{effect.always}'
-            parts: '{rolls.always}'
+            outcome:
+            - '{_effect_given.always}'
+            parts: '{_rolls_given.always}'
             attack_dealt: '{attack_dealt}'
             attack_extra_dealt: '{attack_extra_dealt}'
             source_state_id: '{source_state_id}'
@@ -81106,14 +81163,15 @@ tools:
             value:
               label: target_state.name
               value: _creature_effect_texts
-      - condition: effect.save != null and target_state.is_alive == true
+      - condition: _effect_given.save != null and target_state.is_alive == true
         on_true:
         - call: roll_srd_creature_save
           params:
             target_state: '{_target_state_id}'
-            save_ability: '{effect.save.ability}'
-            save_dc: '{effect.save.dc}'
-            outcome: '{effect.failure}'
+            save_ability: '{_effect_given.save.ability}'
+            save_dc: '{_effect_given.save.dc}'
+            outcome:
+            - '{_effect_given.failure}'
             source_state_id: '{source_state_id}'
             cover_bonus: '{cover_bonus}'
           export_context:
@@ -81127,10 +81185,10 @@ tools:
         - call: save_srd_creature_damage
           params:
             target_state: '{_target_state_id}'
-            parts: '{rolls.failure}'
-            save_ability: '{effect.save.ability}'
+            parts: '{_rolls_given.failure}'
+            save_ability: '{_effect_given.save.ability}'
             save_outcome: '{_affected_saved}'
-            half_on_success: '{effect.half_on_success}'
+            half_on_success: '{_effect_given.half_on_success}'
           export_context:
             _affected_parts: _saved_parts
         - set:
@@ -81138,20 +81196,22 @@ tools:
             value: {}
         - set:
             field: _affected_outcome
-            value: effect.failure
-          condition: _affected_saved == 'failure' and effect.failure != null
+            value: _effect_given.failure
+          condition: _affected_saved == 'failure' and _effect_given.failure != null
         - call: apply_srd_creature_outcome
           params:
             target_state: '{_target_state_id}'
-            outcome: '{_affected_outcome}'
+            outcome:
+            - '{_affected_outcome}'
             parts: '{_affected_parts}'
             attack_dealt: '{attack_dealt}'
             attack_extra_dealt: '{attack_extra_dealt}'
             source_state_id: '{source_state_id}'
             source_turns: '{source_turns}'
-            save_ability: '{effect.save.ability}'
-            save_dc: '{effect.save.dc}'
-            second_failure: '{effect.second_failure}'
+            save_ability: '{_effect_given.save.ability}'
+            save_dc: '{_effect_given.save.dc}'
+            second_failure:
+            - '{_effect_given.second_failure}'
             entry_name: '{entry_name}'
           export_context:
             _affected_texts: _outcome_texts
@@ -81164,7 +81224,7 @@ tools:
                 value: _affected_text
         - set:
             field: _affected_also
-            value: rolls.also
+            value: _rolls_given.also
         - for_each:
             collection: _affected_also
             as: _affected_more
@@ -81174,7 +81234,8 @@ tools:
               - call: fits_srd_creature_limits
                 params:
                   target_state: '{_target_state_id}'
-                  limits: '{_affected_more.only}'
+                  limits:
+                  - '{_affected_more.only}'
                 export_context:
                   _affected_more_fits: _creature_fits
               - condition: _affected_more_fits == true
@@ -81182,12 +81243,13 @@ tools:
                 - call: apply_srd_creature_outcome
                   params:
                     target_state: '{_target_state_id}'
-                    outcome: '{_affected_more.outcome}'
+                    outcome:
+                    - '{_affected_more.outcome}'
                     parts: '{_affected_more.parts}'
                     source_state_id: '{source_state_id}'
                     source_turns: '{source_turns}'
-                    save_ability: '{effect.save.ability}'
-                    save_dc: '{effect.save.dc}'
+                    save_ability: '{_effect_given.save.ability}'
+                    save_dc: '{_effect_given.save.dc}'
                     entry_name: '{entry_name}'
                   export_context:
                     _affected_texts: _outcome_texts
@@ -81198,7 +81260,7 @@ tools:
                     - list_push:
                         list: _creature_effect_texts
                         value: _affected_text
-        - condition: _affected_saved == 'success' and effect.immune_after_success == true
+        - condition: _affected_saved == 'success' and _effect_given.immune_after_success == true
           on_true:
           - set:
               field: target_state.creature_entry_immunities
@@ -81223,9 +81285,13 @@ tools:
     parameters:
     - param_target_state_cb03a83d0b3e524f
     - name: effect
-      type: object
+      type: array
+      items:
+        type: object
     - name: rolls
-      type: object
+      type: array
+      items:
+        type: object
     - name: attack_dealt
       type: integer
       required: false
@@ -81256,6 +81322,9 @@ tools:
     description: A creature's save against another's stat block entry.
     effects:
     - set:
+        field: _outcome_given
+        value: value_or(outcome[0], null)
+    - set:
         field: _creature_save_base
         value: 0
     - set:
@@ -81282,11 +81351,11 @@ tools:
     - set:
         field: _creature_save_eased
         value: false
-    - condition: outcome != null and outcome.conditions != null
+    - condition: _outcome_given != null and _outcome_given.conditions != null
       on_true:
       - set:
           field: _creature_save_condition
-          value: outcome.conditions[0].condition
+          value: _outcome_given.conditions[0].condition
       - call: check_srd_target_condition_immunity
         params:
           target_state: '{_target_state_id}'
@@ -81325,9 +81394,11 @@ tools:
     - param_save_ability_58cce8b0d33cf3ad
     - param_save_dc_8e909d1d20f2b892
     - name: outcome
-      type: object
+      type: array
+      items:
+        type: object
       required: false
-      default: null
+      default: []
     - name: source_state_id
       required: false
       default: ''
@@ -81525,7 +81596,8 @@ tools:
           target_state: '{_target_state_id}'
           save_ability: '{_settled.save_ability}'
           save_dc: '{_settled.save_dc}'
-          outcome: '{_settled_second}'
+          outcome:
+          - '{_settled_second}'
           source_state_id: '{_settled.creature_source_id}'
         export_context:
           _settled_outcome: _creature_save_outcome
@@ -81539,7 +81611,8 @@ tools:
         - call: apply_srd_creature_outcome
           params:
             target_state: '{_target_state_id}'
-            outcome: '{_settled_second}'
+            outcome:
+            - '{_settled_second}'
             source_state_id: '{_settled.creature_source_id}'
             save_ability: '{_settled.save_ability}'
             save_dc: '{_settled.save_dc}'
@@ -81923,6 +81996,9 @@ tools:
       a Plan's own, from what the GM gives. Damage of the attack's own type is added to it.
     effects:
     - set:
+        field: _entry_given
+        value: value_or(entry[0], null)
+    - set:
         field: _creature_same_type
         value: 0
     - set:
@@ -81934,11 +82010,11 @@ tools:
     - set:
         field: _extra_damage_rows
         value: []
-    - condition: entry != null and len(extra_damage) == 0 and entry.hit.damage != null
+    - condition: _entry_given != null and len(extra_damage) == 0 and _entry_given.hit.damage != null
       on_true:
       - set:
           field: _extra_entry_rows
-          value: entry.hit.damage
+          value: _entry_given.hit.damage
       - set:
           field: _extra_first
           value: true
@@ -81957,11 +82033,11 @@ tools:
         list: _extra_damage_rows
         value: extra_damage[0]
       condition: len(extra_damage) > 0
-    - condition: entry != null and had_advantage == true and entry.hit.advantage_damage != null
+    - condition: _entry_given != null and had_advantage == true and _entry_given.hit.advantage_damage != null
       on_true:
       - set:
           field: _extra_entry_rows
-          value: entry.hit.advantage_damage
+          value: _entry_given.hit.advantage_damage
       - for_each:
           collection: _extra_entry_rows
           as: _extra_entry_row
@@ -82006,9 +82082,11 @@ tools:
       visible_to_player: false
     parameters:
     - name: entry
-      type: object
+      type: array
+      items:
+        type: object
       required: false
-      default: null
+      default: []
     - name: extra_damage
       type: array
       required: false
@@ -82029,6 +82107,9 @@ tools:
     description: One packet of a creature's hit that deals two types of damage.
     effects:
     - set:
+        field: _second_given
+        value: value_or(second[0], null)
+    - set:
         field: _creature_primary_amount
         value: max(0, amount + adjustment)
     - call: apply_srd_qualifying_composite_damage
@@ -82037,8 +82118,8 @@ tools:
         lasting_state: '{_lasting_state_id}'
         component_1_amount: '{_creature_primary_amount}'
         component_1_damage_type: '{damage_type}'
-        component_2_amount: '{second.amount}'
-        component_2_damage_type: '{second.damage_type}'
+        component_2_amount: '{_second_given.amount}'
+        component_2_damage_type: '{_second_given.damage_type}'
         source_state_id: '{_actor_state_id}'
         critical_hit: '{critical_hit}'
         witness_state_ids: '{witness_state_ids}'
@@ -82074,7 +82155,9 @@ tools:
     - param_lasting_state_7bff8d20c3cf7d0f
     - param_amount_0133d0cf47126a99
     - name: second
-      type: object
+      type: array
+      items:
+        type: object
     - name: damage_type
       type: string
     - param_critical_hit_bee1c9e78c2f6e9b
@@ -82086,6 +82169,9 @@ tools:
     description: One packet of a creature's hit that deals two types of damage.
     effects:
     - set:
+        field: _second_given
+        value: value_or(second[0], null)
+    - set:
         field: _creature_primary_amount
         value: max(0, amount + adjustment)
     - call: apply_srd_saved_hit_qualifying_composite_damage
@@ -82094,8 +82180,8 @@ tools:
         lasting_state: '{_lasting_state_id}'
         component_1_amount: '{_creature_primary_amount}'
         component_1_damage_type: '{damage_type}'
-        component_2_amount: '{second.amount}'
-        component_2_damage_type: '{second.damage_type}'
+        component_2_amount: '{_second_given.amount}'
+        component_2_damage_type: '{_second_given.damage_type}'
         source_state_id: '{_actor_state_id}'
         critical_hit: '{critical_hit}'
         witness_state_ids: '{witness_state_ids}'
@@ -82135,7 +82221,9 @@ tools:
     - param_lasting_state_7bff8d20c3cf7d0f
     - param_amount_0133d0cf47126a99
     - name: second
-      type: object
+      type: array
+      items:
+        type: object
     - name: damage_type
       type: string
     - param_critical_hit_bee1c9e78c2f6e9b
@@ -82148,6 +82236,12 @@ tools:
     description: What a creature's hit does besides its damage, from its stat block. Exports the words for the attack's
       card, or null when there is nothing more.
     effects:
+    - set:
+        field: _entry_given
+        value: value_or(entry[0], null)
+    - set:
+        field: _second_given
+        value: value_or(second[0], null)
     - set:
         field: _creature_hit_texts
         value: []
@@ -82163,19 +82257,20 @@ tools:
         field: _hit_second_dealt
         value: second_dealt
       condition: second_dealt != null
-    - condition: second != null and second_dealt != null
+    - condition: _second_given != null and second_dealt != null
       on_true:
       - list_push:
           list: _creature_hit_texts
-          value: '''Includes '' + text(second_dealt) + '' '' + definitions.srd_damage_type_names[second.damage_type]'
-    - condition: entry != null
+          value: '''Includes '' + text(second_dealt) + '' '' + definitions.srd_damage_type_names[_second_given.damage_type]'
+    - condition: _entry_given != null
       on_true:
-      - condition: entry.hit != null
+      - condition: _entry_given.hit != null
         on_true:
         - call: apply_srd_creature_outcome
           params:
             target_state: '{_target_state_id}'
-            outcome: '{entry.hit}'
+            outcome:
+            - '{_entry_given.hit}'
             attack_dealt: '{dealt}'
             attack_extra_dealt: '{_hit_second_dealt}'
             source_state_id: '{_actor_state_id}'
@@ -82195,22 +82290,25 @@ tools:
           value: []
       - set:
           field: _hit_effects
-          value: entry.effects
-        condition: entry.effects != null
+          value: _entry_given.effects
+        condition: _entry_given.effects != null
       - for_each:
           collection: _hit_effects
           as: _hit_effect
           do:
           - call: roll_srd_creature_effect
             params:
-              effect: '{_hit_effect}'
+              effect:
+              - '{_hit_effect}'
             export_context:
               _hit_rolls: _creature_effect_rolls
           - call: affect_srd_creature_target
             params:
               target_state: '{_target_state_id}'
-              effect: '{_hit_effect}'
-              rolls: '{_hit_rolls}'
+              effect:
+              - '{_hit_effect}'
+              rolls:
+              - '{_hit_rolls}'
               attack_dealt: '{dealt}'
               attack_extra_dealt: '{_hit_second_dealt}'
               source_state_id: '{_actor_state_id}'
@@ -82237,9 +82335,11 @@ tools:
     - param_actor_state_d3c054b169a46c77
     - param_target_state_cb03a83d0b3e524f
     - name: entry
-      type: object
+      type: array
+      items:
+        type: object
       required: false
-      default: null
+      default: []
     - name: entry_name
       type: string
     - name: dealt
@@ -82247,9 +82347,11 @@ tools:
       required: false
       default: 0
     - name: second
-      type: object
+      type: array
+      items:
+        type: object
       required: false
-      default: null
+      default: []
     - name: second_dealt
       type: integer
       required: false
@@ -82278,6 +82380,9 @@ tools:
       has to name them.
     effects:
     - set:
+        field: _area_given
+        value: value_or(area[0], null)
+    - set:
         field: _creature_area_targets
         value: null
     - set:
@@ -82291,22 +82396,22 @@ tools:
         subject: '{_actor_state_id}'
       export_context:
         _area_source: _scene_body
-    - condition: _area_source != null and (area.shape == 'cone' or area.shape == 'line')
+    - condition: _area_source != null and (_area_given.shape == 'cone' or _area_given.shape == 'line')
       on_true:
       - set:
           field: _area_wide
           value: 0
       - set:
           field: _area_wide
-          value: area.wide
-        condition: area.wide != null
+          value: _area_given.wide
+        condition: _area_given.wide != null
       - call: collect_srd_cone_creature_targets
         params:
           source_state: '{_actor_state_id}'
-          length_feet: '{area.feet}'
+          length_feet: '{_area_given.feet}'
           width_feet: '{_area_wide}'
           height_feet: '{_area_wide}'
-          rectangular: '{area.shape == ''line''}'
+          rectangular: '{_area_given.shape == ''line''}'
           apex: []
           direction: '{direction}'
           include_origin: false
@@ -82330,7 +82435,7 @@ tools:
           _creature_area_targets: _srd_area_targets
           _creature_area_half: _srd_area_half_cover
           _creature_area_three_quarters: _srd_area_three_quarters
-    - condition: _area_source != null and area.shape == 'emanation'
+    - condition: _area_source != null and _area_given.shape == 'emanation'
       on_true:
       - set:
           field: _creature_area_targets
@@ -82358,14 +82463,16 @@ tools:
             - list_push:
                 list: _creature_area_targets
                 value: _area_row.metadata.participant_ref
-              condition: _area_distance <= area.feet and _area_row.metadata.participant_ref not in _creature_area_targets
+              condition: _area_distance <= _area_given.feet and _area_row.metadata.participant_ref not in _creature_area_targets
     metadata:
       category: internal
       visible_to_player: false
     parameters:
     - param_actor_state_d3c054b169a46c77
     - name: area
-      type: object
+      type: array
+      items:
+        type: object
     - param_direction_d5a21cd608cb30dc
     - param_lasting_state_7bff8d20c3cf7d0f
   check_srd_creature_effect_target:
@@ -82416,7 +82523,10 @@ tools:
   spend_srd_creature_entry:
     description: Mark an entry with a recharge or a number of uses as used, and refuse one that isn't ready.
     effects:
-    - condition: entry.recharge != null or entry.per_day != null or entry.recharges_on_rest == true or entry.on_death ==
+    - set:
+        field: _entry_given
+        value: value_or(entry[0], null)
+    - condition: _entry_given.recharge != null or _entry_given.per_day != null or _entry_given.recharges_on_rest == true or _entry_given.on_death ==
         true
       on_true:
       - set:
@@ -82438,21 +82548,21 @@ tools:
         - set:
             field: _spent_uses
             value: _spent_entry.uses
-          condition: _spent_age < 28800 and (entry.per_day != null or _spent_age < 1200)
+          condition: _spent_age < 28800 and (_entry_given.per_day != null or _spent_age < 1200)
       - require:
-          condition: entry.on_death != true or _spent_uses == 0
+          condition: _entry_given.on_death != true or _spent_uses == 0
           error: It has already done this.
       - require:
-          condition: entry.per_day != null or _spent_uses == 0
+          condition: _entry_given.per_day != null or _spent_uses == 0
           error: This entry hasn't recharged yet. Choose another of the creature's actions.
       - require:
-          condition: entry.per_day == null or _spent_uses < entry.per_day
+          condition: _entry_given.per_day == null or _spent_uses < _entry_given.per_day
           error: This entry has no uses left today. Choose another of the creature's actions.
       - set:
           field: actor_state.spent_entries.{entry_name}
           value:
             uses: _spent_uses + 1
-            recharge: entry.recharge
+            recharge: _entry_given.recharge
             tick: value_or(lasting_state.lasting_tick, 0)
     metadata:
       category: internal
@@ -82460,7 +82570,9 @@ tools:
     parameters:
     - param_actor_state_d3c054b169a46c77
     - name: entry
-      type: object
+      type: array
+      items:
+        type: object
     - name: entry_name
       type: string
     - param_lasting_state_7bff8d20c3cf7d0f
@@ -82568,27 +82680,30 @@ tools:
       the rules' own entries.
     effects:
     - set:
+        field: _given_given
+        value: value_or(given[0], null)
+    - set:
         field: _given_outcome
         value: {}
-    - condition: given.damage != null and len(given.damage) > 0
+    - condition: _given_given.damage != null and len(_given_given.damage) > 0
       on_true:
       - require:
-          condition: len(given.damage) <= 2
+          condition: len(_given_given.damage) <= 2
           error: Give at most two damage types in 'damage'.
-      - condition: len(given.damage) == 2
+      - condition: len(_given_given.damage) == 2
         on_true:
         - set:
             field: _given_first
-            value: given.damage[0]
+            value: _given_given.damage[0]
         - set:
             field: _given_second
-            value: given.damage[1]
+            value: _given_given.damage[1]
         - require:
             condition: _given_first.damage_type != _given_second.damage_type
             error: Give each damage type once in 'damage'.
       - set:
           field: _given_rows
-          value: given.damage
+          value: _given_given.damage
       - set:
           field: _given_damage
           value: []
@@ -82623,33 +82738,33 @@ tools:
       - set:
           field: _given_outcome
           value: merge(_given_outcome, _given_part)
-    - condition: given.condition != null
+    - condition: _given_given.condition != null
       on_true:
       - set:
           field: _given_ends
           value: {}
       - set:
           field: _given_ends
-          value: definitions.creature_condition_ends[given.condition_ends]
-        condition: given.condition_ends != null
-      - condition: given.condition == 'grappled'
+          value: definitions.creature_condition_ends[_given_given.condition_ends]
+        condition: _given_given.condition_ends != null
+      - condition: _given_given.condition == 'grappled'
         on_true:
         - require:
-            condition: given.escape_dc != null
+            condition: _given_given.escape_dc != null
             error: Give 'escape_dc' with the Grappled condition.
         - set:
             field: _given_ends
             value:
-              escape_dc: given.escape_dc
+              escape_dc: _given_given.escape_dc
       - condition: _given_ends.save_each_turn == true
         on_true:
         - require:
-            condition: given.save_ability != null
+            condition: _given_given.save_ability != null
             error: A condition with a save each turn needs 'save_ability' and 'save_dc'.
       - set:
           field: _given_condition
           value:
-            condition: given.condition
+            condition: _given_given.condition
             ends: _given_ends
       - set:
           field: _given_part
@@ -82659,18 +82774,18 @@ tools:
       - set:
           field: _given_outcome
           value: merge(_given_outcome, _given_part)
-    - condition: given.push_feet != null and given.push_feet != 0
+    - condition: _given_given.push_feet != null and _given_given.push_feet != 0
       on_true:
       - set:
           field: _given_part
           value:
             moves:
-              toward: given.push_feet < 0
-              feet: abs(given.push_feet)
+              toward: _given_given.push_feet < 0
+              feet: abs(_given_given.push_feet)
       - set:
           field: _given_outcome
           value: merge(_given_outcome, _given_part)
-    - condition: given.lowers_maximum == true
+    - condition: _given_given.lowers_maximum == true
       on_true:
       - set:
           field: _given_part
@@ -82685,35 +82800,35 @@ tools:
     - set:
         field: _given_targets
         value: {}
-    - condition: given.area_shape != null
+    - condition: _given_given.area_shape != null
       on_true:
       - require:
-          condition: given.area_feet != null
+          condition: _given_given.area_feet != null
           error: Give 'area_feet' with the area's shape.
       - set:
           field: _given_wide
           value: 5
       - set:
           field: _given_wide
-          value: given.area_wide_feet
-        condition: given.area_wide_feet != null
+          value: _given_given.area_wide_feet
+        condition: _given_given.area_wide_feet != null
       - set:
           field: _given_targets
           value:
             area:
-              shape: given.area_shape
-              feet: given.area_feet
-              wide: if(given.area_shape == 'line', _given_wide, null)
+              shape: _given_given.area_shape
+              feet: _given_given.area_feet
+              wide: if(_given_given.area_shape == 'line', _given_wide, null)
     - set:
         field: _given_effect
         value:
           only: {}
           targets: _given_targets
           always: _given_outcome
-    - condition: given.save_ability != null
+    - condition: _given_given.save_ability != null
       on_true:
       - require:
-          condition: given.save_dc != null
+          condition: _given_given.save_dc != null
           error: Give 'save_dc' with 'save_ability'.
       - set:
           field: _given_effect
@@ -82721,15 +82836,15 @@ tools:
             only: {}
             targets: _given_targets
             save:
-              ability: given.save_ability
-              dc: given.save_dc
+              ability: _given_given.save_ability
+              dc: _given_given.save_dc
             failure: _given_outcome
-            half_on_success: given.half_on_success == true
+            half_on_success: _given_given.half_on_success == true
     - set:
         field: _given_entry
         value:
           usable: true
-          cost: value_or(given.cost, 'action')
+          cost: value_or(_given_given.cost, 'action')
           effects:
           - _given_effect
     metadata:
@@ -82737,7 +82852,9 @@ tools:
       visible_to_player: false
     parameters:
     - name: given
-      type: object
+      type: array
+      items:
+        type: object
   resolve_srd_creature_effect:
     description: Carry out one entry of a creature's stat block that isn't an attack roll, such as a breath, a roar or a
       gaze, on every creature it touches. The rules know the entry's save, damage, conditions and how they end; give only
@@ -82801,7 +82918,8 @@ tools:
       on_true:
       - call: build_srd_given_creature_entry
         params:
-          given: '{effect[0]}'
+          given:
+          - '{effect[0]}'
         export_context:
           _effect_entry: _given_entry
     - condition: actor_state != null
@@ -82894,7 +83012,8 @@ tools:
       - call: spend_srd_creature_entry
         params:
           actor_state: '{_actor_state_id}'
-          entry: '{_effect_entry}'
+          entry:
+          - '{_effect_entry}'
           entry_name: '{entry}'
       - call: read_srd_creature_turns
         params:
@@ -82931,7 +83050,8 @@ tools:
       - call: collect_srd_creature_effect_targets
         params:
           actor_state: '{_actor_state_id}'
-          area: '{_effect_reach.area}'
+          area:
+          - '{_effect_reach.area}'
           direction: '{direction}'
         export_context:
           _effect_found: _creature_area_targets
@@ -82960,7 +83080,8 @@ tools:
         do:
         - call: roll_srd_creature_effect
           params:
-            effect: '{_effect_part}'
+            effect:
+            - '{_effect_part}'
           export_context:
             _effect_rolls: _creature_effect_rolls
             _effect_roll_rows: _creature_effect_roll_rows
@@ -82999,8 +83120,10 @@ tools:
               - call: affect_srd_creature_target
                 params:
                   target_state: '{_effect_target_id}'
-                  effect: '{_effect_part}'
-                  rolls: '{_effect_rolls}'
+                  effect:
+                  - '{_effect_part}'
+                  rolls:
+                  - '{_effect_rolls}'
                   source_state_id: '{_effect_source_id}'
                   source_turns: '{_effect_turns}'
                   moved_feet: '{_effect_moved}'
@@ -83729,7 +83852,8 @@ tools:
             value: _effective_advantage == true and _effective_disadvantage != true
         - call: roll_srd_creature_attack_extras
           params:
-            entry: '{_creature_attack_entry}'
+            entry:
+            - '{_creature_attack_entry}'
             extra_damage: '{extra_damage}'
             damage_type: '{damage_type}'
             critical_hit: '{_critical_hit}'
@@ -83820,7 +83944,8 @@ tools:
                   lasting_state: state
                   amount: '{_actor_call_expression_1}'
                   adjustment: 0
-                  second: '{_creature_second}'
+                  second:
+                  - '{_creature_second}'
                   damage_type: '{damage_type}'
                   critical_hit: '{_critical_hit}'
                   witness_state_ids: '{witness_state_ids}'
@@ -84363,7 +84488,8 @@ tools:
                   lasting_state: state
                   amount: 1
                   adjustment: '{damage_modifier + _creature_same_type}'
-                  second: '{_creature_second}'
+                  second:
+                  - '{_creature_second}'
                   damage_type: '{damage_type}'
                   critical_hit: '{_critical_hit}'
                   witness_state_ids: '{witness_state_ids}'
@@ -84874,10 +85000,12 @@ tools:
       params:
         actor_state: '{_actor_id}'
         target_state: '{_target_id}'
-        entry: '{_creature_attack_entry}'
+        entry:
+        - '{_creature_attack_entry}'
         entry_name: '{_creature_attack_entry_name}'
         dealt: '{_damage_applied}'
-        second: '{_creature_second}'
+        second:
+        - '{_creature_second}'
         second_dealt: '{_creature_second_dealt}'
         moved_feet: '{_creature_moved_feet}'
       export_context:
@@ -311854,7 +311982,8 @@ tools:
             value: _effective_advantage == true and _effective_disadvantage != true
         - call: roll_srd_creature_attack_extras
           params:
-            entry: '{_creature_attack_entry}'
+            entry:
+            - '{_creature_attack_entry}'
             extra_damage: '{_creature_extra_damage}'
             damage_type: '{damage_type}'
             critical_hit: '{_critical_hit}'
@@ -311964,7 +312093,8 @@ tools:
                     lasting_state: state
                     amount: '{_actor_call_expression_1}'
                     adjustment: 0
-                    second: '{_creature_second}'
+                    second:
+                    - '{_creature_second}'
                     damage_type: '{damage_type}'
                     critical_hit: '{_critical_hit}'
                     witness_state_ids: '{witness_state_ids}'
@@ -312028,7 +312158,8 @@ tools:
                     lasting_state: state
                     amount: '{_actor_call_expression_1}'
                     adjustment: 0
-                    second: '{_creature_second}'
+                    second:
+                    - '{_creature_second}'
                     damage_type: '{damage_type}'
                     critical_hit: '{_critical_hit}'
                     witness_state_ids: '{witness_state_ids}'
@@ -312773,7 +312904,8 @@ tools:
                     lasting_state: state
                     amount: 1
                     adjustment: '{damage_modifier + _creature_same_type}'
-                    second: '{_creature_second}'
+                    second:
+                    - '{_creature_second}'
                     damage_type: '{damage_type}'
                     critical_hit: '{_critical_hit}'
                     witness_state_ids: '{witness_state_ids}'
@@ -312837,7 +312969,8 @@ tools:
                     lasting_state: state
                     amount: 1
                     adjustment: '{damage_modifier + _creature_same_type}'
-                    second: '{_creature_second}'
+                    second:
+                    - '{_creature_second}'
                     damage_type: '{damage_type}'
                     critical_hit: '{_critical_hit}'
                     witness_state_ids: '{witness_state_ids}'
@@ -313520,10 +313653,12 @@ tools:
       params:
         actor_state: '{_actor_id}'
         target_state: '{_target_id}'
-        entry: '{_creature_attack_entry}'
+        entry:
+        - '{_creature_attack_entry}'
         entry_name: '{_creature_attack_entry_name}'
         dealt: '{_damage_applied}'
-        second: '{_creature_second}'
+        second:
+        - '{_creature_second}'
         second_dealt: '{_creature_second_dealt}'
         moved_feet: '{_creature_moved_feet}'
       export_context:
