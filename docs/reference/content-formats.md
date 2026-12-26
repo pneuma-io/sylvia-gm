@@ -69,12 +69,14 @@ route's `points` that says `along_route: true`: put it on the loops that price t
 on no other. Any other loop over the points, for a preview or a warning, spends the action's own 20,000
 and counts for nothing here. Until something on the map has moved, the `along_route` loops may take at
 most three sevenths of what 1,800 operations a leg leave of the 144,000 (30,085 for 41 legs): a route
-priced within that can be walked with the rest, so a check answers as the move does. A straight way
-with nothing in it is a route of one leg. So one action runs at most 20,000 + 144,000 = 164,000
+priced within that can be walked with the rest, so a check answers as the move does. A way of 80 legs or
+more is allowed nothing for pricing and is refused. A straight way with nothing in it is a route of one
+leg. So one action runs at most 20,000 + 144,000 = 164,000
 operations and stores at most 128 + 48 x 8 = 512 records, and one that never asked for a route
 20,000 and 128 as ever. An action that asked for a route and goes past either limit is refused
-with "The rules can't find a way there. Choose a nearer spot." A Ruleset can't set any of
-these. The numbers were measured on SRD Lite's move rules, and nothing else in them is SRD
+with "The rules can't find a way there. Choose a nearer spot.", and when it was carried out Full
+Audit keeps a `ran_out_on_the_way` record: which limit, what was used, and whether that was before the
+move, on the way or after it. A Ruleset can't set any of these. The numbers were measured on SRD Lite's move rules, and nothing else in them is SRD
 Lite's: a Ruleset whose legs cost more gets that refusal sooner.
 For elevation changes, polygon supports use both endpoint elevations and include blockers
 whose body heights overlap the intervening elevation range. Every sloped leg uses the

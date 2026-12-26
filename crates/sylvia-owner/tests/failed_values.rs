@@ -1,6 +1,6 @@
 //! What a player, the Game Master and a ruleset's author see when a rule's value can't be worked
-//! out, on a ruleset made up for these tests: a ferry whose keeper logs crossings and swears in
-//! the crew. The campaign is real (installed, created, saved in SQLite).
+//! out, or a rule never ends, on a ruleset made up for these tests: a ferry whose keeper logs
+//! crossings, swears in the crew and walks the deck. The campaign is real (installed, created, saved in SQLite).
 
 use serde_json::{json, Value as J};
 use std::path::{Path, PathBuf};
@@ -20,7 +20,8 @@ const PACKAGE: &str = "example.ferry";
 const OWNER: &str = "ferry-owner";
 
 /// `log_crossing` and `swear_in` meet the same mistake: no toll is posted for the port of Heron.
-/// Only `swear_in` says that it must be right or not happen.
+/// Only `swear_in` says that it must be right or not happen. `walk_deck` has another: in the `part` of
+/// the walk it is told, it goes over a list that grows with every step.
 const SOURCE: &str = "format: 1
 id: example.ferry
 version: 1.0.0
@@ -44,7 +45,55 @@ mechanic_families:
     - set: {field: state.port, value: port}
     - set: {field: state.toll, value: 'definitions.tolls[port]'}
     narrative: {}
+  walk:
+    parameters:
+    - {name: part, type: string, source: choice}
+    pre_conditions: []
+    effects:
+    - set: {field: _steps, value: [1]}
+    - spatial_query:
+        scene: state.deck
+        operation: circle_route
+        query: {map_id: deck, moving_entity_id: hand, destination: [20, 0, 0], moving_radius: 1, circles: [],
+                metadata_filter: {key: plane, value: material, missing_matches: true}, max_tests: 64}
+      store_as: _way
+    - set: {field: _points, value: _way.points}
+    - condition: part == 'on the way'
+      on_true:
+      - for_each:
+          collection: _points
+          as: _point
+          along_route: true
+          do:
+          - for_each: {collection: _steps, as: _step, do: [{list_push: {list: _steps, value: _step}}]}
+    - spatial_mutation:
+        scene: state.deck
+        map_id: deck
+        expected_revision: 1
+        target: {kind: entity, id: hand}
+        patch: {position: [20, 0, 0]}
+      store_as: _moved
+    - condition: part == 'after it'
+      on_true:
+      - for_each: {collection: _steps, as: _step, do: [{list_push: {list: _steps, value: _step}}]}
+    - for_each:
+        collection: _steps
+        as: _step
+        do:
+        - list_push: {list: _steps, value: _step + 1}
+        - set: {field: _spot, value: ['20 - _step / 100', 0, 0]}
+        - spatial_query:
+            scene: state.deck
+            operation: circle_route
+            query: {map_id: deck, moving_entity_id: hand, destination: '{_spot}', moving_radius: 1, circles: [],
+                    metadata_filter: {key: plane, value: material, missing_matches: true}, max_tests: 64}
+          store_as: _way
+    narrative: {}
 public_actions:
+- {name: walk_deck, family: walk, description: Walk the deck., configure: {},
+   capability: example.ferry.log, state_predicates: [], turn_statuses: [open], writers: [dm],
+   reference_availability: included, gameplay_resolution: engine_family, deterministic_part: null,
+   gm_part: null}
 - {name: log_crossing, family: crossing, description: Log a crossing., configure: {},
    capability: example.ferry.log, state_predicates: [], turn_statuses: [open], writers: [dm],
    reference_availability: included, gameplay_resolution: engine_family, deterministic_part: null,
@@ -88,7 +137,8 @@ impl Drop for Scratch {
     }
 }
 
-async fn ferry(directory: &Path) -> (StoreHandle, StoreThread) {
+/// A campaign of the ferry that starts with `state`.
+async fn ferry(directory: &Path, state: J) -> (StoreHandle, StoreThread) {
     let path = directory.join("ferry.sqlite3");
     let (store, thread) = tokio::task::spawn_blocking(move || {
         StoreHandle::spawn(move || AuthorityStore::open_for_application_owner(&path, None))
@@ -98,7 +148,7 @@ async fn ferry(directory: &Path) -> (StoreHandle, StoreThread) {
     .unwrap();
     let scenario = json!({
         "participants": [],
-        "initial_state": [{"key": "state", "value": {"port": "Gull", "toll": 3}}],
+        "initial_state": [{"key": "state", "value": state}],
     });
     let mut create =
         prepare_campaign(&store, &archive(), scenario.as_object().unwrap()).await.expect("prepared");
@@ -111,8 +161,8 @@ async fn snapshot(store: &StoreHandle) -> CampaignSnapshot {
     snapshots::snapshot(store, CAMPAIGN).await.unwrap()
 }
 
-/// The Game Master's call of `tool` for the port of Heron.
-async fn call(store: &StoreHandle, tool: &str) -> Result<ActionExecution, ActionError> {
+/// The Game Master's call of `tool`.
+async fn call(store: &StoreHandle, tool: &str, parameters: J) -> Result<ActionExecution, ActionError> {
     let command = ActionCommand {
         campaign_id: CAMPAIGN.into(),
         action_id: format!("call-{tool}"),
@@ -123,7 +173,7 @@ async fn call(store: &StoreHandle, tool: &str) -> Result<ActionExecution, Action
         turn_id: "scenario-turn-0".into(),
         package_id: PACKAGE.into(),
         tool_name: tool.into(),
-        parameters: json!({"port": "Heron"}).as_object().cloned().unwrap(),
+        parameters: parameters.as_object().cloned().unwrap(),
         initiating_session_id: None,
     };
     execute_action(store, OWNER, &command).await
@@ -137,8 +187,9 @@ fn log(snapshot: &CampaignSnapshot) -> J {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn the_action_goes_ahead_and_says_that_part_of_it_did_nothing() {
     let folder = Scratch::new("ahead");
-    let (store, thread) = ferry(&folder.0).await;
-    let Ok(ActionExecution::Receipt(receipt)) = call(&store, "log_crossing").await else {
+    let (store, thread) = ferry(&folder.0, json!({"port": "Gull", "toll": 3})).await;
+    let Ok(ActionExecution::Receipt(receipt)) = call(&store, "log_crossing", json!({"port": "Heron"})).await
+    else {
         panic!("the crossing is logged")
     };
     assert_eq!(
@@ -162,9 +213,10 @@ async fn the_action_goes_ahead_and_says_that_part_of_it_did_nothing() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn an_action_that_must_be_right_is_refused_whole() {
     let folder = Scratch::new("refused");
-    let (store, thread) = ferry(&folder.0).await;
+    let (store, thread) = ferry(&folder.0, json!({"port": "Gull", "toll": 3})).await;
     let before = snapshot(&store).await;
-    let Err(ActionError::Domain(DomainError::Rejected { mechanics, .. })) = call(&store, "swear_in").await
+    let Err(ActionError::Domain(DomainError::Rejected { mechanics, .. })) =
+        call(&store, "swear_in", json!({"port": "Heron"})).await
     else {
         panic!("the oath is refused")
     };
@@ -179,6 +231,57 @@ async fn an_action_that_must_be_right_is_refused_whole() {
     let [record] = &kept[..] else { panic!("one record, not {kept:?}") };
     assert_eq!((&record["rule"], &record["value"]), (&json!("swear_in"), &json!("definitions.tolls[port]")));
     assert_eq!(record["refused"], true);
+    drop(store);
+    tokio::task::spawn_blocking(move || thread.join()).await.unwrap();
+}
+
+/// Whichever part of a walk never ends, the call is refused in the words for a spot too far away and
+/// nothing changes. Full Audit keeps which limit it was and where, which says that the rule is at fault.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_rule_that_never_ends_is_refused_in_plain_words_and_leaves_a_record() {
+    let folder = Scratch::new("walks");
+    let hand = json!({"id": "hand", "map_id": "deck", "position": [0, 0, 0], "facing": [1, 0], "height": 5.5,
+                      "footprint": {"kind": "circle", "radius": 1}, "active": true, "movement": "blocking",
+                      "visibility": "opaque", "metadata": {}});
+    let map = json!({"id": "deck", "revision": 1, "bounds": {"min": [-30, -30, 0], "max": [30, 30, 10]},
+                     "grid": {"cell_size": 5, "unit": "ft", "origin": [-30, -30]},
+                     "layers": [{"id": "boards", "min_elevation": 0, "max_elevation": 10}]});
+    let deck =
+        json!({"format": 1, "map": map, "geometry": [], "entities": [hand], "zones": [], "terrain": []});
+    let (store, thread) = ferry(&folder.0, json!({"deck": deck})).await;
+    let before = snapshot(&store).await;
+    // Each walk's part, the limit it goes past and where, and what it had used of its own and of the way's.
+    let walks = [
+        ("on the way", "operations", "on_the_way", Some((20_000, 3_000))),
+        ("after it", "operations", "after_the_move", Some((20_000, 0))),
+        ("the map", "map_records", "after_the_move", None),
+    ];
+    for (index, (part, limit, at, used)) in walks.into_iter().enumerate() {
+        let Err(ActionError::Domain(DomainError::Rejected { mechanics, .. })) =
+            call(&store, "walk_deck", json!({"part": part})).await
+        else {
+            panic!("{part}: the walk is refused")
+        };
+        assert_eq!(
+            mechanics.expect("a refusal's details").refusal_reasons,
+            ["The rules can't find a way there. Choose a nearer spot."],
+            "{part}"
+        );
+        let mut kept = store.narration().mechanics_diagnostics();
+        assert_eq!(kept.len(), index + 1, "{part}: {kept:?}");
+        let mut record = kept.pop().unwrap();
+        let mut taken =
+            |field: &str| record.as_object_mut().unwrap().remove(field).unwrap().as_u64().unwrap();
+        let taken = (taken("operations"), taken("route_operations"));
+        assert!(used.map_or(taken.0 < 20_000, |used| taken == used), "{part}: {taken:?}");
+        assert_eq!(
+            record,
+            json!({"kind": "ran_out_on_the_way", "package_id": PACKAGE, "tool_name": "walk_deck",
+                   "limit": limit, "at": at, "legs": 1, "zones": 0})
+        );
+    }
+    let after = snapshot(&store).await;
+    assert_eq!((after.state.revision, log(&after)), (before.state.revision, log(&before)));
     drop(store);
     tokio::task::spawn_blocking(move || thread.join()).await.unwrap();
 }
