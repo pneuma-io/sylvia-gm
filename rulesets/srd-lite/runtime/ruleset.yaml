@@ -56912,7 +56912,7 @@ tools:
         - focus_point
         - hit_die
         - indomitable
-        - innate_sorcery
+        - '''innate_sorcery'''
         - lay_on_hands
         - rage
         - second_wind
@@ -62232,7 +62232,7 @@ tools:
             condition: _total_features.least_total != null and _adjusted_total < _total_features.least_total
           - set:
               field: _outcome
-              value: success
+              value: '''success'''
             condition: _adjusted_total >= target_number
       # A die a feature adds comes first and is paid for last, once a Bardic Inspiration die has had its say.
       - set:
@@ -62275,7 +62275,7 @@ tools:
             condition: _total_features.least_total != null and _adjusted_total < _total_features.least_total
           - set:
               field: _outcome
-              value: success
+              value: '''success'''
             condition: _adjusted_total >= target_number
       - condition: actor_state != null and actor_state.bardic_inspiration_die != null and _outcome == 'failure'
           and _bardic_natural_one_attack != true
