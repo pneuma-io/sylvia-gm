@@ -215,14 +215,14 @@ fn area_of(spell: &Json) -> Option<(String, f64)> {
 }
 
 /// The Combat map draws each area as large as the spell's own rule makes it. Each known difference is
-/// named with its reason, and a name that no longer differs has to go.
+/// named with its reason, and a name that agrees has to go.
 #[test]
 fn the_map_draws_each_spells_area_as_its_rule_has_it() {
-    // Until #1556 is decided.
+    // The map draws a 5-foot cube, and its rule covers a 7-foot sphere.
     let undecided = ["cloud_of_daggers"];
     // Its rule holds its size: `map_web_fills_the_chosen_point` plays it.
     let sized_by_its_rule = ["web"];
-    // It grows with the slot, and the map draws the smallest (#1578).
+    // It grows with the slot, and the map draws the smallest.
     let grows = ["fog_cloud"];
     let definitions = runtime()["definitions"].clone();
     let (mut differs, mut unsized_, mut growing, mut drawn) = (vec![], vec![], vec![], 0);
