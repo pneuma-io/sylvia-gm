@@ -46374,6 +46374,9 @@ character_features:
         total: number
       changes:
         least_total: highest
+    strike:
+      changes:
+        critical_from: lowest
     initiative_roll:
       changes:
         advantage: any
@@ -46493,6 +46496,20 @@ character_features:
         changes: {advantage: true}
       - at: initiative_roll
         changes: {advantage: true}
+    improved_critical:
+      label: Improved Critical
+      text: A hit with a weapon or an Unarmed Strike is a Critical Hit on a roll of 19 or 20.
+      held_by: {subclass: champion, level: 3}
+      answers:
+        at: strike
+        changes: {critical_from: 19}
+    superior_critical:
+      label: Superior Critical
+      text: A hit with a weapon or an Unarmed Strike is a Critical Hit on a roll of 18 to 20.
+      held_by: {subclass: champion, level: 15}
+      answers:
+        at: strike
+        changes: {critical_from: 18}
     reliable_talent:
       label: Reliable Talent
       text: On a check you are proficient in, a roll of 9 or lower counts as a 10.
@@ -68901,6 +68918,11 @@ tools:
       - set:
           field: _attack_adjusted_total
           value: _attack_roll.total + _heroic_modifier
+    - call: read_srd_critical_range
+      params:
+        actor_state: '{_actor_state_id}'
+      export_context:
+        _critical_from: _critical_from
     - set:
         field: _attack_outcome
         value: miss
@@ -68916,7 +68938,8 @@ tools:
     - set:
         field: _attack_outcome
         value: critical_hit
-      condition: _attack_outcome == 'hit' and _condition_critical_hit == true
+      condition: _attack_outcome == 'hit' and (_condition_critical_hit == true or _attack_roll.total
+        >= _critical_from)
     - set:
         field: _critical_hit
         value: _attack_outcome == 'critical_hit'
@@ -70028,10 +70051,15 @@ tools:
       - set:
           field: _unarmed_success
           value: _unarmed_attack_outcome == 'success'
+      - call: read_srd_critical_range
+        params:
+          actor_state: '{_actor_state_id}'
+        export_context:
+          _critical_from: _critical_from
       - set:
           field: _unarmed_critical_hit
           value: _unarmed_success == true and (_unarmed_attack_kind == 'critical_hit' or _condition_critical_hit
-            == true)
+            == true or _d20_test.total >= _critical_from)
       - set:
           field: _mirror_redirected
           value: false
@@ -75546,6 +75574,11 @@ tools:
       - set:
           field: _attack_adjusted_total
           value: _attack_roll.total + _heroic_modifier
+    - call: read_srd_critical_range
+      params:
+        actor_state: '{_actor_state_id}'
+      export_context:
+        _critical_from: _critical_from
     - set:
         field: _attack_outcome
         value: miss
@@ -75561,7 +75594,8 @@ tools:
     - set:
         field: _attack_outcome
         value: critical_hit
-      condition: _attack_outcome == 'hit' and _condition_critical_hit == true
+      condition: _attack_outcome == 'hit' and (_condition_critical_hit == true or _attack_roll.total
+        >= _critical_from)
     - condition: lasting_state.has_wind_wall == true and attack_mode == 'ranged' and _equipped_weapon_info.ammunition_type
         != null
       on_true:
@@ -118271,6 +118305,11 @@ tools:
         hand_existing_cover_bonus: '{_hand_existing_cover}'
       export_context:
         _effective_target_armor_class: _effective_armor_class
+    - call: read_srd_critical_range
+      params:
+        actor_state: '{_actor_state_id}'
+      export_context:
+        _critical_from: _critical_from
     - set:
         field: _attack_outcome
         value: '''miss'''
@@ -118286,7 +118325,8 @@ tools:
     - set:
         field: _attack_outcome
         value: '''critical_hit'''
-      condition: _attack_outcome == 'hit' and _condition_critical_hit == true
+      condition: _attack_outcome == 'hit' and (_condition_critical_hit == true or _attack_roll.total
+        >= _critical_from)
     - set:
         field: _attack_outcome
         value: '''miss'''
@@ -131757,6 +131797,11 @@ tools:
         - set:
             field: _attack_adjusted_total
             value: _attack_roll.total + _heroic_modifier
+      - call: read_srd_critical_range
+        params:
+          actor_state: '{_actor_state_id}'
+        export_context:
+          _critical_from: _critical_from
       - set:
           field: _attack_outcome
           value: miss
@@ -131772,7 +131817,8 @@ tools:
       - set:
           field: _attack_outcome
           value: critical_hit
-        condition: _attack_outcome == 'hit' and _condition_critical_hit == true
+        condition: _attack_outcome == 'hit' and (_condition_critical_hit == true or _attack_roll.total
+          >= _critical_from)
       - condition: lasting_state.has_wind_wall == true and attack_mode == 'ranged' and weapon_info.ammunition_type
           != null
         on_true:
@@ -160601,6 +160647,22 @@ tools:
     - param_record_6f8a25da8bc52225
     - param_caster_state_5310b8b23a525eea
     - param_lasting_state_f791c68f01bb49c8
+  read_srd_critical_range:
+    description: The lowest number on the d20 that makes a hit with a weapon or an Unarmed Strike a Critical
+      Hit. Exports _critical_from, 20 for a creature no feature gives a lower one.
+    effects:
+    - moment:
+        name: strike
+        holder: actor_state
+      store_as: _strike_features
+    - set:
+        field: _critical_from
+        value: value_or(_strike_features.critical_from, 20)
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
   read_srd_unseen_feature:
     description: Whether a class feature makes a creature Invisible. An object has no features, so nothing asks
       this of one. Exports _feature_invisible.
@@ -315020,6 +315082,11 @@ tools:
       - set:
           field: _attack_adjusted_total
           value: _attack_roll.total + _heroic_modifier
+    - call: read_srd_critical_range
+      params:
+        actor_state: '{_actor_state_id}'
+      export_context:
+        _critical_from: _critical_from
     - set:
         field: _attack_outcome
         value: miss
@@ -315035,7 +315102,8 @@ tools:
     - set:
         field: _attack_outcome
         value: critical_hit
-      condition: _attack_outcome == 'hit' and _condition_critical_hit == true
+      condition: _attack_outcome == 'hit' and (_condition_critical_hit == true or _attack_roll.total
+        >= _critical_from)
     - condition: lasting_state.has_wind_wall == true and attack_mode == 'ranged' and _equipped_weapon_info.ammunition_type
         != null
       on_true:

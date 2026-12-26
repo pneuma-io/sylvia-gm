@@ -396,5 +396,159 @@
         {"at": "hero.resources.spell_slot_2", "equals": 1}
       ]}
     ]
+  },
+  "fighter.champion.improved_critical/nineteen": {
+    "hero": {"level": 3, "abilities": {"strength": 16}},
+    "fight": true,
+    "rolls": [[20, 19], [6, 1], [6, 2], [6, 3], [6, 4]],
+    "steps": [
+      {"do": [{"resolve_combat_attack": {"actor": "hero", "target": "wolf-1", "weapon": "greatsword", "attack_sequence": "primary", "use_graze_on_miss": false, "attack_mode": "melee", "attack_ability": "strength", "circumstantial_modifier": 0, "advantage": false, "disadvantage": false, "target_is_charmer": false, "fear_source_in_sight": false, "wielding_two_handed": true}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.context._attack_outcome", "equals": "critical_hit", "book": "critical"},
+        {"at": "wolf.hp", "equals": 27, "book": "weapon_dice", "why": "Four d6: 1, 2, 3 and 4, and 3 for Strength."},
+        {"at": "wolf.hp", "equals": 27, "book": "flat"}
+      ]}
+    ]
+  },
+  "fighter.champion.improved_critical/eighteen": {
+    "hero": {"level": 3, "abilities": {"strength": 16}},
+    "fight": true,
+    "rolls": [[20, 18], [6, 1], [6, 2]],
+    "steps": [
+      {"do": [{"resolve_combat_attack": {"actor": "hero", "target": "wolf-1", "weapon": "greatsword", "attack_sequence": "primary", "use_graze_on_miss": false, "attack_mode": "melee", "attack_ability": "strength", "circumstantial_modifier": 0, "advantage": false, "disadvantage": false, "target_is_charmer": false, "fear_source_in_sight": false, "wielding_two_handed": true}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.context._attack_outcome", "equals": "hit", "book": "critical"},
+        {"at": "wolf.hp", "equals": 34}
+      ]}
+    ]
+  },
+  "fighter.champion.improved_critical/nineteen-short": {
+    "hero": {"level": 3, "abilities": {"strength": 16}},
+    "fight": true,
+    "wolf": {"armor_class": 25},
+    "rolls": [[20, 19]],
+    "steps": [
+      {"do": [{"resolve_combat_attack": {"actor": "hero", "target": "wolf-1", "weapon": "greatsword", "attack_sequence": "primary", "use_graze_on_miss": false, "attack_mode": "melee", "attack_ability": "strength", "circumstantial_modifier": 0, "advantage": false, "disadvantage": false, "target_is_charmer": false, "fear_source_in_sight": false, "wielding_two_handed": true}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.context._attack_adjusted_total", "book": "total"},
+        {"at": "did.0.context._attack_outcome", "equals": "miss", "book": "hits"},
+        {"at": "did.0.context._attack_outcome", "equals": "miss", "book": "critical"},
+        {"at": "wolf.hp", "equals": 40}
+      ]}
+    ]
+  },
+  "fighter.champion.improved_critical/disadvantage": {
+    "hero": {"level": 3, "abilities": {"strength": 16}},
+    "fight": true,
+    "rolls": [[20, 19], [20, 12], [6, 1], [6, 2]],
+    "steps": [
+      {"do": [{"resolve_combat_attack": {"actor": "hero", "target": "wolf-1", "weapon": "greatsword", "attack_sequence": "primary", "use_graze_on_miss": false, "attack_mode": "melee", "attack_ability": "strength", "circumstantial_modifier": 0, "advantage": false, "disadvantage": true, "target_is_charmer": false, "fear_source_in_sight": false, "wielding_two_handed": true}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.context._attack_roll.total", "book": "d20_used"},
+        {"at": "did.0.context._attack_outcome", "equals": "hit", "book": "critical"},
+        {"at": "wolf.hp", "equals": 34}
+      ]}
+    ]
+  },
+  "fighter.champion.improved_critical/unarmed": {
+    "hero": {"level": 3, "abilities": {"strength": 16}},
+    "fight": true,
+    "rolls": [[20, 19]],
+    "steps": [
+      {"do": [{"resolve_unarmed_strike": {"actor": "hero", "actor_state": "hero", "target_state": "wolf-1", "effect": "damage", "attack_ability": "strength", "use_martial_arts_die": false, "advantage": false, "disadvantage": false, "actor_can_see_target": true, "target_can_see_actor": true, "target_is_charmer": false, "fear_source_in_sight": false}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.context._unarmed_critical_hit", "equals": true, "book": "critical"},
+        {"at": "wolf.hp", "from": 40, "book": "damage"}
+      ]}
+    ]
+  },
+  "fighter.champion.improved_critical/spell": {
+    "hero": {"level": 3, "also": {"class": "wizard", "level": 1, "knows": {"wizard": ["fire_bolt"]}}, "abilities": {"intelligence": 16}},
+    "fight": true,
+    "rolls": [[20, 19], [10, 3]],
+    "steps": [
+      {"do": [{"cast_spell": {"spell": "fire_bolt", "caster": "hero", "caster_state": "hero", "spell_grant": "wizard", "slot_resource": "cantrip", "target": "wolf-1", "verbal_component_available": true, "somatic_component_available": true}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "wolf.hp", "equals": 37, "book": "critical", "why": "One d10, a 3."}
+      ]}
+    ]
+  },
+  "fighter.champion.superior_critical/eighteen": {
+    "hero": {"level": 15, "abilities": {"strength": 20}, "holds": {"main_hand": "longsword", "off_hand": null}},
+    "fight": true,
+    "rolls": [[20, 18], [8, 2], [8, 3]],
+    "steps": [
+      {"do": [{"resolve_combat_attack": {"actor": "hero", "target": "wolf-1", "weapon": "longsword", "attack_sequence": "primary", "use_graze_on_miss": false, "attack_mode": "melee", "attack_ability": "strength", "circumstantial_modifier": 0, "advantage": false, "disadvantage": false, "target_is_charmer": false, "fear_source_in_sight": false, "wielding_two_handed": false}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.context._attack_outcome", "equals": "critical_hit", "book": "critical"},
+        {"at": "wolf.hp", "equals": 30, "book": "weapon_dice", "why": "Two d8: 2 and 3, and 5 for Strength."},
+        {"at": "wolf.hp", "equals": 30, "book": "flat"}
+      ]}
+    ]
+  },
+  "fighter.champion.superior_critical/seventeen": {
+    "hero": {"level": 15, "abilities": {"strength": 20}, "holds": {"main_hand": "longsword", "off_hand": null}},
+    "fight": true,
+    "rolls": [[20, 17], [8, 2]],
+    "steps": [
+      {"do": [{"resolve_combat_attack": {"actor": "hero", "target": "wolf-1", "weapon": "longsword", "attack_sequence": "primary", "use_graze_on_miss": false, "attack_mode": "melee", "attack_ability": "strength", "circumstantial_modifier": 0, "advantage": false, "disadvantage": false, "target_is_charmer": false, "fear_source_in_sight": false, "wielding_two_handed": false}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.context._attack_outcome", "equals": "hit", "book": "critical"},
+        {"at": "wolf.hp", "equals": 33}
+      ]}
+    ]
+  },
+  "fighter.champion.superior_critical/level-14": {
+    "hero": {"level": 14, "abilities": {"strength": 20}, "holds": {"main_hand": "longsword", "off_hand": null}},
+    "fight": true,
+    "rolls": [[20, 18], [8, 2]],
+    "steps": [
+      {"do": [{"resolve_combat_attack": {"actor": "hero", "target": "wolf-1", "weapon": "longsword", "attack_sequence": "primary", "use_graze_on_miss": false, "attack_mode": "melee", "attack_ability": "strength", "circumstantial_modifier": 0, "advantage": false, "disadvantage": false, "target_is_charmer": false, "fear_source_in_sight": false, "wielding_two_handed": false}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.context._attack_outcome", "equals": "hit", "book": "critical"},
+        {"at": "wolf.hp", "equals": 33}
+      ]}
+    ]
+  },
+  "fighter.champion.superior_critical/eighteen-short": {
+    "hero": {"level": 15, "abilities": {"strength": 20}, "holds": {"main_hand": "longsword", "off_hand": null}},
+    "fight": true,
+    "wolf": {"armor_class": 30},
+    "rolls": [[20, 18], [20, 18]],
+    "steps": [
+      {"do": [{"resolve_combat_attack": {"actor": "hero", "target": "wolf-1", "weapon": "longsword", "attack_sequence": "primary", "use_graze_on_miss": false, "attack_mode": "melee", "attack_ability": "strength", "circumstantial_modifier": 0, "advantage": false, "disadvantage": false, "target_is_charmer": false, "fear_source_in_sight": false, "wielding_two_handed": false}}], "asks": true, "shows": [
+        {"at": "answered.choice.choice_id", "equals": "srd-heroic-inspiration"},
+        {"at": "wolf.hp", "equals": 40}
+      ]},
+      {"answer": "keep", "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "saved.resolve_combat_attack.0.context._attack_adjusted_total", "book": "total"},
+        {"at": "saved.resolve_combat_attack.0.context._attack_outcome", "equals": "miss", "book": "hits"},
+        {"at": "saved.resolve_combat_attack.0.context._attack_outcome", "equals": "miss", "book": "critical"},
+        {"at": "wolf.hp", "equals": 40}
+      ]}
+    ]
+  },
+  "fighter.champion.superior_critical/unarmed-strike": {
+    "hero": {"level": 15, "abilities": {"strength": 20}, "holds": {"main_hand": "longsword", "off_hand": null}},
+    "fight": true,
+    "rolls": [[20, 18]],
+    "steps": [
+      {"do": [{"resolve_unarmed_strike": {"actor": "hero", "actor_state": "hero", "target_state": "wolf-1", "effect": "damage", "attack_ability": "strength", "use_martial_arts_die": false, "advantage": false, "disadvantage": false, "actor_can_see_target": true, "target_can_see_actor": true, "target_is_charmer": false, "fear_source_in_sight": false}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.context._unarmed_critical_hit", "equals": true, "book": "critical"}
+      ]}
+    ]
+  },
+  "fighter.champion.superior_critical/spell-attack": {
+    "hero": {"level": 15, "also": {"class": "wizard", "level": 1, "knows": {"wizard": ["fire_bolt"]}}, "abilities": {"intelligence": 16}},
+    "fight": true,
+    "rolls": [[20, 18], [10, 1], [10, 1], [10, 1]],
+    "steps": [
+      {"do": [{"cast_spell": {"spell": "fire_bolt", "caster": "hero", "caster_state": "hero", "spell_grant": "wizard", "slot_resource": "cantrip", "target": "wolf-1", "verbal_component_available": true, "somatic_component_available": true}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "wolf.hp", "equals": 37, "book": "critical", "why": "Three d10 at level 16, a 1 each."}
+      ]}
+    ]
   }
 }
