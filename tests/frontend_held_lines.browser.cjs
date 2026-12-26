@@ -52,7 +52,7 @@ function withAFriend() {
   const shown = structuredClone(projection);
   const { entities } = shown.surfaces.find(({ id }) => id === map.id).data;
   const { castable_spells: _, ...friend } = structuredClone(entities.find(({ id }) => id === 'hero'));
-  entities.push({ ...friend, id: 'friend', position: [15, -10, 0] });
+  entities.push({ ...friend, id: 'friend', actor_ref: 'friend', position: [15, -10, 0] });
   shown.player_control.actors.push({ id: 'friend', name: 'Friend' });
   return shown;
 }
