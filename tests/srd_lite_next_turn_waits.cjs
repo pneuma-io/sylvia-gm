@@ -174,8 +174,8 @@ class Fallen {
       if (calls.length) return calls.shift();
       if (!combat?.encounter_active) return null;
       // The panels name nobody while a creature the player isn't shown has the turn.
-      const actor = combat.current_actor || combat.active_actor || WOLF;
-      if (actor === WOLF) calls = [...turn];
+      const actor = combat.current_actor || combat.active_actor;
+      if (!actor || actor === WOLF) calls = [...turn];
       else if (entities[this.hero].hp > 0 && !ended) {
         ended = true;
         calls = [endTurn];
