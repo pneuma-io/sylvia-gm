@@ -4,7 +4,7 @@
   'use strict';
   // ---- Imports ----
   const { lateBound, state } = window.SylviaState;
-  const { $, escapeHtml, friendlyCommandError, narrationProjectionIdentity, renderNarrationMarkdown } =
+  const { $, escapeHtml, friendlyCommandError, narrationProjectionIdentity, renderNarrationMarkdown, whenText } =
     window.SylviaDom;
   const {
     activityIsWorking,
@@ -40,6 +40,7 @@
     packageActivityLabel,
     partNotWorkedOut,
     resultCardGroupMember,
+    storyResultMarkup,
     supersededCheckFailures,
     toolResultMarkup,
     wireBuilderResultActions,
@@ -62,6 +63,10 @@
     'selectedSessionEntry',
     'settlePendingCampaignStart',
     'startPendingCampaign',
+  ]);
+  const { openConnectionSettings, openSettings } = lateBound('SylviaSettingsProviders', [
+    'openConnectionSettings',
+    'openSettings',
   ]);
   const { projectedSpellSummaries } = lateBound('SylviaPanelCards', ['projectedSpellSummaries']);
   const { clearAcceptedInput, renderResponseBlocks, respondToPlayerAction, retry, submitInput } = lateBound(
@@ -463,6 +468,7 @@
       } else if (activityTerminal(content)) {
         group.status = activityTerminal(content);
         group.timing = content.activity_timing;
+        group.reason = failureReason(content);
         if (content.kind === 'gm_turn_activity') hidden.add(index);
       } else if (content.kind === 'provider_tool_results') {
         for (const result of content.results || []) {
@@ -649,7 +655,7 @@
             ? `No new activity for ${escapeHtml(quiet)}. Last observed: ${escapeHtml(
                 operations[progress?.last_operation] || phases[phase] || 'Working',
               )}.`
-            : ''
+            : escapeHtml((phase === 'failed' && group.reason) || '')
         }</p>` +
         `${entries
           .sort((/** @type {JsonRecord} */ a, /** @type {JsonRecord} */ b) => a.order - b.order)
@@ -1379,6 +1385,22 @@
   const narrationNotices = new Map();
   const narrationNoticeKey = (/** @type {string} */ sessionId, /** @type {string} */ actionId) =>
     JSON.stringify([sessionId, actionId]);
+  /**
+   * The labels of the buttons the player pressed, by the id each pressed action was carried out under.
+   * A step that was saved without its button's label carries the action's id there, which is no name.
+   * @param {JsonRecord[]} messages
+   * @returns {Map<string, string>}
+   */
+  function pressedLabels(messages) {
+    const labels = new Map();
+    for (const { kind, content } of messages) {
+      if (kind !== 'evidence' || content?.kind !== 'action_sequence' || !Array.isArray(content.steps)) continue;
+      for (const step of content.steps)
+        if (step.operation_id && step.label && step.label !== step.source?.action_id)
+          labels.set(step.operation_id, String(step.label));
+    }
+    return labels;
+  }
   // Turn saved queue snapshots into durable Story outcomes. Commits accumulate through a run and
   // are reported once when it stops; a failed/stale run reports the owner's reason; a step still
   // `executing` in the newest snapshot is unconfirmed. Nothing here sends or repeats an action.
@@ -1498,6 +1520,62 @@
       );
     return cards.length ? `<div class="action-outcomes"${key}>${cards.join('')}</div>` : '';
   }
+  /**
+   * The words of this reply that the story does not hold yet, though they are written: saved ones the
+   * chat's history has still to be given, and ones that were on the page as they came in and are being
+   * saved now. They stay where they are until the history has them.
+   * @param {SessionActivity} activity
+   * @param {JsonRecord[]} messages
+   * @param {JsonRecord[]} projections
+   * @param {Map<unknown, JsonRecord>} projectionsBySequence
+   * @returns {JsonRecord[]}
+   */
+  function wordsBeingSaved(activity, messages, projections, projectionsBySequence) {
+    const words = (/** @type {JsonRecord | string | null | undefined} */ of) =>
+      String((typeof of === 'string' ? of : of?.text) || '')
+        .replace(/\s+/g, ' ')
+        .trim();
+    const talk = projections.filter((projection) => projection.kind === 'talk');
+    const live = talk.filter((projection) => projection.provisional);
+    const held = (activity.liveWords || []).filter((shown) => shown.attempt_id === activity.attemptId);
+    for (const shown of live) {
+      // Words still coming in are the ones already held, with more after them.
+      const latest = held.at(-1);
+      if (latest && words(shown).startsWith(words(latest))) held.pop();
+      if (words(shown)) held.push(shown);
+    }
+    const inHistory = messages
+      .filter((message) => message.kind === 'canonical_reference' && message.content?.event_type === 'talk')
+      .map((message) => ({ sequence: message.canonical_sequence, text: words(message.content.safe_payload) }));
+    const waiting = talk.filter(
+      (projection) =>
+        !projection.provisional &&
+        activity.attemptId &&
+        projection.attempt_id === activity.attemptId &&
+        projection.sequence > activity.acknowledgedSequence &&
+        !inHistory.some((saved) => saved.sequence === projection.sequence),
+    );
+    const saved = [...inHistory.map((message) => message.text), ...waiting.map(words)];
+    // A reply that was stopped or cut off is shown as what was saved of it.
+    activity.liveWords = ['working', 'completed'].includes(activity.phase)
+      ? held.filter((shown) => live.includes(shown) || !saved.some((text) => text.includes(words(shown))))
+      : [];
+    const repeated = repeatedReplies(
+      [
+        ...messages,
+        ...waiting.map((projection) => ({
+          kind: 'canonical_reference',
+          canonical_sequence: projection.sequence,
+          content: { event_type: 'talk', safe_payload: { text: projection.text } },
+        })),
+      ],
+      projectionsBySequence,
+    );
+    return [
+      ...waiting.filter((projection) => !repeated.has(projection.sequence)),
+      ...activity.liveWords.filter((shown) => !live.includes(shown)),
+    ];
+  }
   // Stopgap: the owner can save a GM reply's words a second time under the same attempt, straight
   // after them: the words its narrate calls showed, again when the turn settles, either as one reply
   // repeated or as the turn's earlier replies joined into one. A saved reply that is, apart from the
@@ -1577,7 +1655,10 @@
         )
         .map((message) => [message.content.attempt_id, message.content]),
     );
+    const pressed = pressedLabels(messages);
     projections = (Array.isArray(projections) ? projections : []).map((projection) => {
+      const pressed_label = projection.safe_payload?.player_action && pressed.get(projection.safe_payload.action_id);
+      if (pressed_label) return { ...projection, safe_payload: { ...projection.safe_payload, pressed_label } };
       if (projection.kind !== 'retry') return projection;
       const terminal =
         terminalsByAttempt.get(projection.safe_payload && projection.safe_payload.failed_attempt_id) || {};
@@ -1664,7 +1745,7 @@
           return actionOutcomeMarkup(sequenceOutcomes.get(messageIndex), key, activity.sessionId);
         }
         cardContents[messageIndex] = content;
-        return toolResultMarkup(content, key);
+        return storyResultMarkup(content, key);
       }
       if (message.kind === 'canonical_reference') {
         const eventType = String(content.event_type || '');
@@ -1693,12 +1774,15 @@
           `${messages[index].kind}-${messages[index].canonical_sequence ?? ''}-${messages[index].content?.text || ''}`,
       ),
     );
-    const live = (Array.isArray(projections) ? projections : [])
-      .filter(
+    const live = [
+      ...(displayStatus === 'error'
+        ? []
+        : wordsBeingSaved(/** @type {SessionActivity} */ (activity), messages, projections, projectionsBySequence)),
+      ...(Array.isArray(projections) ? projections : []).filter(
         (projection) =>
           projection.provisional || ['retry', 'mechanics_choice', 'unsaved_records'].includes(projection.kind),
-      )
-      .map((projection) => renderProjection(projection, activity));
+      ),
+    ].map((projection) => renderProjection(projection, activity));
     if (activity.pendingInput && messages.some((message) => message.message_id === activity.pendingInput.messageId)) {
       clearAcceptedInput(activity);
     }
@@ -2049,6 +2133,44 @@
     abandoned_correction: 'it did not correct a rejected tool call',
     tool_syntax_as_text: 'it wrote a tool call as text instead of making it',
   };
+  // What ended a turn and what the player can do about it, by the `failure_category` its end is saved with.
+  /** @type {Record<string, string>} */
+  const FAILURE_REASONS = {
+    // Only a turn whose end doesn't say which connection it was.
+    auth_failure:
+      'The provider didn’t accept this connection’s sign-in or API key. ' +
+      'Sign in again or check the key in Settings, then retry.',
+    rate_limit:
+      'The provider reported a rate or usage limit. Wait a little or choose another model for this chat, then retry.',
+    output_limit: 'The model’s reply reached its length limit. Retry, or choose another model for this chat.',
+    provider_unavailable:
+      'The provider couldn’t be reached or couldn’t finish the reply. ' +
+      'Retry, or choose another model for this chat.',
+    transient: 'The provider took too long to answer. Retry, or choose another model for this chat.',
+    invalid_request:
+      'The provider refused the request or its answer couldn’t be used. ' +
+      'Retry; if it happens again, choose another model for this chat.',
+  };
+  /**
+   * Why a saved turn ended and what to do about it, from its terminal; empty when that says nothing more.
+   * @param {JsonRecord | null | undefined} terminal
+   */
+  function failureReason(terminal) {
+    const used = terminal?.allowance_used;
+    // The owner's own words for a connection that needs a sign-in or a new key, or one refused request.
+    const told = terminal?.sign_in || terminal?.request_refused;
+    if (told) return told.says;
+    if (!used) return [FAILURE_REASONS[terminal?.failure_category], terminal?.also_check].filter(Boolean).join(' ');
+    const spent = 'Your allowance with this provider is used up.';
+    const another = 'or choose another model for this chat to play on now.';
+    if (!Number.isFinite(used.resets_at))
+      return (
+        `${spent} The provider didn’t say when it resets; your account page with the provider can show it. ` +
+        `Retry after that, ${another}`
+      );
+    if (used.resets_at * 1000 <= Date.now()) return `${spent} It should have reset by now, so you can retry.`;
+    return `${spent} It resets ${whenText(used.resets_at * 1000)}. Retry then, ${another}`;
+  }
   /**
    * The interrupted turn's own question and choices.
    * @param {JsonRecord} payload
@@ -2072,25 +2194,33 @@
         buttons: button('manual-retry', 'Retry instead'),
       };
     const unfinished = creature ? `${creature}’s turn` : null;
-    const interrupted =
+    const reason = failureReason(payload);
+    const settings =
+      payload.failure_category === 'auth_failure'
+        ? `<button class="btn btn-secondary btn-sm" data-action="open-connection-settings" ` +
+          `data-provider-id="${escapeHtml(payload.sign_in?.provider_id)}">Open Settings</button>`
+        : '';
+    const ended =
       payload.recovery_kind === 'opening'
         ? 'Campaign opening narration was interrupted. The campaign is saved; retry the opening.'
         : payload.saved_changes === true
           ? `Game changes were saved, but Sylvia couldn't finish ${unfinished || 'the narration'}.`
           : `No game changes were saved for this turn. Sylvia couldn't finish ${unfinished || 'the response'}.`;
+    const interrupted = reason ? `${ended} ${reason}` : ended;
     if (choice?.kind === 'held')
       return creature
         ? {
             message: `${interrupted} Your message is waiting: retry the turn, or end ${creature}’s turn here and send your message.`,
-            buttons: button('manual-retry', 'Retry') + button('discard-and-send', 'End its turn and send', true),
+            buttons:
+              button('manual-retry', 'Retry') + button('discard-and-send', 'End its turn and send', true) + settings,
           }
         : {
             message: `${interrupted} Your message is waiting: retry this turn first, or discard it and send your message.`,
-            buttons: button('manual-retry', 'Retry') + button('discard-and-send', 'Discard and send', true),
+            buttons: button('manual-retry', 'Retry') + button('discard-and-send', 'Discard and send', true) + settings,
           };
     if (payload.failure_category === 'provider_turn_needs_player') {
-      const reason = MISTAKES[payload.mistake];
-      const last = reason ? `, the last time because ${reason}` : '';
+      const mistake = MISTAKES[payload.mistake];
+      const last = mistake ? `, the last time because ${mistake}` : '';
       const ruleset =
         payload.mistake === 'ruleset_failure' ? ' Trying again may fail the same way, so you may prefer to stop.' : '';
       const stop = creature
@@ -2103,7 +2233,7 @@
         buttons: button('manual-retry', 'Keep trying') + button('leave-interrupted-turn', 'Stop here'),
       };
     }
-    return { message: interrupted, buttons: button('manual-retry', 'Manual Retry') };
+    return { message: interrupted, buttons: button('manual-retry', 'Manual Retry') + settings };
   }
   /**
    * Retry, stop at, or discard the interrupted turn from its card.
@@ -2117,6 +2247,10 @@
         if (activity?.interruptChoice?.kind === 'held') activity.interruptChoice = null;
         void retry();
       });
+    });
+    container.querySelectorAll('[data-action="open-connection-settings"]').forEach((button) => {
+      const providerId = button.dataset.providerId;
+      replaceClickHandler(button, () => (providerId ? openConnectionSettings(providerId) : openSettings('models')));
     });
     container.querySelectorAll('[data-action="leave-interrupted-turn"]').forEach((button) => {
       replaceClickHandler(button, () => {
@@ -2201,7 +2335,7 @@
         !partNotWorkedOut(payload)
       )
         return '';
-      return toolResultMarkup(p.safe_payload || {}, key);
+      return storyResultMarkup(p.safe_payload || {}, key);
     }
     if (kind === 'mechanics_choice') {
       const options = Array.isArray(payload.options) ? payload.options : [];

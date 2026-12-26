@@ -311,6 +311,19 @@
     );
   }
 
+  /**
+   * A moment as the player reads it, after "It resets" and the like: "at 6:30 PM" today, with the day otherwise.
+   * @param {number} time  milliseconds since the epoch
+   */
+  function whenText(time) {
+    const moment = new Date(time);
+    /** @type {Intl.DateTimeFormatOptions} */
+    const clock = { hour: 'numeric', minute: '2-digit' };
+    return moment.toDateString() === new Date().toDateString()
+      ? `at ${moment.toLocaleTimeString(undefined, clock)}`
+      : `on ${moment.toLocaleString(undefined, { weekday: 'long', day: 'numeric', month: 'long', ...clock })}`;
+  }
+
   // ---- Public API ----
   window.SylviaDom = {
     $,
@@ -321,5 +334,6 @@
     ownerErrorText,
     renderNarrationMarkdown,
     uploadCommandError,
+    whenText,
   };
 })();

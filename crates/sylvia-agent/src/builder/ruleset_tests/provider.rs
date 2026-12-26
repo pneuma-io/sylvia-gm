@@ -13,6 +13,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use sylvia_base::json::{self, Dump};
 use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
 use sylvia_domain::json_read::python_text;
+use sylvia_provider::sign_in::{SignIn, SignInNeeded};
 use sylvia_provider::types::{ModelInfo, ProviderResponse, ProviderStreamChunk, PyValue};
 use sylvia_provider::{
     BoxFuture, ChunkStream, ErrorKind, Provider, ProviderError, ProviderRequest, ProviderResult,
@@ -26,10 +27,15 @@ use crate::session_loop::{
     CatalogSupplier, ProviderEvent, SessionEvents, SessionProvider, SessionProviderError,
     SessionProviderInput,
 };
+use crate::tool_loader::MECHANIC_TOOL_NAME;
 
 /// The label of the context record saying which listed
 /// tools can be called at this step.
 pub const CALLABLE_LABEL: &str = "SYLVIA_GM_CALLABLE_TOOLS";
+
+/// A tool reply's `words_in_call` (Sylvia's own scenarios): the call is made through Sylvia's loader,
+/// with these words for the player inside it. A turn with such a reply is played on the loader.
+pub const WORDS_IN_CALL: &str = "words_in_call";
 
 /// `decision_owner()`: who holds the campaign's model decision now (`"none"`, `"gm"`, ...).
 pub type DecisionOwner = Arc<dyn Fn() -> BoxFuture<'static, CodedResult<String>> + Send + Sync>;
@@ -358,6 +364,17 @@ impl RulesetTestProvider {
         if reply.get("kind").and_then(Json::as_str) == Some("fail") {
             return Err(ProviderError::new(ErrorKind::Unavailable, "The model service is unavailable."));
         }
+        // `refuse` (Sylvia's own scenarios): the model service refuses this request, with this `body` at 403.
+        if reply.get("kind").and_then(Json::as_str) == Some("refuse") {
+            let body = reply.get("body").map(ToString::to_string).unwrap_or_default();
+            let refused = ProviderError::new(ErrorKind::Authentication, "The model service refused.")
+                .refused_with(403, body.as_bytes(), None);
+            // A refused key names its connection, as the owner's watch of a connection's sign-in does.
+            let key = refused.request_refused.is_none().then(|| {
+                Box::new(SignInNeeded { provider_id: "ruleset-test".into(), sign_in: SignIn::KeyRefused })
+            });
+            return Err(ProviderError { sign_in: key, ..refused });
+        }
         let aliases_of = |tool: &str| -> Vec<String> {
             exposed
                 .iter()
@@ -366,8 +383,24 @@ impl RulesetTestProvider {
                 .collect()
         };
         let text = |key: &str| reply.get(key).map(python_text).unwrap_or_default();
-        let (name, arguments) = if reply.get("kind").and_then(Json::as_str) == Some("tool") {
+        let (name, arguments) = if let Some(words) = reply.get(WORDS_IN_CALL) {
+            // The call as every game action is made through Sylvia's loader.
+            let offered = request.tools.iter().flatten().any(|tool| {
+                tool.get("function").and_then(|function| function.get("name")).and_then(Json::as_str)
+                    == Some(MECHANIC_TOOL_NAME)
+            });
+            if !offered {
+                return Err(self.fail("This request offers no loader to make the scripted call through."));
+            }
+            let arguments = serde_json::json!({
+                "name": text("tool"),
+                "arguments": reply.get("arguments").cloned().unwrap_or(Json::Null),
+                "narrate": words,
+            });
+            (MECHANIC_TOOL_NAME.to_owned(), arguments)
+        } else if reply.get("kind").and_then(Json::as_str) == Some("tool") {
             let tool = reply.get("tool").and_then(Json::as_str).unwrap_or_default();
+            let arguments = reply.get("arguments").cloned().unwrap_or(Json::Null);
             // A tool reply's `not_offered` (Sylvia's own scenarios): the model calls a tool this
             // request doesn't let it call.
             let not_offered = reply.get("not_offered") == Some(&Json::Bool(true));
@@ -379,7 +412,7 @@ impl RulesetTestProvider {
             if matches.len() != 1 {
                 return Err(self.fail("The scripted operation is not uniquely available at this request."));
             }
-            (matches[0].clone(), reply.get("arguments").cloned().unwrap_or(Json::Null))
+            (matches[0].clone(), arguments)
         } else {
             // Complete narration through the exposed disposition tool when the normal loop
             // uses it.
