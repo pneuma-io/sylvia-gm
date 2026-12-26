@@ -149,7 +149,7 @@ impl Profile {
                         .map(|index| match row.get_ref(index).unwrap() {
                             // Bytes that aren't text are compared too.
                             rusqlite::types::ValueRef::Text(bytes) => Value::Blob(bytes.to_vec()),
-                            other => other.into(),
+                            other => Value::try_from(other).unwrap(),
                         })
                         .collect(),
                 );
