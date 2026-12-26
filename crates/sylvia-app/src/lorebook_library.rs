@@ -8,13 +8,12 @@ use crate::card_file::read_card_file;
 use crate::card_shape::read_cards;
 use crate::character_card_import::{lexists, load_import_original, KEY_LEFT_OUT};
 use crate::character_profiles::{
-    is_library_id, load_character_profile, parse_json_within, publish, reported_in_catalog, CharacterProfile,
+    self, is_library_id, is_profile_id, load_character_profile, parse_json_within, publish,
+    reported_in_catalog, CharacterProfile,
 };
 use crate::lorebook::{is_lorebook, read_lorebook, LoreRecord, Lorebook, Names, ReadLorebook};
 use crate::no_ruleset_party::PARTY_INPUT_KEY;
-use crate::reusable_library_deletion::{
-    delete_exact_library_entry, is_link_or_reparse, validate_owned_files, validated_library_entry,
-};
+use crate::reusable_library_deletion::{is_link_or_reparse, validate_owned_files, validated_library_entry};
 use crate::workspace_files::os_error;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -23,19 +22,21 @@ use sylvia_base::{Json, JsonMap};
 use sylvia_domain::package_library::canonical_json_bytes;
 use sylvia_domain::{DomainError, DomainResult};
 
-const LIBRARY: &str = "lorebooks";
-const FILES: [&str; 2] = ["lorebook.json", "record.json"];
+pub(crate) const LIBRARY: &str = "lorebooks";
+pub(crate) const FILES: [&str; 2] = ["lorebook.json", "record.json"];
 const RECORD_FORMAT_ID: &str = "sylvia-gm-lorebook-record";
 /// One lorebook's size when saved.
 pub const MAX_LOREBOOK_BYTES: usize = 8 * 1024 * 1024;
 const MAX_LOREBOOKS: usize = 256;
 
-static LOCK: Mutex<()> = Mutex::new(());
+pub(crate) static LOCK: Mutex<()> = Mutex::new(());
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct SavedLorebook {
     pub artifact_id: String,
     pub content_sha256: String,
+    /// The checksum of the kept file it came from.
+    pub source_sha256: String,
     pub lorebook: Lorebook,
 }
 
@@ -57,7 +58,7 @@ impl SavedLorebook {
     }
 }
 
-fn is_lorebook_id(text: &str) -> bool {
+pub(crate) fn is_lorebook_id(text: &str) -> bool {
     is_library_id("lorebook-", text)
 }
 
@@ -216,7 +217,8 @@ pub fn load_lorebook(
     }
     let lorebook = serde_json::from_value(parse_json_within(&encoded, MAX_LOREBOOK_BYTES)?)
         .map_err(|_| DomainError::value("Lorebook content is invalid"))?;
-    Ok(SavedLorebook { artifact_id: artifact_id.to_owned(), content_sha256: digest, lorebook })
+    let source_sha256 = record["source_sha256"].as_str().unwrap_or_default().to_owned();
+    Ok(SavedLorebook { artifact_id: artifact_id.to_owned(), content_sha256: digest, source_sha256, lorebook })
 }
 
 /// Every lorebook that can be read; `on_invalid` hears of the others.
@@ -237,32 +239,13 @@ pub fn lorebook_catalog(
     Ok(lorebooks)
 }
 
-/// Whether a lorebook from the file with this checksum is saved.
-pub fn is_saved_from(storage_root: &Path, source_sha256: &str) -> DomainResult<bool> {
+/// Whether a lorebook other than `leaving` is saved from the file with this checksum.
+pub fn is_saved_from(storage_root: &Path, source_sha256: &str, leaving: &str) -> DomainResult<bool> {
     let prefix = format!("lorebook-{}-", source_sha256.get(..24).unwrap_or(source_sha256));
     Ok(names(storage_root)?
         .iter()
+        .filter(|name| *name != leaving)
         .any(|name| name.starts_with(&prefix) && load_lorebook(storage_root, name, None).is_ok()))
-}
-
-/// `false` when it is already gone. Campaigns that use it keep their own copy.
-pub fn delete_lorebook(
-    storage_root: &Path,
-    artifact_id: &str,
-    expected_content_sha256: &str,
-    confirmation: &str,
-) -> DomainResult<bool> {
-    if !is_lorebook_id(artifact_id) {
-        return Err(DomainError::value("Lorebook identity is invalid"));
-    }
-    if confirmation != format!("permanently delete {artifact_id}") {
-        return Err(DomainError::value("Confirm deleting this exact lorebook"));
-    }
-    if validated_library_entry(storage_root, LIBRARY, artifact_id)?.is_some() {
-        load_lorebook(storage_root, artifact_id, Some(expected_content_sha256))?;
-    }
-    let _guard = LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-    delete_exact_library_entry(storage_root, LIBRARY, artifact_id, &FILES)
 }
 
 /// The lorebook that came inside a saved character, whole, or `None` when it had none.
@@ -285,7 +268,8 @@ pub fn character_lorebook(
 
 /// Where a campaign start keeps the lorebooks the player chose for it.
 pub const LOREBOOKS_INPUT_KEY: &str = "lorebooks";
-/// Lore records one campaign may start with, from all its lorebooks.
+/// Lore records a campaign may start with when it has several lorebooks. One alone always
+/// starts: the import holds it to [`MAX_LOREBOOK_BYTES`], and its long entries may make more records.
 pub const MAX_CAMPAIGN_LORE: usize = 4_000;
 
 /// One lorebook chosen for a campaign: from the library, or the one inside a saved character.
@@ -300,6 +284,16 @@ pub struct ChosenLorebook {
 }
 
 impl ChosenLorebook {
+    /// Whether the player has deleted it, or the character it came with, from their library.
+    fn is_gone(&self, storage_root: &Path) -> DomainResult<bool> {
+        let (library, id) = match (&self.lorebook_id, &self.character_id) {
+            (Some(id), None) if is_lorebook_id(id) => (LIBRARY, id),
+            (None, Some(id)) if is_profile_id(id) => (character_profiles::LIBRARY, id),
+            _ => return Ok(false),
+        };
+        Ok(validated_library_entry(storage_root, library, id)?.is_none())
+    }
+
     /// The lorebook itself, and the character it came with.
     fn load(&self, storage_root: &Path) -> DomainResult<(Lorebook, Option<String>)> {
         match (&self.lorebook_id, &self.character_id) {
@@ -322,11 +316,18 @@ impl ChosenLorebook {
     }
 }
 
-/// The lore records of the campaign whose start `input` describes, in either kind of campaign.
+/// The lore records of the campaign whose start `input` describes, in either kind of campaign. One
+/// the player deleted before an interrupted Start went on is left out, so the campaign can begin.
 pub fn started_with_lore(storage_root: &Path, input: &JsonMap) -> DomainResult<Vec<LoreRecord>> {
     let Some(chosen) = input.get(LOREBOOKS_INPUT_KEY) else { return Ok(Vec::new()) };
-    let lorebooks: Vec<ChosenLorebook> = serde_json::from_value(chosen.clone())
+    let chosen: Vec<ChosenLorebook> = serde_json::from_value(chosen.clone())
         .map_err(|_| DomainError::value("The campaign's chosen lorebooks can't be read"))?;
+    let mut lorebooks = Vec::new();
+    for lorebook in chosen {
+        if !lorebook.is_gone(storage_root)? {
+            lorebooks.push(lorebook);
+        }
+    }
     // A No Ruleset party's members have a `role`, a ruleset's a `party_role`.
     let player =
         [(PARTY_INPUT_KEY, "role"), ("selected_party", "party_role")].into_iter().find_map(|(key, role)| {
@@ -344,6 +345,7 @@ pub fn campaign_lore(
     player: Option<&str>,
 ) -> DomainResult<Vec<LoreRecord>> {
     let mut records = Vec::new();
+    let mut lorebooks = 0;
     for (index, choice) in chosen.iter().enumerate() {
         if chosen[..index].contains(choice) {
             continue;
@@ -352,7 +354,8 @@ pub fn campaign_lore(
         let names = Names { player, character: character.as_deref() };
         let key = format!("{:?}{:?}{}", choice.lorebook_id, choice.character_id, choice.content_sha256);
         records.extend(lorebook.records(&sha256_hex(key.as_bytes())[..12], names));
-        if records.len() > MAX_CAMPAIGN_LORE {
+        lorebooks += 1;
+        if lorebooks > 1 && records.len() > MAX_CAMPAIGN_LORE {
             return Err(DomainError::command_rejected_with(
                 format!(
                     "These lorebooks have more than {MAX_CAMPAIGN_LORE} entries together, the most a campaign holds. \

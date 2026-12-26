@@ -9,6 +9,8 @@
 //! preconditions; nothing here names a ruleset, a tool or a control.
 
 use super::finding::finding;
+use super::panel_characters::{entity_kinds, viewers};
+pub use super::panel_characters::{CHARACTER_ROOTS, CHOICE_ROOTS};
 use super::rules::runtime_tool;
 use super::PACKAGE_RECORD_PATH;
 use crate::package_runtime::PACKAGE_RUNTIME_PATH;
@@ -19,7 +21,6 @@ use sylvia_domain::error::RulesetDiagnostic;
 use sylvia_domain::package_library::{PackageManifest, ToolDeclaration};
 use sylvia_engine::expr::parse_expression;
 use sylvia_engine::ruleset::expression_names::placeholders;
-use sylvia_engine::ruleset::resources::ENTITY_ROOT;
 use sylvia_engine::ruleset::state_kinds::{Declarations, Root, COMBAT_KIND, STATE_KIND};
 
 const GRANTED_WHEN_MISSING: &str = "control_granted_when_missing";
@@ -34,11 +35,6 @@ const ACTOR_KIND: &str = "control_actor_kind";
 const MEASURED_FACT: &str = "x-sylvia-gm-fact";
 /// What the player's selection on the panel binds a character to.
 const ACTOR_SELECTION: &str = "actor";
-/// The names a control's `granted_when` reads: the character's participant record and its entity.
-pub const CHARACTER_ROOTS: [&str; 2] = ["actor", ENTITY_ROOT];
-/// The further names a choice's values and limits read: the campaign's state, the fight and the
-/// ruleset's definitions; a listed value's label also reads the value.
-pub const CHOICE_ROOTS: [&str; 4] = ["state", "combat", "definitions", "value"];
 
 /// A control as the record declares it: the parts these rules read. Admission has checked their
 /// shapes (the panel declaration's schema).
@@ -52,6 +48,8 @@ struct Declared {
     #[serde(default)]
     bindings: BTreeMap<String, Json>,
     granted_when: Option<Json>,
+    /// The panel's old hint of what the control costs and whose it is.
+    cost: Option<Json>,
     #[serde(default)]
     choices: BTreeMap<String, Choice>,
 }
@@ -111,35 +109,6 @@ impl Scopes {
     }
 }
 
-/// Each participant artifact's kind and the state kind its entity is, when it names one
-/// (`entity_kind`; its entity-state schema owns the kind's shape).
-fn entity_kinds(record: &Json) -> Vec<(String, String)> {
-    record["participant_artifacts"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(|artifact| {
-            Some((artifact["kind"].as_str()?.to_owned(), artifact["entity_kind"].as_str()?.to_owned()))
-        })
-        .collect()
-}
-
-/// The participant kinds a surface's source shows, when it names them; `None` when it names
-/// none, so every participant's characters may see its controls.
-fn shown_participants(source: &Json, shown: &mut Option<Vec<String>>) {
-    if let Some(items) = source.as_array() {
-        items.iter().for_each(|item| shown_participants(item, shown));
-        return;
-    }
-    if source.get("kind").and_then(Json::as_str) == Some("participants") {
-        let kinds = source.get("kinds").and_then(Json::as_array).into_iter().flatten();
-        shown.get_or_insert_with(Vec::new).extend(kinds.filter_map(Json::as_str).map(str::to_owned));
-    }
-    for value in source.as_object().into_iter().flat_map(|fields| fields.values()) {
-        shown_participants(value, shown);
-    }
-}
-
 /// The findings about every control of the package's panels.
 pub(super) fn controls(
     id: &str,
@@ -155,18 +124,8 @@ pub(super) fn controls(
     // Each tool a control runs, with the inputs every one of its controls binds to the character.
     let mut reached: Vec<(&str, BTreeSet<String>)> = Vec::new();
     for (surface_index, surface) in manifest.ui_surfaces.iter().enumerate() {
-        let mut shown = None;
-        if let Some(source) = &surface.source {
-            shown_participants(&Json::from(source.clone()), &mut shown);
-        }
         // The entity kinds of the characters who can see this surface's controls.
-        let mut viewers: Vec<&str> = artifacts
-            .iter()
-            .filter(|(kind, _)| shown.as_ref().is_none_or(|shown| shown.contains(kind)))
-            .map(|(_, entity)| entity.as_str())
-            .collect();
-        viewers.sort_unstable();
-        viewers.dedup();
+        let viewers = viewers(&artifacts, &surface.source.clone().map_or(Json::Null, Json::from));
         for (action_index, action) in surface.actions.iter().enumerate() {
             let path = format!("$.ui_surfaces[{surface_index}].actions[{action_index}]");
             let action: Declared = serde_json::from_value(Json::from(action.clone())).unwrap_or_default();
@@ -251,8 +210,15 @@ impl Control<'_> {
                 GRANTED_WHEN_MISSING,
                 self.path,
                 format!("{} doesn't say who has it, so every character is offered it", self.label()),
-                "Add granted_when: the condition on the character under which it has this \
-                 control at all; write \"true\" when every character has it.",
+                if self.action.cost.is_some() {
+                    "Replace its cost hint with granted_when: the condition on the character under \
+                     which it has this control at all, such as the class, resource or item the hint \
+                     names; write \"true\" when every character has it. What using it costs goes in \
+                     its tool's spends."
+                } else {
+                    "Add granted_when: the condition on the character under which it has this \
+                     control at all; write \"true\" when every character has it."
+                },
             )];
         };
         let at = format!("{}.granted_when", self.path);

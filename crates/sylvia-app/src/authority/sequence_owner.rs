@@ -280,12 +280,18 @@ impl SequenceOwner for AuthoritySequences<'_> {
         now: &'a CampaignNow,
         source: &'a Json,
         selection: &'a Json,
+        behind: bool,
     ) -> SequenceFuture<'a, ResolvedControl> {
         Box::pin(async move {
             let (state, source, selection) = (now.state.clone(), source.clone(), selection.clone());
             self.store
                 .call(move |store| {
                     let snapshot = direct_actions::control_snapshot(store, state, &source)?;
+                    if behind {
+                        let bound =
+                            direct_actions::bind_panel_control(store, &snapshot, &source, &selection, false);
+                        return Ok(bound.map(|(control, _)| control));
+                    }
                     Ok(direct_actions::resolve_panel_control(store, &snapshot, &source, &selection, false))
                 })
                 .await?

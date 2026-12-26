@@ -103,8 +103,16 @@ const SylviaGMFrontend = (() => {
     startImportRepair,
     updateRulesetCompareButton,
   } = window.SylviaRulesetBrowser;
+  const { initSavedCharacterControls } = window.SylviaSavedCharacters;
   const { initLorebookControls } = window.SylviaLorebooks;
-  const { openBuilderChat, refreshCampaignIndex, refreshNavigationIndexes, showHome } = window.SylviaCampaignIndex;
+  const {
+    discardConstructionDraft,
+    keepConstructionDraft,
+    openBuilderChat,
+    refreshCampaignIndex,
+    refreshNavigationIndexes,
+    showHome,
+  } = window.SylviaCampaignIndex;
   const { gamePanels, panelWindowBridge } = window.SylviaGamePanels;
   const { followStoryLatest, openCampaign } = window.SylviaSessionView;
   const { toolResultMarkup } = window.SylviaResultCards;
@@ -263,7 +271,16 @@ const SylviaGMFrontend = (() => {
       return;
     }
     const startupFrameWasInert = $('session-frame').inert;
-    if (updateStartup.pending) $('session-frame').inert = true;
+    // The starting overlay covers the page until Home is ready: the empty play page under it says no
+    // campaign is open, which nobody knows yet.
+    $('session-frame').inert = true;
+    const uncoverPage = () => {
+      $('session-frame').inert = startupFrameWasInert;
+      $('connecting-overlay').classList.add('hidden');
+    };
+    let controlsReady = false;
+    /** @type {{ error: unknown } | null} */
+    let startupFailure = null;
     try {
       // Load local text before wiring compose controls; restoration never submits it.
       state.desktopDrafts = window.SylviaDesktopDrafts?.mount(state.bridge, {
@@ -280,10 +297,9 @@ const SylviaGMFrontend = (() => {
       });
       const draftsLoaded = await state.desktopDrafts?.load();
       if (updateStartup.pending && draftsLoaded !== true) throw new Error('Draft restoration unavailable');
-      // Handshake already verified by the host before injection.
-      if (!updateStartup.pending) $('connecting-overlay').classList.add('hidden');
       $('session-frame').style.display = 'flex';
       wireControls();
+      controlsReady = true;
       window.SylviaLocalDiagnostics?.init(state.bridge);
       state.desktopUpdater = window.SylviaDesktopUpdates?.mount(
         $('desktop-updates'),
@@ -323,11 +339,16 @@ const SylviaGMFrontend = (() => {
       await refreshModelChoices();
       await refreshNavigationIndexes();
     } catch (error) {
-      if (!updateStartup.pending) throw error;
-      $('connecting-overlay').classList.remove('hidden');
-      $('connecting-overlay').querySelector('.connecting-text').textContent =
-        'The updated app could not finish opening your saved state. Close Sylvia and use update recovery.';
-      return;
+      // An ordinary start still reaches Home, which loads the list again, and reports the error below.
+      if (!updateStartup.pending) {
+        if (!controlsReady) throw error;
+        startupFailure = { error };
+      } else {
+        $('connecting-overlay').classList.remove('hidden');
+        $('connecting-overlay').querySelector('.connecting-text').textContent =
+          'The updated app could not finish opening your saved state. Close Sylvia and use update recovery.';
+        return;
+      }
     }
     if (updateStartup.pending) {
       // A restart restores saved presentation, never a provider submission or action queue.
@@ -358,11 +379,13 @@ const SylviaGMFrontend = (() => {
           (code ? ` Error code: ${code}.` : '');
         return;
       }
-      $('session-frame').inert = startupFrameWasInert;
-      $('connecting-overlay').classList.add('hidden');
+      uncoverPage();
     } else {
-      await restoreDisconnectedStream();
+      if (!startupFailure) await restoreDisconnectedStream();
+      // Uncovered first, in the same frame, so Home's welcome can take the focus.
+      uncoverPage();
       showHome();
+      if (startupFailure) void refreshNavigationIndexes();
     }
     // Periodically refresh the navigation rails without monopolizing the owner lane.
     setInterval(() => {
@@ -371,6 +394,7 @@ const SylviaGMFrontend = (() => {
       if (anySessionIsWorking()) return;
       void refreshNavigationIndexes();
     }, 15000);
+    if (startupFailure) throw startupFailure.error;
   }
 
   // Restore presentation through read-only opens; no guided draft continuation or stream replay.
@@ -480,6 +504,7 @@ const SylviaGMFrontend = (() => {
       state.pendingCharacterCard = null;
       $('character-card-preview').hidden = true;
     });
+    initSavedCharacterControls();
     initLorebookControls();
     $('repair-import-btn').addEventListener('click', () => {
       void startImportRepair();
@@ -852,7 +877,12 @@ const SylviaGMFrontend = (() => {
     $('save-reusable-plan-btn').addEventListener('click', () => {
       void saveReusableCampaignPlan();
     });
-    $('cancel-construction-btn').addEventListener('click', showHome);
+    $('cancel-construction-btn').addEventListener('click', () => {
+      void keepConstructionDraft();
+    });
+    $('discard-construction-btn').addEventListener('click', () => {
+      void discardConstructionDraft();
+    });
     $('rename-campaign-btn').addEventListener('click', () => {
       void renameSelectedCampaign();
     });

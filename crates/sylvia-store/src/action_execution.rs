@@ -37,6 +37,19 @@ fn receipt(campaign_id: &str, action_id: &str, row: &Named<'_>) -> StoreResult<A
 }
 
 impl AuthorityStore {
+    /// The last thing the rules did in the campaign: the operation and its receipt.
+    pub fn last_action(&self, campaign_id: &str) -> StoreResult<Option<(String, ActionReceipt)>> {
+        let connection = self.connect_read_only()?;
+        let (columns, rows) = named_rows(
+            &connection,
+            "SELECT * FROM actions WHERE campaign_id = ? ORDER BY resulting_revision DESC LIMIT 1",
+            &[&campaign_id],
+        )?;
+        let Some(values) = rows.into_iter().next() else { return Ok(None) };
+        let row = Named { columns: &columns, values };
+        Ok(Some((row.text("tool_name")?, receipt(campaign_id, &row.text("action_id")?, &row)?)))
+    }
+
     /// The campaign, its TURN's status, its state, its lock and its participants.
     pub fn action_basis(&self, campaign_id: &str, turn_id: &str) -> StoreResult<ActionBasis> {
         let connection = self.connect()?;

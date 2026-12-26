@@ -1,0 +1,9 @@
+# A reply's own blocks and a call's arguments are JSON where the turn reads them: what a refused
+# update would have recorded, the words beside a disposition, and an out-of-character answer.
+json-maps crates/sylvia-agent +8
+# The note about unsaved records is a player projection, whose payload is a JSON map.
+json-maps crates/sylvia-app +1
+# Played fights: an action pressed after a failed reply, and a told reply whose records are refused.
+ruleset-names crates/sylvia-owner +13
+# The page test queues actions by the panel and action ids a button carries.
+ruleset-names tests +1

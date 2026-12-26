@@ -81,6 +81,7 @@ player_commands! {
     ActionSequence = "action_sequence",
     ComposeActionSequence = "compose_action_sequence",
     ExecuteActionSequence = "execute_action_sequence",
+    PlayerOptions = "player_options",
     PlayerActionAvailability = "player_action_availability",
     ExecutePlayerAction = "execute_player_action",
     PreviewPlayerAction = "preview_player_action",
@@ -89,6 +90,7 @@ player_commands! {
     PanelActionReceipt = "panel_action_receipt",
     ExecuteAction = "execute_action",
     ResolveMechanicsChoice = "resolve_mechanics_choice",
+    SetMechanicsChoiceAside = "set_mechanics_choice_aside",
     OpenTurn = "open_turn",
     CompleteTurn = "complete_turn",
     RetryableInterruption = "retryable_interruption",
@@ -114,6 +116,7 @@ pub async fn answer(context: &CommandHost, command: PlayerCommand, params: &Json
         C::ActionSequence => actions::handle_action_sequence(context, parse(params)?).await,
         C::ComposeActionSequence => actions::handle_compose_action_sequence(context, parse(params)?).await,
         C::ExecuteActionSequence => actions::handle_execute_action_sequence(context, parse(params)?).await,
+        C::PlayerOptions => actions::handle_player_options(context, parse(params)?).await,
         C::PlayerActionAvailability => {
             actions::handle_player_action_availability(context, parse(params)?).await
         }
@@ -130,6 +133,9 @@ pub async fn answer(context: &CommandHost, command: PlayerCommand, params: &Json
         C::PanelActionReceipt => actions::handle_panel_action_receipt(context, parse(params)?).await,
         C::ExecuteAction => actions::handle_execute_action(context, parse(params)?).await,
         C::ResolveMechanicsChoice => actions::handle_resolve_mechanics_choice(context, parse(params)?).await,
+        C::SetMechanicsChoiceAside => {
+            actions::handle_set_mechanics_choice_aside(context, parse(params)?).await
+        }
         C::OpenTurn => actions::handle_open_turn(context, parse(params)?).await,
         C::CompleteTurn => actions::handle_complete_turn(context, parse(params)?).await,
         C::RetryableInterruption => actions::handle_retryable_interruption(context, parse(params)?).await,

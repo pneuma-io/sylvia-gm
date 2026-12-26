@@ -12,6 +12,26 @@ const { runFrontend } = require('./frontend_sources.cjs');
 
 const fixture = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/srd-lite-combat-projection.json'), 'utf8'));
 
+/**
+ * The owner's answer for the controls of the hero: each entry is one option of the Combat map
+ * unless it names another surface.
+ * @param {any} api @param {any[]} options @param {any} [extra]
+ */
+function ownerAnswers(api, options, extra = {}) {
+  const { campaign_id, revision, surfaces } = api.state.panelProjection;
+  const map = surfaces.find((/** @type {any} */ surface) => surface.renderer === 'coordinate_map').id;
+  const list = options.map((item) => ({ surface: map, granted: true, asks_gm: false, cost_declared: true, available: true, ...item }));
+  api.state.panelOptions = {
+    campaign_id,
+    revision,
+    closed: null,
+    queue_asked: api.queueAsked(),
+    characters: [{ id: 'hero', turn: [], options: list }],
+    shared: [],
+    ...extra,
+  };
+}
+
 function setup({ queueing = false } = {}) {
   /** @type {any} */
   const context = {
@@ -19,6 +39,9 @@ function setup({ queueing = false } = {}) {
       SylviaPanelHost: {
         create: () => ({
           snapshot: () => null,
+          publish: async () => {
+            context.published = (context.published || 0) + 1;
+          },
           choose() {},
           effectRevision: () => null,
           effects: { preferences: () => ({ visual: 'off', volume: 0, muted: true }) },
@@ -37,7 +60,9 @@ function setup({ queueing = false } = {}) {
         'tacticalActorChoice',
         'tacticalTargetSelection',
         'panelActionBlockedReason',
+        'queueAsked',
         'spellCardBlockedReason',
+        'readySlot',
         'selectionCheckKey',
         'spellCardSelection',
         'tacticalActionSelection',
@@ -51,7 +76,8 @@ function setup({ queueing = false } = {}) {
       [
         'renderRulesetPanels',
         'window.spellQA = { renderRulesetPanels, readRulesetPanels }; ' +
-          'renderRulesetPanelProjection = (projection) => { (globalThis.drawn ||= []).push(projection); };',
+          'renderRulesetPanelProjection = (projection) => { (globalThis.drawn ||= []).push(projection); }; ' +
+          'checkButtons = async () => { globalThis.checked = (globalThis.checked || 0) + 1; };',
       ],
     ],
   });
@@ -262,25 +288,62 @@ test('Character panel spell cards are ready on the caster’s turn, without the 
   assert.match(html, /data-grimoire-actor="hero"/);
 });
 
-test('a spell card that can’t be cast says why: another creature’s turn, Sylvia responding, no slot left', () => {
-  const { api, map, cast, combat, sheet } = setup();
-  const entity = sheet.data.entities.hero;
-  const why = (/** @type {any} */ choice) => api.spellCardBlockedReason(map, cast, 'hero', choice, entity);
-  assert.equal(why({ spell: 'vicious_mockery', slot: 'cantrip' }), '');
-  entity.resources.spell_slot_1 = 0;
-  assert.equal(why({ spell: 'healing_word', slot: 'spell_slot_1' }), 'No spell slot 1 left.');
-  Object.assign(combat, { current_actor: 'guard', active_actor: 'guard' });
-  assert.match(why({ spell: 'vicious_mockery', slot: 'cantrip' }), /^Waiting for .+’s turn\.$/);
+test('a spell card that can’t be cast says why, in the owner’s words for that spell and slot', () => {
+  const { api, map, cast, sheet } = setup();
+  const why = (/** @type {any} */ choice) => api.spellCardBlockedReason(map, cast, 'hero', choice);
+  const cantrip = { spell: 'vicious_mockery', slot: 'cantrip' };
+  const word = { spell: 'healing_word', slot: 'spell_slot_1' };
+  assert.equal(why(cantrip), '');
+  ownerAnswers(api, [
+    {
+      action: 'cast',
+      casts: [
+        { ...cantrip, available: true },
+        { ...word, available: false, reason: 'No embers left.' },
+      ],
+    },
+  ]);
+  assert.equal(why(cantrip), '');
+  assert.equal(why(word), 'No embers left.');
+  const closed = 'Waiting for the guard’s turn.';
+  ownerAnswers(api, [{ action: 'cast', available: false, reason: closed }], { closed });
+  assert.equal(why(cantrip), closed);
   const html = api.panelMarkup(sheet);
-  assert.match(html, /<p class="grim-book-why" role="note">Waiting for .+’s turn\.<\/p>/);
+  assert.match(html, /<p class="grim-book-why" role="note">Waiting for the guard’s turn\.<\/p>/);
   assert.match(html, /aria-disabled="true" title="Waiting for/);
-  Object.assign(combat, { current_actor: 'hero', active_actor: 'hero' });
+  ownerAnswers(api, [{ action: 'cast' }]);
   api.state.panelCommitPending = true;
-  assert.equal(why({ spell: 'vicious_mockery', slot: 'cantrip' }), 'Sending your last action…');
+  assert.equal(why(cantrip), 'Sending your last action…');
+});
+
+test('a spell is readied with its lowest slot the owner allows, or its lowest', () => {
+  const { api, map, cast, sheet } = setup();
+  const spell = 'healing_word';
+  const choice = { spell, slots: ['spell_slot_1', 'spell_slot_2'] };
+  // The slot on the character sheet's own card for the spell.
+  const card = () =>
+    api.panelMarkup(sheet).split(`data-grimoire-spell="${spell}" data-grimoire-slot="`)[1]?.split('"')[0];
+  const answer = (/** @type {boolean} */ second) =>
+    ownerAnswers(api, [
+      {
+        action: 'cast',
+        casts: [
+          { spell, slot: 'spell_slot_1', available: false, reason: 'None left.' },
+          { spell, slot: 'spell_slot_2', available: second },
+        ],
+      },
+    ]);
+  assert.equal(api.readySlot(map, cast, 'hero', choice), 'spell_slot_1');
+  assert.equal(card(), choice.slots[0]);
+  answer(true);
+  assert.equal(api.readySlot(map, cast, 'hero', choice), 'spell_slot_2');
+  assert.equal(card(), choice.slots[1]);
+  answer(false);
+  assert.equal(api.readySlot(map, cast, 'hero', choice), 'spell_slot_1');
 });
 
 test('with a target picked, a spell card takes the rules check’s refusal as its reason', () => {
-  const { api, map, cast, sheet } = setup();
+  const { api, map, cast } = setup();
   Object.assign(api.tacticalSelection(map), api.tacticalTargetSelection(map, 'guard'));
   const choice = { spell: 'vicious_mockery', slot: 'cantrip' };
   const key = api.selectionCheckKey(map, cast, api.spellCardSelection(map, cast, 'hero', choice));
@@ -289,40 +352,49 @@ test('with a target picked, a spell card takes the rules check’s refusal as it
     reason: 'Casting needs this creature’s available combat action.',
   });
   assert.equal(
-    api.spellCardBlockedReason(map, cast, 'hero', choice, sheet.data.entities.hero),
+    api.spellCardBlockedReason(map, cast, 'hero', choice),
     'Casting needs this creature’s available combat action.',
   );
 });
 
-test('Queue follows the rules check, with its reason, unless a move queued earlier changes where the creature stands', () => {
+test('Queue follows the rules check, with its reason, and a queue that changed is asked about again', () => {
   const { api, map, cast } = setup({ queueing: true });
   Object.assign(api.tacticalSelection(map), api.tacticalTargetSelection(map, 'guard'));
   api.state.tacticalViews[map.id] = {
     previewActionId: 'cast',
     castChoice: { spell: 'vicious_mockery', slot: 'cantrip' },
   };
-  const key = api.panelActionCheckKey(map, cast);
+  ownerAnswers(api, [{ action: 'cast' }]);
+  const refuse = () =>
+    api.state.panelActionChecks.set(api.panelActionCheckKey(map, cast), {
+      available: false,
+      reason: 'Casting needs this creature’s available combat action.',
+    });
   assert.equal(api.panelActionBlockedReason(map, cast), '');
-  api.state.panelActionChecks.set(key, {
-    available: false,
-    reason: 'Casting needs this creature’s available combat action.',
-  });
+  refuse();
   assert.equal(api.panelActionBlockedReason(map, cast), 'Casting needs this creature’s available combat action.');
   assert.match(
     api.panelMarkup(map),
     /data-panel-action-id="cast" disabled title="Casting needs this creature’s available combat action\." aria-description="Casting needs/,
   );
-  // A queued step that spends nothing the check reads leaves its refusal standing ...
-  api.state.actionSequence = queue([step('one', 'dnd-inventory', 'activate-melee')]);
+  // The answer was for an empty queue. With a step ahead the owner is asked again ...
+  const asking = 'Checking whether this action is available…';
+  api.state.actionSequence = queue([step('one', map.id, 'move-walk', { aim_point: [5, 0, 0] })], 1);
+  assert.equal(api.panelActionBlockedReason(map, cast), asking);
+  ownerAnswers(api, [{ action: 'cast' }]);
+  assert.equal(api.panelActionBlockedReason(map, cast), '');
+  // ... its new answer holds, and one more step asks again.
+  refuse();
   assert.equal(api.panelActionBlockedReason(map, cast), 'Casting needs this creature’s available combat action.');
-  // ... a move queued earlier may bring the target into reach, so the step can be queued after it.
-  api.state.actionSequence = queue([step('one', map.id, 'move-walk', { aim_point: [5, 0, 0] })]);
+  api.state.actionSequence = queue([step('one', map.id, 'move-walk'), step('two', map.id, 'dash')], 2);
+  assert.equal(api.panelActionBlockedReason(map, cast), asking);
+  ownerAnswers(api, [{ action: 'cast' }]);
   assert.equal(api.panelActionBlockedReason(map, cast), '');
 });
 
-/** @param {any[]} steps */
-function queue(steps) {
-  return { session_id: 'gm', status: 'ready', steps };
+/** @param {any[]} steps @param {number} [version] */
+function queue(steps, version = 1) {
+  return { session_id: 'gm', sequence_id: 'queue', version, status: 'ready', steps };
 }
 /** @param {string} id @param {string} surface @param {string} action @param {any} [selection] */
 function step(id, surface, action, selection = {}) {
@@ -334,6 +406,49 @@ function step(id, surface, action, selection = {}) {
     source: { kind: 'panel', surface_id: surface, action_id: action },
     selection,
   };
+}
+
+test('what the steps already queued will spend is the owner’s answer, drawn on every control it closes', () => {
+  const { api, map, cast, sheet } = setup({ queueing: true });
+  Object.assign(api.tacticalSelection(map), api.tacticalTargetSelection(map, 'guard'));
+  api.state.tacticalViews[map.id] = {
+    previewActionId: 'cast',
+    castChoice: { spell: 'healing_word', slot: 'spell_slot_1' },
+  };
+  api.state.actionSequence = queue([step('one', map.id, 'cast', { spell: 'vicious_mockery', slot: 'cantrip' })]);
+  const melee = map.actions.find((/** @type {any} */ a) => a.id === 'attack-melee-strength');
+  const walk = map.actions.find((/** @type {any} */ a) => a.id === 'move-walk');
+  // Where the Ruleset declares its costs the page adds nothing up.
+  ownerAnswers(api, [{ action: 'cast' }, { action: melee.id }, { action: walk.id }]);
+  assert.equal(api.panelActionBlockedReason(map, cast), '');
+  assert.equal(api.panelActionBlockedReason(map, melee), '');
+  const held = 'No action left after the steps already queued.';
+  ownerAnswers(api, [
+    { action: 'cast', available: false, reason: held },
+    { action: melee.id, available: false, reason: held },
+    { action: walk.id },
+  ]);
+  assert.equal(api.panelActionBlockedReason(map, cast), held);
+  assert.equal(api.panelActionBlockedReason(map, melee), held);
+  assert.equal(api.spellCardBlockedReason(map, cast, 'hero', { spell: 'healing_word', slot: 'spell_slot_1' }), held);
+  assert.match(api.panelMarkup(sheet), /aria-disabled="true" title="No action left after the steps already queued\."/);
+  // Looks off in the palette and says why, and can still be picked to look at.
+  assert.match(
+    api.panelMarkup(map),
+    /class="map-action-choice is-off" data-tactical-action="attack-melee-strength"[^>]*title="[^"]*: No action left after the steps already queued\." aria-description="No action left/,
+  );
+  // Moving stays open, and still asks for its destination first.
+  Object.assign(api.tacticalSelection(map), { target: null, aim_point: null });
+  assert.equal(api.panelActionBlockedReason(map, walk), 'Choose a destination on the map.');
+  Object.assign(api.tacticalSelection(map), { aim_point: [5, 5, 0] });
+  assert.equal(api.panelActionBlockedReason(map, walk), '');
+});
+
+// ---- A Ruleset that declares no cost: the panels' hints and the queue still turn its controls off ----
+/** The hero's record as the panels carry it. @param {any} api */
+function recorded(api) {
+  return api.state.panelProjection.surfaces.find((/** @type {any} */ item) => item.renderer === 'party').data.entities
+    .hero;
 }
 
 test('a step already queued for the creature turns off what needs the same action, with what holds it', () => {
@@ -353,9 +468,7 @@ test('a step already queued for the creature turns off what needs the same actio
       map,
       cast,
       'hero',
-      { spell: 'healing_word', slot: 'spell_slot_1' },
-      sheet.data.entities.hero,
-    ),
+      { spell: 'healing_word', slot: 'spell_slot_1' }),
     held,
   );
   const html = api.panelMarkup(sheet);
@@ -370,11 +483,11 @@ test('a step already queued for the creature turns off what needs the same actio
 
 test('a spent action disables the right spell before targeting and after a queued move', () => {
   const { api, map, cast, combat, sheet } = setup({ queueing: true });
-  const hero = sheet.data.entities.hero;
+  const hero = recorded(api);
   sheet.data.spell_casting_times = { healing_word: 'bonus_action', vicious_mockery: 'action' };
   Object.assign(combat, { encounter_active: true, turn_active: true, active_actor: 'hero', action_available: false });
   hero.bonus_action_available = true;
-  const why = (/** @type {string} */ spell) => api.spellCardBlockedReason(map, cast, 'hero', { spell }, hero);
+  const why = (/** @type {string} */ spell) => api.spellCardBlockedReason(map, cast, 'hero', { spell });
   assert.match(why('vicious_mockery'), /action.*spent/i);
   assert.equal(why('healing_word'), '');
   api.state.actionSequence = queue([step('walk', map.id, 'move-walk')]);
@@ -395,7 +508,7 @@ test('a spell spends what its casting time does: a queued bonus-action spell lea
   sheet.data.spell_casting_times = { healing_word: 'bonus_action', vicious_mockery: 'action' };
   Object.assign(api.tacticalSelection(map), api.tacticalTargetSelection(map, 'guard'));
   const card = (/** @type {string} */ spell, /** @type {string} */ slot) =>
-    api.spellCardBlockedReason(map, cast, 'hero', { spell, slot }, sheet.data.entities.hero);
+    api.spellCardBlockedReason(map, cast, 'hero', { spell, slot });
   api.state.actionSequence = queue([step('one', map.id, 'cast', { spell: 'vicious_mockery', slot: 'cantrip' })]);
   assert.equal(card('vicious_mockery', 'cantrip'), 'Your action is already queued (Cast Vicious Mockery).');
   assert.equal(card('healing_word', 'spell_slot_1'), '');
@@ -465,6 +578,41 @@ test('an Attack action under way lets its remaining attacks queue', () => {
   assert.equal(api.panelActionBlockedReason(map, melee), '');
 });
 
+test('a spell card that can’t be cast says why: another creature’s turn, Sylvia responding, no slot left', () => {
+  const { api, map, cast, combat, sheet } = setup();
+  const entity = recorded(api);
+  const why = (/** @type {any} */ choice) => api.spellCardBlockedReason(map, cast, 'hero', choice);
+  assert.equal(why({ spell: 'vicious_mockery', slot: 'cantrip' }), '');
+  entity.resources.spell_slot_1 = 0;
+  assert.equal(why({ spell: 'healing_word', slot: 'spell_slot_1' }), 'No spell slot 1 left.');
+  Object.assign(combat, { current_actor: 'guard', active_actor: 'guard' });
+  assert.match(why({ spell: 'vicious_mockery', slot: 'cantrip' }), /^Waiting for .+’s turn\.$/);
+  const html = api.panelMarkup(sheet);
+  assert.match(html, /<p class="grim-book-why" role="note">Waiting for .+’s turn\.<\/p>/);
+  assert.match(html, /aria-disabled="true" title="Waiting for/);
+  Object.assign(combat, { current_actor: 'hero', active_actor: 'hero' });
+  api.state.panelCommitPending = true;
+  assert.equal(why({ spell: 'vicious_mockery', slot: 'cantrip' }), 'Sending your last action…');
+});
+
+test('a control the owner says the character has is still held to its hint where the Ruleset declares no cost', () => {
+  const { api, map, combat } = setup({ queueing: true });
+  const melee = map.actions.find((/** @type {any} */ a) => a.id === 'attack-melee-strength');
+  Object.assign(api.tacticalSelection(map), api.tacticalTargetSelection(map, 'guard'));
+  api.state.actionSequence = queue([step('one', map.id, 'attack-melee-strength', { target: 'guard' })]);
+  const why = (/** @type {any} */ answer) => {
+    ownerAnswers(api, [{ action: melee.id, ...answer }]);
+    return api.panelActionBlockedReason(map, melee);
+  };
+  assert.equal(why({ cost_declared: true }), '');
+  assert.equal(why({ cost_declared: false }), 'Your action is already queued (attack-melee-strength).');
+  // The hint only refuses: with room left, the owner's refusal stands.
+  combat.attacks_remaining = 1;
+  assert.equal(why({ cost_declared: false }), '');
+  const reason = 'Your hands are full.';
+  assert.equal(why({ cost_declared: false, available: false, reason }), reason);
+});
+
 test('in a fight the Character panel opens on the player’s creature whose turn begins; a choice lasts the turn', () => {
   const { api, sheet, combat } = setup();
   api.state.panelProjection.player_control.actors.push({ id: 'ally', name: 'Ally' });
@@ -523,26 +671,147 @@ test('a panel read begun before a newer one never replaces it, even when it answ
   assert.equal(context.drawn[0], live);
 });
 
-test('a finished reply rechecks controls if the owner still held them at the final read', async () => {
+/**
+ * A chat after its reply, with an owner that may still hold the campaign for work of its own: `held` turns
+ * every button off, and the count moves whenever it changes. `busy` is false where they are off for another
+ * reason, such as another creature's turn. `wait` lets that many half seconds pass.
+ */
+function afterReply() {
   const { api, context, projection } = setup();
+  const owner = { held: false, busy: true, count: 1, reads: 0, asked: 0, fails: false, beginsAfterRead: false, briefAfterRead: false };
+  /** @type {(() => void)[]} */
+  let timers = [];
   context.drawn = [];
-  context.setTimeout = (/** @type {() => void} */ callback) => callback();
-  let reads = 0;
-  const busy = { ...projection, direct_actions_available: false };
-  const live = { ...projection, direct_actions_available: true };
-  api.state.bridge = { campaign_panels: async () => (++reads === 1 ? busy : live) };
-  await api.renderRulesetPanels(projection.campaign_id);
-  assert.equal(reads, 2);
-  assert.equal(context.drawn.at(-1), live);
-  // A real refusal remains off. There is no polling loop.
-  reads = 0;
-  api.state.bridge.campaign_panels = async () => {
-    reads++;
-    return busy;
+  context.setTimeout = (/** @type {() => void} */ callback) => timers.push(callback);
+  Object.assign(api.state, { activeCampaignId: projection.campaign_id, activeSessionId: 'gm' });
+  api.state.bridge = {
+    campaign_panels: async () => {
+      owner.reads++;
+      const read = { ...projection, direct_actions_available: !owner.held };
+      if (owner.beginsAfterRead) Object.assign(owner, { beginsAfterRead: false, held: true, count: owner.count + 1 });
+      if (owner.briefAfterRead) Object.assign(owner, { briefAfterRead: false, count: owner.count + 2 });
+      return read;
+    },
+    display_changes: async () => {
+      owner.asked++;
+      if (owner.fails) throw new Error('The owner did not answer');
+      return { epoch: 1, campaign: owner.count, gated: 0, messages: 0, busy: owner.held && owner.busy };
+    },
   };
-  await api.renderRulesetPanels(projection.campaign_id);
-  assert.equal(reads, 2);
-  assert.equal(context.drawn.at(-1), busy);
+  return {
+    api,
+    context,
+    owner,
+    finish: () => api.renderRulesetPanels(projection.campaign_id),
+    hold: (/** @type {boolean} */ held) => Object.assign(owner, { held, count: owner.count + 1 }),
+    on: () => context.drawn.at(-1).direct_actions_available,
+    wait: async (/** @type {number} */ times) => {
+      for (let n = 0; n < times; n++) {
+        const due = timers;
+        timers = [];
+        due.forEach((callback) => callback());
+        await new Promise((resolve) => setImmediate(resolve));
+      }
+    },
+    waiting: () => timers.length > 0,
+  };
+}
+
+for (const [time, halfSeconds] of /** @type {[string, number][]} */ ([
+  ['ten seconds', 20],
+  ['a minute', 120],
+]))
+  test(`buttons the owner still holds for ${time} after a reply come back by themselves`, async () => {
+    const chat = afterReply();
+    chat.hold(true);
+    await chat.finish();
+    assert.equal(chat.on(), false);
+    await chat.wait(halfSeconds);
+    assert.equal(chat.on(), false);
+    assert.equal(chat.owner.reads, 1, 'the panels are not read again while nothing moved');
+    // Asking can fail for a moment without ending the wait.
+    chat.owner.fails = true;
+    await chat.wait(3);
+    chat.owner.fails = false;
+    chat.hold(false);
+    await chat.wait(2);
+    assert.equal(chat.on(), true);
+    assert.equal(chat.owner.reads, 2);
+    // With the buttons on and nothing moved, it stops asking.
+    await chat.wait(3);
+    const { asked } = chat.owner;
+    await chat.wait(20);
+    assert.equal(chat.owner.asked, asked);
+    assert.equal(chat.waiting(), false);
+  });
+
+test('work that begins just after the panels were read cannot leave a button off for good', async () => {
+  const chat = afterReply();
+  chat.owner.beginsAfterRead = true;
+  await chat.finish();
+  await chat.wait(2);
+  assert.equal(chat.on(), false);
+  chat.hold(false);
+  await chat.wait(2);
+  assert.equal(chat.on(), true);
+});
+
+for (const seen of ['by the wait', 'when the panels are asked for again'])
+  test(`checks refused by work that is over already are asked again though the panels look the same, ${seen}`, async () => {
+    const chat = afterReply();
+    const { state } = chat.api;
+    const refused = { available: false, reason: 'Sylvia is responding' };
+    state.panelActionChecks = new Map(Object.entries({ attack: refused, move: { available: true } }));
+    if (seen === 'by the wait') {
+      // It begins and ends between the read of the panels and the first look.
+      chat.owner.briefAfterRead = true;
+      await chat.finish();
+    } else {
+      await chat.finish();
+      await chat.wait(3);
+      chat.hold(true);
+      chat.hold(false);
+      await chat.finish();
+    }
+    await chat.wait(3);
+    assert.equal(chat.waiting(), false);
+    assert.deepEqual([...state.panelActionChecks.keys()], ['move']);
+    assert.deepEqual([chat.context.checked, chat.context.drawn.length], [1, 1]);
+    // The panel windows ask again too.
+    assert.deepEqual([state.panelChecksAgain, chat.context.published], [1, 1]);
+    // Nothing moved since, so nothing is asked again.
+    await chat.wait(5);
+    assert.equal(chat.context.checked, 1);
+  });
+
+test('buttons that are off for a reason that lasts are not asked about without end', async () => {
+  const chat = afterReply();
+  chat.owner.busy = false;
+  chat.hold(true);
+  await chat.finish();
+  await chat.wait(3);
+  assert.deepEqual([chat.on(), chat.waiting(), chat.owner.reads], [false, false, 1]);
+});
+
+test('the wait for the buttons asks nothing during a reply, goes on after it and ends with the chat', async () => {
+  const chat = afterReply();
+  chat.hold(true);
+  await chat.finish();
+  await chat.wait(2);
+  const { asked, reads } = chat.owner;
+  chat.api.state.sessionActivities.set('gm', { sessionId: 'gm', phase: 'working' });
+  chat.hold(true);
+  await chat.wait(10);
+  assert.deepEqual([chat.owner.asked, chat.owner.reads], [asked, reads]);
+  chat.api.state.sessionActivities.delete('gm');
+  await chat.wait(1);
+  assert.equal(chat.owner.reads, reads + 1);
+  chat.api.state.activeCampaignId = null;
+  await chat.wait(2);
+  assert.equal(chat.waiting(), false);
+  chat.hold(false);
+  await chat.wait(5);
+  assert.equal(chat.owner.reads, reads + 1);
 });
 
 test('a queued Character panel action on its creature’s own turn says what the turn has spent', () => {
@@ -686,7 +955,12 @@ test('a ranged attack is off while another weapon set is in hand, unless a switc
     session_id: api.state.activeSessionId,
     status: 'ready',
     steps: [
-      { step_id: 'switch', status: 'pending', actor: 'hero', source: { kind: 'panel', surface_id: inventory.id, action_id: use } },
+      {
+        step_id: 'switch',
+        status: 'pending',
+        actor: 'hero',
+        source: { kind: 'panel', surface_id: inventory.id, action_id: use },
+      },
     ],
   };
   assert.notEqual(api.panelActionBlockedReason(map, ranged), reason);

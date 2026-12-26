@@ -182,21 +182,30 @@ fn apply_filter(
                 })
             }
         };
+        // The entity's fields stand in for the action's names only while the filter reads them.
+        let left_empty = ctx.budget.empty_names.borrow().clone();
         let mut saved = Dict::new();
         for (field, value) in &entity {
             if let Some(previous) = ctx.vars.get(field) {
                 saved.insert(field.clone(), previous.clone());
             }
-            ctx.vars.insert(field.clone(), value.clone());
+            ctx.give(field.clone(), value.clone());
         }
         if let Some(previous) = ctx.vars.get("_aoe_target") {
             saved.insert("_aoe_target".into(), previous.clone());
         }
-        ctx.vars.insert("_aoe_target".into(), Value::str(id.as_str()));
-        // A filter that cannot be evaluated (or is not text) skips the entity.
+        ctx.give("_aoe_target", Value::str(id.as_str()));
+        // A filter that cannot be evaluated is recorded, and like one that is not text skips the
+        // entity.
         let passes = match filter {
             Value::Str(expression) => {
-                ctx.with_eval(|eval| crate::expr::evaluate_condition(expression, eval)).unwrap_or(false)
+                match ctx.with_eval(|eval| crate::expr::evaluate_condition(expression, eval)) {
+                    Ok(passes) => passes,
+                    Err(error) => {
+                        ctx.record_failed_value(expression, ExecError::from(error).message());
+                        false
+                    }
+                }
             }
             _ => false,
         };
@@ -206,7 +215,7 @@ fn apply_filter(
         for field in entity.keys() {
             match saved.get(field) {
                 Some(previous) => {
-                    ctx.vars.insert(field.clone(), previous.clone());
+                    ctx.give(field.clone(), previous.clone());
                 }
                 None => {
                     ctx.vars.shift_remove(field);
@@ -215,12 +224,13 @@ fn apply_filter(
         }
         match saved.get("_aoe_target") {
             Some(previous) => {
-                ctx.vars.insert("_aoe_target".into(), previous.clone());
+                ctx.give("_aoe_target", previous.clone());
             }
             None => {
                 ctx.vars.shift_remove("_aoe_target");
             }
         }
+        ctx.budget.empty_names.replace(left_empty);
     }
     Ok(kept)
 }
@@ -315,7 +325,7 @@ pub(crate) fn handle_aoe(
     };
     let targets = resolve(&spec, ctx)?;
     for target in targets {
-        ctx.vars.insert(as_var.clone(), Value::str(target.as_str()));
+        ctx.give(as_var.clone(), Value::str(target.as_str()));
         // The sub-effects are read afresh for each target.
         for sub in &iterate(&sub_effects)? {
             execute_effect(sub, ctx, host)?;

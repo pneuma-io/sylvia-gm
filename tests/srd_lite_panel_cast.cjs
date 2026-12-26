@@ -110,8 +110,13 @@ async function combat(page) {
   return encounter?.data?.combat || null;
 }
 
-/** @param {import('playwright').Page} page @param {string} text */
-async function say(page, text) {
+/**
+ * @param {import('playwright').Page} page
+ * @param {string} text
+ * @param {string} [refusal] a refusal the caller answers for the player
+ * @returns {Promise<boolean>} whether the reply finished
+ */
+async function say(page, text, refusal) {
   await page.waitForFunction(() => !document.getElementById('player-input').disabled);
   await page.locator('#player-input').fill(text);
   const done = page.waitForResponse(
@@ -122,8 +127,9 @@ async function say(page, text) {
   );
   await page.locator('#send-btn').click();
   const answer = await (await done).json();
-  assert.equal(answer.ok, true, JSON.stringify(answer).slice(0, 600));
+  assert.ok(answer.ok || (refusal && answer.error?.code === refusal), JSON.stringify(answer).slice(0, 600));
   await settled(page);
+  return answer.ok;
 }
 
 // The reply has ended and the page has drawn the panels it reads afterwards.
@@ -267,7 +273,15 @@ test('casting from the Character panel and moving then attacking from the map, o
     neri = panels?.player_control?.focused_actor_id || panels?.player_control?.actors?.[0]?.id || '';
     assert.ok(neri, 'the player controls Neri');
 
-    await say(page, `I ready myself as the wolf steps out of the rift. ${wolfMarker} ${fightMarker()}`);
+    // On a rare roll the wolf goes first, and the stand-in GM has no action for it. The player chooses
+    // Stop here, and the wolf's turn ends with the next message.
+    const opening = `I ready myself as the wolf steps out of the rift. ${wolfMarker} ${fightMarker()}`;
+    if (!(await say(page, opening, 'provider_turn_needs_player'))) {
+      const first = await combat(page);
+      assert.equal(first?.current_actor || first?.active_actor, WOLF, "only the wolf's first turn may stop the reply");
+      await page.locator('[data-action="leave-interrupted-turn"]').click();
+      await say(page, 'I watch the wolf circle.');
+    }
     await neriTurn(page);
     if (shots) {
       fs.mkdirSync(shots, { recursive: true });
@@ -398,6 +412,16 @@ test('casting from the Character panel and moving then attacking from the map, o
     assert.equal(await map.locator('.map-spell-row [data-cast-spell="vicious_mockery"]').getAttribute('aria-disabled'), 'true');
     assert.equal(await map.locator('.map-commit-strip .map-commit-reason').count(), 1);
     assert.ok((await map.locator('.map-commit-strip').innerText()).includes(reason), 'beside Queue');
+    // The map's own buttons that need the action look off and say why; Move, still paid for, doesn't.
+    for (const id of ['dash', 'dodge', 'attack-melee-strength']) {
+      const button = map.locator(`[data-tactical-action="${id}"]`);
+      const why = (await button.getAttribute('aria-description')) || '';
+      assert.match(why, /action|attack/i, `${id} says why`);
+      assert.doesNotMatch(why, /prerequisites/, `${id} says why in the rules' words`);
+      assert.equal(await button.evaluate((item) => getComputedStyle(item).borderTopStyle), 'dashed', `${id} looks off`);
+    }
+    const walk = map.locator('[data-tactical-action="move-walk"]');
+    assert.equal(await walk.evaluate((item) => getComputedStyle(item).borderTopStyle), 'solid', 'Move is still lit');
     await shot(page, '6-action-spent');
 
     // Neri's next turn: move, then attack from the map bar. The first move stops short of the wolf.

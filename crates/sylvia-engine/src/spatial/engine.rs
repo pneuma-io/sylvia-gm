@@ -1319,8 +1319,9 @@ fn entity_row<'p>(scene: &'p CompiledScene, id: &str) -> &'p Json {
 fn resolve_body_proximity(scene: &CompiledScene, query: &JsonMap) -> JsonMap {
     let moving = entity_row(scene, query["moving_entity_id"].as_str().unwrap());
     let fixed = entity_row(scene, query["fixed_entity_id"].as_str().unwrap());
-    let (origin, destination, center) =
-        (vec3(&moving["position"]), vec3(&query["destination"]), vec3(&fixed["position"]));
+    // Where the move starts: a given point, such as a later stretch of a route, or where the body is.
+    let origin = vec3(query.get("start").unwrap_or(&moving["position"]));
+    let (destination, center) = (vec3(&query["destination"]), vec3(&fixed["position"]));
     let mut half = [0.0, 0.0];
     let mut rounding = 0.0;
     for row in [moving, fixed] {
@@ -1588,8 +1589,7 @@ fn resolve_circle_route(scene: &CompiledScene, query: &JsonMap) -> JsonMap {
         result.insert("tests".into(), json!(tests.get()));
         result
     };
-    let clear = |first: V3, second: V3| {
-        tests.set(tests.get() + 1);
+    let passes = |first: V3, second: V3| {
         let swept = sweep(
             scene,
             &SweepQuery {
@@ -1626,10 +1626,18 @@ fn resolve_circle_route(scene: &CompiledScene, query: &JsonMap) -> JsonMap {
         }
         true
     };
+    let clear = |first: V3, second: V3| {
+        tests.set(tests.get() + 1);
+        passes(first, second)
+    };
     if clear(origin, destination) {
         return outcome(
             json!({"found": true, "points": [origin, destination], "distance": clean(dist(&origin, &destination))}),
         );
+    }
+    // Where the body cannot stand no leg can end, so there is no way to search for.
+    if !passes(destination, destination) {
+        return outcome(json!({}));
     }
     let blocking: Vec<&Json> = circles.iter().filter(|circle| circle["blocking"] == json!(true)).collect();
     if blocking.len() > 16 {
@@ -1642,6 +1650,31 @@ fn resolve_circle_route(scene: &CompiledScene, query: &JsonMap) -> JsonMap {
     }
     let tau = std::f64::consts::TAU;
     let pi = std::f64::consts::PI;
+    // No leg may stop inside a passable creature, so a corner that lies in one leads nowhere. It
+    // moves straight out from the creature it goes round until it is clear of them: the way round
+    // stays open, with no more corners to try than if nobody lay there.
+    let passable: Vec<(V3, f64, f64)> = circles
+        .iter()
+        .filter(|circle| circle["blocking"] != json!(true))
+        .map(|circle| {
+            let fixed = entity_row(scene, circle["entity_id"].as_str().unwrap());
+            (vec3(&fixed["position"]), moving_radius + num(&circle["radius"]), num(&fixed["height"]))
+        })
+        .collect();
+    let moving_height = num(&moving["height"]);
+    let clear_of_passable = |center: V3, direction: [f64; 2], mut radius: f64, elevation: f64| loop {
+        let point = [center[0] + radius * direction[0], center[1] + radius * direction[1], elevation];
+        let within = passable.iter().find(|(at, reach, height)| {
+            hypot(&[point[0] - at[0], point[1] - at[1]]) < reach - TOUCH
+                && at[2] - moving_height + EPSILON < elevation
+                && elevation < at[2] + height - EPSILON
+        });
+        let Some((at, reach, _)) = within else { return point };
+        let offset = [center[0] - at[0], center[1] - at[1]];
+        let along = offset[0] * direction[0] + offset[1] * direction[1];
+        let outside = offset[0] * offset[0] + offset[1] * offset[1] - reach * reach;
+        radius = (along * along - outside).sqrt() - along;
+    };
     for circle in &blocking {
         let fixed = entity_row(scene, circle["entity_id"].as_str().unwrap());
         let center = vec3(&fixed["position"]);
@@ -1681,7 +1714,7 @@ fn resolve_circle_route(scene: &CompiledScene, query: &JsonMap) -> JsonMap {
         };
         for (angle, radius) in vertices {
             for elevation in &elevations {
-                points.push([center[0] + radius * cos(angle), center[1] + radius * sin(angle), *elevation]);
+                points.push(clear_of_passable(center, [cos(angle), sin(angle)], radius, *elevation));
             }
         }
     }

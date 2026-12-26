@@ -344,7 +344,7 @@ fn panels_on(
         Some(_) => return Err(rejected("Shot presentation revision is invalid")),
     };
     let lock = store.current_package_lock(campaign_id)?.package_lock;
-    let (ui, linked) = declared_surfaces(store, &snapshot.state, &lock)?;
+    let (ui, mut linked) = declared_surfaces(store, &snapshot.state, &lock)?;
     let actions_available = !live.busy
         && snapshot.state.writer == WriterRole::Dm
         && snapshot.state.lifecycle == LifecycleState::Active
@@ -357,6 +357,7 @@ fn panels_on(
         .into_iter()
         .filter(|tool| tool.player_controls.available)
         .collect();
+    super::character_lines::fill(&mut linked, store, &snapshot.state, &available_tools)?;
     let response_available = actions_available;
     let control_scope =
         super::direct_actions::player_control_scope(store, &snapshot.state).map_err(ActionError::from)?;

@@ -649,6 +649,20 @@ impl Recorded {
                 return serde_json::json!({"name": name, "args": args, "result": null});
             }
         }
+        // docs/rust-port/differences/button-goes-on-after-stop.md: a pressed action's response asks
+        // for an unfinished turn before it, as a typed message's does, and the recording doesn't
+        // hold that question. Right after the action's basis it is answered as none, which is the
+        // state the recording goes on from, so the rest of the turn replays unchanged. This stands
+        // in only until the recordings are next made: they will hold the question, and this answer
+        // goes then.
+        if name == "unresolved_session_interruption" {
+            let traced = reads.iter().position(&mine).is_some_and(|at| reads[at]["name"] == name);
+            let after_basis =
+                self.trail.lock().unwrap().last().is_some_and(|last| last == "player_action_response_basis");
+            if !traced && after_basis {
+                return serde_json::json!({"name": name, "args": args, "result": null});
+            }
+        }
         let session_read = |read: &J| read["name"] == "session_context";
         if name == "session_context" {
             let pending =
@@ -1074,8 +1088,37 @@ const PENDING_INTENT_BEFORE: &str = concat!(
 const ONE_LIST_REFUSAL: &str = "This provider tool cannot be called at this step.";
 const ABSENT_REFUSAL: &str = "This provider tool is absent from the current request and cannot be called.";
 
+/// The two controls that continue after an action the player pressed say how to address the player,
+/// as the GM's own instructions do; the 0.4.1 recordings have them without that sentence. Each is
+/// named with the words around it, so the sentence missing or standing anywhere else still differs.
+const ADDRESSED: [(&str, &str); 2] = [
+    (
+        "narrate only the admitted in-world outcome. Address the player as \"you.\" Do not mention",
+        "narrate only the admitted in-world outcome. Do not mention",
+    ),
+    (
+        "current Ruleset decision boundary. Address the player as \"you.\"\n",
+        "current Ruleset decision boundary.\n",
+    ),
+];
+
+/// `value` with those two controls in their 0.4.1 wording.
+pub fn without_address(value: &J) -> J {
+    match value {
+        J::String(text) => {
+            J::String(ADDRESSED.iter().fold(text.clone(), |text, (now, before)| text.replace(now, before)))
+        }
+        J::Array(items) => J::Array(items.iter().map(without_address).collect()),
+        J::Object(map) => {
+            J::Object(map.iter().map(|(key, item)| (key.clone(), without_address(item))).collect())
+        }
+        other => other.clone(),
+    }
+}
+
 /// A recorded value as compared with the 0.4.1 recordings: without the mistake counts and with
-/// the held-prose control's and the unavailable-tool refusal's 0.4.1 wording.
+/// the held-prose control's, the unavailable-tool refusal's and the continuing controls' 0.4.1
+/// wording.
 pub fn departed(value: &J) -> J {
     fn reworded(value: &J) -> J {
         match value {
@@ -1090,7 +1133,7 @@ pub fn departed(value: &J) -> J {
             other => other.clone(),
         }
     }
-    reworded(&without_mistake_counts(value))
+    reworded(&without_address(&without_mistake_counts(value)))
 }
 
 /// `text` without its "This is (empty-completion )correction N of M." sentences.
@@ -2261,6 +2304,7 @@ pub fn recorded_execution(value: &J) -> ActionExecution {
                         label: text(option, "label"),
                     })
                     .collect(),
+                decline: None,
             },
             choice_sequence: value["choice_sequence"].as_i64().unwrap(),
         }),

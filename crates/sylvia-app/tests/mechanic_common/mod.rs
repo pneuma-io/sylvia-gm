@@ -46,6 +46,7 @@ pub fn request(value: &Json) -> MechanicsChoiceRequest {
                 label: pair[1].as_str().unwrap().into(),
             })
             .collect(),
+        decline: None,
     }
 }
 
@@ -84,6 +85,7 @@ pub fn context(value: &Json, states: &Json) -> MechanicContext {
                     request: request(&answer["request"]),
                     option_id: answer["option_id"].as_str().unwrap().into(),
                     session_id: answer["session_id"].as_str().map(str::to_owned),
+                    set_aside: false,
                 })
                 .collect(),
         }),
@@ -171,6 +173,7 @@ pub fn record(case: &Json, runtimes: &Runtimes<'_>) -> Json {
             let details = error.mechanics().expect("a precondition refusal carries its reasons");
             json!({"rejected": [error.message(), details.refusal_reasons, details.field_paths]})
         }
+        Err(MechanicFailure::NotWorkedOut(failed)) => json!({"not_worked_out": format!("{failed:?}")}),
         Err(MechanicFailure::Failed { class, message, cause }) => json!({"failed": [class, message, cause]}),
     }
 }

@@ -304,17 +304,17 @@
     }
     const campaign = /** @type {CampaignEntry[]} */ (state.campaigns).find((entry) => entry.campaign_id === campaignId);
     const choice = activity.interruptChoice;
-    const discarding =
-      plainDmInput &&
-      Boolean(activity.retryBasis) &&
-      (discardInterruption ||
-        (choice?.kind === 'left' && choice.interruptionId === activity.retryBasis.interruption_id));
+    const unfinished = activity.retryBasis;
+    const left = choice?.kind === 'left' && choice.interruptionId === unfinished?.interruption_id;
+    const discarding = plainDmInput && Boolean(unfinished) && (discardInterruption || left);
+    // A pressed action is already saved, so there is nothing to ask: the owner's response to it
+    // leaves the interrupted turn behind, as a message does.
     if (
       !compact &&
       sessionRole !== 'builder' &&
       (!campaign ||
         !campaign.turn_id ||
-        (activity.retryBasis && ((!activity.retryBasis.can_redirect && !discarding) || playerAction || appChoice)))
+        (unfinished && !playerAction && ((!unfinished.can_redirect && !discarding) || appChoice)))
     ) {
       if (activity.retryBasis && plainDmInput && campaign?.turn_id) {
         // Ask on the interrupted turn's card: Retry it, or discard it and send this message.

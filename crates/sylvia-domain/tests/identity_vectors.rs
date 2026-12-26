@@ -349,6 +349,7 @@ fn outcome(shape: &Json) -> MechanicOutcome {
                     label: text(&option["label"]),
                 })
                 .collect(),
+            decline: None,
         }),
         participant_mutations: items("participant_mutations")
             .iter()

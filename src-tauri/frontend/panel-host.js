@@ -260,6 +260,7 @@
       return JSON.stringify([
         value.layout,
         value.busy,
+        value.checksAgain,
         value.projection?.presentation_key,
         value.theme,
         value.tacticalSelections,
@@ -277,9 +278,12 @@
       }
       return {
         projection: { ...state.panelProjection, shot_effects: [] },
+        options: state.panelOptions,
+        application_info: state.applicationInfo,
         layout,
         effects: effects.snapshot(),
         busy: busy(),
+        checksAgain: state.panelChecksAgain,
         theme: state.selectedTheme,
         tacticalSelections: state.tacticalSelections,
         networkSelections: state.networkSelections,
@@ -877,6 +881,8 @@
           state.view = 'session';
           state.activeSnapshot = value.projection.loading ? null : { revision: value.projection.revision };
           state.panelWindowBusy = value.busy;
+          state.panelOptions = value.options || null;
+          state.applicationInfo = value.application_info || null;
           state.tacticalSelections = value.tacticalSelections || {};
           state.networkSelections = value.networkSelections || {};
           state.crossSurfaceFocus = value.crossSurfaceFocus;
