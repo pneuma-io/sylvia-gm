@@ -9595,6 +9595,51 @@ fn an_empty_handed_attack_becomes_an_unarmed_strike() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
+/// With no fight on, Neri fills her Ranged set, switches to it, takes a staff in both hands and
+/// empties that set again. Each card names the set she changed and what it holds now.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn the_card_names_the_weapon_set_that_changed() {
+    let (neri, mut state) = rift_member(0, "neri", None);
+    for item in ["dart", "quarterstaff"] {
+        state["inventory"].as_array_mut().unwrap().push(json!(item));
+        state["inventory_quantities"][item] = json!(1);
+    }
+    state["weapon_sets"]["ranged"] = json!({"main_hand": null, "off_hand": null});
+    let name = state["name"].clone();
+    let prepares = |set: &str, main: &str, off: &str| {
+        tool(
+            "prepare_srd_weapon_set",
+            json!({"actor_state": "neri",
+                   "loadout": [{"set_name": set, "main_hand": main, "off_hand": off}]}),
+        )
+    };
+    let shows = |index: usize, label: &str, holds: &str, active: &str| {
+        json!({"subject": "tool_results", "path": [index, "result", "result", "result_card", "summary"],
+               "equals": [{"label": "Creature", "value": name, "emphasis": false},
+                          {"label": label, "value": holds, "emphasis": false},
+                          {"label": "Active set", "value": active, "emphasis": false}]})
+    };
+    let result = play(json!({
+        "id": "weapon-set-card", "description": "The cards name the set that changed.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": state}}],
+        "participants": [neri], "rolls": [],
+        "steps": [{"kind": "gm_turn", "message": "I sort out my weapons.", "replies": [
+            prepares("ranged", "dart", ""),
+            tool("activate_srd_weapon_set", json!({"actor_state": "neri", "set_name": "ranged"})),
+            prepares("melee", "quarterstaff", "quarterstaff"),
+            prepares("melee", "", ""),
+            {"kind": "narration", "text": "Everything is where you want it."}
+        ], "expect": [
+            shows(0, "Ranged set", "Dart", "Melee"),
+            shows(1, "Ranged set", "Dart", "Ranged"),
+            shows(2, "Melee set", "Quarterstaff, both hands", "Ranged"),
+            shows(3, "Melee set", "Empty", "Ranged")
+        ]}]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
 /// Pip Venn, the Cartographer's Wake rogue (level 2), played by the player.
 fn pip() -> (J, J) {
     ready_member("the-cartographers-wake", 0, "pip", None)
@@ -15403,7 +15448,10 @@ fn a_round_creature_fights_as_a_square_of_the_same_width() {
     let pool = solid("pool", "passable", water, [30.0, -20.0, -20.0], [50.0, 20.0, 0.0]);
     let plain = json!({"plane": "material"});
     let wall = solid("wall", "blocking", plain, [1.5, 1.5, 0.0], [10.0, 10.0, 10.0]);
-    #[expect(clippy::approx_constant, reason = "the ruleset's factor, just under 1/√2: the square stays inside")]
+    #[expect(
+        clippy::approx_constant,
+        reason = "the ruleset's factor, just under 1/√2: the square stays inside"
+    )]
     let inside = 2.0 * 0.7071;
     let away = [-50.0, 0.0, 0.0];
     // The wolf's place and what else stands there, half of Bram's width and of its own, and where each of them
