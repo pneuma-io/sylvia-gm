@@ -241,9 +241,10 @@ fn a_dry_run_hides_no_gap() {
         }})
     };
     let dry_run = |steps: Json| json!({"dry_run": {"do": steps, "on_refusal": [set("_out", "mood")]}});
-    for steps in [json!([set("combat.berth", unknown_port), no]), json!([on_the_gap])] {
-        refused(strict(json!([dry_run(steps)])), unknown_port);
-    }
+    refused(strict(json!([dry_run(json!([set("combat.berth", unknown_port), no]))])), unknown_port);
+    // A condition nobody can tell is no refusal to go on from: it ends the action, as outside a dry run.
+    let (result, _) = run_all(strict(json!([dry_run(json!([on_the_gap]))])));
+    assert!(!result.success && result.error.is_some_and(|error| error.contains("'Heron'")));
 
     // A gap from before is one again when the value that filled it is taken back.
     let gap = set("_berth", unknown_port);
