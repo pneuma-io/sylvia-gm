@@ -300,6 +300,96 @@
       ]}
     ]
   },
+  "rogue.steady_aim/with-sneak-attack": {
+    "hero": {"level": 3, "abilities": {"dexterity": 17}},
+    "fight": true,
+    "at": 30,
+    "rolls": [[20, 4], [20, 15], [6, 1], [6, 2], [6, 3]],
+    "steps": [
+      {"press": "steady_aim", "shows": [
+        {"at": "hero.bonus_action", "equals": 0},
+        {"at": "hero.movement_remaining", "book": "movement_left"}
+      ]},
+      {"do": [{"attacks": {"weapon": "shortbow", "ability": "dexterity", "mode": "ranged"}}, {"spend_combat_movement": {"distance": 5, "difficult_terrain": false, "movement_kind": "walk"}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.context._attack_roll.count", "book": "d20s_rolled"},
+        {"at": "did.0.context._attack_adjusted_total", "above": 15, "book": "attack_bonus"},
+        {"at": "did.0.context._sneak_attack_roll.count", "equals": 2, "book": "sneak_dice"},
+        {"at": "wolf.hp", "equals": 31, "why": "A 1 and a 2 for Sneak Attack, a 3 and Dexterity's 3 for the Shortbow."},
+        {"at": "did.1.status", "equals": "rejected"}
+      ]}
+    ]
+  },
+  "rogue.steady_aim/moved-first": {
+    "hero": {"level": 3},
+    "fight": true,
+    "at": 30,
+    "steps": [
+      {"do": [{"spend_combat_movement": {"distance": 5, "difficult_terrain": false, "movement_kind": "walk"}}, {"use": "steady_aim"}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.1.status", "equals": "rejected", "book": "can_use"},
+        {"at": "hero.bonus_action", "equals": 1}
+      ]}
+    ]
+  },
+  "rogue.steady_aim/second-attack": {
+    "hero": {"level": 3, "also": {"class": "fighter", "level": 5}},
+    "fight": true,
+    "at": 30,
+    "rolls": [[20, 2], [20, 3], [20, 15], [6, 3]],
+    "steps": [
+      {"do": [{"use": "steady_aim"}, {"attacks": {"weapon": "shortbow", "ability": "dexterity", "mode": "ranged"}}, {"attacks": {"weapon": "shortbow", "ability": "dexterity", "mode": "ranged"}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.1.status", "equals": "action_committed"},
+        {"at": "did.2.status", "equals": "action_committed"},
+        {"at": "did.1.context._effective_advantage", "book": "first_has_advantage"},
+        {"at": "did.2.context._effective_advantage", "book": "second_has_advantage"}
+      ]}
+    ]
+  },
+  "rogue.steady_aim/next-turn": {
+    "hero": {"level": 3},
+    "fight": true,
+    "at": 30,
+    "rolls": [[20, 15], [6, 3]],
+    "steps": [
+      {"do": [{"use": "steady_aim"}, {"ends_the_turn": true}, {"ends_the_turn": true}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.2.status", "equals": "action_committed"},
+        {"at": "hero.movement_remaining", "equals": 30, "book": "speed_next_turn"}
+      ]},
+      {"do": [{"attacks": {"weapon": "shortbow", "ability": "dexterity", "mode": "ranged"}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.context._effective_advantage", "book": "advantage_next_turn"}
+      ]}
+    ]
+  },
+  "rogue.steady_aim/cancels-long-range": {
+    "hero": {"level": 3},
+    "fight": true,
+    "at": 100,
+    "field": {"min": [-20, -20, 0], "max": [120, 20, 20]},
+    "rolls": [[20, 15], [6, 3]],
+    "steps": [
+      {"do": [{"use": "steady_aim"}, {"attacks": {"weapon": "shortbow", "ability": "dexterity", "mode": "ranged"}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.1.status", "equals": "action_committed"},
+        {"at": "did.1.context._attack_roll.count", "book": "d20s_rolled"},
+        {"at": "did.1.context._sneak_attack_roll", "equals": null, "book": "sneak_dice"}
+      ]}
+    ]
+  },
+  "rogue.steady_aim/with-cunning-action": {
+    "hero": {"level": 3},
+    "fight": true,
+    "at": 30,
+    "steps": [
+      {"do": [{"spend_srd_bonus_action": {"actor": "hero", "bonus_action": "disengage"}}, {"use": "steady_aim"}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.1.status", "equals": "rejected", "book": "can_use"}
+      ]}
+    ]
+  },
   "rogue.cunning_action/dash": {
     "hero": {"level": 2},
     "fight": true,

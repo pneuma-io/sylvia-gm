@@ -46379,6 +46379,7 @@ character_features:
         tool: text
       changes:
         advantage: any
+        next_attack_only: any
     test_die:
       gives:
         kind: [ability_check, saving_throw, attack_roll]
@@ -46435,6 +46436,7 @@ character_features:
         fly_speed: highest
         climbs: any
         jump_score: highest
+        speed_zero: any
     pact_rite:
       changes:
         slots_back: highest
@@ -47677,6 +47679,45 @@ character_features:
           resistances: definitions.srd_natures_ward[if(lookup(actor.data.spellcasting_grants, 'source', 'land_arid', 'source', '') != '', 'land_arid', if(lookup(actor.data.spellcasting_grants, 'source', 'land_polar', 'source', '') != '',
             'land_polar', if(lookup(actor.data.spellcasting_grants, 'source', 'land_temperate', 'source', '') != '', 'land_temperate', if(lookup(actor.data.spellcasting_grants, 'source', 'land_tropical', 'source', '') != '',
             'land_tropical', 'none'))))]
+    steady_aim:
+      label: Steady Aim
+      text: As a Bonus Action on a turn you haven't moved, give yourself Advantage on your next attack roll this turn.
+        Your Speed is then 0 until the turn ends.
+      held_by: {class: rogue, level: 3}
+      answers:
+        at: body
+        changes: {speed_zero: true}
+      use:
+        needs:
+        - condition: combat.turn_active == true and combat.active_actor == _actor_state_id
+          reason: Use this on your turn in a fight.
+        - condition: value_or(actor_state.movement_spent, 0) == 0
+          reason: You have already moved this turn.
+        spends:
+        - {resource: bonus_action, amount: 1}
+        - {resource: action, amount: 1, when: actor_state.spell_slow == true}
+        lasts: {this_turn: true}
+        steps:
+        - feature: {action: start, holder: actor_state, feature: steady_aimed}
+        - call: refresh_srd_movement_budget
+          params:
+            actor_state: '{_actor_state_id}'
+        - list_push:
+            list: _feature_rows
+            value: {label: "'Your next attack roll this turn'", value: "'Has Advantage'"}
+        - list_push:
+            list: _feature_rows
+            value: {label: "'Your Speed'", value: "'0 until this turn ends'"}
+    # The Advantage goes with the first attack roll; the Speed of 0 stays to the turn's end.
+    steady_aimed:
+      label: Steady Aim
+      text: You have Advantage on your next attack roll this turn.
+      held_by: {class: rogue, level: 3}
+      lasts: {this_turn: true}
+      answers:
+        at: test
+        when: kind == 'attack_roll'
+        changes: {advantage: true, next_attack_only: true}
     second_story_work:
       label: Second-Story Work
       text: You have a Climb Speed equal to your Speed, and your jumps go by your Dexterity where that is better.
@@ -56314,10 +56355,14 @@ tools:
           field: _movement_speed
           value: _movement_speed // 2
         condition: actor_state.spell_slow == true and actor_state.spell_freedom_of_movement != true
+      - moment:
+          name: body
+          holder: actor_state
+        store_as: _speed_features
       - set:
           field: _movement_speed
           value: 0
-        condition: actor_state.haste_lethargy == true
+        condition: actor_state.haste_lethargy == true or _speed_features.speed_zero == true
       - set:
           field: _movement_speed
           value: _movement_speed // 2
@@ -61803,6 +61848,8 @@ tools:
         field: _effective_advantage
         value: true
       condition: _features.advantage == true
+    - feature: {action: end, holder: actor_state, feature: steady_aimed}
+      condition: kind == 'attack_roll' and _features.next_attack_only == true
     - set:
         field: _features_said
         value: null
@@ -80438,6 +80485,7 @@ tools:
       - magical_cunning
       - innate_sorcery
       - reckless_attack
+      - steady_aim
       - font_of_magic
       - font_of_magic_slot
       - sorcerous_restoration
@@ -137532,10 +137580,14 @@ tools:
         field: _movement_speed
         value: _movement_speed // 2
       condition: actor_state.spell_slow == true and actor_state.spell_freedom_of_movement != true
+    - moment:
+        name: body
+        holder: actor_state
+      store_as: _speed_features
     - set:
         field: _movement_speed
         value: 0
-      condition: actor_state.haste_lethargy == true
+      condition: actor_state.haste_lethargy == true or _speed_features.speed_zero == true
     - set:
         field: _movement_speed
         value: _movement_speed // 2
@@ -334460,6 +334512,8 @@ tools:
         field: _effective_advantage
         value: true
       condition: _features.advantage == true
+    - feature: {action: end, holder: actor_state, feature: steady_aimed}
+      condition: kind == 'attack_roll' and _features.next_attack_only == true
     - condition: actor_state != null and actor_state.rage_active == true and ability == 'strength' and (kind
         == 'ability_check' or kind == 'saving_throw')
       on_true:
@@ -340618,10 +340672,14 @@ tools:
           field: _movement_speed
           value: _movement_speed // 2
         condition: actor_state.spell_slow == true and actor_state.spell_freedom_of_movement != true
+      - moment:
+          name: body
+          holder: actor_state
+        store_as: _speed_features
       - set:
           field: _movement_speed
           value: 0
-        condition: actor_state.haste_lethargy == true
+        condition: actor_state.haste_lethargy == true or _speed_features.speed_zero == true
       - set:
           field: _movement_speed
           value: _movement_speed // 2
@@ -359627,10 +359685,14 @@ tools:
         field: _movement_speed
         value: _movement_speed // 2
       condition: actor_state.spell_slow == true and actor_state.spell_freedom_of_movement != true
+    - moment:
+        name: body
+        holder: actor_state
+      store_as: _speed_features
     - set:
         field: _movement_speed
         value: 0
-      condition: actor_state.haste_lethargy == true
+      condition: actor_state.haste_lethargy == true or _speed_features.speed_zero == true
     - set:
         field: _movement_speed
         value: _movement_speed // 2
