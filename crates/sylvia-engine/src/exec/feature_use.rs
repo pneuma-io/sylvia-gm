@@ -12,7 +12,8 @@
 //! - [`FEATURES_IN_EFFECT`]: a row for each feature in effect, `{feature, from, until}` on the
 //!   Ruleset's clock or `{feature, from, turn_of, until_turn}`, to the start of that turn or, with
 //!   `through`, to its end. A row past its end counts as gone, so nothing has to sweep, and it is
-//!   dropped when the field is next written. `kept` holds what the use's `keeps` names, as picked.
+//!   dropped when the field is next written; a row of turns is taken away when turns stop. `kept` holds
+//!   what the use's `keeps` names, as picked.
 
 use super::bridge::StateBridge;
 use super::context::ExecutionContext;
@@ -344,6 +345,19 @@ fn lasts_still(
     let Some(turns) = turns_of(declared, of, ctx)?.filter(|_| turns_running(ctx)) else { return Ok(false) };
     let through = matches!(row.get(THROUGH), Some(Value::Bool(true)));
     Ok(turns < *until || through && turns == *until && turn_of(declared, ctx)?.as_deref() == Some(&**of))
+}
+
+/// Takes away the rows of `holder` that were to last some turns, as turns stop: the count of turns goes
+/// on from here when they start again, and would find them in effect. Says whether there were any.
+pub(crate) fn turns_stopped(bridge: &mut dyn StateBridge, holder: &str) -> Result<bool, ExecError> {
+    let held = rows(&bridge.get_entity(holder)?);
+    let kept: Vec<Value> =
+        held.iter().filter(|row| !row.contains_key(TURN_OF)).cloned().map(Value::dict).collect();
+    if kept.len() == held.len() {
+        return Ok(false);
+    }
+    bridge.write_field(holder, FEATURES_IN_EFFECT, Value::list(kept))?;
+    Ok(true)
 }
 
 /// Whether anybody takes turns now.

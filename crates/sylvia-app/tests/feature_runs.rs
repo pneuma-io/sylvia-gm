@@ -816,6 +816,28 @@ fn a_use_can_last_to_the_end_of_a_turn() {
     assert!(!after(&answering, "ann", 5).says("ann", "Dash"));
 }
 
+/// The night's end stops the turns, and what was to last some of them isn't back with the next night's,
+/// whose count goes on from the same number. What lasts by the clock goes on.
+#[test]
+fn a_use_that_lasts_turns_is_not_back_when_turns_start_again() {
+    let ends_the_night = "action_guarantees:\n  format: 1\n  boundaries: {fight_end: [light_or_douse]}\n";
+    let source = SOURCE.replacen("action_guarantees:\n  format: 1\n", ends_the_night, 1);
+    assert_ne!(source, SOURCE);
+    let ending = install(&source);
+    let mut night = Night::of(&runner(3), &json!([])).on_turn_of(Some("ann"));
+    night.entities["ann"]["turns"] = json!(4);
+    let by_the_clock = json!({"feature": "deep_breath", "from": "ben", "until": 900});
+    for feature in ["quick_step", "deep_breath", "dash"] {
+        let mut used = night.uses(feature);
+        let rows = used.entities["ann"]["features_in_effect"].as_array_mut().unwrap();
+        assert_eq!(rows.len(), 1, "{feature}");
+        rows.push(by_the_clock.clone());
+        let ended = used.call_in(&ending, "light_or_douse", &json!({"dark": true})).unwrap();
+        let left = ended.mutations.iter().find(|mutation| mutation.key == "entities").expect(feature);
+        assert_eq!(left.value["ann"]["features_in_effect"], json!([by_the_clock]), "{feature}");
+    }
+}
+
 #[test]
 fn a_use_that_lasts_turns_is_timed_by_the_clock_when_nobody_takes_them() {
     let mut night = Night::of(&runner(2), &json!([]));

@@ -90,7 +90,7 @@
         );
       const option = (/** @type {JsonRecord} */ item, /** @type {number} */ index) => {
         const off = item.available === false;
-        const more = off ? panelPlayerReason(item.reason) : item.cost;
+        const more = off ? panelPlayerReason(item.reason) : item.cost?.text;
         return (
           `<option value="${index}"${off ? ' disabled' : ''}${!off && same(item.value, value) ? ' selected' : ''}>` +
           `${escapeHtml(named(item.label))}${more ? ` · ${escapeHtml(more)}` : ''}</option>`

@@ -113,7 +113,7 @@ impl Renderer {
 
 const UI_PLACEMENTS: &[&str] = &["docked", "floating", "window"];
 /// The most actions one surface may declare.
-const MAX_SURFACE_ACTIONS: usize = 24;
+const MAX_SURFACE_ACTIONS: usize = 32;
 /// What a panel action's declared cost may say. The panels read it to explain, in the player's
 /// words, why the action can't be taken now; the package tool's own checks still decide.
 const ACTION_COST_KEYS: &[&str] = &["economy", "resource", "item", "when", "class"];
@@ -1526,14 +1526,14 @@ mod tests {
         ));
     }
 
-    /// A surface may declare up to 24 actions.
+    /// A surface may declare up to 32 actions.
     #[test]
-    fn a_surface_declares_at_most_24_actions() {
+    fn a_surface_declares_at_most_32_actions() {
         let action = |index: usize| json!({"id": format!("say-{index}"), "label": "Say", "say": "Hello."});
         let mut surface = with_action(action(0));
-        surface["actions"] = Json::Array((0..24).map(action).collect());
+        surface["actions"] = Json::Array((0..32).map(action).collect());
         assert!(admitted(&surface));
-        surface["actions"] = Json::Array((0..25).map(action).collect());
+        surface["actions"] = Json::Array((0..33).map(action).collect());
         assert!(!admitted(&surface));
     }
 }

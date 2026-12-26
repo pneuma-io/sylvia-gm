@@ -522,11 +522,21 @@ fn a_pick_is_an_optional_input_with_values_the_campaign_can_give() {
         &["streets"],
     );
     only(&with("label: value"), USE_INVALID, &format!("{picks}.street"), &["one of from, range and text"]);
+    let most = "max: actor_state.oil}";
     only(
-        &findings_with("max: actor_state.oil}", "max: value}"),
+        &findings_with(most, "max: value}"),
         USE_INVALID,
         &format!("{picks}.measures.range.max"),
         &["'value'"],
+    );
+    let labelled = |label: &str| of(USE_INVALID, findings_with(most, &format!("{most}, label: {label}")));
+    assert_eq!(labelled("text(value) + ' measures'"), []);
+    only(&labelled("oil + value"), USE_INVALID, &format!("{picks}.measures.label"), &["'oil'"]);
+    only(
+        &of(USE_INVALID, findings_with("range: {min: '1', max", "label: value, text: {max")),
+        USE_INVALID,
+        &format!("{picks}.measures"),
+        &["no label with text"],
     );
 }
 
