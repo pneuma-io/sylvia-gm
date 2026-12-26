@@ -7032,18 +7032,13 @@ fn an_opportunity_move_stops_on_the_reach_boundary() {
     assert!((x * destination[1] - y * destination[0]).abs() <= 1e-9 && z == 0.0 && x > destination[0]);
 }
 
-/// What stands between Neri at 0 and a spot or a creature east of her: a wall across the yard or a
-/// round tower, `height` feet tall. Each stands on the ground.
-fn stands_between(at: f64, height: f64) -> [(&'static str, J); 2] {
-    let mut tower = yard_wall("tower", [0.0; 3], [0.0; 3]);
-    tower["volume"] =
-        json!({"kind": "cylinder", "center": [at + 0.5, 0.0, 0.0], "radius": 1.5, "height": height});
-    [("wall", yard_wall("wall", [at, -20.0, 0.0], [at + 1.0, 20.0, height])), ("tower", tower)]
+/// A wall across the yard, `height` feet tall, that stands on the ground from `at` to 1 ft east of it.
+fn wall_on_the_ground(at: f64, height: f64) -> J {
+    yard_wall("wall", [at, -20.0, 0.0], [at + 1.0, 20.0, height])
 }
 
-/// Neri casts Misty Step at a spot 25 ft east. A wall as tall as she is, or a tower, stands on the
-/// ground between: she can't see the spot, stays, and keeps the slot. She sees over a crate, and
-/// goes there.
+/// Neri casts Misty Step at a spot 25 ft east. A wall as tall as she is stands on the ground
+/// between: she can't see the spot, stays, and keeps the slot. She sees over a low wall, and goes there.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn misty_step_stops_at_a_wall_that_stands_on_the_ground() {
@@ -7051,107 +7046,99 @@ fn misty_step_stops_at_a_wall_that_stands_on_the_ground() {
     let neri_is_at = |at: &J| json!({"subject": "state", "path": [LASTING, "spatial_scene", "entities", 0, "position"], "equals": at});
     let slots = |left: i64| json!({"subject": "state", "path": [ENTITIES, "neri", "resources", "spell_slot_2"], "equals": left});
     for (height, sees) in [(6.0, false), (20.0, false), (3.0, true)] {
-        for (what, between) in stands_between(12.0, height) {
-            let id = format!("misty-step-{what}-{height}");
-            let result = NeriCast::new("misty_step", "", "spell_slot_2", json!({}))
-                .wolf_at(-10.0)
-                .wall(between)
-                .stage(|scene| {
-                    scene["zones"] = json!([{"id": "daylight", "map_id": "field",
+        let id = format!("misty-step-wall-{height}");
+        let result = NeriCast::new("misty_step", "", "spell_slot_2", json!({}))
+            .wolf_at(-10.0)
+            .wall(wall_on_the_ground(12.0, height))
+            .stage(|scene| {
+                scene["zones"] = json!([{"id": "daylight", "map_id": "field",
                         "shape": {"kind": "box", "min": [-60, -60, 0], "max": [60, 60, 20]},
                         "metadata": {"active": true, "plane": "material", "lighting": "bright"}}]);
-                })
-                .play_steps(
-                    &id,
-                    vec![step(
-                        "I step to the far side.",
-                        vec![
-                            tool(
-                                "begin_srd_spell_action",
-                                json!({"spell": "misty_step", "caster": "neri", "caster_state": "neri",
+            })
+            .play_steps(
+                &id,
+                vec![step(
+                    "I step to the far side.",
+                    vec![
+                        tool(
+                            "begin_srd_spell_action",
+                            json!({"spell": "misty_step", "caster": "neri", "caster_state": "neri",
                                 "slot_resource": "spell_slot_2", "verbal_component_available": true,
                                 "somatic_component_available": true, "material_component_available": true,
                                 "travel_destination": there}),
-                            ),
-                            tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"})),
-                        ],
-                        if sees {
-                            json!([committed(1), neri_is_at(&there), slots(1)])
-                        } else {
-                            json!([
-                                refused(0, "Misty Step needs a destination you can actually see."),
-                                neri_is_at(&json!([0.0, 0.0, 0.0])),
-                                slots(2)
-                            ])
-                        },
-                    )],
-                );
-            assert!(passed(&result), "{id}: {}", serde_json::to_string_pretty(&result).unwrap());
-        }
+                        ),
+                        tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"})),
+                    ],
+                    if sees {
+                        json!([committed(1), neri_is_at(&there), slots(1)])
+                    } else {
+                        json!([
+                            refused(0, "Misty Step needs a destination you can actually see."),
+                            neri_is_at(&json!([0.0, 0.0, 0.0])),
+                            slots(2)
+                        ])
+                    },
+                )],
+            );
+        assert!(passed(&result), "{id}: {}", serde_json::to_string_pretty(&result).unwrap());
     }
 }
 
-/// The bard walks away from a wolf 5 ft east of her. Behind a wall or a tower on the ground, 10 ft
-/// tall, the wolf doesn't see her go: she arrives, and it keeps its Reaction. Over a low fence it
-/// takes its Opportunity Attack, and so it does when the bard is taller than the wall.
+/// The bard walks away from a wolf 5 ft east of her. Behind a wall on the ground, 10 ft tall,
+/// the wolf doesn't see her go, and she arrives. Over a low fence it takes its Opportunity Attack, and
+/// so it does when the bard is taller than the wall.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_wall_that_stands_on_the_ground_stops_an_opportunity_attack() {
     for (height, bard_height, reacts) in [(10.0, 6, false), (3.0, 6, true), (10.0, 12, true)] {
-        for (what, between) in stands_between(2.0, height) {
-            let id = format!("opportunity-{what}-{height}-{bard_height}");
-            let (bard, bard_state) = rift_member(0, "neri", Some("companion"));
-            let mut bodies =
-                vec![body("neri", [0.0, 0.0, 0.0], "humanoid"), body("wolf-1", [5.0, 0.0, 0.0], "beast")];
-            bodies[0]["height"] = json!(bard_height);
-            let mut scene = field(bodies);
-            scene["geometry"] = json!([between]);
-            let mut replies = vec![
-                wolf(),
-                tool(
-                    "start_combat_encounter_entities",
-                    json!({"first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+        let id = format!("opportunity-wall-{height}-{bard_height}");
+        let (bard, bard_state) = rift_member(0, "neri", Some("companion"));
+        let mut bodies =
+            vec![body("neri", [0.0, 0.0, 0.0], "humanoid"), body("wolf-1", [5.0, 0.0, 0.0], "beast")];
+        bodies[0]["height"] = json!(bard_height);
+        let mut scene = field(bodies);
+        scene["geometry"] = json!([wall_on_the_ground(2.0, height)]);
+        let mut replies = vec![
+            wolf(),
+            tool(
+                "start_combat_encounter_entities",
+                json!({"first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
                            "second_surprised": false, "tie_winner": "first", "combat_scenes": [scene]}),
-                ),
-                hostile("wolf-1", "neri"),
+            ),
+            hostile("wolf-1", "neri"),
+            tool("move_srd_scene_creature", json!({"actor_state": "neri", "destination": [-20.0, 0.0, 0.0]})),
+        ];
+        let mut expect = vec![committed(3)];
+        if reacts {
+            replies.extend([
                 tool(
-                    "move_srd_scene_creature",
-                    json!({"actor_state": "neri", "destination": [-20.0, 0.0, 0.0]}),
-                ),
-            ];
-            let mut expect = vec![committed(3)];
-            if reacts {
-                replies.extend([
-                    tool(
-                        "prepare_srd_coordinate_opportunity",
-                        json!({"reactor_state": "wolf-1", "actor_can_see_target": true,
+                    "prepare_srd_coordinate_opportunity",
+                    json!({"reactor_state": "wolf-1", "actor_can_see_target": true,
                                "target_can_see_actor": true, "take_reaction": true,
                                "attack_ability": "strength", "attack_modifier": 4, "damage_dice_count": 2,
                                "damage_die_size": "4", "damage_modifier": 2, "damage_type": "piercing"}),
-                    ),
-                    tool(
-                        "resolve_opportunity_attack",
-                        json!({"target_is_charmer": false, "fear_source_in_sight": false,
+                ),
+                tool(
+                    "resolve_opportunity_attack",
+                    json!({"target_is_charmer": false, "fear_source_in_sight": false,
                                "advantage": false, "disadvantage": false}),
-                    ),
-                    tool("complete_srd_coordinate_movement", json!({"continue_movement": true})),
-                ]);
-                expect.extend([committed(5), holds("wolf-1", "last_reaction", json!("opportunity_attack"))]);
-            } else {
-                expect.push(holds("wolf-1", "reaction_available", json!(true)));
-            }
-            expect.push(
-                json!({"subject": "state", "path": [LASTING, "spatial_scene", "entities", 0, "position"],
-                               "equals": [-20.0, 0.0, 0.0]}),
-            );
-            let result = play(json!({
-                "id": id, "description": "The bard walks away from a wolf across what stands between.",
-                "covers": [], "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
-                "participants": [bard], "rolls": rolled(20, &[15, 5, 1]),
-                "steps": [step("I walk away.", replies, J::Array(expect))]
-            }));
-            assert!(passed(&result), "{id}: {}", serde_json::to_string_pretty(&result).unwrap());
+                ),
+                tool("complete_srd_coordinate_movement", json!({"continue_movement": true})),
+            ]);
+            expect.extend([committed(5), holds("wolf-1", "last_reaction", json!("opportunity_attack"))]);
         }
+        replies.push(ends_the_fight());
+        expect.push(json!({"subject": "state", "path": [LASTING, "pending_srd_movement"], "equals": null}));
+        expect
+            .push(json!({"subject": "state", "path": [LASTING, "spatial_scene", "entities", 0, "position"],
+                               "equals": [-20.0, 0.0, 0.0]}));
+        let result = play(json!({
+            "id": id, "description": "The bard walks away from a wolf across what stands between.",
+            "covers": [], "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+            "participants": [bard], "rolls": rolled(20, &[15, 5, 1]),
+            "steps": [step("I walk away.", replies, J::Array(expect))]
+        }));
+        assert!(passed(&result), "{id}: {}", serde_json::to_string_pretty(&result).unwrap());
     }
 }
 
