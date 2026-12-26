@@ -80194,6 +80194,8 @@ tools:
     - param_actor_state_d3c054b169a46c77
     - name: entry_name
       type: string
+      required: false
+      default: ''
   check_srd_creature_shown:
     description: Whether the player can see this creature, so a card may name it.
     effects:
@@ -82389,48 +82391,6 @@ tools:
       required: false
       default: false
     - param_lasting_state_7bff8d20c3cf7d0f
-  spend_srd_creature_entry_action:
-    description: Take a creature's action for an entry of its stat block. A slowed creature has no Bonus Action left after
-      it.
-    spends:
-    - one_of:
-      - resource: surged_action
-        amount: 1
-        holder: actor_state
-      - resource: action
-        amount: 1
-        holder: actor_state
-    - resource: bonus_action
-      amount: 1
-      holder: actor_state
-      when: actor_state.spell_slow == true and actor_state.control_confusion_active != true
-    effects: []
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_actor_state_d3c054b169a46c77
-  spend_srd_creature_entry_bonus_action:
-    description: Take a creature's Bonus Action for an entry of its stat block.
-    pre_conditions:
-    - condition: actor_state.control_confusion_active != true
-      error: Confusion prevents Bonus Actions and Reactions.
-    - condition: actor_state.control_order_blocks_bonus != true
-      error: Command Halt prevents Bonus Actions on this turn.
-    spends:
-    - resource: bonus_action
-      amount: 1
-      holder: actor_state
-    - resource: action
-      amount: 1
-      holder: actor_state
-      when: actor_state.spell_slow == true
-    effects: []
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_actor_state_d3c054b169a46c77
   spend_srd_creature_entry:
     description: Mark an entry with a recharge or a number of uses as used, and refuse one that isn't ready.
     effects:
@@ -82767,6 +82727,30 @@ tools:
       error: A trap or a hazard needs 'effect'.
     - condition: len(entry) <= 80 and '.' not in entry and '{' not in entry and '}' not in entry
       error: Give 'entry' as a plain name of at most 80 characters, without periods or braces.
+    - condition: combat.encounter_active != true or combat.active_actor == _actor_state_id or actor_state == null or (value_or(value_or(effect[0].cost, value_or(actor_state.own_entries[entry].cost, definitions.creature_entries[value_or(stat_block, value_or(actor_state.stat_block, actor_state.name))].entries[entry].cost)), 'none') != 'action' and value_or(value_or(effect[0].cost, value_or(actor_state.own_entries[entry].cost, definitions.creature_entries[value_or(stat_block, value_or(actor_state.stat_block, actor_state.name))].entries[entry].cost)), 'none') != 'bonus_action')
+      error: Only the creature whose turn it is can do this.
+    spends:
+    - one_of:
+      - resource: surged_action
+        amount: 1
+        holder: actor_state
+        when: actor_state != null and value_or(value_or(effect[0].cost, value_or(actor_state.own_entries[entry].cost, definitions.creature_entries[value_or(stat_block, value_or(actor_state.stat_block, actor_state.name))].entries[entry].cost)), 'none') == 'action'
+      - resource: action
+        amount: 1
+        holder: actor_state
+        when: actor_state != null and value_or(value_or(effect[0].cost, value_or(actor_state.own_entries[entry].cost, definitions.creature_entries[value_or(stat_block, value_or(actor_state.stat_block, actor_state.name))].entries[entry].cost)), 'none') == 'action'
+    - resource: bonus_action
+      amount: 1
+      holder: actor_state
+      when: actor_state != null and value_or(value_or(effect[0].cost, value_or(actor_state.own_entries[entry].cost, definitions.creature_entries[value_or(stat_block, value_or(actor_state.stat_block, actor_state.name))].entries[entry].cost)), 'none') == 'bonus_action'
+    - resource: bonus_action
+      amount: 1
+      holder: actor_state
+      when: actor_state.spell_slow == true and actor_state.control_confusion_active != true and actor_state != null and value_or(value_or(effect[0].cost, value_or(actor_state.own_entries[entry].cost, definitions.creature_entries[value_or(stat_block, value_or(actor_state.stat_block, actor_state.name))].entries[entry].cost)), 'none') == 'action'
+    - resource: action
+      amount: 1
+      holder: actor_state
+      when: actor_state.spell_slow == true and actor_state != null and value_or(value_or(effect[0].cost, value_or(actor_state.own_entries[entry].cost, definitions.creature_entries[value_or(stat_block, value_or(actor_state.stat_block, actor_state.name))].entries[entry].cost)), 'none') == 'bonus_action'
     effects:
     - set:
         field: _creature_effect_rows
@@ -82866,9 +82850,6 @@ tools:
             value: false
       - condition: _effect_entry.cost == 'action' or _effect_entry.cost == 'bonus_action'
         on_true:
-        - require:
-            condition: combat.encounter_active != true or combat.active_actor == _actor_state_id
-            error: Only the creature whose turn it is can do this.
         - condition: combat.encounter_active == true and _effect_entry.cost == 'action'
           on_true:
           - call: check_srd_turn_action
@@ -82878,14 +82859,14 @@ tools:
           - set:
               field: combat.action_taken
               value: '''creature_effect'''
-        - call: spend_srd_creature_entry_action
-          params:
-            actor_state: '{_actor_state_id}'
-          condition: _effect_entry.cost == 'action'
-        - call: spend_srd_creature_entry_bonus_action
-          params:
-            actor_state: '{_actor_state_id}'
-          condition: _effect_entry.cost == 'bonus_action'
+        - condition: _effect_entry.cost == 'bonus_action'
+          on_true:
+          - require:
+              condition: actor_state.control_confusion_active != true
+              error: Confusion prevents Bonus Actions and Reactions.
+          - require:
+              condition: actor_state.control_order_blocks_bonus != true
+              error: Command Halt prevents Bonus Actions on this turn.
       - call: spend_srd_creature_entry
         params:
           actor_state: '{_actor_state_id}'
