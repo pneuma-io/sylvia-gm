@@ -350,6 +350,16 @@ runtime, and the build-time check then keeps it complete.
   that can't resolve any more is ended by its abandon exit; one with no abandon exit refuses the
   boundary with its reason, and one that would need a player's choice refuses it too. The
   boundary call's result lists each resolution (`resolved_first`, with its card).
+- **Step by step.** An action can take several calls of its exit: a hit saves its roll and waits
+  for the target's Reaction before its damage. The host repeats the exit until the state is
+  closed. An exit that leaves its state open and unchanged is a Ruleset defect.
+- **One roll.** A boundary call that is refused saves nothing, the actions it resolved included.
+  Those resolutions draw their dice from the open action, the step and the campaign's saved
+  revision, not from the call. A refused call leaves the revision as it was, so ending the turn
+  again gives the unfinished action the same roll; whatever is saved in between moves it, so the
+  same action left open in a later round or fight rolls anew.
+- **As many steps as it takes.** Each open state may take 64 steps at one boundary, counted apart
+  from the others. SRD Lite's longest action takes 11: Scorching Ray with a level 9 slot, ten hits.
 - **Resolve after (PR 3g).** A boundary call can itself open a turn-bound state: SRD Lite's
   `end_combat_turn` hands off an Earthquake fissure, a Telekinesis release or a Mirage support
   loss as a `scene_fall`. The host resolves each such state in the same call, by the same exit,
