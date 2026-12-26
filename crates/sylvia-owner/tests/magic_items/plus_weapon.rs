@@ -671,7 +671,7 @@ fn a_plain_and_a_magic_copy_are_told_apart() {
                         "Correct gave: Bram Alder carries +1 Longsword. Give a magic weapon by that name.",
                     ),
                     no_magic("bram"),
-                    count("bram", "longsword", 0),
+                    json!({"subject": "state", "path": [ENTITIES, "bram", "inventory"], "equals": bram().1["inventory"]}),
                 ],
             ),
             // The next plain longsword doesn't take the magic on.
