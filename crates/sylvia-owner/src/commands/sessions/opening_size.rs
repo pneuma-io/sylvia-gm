@@ -22,8 +22,9 @@ params! {
 const SERVER_ANSWERS_WITHIN: Duration = Duration::from_secs(5);
 
 /// The window and the size of the opening request that `start_dm_session` would send now, with the
-/// sentence the player reads when it is too large. `null` when the window isn't known: nobody has
-/// declared it, or a local model's server doesn't say.
+/// sentence the player reads when it is too large. `{"unread": true}` when a local model's server
+/// doesn't say which window it loaded, so asking again can help. `null` when there is no window to
+/// compare: nobody has declared one, or the model's own runtime manages it.
 ///
 /// Nothing is saved, and nothing of the campaign is sent. A local model's server is asked which
 /// models it has and how large a window it loaded, as before every reply.
@@ -41,7 +42,7 @@ pub(crate) async fn handle_opening_size(ctx: &DispatchContext, p: OpeningSize) -
     // A size the player typed in stands without the server.
     let typed = provider.model_info().and_then(|model| model.configured_context_window).is_some();
     if !typed && !ctx.providers.window_was_read(&context.session.fields().model_id) {
-        return Ok(Json::Null);
+        return Ok(json!({"unread": true}));
     }
     let (plan_text, plan) = admitted_dm_campaign_plan(ctx, &campaign_id, &session_id).await?;
     let adapter = Arc::into_inner(dm_adapter(ctx, provider, plan_text, plan)?)

@@ -507,15 +507,16 @@
       'model runs in its own program, open that program and check again, or choose another model.',
   };
   /**
-   * The opening's size when the chat's model is too small for it, or UNREAD_WINDOW when nobody
-   * knows the model's window or its server doesn't say; null when the opening fits.
+   * The opening's size when the chat's model is too small for it, or UNREAD_WINDOW when the
+   * model's server doesn't say how large a window it has. Null when the opening fits, and when
+   * there is no window to compare: nobody declared one, or the model's own program manages it.
    * @param {PendingStart} start @returns {Promise<SmallWindow | null>}
    */
   async function openingTooLarge(start) {
     if (!state.bridge.opening_size) return null;
     try {
       const size = await state.bridge.opening_size(start.campaignId, start.sessionId);
-      if (size?.too_large === false) return null;
+      if (size === null || size?.too_large === false) return null;
       if (size?.too_large !== true || typeof size.sentence !== 'string' || !size.sentence) return UNREAD_WINDOW;
       return { sentence: size.sentence, window: Number(size.window), needed: Number(size.needed) };
     } catch {

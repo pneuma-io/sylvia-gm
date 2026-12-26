@@ -459,7 +459,7 @@ async fn a_window_that_cannot_be_read_now_is_not_named() {
         assert_eq!(game.size().await["too_large"], false);
 
         loaded.window.store(0, Ordering::SeqCst);
-        assert_eq!(game.size().await, Json::Null, "listed, not loaded");
+        assert_eq!(game.size().await, json!({"unread": true}), "listed, not loaded");
 
         loaded.silent.store(true, Ordering::SeqCst);
         let asked = json!({"campaign_id": game.campaign, "session_id": game.session});
@@ -470,7 +470,7 @@ async fn a_window_that_cannot_be_read_now_is_not_named() {
         // Nothing listens there any more.
         let closed = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap();
         declare_as(&game.context, "lm_studio", &format!("http://{closed}/v1"), None).await;
-        assert_eq!(game.size().await, Json::Null, "the server is off");
+        assert_eq!(game.size().await, json!({"unread": true}), "the server is off");
     })
     .await;
 }
@@ -553,7 +553,7 @@ async fn a_window_that_is_large_enough_or_not_declared_is_not_too_small() {
     with_campaign("enough", &server, Some(200_000), |game| async move {
         assert_eq!(game.size().await["too_large"], false);
         declare(&game.context, &url, None).await;
-        assert_eq!(game.size().await, Json::Null);
+        assert_eq!(game.size().await, Json::Null, "nothing to compare, and nothing asking again would tell");
         game.open().await.unwrap();
     })
     .await;

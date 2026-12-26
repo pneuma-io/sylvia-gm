@@ -17,9 +17,10 @@ While the card waits, Sylvia measures again only when the answer can have change
 model's settings or the campaign's saved state changed, the campaign is opened, or the player presses
 "Check again". For a model on the player's own computer that asks its server which models it has and
 how large a window it loaded, for at most five seconds and with nothing else waiting; no text of the
-campaign goes out. A size that can't be read keeps the card, which says so, and never starts the
-opening. In the Trash the card is hidden and nothing is measured or started; Restore brings it back,
-and permanent deletion removes the waiting start.
+campaign goes out. When that server doesn't say, the card stays and says so, and the opening never
+starts by itself. A model with no window to compare, such as one that runs through Claude Code or
+Codex, starts the opening once the player chooses it. In the Trash the card is hidden and nothing is
+measured or started; Restore brings it back, and permanent deletion removes the waiting start.
 
 A model that LM Studio, or another local server, loads again with a different window is used with that
 window from the next reply on. Before, Sylvia kept the window it first read until it was restarted.

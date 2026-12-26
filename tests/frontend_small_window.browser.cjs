@@ -88,7 +88,7 @@ class SmallWindowOwner extends ScriptedOwner {
       opening_size: async () => {
         const model = this.model;
         await new Promise((resolve) => setTimeout(resolve, this.measureTakes || 0));
-        if (this.unknown) return null;
+        if (this.unknown) return { unread: true };
         if (this.unmeasured) throw new Error('provider_error: Sylvia could not connect to the provider.');
         const window = this.windows[model];
         if (window == null) return null;
@@ -475,6 +475,23 @@ test('a larger model chosen from the card starts the adventure', { timeout: TEST
     assert.equal(await savedStart(page), null);
   });
 });
+
+test(
+  'a model with no window to compare, chosen from the card, starts the adventure',
+  { timeout: TEST_TIMEOUT_MS },
+  async () => {
+    const owner = new SmallWindowOwner({ windows: { small: 8192, large: null } });
+    await journey(owner, async (page, ui) => {
+      await startReadyCampaign(page);
+      await card(page).getByRole('button', { name: 'Choose another model' }).click();
+      await page.locator('#chat-model-results').getByText(LARGE).click();
+      await ui.story.getByText(OPENING).waitFor();
+      assert.equal(starts(owner).length, 1, 'the opening the player asked for ran once');
+      assert.equal(await card(page).count(), 0);
+      assert.equal(await savedStart(page), null);
+    });
+  },
+);
 
 test('another small model keeps the card, with its own size', { timeout: TEST_TIMEOUT_MS }, async () => {
   const owner = new SmallWindowOwner({ windows: { small: 8192, large: 16384 } });
