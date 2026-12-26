@@ -539,7 +539,7 @@ fn smites_and_goes_on(id: &str, smite: Vec<J>, dice: &[J], damage: &str, wolf_le
         state["prepared_spells"].as_array_mut().unwrap().push(json!("divine_smite"));
         state["inventory"].as_array_mut().unwrap().push(json!("greataxe"));
         state["inventory_quantities"]["greataxe"] = json!(1);
-        state.remove("worn_shield");
+        state.insert("worn_shield".into(), J::Null);
         state["weapon_sets"]["melee"] = json!({"main_hand": "greataxe", "off_hand": "greataxe"});
     });
     let mut second = sturdy_wolf();
@@ -584,7 +584,8 @@ fn smites_and_goes_on(id: &str, smite: Vec<J>, dice: &[J], damage: &str, wolf_le
                 shows(4, &[json!("summary")], json!([row("Damage", json!("Settled after the Smite choice"), false)])),
                 shows(settled, &[json!("summary"), json!(0)], row("Outcome", json!("Hit"), false)),
                 shows(settled, &[json!("summary"), json!(1)], row("Damage", json!(damage), false)),
-                shows(settled, &[json!("summary"), json!(2)],
+                shows(settled, &[json!("summary"), json!(2)], row("Weapon", json!("Greataxe"), false)),
+                shows(settled, &[json!("summary"), json!(3)],
                       row("Extra attack", json!("Cleave hits Grey Wolf, 4 damage"), false)),
                 wolf_hp(wolf_left),
                 left_with("wolf-2", 36)
@@ -614,5 +615,5 @@ fn a_hit_settled_with_a_smite_still_cleaves_once() {
         tool("complete_srd_pending_action", json!({"pending_action_id": "action-2"})),
     ];
     let d8 = |value: i64| json!({"sides": 8, "value": value});
-    smites_and_goes_on("mastery-cleave-smite", adds, &[axe(6), d8(5), d8(4)], "Damage 18.", 22);
+    smites_and_goes_on("mastery-cleave-smite", adds, &[d8(5), d8(4), axe(6)], "Damage 18.", 22);
 }
