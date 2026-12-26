@@ -46366,6 +46366,7 @@ character_features:
         when: casting_class == 'sorcerer'
         changes: {save_dc: 1, attack_advantage: true}
       use:
+        replaces: innate-sorcery
         spends:
         - {resource: bonus_action, amount: 1}
         - {resource: action, amount: 1, when: actor_state.spell_slow == true}
@@ -46396,6 +46397,7 @@ character_features:
       text: Expend a spell slot to gain Sorcery Points equal to its level.
       held_by: {class: sorcerer, level: 2}
       use:
+        replaces: sorcery-point
         picks:
           slot_level:
             from: definitions.srd_slot_choices[if(value_or(actor_state.resources.spell_slot_1, 0) > 0, 1, 0)] +
@@ -46447,6 +46449,7 @@ character_features:
         Long Rest.
       held_by: {class: sorcerer, level: 2}
       use:
+        replaces: sorcery-point
         picks:
           created_slot:
             from: "definitions.srd_slot_choices[if(actor_state.resource_maxima.sorcery_point >= definitions.srd_font_of_magic.levels[0], 1, 0)] + definitions.srd_slot_choices[if(actor_state.resource_maxima.sorcery_point >= definitions.srd_font_of_magic.levels[1], 2, 0)] + definitions.srd_slot_choices[if(actor_state.resource_maxima.sorcery_point >= definitions.srd_font_of_magic.levels[2], 3, 0)] + definitions.srd_slot_choices[if(actor_state.resource_maxima.sorcery_point >= definitions.srd_font_of_magic.levels[3], 4, 0)] + definitions.srd_slot_choices[if(actor_state.resource_maxima.sorcery_point >= definitions.srd_font_of_magic.levels[4], 5, 0)]"
@@ -46552,6 +46555,7 @@ character_features:
         none above level 5, once before each Long Rest.
       held_by: {class: wizard, level: 1}
       use:
+        replaces: arcane-recovery
         picks:
           slots_back_1:
             range:
@@ -46782,6 +46786,7 @@ character_features:
         you on its turns. It ends early if the creature takes damage, or if you are Incapacitated or die.
       held_by: {class: cleric, level: 2}
       use:
+        replaces: channel-divinity
         needs:
         - condition: actor_state.resources.channel_divinity >= 1
           reason: Channel Divinity is spent. One use comes back after a Short Rest, all after a Long Rest.
@@ -47000,6 +47005,7 @@ character_features:
         at: body
         changes: {divine_sense: true}
       use:
+        replaces: channel-divinity
         needs:
         - condition: actor_state.resources.channel_divinity >= 1
           reason: Channel Divinity is spent. One use comes back after a Short Rest, all after a Long Rest.
