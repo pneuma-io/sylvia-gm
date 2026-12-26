@@ -1,5 +1,5 @@
 # Four scenarios: three spells cast from their cards on a friend, the friend standing up afterwards, spells
 # cast at a place, and spells cast outside a fight.
-ruleset-names crates/sylvia-owner +45
+ruleset-names crates/sylvia-owner +44
 # One test that the map draws each spell's area as its rule has it.
-ruleset-names crates/sylvia-app +5
+ruleset-names crates/sylvia-app +7
