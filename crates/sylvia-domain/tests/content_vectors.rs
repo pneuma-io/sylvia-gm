@@ -132,14 +132,15 @@ fn catalogue_matches_python_bytes() {
         ),
         (
             "package_runtime",
-            "ab744ceac533ce1e0eb16a3380d8b433afb1a163e17916eaf330d0e1028aab49",
+            "c45e0b4d1eede5a0371449bc731254fa8bd1dad35e76c9ad510589a3efe80877",
             "VD11: a runtime may declare action_guarantees (#291); VD16: the play_effect step (#917); \
              VD18: a runtime may declare character_building (#1158); VD19: state kinds and a parameter's kind (#1152); \
              VD20: a precondition's reason (#1152); \
              VD21: resources and what a tool spends (#1152); VD22: when a payment applies, a list of refills (#1152); \
              VD23: the turn starts (#1152); VD24: a tool may say it costs nothing (#1152); \
              a tool may be refused whole, and value_or (docs/rust-port/differences/action-refused-whole.md, \
-             formula-never-shown-as-text.md)",
+             formula-never-shown-as-text.md); \
+             a loop may price or walk a route (docs/rust-port/differences/a-crowd-is-walked-through.md)",
         ),
         (
             "package_archive",
