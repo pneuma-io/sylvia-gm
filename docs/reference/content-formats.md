@@ -284,7 +284,9 @@ or that can't be worked out, keeps the older button. A character without the old
 shown the newer one like any other. This changes only what is shown: a step queued from the older
 control still runs. Use it when a released control has to stay as it is for saved campaigns and a
 better one does its work. The older control can't have a `replaces` itself, and two newer controls
-may name the same older one.
+may name the same older one. A package whose `replaces` names no other control on its panel isn't
+built, so keep the older control when you replace it: a campaign can't take an update that drops
+or changes one.
 
 Each tool input the player picks gets a `choices` entry: `from`, an expression giving the
 list of values, with `label` giving each value's player words (`value` is the value), or

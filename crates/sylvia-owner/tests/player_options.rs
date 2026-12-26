@@ -924,6 +924,120 @@ fn a_newer_control_alone_is_listed_like_any_other() {
     });
 }
 
+/// The crew's rules at `version`, each of `edits` made once in their text.
+fn revised(version: &str, edits: &[(&str, &str)]) -> String {
+    let mut source = SOURCE.replacen("version: 1.0.0", &format!("version: {version}"), 1);
+    for (find, replace) in edits {
+        assert!(source.contains(find), "{find}");
+        source = source.replacen(find, replace, 1);
+    }
+    source
+}
+
+/// What the crew's saved campaign is told about taking the rules in `source`, and their candidate.
+async fn update_to(store: &StoreHandle, source: &str) -> (String, JsonMap) {
+    use sylvia_app::authority::campaign_rules_update::preview_campaign_rules_update;
+    let archive = archive(source);
+    let install = format!("update-{}", source.len());
+    let candidate = store
+        .call(move |store| sylvia_app::package_library::install_package_archive(&*store, &archive, &install))
+        .await
+        .unwrap();
+    let id = candidate.candidate_id().to_owned();
+    let preview = preview_campaign_rules_update(store, CAMPAIGN, &id).await.unwrap();
+    (id, preview)
+}
+
+/// A released button stays as it is and a newer one stands in for it: a saved campaign takes that
+/// update, is shown the newer button, and a press saved from the older one still runs. An update that
+/// rewords or drops the older button is refused, and one that drops it and still names it is never
+/// built.
+#[test]
+fn a_saved_campaign_takes_an_update_whose_newer_control_stands_in() {
+    use sylvia_app::action_sequences::{PlayerActionAnswer, PlayerActionRequest};
+    use sylvia_app::authority::campaign_rules_update::{adopt_campaign_rules_update, RulesUpdateAdoption};
+    use sylvia_app::authority::{direct_actions::player_action, turns};
+    const BELL: &str = "  - id: ring-bell\n";
+    const WAVE_THEN_BELL: &str = "  - id: wave-a-flag
+    label: Wave a flag
+    intent: raise_signal
+    params: {flag: blue}
+    bindings: {rower: actor}
+    granted_when: actor_state.rank >= 2
+    replaces: hail-the-shore
+  - id: ring-bell
+";
+    const HAIL: &str = "  - id: hail-the-shore
+    label: Hail the shore
+    intent: hail_the_shore
+    params: {}
+    bindings: {rower: actor}
+    granted_when: 'true'
+";
+    let (label, reworded) = ("    label: Hail the shore\n", "    label: Hail the harbour\n");
+    runtime().block_on(async {
+        let directory = scratch("options-replaces-update");
+        let (store, thread) = crew(directory.path()).await;
+        turns::complete_turn(&store, CAMPAIGN, TURN).await.unwrap();
+
+        let incompatible = "An existing panel is removed or its saved view/binding becomes incompatible.";
+        for source in [
+            revised("1.1.0", &[(label, reworded)]),
+            revised("1.2.0", &[(HAIL, "")]),
+            revised("1.3.0", &[(label, reworded), (BELL, WAVE_THEN_BELL)]),
+        ] {
+            let (_, preview) = update_to(&store, &source).await;
+            assert_eq!(preview["conflicts"][0]["message"], incompatible, "{preview:?}");
+        }
+        let built = |source: &str| {
+            compile_ruleset_source(source.as_bytes())
+                .is_ok_and(|compiled| materialize_package_archive(&[compiled.draft]).is_ok())
+        };
+        let newer = revised("1.4.0", &[(BELL, WAVE_THEN_BELL)]);
+        assert!(built(&newer));
+        assert!(!built(&revised("1.4.0", &[(BELL, WAVE_THEN_BELL), (HAIL, "")])));
+
+        let (candidate, preview) = update_to(&store, &newer).await;
+        assert_eq!((&preview["conflicts"], &preview["compatible"]), (&json!([]), &json!(true)));
+        let adoption = RulesUpdateAdoption {
+            campaign_id: CAMPAIGN,
+            candidate_id: &candidate,
+            activation_id: "take-the-newer-button",
+            expected_revision: preview["expected_revision"].as_i64().unwrap(),
+            expected_lock_id: preview["expected_lock_id"].as_str().unwrap(),
+            confirmation: preview["confirmation"].as_str().unwrap(),
+        };
+        adopt_campaign_rules_update(&store, &adoption).await.unwrap();
+        turns::open_turn(&store, CAMPAIGN, "scenario-turn-1").await.unwrap();
+
+        let older_step = json!([step("hail-the-shore", "ann")]);
+        for queued in [json!([]), older_step] {
+            let options = json!(player_options(&store, &nothing_bundled(), CAMPAIGN, &queued).await.unwrap());
+            let has = |who: &str, action: &str| option(character(&options, who), action).is_some();
+            assert_eq!((has("ann", "hail-the-shore"), has("ann", "wave-a-flag")), (false, true));
+            // Bo is a hand and keeps the older one.
+            assert_eq!((has("bo", "hail-the-shore"), has("bo", "wave-a-flag")), (true, false));
+        }
+        for action in ["hail-the-shore", "wave-a-flag"] {
+            let pressed = step(action, "ann");
+            let request = PlayerActionRequest {
+                campaign_id: CAMPAIGN.into(),
+                source: pressed["source"].clone(),
+                operation_id: format!("press-{action}"),
+                expected_revision: snapshots::snapshot(&store, CAMPAIGN).await.unwrap().state.revision,
+                selection: pressed["selection"].clone(),
+                session_id: None,
+                confirmation: None,
+                preview_only: false,
+            };
+            let answer = player_action(&store, OWNER, &request).await.unwrap();
+            let PlayerActionAnswer::Receipt(receipt) = answer else { panic!("{action} asks nothing") };
+            assert_eq!(receipt.status, ActionStatus::Committed, "{action}");
+        }
+        close(store, thread).await;
+    });
+}
+
 /// `where` says which values belong in a list. One it leaves out isn't shown; one it can't decide is.
 #[test]
 fn a_choice_lists_only_the_values_that_belong() {

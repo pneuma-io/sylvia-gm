@@ -1,0 +1,6 @@
+# The ruleset check reads a panel's other controls, untyped until the panels are typed, to find the one
+# a newer control replaces.
+json-maps crates/sylvia-app +2
+# The tests of `replaces` and `where` use the format's own word actor_state in their made-up rulesets.
+ruleset-names crates/sylvia-app +2
+ruleset-names crates/sylvia-owner +4

@@ -234,27 +234,19 @@ impl Control<'_> {
         self.expression(text, &at, |scopes| &scopes.granted, GRANTED_WHEN_INVALID, "granted_when")
     }
 
-    /// The older control this one stands in for is another on the same `panel`, which stands in for
-    /// none itself and is used for a character when this one is; and this one says who has it.
+    /// The older control this one stands in for stands in for none itself, and is used for a character
+    /// when this one is; and this one says who has it. That it is another control on the same `panel`
+    /// is checked on admission.
     fn replaces(&self, panel: &[JsonMap]) -> Vec<RulesetDiagnostic> {
         let Some(older) = self.action.replaces.as_deref() else { return Vec::new() };
         let at = format!("{}.replaces", self.path);
         let invalid = |message: String, guidance: &str| {
             vec![self.finding(REPLACES_INVALID, &at, format!("{}: {message}", self.label()), guidance)]
         };
-        if older == self.action.id {
-            return invalid(
-                "it replaces itself".to_owned(),
-                "Name the older control this one stands in for, or remove replaces.",
-            );
-        }
         let Some(named) =
             panel.iter().find(|control| control.get("id").and_then(Json::as_str) == Some(older))
         else {
-            return invalid(
-                format!("it replaces '{older}', which isn't a control on this panel"),
-                "Name a control on the same panel, or remove replaces.",
-            );
+            return Vec::new();
         };
         if named.contains_key("replaces") {
             return invalid(

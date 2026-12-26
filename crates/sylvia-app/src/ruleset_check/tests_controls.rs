@@ -213,14 +213,6 @@ fn a_control_that_replaces_an_older_one_has_no_findings() {
 fn a_replaces_that_can_never_take_the_place_is_found() {
     const BOUND: &str = "    bindings:\n      sailor: actor\n    granted_when: 'true'\n";
     for (fields, says) in [
-        (
-            "    bindings:\n      sailor: actor\n    granted_when: 'true'\n    replaces: raise-mast\n",
-            "isn't a control",
-        ),
-        (
-            "    bindings:\n      sailor: actor\n    granted_when: 'true'\n    replaces: raise-any-flag\n",
-            "itself",
-        ),
         ("    bindings:\n      sailor: actor\n    replaces: raise-flag\n", "doesn't say who has it"),
         ("    granted_when: 'true'\n    replaces: raise-flag\n", "only one of the two"),
     ] {

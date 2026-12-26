@@ -872,6 +872,19 @@ fn ui_surface(value: &Json, capabilities: &[String], tools: &[String]) -> Domain
     if actions.len() > MAX_SURFACE_ACTIONS {
         return Err(self::value("UI surface declares too many actions"));
     }
+    // A control stands in for another one of its own panel. The rest of what makes that work is the
+    // ruleset check's.
+    for (index, action) in actions.iter().enumerate() {
+        let Some(older) = action.get("replaces") else { continue };
+        let named =
+            actions.iter().enumerate().any(|(at, other)| at != index && other.get("id") == Some(older));
+        if !named {
+            return Err(self::value(&format!(
+                "UI surface action {} replaces {older}, which isn't another action on its panel",
+                action["id"]
+            )));
+        }
+    }
     let mut actor_references: Vec<Json> = Vec::new();
     for action in &actions {
         let binds_actor = match action.get("bindings") {
@@ -1419,7 +1432,31 @@ mod tests {
     }
 
     fn crew_admitted(action: Json) -> bool {
-        ui_surface(&crew_panel(action), &["example.crew".to_owned()], &["raise_flag".to_owned()]).is_ok()
+        crew_panel_admitted(&crew_panel(action))
+    }
+
+    fn crew_panel_admitted(panel: &Json) -> bool {
+        ui_surface(panel, &["example.crew".to_owned()], &["raise_flag".to_owned()]).is_ok()
+    }
+
+    /// The older control has to be there, beside the one that replaces it.
+    #[test]
+    fn a_control_replaces_another_one_on_its_panel() {
+        let newer = |older: &str| {
+            json!({"id": "raise", "label": "Raise a flag", "intent": "raise_flag", "params": {},
+                   "bindings": {"sailor": "actor"}, "granted_when": "true", "replaces": older})
+        };
+        let mut panel = crew_panel(newer("hail"));
+        assert!(!crew_panel_admitted(&panel), "no other control");
+        let hail = json!({"id": "hail", "label": "Hail", "say": "I hail."});
+        panel["actions"] = json!([hail, newer("hail")]);
+        assert!(crew_panel_admitted(&panel));
+        panel["actions"] = json!([newer("hail"), hail]);
+        assert!(crew_panel_admitted(&panel), "in either order");
+        for missing in ["raise", "wave", "Hail"] {
+            panel["actions"] = json!([hail, newer(missing)]);
+            assert!(!crew_panel_admitted(&panel), "{missing}");
+        }
     }
 
     /// A control may say who has it and where its choices come from; their shapes are checked on
@@ -1441,7 +1478,7 @@ mod tests {
             json!({"id": "hail", "label": "Hail", "say": "I hail.", "granted_when": "true"})
         ));
         assert!(!crew_admitted(json!({"id": "hail", "label": "Hail", "say": "I hail.", "choices": {}})));
-        assert!(crew_admitted(control(json!({"granted_when": "true", "replaces": "hail",
+        assert!(crew_admitted(control(json!({"granted_when": "true",
             "choices": {"flag": {"from": "state.flags", "where": "value != 'black'"}}}))));
         assert!(!crew_admitted(control(json!({"replaces": ""}))));
         assert!(!crew_admitted(control(json!({"replaces": ["hail"]}))));

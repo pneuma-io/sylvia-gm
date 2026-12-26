@@ -164,7 +164,7 @@ pub const RULES: &[Rule] = &[
     },
     Rule {
         code: "control_replaces_invalid",
-        requires: "a control that replaces an older one names another on its panel, which replaces none, and says who has it",
+        requires: "a control that replaces an older one says who has it, and the older one replaces none and is used like it",
     },
     Rule {
         code: "control_input_unfilled",
