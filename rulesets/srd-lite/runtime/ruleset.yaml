@@ -270817,7 +270817,7 @@ tools:
             on_true:
             - call: resolve_srd_hallow_benefits
               params:
-                target_state: '{target}'
+                target_state: '{_target_id}'
               export_context:
                 _hallow_resistances: _hallow_resistances
                 _hallow_vulnerabilities: _hallow_vulnerabilities
@@ -271000,14 +271000,14 @@ tools:
             condition: unconscious
         - call: lay_srd_creature_prone
           params:
-            target: '{target}'
+            target: '{_target_id}'
         - set:
             field: target.superior_defense_expires_tick
             value: null
           condition: target.superior_defense_expires_tick != null
         - call: end_srd_rage
           params:
-            actor_state: '{target}'
+            actor_state: '{_target_id}'
           condition: target.rage_active == true
       - condition: _hp_before == 0 and _effective_damage > 0 and target.creature_kind == 'character' and
           target.is_alive == true
@@ -302419,14 +302419,14 @@ tools:
             condition: unconscious
         - call: lay_srd_creature_prone
           params:
-            target: '{target}'
+            target: '{_target_id}'
         - set:
             field: target.superior_defense_expires_tick
             value: null
           condition: target.superior_defense_expires_tick != null
         - call: end_srd_rage
           params:
-            actor_state: '{target}'
+            actor_state: '{_target_id}'
           condition: target.rage_active == true
       - condition: _hp_before == 0 and _effective_damage > 0 and target.creature_kind == 'character' and
           target.is_alive == true
@@ -303287,14 +303287,14 @@ tools:
             condition: unconscious
         - call: lay_srd_creature_prone
           params:
-            target: '{target}'
+            target: '{_target_id}'
         - set:
             field: target.superior_defense_expires_tick
             value: null
           condition: target.superior_defense_expires_tick != null
         - call: end_srd_rage
           params:
-            actor_state: '{target}'
+            actor_state: '{_target_id}'
           condition: target.rage_active == true
       - condition: _hp_before == 0 and _effective_damage > 0 and target.creature_kind == 'character' and
           target.is_alive == true
