@@ -90,9 +90,12 @@ pub(crate) const STARTING_LEVEL_CHOICES_NOTE: &str = "The player chose these on 
 the start. They answer that level-up's required choices: apply exactly these, and don't ask the \
 player for them again.";
 
-/// In the task to reply to a saved step of the player's, when their last message ended at that step.
-pub(crate) const INTERRUPTED_MESSAGE_NOTE: &str = " The player's last message had no reply yet, because it \
-stopped at the step they have now taken. Go on with whatever else it asked for that isn't done.";
+/// In the task to reply to the player's answer, when the question it answers ended the last reply.
+pub(crate) const ANSWERED_QUESTION_NOTE: &str =
+    " A question from the Ruleset ended your last reply, and the \
+player has now answered it: the outcome's origin has the question and the answer. Continue from there \
+without telling again what you already told. Go on with whatever else the player's last message asked \
+for that isn't done.";
 
 /// The one-time opening task, with the footing last.
 pub fn campaign_opening_task_message(opening_footing: &Json) -> JsonMap {

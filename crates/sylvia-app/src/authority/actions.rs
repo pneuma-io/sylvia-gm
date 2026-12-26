@@ -1171,5 +1171,10 @@ fn answer_origin(
     policy.insert("confirmation".into(), "required".into());
     policy.insert("response".into(), "automatic".into());
     origin.insert("policy".into(), Json::Object(policy));
+    // The reply reads what was asked and what the player said to it, in the card's own words.
+    if let Some(answer) = pending.choice.options.iter().find(|option| option.option_id == command.option_id) {
+        origin.insert("question".into(), pending.choice.prompt.as_str().into());
+        origin.insert("answer".into(), answer.label.as_str().into());
+    }
     Ok(Some(origin))
 }

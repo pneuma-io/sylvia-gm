@@ -63,3 +63,24 @@ fn consequences_match_python() {
         );
     }
 }
+
+/// An answer's record may carry the words of its question and of the option chosen, both or neither,
+/// and no other control's record may.
+#[test]
+fn only_an_answer_carries_the_words_of_its_question() {
+    let answer = json!({"kind": "mechanics_choice", "action_id": "bet", "choice_id": "keep-roll",
+        "choice_sequence": 0, "option_id": "keep", "resolution_id": "answer-1"});
+    let panel = json!({"kind": "panel", "surface_id": "sheet", "action_id": "attack"});
+    let words = [("question", json!("You rolled 4. Keep it?")), ("answer", json!("Keep it"))];
+    let valid = |source: &Json, added: &[(&str, Json)]| {
+        let mut origin = player_control_origin(source, 3, &Json::Null, Some("session")).unwrap();
+        origin.insert("policy".into(), json!({"confirmation": "required", "response": "automatic"}));
+        origin.extend(added.iter().map(|(key, value)| ((*key).to_owned(), value.clone())));
+        let payload = json!({"kind": PLAYER_ACTION_ORIGIN, "origin": origin});
+        valid_player_action_consequence(payload.as_object().unwrap(), 3)
+    };
+    assert!(valid(&answer, &[]) && valid(&answer, &words));
+    assert!(!valid(&answer, &words[..1]) && !valid(&answer, &words[1..]));
+    assert!(!valid(&answer, &[words[0].clone(), ("answer", json!(1))]));
+    assert!(valid(&panel, &[]) && !valid(&panel, &words));
+}

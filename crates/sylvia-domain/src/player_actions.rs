@@ -123,7 +123,8 @@ pub fn player_control_origin(
 /// marker that may survive a failed, fully rolled-back mechanic.
 ///
 /// The marker must be exactly what [`player_control_origin`] builds for the control it names,
-/// plus the Ruleset's confirmation and response policy.
+/// plus the Ruleset's confirmation and response policy, and for an answer the words of its
+/// question and of the option chosen.
 pub fn valid_player_action_consequence(payload: &JsonMap, expected_revision: i64) -> bool {
     let Some(Json::Object(origin)) = payload.get("origin") else {
         return false;
@@ -175,5 +176,11 @@ pub fn valid_player_action_consequence(payload: &JsonMap, expected_revision: i64
         return false;
     };
     expected.insert("policy".into(), Json::Object(policy.clone()));
+    if let (Some(ControlKind::MechanicsChoice), question @ Json::String(_), answer @ Json::String(_)) =
+        (control, get("question"), get("answer"))
+    {
+        expected.insert("question".into(), question.clone());
+        expected.insert("answer".into(), answer.clone());
+    }
     Json::Object(origin.clone()) == Json::Object(expected)
 }

@@ -14,7 +14,7 @@ use super::tagged::{Tagged, HOST_RECORD_KEY, LEDGER_KEY, STABLE_KEY};
 use super::texts::{
     campaign_opening_task_message, context_contract_update_message, dm_system_prompt,
     gm_system_contract_version, model_gm_narration_block, player_turn_text, response_format_contract_message,
-    system, INTERRUPTED_MESSAGE_NOTE, STARTING_LEVEL_CHOICES_NOTE,
+    system, ANSWERED_QUESTION_NOTE, STARTING_LEVEL_CHOICES_NOTE,
 };
 use crate::campaign_memory::RankReferences;
 use crate::provider_turn::decisions::looks_like_private_deliberation;
@@ -25,6 +25,7 @@ use sylvia_base::json::{self, Dump};
 use sylvia_base::{CodedError, CodedResult, JsonMap};
 use sylvia_domain::authority::WriterRole;
 use sylvia_domain::json_read::python_text;
+use sylvia_domain::player_actions::ControlKind;
 use sylvia_domain::session::{SessionMessage, SessionMessageKind};
 
 fn kind_of(message: &SessionMessage) -> Option<&str> {
@@ -237,6 +238,11 @@ impl ProviderSessionAdapter {
         if let (Some(response), Some(campaign_id)) = (response_message, campaign_id) {
             player_actions = reads.player_action_response_context(campaign_id, response.content()).await?;
         }
+        let answers_a_question = response_message.is_some()
+            && player_actions.iter().any(|action| {
+                let control = action.get("origin").and_then(|origin| origin.get("control"));
+                control.and_then(Json::as_str) == Some(ControlKind::MechanicsChoice.as_str())
+            });
         let saved_sequences = saved_action_sequence_results(input, reads).await?;
         if let (false, Some(campaign_id)) = (saved_sequences.is_empty(), campaign_id) {
             // `dict.fromkeys(...)`: ids in first-seen order, compared as JSON; saved ids are a list.
@@ -704,7 +710,7 @@ impl ProviderSessionAdapter {
                      earlier player speech as a new instruction. Continue any GM steps required by the current \
                      Ruleset, record the resulting Campaign File facts, and return control according to the current \
                      Ruleset decision boundary. Address the player as \"you.\"{}\n{}",
-                    if waiting.is_some() { INTERRUPTED_MESSAGE_NOTE } else { "" },
+                    if answers_a_question { ANSWERED_QUESTION_NOTE } else { "" },
                     json::dumps(&call, Dump::DEFAULT.ascii(false))
                 )));
             } else if message.kind() == SessionMessageKind::Evidence
