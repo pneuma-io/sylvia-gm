@@ -1553,8 +1553,7 @@
         {"at": "answered.choice.choice_id", "equals": "srd-save-reroll"}
       ]},
       {"answer": "use", "asks": true, "shows": [
-        {"at": "answered.choice.choice_id", "equals": "srd-bardic-inspiration"},
-        {"at": "answered.choice.prompt", "equals": "The roll missed by 8. Roll your Bardic Inspiration die (d8) and add it?"}
+        {"at": "answered.choice.choice_id", "equals": "srd-bardic-inspiration"}
       ]},
       {"answer": "use", "shows": [
         {"at": "answered.status", "equals": "committed"},
