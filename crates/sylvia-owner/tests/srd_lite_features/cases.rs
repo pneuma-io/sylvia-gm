@@ -916,3 +916,43 @@ macro_rules! classes_play_the_book {
 classes_play_the_book! {
     barbarian bard cleric druid fighter monk paladin ranger rogue sorcerer warlock wizard
 }
+
+/// A campaign saved by `shipped` takes the rules update, and a character made before it uses a feature
+/// from their own sheet, which the older rules had no button for: the button isn't grey for them.
+fn a_saved_character_uses_a_feature_after_the_update(shipped: &str) {
+    let hero = json!({"level": 2, "pools": {"spell_slot_1": [0, 2]}});
+    let (character, state) = cast(HERO, "warlock", &hero).unwrap();
+    let [update, resume] = takes_the_update();
+    let slots = |left: i64| json!({"subject": "state", "path": [ENTITIES, HERO, "resources", "spell_slot_1"], "equals": left});
+    let scenario = json!({
+        "id": format!("feature-after-{shipped}"), "covers": [],
+        "description": "A character of an older campaign uses a feature after the rules update.",
+        "initial_state": [{"key": "entities", "value": {HERO: state}},
+                          {"key": "state", "value": rift_state(shipped)}],
+        "participants": [character], "rolls": [],
+        "steps": [
+            update,
+            resume,
+            {"kind": "player_action", "confirm": true,
+             "source": {"kind": "panel", "surface_id": "dnd-character", "action_id": "feature.magical_cunning"},
+             "selection": {"actor": HERO},
+             "expect": [{"subject": "receipt", "path": ["status"], "equals": "committed"}, slots(1)]},
+            {"kind": "resume", "expect": [slots(1)]}
+        ]
+    });
+    let live = |_: &Path| BundledSources::from_repository_root(&repository());
+    let result = play_updating(shipped, scenario, live, passes_startup_check);
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_character_saved_by_0_4_1_uses_a_feature_after_the_update() {
+    a_saved_character_uses_a_feature_after_the_update("shipped-0.4.1");
+}
+
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_character_saved_by_0_4_2_uses_a_feature_after_the_update() {
+    a_saved_character_uses_a_feature_after_the_update("shipped-0.4.2");
+}
