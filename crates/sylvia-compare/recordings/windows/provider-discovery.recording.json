@@ -185,7 +185,7 @@
      "code": "command_rejected",
      "message": "Model discovery offset is invalid",
      "diagnostics": [],
-     "diagnostic_id": "b7eeedb5d7a34df2b0ab96ab4d47a4a5"
+     "diagnostic_id": "d064db83eceb4bc3ace21d77452042a9"
     }
    }
   },
@@ -203,7 +203,7 @@
      "code": "command_rejected",
      "message": "Model discovery page size is invalid",
      "diagnostics": [],
-     "diagnostic_id": "b7eeedb5d7a34df2b0ab96ab4d47a4a5"
+     "diagnostic_id": "95b80edadd354dd3903c23e0b973dbcf"
     }
    }
   },
@@ -221,7 +221,7 @@
      "code": "command_rejected",
      "message": "Custom OpenAI-Compatible rejected the API credential",
      "diagnostics": [],
-     "diagnostic_id": "b7eeedb5d7a34df2b0ab96ab4d47a4a5"
+     "diagnostic_id": "eb91154b16644d839500898fb06dab70"
     }
    }
   },
@@ -291,7 +291,7 @@
      "code": "command_rejected",
      "message": "Custom OpenAI-Compatible rejected the API credential",
      "diagnostics": [],
-     "diagnostic_id": "b7eeedb5d7a34df2b0ab96ab4d47a4a5"
+     "diagnostic_id": "eb91154b16644d839500898fb06dab70"
     }
    }
   },
@@ -900,7 +900,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:59468"
+     "127.0.0.1:57416"
     ],
     [
      "accept",
@@ -925,7 +925,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:59468"
+     "127.0.0.1:57416"
     ],
     [
      "accept",
@@ -950,7 +950,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:59468"
+     "127.0.0.1:57416"
     ],
     [
      "accept",
@@ -975,7 +975,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:59468"
+     "127.0.0.1:57416"
     ],
     [
      "accept",
@@ -1000,7 +1000,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:59468"
+     "127.0.0.1:57416"
     ],
     [
      "accept",
@@ -1025,7 +1025,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:59468"
+     "127.0.0.1:57416"
     ],
     [
      "accept",
@@ -1054,7 +1054,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:59468"
+     "127.0.0.1:57416"
     ],
     [
      "accept",
@@ -2789,8 +2789,8 @@
   },
   {
    "path": "config.yaml",
-   "bytes": 1580,
-   "text": "providers:\n  standin:\n    enabled: true\n    preset_id: custom\n    mode: custom\n    name: Stand-in\n    base_url: <standin_url>\n    models:\n    - id: standin-narrator\n      name: Stand-in Narrator\n      declared_context_window: null\n      declared_context_source: unknown\n      runtime_context_window: null\n      runtime_context_source: unknown\n      configured_context_window: null\n      effective_context_window: 4000000\n      effective_context_source: legacy_unverified\n      declared_context_observed_at: null\n      runtime_context_observed_at: null\n      configured_context_observed_at: null\n      context_observed_at: null\n      configured_runtime_mismatch: false\n      configured_declared_mismatch: false\n      context_window: 4000000\n      context_window_source: legacy_unverified\n      max_output_tokens: 4096\n      declared_max_output_tokens: null\n      configured_output_tokens: 4096\n      output_allowance_source: user_configured\n      documented_source: null\n      documented_at: null\n      builder_output_tokens: 4096\n      transport: chat_completions\n      supports_streaming: null\n      supports_tools: null\n    protected_credentials:\n      version: 1\n      protection: windows-dpapi-user\n      data: <protected credential>\n"
+   "bytes": 1622,
+   "text": "providers:\n  standin:\n    enabled: true\n    preset_id: custom\n    mode: custom\n    name: Stand-in\n    base_url: <standin_url>\n    models:\n    - id: standin-narrator\n      name: Stand-in Narrator\n      declared_context_window: null\n      declared_context_source: unknown\n      runtime_context_window: null\n      runtime_context_source: unknown\n      configured_context_window: null\n      effective_context_window: 4000000\n      effective_context_source: legacy_unverified\n      declared_context_observed_at: null\n      runtime_context_observed_at: null\n      configured_context_observed_at: null\n      context_observed_at: null\n      configured_runtime_mismatch: false\n      configured_declared_mismatch: false\n      context_window: 4000000\n      context_window_source: legacy_unverified\n      max_output_tokens: 4096\n      declared_max_output_tokens: null\n      configured_output_tokens: 4096\n      output_allowance_source: user_configured\n      documented_source: null\n      documented_at: null\n      builder_output_tokens: 4096\n      transport: chat_completions\n      supports_streaming: null\n      supports_tools: null\n    protected_credentials:\n      version: 1\n      protection: windows-dpapi-user\n      data: <protected credential>\n    listed_models:\n    - standin-narrator\n"
   },
   {
    "path": "diagnostics/runtime.jsonl",
@@ -2813,10 +2813,10 @@
      "error_code": "none",
      "error_type": "none",
      "duration_ms": 0.0,
-     "id": "735cb98fe9674fb5ad77b29249eb7914",
-     "session": "cf7d1d1e03cb453caec42c263d6903f2",
-     "first_seen": 1797695431.937921,
-     "last_seen": 1797695431.937921,
+     "id": "be9daf3f00834569a086d2b1f547f181",
+     "session": "672113fdef54402983f9d5f06047e7d7",
+     "first_seen": 1798212669.1658704,
+     "last_seen": 1798212669.1658704,
      "count": 1
     },
     {
@@ -2836,11 +2836,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 304.0,
-     "id": "6a2ecf03e1cb451aa0af45e6a3f2d8a7",
-     "session": "cf7d1d1e03cb453caec42c263d6903f2",
-     "first_seen": 1797695431.9380143,
-     "last_seen": 1797695431.9380143,
+     "duration_ms": 416.4,
+     "id": "02ddb3d82a8444469c4b1a8bf8417960",
+     "session": "672113fdef54402983f9d5f06047e7d7",
+     "first_seen": 1798212669.1659892,
+     "last_seen": 1798212669.1659892,
      "count": 1
     },
     {
@@ -2860,11 +2860,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 63.6,
-     "id": "736f6b25c6854580add369c7abc7977e",
-     "session": "cf7d1d1e03cb453caec42c263d6903f2",
-     "first_seen": 1797695432.001653,
-     "last_seen": 1797695432.001653,
+     "duration_ms": 87.5,
+     "id": "045d52cbd3844186bb41cab89e26c88f",
+     "session": "672113fdef54402983f9d5f06047e7d7",
+     "first_seen": 1798212669.2536151,
+     "last_seen": 1798212669.2536151,
      "count": 1
     },
     {
@@ -2884,11 +2884,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 2611.3,
-     "id": "73d7b626b8784e4dbdde48269802d048",
-     "session": "cf7d1d1e03cb453caec42c263d6903f2",
-     "first_seen": 1797695434.613027,
-     "last_seen": 1797695434.613027,
+     "duration_ms": 3715.9,
+     "id": "f6a8ea5e6c644ab580296b55c06c23bd",
+     "session": "672113fdef54402983f9d5f06047e7d7",
+     "first_seen": 1798212672.9695318,
+     "last_seen": 1798212672.9695318,
      "count": 1
     },
     {
@@ -2908,11 +2908,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 14.2,
-     "id": "428b503ba1494dc8b7a4ac3d00a2b024",
-     "session": "cf7d1d1e03cb453caec42c263d6903f2",
-     "first_seen": 1797695434.6131065,
-     "last_seen": 1797695434.6131065,
+     "duration_ms": 15.9,
+     "id": "a993142e9f7a492b826b64457527aef4",
+     "session": "672113fdef54402983f9d5f06047e7d7",
+     "first_seen": 1798212672.9696178,
+     "last_seen": 1798212672.9696178,
      "count": 1
     },
     {
@@ -2932,11 +2932,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 224.9,
-     "id": "f3d2b765b870441fae70f5272349e760",
-     "session": "cf7d1d1e03cb453caec42c263d6903f2",
-     "first_seen": 1797695434.8380477,
-     "last_seen": 1797695434.8380477,
+     "duration_ms": 309.9,
+     "id": "397c7d5a2f704b0289bef42858efb2fd",
+     "session": "672113fdef54402983f9d5f06047e7d7",
+     "first_seen": 1798212673.2795205,
+     "last_seen": 1798212673.2795205,
      "count": 1
     },
     {
@@ -2956,11 +2956,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 2.0,
-     "id": "1f7475632ddf4a1eb291126a8004a0a5",
-     "session": "cf7d1d1e03cb453caec42c263d6903f2",
-     "first_seen": 1797695434.8400602,
-     "last_seen": 1797695434.8400602,
+     "duration_ms": 2.2,
+     "id": "f0e4f8eedb90432f8945b1dafa73d9a9",
+     "session": "672113fdef54402983f9d5f06047e7d7",
+     "first_seen": 1798212673.2817254,
+     "last_seen": 1798212673.2817254,
      "count": 1
     },
     {
@@ -2980,11 +2980,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 1.8,
-     "id": "0c74acdd4e324e9b8d32683cc44442e0",
-     "session": "cf7d1d1e03cb453caec42c263d6903f2",
-     "first_seen": 1797695434.8419569,
-     "last_seen": 1797695434.8419569,
+     "duration_ms": 2.4,
+     "id": "1eecc4b0c8d54e93ab97c91877058a38",
+     "session": "672113fdef54402983f9d5f06047e7d7",
+     "first_seen": 1798212673.2841797,
+     "last_seen": 1798212673.2841797,
      "count": 1
     },
     {
@@ -3004,11 +3004,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 3209.8,
-     "id": "7fecc1b5ca6043ce8836ebe607087d79",
-     "session": "cf7d1d1e03cb453caec42c263d6903f2",
-     "first_seen": 1797695434.8419864,
-     "last_seen": 1797695434.8419864,
+     "duration_ms": 4536.9,
+     "id": "526c1cf51b714bcfaea0f28d2f56f2b5",
+     "session": "672113fdef54402983f9d5f06047e7d7",
+     "first_seen": 1798212673.2842262,
+     "last_seen": 1798212673.2842262,
      "count": 1
     },
     {
@@ -3028,11 +3028,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 7.5,
-     "id": "601f2cac331e4d2b8ab8d6f390529ce0",
-     "session": "cf7d1d1e03cb453caec42c263d6903f2",
-     "first_seen": 1797695434.8498094,
-     "last_seen": 1797695434.8498094,
+     "duration_ms": 10.3,
+     "id": "9dab300d4f4b44158012d4f448987a55",
+     "session": "672113fdef54402983f9d5f06047e7d7",
+     "first_seen": 1798212673.2948663,
+     "last_seen": 1798212673.2948663,
      "count": 1
     },
     {
@@ -3052,11 +3052,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 7.9,
-     "id": "29e99765974b40889ecef2b3b926122c",
-     "session": "cf7d1d1e03cb453caec42c263d6903f2",
-     "first_seen": 1797695434.857868,
-     "last_seen": 1797695434.8737364,
+     "duration_ms": 16.6,
+     "id": "96320cb66ebc4310ad896e7be991a75d",
+     "session": "672113fdef54402983f9d5f06047e7d7",
+     "first_seen": 1798212673.3117197,
+     "last_seen": 1798212673.33883,
      "count": 5
     },
     {
@@ -3076,12 +3076,63 @@
      "severity": "error",
      "error_code": "command_rejected",
      "error_type": "ConfigError",
-     "duration_ms": 2.4,
-     "id": "b7eeedb5d7a34df2b0ab96ab4d47a4a5",
-     "session": "cf7d1d1e03cb453caec42c263d6903f2",
-     "first_seen": 1797695434.867941,
-     "last_seen": 1797695434.8748415,
-     "count": 4
+     "duration_ms": 3.0,
+     "message": "Model discovery offset is invalid",
+     "id": "d064db83eceb4bc3ace21d77452042a9",
+     "session": "672113fdef54402983f9d5f06047e7d7",
+     "first_seen": 1798212673.3298366,
+     "last_seen": 1798212673.3298366,
+     "count": 1
+    },
+    {
+     "format": 1,
+     "event": "command_completed",
+     "app_version": "0.4.1",
+     "build_version": "0.4.1",
+     "runtime": "source",
+     "platform": {
+      "os": "windows",
+      "major": 10,
+      "minor": 0,
+      "build": 26300
+     },
+     "operation": "discover_provider_models",
+     "outcome": "error",
+     "severity": "error",
+     "error_code": "command_rejected",
+     "error_type": "ConfigError",
+     "duration_ms": 2.0,
+     "message": "Model discovery page size is invalid",
+     "id": "95b80edadd354dd3903c23e0b973dbcf",
+     "session": "672113fdef54402983f9d5f06047e7d7",
+     "first_seen": 1798212673.3331602,
+     "last_seen": 1798212673.3331602,
+     "count": 1
+    },
+    {
+     "format": 1,
+     "event": "command_completed",
+     "app_version": "0.4.1",
+     "build_version": "0.4.1",
+     "runtime": "source",
+     "platform": {
+      "os": "windows",
+      "major": 10,
+      "minor": 0,
+      "build": 26300
+     },
+     "operation": "discover_provider_models",
+     "outcome": "error",
+     "severity": "error",
+     "error_code": "command_rejected",
+     "error_type": "ConfigError",
+     "duration_ms": 2.9,
+     "message": "Custom OpenAI-Compatible rejected the API credential",
+     "id": "eb91154b16644d839500898fb06dab70",
+     "session": "672113fdef54402983f9d5f06047e7d7",
+     "first_seen": 1798212673.3365488,
+     "last_seen": 1798212673.3402042,
+     "count": 2
     },
     {
      "format": 1,
@@ -3100,11 +3151,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 1.9,
-     "id": "c82b659edfc84b34ac9c3d22906b0849",
-     "session": "cf7d1d1e03cb453caec42c263d6903f2",
-     "first_seen": 1797695434.8768928,
-     "last_seen": 1797695434.8768928,
+     "duration_ms": 2.7,
+     "id": "0cbbc8fb817d4e65bf955330764e6c56",
+     "session": "672113fdef54402983f9d5f06047e7d7",
+     "first_seen": 1798212673.343372,
+     "last_seen": 1798212673.343372,
      "count": 1
     },
     {
@@ -3125,10 +3176,10 @@
      "error_code": "none",
      "error_type": "none",
      "duration_ms": 0.0,
-     "id": "9ff3a48f444343459f063aea54b716b1",
-     "session": "cf7d1d1e03cb453caec42c263d6903f2",
-     "first_seen": 1797695434.9703746,
-     "last_seen": 1797695434.9703746,
+     "id": "343d84b2aeab4e138655c8867048b0ac",
+     "session": "672113fdef54402983f9d5f06047e7d7",
+     "first_seen": 1798212673.4439855,
+     "last_seen": 1798212673.4439855,
      "count": 1
     }
    ]

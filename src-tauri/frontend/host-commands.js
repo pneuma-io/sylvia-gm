@@ -77,7 +77,8 @@
     action_sequence: ['sessionId', 'sequenceId?'],
     compose_action_sequence: ['command'],
     execute_action_sequence: ['command'],
-    player_action_availability: ['campaignId', 'expectedRevision', 'requests'],
+    player_options: ['campaignId', 'queued'],
+    player_action_availability: ['campaignId', 'expectedRevision', 'requests', 'queued'],
     execute_panel_action: [
       'campaignId',
       'surfaceId',
@@ -126,6 +127,7 @@
       'sessionId?',
       'choiceSequence?',
     ],
+    set_mechanics_choice_aside: ['campaignId', 'actionId', 'requestId', 'choiceId', 'choiceSequence', 'sessionId?'],
     session_context: ['sessionId'],
     session_history_page: ['sessionId', 'beforeSequence?', 'limit?'],
     inspect_provider_thinking: ['sessionId', 'attemptId', 'responseId'],
@@ -428,6 +430,13 @@
    * @property {string} campaign_id
    * @property {number} expected_revision
    * @property {unknown} requests
+   * @property {unknown} [queued] the queued steps to count first
+   */
+
+  /**
+   * @typedef {object} PlayerOptionsCommand
+   * @property {string} campaign_id
+   * @property {unknown} [queued] the queued steps to count first
    */
 
   /**
@@ -971,6 +980,11 @@
        */
       execute_action_sequence: (command) => invoke('execute_action_sequence', { command }),
       /**
+       * @param {PlayerOptionsCommand} command
+       */
+      player_options: (command) =>
+        invoke('player_options', { campaignId: command.campaign_id, queued: command.queued ?? [] }),
+      /**
        * @param {PlayerActionAvailabilityCommand} command
        */
       player_action_availability: (command) =>
@@ -978,6 +992,7 @@
           campaignId: command.campaign_id,
           expectedRevision: command.expected_revision,
           requests: command.requests,
+          queued: command.queued ?? [],
         }),
       /**
        * @param {ExecutePanelActionCommand} command
@@ -1048,6 +1063,10 @@
        * @param {Record<string, unknown>} command
        */
       resolve_mechanics_choice: (command) => invoke('resolve_mechanics_choice', command),
+      /**
+       * @param {Record<string, unknown>} command
+       */
+      set_mechanics_choice_aside: (command) => invoke('set_mechanics_choice_aside', command),
       /**
        * @param {string} sessionId
        */

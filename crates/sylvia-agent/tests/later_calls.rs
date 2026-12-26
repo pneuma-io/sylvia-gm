@@ -12,8 +12,8 @@ use std::sync::{Arc, Mutex};
 use sylvia_agent::owner_port::{OpeningReads, TurnOwner};
 use sylvia_agent::provider_session::context::ProviderSessionAdapter;
 use sylvia_agent::provider_turn::decisions::tool_round_needs_correction;
-use sylvia_agent::provider_turn::state::ProviderTurnState;
-use sylvia_agent::provider_turn::tool_batch::{execute_tool_batch, reconcile_tool_batch};
+use sylvia_agent::provider_turn::state::{ProviderTurnState, ToolCallAssembly};
+use sylvia_agent::provider_turn::tool_batch::{execute_tool_batch, prepare_tool_batch, reconcile_tool_batch};
 use sylvia_agent::provider_turn::{TurnEvents, TurnResult};
 use sylvia_agent::session_loop::{ProviderControl, ProviderEvent, SessionProviderInput};
 use sylvia_base::JsonMap;
@@ -146,6 +146,18 @@ fn refusal() -> JsonMap {
 }
 
 async fn run(case: Case) -> Ran {
+    let mut ran = batch(case);
+    let traced = traced();
+    let turn_id = traced["turn_id"].as_str().unwrap();
+    execute_tool_batch(&ran.adapter, &mut ran.state, &ran.input, turn_id, &mut ran.sink)
+        .await
+        .expect("the batch runs");
+    assert!(ran.sink.answers.is_empty(), "an expected action was never submitted");
+    ran
+}
+
+/// The traced batch before its calls are run.
+fn batch(case: Case) -> Ran {
     let traced = traced();
     let mut reads = vec![head(&traced)];
     reads.extend(case.reads_after_first);
@@ -190,11 +202,8 @@ async fn run(case: Case) -> Ran {
         listed,
         Arc::new(ProviderControl::new()),
     );
-    let mut state = turn_state::load(&before);
-    let mut sink = Sink { events: Vec::new(), answers: case.answers };
-    let turn_id = traced["turn_id"].as_str().unwrap();
-    execute_tool_batch(&adapter, &mut state, &input, turn_id, &mut sink).await.expect("the batch runs");
-    assert!(sink.answers.is_empty(), "an expected action was never submitted");
+    let state = turn_state::load(&before);
+    let sink = Sink { events: Vec::new(), answers: case.answers };
     Ran { state, sink, adapter, input, owner }
 }
 
@@ -324,4 +333,29 @@ async fn outside_a_gm_actors_decision_one_operation_runs_per_snapshot() {
     let result = not_run(&ran);
     assert!(result.get("reason").is_none(), "the original result is unchanged");
     assert!(result["instruction"].as_str().unwrap().starts_with("Only one state-changing operation"));
+}
+
+/// A model server that gives two calls of one reply the same id: each result is kept under its call's
+/// id, so the second call gets its own and neither takes the other's result.
+#[tokio::test]
+async fn calls_of_one_reply_that_share_an_id_are_told_apart() {
+    let mut ran = batch(Case {
+        gm_actor_turn: true,
+        reads_after_first: Vec::new(),
+        answers: Vec::new(),
+        still_listed: true,
+    });
+    let made = ran.state.locals.ordered.clone();
+    ran.state.locals.assemblies = (0..)
+        .zip(made)
+        .map(|(at, call)| (at, ToolCallAssembly { call_id: "call_0".into(), ..call }))
+        .collect();
+    let traced = traced();
+    let turn_id = traced["turn_id"].as_str().unwrap();
+    prepare_tool_batch(&ran.adapter, &mut ran.state, &ran.input, turn_id, &mut ran.sink).await.unwrap();
+    let ids: Vec<&str> = ran.state.locals.ordered.iter().map(|call| call.call_id.as_str()).collect();
+    assert_eq!(ids, ["call_0", &format!("call-{}", IDS[0])]);
+    // The reply is saved with the same ids.
+    let saved = ran.sink.events.iter().map(J::to_string).collect::<String>();
+    assert!(saved.contains(ids[1]), "{saved}");
 }

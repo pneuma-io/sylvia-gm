@@ -4,13 +4,15 @@
 //! (`player_options`) for the character. A control the projection doesn't list for the character
 //! (its `granted_when` is false) is dark.
 
-use crate::common::{at, fill, values, ALLY, CAMPAIGN, ENEMY, HERO};
+use crate::common::{at, fill, repository, values, ALLY, CAMPAIGN, ENEMY, HERO};
 use crate::roles::Roles;
 use crate::situations::Fixture;
 use serde_json::{json, Value as J};
 use std::collections::BTreeMap;
+use std::sync::{Arc, OnceLock};
 use sylvia_app::authority::campaign_panels::campaign_panels;
 use sylvia_app::authority::options::{player_options, PlayerOptions};
+use sylvia_app::bundled_packages::{BundledPackages, BundledSources};
 use sylvia_base::JsonMap;
 use sylvia_store::StoreHandle;
 
@@ -262,6 +264,13 @@ fn print_cost(options: &PlayerOptions, took: std::time::Duration) {
     );
 }
 
+/// The app's own Rulesets, read once for the whole run as the owner reads them.
+fn shipped() -> Arc<BundledPackages> {
+    static SHIPPED: OnceLock<Arc<BundledPackages>> = OnceLock::new();
+    let read = || Arc::new(BundledPackages::new(BundledSources::from_repository_root(&repository())));
+    Arc::clone(SHIPPED.get_or_init(read))
+}
+
 /// What the player is offered now. The one place offers come from.
 pub async fn offers(store: &StoreHandle, roles: &Roles, fixture: &Fixture) -> Offered {
     let mut offered = Offered::default();
@@ -276,7 +285,7 @@ pub async fn offers(store: &StoreHandle, roles: &Roles, fixture: &Fixture) -> Of
     offered.player_decides =
         panels["player_control"].is_null() || panels["player_control"]["available"] == true;
     let clock = std::time::Instant::now();
-    let options = match player_options(store, CAMPAIGN).await {
+    let options = match player_options(store, &shipped(), CAMPAIGN, &json!([])).await {
         Ok(options) => {
             print_cost(&options, clock.elapsed());
             json!(options)

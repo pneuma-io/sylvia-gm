@@ -1319,8 +1319,9 @@ fn entity_row<'p>(scene: &'p CompiledScene, id: &str) -> &'p Json {
 fn resolve_body_proximity(scene: &CompiledScene, query: &JsonMap) -> JsonMap {
     let moving = entity_row(scene, query["moving_entity_id"].as_str().unwrap());
     let fixed = entity_row(scene, query["fixed_entity_id"].as_str().unwrap());
-    let (origin, destination, center) =
-        (vec3(&moving["position"]), vec3(&query["destination"]), vec3(&fixed["position"]));
+    // Where the move starts: a given point, such as a later stretch of a route, or where the body is.
+    let origin = vec3(query.get("start").unwrap_or(&moving["position"]));
+    let (destination, center) = (vec3(&query["destination"]), vec3(&fixed["position"]));
     let mut half = [0.0, 0.0];
     let mut rounding = 0.0;
     for row in [moving, fixed] {

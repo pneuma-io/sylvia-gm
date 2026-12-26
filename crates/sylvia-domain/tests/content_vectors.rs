@@ -132,12 +132,14 @@ fn catalogue_matches_python_bytes() {
         ),
         (
             "package_runtime",
-            "be830784d93887c6944dcdf12ef821ebe53fa36d7f2c29a439f36121c23a2785",
+            "ab744ceac533ce1e0eb16a3380d8b433afb1a163e17916eaf330d0e1028aab49",
             "VD11: a runtime may declare action_guarantees (#291); VD16: the play_effect step (#917); \
              VD18: a runtime may declare character_building (#1158); VD19: state kinds and a parameter's kind (#1152); \
              VD20: a precondition's reason (#1152); \
              VD21: resources and what a tool spends (#1152); VD22: when a payment applies, a list of refills (#1152); \
-             VD23: the turn starts (#1152); VD24: a tool may say it costs nothing (#1152)",
+             VD23: the turn starts (#1152); VD24: a tool may say it costs nothing (#1152); \
+             a tool may be refused whole, and value_or (docs/rust-port/differences/action-refused-whole.md, \
+             formula-never-shown-as-text.md)",
         ),
         (
             "package_archive",
@@ -161,7 +163,7 @@ fn catalogue_matches_python_bytes() {
         ),
         (
             "ruleset_source",
-            "6caeeec59d4672c54bf7b1fa1a3e1b1f2e766cc31c53c7a345488218fb4c4841",
+            "8146ae8d3919d791f9b08eed9e4002c7d6025b9012c90a50a80296fdbd75755d",
             "VD12, VD13, VD14: spell, slot, recipients and direction on a coordinate map (#607, #1089); a panel action may carry a cost or a message; \
              VD16: the play_effect step (#917); VD17: the effects section (#917); VD19: state kinds and a parameter's kind (#1152); \
              VD20: who has a control, where its choices come from, a participant's entity kind (#1152); \
@@ -169,6 +171,7 @@ fn catalogue_matches_python_bytes() {
              VD23: a source may declare the action guarantees, among them the turn starts (#1152); \
              VD24: a tool may say it costs nothing (#1152); \
              what a version changes for the player (docs/rust-port/differences/update-says-what-changes.md); \
+             a tool may be refused whole (docs/rust-port/differences/action-refused-whole.md); \
              ruleset-says-what-an-award-leaves: a starting state may carry an example (#1158)",
         ),
     ];
