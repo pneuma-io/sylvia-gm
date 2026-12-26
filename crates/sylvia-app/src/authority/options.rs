@@ -534,6 +534,7 @@ fn option(
                 option.casts = casts(reads, control, &unpicked, (spell, slot), character)?;
             }
             option.open.clone_from(&unpicked.open);
+            option.label = reads.moment.label_of(&unpicked.control)?;
             option.answer = decide(reads, unpicked)?;
         }
     }

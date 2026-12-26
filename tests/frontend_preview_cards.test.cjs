@@ -46,3 +46,12 @@ test("a map's preview card reads the distance in the map's own unit", () => {
     assert.ok(words(rulesetCardMarkup(card, 'preview')).includes(`Distance ${distance.value}`), JSON.stringify(card));
   }
 });
+
+test('a card shows what it names as text, never markup', () => {
+  const { rulesetCardMarkup } = drawing();
+  const card = JSON.parse(JSON.stringify(cards.segment[0]));
+  card.summary[0].value = '<b>Heron</b> & "Sons"';
+  const html = rulesetCardMarkup(card, 'preview');
+  assert.ok(html.includes('&lt;b&gt;Heron&lt;/b&gt; &amp; &quot;Sons&quot;'), html);
+  assert.doesNotMatch(html, /<b>Heron/);
+});

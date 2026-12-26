@@ -24,6 +24,7 @@
     messageAction,
     offHandCopy,
     notOffered,
+    controlName,
     ownerOption,
     panelActionAvailable,
     panelActionBlockedReason,
@@ -184,7 +185,7 @@
       feature.owner,
       feature.action,
       actorId,
-      `<span class="feature-name">${escapeHtml(feature.action.label || label)}</span><b>${escapeHtml(shown)}</b>`,
+      `<span class="feature-name">${escapeHtml(controlName(feature.owner, feature.action, actorId) || label)}</span><b>${escapeHtml(shown)}</b>`,
       `data-resource-tile="${escapeHtml(key)}" `,
     );
     return button || plain;
@@ -248,8 +249,8 @@
    */
   function characterFeaturesMarkup(surface, actorId) {
     const entity = surface.data?.entities?.[actorId] || {};
-    const named = (/** @type {JsonRecord} */ action) =>
-      `<span class="feature-name">${escapeHtml(action.label || panelIdentifierLabel(action.id))}</span>`;
+    const named = (/** @type {JsonRecord} */ owner, /** @type {JsonRecord} */ action) =>
+      `<span class="feature-name">${escapeHtml(controlName(owner, action, actorId) || panelIdentifierLabel(action.id))}</span>`;
     const features = (surface.actions || [])
       .filter(
         (/** @type {JsonRecord} */ action) =>
@@ -260,7 +261,7 @@
           typeof action.cost.class === 'string' &&
           featureFits(surface, actorId, action),
       )
-      .map((/** @type {JsonRecord} */ action) => featureButtonMarkup(surface, action, actorId, named(action)));
+      .map((/** @type {JsonRecord} */ action) => featureButtonMarkup(surface, action, actorId, named(surface, action)));
     const map = (state.panelProjection?.surfaces || []).find((/** @type {JsonRecord} */ item) =>
       MAP_RENDERERS.includes(item.renderer),
     );
@@ -278,7 +279,7 @@
           map,
           action,
           actorId,
-          named(action) + (Number.isFinite(uses) ? `<b>${escapeHtml(uses)}</b>` : ''),
+          named(map, action) + (Number.isFinite(uses) ? `<b>${escapeHtml(uses)}</b>` : ''),
         );
       });
     // The character's own controls, then the map's that can also be asked for in words.
@@ -294,10 +295,10 @@
         .map((/** @type {JsonRecord} */ action) => ({ owner: map, action })),
     ]
       .filter(({ owner, action }) => !partyAction(action) && ownerOption(owner, action, actorId).granted === true)
-      .map(({ owner, action }) => featureButtonMarkup(owner, action, actorId, named(action)));
+      .map(({ owner, action }) => featureButtonMarkup(owner, action, actorId, named(owner, action)));
     const rests = (surface.actions || [])
       .filter((/** @type {JsonRecord} */ action) => partyAction(action) && controlOffered(surface, action, actorId))
-      .map((/** @type {JsonRecord} */ action) => featureButtonMarkup(surface, action, actorId, named(action)));
+      .map((/** @type {JsonRecord} */ action) => featureButtonMarkup(surface, action, actorId, named(surface, action)));
     const group = (/** @type {string} */ title, /** @type {string[]} */ buttons) =>
       buttons.filter(Boolean).length
         ? `<div class="feature-group" role="group" aria-label="${escapeHtml(title)}"><span>${escapeHtml(title)}</span>` +
@@ -377,7 +378,7 @@
             `<button class="btn btn-secondary btn-sm ruleset-panel-action" type="button" ` +
             `data-panel-action-id="${escapeHtml(action.id || '')}" ` +
             `data-panel-actor-id="${escapeHtml(participant.id)}" ` +
-            `${panelActionState(surface, action, participant.id)}>${escapeHtml(action.label || action.id || 'Action')}</button>`
+            `${panelActionState(surface, action, participant.id)}>${escapeHtml(controlName(surface, action, participant.id) || action.id || 'Action')}</button>`
           );
         })
         .join('');
@@ -414,7 +415,7 @@
           referencedActions
             .map(
               (/** @type {JsonRecord} */ action) =>
-                `${escapeHtml(action.label || action.id)}${panelActionAvailable(detailSurface, action, participant.id) ? '' : ' (unavailable)'}`,
+                `${escapeHtml(controlName(detailSurface, action, participant.id) || action.id)}${panelActionAvailable(detailSurface, action, participant.id) ? '' : ' (unavailable)'}`,
             )
             .join(' · ') +
           `</div><button type="button" class="btn btn-secondary btn-sm" data-character-action-panel="${escapeHtml(detailSurface.id)}">` +
@@ -596,7 +597,7 @@
             `<button type="button" class="btn btn-secondary btn-sm ruleset-panel-action" ` +
             `data-panel-action-id="${escapeHtml(action.id)}" data-panel-actor-id="${escapeHtml(actorId)}" ` +
             `${action.params?.stance != null && action.params.stance === stance ? 'aria-current="true" ' : ''}` +
-            `${panelActionState(surface, action, actorId)}>${escapeHtml(action.label || action.id)}</button>`,
+            `${panelActionState(surface, action, actorId)}>${escapeHtml(controlName(surface, action, actorId) || action.id)}</button>`,
         )
         .join('');
     const posture = actions.filter(postureAction);
@@ -1074,7 +1075,11 @@
       notOffered(surface, action, actorId) ||
       (action.checks_required &&
         state.panelActionChecks.get(panelActionCheckKey(surface, action, actorId))?.available === false);
-    const button = (/** @type {JsonRecord} */ action, /** @type {string} */ cls, label = action.label || action.id) =>
+    const button = (
+      /** @type {JsonRecord} */ action,
+      /** @type {string} */ cls,
+      label = controlName(surface, action, actorId) || action.id,
+    ) =>
       `<button type="button" class="${cls} ruleset-panel-action" data-panel-action-id="${escapeHtml(action.id)}" ` +
       `data-panel-actor-id="${escapeHtml(actorId)}" ` +
       `${action.params?.stance != null && action.params.stance === entity.stance ? 'aria-current="true" ' : ''}` +

@@ -1219,6 +1219,57 @@ impl Seen {
     fn bridge(&self, package: &str) -> Result<MemoryStateBridge, ExecError> {
         MemoryStateBridge::new(package, &dict_of(&self.state), Some(&dict_of(&self.participants)))
     }
+
+    /// The saved records of `package`'s creatures, by their ids.
+    fn entities(&self, package: &str) -> Option<&JsonMap> {
+        self.state.get(&format!("{package}.entities"))?.as_object()
+    }
+
+    /// What a control's name may be read from: `acting`'s own records, and what is true or false of
+    /// the fight as a whole. Every other creature, who is in the fight, the scene and the rest of
+    /// the state are left out.
+    fn own(&self, package: &str, acting: Option<&str>) -> Self {
+        let only = |records: Option<&JsonMap>| -> JsonMap {
+            let own = acting.and_then(|id| Some((id.to_owned(), records?.get(id)?.clone())));
+            own.into_iter().collect()
+        };
+        let combat = format!("{package}.combat");
+        let facts: JsonMap = self
+            .state
+            .get(&combat)
+            .and_then(Json::as_object)
+            .into_iter()
+            .flatten()
+            .filter(|(_, value)| value.is_boolean())
+            .map(|(key, value)| (key.clone(), value.clone()))
+            .collect();
+        let mut state = JsonMap::new();
+        state.insert(format!("{package}.entities"), Json::Object(only(self.entities(package))));
+        state.insert(combat, Json::Object(facts));
+        Self { state, participants: only(Some(&self.participants)) }
+    }
+
+    /// The ids of every creature but `acting`.
+    fn others(&self, package: &str, acting: Option<&str>) -> BTreeSet<&str> {
+        let entities = self.entities(package).into_iter().flat_map(JsonMap::keys);
+        entities
+            .chain(self.participants.keys())
+            .map(String::as_str)
+            .filter(|id| Some(*id) != acting)
+            .collect()
+    }
+
+    /// What every creature but `acting` is called.
+    fn names_of_others<'a>(&'a self, package: &str, acting: Option<&str>) -> impl Iterator<Item = &'a str> {
+        let others = self.others(package, acting);
+        let entities = self.entities(package);
+        let named = move |id: &str| {
+            let participant = self.participants.get(id).and_then(|record| record["data"]["name"].as_str());
+            let entity = entities.and_then(|records| records.get(id)?.get("name")?.as_str());
+            [participant, entity]
+        };
+        others.into_iter().flat_map(named).flatten()
+    }
 }
 
 /// The names a control's own declaration reads, with their values.
@@ -1318,6 +1369,45 @@ impl PlayerActionChecker {
             let failed = self.0.policy.checks.iter().find(|check| fails(&check.condition));
             failed.map(|check| check.reason.clone())
         })
+    }
+
+    /// What the Ruleset calls this action for these inputs, by the rule its `named_by` names: run as
+    /// a preflight is, on what the player knows of `acting`, the character that acts. A name can't
+    /// say whom an action is about, so the rule is given nothing about another creature: the closed
+    /// list is [`Seen::own`]'s records and [`own_inputs`], beside the Ruleset's own definitions.
+    /// `None` when it names no rule or the rule gives no name, and for a name that isn't one short
+    /// line of the player's words or that holds another creature's name.
+    pub fn name(&self, parameters: &JsonMap, acting: Option<&str>, seen: &Seen) -> Option<String> {
+        let inner = &*self.0;
+        let rule = inner.policy.named_by.as_deref()?;
+        let host = inner.host();
+        let others = seen.others(&inner.package_id, acting);
+        let values = own_inputs(host.tool(&inner.tool_name)?, host.tool(rule)?, parameters, acting, &others);
+        let mut bridge = seen.own(&inner.package_id, acting).bridge(&inner.package_id).ok()?;
+        let budget = ExecutionBudget { preflight_only: true, ..ExecutionBudget::default() };
+        let named = execute_tool(
+            rule,
+            &values,
+            &*host,
+            Some(&mut bridge),
+            Combat::Bridge,
+            Some(&budget),
+            &mut Dice::new(),
+            None,
+            None,
+            NestedMode::Preflight,
+        )
+        .ok()
+        .filter(|named| named.success)?;
+        let Some(Value::Str(name)) = named.context.get(CONTROL_NAME) else { return None };
+        let name = name.trim();
+        let another = || seen.names_of_others(&inner.package_id, acting).any(|other| has_words(name, other));
+        (reads_as_a_name(name) && !another()).then(|| name.to_owned())
+    }
+
+    /// Whether a rule says what this action is called.
+    pub fn is_named(&self) -> bool {
+        self.0.policy.named_by.is_some()
     }
 
     /// Whether the Ruleset says what this tool costs; an empty `spends` says it costs nothing.
@@ -1473,6 +1563,64 @@ impl PlayerActionChecker {
 /// What the player reads when neither the Ruleset's words nor a cost say why.
 const GENERAL: &str = "This action's prerequisites are not currently met";
 const UNDETERMINED: &str = "This action's availability could not be determined";
+
+/// The value a control's `named_by` rule gives its name in, and how long a name may be.
+const CONTROL_NAME: &str = "_control_name";
+const CONTROL_NAME_LIMIT: usize = 80;
+
+/// The inputs the naming `rule` shares with `tool`, for the character that acts: given, or the
+/// tool's default. One that chooses a creature is passed only when it is `acting`, and one that
+/// holds the id of any of the `others`, or that the tool takes from the campaign's state, never is.
+fn own_inputs(
+    tool: &ExecTool,
+    rule: &ExecTool,
+    parameters: &JsonMap,
+    acting: Option<&str>,
+    others: &BTreeSet<&str>,
+) -> Dict {
+    fn holds(value: &Json, ids: &BTreeSet<&str>) -> bool {
+        match value {
+            Json::String(text) => ids.contains(text.as_str()),
+            Json::Array(items) => items.iter().any(|item| holds(item, ids)),
+            Json::Object(map) => map.iter().any(|(key, item)| ids.contains(key.as_str()) || holds(item, ids)),
+            _ => false,
+        }
+    }
+    let mut given = JsonMap::new();
+    for shared in &rule.parameters {
+        let name = shared.name.to_str();
+        let Some(own) = tool.parameters.iter().find(|parameter| parameter.name.to_str() == name) else {
+            continue;
+        };
+        let default = || (own.default != Value::None).then(|| json_safe(&own.default).ok()).flatten();
+        let Some(value) = parameters.get(&name).cloned().or_else(default) else { continue };
+        let creature = own.resolve != Value::None || shared.resolve != Value::None;
+        let acts = value.as_str().is_some_and(|id| Some(id) == acting);
+        if own.from_state == Value::None && (acts || !creature && !holds(&value, others)) {
+            given.insert(name, value);
+        }
+    }
+    dict_of(&given)
+}
+
+/// Whether `text` holds `words`, whole and in any case.
+fn has_words(text: &str, words: &str) -> bool {
+    let (text, words) = (text.to_lowercase(), words.trim().to_lowercase());
+    let bounded = |start: usize| {
+        let before = text[..start].chars().next_back();
+        let after = text[start + words.len()..].chars().next();
+        !before.is_some_and(char::is_alphanumeric) && !after.is_some_and(char::is_alphanumeric)
+    };
+    !words.is_empty() && text.match_indices(&words).any(|(start, _)| bounded(start))
+}
+
+/// Whether a player can be shown `name` on a button: one short line that names nothing internal.
+fn reads_as_a_name(name: &str) -> bool {
+    !name.is_empty()
+        && name.chars().count() <= CONTROL_NAME_LIMIT
+        && !name.contains(char::is_control)
+        && !names_an_internal_id(name)
+}
 
 /// Why a control is off when its tool refuses before running: the first failed pre-condition's
 /// `reason`, the words its author wrote for the player, when it declares one; a cost that can't be
@@ -1694,6 +1842,18 @@ mod tests {
             ..ToolResult::default()
         };
         unmet_reason(&result, &rules(templates))
+    }
+
+    /// A name with markup characters is still a name: every page shows it as text.
+    #[test]
+    fn a_button_is_named_only_in_words_for_the_player() {
+        let longest = "a".repeat(super::CONTROL_NAME_LIMIT);
+        for name in ["Longsword (Str)", "Throw <b>Pilum</b> & \"Co\"", longest.as_str()] {
+            assert!(super::reads_as_a_name(name), "{name}");
+        }
+        for name in ["", "light_hammer", "two\nlines", &format!("{longest}a")] {
+            assert!(!super::reads_as_a_name(name), "{name:?}");
+        }
     }
 
     #[test]

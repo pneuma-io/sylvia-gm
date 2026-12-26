@@ -136,6 +136,8 @@ pub struct PlayerControls {
     pub available: bool,
     pub preflight: Vec<String>,
     pub preflight_path: Option<PreflightPath>,
+    /// The rule that says what this action is called for the character and moment it is offered.
+    pub named_by: Option<String>,
 }
 
 impl Default for PlayerControls {
@@ -152,6 +154,7 @@ impl Default for PlayerControls {
             available: true,
             preflight: Vec::new(),
             preflight_path: None,
+            named_by: None,
         }
     }
 }
@@ -199,7 +202,7 @@ impl PlayerControls {
                 .map(|(operation, name)| (operation.as_str().to_owned(), Json::from(name.as_str())))
                 .collect::<JsonMap>()
         });
-        json!({
+        let mut policy = json!({
             "confirmation": self.confirmation.as_str(), "response": self.response.as_str(),
             "preview": self.preview, "actor_parameter": self.actor_parameter, "checks": checks,
             "queries": queries, "calculations": calculations, "map_preview": map_preview,
@@ -207,7 +210,12 @@ impl PlayerControls {
             "preflight_path": self.preflight_path.as_ref().map(|path| {
                 json!({"scene": path.scene, "route": path.route, "cost": path.cost})
             }),
-        })
+        });
+        // Only a policy that names its action says so, so the others stay as they were.
+        if let Some(rule) = &self.named_by {
+            policy["named_by"] = rule.as_str().into();
+        }
+        policy
     }
 }
 
@@ -317,7 +325,7 @@ pub fn parse_player_controls(value: Option<&Json>) -> PlayerControls {
         Some(Json::Object(value)) => value,
         Some(_) => return PlayerControls::unavailable(),
     };
-    const ALLOWED: [&str; 10] = [
+    const ALLOWED: [&str; 11] = [
         "confirmation",
         "response",
         "preview",
@@ -328,6 +336,7 @@ pub fn parse_player_controls(value: Option<&Json>) -> PlayerControls {
         "map_preview",
         "preflight",
         "preflight_path",
+        "named_by",
     ];
     if value.keys().any(|key| !ALLOWED.contains(&key.as_str())) {
         return PlayerControls::unavailable();
@@ -390,6 +399,10 @@ pub fn parse_player_controls(value: Option<&Json>) -> PlayerControls {
             && matches!(&check["reason"], Json::String(text) if !strip(text).is_empty() && chars(text) <= 256))
     };
     if checks.len() > 32 || !checks.iter().all(check_ok) {
+        return PlayerControls::unavailable();
+    }
+    let named_by = field("named_by");
+    if named_by.is_some_and(|name| !matches!(name, Json::String(name) if preflight_name(name))) {
         return PlayerControls::unavailable();
     }
     let preview = field("preview");
@@ -460,6 +473,7 @@ pub fn parse_player_controls(value: Option<&Json>) -> PlayerControls {
             route: text(&path["route"]),
             cost: text(&path["cost"]),
         }),
+        named_by: named_by.map(text),
     }
 }
 
@@ -742,6 +756,18 @@ mod tests {
             let controls = parse_player_controls(Some(&declared));
             assert!(controls.available, "{declared}");
             assert_eq!(controls.has_own_preview(), own, "{declared}");
+        }
+    }
+
+    /// Only a policy that names its action says so, so the others read as they did.
+    #[test]
+    fn a_control_can_be_named_by_a_rule() {
+        let named = parse_player_controls(Some(&json!({"named_by": "name_the_oar"})));
+        assert!(named.available);
+        assert_eq!(named.to_json()["named_by"], "name_the_oar");
+        assert!(parse_player_controls(Some(&json!({}))).to_json().get("named_by").is_none());
+        for wrong in [json!(1), json!(""), json!("not a rule"), json!(["name_the_oar"])] {
+            assert!(!parse_player_controls(Some(&json!({"named_by": wrong}))).available, "{wrong}");
         }
     }
 }

@@ -294,7 +294,12 @@ fn prepare(
         let mut answer = JsonMap::new();
         answer.insert("campaign_id".into(), campaign_id.into());
         answer.insert("revision".into(), request.expected_revision.into());
-        answer.insert("label".into(), control.label.as_str().into());
+        let label = if control_kind(&request.source) == Some(ControlKind::Panel) {
+            label_behind(store, &snapshot, &control, &[])?
+        } else {
+            control.label.clone()
+        };
+        answer.insert("label".into(), label.into());
         // No selection is an empty one.
         let selection = if sylvia_domain::json_read::is_set(&request.selection) {
             request.selection.clone()
@@ -1394,6 +1399,24 @@ impl<'a> Moment<'a> {
         })
     }
 
+    /// What the Ruleset calls `control` once the steps queued ahead have run; its declared label when
+    /// no rule names it. The same while no control can be used.
+    pub(super) fn label_of(&self, control: &ResolvedControl) -> Result<String, Failure> {
+        let Some(checker) = control.tool.check_player_action.as_ref().filter(|checker| checker.is_named())
+        else {
+            return Ok(control.label.clone());
+        };
+        let acting =
+            control.actor_parameter.as_deref().and_then(|input| control.parameters.get(input)?.as_str());
+        let name = |seen: &Seen| checker.name(&control.parameters, acting, seen);
+        let name = match (&self.queued, &self.seen) {
+            (Some(queue), _) => name(queue.named_from()),
+            (None, Ok(seen)) => name(seen),
+            (None, Err(_)) => name(&seen_of(self.campaign, true)?),
+        };
+        Ok(name.unwrap_or_else(|| control.label.clone()))
+    }
+
     /// The scope's actor identities.
     pub(super) fn actors(&self) -> Vec<String> {
         self.scope
@@ -1404,6 +1427,17 @@ impl<'a> Moment<'a> {
             .filter_map(|actor| actor.get("id").map(sylvia_domain::json_read::python_text))
             .collect()
     }
+}
+
+/// What `control` is called behind `ahead`, the steps queued before it (`{"source", "selection"}`
+/// each).
+pub(super) fn label_behind(
+    store: &AuthorityStore,
+    snapshot: &CampaignSnapshot,
+    control: &ResolvedControl,
+    ahead: &[Json],
+) -> Result<String, Failure> {
+    Moment::of(store, &snapshot.state, false)?.after(store, snapshot, ahead)?.label_of(control)
 }
 
 fn availability_on(

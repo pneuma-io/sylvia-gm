@@ -28,6 +28,7 @@ pub const ENGINE_FEATURE_SPATIAL_CLEARANCE: &str = "spatial_clearance.v1";
 pub const ENGINE_FEATURE_SHOT_EFFECTS: &str = "shot_effects.v1";
 pub const ENGINE_FEATURE_EFFECTS: &str = "effects.v1";
 pub const ENGINE_FEATURE_PANEL_WORKSPACES: &str = "panel_workspaces.v1";
+pub const ENGINE_FEATURE_CONTROL_NAMES: &str = "player_control_names.v1";
 pub const ENGINE_FEATURE_TACTICAL_GRID: &str = "tactical_grid.v1";
 
 pub const SUPPORTED_ENGINE_FEATURES: &[&str] = &[
@@ -35,6 +36,7 @@ pub const SUPPORTED_ENGINE_FEATURES: &[&str] = &[
     "spatial_circle_route.v1",
     "player_action_preflight.v1",
     "player_action_preflight_path.v1",
+    ENGINE_FEATURE_CONTROL_NAMES,
     PRIVATE_STATE_FEATURE,
     "collection_mechanics.v1",
     "public_results.v1",

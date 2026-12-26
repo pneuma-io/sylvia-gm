@@ -322,6 +322,26 @@ version is only read; nothing is installed. It answers only who has the control;
 it can be used stay with the campaign's version. When no version answers, or the expression can't
 be worked out for that character, who has it isn't known, and the control stays on show.
 
+A control whose name depends on the moment (the tool in a hand, what a press would use) says so
+in its tool: `player_controls.named_by`, under `player_control_names.v1`, names a private tool
+of the Ruleset that gives the name in `_control_name`, one line of at most 80 characters. It
+runs like a preflight, without dice, changes or a choice, on what the player knows. A name
+never says whom an action is about, so what the rule can read is a closed list: the acting
+character's own saved record and its participant, the inputs it shares with the action that
+aren't another creature, the true-or-false values of `combat`, and the Ruleset's `definitions`.
+Anything else reads as missing. The button, the queued step and the confirmation then say that
+name, and a step waiting behind others is named for what they leave: behind a switch, the thing
+switched to. Where it gives no name (null, a refusal, or an input the player hasn't picked
+yet), or one that holds another creature's name, the control keeps its declared `label`. No
+model is sent the name.
+
+```yaml
+name_oar:
+  effects:
+  - set: {field: _control_name, value: "if(rower.oar == null, null, 'Pull the ' + rower.oar)"}
+  metadata: {category: internal, visible_to_player: false}
+```
+
 The ruleset check reports a missing or malformed `granted_when`, a required input no
 params, binding or choice fills, a malformed choice, a missing `reason`, and a character
 input of the wrong kind, each with its file, line and what to change. A package without

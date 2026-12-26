@@ -1035,8 +1035,24 @@
     );
     if (!found) return { granted: own || !(actionBindsActor(action) || messageAction(action)) ? false : null };
     if (options.revision === state.panelProjection.revision && options.queue_asked === queueAsked()) return found;
-    const { granted, asks_gm, cost_declared } = found;
-    return { granted, asks_gm, cost_declared, available: false, reason: 'Checking whether this action is available…' };
+    const { granted, asks_gm, cost_declared, label } = found;
+    return {
+      granted,
+      asks_gm,
+      cost_declared,
+      label,
+      available: false,
+      reason: 'Checking whether this action is available…',
+    };
+  }
+  /**
+   * What a control is called for a character now: the Ruleset's name for it at this moment, or the
+   * label it declares.
+   * @param {JsonRecord} surface @param {JsonRecord} action @param {string | null} actorId
+   * @returns {string}
+   */
+  function controlName(surface, action, actorId) {
+    return ownerOption(surface, action, actorId).label || action.label || '';
   }
   // The character a control's answer is read for: the map's or network's acting creature, or the
   // panel's character.
@@ -2069,6 +2085,9 @@
   function mapActionLabel(surface, action) {
     const selection = tacticalSelection(surface);
     const actorId = tacticalActorId(surface, selection.actor);
+    // The Ruleset's own name for what it does now, when it gives one.
+    const named = controlName(surface, action, actorId);
+    if (named && named !== action.label) return named;
     const entity = state.panelProjection?.surfaces.find(
       (/** @type {JsonRecord} */ item) =>
         ['party', 'unit_list'].includes(item.renderer) && item.data?.entities?.[actorId],
@@ -4025,6 +4044,8 @@
     messageAction,
     offHandCopy,
     notOffered,
+    controlName,
+    mapActionLabel,
     ownerOption,
     panelActionAvailable,
     panelActionBlockedReason,
