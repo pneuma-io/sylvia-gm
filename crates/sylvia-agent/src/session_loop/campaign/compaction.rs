@@ -16,19 +16,20 @@ impl CompactionEvents<'_> {
     /// Append one checkpoint. Between turns it is saved whole or not at all: a stop that comes first
     /// refuses it, and one that comes later waits for it, on a task of its own that a stop can't cut off.
     async fn save(&self, message_id: String, payload: JsonMap) -> CodedResult<()> {
-        let (owner, session_id) = (Arc::clone(self.owner), self.session_id.to_owned());
-        let append = async move {
+        let Some(yielding) = self.yielding else {
             let kind = SessionMessageKind::Evidence;
-            owner.append_agent_message(&session_id, &message_id, kind, &payload).await.map(drop)
+            return self
+                .owner
+                .append_agent_message(self.session_id, &message_id, kind, &payload)
+                .await
+                .map(drop);
         };
-        let Some(yielding) = self.yielding else { return append.await };
         let Some(leave) = yielding.leave_to_save().await else {
             return Err(rejected("Context compaction was cancelled"));
         };
+        let (owner, session_id) = (Arc::clone(self.owner), self.session_id.to_owned());
         let saved = tokio::spawn(async move {
-            let saved = append.await;
-            drop(leave);
-            saved
+            owner.append_yielding_message(leave, &session_id, &message_id, &payload).await.map(drop)
         });
         saved.await.map_err(|_| CodedError::new("internal_error", "The checkpoint was not saved"))?
     }

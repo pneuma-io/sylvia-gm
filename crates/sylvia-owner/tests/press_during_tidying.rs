@@ -46,20 +46,24 @@ fn repository() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
-/// A model that says when it has been asked, and never answers.
-struct Silent {
+/// A model that says when it has been asked and never answers; with nobody to tell, it answers.
+struct Scripted {
     model: ModelInfo,
     asked: Mutex<Option<oneshot::Sender<()>>>,
 }
 
-impl Provider for Silent {
+impl Provider for Scripted {
     fn model_info(&self) -> Option<&ModelInfo> {
         Some(&self.model)
     }
 
     fn generate(&self, _request: ProviderRequest) -> BoxFuture<'_, ProviderResult<ProviderResponse>> {
-        self.asked.lock().unwrap().take().expect("it is asked once").send(()).unwrap();
-        Box::pin(std::future::pending())
+        if let Some(asked) = self.asked.lock().unwrap().take() {
+            asked.send(()).unwrap();
+            return Box::pin(std::future::pending());
+        }
+        let content = Some("The party walked on past the mill.".into());
+        Box::pin(async { Ok(ProviderResponse { content, ..Default::default() }) })
     }
 
     fn generate_stream(&self, _request: ProviderRequest) -> ChunkStream<'_> {
@@ -68,6 +72,15 @@ impl Provider for Silent {
 
     fn close(&self) -> BoxFuture<'_, ()> {
         Box::pin(async {})
+    }
+}
+
+impl Scripted {
+    fn new(asked: Option<oneshot::Sender<()>>) -> Self {
+        let mut model = ModelInfo::new("scripted", "Scripted", "Test", "test", "api");
+        model.context_window = Some(32_768);
+        model.max_output_tokens = Some(1_024);
+        Self { model, asked: Mutex::new(asked) }
     }
 }
 
@@ -165,9 +178,6 @@ impl Table {
         let owner = OwnerReads::for_owner(self.store.clone(), OWNER);
         let session_loop = Arc::new(CampaignSessionLoop::new(Arc::new(owner), LoopHooks::default()));
         let (reached_tx, reached) = oneshot::channel();
-        let mut model = ModelInfo::new("silent", "Silent", "Test", "test", "api");
-        model.context_window = Some(32_768);
-        model.max_output_tokens = Some(1_024);
         let reached_tx = Arc::new(Mutex::new(Some(reached_tx)));
         let (asked, messages): (_, CompactMessages) = match tidying {
             Tidying::Reading => (
@@ -182,7 +192,7 @@ impl Table {
                 (asked, Arc::new(|_input| Box::pin(async { Ok(a_long_chat()) })))
             }
         };
-        let provider = compact_ahead_provider(Arc::new(Silent { model, asked: Mutex::new(asked) }), messages);
+        let provider = compact_ahead_provider(Arc::new(Scripted::new(asked)), messages);
         let work = tokio::spawn({
             let session_loop = Arc::clone(&session_loop);
             async move { session_loop.run_maintenance(SESSION, "ahead", provider).await }
@@ -245,6 +255,33 @@ async fn a_click_goes_through_while_the_chat_is_tidied() {
         let (after, moved) = table.game().await;
         assert!(moved > revision && after != before, "the tile was played");
     }
+}
+
+/// Left alone, the work saves its checkpoint, also after a press stopped it before. The campaign is never
+/// held for it, whenever one looks.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn work_that_a_press_stopped_is_done_after_the_next_reply() {
+    let _one = ONE_AT_A_TIME.lock().await;
+    let table = Table::dealt("taken-up-again").await;
+    table.during(Tidying::Asking, |_| table.click("stops-it")).await;
+    let owner = Arc::new(OwnerReads::for_owner(table.store.clone(), OWNER));
+    let session_loop = CampaignSessionLoop::new(owner, LoopHooks::default());
+    let messages: CompactMessages = Arc::new(|_input| Box::pin(async { Ok(a_long_chat()) }));
+    let provider = compact_ahead_provider(Arc::new(Scripted::new(None)), messages);
+    let mut work = std::pin::pin!(session_loop.run_maintenance(SESSION, "again", provider));
+    let finished = loop {
+        tokio::select! {
+            finished = &mut work => break finished,
+            () = tokio::time::sleep(Duration::from_micros(100)) => {
+                assert!(!table.store.lanes().work.busy(CAMPAIGN), "the player's buttons stay on");
+            }
+        }
+    };
+    assert!(finished.expect("it does not fail"), "it ran to its end");
+    let checkpoint = json!("working_context_checkpoint");
+    let kinds = table.messages().await;
+    let saved = kinds.iter().filter(|message| message.content().get("kind") == Some(&checkpoint)).count();
+    assert!(saved > 0, "its checkpoint is saved");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]

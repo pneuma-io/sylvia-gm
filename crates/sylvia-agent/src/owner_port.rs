@@ -369,6 +369,15 @@ pub trait TurnOwner: OpeningReads {
         stop: Arc<dyn Fn() + Send + Sync>,
     ) -> BoxFuture<'a, Result<Option<YieldingHeldWork>, AuthorityFailure>>;
 
+    /// Append one evidence message of that work by the `leave` it was given, which ends once it is saved.
+    fn append_yielding_message<'a>(
+        &'a self,
+        leave: sylvia_store::work::SaveLeave,
+        session_id: &'a str,
+        message_id: &'a str,
+        content: &'a JsonMap,
+    ) -> BoxFuture<'a, CodedResult<SessionMessage>>;
+
     /// A Builder session's context under its held work.
     fn builder_session_work<'a>(
         &'a self,

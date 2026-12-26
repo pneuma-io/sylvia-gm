@@ -1582,6 +1582,15 @@ impl TurnOwner for Recorded {
         let result = self.next("package_lock_lineage", serde_json::json!([campaign_id]));
         ready(result.as_array().unwrap().iter().map(lock_record).collect())
     }
+    fn append_yielding_message<'a>(
+        &'a self,
+        _leave: sylvia_store::work::SaveLeave,
+        session_id: &'a str,
+        message_id: &'a str,
+        content: &'a JsonMap,
+    ) -> BoxFuture<'a, CodedResult<SessionMessage>> {
+        self.append_agent_message(session_id, message_id, SessionMessageKind::Evidence, content)
+    }
     fn append_agent_message<'a>(
         &'a self,
         session_id: &'a str,

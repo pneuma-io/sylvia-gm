@@ -7,7 +7,7 @@ use crate::handle::StoreHandle;
 use crate::json_text::json_string;
 use crate::lanes::builder_chat_lane;
 use crate::rows::{named_rows, parse, Named};
-use crate::work::{CampaignWorkGuard, YieldingWork};
+use crate::work::{CampaignWorkGuard, SaveLeave, YieldingWork};
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{LifecycleState, WriterRole};
 use sylvia_domain::session::{
@@ -337,6 +337,28 @@ impl StoreHandle {
             (session_id.to_owned(), message_id.to_owned(), content.clone());
         self.call(move |store| store.append_agent_message(&session_id, &message_id, kind, &content, None))
             .await
+    }
+
+    /// One evidence message of work that gives way, under the session lane. The `leave` it is saved by keeps
+    /// the player's actions and the campaign's changes waiting until it is saved, so it takes no campaign
+    /// work, which would turn the player's buttons off.
+    pub async fn append_yielding_message(
+        &self,
+        leave: SaveLeave,
+        session_id: &str,
+        message_id: &str,
+        content: &JsonMap,
+    ) -> StoreResult<SessionMessage> {
+        let _operation = self.operation()?;
+        let _session = self.lanes().sessions.acquire(session_id).await;
+        let (session_id, message_id, content) =
+            (session_id.to_owned(), message_id.to_owned(), content.clone());
+        let kind = SessionMessageKind::Evidence;
+        let saved = self
+            .call(move |store| store.append_agent_message(&session_id, &message_id, kind, &content, None))
+            .await;
+        drop(leave);
+        saved
     }
 
     /// The session's campaign work, then one canonical reference per event under the session lane.

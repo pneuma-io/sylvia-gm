@@ -243,6 +243,19 @@ impl TurnOwner for OwnerReads {
         })
     }
 
+    fn append_yielding_message<'a>(
+        &'a self,
+        leave: sylvia_store::work::SaveLeave,
+        session_id: &'a str,
+        message_id: &'a str,
+        content: &'a JsonMap,
+    ) -> BoxFuture<'a, CodedResult<SessionMessage>> {
+        Box::pin(async move {
+            let saved = self.store().append_yielding_message(leave, session_id, message_id, content).await;
+            saved.map_err(store_error)
+        })
+    }
+
     fn catalog<'a>(
         &'a self,
         campaign_id: &'a str,

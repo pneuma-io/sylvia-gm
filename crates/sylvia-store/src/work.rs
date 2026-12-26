@@ -73,7 +73,8 @@ impl Drop for Registered {
     }
 }
 
-/// Leave to make one save, which whoever stops the work waits for. Drop it once the save has ended.
+/// Leave to make one save, which whoever stops the work waits for: until it drops, no player's action and
+/// no transition is admitted. The save counts as no work either.
 #[derive(Debug)]
 pub struct SaveLeave {
     _saving: tokio::sync::OwnedMutexGuard<()>,
@@ -239,9 +240,9 @@ impl CampaignWork {
         }))
     }
 
-    /// The admission lock, with every work that gives way stopped and none of its saves under way. A save
-    /// takes the admission lock itself, so it is waited for before the lock is taken. `refusal` answers
-    /// when a save outlasts [`YIELDING_SAVE_TIMEOUT`].
+    /// The admission lock, with every work that gives way stopped and none of its saves under way. A save is
+    /// waited for before the lock is taken, so other work is admitted meanwhile. `refusal` answers when it
+    /// outlasts [`YIELDING_SAVE_TIMEOUT`].
     async fn admission_over_yielding(
         &self,
         campaign_id: &str,
@@ -399,8 +400,6 @@ mod tests {
         assert!(none.is_none(), "it does not begin during the change");
     }
 
-    /// The save takes the campaign's work itself, as a message does, so a press that waited for it with
-    /// the admission lock held would never end.
     #[tokio::test]
     async fn a_player_action_waits_for_a_save_under_way() {
         let work = CampaignWork::default();
@@ -411,9 +410,9 @@ mod tests {
         while !giving_way.registered.work.stopped.load(Ordering::SeqCst) {
             tokio::task::yield_now().await;
         }
-        let saving = work.begin("campaign", active).await.expect("the save goes on");
+        drop(work.begin("campaign", active).await.expect("other work is admitted meanwhile"));
         assert!(!press.is_finished(), "the press waits");
-        drop(saving);
+        assert!(!work.busy("campaign"), "with its button on");
         drop(leave);
         press.await.unwrap().expect("then it goes through");
     }
