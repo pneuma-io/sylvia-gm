@@ -9,7 +9,8 @@
    * @property {string} role
    * @property {string} summary
    * @property {string} [profile]
-   * @property {{ id: string, level: number }[]} classes
+   * @property {{ id: string, level: number }[]} [classes]  none for a ruleset without classes
+   * @property {{ art_id: string, frame: { x: number, y: number, zoom: number } }} [portrait]
    */
   /**
    * A prepared adventure in the owner's catalog.
@@ -226,7 +227,7 @@
       party.replaceChildren();
       for (const member of row?.party || []) {
         const item = options.document.createElement('li');
-        const classes = member.classes.map((value) => `${value.id} ${value.level}`).join(', ');
+        const classes = (member.classes || []).map((value) => `${value.id} ${value.level}`).join(', ');
         const part = (/** @type {string} */ tag, /** @type {string} */ className, /** @type {string} */ text) => {
           const element = options.document.createElement(tag);
           element.className = className;
@@ -240,13 +241,19 @@
           .map((word) => word[0])
           .join('')
           .toUpperCase();
-        const avatar = part('span', 'ready-party-avatar', initials);
+        // The portrait this character has in play, over the initials (portraits.js).
+        const avatar = part('span', 'ready-party-avatar', '');
+        avatar.append(part('b', '', initials));
         avatar.setAttribute?.('aria-hidden', 'true');
+        if (member.portrait) {
+          avatar.setAttribute?.('data-portrait-art', member.portrait.art_id);
+          avatar.setAttribute?.('data-portrait-frame', JSON.stringify(member.portrait.frame));
+        }
         const heading = part('span', 'ready-party-heading', '');
         // The text reads as before ("Name, class 1 (your character). Summary"); the role shows as a tag.
         heading.append(
           part('strong', 'ready-party-name', member.name),
-          part('span', 'ready-party-classes', `, ${classes}`),
+          part('span', 'ready-party-classes', classes && `, ${classes}`),
           part('span', 'visually-hidden', ' ('),
           part(
             'span',

@@ -295,7 +295,7 @@ fn object(value: Json) -> JsonMap {
 }
 
 /// The Plan's exact files and party roles together.
-fn required_character_references(
+pub(crate) fn required_character_references(
     policy: &StartingPartyPolicy,
 ) -> Vec<(&'static str, &CampaignPlanCharacterReference)> {
     let mut references: Vec<(&'static str, &CampaignPlanCharacterReference)> =

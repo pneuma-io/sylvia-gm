@@ -15,7 +15,8 @@
 
    Outside a campaign, a saved character's own answer names its art: markup with
    data-portrait-art="<art id>" (characterFace in game-panels.js) shows it in the character lists, the import
-   preview and Character chat. A long list (offerFinder) can hold thousands: there each waits until it is in view.
+   preview, Character chat and the ready campaigns' cards; a shipped portrait's frame comes beside it as
+   data-portrait-frame. A long list (offerFinder) can hold thousands: there each waits until it is in view.
    ============================================================ */
 
 (() => {
@@ -143,6 +144,15 @@
     return artForSpeaker(slot.dataset.speakerId || '', slot.dataset.speakerName || '');
   }
 
+  /** The frame a slot outside a campaign names for its art. @returns {Frame | null} */
+  function slotFrame(/** @type {HTMLElement} */ slot) {
+    try {
+      return JSON.parse(slot.dataset.portraitFrame || 'null');
+    } catch {
+      return null;
+    }
+  }
+
   /** Ask for an image once; show it wherever it is wanted when it comes. */
   async function load(/** @type {string} */ art) {
     if (images.has(art) || loading.has(art)) return;
@@ -221,7 +231,7 @@
     img.alt = '';
     img.decoding = 'async';
     img.draggable = false;
-    applyFrame(img, known.art[art]?.frame || IMPORTED_FRAME);
+    applyFrame(img, slotFrame(slot) || known.art[art]?.frame || IMPORTED_FRAME);
     // An image the browser can't draw shows the initials, and isn't asked for again.
     img.addEventListener('error', () => {
       images.set(art, null);

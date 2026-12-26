@@ -7,8 +7,9 @@
 //!   Sylvia's text (`differences.md` VP2). The owner answers its fixed internal-error text either
 //!   way. Each test asserts how many of its cases are such a pair.
 //! - **An intended change**, listed in `vectors/intended_628.json` with the `differences.md` row
-//!   that explains it (`D…`, `VE…` for the engine's Ruleset validator, `VP…` for sylvia-app) and the
-//!   outcome Rust gives now. Every entry must be met exactly once.
+//!   that explains it (`D…`, `VE…` for the engine's Ruleset validator, `VP…` for sylvia-app), or its
+//!   file in `docs/rust-port/differences/`, and the outcome Rust gives now. Every entry must be met
+//!   exactly once.
 //!
 //! Every other outcome must be identical. `SYLVIA_VECTOR_DIFFS=<file>` appends every case that is
 //! neither to that file, one JSON line each, and lets the test go on, for review (run it with
@@ -20,6 +21,7 @@ use serde_json::{json, Value as Json};
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::Write;
+use std::path::Path;
 use std::sync::OnceLock;
 
 /// The 0.4.1 exceptions no caller catches: each is an internal fault.
@@ -41,9 +43,11 @@ fn entries() -> &'static [(String, String, Json)] {
             .iter()
             .map(|entry| {
                 let row = entry["row"].as_str().expect("an entry names its row");
+                let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/rust-port/differences");
                 assert!(
-                    ["D", "VE", "VP"].iter().any(|kind| row.starts_with(kind)),
-                    "a difference row: {row}"
+                    ["D", "VE", "VP"].iter().any(|kind| row.starts_with(kind))
+                        || row.ends_with(".md") && Path::new(folder).join(row).is_file(),
+                    "a difference row or file: {row}"
                 );
                 let test = entry["test"].as_str().expect("a test").to_owned();
                 let case = entry["case"].as_str().expect("a case").to_owned();

@@ -32,7 +32,7 @@ pub struct BundledSources {
     pub campaign_plans_root: PathBuf,
     /// `app-data/campaign/srd-starters.json`, the twelve authored SRD starter characters.
     pub srd_starters: PathBuf,
-    /// `app-data/campaign/ready-campaigns.json`, the four prepared parties.
+    /// `app-data/campaign/ready-campaigns.json`, the prepared parties.
     pub ready_campaigns: PathBuf,
     /// `app-data/portraits`, the ready-made character portraits and their catalogue.
     pub portraits_root: PathBuf,

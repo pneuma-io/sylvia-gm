@@ -82,6 +82,16 @@ pub(crate) fn read_member(
     }
 }
 
+/// One file of a package in a snapshot that `admitted_snapshot_facts` already admitted: only that file is
+/// read again.
+pub(crate) fn snapshot_package_file(snapshot: &[u8], package_id: &str, path: &str) -> DomainResult<Vec<u8>> {
+    let archive = ZipArchive::open(snapshot).map_err(zip_error)?;
+    let name = format!("packages/{package_id}/{path}");
+    let member = archive.infos().iter().find(|member| member.filename == name);
+    let member = member.ok_or_else(|| DomainError::value("Campaign Plan snapshot has no such file"))?;
+    read_member(&archive, member, PLAN_SNAPSHOT_BYTE_LIMIT)
+}
+
 /// A closed set of bounded regular files, never extracted.
 pub fn read_bundle(data: &[u8]) -> DomainResult<(String, BTreeMap<String, Vec<u8>>)> {
     if data.len() > PLAN_BUNDLE_BYTE_LIMIT {

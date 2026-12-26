@@ -107,6 +107,8 @@ async function openHome(browser, viewport, { empty = false, recap = null } = {})
   return { page, errors };
 }
 
+// One transparent pixel, lossless WebP: a placeholder, not a portrait.
+const PIXEL = 'data:image/webp;base64,UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA==';
 const launch = () => chromium.launch({ headless: true, args: ['--disable-gpu'],
   channel: process.env.SYLVIA_TEST_BROWSER_CHANNEL || (process.platform === 'win32' ? 'msedge' : undefined) });
 const view = (page) => page.evaluate(() => {
@@ -569,6 +571,57 @@ test('Ready campaigns at 1920x1032: decisions stay in view, previews read as tex
 
     await page.locator('#ready-campaign-close').click();
     assert.equal(await open(), false);
+    assert.deepEqual(errors, []);
+  } finally { await browser.close(); }
+});
+
+test('ready campaign cards show the portraits these characters have in play (#1324)', { timeout: TEST_TIMEOUT_MS }, async () => {
+  const shots = process.env.SYLVIA_READY_SCREENSHOTS;
+  const browser = await launch();
+  try {
+    const { page, errors } = await openHome(browser, { width: 1440, height: 900 });
+    await page.evaluate(({ pixel, art }) => {
+      const { state } = window.homeTest;
+      const member = (name, role, portrait, more) => ({ name, role, summary: `${name}, prepared`, portrait, ...more });
+      const frame = { x: 0.25, y: 0.5, zoom: 2 };
+      const classes = [{ id: 'fighter', level: 1 }];
+      state.bridge.ready_campaign_catalog = async () => [{ id: 'first', content_sha256: 'a'.repeat(64), title: 'First',
+        summary: 'A road.', party: [
+          member('Tavin Bell', 'player_character', { art_id: 'art-tavin', frame }, { classes, level: 1, profile: '# Tavin Bell\n\nKeeps promises.' }),
+          member('Oren Reed', 'companion', { art_id: 'art-lost', frame }, { classes, level: 1 }),
+          member('You', 'companion', undefined, {}),
+        ] }];
+      window.portraitCalls = [];
+      state.bridge.portrait_image = async (id) => {
+        window.portraitCalls.push(id);
+        return { art_id: id, image: id === 'art-tavin' ? art || pixel : null };
+      };
+    }, { pixel: PIXEL, art: shots && fs.existsSync(path.join(shots, 'art.txt')) ? fs.readFileSync(path.join(shots, 'art.txt'), 'utf8') : null });
+    await page.locator('#home-ready-campaign-btn').click();
+    await page.locator('.ready-party-avatar.has-portrait img').waitFor();
+    const faces = await page.locator('.ready-party-avatar').evaluateAll((slots) => slots.map((slot) => {
+      const img = slot.querySelector('.actor-portrait-img');
+      const box = slot.getBoundingClientRect(), art = slot.querySelector('.actor-portrait')?.getBoundingClientRect();
+      return { initials: slot.querySelector('b').textContent, initialsShown: getComputedStyle(slot.querySelector('b')).visibility === 'visible',
+        frame: img && [img.style.objectPosition, img.style.transform], hidden: slot.getAttribute('aria-hidden'),
+        inside: !art || (art.left >= box.left && art.right <= box.right && art.top >= box.top && art.bottom <= box.bottom) };
+    }));
+    assert.deepEqual(faces, [
+      { initials: 'TB', initialsShown: false, frame: ['25% 50%', 'scale(2)'], hidden: 'true', inside: true },
+      { initials: 'OR', initialsShown: true, frame: null, hidden: 'true', inside: true },
+      { initials: 'Y', initialsShown: true, frame: null, hidden: 'true', inside: true },
+    ]);
+    assert.deepEqual(await page.evaluate(() => window.portraitCalls.sort()), ['art-lost', 'art-tavin'], 'each image is asked for once');
+    // Choosing the adventure again draws the kept image without another call.
+    await page.evaluate(() => document.getElementById('ready-campaign-choice').dispatchEvent(new Event('change')));
+    await page.locator('.ready-party-avatar.has-portrait img').waitFor();
+    assert.equal(await page.evaluate(() => window.portraitCalls.length), 2);
+    // The player's own character has a preview; a character with no class shows none.
+    const cards = page.locator('#ready-campaign-party > li');
+    await cards.first().locator('summary', { hasText: 'Character preview' }).click();
+    assert.match(await cards.first().locator('.ready-character-profile').innerText(), /Keeps promises/);
+    assert.match((await cards.nth(2).locator('.ready-party-heading').innerText()).replace(/\s+/g, ''), /^You\(companion\)\.$/);
+    if (shots) await page.screenshot({ path: path.join(shots, 'ready-portraits.png') });
     assert.deepEqual(errors, []);
   } finally { await browser.close(); }
 });
