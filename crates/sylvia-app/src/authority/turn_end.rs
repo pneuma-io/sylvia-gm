@@ -99,7 +99,8 @@ pub async fn open_turn(store: &StoreHandle, campaign_id: &str) -> StoreResult<Op
 
 /// The GM-controlled actor whose turn is up in play that goes by turns: the Ruleset declares what
 /// ends one, or the engine keeps whose turn it is. A side that acts as one, in the order the GM
-/// chooses, is no actor's turn.
+/// chooses, is no actor's turn. Neither is acting inside another's, as a creature that is made to
+/// flee does: where the engine keeps whose turn it is, nobody else's is up.
 pub async fn gm_turn_up(store: &StoreHandle, campaign_id: &str) -> StoreResult<Option<String>> {
     let Some(boundary) = model_decision_boundary(store, campaign_id).await? else { return Ok(None) };
     if boundary.owner != ModelDecisionOwner::Gm
@@ -112,12 +113,17 @@ pub async fn gm_turn_up(store: &StoreHandle, campaign_id: &str) -> StoreResult<O
     let campaign = campaign_id.to_owned();
     store
         .call(move |store| {
-            let kept_by_the_engine =
-                store.campaign_head(&campaign)?.state.state.iter().any(|(key, value)| {
-                    key.ends_with(".combat")
-                        && value.get("current_actor").and_then(Json::as_str) == Some(actor.as_str())
-                });
-            let by_turns = kept_by_the_engine || turn_end_tools(store, &campaign)?.is_some();
+            let state = store.campaign_head(&campaign)?.state.state;
+            let mut kept_by_the_engine = state
+                .iter()
+                .filter(|(key, _)| key.ends_with(".combat"))
+                .filter_map(|(_, combat)| combat.get("current_actor").and_then(Json::as_str))
+                .peekable();
+            let by_turns = if kept_by_the_engine.peek().is_some() {
+                kept_by_the_engine.any(|current| current == actor)
+            } else {
+                turn_end_tools(store, &campaign)?.is_some()
+            };
             Ok(by_turns.then_some(actor))
         })
         .await

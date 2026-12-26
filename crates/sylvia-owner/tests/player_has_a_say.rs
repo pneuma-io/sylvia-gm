@@ -101,6 +101,45 @@ fn engine_kept() -> String {
         .replace("key: combat.whose_watch", "key: combat.current_actor")
 }
 
+/// The watch with a turn end declared and an order the engine keeps, the guard after the cook, Ann's turn
+/// passing inside the end of the guard's. The cook can be made to act inside the guard's turn, which is
+/// the guard's still.
+fn cook_is_called() -> String {
+    let turns = "    - condition: combat.ann_wakes == true
+      on_true:
+      - set: {field: combat.whose_watch, value: '''ann'''}
+      on_false:
+      - set: {field: combat.breaths, value: combat.breaths + 1}
+";
+    let in_order = "    - condition: combat.current_actor == 'cook'
+      on_true:
+      - set: {field: combat.current_actor, value: '''guard'''}
+      on_false:
+      - set: {field: combat.breaths, value: combat.breaths + 1}
+      - set: {field: combat.current_actor, value: '''cook'''}
+    - set: {field: combat.whose_watch, value: combat.current_actor}
+";
+    let called = "  call_the_cook:
+    parameters: []
+    pre_conditions: []
+    effects:
+    - condition: combat.whose_watch == combat.current_actor
+      on_true:
+      - set: {field: combat.whose_watch, value: '''cook'''}
+      on_false:
+      - set: {field: combat.whose_watch, value: combat.current_actor}
+    - log: {message: The cook stirs the fire.}
+    narrative: {}
+public_actions:
+- {name: stir_the_fire, family: call_the_cook, description: The cook comes to the fire or goes back., configure: {},
+   capability: example.watch.play, state_predicates: [], turn_statuses: [open], writers: [dm],
+   reference_availability: included, gameplay_resolution: engine_family, deterministic_part: null,
+   gm_part: null}
+";
+    assert!(SOURCE.contains(turns) && SOURCE.contains("public_actions:\n"));
+    SOURCE.replace(turns, in_order).replace("public_actions:\n", called)
+}
+
 /// The player writes and the GM ends `ends` turns, then tells the scene: the reply is over, with
 /// `breaths` drawn, and the page tells the player what is `next`.
 fn night(message: &str, ends: usize, breaths: i64, next: &J) -> J {
@@ -175,6 +214,18 @@ fn a_turn_order_the_engine_keeps_goes_round_once_a_reply() {
     let waits = json!({"kind": "next_turn"});
     let nights = vec![night("I sleep.", 2, 1, &waits), night("I dream of the sea.", 2, 2, &waits)];
     watch("engine-watch", &engine_kept(), json!({}), &["guard", "cook"], begins, nights);
+}
+
+/// The cook comes to the fire and goes back inside the guard's turn, after a turn of the cook's own. That
+/// is nobody's second turn: the guard's goes on to its end, and the reply stops at the cook's next one.
+#[test]
+fn acting_inside_anothers_turn_is_no_turn_of_ones_own() {
+    let begins = json!({"current_actor": "cook", "whose_watch": "cook", "breaths": 0});
+    let mut night = night("I sleep.", 1, 1, &json!({"kind": "next_turn"}));
+    let calls = ["stir_the_fire", "stir_the_fire", "end_the_turn"]
+        .map(|tool| json!({"kind": "tool", "tool": tool, "arguments": {}}));
+    night["replies"].as_array_mut().unwrap().splice(1..1, calls);
+    watch("called-watch", &cook_is_called(), json!({}), &["guard", "cook"], begins, vec![night]);
 }
 
 /// A scratch folder, removed afterwards.

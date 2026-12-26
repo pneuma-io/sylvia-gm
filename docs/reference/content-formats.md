@@ -509,6 +509,8 @@ action_guarantees:
 - **A turn passed inside the end of another's** is never open, so Sylvia sees it only when a turn
   comes up again: the reply stops at the first creature whose turn returns. No reply passes one
   character's turn twice, but it may go on to the creatures after them.
+- **A creature that acts inside another's turn**, such as one made to flee, has no turn of its own for
+  it while the engine keeps the turn order: name it as the active actor and leave the order as it is.
 - **A side that acts as one**, in the order the Game Master chooses, has no turn that returns.
 
 A ruleset that names no `turn_end` keeps the second stop only while the engine keeps the turn order
