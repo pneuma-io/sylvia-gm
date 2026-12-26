@@ -145,28 +145,28 @@ fn catalogue_matches_python_bytes() {
         ),
         (
             "package_archive",
-            "d67d0569db88d4b7387770d922e3aa197938b889552625b8055a8e0e9b5daf2f",
+            "21e98eebaba95869d84c1b2ae63e81c9bae99bc70da3de73c020e5f7771a2050",
             "VD12, VD13, VD14: spell, slot, recipients and direction on a coordinate map (#607, #1089); a panel action may carry a cost or a message; \
              VD20: who has a control, where its choices come from, a participant's entity kind (#1152); \
              a control asks for its picks (docs/rust-port/differences/a-button-asks-for-its-picks.md)",
         ),
         (
             "package_draft_record",
-            "e190ae11f0d845449352ab9d565501c720da1a4d72d328b96dfe9cb7d13b2110",
+            "5f1fd769d85f71588f0c1382b954d0f751634d7c3eeae8476f3cbc3452316ae6",
             "VD12, VD13, VD14: spell, slot, recipients and direction on a coordinate map (#607, #1089); a panel action may carry a cost or a message; \
              VD20: who has a control, where its choices come from, a participant's entity kind (#1152); \
              a control asks for its picks (docs/rust-port/differences/a-button-asks-for-its-picks.md)",
         ),
         (
             "panel_declaration",
-            "3032a6247394c464482be360fe078ae75e229b12416a5daf4c5a13e87ae7f859",
+            "33410593bc7dffb80617ab2a230550ebf34aa516e3fb51bb851f2069d4bbd217",
             "VD12, VD13, VD14: spell, slot, recipients and direction on a coordinate map (#607, #1089); a panel action may carry a cost or a message; \
              VD20: who has a control, where its choices come from (#1152); \
              a control asks for its picks (docs/rust-port/differences/a-button-asks-for-its-picks.md)",
         ),
         (
             "ruleset_source",
-            "d95a73d824ca4d130f8708d4054d63a17f2f731543679bbcb5fa4dc3a9d1b70e",
+            "34341c095cae71b8c3c63bb3914e8def211a2c5572b61b01af50e40c5bca18a5",
             "VD12, VD13, VD14: spell, slot, recipients and direction on a coordinate map (#607, #1089); a panel action may carry a cost or a message; \
              VD16: the play_effect step (#917); VD17: the effects section (#917); VD19: state kinds and a parameter's kind (#1152); \
              VD20: who has a control, where its choices come from, a participant's entity kind (#1152); \

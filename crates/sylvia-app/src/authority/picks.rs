@@ -1,7 +1,7 @@
 //! What a control asks the player to pick (`choices`), and the picks they send.
 //!
 //! A choice says where one input's values come from: a list (`from`, with a `label` for each
-//! value), a number between two (`range`), or words of the player's own (`text`, with the most
+//! value, and `where` for which of them belong), a number between two (`range`), or words of the player's own (`text`, with the most
 //! characters). One with `per` depends on another input of the same control: its expressions read
 //! that input by its name, and it is worked out once for each of that input's values. A choice that
 //! gives no list, no bounds or no length for a value asks nothing there.
@@ -80,7 +80,7 @@ pub(super) fn with_value(names: &ControlNames, input: &str, value: &Json) -> Con
 }
 
 /// What a declared choice offers by `names`. A list or a length that doesn't evaluate offers
-/// nothing.
+/// nothing; a `where` that doesn't evaluate leaves nothing out.
 pub(super) fn offered(checker: &PlayerActionChecker, declared: &Json, names: &ControlNames) -> Offer {
     let evaluated = |within: &Json, key: &str, names: &ControlNames| {
         within.get(key).and_then(Json::as_str).and_then(|expression| checker.evaluate(expression, names))
@@ -97,10 +97,13 @@ pub(super) fn offered(checker: &PlayerActionChecker, declared: &Json, names: &Co
     let [_, _, _, value_name] = CHOICE_ROOTS;
     let labelled = |value: Json| {
         let names = with_value(names, value_name, &value);
+        if evaluated(declared, "where", &names) == Some(Json::Bool(false)) {
+            return None;
+        }
         let label = evaluated(declared, "label", &names).unwrap_or_else(|| value.clone());
-        (value, python_text(&label))
+        Some((value, python_text(&label)))
     };
-    Offer::Values(values.into_iter().map(labelled).collect())
+    Offer::Values(values.into_iter().filter_map(labelled).collect())
 }
 
 /// A selection without its picks, and the picks.

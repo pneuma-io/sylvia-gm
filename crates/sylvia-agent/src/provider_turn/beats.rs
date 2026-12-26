@@ -16,6 +16,9 @@
 //!   harness keeps a model's commentary beside its tool calls apart from its answer (OpenAI
 //!   Harmony's `commentary` and `final` channels, Claude Code's `SendUserMessage`), never by
 //!   reading the words.
+//! - **The GM is told what was shown.** The result of a narrated call says whether its words reached the
+//!   player. They are shown as they were sent, also when they tell an earlier passage again: two events
+//!   can be told in the same words, and words left out can't be got back.
 //! - **Lines the Ruleset chose.** A carried-out call whose result has narrative directives of
 //!   style [`PLAYER_FACING_STYLE`](sylvia_app::package_mechanic::PLAYER_FACING_STYLE) shows their text after the beat's words and before its results:
 //!   the Ruleset picked the line that matches what happened (a hit, a miss), so it is shown even
