@@ -139,7 +139,7 @@ tools:
 ";
 
 fn rules() -> Rules {
-    Rules::load(NAMESPACE, RUNTIME.as_bytes(), None).unwrap()
+    Rules::load(NAMESPACE, RUNTIME.as_bytes(), Default::default(), None).unwrap()
 }
 
 fn map(value: Json) -> Json {
@@ -451,11 +451,29 @@ fn odd_saved_values_never_refuse_a_level() {
     }
 }
 
+/// A level writes at paths too, and reads a filled-in name the way its package does.
+#[test]
+fn a_level_keeps_a_filled_in_name_whole_only_for_a_package_that_asks() {
+    let runtime = RUNTIME.replace("{name: Salve,", "{name: St. Elm's salve,").replace(
+        "{field: character_state.boon, value: chosen.boon.name}",
+        "{field: 'character_state.kept.{chosen.boon.name}', value: '3'}",
+    );
+    let picks = map(json!({"oath": "mend", "boon": "salve"}));
+    for (reading, kept) in [
+        (FilledNames::Whole, json!({"St. Elm's salve": 3})),
+        (FilledNames::Divided, json!({"St": {" Elm's salve": 3}})),
+    ] {
+        let rules = Rules::load(NAMESPACE, runtime.as_bytes(), reading, None).unwrap();
+        let applied = rules.apply(Stage::Advancement, &created(), &picks, &campaign(), "seed").unwrap();
+        assert_eq!(applied.character.state["kept"], kept);
+    }
+}
+
 #[test]
 fn a_placeholder_that_reads_nothing_leaves_the_sentence_and_is_the_rulesets() {
     let runtime =
         RUNTIME.replace("'{option.name} belongs to another oath.'", "'{option.title}Not for this oath.'");
-    let rules = Rules::load(NAMESPACE, runtime.as_bytes(), None).unwrap();
+    let rules = Rules::load(NAMESPACE, runtime.as_bytes(), Default::default(), None).unwrap();
     let offer = rules.offer(Stage::Advancement, &created(), &map(json!({"oath": "mend"})), &campaign());
     let boon = offer.choices.iter().find(|choice| choice.id == "boon").unwrap();
     let bulwark = boon.options.iter().find(|option| option.id == "bulwark").unwrap();
@@ -470,7 +488,7 @@ fn a_placeholder_that_reads_nothing_leaves_the_sentence_and_is_the_rulesets() {
     assert_eq!(codes(&applied.defects), ["ruleset_reason_placeholder"]);
     // A closed level stays closed, with the sentence the player reads.
     let runtime = RUNTIME.replace("({state.marks})", "({state.coins})");
-    let rules = Rules::load(NAMESPACE, runtime.as_bytes(), None).unwrap();
+    let rules = Rules::load(NAMESPACE, runtime.as_bytes(), Default::default(), None).unwrap();
     let mut poor = created();
     poor.state["marks"] = json!(2);
     let refusal = rules.apply(Stage::Advancement, &poor, &json!({}), &campaign(), "seed").unwrap_err();
@@ -488,7 +506,7 @@ fn a_result_that_cannot_be_written_is_refused_and_never_blanks_the_character() {
         "    - set: {field: character_state.oaths, value: []}\n    - set: {field: _spread, value: '10.0 ** 300 * 10.0 ** 300'}\n    - publish: {fields: {spread: _spread}}\n",
     );
     assert_ne!(runtime, RUNTIME);
-    let rules = Rules::load(NAMESPACE, runtime.as_bytes(), None).unwrap();
+    let rules = Rules::load(NAMESPACE, runtime.as_bytes(), Default::default(), None).unwrap();
     let refusal = rules
         .apply(Stage::Creation, &rules.blank_character(), &creation_picks(), &campaign(), "seed")
         .unwrap_err();
@@ -506,7 +524,7 @@ fn a_facts_tool_that_fails_closes_the_flow_and_says_why() {
         "    - require: {condition: character_state.rank > 5, error: Not yet.}",
     );
     assert_ne!(runtime, RUNTIME);
-    let rules = Rules::load(NAMESPACE, runtime.as_bytes(), None).unwrap();
+    let rules = Rules::load(NAMESPACE, runtime.as_bytes(), Default::default(), None).unwrap();
     let offer = rules.offer(Stage::Advancement, &created(), &json!({}), &campaign());
     assert!(!offer.open);
     assert_eq!(offer.reason.as_deref(), Some("The rules couldn't work out what this character can choose."));
@@ -521,7 +539,7 @@ fn a_facts_tool_that_fails_closes_the_flow_and_says_why() {
 fn an_allocation_too_large_to_add_up_is_a_wrong_total() {
     // Without a max or a cost, each point costs one, so the amounts are summed as given.
     let runtime = RUNTIME.replace(", max: '3', cost: 'definitions.point_costs[amount]'", "");
-    let rules = Rules::load(NAMESPACE, runtime.as_bytes(), None).unwrap();
+    let rules = Rules::load(NAMESPACE, runtime.as_bytes(), Default::default(), None).unwrap();
     let mut picks = creation_picks();
     picks["talents"] = json!({"stealth": i64::MAX, "lore": 1});
     let refusal =
@@ -544,7 +562,7 @@ tools:
     effects:
     - set: {field: character_state.points, value: '25000'}
 ";
-    let rules = Rules::load("practice.table", runtime.as_bytes(), None).unwrap();
+    let rules = Rules::load("practice.table", runtime.as_bytes(), Default::default(), None).unwrap();
     let offer = rules.offer(Stage::Creation, &rules.blank_character(), &json!({}), &json!({}));
     assert!(offer.open && offer.choices.is_empty());
     let built = rules.build(None, Some(&json!({})), &[], &json!({}), "seed").unwrap();
@@ -558,14 +576,20 @@ tools:
 fn a_package_without_the_section_is_a_named_skip_and_a_broken_one_is_refused() {
     let runtime = "sylvia_gm_runtime: {format: 1, state_namespace: practice.none}\ntools:\n  noop:\n    parameters: []\n    effects:\n    - set: {field: _x, value: '1'}\n";
     assert_eq!(
-        Rules::load("practice.none", runtime.as_bytes(), None).unwrap_err(),
+        Rules::load("practice.none", runtime.as_bytes(), Default::default(), None).unwrap_err(),
         Unavailable::NoCharacterBuilding
     );
     let broken = RUNTIME.replace("apply: advance_wanderer", "apply: advance_wandrer");
     // Package admission refuses both; the engine's tests read the findings themselves.
-    assert!(matches!(Rules::load(NAMESPACE, broken.as_bytes(), None), Err(Unavailable::Invalid(_))));
+    assert!(matches!(
+        Rules::load(NAMESPACE, broken.as_bytes(), Default::default(), None),
+        Err(Unavailable::Invalid(_))
+    ));
     let branching = RUNTIME.replace("when: chosen.oath.grants_boon", "when: pick.oath == 'mend'");
-    assert!(matches!(Rules::load(NAMESPACE, branching.as_bytes(), None), Err(Unavailable::Invalid(_))));
+    assert!(matches!(
+        Rules::load(NAMESPACE, branching.as_bytes(), Default::default(), None),
+        Err(Unavailable::Invalid(_))
+    ));
 }
 
 /// The practice Ruleset's wanderer, its state declared as the kind `traveller`.
@@ -599,7 +623,7 @@ fn rules_naming(runtime: &str, kind: Option<&str>) -> Rules {
         initial_state_validation: None,
         entity_kind: kind.map(str::to_owned),
     };
-    Rules::load(NAMESPACE, runtime.as_bytes(), Some(&declaration)).unwrap()
+    Rules::load(NAMESPACE, runtime.as_bytes(), Default::default(), Some(&declaration)).unwrap()
 }
 
 fn declared_rules(runtime: &str) -> Rules {
@@ -701,7 +725,7 @@ fn gifted_rules() -> Rules {
             "    - publish: {fields: {rank: _next}}",
             "    - condition: picks.gift != null\n      on_true: [{set: {field: character_state.gifts, value: picks.gift}}]\n      on_false: []\n    - publish: {fields: {rank: _next}}",
         );
-    Rules::load(NAMESPACE, runtime.as_bytes(), None).unwrap()
+    Rules::load(NAMESPACE, runtime.as_bytes(), Default::default(), None).unwrap()
 }
 
 #[test]

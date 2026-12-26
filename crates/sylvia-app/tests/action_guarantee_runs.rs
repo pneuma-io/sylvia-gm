@@ -165,6 +165,7 @@ fn mechanic(name: &str) -> PackageMechanic {
         "1.0.0",
         &"a".repeat(64),
         &declaration(name, inputs),
+        Default::default(),
         RUNTIME.as_bytes(),
     )
     .unwrap_or_else(|error| panic!("{name} materializes: {error:?}"))
@@ -350,9 +351,15 @@ fn a_runtime_without_the_section_is_unchanged() {
         + &RUNTIME[RUNTIME.find("tools:").unwrap()..];
     let declaration =
         declaration("begin_cast", &[("pending_id", "string", true), ("valid", "boolean", false)]);
-    let mechanic =
-        materialize_package_mechanic(NAMESPACE, "1.0.0", &"b".repeat(64), &declaration, bare.as_bytes())
-            .unwrap();
+    let mechanic = materialize_package_mechanic(
+        NAMESPACE,
+        "1.0.0",
+        &"b".repeat(64),
+        &declaration,
+        Default::default(),
+        bare.as_bytes(),
+    )
+    .unwrap();
     let outcome = mechanic.execute(&context(&json!({}), json!({"pending_id": "a", "valid": false}))).unwrap();
     assert_eq!(state_after(&json!({}), &outcome)["pending"]["a"]["valid"], false);
 }
@@ -425,6 +432,7 @@ fn measured(state: &Json, parameters: Json) -> Result<(JsonMap, Vec<Json>), Mech
         "1.0.0",
         &"c".repeat(64),
         &declaration("throw", &inputs),
+        Default::default(),
         FACTS_RUNTIME.as_bytes(),
     )
     .unwrap();
@@ -489,6 +497,7 @@ fn measured_listed(state: &Json, parameters: Json) -> Result<(JsonMap, Vec<Json>
         "1.0.0",
         &"c".repeat(64),
         &declaration("throw_either", &inputs),
+        Default::default(),
         FACTS_RUNTIME.as_bytes(),
     )
     .unwrap();
@@ -562,6 +571,7 @@ fn a_failed_measurement_keeps_the_gm_values_and_says_so() {
         "1.0.0",
         &"c".repeat(64),
         &declaration("throw", &inputs),
+        Default::default(),
         broken.as_bytes(),
     )
     .unwrap();

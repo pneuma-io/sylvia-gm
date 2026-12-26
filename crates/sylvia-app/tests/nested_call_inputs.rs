@@ -66,6 +66,7 @@ fn thrown(call: &str) -> Option<Json> {
         "1.0.0",
         &"a".repeat(64),
         &declaration,
+        Default::default(),
         runtime(call).as_bytes(),
     )
     .ok()?;

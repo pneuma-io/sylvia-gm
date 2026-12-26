@@ -8,6 +8,7 @@ use sylvia_app::authority::actions::{
 };
 use sylvia_app::authority::actor_decisions::{actor_decision_command, actor_decision_request};
 use sylvia_app::authority::snapshots;
+use sylvia_app::package_mechanic::{filled_names_of, FilledNames};
 use sylvia_app::package_runtime::load_bounded_runtime_yaml;
 use sylvia_base::yaml::Data;
 use sylvia_base::JsonMap;
@@ -243,8 +244,9 @@ pub fn participant_artifacts(archive: &[u8], package: &str) -> Result<Option<J>,
     )))
 }
 
-/// A runtime file's bytes and the package's participant declarations.
-pub type RuntimeAndParticipants = (Vec<u8>, Vec<ParticipantArtifactDeclaration>);
+/// A runtime file's bytes, how the package's rules read filled-in names, and its participant
+/// declarations.
+pub type RuntimeAndParticipants = (Vec<u8>, FilledNames, Vec<ParticipantArtifactDeclaration>);
 
 /// The package's runtime file (the YAML with the runtime header) and its participant
 /// declarations, read from the archive the check was given: what its character rules load from.
@@ -262,7 +264,9 @@ pub fn runtime_and_participants(
         let bytes = admitted.read_file(file).map_err(|error| error.message().to_owned())?;
         let Ok(Data::Dict(pairs)) = load_bounded_runtime_yaml(&bytes) else { continue };
         if pairs.iter().any(|(key, _)| matches!(key, Data::Str(name) if name == RUNTIME_HEADER)) {
-            return Ok(Some((bytes, admitted.manifests[index].participant_artifacts.clone())));
+            let manifest = &admitted.manifests[index];
+            let filled_names = filled_names_of(&manifest.compatibility);
+            return Ok(Some((bytes, filled_names, manifest.participant_artifacts.clone())));
         }
     }
     Ok(None)

@@ -1,7 +1,9 @@
 //! One tool invocation, from parameters to `ToolResult`.
 
 use super::bridge::StateBridge;
-use super::context::{ChoiceControl, Combat, ExecutionContext, Extras, NestedMode, ProcedureExecutor};
+use super::context::{
+    ChoiceControl, Combat, ExecutionContext, Extras, FilledNames, NestedMode, ProcedureExecutor,
+};
 use super::effects::{execute_effects, refresh_entity_snapshots};
 use super::error::ExecError;
 use super::failed_values;
@@ -195,6 +197,10 @@ pub trait ToolHost {
     fn tool(&self, name: &str) -> Option<&ExecTool>;
     fn ruleset_config(&self) -> &Value;
     fn definitions(&self) -> &Value;
+    /// How the Ruleset reads a value filled into a written field's path.
+    fn filled_names(&self) -> FilledNames {
+        FilledNames::default()
+    }
     /// The Ruleset's procedures, in order.
     fn procedures(&self) -> &[super::procedures::ExecProcedure] {
         &[]
@@ -480,6 +486,7 @@ fn build_context<'a>(
         entities: Dict::new(),
         ruleset_config: host.ruleset_config().clone(),
         definitions: host.definitions().clone(),
+        filled_names: host.filled_names(),
         combat,
         state_bridge: bridge,
         current_tool: tool.name.clone(),

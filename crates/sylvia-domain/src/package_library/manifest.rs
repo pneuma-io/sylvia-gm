@@ -29,6 +29,8 @@ pub const ENGINE_FEATURE_SHOT_EFFECTS: &str = "shot_effects.v1";
 pub const ENGINE_FEATURE_EFFECTS: &str = "effects.v1";
 pub const ENGINE_FEATURE_PANEL_WORKSPACES: &str = "panel_workspaces.v1";
 pub const ENGINE_FEATURE_TACTICAL_GRID: &str = "tactical_grid.v1";
+/// A value filled into the path of a written field is part of one step, whatever is in it.
+pub const ENGINE_FEATURE_WHOLE_FILLED_NAMES: &str = "whole_filled_names.v1";
 
 pub const SUPPORTED_ENGINE_FEATURES: &[&str] = &[
     "spatial_circle_overlap.v1",
@@ -55,6 +57,7 @@ pub const SUPPORTED_ENGINE_FEATURES: &[&str] = &[
     "campaign_starting_events.v1",
     "runtime_immutable_collections.v1",
     "entity_creation.v1",
+    ENGINE_FEATURE_WHOLE_FILLED_NAMES,
 ];
 
 str_enum! {

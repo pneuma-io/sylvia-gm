@@ -10,7 +10,7 @@ use sylvia_base::testing::json_difference;
 use sylvia_base::yaml::Data;
 use sylvia_domain::authority::{MechanicsChoiceOption, MechanicsChoiceRequest};
 use sylvia_engine::dice::Dice;
-use sylvia_engine::exec::context::{ChoiceControl, NestedMode, ProcedureExecutor};
+use sylvia_engine::exec::context::{ChoiceControl, FilledNames, NestedMode, ProcedureExecutor};
 use sylvia_engine::exec::procedures::ExecProcedure;
 use sylvia_engine::exec::tool::data_value;
 use sylvia_engine::exec::{execute_tool, Combat, ExecError, ExecTool, MemoryStateBridge, ToolHost};
@@ -23,6 +23,7 @@ pub struct Host {
     tools: IndexMap<String, ExecTool>,
     ruleset_config: Value,
     definitions: Value,
+    filled_names: FilledNames,
     procedures: Vec<ExecProcedure>,
     tool_names: BTreeMap<String, Arc<BTreeSet<String>>>,
     procedure_names: BTreeMap<String, Arc<BTreeSet<String>>>,
@@ -37,6 +38,9 @@ impl ToolHost for Host {
     }
     fn definitions(&self) -> &Value {
         &self.definitions
+    }
+    fn filled_names(&self) -> FilledNames {
+        self.filled_names
     }
     fn procedures(&self) -> &[ExecProcedure] {
         &self.procedures
@@ -149,6 +153,10 @@ pub fn outcome(case: &Json, namespace: &str, state: &Dict, participants: &Dict, 
             .collect(),
         ruleset_config: section(&tables.ruleset, "features"),
         definitions: section(&tables.ruleset, "definitions"),
+        filled_names: match case.get("names_filled_whole") {
+            Some(Json::Bool(true)) => FilledNames::Whole,
+            _ => FilledNames::Divided,
+        },
         procedures: tables
             .procedures
             .iter()

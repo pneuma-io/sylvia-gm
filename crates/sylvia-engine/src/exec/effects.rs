@@ -2,7 +2,8 @@
 //! branches, logs, narration, the public result, entities, participants, nested calls and
 //! spatial effects.
 
-use super::context::{Combat, ExecutionContext, NestedMode};
+use super::bridge::path_steps;
+use super::context::{Combat, ExecutionContext, FilledNames, NestedMode};
 use super::error::{float_to_int, ExecError};
 use super::handlers;
 use super::template::{resolve_params, resolve_steps, resolve_wording};
@@ -345,10 +346,19 @@ fn body_dict<'v>(body: &'v Value, effect_type: &str, message: &str) -> Result<&'
     }
 }
 
-/// The steps of the field an effect writes, or none when it names no field.
-fn field_steps(map: &Dict, ctx: &ExecutionContext<'_>) -> Vec<String> {
+/// The steps of the field an effect writes, or none when it names no field. The path begins with an
+/// entity, or, for a participant's field (`of_participant`), inside its data.
+fn field_steps(map: &Dict, ctx: &ExecutionContext<'_>, of_participant: bool) -> Vec<String> {
     let field = map.get("field").map_or_else(String::new, Value::to_str);
-    let steps = resolve_steps(&field, ctx);
+    let mut steps = resolve_steps(&field, ctx);
+    if ctx.filled_names == FilledNames::Divided {
+        // An entity's own ID may hold a full stop, and is one step for every ruleset.
+        let whole_id = !of_participant && steps[0].contains('.') && saved_entity(&steps[0], ctx).is_some();
+        let rest = steps.split_off(usize::from(whole_id));
+        if !rest.is_empty() {
+            steps.extend(path_steps(&rest.join(".")));
+        }
+    }
     if steps == [""] {
         return Vec::new();
     }
@@ -363,13 +373,17 @@ fn saved_entity(head: &str, ctx: &ExecutionContext<'_>) -> Option<String> {
 
 /// Refuses a field whose first step is one filled-in value that holds a whole path, such as
 /// `{place}` with `actor.hp` in it: the value is one name, and nothing has that name. An entity
-/// whose own ID holds a full stop is that entity.
+/// whose own ID holds a full stop is that entity. A ruleset whose filled-in values are divided may
+/// keep a path in one.
 fn refuse_a_filled_path(
     effect: &str,
     map: &Dict,
     steps: &[String],
     ctx: &ExecutionContext<'_>,
 ) -> Result<(), ExecError> {
+    if ctx.filled_names == FilledNames::Divided {
+        return Ok(());
+    }
     let Some((first, _)) = steps.first().and_then(|head| head.split_once('.')) else { return Ok(()) };
     if saved_entity(&steps[0], ctx).is_some() || (first != "combat" && saved_entity(first, ctx).is_none()) {
         return Ok(());
@@ -413,7 +427,7 @@ fn resolve_kept(
 /// A context variable (`_name`), an entity field, or a combat field.
 fn handle_set(body: &Value, ctx: &mut ExecutionContext<'_>) -> Result<(), ExecError> {
     let map = body_dict(body, "set", "set effect body must be a dict")?;
-    let steps = field_steps(map, ctx);
+    let steps = field_steps(map, ctx, false);
     let Some(head) = steps.first() else { return Ok(()) };
     let source = map.get("value").cloned().unwrap_or(Value::None);
     let may_be_unset = map.contains_key(UNSET_NAMES);
@@ -455,7 +469,7 @@ fn handle_modify_field(
     multiplier: i64,
 ) -> Result<(), ExecError> {
     let map = body_dict(body, "modify_field", "body must be a dict")?;
-    let steps = field_steps(map, ctx);
+    let steps = field_steps(map, ctx, false);
     let amount = resolve_int(map.get("amount").unwrap_or(&Value::Int(1)), ctx)?;
     let amount = amount
         .checked_mul(multiplier)
@@ -605,7 +619,7 @@ fn handle_set_participant(body: &Value, ctx: &mut ExecutionContext<'_>) -> Resul
         _ => return Err(ExecError::effect("set_participant", "Participant writes are unavailable")),
     };
     let participant = resolve_value(map.get("participant").unwrap_or(&Value::None), ctx)?;
-    let steps = field_steps(map, ctx);
+    let steps = field_steps(map, ctx, true);
     let Value::Str(participant) = participant else {
         return Err(ExecError::effect("set_participant", "Participant identity and field are required"));
     };

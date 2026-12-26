@@ -274,11 +274,26 @@ pub(super) fn package_tool(
                 };
                 // Package identities are immutable: sibling tools reuse the verified bytes.
                 let runtime = std::sync::Arc::new(runtime);
-                cache.keep_runtime_payload(package, std::sync::Arc::clone(&runtime));
+                cache.keep_runtime_payload(package.clone(), std::sync::Arc::clone(&runtime));
                 runtime
             }
         };
-        let Some(tool) = materialize_tool(entry, declaration, &runtime)? else { return Ok(None) };
+        let manifest = match cache.kept_manifest(&package) {
+            Some(manifest) => manifest,
+            None => {
+                let manifest = std::sync::Arc::new(store.exact_package_manifest(
+                    entry.package_id(),
+                    entry.version(),
+                    entry.sha256(),
+                )?);
+                cache.keep_manifest(package, std::sync::Arc::clone(&manifest));
+                manifest
+            }
+        };
+        let filled_names = crate::package_mechanic::filled_names_of(&manifest.compatibility);
+        let Some(tool) = materialize_tool(entry, declaration, filled_names, &runtime)? else {
+            return Ok(None);
+        };
         cache.tools.insert(identity, std::sync::Arc::new(tool.clone()));
         Ok(Some(tool))
     })
@@ -288,6 +303,7 @@ pub(super) fn package_tool(
 fn materialize_tool(
     entry: &sylvia_domain::authority::PackageLockEntry,
     declaration: &sylvia_domain::package_library::ToolDeclaration,
+    filled_names: crate::package_mechanic::FilledNames,
     runtime: &std::sync::Arc<Vec<u8>>,
 ) -> StoreResult<Option<CatalogTool>> {
     use crate::package_mechanic::{
@@ -299,14 +315,20 @@ fn materialize_tool(
     };
     let package_id = entry.package_id();
     let built = (|| -> Result<_, PackageRuntimeFailure> {
-        let mechanic =
-            materialize_package_mechanic(package_id, entry.version(), entry.sha256(), declaration, runtime)?;
+        let mechanic = materialize_package_mechanic(
+            package_id,
+            entry.version(),
+            entry.sha256(),
+            declaration,
+            filled_names,
+            runtime,
+        )?;
         let description = package_tool_description(package_id, declaration, runtime)?;
         let (model_behavior, predicates) = package_tool_model_behavior(package_id, declaration, runtime)?;
         let decision_title = package_tool_decision_title(package_id, declaration, runtime)?;
         let player_controls = package_tool_player_controls(package_id, declaration, runtime)?;
-        let checker = materialize_player_action_checker(package_id, declaration, runtime)?;
-        let previewer = materialize_player_action_previewer(package_id, declaration, runtime)?;
+        let checker = materialize_player_action_checker(package_id, declaration, filled_names, runtime)?;
+        let previewer = materialize_player_action_previewer(package_id, declaration, filled_names, runtime)?;
         Ok((
             mechanic,
             description,

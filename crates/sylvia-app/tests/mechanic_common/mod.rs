@@ -146,6 +146,7 @@ pub fn record(case: &Json, runtimes: &Runtimes<'_>) -> Json {
         case["package_version"].as_str().unwrap(),
         case["package_sha256"].as_str().unwrap(),
         &declaration(&case["declaration"]),
+        Default::default(),
         &data,
     ) {
         Ok(mechanic) => mechanic,

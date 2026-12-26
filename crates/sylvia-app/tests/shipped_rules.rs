@@ -37,9 +37,15 @@ fn plays((id, version, sha256): (&str, &str, &str), rule: &str, effects: Json) -
         turn_statuses: vec!["open".into()],
         writers: vec!["dm".into()],
     };
-    let mechanic =
-        materialize_package_mechanic(id, version, sha256, &declaration, runtime.to_string().as_bytes())
-            .expect("the rule is ready");
+    let mechanic = materialize_package_mechanic(
+        id,
+        version,
+        sha256,
+        &declaration,
+        Default::default(),
+        runtime.to_string().as_bytes(),
+    )
+    .expect("the rule is ready");
     let state = ["state", "entities", "combat"].map(|key| (format!("{id}.{key}"), json!({})));
     let context = MechanicContext {
         campaign_id: "campaign".into(),

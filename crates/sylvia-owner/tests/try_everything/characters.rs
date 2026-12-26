@@ -93,12 +93,12 @@ fn climb(roles: &Roles, archive: &[u8], seed: u64, source: &mut CharacterSource)
             source.notes.push(format!("levels above the starting characters are not built: {why}"));
         }
     };
-    let (runtime, declarations) = match runtime_and_participants(archive, &roles.package) {
+    let (runtime, filled_names, declarations) = match runtime_and_participants(archive, &roles.package) {
         Ok(Some(found)) => found,
         Ok(None) => return note(source, "the package's runtime isn't in its archive".into()),
         Err(error) => return note(source, format!("the archive doesn't read: {error}")),
     };
-    let kind = match Rules::load(&roles.package, runtime.as_slice(), None) {
+    let kind = match Rules::load(&roles.package, runtime.as_slice(), filled_names, None) {
         Ok(rules) => rules.declaration().participant_kind.clone(),
         Err(Unavailable::NoCharacterBuilding) => {
             return note(source, "the package declares no character rules (character_building)".into())
@@ -108,7 +108,7 @@ fn climb(roles: &Roles, archive: &[u8], seed: u64, source: &mut CharacterSource)
         }
     };
     let declaration = declarations.iter().find(|declaration| declaration.kind == kind);
-    let rules = match Rules::load(&roles.package, runtime.as_slice(), declaration) {
+    let rules = match Rules::load(&roles.package, runtime.as_slice(), filled_names, declaration) {
         Ok(rules) => rules,
         Err(unavailable) => return note(source, format!("its character rules don't load: {unavailable:?}")),
     };

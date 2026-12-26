@@ -80,12 +80,23 @@ pub struct ChoiceControl {
     pub replayed_answers: Cell<usize>,
 }
 
+/// How a ruleset reads a value filled into the path of a field it writes (`actor.pack.{item}`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum FilledNames {
+    /// Divided at its full stops, like the path around it.
+    #[default]
+    Divided,
+    /// Part of one step, whatever is in it.
+    Whole,
+}
+
 pub struct ExecutionContext<'a> {
     pub params: Dict,
     pub vars: Dict,
     pub entities: Dict,
     pub ruleset_config: Value,
     pub definitions: Value,
+    pub filled_names: FilledNames,
     pub combat: Combat,
     pub state_bridge: Option<&'a mut (dyn StateBridge + 'static)>,
     pub current_tool: String,

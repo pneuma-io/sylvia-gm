@@ -13,7 +13,7 @@ use sylvia_domain::json_read::same_value;
 use sylvia_domain::json_read::{list_items, member, optional_member, python_text};
 use sylvia_domain::package_library::canonical_json_bytes;
 use sylvia_engine::error::{EngineError, ErrorKind};
-use sylvia_engine::exec::context::{Extras, NestedMode};
+use sylvia_engine::exec::context::{Extras, FilledNames, NestedMode};
 use sylvia_engine::exec::effects::execute_effects;
 use sylvia_engine::exec::failed_values::described;
 use sylvia_engine::exec::{Combat, ExecError, ExecTool, ExecutionContext, ToolHost};
@@ -294,6 +294,8 @@ impl PreparedCharacterRules {
             entities: Dict::new(),
             ruleset_config: Value::dict(Dict::new()),
             definitions,
+            // A check writes only names of its own, never a field at a path.
+            filled_names: FilledNames::default(),
             combat: Combat::own(Dict::new()),
             state_bridge: None,
             current_tool: "initial_state_validation".into(),

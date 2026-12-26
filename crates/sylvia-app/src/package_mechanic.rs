@@ -16,9 +16,12 @@ use sylvia_base::yaml::Data;
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{MechanicContext, MechanicOutcome, MechanicsChoiceRequest};
 use sylvia_domain::error::DomainError;
-use sylvia_domain::package_library::{canonical_json_bytes, ToolDeclaration};
+use sylvia_domain::package_library::{
+    canonical_json_bytes, ToolDeclaration, ENGINE_FEATURE_WHOLE_FILLED_NAMES,
+};
 use sylvia_engine::dice::{Dice, RolledDie};
 use sylvia_engine::exec::bridge::{json_safe, mutable_json, nested_get, nested_get_steps};
+pub use sylvia_engine::exec::context::FilledNames;
 use sylvia_engine::exec::context::{deep_copy, ChoiceControl, NestedMode, ProcedureExecutor};
 use sylvia_engine::exec::procedures::ExecProcedure;
 use sylvia_engine::exec::spending::{BridgeCounts, Cost, Ledger, TurnCount};
@@ -101,6 +104,7 @@ pub(crate) struct PackageHost {
     tools: HashMap<String, ExecTool>,
     ruleset_config: Value,
     definitions: Value,
+    filled_names: FilledNames,
     procedures: Vec<ExecProcedure>,
     ledger: Option<Ledger>,
     /// The names each tool and each procedure has, so a value's text is a formula or plain text.
@@ -109,7 +113,7 @@ pub(crate) struct PackageHost {
 }
 
 impl PackageHost {
-    fn new(runtime: &RuntimeTables) -> Self {
+    fn new(runtime: &RuntimeTables, filled_names: FilledNames) -> Self {
         let section = |key: &str| match runtime
             .ruleset
             .iter()
@@ -129,6 +133,7 @@ impl PackageHost {
                 .collect(),
             ruleset_config: section("features"),
             definitions: section("definitions"),
+            filled_names,
             procedures: runtime
                 .procedures
                 .iter()
@@ -150,20 +155,23 @@ impl PackageHost {
         }
     }
 
-    /// One host per parsed runtime, for the 16 most recently used runtimes. The host is
-    /// immutable, so sharing it cannot change a result.
-    pub(crate) fn shared(runtime: &Arc<RuntimeTables>) -> Arc<Self> {
+    /// One host per parsed runtime and reading of filled-in names, for the 16 most recently used. The
+    /// host is immutable, so sharing it cannot change a result.
+    pub(crate) fn shared(runtime: &Arc<RuntimeTables>, filled_names: FilledNames) -> Arc<Self> {
         type Entries = Vec<(Arc<RuntimeTables>, Arc<PackageHost>)>;
         static HOSTS: OnceLock<Mutex<Entries>> = OnceLock::new();
         let hosts = HOSTS.get_or_init(|| Mutex::new(Vec::new()));
         let mut entries = hosts.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        if let Some(index) = entries.iter().position(|(known, _)| Arc::ptr_eq(known, runtime)) {
+        let same = |(known, host): &(Arc<RuntimeTables>, Arc<PackageHost>)| {
+            Arc::ptr_eq(known, runtime) && host.filled_names == filled_names
+        };
+        if let Some(index) = entries.iter().position(same) {
             let entry = entries.remove(index);
             let host = entry.1.clone();
             entries.push(entry);
             return host;
         }
-        let host = Arc::new(Self::new(runtime));
+        let host = Arc::new(Self::new(runtime, filled_names));
         entries.push((runtime.clone(), host.clone()));
         while entries.len() > 16 {
             entries.remove(0);
@@ -181,6 +189,9 @@ impl ToolHost for PackageHost {
     }
     fn definitions(&self) -> &Value {
         &self.definitions
+    }
+    fn filled_names(&self) -> FilledNames {
+        self.filled_names
     }
     fn procedures(&self) -> &[ExecProcedure] {
         &self.procedures
@@ -349,6 +360,7 @@ struct Inner {
     package_version: String,
     package_sha256: String,
     tool_name: String,
+    filled_names: FilledNames,
     /// The declaration's inputs the model chooses (`model_chosen_inputs`).
     model_inputs: Vec<String>,
     runtime: Arc<RuntimeTables>,
@@ -379,11 +391,26 @@ impl PartialEq for PackageMechanic {
     }
 }
 
+/// How a package's rules read a value filled into a written field's path: whole, for one whose
+/// `compatibility` requires [`ENGINE_FEATURE_WHOLE_FILLED_NAMES`], or divided.
+pub fn filled_names_of(compatibility: &JsonMap) -> FilledNames {
+    let requires = compatibility.get("requires").and_then(Json::as_array);
+    let whole = requires.is_some_and(|features| {
+        features.iter().any(|feature| feature.as_str() == Some(ENGINE_FEATURE_WHOLE_FILLED_NAMES))
+    });
+    if whole {
+        FilledNames::Whole
+    } else {
+        FilledNames::Divided
+    }
+}
+
 pub fn materialize_package_mechanic(
     package_id: &str,
     package_version: &str,
     package_sha256: &str,
     declaration: &ToolDeclaration,
+    filled_names: FilledNames,
     runtime_bytes: &(impl crate::package_runtime::RuntimeBytes + ?Sized),
 ) -> Result<PackageMechanic, PackageRuntimeFailure> {
     if package_id == "wotc.srd.5.2.1" {
@@ -398,6 +425,7 @@ pub fn materialize_package_mechanic(
         package_version: package_version.to_owned(),
         package_sha256: package_sha256.to_owned(),
         tool_name: declaration.name.clone(),
+        filled_names,
         model_inputs: model_chosen_inputs(declaration),
         runtime,
         host: OnceLock::new(),
@@ -487,7 +515,7 @@ impl PackageMechanic {
         rolled: &mut Vec<RolledDie>,
     ) -> Result<MechanicOutcome, MechanicFailure> {
         let inner = &*self.0;
-        let host = inner.host.get_or_init(|| PackageHost::shared(&inner.runtime)).clone();
+        let host = inner.host.get_or_init(|| PackageHost::shared(&inner.runtime, inner.filled_names)).clone();
         let tool = host.tool(name).ok_or_else(|| {
             MechanicFailure::package_runtime("Package tool is not in its runtime", Some(name.into()))
         })?;
@@ -1109,6 +1137,7 @@ fn player_preflight(
 struct ControlInner {
     package_id: String,
     tool_name: String,
+    filled_names: FilledNames,
     runtime: Arc<RuntimeTables>,
     policy: PlayerControls,
     host: OnceLock<Arc<PackageHost>>,
@@ -1118,6 +1147,7 @@ impl ControlInner {
     fn new(
         package_id: &str,
         declaration: &ToolDeclaration,
+        filled_names: FilledNames,
         runtime_bytes: &(impl crate::package_runtime::RuntimeBytes + ?Sized),
     ) -> Result<Self, PackageRuntimeFailure> {
         let runtime = parse_runtime(package_id, runtime_bytes)?;
@@ -1126,6 +1156,7 @@ impl ControlInner {
         Ok(Self {
             package_id: package_id.to_owned(),
             tool_name: declaration.name.clone(),
+            filled_names,
             runtime,
             policy,
             host: OnceLock::new(),
@@ -1133,7 +1164,7 @@ impl ControlInner {
     }
 
     fn host(&self) -> Arc<PackageHost> {
-        self.host.get_or_init(|| PackageHost::shared(&self.runtime)).clone()
+        self.host.get_or_init(|| PackageHost::shared(&self.runtime, self.filled_names)).clone()
     }
 
     fn fmt(&self, name: &str, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -1183,17 +1214,29 @@ impl PartialEq for PlayerActionPreviewer {
 pub fn materialize_player_action_checker(
     package_id: &str,
     declaration: &ToolDeclaration,
+    filled_names: FilledNames,
     runtime_bytes: &(impl crate::package_runtime::RuntimeBytes + ?Sized),
 ) -> Result<PlayerActionChecker, PackageRuntimeFailure> {
-    Ok(PlayerActionChecker(Arc::new(ControlInner::new(package_id, declaration, runtime_bytes)?)))
+    Ok(PlayerActionChecker(Arc::new(ControlInner::new(
+        package_id,
+        declaration,
+        filled_names,
+        runtime_bytes,
+    )?)))
 }
 
 pub fn materialize_player_action_previewer(
     package_id: &str,
     declaration: &ToolDeclaration,
+    filled_names: FilledNames,
     runtime_bytes: &(impl crate::package_runtime::RuntimeBytes + ?Sized),
 ) -> Result<PlayerActionPreviewer, PackageRuntimeFailure> {
-    Ok(PlayerActionPreviewer(Arc::new(ControlInner::new(package_id, declaration, runtime_bytes)?)))
+    Ok(PlayerActionPreviewer(Arc::new(ControlInner::new(
+        package_id,
+        declaration,
+        filled_names,
+        runtime_bytes,
+    )?)))
 }
 
 /// The owner's answer for one control and the inputs given: why it can't be done now, if it

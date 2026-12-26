@@ -696,12 +696,15 @@ meets one fails and names it.
 (When the value only goes into one of the action's own `_` names, the card doesn't mention it; the
 record and the test still do.) A `{name}` with no value leaves nothing in the text, the same way.
 
-A `{name}` in a written field's path is one step of the path, whatever its value holds. With `item`
-as `St. Elm's candle`, `actor_state.pack.{item}` writes the entry of that name in the pack, and
-`actor_state.pack[item]` reads it back. So a value can't bring a path of its own: write the steps in
-the rule and fill in one name at a time. A field that begins with a value holding a whole path, such
-as `{place}` with `actor_state.hp`, refuses the action and names the rule, the field and the value. An
-entity's id may hold full stops: `{id}.hp` is that entity's.
+A `{name}` in a written field's path is filled in, and the path is then divided at its full stops, so
+a value such as `resources.mana` brings two steps of its own, and a name with a full stop in it, such as
+`St. Elm's candle`, is divided too. A package whose manifest has `whole_filled_names.v1` in
+`compatibility.requires` keeps each value whole: with `item` as `St. Elm's candle`,
+`actor_state.pack.{item}` writes the entry of that name in the pack, and `actor_state.pack[item]` reads
+it back. Such a package writes the steps in the rule and fills in one name at a time. A field that begins
+with a value holding a whole path, such as `{place}` with `actor_state.hp`, refuses the action and names
+the rule, the field and the value. In every package an entity's id may hold full stops: `{id}.hp` is that
+entity's.
 
 An action that must be right or not happen at all, such as one that writes a character's new level,
 says `failed_values: refuse` beside its `effects`. Then a value that can't be worked out, in that tool

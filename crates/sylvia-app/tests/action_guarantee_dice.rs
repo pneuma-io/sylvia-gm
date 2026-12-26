@@ -66,9 +66,15 @@ fn call(name: &str, state: &Json, pending_id: &str) -> Json {
         turn_statuses: vec!["open".into()],
         writers: vec!["dm".into()],
     };
-    let mechanic =
-        materialize_package_mechanic(NAMESPACE, "1.0.0", &"d".repeat(64), &declaration, RUNTIME.as_bytes())
-            .unwrap();
+    let mechanic = materialize_package_mechanic(
+        NAMESPACE,
+        "1.0.0",
+        &"d".repeat(64),
+        &declaration,
+        Default::default(),
+        RUNTIME.as_bytes(),
+    )
+    .unwrap();
     let mut roots = JsonMap::new();
     roots.insert(format!("{NAMESPACE}.state"), state.clone());
     let context = MechanicContext {

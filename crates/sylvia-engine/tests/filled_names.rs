@@ -1,5 +1,6 @@
 //! A name filled into a written field's path (`actor.pack.{item}`) is one step of the path, whatever
-//! is in it.
+//! is in it, for a ruleset that requires `whole_filled_names.v1`. For any other, a value is divided at
+//! its full stops, except an entity's own ID at the start of the path.
 
 #[expect(dead_code, reason = "only `dict` and `outcome` are used here; the vector checks use the rest")]
 mod exec_common;
@@ -8,8 +9,13 @@ use serde_json::{json, Value as Json};
 use sylvia_base::yaml::Data;
 use sylvia_engine::exec::template::path_steps_with;
 
-/// One tool with `effects` run on `entities` with the inputs `item` and `hero`; its whole record.
+/// [`run_filling`] for a ruleset whose filled-in names are whole.
 fn run(effects: Json, item: &str, hero: &str, entities: Json) -> Json {
+    run_filling(true, effects, item, hero, entities)
+}
+
+/// One tool with `effects` run on `entities` with the inputs `item` and `hero`; its whole record.
+fn run_filling(whole: bool, effects: Json, item: &str, hero: &str, entities: Json) -> Json {
     let mut case = json!({
         "document": {"tools": {"write_down": {
             "description": "",
@@ -23,6 +29,7 @@ fn run(effects: Json, item: &str, hero: &str, entities: Json) -> Json {
         "tool": "write_down",
         "params": {"item": item, "hero_id": hero},
         "seed": 7,
+        "names_filled_whole": whole,
     });
     if entities.get("ann").is_some() {
         case["params"]["ann"] = json!("ann");
@@ -101,14 +108,48 @@ fn a_participants_field_takes_any_name() {
 }
 
 #[test]
-fn a_path_that_starts_with_an_id_holding_a_full_stop_reaches_that_entity() {
-    let entities = json!({"guard.2": {"hp": 9}, "guard": {"hp": 4}});
-    let effects = json!([
-        {"decrement": {"field": "{hero_id}.hp", "amount": 2}},
-        {"set": {"field": "{hero_id}.alert", "value": true}},
+fn a_path_that_starts_with_an_id_holding_a_full_stop_reaches_that_entity_in_every_ruleset() {
+    for whole in [true, false] {
+        let entities = json!({"guard.2": {"hp": 9}, "guard": {"hp": 4}});
+        let effects = json!([
+            {"decrement": {"field": "{hero_id}.hp", "amount": 2}},
+            {"set": {"field": "{hero_id}.alert", "value": true}},
+        ]);
+        let record = run_filling(whole, effects, "oil", "guard.2", entities);
+        assert_eq!(
+            saved(&record, "entities"),
+            json!({"guard.2": {"hp": 7, "alert": true}, "guard": {"hp": 4}}),
+            "whole: {whole}"
+        );
+    }
+}
+
+#[test]
+fn a_ruleset_without_the_feature_may_keep_a_path_in_a_value() {
+    let entities = || json!({"ann": {"hp": 9, "resources": {"mana": 3}}});
+    let spend = json!([
+        {"decrement": {"field": "ann.{item}", "amount": 1}},
+        {"set": {"field": "ann.last.{item}", "value": 1}},
     ]);
-    let record = run(effects, "oil", "guard.2", entities);
-    assert_eq!(saved(&record, "entities"), json!({"guard.2": {"hp": 7, "alert": true}, "guard": {"hp": 4}}));
+    let divided = run_filling(false, spend.clone(), "resources.mana", "ann", entities());
+    assert_eq!(
+        saved(&divided, "entities"),
+        json!({"ann": {"hp": 9, "resources": {"mana": 2}, "last": {"resources": {"mana": 1}}}})
+    );
+    let whole = run_filling(true, spend, "resources.mana", "ann", entities());
+    assert_eq!(
+        saved(&whole, "entities")["ann"]["resources"],
+        json!({"mana": 3}),
+        "one name, so the pool isn't touched"
+    );
+    // The whole path in one value.
+    let place = json!([{"set": {"field": "{item}", "value": 4}}]);
+    let divided = run_filling(false, place, "ann.hp", "ann", entities());
+    assert_eq!(saved(&divided, "entities"), json!({"ann": {"hp": 4, "resources": {"mana": 3}}}));
+    // A participant's field.
+    let effects = json!([{"set_participant": {"participant": "'bram'", "field": "{item}", "value": 4}}]);
+    let divided = run_filling(false, effects, "pack.rope", "ann", entities());
+    assert_eq!(divided["participant_mutations"], json!([["bram", {"pack": {"rope": 4}}]]));
 }
 
 #[test]
@@ -131,12 +172,14 @@ fn a_whole_path_in_one_value_is_refused_with_the_rule_and_the_value() {
 
 #[test]
 fn an_id_nobody_has_does_what_it_did_with_or_without_a_full_stop() {
-    let lowered =
-        |id: &str| run(json!([{"decrement": {"field": "{hero_id}.hp", "amount": 2}}]), "oil", id, ann());
-    let (plain, dotted) = (lowered("stranger"), lowered("stranger.2"));
-    assert_eq!(plain["result"]["success"], json!(true), "{plain}");
-    assert_eq!(dotted["result"]["success"], json!(true), "{dotted}");
-    assert_eq!((&plain["mutations"], &dotted["mutations"]), (&json!([]), &json!([])));
+    for whole in [true, false] {
+        for id in ["stranger", "stranger.2"] {
+            let effects = json!([{"decrement": {"field": "{hero_id}.hp", "amount": 2}}]);
+            let record = run_filling(whole, effects, "oil", id, ann());
+            assert_eq!(record["result"]["success"], json!(true), "{record}");
+            assert_eq!(record["mutations"], json!([]), "{id}");
+        }
+    }
 }
 
 /// Every field a rule writes with a `{name}` in it.
