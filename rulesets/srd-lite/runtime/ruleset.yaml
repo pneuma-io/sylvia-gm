@@ -46345,7 +46345,7 @@ character_features:
         - {resource: bonus_action, amount: 1}
         - {resource: action, amount: 1, when: actor_state.spell_slow == true}
         needs:
-        - condition: value_or(actor_state.resources.innate_sorcery, 2) >= 1
+          condition: value_or(actor_state.resources.innate_sorcery, 2) >= 1
           reason: Innate Sorcery is spent. It comes back after a Long Rest.
         lasts: {minutes: 1}
         steps:
