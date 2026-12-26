@@ -134,6 +134,10 @@ fn plan_spatial_and_network_admission_match_python() {
             assert_eq!(marks, json!(["+1", "+2", "+3"]));
             for weapon in table["weapons"].as_array_mut().unwrap() {
                 let weapon = weapon.as_object_mut().unwrap();
+                // A Lance can be held in both hands, which the record didn't let it.
+                if weapon["id"] == "lance" {
+                    assert_eq!(weapon.insert("versatile".into(), json!(false)), Some(json!(true)));
+                }
                 let Some(words) = weapon.shift_remove("words") else { continue };
                 let words = words.as_str().unwrap().split(' ').collect::<Vec<_>>();
                 assert!(words.len() > 1 && words.concat() == weapon["id"], "{words:?}");

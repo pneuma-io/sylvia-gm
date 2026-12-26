@@ -601,7 +601,7 @@ fn what_lasts_needs_a_clock_that_tells_its_time() {
         named.collect()
     };
     // An effect with no use of its own needs the clock as much as a use.
-    assert_eq!(lasts(no_minute), ["dazzled.lasts", "hooded_lamp.use.lasts"]);
+    assert_eq!(lasts(no_minute), ["dazzled.lasts", "hooded_lamp.use.lasts", "moth_shape.use.lasts"]);
     // Counting turns tells when one starts; when one ends takes knowing whose it is.
     assert_eq!(
         lasts("clock: {now: state.ticks, minute: 2, turns: turns}"),
@@ -629,8 +629,10 @@ fn a_use_remembers_only_what_it_was_given_for_as_long_as_it_lasts() {
     let at = "$.character_features.features.moth_shape";
     let keeps = "        keeps: moth\n";
     let wrong = |find: &str, replace: &str, says: &str| {
-        let found = findings_with(find, replace);
-        only(&of(USE_INVALID, found), USE_INVALID, &format!("{at}.use.keeps"), &[says]);
+        // A use that lasts no time and takes no steps is told of for that as well.
+        let mut found = of(USE_INVALID, findings_with(find, replace));
+        found.retain(|finding| finding.path.as_deref() != Some(&format!("{at}.use")));
+        only(&found, USE_INVALID, &format!("{at}.use.keeps"), &[says]);
     };
     wrong(
         keeps,
