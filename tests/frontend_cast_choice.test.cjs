@@ -84,6 +84,26 @@ test('a chosen spell and slot reach the selection; a spell the actor cannot cast
   assert.equal(api.tacticalActionSelection(map, cast).spell, undefined);
 });
 
+test('an area is drawn at the size the chosen slot gives', () => {
+  const { api, map } = setup();
+  const hero = map.data.entities.find((/** @type {any} */ entity) => entity.id === 'hero');
+  const targeting = { action: 'cast', shape: 'sphere', size: 20 };
+  hero.castable_spells = [
+    { spell: 'fog', label: 'Fog', slots: ['one', 'two'], targeting: { ...targeting, sizes: { one: 20, two: 40 } } },
+    { spell: 'fire', label: 'Fire', slots: ['one', 'two'], targeting },
+  ];
+  api.state.tacticalSelections[map.id].aim_point = [...hero.position];
+  const drawn = (/** @type {string} */ spell, /** @type {string} */ slot) => {
+    api.state.tacticalViews[map.id].castChoice = { spell, slot };
+    const html = api.panelMarkup(map);
+    const radius = Number(/data-cast-area="sphere"[^>]* r="([^"]+)"/.exec(html)?.[1]);
+    return { feet: (radius * map.data.map.grid.cell_size) / 32, words: /Choose a center · (\d+)/.exec(html)?.[1] };
+  };
+  assert.deepEqual(drawn('fog', 'one'), { feet: 20, words: '20' });
+  assert.deepEqual(drawn('fog', 'two'), { feet: 40, words: '40' });
+  assert.deepEqual(drawn('fire', 'two'), { feet: 20, words: '20' });
+});
+
 test('the character sheet shows one card per castable spell, each naming its spell and slot', () => {
   const { api } = setup();
   const sheet = api.state.panelProjection.surfaces.find(

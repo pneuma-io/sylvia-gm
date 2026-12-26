@@ -80,6 +80,23 @@ fn the_projection_lists_each_actors_castable_spells_and_leaves_out_malformed_one
 }
 
 #[test]
+fn an_area_that_grows_with_the_slot_gives_a_size_for_every_slot() {
+    let fog = |targeting: Json| json!({"spell": "fog", "label": "Fog", "slots": ["first", "second"], "targeting": targeting});
+    let sizes = |sizes: Json| fog(json!({"action": "point", "shape": "sphere", "size": 20, "sizes": sizes}));
+    let kept = json!([sizes(json!({"first": 20, "second": 40}))]);
+    assert_eq!(entity(&with_castable(kept.clone()), "orc")["castable_spells"], kept);
+    for bad in [
+        sizes(json!({"first": 20})),
+        sizes(json!({"first": 20, "second": 0})),
+        sizes(json!({"first": 20, "second": "40"})),
+        sizes(json!([20, 40])),
+        fog(json!({"action": "point", "sizes": {"first": 20, "second": 40}})),
+    ] {
+        assert_eq!(entity(&with_castable(json!([bad])), "orc")["castable_spells"], json!([]));
+    }
+}
+
+#[test]
 fn a_map_without_the_declaration_projects_no_castable_spells() {
     let projection = project_coordinate_map(&source(), Some("actor_id"), &StatePaths::none()).unwrap();
     assert!(entity(&projection, "orc").get("castable_spells").is_none());
