@@ -4,7 +4,8 @@
 //!   hostility starts combat, with no prose de-escalation; the engine, not the model, binds the
 //!   acting creature;
 //! - the shipped spell catalogue names the Lite version that ships it;
-//! - every rule that asks whether a creature's Speed is held at 0 asks the same.
+//! - every rule that asks whether a creature's Speed is held at 0 asks the same;
+//! - the area the Combat map draws for a spell is the area the spell's own rule uses.
 
 use std::path::{Path, PathBuf};
 use sylvia_app::bundled_packages::{BundledPackages, BundledSources};
@@ -244,6 +245,56 @@ fn every_rule_that_moves_a_creature_asks_the_same_of_its_speed() {
         }
     }
     assert!(rules.len() > 8, "the rules that ask it: {rules:?}");
+}
+
+/// The shape and size, in feet, of the area `spell`'s own profile gives its rule, or `None` if the
+/// profile gives none.
+fn area_of(spell: &Json) -> Option<(String, f64)> {
+    let feet = |name: &str| spell[name].as_f64().filter(|feet| *feet > 0.0);
+    let shape = spell["area_shape"].as_str();
+    // A profile that gives only `area_feet` leaves the shape to its rule.
+    let (assumed, size) = feet("radius_feet")
+        .map(|size| ("sphere", size))
+        .or_else(|| feet("area_radius_feet").map(|size| ("cylinder", size)))
+        .or_else(|| feet("area_size_feet").map(|size| ("", size)))
+        .or_else(|| feet("area_feet").map(|size| ("", size)))?;
+    Some((shape.unwrap_or(assumed).to_owned(), size))
+}
+
+/// The Combat map draws each area as large as the spell's own rule makes it. Each known difference is
+/// named with its reason, and a name that agrees has to go.
+#[test]
+fn the_map_draws_each_spells_area_as_its_rule_has_it() {
+    // The map draws a 5-foot cube, and its rule covers a 7-foot sphere.
+    let undecided = ["cloud_of_daggers"];
+    // Its rule holds its size: `map_web_fills_the_chosen_point` plays it.
+    let sized_by_its_rule = ["web"];
+    // It grows with the slot, and the map draws the smallest.
+    let grows = ["fog_cloud"];
+    let definitions = runtime_block("definitions");
+    let (mut differs, mut unsized_, mut growing, mut drawn) = (vec![], vec![], vec![], 0);
+    for (name, choice) in definitions["srd_map_cast_choices"].as_object().unwrap() {
+        let (Some(shape), Some(size)) = (choice["shape"].as_str(), choice["size"].as_f64()) else { continue };
+        drawn += 1;
+        let spell = &definitions["spells"][name.as_str()];
+        match area_of(spell) {
+            None => unsized_.push(name.as_str()),
+            Some((ruled, feet)) if feet != size || !(ruled.is_empty() || ruled == shape) => {
+                differs.push(name.as_str());
+            }
+            Some(_) => {}
+        }
+        if ["radius_per_slot_level", "area_per_slot_level"]
+            .iter()
+            .any(|step| spell[*step].as_f64().is_some_and(|feet| feet > 0.0))
+        {
+            growing.push(name.as_str());
+        }
+    }
+    assert!(drawn > 0, "the map draws no spell's area");
+    assert_eq!(differs, undecided, "the map draws these spells' areas differently from their rules");
+    assert_eq!(unsized_, sized_by_its_rule, "these spells' profiles give no area to compare");
+    assert_eq!(growing, grows, "these spells' areas grow with the slot, and the map draws one size");
 }
 
 /// `definitions.srd_ammunition` is every kind of ammunition a weapon shoots and nothing else but the dart, a

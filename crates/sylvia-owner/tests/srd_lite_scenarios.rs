@@ -20,6 +20,11 @@ use sylvia_base::JsonMap;
 use sylvia_domain::package_library::manifest_from_record;
 use sylvia_owner::ruleset_test_worker::scenario_owner;
 
+#[path = "magic_items/plus_armor.rs"]
+mod magic_items_plus_armor;
+#[path = "magic_items/plus_weapon.rs"]
+mod magic_items_plus_weapon;
+
 fn repository() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
@@ -3694,9 +3699,13 @@ impl NeriCast {
         let class = match spell {
             "eldritch_blast" | "hex" => ("warlock", 1, "charisma"),
             "hunters_mark" => ("ranger", 1, "wisdom"),
-            "true_strike" | "false_life" => ("sorcerer", 1, "charisma"),
-            "guiding_bolt" => ("cleric", 1, "wisdom"),
+            "beacon_of_hope" => ("cleric", 5, "wisdom"),
+            "freedom_of_movement" => ("cleric", 7, "wisdom"),
             "power_word_heal" => ("cleric", 17, "wisdom"),
+            "zone_of_truth" => ("cleric", 3, "wisdom"),
+            "arcane_eye" => ("wizard", 7, "intelligence"),
+            "guiding_bolt" => ("cleric", 1, "wisdom"),
+            "true_strike" | "false_life" => ("sorcerer", 1, "charisma"),
             "shillelagh" => ("druid", 1, "wisdom"),
             "find_steed" => ("paladin", 5, "charisma"),
             "revivify" => ("cleric", 5, "wisdom"),
@@ -4113,6 +4122,153 @@ fn bram_hp_is(hp: i64) -> J {
     json!({"subject":"state","path":[ENTITIES,"bram","hp"],"equals":hp})
 }
 
+/// Three cards for a friend 10 feet away. The cast asked how far away its area lay, which these
+/// spells don't have, or for a Reaction that nobody had recorded.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_friend_takes_beacon_of_hope_freedom_of_movement_and_power_word_heal() {
+    for (spell, slot, holds) in [
+        ("beacon_of_hope", "spell_slot_3", neri_concentrates_on("beacon_of_hope")),
+        ("freedom_of_movement", "spell_slot_4", json!([])),
+        ("power_word_heal", "spell_slot_9", json!([bram_hp_is(12)])),
+    ] {
+        let mut cast = NeriCast::new(spell, "cast-spell", slot, json!({"target": "bram"}))
+            .with_bram([5.0, 0.0, 0.0])
+            .wolf_at(30.0);
+        cast.others[0].2["hp"] = json!(3);
+        cast.passes(&format!("card-{spell}"), holds);
+    }
+}
+
+/// The same outside a fight, in words: the Game Master's first try is enough. The fight before it only
+/// gives Neri a map to measure on. Foresight takes a minute to cast.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_spell_without_an_area_is_cast_outside_a_fight_at_the_first_try() {
+    for (spell, class, slot, whom) in [
+        (
+            "beacon_of_hope",
+            ("cleric", 5, "wisdom"),
+            "spell_slot_3",
+            json!({"targets": ["neri"], "targets_max_distance": 0}),
+        ),
+        ("freedom_of_movement", ("cleric", 7, "wisdom"), "spell_slot_4", json!({"target": "neri"})),
+        ("foresight", ("druid", 17, "wisdom"), "spell_slot_9", json!({"target": "neri"})),
+    ] {
+        let caster = NeriCast { spell, class, ..NeriCast::new("shillelagh", "", slot, json!({})) };
+        let (neri, state) = caster.caster(None);
+        let cast = |name: &str, more: J| {
+            let mut call = json!({"spell": spell, "caster": "neri", "caster_state": "neri", "slot_resource": slot,
+                "all_targets_willing": true, "verbal_component_available": true,
+                "somatic_component_available": true, "material_component_available": true});
+            for part in [&whom, &more] {
+                call.as_object_mut().unwrap().extend(part.as_object().unwrap().clone());
+            }
+            tool(name, call)
+        };
+        let bodies =
+            vec![body("neri", [0.0, 0.0, 0.0], "humanoid"), body("wolf-1", [30.0, 0.0, 0.0], "beast")];
+        let mut calls = vec![
+            wolf(),
+            tool(
+                "start_combat_encounter_entities",
+                json!({"first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+                       "second_surprised": false, "tie_winner": "first", "combat_scenes": [field(bodies)]}),
+            ),
+            ends_the_fight(),
+        ];
+        if spell == "foresight" {
+            calls.push(cast("begin_srd_spell_cast", json!({})));
+            calls.push(tool(
+                "continue_srd_spell_cast",
+                json!({"caster_state": "neri", "elapsed_rounds": 10, "uninterrupted": true,
+                       "verbal_component_available": true, "somatic_component_available": true,
+                       "material_component_available": true}),
+            ));
+        }
+        calls.push(cast(
+            "cast_spell_outside_combat",
+            json!({"target_willing": true, "target_distance": 0, "caster_can_see_target": true,
+                   "caster_can_touch_target": true, "cover": "none"}),
+        ));
+        let mut expect: Vec<J> = (0..calls.len()).map(committed).collect();
+        expect.push(json!({"subject": "state", "path": [ENTITIES, "neri", "resources", slot], "equals": 1}));
+        let result = play(json!({
+            "id": format!("{spell}-outside-a-fight"), "description": "A spell without an area, outside a fight.",
+            "covers": [], "initial_state": [{"key": "entities", "value": {"neri": state}}],
+            "participants": [neri], "rolls": rolled(20, &[15, 5]),
+            "steps": [step("I cast it on myself.", calls, J::Array(expect))]
+        }));
+        assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+    }
+}
+
+fn neri_concentrates_on(spell: &str) -> J {
+    json!([{"subject": "state", "path": [ENTITIES, "neri", "concentration_spell_id"], "equals": spell}])
+}
+
+/// The friend lies Prone and hasn't had a turn, so nobody has recorded a Reaction yet. It is still
+/// theirs: Power Word Heal asks whether they stand, and standing spends it.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_prone_friend_who_has_not_acted_stands_after_power_word_heal() {
+    let mut cast = NeriCast::new("power_word_heal", "cast-spell", "spell_slot_9", json!({"target": "bram"}))
+        .with_bram([5.0, 0.0, 0.0])
+        .wolf_at(30.0);
+    cast.others[0].2["hp"] = json!(3);
+    cast.others[0].2["conditions"] = json!(["prone"]);
+    let asked = cast.step(json!([
+        {"subject": "receipt", "path": ["choice", "choice_id"], "equals": "power-word-heal-stand"}]));
+    let stands = json!({"kind": "resolve_choice", "option": "stand", "expect": [
+        {"subject": "receipt", "path": ["status"], "equals": "committed"}, bram_hp_is(12),
+        {"subject": "state", "path": [ENTITIES, "bram", "conditions"], "equals": []},
+        {"subject": "state", "path": [ENTITIES, "bram", "reaction_available"], "equals": false}]});
+    let result = cast.play_steps("power-word-heal-stand", vec![asked, stands]);
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Zone of Truth fills a place and Arcane Eye floats at one. Neither has a creature to name, and
+/// each was refused for the want of one.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_spell_cast_at_a_place_needs_no_target() {
+    for (spell, slot, place, holds) in [
+        (
+            "zone_of_truth",
+            "spell_slot_2",
+            json!({"dialogue_position": [0, 20, 0]}),
+            json!({"subject": "state", "path": [LASTING, "has_truth_zones"], "equals": true}),
+        ),
+        (
+            "arcane_eye",
+            "spell_slot_4",
+            json!({"information_position": [0, 20, 5], "information_lighting": "bright"}),
+            json!({"subject": "state", "path": [ENTITIES, "neri", "concentration_spell_id"], "equals": "arcane_eye"}),
+        ),
+    ] {
+        let mut call = json!({"spell": spell, "caster": "neri", "caster_state": "neri", "slot_resource": slot,
+            "verbal_component_available": true, "somatic_component_available": true,
+            "material_component_available": true});
+        call.as_object_mut().unwrap().extend(place.as_object().unwrap().clone());
+        let turn = step(
+            "I cast it over there.",
+            vec![
+                tool("begin_srd_spell_action", call),
+                tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"})),
+            ],
+            json!([
+                committed(0),
+                committed(1),
+                holds,
+                {"subject": "state", "path": [ENTITIES, "neri", "resources", slot], "equals": 1}
+            ]),
+        );
+        let result =
+            NeriCast::new(spell, "", slot, json!({})).play_steps(&format!("{spell}-no-target"), vec![turn]);
+        assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+    }
+}
+
 fn neri_hp_is(hp: i64) -> J {
     json!({"subject":"state","path":[ENTITIES,"neri","hp"],"equals":hp})
 }
@@ -4516,9 +4672,14 @@ fn map_fly_is_refused_beyond_its_creature_count() {
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn map_web_fills_the_chosen_point() {
-    NeriCast::new("web", "cast-point", "spell_slot_2", json!({"aim_point":[30,0,0]}))
-        .wolf_at(30.0)
-        .passes("map-cast-web", json!([neri_area("spell", json!("web")), neri_area("active", json!(true))]));
+    NeriCast::new("web", "cast-point", "spell_slot_2", json!({"aim_point":[30,0,0]})).wolf_at(30.0).passes(
+        "map-cast-web",
+        json!([
+            neri_area("spell", json!("web")),
+            neri_area("active", json!(true)),
+            neri_area("volume", json!({"kind": "box", "min": [20, -10, 0], "max": [40, 10, 20]}))
+        ]),
+    );
 }
 
 /// A wolf that starts its turn in Web and fails its save is Restrained, and the saved condition
@@ -14235,6 +14396,7 @@ fn a_round_creature_fights_as_a_square_of_the_same_width() {
     let pool = solid("pool", "passable", water, [30.0, -20.0, -20.0], [50.0, 20.0, 0.0]);
     let plain = json!({"plane": "material"});
     let wall = solid("wall", "blocking", plain, [1.5, 1.5, 0.0], [10.0, 10.0, 10.0]);
+    #[expect(clippy::approx_constant, reason = "the ruleset's factor, just under 1/√2: the square stays inside")]
     let inside = 2.0 * 0.7071;
     let away = [-50.0, 0.0, 0.0];
     // The wolf's place and what else stands there, half of Bram's width and of its own, and where each of them
