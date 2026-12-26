@@ -797,11 +797,14 @@ impl AuthorityStore {
             connection.execute_batch("ROLLBACK")?;
             return Ok(replay);
         }
-        crate::stored::verify_stored_authority(connection)?;
-        crate::packages::verify_package_authority(connection)?;
-        if version == CAMPAIGN_SCHEMA_VERSION {
-            crate::f5::verify_f5_campaign_authority(connection)?;
-        }
+        self.verify_others(connection, |connection| {
+            crate::stored::verify_stored_authority(connection)?;
+            crate::packages::verify_package_authority(connection)?;
+            if version == CAMPAIGN_SCHEMA_VERSION {
+                crate::f5::verify_f5_campaign_authority(connection)?;
+            }
+            Ok(())
+        })?;
         // Planned before the migration so a collision refuses without migrating, and again after
         // it against the migrated schema.
         recovery.plan(connection)?;
@@ -824,10 +827,7 @@ impl AuthorityStore {
         };
         recovery.insert_receipt(connection, &result)?;
         crate::verify::verify_exact_schema_identity(connection, Some(CAMPAIGN_SCHEMA_VERSION))?;
-        crate::stored::verify_stored_authority(connection)?;
-        crate::packages::verify_package_authority(connection)?;
-        crate::f5::verify_f5_campaign_authority(connection)?;
-        crate::continuity::verify_authority(connection)?;
+        self.verify_others(connection, crate::stored::verify_current_authority)?;
         if let Some(fault) = &self.faults.before_recovery_commit {
             fault()?;
         }

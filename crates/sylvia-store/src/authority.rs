@@ -6,7 +6,7 @@
 //! operations, because they hold the owner's lanes ([`crate::lanes`]) around the store call.
 
 use crate::authority_store::AuthorityStore;
-use crate::campaigns::CampaignIndexRecord;
+use crate::campaigns::{CampaignIndexRecord, UnreadCampaign};
 use crate::error::StoreResult;
 use sylvia_domain::authority::{LifecycleState, PackageRole, TurnStatus, WriterRole};
 use sylvia_domain::package_library::campaign_setting_entries;
@@ -15,10 +15,52 @@ use sylvia_domain::session::SessionStatus;
 pub use sylvia_domain::authority::{CampaignIndexEntry, CampaignSessionIndexEntry};
 
 impl AuthorityStore {
-    /// The store's index as index entries. Work is refused once the owner is closed, which the
+    /// The store's index as index entries, a damaged campaign's among them
+    /// ([`DAMAGED_AVAILABILITY`]). Work is refused once the owner is closed, which the
     /// store's own closed check gives here.
     pub fn campaign_index_entries(&self) -> StoreResult<Vec<CampaignIndexEntry>> {
-        Ok(self.campaign_index()?.iter().map(campaign_index_entry).collect())
+        Ok(self
+            .listed_campaigns()?
+            .iter()
+            .map(|listed| match listed {
+                Ok(record) => campaign_index_entry(record),
+                Err(campaign) => damaged_campaign_entry(campaign),
+            })
+            .collect())
+    }
+}
+
+/// The `availability` of a campaign whose saved data is damaged: it is listed, a copy of it can
+/// be kept and it can be deleted, and nothing else.
+pub const DAMAGED_AVAILABILITY: &str = "damaged";
+
+/// A damaged campaign's entry. Only its name is read; it claims nothing else about the campaign, no
+/// provider or model among them, so nothing can be sent for it.
+fn damaged_campaign_entry(campaign: &UnreadCampaign) -> CampaignIndexEntry {
+    let name = campaign.display_name.trim();
+    CampaignIndexEntry {
+        campaign_id: campaign.campaign_id.clone(),
+        display_name: if name.is_empty() { "Unnamed campaign".to_owned() } else { name.to_owned() },
+        lifecycle: LifecycleState::Active.as_str().to_owned(),
+        writer: WriterRole::None.as_str().to_owned(),
+        revision: 0,
+        ruleset_summary: String::new(),
+        package_summary: String::new(),
+        package_count: 0,
+        playable: false,
+        availability: DAMAGED_AVAILABILITY.to_owned(),
+        ruleset_id: None,
+        ruleset_label: String::new(),
+        campaign_setting_id: None,
+        campaign_setting_label: String::new(),
+        session_activity_ordinal: 0,
+        turn_id: None,
+        turn_status: None,
+        session_id: None,
+        session_status: None,
+        provider_id: None,
+        model_id: None,
+        sessions: Vec::new(),
     }
 }
 

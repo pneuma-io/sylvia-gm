@@ -73,31 +73,20 @@ const DELETED_TABLES: [&str; 10] = [
 
 /// The basis both the preflight and the commit check: the campaign exists at the expected
 /// revision, is tombstoned, the confirmation and payload are exact, and no surviving
-/// participant's adaptation names it as its source.
-fn check_purge_basis(connection: &Connection, command: &PurgeCommand<'_>) -> StoreResult<()> {
+/// participant's adaptation names it as its source. Returns the revision the receipt counts from.
+///
+/// A `damaged` campaign can't be opened, so nothing could put it in the trash first or tell the
+/// player its revision: it is deleted from the list as it is, and none of what it holds is read.
+fn check_purge_basis(connection: &Connection, command: &PurgeCommand<'_>, damaged: bool) -> StoreResult<i64> {
     let campaign_id = command.campaign_id;
-    let rows = named_rows(
-        connection,
-        "SELECT lifecycle, writer, revision FROM campaigns WHERE campaign_id = ?",
-        &[&campaign_id],
-    )?
-    .1;
-    let Some(campaign) = rows.first() else {
-        return Err(rejected("Campaign is missing or already purged", "command_rejected"));
+    let revision = if damaged {
+        crate::exact_export::saved_revision(connection, campaign_id)?
+            .ok_or_else(|| rejected("Campaign is missing or already purged", "command_rejected"))?
+            .clamp(0, i64::MAX - 1)
+    } else {
+        check_trashed(connection, command)?;
+        command.expected_revision
     };
-    let revision = value_int(&campaign[2])
-        .ok_or_else(|| crate::error::value_error("invalid literal for int() with base 10"))?;
-    if revision != command.expected_revision {
-        return Err(StoreError::Coded(authority_coded(
-            "StaleRevision",
-            "Campaign purge expected revision is stale",
-        )));
-    }
-    if !text_is(&campaign[0], LifecycleState::Tombstoned.as_str())
-        || !text_is(&campaign[1], WriterRole::None.as_str())
-    {
-        return Err(rejected("Campaign must be tombstoned before purge", "command_rejected"));
-    }
     let mut expected = JsonMap::new();
     expected.insert("operation_id".into(), command.operation_id.into());
     expected.insert("operation_kind".into(), "purge_campaign".into());
@@ -119,6 +108,33 @@ fn check_purge_basis(connection: &Connection, command: &PurgeCommand<'_>) -> Sto
             "Campaign purge is blocked by surviving adaptation provenance",
             "campaign_purge_adaptation_referenced",
         ));
+    }
+    Ok(revision)
+}
+
+/// The campaign exists at the expected revision, in the trash.
+fn check_trashed(connection: &Connection, command: &PurgeCommand<'_>) -> StoreResult<()> {
+    let rows = named_rows(
+        connection,
+        "SELECT lifecycle, writer, revision FROM campaigns WHERE campaign_id = ?",
+        &[&command.campaign_id],
+    )?
+    .1;
+    let Some(campaign) = rows.first() else {
+        return Err(rejected("Campaign is missing or already purged", "command_rejected"));
+    };
+    let revision = value_int(&campaign[2])
+        .ok_or_else(|| crate::error::value_error("invalid literal for int() with base 10"))?;
+    if revision != command.expected_revision {
+        return Err(StoreError::Coded(authority_coded(
+            "StaleRevision",
+            "Campaign purge expected revision is stale",
+        )));
+    }
+    if !text_is(&campaign[0], LifecycleState::Tombstoned.as_str())
+        || !text_is(&campaign[1], WriterRole::None.as_str())
+    {
+        return Err(rejected("Campaign must be tombstoned before purge", "command_rejected"));
     }
     Ok(())
 }
@@ -160,7 +176,7 @@ fn verify_campaign_purge_cleanup(connection: &Connection, campaign_id: &str) -> 
     )? {
         return Err(schema_identity("Campaign purge retained non-receipt authority"));
     }
-    if exists(connection, "PRAGMA foreign_key_check", &[])? {
+    if !crate::set_aside::foreign_keys_hold(connection)? {
         return Err(schema_identity("Campaign purge left invalid foreign keys"));
     }
     let integrity = named_rows(connection, "PRAGMA integrity_check", &[])?.1;
@@ -208,7 +224,8 @@ impl AuthorityStore {
     /// The exact purge basis, read without a write transaction.
     pub fn preflight_campaign_purge(&self, command: &PurgeCommand<'_>) -> StoreResult<()> {
         let connection = self.connect()?;
-        check_purge_basis(&connection, command)
+        let damaged = self.set_aside().campaign(command.campaign_id).is_some();
+        check_purge_basis(&connection, command, damaged).map(drop)
     }
 
     /// Delete one tombstoned campaign and keep one content-free receipt, atomically. A purge that
@@ -257,7 +274,8 @@ impl AuthorityStore {
             connection.execute_batch("ROLLBACK")?;
             return Ok(replay);
         }
-        check_purge_basis(connection, command)?;
+        let set_aside = self.set_aside();
+        let revision = check_purge_basis(connection, command, set_aside.campaign(campaign_id).is_some())?;
         connection.execute_batch("PRAGMA defer_foreign_keys = ON")?;
         for table in DELETED_TABLES {
             connection.execute(&format!("DELETE FROM \"{table}\" WHERE campaign_id = ?"), [campaign_id])?;
@@ -274,8 +292,7 @@ impl AuthorityStore {
         connection
             .execute("DELETE FROM participant_adaptations WHERE source_campaign_id = ?", [campaign_id])?;
         // A revision past 64 bits cannot be stored.
-        let resulting_revision = command
-            .expected_revision
+        let resulting_revision = revision
             .checked_add(1)
             .ok_or_else(|| StoreError::Other("Python int too large to convert to SQLite INTEGER".into()))?;
         let mut result = JsonMap::new();
@@ -292,22 +309,29 @@ impl AuthorityStore {
                 result: &result,
                 basis_turn_id: None,
                 basis_lock_id: None,
-                basis_revision: command.expected_revision,
+                basis_revision: revision,
                 resulting_revision,
             },
         )?;
-        crate::packages::reclaim(connection)?;
-        verify_campaign_purge_cleanup(connection, campaign_id)?;
+        let others = set_aside.without(campaign_id);
+        // A damaged campaign's own list of the package files it needs can't be relied on.
+        if others.is_empty() {
+            crate::packages::reclaim(connection)?;
+        }
+        others.marking(connection, |connection| verify_campaign_purge_cleanup(connection, campaign_id))?;
         crate::verify::verify_exact_schema_identity(connection, Some(CAMPAIGN_SCHEMA_VERSION))?;
-        crate::stored::verify_stored_authority(connection)?;
-        crate::packages::verify_package_authority(connection)?;
-        crate::f5::verify_f5_campaign_authority(connection)?;
+        others.hiding(connection, |connection| {
+            crate::stored::verify_stored_authority(connection)?;
+            crate::packages::verify_package_authority(connection)?;
+            crate::f5::verify_f5_campaign_authority(connection)
+        })?;
         let purged = CampaignPurgeResult { campaign_id: campaign_id.to_owned(), resulting_revision };
         if let Some(fault) = &self.faults.before_lifecycle_commit {
             fault()?;
         }
         *commit_started = true;
         connection.execute_batch("COMMIT")?;
+        self.no_longer_damaged(campaign_id);
         if let Some(fault) = &self.faults.after_lifecycle_commit {
             fault()?;
         }

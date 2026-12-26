@@ -67,6 +67,10 @@
     'stopStreamHeartbeat',
   ]);
   const { renderSidebarState } = lateBound('SylviaShell', ['renderSidebarState']);
+  const { isDamaged, renderDamagedCampaigns } = lateBound('SylviaDamagedCampaigns', [
+    'isDamaged',
+    'renderDamagedCampaigns',
+  ]);
   // ---- End of imports ----
 
   function showSessionView() {
@@ -336,8 +340,10 @@
   function renderHomeContents() {
     renderArchivedItems();
     renderTrash();
+    renderDamagedCampaigns();
     const campaigns = state.campaigns.filter(
-      (/** @type {IndexCampaign} */ campaign) => campaign.lifecycle === 'active',
+      // A damaged campaign has its own card above.
+      (/** @type {IndexCampaign} */ campaign) => campaign.lifecycle === 'active' && !isDamaged(campaign),
     );
     const count = campaigns.length;
     $('home-campaign-count').textContent = `${count} ongoing campaign${count === 1 ? '' : 's'}`;

@@ -620,9 +620,11 @@ impl AuthorityStore {
                  confirmation_revision) VALUES (?, ?, ?, ?, ?)",
                 params![bind.campaign_id, bind.operation_id, bind.turn_id, lock_record.lock_id, confirmation_revision],
             )?;
-            crate::stored::verify_stored_authority(connection)?;
-            crate::packages::verify_package_authority(connection)?;
-            crate::f5::verify_f5_campaign_authority(connection)?;
+            self.verify_others(connection, |connection| {
+                crate::stored::verify_stored_authority(connection)?;
+                crate::packages::verify_package_authority(connection)?;
+                crate::f5::verify_f5_campaign_authority(connection)
+            })?;
             Ok(CampaignConfirmation { campaign_id: bind.campaign_id.to_owned(), resulting_revision: confirmation_revision })
         })
     }

@@ -36,7 +36,9 @@ async fn purge_receipt(
 
 /// Permanently delete one tombstoned campaign after the exact confirmation `permanently purge
 /// <campaign_id>`. `prepare_external` runs after the store's preflight and before its commit;
-/// `rollback_external` runs if the commit then fails, unless its outcome is uncertain.
+/// `rollback_external` runs if the commit then fails, unless its outcome is uncertain. A damaged
+/// campaign set aside at start-up is deleted without having been in the trash, and nothing it holds
+/// is read.
 pub async fn purge_campaign(
     store: &StoreHandle,
     operation_id: &str,
@@ -71,7 +73,11 @@ pub async fn purge_campaign(
         return Ok(existing);
     }
     let owned = campaign_id.to_owned();
-    if store.call(move |store| store.mechanics_choice_is_pending(&owned)).await? {
+    let waiting = move |store: &mut AuthorityStore| {
+        let damaged = store.set_aside().campaign(&owned).is_some();
+        Ok(!damaged && store.mechanics_choice_is_pending(&owned)?)
+    };
+    if store.call(waiting).await? {
         return Err(rejected_with("Campaign is awaiting a mechanics choice", "mechanics_choice_pending"));
     }
     let _transition = store.lanes().work.reserve_transition(campaign_id).await?;

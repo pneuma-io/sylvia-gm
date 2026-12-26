@@ -209,6 +209,7 @@
     "character-chat.css",
     "character-chat.js",
     "chat-start.js",
+    "damaged-campaigns.js",
     "desktop-drafts.js",
     "desktop-updates.js",
     "dictation-controls.js",

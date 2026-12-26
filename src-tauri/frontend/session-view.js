@@ -38,6 +38,7 @@
     'submitInput',
   ]);
   const { renderSidebarState } = lateBound('SylviaShell', ['renderSidebarState']);
+  const { isDamaged, showDamagedCampaign } = lateBound('SylviaDamagedCampaigns', ['isDamaged', 'showDamagedCampaign']);
   // ---- End of imports ----
   /**
    * @typedef {{ id: string, campaignId: string, sessionId: string | null, history: string, snapshot: string,
@@ -95,6 +96,10 @@
   // ---- Open a campaign session and render its authoritative projection ----
   /** @param {string} campaignId @param {string | null} [sessionId] */
   async function openCampaign(campaignId, sessionId = null, { restoreOnly = false } = {}) {
+    if (isDamaged(state.campaigns.find((/** @type {ViewIndexEntry} */ entry) => entry.campaign_id === campaignId))) {
+      showDamagedCampaign(campaignId);
+      return;
+    }
     const retryDisplay = campaignDisplayPending();
     cancelCampaignOpening();
     const previousView = state.view;

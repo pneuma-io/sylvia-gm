@@ -33,7 +33,7 @@ fn temporaries(root: &Path) -> Vec<String> {
     found
 }
 
-fn backup_code(result: Result<(), StoreError>) -> (String, Vec<String>) {
+fn backup_code<T: std::fmt::Debug>(result: Result<T, StoreError>) -> (String, Vec<String>) {
     match result.expect_err("the backup fails") {
         StoreError::Backup(failure) => (failure.code(), failure.supplemental_codes),
         other => panic!("not a backup failure: {other:?}"),

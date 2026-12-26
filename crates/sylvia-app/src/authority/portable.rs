@@ -7,6 +7,7 @@ use std::path::Path;
 use std::sync::Arc;
 use sylvia_domain::authority::{validate_authority_identity, CampaignExportResult};
 use sylvia_domain::package_library::PackageCandidate;
+use sylvia_store::exact_export::ExactExport;
 use sylvia_store::recovery::CampaignRecoveryResult;
 use sylvia_store::recovery_staging::stage_campaign_archive_blocking;
 use sylvia_store::{AuthorityStore, StoreError, StoreHandle, StoreResult};
@@ -29,6 +30,21 @@ pub async fn export_campaign(
             store.export_campaign(&campaign_id, &target, include_thinking).map_err(StoreError::from)
         })
         .await
+}
+
+/// The identity checked, then the store writes the campaign's rows to `target` exactly as they are
+/// saved, whatever their damage: what a player keeps of a damaged campaign
+/// ([`sylvia_store::exact_export`]).
+pub async fn export_campaign_exact(
+    store: &StoreHandle,
+    campaign_id: &str,
+    target: &Path,
+    include_private: bool,
+) -> StoreResult<ExactExport> {
+    let _operation = store.operation()?;
+    validate_authority_identity(campaign_id, "Campaign id", false)?;
+    let (campaign_id, target) = (campaign_id.to_owned(), target.to_path_buf());
+    store.call(move |store| store.export_campaign_exact(&campaign_id, &target, include_private)).await
 }
 
 /// The identity checked, the source staged (`stage_campaign_archive`), the receipt looked up

@@ -18,6 +18,7 @@
 pub use crate::error::BackupFailure;
 use crate::error::StoreResult;
 use crate::safe_file::{self, stat_identity, Identity, Publication};
+use crate::set_aside::SetAside;
 use crate::verify::verify_backup_identity;
 use rusqlite::{Connection, OpenFlags};
 use std::fs::File;
@@ -128,16 +129,18 @@ impl<'a> Backup<'a> {
         ]
     }
 
-    pub(crate) fn run(&self, target: &Path) -> Result<(), BackupFailure> {
+    /// Publishes the copy and answers with the damaged campaigns in it.
+    pub(crate) fn run(&self, target: &Path) -> Result<SetAside, BackupFailure> {
         // Before the claim there is nothing of ours to clean up, and a failed claim cleans up after
         // itself.
         let envelope = self.validate_envelope(target, None, None)?;
         let (claimed, guard) = self.claim_temporary(&envelope)?;
         let mut guard = Some(guard);
         let mut seal = None;
-        let Err((failure, claim_owned)) = self.publish_claimed(&envelope, &claimed, &mut guard, &mut seal)
-        else {
-            return Ok(());
+        let published = self.publish_claimed(&envelope, &claimed, &mut guard, &mut seal);
+        let (failure, claim_owned) = match published {
+            Ok(damaged) => return Ok(damaged),
+            Err(failed) => failed,
         };
         let mut codes = Vec::new();
         if let Some(seal) = seal {
@@ -165,7 +168,7 @@ impl<'a> Backup<'a> {
         claimed: &Claimed,
         guard: &mut Option<File>,
         seal: &mut Option<File>,
-    ) -> Result<(), (BackupFailure, bool)> {
+    ) -> Result<SetAside, (BackupFailure, bool)> {
         let owned = |failure: BackupFailure| (failure, true);
         self.copy_online(&claimed.path).map_err(owned)?;
         remove_prepublication_sidecars(&claimed.path).map_err(owned)?;
@@ -176,7 +179,7 @@ impl<'a> Backup<'a> {
         if !safe_file::flush_handle(seal.as_ref().expect("the seal is held")) {
             return Err(owned(BackupFailure::new("flush", "failed")));
         }
-        verify_twice(&claimed.path).map_err(owned)?;
+        let damaged = verify_twice(&claimed.path).map_err(owned)?;
         self.validate_claimed(claimed, seal.as_ref().expect("the seal is held"), envelope).map_err(owned)?;
         self.validate_envelope(&envelope.target, Some(envelope), Some(&claimed.path)).map_err(owned)?;
         require_absent(&owned_artifacts(&claimed.path)[1..], "final_envelope").map_err(owned)?;
@@ -184,7 +187,7 @@ impl<'a> Backup<'a> {
             return Err(owned(BackupFailure::new("content_seal_close", "failed")));
         }
         match safe_file::publish_replace(&claimed.path, &envelope.target, envelope.parent_identity) {
-            Publication::Published => Ok(()),
+            Publication::Published => Ok(damaged),
             Publication::DurabilityUncertain => {
                 Err((BackupFailure::new("publication", "durability_uncertain"), false))
             }
@@ -602,13 +605,14 @@ fn cleanup_claimed_main(claimed: &Claimed) -> Vec<String> {
 }
 
 /// Two independent read-only, immutable verifications.
-fn verify_twice(temporary: &Path) -> Step<()> {
+fn verify_twice(temporary: &Path) -> Step<SetAside> {
     let sidecars = &owned_artifacts(temporary)[1..];
     require_absent(sidecars, "verification")?;
+    let mut damaged = SetAside::default();
     for _ in 0..2 {
         let connection =
             open_verifier(temporary).map_err(|_| BackupFailure::new("verification", "failed"))?;
-        let verified = (|| -> Step<()> {
+        let verified = (|| -> Step<SetAside> {
             let failed = |_| BackupFailure::new("verification", "failed");
             connection.execute_batch("PRAGMA query_only = ON").map_err(failed)?;
             let query_only: i64 =
@@ -624,12 +628,12 @@ fn verify_twice(temporary: &Path) -> Step<()> {
             (Err(failure), false) => {
                 return Err(failure.with_supplemental(["backup_verifier_close_failed".to_owned()]));
             }
-            (Ok(()), false) => return fail("verifier_close", "failed"),
-            (Ok(()), true) => {}
+            (Ok(_), false) => return fail("verifier_close", "failed"),
+            (Ok(found), true) => damaged = found,
         }
         require_absent(sidecars, "verification")?;
     }
-    Ok(())
+    Ok(damaged)
 }
 
 /// Read-only and immutable, so verifying the copy cannot change it.
@@ -658,24 +662,16 @@ fn file_uri(path: &Path, query: &str) -> String {
 }
 
 /// The identity of a backup copy, then its stored-content verifiers: the campaign authority
-/// verifier from schema 5, the continuity verifier from schema 9.
-fn verify_backup_authority(connection: &Connection) -> StoreResult<()> {
+/// verifier from schema 5, the continuity verifier from schema 9. A copy may hold damaged campaigns,
+/// their rows as they are, and the answer names them.
+fn verify_backup_authority(connection: &Connection) -> StoreResult<SetAside> {
     #[cfg(test)]
     if backup_fault::unverifiable() {
         return Err(crate::error::StoreError::Other("synthetic verification failure".into()));
     }
     let version = verify_backup_identity(connection)?;
-    crate::stored::verify_stored_authority(connection)?;
-    crate::packages::verify_package_authority(connection)?;
-    if (crate::schema::PRE_OWNERSHIP_CAMPAIGN_SCHEMA_VERSION..=crate::schema::CAMPAIGN_SCHEMA_VERSION)
-        .contains(&version)
-    {
-        crate::f5::verify_f5_campaign_authority(connection)?;
-    }
-    if version >= crate::schema::PRE_DRAFT_LIFECYCLE_SCHEMA_VERSION {
-        crate::continuity::verify_authority(connection)?;
-    }
-    Ok(())
+    crate::stored::verify_integrity(connection)?;
+    crate::damaged_campaigns::damaged_campaigns(connection, version)
 }
 
 /// Unit-test overrides, on this thread: temporary names offered before the random ones, and a

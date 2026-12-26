@@ -248,7 +248,7 @@ pub fn acquire_owner(
 ) -> StoreResult<AcquiredOwner> {
     let path = database_path.to_path_buf();
     let (store, thread) =
-        StoreHandle::spawn(move || AuthorityStore::open_for_application_owner(&path, before_migration))?;
+        StoreHandle::spawn(move || AuthorityStore::open_setting_damaged_aside(&path, before_migration))?;
     let mut handshake = LaunchHandshake::new();
     let credential = handshake.issue()?;
     Ok(AcquiredOwner { store, thread, handshake, credential })

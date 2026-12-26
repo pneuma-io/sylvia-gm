@@ -7,8 +7,10 @@ use crate::method::Method;
 use sylvia_base::{CodedResult, Json, JsonMap};
 use sylvia_commands::{answer, PlayerCommand};
 
-/// Answer one command. The run loop answers its own methods before this.
+/// Answer one command; one for a damaged campaign is refused. The run loop answers its own methods
+/// before this.
 pub async fn dispatch(context: &DispatchContext, method: Method, params: &JsonMap) -> DispatchResult {
+    crate::damaged_campaigns::refuse_damaged(context, method, params).await?;
     use Method as M;
     use PlayerCommand as C;
     let handled: CodedResult<Json> = match method {

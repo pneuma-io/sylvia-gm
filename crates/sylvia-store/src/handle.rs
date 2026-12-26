@@ -47,6 +47,7 @@ pub struct StoreHandle {
     narration: std::sync::Arc<crate::narration::NarrationState>,
     tool_cache: std::sync::Arc<crate::tool_cache::ToolCache>,
     lifecycle: std::sync::Arc<crate::owner_lifecycle::OwnerLifecycle>,
+    set_aside: crate::set_aside::Shared,
 }
 
 /// Joins the store thread; returned once by [`StoreHandle::spawn`].
@@ -67,12 +68,14 @@ impl StoreHandle {
         let mut store = open()?;
         let tool_cache = std::sync::Arc::<crate::tool_cache::ToolCache>::default();
         store.share_tool_cache(std::sync::Arc::clone(&tool_cache));
+        let set_aside = std::sync::Arc::clone(&store.set_aside);
         let handle = Self {
             jobs: Jobs { store: std::sync::Arc::new(std::sync::Mutex::new(store)) },
             lanes: OwnerLanes::default(),
             narration: std::sync::Arc::default(),
             tool_cache,
             lifecycle: std::sync::Arc::default(),
+            set_aside,
         };
         Ok((handle, StoreThread {}))
     }
@@ -87,14 +90,14 @@ impl StoreHandle {
         let (jobs, receiver) = mpsc::channel::<Job>();
         let tool_cache = std::sync::Arc::<crate::tool_cache::ToolCache>::default();
         let shared = std::sync::Arc::clone(&tool_cache);
-        let (opened, opened_receiver) = mpsc::sync_channel::<StoreResult<()>>(1);
+        let (opened, opened_receiver) = mpsc::sync_channel::<StoreResult<crate::set_aside::Shared>>(1);
         let thread = std::thread::Builder::new()
             .name("sylvia-store".into())
             .spawn(move || {
                 let mut store = match open() {
                     Ok(mut store) => {
                         store.share_tool_cache(shared);
-                        let _ = opened.send(Ok(()));
+                        let _ = opened.send(Ok(std::sync::Arc::clone(&store.set_aside)));
                         store
                     }
                     Err(error) => {
@@ -109,13 +112,14 @@ impl StoreHandle {
             })
             .map_err(StoreError::from)?;
         match opened_receiver.recv() {
-            Ok(Ok(())) => {
+            Ok(Ok(set_aside)) => {
                 let handle = Self {
                     jobs: Jobs { sender: jobs },
                     lanes: OwnerLanes::default(),
                     narration: std::sync::Arc::default(),
                     tool_cache,
                     lifecycle: std::sync::Arc::default(),
+                    set_aside,
                 };
                 Ok((handle, StoreThread { thread: Some(thread) }))
             }
@@ -144,6 +148,11 @@ impl StoreHandle {
     /// The owner's own lifecycle and active operations, shared by every clone.
     pub fn lifecycle(&self) -> &std::sync::Arc<crate::owner_lifecycle::OwnerLifecycle> {
         &self.lifecycle
+    }
+
+    /// The damaged campaigns put to one side.
+    pub fn set_aside(&self) -> std::sync::Arc<crate::set_aside::SetAside> {
+        crate::set_aside::current(&self.set_aside)
     }
 
     /// The owner's lane registries: the owner's lanes and the session lanes.

@@ -202,7 +202,7 @@ impl AuthorityStore {
                 &next_state,
                 None,
             )?;
-            crate::stored::verify_stored_authority(connection)?;
+            self.verify_others(connection, crate::stored::verify_stored_authority)?;
             Ok(draft(next_revision))
         })
     }

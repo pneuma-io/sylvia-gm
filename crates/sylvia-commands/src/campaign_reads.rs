@@ -4,6 +4,9 @@
 use crate::params::{params, store_error};
 use crate::CommandHost;
 use sylvia_base::{CodedResult, Json, JsonMap};
+use sylvia_store::authority::{CampaignIndexEntry, DAMAGED_AVAILABILITY};
+use sylvia_store::set_aside::DamagedPackage;
+use sylvia_store::AuthorityStore;
 
 params! {
     pub struct CampaignId { campaign_id: String }
@@ -127,7 +130,7 @@ fn session_entry_value(entry: &sylvia_store::authority::CampaignSessionIndexEntr
 }
 
 /// A campaign rail entry: its fields in declaration order.
-pub fn campaign_entry_value(entry: &sylvia_store::authority::CampaignIndexEntry) -> Json {
+pub fn campaign_entry_value(entry: &CampaignIndexEntry) -> Json {
     let mut value = JsonMap::new();
     value.insert("campaign_id".into(), entry.campaign_id.clone().into());
     value.insert("display_name".into(), entry.display_name.clone().into());
@@ -157,6 +160,52 @@ pub fn campaign_entry_value(entry: &sylvia_store::authority::CampaignIndexEntry)
 /// The campaign rail.
 pub async fn handle_campaign_index(ctx: &CommandHost) -> CodedResult<Json> {
     let _operation = ctx.operation()?;
-    let entries = ctx.store.call(|store| store.campaign_index_entries()).await.map_err(store_error)?;
-    Ok(Json::Array(entries.iter().map(campaign_entry_value).collect()))
+    let read = |store: &mut AuthorityStore| {
+        let entries = store.campaign_index_entries()?;
+        let set_aside = store.set_aside();
+        let unread = |entry: &CampaignIndexEntry| {
+            entry.availability == DAMAGED_AVAILABILITY && set_aside.campaign(&entry.campaign_id).is_none()
+        };
+        // Damaged since the start: put to one side now, so that its card's buttons work. When the check
+        // can't decide, the campaign is still listed as damaged.
+        let set_aside = if entries.iter().any(unread) {
+            store.check_saved_data_again().unwrap_or(set_aside)
+        } else {
+            set_aside
+        };
+        Ok((entries, set_aside))
+    };
+    let (entries, set_aside) = ctx.store.call(read).await.map_err(store_error)?;
+    let value = |entry: &CampaignIndexEntry| {
+        let mut value = campaign_entry_value(entry);
+        if let Some(object) = value.as_object_mut().filter(|_| entry.availability == DAMAGED_AVAILABILITY) {
+            let damaged = set_aside.campaign(&entry.campaign_id);
+            let packages = damaged.map_or(&[][..], |damaged| damaged.packages.as_slice());
+            object.insert("damage".into(), damage_explanation(packages).into());
+            // Importing the packages it names again puts the campaign right.
+            object.insert("damaged_packages".into(), (!packages.is_empty()).into());
+        }
+        value
+    };
+    Ok(Json::Array(entries.iter().map(value).collect()))
+}
+
+/// What a damaged campaign's card says, and the refusal of any command for it. When an installed
+/// package is the damage it is named, because importing it again puts that right.
+pub fn damage_explanation(packages: &[DamagedPackage]) -> String {
+    let names: Vec<String> =
+        packages.iter().map(|package| format!("{} ({})", package.label, package.version)).collect();
+    match names.as_slice() {
+        [] => "This campaign's saved data is damaged, so it can't be opened. Your other campaigns are fine."
+            .to_owned(),
+        [name] => format!(
+            "This campaign can't be opened because Sylvia's copy of {name} is damaged or missing. \
+             Import that package again to put it right. Campaigns that don't use it are fine."
+        ),
+        names => format!(
+            "This campaign can't be opened because Sylvia's copies of {} are damaged or missing. \
+             Import those packages again to put it right. Campaigns that don't use them are fine.",
+            names.join(" and ")
+        ),
+    }
 }
