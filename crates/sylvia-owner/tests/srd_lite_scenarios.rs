@@ -12909,7 +12909,7 @@ fn a_creature_killed_on_its_way_ends_its_move_and_its_turn() {
         vec![d20(18), json!({"sides": 4, "value": 3})],
         json!([
             committed(8),
-            {"subject": "tool_results", "path": [8, "result", "result", "result_card", "summary", 5],
+            {"subject": "tool_results", "path": [8, "result", "result", "result_card", "summary", 6],
              "equals": {"label": "Movement", "value": HALTED, "emphasis": false}},
             committed(9),
             committed(10),
