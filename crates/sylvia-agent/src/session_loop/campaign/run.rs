@@ -688,6 +688,7 @@ impl CampaignSessionLoop {
             }
             other => other,
         };
+        let error = told_for(error, request.input_kind == SessionInputKind::CampaignStart);
         if !narration_started {
             return Err(error);
         }
@@ -705,15 +706,9 @@ impl CampaignSessionLoop {
         };
         self.state().last_interruption.insert(request.session_id.clone(), interruption.clone());
         let category = failure_category(&error, was_cancelled);
-        let mistake = if was_cancelled { None } else { asked_player_about(&error) };
-        self.record_interrupted_terminal(
-            &request.session_id,
-            &interruption,
-            &category,
-            mistake,
-            Some(active),
-        )
-        .await?;
+        let detail = if was_cancelled { None } else { terminal_detail(&error) };
+        self.record_interrupted_terminal(&request.session_id, &interruption, &category, detail, Some(active))
+            .await?;
         // Committed results belong in chat history even when only narration failed.
         let canonical = match self.canonical_since(&active.campaign_id, initial_high_water).await {
             Ok(canonical) => canonical,
@@ -745,7 +740,7 @@ impl CampaignSessionLoop {
         session_id: &str,
         interruption: &NarrationInterruption,
         category: &str,
-        mistake: Option<String>,
+        detail: Option<(&str, Json)>,
         active: Option<&ActiveRun>,
     ) -> Result<(), SessionFailure> {
         let owner = self.owner.as_ref();
@@ -787,8 +782,8 @@ impl CampaignSessionLoop {
             ("committed_action_id", json!(interruption.last_action_id)),
             ("retryable", json!(interruption.retryable)),
         ]);
-        if let Some(mistake) = mistake {
-            content.insert("mistake".into(), json!(mistake));
+        if let Some((name, value)) = detail {
+            content.insert(name.into(), value);
         }
         owner
             .append_agent_message(session_id, &terminal_id, SessionMessageKind::Evidence, &content)

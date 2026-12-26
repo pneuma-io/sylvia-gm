@@ -15,6 +15,7 @@ use sylvia_provider::chatgpt::thread::close_all_kept_threads;
 use sylvia_provider::chatgpt::{ChatGPTProvider, Reachability, RetrySleep};
 use sylvia_provider::config::env::Environment;
 use sylvia_provider::context_mode::{set_ledger_request, with_ledger_request_scope};
+use sylvia_provider::error::UsedAllowance;
 use sylvia_provider::hooks::{HookContext, ProviderHook};
 use sylvia_provider::provider::BoxFuture;
 use sylvia_provider::retry::{
@@ -201,6 +202,8 @@ struct Run {
     /// The text chunks, in order, and the final error as `[class, message, local_runtime]`.
     texts: Vec<String>,
     error: Option<(String, String, bool)>,
+    /// The allowance the error says is used up.
+    allowance: Option<UsedAllowance>,
     waits: Vec<f64>,
     notices: Vec<Option<RetryReason>>,
     /// How often the reachability check was asked.
@@ -274,6 +277,7 @@ async fn play(home: &Home, executable: &Path, unreachable: bool) -> Run {
     provider.hooks().unwrap().register(recorder.clone());
     let notices = Arc::new(Mutex::new(Vec::new()));
     let seen = Arc::clone(&notices);
+    let mut allowance = None;
     let (texts, error) = with_ledger_request_scope(with_retry_notice(
         Arc::new(move |reason| seen.lock().unwrap().push(reason)),
         async {
@@ -286,6 +290,7 @@ async fn play(home: &Home, executable: &Path, unreachable: bool) -> Run {
                     Ok(chunk) if !chunk.content.is_empty() => texts.push(chunk.content),
                     Ok(_) => {}
                     Err(failure) => {
+                        allowance = failure.allowance;
                         error = Some((
                             failure.kind.class_name().to_owned(),
                             failure.message.clone(),
@@ -303,7 +308,7 @@ async fn play(home: &Home, executable: &Path, unreachable: bool) -> Run {
     let (waits, checks) = record.lock().unwrap().clone();
     let audits = recorder.audits.lock().unwrap().clone();
     let notices = notices.lock().unwrap().clone();
-    Run { texts, error, waits, notices, checks, audits }
+    Run { texts, error, allowance, waits, notices, checks, audits }
 }
 
 fn alive(pid: u32) -> bool {
@@ -578,10 +583,35 @@ async fn what_waiting_cannot_fix_is_not_retried() {
     let limit = json!({"method": "turn/start", "result": {"turn": {"id": "tu1"}}, "after": [
         {"method": "turn/completed", "params": {"threadId": "th1", "turn": {"id": "tu1", "status": "failed",
             "error": {"message": "limit", "codexErrorInfo": "usageLimitExceeded"}}}}]});
-    let home = Home::new("usage-limit", vec![account(), thread_start(), inject(), limit]);
+    let home = Home::new("usage-limit", vec![account(), thread_start(), inject(), limit.clone()]);
     let run = play(&home, &home.executable, true).await;
     assert_eq!(run.error.unwrap().0, "RateLimitError");
+    assert_eq!(run.allowance, Some(UsedAllowance { resets_at: None }));
     assert!(run.waits.is_empty());
+    // Codex tells a refused sign-in from other failed turns.
+    let refused = json!({"method": "turn/start", "result": {"turn": {"id": "tu1"}}, "after": [
+        {"method": "turn/completed", "params": {"threadId": "th1", "turn": {"id": "tu1", "status": "failed",
+            "error": {"message": "refused", "codexErrorInfo": "unauthorized"}}}}]});
+    let home = Home::new("refused-sign-in", vec![account(), thread_start(), inject(), refused]);
+    let run = play(&home, &home.executable, true).await;
+    assert_eq!(run.error.unwrap().0, "AuthenticationError");
+    assert!(run.waits.is_empty());
+    // Codex reports the account's windows before the turn fails: the last of the used-up ones to reset.
+    let window = |used: i64, resets_at: i64| json!({"usedPercent": used, "resetsAt": resets_at});
+    for (primary, secondary, resets_at) in [
+        (window(100, 1_800_000_000), window(40, 1_800_500_000), Some(1_800_000_000)),
+        (window(100, 1_800_000_000), window(100, 1_800_500_000), Some(1_800_500_000)),
+        (window(60, 1_800_000_000), Value::Null, None),
+        (json!({"usedPercent": 100}), Value::Null, None),
+    ] {
+        let mut told = limit.clone();
+        let report = json!({"method": "account/rateLimits/updated",
+            "params": {"rateLimits": {"primary": primary, "secondary": secondary}}});
+        told["after"].as_array_mut().unwrap().insert(0, report);
+        let home = Home::new("usage-limit-told", vec![account(), thread_start(), inject(), told]);
+        let run = play(&home, &home.executable, true).await;
+        assert_eq!(run.allowance, Some(UsedAllowance { resets_at }));
+    }
     println!("case refusals-are-not-retried ... ok");
 }
 
