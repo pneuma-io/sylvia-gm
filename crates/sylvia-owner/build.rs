@@ -6,8 +6,8 @@
 //! - Test binaries embed `tests/common-controls-6.manifest`, so the update status window's task
 //!   dialog can be tested (`tests/progress_dialog.rs`).
 //!
-//! It also collects the sentences of Sylvia's own source for the problem report
-//! (`build_sentences.rs`).
+//! It also collects the sentences of Sylvia's own source and of the rulesets it ships for the
+//! problem report (`build_sentences.rs`).
 
 #[path = "build_sentences.rs"]
 mod sentences;
@@ -49,6 +49,11 @@ fn collect_sentences() {
             }
             found.read(&name, &std::fs::read_to_string(&path).expect("a readable source file"));
         }
+    }
+    for rules in sentences::rules_files(&root) {
+        let path = root.join(&rules.name);
+        println!("cargo:rerun-if-changed={}", path.display());
+        found.read_rules(&rules, &std::fs::read_to_string(&path).expect("a readable rules file"));
     }
     let out = std::path::PathBuf::from(std::env::var("OUT_DIR").expect("set by cargo"));
     std::fs::write(out.join("sentences.rs"), found.to_rust()).expect("the build folder is writable");
