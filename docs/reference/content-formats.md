@@ -754,7 +754,8 @@ A `use` holds any of these:
   `actor_state`, `level` and `definitions`.
 - `lasts`: `{minutes: 10}` on the clock; `{turns: 1}`, to the start of the holder's turn that many
   turns on; `{turn_ends: 1}`, to that turn's end; or `{this_turn: true}`, to the end of the turn it is
-  used in, whoever's that is. What lasts turns ends when turns stop. Used while nobody takes turns,
+  used in, whoever's that is. What lasts turns ends when turns stop, and
+  isn't back when they start again. Used while nobody takes turns,
   it lasts that many rounds on the clock, where `round` says how long one is. A number may be an
   expression as for `times`.
 - `keeps`: which of its `picks` and `chosen` it remembers for as long as it lasts, one name or a list

@@ -5,6 +5,7 @@ use super::context::{ChoiceControl, Combat, ExecutionContext, Extras, NestedMode
 use super::effects::execute_effects;
 use super::error::ExecError;
 use super::failed_values;
+use super::feature_use;
 use super::snapshots::refresh_entity_snapshots;
 use super::spending::{self, BridgeCounts, Ledger, Plan};
 use super::template::resolve_wording;
@@ -695,7 +696,7 @@ pub fn prepare_tool_context<'a>(
     let mut ctx = build_context(tool, &merged, bridge, host, combat, budget, dice, choice, procedure, mode);
     inject_distance_vars(tool, &merged, &mut ctx);
     // Who has a feature comes before anything the use of it needs.
-    if let Some(refused) = super::feature_use::check(tool_name, host.features(), &mut ctx)? {
+    if let Some(refused) = feature_use::check(tool_name, host.features(), &mut ctx)? {
         let mut result = failure_with_context(&ctx, refused.error.clone(), "precondition")?;
         result.failure_reasons = vec![refused.error];
         result.player_reason = Some(refused.reason);
@@ -827,6 +828,7 @@ fn settle(
     if ledger.ends_fight(&tool.name) {
         for entity in bridge.entity_ids() {
             wrote |= spending::refresh(bridge, &ledger.resources, None, &entity, &evaluate)?;
+            wrote |= feature_use::turns_stopped(bridge, &entity)?;
         }
         spending::set_turns_running(bridge, false);
     }
@@ -905,7 +907,7 @@ pub fn execute_tool(
         refresh_entity_snapshots(&mut ctx)?;
     }
     if mode != NestedMode::Preflight && !budget.dry_run.get() {
-        super::feature_use::begin(tool_name, host.features(), &mut ctx)?;
+        feature_use::begin(tool_name, host.features(), &mut ctx)?;
     }
     let tool = host.tool(tool_name).expect("prepared tools exist");
     let effects = tool.effects.clone();
