@@ -1498,7 +1498,25 @@
   // whitespace between them, the same attempt's earlier replies in order, ending with the reply
   // saved immediately before it, with nothing left over, is that second copy and is not drawn. It
   // stays in the history, so whatever follows it still has its place. Any other words and it is
-  // drawn in full. This goes when the owner saves each reply once.
+  // drawn in full. A line the Ruleset wrote for a result is not one of those replies: it is always
+  // drawn, and a second copy is matched as if the line were not there. This goes when the owner
+  // saves each reply once.
+  /**
+   * The line a saved result's Ruleset wrote for the player, as the Story shows it after the
+   * result's card ('' for none, and for any other message).
+   * @param {JsonRecord} message
+   * @returns {string}
+   */
+  function resultLine(message) {
+    if (message.content?.event_type !== 'tool_result') return '';
+    const directives = message.content.safe_payload?.result?.narrative_directives;
+    if (!Array.isArray(directives)) return '';
+    return directives
+      .filter((directive) => directive?.style === 'player_facing' && typeof directive.text === 'string')
+      .map((directive) => directive.text.trim())
+      .filter(Boolean)
+      .join('\n\n');
+  }
   /**
    * @param {JsonRecord[]} messages
    * @param {Map<unknown, JsonRecord>} projectionsBySequence
@@ -1511,8 +1529,14 @@
     const repliesByAttempt = new Map();
     /** @type {{ sequence: number, attempt: string } | null} */
     let previous = null;
+    // The line the last result brought, until the next words, result or message from the player. The other
+    // records its action saved (what changed, that it was committed) come between the two and aren't drawn.
+    let line = '';
     for (const message of messages) {
       if (message.kind !== 'user' && message.kind !== 'canonical_reference') continue;
+      const lineBefore = line;
+      if (message.kind === 'user' || ['talk', 'think', 'tool_result'].includes(message.content?.event_type))
+        line = resultLine(message);
       const sequence = message.canonical_sequence;
       const text = message.content?.safe_payload?.text;
       const attempt = projectionsBySequence.get(sequence)?.attempt_id;
@@ -1528,6 +1552,7 @@
         previous = null;
         continue;
       }
+      if (lineBefore && text === lineBefore) continue;
       const earlier = repliesByAttempt.get(attempt) || [];
       if (previous && previous.sequence + 1 === sequence && previous.attempt === attempt) {
         // Take the earlier replies off the end, latest first, until nothing is left.

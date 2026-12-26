@@ -1,0 +1,2 @@
+# Four played fights tell an enemy's hit, miss, kill and turn end after the card, with the bundled ruleset's own calls.
+ruleset-names crates/sylvia-owner +12

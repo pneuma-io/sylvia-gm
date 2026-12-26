@@ -122,7 +122,7 @@ impl BuilderEvents<'_> {
             }
             ProviderEvent::ProseComplete => self.flush_provisional().await,
             // The Builder is never sent a beat.
-            ProviderEvent::Present => Ok(()),
+            ProviderEvent::Present { .. } => Ok(()),
             ProviderEvent::Evidence { message_id, payload } => {
                 if !active.control.cancelled() {
                     self.flush_provisional().await?;

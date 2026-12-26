@@ -146,11 +146,11 @@ impl DmEvents<'_> {
                     .map_err(failure)?;
                 Ok(())
             }
-            ProviderEvent::Present => {
-                // The owner gives the session its references, words first, before it moves the
+            ProviderEvent::Present { lines } => {
+                // The owner gives the session its references in story order before it moves the
                 // presentation point, so the story is never behind the panels.
                 owner
-                    .present_narration(&active.campaign_id, &active.attempt_id, &request.session_id)
+                    .present_narration(&active.campaign_id, &active.attempt_id, &request.session_id, &lines)
                     .await
                     .map_err(owner_failure)?;
                 Ok(())

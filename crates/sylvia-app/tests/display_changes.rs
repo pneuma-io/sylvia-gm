@@ -220,7 +220,7 @@ async fn mechanics_behind_a_held_point_change_no_read() {
     start(&store, "held").await;
     say(&store, "held", "Before. ").await;
     narration::flush_narration(&store, CAMPAIGN, "held").await.unwrap();
-    assert!(narration::present_narration(&store, CAMPAIGN, "held").await.unwrap().is_empty());
+    assert!(narration::present_narration(&store, CAMPAIGN, "held", &[]).await.unwrap().is_empty());
     assert!(store.narration().presentation(CAMPAIGN).is_some(), "the point is held");
 
     let shown = page_reads(&store).await;
@@ -251,7 +251,7 @@ async fn mechanics_behind_a_held_point_change_no_read() {
 
     // Presenting it moves the point: a campaign change, and the reads show the mechanic.
     let before = display_changes();
-    narration::present_narration(&store, CAMPAIGN, "held").await.unwrap();
+    narration::present_narration(&store, CAMPAIGN, "held", &[]).await.unwrap();
     assert!(moved(before, display_changes()).1 >= 1);
     assert_ne!(page_reads(&store).await[1], shown[1], "the presented mechanic shows");
 
@@ -272,7 +272,7 @@ async fn a_presentation_gives_the_story_its_references_before_the_panels_move() 
     start(&store, "story-first").await;
     say(&store, "story-first", "Before. ").await;
     narration::flush_narration(&store, CAMPAIGN, "story-first").await.unwrap();
-    let first = narration::present_narration_to_session(&store, CAMPAIGN, "story-first", SESSION).await;
+    let first = narration::present_narration_to_session(&store, CAMPAIGN, "story-first", SESSION, &[]).await;
     assert!(first.unwrap().is_empty(), "the first presentation only sets the point");
     let point = store.narration().presentation(CAMPAIGN).expect("the point is held").sequence;
 
@@ -283,14 +283,15 @@ async fn a_presentation_gives_the_story_its_references_before_the_panels_move() 
 
     // The story cannot be given the references: the point stays, and so do the panels.
     let refused =
-        narration::present_narration_to_session(&store, CAMPAIGN, "story-first", "no-such-session").await;
+        narration::present_narration_to_session(&store, CAMPAIGN, "story-first", "no-such-session", &[])
+            .await;
     assert!(refused.is_err(), "{refused:?}");
     assert_eq!(store.narration().presentation(CAMPAIGN).unwrap().sequence, point, "the point stays");
     assert_eq!(page_reads(&store).await[2], shown[2], "the panels stay with the story");
 
     // Given them, the session has the words before the result card, and then the point moves.
     let presented =
-        narration::present_narration_to_session(&store, CAMPAIGN, "story-first", SESSION).await.unwrap();
+        narration::present_narration_to_session(&store, CAMPAIGN, "story-first", SESSION, &[]).await.unwrap();
     let kinds: Vec<&str> = presented.iter().map(|event| event.event_type.as_str()).collect();
     assert_eq!(kinds.first(), Some(&"talk"), "the words lead: {kinds:?}");
     assert!(kinds.len() >= 2, "the words and the mechanic: {kinds:?}");
@@ -307,6 +308,61 @@ async fn a_presentation_gives_the_story_its_references_before_the_panels_move() 
     assert_eq!(moved_to, presented.iter().map(|event| event.sequence).max().unwrap());
     assert_ne!(page_reads(&store).await[2], shown[2], "the panels show the presented mechanic");
     narration::complete_narration_attempt(&store, CAMPAIGN, "story-first").await.unwrap();
+}
+
+/// A roll is seen before the words that tell how it turned out: the beat's words lead, and each
+/// line the Ruleset wrote follows the last event of its own action, in whatever order the lines
+/// are given. A line for an action that shows nothing here comes last.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn each_line_the_ruleset_wrote_follows_its_own_result() {
+    let _one = ONE_AT_A_TIME.lock().await;
+    let (store, _thread) = open("lines-follow");
+    store.call(|store| store.ensure_campaign_schema(&*store.connect()?)).await.unwrap();
+    start(&store, "lines-follow").await;
+    narration::present_narration_to_session(&store, CAMPAIGN, "lines-follow", SESSION, &[]).await.unwrap();
+    move_operator(&store, "first-move", [4, 4]).await;
+    move_operator(&store, "second-move", [5, 4]).await;
+    say(&store, "lines-follow", "Two steps, one after the other.").await;
+    let line =
+        |action: &str, text: &str| narration::ResultLine { action_id: action.into(), text: text.into() };
+    let lines = [
+        line("second-move", "The second step lands."),
+        line("no-such-action", "The dust settles."),
+        line("first-move", "The first step lands."),
+        line("first-move", "A board creaks."),
+    ];
+    let presented =
+        narration::present_narration_to_session(&store, CAMPAIGN, "lines-follow", SESSION, &lines)
+            .await
+            .unwrap();
+    let mut story: Vec<String> = Vec::new();
+    for event in &presented {
+        let step = match event.safe_payload.get("text").and_then(Json::as_str) {
+            Some(text) if event.event_type.as_str() == "talk" => text.to_owned(),
+            _ => event.action_id.clone().unwrap_or_default(),
+        };
+        if story.last() != Some(&step) {
+            story.push(step);
+        }
+    }
+    assert_eq!(
+        story,
+        [
+            "Two steps, one after the other.",
+            "first-move",
+            "The first step lands.",
+            "A board creaks.",
+            "second-move",
+            "The second step lands.",
+            "The dust settles.",
+        ]
+    );
+    let history = store.call(|store| store.session_history_page(SESSION, None, 50)).await.unwrap();
+    let referenced: Vec<i64> =
+        history.messages.iter().filter_map(|message| message.canonical_sequence()).collect();
+    let expected: Vec<i64> = presented.iter().map(|event| event.sequence).collect();
+    assert!(referenced.ends_with(&expected), "the session reads in the same order: {referenced:?}");
+    narration::complete_narration_attempt(&store, CAMPAIGN, "lines-follow").await.unwrap();
 }
 
 /// The code of the reads the page skips when only history-only messages arrived: the player
@@ -479,7 +535,7 @@ async fn a_held_point_hides_its_pending_tools() {
     start(&store, "pending").await;
     say(&store, "pending", "Before. ").await;
     narration::flush_narration(&store, CAMPAIGN, "pending").await.unwrap();
-    narration::present_narration(&store, CAMPAIGN, "pending").await.unwrap();
+    narration::present_narration(&store, CAMPAIGN, "pending", &[]).await.unwrap();
     assert!(state.presentation(CAMPAIGN).is_some(), "the point is held");
     let before = display_changes();
     state.with(|inner| inner.pending_tools.push((key.clone(), pending.clone())));

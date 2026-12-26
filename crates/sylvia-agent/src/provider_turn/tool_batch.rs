@@ -53,6 +53,7 @@ use serde_json::{json, Value as Json};
 use std::collections::HashSet;
 use std::sync::OnceLock;
 use sylvia_app::authority::actions::ActionExecution;
+use sylvia_app::authority::narration_attempts::ResultLine;
 use sylvia_base::{text, CodedError, CodedResult, JsonMap};
 use sylvia_domain::authority::{ActionCommand, ActionStatus, CanonicalEventType, ModelToolBehavior};
 
@@ -1239,7 +1240,7 @@ pub async fn reconcile_tool_batch(
         };
         let mut model_result = without_replay_evidence(model_result);
         // In a response shown in beats, the lines the Ruleset chose for the player are shown with
-        // this result; the model is told they were shown in place of receiving them as guidance.
+        // this result's card; the model is told they were shown in place of receiving them as guidance.
         let outcome_lines = if committed && state.locals.presented.is_some() {
             sylvia_app::package_mechanic::take_player_facing_lines(&mut model_result)
         } else {
@@ -1266,7 +1267,11 @@ pub async fn reconcile_tool_batch(
         if !outcome_lines.is_empty() {
             round_result.insert("shown_to_player".into(), json!(outcome_lines));
             round_result.insert("instruction".into(), json!(batch_instruction("outcome_lines_shown")));
-            state.locals.outcome_lines.extend(outcome_lines);
+            // Several lines of one result read as one passage.
+            state
+                .locals
+                .outcome_lines
+                .push(ResultLine { action_id: action_id.clone(), text: outcome_lines.join("\n\n") });
         }
         if committed {
             let tool_name = entry(&state.locals.mechanics_tool_names, &assembly.call_id)?.clone();

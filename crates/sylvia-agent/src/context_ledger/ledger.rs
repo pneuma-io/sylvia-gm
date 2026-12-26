@@ -1251,6 +1251,7 @@ impl Planner<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::context_ledger::{wire::content_text, LEDGER_KEY};
 
     fn ledger(transport: &str) -> ContextLedger {
         ContextLedger::new(
@@ -1281,6 +1282,58 @@ mod tests {
             tool_list: Vec::new(),
         };
         assert_eq!(frame.prefix_len(), 3);
+    }
+
+    /// A campaign's earlier replies, read back with other spacing than the ledger first sent them
+    /// in: each request keeps every message of the one before it as it was sent, in the same session
+    /// and in one reopened from its saved records, and no reply is sent a second time.
+    #[test]
+    fn a_reply_read_back_in_other_words_is_not_sent_again() {
+        let said = |role: &str, text: &str, identity: String| {
+            let message = object(vec![("role", json!(role)), ("content", json!(text))]);
+            Tagged::with(message, LEDGER_KEY, json!(identity))
+        };
+        // Everything said before turn `turn`, each reply's two passages joined by `between`.
+        let before = |turn: usize, between: &str| {
+            let mut canonical = Vec::new();
+            for earlier in 1..turn {
+                canonical.push(said("user", &format!("I wait {earlier}."), format!("user:{earlier}")));
+                let reply = format!("The wolf lunges {earlier}.{between}It misses {earlier}.");
+                canonical.push(said("assistant", &reply, format!("narration:{earlier}")));
+            }
+            canonical.push(said("user", &format!("I wait {turn}."), format!("user:{turn}")));
+            canonical
+        };
+        let mut saved: Vec<Json> = Vec::new();
+        let mut sent: Vec<Vec<JsonMap>> = Vec::new();
+        let mut send = |ledger: &mut ContextLedger, turn: usize, between: &str| {
+            let records = saved.clone();
+            let history = || records.clone();
+            let frame = ledger.plan(&before(turn, between), "context", &history, None, false, false).unwrap();
+            ledger.commit(&frame);
+            // As the store gives a record back: its canonical text, read again.
+            let record = Json::Object(frame.record.clone().expect("each turn adds to the journal"));
+            saved.push(serde_json::from_str(&canonical_json(&record)).unwrap());
+            sent.push(frame.wire);
+        };
+        let mut first = ledger("chat_completions");
+        for turn in 1..=4 {
+            send(&mut first, turn, "");
+        }
+        let mut reopened = ledger("chat_completions");
+        send(&mut reopened, 5, "\n\n");
+        send(&mut reopened, 6, "\n\n");
+        for (turn, pair) in (2..).zip(sent.windows(2)) {
+            let (earlier, later) = (&pair[0], &pair[1]);
+            assert_eq!(later[..earlier.len()], earlier[..], "turn {turn} keeps what was sent");
+        }
+        let last = sent.last().unwrap();
+        let times = |text: &str| last.iter().filter(|message| content_text(message).contains(text)).count();
+        for turn in 1..=5 {
+            assert_eq!(times(&format!("The wolf lunges {turn}.")), 1, "reply {turn} is sent once");
+        }
+        assert_eq!(times("The wolf lunges 3.It misses 3."), 1, "sent before: as it was sent");
+        assert_eq!(times("The wolf lunges 5.\n\nIt misses 5."), 1, "first sent now: two passages");
     }
 
     #[test]

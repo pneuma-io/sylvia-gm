@@ -658,11 +658,12 @@ impl ProviderSessionAdapter {
                             .cloned()
                             .unwrap_or_default();
                         if !parts.is_empty() {
-                            let narration = parts.concat();
                             recent_dialogue.push(identity(json_message("user", &text), format!("user:{id}")));
                             recent_dialogue.extend(plain_all(historical_tools_by_basis.get(id)));
-                            if !in_both(id, &narration) {
-                                let mut entry = json_message("assistant", &narration);
+                            // The GM's own message is the passages as it wrote them, unparted.
+                            if !in_both(id, &parts.concat()) {
+                                // Each was shown as a passage of its own.
+                                let mut entry = json_message("assistant", &parts.join("\n\n"));
                                 if let Some(reference) = final_references.get(id) {
                                     entry.insert("_native_reference".into(), reference.clone());
                                 }

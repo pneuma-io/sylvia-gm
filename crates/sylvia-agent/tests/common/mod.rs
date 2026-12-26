@@ -1838,9 +1838,15 @@ impl TurnOwner for Recorded {
         campaign_id: &'a str,
         attempt_id: &'a str,
         session_id: &'a str,
+        lines: &'a [sylvia_app::authority::narration_attempts::ResultLine],
     ) -> BoxFuture<'a, Result<Vec<CanonicalEvent>, AuthorityFailure>> {
-        let outcome =
-            self.outcome("present_narration", serde_json::json!([campaign_id, attempt_id, session_id]));
+        let mut args = serde_json::json!([campaign_id, attempt_id, session_id]);
+        if !lines.is_empty() {
+            let lines: Vec<J> =
+                lines.iter().map(|line| serde_json::json!([line.action_id, line.text])).collect();
+            args.as_array_mut().unwrap().push(J::from(lines));
+        }
+        let outcome = self.outcome("present_narration", args);
         Box::pin(async move {
             outcome.map(|value| {
                 value.as_array().map_or_else(Vec::new, |items| items.iter().map(canonical_event).collect())

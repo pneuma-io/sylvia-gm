@@ -4,6 +4,7 @@
 //! command.
 
 use std::sync::{Arc, Mutex};
+use sylvia_app::authority::narration_attempts::ResultLine;
 use sylvia_base::json::{self, Dump};
 use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
 use sylvia_domain::authority::ActionCommand;
@@ -185,8 +186,11 @@ pub enum ProviderEvent {
         payload: JsonMap,
     },
     ProseComplete,
-    /// Show the player the response so far: its committed results and its released words.
-    Present,
+    /// Show the player the response so far: its released words, then its committed results, each
+    /// followed by the `lines` the Ruleset wrote for its action.
+    Present {
+        lines: Vec<ResultLine>,
+    },
 }
 
 impl ProviderEvent {
@@ -213,7 +217,7 @@ impl ProviderEvent {
             Self::Action { .. } => ProviderEventKind::Action,
             Self::Evidence { .. } => ProviderEventKind::Evidence,
             Self::ProseComplete => ProviderEventKind::ProseComplete,
-            Self::Present => ProviderEventKind::Present,
+            Self::Present { .. } => ProviderEventKind::Present,
         }
     }
 

@@ -453,7 +453,7 @@ async fn a_presented_attempt_shows_only_what_it_has_presented() {
     let before = *played.last().expect("the flushed words show");
 
     // The first presentation sets the point there and presents nothing.
-    assert!(narration::present_narration(&store, CAMPAIGN, "beats").await.unwrap().is_empty());
+    assert!(narration::present_narration(&store, CAMPAIGN, "beats", &[]).await.unwrap().is_empty());
     let point = store.narration().presentation(CAMPAIGN).expect("a point").sequence;
     assert_eq!(point, before);
 
@@ -472,7 +472,7 @@ async fn a_presented_attempt_shows_only_what_it_has_presented() {
     assert_eq!(canonical(&page(&store).await), played, "words committed after the point wait");
 
     // Presenting shows them, and returns exactly them.
-    let presented = narration::present_narration(&store, CAMPAIGN, "beats").await.unwrap();
+    let presented = narration::present_narration(&store, CAMPAIGN, "beats", &[]).await.unwrap();
     assert_eq!(presented.len(), 1, "{presented:?}");
     assert!(presented[0].sequence > point);
     assert_eq!(*canonical(&page(&store).await).last().unwrap(), presented[0].sequence);
@@ -482,7 +482,7 @@ async fn a_presented_attempt_shows_only_what_it_has_presented() {
     narration::emit_narration_token(&store, CAMPAIGN, "beats", ProseChannel::Talk, "The gate opens.", None)
         .await
         .unwrap();
-    let presented = narration::present_narration(&store, CAMPAIGN, "beats").await.unwrap();
+    let presented = narration::present_narration(&store, CAMPAIGN, "beats", &[]).await.unwrap();
     assert_eq!(presented.len(), 1, "{presented:?}");
 
     // The attempt's end drops the point.
