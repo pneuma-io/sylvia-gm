@@ -321,6 +321,11 @@ fn passed(result: &JsonMap) -> bool {
     result.get("status") == Some(&json!("passed"))
 }
 
+/// What every action that a waiting move holds up is told.
+const MOVE_WAITS: &str =
+    "A move is waiting: the Game Master settles its Opportunity Attack, then finishes or cancels it. \
+     If nothing happens, ask the Game Master to finish or cancel it.";
+
 /// The harness itself on the shipped SRD Lite: a ready-party fight starts, the engine begins the
 /// bard's turn, and her declared Dodge resolves it.
 #[test]
@@ -821,7 +826,6 @@ fn an_opportunity_attack_can_drop_the_retreating_target() {
                 "target_is_charmer": false, "fear_source_in_sight": false, "advantage": false,
                 "disadvantage": false}),
             ),
-            tool("complete_srd_coordinate_movement", json!({"continue_movement": false})),
             retreat("finish_srd_reaction_retreat"),
             ends_the_fight(),
         ],
@@ -9548,6 +9552,51 @@ fn an_empty_handed_attack_becomes_an_unarmed_strike() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
+/// With no fight on, Neri fills her Ranged set, switches to it, takes a staff in both hands and
+/// empties that set again. Each card names the set she changed and what it holds now.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn the_card_names_the_weapon_set_that_changed() {
+    let (neri, mut state) = rift_member(0, "neri", None);
+    for item in ["dart", "quarterstaff"] {
+        state["inventory"].as_array_mut().unwrap().push(json!(item));
+        state["inventory_quantities"][item] = json!(1);
+    }
+    state["weapon_sets"]["ranged"] = json!({"main_hand": null, "off_hand": null});
+    let name = state["name"].clone();
+    let prepares = |set: &str, main: &str, off: &str| {
+        tool(
+            "prepare_srd_weapon_set",
+            json!({"actor_state": "neri",
+                   "loadout": [{"set_name": set, "main_hand": main, "off_hand": off}]}),
+        )
+    };
+    let shows = |index: usize, label: &str, holds: &str, active: &str| {
+        json!({"subject": "tool_results", "path": [index, "result", "result", "result_card", "summary"],
+               "equals": [{"label": "Creature", "value": name, "emphasis": false},
+                          {"label": label, "value": holds, "emphasis": false},
+                          {"label": "Active set", "value": active, "emphasis": false}]})
+    };
+    let result = play(json!({
+        "id": "weapon-set-card", "description": "The cards name the set that changed.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": state}}],
+        "participants": [neri], "rolls": [],
+        "steps": [{"kind": "gm_turn", "message": "I sort out my weapons.", "replies": [
+            prepares("ranged", "dart", ""),
+            tool("activate_srd_weapon_set", json!({"actor_state": "neri", "set_name": "ranged"})),
+            prepares("melee", "quarterstaff", "quarterstaff"),
+            prepares("melee", "", ""),
+            {"kind": "narration", "text": "Everything is where you want it."}
+        ], "expect": [
+            shows(0, "Ranged set", "Dart", "Melee"),
+            shows(1, "Ranged set", "Dart", "Ranged"),
+            shows(2, "Melee set", "Quarterstaff, both hands", "Ranged"),
+            shows(3, "Melee set", "Empty", "Ranged")
+        ]}]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
 /// Pip Venn, the Cartographer's Wake rogue (level 2), played by the player.
 fn pip() -> (J, J) {
     ready_member("the-cartographers-wake", 0, "pip", None)
@@ -12776,6 +12825,305 @@ fn a_042_character_has_their_species_traits_after_the_rules_update() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
+/// `reactor` strikes with `weapon` at the creature walking out of its reach.
+fn reactor_strikes(reactor: &str, weapon: &str) -> J {
+    tool(
+        "prepare_srd_coordinate_opportunity",
+        json!({"reactor_state": reactor, "actor_can_see_target": true, "target_can_see_actor": true,
+               "take_reaction": true, "weapon": weapon}),
+    )
+}
+
+/// The prepared Opportunity Attack resolves.
+fn the_opportunity_attack_resolves() -> J {
+    tool(
+        "resolve_opportunity_attack",
+        json!({"target_is_charmer": false, "fear_source_in_sight": false, "advantage": false,
+               "disadvantage": false}),
+    )
+}
+
+/// The GM finishes (`go_on`) or cancels the move that waits.
+fn the_waiting_move(go_on: bool) -> J {
+    tool("complete_srd_coordinate_movement", json!({"continue_movement": go_on}))
+}
+
+/// The wolf's turn, standing between Neri and Bram, each 2.5 ft off its line, so that walking away
+/// along it leaves both their reaches at once. Neri and Bram have already had their turns, so each
+/// has a Reaction. The fight ends once `replies` are done.
+fn wolf_walks_out_between_them(id: &str, wolf: J, replies: Vec<J>, rolls: Vec<J>, expect: J) -> JsonMap {
+    wolf_walks_out_to(40.0, id, wolf, replies, rolls, expect)
+}
+
+/// The same, with the wolf on its way to `x`.
+fn wolf_walks_out_to(x: f64, id: &str, wolf: J, replies: Vec<J>, rolls: Vec<J>, expect: J) -> JsonMap {
+    let (bard, bard_state) = rift_member(0, "neri", None);
+    let (fighter, fighter_state) = rift_member(1, "bram", None);
+    let mut all = vec![
+        wolf,
+        hostile("neri", "wolf-1"),
+        hostile("bram", "wolf-1"),
+        tool(
+            "start_group_combat_encounter",
+            json!({"combatants": ["neri", "wolf-1", "bram"],
+                   "combat_scenes": [field(vec![body("neri", [0.0, 2.5, 0.0], "humanoid"),
+                                                body("wolf-1", [5.0, 0.0, 0.0], "beast"),
+                                                body("bram", [0.0, -2.5, 0.0], "humanoid")])]}),
+        ),
+        ends_the_turn(),
+        ends_the_turn(),
+        wolf_moves_to(x),
+    ];
+    all.extend(replies);
+    all.push(ends_the_fight());
+    let all_rolls = [rolled(20, &[20, 1, 10]), rolls].concat();
+    play(json!({
+        "id": id, "description": "The wolf walks away from Neri and Bram.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state, "bram": fighter_state}}],
+        "participants": [bard, fighter],
+        "rolls": all_rolls,
+        "steps": [step("I let the wolf come to me.", all, expect)]
+    }))
+}
+
+const NO_SAVED_MOVE: [&str; 2] = [LASTING, "pending_srd_movement"];
+const HALTED: &str = "Ends here: the creature can no longer move";
+
+/// The wolf walks away, and Neri's Opportunity Attack kills it. Its move ends there by itself:
+/// Bram, whose reach it was leaving at the same step, is not asked, nobody has to cancel the rest
+/// of the move, its turn ends, and Neri acts.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_creature_killed_on_its_way_ends_its_move_and_its_turn() {
+    let mut frail = wolf();
+    frail["arguments"]["hit_points"] = json!(1);
+    let result = wolf_walks_out_between_them(
+        "move-killed",
+        frail,
+        vec![
+            reactor_strikes("neri", "dagger"),
+            the_opportunity_attack_resolves(),
+            ends_the_turn(),
+            tool("take_dodge_action", json!({"actor": "neri"})),
+        ],
+        vec![d20(18), json!({"sides": 4, "value": 3})],
+        json!([
+            committed(8),
+            {"subject": "tool_results", "path": [8, "result", "result", "result_card", "summary", 5],
+             "equals": {"label": "Movement", "value": HALTED, "emphasis": false}},
+            committed(9),
+            committed(10),
+            wolf_hp(0),
+            {"subject": "state", "path": NO_SAVED_MOVE, "equals": null},
+            {"subject": "state", "path": [ENTITIES, "bram", "reaction_available"], "equals": true}
+        ]),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Bram grabs the wolf as it walks away. Its Speed is 0, so the move ends there; the wolf still
+/// has its action, tries to break free with it, and its turn ends.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_creature_grappled_on_its_way_ends_its_move_and_can_still_act() {
+    let result = wolf_walks_out_between_them(
+        "move-grappled",
+        wolf(),
+        vec![
+            reactor_strikes("bram", "unarmed_strike"),
+            tool(
+                "resolve_unarmed_opportunity_attack",
+                json!({"effect": "grapple", "target_save_ability": "strength", "hand_free": true,
+                       "target_is_charmer": false, "fear_source_in_sight": false}),
+            ),
+            wolf_takes("escape_srd_grapple_action", json!({"ability": "strength"})),
+            ends_the_turn(),
+        ],
+        rolled(20, &[1, 1]),
+        json!([
+            committed(8),
+            committed(9),
+            committed(10),
+            {"subject": "state", "path": [ENTITIES, "wolf-1", "conditions"], "equals": ["grappled"]},
+            {"subject": "state", "path": NO_SAVED_MOVE, "equals": null}
+        ]),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Bram shoves the wolf Prone as it walks away.
+fn bram_shoves_it_prone() -> Vec<J> {
+    vec![
+        reactor_strikes("bram", "unarmed_strike"),
+        tool(
+            "resolve_unarmed_opportunity_attack",
+            json!({"effect": "shove_prone", "target_save_ability": "strength", "hand_free": true,
+                   "target_is_charmer": false, "fear_source_in_sight": false}),
+        ),
+    ]
+}
+
+/// The wolf wanted to run nearly all of its Speed and lies Prone part-way. Crawling costs twice as
+/// much and standing up half its Speed, so it can't get there: its move ends where it lies, the card
+/// says so, nobody else is asked, and it can still act.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_creature_shoved_prone_on_its_way_ends_a_move_it_cannot_finish() {
+    let after = vec![wolf_takes("take_dodge_action", json!({})), ends_the_turn()];
+    let result = wolf_walks_out_between_them(
+        "move-prone",
+        wolf(),
+        [bram_shoves_it_prone(), after].concat(),
+        rolled(20, &[1]),
+        json!([
+            committed(8),
+            {"subject": "tool_results", "path": [8, "result", "result", "result_card", "summary", 2],
+             "equals": {"label": "Movement", "emphasis": false,
+                        "value": "Ends here: not enough movement left to go on while Prone"}},
+            committed(9),
+            committed(10),
+            {"subject": "state", "path": [ENTITIES, "wolf-1", "conditions"], "equals": ["prone"]},
+            {"subject": "state", "path": [ENTITIES, "neri", "reaction_available"], "equals": true},
+            {"subject": "state", "path": NO_SAVED_MOVE, "equals": null}
+        ]),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// The wolf wanted to go only a little further, and has the movement to crawl there: its move waits
+/// for the GM, as any that can go on.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_creature_shoved_prone_on_its_way_waits_when_it_can_still_crawl_there() {
+    let after = vec![ends_the_turn(), the_waiting_move(false), ends_the_turn()];
+    let result = wolf_walks_out_to(
+        15.0,
+        "move-prone-crawls",
+        wolf(),
+        [bram_shoves_it_prone(), after].concat(),
+        rolled(20, &[1]),
+        json!([
+            committed(8),
+            {"subject": "tool_results", "path": [9, "result", "reason"],
+             "equals": MOVE_WAITS},
+            committed(10),
+            committed(11),
+            {"subject": "state", "path": NO_SAVED_MOVE, "equals": null}
+        ]),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Neri walks away from the wolf at 1 Hit Point and its bite drops her. Her turn ends and the wolf
+/// acts, with no saved move in the way.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_character_dropped_on_her_way_ends_her_turn() {
+    let (bard, mut bard_state) = rift_member(0, "neri", Some("companion"));
+    bard_state["hp"] = json!(1);
+    let rolls = [rolled(20, &[15, 5, 18]), rolled(4, &[1, 1])].concat();
+    let result = play(json!({
+        "id": "move-dropped", "description": "The wolf's bite drops Neri as she walks away.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+        "participants": [bard],
+        "rolls": rolls,
+        "steps": [step("I back away from the wolf.", vec![
+            wolf(),
+            hostile("wolf-1", "neri"),
+            tool("start_combat_encounter_entities", json!({
+                "first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+                "second_surprised": false, "tie_winner": "first",
+                "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
+                                             body("wolf-1", [5.0, 0.0, 0.0], "beast")])]})),
+            tool("move_srd_scene_creature", json!({"actor_state": "neri", "destination": [-20, 0, 0]})),
+            tool("prepare_srd_coordinate_opportunity", json!({
+                "reactor_state": "wolf-1", "actor_can_see_target": true, "target_can_see_actor": true,
+                "take_reaction": true, "attack_ability": "strength", "attack_modifier": 4,
+                "damage_dice_count": 2, "damage_die_size": "4", "damage_modifier": 2,
+                "damage_type": "piercing"})),
+            the_opportunity_attack_resolves(),
+            ends_the_turn(),
+            wolf_takes("take_dodge_action", json!({})),
+            ends_the_fight(),
+        ], json!([
+            committed(5),
+            committed(6),
+            committed(7),
+            {"subject": "state", "path": [ENTITIES, "neri", "hp"], "equals": 0},
+            {"subject": "state", "path": NO_SAVED_MOVE, "equals": null}
+        ]))]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// The wolf's move waits after a miss, and only then does a fall kill it. Finishing the move ends it
+/// where the wolf stands; so does ending the turn (`by_turn`).
+fn halted_while_waiting(id: &str, by_turn: bool) {
+    let mut replies = vec![
+        reactor_strikes("neri", "dagger"),
+        the_opportunity_attack_resolves(),
+        tool("resolve_srd_fall", json!({"target_state": "wolf-1", "distance": 20})),
+    ];
+    if !by_turn {
+        replies.push(the_waiting_move(true));
+    }
+    replies.push(ends_the_turn());
+    let last = 6 + replies.len();
+    let result = wolf_walks_out_between_them(
+        id,
+        wolf(),
+        replies,
+        [rolled(20, &[1]), rolled(6, &[6, 6])].concat(),
+        json!([
+            committed(9),
+            wolf_hp(0),
+            committed(last),
+            {"subject": "state", "path": NO_SAVED_MOVE, "equals": null}
+        ]),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_creature_killed_while_its_move_waits_ends_its_turn() {
+    halted_while_waiting("move-killed-waiting-turn", true);
+}
+
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_creature_killed_while_its_move_waits_does_not_go_on() {
+    halted_while_waiting("move-killed-waiting-finish", false);
+}
+
+/// A move that can still go on is the GM's to finish or cancel. Until then the turn does not end,
+/// and the refusal says what is waiting and who settles it.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_move_that_can_go_on_waits_for_the_gm() {
+    let result = wolf_walks_out_between_them(
+        "move-waits",
+        wolf(),
+        vec![
+            reactor_strikes("neri", "dagger"),
+            the_opportunity_attack_resolves(),
+            ends_the_turn(),
+            the_waiting_move(false),
+            ends_the_turn(),
+        ],
+        rolled(20, &[1]),
+        json!([
+            committed(8),
+            {"subject": "tool_results", "path": [9, "result", "reason"],
+             "equals": MOVE_WAITS},
+            committed(10),
+            committed(11),
+            {"subject": "state", "path": NO_SAVED_MOVE, "equals": null}
+        ]),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
 /// Tavin Bell of "A Debt in Iron" as the Plan ships him, and his entity state.
 fn tavin() -> (J, J) {
     let file = read_json("campaign-plans/a-debt-in-iron/setting-files/characters/tavin-bell.json");
@@ -14252,20 +14600,17 @@ fn the_player_backs_away(id: &str, hp: Option<i64>, steps: Vec<J>, rolls: Vec<J>
 }
 
 /// The player's first words start the fight and walk the bard away, all in one response: the wolf
-/// attacks, the bard's move is settled, her turn ends and the wolf acts.
-fn the_player_backs_away_at_once(id: &str, hp: Option<i64>, goes_on: bool, rolls: Vec<J>, expect: J) {
+/// attacks, the bard's move is settled, her turn ends and the wolf acts. With no `goes_on` nobody
+/// settles her move: the attack has ended it.
+fn the_player_backs_away_at_once(id: &str, hp: Option<i64>, goes_on: Option<bool>, rolls: Vec<J>, expect: J) {
     let mut replies = the_players_fight_starts();
     replies.push(the_players_bard_backs_away());
-    replies.extend(each_offered(the_wolf_snaps(goes_on)));
+    let snaps = the_wolf_snaps(goes_on == Some(true));
+    let settled = if goes_on.is_some() { snaps.len() } else { snaps.len() - 1 };
+    replies.extend(each_offered(snaps.into_iter().take(settled).collect()));
     replies.extend([ends_the_turn(), wolf_takes("take_dodge_action", json!({})), ends_the_fight()]);
-    let mut wanted = vec![
-        committed(4),
-        committed(5),
-        committed(6),
-        committed(7),
-        committed(8),
-        json!({"subject": "state", "path": [LASTING, "pending_srd_movement"], "equals": null}),
-    ];
+    let mut wanted: Vec<J> = (4..replies.len() - 1).map(committed).collect();
+    wanted.push(json!({"subject": "state", "path": [LASTING, "pending_srd_movement"], "equals": null}));
     wanted.extend(expect.as_array().unwrap().iter().cloned());
     the_player_backs_away(id, hp, vec![step("I back away from the wolf.", replies, json!(wanted))], rolls);
 }
@@ -14275,22 +14620,22 @@ fn the_player_backs_away_at_once(id: &str, hp: Option<i64>, goes_on: bool, rolls
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_players_move_is_attacked_and_finished() {
-    the_player_backs_away_at_once("player-move-finished", None, true, rolled(20, &[1]), json!([]));
+    the_player_backs_away_at_once("player-move-finished", None, Some(true), rolled(20, &[1]), json!([]));
 }
 
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_players_move_is_attacked_and_cancelled() {
-    the_player_backs_away_at_once("player-move-cancelled", None, false, rolled(20, &[1]), json!([]));
+    the_player_backs_away_at_once("player-move-cancelled", None, Some(false), rolled(20, &[1]), json!([]));
 }
 
-/// The bite takes the bard's last Hit Point as she walks away. The rest of her move is cancelled
-/// and her turn ends.
+/// The bite takes the bard's last Hit Point as she walks away. The rules end the rest of her move, and
+/// her turn ends.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_player_dropped_on_the_move_ends_their_turn() {
     let rolls = [rolled(20, &[18]), rolled(4, &[1, 1])].concat();
-    the_player_backs_away_at_once("player-move-dropped", Some(1), false, rolls, json!([neri_hp_is(0)]));
+    the_player_backs_away_at_once("player-move-dropped", Some(1), None, rolls, json!([neri_hp_is(0)]));
 }
 
 /// An Action Surge leaves the player's action open too. The player's fighter surges and walks out of
@@ -14359,6 +14704,110 @@ fn a_players_move_in_a_later_message_is_attacked_and_finished() {
         ),
     ];
     the_player_backs_away("player-move-later", None, steps, rolled(20, &[1]));
+}
+
+/// What the map says of its End turn button: whether it can be pressed, and if not, why.
+fn end_turn_button(directory: &Path) -> (J, J) {
+    use sylvia_app::authority::{campaign_reads::CampaignReads, direct_actions::player_action_availability};
+    use sylvia_store::{AuthorityStore, StoreHandle};
+
+    let database = directory.join("campaign.sqlite3");
+    let (store, _thread) =
+        StoreHandle::spawn(move || AuthorityStore::open_for_application_owner(&database, None)).unwrap();
+    let id = "scenario-campaign";
+    let answer =
+        tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap().block_on(async {
+            let revision = CampaignReads::new(store.clone()).campaign_head(id).await.unwrap().state.revision;
+            let asked = json!([{"source": the_maps("end-turn"), "selection": null}]);
+            player_action_availability(&store, id, revision, &asked, &json!([])).await.unwrap()
+        });
+    (answer["results"][0]["available"].clone(), answer["results"][0]["reason"].clone())
+}
+
+/// The Combat map's `action`.
+fn the_maps(action: &str) -> J {
+    json!({"kind": "panel", "surface_id": "srd-coordinate-map", "action_id": action})
+}
+
+/// The player queues the Combat map's `actions` with the bard and executes them. `expect` is what the
+/// receipt says of its steps.
+fn queues(actions: &[&str], aim: J, expect: &[(usize, &str, J)]) -> J {
+    let steps: Vec<J> = actions
+        .iter()
+        .map(|action| {
+            let mut selection = json!({"map_revision": 1, "actor": "neri"});
+            selection.as_object_mut().unwrap().extend(aim.as_object().unwrap().clone());
+            let selection = if *action == "end-turn" { J::Null } else { selection };
+            json!({"step_id": action, "source": the_maps(action), "selection": selection})
+        })
+        .collect();
+    let expect: Vec<J> = expect
+        .iter()
+        .map(|(step, field, says)| json!({"subject": "receipt", "path": ["steps", step, field], "equals": says}))
+        .collect();
+    json!({"kind": "action_sequence", "steps": steps, "expect": expect})
+}
+
+/// The player walks the bard out of the wolf's reach from the map, and the wolf attacks. Then `after`.
+fn the_player_walks_away_from_the_map(
+    hp: Option<i64>,
+    rolls: Vec<J>,
+    after: Vec<J>,
+    id: &str,
+    button: (J, J),
+) {
+    let (bard, mut bard_state) = rift_member(0, "neri", None);
+    if let Some(hp) = hp {
+        bard_state["hp"] = json!(hp);
+    }
+    let mut snaps = the_wolf_snaps(true);
+    snaps.pop();
+    let walks =
+        queues(&["move-walk"], json!({"aim_point": [-20, 0, 0]}), &[(0, "status", json!("committed"))]);
+    let mut steps = vec![
+        step("I face the wolf.", the_players_fight_starts(), json!([])),
+        walks,
+        step("I hope it lets me go.", snaps, json!([])),
+    ];
+    steps.extend(after);
+    let result = play_then(
+        json!({
+            "id": id, "description": "The player walks out of a wolf's reach from the map.", "covers": [],
+            "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+            "participants": [bard], "rolls": ([rolled(20, &[15, 5]), rolls].concat()), "steps": steps
+        }),
+        |directory| assert_eq!(end_turn_button(directory), button),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// The wolf missed, so the rest of the player's own move waits for the Game Master. Until then End
+/// turn is off on the map and says why. In a queue it carries the same warning as the action before it:
+/// that is how the page knows to keep the queue instead of dropping its steps.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn end_turn_is_off_while_the_players_move_can_go_on() {
+    let told = [
+        (0, "warning", json!(MOVE_WAITS)),
+        (1, "warning", json!(MOVE_WAITS)),
+        (0, "error", json!(MOVE_WAITS)),
+    ];
+    // Her first inches out of its reach made the map a new one.
+    let queue = queues(&["dash", "end-turn"], json!({"map_revision": 2}), &told);
+    let button = (json!(false), json!(MOVE_WAITS));
+    the_player_walks_away_from_the_map(None, rolled(20, &[1]), vec![queue], "map-move-waits", button);
+}
+
+/// The Game Master finishes the move, or the bite drops the bard and the move ends by itself: End turn
+/// is on.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn end_turn_is_on_once_the_players_move_has_ended() {
+    let on = (json!(true), J::Null);
+    let finished = step("On I go.", vec![the_waiting_move(true)], json!([]));
+    the_player_walks_away_from_the_map(None, rolled(20, &[1]), vec![finished], "map-move-done", on.clone());
+    let bite = [rolled(20, &[18]), rolled(4, &[1, 1])].concat();
+    the_player_walks_away_from_the_map(Some(1), bite, vec![], "map-move-dropped", on);
 }
 
 /// The steps of a fight in which the player attacks from the Combat map and the GM's response makes
@@ -14533,7 +14982,10 @@ fn a_round_creature_fights_as_a_square_of_the_same_width() {
     let pool = solid("pool", "passable", water, [30.0, -20.0, -20.0], [50.0, 20.0, 0.0]);
     let plain = json!({"plane": "material"});
     let wall = solid("wall", "blocking", plain, [1.5, 1.5, 0.0], [10.0, 10.0, 10.0]);
-    #[expect(clippy::approx_constant, reason = "the ruleset's factor, just under 1/√2: the square stays inside")]
+    #[expect(
+        clippy::approx_constant,
+        reason = "the ruleset's factor, just under 1/√2: the square stays inside"
+    )]
     let inside = 2.0 * 0.7071;
     let away = [-50.0, 0.0, 0.0];
     // The wolf's place and what else stands there, half of Bram's width and of its own, and where each of them
