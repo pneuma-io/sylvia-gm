@@ -72,8 +72,35 @@ fn fight(message: &str, mut replies: Vec<J>, expect: J) -> J {
     step(message, all, expect)
 }
 
+/// The steps with each pack change sent at the campaign's revision by then: every call and button that goes
+/// through moves it by one, and a refused call doesn't.
+fn numbered(mut steps: Vec<J>) -> Vec<J> {
+    let mut revision = 0;
+    for step in &mut steps {
+        if step["kind"] == "player_action" {
+            revision += 1;
+            continue;
+        }
+        let expect = step["expect"].clone();
+        let is_refused = |index: usize| {
+            expect.as_array().unwrap().iter().any(|check| check["path"] == json!([index, "result", "reason"]))
+        };
+        let calls =
+            step["replies"].as_array_mut().unwrap().iter_mut().filter(|reply| reply["tool"].is_string());
+        for (index, call) in calls.enumerate() {
+            if let Some(updates) = call["arguments"].get_mut("character_updates") {
+                for update in updates.as_array_mut().unwrap() {
+                    update["expected_revision"] = json!(revision);
+                }
+            }
+            revision += u64::from(!is_refused(index));
+        }
+    }
+    steps
+}
+
 fn plays(id: &str, cast: (J, J), rolls: Vec<J>, steps: Vec<J>) {
-    play_packs(id, "A magic weapon counts by itself.", vec![cast], J::Array(rolls), steps);
+    play_packs(id, "A magic weapon counts by itself.", vec![cast], J::Array(rolls), numbered(steps));
 }
 
 fn starts(mut rolls: Vec<J>) -> Vec<J> {
@@ -266,6 +293,65 @@ fn a_thrown_magic_weapon_leaves_with_its_plus() {
     );
 }
 
+/// A +1 dart beside plain ones: bought together, two plain ones sold, the magic one thrown, and one more
+/// sold. The darts left to throw and the pack's count stay one number. 7 + 2 + 2 + 1 to hit, 3 + 2 + 1 damage.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_magic_dart_is_traded_and_thrown_beside_plain_ones() {
+    let darts_left = |many: u64| json!({"subject": "state", "path": [ENTITIES, "bram", "resources", "darts"], "equals": many});
+    let gives = |many: u64| save_packs(0, &[("bram", json!({"gave": [item("dart", many)]}))]);
+    let mut throws = faces_the_wolf("bram", 15.0);
+    throws.push(swings("bram", "dart", json!({"attack_mode": "thrown", "attack_ability": "dexterity"})));
+    plays(
+        "magic-dart",
+        bram(),
+        starts(vec![d20(7), json!({"sides": 4, "value": 3})]),
+        vec![
+            pack_turn(
+                "I buy the darts.",
+                vec![save_packs(0, &[("bram", json!({"received": [item("dart", 5), item("+1 dart", 1)]}))])],
+                vec![holds_name("bram", "+1 Dart", "dart", 6), count("bram", "dart", 6)],
+            ),
+            pack_turn(
+                "I sell two plain ones.",
+                vec![gives(2)],
+                vec![holds_name("bram", "+1 Dart", "dart", 6), count("bram", "dart", 4)],
+            ),
+            step(
+                "I draw the bright one.",
+                vec![
+                    ready("bram", "ranged", "+1 dart", ""),
+                    tool("activate_srd_weapon_set", json!({"actor_state": "bram", "set_name": "ranged"})),
+                ],
+                json!([committed(0), committed(1)]),
+            ),
+            step(
+                "I throw it.",
+                throws,
+                json!([
+                    committed(2),
+                    equation(2, 7, 5),
+                    wolf_hp(34),
+                    no_magic("bram"),
+                    count("bram", "dart", 3),
+                    darts_left(3),
+                    {"subject": "state", "path": [ENTITIES, "bram", "dropped_magic_items"], "equals": ["+1 Dart"]}
+                ]),
+            ),
+            pack_turn(
+                "I sell another.",
+                vec![ends_the_fight(), gives(1)],
+                vec![count("bram", "dart", 2), darts_left(2)],
+            ),
+            award(
+                "bram",
+                "+1 dart",
+                vec![holds_name("bram", "+1 Dart", "dart", 7), count("bram", "dart", 3), darts_left(3)],
+            ),
+        ],
+    );
+}
+
 /// A magic weapon's saved name can hold a full stop, brackets, a quote mark, a colon and letters outside
 /// English. It's thrown and picked up under exactly that name, and an ordinary item's name keeps as well.
 #[test]
@@ -433,7 +519,7 @@ fn a_magic_weapon_given_to_a_companion_counts_for_them() {
         "A magic weapon counts by itself.",
         vec![bram(), ready_member("last-cart-through", 1, "oren", Some("companion"))],
         J::Array(starts(vec![d20(9), d6(4)])),
-        vec![
+        numbered(vec![
             award("bram", "+1 mace", vec![holds_name("bram", "+1 Mace", "mace", 1)]),
             pack_turn(
                 "Oren, this is for you.",
@@ -448,7 +534,7 @@ fn a_magic_weapon_given_to_a_companion_counts_for_them() {
             ),
             readies("oren", "melee", "+1 mace", "shield"),
             step("Oren, help me!", fights, json!([committed(2), equation(2, 9, 4), wolf_hp(34)])),
-        ],
+        ]),
     );
 }
 
@@ -480,7 +566,7 @@ fn a_plus_added_by_hand_counts_once() {
     plays(
         "magic-by-hand",
         bram(),
-        starts([d20(6), d8(5)].repeat(3)),
+        starts((0..3).flat_map(|_| [d20(6), d8(5)]).collect()),
         vec![
             award("bram", "+1 longsword", vec![]),
             readies("bram", "melee", "+1 longsword", ""),
@@ -743,6 +829,7 @@ fn a_count_under_the_magic_name_is_taken() {
                 vec![
                     counts(vec![item("+2 longsword", 1)]),
                     counts(vec![item("+1 longsword", 1), item("+1 Longsword", 2)]),
+                    json!({"kind": "narration", "text": "Count them once more."}),
                 ],
                 vec![
                     refused(0, "Correct inventory_quantities: +2 Longsword is not in the pack."),

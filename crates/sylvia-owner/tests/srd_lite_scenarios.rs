@@ -11046,6 +11046,231 @@ fn save_packs(revision: u64, changes: &[(&str, J)]) -> J {
     )
 }
 
+// Goods that change hands: what is bought, sold or carried is what the hands can use.
+
+/// One trade: `who` receives `received` and gives `gave`, at `revision` of their Campaign File entry.
+fn trade(revision: u64, who: &str, received: &[(&str, u64)], gave: &[(&str, u64)], expect: J) -> J {
+    let goods = |list: &[(&str, u64)]| -> J {
+        list.iter().map(|(item, quantity)| json!({"inventory_item": item, "quantity": quantity})).collect()
+    };
+    json!({"kind": "gm_turn", "message": "We trade.",
+           "replies": [save_packs(revision, &[(who, json!({"received": goods(received), "gave": goods(gave)}))])],
+           "expect": expect})
+}
+
+/// Bram, at the start of his fight with the wolf 30 feet away, his `ranged` set in hand.
+fn aims_at_the_wolf(ranged: &str) -> J {
+    json!({"kind": "gm_turn", "message": "I take aim at the wolf.", "expect": [], "replies": [
+        tool("prepare_srd_weapon_set", json!({"actor_state": "bram",
+            "loadout": [{"set_name": "ranged", "main_hand": ranged, "off_hand": ranged}]})),
+        tool("activate_srd_weapon_set", json!({"actor_state": "bram", "set_name": "ranged"})),
+        wolf(),
+        tool("start_combat_encounter_entities", json!({
+            "first_actor": "bram", "second_actor": "wolf-1", "first_surprised": false,
+            "second_surprised": false, "tie_winner": "first",
+            "combat_scenes": [field(vec![body("bram", [0.0, 0.0, 0.0], "humanoid"),
+                                         body("wolf-1", [15.0, 0.0, 0.0], "beast")])]})),
+        tool("take_dodge_action", json!({"actor": "bram"})),
+        tool("end_combat_turn", json!({})),
+        tool("end_combat_turn", json!({})),
+        {"kind": "narration", "text": "The wolf circles."}
+    ]})
+}
+
+/// The Combat map's attack `action` on the wolf.
+fn shoots(action: &str, expect: J) -> J {
+    json!({"kind": "player_action",
+           "source": {"kind": "panel", "surface_id": "srd-coordinate-map", "action_id": action},
+           "selection": {"map_revision": 1, "actor": "bram", "target": "wolf-1"},
+           "confirm": true, "expect": expect})
+}
+
+fn bram_trades(id: &str, rolls: Vec<J>, steps: Vec<J>) -> JsonMap {
+    let (bram, state) = rift_member(1, "bram", Some("player_character"));
+    play(json!({
+        "id": id, "description": "Goods change hands, and the hands use them.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"bram": state}}],
+        "participants": [bram], "rolls": rolls, "steps": steps
+    }))
+}
+
+fn fight_rolls(more: &[(i64, i64)]) -> Vec<J> {
+    [(20, 15), (20, 5)]
+        .iter()
+        .chain(more)
+        .map(|(sides, value)| json!({"sides": sides, "value": value}))
+        .collect()
+}
+
+/// Bolts bought in play are bolts to shoot. A crossbow gained in play could never be fired: its
+/// bolts lay in the pack and the attack counted none.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_crossbow_bought_with_its_bolts_shoots() {
+    let result = bram_trades(
+        "crossbow-bought-and-shot",
+        fight_rolls(&[(20, 15), (8, 4)]),
+        vec![
+            trade(
+                0,
+                "bram",
+                &[("light_crossbow", 1), ("bolt", 20)],
+                &[],
+                json!([
+                {"subject": "state", "path": [ENTITIES, "bram", "inventory_quantities", "bolt"], "equals": 20}]),
+            ),
+            aims_at_the_wolf("light_crossbow"),
+            shoots(
+                "attack-ranged-dexterity",
+                json!([
+                {"subject": "receipt", "path": ["status"], "equals": "committed"},
+                {"subject": "state", "path": [ENTITIES, "bram", "ammunition", "bolt"], "equals": 19},
+                {"subject": "state", "path": [ENTITIES, "bram", "inventory_quantities", "bolt"], "equals": 19}]),
+            ),
+        ],
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A pack saved before its bolts were counted: the attack counts them from the pack.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_pack_whose_bolts_nobody_counted_shoots_too() {
+    let (bram, mut state) = rift_member(1, "bram", Some("player_character"));
+    for (item, count) in [("light_crossbow", 1), ("bolt", 7)] {
+        state["inventory"].as_array_mut().unwrap().push(json!(item));
+        state["inventory_quantities"][item] = json!(count);
+    }
+    let result = play(json!({
+        "id": "bolts-nobody-counted", "description": "Bram has carried a crossbow for a while.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"bram": state}}],
+        "participants": [bram], "rolls": fight_rolls(&[(20, 15), (8, 4)]),
+        "steps": [aims_at_the_wolf("light_crossbow"),
+                  shoots("attack-ranged-dexterity", json!([
+                      {"subject": "receipt", "path": ["status"], "equals": "committed"},
+                      {"subject": "state", "path": [ENTITIES, "bram", "ammunition", "bolt"], "equals": 6},
+                      {"subject": "state", "path": [ENTITIES, "bram", "inventory_quantities", "bolt"], "equals": 6}]))]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// What Bram has left to shoot and what his pack says are one number.
+fn arrows_left(count: u64) -> J {
+    json!([{"subject": "state", "path": [ENTITIES, "bram", "ammunition", "arrow"], "equals": count},
+           {"subject": "state", "path": [ENTITIES, "bram", "inventory_quantities", "arrow"], "equals": count}])
+}
+
+/// Bram as the Plan ships him, with `shots` left of the arrows his pack counts.
+fn bram_who_shot(shots: u64, pack: u64, spent: u64) -> (J, J) {
+    let (bram, mut state) = rift_member(1, "bram", Some("player_character"));
+    state["ammunition"]["arrow"] = json!(shots);
+    state["ammunition_expended"]["arrow"] = json!(spent);
+    state["inventory_quantities"]["arrow"] = json!(pack);
+    (bram, state)
+}
+
+/// The last arrow shot leaves the pack.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn the_last_arrow_shot_leaves_the_pack() {
+    let (bram, state) = bram_who_shot(1, 1, 1);
+    let mut carried = state["inventory"].as_array().unwrap().clone();
+    carried.retain(|item| item != "arrow");
+    let result = play(json!({
+        "id": "the-last-arrow", "description": "Bram shoots his last arrow.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"bram": state}}],
+        "participants": [bram], "rolls": fight_rolls(&[(20, 15), (6, 1)]),
+        "steps": [
+            aims_at_the_wolf("shortbow"),
+            shoots("attack-ranged-dexterity", json!([
+                {"subject": "receipt", "path": ["status"], "equals": "committed"},
+                {"subject": "state", "path": [ENTITIES, "bram", "ammunition", "arrow"], "equals": 0},
+                {"subject": "state", "path": [ENTITIES, "bram", "inventory"], "equals": carried}])),
+        ]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A pack saved while shooting never changed its count: the shots left are what he can sell.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn an_older_packs_arrow_count_becomes_the_shots_left() {
+    let (bram, state) = bram_who_shot(5, 20, 15);
+    let result = play(json!({
+        "id": "an-older-pack", "description": "Bram shot fifteen arrows before the pack counted them.",
+        "covers": [], "initial_state": [{"key": "entities", "value": {"bram": state}}],
+        "participants": [bram], "rolls": [],
+        "steps": [trade(0, "bram", &[], &[("arrow", 2)], arrows_left(3)),
+                  trade(1, "bram", &[("arrow", 20)], &[], arrows_left(23))]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Arrows bought on top of the ones he had, then some sold.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn arrows_bought_and_sold_change_the_shots_left() {
+    let result = bram_trades(
+        "arrows-bought-and-sold",
+        vec![],
+        vec![
+            trade(0, "bram", &[("arrow", 20)], &[], arrows_left(40)),
+            trade(1, "bram", &[], &[("arrow", 15)], arrows_left(25)),
+        ],
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Darts bought in play can be thrown.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn darts_bought_in_play_are_thrown() {
+    let result = bram_trades(
+        "darts-bought-and-thrown",
+        fight_rolls(&[(20, 15), (4, 3)]),
+        vec![
+            trade(
+                0,
+                "bram",
+                &[("dart", 5)],
+                &[],
+                json!([
+                {"subject": "state", "path": [ENTITIES, "bram", "inventory_quantities", "dart"], "equals": 5}]),
+            ),
+            aims_at_the_wolf("dart"),
+            shoots(
+                "attack-thrown-dexterity",
+                json!([
+                {"subject": "receipt", "path": ["status"], "equals": "committed"},
+                {"subject": "state", "path": [ENTITIES, "bram", "resources", "darts"], "equals": 4},
+                {"subject": "state", "path": [ENTITIES, "bram", "inventory_quantities", "dart"], "equals": 4}]),
+            ),
+        ],
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A spare of the sword in hand is bought and sold again: the one in hand stays there. The sale
+/// was refused, because the pack was saved before the sold copy left it.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_spare_of_the_sword_in_hand_is_sold() {
+    let swords = |count: u64| {
+        json!([
+        {"subject": "state", "path": [ENTITIES, "bram", "inventory_quantities", "greatsword"], "equals": count},
+        {"subject": "state", "path": [ENTITIES, "bram", "weapon_sets", "melee", "main_hand"], "equals": "greatsword"}])
+    };
+    let result = bram_trades(
+        "a-spare-sword-sold",
+        vec![],
+        vec![
+            trade(0, "bram", &[("greatsword", 1)], &[], swords(2)),
+            trade(1, "bram", &[], &[("greatsword", 1)], swords(1)),
+        ],
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
 /// A step's expected pack: each item and its count, in order.
 fn expect_pack<N: AsRef<str>>(id: &str, pack: &[(N, u64)]) -> [J; 2] {
     let items: Vec<&str> = pack.iter().map(|(item, _)| item.as_ref()).collect();
