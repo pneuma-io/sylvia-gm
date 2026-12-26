@@ -33,6 +33,18 @@ test('Inventory chips give single-word item ids a capital, like multi-word ids',
  const chips=[...api.renderInventoryPanel(loadout.data,loadout).matchAll(/<span class="panel-inventory-item"[^>]*>([^<]*)<\/span>/g)].map(match=>match[1]);
  assert.deepEqual(chips,['Greatsword','Flail','Dungeoneers Pack','Chain Mail','Gp','Javelin \u00d7 4','Named by the owner','Already Named']);
 });
+// The pack counts a weapon's ammunition, so each kind has to read as a name. SRD Lite declares names for the arrow and
+// the dart; the page makes the other four from their ids. Rename one, or add one, and write here what a player reads.
+test('Every kind of SRD Lite ammunition reads as a name in the pack',()=>{
+ const ruleset=path.join(root,'rulesets/srd-lite');
+ const [,list]=/^  srd_ammunition: \[([^\]]+)\]$/m.exec(fs.readFileSync(path.join(ruleset,'runtime/ruleset.yaml'),'utf8').replaceAll('\r\n','\n'));
+ const record=JSON.parse(fs.readFileSync(path.join(ruleset,'package-record.json'),'utf8'));
+ const {api,loadout}=setup('vesper');
+ loadout.data.item_names=record.ui_surfaces.find(surface=>surface.renderer==='inventory').source.fields.item_names.value;
+ loadout.data.entities.vesper.inventory=list.split(', ').map(item_id=>({item_id,quantity:7}));
+ const chips=[...api.renderInventoryPanel(loadout.data,loadout).matchAll(/<span class="panel-inventory-item"[^>]*>([^<]*)<\/span>/g)].map(match=>match[1]);
+ assert.deepEqual(chips.sort(),['Arrow','Bolt','Bullet','Dart','Needle','Sling Bullet'].map(name=>name+' \u00d7 7'));
+});
 // A chip says what its item is doing, for a panel look to draw: held in the active set's hands, worn, one of the
 // equipment policy's weapons, or an amount whose declared name says where its count goes, such as a purse.
 test('Inventory chips mark held, worn, weapon and counted items',()=>{
