@@ -430,6 +430,7 @@ pub async fn prepare_provider_round(
     state.locals.local_tool_results = IndexMap::new();
     state.locals.local_tool_failures = IndexSet::new();
     state.locals.beat_blocks = Vec::new();
+    state.locals.narrated_calls = IndexSet::new();
     state.locals.sequence_narration_facts = Vec::new();
     state.locals.assistant_text = Vec::new();
     state.locals.assistant_reasoning = Vec::new();
