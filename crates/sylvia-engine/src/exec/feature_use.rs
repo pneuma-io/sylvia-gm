@@ -12,7 +12,7 @@
 //! - [`FEATURES_IN_EFFECT`]: a row for each feature in effect, `{feature, from, until}` on the
 //!   Ruleset's clock or `{feature, from, turn_of, until_turn}`, to the start of that turn or, with
 //!   `through`, to its end. A row past its end counts as gone, so nothing has to sweep, and it is
-//!   dropped when the field is next written.
+//!   dropped when the field is next written. `kept` holds what the use's `keeps` names, as picked.
 
 use super::bridge::StateBridge;
 use super::context::ExecutionContext;
@@ -23,7 +23,7 @@ use super::spending;
 use super::template::{resolve_template, resolve_value};
 use crate::expr::value::{Dict, Value};
 use crate::ruleset::character_features::{
-    CharacterFeatures, Count, Lasts, FEATURES_IN_EFFECT, FEATURE_USES, LEVEL, USED,
+    CharacterFeatures, Count, Feature, Lasts, FEATURES_IN_EFFECT, FEATURE_USES, KEPT, LEVEL, USED,
 };
 use crate::ruleset::resources::ENTITY_ROOT;
 
@@ -118,7 +118,10 @@ pub(crate) fn begin(
         refresh_entity_snapshots(ctx)?;
     }
     if used.lasts.is_some() {
-        start(declared, &id, &holder, &holder, ctx)?;
+        // An input left out has nothing to remember.
+        let picked = |input: &String| Some((input.clone(), ctx.params.get(input)?.clone()));
+        let kept = used.keeps.iter().filter_map(picked).filter(|(_, value)| *value != Value::None).collect();
+        start(declared, &id, &holder, &holder, kept, ctx)?;
     }
     Ok(())
 }
@@ -139,19 +142,32 @@ pub fn recorded(
     Ok(Some((holder, saved)))
 }
 
-/// Whether `feature` is in effect on the holder the context reads as `actor_state`.
+/// The row by which `feature` is in effect on the holder the context reads as `actor_state`, the
+/// newest of several.
 pub(crate) fn in_effect(
     declared: &CharacterFeatures,
     feature: &str,
     ctx: &ExecutionContext<'_>,
-) -> Result<bool, ExecError> {
+) -> Result<Option<Dict>, ExecError> {
     let held = ctx.vars.get(ENTITY_ROOT).cloned().unwrap_or(Value::None);
-    for row in rows(&held) {
+    for row in rows(&held).into_iter().rev() {
         if row_is(&row, feature, None) && lasts_still(declared, &row, ctx)? {
-            return Ok(true);
+            return Ok(Some(row));
         }
     }
-    Ok(false)
+    Ok(None)
+}
+
+/// What a feature in effect by `row` remembers: each input its use keeps, null where a step started
+/// it or nothing was picked. `None` for one that keeps nothing.
+pub(crate) fn kept(feature: &Feature, row: &Dict) -> Option<Value> {
+    let saved = row.get(KEPT);
+    let keeps = feature.used.as_ref().map(|used| &used.keeps).filter(|keeps| !keeps.is_empty())?;
+    let value = |input: &String| match saved {
+        Some(Value::Dict(saved)) => saved.get(input).cloned().unwrap_or(Value::None),
+        _ => Value::None,
+    };
+    Some(Value::dict(keeps.iter().map(|input| (input.clone(), value(input))).collect()))
 }
 
 /// The `feature` step: `{action: start|end|give_back, holder, feature}`, with `from` (the creature
@@ -176,7 +192,7 @@ pub(crate) fn handle_feature(
         false => None,
     };
     match text(body, "action", ctx).as_str() {
-        "start" => start(declared, &id, from.as_deref().unwrap_or(&holder), &holder, ctx),
+        "start" => start(declared, &id, from.as_deref().unwrap_or(&holder), &holder, Dict::new(), ctx),
         "end" => {
             let kept = kept_rows(declared, &holder, ctx, |row| !row_is(row, &id, from.as_deref()))?;
             write_rows(&holder, kept, ctx)
@@ -244,13 +260,15 @@ pub(crate) fn handle_period(
     Ok(())
 }
 
-/// Puts `feature`, which `from` has, in effect on `holder` for as long as it lasts. A row it
+/// Puts `feature`, which `from` has, in effect on `holder` for as long as it lasts, with what it
+/// `remembers`. A row it
 /// already has is replaced: a creature is under one use of a creature's feature at a time.
 fn start(
     declared: &CharacterFeatures,
     id: &str,
     from: &str,
     holder: &str,
+    remembers: Dict,
     ctx: &mut ExecutionContext<'_>,
 ) -> Result<(), ExecError> {
     let refused = |message: String| ExecError::effect(FEATURE_STEP, message);
@@ -302,6 +320,9 @@ fn start(
                 row.insert(THROUGH.into(), Value::Bool(true));
             }
         }
+    }
+    if !remembers.is_empty() {
+        row.insert(KEPT.into(), Value::dict(remembers));
     }
     let mut kept = kept_rows(declared, holder, ctx, |row| !row_is(row, id, Some(from)))?;
     kept.push(Value::dict(row));

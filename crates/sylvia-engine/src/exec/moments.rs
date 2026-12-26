@@ -2,9 +2,10 @@
 //! has, what each answers, and the one result the tool that raised the moment reads.
 //!
 //! An answer reads what the moment gives, the holder's record (`actor`) and entity
-//! (`actor_state`), the level the holder has the feature at (`level`), and what every expression
-//! can read (`definitions`, `state`, `combat`). It never sees the raising tool's own variables, so
-//! a feature works the same from every tool that raises its moment.
+//! (`actor_state`), the level the holder has the feature at (`level`), what one that lasts remembers
+//! of its use (`kept`), and what every expression can read (`definitions`, `state`, `combat`). It
+//! never sees the raising tool's own variables, so a feature works the same from every tool that
+//! raises its moment.
 //!
 //! Raising a moment changes nothing and rolls nothing, so a check of an action the player hasn't
 //! taken yet raises the same moments as the action.
@@ -18,7 +19,7 @@ use super::template::resolve_value;
 use crate::expr::value::{numeric, numeric_cmp, Dict, Value};
 use crate::expr::{ops, EvalError};
 use crate::ruleset::character_features::{
-    self, Answer, CharacterFeatures, Combine, Feature, HeldRow, Moment, Source, LEVEL, MOMENT_STEP,
+    self, Answer, CharacterFeatures, Combine, Feature, HeldRow, Moment, Source, KEPT, LEVEL, MOMENT_STEP,
     RECORD_ROOT, ROW, SAID, SECTION,
 };
 use crate::ruleset::resources::ENTITY_ROOT;
@@ -174,11 +175,15 @@ fn answer(
         ctx.current_tool.clone_from(&tool);
         let failures = ctx.budget.failures.get();
         let level = level_held(&features.declared, feature, &mut held, ctx)?;
+        ctx.vars.shift_remove(KEPT);
         // One that lasts speaks for whoever it is in effect on, whether or not it is their own.
         let level = match feature.lasts() {
-            Some(_) => {
-                super::feature_use::in_effect(&features.declared, name, ctx)?.then(|| level.unwrap_or(0))
-            }
+            Some(_) => super::feature_use::in_effect(&features.declared, name, ctx)?.map(|row| {
+                if let Some(kept) = super::feature_use::kept(feature, &row) {
+                    ctx.give(KEPT, kept);
+                }
+                level.unwrap_or(0)
+            }),
             None => level,
         };
         if ctx.budget.puts_off(failures) {
@@ -215,7 +220,7 @@ pub(crate) fn level_held<'a>(
     let mut unknown = false;
     for by in &feature.held_by {
         if let Some(during) = &by.during {
-            if !super::feature_use::in_effect(declared, during, ctx)? {
+            if super::feature_use::in_effect(declared, during, ctx)?.is_none() {
                 continue;
             }
         }

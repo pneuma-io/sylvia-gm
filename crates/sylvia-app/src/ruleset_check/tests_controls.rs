@@ -188,6 +188,53 @@ fn a_granted_when_reading_more_than_the_character_is_found() {
     assert!(finding.message.contains("'combat'"), "{finding:?}");
 }
 
+/// The flag ruleset with a newer way to raise a flag after `raise-flag`, with these `fields`.
+fn newer_flag(fields: &'static str) -> impl FnOnce(&str) -> String {
+    move |text: &str| {
+        let hail = "  - id: hail\n";
+        let newer = format!(
+            "  - id: raise-any-flag\n    label: Raise any flag\n    intent: raise_flag\n    params: {{}}\n    \
+             choices:\n      flag:\n        from: state.flags\n      height:\n        range:\n          \
+             min: '1'\n          max: '3'\n{fields}{hail}"
+        );
+        text.replacen(hail, &newer, 1)
+    }
+}
+
+#[test]
+fn a_control_that_replaces_an_older_one_has_no_findings() {
+    let found = findings_after(newer_flag(
+        "    bindings:\n      sailor: actor\n    granted_when: actor_state.rank >= 2\n    replaces: raise-flag\n",
+    ));
+    assert_eq!(found, Vec::new());
+}
+
+#[test]
+fn a_replaces_that_can_never_take_the_place_is_found() {
+    const BOUND: &str = "    bindings:\n      sailor: actor\n    granted_when: 'true'\n";
+    for (fields, says) in [
+        ("    bindings:\n      sailor: actor\n    replaces: raise-flag\n", "doesn't say who has it"),
+        ("    granted_when: 'true'\n    replaces: raise-flag\n", "only one of the two"),
+    ] {
+        let finding = only(&findings_after(newer_flag(fields)), "control_replaces_invalid");
+        assert_eq!(finding.path.as_deref(), Some("$.ui_surfaces[0].actions[1].replaces"));
+        assert!(finding.message.contains(says), "{finding:?}");
+    }
+    // The one it names replaces another itself.
+    let chained = findings_after(|text: &str| {
+        let text = newer_flag(
+            "    bindings:\n      sailor: actor\n    granted_when: 'true'\n    replaces: raise-flag\n",
+        )(text);
+        let last = format!(
+            "  - id: raise-last-flag\n    label: Raise the last flag\n    intent: raise_flag\n    \
+             params:\n      flag: red\n      height: 1\n{BOUND}    replaces: raise-any-flag\n  - id: hail\n"
+        );
+        text.replacen("  - id: hail\n", &last, 1)
+    });
+    let finding = only(&chained, "control_replaces_invalid");
+    assert!(finding.message.contains("which itself replaces"), "{finding:?}");
+}
+
 #[test]
 fn a_required_input_no_control_fills_is_found() {
     let found =
@@ -264,6 +311,23 @@ fn a_choice_reading_a_name_outside_its_scope_is_found() {
     let finding = only(&found, "control_choice_invalid");
     assert_eq!(finding.path.as_deref(), Some("$.ui_surfaces[0].actions[0].choices.flag.from"));
     assert!(finding.message.contains("'crew'"), "{finding:?}");
+}
+
+#[test]
+fn a_where_reads_the_value_and_nothing_foreign() {
+    let filtered = |filter: &str| {
+        let line = format!("        label: value\n        where: {filter}\n");
+        findings_after(move |text: &str| text.replacen("        label: value\n", &line, 1))
+    };
+    assert_eq!(filtered("value != 'black' and actor_state.rank >= 1"), Vec::new());
+    for (filter, says) in [("value !=", "doesn't parse"), ("crew.size > 1", "'crew'")] {
+        let finding = only(&filtered(filter), "control_choice_invalid");
+        assert_eq!(finding.path.as_deref(), Some("$.ui_surfaces[0].actions[0].choices.flag.where"));
+        assert!(finding.message.contains(says), "{finding:?}");
+    }
+    let on_a_range = findings_after(replaced("      height:\n", "      height:\n        where: value > 1\n"));
+    let finding = only(&on_a_range, "control_choice_invalid");
+    assert!(finding.message.contains("where belongs to a list"), "{finding:?}");
 }
 
 #[test]
