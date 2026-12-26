@@ -10015,15 +10015,16 @@ fn a_caster_stunned_by_a_monk_loses_the_spell_at_once() {
                "actor_can_see_target": true, "target_can_see_actor": true, "target_is_charmer": false,
                "fear_source_in_sight": false}),
     );
-    // Initiative; the hit and its damage; Neri's concentration holds; her save against the stun fails.
-    let rolls = [rolled(20, &[15, 5, 18]), rolled(8, &[1]), rolled(20, &[19, 2])].concat();
+    // Fly is cast at a touch, which needs a map to measure on: an earlier bout gives them one.
+    // Initiative, twice; the hit and its damage; Neri's concentration holds; her save against the stun fails.
+    let rolls = [rolled(20, &[15, 5, 15, 5, 18]), rolled(8, &[1]), rolled(20, &[19, 2])].concat();
     let result = play(json!({
         "id": "stunned-caster", "description": "A monk stuns a caster who is concentrating.", "covers": [],
         "initial_state": [{"key": "entities", "value": {"iri": monk_state, "neri": neri_state}}],
         "participants": [monk, neri], "rolls": rolls,
         "steps": [
-            step("Neri lifts off to spar with me.", vec![flies, meets], json!([
-                committed(0), committed(1), holds("neri", "concentration_spell_id", json!("fly"))])),
+            step("Neri lifts off to spar with me.", vec![meets.clone(), ends_the_fight(), flies, meets], json!([
+                committed(0), committed(1), committed(2), committed(3), holds("neri", "concentration_spell_id", json!("fly"))])),
             step("I strike to stun her.", vec![strikes], json!([
                 committed(0),
                 holds("neri", "conditions", json!(["stunned"])),
