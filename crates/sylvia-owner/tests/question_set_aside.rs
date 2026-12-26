@@ -668,8 +668,8 @@ async fn an_answer_is_replied_to_and_the_rest_of_the_message_goes_on() {
             {"kind": "player_action_response", "automatic": true,
              "replies": [{"kind": "tool", "tool": "place_bet", "arguments": {}, "expect_request": {
                 "available_tools": ["place_bet"],
-                "contains": [asks, still_waits, "\"question\":\"You rolled 4. Keep it?\"",
-                             "\"answer\":\"Keep it\""]}}],
+                "contains": [asks, still_waits, "\"question\": \"You rolled 4. Keep it?\"",
+                             "\"answer\": \"Keep it\""]}}],
              "expect": [asked(), coins(2)]},
             answered(1),
             {"kind": "player_action_response", "automatic": true,
@@ -682,6 +682,12 @@ async fn an_answer_is_replied_to_and_the_rest_of_the_message_goes_on() {
     )
     .await;
     assert_eq!(result["status"], "passed", "{result:#}");
+}
+
+/// One bet's die: thrown to ask the question, and read again when the answer is saved.
+fn thrown_and_kept() -> J {
+    let four = json!({"sides": 6, "value": 4});
+    json!([four, four])
 }
 
 /// A question answered, `then` what follows: the answer's reply, or something in its place.
@@ -705,7 +711,7 @@ async fn an_answer_gets_one_reply() {
                "replies": [says("The coin is spent.")], "expect": [coins(2)]}),
         asked_for_again("player_action_response_started"),
     ]);
-    let result = play("one-reply", json!([{"sides": 6, "value": 4}]), steps).await;
+    let result = play("one-reply", thrown_and_kept(), steps).await;
     assert_eq!(result["status"], "passed", "{result:#}");
 }
 
@@ -717,11 +723,11 @@ async fn a_message_sent_first_takes_the_place_of_the_reply() {
         json!({"kind": "gm_turn", "message": "I look for the exit.",
                "replies": [{"kind": "narration", "text": "The coin is spent, and the door is behind you.",
                    "expect_request": {"contains": [
-                       "I look for the exit.", "\"question\":\"You rolled 4. Keep it?\""]}}],
+                       "I look for the exit.", "\"question\": \"You rolled 4. Keep it?\""]}}],
                "expect": [coins(2)]}),
         asked_for_again("command_rejected"),
     ]);
-    let result = play("message-first", json!([{"sides": 6, "value": 4}]), steps).await;
+    let result = play("message-first", thrown_and_kept(), steps).await;
     assert_eq!(result["status"], "passed", "{result:#}");
 }
 
@@ -742,7 +748,7 @@ async fn a_failed_reply_keeps_the_answer_and_the_player_goes_on() {
             json!({"kind": "gm_turn", "message": "I walk on.", "replies": [says("The street is quiet.")],
                    "expect": [coins(2)]}),
         ]);
-        let result = play(name, json!([{"sides": 6, "value": 4}]), steps).await;
+        let result = play(name, thrown_and_kept(), steps).await;
         assert_eq!(result["status"], "passed", "{result:#}");
     }
 }
