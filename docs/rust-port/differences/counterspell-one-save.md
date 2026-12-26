@@ -1,6 +1,6 @@
 # Counterspell's target makes one save
 
-- Part: SRD Lite
+- Part: Playing
 - Why: the caster of a spell answered with Counterspell made the Constitution save twice, and one failure
   lost the spell.
 - Test: `a_players_counterspell_stops_a_spell` and the three plays after it in
