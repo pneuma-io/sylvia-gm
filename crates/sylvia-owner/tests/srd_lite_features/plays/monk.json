@@ -175,10 +175,13 @@
     "fight": true,
     "rolls": [],
     "steps": [
-      {"do": [{"resolve_monk_bonus_strike": {"actor": "hero", "actor_state": "hero", "target_state": "wolf-1", "effect": "damage", "attack_ability": "dexterity", "use_martial_arts_die": true, "advantage": false, "disadvantage": false, "actor_can_see_target": true, "target_can_see_actor": true, "target_is_charmer": false, "fear_source_in_sight": false, "sequence": "flurry"}}, {"not_offered": {"use_monk_focus_action": {"actor": "hero", "actor_state": "hero", "feature": "patient_defense", "spend_focus": true}}}, {"not_offered": {"use_monk_focus_action": {"actor": "hero", "actor_state": "hero", "feature": "step_of_the_wind", "spend_focus": false}}}], "shows": [
+      {"do": [{"resolve_monk_bonus_strike": {"actor": "hero", "actor_state": "hero", "target_state": "wolf-1", "effect": "damage", "attack_ability": "dexterity", "use_martial_arts_die": true, "advantage": false, "disadvantage": false, "actor_can_see_target": true, "target_can_see_actor": true, "target_is_charmer": false, "fear_source_in_sight": false, "sequence": "flurry"}}, {"not_offered": {"use_monk_focus_action": {"actor": "hero", "actor_state": "hero", "feature": "patient_defense", "spend_focus": true}}}], "shows": [
         {"at": "did.0.status", "equals": "rejected", "book": "points"},
         {"at": "did.1.status", "equals": "rejected"},
-        {"at": "did.2.status", "equals": "rejected"},
+        {"at": "hero.bonus_action", "equals": null}
+      ]},
+      {"do": [{"not_offered": {"use_monk_focus_action": {"actor": "hero", "actor_state": "hero", "feature": "step_of_the_wind", "spend_focus": false}}}], "shows": [
+        {"at": "did.0.status", "equals": "rejected"},
         {"at": "hero.bonus_action", "equals": null}
       ]}
     ]
@@ -229,7 +232,7 @@
       {"do": [{"move_srd_scene_creature": {"actor_state": "hero", "destination": [-30, 0, 0]}}], "shows": [
         {"at": "did.0.status", "equals": "action_committed"},
         {"at": "wolf.reaction_available", "equals": true},
-        {"at": "hero.movement_remaining", "equals": 10, "book": "disengage"}
+        {"at": "hero.movement_remaining", "equals": 10, "feet": true, "book": "disengage"}
       ]}
     ]
   },
