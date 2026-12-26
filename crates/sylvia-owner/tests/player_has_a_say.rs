@@ -294,10 +294,10 @@ fn acting_inside_anothers_turn_is_no_turn_of_ones_own() {
 #[test]
 fn telling_something_in_a_new_turn_does_not_end_it() {
     let begins = json!({"whose_watch": "guard", "ann_wakes": false, "breaths": 0});
-    let mut night = night("I sleep.", 2, 1);
+    let mut night = night("I sleep.", 2, 1, &json!({"kind": "next_turn"}));
     let words = calls("narrate", json!({"blocks": [{"kind": "narration", "text": "The cook yawns."}]}));
     night["replies"].as_array_mut().unwrap().insert(1, words);
-    watch("told-watch", &one_end_opens_the_next(), &["guard", "cook"], begins, vec![night]);
+    watch("told-watch", &one_end_opens_the_next(), json!({}), &["guard", "cook"], begins, vec![night]);
 }
 
 /// The reply fails just after the cook's end opened the guard's turn. A Retry finds that turn still to be
@@ -305,13 +305,13 @@ fn telling_something_in_a_new_turn_does_not_end_it() {
 #[test]
 fn a_retry_plays_the_turn_that_had_just_begun() {
     let begins = json!({"current_actor": "cook", "whose_watch": "cook", "breaths": 0});
-    let mut failed = night("I sleep.", 1, 0);
+    let mut failed = night("I sleep.", 1, 0, &J::Null);
     failed["replies"][1] = json!({"kind": "fail"});
     failed["fails"] = json!(true);
-    let mut again = night("", 2, 1);
+    let mut again = night("", 2, 1, &json!({"kind": "next_turn"}));
     again.as_object_mut().unwrap().remove("message");
     again["retry"] = json!(true);
-    watch("retried-watch", &cook_is_called(), &["guard", "cook"], begins, vec![failed, again]);
+    watch("retried-watch", &cook_is_called(), json!({}), &["guard", "cook"], begins, vec![failed, again]);
 }
 
 /// The guard hands the turn to the cook and takes it back, and the cook's own turn follows in the same
@@ -319,10 +319,10 @@ fn a_retry_plays_the_turn_that_had_just_begun() {
 #[test]
 fn a_turn_handed_over_and_taken_back_is_one_turn() {
     let begins = json!({"current_actor": "guard", "whose_watch": "guard", "round": 1, "breaths": 0});
-    let mut night = night("I sleep.", 2, 1);
+    let mut night = night("I sleep.", 2, 1, &json!({"kind": "next_turn"}));
     let there_and_back = [calls("stir_the_fire", json!({})), calls("stir_the_fire", json!({}))];
     night["replies"].as_array_mut().unwrap().splice(0..0, there_and_back);
-    watch("handed-watch", &guard_hands_over(), &["guard", "cook"], begins, vec![night]);
+    watch("handed-watch", &guard_hands_over(), json!({}), &["guard", "cook"], begins, vec![night]);
 }
 
 /// A scratch folder, removed afterwards.
