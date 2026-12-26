@@ -10,4 +10,5 @@ When a rule itself is at fault, such as one that looks up a row that isn't there
 rule couldn't be worked out, so nothing has changed. Try it another way, or tell the Game Master what you'd
 like to do instead." That is the same on the card, beside a panel and for a queued action. The Game Master is told
 to correct a missing or wrong input, or to carry on another way, and not to narrate the action as done. An
-action that declares `failed_values: refuse` has the same result code, `tool_execution_failed`.
+action that declares `failed_values: refuse` has the same result code, `tool_execution_failed`. Like any other refusal that no input
+can correct, it leaves the player's action settled, so the Game Master can go on without it.
