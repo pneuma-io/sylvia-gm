@@ -15189,6 +15189,7 @@ fn an_enemy_knocked_prone_stands_up_on_its_turn() {
         committed(0),
         refused(1, "In a fight, a creature does this on its own turn. Check input 'actor'."),
         committed(3),
+        result_row(3, 0, "Creature", "Wolf"),
         result_row(3, 1, "Now", "Standing"),
         result_row(3, 2, "Movement", "20 feet, then 20 left"),
     ];
@@ -15245,7 +15246,7 @@ fn a_change_of_posture_that_cannot_be_is_refused() {
 /// is the player's character, and a step ends on that character's turn.
 fn the_pair_meets_the_wolf(
     id: &str,
-    edit: fn(&mut J),
+    edit: impl FnOnce(&mut J),
     order: &[&str],
     steps: Vec<J>,
     rolls: Vec<J>,
@@ -15688,6 +15689,124 @@ fn a_raging_character_dropped_to_0_hit_points_falls_prone() {
             ]),
         )],
         the_bites_dice(),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A raging character's last 3 Hit Points go to a spell of one damage type, to a spell of two, and to a
+/// fall in a fight, as they do to a bite: Unconscious, Prone, and the Rage is over.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_spell_or_a_fall_drops_a_raging_character_prone() {
+    let rages = |state: &mut J| {
+        let rage = json!({"hp": 3, "rage_active": true, "damage_resistances": ["bludgeoning"],
+                          "rage_added_resistances": ["bludgeoning"]});
+        state.as_object_mut().unwrap().extend(rage.as_object().unwrap().clone());
+    };
+    let is_down = |who: &str| {
+        json!([
+            holds(who, "hp", json!(0)),
+            holds(who, "conditions", json!(["unconscious", "prone"])),
+            holds(who, "rage_active", json!(false)),
+            holds(who, "damage_resistances", json!([]))
+        ])
+    };
+    for (spell, slot, dice) in [("fireball", "spell_slot_3", 8), ("flame_strike", "spell_slot_5", 10)] {
+        let mut cast = NeriCast::new(spell, "cast-point", slot, json!({"aim_point": [40, 0, 0]}))
+            .wolf_at(-40.0)
+            .with_bram([40.0, 0.0, 0.0])
+            .dice([rolled(6, &vec![1; dice]), rolled(20, &[1])].concat());
+        rages(&mut cast.others[0].2);
+        cast.passes(&format!("raging-under-{spell}"), is_down("bram"));
+    }
+    all_pass(vec![the_pair_meets_the_wolf(
+        "raging-and-falling",
+        |entities| rages(&mut entities["neri"]),
+        &ALL_THREE,
+        vec![step(
+            "The ledge gives way under Neri.",
+            vec![tool("resolve_srd_fall", json!({"target_state": "neri", "distance": 10}))],
+            is_down("neri"),
+        )],
+        rolled(6, &[6]),
+        |_| {},
+    )]);
+}
+
+/// What the page is sent of each call of `tool`, as text, apart from the call's own inputs: the page is
+/// sent those with every call, and draws no card from them.
+fn the_page_is_sent(directory: &Path, tool: &str) -> Vec<String> {
+    use sylvia_app::authority::player_projection::player_projection;
+    use sylvia_store::{AuthorityStore, StoreHandle};
+
+    let database = directory.join("campaign.sqlite3");
+    let (store, _thread) =
+        StoreHandle::spawn(move || AuthorityStore::open_for_application_owner(&database, None)).unwrap();
+    let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+    let sent = runtime.block_on(player_projection(&store, "scenario-campaign"));
+    let Ok(sent) = sent else { panic!("the page can't be read") };
+    let sent = sent.into_iter().map(|mut item| {
+        item.safe_payload.remove("parameters");
+        J::Object(item.safe_payload).to_string()
+    });
+    sent.filter(|item| item.contains(tool)).collect()
+}
+
+/// The wolf hides, drops Prone, crawls and stands up. The player is shown no card of its posture, and
+/// neither its name nor its id is in the saved results of those calls, there or as the page is sent them.
+/// The Game Master is told. Its crawl isn't named on the card of its move.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_creature_the_player_cannot_see_changes_its_posture_in_private() {
+    let hides = wolf_takes(
+        "hide_srd_action",
+        json!({"heavily_obscured": true, "cover": "none", "outside_enemy_line_of_sight": true,
+               "enemy_within_5_feet": false, "circumstantial_modifier": 0, "advantage": false,
+               "disadvantage": false}),
+    );
+    let in_private = |index: usize, now: &str, feet: &str| {
+        let told =
+            format!("The player can't see this creature and isn't shown this. Now: {now}. Movement: {feet}");
+        vec![
+            json!({"subject": "tool_results", "path": [index, "result", "result", "result_card"], "equals": null}),
+            json!({"subject": "tool_results",
+                   "path": [index, "result", "result", "narrative_directives", 0, "text"], "equals": told}),
+        ]
+    };
+    let mut expect = vec![committed(1), committed(3), committed(6)];
+    expect.extend(in_private(2, "Prone", "Free"));
+    expect.extend(in_private(4, "Standing", "20 feet, then 10 left"));
+    let result = the_pair_meets_the_wolf(
+        "posture-unseen",
+        |_| {},
+        &ALL_THREE,
+        vec![step(
+            "Where did it go?",
+            vec![
+                ends_the_turn(),
+                hides,
+                takes_a_stance("wolf-1", "prone"),
+                tool("move_srd_scene_creature", json!({"actor_state": "wolf-1", "destination": [5, 5, 0]})),
+                takes_a_stance("wolf-1", "standing"),
+                ends_the_turn(),
+                ends_the_turn(),
+            ],
+            J::Array(expect),
+        )],
+        vec![d20(18)],
+        |directory| {
+            passes_startup_check(directory);
+            let posture = "change_srd_posture";
+            let saved: Vec<String> =
+                saved_results(directory, &[posture]).iter().map(ToString::to_string).collect();
+            for told in [saved, the_page_is_sent(directory, posture)] {
+                assert_eq!(told.len(), 2, "{told:?}");
+                assert!(!told.concat().to_lowercase().contains("wolf"), "{told:?}");
+            }
+            let moves = saved_results(directory, &["move_srd_scene_creature"]);
+            assert_eq!(moves.len(), 1, "{moves:?}");
+            assert!(!moves[0]["result"]["result_card"].to_string().contains("rawl"), "{moves:?}");
+        },
     );
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
