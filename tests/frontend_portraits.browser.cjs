@@ -608,3 +608,54 @@ test(
       await page.close();
     }),
 );
+
+test(
+  'somebody met during play has their portrait beside their first words, with one more question to the owner',
+  { timeout: TEST_TIMEOUT_MS },
+  () =>
+    withBrowser(async (browser) => {
+      const { page, errors } = await open(browser);
+      await show(page, srd, ART, { ...IMAGES, 'story-ferry': PIXEL });
+      await settled(page);
+      await installStory(page);
+      const cast = () => page.evaluate(() => window.portraitCalls.cast);
+      assert.equal(await cast(), 1);
+      // A new reply: the ferry keeper came on record with it, and no panel shows them. So did somebody without art.
+      await page.evaluate(
+        (art) => {
+          const bridge = window.portraitsQA.state.bridge;
+          bridge.campaign_portraits = async (campaignId) => {
+            window.portraitCalls.cast += 1;
+            return { campaign_id: campaignId, ...art };
+          };
+          const { cards, draw } = window.storyRedraw;
+          const says = (id, name) => ({ kind: 'npc_dialogue', speaker_id: id, speaker_label: name, text: 'We are.' });
+          cards['reply-ferry'] = [says('keeper', 'Ferry keeper'), says('watch', 'Night watch')];
+          draw(4);
+        },
+        {
+          ...ART,
+          actors: { ...ART.actors, keeper: 'story-ferry' },
+          art: { ...ART.art, 'story-ferry': {} },
+        },
+      );
+      const box = (id) => `#chronology .speaker-portrait[data-speaker-id="${id}"]`;
+      await page.locator(`${box('keeper')} > .actor-portrait[data-art="story-ferry"] > img`).waitFor();
+      assert.equal(await page.locator(`${box('watch')} img`).count(), 0);
+      assert.equal(await cast(), 2);
+      // Redraws, and more words from both, ask nothing again.
+      await page.evaluate(async () => {
+        const { cards, draw, frame } = window.storyRedraw;
+        for (let second = 5; second < 9; second += 1) {
+          cards[`more-${second}`] = cards['reply-ferry'].map((block) => ({ ...block, text: `Words ${second}.` }));
+          draw(second);
+          await frame();
+        }
+      });
+      await settled(page);
+      assert.equal(await page.locator(`${box('keeper')} img`).count(), 5);
+      assert.equal(await cast(), 2);
+      assert.deepEqual(errors, []);
+      await page.close();
+    }),
+);
