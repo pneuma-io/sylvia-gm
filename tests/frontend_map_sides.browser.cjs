@@ -44,7 +44,7 @@ test('a token has the colour of the side the owner gives', { timeout: TEST_TIMEO
       const entities = Object.fromEntries(Object.entries(kinds).map(([id, creature_kind]) =>
         [id, { name: id, creature_kind, hp: 9, max_hp: 9, conditions: [], resources: {} }]));
       const order = Object.keys(kinds).map((id) => ({ entity_id: id }));
-      window.sides.renderRulesetPanelProjection({
+      window.sides.projection = {
         campaign_id: 'sides', revision: 1, shot_effects: [],
         player_control: { available: true, actors: [{ id: 'ann', name: 'Ann' }] },
         surfaces: [
@@ -54,7 +54,8 @@ test('a token has the colour of the side the owner gives', { timeout: TEST_TIMEO
             encounter_active: true, turn_active: true, current_actor: 'ann', group_order: true, order } } },
           map,
         ],
-      });
+      };
+      window.sides.renderRulesetPanelProjection(window.sides.projection);
     }, surface);
     const drawn = await page.locator('.ruleset-map-panel [data-tactical-entity]').evaluateAll((nodes) =>
       Object.fromEntries(nodes.map((node) =>
@@ -70,6 +71,23 @@ test('a token has the colour of the side the owner gives', { timeout: TEST_TIMEO
       Object.fromEntries(nodes.map((node) => [node.dataset.panelEntity, node.dataset.tone])));
     assert.deepEqual(ladder, tones);
     assert.equal(await page.locator('[data-contact-entity]').count(), 0, 'the Encounter panel already lists them');
+    // An enemy the Encounter panel doesn't list stays under Contacts: one out of the turn order, and every one
+    // while no fight is on. The panel's data holds each creature all the same.
+    const contacts = async (combat) => {
+      await page.evaluate((fight) => {
+        const { projection, state, renderRulesetPanelProjection } = window.sides;
+        const next = structuredClone(projection);
+        next.revision = state.activeSnapshot.revision += 1;
+        next.surfaces.find(({ id }) => id === 'encounter').data.combat = fight;
+        window.sides.projection = next;
+        renderRulesetPanelProjection(next);
+      }, combat);
+      return page.locator('[data-contact-entity]').evaluateAll((nodes) => nodes.map((node) => node.dataset.contactEntity));
+    };
+    const order = ['ann', 'fay'].map((id) => ({ entity_id: id }));
+    assert.deepEqual(await contacts({ encounter_active: true, current_actor: 'ann', order }), ['cy']);
+    assert.deepEqual(await contacts({ encounter_active: false, order: [] }), ['cy', 'fay']);
+    assert.deepEqual(await contacts({ encounter_active: false, current_actor: 'cy', order }), ['cy', 'fay'], 'a fight that ended');
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();

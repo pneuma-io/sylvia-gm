@@ -18,7 +18,6 @@
     controlOffered,
     declaredName,
     displayIdentifier,
-    encounterRecord,
     entityTone,
     gameName,
     gameTitle,
@@ -551,11 +550,16 @@
     // Contacts: projected opposing bodies this roster already carries, read-only (no control or inspection).
     // Only a projected side counts; a monster coloured hostile on the map without one is not a contact, and
     // one the Encounter panel lists is not repeated here.
+    const fighting = new Set(
+      (state.panelProjection?.surfaces || [])
+        .filter((/** @type {JsonRecord} */ item) => item.renderer === 'encounter')
+        .flatMap((/** @type {JsonRecord} */ item) => encounterOrder(item.data)),
+    );
     const contacts = Object.entries(entities)
       .filter(([id, entity]) => {
         if (!entity || typeof entity !== 'object') return false;
         if (participants.some((member) => member.id === id) || controlledActorIds?.has(id)) return false;
-        if (encounterRecord(id)) return false;
+        if (fighting.has(id)) return false;
         const display = mapBodyForActor(id)?.display || { side: entity.side };
         return Boolean(display.side) && entityTone(id, display) === 'hostile';
       })
@@ -1312,6 +1316,26 @@
       '</div>'
     );
   }
+  // The creatures the Encounter panel lists, in turn order: none while no fight is on.
+  /** @param {JsonRecord} data @returns {string[]} */
+  function encounterOrder(data) {
+    const combat = data?.combat;
+    if (combat?.encounter_active !== true) return [];
+    const turnOrderIds = Array.isArray(combat.order)
+      ? combat.order
+          .map((/** @type {JsonRecord} */ entry) =>
+            typeof entry === 'string' ? entry : entry && (entry.entity_id || entry.id),
+          )
+          .filter(Boolean)
+      : [];
+    return [
+      ...new Set(
+        (turnOrderIds.length ? turnOrderIds : [combat.order_first, combat.order_second, combat.current_actor]).filter(
+          Boolean,
+        ),
+      ),
+    ];
+  }
   /** @param {JsonRecord} data */
   function renderEncounterPanel(data) {
     const combat = data && data.combat && typeof data.combat === 'object' ? data.combat : {};
@@ -1325,20 +1349,7 @@
         entry.data?.name || entities[entry.id]?.name || entry.id,
       ]),
     ]);
-    const turnOrderIds = Array.isArray(combat.order)
-      ? combat.order
-          .map((/** @type {JsonRecord} */ entry) =>
-            typeof entry === 'string' ? entry : entry && (entry.entity_id || entry.id),
-          )
-          .filter(Boolean)
-      : [];
-    const orderedIds = [
-      ...new Set(
-        (turnOrderIds.length ? turnOrderIds : [combat.order_first, combat.order_second, combat.current_actor]).filter(
-          Boolean,
-        ),
-      ),
-    ];
+    const orderedIds = encounterOrder(data);
     const header =
       `<div class="ladder-head"><div class="ladder-seal" aria-hidden="true"><small>Round</small><b>${escapeHtml(combat.round || 1)}</b></div>` +
       `<div class="panel-unit-meta">Round ${escapeHtml(combat.round || 1)} · ` +

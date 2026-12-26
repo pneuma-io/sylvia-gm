@@ -4084,7 +4084,6 @@
     currentPanelRenderContext,
     declaredName,
     displayIdentifier,
-    encounterRecord,
     entityTone,
     creatureDefeated,
     existingPanelHost,
