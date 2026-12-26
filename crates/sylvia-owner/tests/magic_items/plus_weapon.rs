@@ -1,4 +1,4 @@
-//! A +1, +2 or +3 weapon counts from the moment it's handed over (#1585, slice 1): however its name
+//! A +1, +2 or +3 weapon counts from the moment it's handed over, however its name
 //! is written, on every way of attacking, once, and in a campaign saved before the rules knew it.
 
 use super::*;
@@ -73,7 +73,7 @@ fn fight(message: &str, mut replies: Vec<J>, expect: J) -> J {
 }
 
 /// The steps with each pack change sent at the campaign's revision by then: every call and button that goes
-/// through moves it by one, and a refused call doesn't.
+/// through moves it by one, and a refused call doesn't. A fight's start and a turn's end also begin the next turn.
 fn numbered(mut steps: Vec<J>) -> Vec<J> {
     let mut revision = 0;
     for step in &mut steps {
@@ -93,7 +93,9 @@ fn numbered(mut steps: Vec<J>) -> Vec<J> {
                     update["expected_revision"] = json!(revision);
                 }
             }
-            revision += u64::from(!is_refused(index));
+            let begins_a_turn =
+                call["tool"] == "start_combat_encounter_entities" || call["tool"] == "end_combat_turn";
+            revision += if is_refused(index) { 0 } else { 1 + u64::from(begins_a_turn) };
         }
     }
     steps
@@ -179,16 +181,18 @@ fn a_plain_longsword_is_unchanged() {
         bram(),
         starts(vec![d20(6)]),
         vec![
-            award(
-                "bram",
-                "longsword",
-                vec![json!({"subject": "state", "path": [ENTITIES, "bram", "magic_items"], "equals": null})],
-            ),
+            award("bram", "longsword", vec![count("bram", "longsword", 1)]),
             readies("bram", "melee", "longsword", ""),
             fight(
                 "I cut at the wolf.",
                 vec![swings("bram", "longsword", json!({}))],
-                json!([committed(2), wolf_hp(40), equation(2, 6, 5)]),
+                json!([
+                    committed(2),
+                    wolf_hp(40),
+                    equation(2, 6, 5),
+                    {"subject": "tool_results", "path": [2, "result", "result", "result_card", "summary", 5],
+                     "equals": {"label": "Attack", "value": "Melee", "emphasis": false}}
+                ]),
             ),
         ],
     );
@@ -230,8 +234,9 @@ fn an_opportunity_attack_counts_it() {
         vec![
             award("bram", "+1 longsword", vec![]),
             readies("bram", "melee", "+1 longsword", ""),
-            fight(
-                "I hold my ground.",
+            fight("I hold my ground.", vec![], json!([committed(1)])),
+            step(
+                "I keep my guard up.",
                 vec![
                     hostile("bram", "wolf-1"),
                     ends_the_turn(),
@@ -243,11 +248,12 @@ fn an_opportunity_attack_counts_it() {
                     ),
                     strikes,
                     goes_on,
+                    ends_the_fight(),
                 ],
                 json!([
                     wolf_hp(31),
-                    equation(6, 6, 6),
-                    {"subject": "tool_results", "path": [6, "result", "result", "result_card", "summary", 4],
+                    equation(4, 6, 6),
+                    {"subject": "tool_results", "path": [4, "result", "result", "result_card", "summary", 4],
                      "equals": {"label": "Magic weapon", "value": "+1 Longsword", "emphasis": false}}
                 ]),
             ),
@@ -387,7 +393,6 @@ fn a_name_with_any_punctuation_is_thrown_and_recovered_whole() {
                     no_magic("bram"),
                     count("bram", "javelin", 8),
                     {"subject": "state", "path": [ENTITIES, "bram", "dropped_magic_items"], "equals": [name]},
-                    {"subject": "state", "path": [ENTITIES, "bram", "dropped_quantities"], "equals": null},
                     {"subject": "tool_results", "path": [3, "result", "result", "result_card", "summary", 5],
                      "equals": {"label": "Magic weapon", "value": name, "emphasis": false}}
                 ]),
@@ -491,7 +496,7 @@ fn the_off_hand_attack_counts_it() {
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_companions_attack_counts_it() {
     let mut fights = faces_the_wolf("oren", 5.0);
-    fights.push(swings("oren", "mace", json!({})));
+    fights.extend([swings("oren", "mace", json!({})), ends_the_fight()]);
     plays(
         "magic-companion",
         ready_member("last-cart-through", 1, "oren", Some("companion")),
@@ -513,7 +518,7 @@ fn a_companions_attack_counts_it() {
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_magic_weapon_given_to_a_companion_counts_for_them() {
     let mut fights = faces_the_wolf("oren", 5.0);
-    fights.push(swings("oren", "mace", json!({})));
+    fights.extend([swings("oren", "mace", json!({})), ends_the_fight()]);
     play_packs(
         "magic-handed-over",
         "A magic weapon counts by itself.",
@@ -598,18 +603,27 @@ fn a_slip_is_refused_and_any_other_name_is_ordinary() {
         ("Greatswoord +3", "+3 Greatsword"),
         ("+1 Quarterstaf", "+1 Quarterstaff"),
     ];
-    let mut found: Vec<J> = slips.iter().map(|(name, _)| received("bram", name, 1)).collect();
-    found.push(ready("bram", "melee", "+1 longsword", ""));
+    let mut steps: Vec<J> = slips
+        .chunks(2)
+        .map(|two| {
+            let sent = two.iter().map(|(name, _)| received("bram", name, 1)).collect();
+            let told =
+                two.iter().enumerate().map(|(index, (name, right))| refused(index, &slip(name, right)));
+            step("What did we find?", sent, J::Array(told.collect()))
+        })
+        .collect();
     let all: Vec<J> = made_up.iter().map(|name| item(name, 1)).collect();
-    found.push(save_packs(0, &[("bram", json!({"received": all}))]));
-    let mut expect: Vec<J> =
-        slips.iter().enumerate().map(|(index, (name, right))| refused(index, &slip(name, right))).collect();
-    expect.push(refused(
-        4,
+    let mut expect = vec![refused(
+        0,
         "The +1 Longsword isn't carried. Choose a weapon that is: Greatsword, Flail, Javelin, Spear, Shortbow.",
-    ));
+    )];
     expect.extend(made_up.iter().map(|name| count("bram", name, 1)));
-    plays("magic-slips", bram(), vec![], vec![pack_turn("What did we find?", found, expect)]);
+    let found = vec![
+        ready("bram", "melee", "+1 longsword", ""),
+        save_packs(0, &[("bram", json!({"received": all}))]),
+    ];
+    steps.push(pack_turn("And in the other chest?", found, expect));
+    plays("magic-slips", bram(), vec![], steps);
 }
 
 /// One plain and one +1 longsword: each is attacked with as itself, and each leaves by its own name.
@@ -747,43 +761,6 @@ fn an_older_pack_is_read_once_and_the_player_is_told() {
     );
 }
 
-/// The Magic Weapon spell needs a nonmagical weapon. Cast on the only longsword, a +1 one, it's
-/// refused and no slot is spent.
-#[test]
-#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
-fn magic_weapon_needs_a_nonmagical_weapon() {
-    let mut neri = NeriCast::new("web", "cast-self", "spell_slot_2", json!({}));
-    neri.spell = "magic_weapon";
-    let (bard, state) = neri.caster(None);
-    let casts = tool(
-        "cast_spell_outside_combat",
-        json!({"spell": "magic_weapon", "caster": "neri", "caster_state": "neri", "target": "neri",
-               "slot_resource": "spell_slot_2", "weapon": "dagger", "caster_can_touch_target": true,
-               "verbal_component_available": true, "somatic_component_available": true}),
-    );
-    plays(
-        "magic-weapon-spell",
-        (bard, state),
-        vec![],
-        vec![
-            award("neri", "+1 dagger", vec![]),
-            pack_turn(
-                "I sell the old one.",
-                vec![save_packs(0, &[("neri", json!({"gave": [item("dagger", 2)]}))])],
-                vec![count("neri", "dagger", 1)],
-            ),
-            step(
-                "I bless the blade.",
-                vec![casts],
-                json!([
-                    refused(0, "The +1 Dagger is already magic. Magic Weapon needs a nonmagical weapon. Choose one."),
-                    {"subject": "state", "path": [ENTITIES, "neri", "resources", "spell_slot_2"], "equals": 2}
-                ]),
-            ),
-        ],
-    );
-}
-
 /// A count sent under the magic name corrects the magic copies alone, in any spelling. The plain count
 /// is the total. A name that isn't carried is refused, and so is one name twice.
 #[test]
@@ -875,5 +852,5 @@ fn true_strike_counts_it_and_names_it() {
                                           "copy": 1, "counted": "+1 to attack and damage rolls"}]);
         })
         .dice([rolled(20, &[6]), rolled(4, &[3])].concat())
-        .passes("magic-true-strike", json!([wolf_hp_is(4), card_row(1, "Magic weapon", json!("+1 Dagger"))]));
+        .passes("magic-true-strike", json!([wolf_hp_is(4), card_row(3, "Magic weapon", json!("+1 Dagger"))]));
 }

@@ -112290,33 +112290,6 @@ tools:
         condition: _modifier_target_profile.profile == 'shillelagh'
       - condition: _modifier_target_profile.profile == 'magic_weapon'
         on_true:
-        - condition: target_state.magic_items != null
-          on_true:
-          - set:
-              field: _magic_weapon_plain
-              value: if(target_state.inventory_quantities != null and _modifier_weapon in target_state.inventory_quantities,
-                target_state.inventory_quantities[_modifier_weapon], 1)
-          - set:
-              field: _magic_weapon_named
-              value: null
-          - set:
-              field: _magic_weapon_records
-              value: target_state.magic_items
-          - for_each:
-              collection: _magic_weapon_records
-              as: _magic_weapon_record
-              do:
-              - condition: _magic_weapon_record.weapon == _modifier_weapon
-                on_true:
-                - set:
-                    field: _magic_weapon_named
-                    value: _magic_weapon_record.name
-                - set:
-                    field: _magic_weapon_plain
-                    value: _magic_weapon_plain - 1
-          - require:
-              condition: _magic_weapon_named == null or _magic_weapon_plain > 0
-              error: The {_magic_weapon_named} is already magic. Magic Weapon needs a nonmagical weapon. Choose one.
         - set:
             field: _magic_weapon_existing_records
             value: []
@@ -136713,7 +136686,6 @@ tools:
       export_context:
         _weapon_item: _weapon_copy_item
         _weapon_item_shown: _weapon_copy_name
-    # The Magic Weapon spell needs a nonmagical weapon, so it never raises a magic one's own plus.
     - condition: _weapon_item != null
       on_true:
       - set:

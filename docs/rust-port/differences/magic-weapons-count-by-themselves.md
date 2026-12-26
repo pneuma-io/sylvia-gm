@@ -13,5 +13,4 @@ modifier it sends, so a bonus from something else counts beside it. A corrected 
 how many magic ones the pack holds.
 
 A pack from an older campaign is read the first time something in it changes hands or a weapon is equipped, and the
-*Prepared weapons* card then names what it found, once. Any other name stays an ordinary item, as before. The spell Magic
-Weapon is refused on a weapon that is already magic.
+*Prepared weapons* card then names what it found, once. Any other name stays an ordinary item, as before.
