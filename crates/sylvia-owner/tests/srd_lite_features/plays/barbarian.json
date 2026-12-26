@@ -670,25 +670,19 @@
   "barbarian.reckless_attack/opportunity-attack": {
     "hero": {"level": 2, "abilities": {"strength": 16}, "pools": {"rage": [2, 2]}},
     "fight": true,
+    "before_the_fight": [{"record_srd_creature_relationship": {"actor_state": "hero", "toward_state": "wolf-1", "attitude": "hostile"}}],
     "rolls": [[20, 1], [20, 2], [20, 3], [20, 15], [12, 5]],
     "steps": [
       {
         "do": [
-          {
-            "record_srd_creature_relationship": {
-              "actor_state": "hero",
-              "toward_state": "wolf-1",
-              "attitude": "hostile"
-            }
-          },
           {"use": "reckless_attack"},
           {"attacks": {"weapon": "greataxe", "ability": "strength", "mode": "melee"}},
           {"ends_the_turn": true},
           {"move_srd_scene_creature": {"actor_state": "wolf-1", "destination": [30, 0, 0]}}
         ],
         "shows": [
-          {"at": "did.1.status", "equals": "action_committed"},
-          {"at": "did.4.status", "equals": "action_committed"},
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.3.status", "equals": "action_committed"},
           {"at": "combat.opportunity_attack_pending", "equals": true}
         ]
       },
@@ -716,7 +710,7 @@
         "shows": [
           {"at": "did.0.status", "equals": "action_committed"},
           {"at": "did.1.status", "equals": "action_committed"},
-          {"at": "did.1.context._effective_advantage", "book": "has_advantage"},
+          {"at": "saved.resolve_opportunity_attack.0.context._effective_advantage", "book": "has_advantage"},
           {"at": "wolf.hp", "equals": 32}
         ]
       }
@@ -753,7 +747,7 @@
         "shows": [
           {"at": "did.0.status", "equals": "action_committed"},
           {"at": "did.3.status", "equals": "action_committed"},
-          {"at": "did.3.context._effective_advantage", "book": "enemy_has_advantage"}
+          {"at": "saved.resolve_adjudicated_creature_attack.0.context._effective_advantage", "book": "enemy_has_advantage"}
         ]
       }
     ]
@@ -811,8 +805,8 @@
           {"at": "did.0.status", "equals": "action_committed"},
           {"at": "did.1.status", "equals": "action_committed"},
           {"at": "did.3.status", "equals": "action_committed"},
-          {"at": "did.1.context._effective_advantage", "book": "has_advantage"},
-          {"at": "did.3.context._effective_advantage", "book": "enemy_has_advantage"}
+          {"at": "saved.resolve_combat_attack.0.context._effective_advantage", "book": "has_advantage"},
+          {"at": "saved.resolve_adjudicated_creature_attack.0.context._effective_advantage", "book": "enemy_has_advantage"}
         ]
       }
     ]
@@ -913,7 +907,7 @@
         "shows": [
           {"at": "did.0.status", "equals": "action_committed"},
           {"at": "did.2.status", "equals": "action_committed"},
-          {"at": "did.2.context._effective_advantage", "book": "enemy_has_advantage"}
+          {"at": "saved.resolve_adjudicated_creature_attack.0.context._effective_advantage", "book": "enemy_has_advantage"}
         ]
       }
     ]
