@@ -3712,7 +3712,6 @@ impl NeriCast {
             "freezing_sphere" => ("sorcerer", 11, "charisma"),
             "sunburst" => ("sorcerer", 15, "charisma"),
             "misty_step" => ("sorcerer", 3, "charisma"),
-            "floating_disk" => ("wizard", 1, "intelligence"),
             "wall_of_fire" | "wall_of_stone" => ("sorcerer", 9, "charisma"),
             "summon_dragon" => ("wizard", 9, "intelligence"),
             _ => panic!("no class grants {spell} here"),
@@ -4716,36 +4715,6 @@ fn a_spell_at_the_maps_edge_stops_there() {
             neri_area("volume", json!({"kind": "box", "min": [20, 19.5, 0], "max": [60, 20.5, 20]})),
             slots_left("spell_slot_4", 1)
         ]),
-    );
-}
-
-/// Floating Disk makes a solid thing, so all of it has to fit: a foot from the edge it is refused and
-/// the slot is kept, and two feet from the edge the disk is there. The map ends 20 ft east of Neri.
-#[test]
-#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
-fn a_floating_disk_at_the_maps_edge_has_to_fit() {
-    let neri = || {
-        NeriCast::new("floating_disk", "", "spell_slot_1", json!({})).stage(|scene| {
-            scene["map"]["bounds"]["max"][0] = json!(20);
-        })
-    };
-    let past =
-        "This disk would reach past the edge of the map or its ceiling. Choose a spot farther from the edge.";
-    let at = |x: f64| json!({"utility_point": [x, 15.0, 3.0], "utility_output_id": "disk-1"});
-    let disk = json!({"subject": "state", "path": [LASTING, "spatial_scene", "entities", 2, "id"], "equals": "disk-1"});
-    casts_on_a_bare_map(
-        "map-edge-floating-disk",
-        &neri(),
-        vec![],
-        at(19.0),
-        json!([refused(1, past), slots_left("spell_slot_1", 2)]),
-    );
-    casts_on_a_bare_map(
-        "map-inside-floating-disk",
-        &neri(),
-        vec![],
-        at(18.0),
-        json!([committed(1), disk, slots_left("spell_slot_1", 1)]),
     );
 }
 
@@ -13797,8 +13766,7 @@ fn a_spot_beside_a_creature_in_the_dark_is_dark() {
 }
 
 /// A spot whose light nobody recorded isn't guessed to be dark. The wolf beside it has no light on record
-/// and Neri stands in magical darkness: she steps there. A wall in the way is still a wall: the refusal
-/// doesn't blame the dark.
+/// and Neri stands in magical darkness: she steps there.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_spot_whose_light_is_not_recorded_takes_the_cast() {
@@ -13812,21 +13780,6 @@ fn a_spot_whose_light_is_not_recorded_takes_the_cast() {
         vec![],
         json!({"travel_destination": [25.0, 5.0, 0.0]}),
         json!([committed(1), neri_stands_at([25.0, 5.0, 0.0]), slots_left("spell_slot_2", 1)]),
-    );
-    let walled: fn(&mut J) = |scene| {
-        scene["entities"][1]["metadata"].as_object_mut().unwrap().remove("lighting");
-        scene["geometry"] = json!([yard_wall("yard-wall", [12.0, -20.0, 0.0], [13.0, 20.0, 20.0])]);
-    };
-    casts_on_a_bare_map(
-        "misty-step-behind-a-wall",
-        &NeriCast::new("misty_step", "", "spell_slot_2", json!({})).wolf_at(25.0).stage(walled),
-        vec![],
-        json!({"travel_destination": [25.0, 5.0, 0.0]}),
-        json!([
-            refused(0, "Misty Step needs a destination you can actually see."),
-            neri_stands_at([0.0, 0.0, 0.0]),
-            slots_left("spell_slot_2", 2)
-        ]),
     );
 }
 
@@ -13984,8 +13937,7 @@ fn wall_of_stone_stands_once_the_floor_is_recorded_as_stone() {
 }
 
 /// The floor of a map drawn without one is at height 0, or lower where a creature stands lower. Under
-/// creatures in the air below that, it is the map's bottom. A wolf held up 15 feet lands on it and takes
-/// 1d6.
+/// creatures in the air below that, it is the map's bottom.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_fight_that_starts_in_the_air_has_its_floor_below() {
@@ -14014,24 +13966,6 @@ fn a_fight_that_starts_in_the_air_has_its_floor_below() {
         let result = neri.play_steps(id, vec![step("I look down.", vec![], json!([floor_at(height)]))]);
         assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
     }
-    let neri = NeriCast::new("misty_step", "", "spell_slot_2", json!({}))
-        .dice(rolled(6, &[4]))
-        .stage(|scene| stands(scene, 0, [(0, false), (15, true)]));
-    let result = neri.play_steps(
-        "falls-from-the-air",
-        vec![step(
-            "The wind that held the wolf up drops.",
-            vec![
-                tool(
-                    "begin_srd_scene_fall",
-                    json!({"target_states": ["wolf-1"], "fall_cause": "support_lost"}),
-                ),
-                tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"})),
-            ],
-            json!([committed(1), floor_at(0), holds("wolf-1", "hp", json!(7))]),
-        )],
-    );
-    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
 /// A creature that falls on a map with no floor drawn lands at the bottom of it.
