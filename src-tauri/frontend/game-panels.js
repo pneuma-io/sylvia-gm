@@ -2513,6 +2513,8 @@
       (/** @type {JsonRecord} */ item) => item.renderer === 'encounter',
     )?.data?.combat;
     if (!combat?.encounter_active) return '';
+    // A creature that is down or dead has nothing ready, whatever its turn still holds.
+    if (actorId && (creatureDefeated(actorId) || creatureDownText(actorId))) return '';
     const active = combat.turn_active && combat.active_actor === actorId;
     const turn = turnFields(actorId);
     const movement = active ? movementLeft(combat) : undefined;
