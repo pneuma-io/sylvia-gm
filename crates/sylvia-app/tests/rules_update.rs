@@ -407,7 +407,12 @@ async fn a_shipped_campaign_takes_a_newer_control_beside_the_one_it_replaces() {
         candidates.push(installed.unwrap());
     }
     let lock = candidates[0].package_lock().clone();
-    let create = CampaignCreate::new("The map", sylvia_domain::authority::WriterRole::Dm, lock, "turn-0");
+    let mut create = CampaignCreate::new("The map", sylvia_domain::authority::WriterRole::Dm, lock, "turn-0");
+    // An update checks the starting state that the Ruleset requires.
+    let state = json!({"advancement": {"method": "fixed", "starting_level": 1, "maximum_level": 1,
+        "recipients": "whole_party", "timing": "Never.", "allocation": "Everyone alike."}});
+    create.initial_state =
+        vec![sylvia_domain::authority::StateValue::new("sylvia.srd-lite.bg3", "state", state).unwrap()];
     let campaign = create_campaign(&store, &create).await.unwrap();
     let id = campaign.campaign_id.as_str();
     sylvia_app::authority::turns::complete_turn(&store, id, "turn-0").await.unwrap();
