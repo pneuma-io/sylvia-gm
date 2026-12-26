@@ -1247,6 +1247,45 @@ impl PlayerActionChecker {
         json_safe(&value).ok()
     }
 
+    /// The texts in each list `names` names, as the runtime's tool `rule` leaves them after running on a
+    /// copy of the campaign. `None` when it can't run or sets no such list.
+    pub fn lists<const N: usize>(
+        &self,
+        rule: &str,
+        names: [&str; N],
+        seen: &Seen,
+    ) -> Option<[Vec<String>; N]> {
+        let host = self.0.host();
+        let mut bridge = MemoryStateBridge::new(
+            &self.0.package_id,
+            &dict_of(&seen.state),
+            Some(&dict_of(&seen.participants)),
+        )
+        .ok()?;
+        let bound = runtime_parameters(host.tool(rule)?, &Dict::new(), &bridge, false).ok()?;
+        let budget = ExecutionBudget { preflight_only: true, ..ExecutionBudget::default() };
+        let result = execute_tool(
+            rule,
+            &bound,
+            &*host,
+            Some(&mut bridge),
+            Combat::Bridge,
+            Some(&budget),
+            &mut Dice::new(),
+            None,
+            None,
+            NestedMode::Preflight,
+        )
+        .ok()
+        .filter(|result| result.success)?;
+        let mut lists = [const { Vec::new() }; N];
+        for (list, name) in lists.iter_mut().zip(names) {
+            let Value::List(items) = result.context.get(name)? else { return None };
+            *list = items.iter().map(Value::to_str).collect();
+        }
+        Some(lists)
+    }
+
     /// The decision for these inputs. `open` names the inputs the player hasn't picked yet (an
     /// option's check): what reads one of them is left to the check on the pick.
     pub fn decide(&self, parameters: &JsonMap, seen: &Seen, open: &BTreeSet<String>) -> PlayerDecision {

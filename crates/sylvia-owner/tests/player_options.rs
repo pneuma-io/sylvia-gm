@@ -126,6 +126,22 @@ mechanic_families:
     effects:
     - log: {message: The bell rings.}
     narrative: {}
+  boats:
+    parameters: []
+    pre_conditions: []
+    effects:
+    - set: {field: _ours, value: []}
+    - set: {field: _theirs, value: []}
+    - set: {field: _boats, value: state.boats}
+    - for_each:
+        collection: _boats
+        as: _boat
+        do:
+        - list_push: {list: _ours, value: _boat.rower}
+          condition: _boat.side == 'ally' or (_boat.side == '' and _boat.crew)
+        - list_push: {list: _theirs, value: _boat.rower}
+          condition: _boat.side == 'hostile' or (_boat.side == '' and _boat.racing and not _boat.crew)
+    narrative: {}
 public_actions:
 - {name: pull_oar, family: pull, description: Pull the oar., configure: {}, capability: example.rowing.crew,
    state_predicates: [], turn_statuses: [open], writers: [dm], reference_availability: included,
@@ -157,7 +173,8 @@ public_actions:
 - {name: ring_bell, family: bell, description: Ring the bell., configure: {}, capability: example.rowing.crew,
    state_predicates: [], turn_statuses: [open], writers: [dm], reference_availability: included,
    gameplay_resolution: engine_family, deterministic_part: null, gm_part: null}
-private_mechanics: []
+private_mechanics:
+- {name: tell_the_boats_apart, family: boats, description: Who rows for whom., configure: {}}
 definitions:
   flags: [blue, black]
   drills:
@@ -188,6 +205,23 @@ model_decision_boundary:
   participant_control: {field: control, player_values: [player]}
   default_owner: gm
 ui_surfaces:
+- id: water
+  capability: example.rowing.crew
+  renderer: coordinate_map
+  source:
+    kind: object
+    fields:
+      scene: {kind: state, namespace: example.rowing, key: state.water}
+      sides:
+        kind: literal
+        value: {rule: tell_the_boats_apart, ally: _ours, hostile: _theirs}
+  actions:
+  - id: wave
+    label: Wave
+    intent: hail_the_shore
+    params: {}
+    actor_reference: rower
+    bindings: {rower: actor}
 - id: crew
   capability: example.rowing.crew
   renderer: unit_list
@@ -292,6 +326,33 @@ fn declare_copy(record: &mut JsonMap, tool: &str, input: &str, source: &str) {
         json!({"kind": "copy", "source": source});
 }
 
+/// The water, with who each body is and the side its map records, if any.
+fn water() -> J {
+    let body = |id: &str, x: f64, side: Option<&str>| {
+        let mut body = json!({"id": format!("boat-{id}"), "map_id": "bay", "position": [x, 0, 0],
+               "footprint": {"kind": "circle", "radius": 1}, "height": 2, "facing": [1, 0], "active": true,
+               "movement": "blocking", "visibility": "clear",
+               "metadata": {"rower": id, "player": {"label": id, "kind": "boat"}}});
+        if let Some(side) = side {
+            body["metadata"]["player"]["side"] = json!(side);
+        }
+        body
+    };
+    // A swimmer the player hasn't seen has nothing to show.
+    let mut unseen = body("unseen", 15.0, Some("hostile"));
+    unseen["metadata"].as_object_mut().unwrap().remove("player");
+    json!({"format": 1,
+           "map": {"id": "bay", "revision": 1, "bounds": {"min": [-20, -20, 0], "max": [20, 20, 5]},
+                   "grid": {"cell_size": 5, "unit": "ft", "origin": [-20, -20]},
+                   "layers": [{"id": "sea", "min_elevation": 0, "max_elevation": 5}]},
+           "entities": [
+               body("ann", -15.0, None), body("cy", -10.0, None), body("di", -5.0, None),
+               body("bo", 0.0, Some("ally")), body("fay", 5.0, Some("hostile")), body("gus", 10.0, Some("rowdy")),
+               unseen,
+           ],
+           "geometry": [], "zones": [], "terrain": []})
+}
+
 /// Declare `raise_signal`'s `reach`, when the rules have it, as a distance Sylvia measures.
 fn declare_measured_reach(record: &mut JsonMap) {
     let tools = record.get_mut("tools").and_then(J::as_array_mut).expect("the record lists its tools");
@@ -323,7 +384,15 @@ async fn crew_on(directory: &Path, source: &str) -> (StoreHandle, StoreThread) {
             "ann": {"strokes": 1, "max_strokes": 2, "rank": 2, "nerve": 1,
                     "songs": ["The Long Haul"]},
             "bo": {"strokes": 0, "max_strokes": 2, "rank": 1, "nerve": 0},
-        }}],
+        }}, {"key": "state", "value": {"water": water(), "boats": [
+            {"rower": "ann", "side": "", "crew": true, "racing": true},
+            {"rower": "cy", "side": "", "crew": false, "racing": true},
+            {"rower": "di", "side": "", "crew": false, "racing": false},
+            {"rower": "bo", "side": "ally", "crew": false, "racing": true},
+            {"rower": "fay", "side": "hostile", "crew": true, "racing": true},
+            {"rower": "gus", "side": "neutral", "crew": false, "racing": true},
+            {"rower": "unseen", "side": "hostile", "crew": false, "racing": true},
+        ]}}],
     });
     let (store, thread) = open(&directory.join("crew.sqlite3")).await;
     let mut create =
@@ -490,7 +559,7 @@ fn signals_with_reach(states: &str) -> String {
     SOURCE
         .replace("action_guarantees:\n  format: 1\n", MEASURED_GUARANTEES)
         .replace("mechanic_families:\n", MEASURING_FAMILY)
-        .replace("private_mechanics: []\n", MEASURING_TOOL)
+        .replace("private_mechanics:\n", MEASURING_TOOL)
         .replace(flag, &format!("{flag}    - {{name: reach, type: number, source: choice}}\n"))
         .replace(action, &format!("{action}{states}"))
 }
@@ -598,6 +667,44 @@ fn a_panel_shows_each_characters_lines_worked_out() {
     });
 }
 
+/// A map shows the side the ruleset's own rule gives a creature: with no side recorded, one in the race
+/// (cy) is hostile, one of the crew (ann) an ally and one only looking on (di) neutral. The rule's word
+/// stands over the map's (gus), and one the player hasn't seen isn't mentioned at all. The page test
+/// `frontend_map_sides.browser.cjs` draws the saved surface; UPDATE_MAP_SIDES=1 saves it again.
+#[test]
+fn a_map_shows_the_sides_the_rules_work_out() {
+    runtime().block_on(async {
+        let directory = scratch("options-sides");
+        let (store, thread) = crew(directory.path()).await;
+        let panels = json!(campaign_panels(&store, CAMPAIGN, None).await.unwrap());
+        let map =
+            panels["surfaces"].as_array().unwrap().iter().find(|surface| surface["id"] == "water").unwrap();
+        let shown: Vec<(J, J)> = map["data"]["entities"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|body| (body["actor_ref"].clone(), body["display"]["side"].clone()))
+            .collect();
+        let sides = [
+            ("ann", "ally"),
+            ("bo", "ally"),
+            ("cy", "hostile"),
+            ("di", "neutral"),
+            ("fay", "hostile"),
+            ("gus", "neutral"),
+        ];
+        assert_eq!(shown, sides.map(|(id, side)| (json!(id), json!(side))));
+        assert!(!panels.to_string().contains("unseen"), "{panels:#}");
+        let saved = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/map_sides_surface.json");
+        if std::env::var_os("UPDATE_MAP_SIDES").is_some() {
+            std::fs::write(&saved, format!("{map:#}\n")).unwrap();
+        }
+        let drawn: J = serde_json::from_str(&std::fs::read_to_string(&saved).unwrap()).unwrap();
+        assert_eq!(map, &drawn, "the surface the page test draws");
+        close(store, thread).await;
+    });
+}
+
 #[test]
 fn each_value_of_a_choice_is_decided_on_its_own() {
     runtime().block_on(async {
@@ -663,7 +770,12 @@ fn an_option_and_the_availability_check_give_one_answer() {
             // One that only gives the player words runs nothing, so there is nothing to check.
             let whole = |option: &&J| option["open"] == json!([]) && option["asks_gm"] == false;
             for listed in character(&options, who).iter().filter(whole) {
-                let request = json!([step_on(&listed["surface"], &listed["action"], who)]);
+                let mut step = step_on(&listed["surface"], &listed["action"], who);
+                // A map's control is used with the creature's body, any other with the character.
+                if listed["surface"] == "water" {
+                    step["selection"] = json!({"actor": format!("boat-{who}"), "map_revision": 1});
+                }
+                let request = json!([step]);
                 let checked = player_action_availability(&store, CAMPAIGN, revision, &request, &json!([]))
                     .await
                     .unwrap();
