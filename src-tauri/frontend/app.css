@@ -10376,6 +10376,7 @@ dialog.app-dialog .tutorial-entry {
   .action-sequence {
     flex-flow: row wrap;
     align-items: flex-start;
+    justify-content: flex-end;
     gap: 12px;
     height: auto;
   }
@@ -10393,9 +10394,10 @@ dialog.app-dialog .tutorial-entry {
   .action-sequence > .sequence-heading .sequence-note {
     white-space: normal;
   }
+  /* The steps keep room for a whole one. Buttons that don't fit beside that go to the row below. */
   .action-sequence > .sequence-cards {
     display: flex;
-    flex: 1;
+    flex: 1 1 300px;
     flex-direction: row;
     align-items: flex-start;
     gap: 8px;

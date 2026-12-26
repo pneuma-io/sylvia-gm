@@ -636,8 +636,11 @@ test('every queued step can be read and changed beside Execute, however wide the
   const browser = await chromium.launch({ headless: true, args: ['--disable-gpu'],
     channel: process.env.SYLVIA_TEST_BROWSER_CHANNEL || (process.platform === 'win32' ? 'msedge' : undefined) });
   try {
-    for (const [width, mode] of [[1920, 'balanced'], [1920, 'board'], [1280, 'balanced'], [1024, 'story'], [390, 'board']]) {
+    // The last one has wider letters, as another system's fonts can: the buttons then need more room.
+    for (const [width, mode, letters] of [[1920, 'balanced'], [1920, 'board'], [1280, 'balanced'], [1024, 'story'],
+      [390, 'board'], [1280, 'balanced', '0.08em']]) {
       const { page, errors } = await open(browser, { width, height: 1000 });
+      if (letters) await page.addStyleTag({ content: `.action-sequence .btn { letter-spacing: ${letters}; }` });
       if (width > 760) await page.locator(`[data-view-mode="${mode}"]`).click();
       for (const status of ['ready', 'failed']) {
         await page.evaluate((status) => {
@@ -649,19 +652,20 @@ test('every queued step can be read and changed beside Execute, however wide the
           api.renderRulesetPanelProjection(api.state.panelProjection);
         }, status);
         await page.locator('#queue-badge').click();
-        const where = `${status} at ${width} ${mode}`;
+        const where = `${status} at ${width} ${mode}${letters ? ', wider letters' : ''}`;
         const cards = await box(page, '.sequence-cards');
         const step = await page.locator('.sequence-step').first().boundingBox();
         const execute = await box(page, '.sequence-execute');
         assert.ok(cards.width >= 200 && step.width >= 180 && step.height >= 30,
           `the first step has room, ${where}: ${JSON.stringify([cards, step])}`);
+        assert.ok(step.x + step.width <= cards.x + cards.width + 1, `the first step isn't cut off, ${where}`);
         const apart = (a, b) => a.x + a.width <= b.x + 1 || b.x + b.width <= a.x + 1 ||
           a.y + a.height <= b.y + 1 || b.y + b.height <= a.y + 1;
         assert.ok(apart(cards, execute), `Execute covers no step, ${where}`);
         for (const index of [0, 1, 2])
           await page.locator('[data-sequence-remove]').nth(index).click({ trial: true, timeout: 10000 });
         if (process.env.SYLVIA_SHOTS)
-          await page.screenshot({ path: `${process.env.SYLVIA_SHOTS}/queue-${width}-${mode}-${status}.png` });
+          await page.screenshot({ path: `${process.env.SYLVIA_SHOTS}/queue-${width}-${mode}-${status}${letters ? '-wide' : ''}.png` });
       }
       assert.deepEqual(errors, []);
       await page.close();
