@@ -78,6 +78,28 @@ test('saved failed operations render a terminal failure instead of pending or su
   }
 });
 
+test('a rule at fault has words for the player, not the Game Master’s', () => {
+  const sandbox = { window: {}, document: { addEventListener() {} } };
+  runFrontend(sandbox);
+  const card = sandbox.window.SylviaGMFrontend.toolResultMarkup;
+  const code = 'tool_execution_failed';
+  // It ran and failed; or it says it must be right, and is refused whole.
+  for (const result of [
+    { status: 'failed', code, reason: 'FOR THE GAME MASTER' },
+    { status: 'rejected', code, validation: { refusal_reasons: ['FOR THE GAME MASTER'] } },
+  ]) {
+    const html = card({ tool_name: 'fpv_fragmentation_strike', result }, '');
+    assert.match(html, /This rule couldn’t be worked out, so nothing has changed\. Try it another way/);
+    assert.doesNotMatch(html, /GAME MASTER|Try again/);
+  }
+  const { friendlyCommandError, ownerErrorText } = sandbox.window.SylviaDom;
+  const refusal = `${code}: This rule couldn't be worked out, so nothing has changed.`;
+  assert.match(friendlyCommandError('Panel action could not be completed', refusal), /^This rule couldn’t be .* tell the Game Master/);
+  assert.match(ownerErrorText(new Error(refusal)), /^This rule couldn’t be .* tell the Game Master/);
+  assert.equal(friendlyCommandError('Panel action could not be completed', 'ruleset_precondition_failed: Too far.'),
+    'Panel action could not be completed: Too far.');
+});
+
 test('participant correction stays visible and later success creates no generic receipt', () => {
   const sandbox = { window: {}, document: { addEventListener() {} } };
   runFrontend(sandbox);

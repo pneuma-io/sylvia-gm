@@ -179,10 +179,13 @@ async fn an_action_that_must_be_right_is_refused_whole() {
     let folder = Scratch::new("refused");
     let (store, thread) = ferry(&folder.0).await;
     let before = snapshot(&store).await;
-    let Err(ActionError::Domain(DomainError::Rejected { mechanics, .. })) = call(&store, "swear_in").await
+    let Err(ActionError::Domain(DomainError::Rejected { code, mechanics, .. })) =
+        call(&store, "swear_in").await
     else {
         panic!("the oath is refused")
     };
+    // A fault of the rule, not a refusal of the rules.
+    assert_eq!(code, "tool_execution_failed");
     assert_eq!(
         mechanics.expect("a refusal's details").refusal_reasons,
         ["This rule couldn't be worked out, so nothing has changed."]

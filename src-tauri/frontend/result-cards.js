@@ -4,7 +4,7 @@
   'use strict';
   // ---- Imports ----
   const { lateBound, state } = window.SylviaState;
-  const { escapeHtml, friendlyCommandError } = window.SylviaDom;
+  const { RULE_FAULT, escapeHtml, friendlyCommandError } = window.SylviaDom;
   const { selectedActivity, selectedActivityMatches, selectedSessionIsWorking, selectedStatus } =
     window.SylviaSessionActivity;
   const { confirmPlayerAction, presentNumber } = window.SylviaGamePanels;
@@ -136,6 +136,10 @@
       toolName === 'test_ruleset_draft' ? result : toolName === 'publish_ruleset_candidate' ? result.tests : null;
     // Failed assertions are a completed test report, not a failed tool execution.
     const failedTests = tests?.status === 'failed' && Array.isArray(tests.scenarios);
+    // A rule's own result gives the Game Master a reason or the refusal's details; the player has other words.
+    if (result.code === 'tool_execution_failed' && (typeof result.reason === 'string' || result.validation)) {
+      return { feedback: true, summary: RULE_FAULT };
+    }
     if (['failed', 'error'].includes(result.status || (content && content.status)) && !failedTests) {
       return {
         feedback: true,
