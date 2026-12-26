@@ -29,13 +29,18 @@ pub trait StateBridge {
     fn get_participant(&self, participant_id: &str) -> Result<Value, ExecError>;
     fn get_position(&self, entity_id: &str) -> Option<Value>;
     fn read_field(&self, entity_id: &str, field_path: &str) -> Result<Value, ExecError>;
-    fn write_field(&mut self, entity_id: &str, field_path: &str, value: Value) -> Result<(), ExecError>;
-    fn modify_field(&mut self, entity_id: &str, field_path: &str, delta: i64) -> Result<i64, ExecError>;
+    /// Writes the field at `steps`, where a step may be any text.
+    fn write_steps(&mut self, entity_id: &str, steps: &[String], value: Value) -> Result<(), ExecError>;
+    /// Writes the field at a plain dotted path.
+    fn write_field(&mut self, entity_id: &str, field_path: &str, value: Value) -> Result<(), ExecError> {
+        self.write_steps(entity_id, &path_steps(field_path), value)
+    }
+    fn modify_field(&mut self, entity_id: &str, steps: &[String], delta: i64) -> Result<i64, ExecError>;
     fn create_entity(&mut self, entity_id: &Value, value: &Value) -> Result<(), ExecError>;
     fn write_participant_field(
         &mut self,
         participant_id: &str,
-        field_path: &str,
+        steps: &[String],
         value: Value,
     ) -> Result<(), ExecError>;
     fn take_damage(&mut self, entity_id: &str, amount: i64) -> Result<i64, ExecError> {
@@ -198,36 +203,56 @@ fn object_as_dict(object: &Object) -> Value {
     )
 }
 
+/// The steps of a plain dotted path.
+pub fn path_steps(path: &str) -> Vec<String> {
+    path.split('.').map(str::to_owned).collect()
+}
+
+/// Whether `steps` name no field: none, or one empty step.
+fn no_field(steps: &[String]) -> bool {
+    matches!(steps, [] | [_]) && steps.iter().all(String::is_empty)
+}
+
 pub fn nested_get(value: &Value, path: &str) -> Value {
-    if path.is_empty() {
+    nested_get_steps(value, &path_steps(path))
+}
+
+/// The value at `steps`; the whole value when they name no field.
+pub fn nested_get_steps(value: &Value, steps: &[String]) -> Value {
+    if no_field(steps) {
         return value.clone();
     }
     let mut current = value.clone();
-    for part in path.split('.') {
+    for step in steps {
         current = match &current {
-            Value::Dict(map) => map.get(part).cloned().unwrap_or(Value::None),
+            Value::Dict(map) => map.get(step).cloned().unwrap_or(Value::None),
             _ => return Value::None,
         };
     }
     current
 }
 
-/// Sets a nested value; missing or non-dict steps become new dicts.
+/// Sets a nested value at a plain dotted path; missing or non-dict steps become new dicts.
 pub fn nested_set(value: &mut Dict, path: &str, replacement: Value) -> Result<(), ExecError> {
-    if path.is_empty() {
-        return Err(ExecError::package_runtime("Runtime state writes require a field path"));
-    }
-    let parts: Vec<&str> = path.split('.').collect();
+    nested_set_steps(value, &path_steps(path), replacement)
+}
+
+/// Sets the value at `steps`; missing or non-dict steps become new dicts.
+fn nested_set_steps(value: &mut Dict, steps: &[String], replacement: Value) -> Result<(), ExecError> {
+    let (last, parents) = match steps.split_last() {
+        Some(split) if !no_field(steps) => split,
+        _ => return Err(ExecError::package_runtime("Runtime state writes require a field path")),
+    };
     let mut current = value;
-    for part in &parts[..parts.len() - 1] {
-        let child = current.entry((*part).to_owned()).or_insert(Value::None);
+    for step in parents {
+        let child = current.entry(step.clone()).or_insert(Value::None);
         if !matches!(child, Value::Dict(_)) {
             *child = Value::dict(Dict::new());
         }
         let Value::Dict(map) = child else { unreachable!() };
         current = Arc::make_mut(map);
     }
-    current.insert(parts[parts.len() - 1].to_owned(), replacement);
+    current.insert(last.clone(), replacement);
     Ok(())
 }
 
@@ -414,13 +439,13 @@ impl StateBridge for MemoryStateBridge {
         Ok(super::context::deep_copy(&nested_get(&Value::dict(self.entity(entity_id)?.clone()), field_path)))
     }
 
-    fn write_field(&mut self, entity_id: &str, field_path: &str, value: Value) -> Result<(), ExecError> {
+    fn write_steps(&mut self, entity_id: &str, steps: &[String], value: Value) -> Result<(), ExecError> {
         let value = mutable_json(&value);
-        nested_set(self.entity_mut(entity_id)?, field_path, value)
+        nested_set_steps(self.entity_mut(entity_id)?, steps, value)
     }
 
-    fn modify_field(&mut self, entity_id: &str, field_path: &str, delta: i64) -> Result<i64, ExecError> {
-        let current = match self.read_field(entity_id, field_path)? {
+    fn modify_field(&mut self, entity_id: &str, steps: &[String], delta: i64) -> Result<i64, ExecError> {
+        let current = match nested_get_steps(&Value::dict(self.entity(entity_id)?.clone()), steps) {
             Value::None => Value::Int(0),
             other => other,
         };
@@ -432,7 +457,7 @@ impl StateBridge for MemoryStateBridge {
             Value::Float(current) => Value::Float(current + delta as f64),
             _ => return Err(ExecError::package_runtime("Runtime numeric mutation targeted a non-number")),
         };
-        self.write_field(entity_id, field_path, replacement.clone())?;
+        self.write_steps(entity_id, steps, replacement.clone())?;
         // Truncated to an integer.
         match replacement {
             Value::Int(value) => Ok(value),
@@ -469,7 +494,7 @@ impl StateBridge for MemoryStateBridge {
     fn write_participant_field(
         &mut self,
         participant_id: &str,
-        field_path: &str,
+        steps: &[String],
         value: Value,
     ) -> Result<(), ExecError> {
         let namespace = self.namespace.clone();
@@ -480,10 +505,10 @@ impl StateBridge for MemoryStateBridge {
             return Err(ExecError::package_runtime("Participant mutation requires the owning Ruleset"));
         }
         let participant = Arc::make_mut(participant);
-        let Some(Value::Dict(data)) = participant.get_mut("data").filter(|_| !field_path.is_empty()) else {
+        let Some(Value::Dict(data)) = participant.get_mut("data").filter(|_| !no_field(steps)) else {
             return Err(ExecError::package_runtime("Participant mutation requires a data field"));
         };
-        nested_set(Arc::make_mut(data), field_path, mutable_json(&value))
+        nested_set_steps(Arc::make_mut(data), steps, mutable_json(&value))
     }
 
     fn combat_mut(&mut self) -> &mut Dict {

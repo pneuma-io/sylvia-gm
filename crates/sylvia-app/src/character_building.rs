@@ -25,7 +25,7 @@ use sylvia_base::Json;
 use sylvia_domain::package_library::{canonical_json_bytes, ParticipantArtifactDeclaration};
 use sylvia_engine::dice::Dice;
 use sylvia_engine::exec::bridge::{json_safe, nested_get, nested_set};
-use sylvia_engine::exec::context::{NestedMode, ProcedureExecutor};
+use sylvia_engine::exec::context::{FilledNames, NestedMode, ProcedureExecutor};
 use sylvia_engine::exec::{execute_tool, Combat, MemoryStateBridge, StateBridge, ToolHost};
 use sylvia_engine::expr::{evaluate_expression, Dict, EvalContext, Value};
 use sylvia_engine::ruleset::character_building::{
@@ -279,12 +279,14 @@ pub enum Unavailable {
 
 impl Rules {
     /// The rules of one package. `participant` is the package's character declaration: every
-    /// sheet made is held to its schema, and the state a level writes to the kind it names. The
-    /// package's version and hash play no part:
-    /// the same answers and seed roll the same dice after a data-only update.
+    /// sheet made is held to its schema, and the state a level writes to the kind it names.
+    /// `filled_names` is the package's own ([`crate::package_mechanic::filled_names_of`]). The
+    /// package's version and hash play no part: the same answers and seed roll the same dice after a
+    /// data-only update.
     pub fn load(
         package_id: &str,
         runtime_bytes: &(impl RuntimeBytes + ?Sized),
+        filled_names: FilledNames,
         participant: Option<&ParticipantArtifactDeclaration>,
     ) -> Result<Self, Unavailable> {
         let runtime = parse_runtime(package_id, runtime_bytes).map_err(|failure| {
@@ -329,7 +331,7 @@ impl Rules {
         });
         Ok(Self {
             package_id: package_id.to_owned(),
-            host: PackageHost::shared(&runtime),
+            host: PackageHost::shared(&runtime, filled_names),
             building,
             participant: participant.cloned(),
             entity,

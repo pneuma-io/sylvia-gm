@@ -265,6 +265,7 @@ fn base_tool() -> CatalogTool {
         "1.0.0",
         &sha,
         &declaration,
+        Default::default(),
         runtime.as_bytes(),
     )
     .unwrap_or_else(|error| panic!("the replay runtime materializes: {error:?}"));

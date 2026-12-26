@@ -1,0 +1,2 @@
+# A package's `compatibility`, a JSON map in its manifest, says whether its rules keep filled-in names whole.
+json-maps crates/sylvia-app +1

@@ -332,6 +332,7 @@ fn context_for<'a>(
         entities: Dict::new(),
         ruleset_config: host.ruleset_config().clone(),
         definitions: host.definitions().clone(),
+        filled_names: host.filled_names(),
         combat,
         state_bridge: bridge,
         current_tool: name.to_owned(),

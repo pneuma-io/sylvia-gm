@@ -67,7 +67,7 @@ fn record(case: &Json, runtimes: &Runtimes<'_>) -> Json {
     };
     with_identity_shuffle_for_vectors(|| {
         if case["kind"] == "check" {
-            match materialize_player_action_checker(package_id, &tool, &data) {
+            match materialize_player_action_checker(package_id, &tool, Default::default(), &data) {
                 Err(error) => failure(error),
                 Ok(checker) => {
                     let seen = Seen { state: state.clone(), participants: participants.clone() };
@@ -75,7 +75,7 @@ fn record(case: &Json, runtimes: &Runtimes<'_>) -> Json {
                 }
             }
         } else {
-            match materialize_player_action_previewer(package_id, &tool, &data) {
+            match materialize_player_action_previewer(package_id, &tool, Default::default(), &data) {
                 Err(error) => failure(error),
                 Ok(previewer) => json!({"preview": previewer.preview(parameters, state, participants)}),
             }

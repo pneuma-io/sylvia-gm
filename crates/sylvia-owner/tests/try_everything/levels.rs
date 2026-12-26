@@ -508,7 +508,7 @@ tools:
     fn levelling(runtime: &str, level_due: J) -> Levelling {
         Levelling {
             package: "practice.climbers".into(),
-            rules: Rules::load("practice.climbers", runtime.as_bytes(), None)
+            rules: Rules::load("practice.climbers", runtime.as_bytes(), Default::default(), None)
                 .expect("the made-up rules load"),
             campaign: json!({}),
             level_due,

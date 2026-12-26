@@ -183,6 +183,7 @@ fn mechanic(name: &str) -> PackageMechanic {
         "1.0.0",
         &"a".repeat(64),
         &declaration(name, properties, required),
+        Default::default(),
         RUNTIME.as_bytes(),
     )
     .unwrap_or_else(|error| panic!("{name} materializes: {error:?}"))
@@ -209,6 +210,7 @@ fn checker(name: &str) -> PlayerActionChecker {
     materialize_player_action_checker(
         NAMESPACE,
         &declaration(name, properties, Vec::new()),
+        Default::default(),
         RUNTIME.as_bytes(),
     )
     .unwrap_or_else(|error| panic!("{name}'s check materializes: {error:?}"))

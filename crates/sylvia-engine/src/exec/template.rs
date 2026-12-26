@@ -30,10 +30,46 @@ fn shown(value: &Value) -> String {
 
 /// Each `{path}` replaced by its value, by nothing when the value is `None` (which is recorded).
 pub fn resolve_template(template: &str, context: &ExecutionContext<'_>) -> String {
-    fill(template, |path, out| match context.resolve_field(path) {
-        Value::None => context.record_failed_value(&format!("{{{path}}}"), "it has no value"),
-        value => out.push_str(&shown(&value)),
-    })
+    fill(template, |path, out| out.push_str(&filled(path, context)))
+}
+
+/// What a template shows for `{path}`.
+fn filled(path: &str, context: &ExecutionContext<'_>) -> String {
+    match context.resolve_field(path) {
+        Value::None => {
+            context.record_failed_value(&format!("{{{path}}}"), "it has no value");
+            String::new()
+        }
+        value => shown(&value),
+    }
+}
+
+/// The steps of a written field's path, each `{name}` filled in from the context.
+pub fn resolve_steps(template: &str, context: &ExecutionContext<'_>) -> Vec<String> {
+    path_steps_with(template, |path| filled(path, context))
+}
+
+/// The steps of the path `template` with `value` at each `{path}`. The path is divided at the full
+/// stops the rule wrote, before its values are filled in, so a filled-in value is part of one step
+/// whatever is in it.
+pub fn path_steps_with(template: &str, mut value: impl FnMut(&str) -> String) -> Vec<String> {
+    let mut steps = Vec::new();
+    let mut step = String::new();
+    for piece in pieces(template) {
+        match piece {
+            Piece::Name(path) => step.push_str(&value(path)),
+            Piece::Text(text) => {
+                for (index, part) in text.split('.').enumerate() {
+                    if index > 0 {
+                        steps.push(std::mem::take(&mut step));
+                    }
+                    step.push_str(part);
+                }
+            }
+        }
+    }
+    steps.push(step);
+    steps
 }
 
 /// [`resolve_template`] for words someone reads: a log line, a narration, a question. A blank in them is
@@ -51,27 +87,45 @@ pub(crate) fn without_placeholders(text: &str) -> String {
     fill(text, |_, _| {})
 }
 
-/// `template` with `write` called at each `{path}`. Matches are found left to right without
-/// overlaps, so a `{` that opens no valid placeholder is skipped one character at a time.
+/// `template` with `write` called at each `{path}`.
 fn fill(template: &str, mut write: impl FnMut(&str, &mut String)) -> String {
     let mut out = String::with_capacity(template.len());
+    for piece in pieces(template) {
+        match piece {
+            Piece::Text(text) => out.push_str(text),
+            Piece::Name(path) => write(path, &mut out),
+        }
+    }
+    out
+}
+
+/// A part of a template: its own text, or the path in a `{path}`.
+enum Piece<'t> {
+    Text(&'t str),
+    Name(&'t str),
+}
+
+/// A template's parts in order. Matches are found left to right without overlaps, so a `{` that
+/// opens no valid placeholder is text, and is skipped one character at a time.
+fn pieces(template: &str) -> Vec<Piece<'_>> {
+    let mut pieces = Vec::new();
     let mut rest = template;
     while let Some(open) = rest.find('{') {
-        out.push_str(&rest[..open]);
         let after = &rest[open + 1..];
         match after.find('}').filter(|&close| placeholder_path(&after[..close])) {
             Some(close) => {
-                write(&after[..close], &mut out);
+                pieces.push(Piece::Text(&rest[..open]));
+                pieces.push(Piece::Name(&after[..close]));
                 rest = &after[close + 1..];
             }
             None => {
-                out.push('{');
+                pieces.push(Piece::Text(&rest[..=open]));
                 rest = after;
             }
         }
     }
-    out.push_str(rest);
-    out
+    pieces.push(Piece::Text(rest));
+    pieces
 }
 
 /// An exact `{path}` keeps the value's type, other text is interpolated, and non-text values
