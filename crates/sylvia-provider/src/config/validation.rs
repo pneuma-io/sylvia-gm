@@ -16,12 +16,13 @@ use super::provider_settings::{dict, text, ConfigSources};
 use super::provider_writes::{base_url, known_preset, note_listed_models, private_headers};
 use super::typed::given;
 use super::{ConfigFailure, Data};
+use crate::error::ErrorKind;
 use crate::http::{HttpRequest, HttpTransport};
 use crate::httpx_text::{quote, LineDecoder, TextDecoder};
 use crate::model_facts::{claude_model_facts, claude_model_id};
 use crate::request_metadata::opencode_request_headers;
 use crate::request_url::normalise;
-use crate::sign_in::{Refusal, RequestRefused};
+use crate::sign_in::{Refusal, RequestRefused, SignIn};
 use serde_json::json;
 use std::path::Path;
 use std::sync::Arc;
@@ -231,6 +232,98 @@ impl Default for Validate {
     }
 }
 
+/// Why the probe learned nothing about the model: the service never let it answer. The page shows
+/// these words in place of a verdict on the model.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Untested {
+    KeyRefused,
+    KeyNeeded,
+    /// The service refused this request, whatever the key.
+    Request(RequestRefused),
+    AtLimit,
+    ServiceError,
+    NotFound,
+    Refused,
+    /// The answer to the test never came, or ended before the model had finished.
+    Unfinished,
+}
+
+impl Untested {
+    /// What an answer with this status and body, no success, says of the test. A refusal and the other
+    /// kinds are sorted as a failed reply's are ([`Refusal::of`], [`crate::chat::status_error`]).
+    fn answered_with(status: u16, body: &[u8], key_given: bool) -> Self {
+        match Refusal::of(status, body) {
+            Some(Refusal::Key) if key_given => return Self::KeyRefused,
+            Some(Refusal::Key) => return Self::KeyNeeded,
+            Some(Refusal::Request(why)) => return Self::Request(why),
+            Some(Refusal::Wait) => return Self::AtLimit,
+            None => {}
+        }
+        match crate::chat::status_error(status, "", None, Some(&[429].into())).kind {
+            ErrorKind::RateLimit => Self::AtLimit,
+            ErrorKind::ModelNotFound => Self::NotFound,
+            _ if status >= 500 => Self::ServiceError,
+            _ => Self::Refused,
+        }
+    }
+
+    fn title(self) -> &'static str {
+        match self {
+            Self::KeyRefused => "Key refused",
+            Self::KeyNeeded => "Key needed",
+            Self::AtLimit => "Usage limit reached",
+            Self::ServiceError => "The service had an error",
+            Self::NotFound => "Model not found",
+            Self::Request(_) | Self::Refused => "Test refused",
+            Self::Unfinished => "Test not finished",
+        }
+    }
+
+    fn says(self) -> String {
+        let (happened, next) = match self {
+            Self::KeyRefused => (SignIn::KeyRefused.says(), "Enter a new key, then test again."),
+            Self::KeyNeeded => ("The service asks for a key.".into(), "Enter one, then test again."),
+            Self::AtLimit => (
+                "The service says its usage limit is reached.".into(),
+                "Try again later, or check your allowance with the service.",
+            ),
+            Self::ServiceError => (
+                "The service answered with an error of its own.".into(),
+                "Try again later. If you run the server yourself, check it.",
+            ),
+            Self::NotFound => (
+                "The service doesn’t know this model, or this address.".into(),
+                "Check both, then test again.",
+            ),
+            Self::Request(why) => (
+                format!("The service refused the test request: {}.", why.because()),
+                match why {
+                    RequestRefused::Content => "Test again, or choose another model.",
+                    RequestRefused::NotAllowed => {
+                        "Allow it on your account page with the service, or choose another model."
+                    }
+                    RequestRefused::Spending => {
+                        "Add credits or raise the limit on your account page with the service, then test again."
+                    }
+                    RequestRefused::Region => "Choose another model or service.",
+                    RequestRefused::Unsaid => {
+                        "Test again. If it keeps happening, check the model and this connection’s settings."
+                    }
+                },
+            ),
+            Self::Refused => (
+                "The service refused the test request.".into(),
+                "Check the model and the connection’s settings, then test again.",
+            ),
+            Self::Unfinished => (
+                "The service didn’t finish its answer.".into(),
+                "Test again. If it keeps happening, check the service.",
+            ),
+        };
+        format!("{happened} This model wasn’t tested. {next}")
+    }
+}
+
 /// The probe's report, keys in the recorded order.
 struct Report {
     reachability: &'static str,
@@ -241,13 +334,15 @@ struct Report {
     tool_calling: &'static str,
     agent_ready: bool,
     message: &'static str,
-    /// Set when the service refused the test request and not the key; the message is then its.
-    refused: Option<RequestRefused>,
+    /// Set when the service never let the model answer; the report then says nothing of the model.
+    untested: Option<Untested>,
+    /// Whether the request carried a key, which a refusal may then be of. Not reported.
+    key_given: bool,
 }
 
 impl Report {
     fn data(&self) -> Data {
-        dict(vec![
+        let mut fields = vec![
             ("reachability", text(self.reachability)),
             ("authentication", text(self.authentication)),
             ("model_discovery", text(self.model_discovery)),
@@ -255,14 +350,39 @@ impl Report {
             ("streaming", text(self.streaming)),
             ("tool_calling", text(self.tool_calling)),
             ("agent_ready", Data::Bool(self.agent_ready)),
-            ("message", self.refused.map_or_else(|| text(self.message), |why| text(&told_of(why)))),
-        ])
+            ("message", text(self.message)),
+        ];
+        if let Some(untested) = self.untested {
+            let words = vec![("title", text(untested.title())), ("says", text(&untested.says()))];
+            fields.push(("untested", dict(words)));
+        }
+        dict(fields)
     }
-}
 
-/// What is said of a test request that was refused.
-fn told_of(why: RequestRefused) -> String {
-    format!("The service refused the test request: {}.", why.because())
+    /// The service answered `status`, no success, before the model could answer.
+    fn refused(&mut self, status: u16, body: &[u8]) -> Probe {
+        let untested = Untested::answered_with(status, body, self.key_given);
+        match untested {
+            Untested::KeyRefused => self.authentication = "failed",
+            Untested::KeyNeeded => self.authentication = "needed",
+            // Not the reply format's doing: it wasn't looked at.
+            Untested::Request(_) | Untested::AtLimit | Untested::ServiceError => {}
+            _ => self.transport = "failed",
+        }
+        self.message = match untested {
+            Untested::KeyRefused | Untested::KeyNeeded => "The provider rejected the API credential.",
+            _ => "The endpoint is reachable, but it refused the test request.",
+        };
+        self.untested = Some(untested);
+        Probe::Early
+    }
+
+    /// The answer to the test never came whole.
+    fn unfinished(&mut self) -> Probe {
+        self.message = "The provider could not complete the test response.";
+        self.untested = Some(Untested::Unfinished);
+        Probe::Early
+    }
 }
 
 /// `validate_provider_model(config_path, ...)`: one bounded agent-compatibility probe.
@@ -333,6 +453,8 @@ pub async fn validate_provider_model(
             headers = found.headers.clone();
         }
     }
+    // A connection may carry its key in a header of its own.
+    let key_in_headers = !headers.is_empty();
     let setdefault = |headers: &mut Vec<(String, String)>, name: &str, value: String| {
         if !headers.iter().any(|(existing, _)| existing == name) {
             headers.push((name.to_owned(), value));
@@ -370,7 +492,8 @@ pub async fn validate_provider_model(
         tool_calling: "unverified",
         agent_ready: false,
         message: "The provider is unreachable. Start it or check the endpoint.",
-        refused: None,
+        untested: None,
+        key_given: !supplied.is_empty() || key_in_headers,
     };
     let probed = probe(
         client_for,
@@ -431,16 +554,11 @@ async fn probe(
     let Ok(catalog) = fetch(&client, "GET", format!("{endpoint}/models"), headers, None).await else {
         return Probe::Early;
     };
+    report.reachability = "passed";
     // A key that may not list the models may still use one.
-    if Refusal::of(catalog.status, &catalog.content) == Some(Refusal::Key) {
-        report.reachability = "passed";
-        report.authentication = "failed";
-        report.message = "The provider rejected the API credential.";
-        return Probe::Early;
-    }
-    report.reachability = if catalog.status < 500 { "passed" } else { "failed" };
-    if report.reachability == "failed" {
-        return Probe::Early;
+    let key_refused = Refusal::of(catalog.status, &catalog.content) == Some(Refusal::Key);
+    if key_refused || catalog.status >= 500 {
+        return report.refused(catalog.status, &catalog.content);
     }
     if supplied && catalog.status == 200 {
         report.authentication = "passed";
@@ -472,24 +590,10 @@ async fn probe(
     request_headers.extend_from_slice(headers);
     crate::net::json_content_headers(&mut request_headers, body.len());
     let request = HttpRequest { method: "POST".into(), url, headers: request_headers, body };
-    let Ok(mut response) = client.send(request).await else { return Probe::Early };
-    let refused = match response.status {
-        200 => None,
-        status => Refusal::of(status, &response.read_all().await.unwrap_or_default()),
-    };
-    if refused == Some(Refusal::Key) {
-        report.authentication = "failed";
-        report.message = "The provider rejected the API credential.";
-        return Probe::Early;
-    }
-    if let Some(Refusal::Request(why)) = refused {
-        report.refused = Some(why);
-        return Probe::Early;
-    }
+    let Ok(mut response) = client.send(request).await else { return report.unfinished() };
     if response.status != 200 {
-        report.transport = "failed";
-        report.message = "The endpoint is reachable, but the selected transport was rejected.";
-        return Probe::Early;
+        let body = response.read_all().await.unwrap_or_default();
+        return report.refused(response.status, &body);
     }
     report.transport = "passed";
     if supplied {
@@ -504,7 +608,7 @@ async fn probe(
     'reading: while !finished {
         let batch = match response.body.next_piece().await {
             Some(Ok(piece)) => lines.decode(&decoder.decode(&piece, false)),
-            Some(Err(_)) => return Probe::Early,
+            Some(Err(_)) => return report.unfinished(),
             None => {
                 finished = true;
                 let mut rest = lines.decode(&decoder.decode(&[], true));
@@ -532,6 +636,17 @@ async fn probe(
             if event.as_dict().is_none() {
                 continue;
             }
+            // An answer already begun with 200 may still turn into an error, with the status it would
+            // have had (OpenRouter's `error.code`).
+            if let Some(error) = event.get_str("error").filter(|error| error.as_dict().is_some()) {
+                return match error.get_str("code") {
+                    Some(Data::Int(code)) => match u16::try_from(*code) {
+                        Ok(status) if status >= 400 => report.refused(status, data.as_bytes()),
+                        _ => report.unfinished(),
+                    },
+                    _ => report.unfinished(),
+                };
+            }
             saw_event = true;
             match event.get_str("type") {
                 Some(kind @ (Data::List(_) | Data::Dict(_) | Data::Set(_))) => {
@@ -543,9 +658,7 @@ async fn probe(
                 Some(Data::Str(kind))
                     if matches!(kind.as_str(), "error" | "response.failed" | "response.incomplete") =>
                 {
-                    report.transport = "failed";
-                    report.message = "The provider could not complete the test response.";
-                    return Probe::Early;
+                    return report.unfinished();
                 }
                 _ => {}
             }

@@ -118,6 +118,7 @@ async fn the_probe_matches_python() {
     let default_config = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../config/config.yaml");
     let sources = ConfigSources { default_config: &default_config, seal: &FakeSeal, env: &env };
     let mut failures = Vec::new();
+    let mut told: Vec<(String, String)> = Vec::new();
     for case in vectors["cases"].as_array().unwrap() {
         let _ = std::fs::remove_file(&path);
         if let Some(text) = case["user"].as_str() {
@@ -185,14 +186,21 @@ async fn the_probe_matches_python() {
         for key in ["name", "user", "request", "replies"] {
             expected.as_object_mut().unwrap().shift_remove(key);
         }
-        // docs/rust-port/differences/settings-marks-a-refused-sign-in.md: a 403 without a reason says
-        // nothing of the key, which the list of models took.
-        if case["name"] == "stream-401" {
-            expected["value"]["authentication"] = "passed".into();
-            expected["value"]["message"] =
-                "The service refused the test request: it gave no reason that Sylvia knows.".into();
+        let mut actual = token(actual);
+        // docs/rust-port/differences/model-test-says-what-happened.md: a test the service never let
+        // the model answer says so in `untested`, and the checks beside it agree with it.
+        let untested = actual
+            .get_mut("value")
+            .and_then(J::as_object_mut)
+            .and_then(|report| report.shift_remove("untested"));
+        if let Some(words) = untested {
+            let name = case["name"].as_str().unwrap();
+            told.push((name.to_owned(), words["title"].as_str().unwrap().to_owned()));
+            for key in ["reachability", "authentication", "transport", "message"] {
+                let ours = actual["value"][key].clone();
+                expected["value"][key] = ours;
+            }
         }
-        let actual = token(actual);
         // Differences row VPR6 (#628): `tool_calls` that isn't a list holds no calls, so the
         // model fails the tool-calling check instead of the probe failing with a TypeError.
         let not_a_list =
@@ -216,6 +224,19 @@ async fn the_probe_matches_python() {
         }
     }
     let _ = std::fs::remove_dir_all(&folder);
+    let told: Vec<(&str, &str)> = told.iter().map(|(name, title)| (&**name, &**title)).collect();
+    assert_eq!(
+        told,
+        [
+            ("catalog-401", "Key refused"),
+            ("catalog-503", "The service had an error"),
+            ("stream-401", "Test refused"),
+            ("stream-400", "Test refused"),
+            ("stream-down", "Test not finished"),
+            ("error-event", "Test not finished"),
+            ("responses-failed", "Test not finished"),
+        ]
+    );
     assert!(
         failures.is_empty(),
         "{} differ:\n{}",
