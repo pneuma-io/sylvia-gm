@@ -226,10 +226,8 @@ pub async fn prepare_turn_recovery(
             Json::Number(number) => number.as_i64(),
             _ => None,
         };
-        let committed_since = match start {
-            Some(start) => owner.results_committed_after(&campaign_id, start).await?,
-            None => Vec::new(),
-        };
+        // A start that is no number has nothing after it.
+        let committed_since = owner.results_committed_after(&campaign_id, start.unwrap_or(i64::MAX)).await?;
         let mut saved_results = Vec::new();
         for event in &committed_since {
             let mut tool_result = event.safe_payload.clone();
