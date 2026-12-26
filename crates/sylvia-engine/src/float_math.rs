@@ -212,3 +212,22 @@ pub fn pow(x: f64, y: f64) -> f64 {
         libm::pow(x, y)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Angles where the systems' own libraries round the last digit another way.
+    #[test]
+    fn an_angle_is_the_same_on_every_system() {
+        for (x, expected) in [(0.06785, 0.9976990716703411), (0.09735, 0.9952652298161654)] {
+            assert_eq!(cos(x), expected, "cos {x}");
+        }
+        for (x, expected) in [(0.03699, 0.036981565253550536), (0.04088, 0.040868614683138814)] {
+            assert_eq!(sin(x), expected, "sin {x}");
+        }
+        for (y, expected) in [(0.00479, 0.004789963366424647), (0.01408, 0.014079069674220403)] {
+            assert_eq!(atan2(y, 1.0), expected, "atan2 {y}");
+        }
+    }
+}
