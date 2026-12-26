@@ -1,0 +1,3 @@
+# The private note of a value missing while a character was made: the character's saved state,
+# setting and note are JSON objects of the ruleset's own shape, handed on as they are saved.
+json-maps crates/sylvia-app +11
