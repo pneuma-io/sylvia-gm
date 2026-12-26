@@ -3430,6 +3430,69 @@ fn a_friend_takes_beacon_of_hope_freedom_of_movement_and_power_word_heal() {
     }
 }
 
+/// The same outside a fight, in words: the Game Master's first try is enough. The fight before it only
+/// gives Neri a map to measure on. Foresight takes a minute to cast.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_spell_without_an_area_is_cast_outside_a_fight_at_the_first_try() {
+    for (spell, class, slot, whom) in [
+        (
+            "beacon_of_hope",
+            ("cleric", 5, "wisdom"),
+            "spell_slot_3",
+            json!({"targets": ["neri"], "targets_max_distance": 0}),
+        ),
+        ("freedom_of_movement", ("cleric", 7, "wisdom"), "spell_slot_4", json!({"target": "neri"})),
+        ("foresight", ("druid", 17, "wisdom"), "spell_slot_9", json!({"target": "neri"})),
+    ] {
+        let caster = NeriCast { spell, class, ..NeriCast::new("shillelagh", "", slot, json!({})) };
+        let (neri, state) = caster.caster(None);
+        let cast = |name: &str, more: J| {
+            let mut call = json!({"spell": spell, "caster": "neri", "caster_state": "neri", "slot_resource": slot,
+                "all_targets_willing": true, "verbal_component_available": true,
+                "somatic_component_available": true, "material_component_available": true});
+            for part in [&whom, &more] {
+                call.as_object_mut().unwrap().extend(part.as_object().unwrap().clone());
+            }
+            tool(name, call)
+        };
+        let bodies =
+            vec![body("neri", [0.0, 0.0, 0.0], "humanoid"), body("wolf-1", [30.0, 0.0, 0.0], "beast")];
+        let mut calls = vec![
+            wolf(),
+            tool(
+                "start_combat_encounter_entities",
+                json!({"first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+                       "second_surprised": false, "tie_winner": "first", "combat_scenes": [field(bodies)]}),
+            ),
+            ends_the_fight(),
+        ];
+        if spell == "foresight" {
+            calls.push(cast("begin_srd_spell_cast", json!({})));
+            calls.push(tool(
+                "continue_srd_spell_cast",
+                json!({"caster_state": "neri", "elapsed_rounds": 10, "uninterrupted": true,
+                       "verbal_component_available": true, "somatic_component_available": true,
+                       "material_component_available": true}),
+            ));
+        }
+        calls.push(cast(
+            "cast_spell_outside_combat",
+            json!({"target_willing": true, "target_distance": 0, "caster_can_see_target": true,
+                   "caster_can_touch_target": true, "cover": "none"}),
+        ));
+        let mut expect: Vec<J> = (0..calls.len()).map(committed).collect();
+        expect.push(json!({"subject": "state", "path": [ENTITIES, "neri", "resources", slot], "equals": 1}));
+        let result = play(json!({
+            "id": format!("{spell}-outside-a-fight"), "description": "A spell without an area, outside a fight.",
+            "covers": [], "initial_state": [{"key": "entities", "value": {"neri": state}}],
+            "participants": [neri], "rolls": rolled(20, &[15, 5]),
+            "steps": [step("I cast it on myself.", calls, J::Array(expect))]
+        }));
+        assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+    }
+}
+
 fn neri_concentrates_on(spell: &str) -> J {
     json!([{"subject": "state", "path": [ENTITIES, "neri", "concentration_spell_id"], "equals": spell}])
 }
