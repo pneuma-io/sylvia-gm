@@ -70970,8 +70970,8 @@ tools:
       - set:
           field: _weapon_mastery
           value: null
-        condition: actor_state.weapon_mastery_choices != null and actor_state.weapon_mastery_choices[_weapon_mastery]
-          == 'off'
+        condition: actor_state.weapon_mastery_choices != null and value_or(actor_state.weapon_mastery_choices[_weapon_mastery],
+          'on') == 'off'
     metadata:
       category: internal
       visible_to_player: false
@@ -71243,6 +71243,8 @@ tools:
     parameters:
     - name: rows
       type: array
+      items:
+        type: object
     - name: weapon
       required: false
     - name: mastery_text
@@ -71264,7 +71266,7 @@ tools:
         field: _extra_attack_problem
         value: '''it was already used this turn'''
       condition: once_a_turn == true and combat.turn_sequence != null and actor_state.extra_attacks_used != null
-        and actor_state.extra_attacks_used[source] == combat.turn_sequence
+        and value_or(actor_state.extra_attacks_used[source], null) == combat.turn_sequence
     - set:
         field: _extra_attack_problem
         value: '''that creature was already attacked this turn'''
@@ -71642,6 +71644,8 @@ tools:
     - param_target_state_cb03a83d0b3e524f
     - name: extra_attacks
       type: array
+      items:
+        type: object
     - name: first_attack_hit
       type: boolean
     - name: weapon
