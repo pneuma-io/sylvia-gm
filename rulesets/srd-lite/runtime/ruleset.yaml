@@ -45748,6 +45748,7 @@ tools:
         - key: '''_srd_factored_choice_mode'''
           missing: mode == null
           value: mode
+        unset_names: empty
     - call: qualify_srd_lite_shared_movement_body
       params:
         actor_state: '{_actor_state_id}'
@@ -47902,7 +47903,7 @@ tools:
                         value: _ao_grant.lists
                     - set:
                         field: _ao_extra
-                        value: definitions.srd_advancement_extra_spell_lists[_ao_source.source]
+                        value: value_or(definitions.srd_advancement_extra_spell_lists[_ao_source.source], null)
                     - set:
                         field: _ao_lists
                         value: _ao_extra.lists
@@ -51691,7 +51692,7 @@ tools:
             do:
             - set:
                 field: _row_spells
-                value: _learned[_row.id]
+                value: value_or(_learned[_row.id], null)
             - for_each:
                 collection: _row_spells
                 as: _spell
@@ -51731,7 +51732,7 @@ tools:
           condition: _policy.class_id == _offered.id
         - set:
             field: _fixed_spells
-            value: definitions.srd_advancement_fixed_spells[_source]
+            value: value_or(definitions.srd_advancement_fixed_spells[_source], null)
         - for_each:
             collection: _fixed_spells
             as: _spell
@@ -52269,14 +52270,14 @@ tools:
           do:
           - set:
               field: _feat_ids
-              value: _feat_choice_ids[_feat_descriptor.id]
+              value: value_or(_feat_choice_ids[_feat_descriptor.id], null)
           - set:
               field: _feat_ids
               value: []
             condition: _feat_ids == null
           - set:
               field: _feat_rows
-              value: _feat_choice_rows[_feat_descriptor.id]
+              value: value_or(_feat_choice_rows[_feat_descriptor.id], null)
           - set:
               field: _feat_rows
               value: []
@@ -66959,6 +66960,7 @@ tools:
         - key: '''_unarmed_target_armor_class'''
           missing: _unarmed_target_armor_class == null
           value: _unarmed_target_armor_class
+        unset_names: empty
     - condition: _unarmed_smite_deferred == true
       on_true:
       - set:
@@ -67054,6 +67056,7 @@ tools:
           - key: '''time_stop_state'''
             missing: _time_stop_state_id == null
             value: _time_stop_state_id
+          unset_names: empty
       - for_each:
           collection: _unarmed_parameter_rows
           as: _unarmed_saved_row
@@ -71879,7 +71882,7 @@ tools:
         value: other_wielded_weapons
     - set:
         field: _equipped_weapon_info
-        value: weapon_info
+        value: value_or(weapon_info, null)
     - condition: actor_state.weapon_sets != null
       on_true:
       - call: derive_srd_equipped_weapon
@@ -72364,7 +72367,7 @@ tools:
         value: other_wielded_weapons
     - set:
         field: _equipped_weapon_info
-        value: weapon_info
+        value: value_or(weapon_info, null)
     - condition: actor_state.weapon_sets != null
       on_true:
       - call: derive_srd_equipped_weapon
@@ -72398,7 +72401,7 @@ tools:
     - set:
         field: _light_different_actual_item
         value: actor_state.weapon_sets == null and (len(actor_state.light_attack_source_weapons) > 1 or
-          _equipped_weapon != actor_state.light_attack_source_weapons[0])
+          _equipped_weapon != value_or(actor_state.light_attack_source_weapons[0], null))
     - condition: actor_state.weapon_sets != null
       on_true:
       - set:
@@ -84558,6 +84561,13 @@ tools:
         text: '{_added_damage_name} dice {dice}; {amount} {damage_type}.'
       export_context:
         _recorded_result_text: _recorded_result_text
+      condition: received == null or received == amount
+    - call: record_srd_result_text
+      params:
+        text: '{_added_damage_name} dice {dice}; {amount} {damage_type}, {received} after defenses.'
+      export_context:
+        _recorded_result_text: _recorded_result_text
+      condition: received != null and received != amount
     metadata:
       category: internal
       visible_to_player: false
@@ -84570,6 +84580,10 @@ tools:
     - name: amount
       type: integer
     - name: damage_type
+    - name: received
+      type: integer
+      required: false
+      default: null
   record_srd_spell_target_result:
     effects:
     - set:
@@ -85434,7 +85448,7 @@ tools:
                   value: _grant_policy.lists
               - set:
                   field: _extra_lists
-                  value: definitions.srd_advancement_extra_spell_lists[_grant.source]
+                  value: value_or(definitions.srd_advancement_extra_spell_lists[_grant.source], null)
               - set:
                   field: _allowed_lists
                   value: _extra_lists.lists
@@ -92009,6 +92023,7 @@ tools:
           - key: '''_retained_optional_origin_has_clear_path'''
             missing: _fire_dispatch_origin_has_clear_path == null
             value: _fire_dispatch_origin_has_clear_path
+          unset_names: empty
       - set:
           field: _spell_card_summary
           value:
@@ -92185,6 +92200,7 @@ tools:
           - key: '''_retained_optional_origin_has_clear_path'''
             missing: _fire_dispatch_origin_has_clear_path == null
             value: _fire_dispatch_origin_has_clear_path
+          unset_names: empty
       - set:
           field: _retained_cast_tail_choices
           value:
@@ -98141,6 +98157,7 @@ tools:
             - key: '''orb_cast_id'''
               missing: orb_cast_id == null
               value: orb_cast_id
+            unset_names: empty
         - for_each:
             collection: _retained_nullable_capture_rows
             as: _retained_nullable_capture_row
@@ -98229,6 +98246,7 @@ tools:
             - key: '''_spell_target_armor_class'''
               missing: _spell_target_armor_class == null
               value: _spell_target_armor_class
+            unset_names: empty
         - for_each:
             collection: _retained_nullable_capture_rows
             as: _retained_nullable_capture_row
@@ -98477,6 +98495,7 @@ tools:
               - key: '''sorcerous_burst_extra_dice'''
                 missing: sorcerous_burst_extra_dice == null
                 value: sorcerous_burst_extra_dice
+              unset_names: empty
           - for_each:
               collection: _retained_nullable_capture_rows
               as: _retained_nullable_capture_row
@@ -98541,6 +98560,7 @@ tools:
               - key: '''_spell_target_armor_class'''
                 missing: _spell_target_armor_class == null
                 value: _spell_target_armor_class
+              unset_names: empty
           - for_each:
               collection: _retained_nullable_capture_rows
               as: _retained_nullable_capture_row
@@ -99127,6 +99147,7 @@ tools:
             - key: '''spell_cast_owner'''
               missing: _spell_cast_owner_id == null
               value: _spell_cast_owner_id
+            unset_names: empty
         - for_each:
             collection: _retained_nullable_capture_rows
             as: _retained_nullable_capture_row
@@ -113101,7 +113122,7 @@ tools:
         value: other_wielded_weapons
     - set:
         field: _equipped_weapon_info
-        value: weapon_info
+        value: value_or(weapon_info, null)
     - condition: actor_state.weapon_sets != null
       on_true:
       - call: derive_srd_equipped_weapon
@@ -113135,7 +113156,7 @@ tools:
     - set:
         field: _light_different_actual_item
         value: actor_state.weapon_sets == null and (len(actor_state.light_attack_source_weapons) > 1 or
-          _equipped_weapon != actor_state.light_attack_source_weapons[0])
+          _equipped_weapon != value_or(actor_state.light_attack_source_weapons[0], null))
     - condition: actor_state.weapon_sets != null
       on_true:
       - set:
@@ -113831,6 +113852,7 @@ tools:
         - key: '''extra_attacks'''
           missing: _extra_attacks == null
           value: _extra_attacks
+        unset_names: empty
     - for_each:
         collection: _retained_nullable_capture_rows
         as: _retained_nullable_capture_row
@@ -113913,6 +113935,7 @@ tools:
         - key: '''_weapon_proficiency_modifier'''
           missing: _weapon_proficiency_modifier == null
           value: _weapon_proficiency_modifier
+        unset_names: empty
     - for_each:
         collection: _retained_nullable_capture_rows
         as: _retained_nullable_capture_row
@@ -114147,6 +114170,7 @@ tools:
         - key: '''_weapon_proficiency_modifier'''
           missing: _pending_action.context._weapon_proficiency_modifier == null
           value: _pending_action.context._weapon_proficiency_modifier
+        unset_names: empty
     - for_each:
         collection: _retained_nullable_capture_rows
         as: _retained_nullable_capture_row
@@ -114374,6 +114398,7 @@ tools:
         - key: '''_sneak_attack_note'''
           missing: _sneak_attack_note == null
           value: _sneak_attack_note
+        unset_names: empty
     - set:
         field: _hit_weapon_rows
         value:
@@ -115231,6 +115256,7 @@ tools:
         - key: '''time_stop_state'''
           missing: _time_stop_state_id == null
           value: _time_stop_state_id
+        unset_names: empty
     - for_each:
         collection: _retained_nullable_capture_rows
         as: _retained_nullable_capture_row
@@ -115301,6 +115327,7 @@ tools:
         - key: '''_weapon_damage_type'''
           missing: _weapon_damage_type == null
           value: _weapon_damage_type
+        unset_names: empty
     - for_each:
         collection: _retained_nullable_capture_rows
         as: _retained_nullable_capture_row
@@ -115562,6 +115589,7 @@ tools:
         - key: '''_created_attack_cover_bonus'''
           missing: _pending_action.context._created_attack_cover_bonus == null
           value: _pending_action.context._created_attack_cover_bonus
+        unset_names: empty
     - for_each:
         collection: _retained_nullable_capture_rows
         as: _retained_nullable_capture_row
@@ -115726,6 +115754,7 @@ tools:
         - key: '''_steed_slam_target_ac'''
           missing: _steed_slam_target_ac == null
           value: _steed_slam_target_ac
+        unset_names: empty
     - set:
         field: lasting_state.pending_srd_actions.{pending_action_id}.hit_suffix_context
         value: _hit_suffix_context
@@ -118276,6 +118305,7 @@ tools:
             dice: '{_hit_card_component.roll.results}'
             amount: '{_hit_card_component.amount}'
             damage_type: '{_hit_card_component.damage_type}'
+            received: '{_hit_card_component.effective}'
           export_context:
             _recorded_result_text: _recorded_result_text
         - list_push:
@@ -122791,6 +122821,7 @@ tools:
         - key: '''actor_spell_weapon_hand'''
           missing: actor_spell_weapon_hand == null
           value: actor_spell_weapon_hand
+        unset_names: empty
     - for_each:
         collection: _retained_nullable_capture_rows
         as: _retained_nullable_capture_row
@@ -127528,6 +127559,7 @@ tools:
         - key: '''_weapon_proficiency_modifier'''
           missing: _targeting_action.context._weapon_proficiency_modifier == null
           value: _targeting_action.context._weapon_proficiency_modifier
+        unset_names: empty
     - for_each:
         collection: _retained_nullable_capture_rows
         as: _retained_nullable_capture_row
@@ -127857,6 +127889,7 @@ tools:
           - key: '''_weapon_proficiency_modifier'''
             missing: _weapon_proficiency_modifier == null
             value: _weapon_proficiency_modifier
+          unset_names: empty
       - for_each:
           collection: _retained_nullable_capture_rows
           as: _retained_nullable_capture_row
@@ -128093,6 +128126,7 @@ tools:
         - key: '''_weapon_damage_type'''
           missing: _targeting_action.context._weapon_damage_type == null
           value: _targeting_action.context._weapon_damage_type
+        unset_names: empty
     - for_each:
         collection: _retained_nullable_capture_rows
         as: _retained_nullable_capture_row
@@ -128391,6 +128425,7 @@ tools:
           - key: '''_created_attack_cover_bonus'''
             missing: _created_attack_cover_bonus == null
             value: _created_attack_cover_bonus
+          unset_names: empty
       - for_each:
           collection: _retained_nullable_capture_rows
           as: _retained_nullable_capture_row
@@ -141536,6 +141571,7 @@ tools:
         - key: '''_spell_target_armor_class'''
           missing: _spell_target_armor_class == null
           value: _spell_target_armor_class
+        unset_names: empty
     - for_each:
         collection: _retained_nullable_capture_rows
         as: _retained_nullable_capture_row
@@ -141848,6 +141884,7 @@ tools:
             - key: '''sorcerous_burst_extra_dice'''
               missing: sorcerous_burst_extra_dice == null
               value: sorcerous_burst_extra_dice
+            unset_names: empty
         - for_each:
             collection: _retained_nullable_capture_rows
             as: _retained_nullable_capture_row
@@ -141912,6 +141949,7 @@ tools:
             - key: '''_spell_target_armor_class'''
               missing: _spell_target_armor_class == null
               value: _spell_target_armor_class
+            unset_names: empty
         - for_each:
             collection: _retained_nullable_capture_rows
             as: _retained_nullable_capture_row
@@ -142472,6 +142510,7 @@ tools:
             - key: '''pending_action_id'''
               missing: pending_action_id == null
               value: pending_action_id
+            unset_names: empty
         - for_each:
             collection: _retained_nullable_capture_rows
             as: _retained_nullable_capture_row
@@ -142744,6 +142783,7 @@ tools:
           - key: '''_retained_optional_origin_has_clear_path'''
             missing: origin_has_clear_path == null
             value: origin_has_clear_path
+          unset_names: empty
       - set:
           field: _retained_cast_tail_choices
           value:
@@ -143146,6 +143186,7 @@ tools:
           - key: '''_spell_source_cast_id'''
             missing: _spell_hit_event.spell_consequence_context._spell_source_cast_id == null
             value: _spell_hit_event.spell_consequence_context._spell_source_cast_id
+          unset_names: empty
       - for_each:
           collection: _retained_nullable_capture_rows
           as: _retained_nullable_capture_row
@@ -144412,6 +144453,7 @@ tools:
           - key: '''_winning_form_id'''
             missing: _winning_form_id == null
             value: _winning_form_id
+          unset_names: empty
       - call: project_srd_lite_shared_transformation
         params:
           target_state: '{_target_state_id}'
@@ -149080,6 +149122,7 @@ tools:
           - key: '''_srd_factored_choice_spell'''
             missing: spell == null
             value: spell
+          unset_names: empty
       - call: resolve_srd_lite_shared_recovery_sources
         params:
           _srd_factored_context: '{_srd_factored_context}'
@@ -155787,7 +155830,11 @@ tools:
         value: spell_cast_id
     - set:
         field: lasting_state.timed_condition_sources.{_allocated_timed_condition_source_id}.source_caster_id
+        value: null
+    - set:
+        field: lasting_state.timed_condition_sources.{_allocated_timed_condition_source_id}.source_caster_id
         value: _spell_cast_owner_id
+      condition: spell_cast_owner != null
     - set:
         field: lasting_state.timed_condition_sources.{_allocated_timed_condition_source_id}.ongoing_duration
         value: true
@@ -162595,7 +162642,11 @@ tools:
         value: spell_cast_id
     - set:
         field: lasting_state.timed_condition_sources.{_allocated_timed_condition_source_id}.source_caster_id
+        value: null
+    - set:
+        field: lasting_state.timed_condition_sources.{_allocated_timed_condition_source_id}.source_caster_id
         value: _spell_cast_owner_id
+      condition: spell_cast_owner != null
     - set:
         field: lasting_state.timed_condition_sources.{_allocated_timed_condition_source_id}.ongoing_duration
         value: true
@@ -162662,6 +162713,7 @@ tools:
         - key: '''_srd_factored_choice_mode'''
           missing: mode == null
           value: mode
+        unset_names: empty
     - call: qualify_srd_lite_shared_movement_body
       params:
         actor_state: '{_actor_state_id}'
@@ -173505,6 +173557,7 @@ tools:
         - key: '''_srd_factored_choice_start'''
           missing: start == null
           value: start
+        unset_names: empty
     - call: resolve_srd_lite_shared_creature_space_segment
       params:
         _srd_factored_context: '{_srd_factored_context}'
@@ -211456,6 +211509,7 @@ tools:
         - key: '''_srd_factored_choice_start'''
           missing: start == null
           value: start
+        unset_names: empty
     - call: resolve_srd_lite_shared_cylinder_body_segment
       params:
         _srd_factored_context: '{_srd_factored_context}'
@@ -237121,6 +237175,7 @@ tools:
         - key: '''_srd_factored_choice_start'''
           missing: start == null
           value: start
+        unset_names: empty
     - call: resolve_srd_lite_shared_creature_space_segment
       params:
         _srd_factored_context: '{_srd_factored_context}'
@@ -243320,6 +243375,104 @@ tools:
     - param_attacker_state_2bddc090a7763f44
     - param_target_state_cb03a83d0b3e524f
     - param_critical_hit_c66e922090478bac
+  resolve_srd_damage_after_defenses:
+    description: Gives what a creature's defenses leave of one damage type. Pass everything of that type in the hit,
+      added together, so that it is halved and rounded once.
+    effects:
+    - call: resolve_srd_superior_defense
+      params:
+        target_state: '{_target_state_id}'
+      export_context:
+        _superior_defense_active: _superior_defense_active
+    - set:
+        field: _actor_defense_damage_immunities
+        value: []
+    - call: resolve_srd_timed_actor_defenses
+      params:
+        target_state: '{_target_state_id}'
+        lasting_state: state
+      export_context:
+        _actor_defense_damage_immunities: _actor_defense_damage_immunities
+      condition: target_state.has_timed_actor_defenses == true
+    - set:
+        field: _ward_bond_effective
+        value: false
+    - set:
+        field: _ward_life_effective
+        value: false
+    - call: resolve_srd_spell_ward_benefits
+      params:
+        target_state: '{_target_state_id}'
+      export_context:
+        _ward_bond_effective: _ward_bond_effective
+        _ward_life_effective: _ward_life_effective
+      condition: lasting_state.has_spell_wards == true
+    - set:
+        field: _hallow_resistances
+        value: []
+    - set:
+        field: _hallow_vulnerabilities
+        value: []
+    - call: resolve_srd_hallow_benefits
+      params:
+        target_state: '{_target_state_id}'
+      export_context:
+        _hallow_resistances: _hallow_resistances
+        _hallow_vulnerabilities: _hallow_vulnerabilities
+      condition: lasting_state.has_hallow_sources == true
+    - set:
+        field: _damage_after_defenses
+        value: amount
+    - set:
+        field: _damage_after_defenses
+        value: 0
+      condition: damage_type in target_state.damage_immunities or damage_type in _actor_defense_damage_immunities
+    - set:
+        field: _defense_resisted
+        value: false
+    - condition: _damage_after_defenses > 0 and target_state.concentration_resistance_source_ids != null
+      on_true:
+      - call: resolve_srd_concentration_damage_resistance
+        params:
+          target_state: '{_target_state_id}'
+          lasting_state: state
+          damage_type: '{damage_type}'
+        export_context:
+          _defense_resisted: _lasting_damage_resistance
+          _defense_reduction_source_id: _lasting_damage_reduction_source_id
+          _defense_reduction_die: _lasting_damage_reduction_die
+      - call: apply_srd_once_per_turn_damage_reduction
+        params:
+          target_state: '{_target_state_id}'
+          lasting_state: state
+          damage_amount: '{_damage_after_defenses}'
+          reduction_die: '{_defense_reduction_die}'
+        export_context:
+          _damage_after_defenses: _damage_after_reduction
+        condition: _defense_reduction_source_id != null
+    - set:
+        field: _damage_after_defenses
+        value: _damage_after_defenses // 2
+      condition: _defense_resisted == true or damage_type in target_state.damage_resistances or (_superior_defense_active
+        == true and damage_type != 'force') or (target_state.timed_damage_resistances != null and damage_type
+        in target_state.timed_damage_resistances) or 'petrified' in target_state.conditions or _ward_bond_effective
+        == true or (_ward_life_effective == true and damage_type == 'necrotic') or damage_type in _hallow_resistances
+        or (target_state.spell_fire_shield == 'warm' and damage_type == 'cold') or (target_state.spell_fire_shield
+        == 'chill' and damage_type == 'fire')
+    - set:
+        field: _damage_after_defenses
+        value: _damage_after_defenses * 2
+      condition: damage_type in target_state.damage_vulnerabilities or damage_type in _hallow_vulnerabilities
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_target_state_cb03a83d0b3e524f
+    - param_lasting_state_f791c68f01bb49c8
+    - name: damage_type
+    - name: amount
+      type: integer
+      minimum: 0
   resolve_srd_attack_mark_damage:
     effects:
     - set:
@@ -243350,47 +243503,6 @@ tools:
       condition: attacker_state.has_attack_rider_owned_sources == true
     - condition: len(_rider_components) > 0
       on_true:
-      - call: resolve_srd_superior_defense
-        params:
-          target_state: '{_target_state_id}'
-        export_context:
-          _superior_defense_active: _superior_defense_active
-      - set:
-          field: _actor_defense_damage_immunities
-          value: []
-      - call: resolve_srd_timed_actor_defenses
-        params:
-          target_state: '{_target_state_id}'
-          lasting_state: state
-        export_context:
-          _actor_defense_damage_immunities: _actor_defense_damage_immunities
-        condition: target_state.has_timed_actor_defenses == true
-      - set:
-          field: _ward_bond_effective
-          value: false
-      - set:
-          field: _ward_life_effective
-          value: false
-      - call: resolve_srd_spell_ward_benefits
-        params:
-          target_state: '{_target_state_id}'
-        export_context:
-          _ward_bond_effective: _ward_bond_effective
-          _ward_life_effective: _ward_life_effective
-        condition: lasting_state.has_spell_wards == true
-      - set:
-          field: _hallow_resistances
-          value: []
-      - set:
-          field: _hallow_vulnerabilities
-          value: []
-      - call: resolve_srd_hallow_benefits
-        params:
-          target_state: '{_target_state_id}'
-        export_context:
-          _hallow_resistances: _hallow_resistances
-          _hallow_vulnerabilities: _hallow_vulnerabilities
-        condition: lasting_state.has_hallow_sources == true
       - for_each:
           collection: _rider_components
           as: _mark_component
@@ -243404,47 +243516,13 @@ tools:
           - set:
               field: _mark_remaining_penalty
               value: max(0, _mark_remaining_penalty - _mark_component.amount)
-          - set:
-              field: _mark_received
-              value: _mark_amount
-          - set:
-              field: _mark_received
-              value: 0
-            condition: _mark_type in target_state.damage_immunities or _mark_type in _actor_defense_damage_immunities
-          - set:
-              field: _mark_resisted
-              value: false
-          - condition: _mark_received > 0 and target_state.concentration_resistance_source_ids != null
-            on_true:
-            - call: resolve_srd_concentration_damage_resistance
-              params:
-                target_state: '{_target_state_id}'
-                lasting_state: state
-                damage_type: '{_mark_type}'
-              export_context:
-                _mark_resisted: _lasting_damage_resistance
-                _mark_reduction_source_id: _lasting_damage_reduction_source_id
-                _mark_reduction_die: _lasting_damage_reduction_die
-            - call: apply_srd_once_per_turn_damage_reduction
-              params:
-                target_state: '{_target_state_id}'
-                lasting_state: state
-                damage_amount: '{_mark_received}'
-                reduction_die: '{_mark_reduction_die}'
-              export_context:
-                _mark_received: _damage_after_reduction
-              condition: _mark_reduction_source_id != null
-          - set:
-              field: _mark_received
-              value: _mark_received // 2
-            condition: _mark_resisted == true or _mark_type in target_state.damage_resistances or (_superior_defense_active
-              == true and _mark_type != 'force') or (target_state.timed_damage_resistances != null and _mark_type
-              in target_state.timed_damage_resistances) or 'petrified' in target_state.conditions or _ward_bond_effective
-              == true or (_ward_life_effective == true and _mark_type == 'necrotic') or _mark_type in _hallow_resistances
-          - set:
-              field: _mark_received
-              value: _mark_received * 2
-            condition: _mark_type in target_state.damage_vulnerabilities or _mark_type in _hallow_vulnerabilities
+          - call: resolve_srd_damage_after_defenses
+            params:
+              target_state: '{_target_state_id}'
+              damage_type: '{_mark_type}'
+              amount: '{_mark_amount}'
+            export_context:
+              _mark_received: _damage_after_defenses
           - set:
               field: _mark_incoming_damage
               value: _mark_incoming_damage + _mark_amount
@@ -243462,6 +243540,7 @@ tools:
               dice: '{_mark_component.roll.results}'
               amount: '{_mark_amount}'
               damage_type: '{_mark_type}'
+              received: '{_mark_received}'
             export_context:
               _mark_component_text: _recorded_result_text
           - call: record_srd_result_text
@@ -258079,6 +258158,7 @@ tools:
         - key: '''_srd_factored_choice_start'''
           missing: start == null
           value: start
+        unset_names: empty
     - call: resolve_srd_lite_shared_cylinder_body_segment
       params:
         _srd_factored_context: '{_srd_factored_context}'
@@ -258383,6 +258463,7 @@ tools:
         - key: '''_srd_factored_choice_start'''
           missing: start == null
           value: start
+        unset_names: empty
     - call: resolve_srd_lite_shared_cylinder_body_segment
       params:
         _srd_factored_context: '{_srd_factored_context}'
@@ -260532,6 +260613,7 @@ tools:
         - key: '''_srd_factored_choice_mode'''
           missing: mode == null
           value: mode
+        unset_names: empty
     - call: qualify_srd_lite_shared_movement_body
       params:
         actor_state: '{_actor_state_id}'
@@ -269369,6 +269451,7 @@ tools:
         - key: '''_srd_factored_choice_teleport'''
           missing: teleport == null
           value: teleport
+        unset_names: empty
     - call: qualify_srd_lite_shared_travel_body
       params:
         lasting_state: '{_lasting_state_id}'
@@ -272401,6 +272484,7 @@ tools:
         - key: '''_srd_factored_choice_spell'''
           missing: spell == null
           value: spell
+        unset_names: empty
     - call: resolve_srd_lite_shared_recovery_sources
       params:
         _srd_factored_context: '{_srd_factored_context}'
@@ -298485,6 +298569,7 @@ tools:
         - key: '''_target_id'''
           missing: _produce_event.context._target_id == null
           value: _produce_event.context._target_id
+        unset_names: empty
     - for_each:
         collection: _retained_nullable_capture_rows
         as: _retained_nullable_capture_row
@@ -309908,7 +309993,7 @@ tools:
         value: weapon
     - set:
         field: _equipped_weapon_info
-        value: weapon_info
+        value: value_or(weapon_info, null)
     - set:
         field: _equipped_two_handed
         value: wielding_two_handed
@@ -309954,7 +310039,7 @@ tools:
     - set:
         field: _light_different_actual_item
         value: actor_state.weapon_sets == null and (len(actor_state.light_attack_source_weapons) > 1 or
-          _equipped_weapon != actor_state.light_attack_source_weapons[0])
+          _equipped_weapon != value_or(actor_state.light_attack_source_weapons[0], null))
     - condition: actor_state.weapon_sets != null
       on_true:
       - set:
@@ -314645,6 +314730,7 @@ tools:
         - key: '''_srd_factored_choice_teleport'''
           missing: _move_teleport == null
           value: _move_teleport
+        unset_names: empty
     - call: qualify_srd_lite_shared_travel_body
       params:
         lasting_state: '{_lasting_state_id}'
@@ -315455,6 +315541,7 @@ tools:
         - key: '''_srd_factored_choice_teleport'''
           missing: _move_teleport == null
           value: _move_teleport
+        unset_names: empty
     - call: qualify_srd_lite_shared_travel_body
       params:
         lasting_state: '{_lasting_state_id}'
@@ -315786,6 +315873,7 @@ tools:
         - key: '''_srd_factored_choice_mode'''
           missing: mode == null
           value: mode
+        unset_names: empty
     - call: qualify_srd_lite_shared_movement_body
       params:
         actor_state: '{_actor_state_id}'
@@ -323512,6 +323600,7 @@ tools:
         - key: '''_srd_factored_choice_teleport'''
           missing: teleport == null
           value: teleport
+        unset_names: empty
     - call: qualify_srd_lite_shared_travel_body
       params:
         lasting_state: '{_lasting_state_id}'
@@ -332077,7 +332166,11 @@ tools:
         value: spell_cast_id
     - set:
         field: lasting_state.timed_condition_sources.{_allocated_timed_condition_source_id}.source_caster_id
+        value: null
+    - set:
+        field: lasting_state.timed_condition_sources.{_allocated_timed_condition_source_id}.source_caster_id
         value: _spell_cast_owner_id
+      condition: spell_cast_owner != null
     - set:
         field: lasting_state.timed_condition_sources.{_allocated_timed_condition_source_id}.ongoing_duration
         value: true
@@ -332776,6 +332869,7 @@ tools:
           - key: '''_winning_form_id'''
             missing: _winning_form_id == null
             value: _winning_form_id
+          unset_names: empty
       - call: project_srd_lite_shared_transformation
         params:
           target_state: '{_target_state_id}'
@@ -339008,6 +339102,7 @@ tools:
         - key: '''_srd_factored_choice_start'''
           missing: start == null
           value: start
+        unset_names: empty
     - call: resolve_srd_lite_shared_creature_space_segment
       params:
         _srd_factored_context: '{_srd_factored_context}'
@@ -368561,7 +368656,7 @@ tools:
             value: actor_state.weapon_sets[_release_set]
         - set:
             field: _release_refs
-            value: actor_state.weapon_copy_refs[_release_set]
+            value: value_or(actor_state.weapon_copy_refs[_release_set], null)
         - condition: _release_pair.main_hand == weapon and _release_refs.main_hand == copy_serial
           on_true:
           - set:
