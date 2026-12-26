@@ -132,7 +132,7 @@ fn catalogue_matches_python_bytes() {
         ),
         (
             "package_runtime",
-            "e59146e7791fc3f06ed62982812d41d7b0054d74fdb5d29daa840a424373a836",
+            "d8ffb10d57a35e22d0bff13b58a7e494837d3e183062b70c6c85536ab2cae980",
             "VD11: a runtime may declare action_guarantees (#291); VD16: the play_effect step (#917); \
              VD18: a runtime may declare character_building (#1158); VD19: state kinds and a parameter's kind (#1152); \
              VD20: a precondition's reason (#1152); \
@@ -141,7 +141,8 @@ fn catalogue_matches_python_bytes() {
              what characters have (docs/rust-port/differences/features-are-declared-as-data.md); \
              features that are used (docs/rust-port/differences/features-can-be-used.md); \
              a tool may be refused whole, and value_or (docs/rust-port/differences/action-refused-whole.md, \
-             formula-never-shown-as-text.md)",
+             formula-never-shown-as-text.md); lookup_all, and lookup described \
+             (docs/rust-port/differences/list-gives-a-field-of-every-match.md)",
         ),
         (
             "package_archive",

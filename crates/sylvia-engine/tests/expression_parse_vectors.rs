@@ -80,7 +80,7 @@ fn check_case(case: &Value) -> Option<String> {
             // The language has gained `if` (D229), `lookup` (D243) and `value_or` since, and the message
             // lists them.
             let expected = expected.replace("Available: abs, ceil, completions, floor, ", LISTED_NOW);
-            let expected = expected.replace(", len, max, ", ", len, lookup, max, ");
+            let expected = expected.replace(", len, max, ", ", len, lookup, lookup_all, max, ");
             let expected = expected.replace(", total, without", ", total, value_or, without");
             error.message == expected && error.class_name() == case["class"].as_str().unwrap()
         }
