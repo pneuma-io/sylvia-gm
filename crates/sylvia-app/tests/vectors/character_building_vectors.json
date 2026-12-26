@@ -1882,9 +1882,9 @@
        "class": "druid",
        "option_learning": {
         "wild_shape_forms": [
-         "rat",
+         "giant_rat",
          "riding_horse",
-         "spider",
+         "mastiff",
          "bat"
         ]
        }
@@ -1905,9 +1905,9 @@
        "class": "druid",
        "option_learning": {
         "wild_shape_forms": [
-         "rat",
+         "giant_rat",
          "riding_horse",
-         "spider",
+         "mastiff",
          "wolf"
         ]
        }

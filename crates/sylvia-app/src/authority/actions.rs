@@ -368,10 +368,11 @@ pub(crate) async fn execute_action_in_work(
         if let Some(preparation) = &boundary.preparation {
             let text = |key: &str| preparation.get(key).cloned().unwrap_or(Json::Null);
             let actor_parameter = sylvia_domain::json_read::python_text(&text("actor_parameter"));
-            let actor = parameters.get(&actor_parameter).cloned().unwrap_or(Json::Null);
+            let actor = parameters.get(&actor_parameter).and_then(Json::as_str);
+            // Each character's events are in order; whose come first is the player's to say.
             let normal_event = same_value(&Json::from(command.package_id.as_str()), &text("package_id"))
                 && same_value(&Json::from(command.tool_name.as_str()), &text("intent"))
-                && same_value(&actor, &boundary.actor_id.clone().map_or(Json::Null, Json::from));
+                && boundary.eligible_actors.iter().any(|waiting| Some(&*waiting.actor_id) == actor);
             // A Campaign File review that changes nothing is not play.
             let unchanged_review = options.campaign_file_update && options.campaign_file_commands.is_empty();
             if !normal_event && !unchanged_review {

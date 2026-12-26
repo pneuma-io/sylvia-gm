@@ -9461,8 +9461,8 @@ fn the_player_takes_a_companions_level_on_its_card() {
 }
 
 /// A Fighter's three companions are four levels behind. Each one's card lists every pick for levels 2
-/// to 5, and taking them gives exactly what it listed. The Ranger's Hunter's Prey is the player's own
-/// pick, made on the same card.
+/// to 5, and taking them gives exactly what it listed. The Barbarian's weapon mastery at level 4 is the
+/// player's own pick, made on the same card.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_party_levels_on_the_recommended_choices() {
@@ -9470,7 +9470,7 @@ fn a_party_levels_on_the_recommended_choices() {
     use sylvia_store::{AuthorityStore, StoreHandle};
 
     // Each companion's class and id. An input whose text is an entity's id is read as that entity.
-    const COMPANIONS: [(&str, &str); 3] = [("cleric", "ada"), ("ranger", "wren"), ("wizard", "odo")];
+    const COMPANIONS: [(&str, &str); 3] = [("cleric", "ada"), ("barbarian", "wren"), ("wizard", "odo")];
     let party = |id: &str, steps: Vec<J>| {
         let (hero, hero_state) = starter("fighter", "hero");
         let (mut participants, mut entities) = (vec![hero], json!({"hero": hero_state}));
@@ -9501,17 +9501,17 @@ fn a_party_levels_on_the_recommended_choices() {
                 runtime.block_on(read).unwrap()
             };
             let mut plan = read(json!({}));
-            if class == "ranger" {
+            if class == "barbarian" {
                 let left = &plan["left"];
-                assert_eq!((&left["next_level"], &left["refused"]), (&json!(3), &J::Null), "{left}");
-                assert_eq!(plan["levels"].as_array().unwrap().len(), 1);
+                assert_eq!((&left["next_level"], &left["refused"]), (&json!(4), &J::Null), "{left}");
+                assert_eq!(plan["levels"].as_array().unwrap().len(), 2);
                 let yours = left["yours"].as_array().unwrap();
                 assert_eq!(yours.len(), 1, "{yours:?}");
                 let (choice, row) = (yours[0]["id"].as_str().unwrap(), yours[0]["row"].as_str().unwrap());
                 let first = &yours[0]["options"][0]["id"];
                 let answer = if yours[0]["pick"] == "many" { json!([first]) } else { first.clone() };
-                plan = read(json!({"3": {choice: {row: answer}}}));
-                let own = plan["levels"][1]["choices"].as_array().unwrap().iter();
+                plan = read(json!({"4": {choice: {row: answer}}}));
+                let own = plan["levels"][2]["choices"].as_array().unwrap().iter();
                 assert_eq!(own.filter(|choice| choice["from"] == "player").count(), 1);
             }
             let kept = store.narration().mechanics_diagnostics();

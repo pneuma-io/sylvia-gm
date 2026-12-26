@@ -20453,6 +20453,7 @@ definitions:
         spells: [death_ward, aura_of_life, dispel_magic, aid, find_steed, lesser_restoration, bless,
           cure_wounds, shield_of_faith, divine_smite, greater_restoration, revivify, daylight,
           protection_from_evil_and_good]
+        spells_left: [command]
     ranger:
       choices:
         feat: [ability_score_improvement]
@@ -20501,7 +20502,7 @@ definitions:
           power_word_stun, befuddlement, finger_of_death, hold_monster, blight, counterspell, fly, fear,
           dispel_magic, misty_step, hold_person, cloud_of_daggers, hex, bane, circle_of_death, charm_monster,
           protection_from_evil_and_good]
-        spells_left: [speak_with_animals]
+        spells_left: [speak_with_animals, suggestion]
         eldritch_invocations: [eldritch_mind, lessons_of_the_first_ones_skilled,
           lessons_of_the_first_ones_magic_initiate]
         skilled: [perception, athletics, persuasion, stealth, insight, survival, investigation, intimidation,
