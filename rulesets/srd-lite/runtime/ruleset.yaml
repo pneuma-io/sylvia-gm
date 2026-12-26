@@ -357348,7 +357348,8 @@ tools:
       resolve: entity
   square_srd_round_creatures:
     description: A creature drawn round is treated as a square of the same width. Where that would reach into
-      a wall or a neighbour, it is the largest square inside its circle.
+      a wall or a neighbour, it is the largest square inside its circle. Each change is a new revision of
+      the map, or the engine would refuse to look at it.
     effects:
     - set:
         field: _round_ids
@@ -357469,6 +357470,9 @@ tools:
               - set:
                   field: lasting_state.spatial_scene.entities
                   value: _round_next
+              - set:
+                  field: lasting_state.spatial_scene.map.revision
+                  value: lasting_state.spatial_scene.map.revision + 1
               - condition: _round_active == true
                 on_true:
                 - set:
@@ -357494,11 +357498,6 @@ tools:
                 - set:
                     field: _round_clear
                     value: true
-    - condition: len(_round_ids) > 0
-      on_true:
-      - set:
-          field: lasting_state.spatial_scene.map.revision
-          value: lasting_state.spatial_scene.map.revision + 1
     metadata:
       category: internal
       visible_to_player: false
