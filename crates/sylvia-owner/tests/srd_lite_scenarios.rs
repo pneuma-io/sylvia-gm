@@ -15424,9 +15424,9 @@ fn a_warlock_companion_learns_two_lessons_with_a_level() {
             offered_as(
                 proposes("Veya's patron answers.", picks([skilled.0, alert.0], json!({}))),
                 "Veya Quill reaches level 2 (Warlock 2): +6 HP (15 total); Magical Cunning; Eldritch Invocations \
-                 known already but missing from the sheet: 1 left for the \"Choices to make\" card; Eldritch \
-                 Invocations: Lessons of the First Ones (Skilled), Lessons of the First Ones (Alert); Skills or \
-                 tools: Athletics, Survival, Intimidation; New Warlock spells: Bane.",
+                 known already but missing from the sheet: 1 left for the \"Choices to make\" card; New \
+                 Warlock spells: Bane; Eldritch Invocations: Lessons of the First Ones (Skilled), Lessons of the \
+                 First Ones (Alert); Skills or tools: Athletics, Survival, Intimidation.",
             ),
             {"kind": "resolve_choice", "option": "cancel", "expect": [
                 {"subject": "receipt", "path": ["status"], "equals": "committed"}]},
