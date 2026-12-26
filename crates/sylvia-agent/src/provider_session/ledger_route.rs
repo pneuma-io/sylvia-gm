@@ -246,14 +246,25 @@ impl ProviderSessionAdapter {
 
     /// The journal's owner, the declared GM context owner or else this campaign session.
     pub(crate) async fn ledger_owner(&self, input: &SessionProviderInput) -> CodedResult<JsonMap> {
-        if let Some(owner) = self.gm_context_owner(input).await? {
-            return Ok(owner);
-        }
         let session = &input.session;
-        let mut owner = JsonMap::new();
-        owner.insert("kind".into(), "gm".into());
-        owner.insert("campaign_id".into(), session.campaign_id().map_or(Json::Null, Json::from));
-        owner.insert("session_id".into(), session.session_id().into());
+        let mut owner = match self.gm_context_owner(input).await? {
+            Some(owner) => owner,
+            None => {
+                let mut owner = JsonMap::new();
+                owner.insert("kind".into(), "gm".into());
+                owner.insert("campaign_id".into(), session.campaign_id().map_or(Json::Null, Json::from));
+                owner.insert("session_id".into(), session.session_id().into());
+                owner
+            }
+        };
+        // A fixed list is declared once for each ledger, and an open question changes which
+        // operations there are: it gets a ledger of its own until it is settled.
+        if let Some(campaign_id) = session.campaign_id() {
+            if let Some(question) = self.turn_owner()?.open_question(campaign_id).await? {
+                owner.insert("open_question".into(), question.action_id.into());
+                owner.insert("open_question_sequence".into(), (question.prior_answers.len() as i64).into());
+            }
+        }
         Ok(owner)
     }
 
