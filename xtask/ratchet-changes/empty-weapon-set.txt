@@ -1,0 +1,2 @@
+# The scenario presses the pack panel's own weapon-set buttons.
+ruleset-names crates/sylvia-owner +1

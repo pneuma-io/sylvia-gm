@@ -5,7 +5,7 @@ const root=process.env.SYLVIA_SOURCE_ROOT || path.join(__dirname,'..');
 const fixture=JSON.parse(fs.readFileSync(path.join(root,'tests/fixtures/td-delivered-character-selection.json')));
 function setup(actor){
  const context={window:{},document:{addEventListener(){}}};
- runFrontend(context,{expose:{panelQA:['state','renderCharacterPanel','renderInventoryPanel','synchronizePanelActor','rulesetCardMarkup','itemSpellings']}});
+ runFrontend(context,{expose:{panelQA:['state','renderCharacterPanel','renderInventoryPanel','synchronizePanelActor','rulesetCardMarkup','itemSpellings','queueAsked']}});
  const api=context.window.panelQA,character=JSON.parse(JSON.stringify(fixture.character));
  const loadout={id:'operations.loadout',renderer:'inventory',data:character.data,actions:[]};
  api.state.panelProjection={player_control:fixture.player_control,surfaces:[fixture.map,character,loadout]};
@@ -86,6 +86,32 @@ test('The Character panel names a weapon held in both hands once, and two weapon
 test('Legacy Stance receipt displays Character without rewriting the native receipt',()=>{
  const {api}=setup('hex'),card={version:1,title:'Stance',summary:[{label:'Actor',value:'Hex',emphasis:false}],details:[],actions:[]};
  assert.match(api.rulesetCardMarkup(card,''),/>Character<\/span>/);assert.equal(card.summary[0].label,'Actor');
+});
+// The owner turns "Use this set" off for a set with no main-hand weapon. The card says why under the button, not
+// only in its tooltip; while the owner's answer is on its way, and for a set that can be used, it adds no line.
+test("An empty set says beside its button why it can't be used",()=>{
+ const reason='Prepare a main-hand weapon before activating this set.';
+ const drawn=(main_hand,answer,revision=4)=>{
+  const {api,loadout}=setup('vesper');
+  Object.assign(loadout.data.entities.vesper,{inventory:['longbow'],weapon_sets:{active_set:'melee',melee:{main_hand:'mace',off_hand:null},ranged:{main_hand,off_hand:null}}});
+  loadout.data.equipment={sets:[{id:'ranged',label:'Ranged',prepare_action:'prepare-ranged',switch_action:'activate-ranged'}],
+   weapons:[{id:'longbow',label:'Longbow',hands:2,sets:['ranged']}]};
+  loadout.actions=[{id:'prepare-ranged',label:'Equip ranged',intent:'prepare',bindings:{actor_state:'actor',loadout:'declared_action'},params:{}},
+   {id:'activate-ranged',label:'Use this set',intent:'switch',bindings:{actor_state:'actor'},params:{set_name:'ranged'},available:true}];
+  const option=action=>({surface:loadout.id,action,granted:true,asks_gm:false,cost_declared:false,available:true,...(action==='activate-ranged'?answer:{})});
+  Object.assign(api.state.panelProjection,{campaign_id:'c',revision:4});
+  Object.assign(api.state,{activeCampaignId:'c',activeSessionId:'gm',activeSessionRole:'dm'});
+  api.state.panelOptions={campaign_id:'c',revision,closed:null,queue_asked:api.queueAsked(),queue_counted:true,shared:[],
+   characters:[{id:'vesper',turn:[],options:loadout.actions.map(action=>option(action.id))}]};
+  const html=api.renderInventoryPanel(loadout.data,loadout);
+  const button=/<button[^>]*data-panel-action-id="activate-ranged"[^>]*>[^<]*<\/button>(?:<small class="equipment-why">([^<]*)<\/small>)?/.exec(html);
+  assert.ok(button,'the button is drawn');
+  return {off:/\sdisabled/.test(button[0]),why:button[1]};
+ };
+ assert.deepEqual(drawn(null,{available:false,reason}),{off:true,why:reason});
+ assert.equal(drawn(null,{available:false,reason},3).why,undefined);
+ assert.equal(drawn(null,{}).why,undefined);
+ assert.equal(drawn('longbow',{available:false,reason:'Change weapon sets on this turn.'}).why,undefined);
 });
 // A magic weapon is one copy of its base weapon, named in the creature's saved `magic_items`.
 function armed(entity,weapons){

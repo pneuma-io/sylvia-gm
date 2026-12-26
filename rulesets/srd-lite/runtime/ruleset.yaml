@@ -368397,6 +368397,11 @@ tools:
     pre_conditions:
     - condition: lasting_state.pending_srd_movement == null
       error: Complete or cancel the saved movement before another player action.
+    # A creature with no saved sets gets them from what it holds, so what it holds is asked instead.
+    - condition: (actor_state.weapon_sets != null and actor_state.weapon_sets[set_name].main_hand != null)
+        or (actor_state.weapon_sets == null and actor_state.held_items != null and len(actor_state.held_items)
+        > 0)
+      error: Prepare a main-hand weapon before activating this set.
   describe_srd_attack_routes:
     description: For a refusal, what would reach a target this far away, in a few words. The distance,
       melee reach and movement left, each prepared weapon with its modes, and the Unarmed Strike.

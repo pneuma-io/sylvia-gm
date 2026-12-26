@@ -7344,6 +7344,12 @@ html[data-host-platform='linux']
   padding: 10px;
   margin-bottom: 8px;
 }
+/* Why an empty set can't be used, on a line of its own under the set's buttons. */
+.equipment-why {
+  flex: 1 1 100%;
+  color: var(--text-dim);
+  font-size: 12px;
+}
 .equipment-set-heading {
   display: flex;
   align-items: center;
