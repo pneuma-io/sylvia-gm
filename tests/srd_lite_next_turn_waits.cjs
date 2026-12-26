@@ -2,9 +2,10 @@
 // Rust host and owner, SRD Lite, and a stand-in model that plays the Game Master. The page says that
 // the next turn waits, and Go on lets it begin, round after round, until the character is stable or has
 // died. The dice are real, so a fight that ends the other way is played again in a new campaign.
+// First, an enemy the map does not show takes its turns, and no panel names it.
 //
 // The browser session crates/sylvia-compare/browser/srd-lite-next-turn-waits.session.json runs it.
-const { test } = require('node:test');
+const { after, test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -33,7 +34,7 @@ const wolf = {
   wisdom_score: 12,
   charisma_score: 6,
 };
-/** @param {string} id @param {string} label @param {number[]} position */
+/** A body on the map; the player is shown one that has a label. @param {string} id @param {string | null} label @param {number[]} position */
 const body = (id, label, position) => ({
   id,
   map_id: 'road',
@@ -49,11 +50,11 @@ const body = (id, label, position) => ({
     plane: 'material',
     lighting: 'bright',
     creature_type: id === WOLF ? 'beast' : 'humanoid',
-    player: { label, kind: 'creature' },
+    ...(label ? { player: { label, kind: 'creature' } } : {}),
   },
 });
-/** @type {(hero: string, name: string) => Call[]} */
-const opening = (hero, name) => [
+/** @type {(hero: string, name: string, wolfLabel?: string | null) => Call[]} */
+const opening = (hero, name, wolfLabel = wolf.name) => [
   ['prepare_srd_creature', wolf],
   [
     'start_combat_encounter_entities',
@@ -73,7 +74,7 @@ const opening = (hero, name) => [
             grid: { cell_size: 5, unit: 'ft', origin: [-30, -30] },
             layers: [{ id: 'ground', min_elevation: 0, max_elevation: 20 }],
           },
-          entities: [body(hero, name, [0, 0, 0]), body(WOLF, wolf.name, [5, 0, 0])],
+          entities: [body(hero, name, [0, 0, 0]), body(WOLF, wolfLabel, [5, 0, 0])],
           geometry: [],
           zones: [],
           terrain: [],
@@ -109,8 +110,8 @@ const bite = (hero) => [
 
 /** A player whose character fights a wolf alone. */
 class Fallen {
-  constructor(page, gm, tag) {
-    Object.assign(this, { page, gm, tag, step: 0, presses: 0 });
+  constructor(page, gm, tag, wolfLabel = wolf.name) {
+    Object.assign(this, { page, gm, tag, wolfLabel, step: 0, presses: 0 });
   }
 
   async shot(name) {
@@ -169,7 +170,7 @@ class Fallen {
     let ended = false;
     this.gm.plays(async () => {
       const { combat, entities } = await this.state();
-      if (!calls) calls = combat?.encounter_active ? [] : opening(this.hero, this.name);
+      if (!calls) calls = combat?.encounter_active ? [] : opening(this.hero, this.name, this.wolfLabel);
       if (calls.length) return calls.shift();
       if (!combat?.encounter_active) return null;
       const actor = combat.current_actor || combat.active_actor;
@@ -262,10 +263,11 @@ async function falls(play) {
   return assert.fail('the fight never came to an end');
 }
 
-test('a fallen character: Go on, round after round, to stable and to death', { timeout: 1500000 }, async (t) => {
+/** The page with a stand-in Game Master, past the first welcome. */
+async function sitDown() {
   const browser = await chromium.launch();
   const gm = await gameMaster();
-  t.after(async () => {
+  after(async () => {
     await browser.close();
     gm.close();
   });
@@ -279,6 +281,55 @@ test('a fallen character: Go on, round after round, to stable and to death', { t
   await page.reload();
   await page.locator('#connecting-overlay').waitFor({ state: 'hidden' });
   await page.getByRole('button', { name: 'Explore on my own' }).click();
+  return { page, gm, errors };
+}
+
+/** The one page both plays use. @type {ReturnType<typeof sitDown> | undefined} */
+let seated;
+const table = () => (seated ??= sitDown());
+
+test('an enemy the player is not shown is named nowhere, on its turn or off it', { timeout: 600000 }, async () => {
+  const { page, gm, errors } = await table();
+  const play = new Fallen(page, gm, 'unseen', null);
+  await play.start();
+  // Everything the page shows of whose turn it is, as it changes: the map, the order, the activity line.
+  await page.evaluate(() => {
+    /** @type {string[]} */ const said = [];
+    Object.assign(window, { said });
+    setInterval(() => {
+      for (const part of ['.map-turn-label', '.ladder', '[data-activity-status]']) {
+        const text = document.querySelector(part)?.textContent?.replace(/\s+/g, ' ').trim();
+        if (text && !said.includes(`${part} ${text}`)) said.push(`${part} ${text}`);
+      }
+    }, 20);
+  });
+  await play.say('I walk down the road.', [endTurn]);
+  await play.say('I look around.', [endTurn]);
+  const { surfaces } = await command(page, 'campaign_panels', { campaign_id: play.campaign });
+  const encounter = surfaces.find((surface) => surface.renderer === 'encounter');
+  assert.equal(encounter.data.combat.encounter_active, true, 'the fight is on');
+  const sent = JSON.stringify(surfaces);
+  assert.ok(!sent.includes(WOLF) && !sent.includes(wolf.name), 'no panel is sent the wolf');
+  const said = await page.evaluate(() => /** @type {any} */ (window).said);
+  assert.deepEqual(
+    said.filter((/** @type {string} */ text) => /wolf/i.test(text)),
+    [],
+    'nothing names it',
+  );
+  assert.ok(
+    said.some((/** @type {string} */ text) => /^\.map-turn-label Round \d+$/.test(text)),
+    'its turn is the round',
+  );
+  assert.ok(
+    said.some((/** @type {string} */ text) => text.includes(`${play.name}’s turn`)),
+    'the player reads their own',
+  );
+  await play.shot('unseen');
+  assert.deepEqual(errors, []);
+});
+
+test('a fallen character: Go on, round after round, to stable and to death', { timeout: 1500000 }, async () => {
+  const { page, gm, errors } = await table();
   const wanted = new Set(['stable', 'died']);
   for (let tries = 1; wanted.size; tries += 1) {
     assert.ok(tries <= 14, `no fight in 14 ended ${[...wanted].join(' or ')}`);

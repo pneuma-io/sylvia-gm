@@ -22,6 +22,7 @@ pub mod lifecycle;
 pub mod narration;
 pub mod narration_attempts;
 pub mod options;
+pub mod out_of_sight;
 pub mod owner_close;
 pub mod package_candidates;
 pub mod player_projection;

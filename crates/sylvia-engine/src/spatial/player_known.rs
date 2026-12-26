@@ -177,6 +177,41 @@ fn is_scene(map: &JsonMap) -> bool {
     format_is_one && SCENE_SECTIONS.iter().all(|key| map.contains_key(*key))
 }
 
+/// The saved records (creatures) whose bodies stand in a scene of `state` without a public display, by
+/// id. A body's records are the one of its own id and those its metadata names, whatever the Ruleset
+/// calls the field. A record with a body that is displayed isn't one of them.
+pub fn undisplayed_records(state: &JsonMap) -> HashSet<String> {
+    let records: HashSet<&str> = state
+        .values()
+        .filter_map(Json::as_object)
+        .flatten()
+        .filter(|(_, record)| record.is_object())
+        .map(|(id, _)| id.as_str())
+        .collect();
+    let (mut shown, mut unseen) = (HashSet::new(), HashSet::new());
+    let mut note = |body: &Json| {
+        let displayed = matches!(public_display(&body["metadata"], None, None), Ok(Some(_)));
+        let names = body["metadata"].as_object().into_iter().flat_map(JsonMap::values).chain([&body["id"]]);
+        let of_body = names.filter_map(Json::as_str).filter(|name| records.contains(name)).map(str::to_owned);
+        if displayed { &mut shown } else { &mut unseen }.extend(of_body);
+    };
+    state.values().for_each(|value| each_scene_body(value, &mut note));
+    unseen.retain(|name| !shown.contains(name));
+    unseen
+}
+
+/// `visit` with each body of the scenes in `value`.
+fn each_scene_body(value: &Json, visit: &mut impl FnMut(&Json)) {
+    match value {
+        Json::Object(map) if is_scene(map) => {
+            map["entities"].as_array().into_iter().flatten().for_each(visit)
+        }
+        Json::Object(map) => map.values().for_each(|child| each_scene_body(child, visit)),
+        Json::Array(items) => items.iter().for_each(|item| each_scene_body(item, visit)),
+        _ => {}
+    }
+}
+
 /// What [`bodies_only`] took: by body and by the name it stood under.
 pub type BodyNames = BTreeMap<(String, String), Json>;
 
