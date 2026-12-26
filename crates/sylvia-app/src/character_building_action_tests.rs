@@ -340,7 +340,8 @@ const KEEPSAKES: &str = "
     parameters: [{name: character, resolve: participant}, {name: character_state, resolve: entity}]
     effects:
     - set: {field: _kept, value: []}
-    - set: {field: _kept, value: character_state.keepsakes, condition: character_state.keepsakes != null}
+    - set: {field: _kept, value: character_state.keepsakes}
+      condition: character_state.keepsakes != null
     - set: {field: '{_character_state_id}.keepsakes', value: 'joined(_kept, picks.keepsake)'}
   name_keepsakes:
     parameters:
