@@ -4858,7 +4858,7 @@ fn a_mark_moves_after_its_creature_drops_and_lives() {
         ]);
         all_pass(vec![fight.play(
             &format!("{mark}-moves-after-a-fall"),
-            [rolled(20, &[15]), rolled(4, &[1, 1])].concat(),
+            [rolled(20, &[15]), rolled(6, &[2])].concat(),
             vec![
                 fight.marks("bram"),
                 step(
