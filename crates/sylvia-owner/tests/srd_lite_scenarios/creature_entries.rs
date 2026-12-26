@@ -137,8 +137,8 @@ fn a_wolfs_bite_knocks_its_target_down() {
         prepared: vec![wolf()],
         second: "neri",
         bodies: wolf_and_bard(),
-        turn: vec![wolf_attacks(json!({}))],
-        rolls: vec![d20(15), d4(1), d4(1)],
+        turn: vec![wolf_attacks(json!({"damage_expression": "d6"}))],
+        rolls: vec![d20(15), d6(2)],
     };
     fight.play(
         json!([committed(2), holds("neri", "hp", json!(36)), holds("neri", "conditions", json!(["prone"]))]),
@@ -156,10 +156,10 @@ fn a_wolfs_bite_in_two_steps_knocks_its_target_down() {
         second: "neri",
         bodies: wolf_and_bard(),
         turn: vec![
-            wolf_bites(json!({})),
+            wolf_bites(json!({"damage_expression": "d6"})),
             tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"})),
         ],
-        rolls: vec![d20(15), d4(1), d4(1)],
+        rolls: vec![d20(15), d6(2)],
     };
     fight.play(
         json!([
@@ -323,15 +323,14 @@ fn a_ghoul_bites_with_two_kinds_of_damage_and_its_claw_paralyzes() {
         prepared: vec![ghoul()],
         second: "neri",
         bodies: wolf_and_bard(),
-        turn: vec![wolf_attacks(claw.clone()), tool("end_combat_turn", json!({}))],
+        turn: vec![wolf_attacks(claw.clone())],
         rolls: vec![d20(15), d4(1), d20(2)],
     }
     .play(
         json!([
             committed(2),
-            committed(3),
             holds("neri", "hp", json!(37)),
-            holds("neri", "conditions", json!(["paralyzed", "incapacitated"]))
+            holds("neri", "conditions", json!(["paralyzed"]))
         ]),
         |directory| {
             let told = &all_beside(directory, WHAT_IT_DOES)[0];
@@ -352,6 +351,30 @@ fn a_ghoul_bites_with_two_kinds_of_damage_and_its_claw_paralyzes() {
         rolls: vec![d20(15), d4(1), d20(2)],
     }
     .play(json!([committed(4), holds("neri", "conditions", json!([]))]), |_| {});
+}
+
+/// A Flying Snake's bite always deals 1 Piercing damage, and rolls its poison beside it.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_flying_snakes_bite_adds_its_poison_to_a_fixed_1() {
+    let bite = json!({"attack_name": "Bite", "damage_expression": "fixed-1", "damage_modifier": 0});
+    let fight = |id: &str, turn| Fight {
+        id: id.into(),
+        prepared: vec![creature("wolf-1", "Ribbon", json!({"stat_block": "Flying Snake"}))],
+        second: "neri",
+        bodies: wolf_and_bard(),
+        turn,
+        rolls: vec![d20(15), d4(3), d4(4)],
+    };
+    fight("snake-bite", vec![wolf_attacks(bite.clone())])
+        .play(json!([committed(2), holds("neri", "hp", json!(32))]), |directory| {
+            assert_eq!(all_beside(directory, WHAT_IT_DOES), [json!(["Includes 7 Poison"])])
+        });
+    let complete = tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"}));
+    fight("snake-bite-two-steps", vec![wolf_bites(bite), complete])
+        .play(json!([committed(2), committed(3), holds("neri", "hp", json!(32))]), |directory| {
+            assert_eq!(all_beside(directory, WHAT_IT_DOES), [json!(["Includes 7 Poison"])])
+        });
 }
 
 fn hound() -> J {
@@ -653,8 +676,7 @@ fn a_chuuls_target_can_move_once_the_poison_ends() {
     };
     let told = |conditions: J| json!([committed(5), committed(7), holds("neri", "conditions", conditions)]);
     fight("chuul-poison-ends", 20).play(told(json!(["grappled"])), |_| {});
-    fight("chuul-poison-stays", 2)
-        .play(told(json!(["grappled", "poisoned", "paralyzed", "incapacitated"])), |_| {});
+    fight("chuul-poison-stays", 2).play(told(json!(["grappled", "paralyzed", "poisoned"])), |_| {});
 }
 
 /// The fear a Nalfeshnee spreads ends when its target is hurt.
@@ -695,7 +717,7 @@ fn damage_ends_the_fear_of_a_nalfeshnee() {
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_cockatrices_bite_turns_to_stone_at_the_second_failure() {
     for (id, save, conditions) in
-        [("cockatrice-stone", 2, json!(["petrified", "incapacitated"])), ("cockatrice-freed", 20, json!([]))]
+        [("cockatrice-stone", 2, json!(["petrified"])), ("cockatrice-freed", 20, json!([]))]
     {
         let fight = Fight {
             id: id.into(),
