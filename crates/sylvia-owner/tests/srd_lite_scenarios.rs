@@ -15528,12 +15528,15 @@ fn begins_at_level_3(method: &str, companion: &str, own_first: bool) {
     };
     let neri_name = neri["data"]["name"].clone();
     let still = |own: J, card: [J; 4]| J::Array([vec![own], card.to_vec()].concat());
-    // Sylvia can't start the story while anyone's levels wait.
+    // Sylvia can't start the story while anyone's levels wait: she isn't offered its creatures.
     let held_back = |card: [J; 4]| {
-        let refused = json!({"subject": "tool_results", "path": [0, "result", "code"], "equals": "unavailable_catalog_tool"});
-        json!({"kind": "gm_turn", "message": "We walk up to the stalled wagon.",
-               "replies": [wolf(), asks_out_of_character("Some levels are still to take first.")],
-               "expect": still(refused, card)})
+        let waits = offered(
+            asks_out_of_character("Some levels are still to take first."),
+            &["level_up_character"],
+            &["prepare_srd_creature"],
+        );
+        json!({"kind": "gm_turn", "message": "We walk up to the stalled wagon.", "replies": [waits],
+               "expect": card.to_vec()})
     };
     // What the story asks once this character has both: the other's first level, or nothing more.
     let after = |own_waits: bool, others_wait: bool| match (own_waits, others_wait) {
