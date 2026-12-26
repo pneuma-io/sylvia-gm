@@ -9312,7 +9312,8 @@ fn a_weapon_attack_card_shows_the_target_ac() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
-/// A monster's attack card names its target's Armor Class: the wolf's Bite against the bard.
+/// A monster's attack card names its target's Armor Class and what the hit does: the wolf's Bite against
+/// the bard.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_monster_attack_card_shows_the_target_ac() {
@@ -9336,7 +9337,8 @@ fn a_monster_attack_card_shows_the_target_ac() {
             {"label": "Damage", "value": "Damage 7.", "emphasis": false},
             {"label": "Attack roll", "value": "hit", "emphasis": false,
              "equation": {"die_sides": 20, "roll": 14, "modifier": 4, "total": 18}},
-            {"label": "Target AC", "value": 13, "emphasis": false}])
+            {"label": "Target AC", "value": 13, "emphasis": false},
+            {"label": "What the hit does", "value": ["Prone"], "emphasis": false}])
         )]),
     );
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
