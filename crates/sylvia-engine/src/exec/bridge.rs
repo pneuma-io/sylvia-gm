@@ -113,6 +113,10 @@ pub trait StateBridge {
     ) -> Result<Value, ExecError> {
         Err(ExecError::Python { class: "AttributeError", message: "spatial_query".into() })
     }
+    /// The zones on the map a spatial query read.
+    fn spatial_zones(&mut self, _scene_path: &str) -> u64 {
+        0
+    }
     fn spatial_mutation(&mut self, _scene_path: &str, _request: &Value) -> Result<Value, ExecError> {
         Err(ExecError::Python { class: "AttributeError", message: "spatial_mutation".into() })
     }
@@ -501,6 +505,10 @@ impl StateBridge for MemoryStateBridge {
     fn spatial_snapshot(&mut self, scene_path: &str) -> Result<Value, ExecError> {
         let scene = self.scene_at(scene_path)?;
         Ok(Value::from_json(&self.spatial.snapshot(scene_path, &scene)?))
+    }
+
+    fn spatial_zones(&mut self, scene_path: &str) -> u64 {
+        self.spatial.zones(scene_path)
     }
 
     fn spatial_query(

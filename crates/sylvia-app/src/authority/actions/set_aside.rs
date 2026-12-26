@@ -24,6 +24,7 @@ use super::{
 use crate::authority::common::campaign_work;
 use crate::authority::direct_actions::append_references;
 use crate::common::rejected_with;
+use crate::package_mechanic::RunNotes;
 use serde_json::json;
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{
@@ -226,9 +227,10 @@ fn declined(
         let synthetic = continued(pending, &command.owner_id, basis.campaign.revision);
         admit(&synthetic, &basis.campaign, basis.turn_status)?;
         let (resolve, resolution) = with_option(command, pending, &decline);
-        let record = record(command, pending, "declined", None, None);
+        let record = Some(record(command, pending, "declined", None, None));
+        let notes = &mut RunNotes::default();
         let decided =
-            resolve_on(store, pending, &resolve, &synthetic, basis, &package, resolution, Some(record))?;
+            resolve_on(store, pending, &resolve, &synthetic, basis, &package, resolution, record, notes)?;
         Ok(match decided {
             Decided::Awaiting(receipt) => ActionExecution::AwaitingChoice(receipt),
             Decided::Commit(commit) => ActionExecution::Receipt(store.commit_action(&commit)?),
@@ -291,12 +293,16 @@ fn an_answer_works(
     }
     for option in &pending.choice.options {
         let (resolve, resolution) = with_option(command, pending, &option.option_id);
-        let tried = match answered_on(store, pending, &resolve, &synthetic, basis, &package, resolution, None)
-        {
-            Ok(Answered::Asks { .. }) => return Ok(true),
-            Ok(Answered::Settles(commit)) => store.try_commit_action(&commit).map_err(ExecuteFailure::from),
-            Err(error) => Err(error),
-        };
+        let notes = &mut RunNotes::default();
+        let tried =
+            match answered_on(store, pending, &resolve, &synthetic, basis, &package, resolution, None, notes)
+            {
+                Ok(Answered::Asks { .. }) => return Ok(true),
+                Ok(Answered::Settles(commit)) => {
+                    store.try_commit_action(&commit).map_err(ExecuteFailure::from)
+                }
+                Err(error) => Err(error),
+            };
         match tried {
             Ok(()) => return Ok(true),
             // This answer is refused; another may not be.

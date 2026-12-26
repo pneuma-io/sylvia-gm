@@ -1,6 +1,6 @@
 # The tests find every spell that adds dice to a hit in the rules' own data; the attacks, kills and party members
 # that try them are named.
-ruleset-names crates/sylvia-app +28
+ruleset-names crates/sylvia-app +29
 # Hex and Hunter's Mark played on each kind of hit and moved after each kind of kill, the level-up question the
 # Game Master can't answer, and Chromatic Orb's leap.
 # A mark on a creature that resists it, is immune or is vulnerable, by one press and in two steps.

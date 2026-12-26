@@ -1430,12 +1430,6 @@
       "advantage": false,
       "disadvantage": false
      }
-    },
-    {
-     "action": "complete_srd_coordinate_movement",
-     "inputs": {
-      "continue_movement": false
-     }
     }
    ]
   },
