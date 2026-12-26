@@ -696,6 +696,13 @@ meets one fails and names it.
 (When the value only goes into one of the action's own `_` names, the card doesn't mention it; the
 record and the test still do.) A `{name}` with no value leaves nothing in the text, the same way.
 
+A `{name}` in a written field's path is one step of the path, whatever its value holds. With `item`
+as `St. Elm's candle`, `actor_state.pack.{item}` writes the entry of that name in the pack, and
+`actor_state.pack[item]` reads it back. So a value can't bring a path of its own: write the steps in
+the rule and fill in one name at a time. A field that begins with a value holding a whole path, such
+as `{place}` with `actor_state.hp`, refuses the action and names the rule, the field and the value. An
+entity's id may hold full stops: `{id}.hp` is that entity's.
+
 An action that must be right or not happen at all, such as one that writes a character's new level,
 says `failed_values: refuse` beside its `effects`. Then a value that can't be worked out, in that tool
 or in anything it calls, refuses the whole action. Nothing is saved, the player and the Game Master are

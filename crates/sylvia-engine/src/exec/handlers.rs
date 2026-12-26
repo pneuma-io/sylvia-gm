@@ -2,6 +2,7 @@
 //! hunger pools, table lookups, random tables, iteration, sorting, context lists, hidden
 //! shuffles and package choices.
 
+use super::bridge::path_steps;
 use super::context::{ExecutionContext, ListRef};
 use super::effects::{
     assign_field, execute_effect, iterate, refresh_entity_snapshots, resolve_entity_ref, resolve_int,
@@ -522,7 +523,7 @@ fn write_path(
     if !saved || key.contains('[') {
         return Err(ExecError::effect(handler, write_path_refusal(key)));
     }
-    assign_field(ctx, key, Value::list(items))
+    assign_field(ctx, &path_steps(key), Value::list(items))
 }
 
 /// Why a step can't change the list at `key`: only a saved entity's field or a combat field

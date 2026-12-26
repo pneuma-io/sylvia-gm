@@ -18,7 +18,7 @@ use sylvia_domain::authority::{MechanicContext, MechanicOutcome, MechanicsChoice
 use sylvia_domain::error::DomainError;
 use sylvia_domain::package_library::{canonical_json_bytes, ToolDeclaration};
 use sylvia_engine::dice::{Dice, RolledDie};
-use sylvia_engine::exec::bridge::{json_safe, mutable_json, nested_get};
+use sylvia_engine::exec::bridge::{json_safe, mutable_json, nested_get, nested_get_steps};
 use sylvia_engine::exec::context::{deep_copy, ChoiceControl, NestedMode, ProcedureExecutor};
 use sylvia_engine::exec::procedures::ExecProcedure;
 use sylvia_engine::exec::spending::{BridgeCounts, Cost, Ledger, TurnCount};
@@ -841,12 +841,12 @@ impl StateBridge for PlayerViewBridge {
     fn read_field(&self, entity_id: &str, field_path: &str) -> Result<Value, ExecError> {
         Ok(deep_copy(&nested_get(&self.get_entity(entity_id)?, field_path)))
     }
-    fn write_field(&mut self, entity_id: &str, field_path: &str, value: Value) -> Result<(), ExecError> {
-        self.inner.write_field(entity_id, field_path, value)
+    fn write_steps(&mut self, entity_id: &str, steps: &[String], value: Value) -> Result<(), ExecError> {
+        self.inner.write_steps(entity_id, steps, value)
     }
     /// `modify_field` reads through the player view.
-    fn modify_field(&mut self, entity_id: &str, field_path: &str, delta: i64) -> Result<i64, ExecError> {
-        let current = match self.read_field(entity_id, field_path)? {
+    fn modify_field(&mut self, entity_id: &str, steps: &[String], delta: i64) -> Result<i64, ExecError> {
+        let current = match nested_get_steps(&self.get_entity(entity_id)?, steps) {
             Value::None => Value::Int(0),
             other => other,
         };
@@ -858,7 +858,7 @@ impl StateBridge for PlayerViewBridge {
             Value::Float(current) => Value::Float(current + delta as f64),
             _ => return Err(ExecError::package_runtime("Runtime numeric mutation targeted a non-number")),
         };
-        self.write_field(entity_id, field_path, replacement.clone())?;
+        self.write_steps(entity_id, steps, replacement.clone())?;
         match replacement {
             Value::Int(value) => Ok(value),
             Value::Float(value) => sylvia_engine::exec::error::float_to_int(value),
@@ -871,10 +871,10 @@ impl StateBridge for PlayerViewBridge {
     fn write_participant_field(
         &mut self,
         participant_id: &str,
-        field_path: &str,
+        steps: &[String],
         value: Value,
     ) -> Result<(), ExecError> {
-        self.inner.write_participant_field(participant_id, field_path, value)
+        self.inner.write_participant_field(participant_id, steps, value)
     }
     fn combat_mut(&mut self) -> &mut Dict {
         &mut self.combat
