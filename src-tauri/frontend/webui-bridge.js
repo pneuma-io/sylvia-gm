@@ -99,7 +99,7 @@
   const uploads = {
     install_package_file: ['package', '.sylvia-gm-package,.sylvia-gm-plan'],
     recover_campaign_file: ['recovery', '.sylvia-gm-campaign'],
-    preview_character_card_file: ['character', '.json,.png'],
+    open_import_review: ['import', '.json,.png'],
     ingest_builder_sources: ['builder', '.md,.txt,.json,.yaml,.yml,.pdf,.csv,.tsv,.html,.docx'],
   };
   const exports = new Set([
@@ -116,7 +116,7 @@
   async function invoke(method, params = {}) {
     if (Object.hasOwn(uploads, method)) {
       const [kind, accept] = uploads[method];
-      const files = await chooseFiles(accept, kind === 'builder');
+      const files = await chooseFiles(accept, kind === 'builder' || kind === 'import');
       if (!files.length) return { status: 'cancelled' };
       const body = new FormData();
       body.append('params', JSON.stringify(params));
