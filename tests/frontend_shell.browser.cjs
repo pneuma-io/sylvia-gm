@@ -269,7 +269,7 @@ test('composer and sidebar controls remain usable in the shipped shell', { timeo
     });
     await page.locator('#home-btn').click();
     await page.locator('[data-archive-campaign="campaign-0"]').click();
-    await page.waitForFunction(() => document.getElementById('archive-action-status').textContent.startsWith('Archive failed'));
+    await page.waitForFunction(() => document.getElementById('archive-action-status').textContent.includes('was not archived, and is kept as it was'));
     const archiveFeedback = await box('#archive-action-status');
     assert.ok(archiveFeedback.y >= 0 && archiveFeedback.y + archiveFeedback.height <= page.viewportSize().height,
       'campaign archive failures stay visible even with a long collection');
