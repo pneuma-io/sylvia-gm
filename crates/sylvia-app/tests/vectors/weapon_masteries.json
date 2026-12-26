@@ -1433,6 +1433,73 @@
     ]
    },
    {
+    "name": "a button that offers no choice attacks only the first of three",
+    "third_at": [
+     "$nearer",
+     -5,
+     0
+    ],
+    "attacks": [
+     {
+      "with": {
+       "weapon_mastery_choice": "not_offered"
+      },
+      "d20": [
+       15
+      ],
+      "hurt": [
+       "brute"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "a button that offers no choice goes on to the one in place",
+    "attacks": [
+     {
+      "with": {
+       "weapon_mastery_choice": "not_offered"
+      },
+      "d20": [
+       15,
+       15
+      ],
+      "hurt": [
+       "brute",
+       "second"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "a button that offers no choice keeps the last one",
+    "asks": true,
+    "attacks": [
+     {
+      "with": {
+       "weapon_mastery_choice": "off"
+      },
+      "d20": [
+       15
+      ],
+      "hurt": [
+       "brute"
+      ]
+     },
+     {
+      "with": {
+       "weapon_mastery_choice": "not_offered"
+      },
+      "d20": [
+       15
+      ],
+      "hurt": [
+       "brute"
+      ]
+     }
+    ]
+   },
+   {
     "name": "one the attacker can't see is neither attacked nor named",
     "third_at": [
      "$nearer",

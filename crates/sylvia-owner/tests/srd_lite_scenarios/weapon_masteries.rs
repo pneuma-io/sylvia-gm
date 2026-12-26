@@ -286,6 +286,30 @@ fn a_greataxe_tile_shows_a_second_attack_that_misses() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
+/// With two wolves beside the first, the attack tile still attacks: it has nowhere to say which of
+/// them comes next, so neither is attacked, and the card says why.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_greataxe_tile_with_two_more_wolves_hits_the_first_and_says_why() {
+    let result = meets_a_pack(
+        "mastery-cleave-tile-two",
+        axe_fighter(),
+        &["Grey Wolf", "Old Wolf"],
+        vec![d20(15), axe(6)],
+        vec![shoots(
+            "attack-melee-strength",
+            json!([
+                {"subject": "receipt", "path": ["status"], "equals": "committed"},
+                followed_by("No Cleave: it can go on to only one of Grey Wolf, Old Wolf, and none was chosen"),
+                wolf_hp(31),
+                left_with("wolf-2", 40),
+                left_with("wolf-3", 40)
+            ]),
+        )],
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
 /// Bram, who has also learned True Strike as a sorcerer, casts it on the wolf from the map.
 fn strikes_true(id: &str, names: &[&str], rolls: Vec<J>, expect: J) -> JsonMap {
     let (mut bram, mut state) = axe_fighter();

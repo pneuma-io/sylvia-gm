@@ -70455,6 +70455,199 @@ tools:
       type: integer
       minimum: 1
     - param_time_stop_state_ffde41c75687f2dd
+  read_srd_stands_with:
+    description: 'What ties this creature to a character: summoned by them, an ally or friend of theirs, or recorded
+      as indifferent to them. Exports _stands_with and _stands_aside.'
+    effects:
+    - set:
+        field: _stands_attitude
+        value: value_or(subject_state.attitudes[_other_state_id], null)
+    - set:
+        field: _stands_with
+        value: other_state.creature_kind == 'character' and (subject_state.summon_caster_state_id == _other_state_id
+          or subject_state.created_caster_state_id == _other_state_id or _stands_attitude == 'friendly' or _other_state_id
+          in subject_state.ally_state_ids or _subject_state_id in other_state.ally_state_ids)
+    - set:
+        field: _stands_aside
+        value: other_state.creature_kind == 'character' and _stands_attitude == 'indifferent' and not (_other_state_id
+          in subject_state.fighting_actor_ids)
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: subject_state
+      kind: creature
+      resolve: entity
+    - name: other_state
+      kind: creature
+      resolve: entity
+  read_srd_combat_side:
+    description: 'Whose side a creature of this fight is on. Exports _combat_side: ''party'' for a character and whoever
+      stands with one; ''foe'' for any other monster; null for a creature that is no part of the fight or is
+      recorded as indifferent.'
+    effects:
+    - set:
+        field: _combat_side
+        value: if(subject_state.creature_kind == 'character', 'party', null)
+    - condition: _combat_side == null and subject_state.creature_kind == 'monster' and combat.encounter_active == true
+      on_true:
+      - set:
+          field: _side_present
+          value: false
+      - set:
+          field: _side_aside
+          value: false
+      - set:
+          field: _side_ids
+          value: []
+      - condition: combat.group_order == true and combat.order != null
+        on_true:
+        - set:
+            field: _side_order
+            value: combat.order
+        - for_each:
+            collection: _side_order
+            as: _side_row
+            do:
+            - list_push:
+                list: _side_ids
+                value: _side_row.entity_id
+              condition: _side_row.entity_id != null
+        on_false:
+        - list_push:
+            list: _side_ids
+            value: combat.order_first
+          condition: combat.order_first != null
+        - list_push:
+            list: _side_ids
+            value: combat.order_second
+          condition: combat.order_second != null
+      - for_each:
+          collection: _side_ids
+          as: _side_id
+          do:
+          - set:
+              field: _side_present
+              value: true
+            condition: _side_id == _subject_state_id
+          - condition: _side_id != _subject_state_id
+            on_true:
+            - call: read_srd_stands_with
+              params:
+                subject_state: '{_subject_state_id}'
+                other_state: '{_side_id}'
+              export_context:
+                _stands_with: _stands_with
+                _stands_aside: _stands_aside
+            - set:
+                field: _combat_side
+                value: '''party'''
+              condition: _stands_with == true
+            - set:
+                field: _side_aside
+                value: true
+              condition: _stands_aside == true
+      - condition: _combat_side == null and lasting_state.spatial_scene != null
+        on_true:
+        - set:
+            field: _side_bodies
+            value: lasting_state.spatial_scene.entities
+        - for_each:
+            collection: _side_bodies
+            as: _side_body
+            do:
+            - set:
+                field: _combat_side
+                value: '''party'''
+              condition: _side_body.active == true and _side_body.metadata.participant_ref == _subject_state_id and
+                _side_body.metadata.player.side in definitions.srd_party_side_words
+      - set:
+          field: _combat_side
+          value: '''foe'''
+        condition: _combat_side == null and _side_present == true and _side_aside == false
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: subject_state
+      kind: creature
+      resolve: entity
+    - param_lasting_state_f791c68f01bb49c8
+  read_srd_is_enemy:
+    description: 'Whether other_state is an enemy of actor_state. Exports _enemy_recorded: the creature being attacked,
+      one hostile to them, one that has fought them, or one on the side of the creature being attacked. Exports _is_enemy:
+      that, or a creature of the other side of this fight. Someone friendly to them, their ally, or one a spell made
+      indifferent to them is neither.'
+    effects:
+    - set:
+        field: _side_state_id
+        value: null
+      condition: side_state == null
+    - set:
+        field: _enemy_recorded
+        value: false
+    - set:
+        field: _is_enemy
+        value: false
+    - set:
+        field: _enemy_attitude
+        value: value_or(other_state.attitudes[_actor_state_id], null)
+    - set:
+        field: _enemy_attitude
+        value: value_or(actor_state.attitudes[_other_state_id], null)
+      condition: _enemy_attitude == null
+    - set:
+        field: _enemy_two_characters
+        value: actor_state.creature_kind == 'character' and other_state.creature_kind == 'character'
+    - condition: _other_state_id == _side_state_id and _other_state_id != _actor_state_id
+      on_true:
+      - set:
+          field: _enemy_recorded
+          value: true
+      on_false:
+      - condition: _other_state_id != _actor_state_id and _enemy_attitude != 'friendly' and not (_other_state_id in actor_state.ally_state_ids
+          or _actor_state_id in other_state.ally_state_ids or _actor_state_id in other_state.actor_spell_indifferent_toward)
+        on_true:
+        - set:
+            field: _enemy_recorded
+            value: _enemy_attitude == 'hostile' or (_enemy_two_characters == false and (_actor_state_id in other_state.fighting_actor_ids
+              or _other_state_id in actor_state.fighting_actor_ids or (side_state != null and side_state.creature_kind
+              == 'character' and other_state.creature_kind == 'character'))) or (side_state != null and (_other_state_id
+              in side_state.ally_state_ids or _side_state_id in other_state.ally_state_ids))
+        - condition: _enemy_recorded == false and _enemy_two_characters == false
+          on_true:
+          - call: read_srd_combat_side
+            params:
+              subject_state: '{_actor_state_id}'
+              lasting_state: '{_lasting_state_id}'
+            export_context:
+              _enemy_actor_side: _combat_side
+          - call: read_srd_combat_side
+            params:
+              subject_state: '{_other_state_id}'
+              lasting_state: '{_lasting_state_id}'
+            export_context:
+              _enemy_other_side: _combat_side
+          - set:
+              field: _is_enemy
+              value: _enemy_actor_side != null and _enemy_other_side != null and _enemy_actor_side != _enemy_other_side
+    - set:
+        field: _is_enemy
+        value: true
+      condition: _enemy_recorded == true
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - name: other_state
+      kind: creature
+      resolve: entity
+    - name: side_state
+      kind: creature
+      resolve: entity
+      required: false
+    - param_lasting_state_f791c68f01bb49c8
   resolve_srd_attack_conditions:
     effects:
     - call: renew_srd_rage
@@ -70759,7 +70952,7 @@ tools:
         condition: _mastery_sheet.data.weapon_masteries != null and weapon in _mastery_sheet.data.weapon_masteries
     - condition: _weapon_mastery == 'push' or _weapon_mastery == 'topple' or _weapon_mastery == 'cleave'
       on_true:
-      - condition: weapon_mastery_choice != null
+      - condition: weapon_mastery_choice != null and weapon_mastery_choice != 'not_offered'
         on_true:
         - require:
             condition: weapon_mastery_choice == 'on' or weapon_mastery_choice == 'off' or _weapon_mastery == 'cleave'
@@ -71204,8 +71397,8 @@ tools:
     description: 'The attacks this one leads to, worked out before it rolls, so a wrong choice costs nothing.
       Exports _extra_attacks: a list of source, target, needs_hit, once_a_turn, not_attacked_this_turn, near_feet
       and ability_modifier_to_damage, run in order by run_srd_extra_weapon_attacks. With more than one creature to
-      choose from it refuses the attack until one is named; an attack with no way to name one (cannot_ask) makes
-      no extra attack instead, and _extra_attacks_note says so for its card. A creature the map doesn''t show the
+      choose from it refuses the attack until one is named; an attack with no way to name one (''not_offered'')
+      makes no extra attack instead, and _extra_attacks_note says so for its card. A creature the map doesn''t show the
       player is never picked, counted or named here; only a call that names it reaches it.'
     effects:
     - set:
@@ -71230,7 +71423,7 @@ tools:
       - set:
           field: _cleave_named
           value: weapon_mastery_choice
-        condition: weapon_mastery_choice != null and weapon_mastery_choice != 'on'
+        condition: weapon_mastery_choice != null and weapon_mastery_choice != 'on' and weapon_mastery_choice != 'not_offered'
       - set:
           field: _cleave_bodies
           value: []
@@ -71301,7 +71494,7 @@ tools:
           condition: _cleave_named == null or _cleave_target_id != null
           error: No Cleave with this attack, and nothing was spent. The reason is that {_cleave_problem}. Check input
             'weapon_mastery_choice'.
-      - condition: cannot_ask == true and _cleave_count > 1
+      - condition: weapon_mastery_choice == 'not_offered' and _cleave_count > 1
         on_true:
         - call: record_srd_result_text
           params:
@@ -71312,7 +71505,7 @@ tools:
             field: _cleave_target_id
             value: null
       - require:
-          condition: cannot_ask == true or _cleave_count < 2
+          condition: weapon_mastery_choice == 'not_offered' or _cleave_count < 2
           error: 'Cleave can go on to only one of these creatures: {_cleave_names}. Choose one, or turn Cleave off for
             this attack. Nothing was spent. Check input ''weapon_mastery_choice'': the player''s choice of ''{_cleave_ids}''.'
       - condition: _cleave_target_id != null
@@ -71338,9 +71531,6 @@ tools:
     - name: attack_mode
       type: string
     - param_weapon_mastery_choice
-    - name: cannot_ask
-      type: boolean
-      required: false
     - param_lasting_state_f791c68f01bb49c8
   fits_srd_cleave:
     description: 'Whether Cleave can go on to this creature. One the attacker named may be any creature in place
@@ -71356,24 +71546,14 @@ tools:
     - set:
         field: _extra_attack_problem
         value: '''that creature isn''t an enemy'''
-    - set:
-        field: _cleave_attitude
-        value: null
-    - set:
-        field: _cleave_attitude
-        value: target_state.attitudes[_actor_state_id]
-      condition: target_state.attitudes != null and _actor_state_id in target_state.attitudes
-    - set:
-        field: _cleave_enemy
-        value: _cleave_attitude == 'hostile' or (target_state.fighting_actor_ids != null and _actor_state_id in
-          target_state.fighting_actor_ids) or (near_state.ally_state_ids != null and _target_state_id in near_state.ally_state_ids)
-          or (target_state.ally_state_ids != null and _near_state_id in target_state.ally_state_ids) or (target_state.source_stat_block_sha256
-          != null and target_state.source_stat_block_sha256 == near_state.source_stat_block_sha256)
-    - set:
-        field: _cleave_enemy
-        value: false
-      condition: _cleave_attitude == 'friendly' or (actor_state.ally_state_ids != null and _target_state_id in
-        actor_state.ally_state_ids)
+    - call: read_srd_is_enemy
+      params:
+        actor_state: '{_actor_state_id}'
+        other_state: '{_target_state_id}'
+        side_state: '{_near_state_id}'
+        lasting_state: '{_lasting_state_id}'
+      export_context:
+        _cleave_enemy: _enemy_recorded
     - condition: named != null or _cleave_enemy == true
       on_true:
       - call: check_srd_extra_attack_target
@@ -71737,6 +71917,7 @@ tools:
         lasting_state: '{_lasting_state_id}'
       export_context:
         _extra_attacks: _extra_attacks
+        _extra_attacks_note: _extra_attacks_note
     - set:
         field: _extra_attacks_follow
         value: len(_extra_attacks) > 0
@@ -71805,6 +71986,11 @@ tools:
           _opened_received_damage_id: _opened_received_damage_id
         condition: lasting_state.pending_srd_received_damage_ids != null and len(lasting_state.pending_srd_received_damage_ids)
           > 0
+    - set:
+        field: _extra_attack_text
+        value: _extra_attacks_note
+      condition: _extra_attacks_note != null and _attack_outcome != null and _attack_outcome != 'miss' and _mirror_redirected
+        != true
     - call: finish_srd_shared_action_settlements
       params:
         lasting_state: '{_lasting_state_id}'
@@ -311622,8 +311808,7 @@ tools:
         target_state: '{_target_id}'
         weapon: '{weapon}'
         attack_mode: '{attack_mode}'
-        weapon_mastery_choice: null
-        cannot_ask: true
+        weapon_mastery_choice: not_offered
         lasting_state: '{_lasting_state_id}'
       export_context:
         _extra_attacks: _extra_attacks
