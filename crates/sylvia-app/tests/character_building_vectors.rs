@@ -995,7 +995,9 @@ fn the_recommended_lists_name_options_the_rules_have() {
             .flatten()
             .flat_map(|list| on(list.as_str().unwrap()))
             .collect();
-        for (choice, listed) in lists.as_object().expect("lists by choice") {
+        for (choice, listed) in
+            lists.as_object().expect("lists by choice").iter().filter(|(key, _)| *key != "id")
+        {
             let listed: Vec<&str> = listed.as_array().unwrap().iter().filter_map(J::as_str).collect();
             let known = |id: &&&str| match choice.as_str() {
                 "spells" | "spells_left" => spells.contains(**id),

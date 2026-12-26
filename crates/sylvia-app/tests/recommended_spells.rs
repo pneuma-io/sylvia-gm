@@ -8,7 +8,7 @@ mod table_play;
 
 use serde_json::{json, Value as J};
 use std::collections::BTreeSet;
-use table_play::{extend, read_json, rows, text, Game, People, Saved};
+use table_play::{extend, read_json, read_text, rows, text, Game, People, Saved};
 
 /// The lowest roll every time, so a creature asked for a save fails it.
 struct Lowest;
@@ -20,11 +20,15 @@ impl sylvia_engine::dice::RollSource for Lowest {
 }
 
 /// Cast `spell` in the first opening, at the first aim, that allows it; or say why each refused.
-fn cast(game: &mut Game, choices: &J, spell: &str, start: &Saved) -> Result<(), String> {
+fn cast(game: &mut Game, vectors: &J, spell: &str, start: &Saved) -> Result<(), String> {
     let (data, state, slot) = game.caster_of(spell);
     let caster = text(&game.table["caster"]).to_owned();
     let mut start = start.clone();
-    start.get_mut("entities").expect("creatures")[&caster] = state;
+    let creatures = start.get_mut("entities").expect("creatures");
+    creatures[&caster] = state;
+    for (creature, fields) in vectors["before"][spell].as_object().into_iter().flatten() {
+        extend(&mut creatures[creature], fields);
+    }
     let people = People::from([(caster.clone(), data)]);
     let definitions = text(&game.table["spells"]["definitions"]).to_owned();
     let casting_time = game.rules["definitions"][&definitions][spell]["casting_time"].clone();
@@ -50,7 +54,7 @@ fn cast(game: &mut Game, choices: &J, spell: &str, start: &Saved) -> Result<(), 
                     extend(&mut inputs, &game.table["given"]);
                     extend(&mut inputs, aim);
                     extend(&mut inputs, &game.table["choices"][spell]);
-                    extend(&mut inputs, &choices[spell]);
+                    extend(&mut inputs, &vectors["choices"][spell]);
                     game.only_declared(action, &mut inputs);
                 } else {
                     extend(&mut inputs, &step["inputs"]);
@@ -73,9 +77,8 @@ fn recommended(lists: &J, vectors: &J, definitions: &J) -> (BTreeSet<String>, BT
     let named = |list: &J| rows(list).iter().map(|id| text(id).to_owned()).collect::<Vec<_>>();
     let is = |part: &str, key: &str| rows(&vectors[part]).iter().any(|listed| listed == key);
     let (mut spells, mut options) = (BTreeSet::new(), BTreeSet::new());
-    for (key, list) in
-        lists.as_object().expect("a list for each class").values().filter_map(J::as_object).flatten()
-    {
+    let classes = lists.as_object().expect("a list for each class").values();
+    for (key, list) in classes.filter_map(J::as_object).flatten().filter(|(key, _)| *key != "id") {
         if is("spells", key) {
             spells.extend(named(list));
         } else if lands["list"] == *key {
@@ -122,10 +125,16 @@ fn every_recommended_spell_can_be_cast() {
         vectors["choices"].as_object().into_iter().flatten().map(|(spell, _)| spell).collect();
     let unused: Vec<_> = unused.into_iter().filter(|spell| !spells.contains(*spell)).collect();
     assert!(unused.is_empty(), "nobody recommends {unused:?}");
+    let answers = vectors["answers"].as_object().expect("the spells that answer something");
+    let plays = read_text("crates/sylvia-owner/tests/srd_lite_scenarios.rs");
+    let gone: Vec<_> =
+        answers.values().filter(|play| !plays.contains(&format!("fn {}()", text(play)))).collect();
+    assert!(gone.is_empty(), "no scenario is called {gone:?}");
     let refused: Vec<String> = spells
         .iter()
+        .filter(|spell| !answers.contains_key(*spell))
         .filter_map(|spell| {
-            let refusals = cast(&mut game, &vectors["choices"], spell, &start).err()?;
+            let refusals = cast(&mut game, &vectors, spell, &start).err()?;
             Some(format!("{spell} was never cast:\n{refusals}"))
         })
         .collect();
@@ -133,7 +142,7 @@ fn every_recommended_spell_can_be_cast() {
     for (spell, issue) in vectors["removed"].as_object().expect("the spells taken off the lists") {
         eprintln!("not recommended until {} is fixed: {spell}", text(issue));
         assert!(!spells.contains(spell), "{spell} is on a list and among the removed ones");
-        if cast(&mut game, &vectors["choices"], spell, &start).is_ok() {
+        if cast(&mut game, &vectors, spell, &start).is_ok() {
             back.push(spell);
         }
     }
