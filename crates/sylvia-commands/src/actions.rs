@@ -7,7 +7,8 @@ use sylvia_app::authority::actions::{ActionError, ActionExecution};
 use sylvia_app::authority::direct_actions::{player_action, PlayerActionAnswer, PlayerActionRequest};
 use sylvia_base::{text, CodedError, CodedResult, Json, JsonMap};
 use sylvia_domain::authority::{
-    ActionCommand, MechanicsExecutionReceipt, ResolveMechanicsChoiceCommand, WriterRole,
+    ActionCommand, MechanicsExecutionReceipt, ResolveMechanicsChoiceCommand, SetMechanicsChoiceAsideCommand,
+    WriterRole,
 };
 
 /// `parameters`: absent is empty; anything else must be an object.
@@ -151,6 +152,37 @@ pub async fn handle_resolve_mechanics_choice(
         sylvia_app::authority::actions::resolve_mechanics_choice(&ctx.store, &ctx.owner_id, &command)
             .await
             .map_err(action_error)?;
+    execution_value(execution)
+}
+
+params! {
+    pub struct SetMechanicsChoiceAside {
+        campaign_id: String, action_id: String, request_id: String, choice_id: String,
+        choice_sequence: ChoiceSequence, session_id: Option<String>,
+    }
+}
+
+/// The player sets an open question aside instead of answering it.
+pub async fn handle_set_mechanics_choice_aside(
+    ctx: &CommandHost,
+    p: SetMechanicsChoiceAside,
+) -> CodedResult<Json> {
+    let command = SetMechanicsChoiceAsideCommand {
+        campaign_id: p.campaign_id,
+        action_id: p.action_id,
+        request_id: p.request_id,
+        owner_id: ctx.owner_id.clone(),
+        choice_id: p.choice_id,
+        choice_sequence: p.choice_sequence.0,
+        session_id: p.session_id,
+    };
+    let execution = sylvia_app::authority::actions::set_aside::set_mechanics_choice_aside(
+        &ctx.store,
+        &ctx.owner_id,
+        &command,
+    )
+    .await
+    .map_err(action_error)?;
     execution_value(execution)
 }
 
@@ -364,8 +396,34 @@ fn answer_value(answer: PlayerActionAnswer) -> CodedResult<Json> {
     }
 }
 
+/// The steps queued ahead of what is asked about; none when absent. The app checks their shape.
+pub struct QueuedSteps(pub Json);
+
+impl Param for QueuedSteps {
+    fn read(value: Option<&Json>, _: &str) -> CodedResult<Self> {
+        Ok(Self(value.cloned().unwrap_or_else(|| Json::Array(Vec::new()))))
+    }
+}
+
 params! {
-    pub struct PlayerActionAvailability { campaign_id: String, expected_revision: i64, requests: Json }
+    pub struct PlayerOptions { campaign_id: String, queued: QueuedSteps }
+}
+
+/// Every control the panels offer the player at the campaign's current revision, decided.
+pub async fn handle_player_options(ctx: &CommandHost, p: PlayerOptions) -> CodedResult<Json> {
+    use sylvia_app::authority::options::player_options;
+    let options =
+        player_options(&ctx.store, &ctx.bundled, &p.campaign_id, &p.queued.0).await.map_err(action_error)?;
+    crate::owner_json::json_value(&serde_json::json!(options))
+}
+
+params! {
+    pub struct PlayerActionAvailability {
+        campaign_id: String,
+        expected_revision: i64,
+        requests: Json,
+        queued: QueuedSteps,
+    }
 }
 
 pub async fn handle_player_action_availability(
@@ -373,8 +431,9 @@ pub async fn handle_player_action_availability(
     p: PlayerActionAvailability,
 ) -> CodedResult<Json> {
     use sylvia_app::authority::direct_actions::player_action_availability;
-    let answer = player_action_availability(&ctx.store, &p.campaign_id, p.expected_revision, &p.requests)
-        .await
-        .map_err(action_error)?;
+    let answer =
+        player_action_availability(&ctx.store, &p.campaign_id, p.expected_revision, &p.requests, &p.queued.0)
+            .await
+            .map_err(action_error)?;
     crate::owner_json::json_value(&Json::Object(answer))
 }

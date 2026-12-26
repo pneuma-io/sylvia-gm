@@ -211,8 +211,23 @@ function delayedAvailability() {
   const key = api.panelActionCheckKey(surface, action);
   const running = api.refreshPanelActionChecks(projection, container);
   assert.equal(api.state.panelActionChecks.get(key).pending, true);
-  return { api, surface, action, projection, key, running, complete, button };
+  return { api, surface, action, projection, key, running, complete, button, container };
 }
+
+test('panels a queue run has passed ask nothing: the next panel read does', async () => {
+  const { api, projection, key, container } = delayedAvailability();
+  api.state.panelActionChecks.clear();
+  let asked = 0;
+  api.state.bridge = { player_action_availability: async () => { asked += 1; return {}; } };
+  const queue = { campaign_id: 'campaign', status: 'completed', steps: [], expected_revision: 12 };
+  api.state.actionSequence = queue;
+  await api.refreshPanelActionChecks(projection, container);
+  assert.equal(asked, 0);
+  assert.equal(api.state.panelActionChecks.has(key), false);
+  api.state.actionSequence = { ...queue, expected_revision: 11 };
+  await api.refreshPanelActionChecks(projection, container);
+  assert.equal(asked, 1);
+});
 
 test('an equivalent refreshed projection completes its in-flight map preview', async () => {
   const { api, projection, key, running, complete } = delayedAvailability();
