@@ -1,0 +1,6 @@
+# Twenty scenarios for a +1, +2 or +3 weapon: handed over, equipped, swung, thrown, traded, counted, and read from an
+# older pack.
+ruleset-names crates/sylvia-owner +91
+# The Inventory panel names and offers a magic copy, marks the one in hand, and offers only names the rules read.
+ruleset-names src-tauri/frontend +11
+ruleset-names tests +24

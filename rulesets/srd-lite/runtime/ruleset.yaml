@@ -39519,6 +39519,555 @@ definitions:
   - stoneskin
   - suggestion
   # Panel cast choices that need something other than one creature.
+  # Magic items these rules count. `mark` is the part of the name that says which one it is.
+  srd_magic_items:
+  - {id: weapon_plus_1, kind: weapon, mark: '+1', plus: 1, counted: '+1 to attack and damage rolls'}
+  - {id: weapon_plus_2, kind: weapon, mark: '+2', plus: 2, counted: '+2 to attack and damage rolls'}
+  - {id: weapon_plus_3, kind: weapon, mark: '+3', plus: 3, counted: '+3 to attack and damage rolls'}
+  - {id: armor_plus_1, kind: armor, mark: '+1', plus: 1, counted: '+1 to Armor Class'}
+  - {id: armor_plus_2, kind: armor, mark: '+2', plus: 2, counted: '+2 to Armor Class'}
+  - {id: armor_plus_3, kind: armor, mark: '+3', plus: 3, counted: '+3 to Armor Class'}
+  - {id: shield_plus_1, kind: shield, mark: '+1', plus: 1, counted: '+1 to Armor Class'}
+  - {id: shield_plus_2, kind: shield, mark: '+2', plus: 2, counted: '+2 to Armor Class'}
+  - {id: shield_plus_3, kind: shield, mark: '+3', plus: 3, counted: '+3 to Armor Class'}
+  # How a weapon's name is written in a pack. The formula language compares letters exactly.
+  srd_weapon_spellings:
+  - {weapon: battleaxe, name: 'battleaxe'}
+  - {weapon: battleaxe, name: 'Battleaxe'}
+  - {weapon: battleaxe, name: 'BATTLEAXE'}
+  - {weapon: battleaxe, name: 'battle axe'}
+  - {weapon: battleaxe, name: 'Battle Axe'}
+  - {weapon: battleaxe, name: 'BATTLE AXE'}
+  - {weapon: battleaxe, name: 'Battle axe'}
+  - {weapon: battleaxe, name: 'BattleAxe'}
+  - {weapon: battleaxe, name: 'battle-axe'}
+  - {weapon: battleaxe, name: 'Battle-Axe'}
+  - {weapon: battleaxe, name: 'BATTLE-AXE'}
+  - {weapon: battleaxe, name: 'Battle-axe'}
+  - {weapon: blowgun, name: 'blowgun'}
+  - {weapon: blowgun, name: 'Blowgun'}
+  - {weapon: blowgun, name: 'BLOWGUN'}
+  - {weapon: club, name: 'club'}
+  - {weapon: club, name: 'Club'}
+  - {weapon: club, name: 'CLUB'}
+  - {weapon: dagger, name: 'dagger'}
+  - {weapon: dagger, name: 'Dagger'}
+  - {weapon: dagger, name: 'DAGGER'}
+  - {weapon: dart, name: 'dart'}
+  - {weapon: dart, name: 'Dart'}
+  - {weapon: dart, name: 'DART'}
+  - {weapon: flail, name: 'flail'}
+  - {weapon: flail, name: 'Flail'}
+  - {weapon: flail, name: 'FLAIL'}
+  - {weapon: glaive, name: 'glaive'}
+  - {weapon: glaive, name: 'Glaive'}
+  - {weapon: glaive, name: 'GLAIVE'}
+  - {weapon: greataxe, name: 'greataxe'}
+  - {weapon: greataxe, name: 'Greataxe'}
+  - {weapon: greataxe, name: 'GREATAXE'}
+  - {weapon: greataxe, name: 'great axe'}
+  - {weapon: greataxe, name: 'Great Axe'}
+  - {weapon: greataxe, name: 'GREAT AXE'}
+  - {weapon: greataxe, name: 'Great axe'}
+  - {weapon: greataxe, name: 'GreatAxe'}
+  - {weapon: greataxe, name: 'great-axe'}
+  - {weapon: greataxe, name: 'Great-Axe'}
+  - {weapon: greataxe, name: 'GREAT-AXE'}
+  - {weapon: greataxe, name: 'Great-axe'}
+  - {weapon: greatclub, name: 'greatclub'}
+  - {weapon: greatclub, name: 'Greatclub'}
+  - {weapon: greatclub, name: 'GREATCLUB'}
+  - {weapon: greatclub, name: 'great club'}
+  - {weapon: greatclub, name: 'Great Club'}
+  - {weapon: greatclub, name: 'GREAT CLUB'}
+  - {weapon: greatclub, name: 'Great club'}
+  - {weapon: greatclub, name: 'GreatClub'}
+  - {weapon: greatclub, name: 'great-club'}
+  - {weapon: greatclub, name: 'Great-Club'}
+  - {weapon: greatclub, name: 'GREAT-CLUB'}
+  - {weapon: greatclub, name: 'Great-club'}
+  - {weapon: greatsword, name: 'greatsword'}
+  - {weapon: greatsword, name: 'Greatsword'}
+  - {weapon: greatsword, name: 'GREATSWORD'}
+  - {weapon: greatsword, name: 'great sword'}
+  - {weapon: greatsword, name: 'Great Sword'}
+  - {weapon: greatsword, name: 'GREAT SWORD'}
+  - {weapon: greatsword, name: 'Great sword'}
+  - {weapon: greatsword, name: 'GreatSword'}
+  - {weapon: greatsword, name: 'great-sword'}
+  - {weapon: greatsword, name: 'Great-Sword'}
+  - {weapon: greatsword, name: 'GREAT-SWORD'}
+  - {weapon: greatsword, name: 'Great-sword'}
+  - {weapon: halberd, name: 'halberd'}
+  - {weapon: halberd, name: 'Halberd'}
+  - {weapon: halberd, name: 'HALBERD'}
+  - {weapon: hand_crossbow, name: 'hand_crossbow'}
+  - {weapon: hand_crossbow, name: 'Hand Crossbow'}
+  - {weapon: hand_crossbow, name: 'hand crossbow'}
+  - {weapon: hand_crossbow, name: 'HAND CROSSBOW'}
+  - {weapon: hand_crossbow, name: 'Hand crossbow'}
+  - {weapon: hand_crossbow, name: 'Crossbow, Hand'}
+  - {weapon: hand_crossbow, name: 'crossbow, hand'}
+  - {weapon: hand_crossbow, name: 'HandCrossbow'}
+  - {weapon: hand_crossbow, name: 'handcrossbow'}
+  - {weapon: hand_crossbow, name: 'hand-crossbow'}
+  - {weapon: hand_crossbow, name: 'Hand-Crossbow'}
+  - {weapon: hand_crossbow, name: 'HAND-CROSSBOW'}
+  - {weapon: hand_crossbow, name: 'Hand-crossbow'}
+  - {weapon: handaxe, name: 'handaxe'}
+  - {weapon: handaxe, name: 'Handaxe'}
+  - {weapon: handaxe, name: 'HANDAXE'}
+  - {weapon: handaxe, name: 'hand axe'}
+  - {weapon: handaxe, name: 'Hand Axe'}
+  - {weapon: handaxe, name: 'HAND AXE'}
+  - {weapon: handaxe, name: 'Hand axe'}
+  - {weapon: handaxe, name: 'HandAxe'}
+  - {weapon: handaxe, name: 'hand-axe'}
+  - {weapon: handaxe, name: 'Hand-Axe'}
+  - {weapon: handaxe, name: 'HAND-AXE'}
+  - {weapon: handaxe, name: 'Hand-axe'}
+  - {weapon: heavy_crossbow, name: 'heavy_crossbow'}
+  - {weapon: heavy_crossbow, name: 'Heavy Crossbow'}
+  - {weapon: heavy_crossbow, name: 'heavy crossbow'}
+  - {weapon: heavy_crossbow, name: 'HEAVY CROSSBOW'}
+  - {weapon: heavy_crossbow, name: 'Heavy crossbow'}
+  - {weapon: heavy_crossbow, name: 'Crossbow, Heavy'}
+  - {weapon: heavy_crossbow, name: 'crossbow, heavy'}
+  - {weapon: heavy_crossbow, name: 'HeavyCrossbow'}
+  - {weapon: heavy_crossbow, name: 'heavycrossbow'}
+  - {weapon: heavy_crossbow, name: 'heavy-crossbow'}
+  - {weapon: heavy_crossbow, name: 'Heavy-Crossbow'}
+  - {weapon: heavy_crossbow, name: 'HEAVY-CROSSBOW'}
+  - {weapon: heavy_crossbow, name: 'Heavy-crossbow'}
+  - {weapon: javelin, name: 'javelin'}
+  - {weapon: javelin, name: 'Javelin'}
+  - {weapon: javelin, name: 'JAVELIN'}
+  - {weapon: lance, name: 'lance'}
+  - {weapon: lance, name: 'Lance'}
+  - {weapon: lance, name: 'LANCE'}
+  - {weapon: light_crossbow, name: 'light_crossbow'}
+  - {weapon: light_crossbow, name: 'Light Crossbow'}
+  - {weapon: light_crossbow, name: 'light crossbow'}
+  - {weapon: light_crossbow, name: 'LIGHT CROSSBOW'}
+  - {weapon: light_crossbow, name: 'Light crossbow'}
+  - {weapon: light_crossbow, name: 'Crossbow, Light'}
+  - {weapon: light_crossbow, name: 'crossbow, light'}
+  - {weapon: light_crossbow, name: 'LightCrossbow'}
+  - {weapon: light_crossbow, name: 'lightcrossbow'}
+  - {weapon: light_crossbow, name: 'light-crossbow'}
+  - {weapon: light_crossbow, name: 'Light-Crossbow'}
+  - {weapon: light_crossbow, name: 'LIGHT-CROSSBOW'}
+  - {weapon: light_crossbow, name: 'Light-crossbow'}
+  - {weapon: light_hammer, name: 'light_hammer'}
+  - {weapon: light_hammer, name: 'Light Hammer'}
+  - {weapon: light_hammer, name: 'light hammer'}
+  - {weapon: light_hammer, name: 'LIGHT HAMMER'}
+  - {weapon: light_hammer, name: 'Light hammer'}
+  - {weapon: light_hammer, name: 'Hammer, Light'}
+  - {weapon: light_hammer, name: 'hammer, light'}
+  - {weapon: light_hammer, name: 'LightHammer'}
+  - {weapon: light_hammer, name: 'lighthammer'}
+  - {weapon: light_hammer, name: 'light-hammer'}
+  - {weapon: light_hammer, name: 'Light-Hammer'}
+  - {weapon: light_hammer, name: 'LIGHT-HAMMER'}
+  - {weapon: light_hammer, name: 'Light-hammer'}
+  - {weapon: longbow, name: 'longbow'}
+  - {weapon: longbow, name: 'Longbow'}
+  - {weapon: longbow, name: 'LONGBOW'}
+  - {weapon: longbow, name: 'long bow'}
+  - {weapon: longbow, name: 'Long Bow'}
+  - {weapon: longbow, name: 'LONG BOW'}
+  - {weapon: longbow, name: 'Long bow'}
+  - {weapon: longbow, name: 'LongBow'}
+  - {weapon: longbow, name: 'long-bow'}
+  - {weapon: longbow, name: 'Long-Bow'}
+  - {weapon: longbow, name: 'LONG-BOW'}
+  - {weapon: longbow, name: 'Long-bow'}
+  - {weapon: longsword, name: 'longsword'}
+  - {weapon: longsword, name: 'Longsword'}
+  - {weapon: longsword, name: 'LONGSWORD'}
+  - {weapon: longsword, name: 'long sword'}
+  - {weapon: longsword, name: 'Long Sword'}
+  - {weapon: longsword, name: 'LONG SWORD'}
+  - {weapon: longsword, name: 'Long sword'}
+  - {weapon: longsword, name: 'LongSword'}
+  - {weapon: longsword, name: 'long-sword'}
+  - {weapon: longsword, name: 'Long-Sword'}
+  - {weapon: longsword, name: 'LONG-SWORD'}
+  - {weapon: longsword, name: 'Long-sword'}
+  - {weapon: mace, name: 'mace'}
+  - {weapon: mace, name: 'Mace'}
+  - {weapon: mace, name: 'MACE'}
+  - {weapon: maul, name: 'maul'}
+  - {weapon: maul, name: 'Maul'}
+  - {weapon: maul, name: 'MAUL'}
+  - {weapon: morningstar, name: 'morningstar'}
+  - {weapon: morningstar, name: 'Morningstar'}
+  - {weapon: morningstar, name: 'MORNINGSTAR'}
+  - {weapon: morningstar, name: 'morning star'}
+  - {weapon: morningstar, name: 'Morning Star'}
+  - {weapon: morningstar, name: 'MORNING STAR'}
+  - {weapon: morningstar, name: 'Morning star'}
+  - {weapon: morningstar, name: 'MorningStar'}
+  - {weapon: morningstar, name: 'morning-star'}
+  - {weapon: morningstar, name: 'Morning-Star'}
+  - {weapon: morningstar, name: 'MORNING-STAR'}
+  - {weapon: morningstar, name: 'Morning-star'}
+  - {weapon: musket, name: 'musket'}
+  - {weapon: musket, name: 'Musket'}
+  - {weapon: musket, name: 'MUSKET'}
+  - {weapon: pike, name: 'pike'}
+  - {weapon: pike, name: 'Pike'}
+  - {weapon: pike, name: 'PIKE'}
+  - {weapon: pistol, name: 'pistol'}
+  - {weapon: pistol, name: 'Pistol'}
+  - {weapon: pistol, name: 'PISTOL'}
+  - {weapon: quarterstaff, name: 'quarterstaff'}
+  - {weapon: quarterstaff, name: 'Quarterstaff'}
+  - {weapon: quarterstaff, name: 'QUARTERSTAFF'}
+  - {weapon: quarterstaff, name: 'quarter staff'}
+  - {weapon: quarterstaff, name: 'Quarter Staff'}
+  - {weapon: quarterstaff, name: 'QUARTER STAFF'}
+  - {weapon: quarterstaff, name: 'Quarter staff'}
+  - {weapon: quarterstaff, name: 'QuarterStaff'}
+  - {weapon: quarterstaff, name: 'quarter-staff'}
+  - {weapon: quarterstaff, name: 'Quarter-Staff'}
+  - {weapon: quarterstaff, name: 'QUARTER-STAFF'}
+  - {weapon: quarterstaff, name: 'Quarter-staff'}
+  - {weapon: rapier, name: 'rapier'}
+  - {weapon: rapier, name: 'Rapier'}
+  - {weapon: rapier, name: 'RAPIER'}
+  - {weapon: scimitar, name: 'scimitar'}
+  - {weapon: scimitar, name: 'Scimitar'}
+  - {weapon: scimitar, name: 'SCIMITAR'}
+  - {weapon: shortbow, name: 'shortbow'}
+  - {weapon: shortbow, name: 'Shortbow'}
+  - {weapon: shortbow, name: 'SHORTBOW'}
+  - {weapon: shortbow, name: 'short bow'}
+  - {weapon: shortbow, name: 'Short Bow'}
+  - {weapon: shortbow, name: 'SHORT BOW'}
+  - {weapon: shortbow, name: 'Short bow'}
+  - {weapon: shortbow, name: 'ShortBow'}
+  - {weapon: shortbow, name: 'short-bow'}
+  - {weapon: shortbow, name: 'Short-Bow'}
+  - {weapon: shortbow, name: 'SHORT-BOW'}
+  - {weapon: shortbow, name: 'Short-bow'}
+  - {weapon: shortsword, name: 'shortsword'}
+  - {weapon: shortsword, name: 'Shortsword'}
+  - {weapon: shortsword, name: 'SHORTSWORD'}
+  - {weapon: shortsword, name: 'short sword'}
+  - {weapon: shortsword, name: 'Short Sword'}
+  - {weapon: shortsword, name: 'SHORT SWORD'}
+  - {weapon: shortsword, name: 'Short sword'}
+  - {weapon: shortsword, name: 'ShortSword'}
+  - {weapon: shortsword, name: 'short-sword'}
+  - {weapon: shortsword, name: 'Short-Sword'}
+  - {weapon: shortsword, name: 'SHORT-SWORD'}
+  - {weapon: shortsword, name: 'Short-sword'}
+  - {weapon: sickle, name: 'sickle'}
+  - {weapon: sickle, name: 'Sickle'}
+  - {weapon: sickle, name: 'SICKLE'}
+  - {weapon: sling, name: 'sling'}
+  - {weapon: sling, name: 'Sling'}
+  - {weapon: sling, name: 'SLING'}
+  - {weapon: spear, name: 'spear'}
+  - {weapon: spear, name: 'Spear'}
+  - {weapon: spear, name: 'SPEAR'}
+  - {weapon: trident, name: 'trident'}
+  - {weapon: trident, name: 'Trident'}
+  - {weapon: trident, name: 'TRIDENT'}
+  - {weapon: war_pick, name: 'war_pick'}
+  - {weapon: war_pick, name: 'War Pick'}
+  - {weapon: war_pick, name: 'war pick'}
+  - {weapon: war_pick, name: 'WAR PICK'}
+  - {weapon: war_pick, name: 'War pick'}
+  - {weapon: war_pick, name: 'Pick, War'}
+  - {weapon: war_pick, name: 'pick, war'}
+  - {weapon: war_pick, name: 'WarPick'}
+  - {weapon: war_pick, name: 'warpick'}
+  - {weapon: war_pick, name: 'war-pick'}
+  - {weapon: war_pick, name: 'War-Pick'}
+  - {weapon: war_pick, name: 'WAR-PICK'}
+  - {weapon: war_pick, name: 'War-pick'}
+  - {weapon: warhammer, name: 'warhammer'}
+  - {weapon: warhammer, name: 'Warhammer'}
+  - {weapon: warhammer, name: 'WARHAMMER'}
+  - {weapon: warhammer, name: 'war hammer'}
+  - {weapon: warhammer, name: 'War Hammer'}
+  - {weapon: warhammer, name: 'WAR HAMMER'}
+  - {weapon: warhammer, name: 'War hammer'}
+  - {weapon: warhammer, name: 'WarHammer'}
+  - {weapon: warhammer, name: 'war-hammer'}
+  - {weapon: warhammer, name: 'War-Hammer'}
+  - {weapon: warhammer, name: 'WAR-HAMMER'}
+  - {weapon: warhammer, name: 'War-hammer'}
+  - {weapon: whip, name: 'whip'}
+  - {weapon: whip, name: 'Whip'}
+  - {weapon: whip, name: 'WHIP'}
+  # How armor and Shields are written in a pack, by their type.
+  srd_armor_spellings:
+  - {armor: padded_armor, name: 'Padded Armor'}
+  - {armor: padded_armor, name: 'padded armor'}
+  - {armor: padded_armor, name: 'PADDED ARMOR'}
+  - {armor: padded_armor, name: 'Padded armor'}
+  - {armor: padded_armor, name: 'padded_armor'}
+  - {armor: padded_armor, name: 'Padded'}
+  - {armor: padded_armor, name: 'padded'}
+  - {armor: padded_armor, name: 'PADDED'}
+  - {armor: leather_armor, name: 'Leather Armor'}
+  - {armor: leather_armor, name: 'leather armor'}
+  - {armor: leather_armor, name: 'LEATHER ARMOR'}
+  - {armor: leather_armor, name: 'Leather armor'}
+  - {armor: leather_armor, name: 'leather_armor'}
+  - {armor: leather_armor, name: 'Leather'}
+  - {armor: leather_armor, name: 'leather'}
+  - {armor: leather_armor, name: 'LEATHER'}
+  - {armor: studded_leather_armor, name: 'Studded Leather Armor'}
+  - {armor: studded_leather_armor, name: 'studded leather armor'}
+  - {armor: studded_leather_armor, name: 'STUDDED LEATHER ARMOR'}
+  - {armor: studded_leather_armor, name: 'Studded leather armor'}
+  - {armor: studded_leather_armor, name: 'studded_leather_armor'}
+  - {armor: studded_leather_armor, name: 'Studded Leather'}
+  - {armor: studded_leather_armor, name: 'studded leather'}
+  - {armor: studded_leather_armor, name: 'STUDDED LEATHER'}
+  - {armor: studded_leather_armor, name: 'Studded leather'}
+  - {armor: studded_leather_armor, name: 'studded_leather'}
+  - {armor: studded_leather_armor, name: 'studded-leather'}
+  - {armor: studded_leather_armor, name: 'Studded-Leather'}
+  - {armor: studded_leather_armor, name: 'STUDDED-LEATHER'}
+  - {armor: studded_leather_armor, name: 'Studded-leather'}
+  - {armor: studded_leather_armor, name: 'studded-leather armor'}
+  - {armor: studded_leather_armor, name: 'Studded-Leather Armor'}
+  - {armor: studded_leather_armor, name: 'STUDDED-LEATHER ARMOR'}
+  - {armor: studded_leather_armor, name: 'Studded-leather armor'}
+  - {armor: hide_armor, name: 'Hide Armor'}
+  - {armor: hide_armor, name: 'hide armor'}
+  - {armor: hide_armor, name: 'HIDE ARMOR'}
+  - {armor: hide_armor, name: 'Hide armor'}
+  - {armor: hide_armor, name: 'hide_armor'}
+  - {armor: hide_armor, name: 'Hide'}
+  - {armor: hide_armor, name: 'hide'}
+  - {armor: hide_armor, name: 'HIDE'}
+  - {armor: chain_shirt, name: 'Chain Shirt'}
+  - {armor: chain_shirt, name: 'chain shirt'}
+  - {armor: chain_shirt, name: 'CHAIN SHIRT'}
+  - {armor: chain_shirt, name: 'Chain shirt'}
+  - {armor: chain_shirt, name: 'chain_shirt'}
+  - {armor: chain_shirt, name: 'chain-shirt'}
+  - {armor: chain_shirt, name: 'Chain-Shirt'}
+  - {armor: chain_shirt, name: 'CHAIN-SHIRT'}
+  - {armor: chain_shirt, name: 'Chain-shirt'}
+  - {armor: scale_mail, name: 'Scale Mail'}
+  - {armor: scale_mail, name: 'scale mail'}
+  - {armor: scale_mail, name: 'SCALE MAIL'}
+  - {armor: scale_mail, name: 'Scale mail'}
+  - {armor: scale_mail, name: 'scale_mail'}
+  - {armor: scale_mail, name: 'scale-mail'}
+  - {armor: scale_mail, name: 'Scale-Mail'}
+  - {armor: scale_mail, name: 'SCALE-MAIL'}
+  - {armor: scale_mail, name: 'Scale-mail'}
+  - {armor: breastplate, name: 'Breastplate'}
+  - {armor: breastplate, name: 'breastplate'}
+  - {armor: breastplate, name: 'BREASTPLATE'}
+  - {armor: half_plate_armor, name: 'Half Plate Armor'}
+  - {armor: half_plate_armor, name: 'half plate armor'}
+  - {armor: half_plate_armor, name: 'HALF PLATE ARMOR'}
+  - {armor: half_plate_armor, name: 'Half plate armor'}
+  - {armor: half_plate_armor, name: 'half_plate_armor'}
+  - {armor: half_plate_armor, name: 'Half Plate'}
+  - {armor: half_plate_armor, name: 'half plate'}
+  - {armor: half_plate_armor, name: 'HALF PLATE'}
+  - {armor: half_plate_armor, name: 'Half plate'}
+  - {armor: half_plate_armor, name: 'half_plate'}
+  - {armor: half_plate_armor, name: 'half-plate'}
+  - {armor: half_plate_armor, name: 'Half-Plate'}
+  - {armor: half_plate_armor, name: 'HALF-PLATE'}
+  - {armor: half_plate_armor, name: 'Half-plate'}
+  - {armor: half_plate_armor, name: 'half-plate armor'}
+  - {armor: half_plate_armor, name: 'Half-Plate Armor'}
+  - {armor: half_plate_armor, name: 'HALF-PLATE ARMOR'}
+  - {armor: half_plate_armor, name: 'Half-plate armor'}
+  - {armor: ring_mail, name: 'Ring Mail'}
+  - {armor: ring_mail, name: 'ring mail'}
+  - {armor: ring_mail, name: 'RING MAIL'}
+  - {armor: ring_mail, name: 'Ring mail'}
+  - {armor: ring_mail, name: 'ring_mail'}
+  - {armor: ring_mail, name: 'ring-mail'}
+  - {armor: ring_mail, name: 'Ring-Mail'}
+  - {armor: ring_mail, name: 'RING-MAIL'}
+  - {armor: ring_mail, name: 'Ring-mail'}
+  - {armor: chain_mail, name: 'Chain Mail'}
+  - {armor: chain_mail, name: 'chain mail'}
+  - {armor: chain_mail, name: 'CHAIN MAIL'}
+  - {armor: chain_mail, name: 'Chain mail'}
+  - {armor: chain_mail, name: 'chain_mail'}
+  - {armor: chain_mail, name: 'chain-mail'}
+  - {armor: chain_mail, name: 'Chain-Mail'}
+  - {armor: chain_mail, name: 'CHAIN-MAIL'}
+  - {armor: chain_mail, name: 'Chain-mail'}
+  - {armor: splint_armor, name: 'Splint Armor'}
+  - {armor: splint_armor, name: 'splint armor'}
+  - {armor: splint_armor, name: 'SPLINT ARMOR'}
+  - {armor: splint_armor, name: 'Splint armor'}
+  - {armor: splint_armor, name: 'splint_armor'}
+  - {armor: splint_armor, name: 'Splint'}
+  - {armor: splint_armor, name: 'splint'}
+  - {armor: splint_armor, name: 'SPLINT'}
+  - {armor: plate_armor, name: 'Plate Armor'}
+  - {armor: plate_armor, name: 'plate armor'}
+  - {armor: plate_armor, name: 'PLATE ARMOR'}
+  - {armor: plate_armor, name: 'Plate armor'}
+  - {armor: plate_armor, name: 'plate_armor'}
+  - {armor: plate_armor, name: 'Plate'}
+  - {armor: plate_armor, name: 'plate'}
+  - {armor: plate_armor, name: 'PLATE'}
+  - {armor: shield, name: 'Shield'}
+  - {armor: shield, name: 'shield'}
+  - {armor: shield, name: 'SHIELD'}
+  # Names long enough that one wrong letter is a slip and not another item.
+  srd_weapon_slips:
+  - {weapon: battleaxe, letters: 9, starts: 'b', ends: 'ttleaxe', swapped: 'btatleaxe'}
+  - {weapon: battleaxe, letters: 9, starts: 'ba', ends: 'tleaxe', swapped: 'battleaxe'}
+  - {weapon: battleaxe, letters: 9, starts: 'bat', ends: 'leaxe', swapped: 'batlteaxe'}
+  - {weapon: battleaxe, letters: 9, starts: 'batt', ends: 'eaxe', swapped: 'battelaxe'}
+  - {weapon: battleaxe, letters: 9, starts: 'battl', ends: 'axe', swapped: 'battlaexe'}
+  - {weapon: battleaxe, letters: 9, starts: 'battle', ends: 'xe', swapped: 'battlexae'}
+  - {weapon: battleaxe, letters: 9, starts: 'battlea', ends: 'e', swapped: 'battleaex'}
+  - {weapon: battleaxe, letters: 9, starts: 'battleax', ends: '', swapped: 'battleaxe'}
+  - {weapon: battleaxe, letters: 9, starts: 'B', ends: 'ttleaxe', swapped: 'Btatleaxe'}
+  - {weapon: battleaxe, letters: 9, starts: 'Ba', ends: 'tleaxe', swapped: 'Battleaxe'}
+  - {weapon: battleaxe, letters: 9, starts: 'Bat', ends: 'leaxe', swapped: 'Batlteaxe'}
+  - {weapon: battleaxe, letters: 9, starts: 'Batt', ends: 'eaxe', swapped: 'Battelaxe'}
+  - {weapon: battleaxe, letters: 9, starts: 'Battl', ends: 'axe', swapped: 'Battlaexe'}
+  - {weapon: battleaxe, letters: 9, starts: 'Battle', ends: 'xe', swapped: 'Battlexae'}
+  - {weapon: battleaxe, letters: 9, starts: 'Battlea', ends: 'e', swapped: 'Battleaex'}
+  - {weapon: battleaxe, letters: 9, starts: 'Battleax', ends: '', swapped: 'Battleaxe'}
+  - {weapon: greatclub, letters: 9, starts: 'g', ends: 'eatclub', swapped: 'geratclub'}
+  - {weapon: greatclub, letters: 9, starts: 'gr', ends: 'atclub', swapped: 'graetclub'}
+  - {weapon: greatclub, letters: 9, starts: 'gre', ends: 'tclub', swapped: 'gretaclub'}
+  - {weapon: greatclub, letters: 9, starts: 'grea', ends: 'club', swapped: 'greactlub'}
+  - {weapon: greatclub, letters: 9, starts: 'great', ends: 'lub', swapped: 'greatlcub'}
+  - {weapon: greatclub, letters: 9, starts: 'greatc', ends: 'ub', swapped: 'greatculb'}
+  - {weapon: greatclub, letters: 9, starts: 'greatcl', ends: 'b', swapped: 'greatclbu'}
+  - {weapon: greatclub, letters: 9, starts: 'greatclu', ends: '', swapped: 'greatclub'}
+  - {weapon: greatclub, letters: 9, starts: 'G', ends: 'eatclub', swapped: 'Geratclub'}
+  - {weapon: greatclub, letters: 9, starts: 'Gr', ends: 'atclub', swapped: 'Graetclub'}
+  - {weapon: greatclub, letters: 9, starts: 'Gre', ends: 'tclub', swapped: 'Gretaclub'}
+  - {weapon: greatclub, letters: 9, starts: 'Grea', ends: 'club', swapped: 'Greactlub'}
+  - {weapon: greatclub, letters: 9, starts: 'Great', ends: 'lub', swapped: 'Greatlcub'}
+  - {weapon: greatclub, letters: 9, starts: 'Greatc', ends: 'ub', swapped: 'Greatculb'}
+  - {weapon: greatclub, letters: 9, starts: 'Greatcl', ends: 'b', swapped: 'Greatclbu'}
+  - {weapon: greatclub, letters: 9, starts: 'Greatclu', ends: '', swapped: 'Greatclub'}
+  - {weapon: greatsword, letters: 10, starts: 'g', ends: 'eatsword', swapped: 'geratsword'}
+  - {weapon: greatsword, letters: 10, starts: 'gr', ends: 'atsword', swapped: 'graetsword'}
+  - {weapon: greatsword, letters: 10, starts: 'gre', ends: 'tsword', swapped: 'gretasword'}
+  - {weapon: greatsword, letters: 10, starts: 'grea', ends: 'sword', swapped: 'greastword'}
+  - {weapon: greatsword, letters: 10, starts: 'great', ends: 'word', swapped: 'greatwsord'}
+  - {weapon: greatsword, letters: 10, starts: 'greats', ends: 'ord', swapped: 'greatsowrd'}
+  - {weapon: greatsword, letters: 10, starts: 'greatsw', ends: 'rd', swapped: 'greatswrod'}
+  - {weapon: greatsword, letters: 10, starts: 'greatswo', ends: 'd', swapped: 'greatswodr'}
+  - {weapon: greatsword, letters: 10, starts: 'greatswor', ends: '', swapped: 'greatsword'}
+  - {weapon: greatsword, letters: 10, starts: 'G', ends: 'eatsword', swapped: 'Geratsword'}
+  - {weapon: greatsword, letters: 10, starts: 'Gr', ends: 'atsword', swapped: 'Graetsword'}
+  - {weapon: greatsword, letters: 10, starts: 'Gre', ends: 'tsword', swapped: 'Gretasword'}
+  - {weapon: greatsword, letters: 10, starts: 'Grea', ends: 'sword', swapped: 'Greastword'}
+  - {weapon: greatsword, letters: 10, starts: 'Great', ends: 'word', swapped: 'Greatwsord'}
+  - {weapon: greatsword, letters: 10, starts: 'Greats', ends: 'ord', swapped: 'Greatsowrd'}
+  - {weapon: greatsword, letters: 10, starts: 'Greatsw', ends: 'rd', swapped: 'Greatswrod'}
+  - {weapon: greatsword, letters: 10, starts: 'Greatswo', ends: 'd', swapped: 'Greatswodr'}
+  - {weapon: greatsword, letters: 10, starts: 'Greatswor', ends: '', swapped: 'Greatsword'}
+  - {weapon: longsword, letters: 9, starts: 'l', ends: 'ngsword', swapped: 'lnogsword'}
+  - {weapon: longsword, letters: 9, starts: 'lo', ends: 'gsword', swapped: 'lognsword'}
+  - {weapon: longsword, letters: 9, starts: 'lon', ends: 'sword', swapped: 'lonsgword'}
+  - {weapon: longsword, letters: 9, starts: 'long', ends: 'word', swapped: 'longwsord'}
+  - {weapon: longsword, letters: 9, starts: 'longs', ends: 'ord', swapped: 'longsowrd'}
+  - {weapon: longsword, letters: 9, starts: 'longsw', ends: 'rd', swapped: 'longswrod'}
+  - {weapon: longsword, letters: 9, starts: 'longswo', ends: 'd', swapped: 'longswodr'}
+  - {weapon: longsword, letters: 9, starts: 'longswor', ends: '', swapped: 'longsword'}
+  - {weapon: longsword, letters: 9, starts: 'L', ends: 'ngsword', swapped: 'Lnogsword'}
+  - {weapon: longsword, letters: 9, starts: 'Lo', ends: 'gsword', swapped: 'Lognsword'}
+  - {weapon: longsword, letters: 9, starts: 'Lon', ends: 'sword', swapped: 'Lonsgword'}
+  - {weapon: longsword, letters: 9, starts: 'Long', ends: 'word', swapped: 'Longwsord'}
+  - {weapon: longsword, letters: 9, starts: 'Longs', ends: 'ord', swapped: 'Longsowrd'}
+  - {weapon: longsword, letters: 9, starts: 'Longsw', ends: 'rd', swapped: 'Longswrod'}
+  - {weapon: longsword, letters: 9, starts: 'Longswo', ends: 'd', swapped: 'Longswodr'}
+  - {weapon: longsword, letters: 9, starts: 'Longswor', ends: '', swapped: 'Longsword'}
+  - {weapon: morningstar, letters: 11, starts: 'm', ends: 'rningstar', swapped: 'mroningstar'}
+  - {weapon: morningstar, letters: 11, starts: 'mo', ends: 'ningstar', swapped: 'monringstar'}
+  - {weapon: morningstar, letters: 11, starts: 'mor', ends: 'ingstar', swapped: 'morinngstar'}
+  - {weapon: morningstar, letters: 11, starts: 'morn', ends: 'ngstar', swapped: 'mornnigstar'}
+  - {weapon: morningstar, letters: 11, starts: 'morni', ends: 'gstar', swapped: 'mornignstar'}
+  - {weapon: morningstar, letters: 11, starts: 'mornin', ends: 'star', swapped: 'morninsgtar'}
+  - {weapon: morningstar, letters: 11, starts: 'morning', ends: 'tar', swapped: 'morningtsar'}
+  - {weapon: morningstar, letters: 11, starts: 'mornings', ends: 'ar', swapped: 'morningsatr'}
+  - {weapon: morningstar, letters: 11, starts: 'morningst', ends: 'r', swapped: 'morningstra'}
+  - {weapon: morningstar, letters: 11, starts: 'morningsta', ends: '', swapped: 'morningstar'}
+  - {weapon: morningstar, letters: 11, starts: 'M', ends: 'rningstar', swapped: 'Mroningstar'}
+  - {weapon: morningstar, letters: 11, starts: 'Mo', ends: 'ningstar', swapped: 'Monringstar'}
+  - {weapon: morningstar, letters: 11, starts: 'Mor', ends: 'ingstar', swapped: 'Morinngstar'}
+  - {weapon: morningstar, letters: 11, starts: 'Morn', ends: 'ngstar', swapped: 'Mornnigstar'}
+  - {weapon: morningstar, letters: 11, starts: 'Morni', ends: 'gstar', swapped: 'Mornignstar'}
+  - {weapon: morningstar, letters: 11, starts: 'Mornin', ends: 'star', swapped: 'Morninsgtar'}
+  - {weapon: morningstar, letters: 11, starts: 'Morning', ends: 'tar', swapped: 'Morningtsar'}
+  - {weapon: morningstar, letters: 11, starts: 'Mornings', ends: 'ar', swapped: 'Morningsatr'}
+  - {weapon: morningstar, letters: 11, starts: 'Morningst', ends: 'r', swapped: 'Morningstra'}
+  - {weapon: morningstar, letters: 11, starts: 'Morningsta', ends: '', swapped: 'Morningstar'}
+  - {weapon: quarterstaff, letters: 12, starts: 'q', ends: 'arterstaff', swapped: 'qaurterstaff'}
+  - {weapon: quarterstaff, letters: 12, starts: 'qu', ends: 'rterstaff', swapped: 'quraterstaff'}
+  - {weapon: quarterstaff, letters: 12, starts: 'qua', ends: 'terstaff', swapped: 'quatrerstaff'}
+  - {weapon: quarterstaff, letters: 12, starts: 'quar', ends: 'erstaff', swapped: 'quaretrstaff'}
+  - {weapon: quarterstaff, letters: 12, starts: 'quart', ends: 'rstaff', swapped: 'quartrestaff'}
+  - {weapon: quarterstaff, letters: 12, starts: 'quarte', ends: 'staff', swapped: 'quartesrtaff'}
+  - {weapon: quarterstaff, letters: 12, starts: 'quarter', ends: 'taff', swapped: 'quartertsaff'}
+  - {weapon: quarterstaff, letters: 12, starts: 'quarters', ends: 'aff', swapped: 'quartersatff'}
+  - {weapon: quarterstaff, letters: 12, starts: 'quarterst', ends: 'ff', swapped: 'quarterstfaf'}
+  - {weapon: quarterstaff, letters: 12, starts: 'quartersta', ends: 'f', swapped: 'quarterstaff'}
+  - {weapon: quarterstaff, letters: 12, starts: 'quarterstaf', ends: '', swapped: 'quarterstaff'}
+  - {weapon: quarterstaff, letters: 12, starts: 'Q', ends: 'arterstaff', swapped: 'Qaurterstaff'}
+  - {weapon: quarterstaff, letters: 12, starts: 'Qu', ends: 'rterstaff', swapped: 'Quraterstaff'}
+  - {weapon: quarterstaff, letters: 12, starts: 'Qua', ends: 'terstaff', swapped: 'Quatrerstaff'}
+  - {weapon: quarterstaff, letters: 12, starts: 'Quar', ends: 'erstaff', swapped: 'Quaretrstaff'}
+  - {weapon: quarterstaff, letters: 12, starts: 'Quart', ends: 'rstaff', swapped: 'Quartrestaff'}
+  - {weapon: quarterstaff, letters: 12, starts: 'Quarte', ends: 'staff', swapped: 'Quartesrtaff'}
+  - {weapon: quarterstaff, letters: 12, starts: 'Quarter', ends: 'taff', swapped: 'Quartertsaff'}
+  - {weapon: quarterstaff, letters: 12, starts: 'Quarters', ends: 'aff', swapped: 'Quartersatff'}
+  - {weapon: quarterstaff, letters: 12, starts: 'Quarterst', ends: 'ff', swapped: 'Quarterstfaf'}
+  - {weapon: quarterstaff, letters: 12, starts: 'Quartersta', ends: 'f', swapped: 'Quarterstaff'}
+  - {weapon: quarterstaff, letters: 12, starts: 'Quarterstaf', ends: '', swapped: 'Quarterstaff'}
+  - {weapon: shortsword, letters: 10, starts: 's', ends: 'ortsword', swapped: 'sohrtsword'}
+  - {weapon: shortsword, letters: 10, starts: 'sh', ends: 'rtsword', swapped: 'shrotsword'}
+  - {weapon: shortsword, letters: 10, starts: 'sho', ends: 'tsword', swapped: 'shotrsword'}
+  - {weapon: shortsword, letters: 10, starts: 'shor', ends: 'sword', swapped: 'shorstword'}
+  - {weapon: shortsword, letters: 10, starts: 'short', ends: 'word', swapped: 'shortwsord'}
+  - {weapon: shortsword, letters: 10, starts: 'shorts', ends: 'ord', swapped: 'shortsowrd'}
+  - {weapon: shortsword, letters: 10, starts: 'shortsw', ends: 'rd', swapped: 'shortswrod'}
+  - {weapon: shortsword, letters: 10, starts: 'shortswo', ends: 'd', swapped: 'shortswodr'}
+  - {weapon: shortsword, letters: 10, starts: 'shortswor', ends: '', swapped: 'shortsword'}
+  - {weapon: shortsword, letters: 10, starts: 'S', ends: 'ortsword', swapped: 'Sohrtsword'}
+  - {weapon: shortsword, letters: 10, starts: 'Sh', ends: 'rtsword', swapped: 'Shrotsword'}
+  - {weapon: shortsword, letters: 10, starts: 'Sho', ends: 'tsword', swapped: 'Shotrsword'}
+  - {weapon: shortsword, letters: 10, starts: 'Shor', ends: 'sword', swapped: 'Shorstword'}
+  - {weapon: shortsword, letters: 10, starts: 'Short', ends: 'word', swapped: 'Shortwsord'}
+  - {weapon: shortsword, letters: 10, starts: 'Shorts', ends: 'ord', swapped: 'Shortsowrd'}
+  - {weapon: shortsword, letters: 10, starts: 'Shortsw', ends: 'rd', swapped: 'Shortswrod'}
+  - {weapon: shortsword, letters: 10, starts: 'Shortswo', ends: 'd', swapped: 'Shortswodr'}
+  - {weapon: shortsword, letters: 10, starts: 'Shortswor', ends: '', swapped: 'Shortsword'}
+  - {weapon: warhammer, letters: 9, starts: 'w', ends: 'rhammer', swapped: 'wrahammer'}
+  - {weapon: warhammer, letters: 9, starts: 'wa', ends: 'hammer', swapped: 'wahrammer'}
+  - {weapon: warhammer, letters: 9, starts: 'war', ends: 'ammer', swapped: 'warahmmer'}
+  - {weapon: warhammer, letters: 9, starts: 'warh', ends: 'mmer', swapped: 'warhmamer'}
+  - {weapon: warhammer, letters: 9, starts: 'warha', ends: 'mer', swapped: 'warhammer'}
+  - {weapon: warhammer, letters: 9, starts: 'warham', ends: 'er', swapped: 'warhamemr'}
+  - {weapon: warhammer, letters: 9, starts: 'warhamm', ends: 'r', swapped: 'warhammre'}
+  - {weapon: warhammer, letters: 9, starts: 'warhamme', ends: '', swapped: 'warhammer'}
+  - {weapon: warhammer, letters: 9, starts: 'W', ends: 'rhammer', swapped: 'Wrahammer'}
+  - {weapon: warhammer, letters: 9, starts: 'Wa', ends: 'hammer', swapped: 'Wahrammer'}
+  - {weapon: warhammer, letters: 9, starts: 'War', ends: 'ammer', swapped: 'Warahmmer'}
+  - {weapon: warhammer, letters: 9, starts: 'Warh', ends: 'mmer', swapped: 'Warhmamer'}
+  - {weapon: warhammer, letters: 9, starts: 'Warha', ends: 'mer', swapped: 'Warhammer'}
+  - {weapon: warhammer, letters: 9, starts: 'Warham', ends: 'er', swapped: 'Warhamemr'}
+  - {weapon: warhammer, letters: 9, starts: 'Warhamm', ends: 'r', swapped: 'Warhammre'}
+  - {weapon: warhammer, letters: 9, starts: 'Warhamme', ends: '', swapped: 'Warhammer'}
   srd_weapon_names:
     battleaxe: Battleaxe
     blowgun: Blowgun
@@ -40360,6 +40909,7 @@ state_kinds:
           target_is_leaving_reach: {type: boolean}
           unarmed: {type: boolean}
           weapon: {}
+          weapon_name: {type: [string, 'null']}
       phase: {type: [string, 'null']}
       second_surprised: {}
       step_wind_companion: {}
@@ -44151,6 +44701,7 @@ state_kinds:
       dragon_breath_used_tick: {}
       dream_rest_serial: {type: integer}
       dropped_items: {}
+      dropped_magic_items: {type: array, items: {type: string}}
       dropped_quantities: {type: object, additionalProperties: {type: integer, minimum: 0}}
       earthquake_area_id: {}
       earthquake_buried: {type: boolean}
@@ -44652,6 +45203,7 @@ state_kinds:
           position: {}
           target: {}
           tick: {}
+      last_shield: {type: [object, 'null']}
       last_sleet_storm_save:
         type: object
         properties:
@@ -44878,6 +45430,8 @@ state_kinds:
       light_unrestricted_source_weapons: {type: array}
       living_creature_type: {}
       mage_hand_source_id: {}
+      magic_items: {type: array, items: {type: object}}
+      magic_items_to_tell: {type: array, items: {type: string}}
       magic_zone_source_id: {}
       magical: {type: boolean}
       magical_contagions: {type: array}
@@ -53453,6 +54007,43 @@ tools:
       - set:
           field: _equipment_new
           value: item[0]
+      - call: read_srd_magic_armor_name
+        params:
+          name: '{_equipment_new.inventory_item}'
+        export_context:
+          _equipment_named: _armor_item
+          _equipment_named_type: _armor_type
+          _equipment_named_plus: _armor_plus
+      # What the name says is what the item is.
+      - condition: _equipment_named != null
+        on_true:
+        - call: read_srd_pack_name
+          params:
+            actor_state: '{_actor_state_id}'
+            name: '{_equipment_new.inventory_item}'
+          export_context:
+            _equipment_pack_name: _pack_spelling
+        - set:
+            field: _equipment_new
+            value:
+              inventory_item: _equipment_pack_name
+              armor_type: _equipment_named_type
+              magic_bonus: _equipment_named_plus
+        on_false:
+        - call: keep_srd_armor_plus
+          params:
+            actor_state: '{_actor_state_id}'
+            inventory_item: '{_equipment_new.inventory_item}'
+            armor_type: '{_equipment_new.armor_type}'
+            magic_bonus: '{_equipment_new.magic_bonus}'
+          export_context:
+            _equipment_pack_name: _kept_name
+        - set:
+            field: _equipment_new
+            value:
+              inventory_item: _equipment_pack_name
+              armor_type: _equipment_new.armor_type
+              magic_bonus: _equipment_new.magic_bonus
       - set:
           field: _equipment_changed
           value: _equipment_new
@@ -53463,12 +54054,39 @@ tools:
       - set:
           field: _equipment_changed
           value: _equipment_old
+      - call: keep_srd_armor_plus
+        params:
+          actor_state: '{_actor_state_id}'
+          inventory_item: '{_equipment_old.inventory_item}'
+          armor_type: '{_equipment_old.armor_type}'
+          magic_bonus: '{_equipment_old.magic_bonus}'
+        export_context:
+          _equipment_off_name: _kept_name
+      - condition: slot == 'shield'
+        on_true:
+        - call: read_srd_magic_armor_name
+          params:
+            name: '{_equipment_off_name}'
+          export_context:
+            _equipment_off_item: _armor_item
+        - condition: _equipment_off_item == null and _equipment_off_name != 'shield'
+          on_true:
+          - set:
+              field: actor_state.last_shield
+              value:
+                inventory_item: _equipment_off_name
+                armor_type: _equipment_old.armor_type
+                magic_bonus: _equipment_old.magic_bonus
     - require:
         condition: _equipment_changed.armor_type in definitions.srd_armor
         error: Select a supported SRD armor or shield type.
     - set:
         field: _equipment_record
         value: definitions.srd_armor[_equipment_changed.armor_type]
+    - set:
+        field: _equipment_shown
+        value: if(_equipment_changed.magic_bonus > 0, '+' + text(_equipment_changed.magic_bonus) + ' ' + _equipment_record.name,
+          _equipment_record.name)
     - require:
         condition: len(_equipment_changed.inventory_item) <= 300
         error: The carried item identifier is too long.
@@ -53624,7 +54242,7 @@ tools:
         details:
         - label: Item
           value:
-            path: context._equipment_record.name
+            path: context._equipment_shown
         - label: Untrained armor
           value:
             path: context._equipment_untrained_armor
@@ -56751,6 +57369,12 @@ tools:
     - require:
         condition: inventory == null or (gave == null and received == null)
         error: Send either inventory or gave and received, not both. gave and received change the pack themselves.
+    - call: adopt_srd_named_magic_items
+      params:
+        actor_state: '{_actor_state_id}'
+    - set:
+        field: _pack_new_magic
+        value: []
     - for_each:
         collection: definitions.srd_ammunition
         as: _pack_shot
@@ -56776,11 +57400,54 @@ tools:
         value: actor_state.inventory_quantities
     - condition: gave != null or received != null
       on_true:
+      - set:
+          field: _pack_gave
+          value: []
+      - condition: gave != null
+        on_true:
+        - call: split_srd_magic_items
+          params:
+            actor_state: '{_actor_state_id}'
+            entries: '{gave}'
+            received: false
+          export_context:
+            _pack_gave: _split_plain
+            _pack_magic: _split_magic
+        - for_each:
+            collection: _pack_magic
+            as: _pack_entry
+            do:
+            - set:
+                field: _pack_steps
+                value: indices(_pack_entry.quantity)
+            - for_each:
+                collection: _pack_steps
+                as: _pack_step
+                do:
+                - call: take_srd_magic_weapon
+                  params:
+                    actor_state: '{_actor_state_id}'
+                    weapon: '{_pack_entry.weapon}'
+                    item: '{_pack_entry.item}'
+                    name: '{_pack_entry.name}'
+      - set:
+          field: _pack_received
+          value: []
+      - condition: received != null
+        on_true:
+        - call: split_srd_magic_items
+          params:
+            actor_state: '{_actor_state_id}'
+            entries: '{received}'
+            received: true
+          export_context:
+            _pack_received: _split_plain
+            _pack_new_magic: _split_magic
       - call: exchange_srd_carried_items
         params:
           actor_state: '{_actor_state_id}'
-          gave: '{gave}'
-          received: '{received}'
+          gave: '{_pack_gave}'
+          received: '{_pack_received}'
           spell_materials: '{spell_materials}'
       on_false:
       - set:
@@ -56791,11 +57458,87 @@ tools:
         - set:
             field: _pack_list
             value: []
+      - condition: inventory != null
+        on_true:
+        - set:
+            field: _pack_written
+            value: inventory
+        - set:
+            field: _pack_list
+            value: []
+        - for_each:
+            collection: _pack_written
+            as: _pack_name
+            do:
+            - set:
+                field: _pack_item
+                value: null
+            - condition: '''+'' in _pack_name'
+              on_true:
+              - call: read_srd_magic_item_name
+                params:
+                  name: '{_pack_name}'
+                export_context:
+                  _pack_item: _magic_item
+                  _pack_weapon: _magic_weapon
+                  _pack_shown: _magic_name
+            - set:
+                field: _pack_known
+                value: false
+            - condition: _pack_item != null and actor_state.magic_items != null
+              on_true:
+              - set:
+                  field: _pack_records
+                  value: actor_state.magic_items
+              - for_each:
+                  collection: _pack_records
+                  as: _pack_record
+                  do:
+                  - condition: _pack_record.item == _pack_item and _pack_record.weapon == _pack_weapon
+                    on_true:
+                    - set:
+                        field: _pack_known
+                        value: true
+            - condition: _pack_item != null and _pack_known == false
+              on_true:
+              - list_push:
+                  list: _pack_new_magic
+                  value:
+                    item: _pack_item
+                    weapon: _pack_weapon
+                    name: _pack_shown
+                    quantity: 1
+              on_false:
+              - call: read_srd_pack_name
+                params:
+                  actor_state: '{_actor_state_id}'
+                  name: '{_pack_name}'
+                export_context:
+                  _pack_plain: _pack_spelling
+              - set:
+                  field: _pack_name
+                  value: if(_pack_item == null, _pack_plain, _pack_weapon)
+              - condition: _pack_name not in _pack_list
+                on_true:
+                - list_push:
+                    list: _pack_list
+                    value: _pack_name
       - call: set_srd_carried_inventory
         params:
           actor_state: '{_actor_state_id}'
           inventory: '{_pack_list}'
           spell_materials: '{spell_materials}'
+    - for_each:
+        collection: _pack_new_magic
+        as: _pack_entry
+        do:
+        - call: add_srd_magic_weapon
+          params:
+            actor_state: '{_actor_state_id}'
+            weapon: '{_pack_entry.weapon}'
+            item: '{_pack_entry.item}'
+            name: '{_pack_entry.name}'
+            quantity: '{_pack_entry.quantity}'
     - condition: inventory_quantities != null
       on_true:
       - require:
@@ -56804,8 +57547,63 @@ tools:
       - set:
           field: _quantity_seen
           value: []
+      # Magic weapons first: a count sent for the weapon itself is the total, magic copies included.
+      - set:
+          field: _quantity_plain
+          value: []
       - for_each:
           collection: inventory_quantities
+          as: _quantity_entry
+          do:
+          - set:
+              field: _quantity_item
+              value: _quantity_entry.inventory_item
+          - set:
+              field: _quantity_magic
+              value: null
+          - condition: '''+'' in _quantity_item'
+            on_true:
+            - call: read_srd_magic_item_name
+              params:
+                name: '{_quantity_item}'
+              export_context:
+                _quantity_magic: _magic_item
+                _quantity_weapon: _magic_weapon
+                _quantity_shown: _magic_name
+          - condition: _quantity_magic == null
+            on_true:
+            - call: read_srd_pack_name
+              params:
+                actor_state: '{_actor_state_id}'
+                name: '{_quantity_item}'
+              export_context:
+                _quantity_shown: _pack_spelling
+            - list_push:
+                list: _quantity_plain
+                value: _quantity_entry
+              condition: _quantity_shown == _quantity_item
+            - list_push:
+                list: _quantity_plain
+                value:
+                  inventory_item: _quantity_shown
+                  quantity: _quantity_entry.quantity
+              condition: _quantity_shown != _quantity_item
+            on_false:
+            - require:
+                condition: _quantity_shown not in _quantity_seen
+                error: Declare each carried quantity once.
+            - list_push:
+                list: _quantity_seen
+                value: _quantity_shown
+            - call: count_srd_magic_weapon
+              params:
+                actor_state: '{_actor_state_id}'
+                weapon: '{_quantity_weapon}'
+                item: '{_quantity_magic}'
+                name: '{_quantity_shown}'
+                quantity: '{_quantity_entry.quantity}'
+      - for_each:
+          collection: _quantity_plain
           as: _quantity_entry
           do:
           - set:
@@ -56927,6 +57725,977 @@ tools:
       required: false
       items:
         type: object
+  read_srd_marked_name:
+    description: Whether a written name is one plus and one item's name, in either order, singular or plural,
+      with nothing else in it.
+    effects:
+    - set:
+        field: _marked
+        value: false
+    - set:
+        field: _marked_endings
+        value:
+        - ''''''
+        - '''s'''
+        - '''S'''
+    - for_each:
+        collection: _marked_endings
+        as: _marked_ending
+        do:
+        - set:
+            field: _marked_word
+            value: word + _marked_ending
+        - condition: name == mark + ' ' + _marked_word or name == mark + '_' + _marked_word or name == mark +
+            _marked_word or name == _marked_word + ' ' + mark or name == _marked_word + '_' + mark or name
+            == _marked_word + ', ' + mark or name == _marked_word + ' (' + mark + ')' or name == _marked_word
+            + mark
+          on_true:
+          - set:
+              field: _marked
+              value: true
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: name
+      type: string
+    - name: mark
+      type: string
+    - name: word
+      type: string
+  read_srd_magic_item_name:
+    description: Which magic item an item's written name means, in either order ("+1 longsword" or "Longsword
+      +1"), with capitals and plurals. For a plus and a long weapon name with one letter wrong, the name
+      it should be instead. Any other name means nothing here, whatever else it says.
+    effects:
+    - set:
+        field: _magic_item
+        value: null
+    - set:
+        field: _magic_weapon
+        value: null
+    - set:
+        field: _magic_name
+        value: null
+    - set:
+        field: _magic_near
+        value: null
+    - condition: '''+'' in name'
+      on_true:
+      - set:
+          field: _magic_words
+          value: []
+      - for_each:
+          collection: definitions.srd_weapon_spellings
+          as: _magic_word
+          do:
+          - condition: _magic_word.name in name
+            on_true:
+            - list_push:
+                list: _magic_words
+                value: _magic_word
+      - for_each:
+          collection: definitions.srd_magic_items
+          as: _magic_entry
+          do:
+          - condition: _magic_item == null and _magic_entry.kind == 'weapon' and _magic_entry.mark in name
+            on_true:
+            - set:
+                field: _magic_mark
+                value: _magic_entry.mark
+            - for_each:
+                collection: _magic_words
+                as: _magic_word
+                do:
+                - call: read_srd_marked_name
+                  params:
+                    name: '{name}'
+                    mark: '{_magic_mark}'
+                    word: '{_magic_word.name}'
+                  export_context:
+                    _magic_marked: _marked
+                - condition: _magic_marked == true
+                  on_true:
+                  - set:
+                      field: _magic_item
+                      value: _magic_entry.id
+                  - set:
+                      field: _magic_weapon
+                      value: _magic_word.weapon
+                  - set:
+                      field: _magic_name
+                      value: _magic_mark + ' ' + definitions.srd_weapon_names[_magic_word.weapon]
+      - condition: _magic_item == null
+        on_true:
+        - for_each:
+            collection: definitions.srd_magic_items
+            as: _magic_entry
+            do:
+            - condition: _magic_entry.kind == 'weapon' and _magic_entry.mark in name
+              on_true:
+              - set:
+                  field: _magic_mark
+                  value: _magic_entry.mark
+              # `|` marks where the written name starts and ends.
+              - set:
+                  field: _magic_whole
+                  value: '''|'' + name + ''|'''
+              - for_each:
+                  collection: definitions.srd_weapon_slips
+                  as: _magic_word
+                  do:
+                  # One letter wrong, missing or too many, or two letters the wrong way round.
+                  - condition: _magic_near == null and len(name) >= _magic_word.letters + 2 and len(name) <= _magic_word.letters
+                      + 4 and (name == _magic_mark + ' ' + _magic_word.swapped or name == _magic_word.swapped
+                      + ' ' + _magic_mark or (('|' + _magic_mark + ' ' + _magic_word.starts) in _magic_whole
+                      and (_magic_word.ends + '|') in _magic_whole) or (('|' + _magic_word.starts) in _magic_whole
+                      and (_magic_word.ends + ' ' + _magic_mark + '|') in _magic_whole))
+                    on_true:
+                    - set:
+                        field: _magic_near
+                        value: _magic_mark + ' ' + definitions.srd_weapon_names[_magic_word.weapon]
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: name
+      type: string
+  read_srd_weapon_copy_name:
+    description: The name a player reads for one carried copy of a weapon, "+1 Longsword" or "Longsword",
+      and the magic item that copy is. Without a serial, only a weapon carried once can be told apart.
+    effects:
+    - set:
+        field: _weapon_copy_item
+        value: null
+    - set:
+        field: _weapon_copy_name
+        value: if(weapon in definitions.weapons, definitions.srd_weapon_names[weapon], weapon)
+    - condition: actor_state.magic_items != null
+      on_true:
+      - set:
+          field: _weapon_copy_only
+          value: actor_state.inventory_quantities == null or weapon not in actor_state.inventory_quantities
+            or actor_state.inventory_quantities[weapon] == 1
+      - set:
+          field: _weapon_copy_records
+          value: actor_state.magic_items
+      - for_each:
+          collection: _weapon_copy_records
+          as: _weapon_copy_record
+          do:
+          - condition: _weapon_copy_record.weapon == weapon and (_weapon_copy_record.copy == weapon_copy_serial
+              or (weapon_copy_serial == null and _weapon_copy_only == true))
+            on_true:
+            - set:
+                field: _weapon_copy_item
+                value: _weapon_copy_record.item
+            - set:
+                field: _weapon_copy_name
+                value: _weapon_copy_record.name
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - param_weapon_73979bc6ddb1ae68
+    - name: weapon_copy_serial
+      type: integer
+      required: false
+      minimum: 1
+  drop_srd_lost_magic_items:
+    description: Forget the magic of each weapon copy that has left the pack, so no later copy takes it on.
+    effects:
+    - condition: actor_state.magic_items != null
+      on_true:
+      - set:
+          field: _magic_records
+          value: actor_state.magic_items
+      - set:
+          field: _magic_kept
+          value: []
+      - for_each:
+          collection: _magic_records
+          as: _magic_record
+          do:
+          - condition: actor_state.inventory != null and _magic_record.weapon in actor_state.inventory and
+              actor_state.inventory_weapon_copies != null and _magic_record.weapon in actor_state.inventory_weapon_copies
+            on_true:
+            - set:
+                field: _magic_ledger
+                value: actor_state.inventory_weapon_copies[_magic_record.weapon]
+            - condition: _magic_record.copy >= _magic_ledger.minimum and _magic_record.copy <= _magic_ledger.maximum
+                and _magic_record.copy not in _magic_ledger.removed
+              on_true:
+              - list_push:
+                  list: _magic_kept
+                  value: _magic_record
+      - set:
+          field: actor_state.magic_items
+          value: _magic_kept
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+  add_srd_magic_weapon:
+    description: Put magic copies of a weapon in a pack. Each is a new copy, remembered by its serial.
+    effects:
+    - call: drop_srd_lost_magic_items
+      params:
+        actor_state: '{_actor_state_id}'
+    - set:
+        field: _magic_have
+        value: 0
+    - condition: actor_state.inventory != null and weapon in actor_state.inventory
+      on_true:
+      - set:
+          field: _magic_have
+          value: if(actor_state.inventory_quantities != null and weapon in actor_state.inventory_quantities,
+            actor_state.inventory_quantities[weapon], 1)
+      on_false:
+      - set:
+          field: _magic_pack
+          value: []
+      - condition: actor_state.inventory != null
+        on_true:
+        - set:
+            field: _magic_pack
+            value: actor_state.inventory
+      - call: ensure_srd_weapon_copies
+        params:
+          actor_state: '{_actor_state_id}'
+          weapon: '{weapon}'
+          desired_quantity: 0
+      - set:
+          field: actor_state.inventory
+          value: joined(_magic_pack, one(weapon))
+    - condition: _magic_have > 0
+      on_true:
+      - call: ensure_srd_weapon_copies
+        params:
+          actor_state: '{_actor_state_id}'
+          weapon: '{weapon}'
+          desired_quantity: '{_magic_have}'
+    - set:
+        field: _magic_have
+        value: _magic_have + quantity
+    - require:
+        condition: _magic_have <= 10000
+        error: 'Correct received: a pack counts at most 10000 {weapon}.'
+    - condition: actor_state.inventory_quantities == null
+      on_true:
+      - set:
+          field: actor_state.inventory_quantities
+          value: {}
+    - set:
+        field: actor_state.inventory_quantities.{weapon}
+        value: _magic_have
+    - call: ensure_srd_weapon_copies
+      params:
+        actor_state: '{_actor_state_id}'
+        weapon: '{weapon}'
+        desired_quantity: '{_magic_have}'
+      export_context:
+        _magic_new_ledger: _copy_ledger
+    - set:
+        field: _magic_records
+        value: []
+    - condition: actor_state.magic_items != null
+      on_true:
+      - set:
+          field: _magic_records
+          value: actor_state.magic_items
+    - set:
+        field: _magic_steps
+        value: indices(quantity)
+    - for_each:
+        collection: _magic_steps
+        as: _magic_step
+        do:
+        - list_push:
+            list: _magic_records
+            value:
+              item: item
+              name: name
+              weapon: weapon
+              copy: _magic_new_ledger.maximum - _magic_step
+              counted: lookup(definitions.srd_magic_items, 'id', item, 'counted', '')
+    - set:
+        field: actor_state.magic_items
+        value: _magic_records
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - param_weapon_73979bc6ddb1ae68
+    - name: item
+      type: string
+    - name: name
+      type: string
+    - name: quantity
+      type: integer
+      minimum: 1
+      maximum: 50
+  take_srd_magic_weapon:
+    description: Take one magic copy of a weapon out of a pack, a copy no weapon set holds before one that
+      is readied.
+    effects:
+    - call: drop_srd_lost_magic_items
+      params:
+        actor_state: '{_actor_state_id}'
+    - set:
+        field: _magic_taken
+        value: null
+    - set:
+        field: _magic_taken_readied
+        value: true
+    - set:
+        field: _magic_records
+        value: []
+    - condition: actor_state.magic_items != null
+      on_true:
+      - set:
+          field: _magic_records
+          value: actor_state.magic_items
+    - set:
+        field: _magic_sets
+        value:
+        - '''melee'''
+        - '''ranged'''
+    - for_each:
+        collection: _magic_records
+        as: _magic_record
+        do:
+        - condition: _magic_record.item == item and _magic_record.weapon == weapon and _magic_taken_readied ==
+            true
+          on_true:
+          - set:
+              field: _magic_readied
+              value: false
+          - condition: actor_state.weapon_sets != null and actor_state.weapon_copy_refs != null
+            on_true:
+            - for_each:
+                collection: _magic_sets
+                as: _magic_set
+                do:
+                - condition: _magic_set in actor_state.weapon_sets and _magic_set in actor_state.weapon_copy_refs
+                  on_true:
+                  - set:
+                      field: _magic_pair
+                      value: actor_state.weapon_sets[_magic_set]
+                  - set:
+                      field: _magic_refs
+                      value: actor_state.weapon_copy_refs[_magic_set]
+                  - condition: (_magic_pair.main_hand == weapon and _magic_refs.main_hand == _magic_record.copy)
+                      or (_magic_pair.off_hand == weapon and _magic_refs.off_hand == _magic_record.copy)
+                    on_true:
+                    - set:
+                        field: _magic_readied
+                        value: true
+          - condition: _magic_taken == null or _magic_readied == false
+            on_true:
+            - set:
+                field: _magic_taken
+                value: _magic_record.copy
+            - set:
+                field: _magic_taken_readied
+                value: _magic_readied
+    - set:
+        field: _magic_who
+        value: if(actor_state.name != null, actor_state.name, 'This character')
+    - require:
+        condition: _magic_taken != null
+        error: 'Correct gave: {_magic_who} carries no {name}, or not that many.'
+    - set:
+        field: _magic_have
+        value: if(actor_state.inventory_quantities != null and weapon in actor_state.inventory_quantities,
+          actor_state.inventory_quantities[weapon], 1)
+    - call: ensure_srd_weapon_copies
+      params:
+        actor_state: '{_actor_state_id}'
+        weapon: '{weapon}'
+        desired_quantity: '{_magic_have}'
+    - set:
+        field: _magic_left
+        value: _magic_have - 1
+    - set:
+        field: _magic_gone
+        value: one(_magic_taken)
+    - call: ensure_srd_weapon_copies
+      params:
+        actor_state: '{_actor_state_id}'
+        weapon: '{weapon}'
+        desired_quantity: '{_magic_left}'
+        removed_copies: '{_magic_gone}'
+    - condition: actor_state.inventory_quantities == null
+      on_true:
+      - set:
+          field: actor_state.inventory_quantities
+          value: {}
+    - set:
+        field: actor_state.inventory_quantities.{weapon}
+        value: _magic_left
+    - condition: _magic_have == 1
+      on_true:
+      - set:
+          field: actor_state.inventory
+          value: without(actor_state.inventory, one(weapon))
+    - call: drop_srd_lost_magic_items
+      params:
+        actor_state: '{_actor_state_id}'
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - param_weapon_73979bc6ddb1ae68
+    - name: item
+      type: string
+    - name: name
+      type: string
+  count_srd_magic_weapon:
+    description: Correct how many copies of one magic weapon a pack holds. The weapon's other copies stay.
+    effects:
+    - call: drop_srd_lost_magic_items
+      params:
+        actor_state: '{_actor_state_id}'
+    - set:
+        field: _count_have
+        value: 0
+    - condition: actor_state.magic_items != null
+      on_true:
+      - set:
+          field: _count_records
+          value: actor_state.magic_items
+      - for_each:
+          collection: _count_records
+          as: _count_record
+          do:
+          - condition: _count_record.item == item and _count_record.weapon == weapon
+            on_true:
+            - set:
+                field: _count_have
+                value: _count_have + 1
+    - require:
+        condition: _count_have > 0
+        error: 'Correct inventory_quantities: {name} is not in the pack.'
+    - set:
+        field: _count_change
+        value: quantity - _count_have
+    - require:
+        condition: abs(_count_change) <= 50
+        error: 'Correct inventory_quantities: change {name} by at most 50 at a time.'
+    - condition: _count_change > 0
+      on_true:
+      - call: add_srd_magic_weapon
+        params:
+          actor_state: '{_actor_state_id}'
+          weapon: '{weapon}'
+          item: '{item}'
+          name: '{name}'
+          quantity: '{_count_change}'
+    - condition: _count_change < 0
+      on_true:
+      - set:
+          field: _count_steps
+          value: indices(0 - _count_change)
+      - for_each:
+          collection: _count_steps
+          as: _count_step
+          do:
+          - call: take_srd_magic_weapon
+            params:
+              actor_state: '{_actor_state_id}'
+              weapon: '{weapon}'
+              item: '{item}'
+              name: '{name}'
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - param_weapon_73979bc6ddb1ae68
+    - name: item
+      type: string
+    - name: name
+      type: string
+    - name: quantity
+      type: integer
+      minimum: 0
+      maximum: 10000
+  adopt_srd_named_magic_items:
+    description: A pack saved before these rules knew magic items holds "+1 longsword" as a name that does
+      nothing. Make it the weapon it names, once, and keep the name to tell the player.
+    effects:
+    - set:
+        field: _adopt_found
+        value: []
+    - condition: actor_state.inventory != null and actor_state.form_equipment_melded != true
+      on_true:
+      - set:
+          field: _adopt_pack
+          value: actor_state.inventory
+      - set:
+          field: _adopt_kept
+          value: []
+      - for_each:
+          collection: _adopt_pack
+          as: _adopt_name
+          do:
+          - set:
+              field: _adopt_item
+              value: null
+          - condition: '''+'' in _adopt_name'
+            on_true:
+            - call: read_srd_magic_item_name
+              params:
+                name: '{_adopt_name}'
+              export_context:
+                _adopt_item: _magic_item
+                _adopt_weapon: _magic_weapon
+                _adopt_shown: _magic_name
+          - set:
+              field: _adopt_quantity
+              value: if(actor_state.inventory_quantities != null and _adopt_name in actor_state.inventory_quantities,
+                actor_state.inventory_quantities[_adopt_name], 1)
+          - condition: _adopt_item != null and _adopt_quantity >= 1 and _adopt_quantity <= 50
+            on_true:
+            - list_push:
+                list: _adopt_found
+                value:
+                  item: _adopt_item
+                  weapon: _adopt_weapon
+                  name: _adopt_shown
+                  quantity: _adopt_quantity
+            on_false:
+            - list_push:
+                list: _adopt_kept
+                value: _adopt_name
+    - condition: len(_adopt_found) > 0
+      on_true:
+      - call: set_srd_carried_inventory
+        params:
+          actor_state: '{_actor_state_id}'
+          inventory: '{_adopt_kept}'
+      - set:
+          field: _adopt_tell
+          value: []
+      - condition: actor_state.magic_items_to_tell != null
+        on_true:
+        - set:
+            field: _adopt_tell
+            value: actor_state.magic_items_to_tell
+      - for_each:
+          collection: _adopt_found
+          as: _adopt_entry
+          do:
+          - call: add_srd_magic_weapon
+            params:
+              actor_state: '{_actor_state_id}'
+              weapon: '{_adopt_entry.weapon}'
+              item: '{_adopt_entry.item}'
+              name: '{_adopt_entry.name}'
+              quantity: '{_adopt_entry.quantity}'
+          - condition: _adopt_entry.name not in _adopt_tell
+            on_true:
+            - list_push:
+                list: _adopt_tell
+                value: _adopt_entry.name
+      - set:
+          field: actor_state.magic_items_to_tell
+          value: _adopt_tell
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+  split_srd_magic_items:
+    description: The magic items among the things a character gave or received, and everything else. The
+      closest names go back for a new item whose name comes close to one.
+    effects:
+    - set:
+        field: _split_plain
+        value: []
+    - set:
+        field: _split_magic
+        value: []
+    - for_each:
+        collection: entries
+        as: _split_entry
+        do:
+        - set:
+            field: _split_item
+            value: null
+        - set:
+            field: _split_near
+            value: null
+        - set:
+            field: _split_name
+            value: _split_entry.inventory_item
+        - condition: '''+'' in _split_name'
+          on_true:
+          - call: read_srd_magic_item_name
+            params:
+              name: '{_split_name}'
+            export_context:
+              _split_item: _magic_item
+              _split_weapon: _magic_weapon
+              _split_shown: _magic_name
+              _split_near: _magic_near
+        - require:
+            condition: received != true or _split_near == null or (actor_state.inventory != null and _split_name
+              in actor_state.inventory)
+            error: 'Correct received: "{_split_name}" is not a magic item these rules know. Closest:
+              {_split_near}. Use that name, or a name without a plus for an item the rules do nothing with.'
+        - condition: _split_item != null
+          on_true:
+          - require:
+              condition: _split_entry.quantity <= 50
+              error: 'Correct the quantity: hand over at most 50 {_split_shown}
+                at a time.'
+          - list_push:
+              list: _split_magic
+              value:
+                item: _split_item
+                weapon: _split_weapon
+                name: _split_shown
+                quantity: _split_entry.quantity
+          on_false:
+          - call: read_srd_pack_name
+            params:
+              actor_state: '{_actor_state_id}'
+              name: '{_split_name}'
+            export_context:
+              _split_name: _pack_spelling
+          - list_push:
+              list: _split_plain
+              value:
+                inventory_item: _split_name
+                quantity: _split_entry.quantity
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - name: entries
+      type: array
+      items:
+        type: object
+    - name: received
+      type: boolean
+  tell_srd_found_magic_items:
+    description: The items found in an old pack that the player has not been told about, once.
+    effects:
+    - set:
+        field: _magic_told
+        value: null
+    - condition: actor_state.magic_items_to_tell != null and len(actor_state.magic_items_to_tell) > 0
+      on_true:
+      - set:
+          field: _magic_tell_names
+          value: actor_state.magic_items_to_tell
+      - for_each:
+          collection: _magic_tell_names
+          as: _magic_tell_name
+          do:
+          - set:
+              field: _magic_told
+              value: if(_magic_told == null, _magic_tell_name, text(_magic_told) + ', ' + _magic_tell_name)
+      - set:
+          field: _magic_told
+          value: text(_magic_told) + '. The plus now counts on attack and damage rolls.'
+      - set:
+          field: actor_state.magic_items_to_tell
+          value: []
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+  read_srd_named_weapon_choice:
+    description: The weapon and copy a readied weapon's written name means. A plain weapon id passes as it
+      is; a magic weapon's name picks a carried copy of it, another one than the other hand holds.
+    effects:
+    - set:
+        field: _choice_weapon
+        value: name
+    - set:
+        field: _choice_copy
+        value: copy
+    - condition: name != null and '+' in name
+      on_true:
+      - call: read_srd_magic_item_name
+        params:
+          name: '{name}'
+        export_context:
+          _choice_item: _magic_item
+          _choice_base: _magic_weapon
+          _choice_shown: _magic_name
+      - condition: _choice_item != null
+        on_true:
+        - set:
+            field: _choice_copy
+            value: null
+        - set:
+            field: _choice_records
+            value: []
+        - condition: actor_state.magic_items != null
+          on_true:
+          - set:
+              field: _choice_records
+              value: actor_state.magic_items
+        - for_each:
+            collection: _choice_records
+            as: _choice_record
+            do:
+            - condition: _choice_record.item == _choice_item and _choice_record.weapon == _choice_base and
+                (_choice_copy == null or _choice_copy == other_copy)
+              on_true:
+              - set:
+                  field: _choice_copy
+                  value: _choice_record.copy
+        - condition: _choice_copy == null
+          on_true:
+          # What is carried, as it's written, so the next choice can copy it.
+          - set:
+              field: _choice_carried
+              value: []
+          - set:
+              field: _choice_pack
+              value: if(actor_state.inventory == null, _choice_carried, actor_state.inventory)
+          - for_each:
+              collection: _choice_pack
+              as: _choice_entry
+              do:
+              - condition: _choice_entry in definitions.weapons
+                on_true:
+                - set:
+                    field: _choice_plain
+                    value: if(actor_state.inventory_quantities != null and _choice_entry in actor_state.inventory_quantities,
+                      actor_state.inventory_quantities[_choice_entry], 1)
+                - for_each:
+                    collection: _choice_records
+                    as: _choice_record
+                    do:
+                    - condition: _choice_record.weapon == _choice_entry
+                      on_true:
+                      - set:
+                          field: _choice_plain
+                          value: _choice_plain - 1
+                      - condition: _choice_record.name not in _choice_carried
+                        on_true:
+                        - list_push:
+                            list: _choice_carried
+                            value: _choice_record.name
+                - condition: _choice_plain > 0
+                  on_true:
+                  - list_push:
+                      list: _choice_carried
+                      value: definitions.srd_weapon_names[_choice_entry]
+          - require:
+              condition: len(_choice_carried) == 0
+              error: 'The {_choice_shown} isn''t carried. Choose a weapon that is: {_choice_carried}.'
+          - require:
+              condition: _choice_copy != null
+              error: The {_choice_shown} isn't carried. Choose a weapon that is.
+        - set:
+            field: _choice_weapon
+            value: _choice_base
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - name: name
+      type: string
+      required: false
+    - name: copy
+      type: integer
+      required: false
+      minimum: 1
+    - name: other_copy
+      type: integer
+      required: false
+      minimum: 1
+  read_srd_magic_armor_name:
+    description: Which magic armor or Shield a written name means ("+1 shield", "Chain Mail +2"), and its
+      plus. Any other name means none.
+    effects:
+    - set:
+        field: _armor_item
+        value: null
+    - set:
+        field: _armor_type
+        value: null
+    - set:
+        field: _armor_plus
+        value: 0
+    - set:
+        field: _armor_name
+        value: null
+    - condition: '''+'' in name'
+      on_true:
+      - for_each:
+          collection: definitions.srd_armor_spellings
+          as: _armor_word
+          do:
+          - condition: _armor_item == null and _armor_word.name in name
+            on_true:
+            - for_each:
+                collection: definitions.srd_magic_items
+                as: _armor_entry
+                do:
+                - condition: _armor_item == null and _armor_entry.mark in name and _armor_entry.kind == if(_armor_word.armor
+                    == 'shield', 'shield', 'armor')
+                  on_true:
+                  - call: read_srd_marked_name
+                    params:
+                      name: '{name}'
+                      mark: '{_armor_entry.mark}'
+                      word: '{_armor_word.name}'
+                    export_context:
+                      _armor_marked: _marked
+                  - condition: _armor_marked == true
+                    on_true:
+                    - set:
+                        field: _armor_item
+                        value: _armor_entry.id
+                    - set:
+                        field: _armor_type
+                        value: _armor_word.armor
+                    - set:
+                        field: _armor_plus
+                        value: _armor_entry.plus
+                    - set:
+                        field: _armor_name
+                        value: _armor_entry.mark + ' ' + definitions.srd_armor[_armor_word.armor].name
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: name
+      type: string
+  read_srd_pack_name:
+    description: The name a pack uses for an item. Magic armor or a Shield goes by the spelling already in
+      the pack, or by its own name when it's new. Every other name stays as written.
+    effects:
+    - set:
+        field: _pack_spelling
+        value: name
+    - condition: '''+'' in name and (actor_state.inventory == null or name not in actor_state.inventory)'
+      on_true:
+      - call: read_srd_magic_armor_name
+        params:
+          name: '{name}'
+        export_context:
+          _spelling_item: _armor_item
+          _spelling_type: _armor_type
+          _spelling_name: _armor_name
+      - condition: _spelling_item != null
+        on_true:
+        - set:
+            field: _pack_spelling
+            value: _spelling_name
+        - condition: actor_state.inventory != null
+          on_true:
+          - set:
+              field: _spelling_pack
+              value: actor_state.inventory
+          - for_each:
+              collection: _spelling_pack
+              as: _spelling_entry
+              do:
+              - condition: '''+'' in _spelling_entry'
+                on_true:
+                - call: read_srd_magic_armor_name
+                  params:
+                    name: '{_spelling_entry}'
+                  export_context:
+                    _spelling_other: _armor_item
+                    _spelling_other_type: _armor_type
+                - condition: _spelling_other == _spelling_item and _spelling_other_type == _spelling_type
+                  on_true:
+                  - set:
+                      field: _pack_spelling
+                      value: _spelling_entry
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - name: name
+      type: string
+  keep_srd_armor_plus:
+    description: Armor or a Shield carried by its plain name and worn with a plus keeps the plus in its name
+      ("shield" becomes "+1 Shield"), so it's still that item after it's taken off.
+    effects:
+    - set:
+        field: _kept_name
+        value: inventory_item
+    - condition: magic_bonus > 0 and actor_state.inventory != null and inventory_item in actor_state.inventory
+      on_true:
+      - set:
+          field: _kept_plain
+          value: false
+      - for_each:
+          collection: definitions.srd_armor_spellings
+          as: _kept_word
+          do:
+          - condition: _kept_word.armor == armor_type and _kept_word.name == inventory_item
+            on_true:
+            - set:
+                field: _kept_plain
+                value: true
+      - condition: _kept_plain == true
+        on_true:
+        - set:
+            field: _kept_name
+            value: '''+'' + text(magic_bonus) + '' '' + definitions.srd_armor[armor_type].name'
+        - set:
+            field: _kept_have
+            value: if(actor_state.inventory_quantities != null and inventory_item in actor_state.inventory_quantities,
+              actor_state.inventory_quantities[inventory_item], 1)
+        - set:
+            field: _kept_held
+            value: 0
+        - condition: _kept_name in actor_state.inventory
+          on_true:
+          - set:
+              field: _kept_held
+              value: if(actor_state.inventory_quantities != null and _kept_name in actor_state.inventory_quantities,
+                actor_state.inventory_quantities[_kept_name], 1)
+          on_false:
+          - set:
+              field: actor_state.inventory
+              value: joined(actor_state.inventory, one(_kept_name))
+        - condition: _kept_have <= 1
+          on_true:
+          - set:
+              field: actor_state.inventory
+              value: without(actor_state.inventory, one(inventory_item))
+        - condition: actor_state.inventory_quantities == null
+          on_true:
+          - set:
+              field: actor_state.inventory_quantities
+              value: {}
+        - set:
+            field: actor_state.inventory_quantities.{inventory_item}
+            value: max(0, _kept_have - 1)
+        - set:
+            field: actor_state.inventory_quantities.{_kept_name}
+            value: _kept_held + 1
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - name: inventory_item
+      type: string
+    - name: armor_type
+      type: string
+    - name: magic_bonus
+      type: integer
   exchange_srd_carried_items:
     description: What one character gave and received. Coins that are not carried are made up from the
       others, largest first; when that cannot be exact, the smallest coin that covers the rest is broken
@@ -57061,6 +58830,26 @@ tools:
           - require:
               condition: _trade_quantity <= _trade_have
               error: 'Correct gave: {_trade_quantity} {_trade_item} is more than {_trade_who} carries ({_trade_have}).'
+          - condition: actor_state.magic_items != null and _trade_item in definitions.weapons
+            on_true:
+            - set:
+                field: _trade_records
+                value: actor_state.magic_items
+            - set:
+                field: _trade_magic
+                value: []
+            - for_each:
+                collection: _trade_records
+                as: _trade_record
+                do:
+                - condition: _trade_record.weapon == _trade_item
+                  on_true:
+                  - list_push:
+                      list: _trade_magic
+                      value: _trade_record.name
+            - require:
+                condition: _trade_quantity <= _trade_have - len(_trade_magic)
+                error: 'Correct gave: {_trade_who} carries {_trade_magic}. Give a magic weapon by that name.'
           - condition: _trade_quantity == _trade_have
             on_true:
             - set:
@@ -57490,7 +59279,7 @@ tools:
     - param_actor_state_d3c054b169a46c77
   recount_srd_weapon_copies:
     description: Match a weapon's copies to its count after a trade. The newest copies that no weapon set
-      holds leave first.
+      holds leave first, and a magic copy leaves only by its own name.
     effects:
     - set:
         field: _recount_lost
@@ -57538,6 +59327,23 @@ tools:
                         list: _recount_held
                         value: _recount_refs[_recount_hand]
       - set:
+          field: _recount_magic
+          value: []
+      - condition: actor_state.magic_items != null
+        on_true:
+        - set:
+            field: _recount_records
+            value: actor_state.magic_items
+        - for_each:
+            collection: _recount_records
+            as: _recount_record
+            do:
+            - condition: _recount_record.weapon == weapon
+              on_true:
+              - list_push:
+                  list: _recount_magic
+                  value: _recount_record.copy
+      - set:
           field: _recount_span
           value: max(0, _recount_ledger.maximum - _recount_ledger.minimum + 1)
       - set:
@@ -57565,7 +59371,7 @@ tools:
                     field: _recount_serial
                     value: _recount_ledger.maximum - _recount_step
                 - condition: len(_recount_lost) < _recount_excess and _recount_serial not in _recount_ledger.removed
-                    and (_recount_serial in _recount_held) == _recount_from_hand
+                    and _recount_serial not in _recount_magic and (_recount_serial in _recount_held) == _recount_from_hand
                   on_true:
                   - list_push:
                       list: _recount_lost
@@ -65001,7 +66807,11 @@ tools:
           damage_modifier != null and damage_type != null
         error: Supply the complete NPC stat-block attack profile.
       condition: reactor_state.creature_kind != 'character'
-    - condition: reactor_state.has_actor_weapon_modifiers == true and weapon != 'unarmed_strike'
+    - set:
+        field: _weapon_item_name
+        value: null
+    - condition: (reactor_state.has_actor_weapon_modifiers == true or (reactor_state.magic_items != null
+        and _reaction_selected_weapon != '')) and weapon != 'unarmed_strike'
       on_true:
       - require:
           condition: _reaction_selected_weapon != ''
@@ -65016,6 +66826,7 @@ tools:
           weapon: '{_reaction_selected_weapon}'
           weapon_copy_serial: '{_reaction_copy_serial}'
         export_context:
+          _weapon_item_name: _weapon_item_name
           _weapon_spell_bonus: _weapon_spell_bonus
           _weapon_spell_ability: _weapon_spell_ability
           _weapon_spell_modifier: _weapon_spell_modifier
@@ -65065,6 +66876,7 @@ tools:
           attack_reach: _reaction_reach
           unarmed: reactor_state.creature_kind == 'character' and weapon == 'unarmed_strike'
           weapon: _reaction_selected_weapon
+          weapon_name: _weapon_item_name
           attack_ability: _reaction_ability
     - call: finish_srd_shared_action_settlements
       params:
@@ -65191,6 +67003,9 @@ tools:
     - set:
         field: _stunning_weapon
         value: combat.pending_reaction.weapon
+    - set:
+        field: _weapon_item_name
+        value: combat.pending_reaction.weapon_name
     - require:
         condition: use_stunning_strike == false or actor_state.creature_kind == 'character'
         error: Stunning Strike requires a character with the Monk feature.
@@ -65644,6 +67459,10 @@ tools:
         - label: Target AC
           value:
             path: context._effective_target_armor_class
+          optional: true
+        - label: Magic weapon
+          value:
+            path: context._weapon_item_name
           optional: true
         - label: Damage
           value:
@@ -70865,6 +72684,10 @@ tools:
           value:
             path: parameters.attack_name
           optional: true
+        - label: Magic weapon
+          value:
+            path: context._weapon_item_name
+          optional: true
         - label: Attack
           value:
             path: parameters.attack_mode
@@ -71039,7 +72862,7 @@ tools:
     - param_attack_ability_8ad8df8d4806a546
     - param_wielding_two_handed_c089916e088d7976
     - param_mounted_33a78d7f7574e0f9
-    - param_circumstantial_modifier_cace8f21d2bc2c8b
+    - param_weapon_circumstantial_modifier_5d0e7b1c94a2f638
     - param_advantage_1bc980e86d23955c
     - param_disadvantage_55ed3fc7c0f2b749
     - param_actor_can_see_target_6c7087194082c09b
@@ -71374,12 +73197,13 @@ tools:
         weapon: '{_equipped_weapon}'
         weapon_copy_serial: '{_equipped_copy_serial}'
       export_context:
+        _weapon_item_name: _weapon_item_name
         _weapon_spell_bonus: _weapon_spell_bonus
         _weapon_spell_ability: _weapon_spell_ability
         _weapon_spell_modifier: _weapon_spell_modifier
         _weapon_spell_die: _weapon_spell_die
         _weapon_spell_magic: _weapon_spell_magic
-      condition: actor_state.has_actor_weapon_modifiers == true
+      condition: actor_state.has_actor_weapon_modifiers == true or actor_state.magic_items != null
     - set:
         field: _attack_target_fire_shield_mode
         value: target.spell_fire_shield
@@ -72405,6 +74229,10 @@ tools:
           value:
             path: parameters.attack_name
           optional: true
+        - label: Magic weapon
+          value:
+            path: context._weapon_item_name
+          optional: true
         - label: Attack
           value:
             path: parameters.attack_mode
@@ -72579,7 +74407,7 @@ tools:
     - param_attack_ability_8ad8df8d4806a546
     - param_wielding_two_handed_c089916e088d7976
     - param_mounted_33a78d7f7574e0f9
-    - param_circumstantial_modifier_cace8f21d2bc2c8b
+    - param_weapon_circumstantial_modifier_5d0e7b1c94a2f638
     - param_advantage_1bc980e86d23955c
     - param_disadvantage_55ed3fc7c0f2b749
     - param_actor_can_see_target_6c7087194082c09b
@@ -112026,12 +113854,13 @@ tools:
         weapon: '{_equipped_weapon}'
         weapon_copy_serial: '{_equipped_copy_serial}'
       export_context:
+        _weapon_item_name: _weapon_item_name
         _weapon_spell_bonus: _weapon_spell_bonus
         _weapon_spell_ability: _weapon_spell_ability
         _weapon_spell_modifier: _weapon_spell_modifier
         _weapon_spell_die: _weapon_spell_die
         _weapon_spell_magic: _weapon_spell_magic
-      condition: actor_state.has_actor_weapon_modifiers == true
+      condition: actor_state.has_actor_weapon_modifiers == true or actor_state.magic_items != null
     - set:
         field: _attack_target_fire_shield_mode
         value: target.spell_fire_shield
@@ -112600,6 +114429,9 @@ tools:
         - key: '''_weapon_damage_type'''
           missing: _weapon_damage_type == null
           value: _weapon_damage_type
+        - key: '''_weapon_item_name'''
+          missing: _weapon_item_name == null
+          value: _weapon_item_name
         - key: '''_weapon_proficiency_modifier'''
           missing: _weapon_proficiency_modifier == null
           value: _weapon_proficiency_modifier
@@ -112689,7 +114521,7 @@ tools:
     - param_attack_ability_8ad8df8d4806a546
     - param_wielding_two_handed_c089916e088d7976
     - param_mounted_33a78d7f7574e0f9
-    - param_circumstantial_modifier_cace8f21d2bc2c8b
+    - param_weapon_circumstantial_modifier_5d0e7b1c94a2f638
     - param_advantage_1bc980e86d23955c
     - param_disadvantage_55ed3fc7c0f2b749
     - param_actor_can_see_target_6c7087194082c09b
@@ -112834,6 +114666,9 @@ tools:
         - key: '''_weapon_damage_type'''
           missing: _pending_action.context._weapon_damage_type == null
           value: _pending_action.context._weapon_damage_type
+        - key: '''_weapon_item_name'''
+          missing: _pending_action.context._weapon_item_name == null
+          value: _pending_action.context._weapon_item_name
         - key: '''_weapon_proficiency_modifier'''
           missing: _pending_action.context._weapon_proficiency_modifier == null
           value: _pending_action.context._weapon_proficiency_modifier
@@ -113195,6 +115030,10 @@ tools:
         - label: Weapon
           value:
             path: parameters.attack_name
+          optional: true
+        - label: Magic weapon
+          value:
+            path: context._weapon_item_name
           optional: true
         - label: Attack
           value:
@@ -135472,6 +137311,25 @@ tools:
                 field: _weapon_spell_die
                 value: '''2d6'''
               condition: _weapon_spell_record.casting_level >= 17
+    - call: read_srd_weapon_copy_name
+      params:
+        actor_state: '{_actor_state_id}'
+        weapon: '{weapon}'
+        weapon_copy_serial: '{weapon_copy_serial}'
+      export_context:
+        _weapon_item: _weapon_copy_item
+        _weapon_item_shown: _weapon_copy_name
+    - condition: _weapon_item != null
+      on_true:
+      - set:
+          field: _weapon_item_name
+          value: _weapon_item_shown
+      - set:
+          field: _weapon_spell_bonus
+          value: lookup(definitions.srd_magic_items, 'id', _weapon_item, 'plus', 0)
+      - set:
+          field: _weapon_spell_magic
+          value: true
     metadata:
       category: internal
       visible_to_player: false
@@ -300344,6 +302202,9 @@ tools:
           == pending_action_id
         error: Resume the innermost saved hit after the paid child or decline.
     - set:
+        field: _weapon_item_name
+        value: _hit_resume.context._weapon_item_name
+    - set:
         field: _hit_suffix_context
         value: _hit_resume.hit_suffix_context
     - set:
@@ -300480,6 +302341,10 @@ tools:
         - label: Weapon
           value:
             path: parameters.attack_name
+          optional: true
+        - label: Magic weapon
+          value:
+            path: context._weapon_item_name
           optional: true
         - label: Attack
           value:
@@ -308853,12 +310718,13 @@ tools:
         weapon: '{_equipped_weapon}'
         weapon_copy_serial: '{_equipped_copy_serial}'
       export_context:
+        _weapon_item_name: _weapon_item_name
         _weapon_spell_bonus: _weapon_spell_bonus
         _weapon_spell_ability: _weapon_spell_ability
         _weapon_spell_modifier: _weapon_spell_modifier
         _weapon_spell_die: _weapon_spell_die
         _weapon_spell_magic: _weapon_spell_magic
-      condition: actor_state.has_actor_weapon_modifiers == true
+      condition: actor_state.has_actor_weapon_modifiers == true or actor_state.magic_items != null
     - set:
         field: _attack_target_fire_shield_mode
         value: target.spell_fire_shield
@@ -310451,9 +312317,21 @@ tools:
         value:
         - label: '''Weapon'''
           value: weapon
-        - label: '''Attack'''
+    - list_push:
+        list: _spell_summary_rows
+        value:
+          label: '''Magic weapon'''
+          value: _weapon_item_name
+      condition: _weapon_item_name != null
+    - list_push:
+        list: _spell_summary_rows
+        value:
+          label: '''Attack'''
           value: _attack_outcome
-        - label: '''Damage'''
+    - list_push:
+        list: _spell_summary_rows
+        value:
+          label: '''Damage'''
           value: _damage_applied
     - set:
         field: _spell_detail_rows
@@ -365136,6 +367014,9 @@ tools:
     - set:
         field: _weapon_spell_magic
         value: false
+    - set:
+        field: _weapon_item_name
+        value: null
   initialize_srd_lite_constants_a2985a58e4f4:
     description: Initialize the shared immutable context values.
     metadata:
@@ -366132,6 +368013,14 @@ tools:
     - call: initialize_srd_weapon_sets
       params:
         actor_state: '{_actor_state_id}'
+    - call: adopt_srd_named_magic_items
+      params:
+        actor_state: '{_actor_state_id}'
+    - call: tell_srd_found_magic_items
+      params:
+        actor_state: '{_actor_state_id}'
+      export_context:
+        _magic_told: _magic_told
     - set:
         field: _weapon_selected_set
         value: loadout[0].set_name
@@ -366167,6 +368056,23 @@ tools:
       - set:
           field: _weapon_requested_off_copy
           value: loadout[0].off_copy
+    - call: read_srd_named_weapon_choice
+      params:
+        actor_state: '{_actor_state_id}'
+        name: '{_weapon_selected_main}'
+        copy: '{_weapon_requested_main_copy}'
+      export_context:
+        _weapon_selected_main: _choice_weapon
+        _weapon_requested_main_copy: _choice_copy
+    - call: read_srd_named_weapon_choice
+      params:
+        actor_state: '{_actor_state_id}'
+        name: '{_weapon_selected_off}'
+        copy: '{_weapon_requested_off_copy}'
+        other_copy: '{_weapon_requested_main_copy}'
+      export_context:
+        _weapon_selected_off: _choice_weapon
+        _weapon_requested_off_copy: _choice_copy
     - call: validate_srd_weapon_set
       params:
         actor_state: '{_actor_state_id}'
@@ -366258,6 +368164,10 @@ tools:
         - label: Active set
           value:
             path: context.actor_state.weapon_sets.active_set
+        - label: Magic weapon
+          value:
+            path: context._magic_told
+          optional: true
     parameters:
     - param_actor_state_d3c054b169a46c77
     - name: loadout
@@ -367216,6 +369126,9 @@ tools:
     description: Remove invalid saved item references after actual inventory loss, keeping unrelated state
       and budgets.
     effects:
+    - call: drop_srd_lost_magic_items
+      params:
+        actor_state: '{_actor_state_id}'
     - condition: actor_state.weapon_sets != null
       on_true:
       - set:
@@ -367336,12 +369249,82 @@ tools:
       holder: actor_state
       when: actor_state.spell_slow == true and actor_state.control_confusion_active != true
     effects:
+    - set:
+        field: _shield_item
+        value: item
+    - set:
+        field: _shield_magic
+        value: null
+    - condition: len(item) == 1 and actor_state.inventory != null
+      on_true:
+      - set:
+          field: _shield_asked
+          value: item[0]
+      - condition: _shield_asked.inventory_item == 'shield' and _shield_asked.magic_bonus == 0
+        on_true:
+        - set:
+            field: _shield_plus
+            value: 0
+        - set:
+            field: _shield_pack
+            value: actor_state.inventory
+        - for_each:
+            collection: _shield_pack
+            as: _shield_entry
+            do:
+            - condition: '''+'' in _shield_entry'
+              on_true:
+              - call: read_srd_magic_armor_name
+                params:
+                  name: '{_shield_entry}'
+                export_context:
+                  _shield_entry_type: _armor_type
+                  _shield_entry_plus: _armor_plus
+              - condition: _shield_entry_type == 'shield' and _shield_entry_plus > _shield_plus and (actor_state.inventory_quantities
+                  == null or _shield_entry not in actor_state.inventory_quantities or actor_state.inventory_quantities[_shield_entry]
+                  > 0)
+                on_true:
+                - set:
+                    field: _shield_plus
+                    value: _shield_entry_plus
+                - set:
+                    field: _shield_item
+                    value: []
+                - list_push:
+                    list: _shield_item
+                    value:
+                      inventory_item: _shield_entry
+                      armor_type: '''shield'''
+                      magic_bonus: _shield_entry_plus
+        # A Shield with a name of its own goes back on as what it was when it came off.
+        - condition: actor_state.last_shield != null and actor_state.last_shield.inventory_item in actor_state.inventory
+            and actor_state.last_shield.magic_bonus >= _shield_plus and (actor_state.inventory_quantities
+            == null or actor_state.last_shield.inventory_item not in actor_state.inventory_quantities or
+            actor_state.inventory_quantities[actor_state.last_shield.inventory_item] > 0)
+          on_true:
+          - set:
+              field: _shield_item
+              value: []
+          - list_push:
+              list: _shield_item
+              value:
+                inventory_item: actor_state.last_shield.inventory_item
+                armor_type: actor_state.last_shield.armor_type
+                magic_bonus: actor_state.last_shield.magic_bonus
     - call: change_srd_equipment
       params:
         actor: '{_actor_id}'
         actor_state: '{_actor_state_id}'
         slot: shield
-        item: '{item}'
+        item: '{_shield_item}'
+      export_context:
+        _shield_changed: _equipment_changed
+        _shield_shown: _equipment_shown
+    - condition: _shield_changed.magic_bonus > 0
+      on_true:
+      - set:
+          field: _shield_magic
+          value: _shield_shown
     metadata:
       model_behavior: supports_player_intent
       category: equipment
@@ -367358,6 +369341,10 @@ tools:
         - label: Creature
           value:
             path: context.actor_state.name
+        - label: Magic shield
+          value:
+            path: context._shield_magic
+          optional: true
         - label: Active set
           value:
             path: context.actor_state.weapon_sets.active_set
@@ -367430,6 +369417,14 @@ tools:
     - require:
         condition: weapon in actor_state.inventory
         error: Release an actual carried weapon once.
+    - call: read_srd_weapon_copy_name
+      params:
+        actor_state: '{_actor_state_id}'
+        weapon: '{weapon}'
+        weapon_copy_serial: '{copy_serial}'
+      export_context:
+        _release_item: _weapon_copy_item
+        _release_shown: _weapon_copy_name
     - call: forget_srd_weapon_copy
       params:
         actor_state: '{_actor_state_id}'
@@ -367519,14 +369514,31 @@ tools:
     - set:
         field: _release_dropped_quantity
         value: 0
-    - condition: actor_state.dropped_quantities != null and weapon in actor_state.dropped_quantities
+    - condition: _release_item != null
       on_true:
       - set:
-          field: _release_dropped_quantity
-          value: actor_state.dropped_quantities[weapon]
-    - set:
-        field: actor_state.dropped_quantities.{weapon}
-        value: _release_dropped_quantity + 1
+          field: _release_magic
+          value: []
+      - condition: actor_state.dropped_magic_items != null
+        on_true:
+        - set:
+            field: _release_magic
+            value: actor_state.dropped_magic_items
+      - list_push:
+          list: _release_magic
+          value: _release_shown
+      - set:
+          field: actor_state.dropped_magic_items
+          value: _release_magic
+      on_false:
+      - condition: actor_state.dropped_quantities != null and weapon in actor_state.dropped_quantities
+        on_true:
+        - set:
+            field: _release_dropped_quantity
+            value: actor_state.dropped_quantities[weapon]
+      - set:
+          field: actor_state.dropped_quantities.{weapon}
+          value: _release_dropped_quantity + 1
     - set:
         field: _release_sets
         value:
@@ -369365,6 +371377,9 @@ tools:
     - set:
         field: actor_state.inventory_weapon_copies.{weapon}
         value: _lost_ledger
+    - call: drop_srd_lost_magic_items
+      params:
+        actor_state: '{_actor_state_id}'
     metadata:
       category: internal
       visible_to_player: false
@@ -382810,6 +384825,10 @@ parameter_declarations:
   param_circumstantial_modifier_cace8f21d2bc2c8b:
     name: circumstantial_modifier
     type: integer
+  param_weapon_circumstantial_modifier_5d0e7b1c94a2f638:
+    name: circumstantial_modifier
+    type: integer
+    description: 'Leave out the plus of a weapon carried as +1, +2 or +3, like a +1 Longsword: the rules already count it.'
   param_close_enemy_can_see_caster_7c4c0b7b3ed07907:
     name: close_enemy_can_see_caster
     type: boolean
