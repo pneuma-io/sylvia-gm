@@ -102,6 +102,17 @@ pub fn text(value: &Value) -> Result<Value, EngineError> {
     }
 }
 
+/// The text in lower case, with each run of white space as one space and none at either end, so two
+/// spellings that differ only in these are equal. Every other character stays.
+pub fn folded(value: &Value) -> Result<Value, EngineError> {
+    match value {
+        Value::Str(text) => {
+            Ok(Value::str(text.to_lowercase().split_whitespace().collect::<Vec<_>>().join(" ")))
+        }
+        _ => Err(value_error("Text is required")),
+    }
+}
+
 /// The sum of ints and floats (not bools).
 pub fn total(value: &Value) -> Result<Value, EngineError> {
     let items = collection(value)?;

@@ -87,6 +87,62 @@ fn a_record_is_looked_up_in_a_list() {
     }
 }
 
+/// `folded`: two spellings that differ only in letter case and white space are equal, and nothing
+/// else about them changes.
+#[test]
+fn spellings_that_differ_in_case_and_spaces_fold_to_one_text() {
+    let names = json!({
+        "tidy": "tea lamp", "loud": "TEA Lamp", "loose": "  Tea \t\n lamp ", "wide": "tea\u{a0}\u{2003}lamp",
+        "hyphen": "Tea-Lamp", "spaced_hyphen": "Tea - Lamp", "marks": "St. Elm's  LAMP (+1), \"Old\"",
+        "accents": "\u{c9}LAN  VITAL", "blank": " \n ", "empty": "", "count": 3, "nothing": null, "list": ["Tea"],
+        "stock": {"tea lamp": 4}
+    });
+    let not_text = "Error calling folded(): Text is required";
+    let cases = [
+        ("folded(tidy)", Ok(json!("tea lamp"))),
+        ("folded(loud)", Ok(json!("tea lamp"))),
+        ("folded(loose)", Ok(json!("tea lamp"))),
+        ("folded(wide)", Ok(json!("tea lamp"))),
+        ("folded(loose) == folded(loud)", Ok(json!(true))),
+        ("folded(folded(loose))", Ok(json!("tea lamp"))),
+        ("folded(hyphen)", Ok(json!("tea-lamp"))),
+        ("folded(hyphen) == folded(tidy)", Ok(json!(false))),
+        ("folded(spaced_hyphen)", Ok(json!("tea - lamp"))),
+        ("folded(marks)", Ok(json!("st. elm's lamp (+1), \"old\""))),
+        ("folded(accents)", Ok(json!("\u{e9}lan vital"))),
+        ("folded(blank)", Ok(json!(""))),
+        ("folded(empty)", Ok(json!(""))),
+        ("stock[folded(loose)]", Ok(json!(4))),
+        ("folded(count)", Err(not_text)),
+        ("folded(nothing)", Err(not_text)),
+        ("folded(list)", Err(not_text)),
+        ("folded()", Err("Error calling folded(): folded() missing 1 required positional argument: 'value'")),
+        (
+            "folded(tidy, loud)",
+            Err("Error calling folded(): folded() takes 1 positional argument but 2 were given"),
+        ),
+    ];
+    let vars = tagged::decode_dict(&names);
+    let (empty, none) = (tagged::decode_dict(&json!({})), Value::None);
+    for (text, expected) in cases {
+        let ctx = EvalContext {
+            params: &empty,
+            vars: &vars,
+            entities: &empty,
+            combat_state: &none,
+            ruleset_config: &none,
+            definitions: &none,
+            budget: None,
+            required_inputs: false,
+        };
+        let answer = evaluate_expression(text, &ctx);
+        match expected {
+            Ok(value) => assert_eq!(tagged::encode(&answer.unwrap()), value, "{text}"),
+            Err(message) => assert_eq!(answer.unwrap_err().message(), message, "{text}"),
+        }
+    }
+}
+
 /// The first failure for each expression prefix, so one bug does not hide the others.
 fn one_per_kind(failures: &[String]) -> Vec<&String> {
     let mut seen: Vec<&String> = Vec::new();

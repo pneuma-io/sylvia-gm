@@ -1268,7 +1268,7 @@ fn type_of_node(node: &Node) -> Option<FieldType> {
                 Some(FieldType::Integer)
             }
             Function::Total => Some(FieldType::Number),
-            Function::Text => Some(FieldType::String),
+            Function::Text | Function::Folded => Some(FieldType::String),
             Function::Merge => Some(FieldType::Object),
             Function::Joined
             | Function::Replaced

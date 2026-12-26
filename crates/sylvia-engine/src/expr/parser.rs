@@ -14,6 +14,7 @@ pub enum Function {
     Ceil,
     Completions,
     Floor,
+    Folded,
     /// Lazy: only the branch the condition picks is evaluated.
     If,
     Indices,
@@ -38,11 +39,12 @@ pub enum Function {
 
 impl Function {
     /// Every function, sorted by name as the unknown-function message lists them.
-    pub const ALL: [Self; 22] = [
+    pub const ALL: [Self; 23] = [
         Self::Abs,
         Self::Ceil,
         Self::Completions,
         Self::Floor,
+        Self::Folded,
         Self::If,
         Self::Indices,
         Self::Joined,
@@ -69,6 +71,7 @@ impl Function {
             Self::Ceil => "ceil",
             Self::Completions => "completions",
             Self::Floor => "floor",
+            Self::Folded => "folded",
             Self::If => "if",
             Self::Indices => "indices",
             Self::Joined => "joined",

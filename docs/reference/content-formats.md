@@ -675,6 +675,17 @@ to the second rank, where a sailor's training is a list of `{id, rank}`:
 granted_when: lookup(actor_state.training, 'id', 'pilot', 'rank', 0) >= 2
 ```
 
+An expression may compare two spellings of a name: `folded(value)` gives a text in lower case, with each
+run of white space as one space and none at either end. Nothing else changes: hyphens, full stops,
+apostrophes, brackets, digits and accents stay. So `Tea  Lamp` and `tea lamp` fold to the same text, and
+`tea-lamp` doesn't. White space is spaces, tabs, line breaks and the wider or unbreakable spaces that
+come with pasted text. Anything but text is refused, null too. For example, the price of a ware whose
+prices are listed under names in lower case:
+
+```yaml
+set: {field: _price, value: "value_or(definitions.prices[folded(ware)], 0)"}
+```
+
 A value a tool, a procedure or a character's creation rules writes is a formula or plain text.
 **Text is a formula when it reads a name its rule has**; anything else is the text itself. A rule
 has the inputs it declares or is passed, the names its steps set, the names it compares with
