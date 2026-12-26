@@ -17,15 +17,16 @@ test('the next turn waits, with one button that lets it begin', () => {
 });
 
 test('a player with nobody left in play is told so by name, with two ways on and no way back', () => {
-  const html = whatsNextMarkup({ kind: 'out_of_play', names: ['Ann <b>Reed</b>'] });
+  const html = whatsNextMarkup({ kind: 'out_of_play', names: ['Ann <b>Reed</b>'], says: 'is <i>ashore</i>' });
   assert.equal(
     words(html),
-    'Ann &lt;b&gt;Reed&lt;/b&gt; has died. The story can still go on: tell the Game Master what happens next. ' +
+    'Ann &lt;b&gt;Reed&lt;/b&gt; is &lt;i&gt;ashore&lt;/i&gt;. The story can still go on: tell the Game Master what happens next. ' +
       'Your campaign is saved, and you can start another from Home.[Write to the Game Master][Go to Home]',
   );
-  assert.doesNotMatch(html, /<b>/);
-  assert.match(words(whatsNextMarkup({ kind: 'out_of_play', names: ['Ann', 'Bo'] })), /^Ann and Bo have died\./);
-  assert.match(words(whatsNextMarkup({ kind: 'out_of_play', names: ['Ann', 'Bo', 'Cy'] })), /^Ann, Bo, Cy have died\./);
+  assert.doesNotMatch(html, /<[bi]>/);
+  const several = (names) => words(whatsNextMarkup({ kind: 'out_of_play', names, says: 'are ashore' }));
+  assert.match(several(['Ann', 'Bo']), /^Ann and Bo are ashore\. The/);
+  assert.match(several(['Ann', 'Bo', 'Cy, the cook']), /^Ann, Bo and Cy, the cook are ashore\. The/);
 });
 
 test('there is no card when the player has nothing to be told', () => {

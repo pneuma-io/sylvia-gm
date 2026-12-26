@@ -2974,9 +2974,10 @@
 
   // ---- What the player can do now ----
   // The story has left the player no turn of their own to take (`whats_next` on the history page).
-  /** What the page says once every character the player controls is out of play. @param {string[]} names */
-  const outOfPlayWords = (names) => ({
-    lead: `${names.join(names.length > 2 ? ', ' : ' and ')} ${names.length > 1 ? 'have' : 'has'} died.`,
+  /** What the page says once every character the player controls is out of play. What became of them is the
+   * Ruleset's to say. @param {string[]} names @param {string} says */
+  const outOfPlayWords = (names, says) => ({
+    lead: `${[names.slice(0, -1).join(', '), ...names.slice(-1)].filter(Boolean).join(' and ')} ${says}.`,
     rest: 'The story can still go on: tell the Game Master what happens next. Your campaign is saved, and you can start another from Home.',
   });
   const NEXT_TURN_WAITS = 'The next turn waits for you. Say something, or let it begin.';
@@ -2993,7 +2994,7 @@
       `<div class="story-card whats-next-card" data-chronology-key="whats-next-${kind}" role="status">` +
       `<div>${words}</div><div class="retry-card-choices">${buttons}</div></div>`;
     if (next?.kind === 'out_of_play') {
-      const { lead, rest } = outOfPlayWords((next.names || []).map(String));
+      const { lead, rest } = outOfPlayWords((next.names || []).map(String), String(next.says));
       return card(
         'out-of-play',
         `<strong>${escapeHtml(lead)}</strong> ${escapeHtml(rest)}`,

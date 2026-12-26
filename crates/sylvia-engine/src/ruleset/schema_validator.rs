@@ -267,9 +267,10 @@ mod tests {
         assert!(invalid(&good.replace("level_up", "")));
     }
 
-    /// What says a character is out of play: one field of its state, and the plain value it then has.
+    /// What says a character is out of play: one field of its state, the plain value it then has, and
+    /// the Ruleset's own words for it.
     #[test]
-    fn out_of_play_names_a_field_and_a_value() {
+    fn out_of_play_names_a_field_a_value_and_its_words() {
         let invalid = |out: &str| {
             super::validate_ruleset(&format!(
                 "meta:\n  id: ok\nmodel_decision_boundary:\n  active_actor: {{namespace: s, key: a}}\n  \
@@ -280,17 +281,25 @@ mod tests {
             .iter()
             .any(|error| error.contains("out_of_play"))
         };
-        assert!(!invalid("{field: afloat, equals: false}") && !invalid("{field: place, equals: ashore}"));
+        let says = "says: {one: is ashore, several: are ashore}";
+        assert!(!invalid(&format!("{{field: afloat, equals: false, {says}}}")));
+        assert!(!invalid(&format!("{{field: place, equals: ashore, {says}}}")));
         for out in [
-            "{field: afloat}",
-            "{field: '', equals: false}",
-            "{field: a.b, equals: 1}",
-            "{field: afloat, equals: null}",
-            "{field: afloat, equals: [false]}",
-            "afloat",
+            "field: afloat",
+            "field: '', equals: false",
+            "field: a.b, equals: 1",
+            "field: afloat, equals: null",
+            "field: afloat, equals: [false]",
         ] {
-            assert!(invalid(out), "{out}");
+            assert!(invalid(&format!("{{{out}, {says}}}")), "{out}");
         }
+        assert!(invalid("afloat") && invalid("{field: afloat, equals: false}"), "no words");
+        let long = "x".repeat(81);
+        for one in ["''", "' is ashore'", "is ashore.", "\"is\\nashore\"", "[ashore]", long.as_str()] {
+            let out = format!("{{field: afloat, equals: false, says: {{one: {one}, several: are ashore}}}}");
+            assert!(invalid(&out), "{out}");
+        }
+        assert!(invalid("{field: afloat, equals: false, says: {one: is ashore}}"), "no words for several");
     }
 
     /// Each problem names the part it is about as data, in the same order as the messages.
