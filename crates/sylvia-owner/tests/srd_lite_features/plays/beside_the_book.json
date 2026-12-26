@@ -1187,7 +1187,7 @@
   "innate_sorcery/every-ray": {
     "situation": "Each of Scorching Ray's three rays is an attack roll of a Sorcerer spell: each has Advantage.",
     "class": "sorcerer",
-    "hero": {"level": 3, "abilities": {"charisma": 17}, "knows": {"sorcerer": ["scorching_ray"]}},
+    "hero": {"level": 3, "pools": {"spell_slot_2": [2, 2]}, "abilities": {"charisma": 17}, "knows": {"sorcerer": ["scorching_ray"]}},
     "fight": true,
     "at": 30,
     "rolls": [[20, 3], [20, 15], [6, 3], [6, 3], [20, 2], [20, 4], [20, 15], [20, 3], [6, 2], [6, 2]],
@@ -1196,7 +1196,7 @@
         "do": [
           {"use": "innate_sorcery"},
           {
-            "begin_srd_spell_action": {
+            "cast_spell": {
               "spell": "scorching_ray",
               "caster": "hero",
               "caster_state": "hero",
@@ -1206,13 +1206,11 @@
               "somatic_component_available": true,
               "attack_targets": ["wolf-1", "wolf-1", "wolf-1"]
             }
-          },
-          {"complete_srd_pending_action": {"pending_action_id": "action-1"}}
+          }
         ],
         "shows": [
           {"at": "did.0.status", "equals": "action_committed"},
           {"at": "did.1.status", "equals": "action_committed"},
-          {"at": "did.2.status", "equals": "action_committed"},
           {"at": "wolf.hp", "equals": 30}
         ]
       }
@@ -1249,7 +1247,7 @@
         "do": [
           {"use": "innate_sorcery"},
           {
-            "begin_srd_spell_action": {
+            "cast_spell": {
               "spell": "chromatic_orb",
               "caster": "hero",
               "caster_state": "hero",
@@ -1262,13 +1260,11 @@
               "material_component_available": true,
               "material_item_ids": ["diamond"]
             }
-          },
-          {"complete_srd_pending_action": {"pending_action_id": "action-1"}}
+          }
         ],
         "shows": [
           {"at": "did.0.status", "equals": "action_committed"},
           {"at": "did.1.status", "equals": "action_committed"},
-          {"at": "did.2.status", "equals": "action_committed"},
           {"at": "wolf.hp", "equals": 28}
         ]
       },
@@ -1280,7 +1276,7 @@
               "pending_action_id": "action-1",
               "target": "wolf-2"
             }
-          }
+          }, {"complete_srd_pending_action": {"pending_action_id": "action-1"}}
         ],
         "shows": [
           {"at": "did.0.status", "equals": "action_committed"},
