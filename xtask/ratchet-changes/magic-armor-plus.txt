@@ -1,5 +1,5 @@
 # Eight scenarios for armor and a Shield with a plus: worn, taken off, saved by an older version, traded.
-ruleset-names crates/sylvia-owner +60
+ruleset-names crates/sylvia-owner +52
 # The Inventory panel names the Shield it puts on or takes off.
-ruleset-names src-tauri/frontend +9
-ruleset-names tests +17
+ruleset-names src-tauri/frontend +8
+ruleset-names tests +11
