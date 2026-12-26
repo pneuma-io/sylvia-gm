@@ -15450,7 +15450,7 @@ fn neri_bard_3_picks() -> J {
     json!({
         "class": "bard", "hit_points": "fixed", "subclass": "college_of_lore",
         "subclass_choice": {"bonus_proficiencies": ["arcana", "history", "nature"]},
-        "spell_learning": {"bard_spells": ["invisibility"]}
+        "spell_learning": {"bard_spells": ["hold_person"]}
     })
 }
 
@@ -15599,8 +15599,7 @@ fn a_character_levelled_on_042_rules_takes_the_next_level_on_these() {
     second_award["arguments"]["award_id"] = json!("ra-02-underroot-evidence");
     second_award["arguments"]["evidence"] =
         json!("The Underroot expedition ended with the theft established.");
-    let learned: Vec<&str> =
-        bard.iter().chain(&["invisibility"]).chain(NERI_CLERIC.iter()).copied().collect();
+    let learned: Vec<&str> = bard.iter().chain(&["hold_person"]).chain(NERI_CLERIC.iter()).copied().collect();
     let mut skills = J::Null;
     let result = play_updating(
         "shipped-0.4.2",
