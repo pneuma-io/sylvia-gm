@@ -12266,6 +12266,78 @@ fn a_042_character_of_an_unknown_species_levels_up_unasked() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
+/// A campaign that starts at level 3, saved by 0.4.2 before Mara took either level. After the update
+/// both levels are still owed, in order: nothing else can be played first, and once she has them
+/// she rests and the campaign goes on.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_042_campaign_takes_its_starting_levels_after_the_rules_update() {
+    let (hero, mut state) = mara_with_every_barbarian_skill();
+    let owed =
+        |from: i64| json!({"from_level": from, "target_level": from + 1, "intent": "level_up_srd_character"});
+    state["advancement_target"] = json!(3);
+    state["initial_advancement_target"] = json!(3);
+    state["initial_advancement_queue"] = json!([owed(1), owed(2)]);
+    let mut campaign = rift_state("shipped-0.4.2");
+    campaign["advancement"]["starting_level"] = json!(3);
+    let mara = |field: &str, equals: J| json!({"subject": "state", "path": [ENTITIES, "mara", field], "equals": equals});
+    let level_2 = mara_levels_up(
+        &hero["data"],
+        "Barbarian 2: Danger Sense and Reckless Attack.",
+        json!([{"id": "danger_sense", "source": "barbarian", "choice": "none"},
+               {"id": "reckless_attack", "source": "barbarian", "choice": "none"}]),
+        json!({"resources": [{"id": "rage", "maximum": 2, "source": "barbarian"}]}),
+    );
+    let level_3 = mara_barbarian_3(&hero["data"]);
+    let proposed = |message: &str, replies: Vec<J>, expect: Vec<J>| {
+        let mut all =
+            vec![json!({"subject": "receipt", "path": ["choice", "choice_id"], "equals": "srd-level-up"})];
+        all.extend(expect);
+        json!({"kind": "gm_turn", "message": message, "replies": replies, "expect": all})
+    };
+    let applied = |max_hp: i64, left: J| {
+        json!({"kind": "resolve_choice", "option": "apply", "expect": [
+            {"subject": "receipt", "path": ["status"], "equals": "committed"},
+            mara("max_hp", json!(max_hp)), mara("hp", json!(max_hp)), mara("initial_advancement_queue", left)
+        ]})
+    };
+    let mut first = rest("mara", "long");
+    first.truncate(1);
+    first.push(level_2);
+    let result = play_updating(
+        "shipped-0.4.2",
+        json!({
+            "id": "starting-levels-042",
+            "description": "A campaign saved by 0.4.2 before its starting levels takes them after the update.",
+            "covers": [],
+            "initial_state": [{"key": "entities", "value": {"mara": state}}, {"key": "state", "value": campaign}],
+            "participants": [hero], "rolls": [],
+            "steps": [
+                {"kind": "rules_update", "expect": [
+                    {"subject": "receipt", "path": ["preview", "conflicts"], "equals": []},
+                    {"subject": "receipt", "path": ["preview", "compatible"], "equals": true},
+                    {"subject": "receipt", "path": ["adoption", "status"], "equals": "committed"},
+                    {"subject": "receipt", "path": ["state_kept"], "equals": true},
+                    mara("initial_advancement_queue", json!([owed(1), owed(2)]))]},
+                {"kind": "resume", "expect": []},
+                proposed("(OOC: Barbarian again for level 2, with the fixed Hit Points.)", first, vec![
+                    json!({"subject": "tool_results", "path": [0, "result", "code"],
+                           "equals": "campaign_preparation_pending"}),
+                    mara("max_hp", json!(14))]),
+                applied(23, json!([owed(2)])),
+                proposed("(OOC: Path of the Berserker for level 3, fixed Hit Points.)", vec![level_3],
+                         vec![mara("max_hp", json!(23))]),
+                applied(32, json!([])),
+                step("I sleep until morning.", rest("mara", "long"), json!([
+                    committed(0), slot_is("mara", "resources", "rage", 3)]))
+            ]
+        }),
+        |_| BundledSources::from_repository_root(&repository()),
+        passes_startup_check,
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
 /// `member` after the levels `picks` choose, each worked out by the package's own character rules.
 /// A choice the picks leave out and the rules let them take none of is answered with none.
 fn levelled((mut participant, state): (J, J), picks: &[J]) -> (J, J) {
@@ -12366,18 +12438,56 @@ fn a_levelled_warlock_gets_their_slots_back_on_a_short_rest() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
-/// A Barbarian who has every skill on the class's list reaches level 3, where Primal Knowledge adds
-/// one more. The card asks for none, and the level applies without it.
-#[test]
-#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
-fn a_level_with_nothing_left_to_choose_applies() {
-    let (mut hero, mut state) = starter_with("barbarian", "mara", |data, _| {
+/// Mara, a level 1 Barbarian who has every skill on the class's list.
+fn mara_with_every_barbarian_skill() -> (J, J) {
+    starter_with("barbarian", "mara", |data, _| {
         for skill in data["skill_proficiencies"].as_array_mut().unwrap() {
             if *skill == "insight" {
                 *skill = json!("animal_handling");
             }
         }
+    })
+}
+
+/// Mara's Barbarian level as Sylvia proposes it: `changes` over the build of a level that only
+/// brings `features`.
+fn mara_levels_up(data: &J, summary: &str, features: J, changes: J) -> J {
+    let mut build = json!({
+        "abilities": data["abilities"], "skill_proficiencies": data["skill_proficiencies"],
+        "tool_proficiencies": data["tool_proficiencies"],
+        "weapon_proficiencies": data["weapon_proficiencies"],
+        "weapon_masteries": data["weapon_masteries"],
+        "saving_throw_proficiencies": data["saving_throw_proficiencies"],
+        "armor_class": 14, "speed": 30, "feature_hp_gain": 0,
+        "mechanical_sources": "SRD 5.2.1 Barbarian class table.",
+        "spellcasting": [], "prepared_spells": [], "features": features
     });
+    build.as_object_mut().unwrap().extend(changes.as_object().unwrap().clone());
+    tool(
+        "level_up_srd_character",
+        json!({"character": "mara", "character_state": "mara", "class_id": "barbarian", "hp_method": "fixed",
+               "choices_summary": summary, "build": [build]}),
+    )
+}
+
+fn mara_barbarian_3(data: &J) -> J {
+    mara_levels_up(
+        data,
+        "Barbarian 3: Path of the Berserker with Frenzy, a third Rage.",
+        json!([{"id": "subclass", "source": "barbarian", "choice": "berserker"},
+               {"id": "frenzy", "source": "berserker", "choice": "none"},
+               {"id": "primal_knowledge", "source": "barbarian", "choice": "none left"}]),
+        json!({"subclasses": {"barbarian": "berserker"},
+               "resources": [{"id": "rage", "maximum": 3, "source": "barbarian"}]}),
+    )
+}
+
+/// A Barbarian who has every skill on the class's list reaches level 3, where Primal Knowledge adds
+/// one more. The card asks for none, and the level applies without it.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_level_with_nothing_left_to_choose_applies() {
+    let (mut hero, mut state) = mara_with_every_barbarian_skill();
     hero["data"]["level"] = json!(2);
     hero["data"]["classes"] = json!([{"id": "barbarian", "level": 2}]);
     state["advancement_target"] = json!(3);
@@ -12387,29 +12497,7 @@ fn a_level_with_nothing_left_to_choose_applies() {
     for pool in ["resources", "resource_maxima"] {
         state[pool]["hit_die"] = json!(2);
     }
-    let data = &hero["data"];
-    let level = tool(
-        "level_up_srd_character",
-        json!({
-            "character": "mara", "character_state": "mara", "class_id": "barbarian", "hp_method": "fixed",
-            "choices_summary": "Barbarian 3: Path of the Berserker with Frenzy, a third Rage.",
-            "build": [{
-                "abilities": data["abilities"], "skill_proficiencies": data["skill_proficiencies"],
-                "tool_proficiencies": data["tool_proficiencies"],
-                "weapon_proficiencies": data["weapon_proficiencies"],
-                "weapon_masteries": data["weapon_masteries"],
-                "saving_throw_proficiencies": data["saving_throw_proficiencies"],
-                "armor_class": 14, "speed": 30, "feature_hp_gain": 0,
-                "mechanical_sources": "SRD 5.2.1 Barbarian class table, level 3.",
-                "subclasses": {"barbarian": "berserker"},
-                "spellcasting": [], "prepared_spells": [],
-                "resources": [{"id": "rage", "maximum": 3, "source": "barbarian"}],
-                "features": [{"id": "subclass", "source": "barbarian", "choice": "berserker"},
-                             {"id": "frenzy", "source": "berserker", "choice": "none"},
-                             {"id": "primal_knowledge", "source": "barbarian", "choice": "none left"}]
-            }]
-        }),
-    );
+    let level = mara_barbarian_3(&hero["data"]);
     let mut ooc = None;
     let result = play_then(
         json!({
