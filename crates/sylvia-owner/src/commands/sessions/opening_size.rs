@@ -12,6 +12,7 @@ use sylvia_base::{CodedError, CodedResult, Json};
 use sylvia_domain::authority::WriterRole;
 use sylvia_domain::session::{SessionContext, SessionMessage, SessionMessageKind};
 use sylvia_provider::small_window::before_start;
+use sylvia_provider::types::ModelInfo;
 
 params! {
     pub(crate) struct OpeningSize { campaign_id: String, session_id: String }
@@ -23,8 +24,9 @@ const SERVER_ANSWERS_WITHIN: Duration = Duration::from_secs(5);
 
 /// The window and the size of the opening request that `start_dm_session` would send now, with the
 /// sentence the player reads when it is too large. `{"unread": true}` when a local model's server
-/// doesn't say which window it loaded, so asking again can help. `null` when there is no window to
-/// compare: nobody has declared one, or the model's own runtime manages it.
+/// doesn't say which window it loaded, whether it is silent or answers without a size. `null` when
+/// there is no window to compare, which is never so for a local server: nobody has declared a hosted
+/// model's window, or the model's own runtime manages it.
 ///
 /// Nothing is saved, and nothing of the campaign is sent. A local model's server is asked which
 /// models it has and how large a window it loaded, as before every reply.
@@ -41,6 +43,7 @@ pub(crate) async fn handle_opening_size(ctx: &DispatchContext, p: OpeningSize) -
     })??;
     // A size the player typed in stands without the server.
     let typed = provider.model_info().and_then(|model| model.configured_context_window).is_some();
+    let local = provider.model_info().is_some_and(ModelInfo::local_server);
     if !typed && !ctx.providers.window_was_read(&context.session.fields().model_id) {
         return Ok(json!({"unread": true}));
     }
@@ -70,7 +73,9 @@ pub(crate) async fn handle_opening_size(ctx: &DispatchContext, p: OpeningSize) -
         Vec::new(),
         Arc::new(ProviderControl::new()),
     );
-    let Some(size) = Arc::new(adapter).opening_size(&input).await? else { return Ok(Json::Null) };
+    let Some(size) = Arc::new(adapter).opening_size(&input).await? else {
+        return Ok(if local { json!({"unread": true}) } else { Json::Null });
+    };
     Ok(json!({
         "window": size.window,
         "needed": size.needed,

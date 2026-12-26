@@ -26,7 +26,8 @@ const SMALL = 'Small Model';
 const LARGE = 'Large Model';
 const UNREAD =
   "Sylvia couldn't read this model's context window, so it can't tell whether this campaign will start. If the model " +
-  'runs in its own program, open that program and check again, or choose another model.';
+  'runs in its own program, open that program and check again. You can also set the limit in Settings, Models: ' +
+  'Model settings, Advanced model settings, or choose another model.';
 const sentence = (window) =>
   `This model's context window holds ${window} tokens, and Sylvia needs about 32,000 to start this campaign. ` +
   'Load the model with a larger context window, or choose another model.';
@@ -257,7 +258,7 @@ test('the card is still there after a restart, with both ways on', { timeout: TE
 });
 
 for (const [name, answers] of [
-  ["the model's server is off", { unknown: true }],
+  ["the model's server is off or gives no size", { unknown: true }],
   ['the command fails', { unmeasured: true }],
 ]) {
   test(
@@ -282,6 +283,14 @@ for (const [name, answers] of [
         assert.equal(starts(owner).length, 0, 'the opening waits for the player');
         assert.notEqual(await savedStart(again), null);
         if (SHOTS) await card(again).screenshot({ path: path.join(SHOTS, `small-window-unread.png`) });
+
+        // Still no size: checking asks once more, and the card stays as it was.
+        await card(again).getByRole('button', { name: 'Check again' }).click();
+        await until(again, 'asked again', () => measured(owner) === before + 2);
+        await again.waitForTimeout(500);
+        await card(again).getByText(UNREAD).waitFor();
+        await assertBothWaysOn(again);
+        assert.equal(starts(owner).length, 0, 'checking without an answer starts nothing');
 
         // The server is back, with the model loaded larger: the player asks, and the adventure starts.
         Object.assign(owner, { unknown: false, unmeasured: false });

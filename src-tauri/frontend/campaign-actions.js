@@ -504,7 +504,8 @@
     unread: true,
     sentence:
       "Sylvia couldn't read this model's context window, so it can't tell whether this campaign will start. If the " +
-      'model runs in its own program, open that program and check again, or choose another model.',
+      'model runs in its own program, open that program and check again. You can also set the limit in Settings, ' +
+      'Models: Model settings, Advanced model settings, or choose another model.',
   };
   /**
    * The opening's size when the chat's model is too small for it, or UNREAD_WINDOW when the

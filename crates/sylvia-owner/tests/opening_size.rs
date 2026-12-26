@@ -545,6 +545,34 @@ async fn nothing_waits_behind_a_server_that_does_not_answer() {
     let _ = std::fs::remove_dir_all(&folder);
 }
 
+/// A local server that answers and lists the model without saying how large a window it has leaves
+/// the size unread, each time it is asked. A size the player sets for it stands.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_local_server_that_gives_no_size_leaves_the_window_unread() {
+    let server = ModelServer::start(usize::MAX);
+    let (url, requests, asked) =
+        (server.url.clone(), Arc::clone(&server.requests), Arc::clone(&server.asked));
+    with_campaign("no-size", &server, Some(200_000), |game| async move {
+        for preset in ["ollama", "llama_cpp", "vllm", "localai"] {
+            declare_as(&game.context, preset, &url, None).await;
+            for time in ["first", "again"] {
+                asked.lock().unwrap().clear();
+                assert_eq!(game.size().await, json!({"unread": true}), "{preset}, {time}");
+                let asked = asked.lock().unwrap().clone();
+                assert!(
+                    asked.iter().any(|(line, _)| line == "get /v1/models"),
+                    "{preset}, {time}: {asked:?}"
+                );
+            }
+            assert!(requests.lock().unwrap().is_empty(), "{preset}: nothing is sent to the model");
+
+            declare_as(&game.context, preset, &url, Some(200_000)).await;
+            assert_eq!(game.size().await["too_large"], false, "{preset}: the player's own size");
+        }
+    })
+    .await;
+}
+
 /// Without a declared window, or with one that is large enough, the start is as it always was.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_window_that_is_large_enough_or_not_declared_is_not_too_small() {
