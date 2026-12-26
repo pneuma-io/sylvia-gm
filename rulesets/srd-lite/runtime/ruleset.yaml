@@ -80796,7 +80796,8 @@ tools:
   spend_srd_creature_entry:
     description: Mark an entry with a recharge or a number of uses as used, and refuse one that isn't ready.
     effects:
-    - condition: entry.recharge != null or entry.per_day != null or entry.recharges_on_rest == true
+    - condition: entry.recharge != null or entry.per_day != null or entry.recharges_on_rest == true or entry.on_death ==
+        true
       on_true:
       - set:
           field: actor_state.spent_entries
@@ -80818,6 +80819,9 @@ tools:
             field: _spent_uses
             value: _spent_entry.uses
           condition: _spent_age < 28800 and (entry.per_day != null or _spent_age < 1200)
+      - require:
+          condition: entry.on_death != true or _spent_uses == 0
+          error: It has already done this.
       - require:
           condition: entry.per_day != null or _spent_uses == 0
           error: This entry hasn't recharged yet. Choose another of the creature's actions.
@@ -81251,6 +81255,9 @@ tools:
       - require:
           condition: actor_state.is_alive == true or _effect_entry.on_death == true
           error: A dead creature can't do this.
+      - require:
+          condition: _effect_entry.on_death != true or actor_state.is_alive != true
+          error: It does this when it dies.
       - require:
           condition: (_effect_entry.cost != 'action' and _effect_entry.cost != 'bonus_action' and _effect_entry.cost !=
             'reaction') or not ('incapacitated' in actor_state.conditions or 'paralyzed' in actor_state.conditions or 'petrified'
