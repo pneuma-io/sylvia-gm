@@ -34,6 +34,7 @@
     ]
   },
   "monk.martial_arts/longsword": {
+    "waits": "An Unarmed Strike doesn't look at what the Monk holds yet.",
     "hero": {"level": 1, "holds": {"main_hand": "longsword", "off_hand": null}},
     "fight": true,
     "rolls": [],
@@ -179,7 +180,7 @@
         {"at": "did.0.status", "equals": "rejected", "book": "points"},
         {"at": "did.1.status", "equals": "rejected"},
         {"at": "did.2.status", "equals": "rejected"},
-        {"at": "hero.bonus_action", "equals": 1}
+        {"at": "hero.bonus_action", "equals": null}
       ]}
     ]
   },
@@ -215,14 +216,15 @@
   "monk.monks_focus/patient-free": {
     "hero": {"level": 3, "pools": {"focus_point": [0, 3]}},
     "fight": true,
+    "before_the_fight": [{"record_srd_creature_relationship": {"actor_state": "wolf-1", "toward_state": "hero", "attitude": "hostile"}}],
     "rolls": [],
     "steps": [
-      {"do": [{"record_srd_creature_relationship": {"actor_state": "wolf-1", "toward_state": "hero", "attitude": "hostile"}}, {"use_monk_focus_action": {"actor": "hero", "actor_state": "hero", "feature": "patient_defense", "spend_focus": true}}], "shows": [
-        {"at": "did.1.status", "equals": "rejected"}
+      {"do": [{"use_monk_focus_action": {"actor": "hero", "actor_state": "hero", "feature": "patient_defense", "spend_focus": true}}], "shows": [
+        {"at": "did.0.status", "equals": "rejected"}
       ]},
       {"press": "patient_defense", "picks": {"focus_use": "free"}, "shows": [
         {"at": "hero.dodging", "equals": false, "book": "dodge"},
-        {"at": "hero.action", "equals": 1},
+        {"at": "hero.action", "equals": null},
         {"at": "hero.bonus_action", "equals": 0}
       ]},
       {"do": [{"move_srd_scene_creature": {"actor_state": "hero", "destination": [-30, 0, 0]}}], "shows": [
@@ -235,9 +237,9 @@
   "monk.monks_focus/patient-paid": {
     "hero": {"level": 3, "pools": {"focus_point": [3, 3]}},
     "fight": true,
+    "before_the_fight": [{"record_srd_creature_relationship": {"actor_state": "wolf-1", "toward_state": "hero", "attitude": "hostile"}}],
     "rolls": [],
     "steps": [
-      {"do": [{"record_srd_creature_relationship": {"actor_state": "wolf-1", "toward_state": "hero", "attitude": "hostile"}}], "shows": []},
       {"press": "patient_defense", "picks": {"focus_use": "spend"}, "shows": [
         {"at": "hero.dodging", "equals": true, "book": "dodge"},
         {"at": "hero.resources.focus_point", "book": "points"}
@@ -276,12 +278,12 @@
   "monk.monks_focus/step-free": {
     "hero": {"level": 3, "pools": {"focus_point": [0, 3]}},
     "fight": true,
+    "before_the_fight": [{"record_srd_creature_relationship": {"actor_state": "wolf-1", "toward_state": "hero", "attitude": "hostile"}}],
     "rolls": [],
     "steps": [
-      {"do": [{"record_srd_creature_relationship": {"actor_state": "wolf-1", "toward_state": "hero", "attitude": "hostile"}}], "shows": []},
       {"press": "step_of_the_wind", "picks": {"focus_use": "free"}, "shows": [
         {"at": "hero.movement_remaining", "equals": 80, "book": "dash"},
-        {"at": "hero.action", "equals": 1}
+        {"at": "hero.action", "equals": null}
       ]},
       {"do": [{"move_srd_scene_creature": {"actor_state": "hero", "destination": [-30, 0, 0]}}], "shows": [
         {"at": "did.0.status", "equals": "action_committed"},
@@ -292,9 +294,9 @@
   "monk.monks_focus/step-paid": {
     "hero": {"level": 3, "pools": {"focus_point": [3, 3]}},
     "fight": true,
+    "before_the_fight": [{"record_srd_creature_relationship": {"actor_state": "wolf-1", "toward_state": "hero", "attitude": "hostile"}}],
     "rolls": [],
     "steps": [
-      {"do": [{"record_srd_creature_relationship": {"actor_state": "wolf-1", "toward_state": "hero", "attitude": "hostile"}}], "shows": []},
       {"press": "step_of_the_wind", "picks": {"focus_use": "spend"}, "shows": [
         {"at": "hero.movement_remaining", "book": "movement"},
         {"at": "hero.jump_distance_multiplier", "book": "jump_multiplier"},
