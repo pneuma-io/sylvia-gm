@@ -10,7 +10,7 @@ use flate2::read::GzDecoder;
 use serde_json::json;
 use std::collections::BTreeMap;
 use std::io::Read;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use sylvia_app::authority::actions::ActionError;
 use sylvia_app::authority::activation::activate_package;
@@ -18,7 +18,9 @@ use sylvia_base::testing::json_difference;
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::package_library::{ActivationCommand, ActivationResult};
 use sylvia_domain::DomainError;
+use sylvia_store::activation::activation_hit;
 use sylvia_store::store::Faults;
+use sylvia_store::stored::verify_stored_authority;
 use sylvia_store::{AuthorityStore, StoreError, StoreHandle, StoreResult};
 
 fn gunzip(path: &Path) -> Vec<u8> {
@@ -254,4 +256,59 @@ async fn activation_answers_as_pythons_owner() {
         }
     }
     assert!(failures.is_empty(), "{} activation steps differ:\n{}", failures.len(), failures.join("\n"));
+}
+
+fn compressed_databases(folder: &Path, found: &mut Vec<PathBuf>) {
+    for entry in std::fs::read_dir(folder).unwrap() {
+        let path = entry.unwrap().path();
+        if path.is_dir() {
+            compressed_databases(&path, found);
+        } else if path.to_string_lossy().ends_with(".sqlite3.gz") {
+            found.push(path);
+        }
+    }
+}
+
+/// Every campaign these vectors saved after a rules update opens, and each of its updates reads
+/// back, though none of their reports has a `corrections` entry.
+#[test]
+fn every_saved_rules_update_still_opens() {
+    let mut databases = Vec::new();
+    for name in ["activation", "rules_update", "audit_rules_update", "audit_sequels"] {
+        let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/vectors").join(name);
+        compressed_databases(&folder, &mut databases);
+    }
+    let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("saved-rules-updates");
+    let _ = std::fs::remove_dir_all(&folder);
+    std::fs::create_dir_all(&folder).unwrap();
+    let mut updated = 0;
+    let mut failures = Vec::new();
+    for (index, saved) in databases.iter().enumerate() {
+        let database = folder.join(format!("{index}.sqlite3"));
+        std::fs::write(&database, gunzip(saved)).unwrap();
+        let connection = rusqlite::Connection::open(&database).unwrap();
+        let updates: Vec<(String, String)> = connection
+            .prepare("SELECT activation_id, result_json FROM package_activations")
+            .and_then(|mut rows| rows.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?.collect())
+            .unwrap_or_default();
+        if !updates.is_empty() {
+            updated += 1;
+            let name = saved.display();
+            if let Err(error) = verify_stored_authority(&connection) {
+                failures.push(format!("{name}: {error}"));
+            }
+            for (activation_id, report) in updates {
+                let report: Json = serde_json::from_str(&report).unwrap();
+                assert!(report.get("corrections").is_none(), "{name}: {activation_id}");
+                match activation_hit(&connection, &activation_id) {
+                    Ok(Some(_)) => {}
+                    other => failures.push(format!("{name}: {activation_id}: {other:?}")),
+                }
+            }
+        }
+        drop(connection);
+        std::fs::remove_file(&database).unwrap();
+    }
+    assert!(updated >= 23, "only {updated} of {} databases hold a rules update", databases.len());
+    assert!(failures.is_empty(), "{} saved updates no longer open:\n{}", failures.len(), failures.join("\n"));
 }

@@ -20,6 +20,10 @@ use sylvia_domain::package_library::{canonical_json_bytes, ParticipantArtifactDe
 
 const SEVERED_LANDS_PACKAGE_ID: &str = "pneuma.severed-lands";
 const ROSTER_CACHE_LIMIT: usize = 32;
+/// What saves a starter into the library, for each role it is offered in. A starter's file ids come
+/// from these, so saved campaigns depend on them.
+const PLAYER_OPERATION: &str = "bundled-srd-starter";
+const COMPANION_OPERATION: &str = "bundled-srd-starter-companion";
 
 /// One exact `(ruleset id, version, sha256, setting id, version, sha256)` closure.
 type Binding = [String; 6];
@@ -150,7 +154,7 @@ fn starter_roster(
     role: &str,
 ) -> DomainResult<Vec<ReusableParticipant>> {
     if declaration.kind != "player_character"
-        || package.package_id() != SRD_PACKAGE_ID
+        || !has_starters(package.package_id())
         || campaign_setting.package_id != SEVERED_LANDS_PACKAGE_ID
     {
         return Ok(Vec::new());
@@ -191,11 +195,7 @@ fn starter_roster(
     }
     let rows = crate::reusable_plans::loads(&source)?;
     let cache = storage_root.join("bundled-srd-starters");
-    // The Player Character forms keep their original operation identities, and so their ids.
-    let operation_prefix = match role {
-        "player_character" => "bundled-srd-starter",
-        _ => "bundled-srd-starter-companion",
-    };
+    let operation_prefix = if role == "player_character" { PLAYER_OPERATION } else { COMPANION_OPERATION };
     let mut roster = Vec::new();
     for row in sylvia_domain::json_read::list_items(&rows)? {
         let operation_id = format!("{operation_prefix}-{}", python_text(member(&row, "id")?));
@@ -222,6 +222,20 @@ fn starter_roster(
     }
     rosters.push((key, roster.clone()));
     Ok(roster)
+}
+
+/// Whether the game has starters for this Ruleset. A character of any other comes from a Campaign
+/// Plan.
+pub fn has_starters(ruleset_id: &str) -> bool {
+    ruleset_id == SRD_PACKAGE_ID
+}
+
+/// How the character file ids of the starter `id` begin, whatever its content: as a Player Character
+/// and as a Companion.
+pub fn starter_file_prefixes(id: &str) -> [String; 2] {
+    [PLAYER_OPERATION, COMPANION_OPERATION].map(|operation| {
+        format!("participant-{}-", &sha256_hex(format!("{operation}-{id}").as_bytes())[..24])
+    })
 }
 
 /// `available_reusable_participants(storage_root, package=..., declaration=...,

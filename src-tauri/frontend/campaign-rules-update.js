@@ -26,6 +26,15 @@
    * @property {string[]} changed_files
    */
   /**
+   * A correction to one character, in the version that brings it; `why` says why it isn't applied.
+   * @typedef {object} CharacterCorrection
+   * @property {string} name
+   * @property {string} version
+   * @property {string} reason
+   * @property {boolean} applied
+   * @property {string} [why]
+   */
+  /**
    * The owner's preview of one candidate; `confirmation` hashes the rest.
    * @typedef {object} RulesPreview
    * @property {string} campaign_id
@@ -35,6 +44,7 @@
    * @property {string} expected_lock_id
    * @property {string} current_label
    * @property {string} selected_label
+   * @property {CharacterCorrection[]} [corrections]
    * @property {RulesChange[]} [changes]
    * @property {string[]} [added_panels]
    * @property {{ message: string, path: string }[]} [conflicts]
@@ -61,7 +71,7 @@
     root.innerHTML =
       '<h3>Update campaign rules</h3>' +
       '<p>Choose an installed snapshot, review its changes, then adopt it for this campaign. ' +
-      'Use Stop Session before adopting. Saved progress stays unchanged.</p>' +
+      'Use Stop Session before adopting. <span data-rules="saved"></span></p>' +
       '<button type="button" class="btn btn-secondary" data-rules="load">Choose a version</button>' +
       '<label hidden data-rules="selection">Installed snapshot ' +
       '<select data-rules="versions" aria-label="Installed rules snapshot"></select></label>' +
@@ -69,7 +79,8 @@
       '<div data-rules="review" hidden></div>' +
       '<button type="button" class="btn btn-primary" data-rules="adopt" hidden>Adopt reviewed version</button>' +
       '<button type="button" class="btn btn-secondary" data-rules="cancel" hidden>Cancel review</button>' +
-      '<p data-rules="status" role="status" aria-live="polite"></p>';
+      '<p data-rules="status" role="status" aria-live="polite"></p>' +
+      '<div data-rules="done" hidden></div>';
     /** @param {string} name */
     const el = (name) => /** @type {HTMLElement} */ (root.querySelector(`[data-rules="${name}"]`));
     /** @param {string} text */
@@ -93,13 +104,51 @@
       parent.append(node);
       return node;
     };
+    /** @param {RulesPreview | null} preview */
+    const corrects = (preview) => Boolean(preview?.corrections?.some((item) => item.applied));
+    /** @param {RulesPreview | null} preview */
+    const saved = (preview) => {
+      el('saved').textContent = corrects(preview)
+        ? 'Saved progress stays unchanged, apart from the corrections listed.'
+        : 'Saved progress stays unchanged.';
+    };
+    saved(null);
+    /**
+     * Each correction to a character, in its author's words.
+     * @param {HTMLElement} box
+     * @param {RulesPreview} preview
+     * @param {boolean} done  the update has been taken
+     */
+    function listCorrections(box, preview, done) {
+      const corrections = preview.corrections || [];
+      /** @type {[string, string[]][]} */
+      const lists = [
+        [
+          done ? 'Corrected on your characters' : 'Will be corrected on your characters',
+          corrections.filter((item) => item.applied).map((item) => `${item.name}: ${item.reason}`),
+        ],
+        [
+          'Left as it is',
+          corrections.filter((item) => !item.applied).map((item) => `${item.name}: ${item.reason} ${item.why}`),
+        ],
+      ];
+      for (const [heading, items] of lists) {
+        if (!items.length) continue;
+        text(box, 'h4', heading);
+        const list = doc.createElement('ul');
+        box.append(list);
+        items.forEach((item) => text(list, 'li', item));
+      }
+    }
     function clear() {
       reviewed = null;
       operationId = null;
-      ['review', 'adopt', 'cancel'].forEach((name) => {
+      ['review', 'adopt', 'cancel', 'done'].forEach((name) => {
         el(name).hidden = true;
       });
       el('review').replaceChildren();
+      el('done').replaceChildren();
+      saved(null);
     }
     function context() {
       const id = campaign();
@@ -156,10 +205,12 @@
         const result = /** @type {RulesPreview} */ (await bridge().preview_campaign_rules_update(id, selected));
         if (!current(id, request) || el('versions').value !== selected) return;
         reviewed = result;
+        saved(result);
         operationId = `rules-update-${crypto.randomUUID()}`;
         const box = el('review');
         box.hidden = false;
         text(box, 'h4', `${result.campaign_name}: ${result.current_label} → ${result.selected_label}`);
+        listCorrections(box, result, false);
         for (const change of result.changes || []) {
           text(box, 'p', `${change.package_id}: ${change.from_version} → ${change.to_version}`);
           const details = doc.createElement('details');
@@ -186,7 +237,9 @@
         el('cancel').hidden = false;
         status(
           result.compatible
-            ? 'Compatible with unchanged saved values. Review, then choose Adopt.'
+            ? corrects(result)
+              ? 'This update fits the campaign. Saved values stay as they are, apart from the corrections listed. To go ahead, press Adopt reviewed version.'
+              : 'Compatible with unchanged saved values. Review, then choose Adopt.'
             : 'No changes applied. Resolve these conflicts before previewing again.',
         );
       } catch (error) {
@@ -222,10 +275,13 @@
         clear();
         try {
           await adopted(preview.campaign_id);
-          if (campaign() === preview.campaign_id)
+          if (campaign() === preview.campaign_id) {
             status(
               `Rules updated. Campaign revision ${receipt.resulting_revision}. Previous versions remain retained.`,
             );
+            listCorrections(el('done'), preview, true);
+            el('done').hidden = !el('done').childElementCount;
+          }
         } catch {
           if (campaign() === preview.campaign_id)
             status('Rules updated. Reopen this campaign to refresh its display. Previous versions remain retained.');

@@ -1,0 +1,7 @@
+# A correction reads and changes one value inside a saved sheet and a saved state. Both are JSON maps, as the
+# engine's own schemas for them are.
+json-maps crates/sylvia-app +13
+json-maps crates/sylvia-store +2
+# Campaigns the published 0.4.2 saved, opened and updated: the test names SRD Lite, its shipped characters and
+# the size they were saved with.
+ruleset-names crates/sylvia-app +8

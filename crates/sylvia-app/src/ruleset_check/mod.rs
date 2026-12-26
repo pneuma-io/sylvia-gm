@@ -23,6 +23,7 @@ pub mod panel_characters;
 mod rules;
 pub mod rules_character_lines;
 pub mod rules_controls;
+mod rules_corrections;
 mod rules_item_names;
 mod rules_resources;
 mod shipped_characters;
@@ -33,9 +34,9 @@ pub use shipped_characters::{check_shipped_pack, is_character_of};
 
 use crate::package_runtime::PACKAGE_RUNTIME_PATH;
 use locate::LineIndex;
+use sylvia_domain::character_corrections::CHARACTER_CORRECTIONS_PATH;
 use sylvia_domain::error::RulesetDiagnostic;
 use sylvia_domain::package_archive::{AdmittedPackageArchive, ArchiveFile};
-use sylvia_domain::package_library::PackageManifest;
 use sylvia_domain::player_changes::{parse_player_changes, PLAYER_CHANGES_PATH};
 
 /// The record file of a package's source (`package-record.json`), which record findings name.
@@ -238,6 +239,11 @@ pub const RULES: &[Rule] = &[
         requires: "ui/player-changes.json lists at most 20 versions, newest first, each with one to five plain lines",
     },
     Rule {
+        code: "character_corrections_invalid",
+        requires: "ui/character-corrections.json corrects values the Ruleset's characters have, on shipped \
+                   characters only, in versions that ui/player-changes.json lists",
+    },
+    Rule {
         code: "state_kind_schema_outside_kind",
         requires: "a participant artifact's entity_state_schema fits within the kind its entity_kind names",
     },
@@ -260,28 +266,22 @@ pub fn check_package(admitted: &AdmittedPackageArchive) -> Vec<RulesetDiagnostic
             locate_lines(&mut found, PACKAGE_RUNTIME_PATH, text);
         }
         findings.extend(found);
-        findings.extend(player_changes_findings(admitted, index, manifest));
+        let file = |path: &str| {
+            let named = |file: &&ArchiveFile| file.manifest == index && file.file.path() == path;
+            admitted.files.iter().find(named).and_then(|file| admitted.read_file(file).ok())
+        };
+        let told = file(PLAYER_CHANGES_PATH).map(|bytes| parse_player_changes(&bytes, &manifest.version));
+        if let Some(bytes) = file(CHARACTER_CORRECTIONS_PATH) {
+            let told = told.iter().flatten().flatten().cloned().collect::<Vec<_>>();
+            findings.extend(rules_corrections::corrections(manifest, runtime.as_deref(), &bytes, &told));
+        }
+        findings.extend(told.and_then(Result::err).into_iter().flatten().map(|fault| RulesetDiagnostic {
+            code: "player_changes_invalid".into(),
+            package_id: Some(manifest.package_id.clone()),
+            ..fault
+        }));
     }
     order(dedupe(findings))
-}
-
-/// What is wrong with a package's lines about what each version changes for the player.
-fn player_changes_findings(
-    admitted: &AdmittedPackageArchive,
-    index: usize,
-    manifest: &PackageManifest,
-) -> Vec<RulesetDiagnostic> {
-    let file = |file: &&ArchiveFile| file.manifest == index && file.file.path() == PLAYER_CHANGES_PATH;
-    let Some(bytes) = admitted.files.iter().find(file).and_then(|file| admitted.read_file(file).ok()) else {
-        return Vec::new();
-    };
-    let faults = parse_player_changes(&bytes, &manifest.version).err().unwrap_or_default();
-    let finding = |fault| RulesetDiagnostic {
-        code: "player_changes_invalid".into(),
-        package_id: Some(manifest.package_id.clone()),
-        ..fault
-    };
-    faults.into_iter().map(finding).collect()
 }
 
 /// How many calls of each package ask the called tool for a name `runtime_export_name_unknown` can't

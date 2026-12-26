@@ -4,8 +4,9 @@
 use crate::error::{schema_identity, StoreResult};
 use crate::rows::{stored_text, value_int};
 use crate::schema::{
-    all_rows, expected_campaign_extension_rows, expected_trigger_identity, migration_row, schema_identity_of,
-    trigger_identity_of, Known, CAMPAIGN_SCHEMA_VERSION, MIGRATION_5_NAME, PREDECESSOR_MIGRATION_5_SHA256,
+    all_rows, corrections_extension_row, expected_campaign_extension_rows, expected_trigger_identity,
+    migration_row, schema_identity_of, trigger_identity_of, Known, CAMPAIGN_SCHEMA_VERSION,
+    CORRECTIONS_EXTENSION_NAME, MIGRATION_5_NAME, PREDECESSOR_MIGRATION_5_SHA256,
     PRE_BUILDER_CHAT_SCHEMA_VERSION, PRE_CONTINUITY_SCHEMA_VERSION, PRE_DRAFT_LIFECYCLE_SCHEMA_VERSION,
     PRE_EFFORT_SCHEMA_VERSION, PRE_OWNERSHIP_CAMPAIGN_SCHEMA_VERSION, PRE_REASONING_SCHEMA_VERSION,
     PURGE_EXTENSION_NAME, SCHEMA_VERSION, SESSION_SCHEMA_VERSION, STATE_OWNERSHIP_SCHEMA_VERSION,
@@ -72,10 +73,10 @@ pub(crate) fn user_version(connection: &Connection) -> StoreResult<i64> {
     Ok(connection.query_row("PRAGMA user_version", [], |row| row.get::<_, i64>(0))?)
 }
 
-fn has_purge_extension(connection: &Connection) -> StoreResult<bool> {
+pub(crate) fn has_extension(connection: &Connection, name: &str) -> StoreResult<bool> {
     let mut statement =
         connection.prepare("SELECT 1 FROM authority_schema_extensions WHERE extension_name = ?")?;
-    Ok(statement.exists([PURGE_EXTENSION_NAME])?)
+    Ok(statement.exists([name])?)
 }
 
 type MigrationRows = Vec<(i64, String, String)>;
@@ -150,6 +151,7 @@ pub fn saved_data_is_newer(database: &std::path::Path) -> bool {
         LIFECYCLE_EXTENSION_NAME,
         RECOVERY_EXTENSION_NAME,
         PURGE_EXTENSION_NAME,
+        CORRECTIONS_EXTENSION_NAME,
     ];
     let read = || -> rusqlite::Result<bool> {
         let connection = Connection::open_with_flags(
@@ -223,7 +225,7 @@ fn check_identity(connection: &Connection, version: Option<i64>, flavor: Flavor)
             required.push("provider_private_records");
         }
         has_recovery_extension = true;
-        has_purge = has_purge_extension(connection)?;
+        has_purge = has_extension(connection, PURGE_EXTENSION_NAME)?;
         match version {
             CAMPAIGN_SCHEMA_VERSION => Known::Effort,
             PRE_EFFORT_SCHEMA_VERSION => Known::Reasoning,
@@ -327,7 +329,11 @@ fn check_identity(connection: &Connection, version: Option<i64>, flavor: Flavor)
              predecessor_sql_sha256 FROM authority_schema_extensions \
              ORDER BY extension_name",
         )?;
-        let wanted = expected_campaign_extension_rows(has_recovery_extension, has_purge);
+        let mut wanted = expected_campaign_extension_rows(has_recovery_extension, has_purge);
+        if version == CAMPAIGN_SCHEMA_VERSION && has_extension(connection, CORRECTIONS_EXTENSION_NAME)? {
+            wanted.push(corrections_extension_row());
+            wanted.sort();
+        }
         let same = extension_rows.len() == wanted.len()
             && extension_rows.iter().zip(&wanted).all(|(row, expected)| {
                 row.len() == 4

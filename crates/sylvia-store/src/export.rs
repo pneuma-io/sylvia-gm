@@ -5,6 +5,7 @@
 //! An evidence message's content holding an integer past 64 bits fails the capture's read
 //! (`docs/rust-port/differences.md`).
 
+use crate::activation::holds_corrections;
 use crate::authority_store::AuthorityStore;
 use crate::campaign_archive::{
     self, canonical_authority_record, canonical_authority_record_size, checked_archive_ledger, limit,
@@ -14,7 +15,7 @@ use crate::display_changes::WatchedConnection;
 use crate::error::{StoreError, StoreResult};
 use crate::json_text::json_string;
 use crate::rows::{named_rows, stored_text, value_int};
-use crate::schema::{self, Known, CAMPAIGN_SCHEMA_VERSION};
+use crate::schema::{self, Known, CAMPAIGN_SCHEMA_VERSION, CORRECTIONS_EXTENSION_NAME};
 use rusqlite::types::Value;
 use rusqlite::Connection;
 use std::collections::HashSet;
@@ -583,11 +584,14 @@ impl AuthorityStore {
             Ok(Json::Object(item))
         })
         .collect::<StoreResult<_>>()?;
+        // Another campaign's corrections don't make this one's archive a newer version's.
+        let without =
+            if holds_corrections(connection, campaign_id)? { "" } else { CORRECTIONS_EXTENSION_NAME };
         let extensions: Vec<Json> = named_rows(
             connection,
             "SELECT extension_name, extension_sha256, predecessor_migration_name, predecessor_sql_sha256 \
-             FROM authority_schema_extensions ORDER BY extension_name",
-            &[],
+             FROM authority_schema_extensions WHERE extension_name != ? ORDER BY extension_name",
+            &[&without],
         )?
         .1
         .iter()

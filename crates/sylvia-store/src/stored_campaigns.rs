@@ -12,6 +12,7 @@
 use crate::campaigns::read_lock_record;
 use crate::error::{schema_identity, value_error, StoreError, StoreResult};
 use crate::json_text::{dump, load_json, load_payload, object};
+use crate::packages::activation_corrections;
 use crate::rows::{named_rows, parse, stored_text, value_int, Named};
 use rusqlite::types::Value;
 use rusqlite::{Connection, OptionalExtension};
@@ -23,6 +24,7 @@ use sylvia_domain::authority::{
     validate_authority_identity_value, ActionStatus, CanonicalEventType, EventVisibility, LifecycleState,
     WriterRole,
 };
+use sylvia_domain::corrections::{CorrectedRecord, ValueCorrection};
 use sylvia_domain::package_library::PackageLockRecord;
 use sylvia_domain::player_actions::valid_player_action_consequence;
 
@@ -155,6 +157,22 @@ fn by_id<'r, 'a>(rows: &'r [Named<'a>], key: &str) -> StoreResult<(HashMap<Strin
 fn is_not_sequence(rows: &[Named<'_>], column: &str, start: i64) -> StoreResult<bool> {
     let values = rows.iter().map(|row| row.int(column)).collect::<StoreResult<Vec<_>>>()?;
     Ok(values.iter().enumerate().any(|(index, value)| *value != start + index as i64))
+}
+
+/// Correct the state values the history knows so far. One that no action wrote yet isn't known, and
+/// a sheet is checked with its own history.
+fn correct_known_values(
+    known: &mut [((String, String), Json)],
+    corrections: &[ValueCorrection],
+) -> StoreResult<()> {
+    for correction in corrections {
+        let CorrectedRecord::State { namespace, key } = &correction.record else { continue };
+        let value = known.iter_mut().find(|((ns, name), _)| ns == namespace && name == key);
+        if value.is_some_and(|(_, value)| !correction.apply(value)) {
+            return Err(invalid());
+        }
+    }
+    Ok(())
 }
 
 fn is_null(row: &Named<'_>, column: &str) -> StoreResult<bool> {
@@ -599,11 +617,20 @@ pub(crate) fn verify_campaign_authority(
         }
     }
 
+    let mut corrected = activations
+        .iter()
+        .map(|row| Ok((row.int("resulting_revision")?, activation_corrections(row)?)))
+        .collect::<StoreResult<Vec<_>>>()?
+        .into_iter()
+        .peekable();
     let mut mutation_final_values: Vec<((String, String), Json)> = Vec::new();
     for action in &actions {
         let action_id = action.text("action_id")?;
         let expected_revision = action.int("expected_revision")?;
         let resulting_revision = action.int("resulting_revision")?;
+        while let Some((_, corrections)) = corrected.next_if(|(revision, _)| *revision < resulting_revision) {
+            correct_known_values(&mut mutation_final_values, &corrections)?;
+        }
         let writer = action.text("writer")?;
         let turn_id = action.text("turn_id")?;
         let package_id = action.text("package_id")?;
@@ -900,6 +927,9 @@ pub(crate) fn verify_campaign_authority(
                 return Err(invalid());
             }
         }
+    }
+    for (_, corrections) in corrected {
+        correct_known_values(&mut mutation_final_values, &corrections)?;
     }
     for (identity, value) in &mutation_final_values {
         match current_state.get(identity) {

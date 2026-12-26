@@ -227,7 +227,8 @@ passes it; a dropped field isn't, because a saved object is passed on whole. A v
 new type leaves out, so list every value the old rules took.
 
 The lines about what a version changes for the player (`player_changes`, below) may be added, changed
-or dropped.
+or dropped. Corrections to shipped characters may be added; a version that leaves out one the campaign's
+own version has stops the update.
 
 To retire a choice, don't remove it from its list:
 
@@ -267,6 +268,69 @@ carries that file directly, linked in its content declarations like its other fi
   the file as they can any other file of the Ruleset.
 
 The Ruleset check reports a finished package's file that breaks a limit as `player_changes_invalid`.
+
+### Correcting a value on the characters that came with the game
+
+A character's file is read once, when a campaign starts, so correcting the file changes only new
+campaigns. A version may also correct the campaigns already being played, with `corrections` beside its
+`lines`:
+
+```yaml
+player_changes:
+- version: 1.3.0
+  lines:
+  - A ship's cook carries two ropes, as the book says.
+  corrections:
+  - characters: [stormy-crossing/cook, stormy-crossing/first-mate]
+    reason: Cooks and mates started with one rope. The book gives them two.
+    values:
+    - {in: sheet, field: ropes, was: 1, now: 2}
+    - {in: state, field: ropes, was: 1, now: 2, while: {borrowed: null, stowed: null}}
+    - {in: state, field: ropes, was: 2, now: 3, while: {borrowed: true, stowed: null}}
+    - {in: state, field: stowed.ropes, was: 1, now: 2}
+    - {in: state, field: ropes, keep: true, while: {stowed.ropes: 1}}
+```
+
+- **`characters`** names shipped characters by their files' ids: a Campaign Plan's id, a slash and its
+  character's id. The Ruleset check refuses an id without a Plan; only the twelve ready-made characters
+  Sylvia itself has for SRD Lite go by their own. The campaign's own record of where each member came
+  from decides. A character the player made, imported or copied has a file of its own, so no correction
+  reaches it.
+- **`values`** lists every place the value is kept: `in: sheet` is the character's record, `in: state` its
+  entity in the campaign state, and `field` a name or a dotted path. All of them are read before any is
+  written.
+- **All or nothing.** Each place the character has must hold the `was` of the line that applies to it. Then
+  all of them change. If any holds something else, or no line applies to it, nothing about that character
+  changes and the player is told. If every place already holds its `now`, there is nothing to correct or to
+  tell. A place the character doesn't have, such as the ropes of a storm that isn't blowing, is passed over.
+- **`while`** is for a value an effect is changing: up to four fields of the same record and what each must
+  hold, where null also means the field is missing. In the example, a borrowed rope counts on top. When
+  several lines are about one place, the first whose `while` holds is the one that applies. The first value
+  of all has no `while`.
+- **`keep: true`**, instead of `was` and `now`, says the value belongs to an effect while the `while` fields
+  hold, so it stays. In the example a storm sets `ropes` to whatever it likes and puts the sailor's own in
+  `stowed`. Name the copy that comes back when the effect ends, as `stowed.ropes: 1` does. A character
+  whose copy is missing or different is then left alone, instead of being right only until the effect ends.
+- **`reason`** is one plain line the player reads in the preview, with the character's name. No model is
+  given it.
+- **Limits:** at most 10 corrections in a version, 40 characters and 10 values in a correction, and 200
+  characters in a reason, an id, a field or a text value. A value is text, a number or true or false.
+
+The corrections compile to `ui/character-corrections.json`, by version, and the update takes the ones of
+the versions the campaign hasn't had. Everything an update corrects is saved together with the new rules. A
+corrected value the new rules or the character's own schema refuse is left as it was, and the player is told.
+Unlike the lines, a correction can't be dropped once a version has it: keep every entry in later versions,
+with its characters and fields. A campaign on the earlier version refuses a new one without them. A campaign
+that skipped the earlier version can't notice, and would never be corrected. When `player_changes` reaches its
+20 versions, make room by leaving out the oldest entry that corrects nothing. The Ruleset check reports a
+mistake as `character_corrections_invalid`.
+
+A campaign takes each version's corrections once. If a correction's `now` was itself wrong, correct it again
+in a new version, with the wrong value as its `was`; changing the old entry reaches only the campaigns that
+haven't had that version.
+
+Once a campaign has a corrected value, Sylvia 0.4.2 and earlier can't open that player's saved campaigns.
+They say the saved data is from a newer version.
 
 ## Who has a control, and where its choices come from
 

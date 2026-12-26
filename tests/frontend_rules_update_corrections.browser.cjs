@@ -1,0 +1,98 @@
+// The rules-update review with a stand-in owner: the corrections to characters are shown before the
+// update and again after it, as text.
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { chromium } = require('playwright');
+const { frontendFile } = require('./frontend_sources.cjs');
+
+const preview = {
+  campaign_id: 'running',
+  campaign_name: 'The Stormy Crossing',
+  candidate_id: 'new',
+  expected_revision: 4,
+  expected_lock_id: 'lock',
+  current_label: 'Ship 1',
+  selected_label: 'Ship 3',
+  changes: [],
+  conflicts: [],
+  compatible: true,
+  recovery: 'One way.',
+  confirmation: 'c'.repeat(64),
+  corrections: [
+    { name: 'Pim', reason: 'Cooks started with <b>one</b> rope too few.', version: '3', applied: true },
+    {
+      name: 'Oda',
+      reason: 'Cooks started with <b>one</b> rope too few.',
+      version: '3',
+      applied: false,
+      why: 'The value was changed in play.',
+    },
+  ],
+};
+
+async function review(page, shown) {
+  // `crypto.randomUUID` needs a secure page.
+  await page.goto('https://sylvia.test/');
+  await page.addScriptTag({ content: String(frontendFile('campaign-rules-update.js')) });
+  await page.evaluate((result) => {
+    const bridge = {
+      campaign_rules_update_options: async () => ({
+        current_label: 'Ship 1',
+        candidates: [{ candidate_id: 'new', label: 'Ship 3', closure_sha256: 'a'.repeat(64) }],
+      }),
+      preview_campaign_rules_update: async () => result,
+      adopt_campaign_rules_update: async () => ({ resulting_revision: 5 }),
+    };
+    const card = window.SylviaCampaignRulesUpdate.mount({
+      root: document.getElementById('root'),
+      bridge: () => bridge,
+      campaign: () => 'running',
+      adopted: async () => card.reset(),
+    });
+    window.card = card;
+  }, shown);
+  const at = (name) => page.locator(`[data-rules="${name}"]`);
+  await at('load').click();
+  await at('preview').click();
+  await at('adopt').waitFor({ state: 'visible' });
+  return at;
+}
+
+test('the review and the finished update say which characters are corrected', async () => {
+  const browser = await chromium.launch({
+    headless: true,
+    channel: process.platform === 'win32' ? 'msedge' : undefined,
+  });
+  try {
+    const page = await browser.newPage();
+    page.setDefaultTimeout(8000);
+    await page.route('https://sylvia.test/', (route) =>
+      route.fulfill({ contentType: 'text/html', body: '<div id="root"></div>' }),
+    );
+    const at = await review(page, preview);
+    const words = async (name) => (await at(name).innerText()).replace(/\s*\n\s*/g, '\n');
+    const left = 'Left as it is\nOda: Cooks started with <b>one</b> rope too few. The value was changed in play.';
+    const pim = 'Pim: Cooks started with <b>one</b> rope too few.\n';
+    assert.ok((await words('review')).includes(`Will be corrected on your characters\n${pim}${left}`));
+    assert.match(await words('status'), /apart from the corrections listed/);
+    assert.match(await words('saved'), /apart from the corrections listed/);
+    await at('adopt').click();
+    await at('done').waitFor({ state: 'visible' });
+    assert.equal(await words('done'), `Corrected on your characters\n${pim}${left}`);
+    assert.equal(await at('review').isVisible(), false);
+    await page.evaluate(() => window.card.reset());
+    assert.equal(await at('done').isVisible(), false);
+
+    const plain = await review(page, { ...preview, corrections: undefined });
+    assert.equal(await page.locator('[data-rules="review"] h4').count(), 1);
+    assert.match(await plain('status').innerText(), /Compatible with unchanged saved values/);
+    assert.equal(await plain('saved').innerText(), 'Saved progress stays unchanged.');
+    await plain('adopt').click();
+    await page.waitForFunction(() =>
+      document.querySelector('[data-rules="status"]').textContent.startsWith('Rules updated'),
+    );
+    assert.equal(await plain('done').isVisible(), false);
+  } finally {
+    await browser.close();
+  }
+});

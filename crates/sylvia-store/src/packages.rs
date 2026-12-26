@@ -19,6 +19,7 @@ use std::collections::{BTreeMap, BTreeSet, HashSet};
 use sylvia_base::hash::sha256_hex;
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{owned_payload, validate_authority_identity, PackageLock};
+use sylvia_domain::corrections::{corrections_from_json, ValueCorrection};
 use sylvia_domain::package_archive::{AdmittedPackageArchive, PACKAGE_CHUNK_LIMIT};
 use sylvia_domain::package_library::{
     activation_payload_sha256, canonical_json_bytes, closure_sha256, manifest_from_record,
@@ -769,6 +770,14 @@ pub(crate) fn compatible_migration_identity(migration_id: &str) -> bool {
     }
 }
 
+/// The values a stored activation corrected, in order. A compatible update's report lists them.
+pub(crate) fn activation_corrections(row: &Named<'_>) -> StoreResult<Vec<ValueCorrection>> {
+    let report = parse_canonical(&row.text("result_json")?)?;
+    let Some(listed) = report.get("corrections") else { return Ok(Vec::new()) };
+    corrections_from_json(listed)
+        .ok_or_else(|| rejected("Stored activation result is inconsistent", "activation_result_corrupt"))
+}
+
 pub(crate) fn activation_result_from_row(row: &Named<'_>) -> StoreResult<ActivationResult> {
     let campaign_id = row.text("campaign_id")?;
     let activation_id = row.text("activation_id")?;
@@ -794,6 +803,11 @@ pub(crate) fn activation_result_from_row(row: &Named<'_>) -> StoreResult<Activat
                 return Err(rejected("Stored activation authority is invalid", "activation_result_corrupt"));
             }
             expected.insert("authority".into(), COMPATIBLE_UPDATE_AUTHORITY.into());
+            if let Some(corrections) =
+                map.get("corrections").filter(|list| corrections_from_json(list).is_some())
+            {
+                expected.insert("corrections".into(), corrections.clone());
+            }
         }
     }
     if report != Json::Object(expected) {

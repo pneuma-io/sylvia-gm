@@ -15,16 +15,26 @@
 //! 7. `commit_package_activation`.
 //!
 //! The migration is async and fallible: `adopt`'s migration re-reads the campaign (its preview)
-//! before it returns the state unchanged.
+//! before it returns the state unchanged, with the values to correct.
 
 use super::actions::ActionError;
 use super::common::coded;
 use crate::common::rejected_with;
 use std::future::Future;
 use sylvia_base::{Json, JsonMap};
+use sylvia_domain::corrections::ValueCorrection;
 use sylvia_domain::package_library::{activation_payload_sha256, ActivationCommand, ActivationResult};
 use sylvia_store::activation::ActivationCommit;
 use sylvia_store::StoreHandle;
+
+/// What a reviewed adoption commits.
+#[derive(Debug, Clone)]
+pub struct Reviewed {
+    /// The whole campaign state, by its dotted identities.
+    pub state: Json,
+    /// Values to correct in it and in the sheets, in the same commit.
+    pub corrections: Vec<ValueCorrection>,
+}
 
 pub async fn activate_package<F, Fut>(
     store: &StoreHandle,
@@ -35,20 +45,24 @@ where
     F: FnOnce(JsonMap) -> Fut + Send,
     Fut: Future<Output = Result<Json, ActionError>> + Send,
 {
-    activate(store, command, migrate, false).await
+    let unreviewed = |state| {
+        let migrated = migrate(state);
+        async move { Ok(Reviewed { state: migrated.await?, corrections: Vec::new() }) }
+    };
+    activate(store, command, unreviewed, false).await
 }
 
 /// The reviewed adoption seam.
 pub async fn activate_package_reviewed<F, Fut>(
     store: &StoreHandle,
     command: &ActivationCommand,
-    migrate: F,
+    reviewed: F,
 ) -> Result<ActivationResult, ActionError>
 where
     F: FnOnce(JsonMap) -> Fut + Send,
-    Fut: Future<Output = Result<Json, ActionError>> + Send,
+    Fut: Future<Output = Result<Reviewed, ActionError>> + Send,
 {
-    activate(store, command, migrate, true).await
+    activate(store, command, reviewed, true).await
 }
 
 async fn activate<F, Fut>(
@@ -59,7 +73,7 @@ async fn activate<F, Fut>(
 ) -> Result<ActivationResult, ActionError>
 where
     F: FnOnce(JsonMap) -> Fut + Send,
-    Fut: Future<Output = Result<Json, ActionError>> + Send,
+    Fut: Future<Output = Result<Reviewed, ActionError>> + Send,
 {
     if command.migration_id().starts_with("compatible-update-") != compatible_update {
         return Err(rejected_with(
@@ -101,8 +115,8 @@ where
     if basis.candidate.closure_sha256() != candidate.closure_sha256() {
         return Err(rejected_with("Activation candidate changed", "command_rejected"));
     }
-    let migrated = migrate(basis.state.clone()).await?;
-    let migrated_state = crate::package_library::run_migration_outside_sqlite(&basis.state, |_| migrated)?;
+    let Reviewed { state, corrections } = migrate(basis.state.clone()).await?;
+    let migrated_state = crate::package_library::run_migration_outside_sqlite(&basis.state, |_| state)?;
     let (expected_lock_id, migration_id) =
         (command.expected_lock_id().to_owned(), command.migration_id().to_owned());
     let expected_revision = command.expected_revision();
@@ -117,6 +131,7 @@ where
                 expected_lock_id: &expected_lock_id,
                 migration_id: &migration_id,
                 migrated_state: &migrated_state,
+                corrections: &corrections,
                 compatible_update,
             })
         })
