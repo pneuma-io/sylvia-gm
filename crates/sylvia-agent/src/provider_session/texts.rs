@@ -90,6 +90,13 @@ pub(crate) const STARTING_LEVEL_CHOICES_NOTE: &str = "The player chose these on 
 the start. They answer that level-up's required choices: apply exactly these, and don't ask the \
 player for them again.";
 
+/// In the task to reply to the player's answer, when the question it answers ended the last reply.
+pub(crate) const ANSWERED_QUESTION_NOTE: &str =
+    " A question from the Ruleset ended your last reply, and the \
+player has now answered it: the outcome's origin has the question and the answer. Continue from there \
+without telling again what you already told. Go on with whatever else the player's last message asked \
+for that isn't done.";
+
 /// The one-time opening task, with the footing last.
 pub fn campaign_opening_task_message(opening_footing: &Json) -> JsonMap {
     system(format!("{}{}", text("opening_task_prefix"), json::dumps(opening_footing, Dump::CANONICAL)))

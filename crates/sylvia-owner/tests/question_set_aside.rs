@@ -292,7 +292,8 @@ async fn an_offer_can_be_declined_by_typing() {
              "replies": [sets_it_aside(),
                 {"kind": "narration", "text": "The blow lands.",
                  "expect_request": {"unavailable_tools": ["set_question_aside"], "contains": [
-                    "\"status\":\"committed\",\"tool\":\"enemy_strikes\"", "\"set_aside\":{\"action\":\"declined\""]}}],
+                    "\"status\":\"committed\",\"tool\":\"enemy_strikes\"", "\"set_aside\":{\"action\":\"declined\""],
+                    "omits": ["These are the saved game-control"]}}],
              "expect": [state("health", 6), state("guards", 1), state("stones", 1)]},
         ]),
     )
@@ -645,4 +646,109 @@ async fn a_question_can_be_set_aside_after_a_typed_message() {
     )
     .await;
     assert_eq!(result["status"], "passed", "{result:#}");
+}
+
+/// The player asks for two bets in one message. The first bet's question ends the reply, so once it
+/// is answered Sylvia replies by herself, with the player's message and the answer's outcome in front
+/// of her, and the second bet is asked about without another word from the player. The last answer
+/// is replied to as well, and later requests keep the message without asking for it again.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_answer_is_replied_to_and_the_rest_of_the_message_goes_on() {
+    let four = json!({"sides": 6, "value": 4});
+    let asks = "I bet a coin, and when that's settled I bet another.";
+    let still_waits = "Go on with whatever else the player's last message asked for";
+    let answered = |left| json!({"kind": "resolve_choice", "option": "keep", "expect": [coins(left)]});
+    let result = play(
+        "both-bets",
+        json!([four, four, four, four]),
+        json!([
+            {"kind": "gm_turn", "message": asks,
+             "replies": [{"kind": "tool", "tool": "place_bet", "arguments": {}}], "expect": [asked(), coins(3)]},
+            answered(2),
+            {"kind": "player_action_response", "automatic": true,
+             "replies": [{"kind": "tool", "tool": "place_bet", "arguments": {}, "expect_request": {
+                "available_tools": ["place_bet"],
+                "contains": [asks, still_waits, "\"question\": \"You rolled 4. Keep it?\"",
+                             "\"answer\": \"Keep it\""]}}],
+             "expect": [asked(), coins(2)]},
+            answered(1),
+            {"kind": "player_action_response", "automatic": true,
+             "replies": [says("Both bets are settled.")], "expect": [coins(1)]},
+            {"kind": "gm_turn", "message": "I pocket the last coin.",
+             "replies": [{"kind": "narration", "text": "It's yours.",
+                "expect_request": {"contains": [asks], "new_omits": [still_waits]}}],
+             "expect": [coins(1)]},
+        ]),
+    )
+    .await;
+    assert_eq!(result["status"], "passed", "{result:#}");
+}
+
+/// One bet's die: thrown to ask the question, and read again when the answer is saved.
+fn thrown_and_kept() -> J {
+    let four = json!({"sides": 6, "value": 4});
+    json!([four, four])
+}
+
+/// A question answered, `then` what follows: the answer's reply, or something in its place.
+fn one_bet_then(then: Vec<J>) -> J {
+    let mut steps = vec![a_bet_is_asked_about(), answer_accepted("keep")];
+    steps.extend(then);
+    steps.into()
+}
+
+/// A second reply to the same answer, refused with `code`. Nothing changes.
+fn asked_for_again(code: &str) -> J {
+    json!({"kind": "player_action_response", "automatic": true, "again": true, "replies": [],
+           "refused": code, "expect": [coins(2)]})
+}
+
+/// An answer gets one reply, however often it is asked for.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_answer_gets_one_reply() {
+    let steps = one_bet_then(vec![
+        json!({"kind": "player_action_response", "automatic": true,
+               "replies": [says("The coin is spent.")], "expect": [coins(2)]}),
+        asked_for_again("player_action_response_started"),
+    ]);
+    let result = play("one-reply", thrown_and_kept(), steps).await;
+    assert_eq!(result["status"], "passed", "{result:#}");
+}
+
+/// The player's next message, sent before the reply starts, is answered in its place. It brings the
+/// answer's outcome with it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_message_sent_first_takes_the_place_of_the_reply() {
+    let steps = one_bet_then(vec![
+        json!({"kind": "gm_turn", "message": "I look for the exit.",
+               "replies": [{"kind": "narration", "text": "The coin is spent, and the door is behind you.",
+                   "expect_request": {"contains": [
+                       "I look for the exit.", "\"question\": \"You rolled 4. Keep it?\""]}}],
+               "expect": [coins(2)]}),
+        asked_for_again("command_rejected"),
+    ]);
+    let result = play("message-first", thrown_and_kept(), steps).await;
+    assert_eq!(result["status"], "passed", "{result:#}");
+}
+
+/// The reply to an answer fails: the answer stays saved, and the player can Retry it or leave it
+/// behind and send a message.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_failed_reply_keeps_the_answer_and_the_player_goes_on() {
+    let retried = json!({"kind": "gm_turn", "retry": true, "replies": [says("The coin is spent.")],
+        "expect": [receipt(json!(["retried"]), json!(true)), coins(2), state("shown", 4)]});
+    let left = json!({"kind": "gm_turn", "message": "I look for the exit.", "redirect": true, "discard": true,
+        "replies": [says("The door is behind you.")], "expect": [coins(2), state("shown", 4)]});
+    for (name, goes_on) in [("failed-then-retried", retried), ("failed-then-left", left)] {
+        let steps = one_bet_then(vec![
+            json!({"kind": "player_action_response", "automatic": true, "fails": true,
+                   "replies": [{"kind": "fail"}],
+                   "expect": [receipt(json!(["retry_offered"]), json!(true)), coins(2), state("shown", 4)]}),
+            goes_on,
+            json!({"kind": "gm_turn", "message": "I walk on.", "replies": [says("The street is quiet.")],
+                   "expect": [coins(2)]}),
+        ]);
+        let result = play(name, thrown_and_kept(), steps).await;
+        assert_eq!(result["status"], "passed", "{result:#}");
+    }
 }
