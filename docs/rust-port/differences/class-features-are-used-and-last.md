@@ -31,13 +31,15 @@ be used and why it can't be used now.
 - Archdruid (Druid 20): rolling Initiative with no use of Wild Shape brings one back, and uses turn
   into one spell slot.
 - Arcane Recovery (Wizard 1) and Natural Recovery (Circle of the Land Druid 6): the player picks the
-  slots that come back after a Short Rest, up to half the level together.
+  slots that come back after a Short Rest, up to half the level together. Natural Recovery's Circle spell
+  cast without a slot isn't in the game yet.
 - Divine Spark (Cleric 2): used on a creature chosen on the map, to heal it or to harm it.
 - Turn Undead (Cleric 2) and Sear Undead (Cleric 5): each Undead enemy within 30 feet saves, and one
   that fails is turned for a minute or until it takes damage: it can't act, and on each of its turns
   the rules run it as far from the Cleric as it can get. The turn's card says how far, or that it can't,
-  for a creature the player's map shows. Sear Undead harms it.
-- Divine Sense (Paladin 3): where each Celestial, Fiend and Undead within 60 feet is, for ten minutes.
+  for a creature the player can see. Sear Undead harms it.
+- Divine Sense (Paladin 3): where each Celestial, Fiend and Undead within 60 feet is, for ten minutes. One the
+  player can't see is "An unseen creature".
 - Intimidating Presence (Berserker Barbarian 14): enemies within 30 feet save or are Frightened for a
   minute, with a new save at the end of each of their turns. A use of Rage restores it.
 - Mindless Rage (Berserker Barbarian 6): no Charmed or Frightened while raging, and a Rage ends either.
@@ -48,3 +50,7 @@ be used and why it can't be used now.
   else, and at level 17 every healing die counts as its highest number.
 - Second-Story Work (Thief Rogue 3): a Climb Speed equal to Speed, and jumps by Dexterity where that
   is better.
+
+What reaches the enemies around a character leaves bystanders alone, and tells the player nothing of a
+creature they can't see: not its name, its save, or that anything was reached. The Game Master is told how
+many were.

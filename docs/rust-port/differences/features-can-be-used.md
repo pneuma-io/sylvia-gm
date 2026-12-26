@@ -9,7 +9,8 @@ A feature may have a `use`: what it needs and costs, how often it can be used an
 back, how long it lasts, and what it does. One tool of the ruleset uses them all. The engine refuses
 a feature the character doesn't have ("You don't have Flare.") or has spent ("Every use of Hooded
 Lamp is spent. They come back when the next night falls."), and keeps what was used and what is in
-effect on the character, through closing and reopening the campaign. The ruleset check finds a use
+effect on the character, through closing and reopening the campaign. What lasts so many turns ends when the
+fight does, and isn't back in the next one. The ruleset check finds a use
 nothing can reach, that never comes back or that has no end. No ruleset Sylvia ships uses it yet.
 
 `docs/reference/content-formats.md` (Features that are used) has the format.
