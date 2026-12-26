@@ -19,8 +19,12 @@ type Counters = BTreeMap<String, Arc<AtomicU64>>;
 
 static COUNTERS: Mutex<Option<Counters>> = Mutex::new(None);
 
+/// The calls that loaded a campaign's whole history.
+static WHOLE: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
 /// Count from zero every connection opened from here on, until [`finish`].
 pub fn start() {
+    WHOLE.lock().unwrap_or_else(PoisonError::into_inner).clear();
     *COUNTERS.lock().unwrap_or_else(PoisonError::into_inner) = Some(Counters::new());
 }
 
@@ -30,14 +34,29 @@ pub fn finish() -> Steps {
     counters.into_iter().map(|(call, steps)| (call, steps.load(Ordering::SeqCst))).collect()
 }
 
+/// Between [`start`] and [`finish`], each call that loaded a campaign's whole history (`AuthorityStore::snapshot`), by
+/// its `file:line`, in order.
+pub fn whole_histories() -> Vec<String> {
+    WHOLE.lock().unwrap_or_else(PoisonError::into_inner).clone()
+}
+
+fn place(caller: &Location<'_>) -> String {
+    let file = caller.file().rsplit(['/', '\\']).next().unwrap_or_default();
+    format!("{file}:{}", caller.line())
+}
+
+pub(crate) fn whole_history(caller: &Location<'_>) {
+    if COUNTERS.lock().unwrap_or_else(PoisonError::into_inner).is_none() {
+        return;
+    }
+    WHOLE.lock().unwrap_or_else(PoisonError::into_inner).push(place(caller));
+}
+
 /// Count this connection's steps for `caller`, when a count is running.
 pub(crate) fn watch(connection: &mut Connection, caller: &Location<'_>) -> rusqlite::Result<()> {
     let steps = match COUNTERS.lock().unwrap_or_else(PoisonError::into_inner).as_mut() {
         None => return Ok(()),
-        Some(counters) => {
-            let file = caller.file().rsplit(['/', '\\']).next().unwrap_or_default();
-            Arc::clone(counters.entry(format!("{file}:{}", caller.line())).or_default())
-        }
+        Some(counters) => Arc::clone(counters.entry(place(caller)).or_default()),
     };
     connection.progress_handler(
         1,

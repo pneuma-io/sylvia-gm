@@ -15,8 +15,8 @@ use std::sync::Arc;
 use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
 use sylvia_domain::authority::{
     ActionReceipt, CampaignConstructionBasis, CampaignDisplaySnapshot, CampaignHead, CampaignSnapshot,
-    CanonicalEvent, CanonicalReplay, ManualRetryResult, ModelDecisionBoundary, ModelToolBehavior,
-    NarrationInterruption, PendingMechanicsAction, ProseChannel,
+    CanonicalEvent, CanonicalEventType, CanonicalReplay, ManualRetryResult, ModelDecisionBoundary,
+    ModelToolBehavior, NarrationInterruption, PendingMechanicsAction, ProseChannel,
 };
 use sylvia_domain::error::{DomainError, MechanicsDetails};
 use sylvia_domain::package_library::PackageLockRecord;
@@ -124,6 +124,76 @@ pub trait OpeningReads: Send + Sync {
             let events =
                 events.into_iter().filter(|event| event.action_id.as_deref() == Some(action_id)).collect();
             Ok((head, events))
+        })
+    }
+
+    /// Every TALK event in sequence order: the words the player was shown. By default those of
+    /// [`Self::canonical_replay`]. An owner overrides this and each read below of one part of the
+    /// history: a long campaign's whole history must not be loaded for each step of a reply.
+    fn campaign_talk<'a>(&'a self, campaign_id: &'a str) -> BoxFuture<'a, CodedResult<Vec<CanonicalEvent>>> {
+        Box::pin(async move {
+            let mut events = self.canonical_replay(campaign_id, 0).await?.canonical;
+            events.retain(|event| event.event_type == CanonicalEventType::Talk);
+            Ok(events)
+        })
+    }
+
+    /// The campaign head and every TALK event, read together.
+    fn campaign_head_and_talk<'a>(
+        &'a self,
+        campaign_id: &'a str,
+    ) -> BoxFuture<'a, CodedResult<(CampaignHead, Vec<CanonicalEvent>)>> {
+        Box::pin(async move {
+            let snapshot = self.snapshot(campaign_id).await?;
+            let talk = |event: &&CanonicalEvent| event.event_type == CanonicalEventType::Talk;
+            let talk = snapshot.events.iter().filter(talk).cloned().collect();
+            Ok((CampaignHead::from(snapshot), talk))
+        })
+    }
+
+    /// The canonical events of these actions, in sequence order.
+    fn events_of_actions<'a>(
+        &'a self,
+        campaign_id: &'a str,
+        action_ids: &'a [&'a str],
+    ) -> BoxFuture<'a, CodedResult<Vec<CanonicalEvent>>> {
+        Box::pin(async move {
+            let mut events = self.snapshot(campaign_id).await?.events;
+            events.retain(|event| event.action_id.as_deref().is_some_and(|id| action_ids.contains(&id)));
+            Ok(events)
+        })
+    }
+
+    /// The tool results, in sequence order, of the actions committed after `sequence`.
+    fn results_committed_after<'a>(
+        &'a self,
+        campaign_id: &'a str,
+        sequence: i64,
+    ) -> BoxFuture<'a, CodedResult<Vec<CanonicalEvent>>> {
+        Box::pin(async move {
+            let mut events = self.snapshot(campaign_id).await?.events;
+            let committed: Vec<Option<String>> = events
+                .iter()
+                .filter(|event| event.event_type == CanonicalEventType::ActionCommitted)
+                .filter(|event| event.sequence > sequence)
+                .map(|event| event.action_id.clone())
+                .collect();
+            events.retain(|event| {
+                event.event_type == CanonicalEventType::ToolResult && committed.contains(&event.action_id)
+            });
+            Ok(events)
+        })
+    }
+
+    /// The id of every committed action, in the order they were committed.
+    fn committed_action_ids<'a>(&'a self, campaign_id: &'a str) -> BoxFuture<'a, CodedResult<Vec<String>>> {
+        Box::pin(async move {
+            let events = self.snapshot(campaign_id).await?.events;
+            Ok(events
+                .into_iter()
+                .filter(|event| event.event_type == CanonicalEventType::ActionCommitted)
+                .filter_map(|event| event.action_id)
+                .collect())
         })
     }
 

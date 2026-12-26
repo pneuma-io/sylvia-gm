@@ -13,7 +13,8 @@
 //!   its messages name, and for one they don't.
 //!
 //! And every campaign's targeted reads against its complete snapshot: `campaign_now`,
-//! `action_commit_sequence`, `action_call_events`, `latest_action` and each action's saved origin.
+//! `action_commit_sequence`, `action_call_events`, `latest_action`, each action's saved origin, and
+//! the parts a Game Master's reply reads (`sylvia_store::history_reads`).
 
 use flate2::read::GzDecoder;
 use rusqlite::Connection;
@@ -22,7 +23,7 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 use sylvia_app::player_actions::player_action_origins;
 use sylvia_base::Json;
-use sylvia_domain::authority::{CanonicalEvent, CanonicalEventType};
+use sylvia_domain::authority::{ActionRecord, CampaignSnapshot, CanonicalEvent, CanonicalEventType};
 use sylvia_domain::player_actions::PLAYER_ACTION_ORIGIN;
 use sylvia_domain::session::{SessionMessage, SessionMessageKind};
 use sylvia_store::{AuthorityStore, StoreResult};
@@ -213,7 +214,7 @@ fn targeted_session_reads_match_the_whole_session() {
 
 #[test]
 fn targeted_campaign_reads_match_the_whole_campaign() {
-    let (mut campaigns, mut actions, mut origins) = (0, 0, 0);
+    let (mut campaigns, mut actions, mut origins, mut replies) = (0, 0, 0, 0);
     for name in DATABASES {
         let file = database("campaign", name);
         let ids =
@@ -223,6 +224,17 @@ fn targeted_campaign_reads_match_the_whole_campaign() {
             refusal(&store.campaign_now("campaign-never-made")),
             refusal(&store.snapshot("campaign-never-made"))
         );
+        // A campaign that isn't there is refused, never read as one with no history.
+        let gone = "campaign-never-made";
+        let refused = refusal(&store.snapshot(gone));
+        assert!(refused.is_some());
+        assert_eq!(refusal(&store.campaign_talk(gone)), refused);
+        assert_eq!(refusal(&store.attempt_events(gone, "attempt")), refused);
+        assert_eq!(refusal(&store.events_of_actions(gone, &[])), refused);
+        assert_eq!(refusal(&store.results_committed_after(gone, 0)), refused);
+        assert_eq!(refusal(&store.committed_action_ids(gone)), refused);
+        assert_eq!(refusal(&store.actions_of(gone, &[])), refused);
+        assert_eq!(refusal(&store.has_turn(gone, "turn")), refused);
         for id in &ids {
             campaigns += 1;
             let whole = store.snapshot(id).unwrap();
@@ -271,9 +283,67 @@ fn targeted_campaign_reads_match_the_whole_campaign() {
                 );
             }
             assert_eq!(store.latest_action(id, &[]).unwrap(), None);
+            replies += the_parts_a_reply_reads(&store, id, &whole);
         }
     }
     assert!(campaigns >= 5, "{campaigns} campaigns read");
     assert!(actions >= 20, "{actions} actions read");
     assert!(origins >= 5, "{origins} actions had a saved origin");
+    assert!(replies >= 5, "{replies} narration attempts had saved events");
+}
+
+/// Each part of the history a reply reads, against the complete snapshot. The number of narration
+/// attempts with saved events.
+fn the_parts_a_reply_reads(store: &AuthorityStore, id: &str, whole: &CampaignSnapshot) -> usize {
+    let events = |wanted: &dyn Fn(&CanonicalEvent) -> bool| -> Vec<CanonicalEvent> {
+        whole.events.iter().filter(|event| wanted(event)).cloned().collect()
+    };
+    let of_type = |event: &CanonicalEvent, kind: CanonicalEventType| event.event_type == kind;
+    assert_eq!(store.campaign_talk(id).unwrap(), events(&|event| of_type(event, CanonicalEventType::Talk)));
+
+    let mut attempts: BTreeSet<&str> =
+        whole.events.iter().filter_map(|event| event.attempt_id.as_deref()).collect();
+    let saved = attempts.len();
+    attempts.insert("attempt-never-started");
+    for attempt in attempts {
+        let wanted = events(&|event| event.attempt_id.as_deref() == Some(attempt));
+        assert_eq!(store.attempt_events(id, attempt).unwrap(), wanted, "{id} {attempt}");
+    }
+
+    let committed = events(&|event| of_type(event, CanonicalEventType::ActionCommitted));
+    let wanted: Vec<String> = committed.iter().filter_map(|event| event.action_id.clone()).collect();
+    assert_eq!(store.committed_action_ids(id).unwrap(), wanted, "{id}");
+    let last = whole.events.last().map_or(0, |event| event.sequence);
+    for after in [-1, 0].into_iter().chain(whole.events.iter().map(|event| event.sequence)).chain([last + 1])
+    {
+        let since: BTreeSet<&str> = committed
+            .iter()
+            .filter(|event| event.sequence > after)
+            .filter_map(|event| event.action_id.as_deref())
+            .collect();
+        let wanted = events(&|event| {
+            of_type(event, CanonicalEventType::ToolResult)
+                && event.action_id.as_deref().is_some_and(|action| since.contains(action))
+        });
+        assert_eq!(store.results_committed_after(id, after).unwrap(), wanted, "{id} after {after}");
+    }
+
+    // One action, every other one asked for backwards with one never made, and none.
+    let all: Vec<&str> = whole.actions.iter().map(|action| action.action_id.as_str()).collect();
+    let mut some: Vec<&str> = all.iter().rev().step_by(2).copied().collect();
+    some.push("action-never-made");
+    for asked in all.iter().map(|action| vec![*action]).chain([some, all.clone(), Vec::new()]) {
+        let named = |action: Option<&str>| action.is_some_and(|action| asked.contains(&action));
+        let wanted = events(&|event| named(event.action_id.as_deref()));
+        assert_eq!(store.events_of_actions(id, &asked).unwrap(), wanted, "{id} {asked:?}");
+        let wanted: Vec<ActionRecord> =
+            whole.actions.iter().filter(|action| named(Some(&action.action_id))).cloned().collect();
+        assert_eq!(store.actions_of(id, &asked).unwrap(), wanted, "{id} {asked:?}");
+    }
+
+    for (turn, _) in &whole.turns {
+        assert!(store.has_turn(id, turn).unwrap(), "{id} {turn}");
+    }
+    assert!(!store.has_turn(id, "turn-never-opened").unwrap(), "{id}");
+    saved
 }

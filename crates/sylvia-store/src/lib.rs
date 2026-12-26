@@ -41,6 +41,7 @@ pub mod guided_advance;
 pub mod guided_finalize;
 pub mod guided_start;
 pub mod handle;
+mod history_reads;
 pub mod interruptions;
 pub mod interview_navigation;
 mod json_text;

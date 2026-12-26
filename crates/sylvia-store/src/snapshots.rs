@@ -61,7 +61,7 @@ fn rows(
 }
 
 /// Each row of `query` by column name, through `build`.
-fn each<T>(
+pub(crate) fn each<T>(
     connection: &Connection,
     query: &str,
     values: &[&dyn rusqlite::ToSql],
@@ -116,7 +116,7 @@ pub(crate) fn participant(row: &Named<'_>, has_f5: bool) -> StoreResult<Particip
     })?)
 }
 
-fn action(row: &Named<'_>) -> StoreResult<ActionRecord> {
+pub(crate) fn action(row: &Named<'_>) -> StoreResult<ActionRecord> {
     Ok(ActionRecord {
         action_id: row.text("action_id")?,
         turn_id: row.text("turn_id")?,
@@ -147,8 +147,12 @@ pub(crate) fn event(row: &Named<'_>) -> StoreResult<CanonicalEvent> {
 }
 
 impl AuthorityStore {
-    /// The complete campaign snapshot the engine runs on.
+    /// The campaign with its whole history. It takes longer as the campaign grows, so nothing a
+    /// player waits for in play may ask for it (`read_meter::whole_histories` counts it in tests).
+    #[cfg_attr(feature = "read-meter", track_caller)]
     pub fn snapshot(&self, campaign_id: &str) -> StoreResult<CampaignSnapshot> {
+        #[cfg(feature = "read-meter")]
+        crate::read_meter::whole_history(std::panic::Location::caller());
         let read = self.read_snapshot(campaign_id, None)?;
         Ok(CampaignSnapshot {
             state: read.state,

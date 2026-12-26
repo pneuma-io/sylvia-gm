@@ -50,9 +50,7 @@ use serde_json::{json, Value as Json};
 use std::sync::{Arc, OnceLock};
 use sylvia_base::json::{self, Dump};
 use sylvia_base::{CodedError, CodedResult, JsonMap};
-use sylvia_domain::authority::{
-    validate_response_blocks, CanonicalEventType, ModelDecisionOwner, ModelToolBehavior, WriterRole,
-};
+use sylvia_domain::authority::{validate_response_blocks, ModelDecisionOwner, ModelToolBehavior, WriterRole};
 use sylvia_domain::json_read::{json_type, python_text};
 use sylvia_domain::session::{SessionMessage, SessionMessageKind};
 use sylvia_provider::Provider;
@@ -228,22 +226,12 @@ pub async fn prepare_turn_recovery(
             Json::Number(number) => number.as_i64(),
             _ => None,
         };
-        let saved_events = owner.snapshot(&campaign_id).await?.events;
-        let saved_action_ids: Vec<Option<String>> = saved_events
-            .iter()
-            .filter(|event| {
-                start.is_some_and(|start| event.sequence > start)
-                    && event.event_type == CanonicalEventType::ActionCommitted
-            })
-            .map(|event| event.action_id.clone())
-            .collect();
+        let committed_since = match start {
+            Some(start) => owner.results_committed_after(&campaign_id, start).await?,
+            None => Vec::new(),
+        };
         let mut saved_results = Vec::new();
-        for event in &saved_events {
-            if event.event_type != CanonicalEventType::ToolResult
-                || !saved_action_ids.contains(&event.action_id)
-            {
-                continue;
-            }
+        for event in &committed_since {
             let mut tool_result = event.safe_payload.clone();
             let result = event.safe_payload.get("result").cloned().unwrap_or(Json::Null);
             tool_result.insert("result".into(), public_action_result(event.action_id.as_deref(), &result)?);
@@ -311,15 +299,7 @@ pub async fn prepare_turn_recovery(
     }
     state.obligations.provisional_tool_prose_pending = false;
     state.obligations.player_intent_pending = false;
-    let committed = owner
-        .snapshot(&campaign_id)
-        .await?
-        .events
-        .into_iter()
-        .filter(|event| event.event_type == CanonicalEventType::ActionCommitted)
-        .filter_map(|event| event.action_id)
-        .collect();
-    state.locals.committed_action_ids = committed;
+    state.locals.committed_action_ids = owner.committed_action_ids(&campaign_id).await?.into_iter().collect();
     Ok(())
 }
 
