@@ -46524,6 +46524,11 @@ character_features:
         - list_push:
             list: _feature_rows
             value: {label: "'Bardic Inspiration left'", value: actor_state.resources.bardic_inspiration}
+        - publish:
+            fields:
+              _feature: _feature
+              _feature_rows: _feature_rows
+              actor: {data: {name: actor.data.name}}
     superior_inspiration:
       label: Superior Inspiration
       text: When you roll Initiative with fewer than two uses of Bardic Inspiration left, you have two again.
@@ -46586,6 +46591,11 @@ character_features:
         - list_push:
             list: _feature_rows
             value: {label: "'Wild Shape left'", value: actor_state.resources.wild_shape}
+        - publish:
+            fields:
+              _feature: _feature
+              _feature_rows: _feature_rows
+              actor: {data: {name: actor.data.name}}
     wild_resurgence_slot:
       label: "Wild Resurgence: Spell Slot"
       text: Expend a use of Wild Shape to give yourself a level 1 spell slot, once before each Long Rest.
@@ -46608,6 +46618,11 @@ character_features:
         - list_push:
             list: _feature_rows
             value: {label: "'Level 1 spell slots'", value: actor_state.resources.spell_slot_1}
+        - publish:
+            fields:
+              _feature: _feature
+              _feature_rows: _feature_rows
+              actor: {data: {name: actor.data.name}}
     natural_recovery:
       label: Natural Recovery
       text: As you finish a Short Rest, regain spell slots with a combined level of up to half your Druid level,
@@ -46721,6 +46736,11 @@ character_features:
           - list_push:
               list: _feature_rows
               value: {label: "'Level 5 spell slots regained'", value: level_5_slots}
+        - publish:
+            fields:
+              _feature: _feature
+              _feature_rows: _feature_rows
+              actor: {data: {name: actor.data.name}}
     archdruid:
       label: Archdruid
       text: When you roll Initiative with no uses of Wild Shape left, you regain one.
@@ -46758,6 +46778,11 @@ character_features:
         - list_push:
             list: _feature_rows
             value: {label: "'Wild Shape left'", value: actor_state.resources.wild_shape}
+        - publish:
+            fields:
+              _feature: _feature
+              _feature_rows: _feature_rows
+              actor: {data: {name: actor.data.name}}
     heroic_warrior:
       label: Heroic Warrior
       text: In a fight you start each of your turns with Heroic Inspiration.
@@ -46811,6 +46836,11 @@ character_features:
         - list_push:
             list: _feature_rows
             value: {label: "'Temporary Hit Points'", value: actor_state.temp_hp}
+        - publish:
+            fields:
+              _feature: _feature
+              _feature_rows: _feature_rows
+              actor: {data: {name: actor.data.name}}
     natures_veil:
       label: Nature's Veil
       text: As a Bonus Action, turn Invisible until the end of your next turn.
@@ -46824,6 +46854,12 @@ character_features:
         - {resource: action, amount: 1, when: actor_state.spell_slow == true}
         limit: {times: "max(1, (actor.data.abilities.wisdom - 10) // 2)", per: long_rest}
         lasts: {turn_ends: 1}
+        steps:
+        - publish:
+            fields:
+              _feature: _feature
+              _feature_rows: _feature_rows
+              actor: {data: {name: actor.data.name}}
     magical_cunning:
       label: Magical Cunning
       text: Spend a minute on a rite to regain up to half of your Pact Magic spell slots.
@@ -46860,6 +46896,11 @@ character_features:
         - list_push:
             list: _feature_rows
             value: {label: "'Spell slots regained'", value: _pact_slots_back}
+        - publish:
+            fields:
+              _feature: _feature
+              _feature_rows: _feature_rows
+              actor: {data: {name: actor.data.name}}
     eldritch_master:
       label: Eldritch Master
       text: Magical Cunning brings back all of your Pact Magic spell slots.
@@ -46918,6 +46959,11 @@ character_features:
         - list_push:
             list: _feature_rows
             value: {label: "'Sorcery Points left'", value: actor_state.resources.sorcery_point}
+        - publish:
+            fields:
+              _feature: _feature
+              _feature_rows: _feature_rows
+              actor: {data: {name: actor.data.name}}
     font_of_magic_slot:
       label: "Font of Magic: Spell Slot"
       text: As a Bonus Action, turn Sorcery Points into a spell slot of level 5 or lower. It is gone after a
@@ -46955,6 +47001,11 @@ character_features:
         - list_push:
             list: _feature_rows
             value: {label: "'Sorcery Points left'", value: actor_state.resources.sorcery_point}
+        - publish:
+            fields:
+              _feature: _feature
+              _feature_rows: _feature_rows
+              actor: {data: {name: actor.data.name}}
     sorcerous_restoration:
       label: Sorcerous Restoration
       text: As you finish a Short Rest, regain Sorcery Points, up to half your Sorcerer level.
@@ -46981,6 +47032,11 @@ character_features:
         - list_push:
             list: _feature_rows
             value: {label: "'Sorcery Points regained'", value: _sorcery_points_back}
+        - publish:
+            fields:
+              _feature: _feature
+              _feature_rows: _feature_rows
+              actor: {data: {name: actor.data.name}}
     dragon_wings:
       label: Dragon Wings
       text: As a Bonus Action, grow wings for an hour. You have a Fly Speed of 60 feet.
@@ -46994,6 +47050,12 @@ character_features:
         - {resource: action, amount: 1, when: actor_state.spell_slow == true}
         limit: {times: 1, per: long_rest}
         lasts: {minutes: 60}
+        steps:
+        - publish:
+            fields:
+              _feature: _feature
+              _feature_rows: _feature_rows
+              actor: {data: {name: actor.data.name}}
     dismiss_dragon_wings:
       label: Dismiss Dragon Wings
       text: Let your wings vanish.
@@ -47004,6 +47066,11 @@ character_features:
         - call: refresh_srd_feature_effects
           params:
             target_state: '{_actor_state_id}'
+        - publish:
+            fields:
+              _feature: _feature
+              _feature_rows: _feature_rows
+              actor: {data: {name: actor.data.name}}
     restore_dragon_wings:
       label: Restore Dragon Wings
       text: Spend 3 Sorcery Points to use Dragon Wings again before a Long Rest.
@@ -47024,6 +47091,11 @@ character_features:
         - list_push:
             list: _feature_rows
             value: {label: "'Sorcery Points left'", value: actor_state.resources.sorcery_point}
+        - publish:
+            fields:
+              _feature: _feature
+              _feature_rows: _feature_rows
+              actor: {data: {name: actor.data.name}}
     arcane_recovery:
       label: Arcane Recovery
       text: As you finish a Short Rest, regain spell slots with a combined level of up to half your Wizard level,
@@ -47144,6 +47216,11 @@ character_features:
           - list_push:
               list: _feature_rows
               value: {label: "'Level 5 spell slots regained'", value: level_5_slots}
+        - publish:
+            fields:
+              _feature: _feature
+              _feature_rows: _feature_rows
+              actor: {data: {name: actor.data.name}}
     divine_spark:
       label: Divine Spark
       text: As a Magic action, spend a use of Channel Divinity on another creature you can see within 30
@@ -47526,6 +47603,11 @@ character_features:
         - list_push:
             list: _feature_rows
             value: {label: "'Uses of Rage left'", value: actor_state.resources.rage}
+        - publish:
+            fields:
+              _feature: _feature
+              _feature_rows: _feature_rows
+              actor: {data: {name: actor.data.name}}
     divine_sense:
       label: Divine Sense
       text: As a Bonus Action, spend a use of Channel Divinity. For 10 minutes, or until you are Incapacitated,
@@ -47668,6 +47750,11 @@ character_features:
         - list_push:
             list: _feature_rows
             value: {label: "'Resistance to'", value: resistance_to}
+        - publish:
+            fields:
+              _feature: _feature
+              _feature_rows: _feature_rows
+              actor: {data: {name: actor.data.name}}
 tools:
   prepare_srd_creature_space_route:
     pre_conditions:

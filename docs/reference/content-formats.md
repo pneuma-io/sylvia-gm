@@ -765,6 +765,8 @@ A `use` holds any of these:
   picked. Each is null when a step started the feature.
 - `steps`: what it does, written as a tool's `effects`. They read the used feature as `_feature`, its
   `id`, `label` and `level`, and run once it is paid for, counted and in effect.
+  Everything a tool worked out is kept in the action's saved result, such as whose turns a fight has.
+  When some of it isn't the player's to know, end the steps with a `publish` of what the card reads.
 
 A feature that lasts answers its moments only while it is in effect, for whoever it is in effect on.
 What its holder has all the time is a feature of its own.

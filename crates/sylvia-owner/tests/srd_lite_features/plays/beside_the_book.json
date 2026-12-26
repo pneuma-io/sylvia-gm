@@ -1260,20 +1260,25 @@
     ]
   },
   "turn_undead/invisible": {
-    "situation": "An Invisible Zombie on the player's map is Turned and runs, and no card says so.",
+    "situation": "A Zombie on the player's map hides, so it is Invisible. It is Turned and runs, and no card says so.",
     "class": "cleric",
     "hero": {"level": 2, "abilities": {"wisdom": 16}, "pools": {"channel_divinity": [2, 2]}},
     "fight": true,
-    "before_the_fight": [{"apply_srd_condition": {"target": "wolf-1", "condition": "invisible", "source_state_id": "wolf-1", "source_is_magical": false}}],
     "wolf": {"name": "Zombie", "creature_type": "undead", "wisdom_save": 0},
     "at": 10,
-    "rolls": [[20, 2]],
+    "rolls": [[20, 19], [20, 2]],
     "steps": [
-      {"do": [{"use": "turn_undead"}, {"ends_the_turn": true}], "shows": [
-        {"at": "did.0.status", "equals": "action_committed"},
-        {"at": "did.0.card.details", "equals": [{"label": "Save DC", "value": 13, "emphasis": false}, {"label": "Undead within 30 feet", "value": "None", "emphasis": false}]},
+      {"do": [
+        {"ends_the_turn": true},
+        {"hide_srd_action": {"actor": "wolf-1", "heavily_obscured": true, "cover": "none", "outside_enemy_line_of_sight": true, "enemy_within_5_feet": false, "circumstantial_modifier": 0, "advantage": false, "disadvantage": false}},
+        {"ends_the_turn": true},
+        {"use": "turn_undead"},
+        {"ends_the_turn": true}
+      ], "shows": [
+        {"at": "did.3.status", "equals": "action_committed"},
+        {"at": "did.3.card.details", "equals": [{"label": "Save DC", "value": 13, "emphasis": false}, {"label": "Undead within 30 feet", "value": "None", "emphasis": false}]},
         {"at": "wolf.conditions", "equals": ["invisible", "incapacitated", "frightened"]},
-        {"at": "saved.begin_combat_turn.1.context._turn_effect_rows", "equals": []},
+        {"at": "saved.begin_combat_turn.3.context._turn_effect_rows", "equals": []},
         {"at": "map.entities.1.position", "equals": [50.0, 0.0, 0.0]}
       ]}
     ]
