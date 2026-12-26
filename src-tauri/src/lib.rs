@@ -571,6 +571,7 @@ fn invoke_handler() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + 
         commands::panels::set_mechanics_choice_aside,
         commands::sessions::session_context,
         commands::sessions::session_history_page,
+        commands::sessions::opening_size,
         commands::sessions::inspect_provider_thinking,
         commands::sessions::steer_session,
         commands::packages::package_candidates,
