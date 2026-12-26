@@ -18,13 +18,10 @@
   const { closeSettings } = window.SylviaSettingsProviders;
   const { updateModelSwitchButtons } = window.SylviaSettingsModels;
   // Defined in scripts that load after this one: looked up when called.
-  const { askInApp, declaredName, gamePanels, panelIdentifierLabel, renderRulesetPanelProjection } = lateBound('SylviaGamePanels', [
-    'askInApp',
-    'declaredName',
-    'gamePanels',
-    'panelIdentifierLabel',
-    'renderRulesetPanelProjection',
-  ]);
+  const { askInApp, declaredName, gamePanels, panelIdentifierLabel, renderRulesetPanelProjection } = lateBound(
+    'SylviaGamePanels',
+    ['askInApp', 'declaredName', 'gamePanels', 'panelIdentifierLabel', 'renderRulesetPanelProjection'],
+  );
   const { cancelCampaignOpening, openCampaign, updateChronology, updateLifecycleControls } = lateBound(
     'SylviaSessionView',
     ['cancelCampaignOpening', 'openCampaign', 'updateChronology', 'updateLifecycleControls'],
