@@ -28,6 +28,8 @@ fn runs_in_preflight(kind: EffectKind) -> bool {
             | E::ListPop
             | E::TableLookup
             | E::SpatialQuery
+            | E::ApplyCondition
+            | E::RemoveCondition
     )
 }
 
