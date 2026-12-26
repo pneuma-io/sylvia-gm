@@ -237,6 +237,10 @@ pub async fn prepare_provider_round(
 ) -> CodedResult<()> {
     let owner = adapter.turn_owner()?;
     let mut model_catalog: Vec<ModelMechanicsTool> = state.locals.current_catalog.clone();
+    if d::story_goes_back(state) {
+        // What is left is to tell what happened: the next turn, and any act in it, waits for the player.
+        model_catalog.retain(|tool| matches!(tool.category.as_str(), "reference" | "narrative_state"));
+    }
     let opening_update_required = d::opening_needs_campaign_file_update(state);
     let supported = state.locals.current_catalog.iter().any(|tool| {
         is_campaign_file_update(tool) && !tool.input_schema.get("minProperties").is_some_and(truthy)
@@ -330,6 +334,11 @@ pub async fn prepare_provider_round(
                 }
             }
             assign_tools(state, &selected)?;
+        } else if d::story_goes_back(state) {
+            // Whoever the fight is at, the reply closes as it does at the player's own turn. What the
+            // player declared can't be carried out in the turn that has passed.
+            state.decisions.player_boundary_narration = true;
+            state.obligations.player_intent_pending = false;
         } else if boundary.owner == ModelDecisionOwner::Player {
             state.decisions.player_boundary_narration = true;
             if d::player_intent_remains_pending(state) {
@@ -481,6 +490,7 @@ pub async fn stream_provider_round(
     use crate::provider_session::control_texts::{
         campaign_file_disposition_message, campaign_file_updated_narration_message,
         campaign_preparation_message, gm_decision_control_message, player_boundary_narration_message,
+        story_goes_back_message,
     };
     use crate::provider_session::request::{
         forced_single_tool_call_from_json, native_content_for_text_operation,
@@ -543,6 +553,8 @@ pub async fn stream_provider_round(
     if let Some(boundary) = state.locals.decision_boundary.clone() {
         let message = if boundary.preparation.is_some() {
             campaign_preparation_message(&boundary)
+        } else if d::story_goes_back(state) {
+            story_goes_back_message(&boundary, state.locals.current_player_action.as_deref())
         } else if d::round_is_at_player_boundary(state) {
             let committed: Vec<String> = state
                 .locals

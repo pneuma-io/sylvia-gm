@@ -45,6 +45,7 @@
   "superseded_after_earlier_call": "Not run, and nothing changed: an earlier call in the same reply was refused, failed or was not run, so this one was not attempted. Read that call's result, then continue as the same GM and choose the next operation from the freshly discovered tool surface.",
   "superseded_after_decision_moved": "Not run, and nothing changed: after the earlier calls in the same reply, the decision passed to another actor or to the player, so this call no longer applies. Continue from the freshly discovered tool surface.",
   "superseded_no_longer_offered": "Not run, and nothing changed: after the earlier calls in the same reply, this operation is not available as sent, or an engine step must run first. Continue as the same GM and choose the next operation from the freshly discovered tool surface.",
+  "superseded_story_goes_back": "Not run, and nothing changed: the player is owed a say before another turn begins. Tell what has happened, from the committed results, and close this response for the player's next message.",
   "provider_tool_arguments_not_object": "Call the tool again with a JSON object.",
   "fixed_tool_argument_unavailable": "Choose from each field's allowed_values and retry the call once.",
   "derivation_rejected": "Correct the selected participant or operation fields and retry once.",
