@@ -292,7 +292,8 @@
     "for_each": [
      "collection",
      "as",
-     "do"
+     "do",
+     "along_route"
     ],
     "dry_run": [
      "do",
