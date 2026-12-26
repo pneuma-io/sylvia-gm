@@ -49205,7 +49205,8 @@
             "enum": [
               "dirt",
               "sand",
-              "clay"
+              "clay",
+              "stone"
             ],
             "type": "string",
             "x-sylvia-gm-role": "choice"
