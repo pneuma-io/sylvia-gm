@@ -481,7 +481,7 @@
     const held = choicePending
       ? 'Answer the question that is waiting first.'
       : busy
-        ? `Sylvia is working. You can ${between ? 'choose' : 'level up'} when the turn ends.`
+        ? `Sylvia is responding. You can ${between ? 'choose' : 'level up'} when the reply ends.`
         : draft.taking
           ? between
             ? 'Saving your choices…'

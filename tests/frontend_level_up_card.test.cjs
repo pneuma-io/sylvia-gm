@@ -53,7 +53,7 @@ test('a complete card says what the level gives and opens its button', () => {
   assert.doesNotMatch(html, /data-level-up-take[^>]*disabled/);
 
   const busy = levelUpCardMarkup('session-1', ready, { busy: true });
-  assert.match(busy, /Sylvia is working\. You can level up when the turn ends\./);
+  assert.match(busy, /Sylvia is responding\. You can level up when the reply ends\./);
   assert.match(busy, /data-level-up-take[^>]*disabled/);
   const asked = levelUpCardMarkup('session-1', ready, { choicePending: true });
   assert.match(asked, /Answer the question that is waiting first\./);
@@ -218,7 +218,7 @@ test("a companion's card lists every pick of every waiting level by name before 
   assert.match(html, /data-level-up-take>Level up to 4<\/button>/);
 
   const busy = recommendedCard([2], {}, { busy: true });
-  assert.match(busy, /Sylvia is working\. You can level up when the turn ends\./);
+  assert.match(busy, /Sylvia is responding\. You can level up when the reply ends\./);
   assert.match(busy, /data-level-up-take disabled/);
 });
 
