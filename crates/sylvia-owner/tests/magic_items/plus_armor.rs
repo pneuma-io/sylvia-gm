@@ -192,7 +192,7 @@ fn armor_counts_the_plus_in_its_name() {
                     wears("armor", json!([])),
                     wears(
                         "armor",
-                        json!([{"inventory_item": "+2 chain mail", "armor_type": "chain_mail", "magic_bonus": 0}]),
+                        json!([{"inventory_item": "+2 chain-mail", "armor_type": "chain_mail", "magic_bonus": 0}]),
                     ),
                 ],
                 J::Array(vec![

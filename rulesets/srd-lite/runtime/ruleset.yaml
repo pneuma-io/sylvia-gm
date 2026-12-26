@@ -39832,6 +39832,14 @@ definitions:
   - {armor: studded_leather_armor, name: 'STUDDED LEATHER'}
   - {armor: studded_leather_armor, name: 'Studded leather'}
   - {armor: studded_leather_armor, name: 'studded_leather'}
+  - {armor: studded_leather_armor, name: 'studded-leather'}
+  - {armor: studded_leather_armor, name: 'Studded-Leather'}
+  - {armor: studded_leather_armor, name: 'STUDDED-LEATHER'}
+  - {armor: studded_leather_armor, name: 'Studded-leather'}
+  - {armor: studded_leather_armor, name: 'studded-leather armor'}
+  - {armor: studded_leather_armor, name: 'Studded-Leather Armor'}
+  - {armor: studded_leather_armor, name: 'STUDDED-LEATHER ARMOR'}
+  - {armor: studded_leather_armor, name: 'Studded-leather armor'}
   - {armor: hide_armor, name: 'Hide Armor'}
   - {armor: hide_armor, name: 'hide armor'}
   - {armor: hide_armor, name: 'HIDE ARMOR'}
@@ -39845,11 +39853,19 @@ definitions:
   - {armor: chain_shirt, name: 'CHAIN SHIRT'}
   - {armor: chain_shirt, name: 'Chain shirt'}
   - {armor: chain_shirt, name: 'chain_shirt'}
+  - {armor: chain_shirt, name: 'chain-shirt'}
+  - {armor: chain_shirt, name: 'Chain-Shirt'}
+  - {armor: chain_shirt, name: 'CHAIN-SHIRT'}
+  - {armor: chain_shirt, name: 'Chain-shirt'}
   - {armor: scale_mail, name: 'Scale Mail'}
   - {armor: scale_mail, name: 'scale mail'}
   - {armor: scale_mail, name: 'SCALE MAIL'}
   - {armor: scale_mail, name: 'Scale mail'}
   - {armor: scale_mail, name: 'scale_mail'}
+  - {armor: scale_mail, name: 'scale-mail'}
+  - {armor: scale_mail, name: 'Scale-Mail'}
+  - {armor: scale_mail, name: 'SCALE-MAIL'}
+  - {armor: scale_mail, name: 'Scale-mail'}
   - {armor: breastplate, name: 'Breastplate'}
   - {armor: breastplate, name: 'breastplate'}
   - {armor: breastplate, name: 'BREASTPLATE'}
@@ -39863,16 +39879,32 @@ definitions:
   - {armor: half_plate_armor, name: 'HALF PLATE'}
   - {armor: half_plate_armor, name: 'Half plate'}
   - {armor: half_plate_armor, name: 'half_plate'}
+  - {armor: half_plate_armor, name: 'half-plate'}
+  - {armor: half_plate_armor, name: 'Half-Plate'}
+  - {armor: half_plate_armor, name: 'HALF-PLATE'}
+  - {armor: half_plate_armor, name: 'Half-plate'}
+  - {armor: half_plate_armor, name: 'half-plate armor'}
+  - {armor: half_plate_armor, name: 'Half-Plate Armor'}
+  - {armor: half_plate_armor, name: 'HALF-PLATE ARMOR'}
+  - {armor: half_plate_armor, name: 'Half-plate armor'}
   - {armor: ring_mail, name: 'Ring Mail'}
   - {armor: ring_mail, name: 'ring mail'}
   - {armor: ring_mail, name: 'RING MAIL'}
   - {armor: ring_mail, name: 'Ring mail'}
   - {armor: ring_mail, name: 'ring_mail'}
+  - {armor: ring_mail, name: 'ring-mail'}
+  - {armor: ring_mail, name: 'Ring-Mail'}
+  - {armor: ring_mail, name: 'RING-MAIL'}
+  - {armor: ring_mail, name: 'Ring-mail'}
   - {armor: chain_mail, name: 'Chain Mail'}
   - {armor: chain_mail, name: 'chain mail'}
   - {armor: chain_mail, name: 'CHAIN MAIL'}
   - {armor: chain_mail, name: 'Chain mail'}
   - {armor: chain_mail, name: 'chain_mail'}
+  - {armor: chain_mail, name: 'chain-mail'}
+  - {armor: chain_mail, name: 'Chain-Mail'}
+  - {armor: chain_mail, name: 'CHAIN-MAIL'}
+  - {armor: chain_mail, name: 'Chain-mail'}
   - {armor: splint_armor, name: 'Splint Armor'}
   - {armor: splint_armor, name: 'splint armor'}
   - {armor: splint_armor, name: 'SPLINT ARMOR'}

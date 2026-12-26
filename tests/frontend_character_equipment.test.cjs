@@ -161,5 +161,5 @@ test('A Shield with a plus can be worn from the pack, and is called by its name'
  assert.deepEqual(shield({inventory:['shield','+1 Shield','Shield +2'],inventory_quantities:{}}),['+2 Shield carried','wear']);
  assert.deepEqual(shield({inventory:['shield','+1 Shield'],inventory_quantities:{'+1 Shield':0,shield:1}}),['Shield carried','wear']);
  assert.deepEqual(shield({inventory:['+1 Shield'],worn_shield:{inventory_item:'+1 Shield',armor_type:'shield',magic_bonus:1}}),['+1 Shield equipped','remove']);
- for(const name of ['+4 shield','+1 shield of the moon','Shieldwall +1'])assert.equal(shield({inventory:[name],inventory_quantities:{}}),null);
+ for(const name of ['+4 shield','+1 shield of the moon','Shieldwall +1','+1  shield'])assert.equal(shield({inventory:[name],inventory_quantities:{}}),null);
 });
