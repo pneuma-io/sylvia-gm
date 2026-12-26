@@ -344,10 +344,12 @@
     await readStarterPlans();
     if (state.view === 'home') renderHome();
   }
-  // A player with no campaign is offered up to three adventures to begin with.
+  // A player with no campaign is offered up to three adventures to begin with. One put away in the Archived
+  // list, as a discarded draft is, isn't a campaign they are playing.
   function renderStarterPlans() {
     const section = $('home-starters');
-    const wanted = state.startersRequested || (state.campaignIndexStatus === 'ready' && !state.campaigns.length);
+    const playing = state.campaigns.some((/** @type {IndexCampaign} */ campaign) => campaign.lifecycle === 'active');
+    const wanted = state.startersRequested || (state.campaignIndexStatus === 'ready' && !playing);
     if (wanted && !startersRead && state.bridge) {
       void readStarterPlans().then(() => {
         if (state.view === 'home') renderStarterPlans();

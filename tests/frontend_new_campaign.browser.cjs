@@ -1180,6 +1180,37 @@ test('a new player starts the adventure Home offers without writing anything', {
   }
 });
 
+test('a new player who discards the first draft is offered the adventure again, and one who keeps it is not',
+  { timeout: TEST_TIMEOUT_MS }, async () => {
+    const browser = await launch();
+    try {
+      const { page, errors } = await openWith(browser, [LANTERN]);
+      const start = async () => {
+        await page.locator('#home-starters button').click();
+        await page.locator('#construction-panel:not([hidden])').waitFor();
+        await page.waitForFunction(() => document.getElementById('construction-template').value === 'lantern-errand');
+      };
+      await start();
+      await page.getByRole('button', { name: 'Discard draft', exact: true }).click();
+      await page.locator('#home-starters:not([hidden])').waitFor();
+      assert.deepEqual(await offered(page), ['The Lantern Errand']);
+      await shot(page, 'starter-after-discard');
+
+      // Kept, the draft is the player's campaign: Home shows that, and it opens on the same adventure.
+      await page.evaluate(() => window.secondDraft());
+      await page.locator('#home-starters:not([hidden])').waitFor();
+      await start();
+      await page.getByRole('button', { name: 'Keep for later', exact: true }).click();
+      await page.waitForFunction(() => document.getElementById('home-starters').hidden);
+      await page.locator('#campaign-shelves [data-home-campaign-id="draft-2"]').click();
+      await page.locator('#construction-panel:not([hidden])').waitFor();
+      await page.waitForFunction(() => document.getElementById('construction-template').value === 'lantern-errand');
+      assert.deepEqual(errors, []);
+    } finally {
+      await browser.close();
+    }
+  });
+
 test('Home without a marked Plan is as it was, and offers three at most, Sylvia\'s own first', { timeout: TEST_TIMEOUT_MS }, async () => {
   const browser = await launch();
   try {
