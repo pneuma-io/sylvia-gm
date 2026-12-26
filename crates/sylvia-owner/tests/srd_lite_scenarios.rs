@@ -5016,14 +5016,14 @@ fn nothing_saved_for(id: &str) -> String {
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_press_refused_for_a_missing_creature_is_put_right_by_the_game_master() {
-    let (bram, state) = rift_member(1, "bram", None);
+    let (bram, state) = rift_member(1, "bram", Some("player_character"));
     let bodies = vec![
         body("bram", [0.0, 0.0, 0.0], "humanoid"),
         body("wolf-1", [30.0, 0.0, 0.0], "beast"),
         body("wolf-2", [30.0, 10.0, 0.0], "beast"),
     ];
     let press = |expect: J| {
-        let mut step = on_the_map("end-turn", json!({}));
+        let mut step = ends_their_turn();
         step["step_id"] = json!("end-turn");
         json!({"kind": "action_sequence", "steps": [step], "expect": expect})
     };
@@ -10099,6 +10099,11 @@ fn on_the_map(action: &str, mut selection: J) -> J {
     queue_step("srd-coordinate-map", action, selection)
 }
 
+/// The map's End turn button, which takes no choice.
+fn ends_their_turn() -> J {
+    json!({"source": {"kind": "panel", "surface_id": "srd-coordinate-map", "action_id": "end-turn"}})
+}
+
 fn walk(actor: &str, x: f64, y: f64) -> J {
     on_the_map("move-walk", json!({"actor": actor, "aim_point": [x, y, 0.0]}))
 }
@@ -10504,7 +10509,7 @@ fn a_press_refused_for_a_hidden_creature_doesnt_give_it_away() {
                 state["spatial_scene"]["entities"].as_array_mut().unwrap().push(lurker);
             });
         });
-        let press = on_the_map("end-turn", json!({}));
+        let press = ends_their_turn();
         let queue = fight.ran_on(&there, std::slice::from_ref(&press));
         assert_eq!(queue["status"], "failed", "{queue:#}");
         assert_eq!(queue["steps"][0]["error"], MISSING_SUBJECT, "{queue:#}");
