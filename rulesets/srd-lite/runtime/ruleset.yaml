@@ -367980,6 +367980,113 @@ tools:
     parameters:
     - param_actor_state_d3c054b169a46c77
     - param_lasting_state_f791c68f01bb49c8
+  describe_srd_weapon_set_change:
+    description: The card's rows after a weapon set changed. They name the set, what it now holds, and the set
+      in hand. Exports _weapon_set_rows.
+    effects:
+    - set:
+        field: _set_main_name
+        value: null
+    - condition: main_hand != null and main_hand in definitions.srd_weapon_names
+      on_true:
+      - call: read_srd_weapon_copy_name
+        params:
+          actor_state: '{_actor_state_id}'
+          weapon: '{main_hand}'
+          weapon_copy_serial: '{main_copy}'
+        export_context:
+          _set_main_name: _weapon_copy_name
+    - set:
+        field: _set_off_name
+        value: null
+    - condition: off_hand != null and off_hand in definitions.srd_weapon_names
+      on_true:
+      - call: read_srd_weapon_copy_name
+        params:
+          actor_state: '{_actor_state_id}'
+          weapon: '{off_hand}'
+          weapon_copy_serial: '{off_copy}'
+        export_context:
+          _set_off_name: _weapon_copy_name
+    - set:
+        field: _set_off_name
+        value: '''Shield'''
+      condition: _set_off_name == null and off_hand != null and actor_state.worn_shield != null and off_hand
+        == actor_state.worn_shield.inventory_item
+    - set:
+        field: _set_holds
+        value: '''Empty'''
+    - set:
+        field: _set_holds
+        value: _set_main_name
+      condition: _set_main_name != null
+    - set:
+        field: _set_holds
+        value: _set_main_name + ', both hands'
+      condition: _set_main_name != null and two_handed == true
+    - set:
+        field: _set_holds
+        value: _set_main_name + ' and ' + _set_off_name
+      condition: _set_main_name != null and _set_off_name != null and two_handed != true
+    - set:
+        field: _set_holds
+        value: _set_off_name + ', off hand'
+      condition: _set_main_name == null and _set_off_name != null
+    - set:
+        field: _set_in_hand
+        value: '''None'''
+    - set:
+        field: _set_in_hand
+        value: '''Melee'''
+      condition: actor_state.weapon_sets.active_set == 'melee'
+    - set:
+        field: _set_in_hand
+        value: '''Ranged'''
+      condition: actor_state.weapon_sets.active_set == 'ranged'
+    - set:
+        field: _weapon_set_rows
+        value:
+        - label: '''Creature'''
+          value: actor_state.name
+    - list_push:
+        list: _weapon_set_rows
+        value:
+          label: '''Melee set'''
+          value: _set_holds
+      condition: set_name == 'melee'
+    - list_push:
+        list: _weapon_set_rows
+        value:
+          label: '''Ranged set'''
+          value: _set_holds
+      condition: set_name == 'ranged'
+    - list_push:
+        list: _weapon_set_rows
+        value:
+          label: '''Active set'''
+          value: _set_in_hand
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - param_set_name_b404f698b7a03992
+    - name: main_hand
+      required: false
+    - name: off_hand
+      required: false
+    - name: two_handed
+      type: boolean
+      required: false
+      default: false
+    - name: main_copy
+      type: integer
+      required: false
+      minimum: 1
+    - name: off_copy
+      type: integer
+      required: false
+      minimum: 1
   prepare_srd_weapon_set:
     description: Prepare actual carried weapons. This costs one Action during combat and is free outside
       combat. Off-hand attacks remain explicit.
@@ -368144,6 +368251,23 @@ tools:
     - call: apply_srd_active_weapon_set
       params:
         actor_state: '{_actor_state_id}'
+    - call: describe_srd_weapon_set_change
+      params:
+        actor_state: '{_actor_state_id}'
+        set_name: '{_weapon_selected_set}'
+        main_hand: '{_weapon_pair.main_hand}'
+        off_hand: '{_weapon_pair.off_hand}'
+        two_handed: '{_weapon_two_handed}'
+        main_copy: '{_weapon_new_main_copy}'
+        off_copy: '{_weapon_new_off_copy}'
+      export_context:
+        _weapon_set_rows: _weapon_set_rows
+    - list_push:
+        list: _weapon_set_rows
+        value:
+          label: '''Magic weapon'''
+          value: _magic_told
+      condition: _magic_told != null
     metadata:
       model_behavior: supports_player_intent
       category: equipment
@@ -368152,21 +368276,13 @@ tools:
         actor_parameter: actor_state
         confirmation: none
         response: on_request
+      runs_at_once: combat.encounter_active != true
       result_card:
         version: 1
         footprint: compact
         title: Prepared weapons
         summary:
-        - label: Creature
-          value:
-            path: context.actor_state.name
-        - label: Active set
-          value:
-            path: context.actor_state.weapon_sets.active_set
-        - label: Magic weapon
-          value:
-            path: context._magic_told
-          optional: true
+          path: context._weapon_set_rows
     parameters:
     - param_actor_state_d3c054b169a46c77
     - name: loadout
@@ -368237,6 +368353,8 @@ tools:
         off_hand: '{_weapon_pair.off_hand}'
         main_copy: '{_copy_refs.main_hand}'
         off_copy: '{_copy_refs.off_hand}'
+      export_context:
+        _weapon_two_handed: _weapon_two_handed
     - require:
         condition: _weapon_pair.main_hand != null
         error: Prepare a main-hand weapon before activating this set.
@@ -368246,6 +368364,17 @@ tools:
     - call: apply_srd_active_weapon_set
       params:
         actor_state: '{_actor_state_id}'
+    - call: describe_srd_weapon_set_change
+      params:
+        actor_state: '{_actor_state_id}'
+        set_name: '{set_name}'
+        main_hand: '{_weapon_pair.main_hand}'
+        off_hand: '{_weapon_pair.off_hand}'
+        two_handed: '{_weapon_two_handed}'
+        main_copy: '{_copy_refs.main_hand}'
+        off_copy: '{_copy_refs.off_hand}'
+      export_context:
+        _weapon_set_rows: _weapon_set_rows
     metadata:
       model_behavior: supports_player_intent
       category: equipment
@@ -368254,17 +368383,13 @@ tools:
         actor_parameter: actor_state
         confirmation: none
         response: on_request
+      runs_at_once: combat.encounter_active != true
       result_card:
         version: 1
         footprint: compact
         title: Active weapons
         summary:
-        - label: Creature
-          value:
-            path: context.actor_state.name
-        - label: Active set
-          value:
-            path: context.actor_state.weapon_sets.active_set
+          path: context._weapon_set_rows
     parameters:
     - param_actor_state_d3c054b169a46c77
     - param_set_name_b404f698b7a03992
@@ -369332,6 +369457,7 @@ tools:
         actor_parameter: actor
         confirmation: none
         response: on_request
+      runs_at_once: combat.encounter_active != true
       result_card:
         version: 1
         footprint: compact
