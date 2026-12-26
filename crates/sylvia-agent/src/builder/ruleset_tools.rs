@@ -20,6 +20,7 @@ use sylvia_app::package_library::{validate_admitted_package_authoring, validate_
 use sylvia_app::package_materializer::{
     export_ruleset_candidate, materialize_ruleset_draft, ruleset_install_id,
 };
+use sylvia_app::ruleset_check::draft_warnings;
 use sylvia_app::ruleset_testing::{run_ruleset_tests_with, WorkerCommand};
 use sylvia_base::{CodedResult, Json, JsonMap};
 use sylvia_domain::package_archive::admit_package_archive;
@@ -68,13 +69,15 @@ fn refused_or_raised(error: DomainError) -> Result<Json, String> {
 }
 
 /// `check(params, context)`: the draft through materialization, archive admission, the runtime
-/// checks and the authoring corrections; the closure identity when all pass.
-fn check_draft(workspace: &Path) -> Result<String, DomainError> {
+/// checks and the authoring corrections; the closure identity when all pass, with what its author
+/// should know of it all the same.
+fn check_draft(workspace: &Path) -> Result<(String, Vec<Json>), DomainError> {
     let materialized = materialize_ruleset_draft(workspace)?;
     let admitted = admit_package_archive(&materialized.archive)?;
     validate_admitted_package_runtimes(&admitted)?;
     validate_admitted_package_authoring(&admitted)?;
-    Ok(materialized.closure_sha256)
+    let warnings = draft_warnings(&admitted).iter().map(|item| Json::Object(item.as_payload())).collect();
+    Ok((materialized.closure_sha256, warnings))
 }
 
 /// `ruleset_draft_check_tool(workspace)`: check the fixed Ruleset draft without exporting,
@@ -82,19 +85,24 @@ fn check_draft(workspace: &Path) -> Result<String, DomainError> {
 pub fn ruleset_draft_check_tool(workspace: &Path) -> CodedResult<ToolSpec> {
     let workspace = workspace.to_path_buf();
     let check = move |NoArguments {}| match check_draft(&workspace) {
-        Ok(closure_sha256) => Ok(Reply::done(vec![
-            ("status", "valid_draft".into()),
-            ("closure_sha256", closure_sha256.into()),
-            ("checked", serde_json::json!(["source", "package", "references", "runtime"])),
-            ("published", false.into()),
-            (
-                "message",
-                "The draft passes package and runtime admission. It remains in the workspace. \
+        Ok((closure_sha256, warnings)) => {
+            let mut fields = vec![
+                ("status", "valid_draft".into()),
+                ("closure_sha256", closure_sha256.into()),
+                ("checked", serde_json::json!(["source", "package", "references", "runtime"])),
+                ("published", false.into()),
+                (
+                    "message",
+                    "The draft passes package and runtime admission. It remains in the workspace. \
                      This check does not test gameplay sequences."
-                    .into(),
-            ),
-        ])
-        .into()),
+                        .into(),
+                ),
+            ];
+            if !warnings.is_empty() {
+                fields.push(("warnings", Json::Array(warnings)));
+            }
+            Ok(Reply::done(fields).into())
+        }
         Err(error) => refused_or_raised(error),
     };
     no_arguments("check_ruleset_draft", check)

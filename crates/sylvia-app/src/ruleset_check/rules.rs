@@ -125,6 +125,7 @@ impl Package<'_> {
             declarations.as_ref(),
             &runtime_tools,
         ));
+        found.extend(super::rules_cast_marks::unmarked(id, &record, &raw));
         found.extend(super::rules_character_lines::character_lines(
             id,
             self.manifest,

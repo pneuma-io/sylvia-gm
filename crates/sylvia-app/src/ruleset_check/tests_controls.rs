@@ -189,6 +189,66 @@ fn a_granted_when_reading_more_than_the_character_is_found() {
 }
 
 #[test]
+fn a_status_that_cant_be_worked_out_is_found() {
+    for (words, says) in [("actor.data.name +", "doesn't parse"), ("crew.name", "'crew'")] {
+        let status = format!("    granted_when: actor_state.rank >= 1\n    status:\n      text: {words}\n");
+        let found = findings_after(replaced("    granted_when: actor_state.rank >= 1\n", &status));
+        let finding = only(&found, "control_status_invalid");
+        assert_eq!(finding.path.as_deref(), Some("$.ui_surfaces[0].actions[0].status.text"));
+        assert!(finding.message.contains(says), "{finding:?}");
+    }
+}
+
+/// Only a panel that draws characters can keep a line on one.
+#[test]
+fn a_status_on_a_panel_without_character_cards_is_found() {
+    let status = "    granted_when: actor_state.rank >= 1\n    status:\n      text: actor.data.name\n";
+    let found = findings_after(|source| {
+        let source = replaced("    granted_when: actor_state.rank >= 1\n", status)(source);
+        replaced("renderer: unit_list", "renderer: tactical_grid")(&source)
+    });
+    let finding = found.iter().find(|finding| finding.code == "control_status_invalid").expect("a finding");
+    assert_eq!(finding.path.as_deref(), Some("$.ui_surfaces[0].actions[0].status"));
+}
+
+#[test]
+fn a_caution_that_cant_be_shown_is_found() {
+    for (caution, says) in [
+        ("{per: flag, when: flag == 'red', text: Red calls for help.}", None),
+        ("{when: flag == 'red', text: Red calls for help.}", Some("hasn't picked")),
+        ("{per: height, when: height > 2, text: 'High, under {flag}.'}", Some("hasn't picked")),
+        ("{per: mast, when: 'true', text: Mind the mast.}", Some("isn't one of its inputs")),
+        ("{when: sailor.rank >, text: Mind the mast.}", Some("doesn't parse")),
+        ("{when: sailor.rank > 1}", Some("needs when and text")),
+    ] {
+        let declared = format!(
+            "    narrative: {{}}\n    metadata:\n      player_notes:\n        cautions:\n        - {caution}\n"
+        );
+        let found = findings_after(replaced("    narrative: {}\n", &declared));
+        let Some(says) = says else {
+            assert_eq!(found, Vec::new(), "{caution}");
+            continue;
+        };
+        let finding = only(&found, "control_caution_invalid");
+        assert!(finding.message.contains(says), "{finding:?}");
+    }
+}
+
+#[test]
+fn a_note_among_the_controls_is_found() {
+    let declared = |place: &str| {
+        let note = "cautions: [{when: 'true', text: Mind the mast.}]";
+        let text = format!("    narrative: {{}}\n    metadata:\n      {place}:\n        {note}\n");
+        findings_after(replaced("    narrative: {}\n", &text))
+    };
+    assert_eq!(declared("player_notes"), Vec::new());
+    let found = declared("player_controls");
+    let finding = only(&found, "control_note_misplaced");
+    assert!(finding.path.as_deref().unwrap().ends_with(".metadata.player_controls.cautions"), "{finding:?}");
+    assert!(finding.guidance.as_deref().unwrap().contains("player_notes"), "{finding:?}");
+}
+
+#[test]
 fn a_required_input_no_control_fills_is_found() {
     let found =
         findings_after(replaced("      flag:\n        from: state.flags\n        label: value\n", ""));

@@ -55,6 +55,7 @@
     tacticalSelection,
     tacticalSelectionGuidance,
     lostTargetNote,
+    targetUsed,
     tacticalWorldPoint,
     updateTacticalPreviewDisplay,
     wireTacticalGrid,
@@ -73,6 +74,7 @@
     'tacticalSelection',
     'tacticalSelectionGuidance',
     'lostTargetNote',
+    'targetUsed',
     'tacticalWorldPoint',
     'updateTacticalPreviewDisplay',
     'wireTacticalGrid',
@@ -1035,8 +1037,26 @@
     );
     if (!found) return { granted: own || !(actionBindsActor(action) || messageAction(action)) ? false : null };
     if (options.revision === state.panelProjection.revision && options.queue_asked === queueAsked()) return found;
-    const { granted, asks_gm, cost_declared } = found;
-    return { granted, asks_gm, cost_declared, available: false, reason: 'Checking whether this action is available…' };
+    const { granted, asks_gm, cost_declared, status, cautions } = found;
+    const reason = 'Checking whether this action is available…';
+    return { granted, asks_gm, cost_declared, status, cautions, available: false, reason };
+  }
+  /**
+   * What the Ruleset has the player read before using a control with what is picked: its lines about
+   * the control as a whole, and about the values picked now.
+   * @param {JsonRecord} surface @param {JsonRecord} action @param {string | null} actorId
+   * @param {JsonRecord | null} [selection]
+   */
+  function cautionsMarkup(surface, action, actorId, selection = null) {
+    const picked = (/** @type {string} */ input) =>
+      selection?.choices?.[input] ?? selection?.[action.bindings?.[input]] ?? null;
+    return (ownerOption(surface, action, actorId).cautions || [])
+      .filter(
+        (/** @type {JsonRecord} */ line) =>
+          line.input == null || JSON.stringify(picked(line.input)) === JSON.stringify(line.value),
+      )
+      .map((/** @type {JsonRecord} */ line) => `<span class="control-caution">${escapeHtml(line.text)}</span>`)
+      .join('');
   }
   // The character a control's answer is read for: the map's or network's acting creature, or the
   // panel's character.
@@ -1799,6 +1819,11 @@
     }
     why.textContent = reason;
   }
+  // The panel whose control a button runs: the one it names, when it is drawn in another, else the one it is in.
+  /** @param {PanelElement} button */
+  function buttonPanelId(button) {
+    return button.dataset.panelOwner || button.closest('[data-panel-id]')?.dataset.panelId;
+  }
   /** @param {JsonRecord | null} projection @param {PanelElement} container */
   async function refreshPanelActionChecks(projection, container) {
     if (!projection || !state.bridge?.player_action_availability || selectedSessionIsWorking()) return;
@@ -1809,7 +1834,7 @@
         Array.from(container.querySelectorAll('[data-panel-action-id]'))
           .map((button) => {
             const surface = projection.surfaces.find(
-              (/** @type {JsonRecord} */ item) => item.id === button.closest('[data-panel-id]')?.dataset.panelId,
+              (/** @type {JsonRecord} */ item) => item.id === buttonPanelId(button),
             );
             const action = surface?.actions?.find(
               (/** @type {JsonRecord} */ item) => item.id === button.dataset.panelActionId,
@@ -3646,11 +3671,11 @@
           return;
         const activity = selectedActivity();
         const campaignId = state.activeCampaignId;
-        const panel = /** @type {PanelElement} */ (button.closest('[data-panel-id]'));
+        const panelId = buttonPanelId(button);
         const sessionId = state.activeSessionId;
         // Panel controls exist only when a projection drew them.
         const surface = /** @type {JsonRecord} */ (projection).surfaces.find(
-          (/** @type {JsonRecord} */ entry) => entry.id === panel.dataset.panelId,
+          (/** @type {JsonRecord} */ entry) => entry.id === panelId,
         );
         const action =
           surface && Array.isArray(surface.actions)
@@ -3658,6 +3683,18 @@
             : null;
         if (!action || !panelActionAvailable(surface, action, button.dataset.panelActorId, button.dataset.panelPieceId))
           return;
+        // A line a character keeps asks first, in the Ruleset's words; what has changed meanwhile is checked again.
+        const question = button.dataset.statusConfirm;
+        if (question) {
+          const ahead = queuedAhead().length ? ' Your queued actions run first.' : '';
+          const sure = await askInApp({
+            message: question + (action.response_policy === 'automatic' ? ahead : ''),
+            confirmLabel: button.textContent.trim(),
+            cancelLabel: 'Keep it',
+          });
+          if (!sure || !selectedActivityMatches(activity) || selectedSessionIsWorking()) return;
+          if (!panelActionAvailable(surface, action, button.dataset.panelActorId)) return;
+        }
         button.disabled = true;
         const selection = JSON.parse(
           JSON.stringify(
@@ -3696,6 +3733,7 @@
                 ? `Queued ${mapCommitLabel(surface, action)}`
                 : button.dataset.queueNote || `Queued ${named || action.label || action.id}`,
             };
+            if (['tactical_grid', 'coordinate_map'].includes(surface.renderer)) targetUsed(surface, action);
             return;
           }
           // Streamed mechanics can advance after the last full campaign refresh.
@@ -3703,7 +3741,7 @@
           if (selectedActivityMatches(activity)) state.activeSnapshot = actionSnapshot;
           const command = {
             campaign_id: campaignId,
-            surface_id: panel.dataset.panelId,
+            surface_id: panelId,
             panel_action_id: button.dataset.panelActionId,
             operation_id: `panel-${crypto.randomUUID()}`,
             expected_revision: actionSnapshot.revision,
@@ -3731,6 +3769,8 @@
           if (receipt.status === 'committed') controllers.tutorials?.notify('action-committed', sessionId);
           if (selectedActivityMatches(activity)) clearPanelRecovery();
           if (receipt.status !== 'failed' && surface.renderer === 'inventory') state.equipmentDrafts?.clear();
+          if (receipt.status !== 'failed' && ['tactical_grid', 'coordinate_map'].includes(surface.renderer))
+            targetUsed(surface, action);
           selectedStatus(
             activity,
             receipt.status === 'failed' ? 'Panel action failed' : 'Panel action completed',
@@ -4025,6 +4065,7 @@
     messageAction,
     offHandCopy,
     notOffered,
+    cautionsMarkup,
     ownerOption,
     panelActionAvailable,
     panelActionBlockedReason,

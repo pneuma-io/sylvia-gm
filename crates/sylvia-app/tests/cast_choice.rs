@@ -85,6 +85,17 @@ fn a_map_without_the_declaration_projects_no_castable_spells() {
     assert!(entity(&projection, "orc").get("castable_spells").is_none());
 }
 
+/// A choice may say that its caster can be its target; anything but yes or no there isn't a choice.
+#[test]
+fn a_spell_may_say_it_can_be_cast_on_its_caster() {
+    let listed = |own: Json| {
+        let choice =
+            json!({"spell":"ward","label":"Ward","slots":["first"],"targeting":{"action":"one","self":own}});
+        entity(&with_castable(json!([choice])), "orc")["castable_spells"].as_array().map(Vec::len)
+    };
+    assert_eq!((listed(json!(true)), listed(json!("yes"))), (Some(1), Some(0)));
+}
+
 #[test]
 fn a_spell_uses_only_its_own_template_and_visible_distinct_recipients() {
     let projection = with_castable(json!([

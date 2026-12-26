@@ -266,7 +266,8 @@ fn stand_in_reader() -> sylvia_agent::builder::character_tools::ParticipantReade
 
 /// The loader's room rule and departure D43: the Ruleset skill's scenario paragraph says scenarios
 /// run without the tool loader, each request listing the tools offered so far and which can be
-/// called. A section before [`ADVANCED`] says what a revision must keep for saved campaigns
+/// called. The panel paragraph says to mark every spell that can go to its caster, or none. A
+/// section before [`ADVANCED`] says what a revision must keep for saved campaigns
 /// to update. 0.4.1's recorded skill text gets both, and its hash the new text's hash, wherever they
 /// appear.
 fn with_later_skill_text(vectors: &mut Json) {
@@ -286,8 +287,14 @@ fn with_later_skill_text(vectors: &mut Json) {
         "tool offered so far and says which can be called. Use request expectations to check when narration\n",
         "is withheld or control returns to the player.\n",
     );
-    type Edits<'a> = [(&'a str, &'a str); 2];
-    let edits: Edits<'_> = [(OLD, NEW), (ADVANCED, &revising)];
+    const PANELS: &str = "and source schemas still apply; declaring a panel does not create its data.\n";
+    const PANELS_NOW: &str = concat!(
+        "and source schemas still apply; declaring a panel does not create its data.\n",
+        "On a map that casts spells, `targeting.self: true` or `false` says whether a spell can go to its caster.\n",
+        "Say it of every spell that takes one target, or of none.\n",
+    );
+    type Edits<'a> = [(&'a str, &'a str); 3];
+    let edits: Edits<'_> = [(OLD, NEW), (PANELS, PANELS_NOW), (ADVANCED, &revising)];
     fn hashes(value: &Json, edits: &Edits<'_>, found: &mut Vec<(String, String)>) {
         match value {
             Json::Object(map) => {
