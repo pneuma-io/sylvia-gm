@@ -3925,7 +3925,8 @@ fn looks_ten_times_and_walks(directory: &Path) {
 
 /// Neri, with levels in `class`, has `spell` on her when the player looks at routes and walks:
 /// from `before` the fight, or by `turn` in it. A spell cast before it is cast after an earlier
-/// fight on the same field, because a touch spell needs a map to measure on.
+/// fight on the same field, because a touch spell needs a map to measure on. The only such spell
+/// here is Foresight, so she has Advantage on the second fight's Initiative.
 fn walks_under(
     spell: &'static str,
     class: (&'static str, i64, &'static str),
@@ -3950,7 +3951,7 @@ fn walks_under(
     if !before.is_empty() {
         opening.extend([starts_the_fight(), ends_the_fight()]);
         opening.extend(before);
-        initiative.extend(rolled(20, &[15, 5]));
+        initiative.extend(rolled(20, &[15, 12, 5]));
     }
     opening.push(starts_the_fight());
     let last = opening.len() - 1;
