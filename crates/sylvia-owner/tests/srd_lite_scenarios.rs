@@ -4082,7 +4082,8 @@ fn map_web_fills_the_chosen_point() {
 }
 
 /// A wolf that starts its turn in Web and fails its save is Restrained, and the saved condition
-/// names no caster, because Web passes none.
+/// names no caster, because Web passes none. This Web has nothing to hang from, so it ends as
+/// Neri's next turn starts: the wolf's conditions are read as it ends its own turn.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_wolf_restrained_by_web_saves_no_made_up_caster() {
@@ -4095,7 +4096,9 @@ fn a_wolf_restrained_by_web_saves_no_made_up_caster() {
         "I hold it there.",
         vec![tool("end_combat_turn", json!({})), tool("end_combat_turn", json!({}))],
         json!([
-            holds("wolf-1", "conditions", json!(["restrained"])),
+            {"subject": "tool_results", "path": [1, "result", "result", "context", "actor", "conditions"],
+             "equals": ["restrained"]},
+            holds("wolf-1", "conditions", json!([])),
             source("spell_id", json!("web")),
             source("source_caster_id", J::Null)
         ]),
