@@ -1,0 +1,35 @@
+{
+  "about": "Names an older pack may hold. The Equip list offers those under `read`, and the rules take each; `ordinary` ones are neither offered nor changed.",
+  "read": [
+    {"name": "+1 longsword", "weapon": "longsword", "shown": "+1 Longsword"},
+    {"name": "Longsword +1", "weapon": "longsword", "shown": "+1 Longsword"},
+    {"name": "Longsword, +2", "weapon": "longsword", "shown": "+2 Longsword"},
+    {"name": "LONGSWORD (+3)", "weapon": "longsword", "shown": "+3 Longsword"},
+    {"name": "+1Longsword", "weapon": "longsword", "shown": "+1 Longsword"},
+    {"name": "+1_longsword", "weapon": "longsword", "shown": "+1 Longsword"},
+    {"name": "+1 Long-Sword", "weapon": "longsword", "shown": "+1 Longsword"},
+    {"name": "Long Sword+1", "weapon": "longsword", "shown": "+1 Longsword"},
+    {"name": "+1 battle-axe", "weapon": "battleaxe", "shown": "+1 Battleaxe"},
+    {"name": "+2 Battle axes", "weapon": "battleaxe", "shown": "+2 Battleaxe"},
+    {"name": "BattleAxe_+3", "weapon": "battleaxe", "shown": "+3 Battleaxe"},
+    {"name": "+1 war-pick", "weapon": "war_pick", "shown": "+1 War Pick"},
+    {"name": "Pick, War +1", "weapon": "war_pick", "shown": "+1 War Pick"},
+    {"name": "+1 light-crossbow", "weapon": "light_crossbow", "shown": "+1 Light Crossbow"},
+    {"name": "light_crossbow +2", "weapon": "light_crossbow", "shown": "+2 Light Crossbow"},
+    {"name": "+1 Crossbow, Light", "weapon": "light_crossbow", "shown": "+1 Light Crossbow"},
+    {"name": "+3 LIGHT CROSSBOWS", "weapon": "light_crossbow", "shown": "+3 Light Crossbow"}
+  ],
+  "ordinary": [
+    "+1  longsword",
+    "+1 long  sword",
+    "+1-longsword",
+    "+1 longs word",
+    "+1 lOngsword",
+    "+1 longsword.",
+    "Longsword,+1",
+    "+1 longsword of the moon",
+    "+4 longsword",
+    "+1 light  crossbow",
+    "+1 long_sword"
+  ]
+}

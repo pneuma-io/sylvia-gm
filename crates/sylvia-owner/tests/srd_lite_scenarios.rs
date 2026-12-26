@@ -20,6 +20,9 @@ use sylvia_base::JsonMap;
 use sylvia_domain::package_library::manifest_from_record;
 use sylvia_owner::ruleset_test_worker::scenario_owner;
 
+#[path = "magic_items/plus_weapon.rs"]
+mod magic_items_plus_weapon;
+
 fn repository() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
@@ -3698,10 +3701,16 @@ impl NeriCast {
             "revivify" => ("cleric", 5, "wisdom"),
             "mass_cure_wounds" | "flame_strike" | "commune" => ("cleric", 9, "wisdom"),
             "contact_other_plane" => ("warlock", 9, "charisma"),
-            "fog_cloud" | "fire_bolt" | "shield" => ("sorcerer", 1, "charisma"),
-            "web" | "cloud_of_daggers" | "scorching_ray" | "blur" => ("sorcerer", 3, "charisma"),
-            "lightning_bolt" | "fireball" => ("sorcerer", 5, "charisma"),
+            "cone_of_cold" => ("sorcerer", 9, "charisma"),
+            "fog_cloud" | "fire_bolt" | "shield" | "thunderwave" | "burning_hands" => {
+                ("sorcerer", 1, "charisma")
+            }
+            "web" | "cloud_of_daggers" | "scorching_ray" | "dragons_breath" | "blur" => {
+                ("sorcerer", 3, "charisma")
+            }
+            "lightning_bolt" | "fireball" | "fear" => ("sorcerer", 5, "charisma"),
             "fly" | "vitriolic_sphere" | "ice_storm" | "fire_shield" => ("sorcerer", 7, "charisma"),
+            "summon_dragon" => ("wizard", 9, "intelligence"),
             "freezing_sphere" => ("sorcerer", 11, "charisma"),
             "sunburst" => ("sorcerer", 15, "charisma"),
             _ => panic!("no class grants {spell} here"),
@@ -3785,10 +3794,15 @@ impl NeriCast {
         let (class, levels, ability) = self.class;
         bard["data"]["classes"].as_array_mut().unwrap().push(json!({"id": class, "level": levels}));
         bard["data"]["level"] = json!(1 + levels);
-        bard["data"]["spellcasting_grants"]
-            .as_array_mut()
-            .unwrap()
-            .push(json!({"ability": ability, "source": class, "spells": [self.spell]}));
+        // One grant holds the spell: with two, a cast must say which.
+        let grants = bard["data"]["spellcasting_grants"].as_array_mut().unwrap();
+        for grant in grants.iter_mut() {
+            grant["spells"].as_array_mut().unwrap().retain(|spell| spell != self.spell);
+        }
+        grants.push(json!({"ability": ability, "source": class, "spells": [self.spell]}));
+        if class == "wizard" {
+            bard["data"]["wizard_spellbook"] = json!([self.spell]);
+        }
         bard_state["prepared_spells"].as_array_mut().unwrap().push(json!(self.spell));
         bard_state["inventory"].as_array_mut().unwrap().push(json!("component_pouch"));
         bard_state["inventory_quantities"]["component_pouch"] = json!(1);
@@ -4693,6 +4707,130 @@ fn map_lightning_bolt_runs_along_the_chosen_direction() {
             "map-cast-lightning-bolt",
             json!([wolf_hp_is(3), card_row(7, "Wolf", json!("Save failure; damage 8"))]),
         );
+}
+
+/// Four ways to turn an area that aren't along the map's grid, each with the wolf in its path.
+type Turn = (&'static str, fn(&mut J), [i64; 3]);
+const TURNS: [Turn; 4] = [
+    ("slantwise", |scene| scene["entities"][1]["position"] = json!([10, 5, 0]), [2, 1, 0]),
+    ("steep", |scene| scene["entities"][1]["position"] = json!([5, 10, 0]), [1, 2, 0]),
+    ("corner", |scene| scene["entities"][1]["position"] = json!([10, 10, 0]), [1, 1, 0]),
+    ("back", |scene| scene["entities"][1]["position"] = json!([-10, -5, 0]), [-2, -1, 0]),
+];
+
+/// An area that starts at its caster leaves her out, whichever way she turns it: only the wolf is hit,
+/// and only the wolf rolls a save. The wolf makes its save.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn an_area_that_starts_at_its_caster_leaves_her_out() {
+    let hp = rift_member(0, "neri", None).1["hp"].clone();
+    let spells: [(&str, &str, Vec<J>, i64); 5] = [
+        ("thunderwave", "spell_slot_1", rolled(8, &[1, 2]), 10),
+        ("burning_hands", "spell_slot_1", rolled(6, &[1; 3]), 10),
+        ("lightning_bolt", "spell_slot_3", rolled(6, &[1; 8]), 7),
+        ("fear", "spell_slot_3", vec![], 11),
+        ("cone_of_cold", "spell_slot_5", rolled(8, &[1; 8]), 7),
+    ];
+    for (spell, slot, damage, left) in spells {
+        for (turn, stage, [x, y, _]) in TURNS {
+            NeriCast::new(spell, "cast-direction", slot, json!({"orientation": [x, y]}))
+                .stage(stage)
+                .dice([damage.clone(), rolled(20, &[19])].concat())
+                .passes(
+                    &format!("caster-left-out-{spell}-{turn}"),
+                    json!([wolf_hp_is(left), holds("neri", "hp", hp.clone())]),
+                );
+        }
+    }
+}
+
+/// So does Dragon's Breath, which Neri casts on herself and breathes the same turn.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn dragons_breath_leaves_out_the_one_who_breathes_it() {
+    let hp = rift_member(0, "neri", None).1["hp"].clone();
+    for (turn, stage, direction) in TURNS {
+        let calls = vec![
+            tool(
+                "begin_srd_spell_action",
+                json!({"spell": "dragons_breath", "caster": "neri", "caster_state": "neri", "target": "neri",
+                    "slot_resource": "spell_slot_2", "selected_damage_type": "fire",
+                    "verbal_component_available": true, "somatic_component_available": true,
+                    "material_component_available": true}),
+            ),
+            tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"})),
+            tool("use_srd_dragon_breath", json!({"breather_state": "neri", "breath_direction": direction})),
+        ];
+        let result = NeriCast::new("dragons_breath", "", "spell_slot_2", json!({}))
+            .stage(stage)
+            .dice([rolled(6, &[1; 3]), rolled(20, &[19])].concat())
+            .play_steps(
+                &format!("caster-left-out-dragons-breath-{turn}"),
+                vec![step(
+                    "I breathe fire at the wolf.",
+                    calls,
+                    json!([committed(1), committed(2), wolf_hp_is(10), holds("neri", "hp", hp.clone())]),
+                )],
+            );
+        assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+    }
+}
+
+/// So does the breath of a dragon Neri summons beside the wolf, on the dragon's own turn. The wolf makes
+/// its save: half of 4.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_summoned_dragons_breath_leaves_the_dragon_out() {
+    for (turn, stage, direction) in TURNS {
+        let calls = vec![
+            tool(
+                "begin_srd_spell_action",
+                json!({"spell": "summon_dragon", "caster": "neri", "caster_state": "neri",
+                    "slot_resource": "spell_slot_5", "selected_damage_type": "fire", "summon_id": "dragon-1",
+                    "created_actor_placement": "In the open.", "created_actor_position": [0, 30, 0],
+                    "created_actor_height": 8, "created_actor_distance": 30,
+                    "created_actor_space_unoccupied": true, "created_actor_space_visible": true,
+                    "created_actor_clear_path": true, "verbal_component_available": true,
+                    "somatic_component_available": true, "material_component_available": true}),
+            ),
+            tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"})),
+            tool(
+                "command_srd_summoned_creature",
+                json!({"caster_state": "neri", "summon_state": "dragon-1", "command": "attack"}),
+            ),
+            tool("end_combat_turn", json!({})),
+            tool("resolve_srd_summon_breath", json!({"breath_direction": direction})),
+            ends_the_fight(),
+        ];
+        let mut neri = NeriCast::new("summon_dragon", "", "spell_slot_5", json!({}))
+            .edit(|neri| carries_material(neri, "engraved_dragon", "summon_dragon.1", 50000))
+            .stage(|scene| {
+                scene["zones"] = json!([{"id": "daylight", "map_id": "field",
+                    "shape": {"kind": "box", "min": [-60, -60, 0], "max": [60, 60, 20]},
+                    "metadata": {"plane": "material", "lighting": "bright"}}]);
+            })
+            .dice([rolled(6, &[1, 3]), rolled(20, &[19])].concat());
+        let mut beside_neri = json!({"entities": [{}, {}]});
+        stage(&mut beside_neri);
+        let at = &beside_neri["entities"][1]["position"];
+        neri.wolf_at = [at[0].as_f64().unwrap(), at[1].as_f64().unwrap() + 30.0, 0.0];
+        let result = neri.play_steps(
+            &format!("caster-left-out-summoned-dragon-{turn}"),
+            vec![step(
+                "I call a dragon, and it breathes fire at the wolf.",
+                calls,
+                json!([
+                    committed(1),
+                    committed(2),
+                    committed(3),
+                    committed(4),
+                    wolf_hp_is(9),
+                    holds("dragon-1", "hp", json!(50))
+                ]),
+            )],
+        );
+        assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+    }
 }
 
 /// Fear's range is Self and it lands on others: the wolf and Bram, both in the Cone, are Frightened. The
@@ -11114,7 +11252,7 @@ fn an_elf_finishes_a_long_rest_in_four_hours_of_trance() {
 }
 
 /// Neri casts Thunderwave east at the wolf ten feet away, whose save shows `save`, with `walls` on
-/// the map. The wolf ends at `x`, and the card's push row says `push`.
+/// the map. The wolf ends at `x`, and the card's push row says `push`; without one, its save succeeded.
 fn thunderwave_against_the_wolf(id: &str, walls: Vec<J>, save: i64, x: f64, push: Option<&str>) {
     let (bard, bard_state) = rift_member(0, "neri", None);
     let mut scene =
@@ -11128,10 +11266,11 @@ fn thunderwave_against_the_wolf(id: &str, walls: Vec<J>, save: i64, x: f64, push
         json!({"subject": "state", "path": [LASTING, "spatial_scene", "entities", 1, "position", 0], "equals": x}),
         json!({"subject": "state", "path": [LASTING, "thunderwave_current_cast", "origin"], "equals": [0.0, 0.0, 0.0]}),
     ];
-    if let Some(push) = push {
-        expect.push(json!({"subject": "receipt", "path": ["result", "context", "_spell_detail_rows", 2],
-                           "equals": {"label": "Wolf", "value": push}}));
-    }
+    expect.push(match push {
+        Some(push) => json!({"subject": "receipt", "path": ["result", "context", "_spell_detail_rows", 2],
+                             "equals": {"label": "Wolf", "value": push}}),
+        None => card_row(6, "Wolf", json!("Save success; damage 1")),
+    });
     let result = play(json!({
         "id": id, "description": "A bard's Thunderwave rolls over a wolf.", "covers": [],
         "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
@@ -11167,7 +11306,29 @@ fn thunderwave_pushes_who_fails_the_save() {
     thunderwave_against_the_wolf("thunderwave-push", vec![], 2, 20.0, Some("Pushed 10 feet away"));
 }
 
-/// A creature that makes the save stays where it is.
+/// Two creatures between the map's squares both fail the save: each goes ten feet from where it
+/// stood, and the card has a row for each.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn thunderwave_pushes_two_creatures_between_the_squares() {
+    // The push sorts the map's bodies by name: Bram, Neri, the wolf.
+    let stands = |entity: usize, at: [f64; 3]| json!({"subject": "state", "path": [LASTING, "spatial_scene", "entities", entity, "position"], "equals": at});
+    NeriCast::new("thunderwave", "cast-direction", "spell_slot_1", json!({"orientation": [1, 0]}))
+        .stage(|scene| scene["entities"][1]["position"] = json!([5.5, 1, 0]))
+        .with_bram([7.0, -2.0, 0.0])
+        .dice([rolled(8, &[1, 2]), rolled(20, &[2, 2])].concat())
+        .passes(
+            "thunderwave-two-between-squares",
+            json!([
+                stands(2, [15.5, 1.0, 0.0]),
+                stands(0, [17.0, -7.0, 0.0]),
+                card_detail(2, json!("Pushed 10 feet away")),
+                card_detail(5, json!("Pushed 10 feet away"))
+            ]),
+        );
+}
+
+/// A creature that makes the save stays where it is, and the card says that it made it.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn thunderwave_leaves_who_makes_the_save_in_place() {
