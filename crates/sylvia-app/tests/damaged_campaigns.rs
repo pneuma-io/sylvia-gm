@@ -8,7 +8,7 @@ use rusqlite::types::Value;
 use rusqlite::Connection;
 use std::io::Read;
 use std::path::{Path, PathBuf};
-use sylvia_app::authority::lifecycle::{purge_campaign, rename_campaign};
+use sylvia_app::authority::lifecycle::{purge_campaign, rename_campaign, trash_campaign};
 use sylvia_app::authority::portable::export_package_candidate_on;
 use sylvia_app::package_library::install_package_archive;
 use sylvia_domain::session::SessionMessageKind;
@@ -361,6 +361,46 @@ async fn a_campaign_whose_import_is_gone_is_not_told_to_import_it_again() {
     profile.plays(CLOCKWORK).await;
     profile.delete(STORY).await.unwrap();
     assert!(profile.set_aside().is_empty());
+}
+
+/// An import that lost only its own row leaves the rest of it behind. The campaign that names it is
+/// put to one side, and deleting it takes what was left along.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn what_is_left_of_a_lost_import_goes_with_the_last_damaged_campaign() {
+    let mut profile = Profile::opened("import-row-lost", "DELETE FROM package_staging");
+    assert_eq!(profile.set_aside(), [STORY]);
+    profile.plays(CLOCKWORK).await;
+    profile.delete(STORY).await.unwrap();
+    assert!(profile.rows(&["package_candidates", "package_staging_chunks"]).is_empty());
+    profile.close();
+    profile.open().unwrap();
+    assert!(profile.set_aside().is_empty());
+    profile.plays(CLOCKWORK).await;
+}
+
+/// What is left of an import no campaign names damages no campaign, and a healthy one can still be
+/// deleted.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_healthy_campaign_can_be_deleted_beside_what_is_left_of_a_lost_import() {
+    let profile = Profile::opened(
+        "import-left-over",
+        "INSERT INTO package_staging_chunks SELECT 'import-gone', file_order, chunk_order, package_id, \
+         version, content_sha256, portable_path, chunk_sha256, data FROM package_staging_chunks; \
+         INSERT INTO package_candidates SELECT 'candidate-gone', 'import-gone', status, closure_sha256, \
+         report_json FROM package_candidates; \
+         INSERT INTO package_candidate_memberships SELECT 'candidate-gone', closure_order, package_id, \
+         version, content_sha256 FROM package_candidate_memberships",
+    );
+    assert!(profile.set_aside().is_empty());
+    let revision =
+        trash_campaign(profile.store(), "operation-trash-b", BETA, 0, None).await.unwrap().resulting_revision;
+    let confirmation = format!("permanently purge {BETA}");
+    purge_campaign(profile.store(), "operation-delete-b", BETA, revision, &confirmation, None, None)
+        .await
+        .unwrap();
+    assert_eq!(profile.listed().await, [(CLOCKWORK.to_owned(), false), (STORY.to_owned(), false)]);
+    assert_eq!(profile.rows(&["package_candidates"]).len(), 1);
+    profile.plays(STORY).await;
 }
 
 /// The files of packages stay while any campaign is damaged: its own list of those it needs can't be

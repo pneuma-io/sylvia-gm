@@ -284,14 +284,20 @@ impl Hidden {
     }
 }
 
-/// Delete the strays of campaigns: messages and private records whose session is gone, and packages
-/// of a lock that is gone. While another campaign is damaged they may be what is left of it.
+/// Delete the strays: messages and private records whose session is gone, packages of a lock that is
+/// gone, and what is left of an import that is gone. While another campaign is damaged they may be
+/// what is left of it.
 pub(crate) fn delete_strays(connection: &Connection) -> StoreResult<()> {
     Ok(connection.execute_batch(
         "DELETE FROM agent_session_messages WHERE session_id NOT IN (SELECT session_id FROM agent_sessions); \
          DELETE FROM provider_private_records \
          WHERE agent_session_id NOT IN (SELECT session_id FROM agent_sessions); \
-         DELETE FROM campaign_lock_memberships WHERE lock_id NOT IN (SELECT lock_id FROM campaign_locks);",
+         DELETE FROM campaign_lock_memberships WHERE lock_id NOT IN (SELECT lock_id FROM campaign_locks); \
+         DELETE FROM package_candidates WHERE install_id NOT IN (SELECT install_id FROM package_staging); \
+         DELETE FROM package_candidate_memberships \
+         WHERE candidate_id NOT IN (SELECT candidate_id FROM package_candidates); \
+         DELETE FROM package_staging_chunks \
+         WHERE install_id NOT IN (SELECT install_id FROM package_staging);",
     )?)
 }
 
