@@ -9,6 +9,7 @@ use std::sync::Arc;
 use sylvia_agent::builder::ruleset_tests::prepare_campaign;
 use sylvia_app::authority::actions::{execute_action, ActionExecution};
 use sylvia_app::authority::campaign_creation::create_campaign;
+use sylvia_app::authority::campaign_panels::campaign_panels;
 use sylvia_app::authority::direct_actions::player_action_availability;
 use sylvia_app::authority::options::player_options;
 use sylvia_app::authority::snapshots;
@@ -38,6 +39,7 @@ state_kinds:
       max_strokes: {type: integer}
       rank: {type: integer}
       nerve: {type: integer}
+      songs: {type: array, items: {type: string}}
 resources:
   strokes:
     label: Oar stroke
@@ -158,6 +160,10 @@ public_actions:
 private_mechanics: []
 definitions:
   flags: [blue, black]
+  drills:
+  - {label: Rowing, weight: 2, rank: 1, note: Keeps the stroke.}
+  - {label: Steering, weight: 3, rank: 2}
+  - {weight: 1, rank: 1, note: A drill with no name.}
 participant_artifacts:
 - kind: rower
   schema_id: example.rowing.rower.v1
@@ -190,6 +196,20 @@ ui_surfaces:
     fields:
       participants: {kind: participants, kinds: [rower]}
       entities: {kind: state, namespace: example.rowing, key: entities}
+      character_lines:
+        kind: literal
+        value:
+          drills:
+            label: Drills
+            from: definitions.drills
+            text: value.label
+            number: actor_state.rank * value.weight
+            note: value.note
+            marked: actor_state.rank >= value.rank
+          songs:
+            label: Songs
+            from: actor_state.songs
+            text: value
   actions:
   - id: pull-oar
     label: Pull
@@ -300,7 +320,8 @@ async fn crew_on(directory: &Path, source: &str) -> (StoreHandle, StoreThread) {
     let scenario = json!({
         "participants": [rower("ann", "Ann"), rower("bo", "Bo")],
         "initial_state": [{"key": "entities", "value": {
-            "ann": {"strokes": 1, "max_strokes": 2, "rank": 2, "nerve": 1},
+            "ann": {"strokes": 1, "max_strokes": 2, "rank": 2, "nerve": 1,
+                    "songs": ["The Long Haul"]},
             "bo": {"strokes": 0, "max_strokes": 2, "rank": 1, "nerve": 0},
         }}],
     });
@@ -547,6 +568,31 @@ fn an_action_of_the_turn_says_the_rulesets_reason_when_nobody_has_a_turn() {
         assert_eq!(
             (&signal["available"], &signal["reason"]),
             (&json!(false), &json!("Signals wait for the race."))
+        );
+        close(store, thread).await;
+    });
+}
+
+/// The panel's data holds each character's own lines, worked out from the ruleset's expressions. A
+/// number, a note or a whole line that can't be worked out is left out, not shown as zero.
+#[test]
+fn a_panel_shows_each_characters_lines_worked_out() {
+    runtime().block_on(async {
+        let directory = scratch("options-lines");
+        let (store, thread) = crew(directory.path()).await;
+        let panels = json!(campaign_panels(&store, CAMPAIGN, None).await.unwrap());
+        let crew = panels["surfaces"].as_array().unwrap().iter().find(|surface| surface["id"] == "crew");
+        let drills = |rowing: i64, steering: i64, steers: bool| {
+            json!({"label": "Drills", "rows": [
+                {"text": "Rowing", "number": rowing, "note": "Keeps the stroke.", "marked": true},
+                {"text": "Steering", "number": steering, "marked": steers},
+            ]})
+        };
+        let songs = json!({"label": "Songs",
+                           "rows": [{"text": "The Long Haul", "marked": false}]});
+        assert_eq!(
+            crew.unwrap()["data"]["character_lines"],
+            json!({"ann": {"drills": drills(4, 6, true), "songs": songs}, "bo": {"drills": drills(2, 3, false)}})
         );
         close(store, thread).await;
     });

@@ -1,0 +1,5 @@
+# The owner fills in the lines a panel declares for its characters: its reader of the panels' data
+# (untyped until the panels are typed), and the format's own word actor_state in its advice and tests.
+json-maps crates/sylvia-app +2
+ruleset-names crates/sylvia-app +3
+ruleset-names crates/sylvia-owner +3

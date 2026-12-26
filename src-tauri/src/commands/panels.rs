@@ -277,3 +277,28 @@ pub async fn resolve_mechanics_choice(
     )
     .await
 }
+
+#[tauri::command]
+pub async fn set_mechanics_choice_aside(
+    window: WebviewWindow,
+    campaign_id: String,
+    action_id: String,
+    request_id: String,
+    choice_id: String,
+    session_id: Option<String>,
+    choice_sequence: u32,
+) -> Result<Value, String> {
+    owner_call_async(
+        window.clone(),
+        "set_mechanics_choice_aside",
+        json!({
+            "campaign_id": campaign_id,
+            "action_id": action_id,
+            "request_id": request_id,
+            "choice_id": choice_id,
+            "session_id": session_id,
+            "choice_sequence": choice_sequence,
+        }),
+    )
+    .await
+}

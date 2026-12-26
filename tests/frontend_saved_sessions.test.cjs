@@ -1108,6 +1108,39 @@ test('older messages loaded while the panels were still loading keep their saved
   assert.ok(drawn(39) && drawn(79));
 });
 
+test('one press on Load older messages brings back several replies, however much each one saved', async () => {
+  const h = harness();
+  configureGM(h);
+  const olderButton = element();
+  h.node('chronology').querySelector = selector => selector === '[data-load-older]' ? olderButton : null;
+  // Sixty turns: the player's line, then 40 saved messages of the Game Master's work.
+  const saved = Array.from({ length: 60 * 41 }, (_, index) => ({ sequence: index + 1, message_id: `m-${index + 1}`,
+    ...(index % 41 === 0 ? { kind: 'user', content: { text: `Turn ${index / 41 + 1}.` } }
+      : { kind: 'evidence', content: { kind: 'gm_system_contract' } }) }));
+  const reads = [];
+  h.state.bridge.session_history_page = async (id, before = null, limit = 50) => {
+    if (before != null) reads.push(limit);
+    const earlier = saved.filter((m) => before == null || m.sequence < before);
+    const messages = earlier.slice(-limit);
+    return { latest_sequence: saved.length, messages,
+      next_before_sequence: messages.length < earlier.length ? messages[0].sequence : null };
+  };
+  await h.openCampaign('campaign', 'gm');
+  const shown = () => (h.node('chronology').dataset.chronologyHtml.match(/Turn \d+\./g) || []).map((turn) => Number(turn.match(/\d+/)[0]));
+  assert.ok(shown().length <= 2, 'the newest page holds a turn or two');
+  let presses = 0;
+  while (shown()[0] !== 1) {
+    const before = shown().length;
+    olderButton.dispatchEvent({ type: 'click' });
+    await h.flush();
+    presses += 1;
+    assert.ok(shown()[0] === 1 || shown().length - before >= 10, `press ${presses} brought ${shown().length - before} turns`);
+    assert.ok(presses <= 6, 'the start of an hour-long campaign is a few presses away');
+  }
+  assert.deepEqual(shown(), Array.from({ length: 60 }, (_, index) => index + 1), 'every turn once, in order');
+  assert.ok(reads.every((limit) => limit <= 200), 'the owner answers at most 200 messages a read');
+});
+
 test('paged refresh fills a gap without dropping already loaded messages', async () => {
   const h = harness();
   let refreshed = false;
@@ -4195,4 +4228,95 @@ test('on a GM-controlled creature’s turn the failed-turn choices say that leav
   html = h.node('chronology').dataset.chronologyHtml;
   assert.match(html, /data-action="discard-and-send"[^>]*>Discard and send/);
   assert.notEqual(gate().startsWith('The GM didn’t finish'), true);
+});
+
+// Every button that saves an action, after every way a turn is left open: the Game Master is asked
+// for the action's response, and so plays the turn that follows.
+const openTurns = {
+  'the player pressed Stop': [{ can_redirect: true, failure_category: 'user_cancelled' }, null],
+  'the player chose Stop here': [
+    { can_redirect: false, failure_category: 'provider_turn_needs_player', mistake: 'rejected_call' },
+    { kind: 'left', interruptionId: 'open-turn' },
+  ],
+  'the reply failed': [{ can_redirect: false, failure_category: 'provider_unavailable' }, null],
+};
+const pressedButtons = {
+  'an action answered without asking': async (h) => {
+    h.state.bridge.campaign_panels = async () => ({ campaign_id: 'campaign', surfaces: [],
+      response_action: { action_id: 'saved-attack', session_id: 'gm', automatic: true, available: true } });
+    await h.respondToPlayerAction('campaign', 'gm', 'saved-attack');
+  },
+  'an action the player asks about': (h) => h.submitInput('', { playerAction: {
+    campaignId: 'campaign', sessionId: 'gm', actionId: 'saved-attack', automatic: false } }),
+  'queued actions': (h) => runQueue(h, ['attack', 'move']),
+  'End turn': (h) => runQueue(h, ['pass']),
+};
+
+/** Queue `ids` and execute them with a stand-in owner that commits every step. */
+async function runQueue(h, ids) {
+  let saved = null;
+  Object.assign(h.state.bridge, {
+    snapshot: async () => ({ revision: 3 }),
+    action_sequence: async () => saved && structuredClone(saved),
+    compose_action_sequence: async (command) => {
+      saved = { ...structuredClone(command), version: command.expected_version + 1, status: 'ready',
+        confirmation: 'consent', committed_action_ids: [],
+        steps: command.steps.map((step) => ({ ...structuredClone(step), label: step.source.action_id, status: 'pending',
+          response_policy: step.source.action_id === 'pass' ? 'automatic' : 'on_request' })) };
+      return structuredClone(saved);
+    },
+    execute_action_sequence: async () => {
+      saved = { ...saved, version: saved.version + 1, status: 'completed',
+        steps: saved.steps.map((step) => ({ ...step, status: 'committed',
+          receipt: { action_id: `saved-${step.source.action_id}`, status: 'committed' } })) };
+      saved.committed_action_ids = saved.steps.map((step) => step.receipt.action_id);
+      return structuredClone(saved);
+    },
+  });
+  const queue = h.window.SylviaActionQueue;
+  for (const [index, id] of ids.entries()) {
+    const source = { kind: 'panel', surface_id: 'buttons', action_id: id };
+    await queue.appendQueuedAction({ source, selection: null, operation_id: id }, { flush: index === ids.length - 1 });
+  }
+}
+
+for (const [left, [retry, choice]] of Object.entries(openTurns))
+  for (const [button, press] of Object.entries(pressedButtons))
+    test(`the Game Master answers ${button} after ${left}`, async () => {
+      const h = harness();
+      configureGM(h);
+      h.state.bridge.player_projection = async () => [{ kind: 'retry', safe_payload: {
+        failed_attempt_id: 'failed', interruption_id: 'open-turn', saved_changes: true, ...retry } }];
+      await h.openCampaign('campaign', 'gm');
+      const activity = h.state.sessionActivities.get('gm');
+      activity.interruptChoice = choice;
+      assert.equal(activity.retryBasis?.interruption_id, 'open-turn');
+      const pressed = press(h);
+      await Promise.race([pressed, new Promise((resolve) => setTimeout(resolve, 200))]);
+      assert.equal(h.calls.submissions.length, 1, h.node('status-text').textContent);
+      const [command] = h.calls.submissions;
+      assert.match(command.player_action_id, /^saved-/);
+      assert.equal(command.user_text, '');
+      h.pending.get(command.attempt_id).resolve({ status: 'completed' });
+      await pressed;
+    });
+
+test('what a finished reply left unsaved is a note under the story, with play open, until it is saved', async () => {
+  const h = harness();
+  configureGM(h);
+  const note = "This reply is finished, but the game couldn't save all of it.";
+  let projections = [{ kind: 'unsaved_records', text: note, safe_payload: {} }];
+  h.state.bridge.player_projection = async () => projections;
+  h.state.bridge.session_history_page = async () => ({ latest_sequence: 2, messages: [
+    { sequence: 1, message_id: 'left', kind: 'evidence', content: { kind: 'reply_records_unsaved', unsaved: ['facts'] } },
+    { sequence: 2, message_id: 'saved', kind: 'evidence', content: { kind: 'reply_records_saved' } }] });
+  await h.openCampaign('campaign', 'gm');
+  const story = () => h.node('chronology').dataset.chronologyHtml;
+  assert.equal(story().split('This reply is finished').length, 2);
+  assert.doesNotMatch(story(), /reply_records|Manual Retry/);
+  assert.equal(h.state.sessionActivities.get('gm').retryBasis ?? null, null);
+  assert.equal(h.node('player-input').disabled, false);
+  projections = [];
+  await h.openCampaign('campaign', 'gm');
+  assert.doesNotMatch(story(), /This reply is finished/);
 });

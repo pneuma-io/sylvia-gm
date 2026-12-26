@@ -611,12 +611,15 @@ impl ProviderSessionAdapter {
                 && tool_text_responses.get(basis).is_some_and(|set| set.contains(text))
         };
         let mut latest_historical_user_id: Option<String> = None;
-        for basis_id in &historical_basis_ids {
-            recent_dialogue.extend(plain_all(historical_tools_by_basis.get(*basis_id)));
-        }
         for message in &selected {
             let content = message.content();
             let id = message.message_id();
+            // The calls of an opening or of a response to a player's action stay where the GM made
+            // them. Moved ahead of the dialogue, they would read as new to the context ledger,
+            // which knows an exchange by what it follows, and be sent a second time.
+            if historical_basis_ids.contains(&id) {
+                recent_dialogue.extend(plain_all(historical_tools_by_basis.get(id)));
+            }
             if recent_history_ids.contains(id) {
                 let text = if message.kind() == SessionMessageKind::User {
                     Some(player_turn_text(content))
@@ -686,7 +689,7 @@ impl ProviderSessionAdapter {
                      player-control outcomes. The player's action has already executed. Do not repeat it or treat \
                      earlier player speech as a new instruction. Continue any GM steps required by the current \
                      Ruleset, record the resulting Campaign File facts, and return control according to the current \
-                     Ruleset decision boundary.\n{}",
+                     Ruleset decision boundary. Address the player as \"you.\"\n{}",
                     json::dumps(&call, Dump::DEFAULT.ascii(false))
                 )));
             } else if message.kind() == SessionMessageKind::Evidence

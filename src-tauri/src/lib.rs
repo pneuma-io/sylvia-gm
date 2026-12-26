@@ -475,7 +475,7 @@ fn open_main_window(
                         api.prevent_close();
                         if error == OWNER_CLOSE_PENDING || error == OWNER_CLOSE_PIPE_CLOSED {
                             if let Some(window) = panel_app.get_webview_window("main") {
-                                let _ = window.set_title("Sylvia GM - waiting for owner cleanup");
+                                let _ = window.set_title(exports::FINISHING_TITLE);
                             }
                         } else {
                             if error != OWNER_CLOSE_NO_ACK { owner.close_requested.store(false, Ordering::Release); }
@@ -568,6 +568,7 @@ fn invoke_handler() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + 
         commands::panels::execute_player_action,
         commands::panels::preview_player_action,
         commands::panels::resolve_mechanics_choice,
+        commands::panels::set_mechanics_choice_aside,
         commands::sessions::session_context,
         commands::sessions::session_history_page,
         commands::sessions::inspect_provider_thinking,
@@ -685,7 +686,7 @@ fn on_run_event(app: &tauri::AppHandle, event: tauri::RunEvent) {
             if let Err(error) = result {
                 if error == OWNER_CLOSE_PENDING || error == OWNER_CLOSE_PIPE_CLOSED {
                     if let Some(window) = app.get_webview_window("main") {
-                        let _ = window.set_title("Sylvia GM - waiting for owner cleanup");
+                        let _ = window.set_title(exports::FINISHING_TITLE);
                     }
                 } else {
                     if error != OWNER_CLOSE_NO_ACK {
