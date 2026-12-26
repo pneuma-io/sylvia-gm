@@ -69,6 +69,7 @@ function setup({ queueing = false } = {}) {
         'tacticalSelectionGuidance',
         'panelActionCheckKey',
         'characterInspection',
+        'actionReadinessMarkup',
       ],
     },
     // The real renderRulesetPanels is kept for the read-order test; drawing only records.
@@ -611,6 +612,32 @@ test('a control the owner says the character has is still held to its hint where
   assert.equal(why({ cost_declared: false }), '');
   const reason = 'Your hands are full.';
   assert.equal(why({ cost_declared: false, available: false, reason }), reason);
+});
+
+test('a creature whose Speed is 0 is told why, and one that has walked its Speed that none is left', () => {
+  const { api, map, combat } = setup();
+  const walk = map.actions.find((/** @type {any} */ a) => a.id === 'move-walk');
+  walk.cost = { economy: 'movement', when: 'own_turn' };
+  recorded(api).movement_remaining = 30;
+  const why = () => {
+    ownerAnswers(api, [{ action: walk.id, cost_declared: false, available: false }]);
+    return api.panelActionBlockedReason(map, walk);
+  };
+  // The rules name the condition; a spell that stops a creature without one leaves only the Speed to say.
+  for (const [stopped, said] of [
+    ['Grappled', 'Grappled: Speed is 0.'],
+    ['Restrained', 'Restrained: Speed is 0.'],
+    [true, 'Speed is 0.'],
+  ]) {
+    combat.active_actor_speed_zero = stopped;
+    assert.equal(why(), said);
+    assert.match(api.actionReadinessMarkup(recorded(api), 'hero'), />0 ft to move</);
+  }
+  // Let go of, it has the movement it had.
+  combat.active_actor_speed_zero = false;
+  assert.match(api.actionReadinessMarkup(recorded(api), 'hero'), />30 ft to move</);
+  recorded(api).movement_remaining = 0;
+  assert.equal(why(), 'No movement left.');
 });
 
 test('in a fight the Character panel opens on the player’s creature whose turn begins; a choice lasts the turn', () => {
