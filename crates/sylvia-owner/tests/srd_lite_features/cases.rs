@@ -44,6 +44,12 @@
 //! where it stands (`"at": [0, 20]`), and with `"others_fight": true` they have turns too, in the order
 //! `initiative` rolls. `"ally": {"class": "fighter", "level": 1, ...}`, said as the
 //! hero is, is a second character, `ally`, who then stands where the wolf would.
+//! `elsewhere`, said the same way, is a character of the party who isn't in the fight.
+//! What is done `before_the_fight` is written as a step's `do` is.
+//!
+//! The game asks for a creature's action as long as its turn is open, so a step that ends on one ends
+//! as when the player stops the session. What its turn's start showed is read from the saved campaign:
+//! `saved.begin_combat_turn.1.card.details.0.value` is on the card of the second turn begun.
 //!
 //! What every caster's class has alike is in `plays/every_class.json`: a play for each case by the
 //! last part of its id, for the classes it names, with what differs (`"$cast"`) filled in from the
@@ -55,7 +61,8 @@
 //!
 //! `plays/beside_the_book.json` holds plays of what the book has no number for, each with its
 //! `class` and `situation`. `"field"` there is the map: its size, `min` to `max`, its `walls`, its
-//! still `water` and the `hard` ground a spell leaves, each a box of the same two corners. With
+//! still `water` and the `hard` ground a spell leaves, each a box of the same two corners. `"lit": true`
+//! is daylight over all of it, for a spell that looks at the light of an empty space. With
 //! `"not_on_the_map": true` the player's map doesn't show the other creature.
 
 use super::*;
@@ -132,6 +139,13 @@ fn cast(id: &str, class: &str, hero: &J) -> Result<(J, J), String> {
     let mut classes = vec![(class, hero)];
     classes.extend(hero.get("also").map(|also| (also["class"].as_str().expect("the other class"), also)));
     let level_in = |of: &J| of["level"].as_i64().expect("the hero's level");
+    let pools = || hero["pools"].as_object().into_iter().flatten();
+    // The Ruleset works these out for a new character, and takes no other number for them.
+    let worked_out = record["participant_artifacts"][0]["initial_state_calculations"].as_array().unwrap();
+    let worked_out: Vec<&str> = worked_out
+        .iter()
+        .filter_map(|one| one["set"]["field"].as_str().and_then(|field| field.strip_prefix("resources.")))
+        .collect();
     let (character, mut state) = try_starter_with(class, id, |data, state| {
         data.insert("level".into(), json!(classes.iter().map(|(_, of)| level_in(of)).sum::<i64>()));
         let levels = classes.iter().map(|(class, of)| json!({"id": class, "level": level_in(of)}));
@@ -161,7 +175,7 @@ fn cast(id: &str, class: &str, hero: &J) -> Result<(J, J), String> {
         let mut seen = std::collections::BTreeSet::new();
         prepared.retain(|spell| seen.insert(spell.to_string()));
         state.insert("prepared_spells".into(), J::Array(prepared));
-        for (pool, amounts) in hero["pools"].as_object().into_iter().flatten() {
+        for (pool, amounts) in pools().filter(|(pool, _)| !worked_out.contains(&pool.as_str())) {
             state["resources"][pool] = amounts[0].clone();
             state["resource_maxima"][pool] = amounts[1].clone();
         }
@@ -176,6 +190,10 @@ fn cast(id: &str, class: &str, hero: &J) -> Result<(J, J), String> {
             state.insert("worn_armor".into(), armor.clone());
         }
     })?;
+    for (pool, amounts) in pools() {
+        state["resources"][pool] = amounts[0].clone();
+        state["resource_maxima"][pool] = amounts[1].clone();
+    }
     for (field, value) in hero["state"].as_object().into_iter().flatten() {
         state[field] = value.clone();
     }
@@ -196,11 +214,14 @@ fn holds(held: &J, state: &mut JsonMap) {
     for item in held.as_object().unwrap().values().filter(|item| !item.is_null()) {
         owns(item, state);
     }
-    state["weapon_sets"]["active_set"] = json!("melee");
+    state["weapon_sets"]["active_set"] = if held["main_hand"].is_null() { J::Null } else { json!("melee") };
     state["weapon_sets"]["melee"] = held.clone();
     if held["off_hand"] == "shield" {
         let shield = json!({"armor_type": "shield", "inventory_item": "shield", "magic_bonus": 0});
         state.insert("worn_shield".into(), shield);
+    } else {
+        // The starter's own shield would be worn with nothing holding it.
+        state.insert("worn_shield".into(), J::Null);
     }
 }
 
@@ -281,7 +302,9 @@ fn learn(class: &str, hero: &J, data: &mut JsonMap, record: &J) {
             let cantrip = is_cantrip(spell);
             let alike = |one: &J| is_cantrip(one) == cantrip;
             if known.iter().filter(|one| alike(one)).count() as u64 >= wants(cantrip) {
-                known.remove(known.iter().position(alike).expect("a spell to give up"));
+                let asked = hero["knows"][source.as_str().unwrap()].as_array().unwrap();
+                let spare = known.iter().position(|one| alike(one) && !asked.contains(one));
+                known.remove(spare.expect("a spell to give up"));
             }
             known.push(spell.clone());
         }
@@ -302,8 +325,8 @@ fn learn(class: &str, hero: &J, data: &mut JsonMap, record: &J) {
     }
 }
 
-/// The feature a `use` names, with what is picked for it: `"tireless"`, or
-/// `{"font_of_magic": {"slot_level": 3}}`.
+/// The feature a `use` names, with what is picked for it: `"tireless"`,
+/// or `{"font_of_magic": {"slot_level": 3}}`.
 fn used(with: &J) -> (&str, JsonMap) {
     match with.as_object().and_then(|with| with.iter().next()) {
         Some((feature, picks)) => (feature, picks.as_object().unwrap().clone()),
@@ -313,7 +336,7 @@ fn used(with: &J) -> (&str, JsonMap) {
 
 /// The hero's new list after a rest: as many of the class's spells as the play says give way to
 /// others of its list the hero hasn't, of the levels they can prepare unless the play says which.
-fn prepares(hero: &J, with: &J) -> J {
+fn prepares(hero: &J, with: &J) -> Result<J, String> {
     let data = &hero["data"];
     let (class, level) = (&data["classes"][0]["id"], data["classes"][0]["level"].as_u64().unwrap());
     let record = read_json("rulesets/srd-lite/package-record.json");
@@ -342,7 +365,7 @@ fn prepares(hero: &J, with: &J) -> J {
     let alike = old.filter(|spell| (headers[spell.as_str().unwrap()]["level"] == 0) == cantrips);
     let mut replaced = 0;
     for spell in alike.take(usize::try_from(many).unwrap()) {
-        *spell = json!(new.next().expect("another spell to prepare").0);
+        *spell = json!(new.next().ok_or("SRD Lite has no other spell for them to prepare")?.0);
         replaced += 1;
     }
     assert_eq!(replaced, many, "the hero has too few spells to replace");
@@ -350,7 +373,7 @@ fn prepares(hero: &J, with: &J) -> J {
     if policy["book"] == json!(true) {
         inputs["spellbook_available"] = json!(true);
     }
-    tool("prepare_srd_spells", inputs)
+    Ok(tool("prepare_srd_spells", inputs))
 }
 
 /// The spells of level 1 and higher a hero has of their class: chosen, always prepared, and both.
@@ -374,9 +397,9 @@ fn spells_counted(class: &str, hero: &J) -> JsonMap {
 }
 
 /// The tool calls one thing done takes, by the hero as the campaign began.
-fn calls(done: &J, hero: &J) -> Vec<J> {
+fn calls(done: &J, hero: &J) -> Result<Vec<J>, String> {
     let (what, with) = done.as_object().expect("a thing done").iter().next().expect("what is done");
-    match what.as_str() {
+    Ok(match what.as_str() {
         "use" => {
             let (feature, picks) = used(with);
             let mut inputs = json!({"actor": HERO, "feature": feature});
@@ -384,7 +407,7 @@ fn calls(done: &J, hero: &J) -> Vec<J> {
             vec![tool("use_srd_feature", inputs)]
         }
         "rest" => rest(HERO, with.as_str().unwrap()),
-        "prepares" => vec![prepares(hero, with)],
+        "prepares" => vec![prepares(hero, with)?],
         "minutes" => {
             vec![tool("advance_srd_lasting_time", json!({"elapsed_rounds": with.as_i64().unwrap() * 10}))]
         }
@@ -400,7 +423,7 @@ fn calls(done: &J, hero: &J) -> Vec<J> {
         "ends_the_turn" => vec![ends_the_turn()],
         "ends_the_fight" => vec![ends_the_fight()],
         name => vec![tool(name, with.clone())],
-    }
+    })
 }
 
 /// `hero.hp`, `wolf.conditions` or another creature's by its id, `combat.turn_active`, `map.entities`,
@@ -474,6 +497,13 @@ fn played(class: &str, case: &J, play_of_it: &J) -> Result<Option<String>, Strin
         participants.push(character);
         entities[ALLY] = state;
     }
+    if let Some(absent) = play_of_it.get("elsewhere") {
+        let class = absent["class"].as_str().expect("the class of the one elsewhere");
+        let (character, state) = cast("elsewhere", class, absent)
+            .unwrap_or_else(|refused| panic!("{id}: the one elsewhere can't be made: {refused}"));
+        participants.push(character);
+        entities["elsewhere"] = state;
+    }
     let mut rolls = Vec::new();
     let mut before = Vec::new();
     if play_of_it["fight"] == json!(true) {
@@ -515,7 +545,11 @@ fn played(class: &str, case: &J, play_of_it: &J) -> Result<Option<String>, Strin
             json!({"id": format!("hard-{index}"), "map_id": "field", "shape": shape(&at),
                    "metadata": {"difficult": true, "plane": "material"}})
         });
-        scene["zones"] = hard.collect();
+        let light = (ground["lit"] == json!(true)).then(|| {
+            json!({"id": "daylight", "map_id": "field", "shape": shape(&scene["map"]["bounds"]),
+                   "metadata": {"lighting": "bright", "plane": "material"}})
+        });
+        scene["zones"] = hard.chain(light).collect();
         let walls = boxes("walls").into_iter().enumerate().map(|(index, at)| {
             json!({"id": format!("wall-{index}"), "map_id": "field", "volume": shape(&at), "active": true,
                    "movement": "blocking", "visibility": "opaque", "metadata": {"plane": "material"},
@@ -530,6 +564,9 @@ fn played(class: &str, case: &J, play_of_it: &J) -> Result<Option<String>, Strin
                    "destroyed": {"active": false, "movement": "passable", "visibility": "clear"}})
         });
         scene["geometry"] = walls.chain(water).collect();
+        for done in play_of_it["before_the_fight"].as_array().into_iter().flatten() {
+            before.extend(calls(done, &character)?);
+        }
         before.push(if play_of_it["others_fight"] == json!(true) {
             let others =
                 play_of_it["others"].as_array().unwrap().iter().map(|one| one["creature_id"].clone());
@@ -550,6 +587,14 @@ fn played(class: &str, case: &J, play_of_it: &J) -> Result<Option<String>, Strin
     for roll in play_of_it["rolls"].as_array().into_iter().flatten() {
         rolls.extend(rolled(roll[0].as_i64().unwrap(), &[roll[1].as_i64().unwrap()]));
     }
+    // Whose turn it is: the hero's, then the others' as `initiative` rolls them, high to low.
+    let fighters = 2 + if play_of_it["others_fight"] == json!(true) {
+        play_of_it["others"].as_array().unwrap().len()
+    } else {
+        0
+    };
+    let (mut fighting, mut turn) = (play_of_it["fight"] == json!(true), 0);
+    let mut saved = Vec::new();
     let mut steps = Vec::new();
     let mut counted = std::collections::BTreeMap::<&str, i64>::new();
     let of_the_play = play_of_it["steps"].as_array().unwrap();
@@ -564,10 +609,12 @@ fn played(class: &str, case: &J, play_of_it: &J) -> Result<Option<String>, Strin
         }
         let mut ends = Vec::new();
         for done in one["do"].as_array().into_iter().flatten() {
-            replies.extend(calls(done, &character));
+            replies.extend(calls(done, &character)?);
             ends.push(replies.len() - 1);
+            fighting &= done.get("ends_the_fight").is_none();
+            turn = (turn + usize::from(done.get("ends_the_turn").is_some())) % fighters;
         }
-        let expect = one["shows"].as_array().into_iter().flatten().map(|shown| {
+        let expect = one["shows"].as_array().into_iter().flatten().filter_map(|shown| {
             if let Some(key) = shown["counts"].as_str() {
                 *counted.entry(key).or_default() += 1;
             }
@@ -584,8 +631,13 @@ fn played(class: &str, case: &J, play_of_it: &J) -> Result<Option<String>, Strin
                 (None, None, None, Some(book)) => book.clone(),
                 _ => panic!("{id}: {shown} says no value"),
             };
-            let (subject, path) = place(shown["at"].as_str().unwrap(), &ends);
-            json!({"subject": subject, "path": path, "equals": value})
+            let at = shown["at"].as_str().unwrap();
+            if let Some(at) = at.strip_prefix("saved.") {
+                saved.push((at, value));
+                return None;
+            }
+            let (subject, path) = place(at, &ends);
+            Some(json!({"subject": subject, "path": path, "equals": value}))
         });
         let expect: Vec<J> = expect.collect();
         if let Some(feature) = one["press"].as_str() {
@@ -612,6 +664,10 @@ fn played(class: &str, case: &J, play_of_it: &J) -> Result<Option<String>, Strin
             None if one["asks"] == json!(true) => {
                 json!({"kind": "gm_turn", "message": "I do it.", "replies": replies, "expect": expect})
             }
+            None if fighting && turn != 0 && (turn > 1 || ally.is_none()) => {
+                json!({"kind": "gm_turn", "message": "I do it.", "replies": replies, "expect": expect,
+                       "stopped": true})
+            }
             None => step("I do it.", replies, J::Array(expect)),
         });
     }
@@ -626,13 +682,47 @@ fn played(class: &str, case: &J, play_of_it: &J) -> Result<Option<String>, Strin
     if play_of_it["field"]["water"].is_array() {
         initial.push(json!({"key": "state", "value": {"has_srd_water_body": true}}));
     }
-    let result = play(json!({
-        "id": id.replace(['.', '/', '_'], "-"), "description": case["situation"], "covers": [],
-        "initial_state": initial,
-        "participants": participants, "rolls": rolls, "steps": steps
-    }));
-    Ok((!passed(&result))
-        .then(|| format!("{id}: {}\n{}", case["situation"], serde_json::to_string_pretty(&result).unwrap())))
+    let mut against = Vec::new();
+    let result = play_then(
+        json!({
+            "id": id.replace(['.', '/', '_'], "-"), "description": case["situation"], "covers": [],
+            "initial_state": initial,
+            "participants": participants, "rolls": rolls, "steps": steps
+        }),
+        |directory| {
+            passes_startup_check(directory);
+            let found = saved.iter().map(|(at, value)| (at, value, in_the_campaign(directory, at)));
+            against.extend(
+                found
+                    .filter(|(_, value, found)| found != *value)
+                    .map(|(at, value, found)| format!("saved.{at}: {found}, not {value}")),
+            );
+        },
+    );
+    Ok((!passed(&result) || !against.is_empty()).then(|| {
+        let played = serde_json::to_string_pretty(&result).unwrap();
+        format!("{id}: {}\n{}\n{played}", case["situation"], against.join("\n"))
+    }))
+}
+
+/// `begin_combat_turn.1.card.details.0.value`: a place in what the second such action came to, as the
+/// campaign keeps it.
+fn in_the_campaign(directory: &Path, at: &str) -> J {
+    let mut parts = at.split('.');
+    let (rule, nth) = (parts.next().unwrap(), parts.next().unwrap().parse::<i64>().unwrap());
+    let campaign = rusqlite::Connection::open(directory.join("campaign.sqlite3")).unwrap();
+    let kept = campaign.query_row(
+        "SELECT result_json FROM actions WHERE tool_name = ?1 AND status = 'committed'
+         ORDER BY resulting_revision LIMIT 1 OFFSET ?2",
+        rusqlite::params![rule, nth],
+        |row| row.get::<_, String>(0),
+    );
+    let Ok(kept) = kept else { return J::Null };
+    let kept: J = serde_json::from_str(&kept).unwrap();
+    parts.fold(kept, |inside, part| match part.parse::<usize>() {
+        Ok(index) => inside[index].clone(),
+        Err(_) => inside[if part == "card" { "result_card" } else { part }].clone(),
+    })
 }
 
 /// A case about something SRD Lite doesn't have, such as a potion.

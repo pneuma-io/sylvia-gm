@@ -48,9 +48,10 @@
   },
   "paladin.channel_divinity/sense-incapacitated": {
     "hero": {"level": 3, "pools": {"channel_divinity": [2, 2]}},
+    "ally": {"class": "bard", "level": 15, "knows": {"bard": ["power_word_stun"]}, "pools": {"spell_slot_8": [1, 1]}},
     "fight": true,
     "wolf": {"name": "Zombie", "creature_type": "undead"},
-    "rolls": [[20, 1]],
+    "rolls": [],
     "steps": [
       {"do": [{"use": "divine_sense"}], "shows": [
         {"at": "did.0.status", "equals": "action_committed"},
@@ -59,8 +60,10 @@
       {"press": "divine_sense_again", "shows": [
         {"at": "answered.status", "equals": "committed"}
       ]},
-      {"do": [{"resolve_srd_condition_saving_throw": {"target": "hero", "ability": "constitution", "condition": "stunned", "source_save_dc": 25}}], "shows": [
+      {"do": [{"ends_the_turn": true}, {"cast_spell": {"spell": "power_word_stun", "caster": "ally", "caster_state": "ally", "spell_grant": "bard", "slot_resource": "spell_slot_8", "verbal_component_available": true, "targets": ["hero"]}}], "shows": [
         {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.1.status", "equals": "action_committed"},
+        {"at": "hero.conditions", "equals": ["stunned"]},
         {"at": "hero.features_in_effect", "equals": [], "book": "active"}
       ]}
     ]
