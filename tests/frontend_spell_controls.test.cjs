@@ -69,6 +69,7 @@ function setup({ queueing = false } = {}) {
         'tacticalSelectionGuidance',
         'panelActionCheckKey',
         'characterInspection',
+        'actionReadinessMarkup',
       ],
     },
     // The real renderRulesetPanels is kept for the read-order test; drawing only records.
@@ -613,6 +614,32 @@ test('a control the owner says the character has is still held to its hint where
   assert.equal(why({ cost_declared: false, available: false, reason }), reason);
 });
 
+test('a creature whose Speed is 0 is told why, and one that has walked its Speed that none is left', () => {
+  const { api, map, combat } = setup();
+  const walk = map.actions.find((/** @type {any} */ a) => a.id === 'move-walk');
+  walk.cost = { economy: 'movement', when: 'own_turn' };
+  recorded(api).movement_remaining = 30;
+  const why = () => {
+    ownerAnswers(api, [{ action: walk.id, cost_declared: false, available: false }]);
+    return api.panelActionBlockedReason(map, walk);
+  };
+  // The rules name the condition; a spell that stops a creature without one leaves only the Speed to say.
+  for (const [stopped, said] of [
+    ['Grappled', 'Grappled: Speed is 0.'],
+    ['Restrained', 'Restrained: Speed is 0.'],
+    [true, 'Speed is 0.'],
+  ]) {
+    combat.active_actor_speed_zero = stopped;
+    assert.equal(why(), said);
+    assert.match(api.actionReadinessMarkup(recorded(api), 'hero'), />0 ft to move</);
+  }
+  // Let go of, it has the movement it had.
+  combat.active_actor_speed_zero = false;
+  assert.match(api.actionReadinessMarkup(recorded(api), 'hero'), />30 ft to move</);
+  recorded(api).movement_remaining = 0;
+  assert.equal(why(), 'No movement left.');
+});
+
 test('in a fight the Character panel opens on the player’s creature whose turn begins; a choice lasts the turn', () => {
   const { api, sheet, combat } = setup();
   api.state.panelProjection.player_control.actors.push({ id: 'ally', name: 'Ally' });
@@ -633,7 +660,7 @@ test('the Queue button is off with a reason while Sylvia is responding, never si
   assert.equal(api.panelActionBlockedReason(map, cast), 'Sending your last action…');
   api.state.panelIntentPending = null;
   api.state.sequencePending = true;
-  assert.equal(api.panelActionBlockedReason(map, cast), 'Finishing queued actions.');
+  assert.equal(api.panelActionBlockedReason(map, cast), 'Sylvia is running your queued actions.');
   api.state.sequencePending = false;
   // Withdrawing the tool clears checks_required. A map preview still supplies its refusal.
   Object.assign(cast, { available: false, checks_required: false, map_preview_enabled: true });
@@ -926,7 +953,7 @@ test('Fly and a ranged attack are off when the acting creature has no Fly Speed 
 test('a ranged attack is off while another weapon set is in hand, unless a switch to it is queued', () => {
   const { api, map, projection } = setup();
   const ranged = map.actions.find((/** @type {any} */ item) => item.id === 'attack-ranged-dexterity');
-  const reason = 'Your ranged set isn’t in hand. Use it from Inventory first.';
+  const reason = 'Shortbow isn’t in hand. Use its weapon set first.';
   const hero = (/** @type {Record<string, unknown>} */ fields) =>
     projection.surfaces
       .filter((/** @type {any} */ surface) => surface.data?.entities?.hero && !Array.isArray(surface.data.entities))
@@ -942,7 +969,7 @@ test('a ranged attack is off while another weapon set is in hand, unless a switc
   assert.equal(api.panelActionBlockedReason(map, ranged), reason);
   assert.match(
     api.panelMarkup(map),
-    /data-tactical-action="attack-ranged-dexterity"[^>]* disabled aria-description="Your ranged set isn’t in hand\. Use it from Inventory first\."/,
+    /data-tactical-action="attack-ranged-dexterity"[^>]* disabled aria-description="Shortbow isn’t in hand\. Use its weapon set first\."/,
   );
   // With the ranged set in hand it is a choice again.
   hero({ weapon_sets: sets('ranged') });
