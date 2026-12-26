@@ -3364,10 +3364,12 @@ impl NeriCast {
         let (class, levels, ability) = self.class;
         bard["data"]["classes"].as_array_mut().unwrap().push(json!({"id": class, "level": levels}));
         bard["data"]["level"] = json!(1 + levels);
-        bard["data"]["spellcasting_grants"]
-            .as_array_mut()
-            .unwrap()
-            .push(json!({"ability": ability, "source": class, "spells": [self.spell]}));
+        // One grant holds the spell: with two, a cast must say which.
+        let grants = bard["data"]["spellcasting_grants"].as_array_mut().unwrap();
+        for grant in grants.iter_mut() {
+            grant["spells"].as_array_mut().unwrap().retain(|spell| spell != self.spell);
+        }
+        grants.push(json!({"ability": ability, "source": class, "spells": [self.spell]}));
         if class == "wizard" {
             bard["data"]["wizard_spellbook"] = json!([self.spell]);
         }
@@ -4367,10 +4369,7 @@ fn a_summoned_dragons_breath_leaves_the_dragon_out() {
                 json!({"caster_state": "neri", "summon_state": "dragon-1", "command": "attack"}),
             ),
             tool("end_combat_turn", json!({})),
-            tool(
-                "resolve_srd_summon_breath",
-                json!({"actor_state": "dragon-1", "breath_direction": direction}),
-            ),
+            tool("resolve_srd_summon_breath", json!({"breath_direction": direction})),
         ];
         let mut neri = NeriCast::new("summon_dragon", "", "spell_slot_5", json!({}))
             .edit(|neri| carries_material(neri, "engraved_dragon", "summon_dragon.1", 50000))
@@ -10690,7 +10689,7 @@ fn thunderwave_against_the_wolf(id: &str, walls: Vec<J>, save: i64, x: f64, push
     expect.push(match push {
         Some(push) => json!({"subject": "receipt", "path": ["result", "context", "_spell_detail_rows", 2],
                              "equals": {"label": "Wolf", "value": push}}),
-        None => card_row(7, "Wolf", json!("Save success; damage 1")),
+        None => card_row(6, "Wolf", json!("Save success; damage 1")),
     });
     let result = play(json!({
         "id": id, "description": "A bard's Thunderwave rolls over a wolf.", "covers": [],
