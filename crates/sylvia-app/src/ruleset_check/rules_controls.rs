@@ -153,7 +153,6 @@ pub(super) fn controls(
     runtime: &[(String, &Data)],
     features: Option<&CharacterFeatures>,
 ) -> Vec<RulesetDiagnostic> {
-    let uses = features.and_then(|features| features.uses.as_ref());
     let empty = Declarations::default();
     let read = declarations.unwrap_or(&empty);
     let artifacts = entity_kinds(record);
