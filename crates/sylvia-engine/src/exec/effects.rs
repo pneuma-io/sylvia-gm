@@ -517,6 +517,9 @@ fn handle_log(body: &Value, ctx: &mut ExecutionContext<'_>) -> Result<(), ExecEr
     append_var(ctx, "_logs", Value::dict(entry))
 }
 
+/// Where a tool's narrative directives are kept while it runs.
+pub(super) const NARRATIVE_DIRECTIVES: &str = "_narrative_directives";
+
 /// Emits a narrative directive.
 fn handle_narrate(body: &Value, effect: &Dict, ctx: &mut ExecutionContext<'_>) -> Result<(), ExecError> {
     let (text, style, priority) = match body {
@@ -539,7 +542,7 @@ fn handle_narrate(body: &Value, effect: &Dict, ctx: &mut ExecutionContext<'_>) -
     directive.insert("style".into(), Value::str(style.to_str()));
     directive.insert("priority".into(), Value::str(priority.to_str()));
     directive.insert("source".into(), Value::str(format!("tool:{tool}")));
-    append_var(ctx, "_narrative_directives", Value::dict(directive))
+    append_var(ctx, NARRATIVE_DIRECTIVES, Value::dict(directive))
 }
 
 /// The public result fields.
@@ -845,7 +848,7 @@ fn handle_nested_call(
         }
         if all {
             for (name, value) in &result.context {
-                if name.starts_with('_') {
+                if name.starts_with('_') && name != NARRATIVE_DIRECTIVES {
                     ctx.give(name.clone(), super::context::deep_copy(value));
                     ctx.hand_over(&left_empty, name, name);
                 }
@@ -874,6 +877,10 @@ fn handle_nested_call(
                 ctx.hand_over(&left_empty, source, destination);
             }
         }
+    }
+    // What the called tool narrates belongs to the action, whichever tool of it says it.
+    for directive in &result.narrative_directives {
+        append_var(ctx, NARRATIVE_DIRECTIVES, directive.clone())?;
     }
     if store_as.truthy() {
         let store_as = store_as.to_str();
