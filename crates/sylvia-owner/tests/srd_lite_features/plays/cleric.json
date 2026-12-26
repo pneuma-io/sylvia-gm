@@ -62,10 +62,10 @@
     ]
   },
   "cleric.channel_divinity/spark-unseen": {
-    "waits": "The map counts a creature in plain sight as seen, even while it is Invisible.",
     "hero": {"level": 2, "abilities": {"wisdom": 16}, "pools": {"channel_divinity": [2, 2]}},
     "ally": {"class": "fighter", "level": 1, "max_hp": 20, "state": {"hp": 5, "conditions": ["invisible"]}},
     "fight": true,
+    "initiative": [19, 1, 2],
     "steps": [
       {"do": [{"use": {"divine_spark": {"spark_as": "heal", "target_state": "ally"}}}], "shows": [
         {"at": "did.0.status", "equals": "rejected", "book": "allowed"},

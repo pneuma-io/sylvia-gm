@@ -604,8 +604,18 @@ fn played(class: &str, case: &J, play_of_it: &J) -> Result<Option<String>, Strin
             steps.push(json!({"kind": "resume", "expect": []}));
         }
         let mut replies = std::mem::take(&mut before);
+        // What sets the play up has to work, or a refusal later in it would prove nothing.
+        let mut opening: Vec<J> = (0..replies.len())
+            .map(|nth| {
+                json!({"subject": "tool_results", "path": [nth, "result", "status"], "equals": "action_committed"})
+            })
+            .collect();
         if one["press"].is_string() && !replies.is_empty() {
-            steps.push(step("I'm ready.", std::mem::take(&mut replies), json!([])));
+            steps.push(step(
+                "I'm ready.",
+                std::mem::take(&mut replies),
+                J::Array(std::mem::take(&mut opening)),
+            ));
         }
         let mut ends = Vec::new();
         for done in one["do"].as_array().into_iter().flatten() {
@@ -639,7 +649,7 @@ fn played(class: &str, case: &J, play_of_it: &J) -> Result<Option<String>, Strin
             let (subject, path) = place(at, &ends);
             Some(json!({"subject": subject, "path": path, "equals": value}))
         });
-        let expect: Vec<J> = expect.collect();
+        let expect: Vec<J> = opening.into_iter().chain(expect).collect();
         if let Some(feature) = one["press"].as_str() {
             let mut selection = json!({"actor": HERO});
             if one["picks"].is_object() {
