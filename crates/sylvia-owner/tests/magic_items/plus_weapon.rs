@@ -743,6 +743,12 @@ fn an_older_pack_is_read_once_and_the_player_is_told() {
                "equals": {"main_hand": "battleaxe", "off_hand": null}}),
         json!({"subject": "state", "path": [ENTITIES, "bram", "magic_items_to_tell"], "equals": []}),
         count("bram", "+1 shield", 1),
+        json!({"subject": "receipt", "path": ["result", "result_card", "summary"], "equals": [
+            {"label": "Creature", "value": "Bram Alder", "emphasis": false},
+            {"label": "Melee set", "value": "+1 Battleaxe", "emphasis": false},
+            {"label": "Active set", "value": "Melee", "emphasis": false},
+            {"label": "Magic weapon", "emphasis": false,
+             "value": "+1 Longsword, +2 Dagger, +1 Battleaxe. The plus now counts on attack and damage rolls."}]}),
     ]);
     plays(
         "magic-older-pack",
