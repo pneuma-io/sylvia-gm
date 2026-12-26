@@ -47247,6 +47247,11 @@ character_features:
               lasting_state: '{_lasting_state_id}'
               known_spell_effect: false
             export_context: '*'
+        - publish:
+            fields:
+              _feature: _feature
+              _feature_rows: _feature_rows
+              actor: {data: {name: actor.data.name}}
     turn_undead:
       label: Turn Undead
       text: As a Magic action, spend a use of Channel Divinity. Each enemy that is Undead within 30 feet
@@ -47276,7 +47281,13 @@ character_features:
             field: _turn_failed
             value: []
         - set:
-            field: _turn_affected
+            field: _turn_shown
+            value: 0
+        - set:
+            field: _turn_shown_failed
+            value: 0
+        - set:
+            field: _turn_unseen
             value: 0
         - list_push:
             list: _feature_rows
@@ -47298,17 +47309,27 @@ character_features:
                   creature_type: undead
                 export_context:
                   _area_reached: _area_reached
+                  _area_unseen: _area_unseen
                   _area_name: _area_name
                   _area_save: _area_save
                   _area_total: _area_total
               - condition: _area_reached == true
                 on_true:
-                - set:
-                    field: _turn_affected
-                    value: _turn_affected + 1
-                - list_push:
-                    list: _feature_rows
-                    value: {label: _area_name, value: "text(_area_total) + if(_area_save == 'failure', ': turned', ': not turned')"}
+                - condition: _area_unseen == true
+                  on_true:
+                  - set:
+                      field: _turn_unseen
+                      value: _turn_unseen + 1
+                  on_false:
+                  - set:
+                      field: _turn_shown
+                      value: _turn_shown + 1
+                  - set:
+                      field: _turn_shown_failed
+                      value: _turn_shown_failed + if(_area_save == 'failure', 1, 0)
+                  - list_push:
+                      list: _feature_rows
+                      value: {label: _area_name, value: "text(_area_total) + if(_area_save == 'failure', ': turned', ': not turned')"}
                 - list_push:
                     list: _turn_failed
                     value: _turn_body.metadata.participant_ref
@@ -47316,7 +47337,7 @@ character_features:
         - list_push:
             list: _feature_rows
             value: {label: "'Undead within 30 feet'", value: "'None'"}
-          condition: _turn_affected == 0
+          condition: _turn_shown == 0
         - moment:
             name: turning
             holder: actor_state
@@ -47329,6 +47350,7 @@ character_features:
           - list_push:
               list: _feature_rows
               value: {label: "'Radiant damage'", value: _sear_roll.total}
+            condition: _turn_shown_failed > 0
           - for_each:
               collection: _turn_failed
               as: _turned_id
@@ -47363,6 +47385,15 @@ character_features:
             lasting_state: '{_lasting_state_id}'
             known_spell_effect: false
           export_context: '*'
+        - narrate:
+            text: 'The player can''t see everything this reached, and isn''t shown it. Reached unseen: {_turn_unseen}. Which of them are Turned is saved on them.'
+            style: system
+          condition: _turn_unseen > 0
+        - publish:
+            fields:
+              _feature: _feature
+              _feature_rows: _feature_rows
+              actor: {data: {name: actor.data.name}}
     sear_undead:
       label: Sear Undead
       text: Undead that fail their save against your Turn Undead also take Radiant damage, a number of d8s
@@ -47392,7 +47423,10 @@ character_features:
             field: _presence_conditions
             value: definitions.srd_feature_conditions.intimidating_presence
         - set:
-            field: _presence_met
+            field: _presence_shown
+            value: 0
+        - set:
+            field: _presence_unseen
             value: 0
         - list_push:
             list: _feature_rows
@@ -47413,17 +47447,24 @@ character_features:
                   reach: 30
                 export_context:
                   _area_reached: _area_reached
+                  _area_unseen: _area_unseen
                   _area_name: _area_name
                   _area_save: _area_save
                   _area_total: _area_total
               - condition: _area_reached == true
                 on_true:
-                - set:
-                    field: _presence_met
-                    value: _presence_met + 1
-                - list_push:
-                    list: _feature_rows
-                    value: {label: _area_name, value: "text(_area_total) + if(_area_save == 'failure', ': Frightened', ': not Frightened')"}
+                - condition: _area_unseen == true
+                  on_true:
+                  - set:
+                      field: _presence_unseen
+                      value: _presence_unseen + 1
+                  on_false:
+                  - set:
+                      field: _presence_shown
+                      value: _presence_shown + 1
+                  - list_push:
+                      list: _feature_rows
+                      value: {label: _area_name, value: "text(_area_total) + if(_area_save == 'failure', ': Frightened', ': not Frightened')"}
                 - call: afflict_srd_feature_target
                   params:
                     actor_state: '{_actor_state_id}'
@@ -47438,12 +47479,21 @@ character_features:
         - list_push:
             list: _feature_rows
             value: {label: "'Enemies within 30 feet'", value: "'None'"}
-          condition: _presence_met == 0
+          condition: _presence_shown == 0
         - call: finish_srd_shared_action_settlements
           params:
             lasting_state: '{_lasting_state_id}'
             known_spell_effect: false
           export_context: '*'
+        - narrate:
+            text: 'The player can''t see everything this reached, and isn''t shown it. Reached unseen: {_presence_unseen}. Which of them are Frightened is saved on them.'
+            style: system
+          condition: _presence_unseen > 0
+        - publish:
+            fields:
+              _feature: _feature
+              _feature_rows: _feature_rows
+              actor: {data: {name: actor.data.name}}
     restore_intimidating_presence:
       label: Restore Intimidating Presence
       text: Expend a use of Rage to use Intimidating Presence again before a Long Rest.
@@ -47500,6 +47550,11 @@ character_features:
         - set:
             field: _feature_rows
             value: _sensed_rows
+        - publish:
+            fields:
+              _feature: _feature
+              _feature_rows: _feature_rows
+              actor: {data: {name: actor.data.name}}
     divine_sense_again:
       label: "Divine Sense: What Is Near"
       text: While Divine Sense lasts, look again for Celestials, Fiends and Undead within 60 feet.
@@ -47517,6 +47572,11 @@ character_features:
         - set:
             field: _feature_rows
             value: _sensed_rows
+        - publish:
+            fields:
+              _feature: _feature
+              _feature_rows: _feature_rows
+              actor: {data: {name: actor.data.name}}
     disciple_of_life:
       label: Disciple of Life
       text: A healing spell you cast with a spell slot restores 2 more Hit Points plus the slot's level, to each
@@ -82193,16 +82253,19 @@ tools:
     - param_target_state_cb03a83d0b3e524f
   save_srd_feature_area:
     description: 'The save of one creature against a class feature that reaches the holder''s enemies in an
-      area. Reached are living creatures within reach feet, of the one type asked for if any, that aren''t on
-      the holder''s side: not another character of the party, nor an ally or friend on record. Where the scene
-      says whose enemy a creature is, that decides. Exports _area_reached, _area_name, _area_save and _area_total.'
+      area. Reached are living enemies within reach feet, of the one type asked for if any; a bystander is no
+      enemy. Where the scene says whose enemy a creature is, that decides. Exports _area_reached, _area_unseen
+      (the player can''t see it, so no card may tell of it), _area_name, _area_save and _area_total.'
     effects:
     - set:
         field: _area_reached
         value: target_state.is_alive == true and (creature_type == '' or target_state.creature_type == creature_type)
     - set:
+        field: _area_unseen
+        value: false
+    - set:
         field: _area_name
-        value: if(target_state.name == null, _target_state_id, target_state.name)
+        value: null
     - set:
         field: _area_save
         value: null
@@ -82216,14 +82279,16 @@ tools:
           subject: '{_target_state_id}'
         export_context:
           _info_scene_entity: _info_scene_entity
+      - call: read_srd_is_enemy
+        params:
+          actor_state: '{_actor_state_id}'
+          other_state: '{_target_state_id}'
+          lasting_state: state
+        export_context:
+          _is_enemy: _is_enemy
       - set:
-          field: _area_friend
-          value: (actor_state.creature_kind == 'character' and target_state.creature_kind == 'character') or
-            (actor_state.ally_state_ids != null and _target_state_id in actor_state.ally_state_ids) or (target_state.attitudes
-            != null and _actor_state_id in target_state.attitudes and target_state.attitudes[_actor_state_id] == 'friendly')
-      - set:
-          field: _area_friend
-          value: _actor_state_id not in _info_scene_entity.metadata.enemy_of
+          field: _is_enemy
+          value: _actor_state_id in _info_scene_entity.metadata.enemy_of
         condition: _info_scene_entity.metadata.enemy_of != null
       - call: measure_srd_grid_distance
         params:
@@ -82234,9 +82299,15 @@ tools:
           _grid_distance: _grid_distance
       - set:
           field: _area_reached
-          value: _area_friend != true and _grid_distance <= reach
+          value: _is_enemy == true and _grid_distance <= reach
     - condition: _area_reached == true
       on_true:
+      - call: read_srd_card_name
+        params:
+          subject_state: '{_target_state_id}'
+        export_context:
+          _area_unseen: _card_unseen
+          _area_name: _card_name_first
       - set:
           field: _area_modifier
           value: target_state.saving_throw_modifiers[ability]
@@ -82328,8 +82399,8 @@ tools:
       type: enum
       enum_values: [turned, presence]
   list_srd_sensed_creatures:
-    description: What Divine Sense finds, a row for each Celestial, Fiend and Undead within 60 feet, hidden or
-      not. Exports _sensed_rows.
+    description: What Divine Sense finds, a row for each Celestial, Fiend and Undead within 60 feet. One the
+      player can't see is a row without its name. Exports _sensed_rows.
     effects:
     - set:
         field: _sensed_rows
@@ -82382,10 +82453,15 @@ tools:
       - set:
           field: _sensed
           value: _grid_distance <= 60
+      - call: read_srd_card_name
+        params:
+          subject_state: '{_target_state_id}'
+        export_context:
+          _sensed_name: _card_name_first
       - set:
           field: _sensed_row
           value:
-            label: if(target_state.name == null, _target_state_id, target_state.name)
+            label: _sensed_name
             value: definitions.srd_sensed_types[target_state.creature_type] + ', ' + text(_grid_distance) + ' feet'
     metadata:
       category: internal
@@ -82534,7 +82610,7 @@ tools:
   flee_srd_turned_creature:
     description: Runs a turned creature as far from the character who turned it as its movement allows,
       at the start of its turn and again when a Reaction that paused it is settled. Exports _flee_row,
-      the turn card's row for it, or null when it isn't turned or the player's map doesn't show it, and
+      the turn card's row for it, or null when it isn't turned or the player can't see it, and
       _flee_log, the line for the action that calls this to log. It tells the Game Master the whole run
       either way; the player never sees it.
     effects:
@@ -82589,18 +82665,11 @@ tools:
         - set:
             field: target_state.movement_remaining
             value: 0
-      - set:
-          field: _flee_shown
-          value: false
-      - for_each:
-          collection: state.spatial_scene.entities
-          as: _flee_token
-          do:
-          - set:
-              field: _flee_shown
-              value: true
-            condition: _flee_token.active == true and _flee_token.metadata.participant_ref == _target_state_id
-              and _flee_token.metadata.player != null
+      - call: read_srd_player_sight
+        params:
+          actor_state: '{_target_state_id}'
+        export_context:
+          _flee_unseen: _player_cannot_see
       - set:
           field: _flee_told
           value: if(state.pending_srd_movement != null, 'It starts to run.', if(run_before + _away_distance
@@ -82612,12 +82681,12 @@ tools:
           value:
             label: "'Turned'"
             value: _flee_told
-        condition: _flee_shown == true
+        condition: _flee_unseen != true
       - set:
           field: _flee_log
           value: target_state.name + if(_away_from == null, ' is Turned. ', ' is Turned by ' + _away_from + '. ') + _flee_told
             + if(state.pending_srd_movement != null, ' An Opportunity Attack holds it up; it runs on afterwards.', '')
-            + ' Its turn isn’t over.' + if(_flee_shown == true, '', ' The player can’t see it.')
+            + ' Its turn isn’t over.' + if(_flee_unseen == true, ' The player can’t see it.', '')
     metadata:
       category: internal
       visible_to_player: false
