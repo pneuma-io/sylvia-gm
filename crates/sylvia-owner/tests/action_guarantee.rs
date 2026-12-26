@@ -310,9 +310,13 @@ async fn call(store: &StoreHandle, sequence: &mut usize, tool: &str, parameters:
 
 /// The fixture for one setting.
 async fn fixture(directory: &Path, setting: Setting) -> PathBuf {
+    fixture_of(directory, setting, rift_member(0, "neri")).await
+}
+
+/// [`fixture`] with `bard` for its bard.
+async fn fixture_of(directory: &Path, setting: Setting, (bard, bard_state): (J, J)) -> PathBuf {
     let bundled = BundledPackages::new(BundledSources::from_repository_root(&repository()));
     let archive = bundled.bundled_srd_archive().unwrap();
-    let (bard, bard_state) = rift_member(0, "neri");
     let scenario = json!({
         "participants": [bard],
         "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
@@ -1018,4 +1022,185 @@ fn saved_regressions_keep_the_promise() {
         }
     }
     assert!(problems.is_empty(), "{problems:#?}");
+}
+
+/// The wolf's hit points after the bard begins `spell` at it and her turn ends with it unfinished.
+/// With `refused_first`, the GM ends the fight as won before that, which the standing wolf refuses.
+async fn wolf_after_unfinished(fixture: &Path, copy: &Path, spell: &str, refused_first: bool) -> J {
+    std::fs::copy(fixture, copy).unwrap();
+    let (store, thread) = open(copy).await;
+    let mut sequence = 100;
+    let slot = if spell == "vicious_mockery" { "cantrip" } else { "spell_slot_1" };
+    let begun = json!({"spell": spell, "caster": "neri", "caster_state": "neri", "slot_resource": slot,
+        "target": "wolf-1", "verbal_component_available": true, "somatic_component_available": true});
+    let answer = call(&store, &mut sequence, "begin_srd_spell_action", &begun).await;
+    assert!(matches!(answer, Answer::Committed { .. }), "{spell}: {}", answer.describe());
+    if refused_first {
+        let won = json!({"end_reason": "one_side_defeated"});
+        let answer = call(&store, &mut sequence, "end_combat_encounter", &won).await;
+        assert!(matches!(answer, Answer::Refused { .. }), "{spell}: {}", answer.describe());
+    }
+    let answer = call(&store, &mut sequence, "end_combat_turn", &json!({})).await;
+    assert!(matches!(answer, Answer::Committed { .. }), "{spell}: {}", answer.describe());
+    let state = snapshots::snapshot(&store, CAMPAIGN).await.unwrap().state.state;
+    close(store, thread).await;
+    std::fs::remove_file(copy).unwrap();
+    state[&format!("{PACKAGE}.entities")]["wolf-1"]["hp"].clone()
+}
+
+/// A refused end of the fight saves nothing, the spell it finished included, and trying again gives
+/// the spell the rolls it had: a refusal is not a second chance.
+#[test]
+fn an_unfinished_spell_keeps_its_rolls_after_a_refused_end() {
+    let scratch = Scratch::new("same-rolls");
+    let runtime = runtime();
+    let fixture = runtime.block_on(fixture(&scratch.0, Setting::Mapped));
+    let copy = scratch.0.join("play.sqlite3");
+    let after = |refused_first| {
+        ["vicious_mockery", "dissonant_whispers"]
+            .map(|spell| runtime.block_on(wolf_after_unfinished(&fixture, &copy, spell, refused_first)))
+    };
+    let (once, again) = (after(false), after(true));
+    println!("{once:?} {again:?}");
+    assert_eq!(once, again);
+}
+
+/// Commit `tool`, which must be carried out.
+async fn carried_out(store: &StoreHandle, sequence: &mut usize, tool: &str, parameters: J) -> JsonMap {
+    match call(store, sequence, tool, &parameters).await {
+        Answer::Committed { result } => result,
+        other => panic!("{tool}: {}", other.describe()),
+    }
+}
+
+/// Pass turns until it is the bard's.
+async fn to_the_bard(store: &StoreHandle, sequence: &mut usize) {
+    let combat = format!("{PACKAGE}.combat");
+    for _ in 0..3 {
+        carried_out(store, sequence, "begin_combat_turn", json!({})).await;
+        if snapshots::snapshot(store, CAMPAIGN).await.unwrap().state.state[&combat]["active_actor"] == "neri"
+        {
+            return;
+        }
+        for tool in ["end_combat_turn", "advance_combat_encounter_turn"] {
+            carried_out(store, sequence, tool, json!({})).await;
+        }
+    }
+    panic!("the bard never had a turn");
+}
+
+/// The cards of the steps that finish the `spell` the bard leaves unfinished in each of four rounds,
+/// in two fights with the same bear. With `refused_first`, each turn's end follows one the rules
+/// refuse.
+async fn unfinished_cards(fixture: &Path, copy: &Path, spell: &J, refused_first: bool) -> Vec<Vec<J>> {
+    std::fs::copy(fixture, copy).unwrap();
+    let (store, thread) = open(copy).await;
+    let (mut sequence, mut cards) = (100, Vec::new());
+    let stops = json!({"end_reason": "fighting_stopped"});
+    carried_out(&store, &mut sequence, "end_combat_encounter", stops.clone()).await;
+    let bear = json!({"creature_id": "bear-1", "name": "Bear", "source": "authored", "armor_class": 5,
+        "hit_points": 400, "speed": 40, "size_rank": 3, "initiative_modifier": 2, "creature_type": "beast",
+        "strength_score": 14, "dexterity_score": 15, "constitution_score": 12, "intelligence_score": 3,
+        "wisdom_score": 12, "charisma_score": 6});
+    carried_out(&store, &mut sequence, "prepare_srd_creature", bear).await;
+    let bodies = [body("neri", [0.0, 0.0, 0.0], "humanoid"), body("bear-1", [30.0, 0.0, 0.0], "beast")];
+    let fight = json!({"first_actor": "neri", "second_actor": "bear-1", "first_surprised": false,
+        "second_surprised": false, "tie_winner": "first", "combat_scenes": [{"format": 1,
+            "map": {"id": "field", "revision": 1, "bounds": {"min": [-60, -60, 0], "max": [60, 60, 20]},
+                    "grid": {"cell_size": 5, "unit": "ft", "origin": [-60, -60]},
+                    "layers": [{"id": "ground", "min_elevation": 0, "max_elevation": 20}]},
+            "entities": bodies, "geometry": [], "zones": [], "terrain": []}]});
+    let mut cast = json!({"caster": "neri", "caster_state": "neri", "verbal_component_available": true,
+        "somatic_component_available": true});
+    cast.as_object_mut().unwrap().extend(spell.as_object().unwrap().clone());
+    for _ in 0..2 {
+        carried_out(&store, &mut sequence, "start_combat_encounter_entities", fight.clone()).await;
+        for _ in 0..4 {
+            to_the_bard(&store, &mut sequence).await;
+            carried_out(&store, &mut sequence, "begin_srd_spell_action", cast.clone()).await;
+            if refused_first {
+                let won = json!({"end_reason": "one_side_defeated"});
+                let answer = call(&store, &mut sequence, "end_combat_encounter", &won).await;
+                assert!(matches!(answer, Answer::Refused { .. }), "{}", answer.describe());
+            }
+            let ended = carried_out(&store, &mut sequence, "end_combat_turn", json!({})).await;
+            let steps = ended["resolved_first"].as_array().expect("the spell is finished first");
+            cards.push(steps.iter().map(|step| step["result_card"].clone()).collect());
+            carried_out(&store, &mut sequence, "advance_combat_encounter_turn", json!({})).await;
+        }
+        carried_out(&store, &mut sequence, "end_combat_encounter", stops.clone()).await;
+    }
+    close(store, thread).await;
+    std::fs::remove_file(copy).unwrap();
+    cards
+}
+
+/// The same spell left unfinished at the same creature, round after round and in a later fight, rolls
+/// anew each time; a refused end on the way changes none of the rolls.
+#[test]
+fn an_unfinished_spell_rolls_anew_on_every_occasion() {
+    let scratch = Scratch::new("new-rolls");
+    let runtime = runtime();
+    let fixture = runtime.block_on(fixture(&scratch.0, Setting::Mapped));
+    let copy = scratch.0.join("play.sqlite3");
+    let cantrip = json!({"spell": "vicious_mockery", "slot_resource": "cantrip", "target": "bear-1"});
+    // The bear's save against each.
+    let rolls = |refused_first| -> Vec<i64> {
+        let cards = runtime.block_on(unfinished_cards(&fixture, &copy, &cantrip, refused_first));
+        let roll = |turn: &Vec<J>| turn[0]["equations"][0]["equation"]["roll"].as_i64();
+        cards.iter().map(|turn| roll(turn).expect("the save's roll")).collect()
+    };
+    let (once, again) = (rolls(false), rolls(true));
+    let rolls = once;
+    println!("{rolls:?}");
+    let apart = |rolls: &[i64]| rolls.iter().collect::<std::collections::BTreeSet<_>>().len() > 1;
+    assert!(apart(&rolls[..4]) && apart(&rolls[4..]), "each round rolls for itself: {rolls:?}");
+    assert_ne!(rolls[..4], rolls[4..], "a later fight rolls for itself");
+    assert_eq!(rolls, again);
+}
+
+/// The first two dice with `sides` of each roll the last of `steps` tells of: what one start of the
+/// dice gives, whatever a critical hit adds.
+fn dice(steps: &[J], sides: i64) -> Vec<J> {
+    let told = steps.last().unwrap()["details"].as_array().unwrap();
+    let rolls = told.iter().map(|row| &row["equation"]).filter(|roll| roll["die_sides"] == sides);
+    rolls
+        .map(|roll| match roll["rolls"].as_array() {
+            Some(rolls) => rolls.iter().take(2).cloned().collect(),
+            None => roll["roll"].clone(),
+        })
+        .collect()
+}
+
+/// Each ray of a spell the turn's end finishes rolls for itself, to hit and for its damage; the same
+/// after a refused end.
+#[test]
+fn the_steps_of_an_unfinished_spell_roll_apart() {
+    let scratch = Scratch::new("rays");
+    let runtime = runtime();
+    let (mut caster, mut state) = rift_member(0, "neri");
+    let data = &mut caster["data"];
+    data["classes"].as_array_mut().unwrap().push(json!({"id": "sorcerer", "level": 17}));
+    data["level"] = json!(18);
+    let grant = json!({"ability": "charisma", "source": "sorcerer", "spells": ["scorching_ray"]});
+    data["spellcasting_grants"].as_array_mut().unwrap().push(grant);
+    state["prepared_spells"].as_array_mut().unwrap().push(json!("scorching_ray"));
+    for slots in ["resources", "resource_maxima"] {
+        state[slots]["spell_slot_2"] = json!(8);
+    }
+    let fixture = runtime.block_on(fixture_of(&scratch.0, Setting::Mapped, (caster, state)));
+    let copy = scratch.0.join("play.sqlite3");
+    let rays = json!({"spell": "scorching_ray", "slot_resource": "spell_slot_2",
+        "attack_targets": ["bear-1", "bear-1", "bear-1"]});
+    let cards = |refused_first| runtime.block_on(unfinished_cards(&fixture, &copy, &rays, refused_first));
+    let (once, again) = (cards(false), cards(true));
+    let turns: Vec<_> = once.iter().map(|steps| (dice(steps, 20), dice(steps, 6))).collect();
+    println!("{turns:?}");
+    let hits_apart = turns.iter().any(|(hits, _)| hits[1] != hits[2]);
+    let harms_apart = turns.iter().any(|(_, harms)| harms.iter().any(|harm| *harm != harms[0]));
+    assert!(hits_apart, "two rays of one spell roll to hit apart: {turns:?}");
+    assert!(harms_apart, "and for damage: {turns:?}");
+    assert_ne!(turns[0], turns[1], "a later round rolls for itself");
+    assert_ne!(turns[..4], turns[4..], "a later fight rolls for itself");
+    assert_eq!(once, again, "a refused end changes no roll");
 }
