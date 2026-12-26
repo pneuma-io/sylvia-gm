@@ -5,6 +5,7 @@
 
 use crate::commands::params::{rejected, store_error};
 use crate::owner_reads::OwnerReads;
+use std::sync::Arc;
 use sylvia_agent::owner_port::{
     AttemptStarted, HeldWork, LoopRetryNarration, ManualRetryCall, NarrationAttemptStart, RetryRefusal,
     TurnOwner, YieldingHeldWork,
