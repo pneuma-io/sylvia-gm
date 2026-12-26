@@ -246,7 +246,8 @@ impl Listing {
     fn within_limits(&self, free_bytes: u64) -> DomainResult<()> {
         if self.files.len() > MAX_FILES {
             return Err(refused(format!(
-                "That is {} JSON and PNG files, and Sylvia reads up to {} at a time. Choose a smaller folder.",
+                "That is {} JSON and PNG files, and Sylvia reads up to {} at a time. \
+                 Choose fewer files or a smaller folder.",
                 grouped(self.files.len()),
                 grouped(MAX_FILES)
             )));
@@ -257,7 +258,8 @@ impl Listing {
         let size = |bytes: u64| size_text(usize::try_from(bytes).unwrap_or(usize::MAX));
         if total > MAX_TOTAL_BYTES {
             return Err(refused(format!(
-                "Those files are {} together, and Sylvia reads up to 1 GB at a time. Choose a smaller folder.",
+                "Those files are {} together, and Sylvia reads up to 1 GB at a time. \
+                 Choose fewer files or a smaller folder.",
                 size(total)
             )));
         }
