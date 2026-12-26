@@ -9,9 +9,9 @@
  "class": "cleric",
  "counts": {
   "headings": 16,
-  "cases": 97,
-  "stated": 69,
-  "derived": 28,
+  "cases": 134,
+  "stated": 98,
+  "derived": 36,
   "ruled": 0,
   "assumed": 0,
   "points_the_book_leaves_open": 0,
@@ -269,7 +269,8 @@
      "The chosen spells must be of a level for which you have spell slots.",
      "Whenever you finish a Long Rest, you can change your list of prepared spells, replacing any of the spells there with other Cleric spells for which you have spell slots.",
      "Wisdom is your spellcasting ability for your Cleric spells.",
-     "You can use a Holy Symbol as a Spellcasting Focus for your Cleric spells."
+     "You can use a Holy Symbol as a Spellcasting Focus for your Cleric spells.",
+     "Whenever you gain a Cleric level, you can replace one of your cantrips with another cantrip of your choice from the Cleric spell list."
     ],
     "related": [
      {
@@ -283,6 +284,10 @@
      {
       "page": 105,
       "quote": "On a turn, you can expend only one spell slot to cast a spell."
+     },
+     {
+      "page": 188,
+      "quote": "A Spellcasting Focus is an object that certain creatures can use in place of a spell’s Material components if those materials aren’t consumed by the spell and don’t have a cost specified."
      }
     ]
    },
@@ -295,7 +300,8 @@
     "slots": "from the table",
     "refill": "all slots on a Long Rest",
     "change_prepared": "any number after a Long Rest",
-    "focus": "Holy Symbol"
+    "focus": "Holy Symbol",
+    "change_cantrip": "one when gaining a Cleric level"
    },
    "cases": [
     {
@@ -600,6 +606,48 @@
      "math": [
       "T_prepared_spells[2]+x['always_prepared']==x['total']"
      ]
+    },
+    {
+     "id": "cleric.spellcasting/change-all",
+     "situation": "Finishes a Long Rest at level 3 and replaces all six prepared spells.",
+     "inputs": {
+      "cleric_level": 3
+     },
+     "expected": {
+      "allowed": true
+     },
+     "basis": "stated",
+     "why": "Any of them.",
+     "math": []
+    },
+    {
+     "id": "cleric.spellcasting/replace-cantrip",
+     "situation": "Reaches level 2 and tries to replace two cantrips.",
+     "inputs": {
+      "cleric_level": 2
+     },
+     "expected": {
+      "replaced": 1,
+      "cantrips": 3
+     },
+     "basis": "stated",
+     "why": "One on each Cleric level.",
+     "math": [
+      "T_cantrips[1]==x['cantrips']"
+     ]
+    },
+    {
+     "id": "cleric.spellcasting/focus",
+     "situation": "Holds a Holy Symbol and has no Component Pouch; casts a Cleric spell whose Material component has no cost and isn't consumed.",
+     "inputs": {
+      "cleric_level": 1
+     },
+     "expected": {
+      "can_cast": true
+     },
+     "basis": "derived",
+     "why": "A Holy Symbol stands in for the Material component.",
+     "math": []
     }
    ],
    "unsettled": [],
@@ -624,7 +672,16 @@
      "Protector. Trained for battle, you gain proficiency with Martial weapons and training with Heavy armor.",
      "Thaumaturge. You know one extra cantrip from the Cleric spell list. In addition, your mystical connection to the divine gives you a bonus to your Intelligence (Arcana or Religion) checks. The bonus equals your Wisdom modifier (minimum of +1)."
     ],
-    "related": []
+    "related": [
+     {
+      "page": 92,
+      "quote": "If you wear Light, Medium, or Heavy armor and lack training with it, you have Disadvantage on any D20 Test that involves Strength or Dexterity, and you can’t cast spells."
+     },
+     {
+      "page": 36,
+      "quote": "Light and Medium armor and Shields"
+     }
+    ]
    },
    "numbers": {
     "choose": 1,
@@ -756,6 +813,32 @@
      "math": [
       "d20+mod(int)==x['total']"
      ]
+    },
+    {
+     "id": "cleric.divine_order/protector-armor",
+     "situation": "Protector in Heavy armor casts a spell.",
+     "inputs": {
+      "cleric_level": 1
+     },
+     "expected": {
+      "can_cast": true
+     },
+     "basis": "derived",
+     "why": "Training with Heavy armor.",
+     "math": []
+    },
+    {
+     "id": "cleric.divine_order/thaumaturge-armor",
+     "situation": "Thaumaturge in Heavy armor tries to cast a spell.",
+     "inputs": {
+      "cleric_level": 1
+     },
+     "expected": {
+      "can_cast": false
+     },
+     "basis": "derived",
+     "why": "A Cleric has training only with Light and Medium armor and Shields.",
+     "math": []
     }
    ],
    "unsettled": [],
@@ -801,7 +884,16 @@
      "You roll an additional d8 when you reach Cleric levels 7 (2d8), 13 (3d8), and 18 (4d8).",
      "Turn Undead. As a Magic action, you present your Holy Symbol and censure Undead creatures. Each Undead of your choice within 30 feet of you must make a Wisdom saving throw. If the creature fails its save, it has the Frightened and Incapacitated conditions for 1 minute. For that duration, it tries to move as far from you as it can on its turns. This effect ends early on the creature if it takes any damage, if you have the Incapacitated condition, or if you die."
     ],
-    "related": []
+    "related": [
+     {
+      "page": 325,
+      "quote": "Con 15 +2 +2 Int 6 −2 −2 Wis 8 −1 −1"
+     },
+     {
+      "page": 184,
+      "quote": "While you have the Invisible condition, you experience the following effects."
+     }
+    ]
    },
    "numbers": {
     "uses_total": 2,
@@ -1063,6 +1155,182 @@
      "basis": "derived",
      "why": "“This class's Channel Divinity”: each class counts its own.",
      "math": []
+    },
+    {
+     "id": "cleric.channel_divinity/spark-cost",
+     "situation": "Uses Divine Spark with both uses left.",
+     "inputs": {
+      "cleric_level": 2,
+      "uses_left": 2
+     },
+     "expected": {
+      "action_used": true,
+      "bonus_action_used": false,
+      "reaction_used": false,
+      "uses_left": 1
+     },
+     "basis": "stated",
+     "why": "Stated cost.",
+     "math": []
+    },
+    {
+     "id": "cleric.channel_divinity/spark-types",
+     "situation": "The damage types Divine Spark can deal.",
+     "inputs": {
+      "cleric_level": 2
+     },
+     "expected": {
+      "types": [
+       "Necrotic",
+       "Radiant"
+      ]
+     },
+     "basis": "stated",
+     "why": "The Cleric chooses each time.",
+     "math": []
+    },
+    {
+     "id": "cleric.channel_divinity/spark-save",
+     "situation": "Divine Spark on a target with +5 on Constitution saves and +0 on Wisdom saves; its d20 shows 9 and the d8 shows 6.",
+     "inputs": {
+      "cleric_level": 2,
+      "wis": 16,
+      "con_save": 5,
+      "d20": 9,
+      "d8": 6
+     },
+     "expected": {
+      "save_total": 14,
+      "success": true,
+      "damage": 4
+     },
+     "basis": "stated",
+     "why": "A Constitution save: 9 + 5 beats DC 13; half of 9.",
+     "math": [
+      "d20+con_save==x['save_total']",
+      "x['save_total']>=8+mod(wis)+pb(level)",
+      "half(d8+mod(wis))==x['damage']"
+     ]
+    },
+    {
+     "id": "cleric.channel_divinity/spark-unseen",
+     "situation": "The target within 30 ft is Invisible.",
+     "inputs": {
+      "cleric_level": 2
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "derived",
+     "why": "A creature you can see.",
+     "math": []
+    },
+    {
+     "id": "cleric.channel_divinity/turn-cost",
+     "situation": "Uses Turn Undead with both uses left.",
+     "inputs": {
+      "cleric_level": 2,
+      "uses_left": 2
+     },
+     "expected": {
+      "action_used": true,
+      "bonus_action_used": false,
+      "reaction_used": false,
+      "uses_left": 1
+     },
+     "basis": "stated",
+     "why": "Stated cost.",
+     "math": []
+    },
+    {
+     "id": "cleric.channel_divinity/turn-far",
+     "situation": "Uses Turn Undead; a Skeleton is 35 ft away.",
+     "inputs": {
+      "cleric_level": 2
+     },
+     "expected": {
+      "affected": false
+     },
+     "basis": "stated",
+     "why": "Within 30 feet.",
+     "math": []
+    },
+    {
+     "id": "cleric.channel_divinity/turn-save",
+     "situation": "A Skeleton (Wisdom save -1, Constitution save +2) in the area; its d20 shows 13.",
+     "inputs": {
+      "cleric_level": 2,
+      "wis": 16,
+      "wis_save": -1,
+      "d20": 13
+     },
+     "expected": {
+      "dc": 13,
+      "save_total": 12,
+      "turned": true
+     },
+     "basis": "derived",
+     "why": "A Wisdom save: 13 - 1.",
+     "math": [
+      "8+mod(wis)+pb(level)==x['dc']",
+      "d20+wis_save==x['save_total']",
+      "x['save_total']<x['dc']"
+     ]
+    },
+    {
+     "id": "cleric.channel_divinity/turn-incapacitated",
+     "situation": "The Cleric is Stunned while an Undead is turned.",
+     "inputs": {
+      "cleric_level": 2
+     },
+     "expected": {
+      "still_turned": false
+     },
+     "basis": "derived",
+     "why": "It ends if the Cleric is Incapacitated, and Stunned includes that.",
+     "math": []
+    },
+    {
+     "id": "cleric.channel_divinity/turn-cleric-dies",
+     "situation": "The Cleric dies while an Undead is turned.",
+     "inputs": {
+      "cleric_level": 2
+     },
+     "expected": {
+      "still_turned": false
+     },
+     "basis": "stated",
+     "why": "It ends if you die.",
+     "math": []
+    },
+    {
+     "id": "cleric.channel_divinity/turn-one-minute",
+     "situation": "An Undead was turned 1 minute ago and nothing has ended it early.",
+     "inputs": {
+      "cleric_level": 2
+     },
+     "expected": {
+      "still_turned": false
+     },
+     "basis": "stated",
+     "why": "1 minute.",
+     "math": []
+    },
+    {
+     "id": "cleric.channel_divinity/long-rest",
+     "situation": "Both uses spent; finishes a Long Rest.",
+     "inputs": {
+      "cleric_level": 2,
+      "uses_left": 0
+     },
+     "expected": {
+      "uses_left": 2
+     },
+     "basis": "stated",
+     "why": "All of them.",
+     "math": [
+      "T_channel_divinity[1]==x['uses_left']"
+     ]
     }
    ],
    "unsettled": [],
@@ -1313,7 +1581,16 @@
     "quotes": [
      "Whenever you use Turn Undead, you can roll a number of d8s equal to your Wisdom modifier (minimum of 1d8) and add the rolls together. Each Undead that fails its saving throw against that use of Turn Undead takes Radiant damage equal to the roll’s total. This damage doesn’t end the turn effect."
     ],
-    "related": []
+    "related": [
+     {
+      "page": 191,
+      "quote": "If you have Vulnerability to a damage type, damage of that type is doubled against you."
+     },
+     {
+      "page": 322,
+      "quote": "Vulnerabilities Radiant"
+     }
+    ]
    },
    "numbers": {
     "dice": "d8s equal to the Wisdom modifier, at least 1",
@@ -1389,6 +1666,30 @@
      "basis": "stated",
      "why": "Only Sear Undead's own damage is excepted.",
      "math": []
+    },
+    {
+     "id": "cleric.sear_undead/radiant",
+     "situation": "A Shadow, which has Vulnerability to Radiant damage, fails the save; the d8s show 2, 5, 5 and 7.",
+     "inputs": {
+      "cleric_level": 5,
+      "wis": 18,
+      "d8": [
+       2,
+       5,
+       5,
+       7
+      ]
+     },
+     "expected": {
+      "type": "Radiant",
+      "damage_taken": 38
+     },
+     "basis": "derived",
+     "why": "19 Radiant, doubled.",
+     "math": [
+      "len(d8)==mod(wis)",
+      "sum(d8)*2==x['damage_taken']"
+     ]
     }
    ],
    "unsettled": [],
@@ -1411,7 +1712,8 @@
     ],
     "quotes": [
      "Divine Strike. Once on each of your turns when you hit a creature with an attack roll using a weapon, you can cause the target to take an extra 1d8 Necrotic or Radiant damage (your choice).",
-     "Potent Spellcasting. Add your Wisdom modifier to the damage you deal with any Cleric cantrip."
+     "Potent Spellcasting. Add your Wisdom modifier to the damage you deal with any Cleric cantrip.",
+     "You gain one of the following options of your choice"
     ],
     "related": []
    },
@@ -1513,6 +1815,62 @@
      },
      "basis": "stated",
      "why": "Cantrips only.",
+     "math": []
+    },
+    {
+     "id": "cleric.blessed_strikes/strike-types",
+     "situation": "The damage types Divine Strike can deal.",
+     "inputs": {
+      "cleric_level": 7
+     },
+     "expected": {
+      "types": [
+       "Necrotic",
+       "Radiant"
+      ]
+     },
+     "basis": "stated",
+     "why": "The Cleric chooses.",
+     "math": []
+    },
+    {
+     "id": "cleric.blessed_strikes/strike-twice",
+     "situation": "Divine Strike used on one weapon hit; a second weapon hit lands on the same turn.",
+     "inputs": {
+      "cleric_level": 7
+     },
+     "expected": {
+      "extra": 0
+     },
+     "basis": "stated",
+     "why": "Once on each of your turns.",
+     "math": []
+    },
+    {
+     "id": "cleric.blessed_strikes/potent-other-class",
+     "situation": "Potent Spellcasting; casts Fire Bolt as a Wizard cantrip.",
+     "inputs": {
+      "cleric_level": 7,
+      "wizard_level": 1
+     },
+     "expected": {
+      "extra": 0
+     },
+     "basis": "stated",
+     "why": "Cleric cantrips only.",
+     "math": []
+    },
+    {
+     "id": "cleric.blessed_strikes/both-options",
+     "situation": "Tries to take Divine Strike and Potent Spellcasting.",
+     "inputs": {
+      "cleric_level": 7
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "One option.",
      "math": []
     }
    ],
@@ -1634,6 +1992,48 @@
      "basis": "stated",
      "why": "Long Rest.",
      "math": []
+    },
+    {
+     "id": "cleric.divine_intervention/cost",
+     "situation": "Uses Divine Intervention to cast a spell with a casting time of an action.",
+     "inputs": {
+      "cleric_level": 10
+     },
+     "expected": {
+      "action_used": true,
+      "bonus_action_used": false,
+      "reaction_used": false,
+      "slots_spent": 0
+     },
+     "basis": "stated",
+     "why": "Stated cost.",
+     "math": []
+    },
+    {
+     "id": "cleric.divine_intervention/not-cleric",
+     "situation": "Chooses Fireball.",
+     "inputs": {
+      "cleric_level": 10
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "derived",
+     "why": "A Cleric spell only; Fireball isn't one.",
+     "math": []
+    },
+    {
+     "id": "cleric.divine_intervention/reaction-spell",
+     "situation": "Chooses a Cleric spell with a casting time of a Reaction.",
+     "inputs": {
+      "cleric_level": 10
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "Not a spell that needs a Reaction.",
+     "math": []
     }
    ],
    "unsettled": [],
@@ -1656,7 +2056,8 @@
     ],
     "quotes": [
      "Divine Strike. The extra damage of your Divine Strike increases to 2d8.",
-     "Potent Spellcasting. When you cast a Cleric cantrip and deal damage to a creature with it, you can give vitality to yourself or another creature within 60 feet of yourself, granting a number of Temporary Hit Points equal to twice your Wisdom modifier."
+     "Potent Spellcasting. When you cast a Cleric cantrip and deal damage to a creature with it, you can give vitality to yourself or another creature within 60 feet of yourself, granting a number of Temporary Hit Points equal to twice your Wisdom modifier.",
+     "The option you chose for Blessed Strikes grows more powerful."
     ],
     "related": [
      {
@@ -1737,6 +2138,64 @@
      },
      "basis": "derived",
      "why": "Level 14.",
+     "math": []
+    },
+    {
+     "id": "cleric.improved_blessed_strikes/self",
+     "situation": "Potent Spellcasting; Sacred Flame deals damage and the Cleric chooses itself.",
+     "inputs": {
+      "cleric_level": 14,
+      "wis": 20
+     },
+     "expected": {
+      "temporary_hit_points": 10
+     },
+     "basis": "stated",
+     "why": "Yourself or another creature.",
+     "math": [
+      "2*mod(wis)==x['temporary_hit_points']"
+     ]
+    },
+    {
+     "id": "cleric.improved_blessed_strikes/ally-60",
+     "situation": "Potent Spellcasting; Sacred Flame deals damage and the Cleric chooses an ally 60 ft away.",
+     "inputs": {
+      "cleric_level": 14,
+      "wis": 20
+     },
+     "expected": {
+      "temporary_hit_points": 10
+     },
+     "basis": "stated",
+     "why": "Within 60 feet.",
+     "math": [
+      "2*mod(wis)==x['temporary_hit_points']"
+     ]
+    },
+    {
+     "id": "cleric.improved_blessed_strikes/ally-65",
+     "situation": "Potent Spellcasting; Sacred Flame deals damage and the Cleric chooses an ally 65 ft away.",
+     "inputs": {
+      "cleric_level": 14
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "Within 60 feet.",
+     "math": []
+    },
+    {
+     "id": "cleric.improved_blessed_strikes/other-option",
+     "situation": "Chose Divine Strike at level 7; Sacred Flame deals damage at level 14.",
+     "inputs": {
+      "cleric_level": 14
+     },
+     "expected": {
+      "temporary_hit_points": 0
+     },
+     "basis": "stated",
+     "why": "Only the option chosen for Blessed Strikes improves.",
      "math": []
     }
    ],
@@ -2034,6 +2493,19 @@
       "stated_in": "rulesets/srd-lite/ATTRIBUTION.md",
       "quote": "Consumables belong to future SRD Full."
      }
+    },
+    {
+     "id": "cleric.life_domain.disciple_of_life/later-turn",
+     "situation": "A spell cast with a level 3 slot last turn restores Hit Points again this turn.",
+     "inputs": {
+      "cleric_level": 5
+     },
+     "expected": {
+      "bonus": 0
+     },
+     "basis": "stated",
+     "why": "Only on the turn you cast the spell.",
+     "math": []
     }
    ],
    "unsettled": [],
@@ -2161,6 +2633,102 @@
      "why": "Always-prepared spells don't count.",
      "math": [
       "T_prepared_spells[4]==x['chosen']"
+     ]
+    },
+    {
+     "id": "cleric.life_domain.life_domain_spells/list-5",
+     "situation": "The spells always prepared at level 5.",
+     "inputs": {
+      "cleric_level": 5
+     },
+     "expected": {
+      "spells": [
+       "Aid",
+       "Bless",
+       "Cure Wounds",
+       "Lesser Restoration",
+       "Mass Healing Word",
+       "Revivify"
+      ]
+     },
+     "basis": "stated",
+     "why": "This row's and the lower ones'.",
+     "math": []
+    },
+    {
+     "id": "cleric.life_domain.life_domain_spells/list-7",
+     "situation": "The spells always prepared at level 7.",
+     "inputs": {
+      "cleric_level": 7
+     },
+     "expected": {
+      "spells": [
+       "Aid",
+       "Bless",
+       "Cure Wounds",
+       "Lesser Restoration",
+       "Mass Healing Word",
+       "Revivify",
+       "Aura of Life",
+       "Death Ward"
+      ]
+     },
+     "basis": "stated",
+     "why": "This row's and the lower ones'.",
+     "math": []
+    },
+    {
+     "id": "cleric.life_domain.life_domain_spells/list-9",
+     "situation": "The spells always prepared at level 9.",
+     "inputs": {
+      "cleric_level": 9
+     },
+     "expected": {
+      "spells": [
+       "Aid",
+       "Bless",
+       "Cure Wounds",
+       "Lesser Restoration",
+       "Mass Healing Word",
+       "Revivify",
+       "Aura of Life",
+       "Death Ward",
+       "Greater Restoration",
+       "Mass Cure Wounds"
+      ]
+     },
+     "basis": "stated",
+     "why": "This row's and the lower ones'.",
+     "math": []
+    },
+    {
+     "id": "cleric.life_domain.life_domain_spells/level-5",
+     "situation": "Always prepared at level 5.",
+     "inputs": {
+      "cleric_level": 5
+     },
+     "expected": {
+      "count": 6
+     },
+     "basis": "stated",
+     "why": "4 + 2.",
+     "math": [
+      "4+2==x['count']"
+     ]
+    },
+    {
+     "id": "cleric.life_domain.life_domain_spells/level-7",
+     "situation": "Always prepared at level 7.",
+     "inputs": {
+      "cleric_level": 7
+     },
+     "expected": {
+      "count": 8
+     },
+     "basis": "stated",
+     "why": "4 + 2 + 2.",
+     "math": [
+      "4+2+2==x['count']"
      ]
     }
    ],
@@ -2301,6 +2869,52 @@
      "basis": "derived",
      "why": "0 is half or fewer, and any healing wakes them.",
      "math": []
+    },
+    {
+     "id": "cleric.life_domain.preserve_life/cost",
+     "situation": "Uses Preserve Life with both uses of Channel Divinity left.",
+     "inputs": {
+      "cleric_level": 3,
+      "channel_divinity": 2
+     },
+     "expected": {
+      "action_used": true,
+      "bonus_action_used": false,
+      "reaction_used": false,
+      "channel_divinity": 1
+     },
+     "basis": "stated",
+     "why": "Stated cost.",
+     "math": []
+    },
+    {
+     "id": "cleric.life_domain.preserve_life/far",
+     "situation": "A Bloodied ally is 35 ft away.",
+     "inputs": {
+      "cleric_level": 3
+     },
+     "expected": {
+      "can_choose": false
+     },
+     "basis": "stated",
+     "why": "Within 30 feet.",
+     "math": []
+    },
+    {
+     "id": "cleric.life_domain.preserve_life/self",
+     "situation": "The Cleric is at 4 of 20 and chooses itself.",
+     "inputs": {
+      "cleric_level": 3
+     },
+     "expected": {
+      "can_choose": true,
+      "hp": 10
+     },
+     "basis": "stated",
+     "why": "It can include you; up to half of 20.",
+     "math": [
+      "half(20)==x['hp']"
+     ]
     }
    ],
    "unsettled": [],

@@ -9,9 +9,9 @@
  "class": "ranger",
  "counts": {
   "headings": 22,
-  "cases": 89,
-  "stated": 60,
-  "derived": 28,
+  "cases": 115,
+  "stated": 81,
+  "derived": 33,
   "ruled": 1,
   "assumed": 0,
   "points_the_book_leaves_open": 1,
@@ -197,7 +197,8 @@
      "The chosen spells must be of a level for which you have spell slots.",
      "Whenever you finish a Long Rest, you can replace one spell on your list with another Ranger spell for which you have spell slots.",
      "Wisdom is your spellcasting ability for your Ranger spells.",
-     "You can use a Druidic Focus as a Spellcasting Focus for your Ranger spells."
+     "You can use a Druidic Focus as a Spellcasting Focus for your Ranger spells.",
+     "If another Ranger feature gives you spells that you always have prepared, those spells don’t count against the number of spells you can prepare with this feature"
     ],
     "related": [
      {
@@ -211,6 +212,14 @@
      {
       "page": 105,
       "quote": "On a turn, you can expend only one spell slot to cast a spell."
+     },
+     {
+      "page": 188,
+      "quote": "A Spellcasting Focus is an object that certain creatures can use in place of a spell’s Material components if those materials aren’t consumed by the spell and don’t have a cost specified."
+     },
+     {
+      "page": 58,
+      "quote": "always have the Hunter’s Mark spell prepared"
      }
     ]
    },
@@ -223,7 +232,9 @@
     "slots": "from the table",
     "refill": "all slots on a Long Rest",
     "change_prepared": "one after a Long Rest",
-    "focus": "Druidic Focus"
+    "focus": "Druidic Focus",
+    "highest_spell_level": "the highest level with slots",
+    "always_prepared": "don't count against prepared_spells"
    },
    "cases": [
     {
@@ -499,6 +510,65 @@
      "math": [
       "half(ranger_level+1)+druid_level==x['caster_level']"
      ]
+    },
+    {
+     "id": "ranger.spellcasting/prepare-too-high",
+     "situation": "Level 4 tries to prepare a level 2 spell.",
+     "inputs": {
+      "ranger_level": 4
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "The highest slots at level 4 are level 1.",
+     "math": [
+      "len(T_spell_slots[4-1])==1"
+     ]
+    },
+    {
+     "id": "ranger.spellcasting/always-prepared",
+     "situation": "Spells ready at level 1: chosen ones, and Hunter's Mark from Favored Enemy.",
+     "inputs": {
+      "ranger_level": 1
+     },
+     "expected": {
+      "chosen": 2,
+      "always_prepared": 1,
+      "total": 3
+     },
+     "basis": "derived",
+     "why": "Spells another feature of the class keeps prepared don't count against the number.",
+     "math": [
+      "T_prepared_spells[1-1]==x['chosen']",
+      "x['chosen']+x['always_prepared']==x['total']"
+     ]
+    },
+    {
+     "id": "ranger.spellcasting/change-one",
+     "situation": "Finishes a Long Rest and replaces one prepared spell.",
+     "inputs": {
+      "ranger_level": 3
+     },
+     "expected": {
+      "allowed": true
+     },
+     "basis": "stated",
+     "why": "One each Long Rest.",
+     "math": []
+    },
+    {
+     "id": "ranger.spellcasting/focus",
+     "situation": "Holds a Druidic Focus and has no Component Pouch; casts a Ranger spell whose Material component has no cost and isn't consumed.",
+     "inputs": {
+      "ranger_level": 1
+     },
+     "expected": {
+      "can_cast": true
+     },
+     "basis": "derived",
+     "why": "A Druidic Focus stands in for the Material component.",
+     "math": []
     }
    ],
    "unsettled": [],
@@ -767,6 +837,32 @@
      "basis": "stated",
      "why": "No growth.",
      "math": []
+    },
+    {
+     "id": "ranger.weapon_mastery/change-both",
+     "situation": "Changes both kinds after a Long Rest.",
+     "inputs": {
+      "ranger_level": 1
+     },
+     "expected": {
+      "allowed": true
+     },
+     "basis": "stated",
+     "why": "Any of them.",
+     "math": []
+    },
+    {
+     "id": "ranger.weapon_mastery/not-proficient",
+     "situation": "Tries to choose a kind of weapon without having proficiency with it.",
+     "inputs": {
+      "ranger_level": 1
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "Weapons with which you have proficiency.",
+     "math": []
     }
    ],
    "unsettled": [],
@@ -795,7 +891,8 @@
    },
    "numbers": {
     "expertise": 1,
-    "languages": 2
+    "languages": 2,
+    "skill": "one you are proficient in and lack Expertise with"
    },
    "cases": [
     {
@@ -839,6 +936,20 @@
      "basis": "stated",
      "why": "Stated.",
      "math": []
+    },
+    {
+     "id": "ranger.deft_explorer/has-expertise",
+     "situation": "A Rogue 1 / Ranger 2 chooses a skill that already has Expertise.",
+     "inputs": {
+      "rogue_level": 1,
+      "ranger_level": 2
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "A skill with which you lack Expertise.",
+     "math": []
     }
    ],
    "unsettled": [],
@@ -873,7 +984,7 @@
    },
    "numbers": {
     "gain": "one Fighting Style feat, or Druidic Warrior",
-    "druidic_warrior": "two Druid cantrips using Wisdom; one can change on each Ranger level"
+    "druidic_warrior": "two Druid cantrips using Wisdom, which count as Ranger spells; one can change on each Ranger level"
    },
    "cases": [
     {
@@ -922,6 +1033,32 @@
      },
      "basis": "stated",
      "why": "Instead of one of the feats.",
+     "math": []
+    },
+    {
+     "id": "ranger.fighting_style/druidic-counts",
+     "situation": "Druidic Warrior; the class the two Druid cantrips count for.",
+     "inputs": {
+      "ranger_level": 2
+     },
+     "expected": {
+      "counts_as": "Ranger spells"
+     },
+     "basis": "stated",
+     "why": "Stated.",
+     "math": []
+    },
+    {
+     "id": "ranger.fighting_style/druidic-replace",
+     "situation": "Druidic Warrior; reaches level 3 and tries to replace both cantrips.",
+     "inputs": {
+      "ranger_level": 3
+     },
+     "expected": {
+      "replaced": 1
+     },
+     "basis": "stated",
+     "why": "One on each Ranger level.",
      "math": []
     }
    ],
@@ -1335,7 +1472,8 @@
     "related": []
    },
    "numbers": {
-    "skills": 2
+    "skills": 2,
+    "skill": "ones you are proficient in and lack Expertise with"
    },
    "cases": [
     {
@@ -1380,6 +1518,19 @@
      },
      "basis": "stated",
      "why": "“With which you lack Expertise.”",
+     "math": []
+    },
+    {
+     "id": "ranger.expertise/not-proficient",
+     "situation": "Chooses a skill they aren't proficient in.",
+     "inputs": {
+      "ranger_level": 9
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "Two of your skill proficiencies.",
      "math": []
     }
    ],
@@ -1491,6 +1642,39 @@
      "why": "3 + 3; Temporary Hit Points don't add together.",
      "math": [
       "d8+mod(wis)==x['rolled']"
+     ]
+    },
+    {
+     "id": "ranger.tireless/cost",
+     "situation": "Uses Tireless with all 3 uses left.",
+     "inputs": {
+      "ranger_level": 10,
+      "uses_left": 3
+     },
+     "expected": {
+      "action_used": true,
+      "bonus_action_used": false,
+      "reaction_used": false,
+      "uses_left": 2
+     },
+     "basis": "stated",
+     "why": "Stated cost.",
+     "math": []
+    },
+    {
+     "id": "ranger.tireless/long-rest",
+     "situation": "All uses spent, Wisdom 16; Long Rest.",
+     "inputs": {
+      "ranger_level": 10,
+      "wis": 16
+     },
+     "expected": {
+      "uses_left": 3
+     },
+     "basis": "stated",
+     "why": "All of them.",
+     "math": [
+      "max(mod(wis),1)==x['uses_left']"
      ]
     }
    ],
@@ -1646,6 +1830,53 @@
      "math": [
       "max(mod(wis),1)==x['uses_total']"
      ]
+    },
+    {
+     "id": "ranger.natures_veil/cost",
+     "situation": "Uses Nature's Veil with all 4 uses left.",
+     "inputs": {
+      "ranger_level": 14,
+      "uses_left": 4
+     },
+     "expected": {
+      "action_used": false,
+      "bonus_action_used": true,
+      "reaction_used": false,
+      "uses_left": 3
+     },
+     "basis": "stated",
+     "why": "Stated cost.",
+     "math": []
+    },
+    {
+     "id": "ranger.natures_veil/long-rest",
+     "situation": "All uses spent, Wisdom 18; Long Rest.",
+     "inputs": {
+      "ranger_level": 14,
+      "wis": 18
+     },
+     "expected": {
+      "uses_left": 4
+     },
+     "basis": "stated",
+     "why": "All of them.",
+     "math": [
+      "max(mod(wis),1)==x['uses_left']"
+     ]
+    },
+    {
+     "id": "ranger.natures_veil/short-rest",
+     "situation": "All uses spent, Wisdom 18; Short Rest.",
+     "inputs": {
+      "ranger_level": 14,
+      "wis": 18
+     },
+     "expected": {
+      "uses_left": 0
+     },
+     "basis": "stated",
+     "why": "Long Rest only.",
+     "math": []
     }
    ],
    "unsettled": [],
@@ -1955,6 +2186,19 @@
      "basis": "stated",
      "why": "Only while marked.",
      "math": []
+    },
+    {
+     "id": "ranger.hunter.hunters_lore/nothing",
+     "situation": "Marks a creature with no Immunities, Resistances or Vulnerabilities.",
+     "inputs": {
+      "ranger_level": 3
+     },
+     "expected": {
+      "knows": "it has none"
+     },
+     "basis": "stated",
+     "why": "You know whether it has any.",
+     "math": []
     }
    ],
    "unsettled": [],
@@ -1989,7 +2233,8 @@
     ],
     "change": "on a Short or Long Rest",
     "colossus_slayer": "+1d8 once per turn against a creature missing Hit Points",
-    "horde_breaker": "one more attack on each of your turns, against another creature within 5 ft of the first"
+    "horde_breaker": "one more attack on each of your turns, against another creature within 5 ft of the first",
+    "weapon": "Colossus Slayer needs a weapon hit; Horde Breaker uses the same weapon, within its range"
    },
    "cases": [
     {
@@ -2073,6 +2318,71 @@
      },
      "basis": "stated",
      "why": "One you haven't attacked this turn.",
+     "math": []
+    },
+    {
+     "id": "ranger.hunter.hunters_prey/colossus-spell",
+     "situation": "Colossus Slayer: a spell attack hits a wounded creature.",
+     "inputs": {
+      "ranger_level": 3
+     },
+     "expected": {
+      "extra": 0
+     },
+     "basis": "stated",
+     "why": "A hit with a weapon.",
+     "math": []
+    },
+    {
+     "id": "ranger.hunter.hunters_prey/horde-other-weapon",
+     "situation": "Horde Breaker: attacks with a Shortsword and tries the extra attack with a different Shortsword in the other hand.",
+     "inputs": {
+      "ranger_level": 3
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "The same weapon.",
+     "math": []
+    },
+    {
+     "id": "ranger.hunter.hunters_prey/horde-out-of-range",
+     "situation": "Horde Breaker: attacks an adjacent enemy with a Shortsword; the second enemy is 5 ft from the first and 10 ft from the Ranger.",
+     "inputs": {
+      "ranger_level": 3
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "derived",
+     "why": "Within the weapon's range; a Shortsword reaches 5 ft.",
+     "math": []
+    },
+    {
+     "id": "ranger.hunter.hunters_prey/swap-short-rest",
+     "situation": "Finishes a Short Rest and swaps Colossus Slayer for Horde Breaker.",
+     "inputs": {
+      "ranger_level": 3
+     },
+     "expected": {
+      "allowed": true
+     },
+     "basis": "stated",
+     "why": "A Short or Long Rest.",
+     "math": []
+    },
+    {
+     "id": "ranger.hunter.hunters_prey/both",
+     "situation": "Tries to have Colossus Slayer and Horde Breaker at once.",
+     "inputs": {
+      "ranger_level": 3
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "One option.",
      "math": []
     }
    ],
@@ -2164,6 +2474,32 @@
      "basis": "stated",
      "why": "“This turn.”",
      "math": []
+    },
+    {
+     "id": "ranger.hunter.defensive_tactics/swap-short-rest",
+     "situation": "Finishes a Short Rest and swaps Escape the Horde for Multiattack Defense.",
+     "inputs": {
+      "ranger_level": 7
+     },
+     "expected": {
+      "allowed": true
+     },
+     "basis": "stated",
+     "why": "A Short or Long Rest.",
+     "math": []
+    },
+    {
+     "id": "ranger.hunter.defensive_tactics/both",
+     "situation": "Tries to have Escape the Horde and Multiattack Defense at once.",
+     "inputs": {
+      "ranger_level": 7
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "One option.",
+     "math": []
     }
    ],
    "unsettled": [],
@@ -2197,7 +2533,8 @@
    "numbers": {
     "limit": "once per turn",
     "trigger": "damaging the marked creature",
-    "effect": "the spell’s extra damage to another creature within 30 ft of it"
+    "effect": "the spell’s extra damage to another creature within 30 ft of it",
+    "other_creature": "one you can see"
    },
    "cases": [
     {
@@ -2269,6 +2606,19 @@
      "why": "The attack didn't hit the second creature.",
      "math": [],
      "rests_on": "ranger.hunter.superior_hunters_prey/critical-hit"
+    },
+    {
+     "id": "ranger.hunter.superior_hunters_prey/unseen",
+     "situation": "The other enemy, 20 ft from the marked creature, is Invisible.",
+     "inputs": {
+      "ranger_level": 11
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "derived",
+     "why": "A creature you can see.",
+     "math": []
     }
    ],
    "unsettled": [
@@ -2307,6 +2657,10 @@
      {
       "page": 187,
       "quote": "round down if you end up with a fraction"
+     },
+     {
+      "page": 186,
+      "quote": "Once you take a Reaction, you can’t take another one until the start of your next turn."
      }
     ]
    },
@@ -2360,6 +2714,34 @@
      },
      "basis": "stated",
      "why": "It ended with the turn.",
+     "math": []
+    },
+    {
+     "id": "ranger.hunter.superior_hunters_defense/cost",
+     "situation": "Uses it on damage just taken.",
+     "inputs": {
+      "ranger_level": 15
+     },
+     "expected": {
+      "action_used": false,
+      "bonus_action_used": false,
+      "reaction_used": true
+     },
+     "basis": "stated",
+     "why": "Stated cost.",
+     "math": []
+    },
+    {
+     "id": "ranger.hunter.superior_hunters_defense/no-reaction",
+     "situation": "Has already made an Opportunity Attack since their last turn; takes damage.",
+     "inputs": {
+      "ranger_level": 15
+     },
+     "expected": {
+      "can_use": false
+     },
+     "basis": "derived",
+     "why": "One Reaction until your next turn starts.",
      "math": []
     }
    ],

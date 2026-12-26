@@ -159,9 +159,15 @@ pub async fn availability(store: &StoreHandle, list: &[&Offer]) -> Result<Vec<(b
         return Ok(Vec::new());
     }
     let requests: Vec<J> = list.iter().map(|offer| offer.request()).collect();
-    let answer = player_action_availability(store, CAMPAIGN, revision(store).await, &J::Array(requests))
-        .await
-        .map_err(|error| message(&error))?;
+    let answer = player_action_availability(
+        store,
+        CAMPAIGN,
+        revision(store).await,
+        &J::Array(requests),
+        &J::Array(Vec::new()),
+    )
+    .await
+    .map_err(|error| message(&error))?;
     Ok(answer["results"]
         .as_array()
         .into_iter()

@@ -40,6 +40,10 @@ sylvia-compare check --session crates/sylvia-compare/sessions/startup.session.js
 
 # Compare two recordings that already exist
 sylvia-compare diff --session <session file> <reference recording> <candidate recording>
+
+# List what changed across several recordings, such as those the checks above left
+sylvia-compare groups --session crates/sylvia-compare/sessions \
+    --reference crates/sylvia-compare/recordings/windows <work folder>/candidate.recording.json...
 ```
 
 `--limit N` sets how many differences are printed (default 40). `--work <folder>` keeps a
@@ -51,6 +55,32 @@ hand like any test expectation.
 Recordings are per platform, in `recordings/windows` and `recordings/linux`, because paths,
 credential protection and a few platform facts differ. Record a reference on the platform it
 will be checked on.
+
+### Kinds of difference
+
+`check` and `diff` give every difference a kind, print the most visible kinds first, and name the
+rules each campaign played on. The kinds, in that order:
+
+| Kind | What changed |
+|---|---|
+| in a reply | what the player's app is told |
+| in a request to the model | what the Game Master's model is sent |
+| in the run itself | error output, exit code, the journal's verdict |
+| in saved data | a campaign or setting in the database |
+| in a file | a file in the data folder |
+| in the installed rules | the installed packages' own tables |
+| identifiers only | a hash or generated id, in any place but the installed rules |
+
+`check.sh --part sessions` ends a failed run with `groups`: the sessions sorted by their most
+visible kind, the rules their campaigns played on, and each change once with the sessions that
+have it. List positions and identifiers are left out of a change's place, and a list of plain values
+that gained or lost an item is one change, not one for every item that moved. Once a session
+differs, its files are compared by path, and a JSON file by its values.
+
+A kind changes nothing about passing: any difference still fails its session. "Identifiers only"
+means the two values differ in nothing else. It doesn't say the thing they name is unchanged; that
+shows as its own difference where the recording holds it. A hash that stands for content the
+recording leaves out (a summarised table, a large file) is a change of that content.
 
 ## Sessions
 
@@ -166,7 +196,7 @@ the stand-in's port in a model request's `Host` header. A session adds its own u
   recording is written, so a protected credential never reaches the repository. The work
   folder still holds the raw data; never commit a work folder.
 - `volatile_files`: files that must exist but whose content is not compared.
-- `optional_files`: files left out of the comparison entirely, present or not. Only for a file no reader ever opens. The built-in defaults list `diagnostics/runtime.pending.jsonl` for every session: the diagnostics writer stages each snapshot there and renames it into place, and shutdown waits at most a second for the last write, so a slow disk can leave the staging file behind in any session (#886).
+- `optional_files`: files left out of the comparison entirely, present or not. Only for a file whose presence changes nothing a player or a report sees. The built-in defaults list `diagnostics/runtime.pending.jsonl` for every session: the diagnostics writer stages each snapshot there and renames it into place, and shutdown waits ten seconds at most for the last write, so a stuck disk can leave the staging file behind in any session (#886); the next start then reads the lines from it.
 - Files are listed by path. After the rules are applied they are ordered again by the
   normalised path, so an aliased identifier in a path (a new campaign's folder) cannot reorder
   them between runs.

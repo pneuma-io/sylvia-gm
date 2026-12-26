@@ -9,9 +9,9 @@
  "class": "sorcerer",
  "counts": {
   "headings": 15,
-  "cases": 90,
-  "stated": 67,
-  "derived": 23,
+  "cases": 118,
+  "stated": 93,
+  "derived": 25,
   "ruled": 0,
   "assumed": 0,
   "points_the_book_leaves_open": 0,
@@ -277,7 +277,8 @@
      "The chosen spells must be of a level for which you have spell slots.",
      "Whenever you gain a Sorcerer level, you can replace one spell on your list with another Sorcerer spell for which you have spell slots.",
      "Charisma is your spellcasting ability for your Sorcerer spells.",
-     "You can use an Arcane Focus as a Spellcasting Focus for your Sorcerer spells."
+     "You can use an Arcane Focus as a Spellcasting Focus for your Sorcerer spells.",
+     "If another Sorcerer feature gives you spells that you always have prepared, those spells don’t count against the number of spells you can prepare with this feature"
     ],
     "related": [
      {
@@ -291,6 +292,10 @@
      {
       "page": 105,
       "quote": "On a turn, you can expend only one spell slot to cast a spell."
+     },
+     {
+      "page": 188,
+      "quote": "A Spellcasting Focus is an object that certain creatures can use in place of a spell’s Material components if those materials aren’t consumed by the spell and don’t have a cost specified."
      }
     ]
    },
@@ -303,7 +308,10 @@
     "slots": "from the table",
     "refill": "all slots on a Long Rest",
     "change_prepared": "one when gaining a Sorcerer level",
-    "focus": "Arcane Focus"
+    "focus": "Arcane Focus",
+    "change_cantrip": "one when gaining a Sorcerer level",
+    "highest_spell_level": "the highest level with slots",
+    "always_prepared": "don't count against prepared_spells"
    },
    "cases": [
     {
@@ -589,6 +597,94 @@
      "basis": "stated",
      "why": "Only when gaining a Sorcerer level.",
      "math": []
+    },
+    {
+     "id": "sorcerer.spellcasting/prepare-too-high",
+     "situation": "Level 4 tries to prepare a level 3 spell.",
+     "inputs": {
+      "sorcerer_level": 4
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "The highest slots at level 4 are level 2.",
+     "math": [
+      "len(T_spell_slots[4-1])==2"
+     ]
+    },
+    {
+     "id": "sorcerer.spellcasting/always-prepared",
+     "situation": "Draconic Sorcery, level 3: chosen spells and Draconic Spells.",
+     "inputs": {
+      "sorcerer_level": 3
+     },
+     "expected": {
+      "chosen": 6,
+      "always_prepared": 4,
+      "total": 10
+     },
+     "basis": "derived",
+     "why": "Spells another feature of the class keeps prepared don't count against the number.",
+     "math": [
+      "T_prepared_spells[3-1]==x['chosen']",
+      "x['chosen']+x['always_prepared']==x['total']"
+     ]
+    },
+    {
+     "id": "sorcerer.spellcasting/change-on-level",
+     "situation": "Reaches level 4 and replaces one prepared spell with another Sorcerer spell of level 2.",
+     "inputs": {
+      "sorcerer_level": 4
+     },
+     "expected": {
+      "allowed": true
+     },
+     "basis": "stated",
+     "why": "One on each Sorcerer level.",
+     "math": []
+    },
+    {
+     "id": "sorcerer.spellcasting/change-two",
+     "situation": "Reaches level 4 and tries to replace two prepared spells.",
+     "inputs": {
+      "sorcerer_level": 4
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "One on each Sorcerer level.",
+     "math": []
+    },
+    {
+     "id": "sorcerer.spellcasting/replace-cantrip",
+     "situation": "Reaches level 2 and tries to replace two cantrips.",
+     "inputs": {
+      "sorcerer_level": 2
+     },
+     "expected": {
+      "replaced": 1,
+      "cantrips": 4
+     },
+     "basis": "stated",
+     "why": "One on each Sorcerer level.",
+     "math": [
+      "T_cantrips[1]==x['cantrips']"
+     ]
+    },
+    {
+     "id": "sorcerer.spellcasting/focus",
+     "situation": "Holds an Arcane Focus and has no Component Pouch; casts a Sorcerer spell whose Material component has no cost and isn't consumed.",
+     "inputs": {
+      "sorcerer_level": 1
+     },
+     "expected": {
+      "can_cast": true
+     },
+     "basis": "derived",
+     "why": "An Arcane Focus stands in for the Material component.",
+     "math": []
     }
    ],
    "unsettled": [],
@@ -707,6 +803,36 @@
      },
      "basis": "stated",
      "why": "Spell attacks only.",
+     "math": []
+    },
+    {
+     "id": "sorcerer.innate_sorcery/cost",
+     "situation": "Activates Innate Sorcery with both uses left.",
+     "inputs": {
+      "sorcerer_level": 1,
+      "uses_left": 2
+     },
+     "expected": {
+      "action_used": false,
+      "bonus_action_used": true,
+      "reaction_used": false,
+      "uses_left": 1
+     },
+     "basis": "stated",
+     "why": "Stated cost.",
+     "math": []
+    },
+    {
+     "id": "sorcerer.innate_sorcery/one-minute",
+     "situation": "Activated it 1 minute ago.",
+     "inputs": {
+      "sorcerer_level": 1
+     },
+     "expected": {
+      "active": false
+     },
+     "basis": "stated",
+     "why": "1 minute.",
      "math": []
     }
    ],
@@ -956,6 +1082,158 @@
      "math": [
       "sorcerer_level==x['points']"
      ]
+    },
+    {
+     "id": "sorcerer.font_of_magic/long-rest-points",
+     "situation": "All points spent at level 5; finishes a Long Rest.",
+     "inputs": {
+      "sorcerer_level": 5
+     },
+     "expected": {
+      "points": 5
+     },
+     "basis": "stated",
+     "why": "All of them.",
+     "math": [
+      "sorcerer_level==x['points']"
+     ]
+    },
+    {
+     "id": "sorcerer.font_of_magic/create-level-1",
+     "situation": "Creates a level 1 slot at the lowest level that can.",
+     "inputs": {
+      "sorcerer_level": 2,
+      "points": 2
+     },
+     "expected": {
+      "cost": 2,
+      "points": 0
+     },
+     "basis": "stated",
+     "why": "The Creating Spell Slots table.",
+     "math": [
+      "points-x['cost']==x['points']"
+     ]
+    },
+    {
+     "id": "sorcerer.font_of_magic/create-level-2",
+     "situation": "Creates a level 2 slot at the lowest level that can.",
+     "inputs": {
+      "sorcerer_level": 3,
+      "points": 3
+     },
+     "expected": {
+      "cost": 3,
+      "points": 0
+     },
+     "basis": "stated",
+     "why": "The Creating Spell Slots table.",
+     "math": [
+      "points-x['cost']==x['points']"
+     ]
+    },
+    {
+     "id": "sorcerer.font_of_magic/create-level-3",
+     "situation": "Creates a level 3 slot at the lowest level that can.",
+     "inputs": {
+      "sorcerer_level": 5,
+      "points": 5
+     },
+     "expected": {
+      "cost": 5,
+      "points": 0
+     },
+     "basis": "stated",
+     "why": "The Creating Spell Slots table.",
+     "math": [
+      "points-x['cost']==x['points']"
+     ]
+    },
+    {
+     "id": "sorcerer.font_of_magic/create-level-4",
+     "situation": "Creates a level 4 slot at the lowest level that can.",
+     "inputs": {
+      "sorcerer_level": 7,
+      "points": 7
+     },
+     "expected": {
+      "cost": 6,
+      "points": 1
+     },
+     "basis": "stated",
+     "why": "The Creating Spell Slots table.",
+     "math": [
+      "points-x['cost']==x['points']"
+     ]
+    },
+    {
+     "id": "sorcerer.font_of_magic/create-level-5",
+     "situation": "Creates a level 5 slot at the lowest level that can.",
+     "inputs": {
+      "sorcerer_level": 9,
+      "points": 9
+     },
+     "expected": {
+      "cost": 7,
+      "points": 2
+     },
+     "basis": "stated",
+     "why": "The Creating Spell Slots table.",
+     "math": [
+      "points-x['cost']==x['points']"
+     ]
+    },
+    {
+     "id": "sorcerer.font_of_magic/create-level-2-early",
+     "situation": "Tries to create a level 2 slot at level 2.",
+     "inputs": {
+      "sorcerer_level": 2
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "Level 3 or higher.",
+     "math": []
+    },
+    {
+     "id": "sorcerer.font_of_magic/create-level-3-early",
+     "situation": "Tries to create a level 3 slot at level 4.",
+     "inputs": {
+      "sorcerer_level": 4
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "Level 5 or higher.",
+     "math": []
+    },
+    {
+     "id": "sorcerer.font_of_magic/create-level-4-early",
+     "situation": "Tries to create a level 4 slot at level 6.",
+     "inputs": {
+      "sorcerer_level": 6
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "Level 7 or higher.",
+     "math": []
+    },
+    {
+     "id": "sorcerer.font_of_magic/create-level-5-early",
+     "situation": "Tries to create a level 5 slot at level 8.",
+     "inputs": {
+      "sorcerer_level": 8
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "Level 9 or higher.",
+     "math": []
     }
    ],
    "unsettled": [],
@@ -1031,7 +1309,8 @@
     "usable_with_another": [
      "empowered",
      "seeking"
-    ]
+    ],
+    "quickened_limit": "not on a turn when a level 1+ spell is cast as well, before or after"
    },
    "cases": [
     {
@@ -1362,6 +1641,35 @@
      "basis": "stated",
      "why": "One on each level.",
      "math": []
+    },
+    {
+     "id": "sorcerer.metamagic/quickened-after-spell",
+     "situation": "Quickened Spell: has cast a level 1 spell with a Bonus Action this turn; tries to use Quickened Spell on another spell.",
+     "inputs": {
+      "sorcerer_level": 5
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "Not after a level 1+ spell on the same turn.",
+     "math": []
+    },
+    {
+     "id": "sorcerer.metamagic/seeking-with-another",
+     "situation": "Seeking Spell: a spell attack already changed by Distant Spell misses.",
+     "inputs": {
+      "sorcerer_level": 5
+     },
+     "expected": {
+      "allowed": true,
+      "points_spent": 2
+     },
+     "basis": "stated",
+     "why": "Seeking can join another option; 1 + 1.",
+     "math": [
+      "1+1==x['points_spent']"
+     ]
     }
    ],
    "unsettled": [],
@@ -1935,6 +2243,22 @@
      "math": [
       "points-1==x['points']"
      ]
+    },
+    {
+     "id": "sorcerer.arcane_apotheosis/second-spell",
+     "situation": "Innate Sorcery is active; has used a free Heightened Spell this turn, then uses Subtle Spell on a cantrip the same turn.",
+     "inputs": {
+      "sorcerer_level": 20,
+      "points": 20
+     },
+     "expected": {
+      "points": 19
+     },
+     "basis": "stated",
+     "why": "One free option on each turn; Subtle costs 1.",
+     "math": [
+      "points-1==x['points']"
+     ]
     }
    ],
    "unsettled": [],
@@ -2166,6 +2490,72 @@
      "math": [
       "4+2==x['count']"
      ]
+    },
+    {
+     "id": "sorcerer.draconic_sorcery.draconic_spells/list-5",
+     "situation": "Always prepared at level 5.",
+     "inputs": {
+      "sorcerer_level": 5
+     },
+     "expected": {
+      "spells": [
+       "Alter Self",
+       "Chromatic Orb",
+       "Command",
+       "Dragon’s Breath",
+       "Fear",
+       "Fly"
+      ]
+     },
+     "basis": "stated",
+     "why": "The table, up to that level.",
+     "math": []
+    },
+    {
+     "id": "sorcerer.draconic_sorcery.draconic_spells/list-7",
+     "situation": "Always prepared at level 7.",
+     "inputs": {
+      "sorcerer_level": 7
+     },
+     "expected": {
+      "spells": [
+       "Alter Self",
+       "Chromatic Orb",
+       "Command",
+       "Dragon’s Breath",
+       "Fear",
+       "Fly",
+       "Arcane Eye",
+       "Charm Monster"
+      ]
+     },
+     "basis": "stated",
+     "why": "The table, up to that level.",
+     "math": []
+    },
+    {
+     "id": "sorcerer.draconic_sorcery.draconic_spells/list-9",
+     "situation": "Always prepared at level 9.",
+     "inputs": {
+      "sorcerer_level": 9
+     },
+     "expected": {
+      "spells": [
+       "Alter Self",
+       "Chromatic Orb",
+       "Command",
+       "Dragon’s Breath",
+       "Fear",
+       "Fly",
+       "Arcane Eye",
+       "Charm Monster",
+       "Legend Lore",
+       "Summon Dragon"
+      ]
+     },
+     "basis": "stated",
+     "why": "The table, up to that level.",
+     "math": []
     }
    ],
    "unsettled": [],
@@ -2380,6 +2770,34 @@
      "basis": "stated",
      "why": "It takes 3.",
      "math": []
+    },
+    {
+     "id": "sorcerer.draconic_sorcery.dragon_wings/cost",
+     "situation": "Uses Dragon Wings.",
+     "inputs": {
+      "sorcerer_level": 14
+     },
+     "expected": {
+      "action_used": false,
+      "bonus_action_used": true,
+      "reaction_used": false
+     },
+     "basis": "stated",
+     "why": "Stated cost.",
+     "math": []
+    },
+    {
+     "id": "sorcerer.draconic_sorcery.dragon_wings/dismiss",
+     "situation": "Has taken an action and a Bonus Action this turn; dismisses the wings.",
+     "inputs": {
+      "sorcerer_level": 14
+     },
+     "expected": {
+      "allowed": true
+     },
+     "basis": "stated",
+     "why": "No action required.",
+     "math": []
     }
    ],
    "unsettled": [],
@@ -2458,6 +2876,33 @@
      },
      "basis": "derived",
      "why": "A level 5 spell; the component is never needed.",
+     "math": []
+    },
+    {
+     "id": "sorcerer.draconic_sorcery.dragon_companion/long-rest",
+     "situation": "Has cast it without a slot; finishes a Long Rest and does it again.",
+     "inputs": {
+      "sorcerer_level": 18
+     },
+     "expected": {
+      "allowed": true,
+      "slots_spent": 0
+     },
+     "basis": "stated",
+     "why": "A Long Rest gives it back.",
+     "math": []
+    },
+    {
+     "id": "sorcerer.draconic_sorcery.dragon_companion/short-rest",
+     "situation": "Has cast it without a slot; tries it again after a Short Rest.",
+     "inputs": {
+      "sorcerer_level": 18
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "Long Rest only.",
      "math": []
     }
    ],

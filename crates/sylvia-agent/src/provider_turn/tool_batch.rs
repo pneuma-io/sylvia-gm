@@ -24,8 +24,8 @@ use crate::provider_session::arguments::{
     derive_mechanics_parameters, missing_required_arguments, normalize_state_references, DerivationError,
 };
 use crate::provider_session::campaign_file::{
-    campaign_file_arguments_establish_changes, current_referenced_entities, project_response_blocks,
-    unsupported_response_speaker_ids, validated_raw_response_blocks,
+    campaign_file_arguments_establish_changes, changed_collections, current_referenced_entities,
+    project_response_blocks, unsupported_response_speaker_ids, validated_raw_response_blocks,
 };
 use crate::provider_session::context::{
     is_command_rejected, persisted_selected_party_roles, ProviderSessionAdapter,
@@ -40,18 +40,21 @@ use crate::provider_session::tools::{
     PREPARATION_INTENT_ARGUMENT,
 };
 use crate::provider_turn::decisions::{
-    committed_tool_resolves_player_boundary, is_narrate, round_closes_the_response,
-    tool_call_needs_fresh_catalog,
+    committed_tool_resolves_player_boundary, disposition_words_check, is_narrate, ooc_answer_is_owed,
+    round_closes_the_response, tool_call_needs_fresh_catalog, WordsCheck,
 };
 use crate::provider_turn::round::current_combat_state;
 use crate::session_loop::{ProviderActionFeedback, ProviderEvent, SessionProviderInput};
+use crate::stateless_mcp::listing::OPEN_QUESTION_CATEGORY;
 use crate::stateless_mcp::{call_action_sequence_tool, safe_error};
 use crate::tool_args::{self, NonBlank};
 use serde::Deserialize;
 use serde_json::{json, Value as Json};
+use std::collections::HashSet;
 use std::sync::OnceLock;
+use sylvia_app::authority::actions::ActionExecution;
 use sylvia_base::{text, CodedError, CodedResult, JsonMap};
-use sylvia_domain::authority::{ActionCommand, CanonicalEventType, ModelToolBehavior};
+use sylvia_domain::authority::{ActionCommand, ActionStatus, CanonicalEventType, ModelToolBehavior};
 
 fn texts() -> &'static Json {
     static TEXTS: OnceLock<Json> = OnceLock::new();
@@ -128,9 +131,12 @@ pub async fn prepare_tool_batch(
     if !ordered.is_empty() && has_text {
         state.obligations.provisional_tool_prose_pending = true;
     }
+    let mut ids = HashSet::new();
     for (position, assembly) in ordered.iter().enumerate() {
         let mut assembly = assembly.clone();
-        if assembly.call_id.is_empty() {
+        // A call without an id, or with another's in the same reply, gets its own: each call's result
+        // is kept under its id.
+        if assembly.call_id.is_empty() || !ids.insert(assembly.call_id.clone()) {
             assembly.call_id = format!("call-{}", adapter.uuid_hex());
         }
         set_assembly(state, keys[position], position, assembly)?;
@@ -358,6 +364,70 @@ async fn run_reference_tool(state: &mut ProviderTurnState, input: &SessionProvid
     }
 }
 
+/// The rules' open question set aside because the player asked for it in words. An offer that was
+/// declined leaves the result of the action that made it, which is read back like any mechanic's.
+async fn run_set_question_aside(
+    adapter: &ProviderSessionAdapter,
+    state: &mut ProviderTurnState,
+    input: &SessionProviderInput,
+) -> CodedResult<()> {
+    let Some(question) = state.locals.open_question.clone() else {
+        return reject_code(state, "mechanics_choice_unavailable");
+    };
+    let owner = adapter.turn_owner()?;
+    let before = owner.campaign_head(&question.campaign_id).await?;
+    let call_id = state.locals.assembly.call_id.clone();
+    let request_id = format!("aside-{}", adapter.uuid_hex());
+    let session_id = input.session.session_id();
+    let execution = match owner.set_question_aside(session_id, &request_id, &question).await {
+        Ok(execution) => execution,
+        Err(error) if error.is_command_rejected() => {
+            let error = error.into_coded();
+            return leave(
+                state,
+                object(vec![
+                    ("status", json!("rejected")),
+                    ("code", json!(error.code)),
+                    ("reason", json!(error.message)),
+                    ("state_changed", json!(false)),
+                ]),
+                true,
+            );
+        }
+        Err(error) => return Err(error.into_coded()),
+    };
+    state.progress.state_changing_call_submitted = true;
+    let receipt = match execution {
+        ActionExecution::Receipt(receipt) => receipt,
+        ActionExecution::AwaitingChoice(next) => {
+            let options: Vec<&str> = next.choice.options.iter().map(|option| option.label.as_str()).collect();
+            let result = object(vec![
+                ("status", json!("question_set_aside")),
+                ("next_question", json!({"question": next.choice.prompt, "answers": options})),
+                ("instruction", json!(batch_instruction("next_question_open"))),
+            ]);
+            return leave(state, result, false);
+        }
+    };
+    if receipt.status == ActionStatus::Committed {
+        let entities = current_referenced_entities(&question.parameters, &before.state.state);
+        let locals = &mut state.locals;
+        locals.mechanics_action_ids.insert(call_id.clone(), question.action_id);
+        locals.mechanics_parameters.insert(call_id.clone(), question.parameters);
+        locals.mechanics_pre_entities.insert(call_id.clone(), entities);
+        locals.mechanics_tool_names.insert(call_id, question.tool_name);
+        return Ok(());
+    }
+    let reason = receipt.result.get("reason").cloned().unwrap_or(Json::Null);
+    let result = object(vec![
+        ("status", json!("question_set_aside")),
+        ("operation", json!(question.tool_name)),
+        ("carried_out", json!(false)),
+        ("instruction", reason),
+    ]);
+    leave(state, result, false)
+}
+
 /// The Campaign File disposition: the held response, the disposition's checks, then the
 /// narrative writer, and the settled result.
 async fn run_campaign_file_tool(
@@ -381,11 +451,11 @@ async fn run_campaign_file_tool(
     // Words written beside the call are the GM's own notes, never the response: the
     // response is the call's blocks, or narration held from a reply without calls.
     prepare_campaign_file_revision(adapter, state).await?;
+    if campaign_file_arguments_establish_changes(&state.locals.parameters) {
+        state.locals.unsaved = changed_collections(&state.locals.parameters);
+    }
     let shown_refusal = state.locals.shown_refusal;
-    if state.locals.closing_words_shown
-        && state.locals.revised_narration_supplied
-        && shown_refusal != ShownRefusal::Untold
-    {
+    if disposition_words_check(state) == WordsCheck::SceneShown {
         // The closing scene is already the player's story: the disposition records it and can't
         // replace it. Only a change in it that the rules refused leaves something to add.
         return refuse(
@@ -531,6 +601,7 @@ async fn stage_narration(
         };
     if state.locals.presented.is_some() {
         state.locals.beat_blocks.extend(blocks);
+        state.locals.narrated_calls.insert(state.locals.assembly.call_id.clone());
     }
     Ok(true)
 }
@@ -552,12 +623,16 @@ async fn run_narrate(adapter: &ProviderSessionAdapter, state: &mut ProviderTurnS
         "narrate_not_shown_here"
     } else if !state.locals.round_has_non_narrative_call && round_closes_the_response(state) {
         "narrate_shown_closing"
-    } else if state.locals.ordered.len() > 1 {
-        "narrate_shown_with_batch"
     } else {
         "narrate_shown"
     };
     let mut instruction = batch_instruction(key).to_owned();
+    if key == "narrate_shown_closing"
+        && ooc_answer_is_owed(state)
+        && !state.locals.beat_blocks.iter().any(super::decisions::is_ooc)
+    {
+        instruction = format!("{instruction} {}", batch_instruction("narrate_closing_owes_answer"));
+    }
     if state.locals.presented.is_some() {
         // One form per beat: the blocks are the beat's words, and words beside the calls are not
         // shown.
@@ -778,6 +853,10 @@ pub async fn execute_tool_batch(
         }
         if is_narrate(&tool) {
             run_narrate(adapter, state).await?;
+            continue;
+        }
+        if tool.category == OPEN_QUESTION_CATEGORY {
+            run_set_question_aside(adapter, state, input).await?;
             continue;
         }
         if tool.category == "narrative_state" {
@@ -1007,6 +1086,30 @@ fn tool_message(assembly: &ToolCallAssembly, content: &Json) -> Tagged {
     ]))
 }
 
+/// What the results of a reply's narrated calls say of their words, now that it is known whether every call
+/// was carried out: they were shown to the player, or they were not and are to be sent again.
+fn tell_what_was_shown(state: &mut ProviderTurnState, results: usize) -> CodedResult<()> {
+    let shown = !state.progress.round_failed;
+    let narrated = state.locals.narrated_calls.clone();
+    for message in &mut state.locals.messages[results..] {
+        let call = message.message.get("tool_call_id").and_then(Json::as_str);
+        if !call.is_some_and(|call| narrated.contains(call)) {
+            continue;
+        }
+        let content = message.message.get("content").and_then(Json::as_str).unwrap_or_default();
+        let Ok(Json::Object(mut result)) = serde_json::from_str::<Json>(content) else { continue };
+        // Words sent with a mechanic share its result; `narrate` has one of its own.
+        if result.get("status") != Some(&json!("accepted")) {
+            result.insert("narrate".into(), json!(if shown { "shown to the player" } else { "not shown" }));
+        } else if !shown {
+            result.insert("status".into(), json!("not_shown"));
+            result.insert("instruction".into(), json!(batch_instruction("narrate_not_shown")));
+        }
+        message.message.insert("content".into(), json!(canonical_text(&Json::Object(result))));
+    }
+    Ok(())
+}
+
 /// The round's results back into the exchange, in call order. A failed optional reference read is
 /// marked correctable; each mechanic's canonical result is read back from the owner (its terminal
 /// event and tool result), with its narration facts and what it settles about the player's intent;
@@ -1186,6 +1289,7 @@ pub async fn reconcile_tool_batch(
         }
         state.locals.messages.push(tool_message(assembly, &Json::Object(round_result)));
     }
+    tell_what_was_shown(state, tool_messages_start)?;
     let tool_messages: Vec<Json> = state.locals.messages[tool_messages_start..]
         .iter()
         .map(|message| Json::Object(message.message.clone()))

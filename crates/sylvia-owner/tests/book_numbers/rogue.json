@@ -9,9 +9,9 @@
  "class": "rogue",
  "counts": {
   "headings": 23,
-  "cases": 148,
-  "stated": 69,
-  "derived": 70,
+  "cases": 162,
+  "stated": 81,
+  "derived": 72,
   "ruled": 9,
   "assumed": 0,
   "points_the_book_leaves_open": 8,
@@ -922,6 +922,19 @@
      "basis": "stated",
      "why": "The feature arrives at level 2.",
      "math": []
+    },
+    {
+     "id": "rogue.cunning_action/dodge",
+     "situation": "Tries to take the Dodge action as a Bonus Action.",
+     "inputs": {
+      "rogue_level": 2
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "Dash, Disengage or Hide.",
+     "math": []
     }
    ],
    "unsettled": [],
@@ -1561,6 +1574,54 @@
      "math": [
       "2*(T_sneak_dice[rogue_level-1]-1)==4"
      ]
+    },
+    {
+     "id": "rogue.cunning_strike/withdraw-cost",
+     "situation": "Sneak Attack at level 5 with Withdraw added.",
+     "inputs": {
+      "rogue_level": 5
+     },
+     "expected": {
+      "sneak_dice": "2d6"
+     },
+     "basis": "stated",
+     "why": "3d6 less 1d6.",
+     "math": []
+    },
+    {
+     "id": "rogue.cunning_strike/poison-one-minute",
+     "situation": "Poison: the target fails every repeated save; 1 minute has passed.",
+     "inputs": {
+      "rogue_level": 5
+     },
+     "expected": {
+      "poisoned": false
+     },
+     "basis": "stated",
+     "why": "1 minute.",
+     "math": []
+    },
+    {
+     "id": "rogue.cunning_strike/poison-save",
+     "situation": "Poison on a target with +4 on Constitution saves and +0 on Dexterity saves; its d20 shows 11.",
+     "inputs": {
+      "rogue_level": 5,
+      "dex": 18,
+      "con_save": 4,
+      "d20": 11
+     },
+     "expected": {
+      "dc": 15,
+      "save_total": 15,
+      "poisoned": false
+     },
+     "basis": "stated",
+     "why": "A Constitution save: 11 + 4.",
+     "math": [
+      "8+mod(dex)+pb(level)==x['dc']",
+      "d20+con_save==x['save_total']",
+      "x['save_total']>=x['dc']"
+     ]
     }
    ],
    "unsettled": [],
@@ -1987,6 +2048,25 @@
      "basis": "stated",
      "why": "Ability checks only.",
      "math": []
+    },
+    {
+     "id": "rogue.reliable_talent/tool",
+     "situation": "Picks a lock with Thieves' Tools: proficient with the tools, but not in Sleight of Hand; the d20 shows 3.",
+     "inputs": {
+      "rogue_level": 7,
+      "dex": 18,
+      "d20": 3
+     },
+     "expected": {
+      "d20_counts_as": 10,
+      "total": 17
+     },
+     "basis": "stated",
+     "why": "A tool proficiency is enough; 10 + 4 + 3.",
+     "math": [
+      "max(d20,10)==x['d20_counts_as']",
+      "x['d20_counts_as']+mod(dex)+pb(level)==x['total']"
+     ]
     }
    ],
    "unsettled": [],
@@ -2295,6 +2375,76 @@
      "basis": "stated",
      "why": "Level 14.",
      "math": []
+    },
+    {
+     "id": "rogue.devious_strikes/daze-save",
+     "situation": "Daze on a target with +8 on Constitution saves and +0 on Wisdom saves; its d20 shows 10.",
+     "inputs": {
+      "rogue_level": 14,
+      "dex": 20,
+      "con_save": 8,
+      "d20": 10
+     },
+     "expected": {
+      "dc": 18,
+      "save_total": 18,
+      "dazed": false
+     },
+     "basis": "stated",
+     "why": "A Constitution save: 10 + 8.",
+     "math": [
+      "8+mod(dex)+pb(level)==x['dc']",
+      "d20+con_save==x['save_total']",
+      "x['save_total']>=x['dc']"
+     ]
+    },
+    {
+     "id": "rogue.devious_strikes/knock-out-one-minute",
+     "situation": "Knock Out: the target fails every repeated save and takes no damage; 1 minute has passed.",
+     "inputs": {
+      "rogue_level": 14
+     },
+     "expected": {
+      "unconscious": false
+     },
+     "basis": "stated",
+     "why": "1 minute.",
+     "math": []
+    },
+    {
+     "id": "rogue.devious_strikes/knock-out-repeat",
+     "situation": "Knock Out: the target succeeds on its save at the end of its second turn.",
+     "inputs": {
+      "rogue_level": 14
+     },
+     "expected": {
+      "unconscious": false
+     },
+     "basis": "stated",
+     "why": "It repeats the save at the end of each of its turns.",
+     "math": []
+    },
+    {
+     "id": "rogue.devious_strikes/obscure-save",
+     "situation": "Obscure on a target with +8 on Dexterity saves and +0 on Constitution saves; its d20 shows 10.",
+     "inputs": {
+      "rogue_level": 14,
+      "dex": 20,
+      "dex_save": 8,
+      "d20": 10
+     },
+     "expected": {
+      "dc": 18,
+      "save_total": 18,
+      "blinded": false
+     },
+     "basis": "stated",
+     "why": "A Dexterity save: 10 + 8.",
+     "math": [
+      "8+mod(dex)+pb(level)==x['dc']",
+      "d20+dex_save==x['save_total']",
+      "x['save_total']>=x['dc']"
+     ]
     }
    ],
    "unsettled": [
@@ -2779,6 +2929,20 @@
      "basis": "derived",
      "why": "A Death Saving Throw of 20 regains 1 Hit Point.",
      "math": []
+    },
+    {
+     "id": "rogue.stroke_of_luck/long-rest",
+     "situation": "Finishes a Long Rest after using it.",
+     "inputs": {
+      "rogue_level": 20,
+      "uses_left": 0
+     },
+     "expected": {
+      "uses_left": 1
+     },
+     "basis": "stated",
+     "why": "A Short or Long Rest.",
+     "math": []
     }
    ],
    "unsettled": [
@@ -2830,6 +2994,10 @@
      {
       "page": 98,
       "quote": "a creature can use Thieves’ Tools to pick this Lock with a successful DC 15 Dexterity (Sleight of Hand) check"
+     },
+     {
+      "page": 93,
+      "quote": "If you have proficiency in a skill that’s used with that check, you have Advantage on the check too."
      }
     ]
    },
@@ -2941,6 +3109,43 @@
      "basis": "derived",
      "why": "One Bonus Action per turn.",
      "math": []
+    },
+    {
+     "id": "rogue.thief.fast_hands/utilize",
+     "situation": "Uses Fast Hands to take the Utilize action.",
+     "inputs": {
+      "rogue_level": 3
+     },
+     "expected": {
+      "action_used": false,
+      "bonus_action_used": true,
+      "reaction_used": false,
+      "allowed": true
+     },
+     "basis": "stated",
+     "why": "Stated cost.",
+     "math": []
+    },
+    {
+     "id": "rogue.thief.fast_hands/trap",
+     "situation": "Attacks with the action, then disarms a trap with Thieves' Tools as a Bonus Action. Expertise in Sleight of Hand, proficient with the tools, Dexterity 17; the d20s show 6 and 11.",
+     "inputs": {
+      "rogue_level": 3,
+      "dex": 17,
+      "d20": [
+       6,
+       11
+      ]
+     },
+     "expected": {
+      "advantage": true,
+      "total": 18
+     },
+     "basis": "derived",
+     "why": "11 + 3 + 4; both proficiencies give Advantage.",
+     "math": [
+      "max(d20)+mod(dex)+2*pb(level)==x['total']"
+     ]
     }
    ],
    "unsettled": [
@@ -3454,6 +3659,55 @@
      "basis": "derived",
      "why": "The scroll is unintelligible to them.",
      "math": []
+    },
+    {
+     "id": "rogue.thief.use_magic_device/scroll-ability",
+     "situation": "Casts Cure Wounds from a level 1 scroll; the 2d8 show 4 and 5. Intelligence 14, Wisdom 18, Charisma 8.",
+     "inputs": {
+      "rogue_level": 13,
+      "int": 14,
+      "wis": 18,
+      "cha": 8,
+      "dice": [
+       4,
+       5
+      ]
+     },
+     "expected": {
+      "healed": 11
+     },
+     "basis": "derived",
+     "why": "9 + 2; Intelligence is the ability.",
+     "math": [
+      "sum(dice)+mod(int)==x['healed']"
+     ],
+     "srd_lite": {
+      "says": "no consumables, so no Spell Scrolls",
+      "kind": "can't happen in SRD Lite",
+      "use_instead": null,
+      "stated_in": "rulesets/srd-lite/ATTRIBUTION.md",
+      "quote": "Consumables belong to future SRD Full."
+     }
+    },
+    {
+     "id": "rogue.thief.use_magic_device/any-scroll",
+     "situation": "Reads a scroll of a level 1 spell that is on no spell list of the Rogue's.",
+     "inputs": {
+      "rogue_level": 13
+     },
+     "expected": {
+      "allowed": true
+     },
+     "basis": "stated",
+     "why": "Any Spell Scroll.",
+     "math": [],
+     "srd_lite": {
+      "says": "no consumables, so no Spell Scrolls",
+      "kind": "can't happen in SRD Lite",
+      "use_instead": null,
+      "stated_in": "rulesets/srd-lite/ATTRIBUTION.md",
+      "quote": "Consumables belong to future SRD Full."
+     }
     }
    ],
    "unsettled": [

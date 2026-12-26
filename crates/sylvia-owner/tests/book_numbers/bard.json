@@ -9,9 +9,9 @@
  "class": "bard",
  "counts": {
   "headings": 16,
-  "cases": 79,
-  "stated": 54,
-  "derived": 25,
+  "cases": 101,
+  "stated": 73,
+  "derived": 28,
   "ruled": 0,
   "assumed": 0,
   "points_the_book_leaves_open": 0,
@@ -283,7 +283,16 @@
      "You can confer a Bardic Inspiration die a number of times equal to your Charisma modifier (minimum of once), and you regain all expended uses when you finish a Long Rest.",
      "The die becomes a d8 at level 5, a d10 at level 10, and a d12 at level 15."
     ],
-    "related": []
+    "related": [
+     {
+      "page": 177,
+      "quote": "You can’t see and automatically fail any ability check that requires sight."
+     },
+     {
+      "page": 181,
+      "quote": "You can’t hear and automatically fail any ability check that requires hearing."
+     }
+    ]
    },
    "numbers": {
     "cost": "Bonus Action",
@@ -507,6 +516,91 @@
      "math": [
       "T_bardic_die[15-1]==x['die']"
      ]
+    },
+    {
+     "id": "bard.bardic_inspiration/cost",
+     "situation": "Inspires an ally with all 3 uses left.",
+     "inputs": {
+      "bard_level": 1,
+      "uses_left": 3
+     },
+     "expected": {
+      "action_used": false,
+      "bonus_action_used": true,
+      "reaction_used": false,
+      "uses_left": 2
+     },
+     "basis": "stated",
+     "why": "Stated cost.",
+     "math": []
+    },
+    {
+     "id": "bard.bardic_inspiration/far",
+     "situation": "Tries to inspire an ally 65 ft away.",
+     "inputs": {
+      "bard_level": 1
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "Within 60 feet.",
+     "math": []
+    },
+    {
+     "id": "bard.bardic_inspiration/neither-sees-nor-hears",
+     "situation": "Tries to inspire an ally who is both Blinded and Deafened.",
+     "inputs": {
+      "bard_level": 1
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "derived",
+     "why": "The creature must see or hear you.",
+     "math": []
+    },
+    {
+     "id": "bard.bardic_inspiration/deafened",
+     "situation": "Inspires an ally who is Deafened but sees the Bard.",
+     "inputs": {
+      "bard_level": 1
+     },
+     "expected": {
+      "allowed": true
+     },
+     "basis": "stated",
+     "why": "Seeing is enough.",
+     "math": []
+    },
+    {
+     "id": "bard.bardic_inspiration/after-an-hour",
+     "situation": "An ally given a die 61 minutes ago fails a check and wants to use it.",
+     "inputs": {
+      "bard_level": 1
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "Within the next hour.",
+     "math": []
+    },
+    {
+     "id": "bard.bardic_inspiration/long-rest",
+     "situation": "All uses spent, Charisma 17; Long Rest.",
+     "inputs": {
+      "bard_level": 1,
+      "cha": 17
+     },
+     "expected": {
+      "uses_left": 3
+     },
+     "basis": "stated",
+     "why": "All of them.",
+     "math": [
+      "max(mod(cha),1)==x['uses_left']"
+     ]
     }
    ],
    "unsettled": [],
@@ -555,6 +649,10 @@
      {
       "page": 35,
       "quote": "You always have the chosen spells prepared"
+     },
+     {
+      "page": 188,
+      "quote": "A Spellcasting Focus is an object that certain creatures can use in place of a spell’s Material components if those materials aren’t consumed by the spell and don’t have a cost specified."
      }
     ]
    },
@@ -889,6 +987,48 @@
       "T_prepared_spells[bard_level-1]==x['chosen']",
       "x['chosen']+x['always_prepared']==x['total']"
      ]
+    },
+    {
+     "id": "bard.spellcasting/replace-on-level",
+     "situation": "Reaches level 4 and replaces one prepared spell with another Bard spell of level 2.",
+     "inputs": {
+      "bard_level": 4
+     },
+     "expected": {
+      "allowed": true
+     },
+     "basis": "stated",
+     "why": "One on each Bard level.",
+     "math": []
+    },
+    {
+     "id": "bard.spellcasting/replace-cantrip",
+     "situation": "Reaches level 3 and tries to replace both cantrips.",
+     "inputs": {
+      "bard_level": 3
+     },
+     "expected": {
+      "replaced": 1,
+      "cantrips": 2
+     },
+     "basis": "stated",
+     "why": "One on each Bard level.",
+     "math": [
+      "T_cantrips[2]==x['cantrips']"
+     ]
+    },
+    {
+     "id": "bard.spellcasting/focus",
+     "situation": "Holds a Musical Instrument and has no Component Pouch; casts a Bard spell whose Material component has no cost and isn't consumed.",
+     "inputs": {
+      "bard_level": 1
+     },
+     "expected": {
+      "can_cast": true
+     },
+     "basis": "derived",
+     "why": "A Musical Instrument stands in for the Material component.",
+     "math": []
     }
    ],
    "unsettled": [],
@@ -967,6 +1107,19 @@
      },
      "basis": "stated",
      "why": "Your skill proficiencies.",
+     "math": []
+    },
+    {
+     "id": "bard.expertise/level-2",
+     "situation": "Skills with Expertise at level 2.",
+     "inputs": {
+      "bard_level": 2
+     },
+     "expected": {
+      "count": 2
+     },
+     "basis": "stated",
+     "why": "Two skills.",
      "math": []
     }
    ],
@@ -1392,6 +1545,20 @@
      "basis": "stated",
      "why": "One, whatever the slot's level.",
      "math": []
+    },
+    {
+     "id": "bard.font_of_inspiration/no-action",
+     "situation": "Has taken an action and a Bonus Action this turn; expends a spell slot to regain a use.",
+     "inputs": {
+      "bard_level": 5
+     },
+     "expected": {
+      "allowed": true,
+      "uses_regained": 1
+     },
+     "basis": "stated",
+     "why": "No action required.",
+     "math": []
     }
    ],
    "unsettled": [],
@@ -1480,6 +1647,19 @@
      },
      "basis": "derived",
      "why": "One Reaction, one save.",
+     "math": []
+    },
+    {
+     "id": "bard.countercharm/succeeded",
+     "situation": "An ally within 30 ft succeeds on a save against being Frightened; the Bard wants it rerolled.",
+     "inputs": {
+      "bard_level": 7
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "Only a failed save.",
      "math": []
     }
    ],
@@ -1576,6 +1756,34 @@
      },
      "basis": "stated",
      "why": "Four lists.",
+     "math": []
+    },
+    {
+     "id": "bard.magical_secrets/replacement",
+     "situation": "Reaches level 12 and replaces a prepared Bard spell with a Wizard spell of level 6.",
+     "inputs": {
+      "bard_level": 12
+     },
+     "expected": {
+      "allowed": true
+     },
+     "basis": "stated",
+     "why": "Replacements can come from those lists too; level 12 has level 6 slots.",
+     "math": [
+      "len(T_spell_slots[11])==6"
+     ]
+    },
+    {
+     "id": "bard.magical_secrets/cantrip",
+     "situation": "Reaches level 10 and tries to choose the new cantrip from the Cleric list.",
+     "inputs": {
+      "bard_level": 10
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "derived",
+     "why": "It covers prepared spells; cantrips still come from the Bard list.",
      "math": []
     }
    ],
@@ -1793,6 +2001,22 @@
      "basis": "stated",
      "why": "Within 10 ft.",
      "math": []
+    },
+    {
+     "id": "bard.words_of_creation/always-prepared",
+     "situation": "Power Word spells ready at level 20 without choosing them.",
+     "inputs": {
+      "bard_level": 20
+     },
+     "expected": {
+      "always_prepared": [
+       "Power Word Heal",
+       "Power Word Kill"
+      ]
+     },
+     "basis": "stated",
+     "why": "Both, always.",
+     "math": []
     }
    ],
    "unsettled": [],
@@ -1978,6 +2202,69 @@
      "basis": "stated",
      "why": "A creature you can see.",
      "math": []
+    },
+    {
+     "id": "bard.college_of_lore.cutting_words/cost",
+     "situation": "Uses Cutting Words on an enemy's attack with 3 uses of Bardic Inspiration left.",
+     "inputs": {
+      "bard_level": 3,
+      "uses_left": 3
+     },
+     "expected": {
+      "action_used": false,
+      "bonus_action_used": false,
+      "reaction_used": true,
+      "uses_left": 2
+     },
+     "basis": "stated",
+     "why": "Stated cost.",
+     "math": []
+    },
+    {
+     "id": "bard.college_of_lore.cutting_words/far",
+     "situation": "The attacker is 65 ft away.",
+     "inputs": {
+      "bard_level": 3
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "Within 60 feet.",
+     "math": []
+    },
+    {
+     "id": "bard.college_of_lore.cutting_words/check",
+     "situation": "An enemy's ability check of 16 beats DC 15; the d6 shows 3.",
+     "inputs": {
+      "bard_level": 3,
+      "total": 16,
+      "dc": 15,
+      "d6": 3
+     },
+     "expected": {
+      "total": 13,
+      "success": false
+     },
+     "basis": "stated",
+     "why": "16 - 3.",
+     "math": [
+      "total-d6==x['total']",
+      "x['total']<dc"
+     ]
+    },
+    {
+     "id": "bard.college_of_lore.cutting_words/failed-check",
+     "situation": "An enemy fails an ability check.",
+     "inputs": {
+      "bard_level": 3
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "The check must succeed first.",
+     "math": []
     }
    ],
    "unsettled": [],
@@ -2060,6 +2347,32 @@
      },
      "basis": "stated",
      "why": "Either kind.",
+     "math": []
+    },
+    {
+     "id": "bard.college_of_lore.magical_discoveries/other-list",
+     "situation": "Tries to choose a spell that is on the Sorcerer list only.",
+     "inputs": {
+      "bard_level": 6
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "Cleric, Druid or Wizard.",
+     "math": []
+    },
+    {
+     "id": "bard.college_of_lore.magical_discoveries/replace",
+     "situation": "Reaches level 7 and tries to replace both spells.",
+     "inputs": {
+      "bard_level": 7
+     },
+     "expected": {
+      "replaced": 1
+     },
+     "basis": "stated",
+     "why": "One on each Bard level.",
      "math": []
     }
    ],
@@ -2149,6 +2462,29 @@
      "basis": "stated",
      "why": "Checks and attacks.",
      "math": []
+    },
+    {
+     "id": "bard.college_of_lore.peerless_skill/attack",
+     "situation": "An attack of 14 misses AC 18; the d10 shows 5.",
+     "inputs": {
+      "bard_level": 14,
+      "total": 14,
+      "ac": 18,
+      "d10": 5,
+      "uses_left": 5
+     },
+     "expected": {
+      "total": 19,
+      "hits": true,
+      "uses_left": 4
+     },
+     "basis": "stated",
+     "why": "14 + 5.",
+     "math": [
+      "total+d10==x['total']",
+      "x['total']>=ac",
+      "uses_left-1==x['uses_left']"
+     ]
     }
    ],
    "unsettled": [],

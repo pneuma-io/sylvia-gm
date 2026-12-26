@@ -8,6 +8,7 @@
   const {
     actionBindsActor,
     actorInitials,
+    controlOffered,
     creatureDefeated,
     currentPanelRenderContext,
     entityTone,
@@ -121,13 +122,7 @@
         delete selection.path;
       }
     }
-    if (
-      selection.target &&
-      !surface.data.entities?.some((/** @type {JsonRecord} */ entity) => entity.id === selection.target)
-    ) {
-      selection.target = null;
-      delete selection.aim_point;
-    }
+    releaseLostTargets(surface, selection, turn.key);
     if (!sameRevision && selection.target && !current?.destination && (!current || Array.isArray(current.aim_point))) {
       const targetAim = tacticalTargetSelection(surface, selection.target, true).aim_point;
       if (targetAim) selection.aim_point = targetAim;
@@ -143,6 +138,51 @@
     }
     state.tacticalSelections[surface.id] = selection;
     return selection;
+  }
+  // What the last draw of each map knew about the player's target: who it was, what it was picked for, who was
+  // down, and what to say about the one let go.
+  /** @typedef {{ target: string | null, name: string, map: string, pickedFor: string, down: string[], lost: string }} AimRecord */
+  /** @type {Map<string, AimRecord>} */
+  const aimRecords = new Map();
+  /** @param {JsonRecord} surface */
+  const aimRecordKey = (surface) => JSON.stringify([state.panelProjection?.campaign_id, surface.id]);
+  // A creature that goes down, or leaves the map, stops being the target. One that was already down when the
+  // player picked it stays picked only for the action it was picked for, and only this turn: a click on a body to
+  // walk there is no target at all.
+  /** @param {JsonRecord} surface @param {JsonRecord} selection @param {string} turn */
+  function releaseLostTargets(surface, selection, turn) {
+    const last = aimRecords.get(aimRecordKey(surface));
+    /** @type {JsonRecord[]} */
+    const bodies = surface.data.entities || [];
+    const down = bodies.filter((body) => creatureDefeated(body.id)).map((body) => body.id);
+    const fell = (/** @type {string} */ id) => Boolean(last) && down.includes(id) && !last?.down.includes(id);
+    const view = state.tacticalViews[surface.id];
+    const chosen = surface.actions?.find((/** @type {JsonRecord} */ action) => action.id === view?.previewActionId);
+    const now = JSON.stringify([turn, view?.previewActionId, view?.castChoice?.spell]);
+    const map = surface.data.map?.id;
+    /** @type {AimRecord} */
+    const next = { target: null, name: '', map, pickedFor: now, down, lost: last?.lost || '' };
+    if (selection.target) {
+      const body = bodies.find((item) => item.id === selection.target);
+      const picked = last?.target === selection.target ? last : null;
+      const isDown = down.includes(selection.target);
+      if (!body || fell(selection.target) || (isDown && picked && picked.pickedFor !== now)) {
+        next.lost =
+          picked && picked.map === map ? `${picked.name} ${body ? 'is down' : 'is no longer on the map'}.` : '';
+        selection.target = null;
+        delete selection.aim_point;
+      } else if (isDown && chosen && !Object.values(chosen.bindings || {}).includes('target')) {
+        selection.target = null;
+        next.lost = '';
+      } else Object.assign(next, { target: body.id, name: tacticalBodyName(body), lost: '' });
+    }
+    if (Array.isArray(selection.targets)) selection.targets = selection.targets.filter((id) => !fell(id));
+    aimRecords.set(aimRecordKey(surface), next);
+  }
+  /** What became of the last target, before the words that ask for another. @param {JsonRecord} surface */
+  function lostTargetNote(surface) {
+    const lost = tacticalSelection(surface).target ? '' : aimRecords.get(aimRecordKey(surface))?.lost;
+    return lost ? `${lost} ` : '';
   }
   // Whose turn it is, as a key that changes when the turn passes, and that creature's map body when
   // the player controls it. Out of a fight the turn is the player's focused creature, or their only
@@ -287,7 +327,10 @@
   function tacticalPreviewActions(surface) {
     return Array.isArray(surface && surface.actions)
       ? surface.actions
-          .filter((/** @type {JsonRecord} */ action) => action.map_preview_enabled === true || actionBindsActor(action))
+          .filter(
+            (/** @type {JsonRecord} */ action) =>
+              (action.map_preview_enabled === true || actionBindsActor(action)) && controlOffered(surface, action),
+          )
           .sort(
             (/** @type {JsonRecord} */ a, /** @type {JsonRecord} */ b) =>
               Number(['move', 'move-walk'].includes(b.id)) - Number(['move', 'move-walk'].includes(a.id)),
@@ -612,10 +655,12 @@
     if (Array.isArray(preview.crossed_zones) && preview.crossed_zones.length)
       parts.push(`Crosses ${preview.crossed_zones.length} ${preview.crossed_zones.length === 1 ? 'zone' : 'zones'}`);
     const card = rulesetCardMarkup(selected.check.preview, '');
+    // The preview area holds two lines, so the drawing is announced only when nothing else is said.
+    const facts = parts.map(escapeHtml).join(' · ') || (card ? '' : 'Map preview available.');
     return (
       unavailable +
       (card || '') +
-      `<div>${parts.map(escapeHtml).join(' · ') || 'Map preview available.'}</div>` +
+      (facts ? `<div>${facts}</div>` : '') +
       tacticalFiringExplanation(preview, surface.data) +
       `<div>${escapeHtml(preview.notice || '')}</div>` +
       previewOnly
@@ -1133,9 +1178,8 @@
           : selectedText
             ? `<div class="tactical-selection-summary" aria-live="polite">${escapeHtml('Target: ' + entityLabel(selection.target))}</div>`
             : '') +
-      `<div class="map-stage">${mapLegendMarkup(data, continuous)}<div class="tactical-scroll" tabindex="0" ` +
+      `<div class="map-stage">${mapLegendMarkup(data, continuous)}${tacticalOverviewMarkup(data, dimensions)}<div class="tactical-scroll" tabindex="0" ` +
       `aria-label="${continuous ? 'Coordinate map; click to select a point, drag to pan' : 'Tactical grid; drag to pan, arrow keys move cell focus'}">` +
-      tacticalOverviewMarkup(data, dimensions) +
       `<div class="tactical-world${continuous ? ' coordinate-world' : ''}${view.coverInfo ? ' show-cover-info' : ''}" ` +
       `style="width:${dimensions.width * 32}px;` +
       `height:${dimensions.height * 32}px;--tactical-zoom:${view.zoom}">` +
@@ -1511,8 +1555,8 @@
       )
       .join('');
     return (
-      `<span class="map-overview-anchor" aria-hidden="true"><span class="map-overview" data-map-overview hidden ` +
-      `data-aspect="${(span[1] / span[0]).toFixed(4)}" style="width:${width}px;height:${height}px">${dots}<b data-map-overview-view></b></span></span>`
+      `<span class="map-overview" aria-hidden="true" data-map-overview hidden ` +
+      `data-aspect="${(span[1] / span[0]).toFixed(4)}" style="width:${width}px;height:${height}px">${dots}<b data-map-overview-view></b></span>`
     );
   }
   // Count bodies whose tokens sit outside the visible map, and move the overview's viewport box.
@@ -1534,9 +1578,10 @@
       const aspect = Number(overview.dataset.aspect) || 1;
       const height = Math.round(Math.max(36, Math.min(112, scroll.clientHeight * 0.4)));
       overview.style.height = `${height}px`;
-      overview.style.width = `${Math.round(Math.max(36, Math.min(112, height / aspect)))}px`;
-      // Sit at the bottom-left of the visible map, away from the usual top-left framing of the action.
-      overview.style.setProperty('--overview-top', `${Math.max(8, scroll.clientHeight - overview.offsetHeight - 8)}px`);
+      const width = `${Math.round(Math.max(36, Math.min(112, height / aspect)))}px`;
+      overview.style.width = width;
+      // It has its own column beside the map, so it covers no token, name label or legend.
+      overview.parentElement?.style.setProperty('--overview-width', width);
     }
     if (offview) {
       const view = scroll.getBoundingClientRect();
@@ -2007,6 +2052,7 @@
     tacticalPreviewState,
     tacticalSelection,
     tacticalSelectionGuidance,
+    lostTargetNote,
     tacticalTurn,
     tacticalWorldPoint,
     updateTacticalPreviewDisplay,

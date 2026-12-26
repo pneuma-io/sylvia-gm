@@ -9,9 +9,9 @@
  "class": "monk",
  "counts": {
   "headings": 26,
-  "cases": 119,
-  "stated": 83,
-  "derived": 34,
+  "cases": 147,
+  "stated": 108,
+  "derived": 37,
   "ruled": 2,
   "assumed": 0,
   "points_the_book_leaves_open": 2,
@@ -342,6 +342,20 @@
      "math": [
       "T_martial_arts[17-1]==x['die']"
      ]
+    },
+    {
+     "id": "monk.martial_arts/armor",
+     "situation": "Wears Leather Armor.",
+     "inputs": {
+      "monk_level": 1
+     },
+     "expected": {
+      "benefits": false,
+      "bonus_unarmed_strike": false
+     },
+     "basis": "stated",
+     "why": "Not while wearing armor.",
+     "math": []
     }
    ],
    "unsettled": [],
@@ -715,6 +729,21 @@
      "math": [
       "T_focus_points[5]==x['points']"
      ]
+    },
+    {
+     "id": "monk.monks_focus/long-rest",
+     "situation": "0 points at level 6; finishes a Long Rest.",
+     "inputs": {
+      "monk_level": 6
+     },
+     "expected": {
+      "points": 6
+     },
+     "basis": "stated",
+     "why": "All of them, on a Short or Long Rest.",
+     "math": [
+      "monk_level==x['points']"
+     ]
     }
    ],
    "unsettled": [],
@@ -882,6 +911,20 @@
      "math": [
       "T_unarmored_movement[18-1]==x['bonus']"
      ]
+    },
+    {
+     "id": "monk.unarmored_movement/armor",
+     "situation": "Speed 30, wears Leather Armor.",
+     "inputs": {
+      "monk_level": 2,
+      "speed": 30
+     },
+     "expected": {
+      "speed": 30
+     },
+     "basis": "stated",
+     "why": "Not while wearing armor.",
+     "math": []
     }
    ],
    "unsettled": [],
@@ -1016,7 +1059,8 @@
      "range": "5 ft for a melee attack, 60 ft for a ranged one",
      "save": "Dexterity",
      "damage": "two Martial Arts dice + Dexterity modifier"
-    }
+    },
+    "redirect_not": "a creature you can’t see, or behind Total Cover from a ranged attack"
    },
    "cases": [
     {
@@ -1169,6 +1213,73 @@
      "why": "One of the attack's own types.",
      "math": [],
      "rests_on": "monk.deflect_attacks/redirect-type"
+    },
+    {
+     "id": "monk.deflect_attacks/cost",
+     "situation": "Uses Deflect Attacks.",
+     "inputs": {
+      "monk_level": 3
+     },
+     "expected": {
+      "action_used": false,
+      "bonus_action_used": false,
+      "reaction_used": true
+     },
+     "basis": "stated",
+     "why": "Stated cost.",
+     "math": []
+    },
+    {
+     "id": "monk.deflect_attacks/failed-save",
+     "situation": "Takes Bludgeoning damage from a spell that calls for a saving throw, not an attack roll.",
+     "inputs": {
+      "monk_level": 3
+     },
+     "expected": {
+      "can_use": false
+     },
+     "basis": "stated",
+     "why": "An attack roll must hit you.",
+     "math": []
+    },
+    {
+     "id": "monk.deflect_attacks/redirect-cover",
+     "situation": "An arrow is reduced to 0; the chosen target is 50 ft away behind Total Cover.",
+     "inputs": {
+      "monk_level": 3
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "Not behind Total Cover.",
+     "math": []
+    },
+    {
+     "id": "monk.deflect_attacks/redirect-far",
+     "situation": "An arrow is reduced to 0; the chosen target is 65 ft away.",
+     "inputs": {
+      "monk_level": 3
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "Within 60 feet for a ranged attack.",
+     "math": []
+    },
+    {
+     "id": "monk.deflect_attacks/redirect-unseen",
+     "situation": "An arrow is reduced to 0; the chosen target 30 ft away is Invisible.",
+     "inputs": {
+      "monk_level": 3
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "derived",
+     "why": "A creature you can see.",
+     "math": []
     }
    ],
    "unsettled": [
@@ -1713,6 +1824,43 @@
      "basis": "derived",
      "why": "A Monk weapon is a Melee weapon.",
      "math": []
+    },
+    {
+     "id": "monk.stunning_strike/save",
+     "situation": "A target with +5 on Constitution saves and +0 on Wisdom saves; its d20 shows 10.",
+     "inputs": {
+      "monk_level": 5,
+      "wis": 16,
+      "con_save": 5,
+      "d20": 10
+     },
+     "expected": {
+      "dc": 14,
+      "save_total": 15,
+      "stunned": false
+     },
+     "basis": "stated",
+     "why": "A Constitution save: 10 + 5.",
+     "math": [
+      "8+mod(wis)+pb(level)==x['dc']",
+      "d20+con_save==x['save_total']",
+      "x['save_total']>=x['dc']"
+     ]
+    },
+    {
+     "id": "monk.stunning_strike/succeeded-ends",
+     "situation": "A target with Speed 30 succeeded last turn and nobody has attacked it since; the Monk's next turn starts, then an ally attacks it.",
+     "inputs": {
+      "monk_level": 5,
+      "speed": 30
+     },
+     "expected": {
+      "speed": 30,
+      "attack_has_advantage": false
+     },
+     "basis": "stated",
+     "why": "Both last until the start of your next turn.",
+     "math": []
     }
    ],
    "unsettled": [],
@@ -1957,6 +2105,19 @@
      "basis": "stated",
      "why": "No Shield.",
      "math": []
+    },
+    {
+     "id": "monk.acrobatic_movement/armor",
+     "situation": "Wears Leather Armor and tries to run up a wall.",
+     "inputs": {
+      "monk_level": 9
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "Not while wearing armor.",
+     "math": []
     }
    ],
    "unsettled": [],
@@ -2064,6 +2225,58 @@
      },
      "basis": "stated",
      "why": "Large or smaller.",
+     "math": []
+    },
+    {
+     "id": "monk.heightened_focus/step-free",
+     "situation": "Uses the free Step of the Wind and tries to carry an ally.",
+     "inputs": {
+      "monk_level": 10
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "Only when a Focus Point is spent.",
+     "math": []
+    },
+    {
+     "id": "monk.heightened_focus/carry-far",
+     "situation": "Pays 1 point for Step of the Wind; the ally is 10 ft away.",
+     "inputs": {
+      "monk_level": 10
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "Within 5 feet.",
+     "math": []
+    },
+    {
+     "id": "monk.heightened_focus/carry-unwilling",
+     "situation": "Pays 1 point for Step of the Wind; tries to carry a creature that isn't willing.",
+     "inputs": {
+      "monk_level": 10
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "A willing creature.",
+     "math": []
+    },
+    {
+     "id": "monk.heightened_focus/carry-until",
+     "situation": "Pays 1 point for Step of the Wind to carry an ally; how long the ally moves along.",
+     "inputs": {
+      "monk_level": 10
+     },
+     "expected": {
+      "until": "the end of your turn"
+     },
+     "basis": "stated",
+     "why": "Stated.",
      "math": []
     }
    ],
@@ -2300,6 +2513,19 @@
       "points-2==x['points']"
      ],
      "rests_on": "monk.disciplined_survivor/reroll-again"
+    },
+    {
+     "id": "monk.disciplined_survivor/reroll-success",
+     "situation": "Succeeds on a saving throw and wants to pay for a reroll.",
+     "inputs": {
+      "monk_level": 14
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "Only a failed save.",
+     "math": []
     }
    ],
    "unsettled": [
@@ -2482,6 +2708,34 @@
      },
      "basis": "stated",
      "why": "It costs 3.",
+     "math": []
+    },
+    {
+     "id": "monk.superior_defense/mid-turn",
+     "situation": "Tries to use it after moving and attacking on their turn.",
+     "inputs": {
+      "monk_level": 18
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "At the start of your turn.",
+     "math": []
+    },
+    {
+     "id": "monk.superior_defense/one-minute",
+     "situation": "Used it 1 minute ago and hasn't been Incapacitated; takes 21 Fire damage.",
+     "inputs": {
+      "monk_level": 18,
+      "damage": 21
+     },
+     "expected": {
+      "taken": 21,
+      "active": false
+     },
+     "basis": "stated",
+     "why": "It lasts 1 minute.",
      "math": []
     }
    ],
@@ -2722,6 +2976,54 @@
      "basis": "stated",
      "why": "Up to 15 ft.",
      "math": []
+    },
+    {
+     "id": "monk.warrior_of_the_open_hand.open_hand_technique/push-save",
+     "situation": "Push on a target with +0 on Strength saves and +6 on Dexterity saves; its d20 shows 8.",
+     "inputs": {
+      "monk_level": 3,
+      "wis": 16,
+      "str_save": 0,
+      "d20": 8
+     },
+     "expected": {
+      "dc": 13,
+      "save_total": 8,
+      "pushed_up_to": 15
+     },
+     "basis": "derived",
+     "why": "A Strength save: 8 + 0.",
+     "math": [
+      "8+mod(wis)+pb(level)==x['dc']",
+      "d20+str_save==x['save_total']",
+      "x['save_total']<x['dc']"
+     ]
+    },
+    {
+     "id": "monk.warrior_of_the_open_hand.open_hand_technique/topple-failed",
+     "situation": "Topple; the target fails the Dexterity save.",
+     "inputs": {
+      "monk_level": 3
+     },
+     "expected": {
+      "prone": true
+     },
+     "basis": "stated",
+     "why": "Stated.",
+     "math": []
+    },
+    {
+     "id": "monk.warrior_of_the_open_hand.open_hand_technique/addle-ends",
+     "situation": "Addled an enemy; after the start of that enemy's next turn an ally leaves its reach.",
+     "inputs": {
+      "monk_level": 3
+     },
+     "expected": {
+      "opportunity_attack": true
+     },
+     "basis": "stated",
+     "why": "It lasts until the start of the target's next turn.",
+     "math": []
     }
    ],
    "unsettled": [],
@@ -2805,6 +3107,39 @@
      "basis": "stated",
      "why": "Long Rest.",
      "math": []
+    },
+    {
+     "id": "monk.warrior_of_the_open_hand.wholeness_of_body/cost",
+     "situation": "Uses Wholeness of Body with 3 uses left.",
+     "inputs": {
+      "monk_level": 6,
+      "uses_left": 3
+     },
+     "expected": {
+      "action_used": false,
+      "bonus_action_used": true,
+      "reaction_used": false,
+      "uses_left": 2
+     },
+     "basis": "stated",
+     "why": "Stated cost.",
+     "math": []
+    },
+    {
+     "id": "monk.warrior_of_the_open_hand.wholeness_of_body/long-rest",
+     "situation": "All uses spent, Wisdom 16; Long Rest.",
+     "inputs": {
+      "monk_level": 6,
+      "wis": 16
+     },
+     "expected": {
+      "uses_left": 3
+     },
+     "basis": "stated",
+     "why": "All of them.",
+     "math": [
+      "max(mod(wis),1)==x['uses_left']"
+     ]
     }
    ],
    "unsettled": [],
@@ -3001,6 +3336,87 @@
      },
      "basis": "stated",
      "why": "One at a time.",
+     "math": []
+    },
+    {
+     "id": "monk.warrior_of_the_open_hand.quivering_palm/weapon-hit",
+     "situation": "Hits with a Quarterstaff and tries to start the vibrations.",
+     "inputs": {
+      "monk_level": 17
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "A hit with an Unarmed Strike.",
+     "math": []
+    },
+    {
+     "id": "monk.warrior_of_the_open_hand.quivering_palm/end-with-action",
+     "situation": "Takes an action to end the vibrations.",
+     "inputs": {
+      "monk_level": 17
+     },
+     "expected": {
+      "action_used": true,
+      "bonus_action_used": false,
+      "reaction_used": false,
+      "save_made": true
+     },
+     "basis": "stated",
+     "why": "Stated cost.",
+     "math": []
+    },
+    {
+     "id": "monk.warrior_of_the_open_hand.quivering_palm/failed",
+     "situation": "The target has +2 on Constitution saves and +9 on Dexterity saves; its d20 shows 12, and the damage dice total 63.",
+     "inputs": {
+      "monk_level": 17,
+      "wis": 20,
+      "con_save": 2,
+      "d20": 12,
+      "rolled": 63
+     },
+     "expected": {
+      "dc": 19,
+      "save_total": 14,
+      "taken": 63,
+      "type": "Force"
+     },
+     "basis": "derived",
+     "why": "A Constitution save: 12 + 2.",
+     "math": [
+      "8+mod(wis)+pb(level)==x['dc']",
+      "d20+con_save==x['save_total']",
+      "x['save_total']<x['dc']"
+     ]
+    },
+    {
+     "id": "monk.warrior_of_the_open_hand.quivering_palm/dice",
+     "situation": "The damage dice.",
+     "inputs": {
+      "monk_level": 17
+     },
+     "expected": {
+      "dice": "10d12",
+      "type": "Force"
+     },
+     "basis": "stated",
+     "why": "Stated.",
+     "math": []
+    },
+    {
+     "id": "monk.warrior_of_the_open_hand.quivering_palm/harmless",
+     "situation": "Has taken an action and a Bonus Action this turn; ends the vibrations harmlessly.",
+     "inputs": {
+      "monk_level": 17
+     },
+     "expected": {
+      "allowed": true,
+      "damage": 0
+     },
+     "basis": "stated",
+     "why": "No action required.",
      "math": []
     }
    ],

@@ -9,9 +9,9 @@
  "class": "druid",
  "counts": {
   "headings": 18,
-  "cases": 102,
-  "stated": 74,
-  "derived": 27,
+  "cases": 154,
+  "stated": 119,
+  "derived": 34,
   "ruled": 1,
   "assumed": 0,
   "points_the_book_leaves_open": 1,
@@ -270,7 +270,9 @@
      "The chosen spells must be of a level for which you have spell slots.",
      "Whenever you finish a Long Rest, you can change your list of prepared spells, replacing any of the spells with other Druid spells for which you have spell slots.",
      "Wisdom is your spellcasting ability for your Druid spells.",
-     "You can use a Druidic Focus as a Spellcasting Focus for your Druid spells."
+     "You can use a Druidic Focus as a Spellcasting Focus for your Druid spells.",
+     "Whenever you gain a Druid level, you can replace one of your cantrips with another cantrip of your choice from the Druid spell list.",
+     "If another Druid feature gives you spells that you always have prepared, those spells don’t count against the number of spells you can prepare with this feature"
     ],
     "related": [
      {
@@ -284,6 +286,14 @@
      {
       "page": 105,
       "quote": "On a turn, you can expend only one spell slot to cast a spell."
+     },
+     {
+      "page": 188,
+      "quote": "A Spellcasting Focus is an object that certain creatures can use in place of a spell’s Material components if those materials aren’t consumed by the spell and don’t have a cost specified."
+     },
+     {
+      "page": 42,
+      "quote": "you always have the Speak with Animals spell prepared"
      }
     ]
    },
@@ -296,7 +306,9 @@
     "slots": "from the table",
     "refill": "all slots on a Long Rest",
     "change_prepared": "any number after a Long Rest",
-    "focus": "Druidic Focus"
+    "focus": "Druidic Focus",
+    "change_cantrip": "one when gaining a Druid level",
+    "always_prepared": "don't count against prepared_spells"
    },
    "cases": [
     {
@@ -584,6 +596,66 @@
      "math": [
       "len(T_spell_slots[2])==2"
      ]
+    },
+    {
+     "id": "druid.spellcasting/always-prepared",
+     "situation": "Spells ready at level 1: chosen ones, and Speak with Animals from Druidic.",
+     "inputs": {
+      "druid_level": 1
+     },
+     "expected": {
+      "chosen": 4,
+      "always_prepared": 1,
+      "total": 5
+     },
+     "basis": "derived",
+     "why": "Spells another Druid feature keeps prepared don't count against the number.",
+     "math": [
+      "T_prepared_spells[0]==x['chosen']",
+      "x['chosen']+x['always_prepared']==x['total']"
+     ]
+    },
+    {
+     "id": "druid.spellcasting/change-all",
+     "situation": "Finishes a Long Rest at level 3 and replaces all six prepared spells.",
+     "inputs": {
+      "druid_level": 3
+     },
+     "expected": {
+      "allowed": true
+     },
+     "basis": "stated",
+     "why": "Any of them.",
+     "math": []
+    },
+    {
+     "id": "druid.spellcasting/replace-cantrip",
+     "situation": "Reaches level 2 and tries to replace both cantrips.",
+     "inputs": {
+      "druid_level": 2
+     },
+     "expected": {
+      "replaced": 1,
+      "cantrips": 2
+     },
+     "basis": "stated",
+     "why": "One on each Druid level.",
+     "math": [
+      "T_cantrips[1]==x['cantrips']"
+     ]
+    },
+    {
+     "id": "druid.spellcasting/focus",
+     "situation": "Holds a Druidic Focus and has no Component Pouch; casts a Druid spell whose Material component has no cost and isn't consumed.",
+     "inputs": {
+      "druid_level": 1
+     },
+     "expected": {
+      "can_cast": true
+     },
+     "basis": "derived",
+     "why": "A Druidic Focus stands in for the Material component.",
+     "math": []
     }
    ],
    "unsettled": [],
@@ -692,7 +764,8 @@
     ],
     "quotes": [
      "Magician. You know one extra cantrip from the Druid spell list. In addition, your mystical connection to nature gives you a bonus to your Intelligence (Arcana or Nature) checks. The bonus equals your Wisdom modifier (minimum bonus of +1).",
-     "Warden. Trained for battle, you gain proficiency with Martial weapons and training with Medium armor."
+     "Warden. Trained for battle, you gain proficiency with Martial weapons and training with Medium armor.",
+     "one of the following sacred roles of your choice"
     ],
     "related": []
    },
@@ -805,6 +878,19 @@
      "basis": "derived",
      "why": "Trained, so the armor doesn't stop spells; a Magician couldn't.",
      "math": []
+    },
+    {
+     "id": "druid.primal_order/both",
+     "situation": "Tries to take Magician and Warden.",
+     "inputs": {
+      "druid_level": 1
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "One role.",
+     "math": []
     }
    ],
    "unsettled": [],
@@ -853,7 +939,9 @@
      "When you assume a Wild Shape form, you gain a number of Temporary Hit Points equal to your Druid level.",
      "Your game statistics are replaced by the Beast’s stat block, but you retain your creature type; Hit Points; Hit Point Dice; Intelligence, Wisdom, and Charisma scores; class features; languages; and feats.",
      "If a skill or saving throw modifier in the Beast’s stat block is higher than yours, use the one in the stat block.",
-     "You can’t cast spells, but shapeshifting doesn’t break your Concentration or otherwise interfere with a spell you’ve already cast."
+     "You can’t cast spells, but shapeshifting doesn’t break your Concentration or otherwise interfere with a spell you’ve already cast.",
+     "you choose whether your equipment falls in your space, merges into your new form, or is worn by it. Worn equipment functions as normal, but the GM decides whether it’s practical for the new form to wear a piece of equipment",
+     "Equipment that merges with the form has no effect while you’re in that form."
     ],
     "related": [
      {
@@ -867,6 +955,14 @@
      {
       "page": 187,
       "quote": "round down if you end up with a fraction"
+     },
+     {
+      "page": 216,
+      "quote": "You gain a +1 bonus to Armor Class and saving throws while you wear this cloak."
+     },
+     {
+      "page": 364,
+      "quote": "Wolf Medium Beast, Unaligned AC 12"
      }
     ]
    },
@@ -899,7 +995,9 @@
      "feats",
      "skill and saving throw proficiencies"
     ],
-    "spells": "none while in form; Concentration continues"
+    "spells": "none while in form; Concentration continues",
+    "change_form": "one after a Long Rest",
+    "equipment": "falls, merges (no effect) or is worn (works as normal)"
    },
    "cases": [
     {
@@ -1129,6 +1227,187 @@
      "basis": "stated",
      "why": "One use.",
      "math": []
+    },
+    {
+     "id": "druid.wild_shape/cost",
+     "situation": "Becomes a Wolf with both uses left.",
+     "inputs": {
+      "druid_level": 2,
+      "uses_left": 2
+     },
+     "expected": {
+      "action_used": false,
+      "bonus_action_used": true,
+      "reaction_used": false,
+      "uses_left": 1
+     },
+     "basis": "stated",
+     "why": "Stated cost.",
+     "math": []
+    },
+    {
+     "id": "druid.wild_shape/leave",
+     "situation": "Leaves Wolf form early.",
+     "inputs": {
+      "druid_level": 2,
+      "uses_left": 1
+     },
+     "expected": {
+      "action_used": false,
+      "bonus_action_used": true,
+      "reaction_used": false,
+      "in_form": false,
+      "uses_left": 1
+     },
+     "basis": "stated",
+     "why": "Stated cost.",
+     "math": []
+    },
+    {
+     "id": "druid.wild_shape/uses-level-2",
+     "situation": "Uses at level 2.",
+     "inputs": {
+      "druid_level": 2
+     },
+     "expected": {
+      "uses_total": 2
+     },
+     "basis": "stated",
+     "why": "Table.",
+     "math": [
+      "T_wild_shape[1]==x['uses_total']"
+     ]
+    },
+    {
+     "id": "druid.wild_shape/long-rest",
+     "situation": "No uses left; finishes a Long Rest.",
+     "inputs": {
+      "druid_level": 2,
+      "uses_left": 0
+     },
+     "expected": {
+      "uses_left": 2
+     },
+     "basis": "stated",
+     "why": "All of them.",
+     "math": [
+      "T_wild_shape[1]==x['uses_left']"
+     ]
+    },
+    {
+     "id": "druid.wild_shape/forms-2",
+     "situation": "Beast forms known at level 2.",
+     "inputs": {
+      "druid_level": 2
+     },
+     "expected": {
+      "known_forms": 4,
+      "highest_cr": "1/4"
+     },
+     "basis": "stated",
+     "why": "Table.",
+     "math": []
+    },
+    {
+     "id": "druid.wild_shape/forms-4",
+     "situation": "Beast forms known at level 4.",
+     "inputs": {
+      "druid_level": 4
+     },
+     "expected": {
+      "known_forms": 6,
+      "highest_cr": "1/2"
+     },
+     "basis": "stated",
+     "why": "Table.",
+     "math": []
+    },
+    {
+     "id": "druid.wild_shape/replace-form",
+     "situation": "Finishes a Long Rest and tries to replace two known forms.",
+     "inputs": {
+      "druid_level": 2
+     },
+     "expected": {
+      "replaced": 1
+     },
+     "basis": "stated",
+     "why": "One on each Long Rest.",
+     "math": []
+    },
+    {
+     "id": "druid.wild_shape/keeps",
+     "situation": "A Humanoid Druid with a feat becomes a Wolf.",
+     "inputs": {
+      "druid_level": 2
+     },
+     "expected": {
+      "creature_type": "Humanoid",
+      "class_features_kept": true,
+      "feats_kept": true,
+      "languages_kept": true
+     },
+     "basis": "stated",
+     "why": "The form replaces none of these.",
+     "math": []
+    },
+    {
+     "id": "druid.wild_shape/merged",
+     "situation": "Wears a Cloak of Protection (+1 Armor Class), attuned; it merges with the Wolf form.",
+     "inputs": {
+      "druid_level": 2
+     },
+     "expected": {
+      "ac": 12
+     },
+     "basis": "derived",
+     "why": "The Wolf's 12; merged equipment has no effect.",
+     "math": []
+    },
+    {
+     "id": "druid.wild_shape/worn",
+     "situation": "Wears a Cloak of Protection (+1 Armor Class), attuned; the Game Master lets the Wolf form wear it.",
+     "inputs": {
+      "druid_level": 2
+     },
+     "expected": {
+      "ac": 13
+     },
+     "basis": "derived",
+     "why": "The Wolf's 12 and the cloak's 1; worn equipment functions as normal.",
+     "math": [
+      "12+1==x['ac']"
+     ]
+    },
+    {
+     "id": "druid.wild_shape/equipment",
+     "situation": "What can happen to equipment on taking a form.",
+     "inputs": {
+      "druid_level": 2
+     },
+     "expected": {
+      "choices": [
+       "falls in your space",
+       "merges into the form",
+       "is worn by it"
+      ]
+     },
+     "basis": "stated",
+     "why": "The Druid chooses; what the form can't wear must fall or merge.",
+     "math": []
+    },
+    {
+     "id": "druid.wild_shape/dies",
+     "situation": "The Druid dies in Wolf form.",
+     "inputs": {
+      "druid_level": 2
+     },
+     "expected": {
+      "still_in_form": false
+     },
+     "basis": "stated",
+     "why": "It ends.",
+     "math": []
     }
    ],
    "unsettled": [],
@@ -1168,7 +1447,8 @@
     ],
     "spell": "Find Familiar",
     "familiar": "Fey",
-    "lasts": "until you finish a Long Rest"
+    "lasts": "until you finish a Long Rest",
+    "materials": "none needed"
    },
    "cases": [
     {
@@ -1254,6 +1534,48 @@
      "basis": "stated",
      "why": "One must be spent.",
      "math": []
+    },
+    {
+     "id": "druid.wild_companion/cost",
+     "situation": "Uses Wild Companion.",
+     "inputs": {
+      "druid_level": 2
+     },
+     "expected": {
+      "action_used": true,
+      "bonus_action_used": false,
+      "reaction_used": false
+     },
+     "basis": "stated",
+     "why": "Stated cost.",
+     "math": [],
+     "srd_lite": {
+      "says": "no Find Familiar, so nothing is summoned",
+      "kind": "can't happen in SRD Lite",
+      "use_instead": null,
+      "stated_in": "rulesets/srd-lite/ATTRIBUTION.md",
+      "quote": "SRD Lite has a reduced spell list of 117 supported spells, without consumables."
+     }
+    },
+    {
+     "id": "druid.wild_companion/materials",
+     "situation": "Has none of the spell's Material components.",
+     "inputs": {
+      "druid_level": 2
+     },
+     "expected": {
+      "can_use": true
+     },
+     "basis": "stated",
+     "why": "Cast without Material components.",
+     "math": [],
+     "srd_lite": {
+      "says": "no Find Familiar, so nothing is summoned",
+      "kind": "can't happen in SRD Lite",
+      "use_instead": null,
+      "stated_in": "rulesets/srd-lite/ATTRIBUTION.md",
+      "quote": "SRD Lite has a reduced spell list of 117 supported spells, without consumables."
+     }
     }
    ],
    "unsettled": [],
@@ -1593,6 +1915,38 @@
      "basis": "stated",
      "why": "Long Rest.",
      "math": []
+    },
+    {
+     "id": "druid.wild_resurgence/no-action",
+     "situation": "Has taken an action and a Bonus Action this turn, and has no uses of Wild Shape left; spends a spell slot for a use.",
+     "inputs": {
+      "druid_level": 5,
+      "wild_shape": 0
+     },
+     "expected": {
+      "allowed": true,
+      "wild_shape": 1
+     },
+     "basis": "stated",
+     "why": "No action required.",
+     "math": []
+    },
+    {
+     "id": "druid.wild_resurgence/no-action-slot",
+     "situation": "Has taken an action and a Bonus Action this turn; spends a use of Wild Shape for a level 1 slot.",
+     "inputs": {
+      "druid_level": 5,
+      "wild_shape": 2
+     },
+     "expected": {
+      "allowed": true,
+      "wild_shape": 1
+     },
+     "basis": "stated",
+     "why": "No action required.",
+     "math": [
+      "wild_shape-1==x['wild_shape']"
+     ]
     }
    ],
    "unsettled": [],
@@ -1615,7 +1969,8 @@
     ],
     "quotes": [
      "Potent Spellcasting. Add your Wisdom modifier to the damage you deal with any Druid cantrip.",
-     "Primal Strike. Once on each of your turns when you hit a creature with an attack roll using a weapon or a Beast form’s attack in Wild Shape, you can cause the target to take an extra 1d8 Cold, Fire, Lightning, or Thunder damage (choose when you hit)."
+     "Primal Strike. Once on each of your turns when you hit a creature with an attack roll using a weapon or a Beast form’s attack in Wild Shape, you can cause the target to take an extra 1d8 Cold, Fire, Lightning, or Thunder damage (choose when you hit).",
+     "You gain one of the following options of your choice"
     ],
     "related": []
    },
@@ -1701,6 +2056,51 @@
      },
      "basis": "stated",
      "why": "A weapon or a Beast form's attack.",
+     "math": []
+    },
+    {
+     "id": "druid.elemental_fury/potent-leveled",
+     "situation": "Potent Spellcasting; casts a level 1 Druid spell that deals damage.",
+     "inputs": {
+      "druid_level": 7
+     },
+     "expected": {
+      "extra": 0
+     },
+     "basis": "stated",
+     "why": "Druid cantrips only.",
+     "math": []
+    },
+    {
+     "id": "druid.elemental_fury/strike-types",
+     "situation": "The damage types Primal Strike can deal.",
+     "inputs": {
+      "druid_level": 7
+     },
+     "expected": {
+      "types": [
+       "Cold",
+       "Fire",
+       "Lightning",
+       "Thunder"
+      ],
+      "chosen": "when you hit"
+     },
+     "basis": "stated",
+     "why": "The Druid chooses on each hit.",
+     "math": []
+    },
+    {
+     "id": "druid.elemental_fury/both-options",
+     "situation": "Tries to take Potent Spellcasting and Primal Strike.",
+     "inputs": {
+      "druid_level": 7
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "One option.",
      "math": []
     }
    ],
@@ -1858,6 +2258,19 @@
      "basis": "derived",
      "why": "Level 18.",
      "math": []
+    },
+    {
+     "id": "druid.beast_spells/consumed",
+     "situation": "In Wolf form, casts a spell that consumes its Material component.",
+     "inputs": {
+      "druid_level": 18
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "Excluded, whether or not a cost is given.",
+     "math": []
     }
    ],
    "unsettled": [],
@@ -1943,13 +2356,15 @@
     "quotes": [
      "Evergreen Wild Shape. Whenever you roll Initiative and have no uses of Wild Shape left, you regain one expended use of it.",
      "Nature Magician. You can convert uses of Wild Shape into a spell slot (no action required). Choose a number of your unexpended uses of Wild Shape and convert them into a single spell slot, with each use contributing 2 spell levels.",
-     "Once you use this benefit, you can’t do so again until you finish a Long Rest."
+     "Once you use this benefit, you can’t do so again until you finish a Long Rest.",
+     "For every ten years that pass, your body ages only one year."
     ],
     "related": []
    },
    "numbers": {
     "evergreen": "one use back on Initiative when none are left",
-    "nature_magician": "each use is worth 2 spell levels in one slot; once per Long Rest; no action"
+    "nature_magician": "each use is worth 2 spell levels in one slot; once per Long Rest; no action",
+    "longevity": "one year older for every ten that pass"
    },
    "cases": [
     {
@@ -2029,6 +2444,42 @@
      "basis": "stated",
      "why": "Long Rest.",
      "math": []
+    },
+    {
+     "id": "druid.archdruid/convert-no-action",
+     "situation": "Has taken an action and a Bonus Action this turn; converts one use of Wild Shape.",
+     "inputs": {
+      "druid_level": 20,
+      "wild_shape": 4,
+      "converted": 1
+     },
+     "expected": {
+      "allowed": true,
+      "slot_level": 2,
+      "wild_shape": 3
+     },
+     "basis": "stated",
+     "why": "No action required.",
+     "math": [
+      "2*converted==x['slot_level']",
+      "wild_shape-converted==x['wild_shape']"
+     ]
+    },
+    {
+     "id": "druid.archdruid/ageing",
+     "situation": "How far the Druid's body ages in 30 years.",
+     "inputs": {
+      "druid_level": 20,
+      "years": 30
+     },
+     "expected": {
+      "years_aged": 3
+     },
+     "basis": "stated",
+     "why": "One year for every ten.",
+     "math": [
+      "years==10*x['years_aged']"
+     ]
     }
    ],
    "unsettled": [],
@@ -2244,6 +2695,198 @@
       "6+3==x['ready']"
      ],
      "rests_on": "druid.circle_of_land.circle_of_the_land_spells/against-the-list"
+    },
+    {
+     "id": "druid.circle_of_land.circle_of_the_land_spells/arid-list-5",
+     "situation": "Arid at level 5.",
+     "inputs": {
+      "druid_level": 5
+     },
+     "expected": {
+      "spells": [
+       "Blur",
+       "Burning Hands",
+       "Fire Bolt",
+       "Fireball"
+      ]
+     },
+     "basis": "stated",
+     "why": "The land's table, levels 3 and 5.",
+     "math": []
+    },
+    {
+     "id": "druid.circle_of_land.circle_of_the_land_spells/arid-list-7",
+     "situation": "Arid at level 7.",
+     "inputs": {
+      "druid_level": 7
+     },
+     "expected": {
+      "spells": [
+       "Blur",
+       "Burning Hands",
+       "Fire Bolt",
+       "Fireball",
+       "Blight"
+      ]
+     },
+     "basis": "stated",
+     "why": "The land's table, levels 3 to 7.",
+     "math": []
+    },
+    {
+     "id": "druid.circle_of_land.circle_of_the_land_spells/polar-list-7",
+     "situation": "Polar at level 7.",
+     "inputs": {
+      "druid_level": 7
+     },
+     "expected": {
+      "spells": [
+       "Fog Cloud",
+       "Hold Person",
+       "Ray of Frost",
+       "Sleet Storm",
+       "Ice Storm"
+      ]
+     },
+     "basis": "stated",
+     "why": "The land's table, levels 3 to 7.",
+     "math": []
+    },
+    {
+     "id": "druid.circle_of_land.circle_of_the_land_spells/temperate-list-5",
+     "situation": "Temperate at level 5.",
+     "inputs": {
+      "druid_level": 5
+     },
+     "expected": {
+      "spells": [
+       "Misty Step",
+       "Shocking Grasp",
+       "Sleep",
+       "Lightning Bolt"
+      ]
+     },
+     "basis": "stated",
+     "why": "The land's table, levels 3 and 5.",
+     "math": []
+    },
+    {
+     "id": "druid.circle_of_land.circle_of_the_land_spells/temperate-list-7",
+     "situation": "Temperate at level 7.",
+     "inputs": {
+      "druid_level": 7
+     },
+     "expected": {
+      "spells": [
+       "Misty Step",
+       "Shocking Grasp",
+       "Sleep",
+       "Lightning Bolt",
+       "Freedom of Movement"
+      ]
+     },
+     "basis": "stated",
+     "why": "The land's table, levels 3 to 7.",
+     "math": []
+    },
+    {
+     "id": "druid.circle_of_land.circle_of_the_land_spells/tropical-list-7",
+     "situation": "Tropical at level 7.",
+     "inputs": {
+      "druid_level": 7
+     },
+     "expected": {
+      "spells": [
+       "Acid Splash",
+       "Ray of Sickness",
+       "Web",
+       "Stinking Cloud",
+       "Polymorph"
+      ]
+     },
+     "basis": "stated",
+     "why": "The land's table, levels 3 to 7.",
+     "math": []
+    },
+    {
+     "id": "druid.circle_of_land.circle_of_the_land_spells/arid-list-9",
+     "situation": "Arid at level 9.",
+     "inputs": {
+      "druid_level": 9
+     },
+     "expected": {
+      "spells": [
+       "Blur",
+       "Burning Hands",
+       "Fire Bolt",
+       "Fireball",
+       "Blight",
+       "Wall of Stone"
+      ]
+     },
+     "basis": "stated",
+     "why": "The land's table, levels 3 to 9.",
+     "math": []
+    },
+    {
+     "id": "druid.circle_of_land.circle_of_the_land_spells/polar-list-9",
+     "situation": "Polar at level 9.",
+     "inputs": {
+      "druid_level": 9
+     },
+     "expected": {
+      "spells": [
+       "Fog Cloud",
+       "Hold Person",
+       "Ray of Frost",
+       "Sleet Storm",
+       "Ice Storm",
+       "Cone of Cold"
+      ]
+     },
+     "basis": "stated",
+     "why": "The land's table, levels 3 to 9.",
+     "math": []
+    },
+    {
+     "id": "druid.circle_of_land.circle_of_the_land_spells/tropical-list-9",
+     "situation": "Tropical at level 9.",
+     "inputs": {
+      "druid_level": 9
+     },
+     "expected": {
+      "spells": [
+       "Acid Splash",
+       "Ray of Sickness",
+       "Web",
+       "Stinking Cloud",
+       "Polymorph",
+       "Insect Plague"
+      ]
+     },
+     "basis": "stated",
+     "why": "The land's table, levels 3 to 9.",
+     "math": []
+    },
+    {
+     "id": "druid.circle_of_land.circle_of_the_land_spells/temperate-list-9",
+     "situation": "Temperate at level 9.",
+     "inputs": {
+      "druid_level": 9
+     },
+     "expected": {
+      "spells": [
+       "Misty Step",
+       "Shocking Grasp",
+       "Sleep",
+       "Lightning Bolt",
+       "Freedom of Movement",
+       "Tree Stride"
+      ]
+     },
+     "basis": "stated",
+     "why": "The land's table, levels 3 to 9.",
+     "math": []
     }
    ],
    "unsettled": [
@@ -2432,6 +3075,76 @@
      "basis": "stated",
      "why": "Stated.",
      "math": []
+    },
+    {
+     "id": "druid.circle_of_land.lands_aid/cost",
+     "situation": "Uses Land's Aid with 2 uses of Wild Shape left.",
+     "inputs": {
+      "druid_level": 3,
+      "wild_shape": 2
+     },
+     "expected": {
+      "action_used": true,
+      "bonus_action_used": false,
+      "reaction_used": false,
+      "wild_shape": 1
+     },
+     "basis": "stated",
+     "why": "Stated cost.",
+     "math": []
+    },
+    {
+     "id": "druid.circle_of_land.lands_aid/far",
+     "situation": "Tries to choose a point 65 ft away.",
+     "inputs": {
+      "druid_level": 3
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "Within 60 feet.",
+     "math": []
+    },
+    {
+     "id": "druid.circle_of_land.lands_aid/outside",
+     "situation": "An enemy is 15 ft from the chosen point.",
+     "inputs": {
+      "druid_level": 3
+     },
+     "expected": {
+      "affected": false
+     },
+     "basis": "stated",
+     "why": "A 10-foot-radius Sphere.",
+     "math": []
+    },
+    {
+     "id": "druid.circle_of_land.lands_aid/save-and-type",
+     "situation": "An enemy with +4 on Constitution saves and +0 on Dexterity saves; its d20 shows 9 and the damage dice show 3 and 6.",
+     "inputs": {
+      "druid_level": 3,
+      "wis": 16,
+      "con_save": 4,
+      "d20": 9,
+      "d6": [
+       3,
+       6
+      ]
+     },
+     "expected": {
+      "save_total": 13,
+      "success": true,
+      "damage": 4,
+      "type": "Necrotic"
+     },
+     "basis": "derived",
+     "why": "A Constitution save: 9 + 4 meets DC 13; half of 9.",
+     "math": [
+      "d20+con_save==x['save_total']",
+      "x['save_total']>=8+mod(wis)+pb(level)",
+      "half(sum(d6))==x['damage']"
+     ]
     }
    ],
    "unsettled": [],
@@ -2555,6 +3268,32 @@
      "basis": "stated",
      "why": "Once per Long Rest.",
      "math": []
+    },
+    {
+     "id": "druid.circle_of_land.natural_recovery/free-cast-again",
+     "situation": "Has cast a land spell without a slot today; tries again after a Short Rest.",
+     "inputs": {
+      "druid_level": 6
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "Once until a Long Rest.",
+     "math": []
+    },
+    {
+     "id": "druid.circle_of_land.natural_recovery/free-cast-long-rest",
+     "situation": "Has cast a land spell without a slot; finishes a Long Rest and does it again.",
+     "inputs": {
+      "druid_level": 6
+     },
+     "expected": {
+      "allowed": true
+     },
+     "basis": "stated",
+     "why": "A Long Rest gives it back.",
+     "math": []
     }
    ],
    "unsettled": [],
@@ -2673,6 +3412,38 @@
      "math": [
       "half(damage)==x['cold_damage_taken']",
       "damage==x['fire_damage_taken']"
+     ]
+    },
+    {
+     "id": "druid.circle_of_land.natures_ward/temperate",
+     "situation": "Temperate; takes 25 Lightning damage.",
+     "inputs": {
+      "druid_level": 10,
+      "damage": 25
+     },
+     "expected": {
+      "damage_taken": 12
+     },
+     "basis": "derived",
+     "why": "Half, rounded down.",
+     "math": [
+      "half(damage)==x['damage_taken']"
+     ]
+    },
+    {
+     "id": "druid.circle_of_land.natures_ward/tropical",
+     "situation": "Tropical; takes 25 Poison damage.",
+     "inputs": {
+      "druid_level": 10,
+      "damage": 25
+     },
+     "expected": {
+      "damage_taken": 12
+     },
+     "basis": "derived",
+     "why": "Half, rounded down.",
+     "math": [
+      "half(damage)==x['damage_taken']"
      ]
     }
    ],
@@ -2794,6 +3565,106 @@
      },
      "basis": "derived",
      "why": "Stunned brings Incapacitated.",
+     "math": []
+    },
+    {
+     "id": "druid.circle_of_land.natures_sanctuary/cost",
+     "situation": "Uses Nature's Sanctuary with 3 uses of Wild Shape left.",
+     "inputs": {
+      "druid_level": 14,
+      "wild_shape": 3
+     },
+     "expected": {
+      "action_used": true,
+      "bonus_action_used": false,
+      "reaction_used": false,
+      "wild_shape": 2
+     },
+     "basis": "stated",
+     "why": "Stated cost.",
+     "math": []
+    },
+    {
+     "id": "druid.circle_of_land.natures_sanctuary/size",
+     "situation": "The area it covers.",
+     "inputs": {
+      "druid_level": 14
+     },
+     "expected": {
+      "shape": "Cube",
+      "feet": 15,
+      "on": "the ground"
+     },
+     "basis": "stated",
+     "why": "Stated.",
+     "math": []
+    },
+    {
+     "id": "druid.circle_of_land.natures_sanctuary/far",
+     "situation": "Tries to place it 125 ft away.",
+     "inputs": {
+      "druid_level": 14
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "Within 120 feet.",
+     "math": []
+    },
+    {
+     "id": "druid.circle_of_land.natures_sanctuary/one-minute",
+     "situation": "It appeared 1 minute ago.",
+     "inputs": {
+      "druid_level": 14
+     },
+     "expected": {
+      "sanctuary": false
+     },
+     "basis": "stated",
+     "why": "1 minute.",
+     "math": []
+    },
+    {
+     "id": "druid.circle_of_land.natures_sanctuary/druid-dies",
+     "situation": "The Druid dies.",
+     "inputs": {
+      "druid_level": 14
+     },
+     "expected": {
+      "sanctuary": false
+     },
+     "basis": "stated",
+     "why": "It ends.",
+     "math": []
+    },
+    {
+     "id": "druid.circle_of_land.natures_sanctuary/move-cost",
+     "situation": "Moves the Cube 60 ft to ground 100 ft from the Druid.",
+     "inputs": {
+      "druid_level": 14
+     },
+     "expected": {
+      "action_used": false,
+      "bonus_action_used": true,
+      "reaction_used": false,
+      "allowed": true
+     },
+     "basis": "stated",
+     "why": "Stated cost.",
+     "math": []
+    },
+    {
+     "id": "druid.circle_of_land.natures_sanctuary/move-too-far",
+     "situation": "Tries to move the Cube 65 ft to ground 100 ft from the Druid.",
+     "inputs": {
+      "druid_level": 14
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "Up to 60 feet.",
      "math": []
     }
    ],

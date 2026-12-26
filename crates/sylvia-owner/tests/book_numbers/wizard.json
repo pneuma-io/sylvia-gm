@@ -9,9 +9,9 @@
  "class": "wizard",
  "counts": {
   "headings": 15,
-  "cases": 82,
-  "stated": 57,
-  "derived": 22,
+  "cases": 100,
+  "stated": 72,
+  "derived": 25,
   "ruled": 3,
   "assumed": 0,
   "points_the_book_leaves_open": 2,
@@ -252,7 +252,9 @@
      "Intelligence is your spellcasting ability for your Wizard spells.",
      "You can use an Arcane Focus or your spellbook as a Spellcasting Focus for your Wizard spells.",
      "For each level of the spell, the transcription takes 2 hours and costs 50 GP.",
-     "You need spend only 1 hour and 10 GP for each level of the copied spell."
+     "You need spend only 1 hour and 10 GP for each level of the copied spell.",
+     "It is a Tiny object that weighs 3 pounds, contains 100 pages, and can be read only by you or someone casting Identify.",
+     "If you lose your spellbook, you can use the same procedure to transcribe the Wizard spells that you have prepared into a new spellbook."
     ],
     "related": [
      {
@@ -274,6 +276,10 @@
      {
       "page": 79,
       "quote": "You always have these spells prepared"
+     },
+     {
+      "page": 188,
+      "quote": "A Spellcasting Focus is an object that certain creatures can use in place of a spell’s Material components if those materials aren’t consumed by the spell and don’t have a cost specified."
      }
     ]
    },
@@ -292,7 +298,9 @@
     "always_prepared": "don't count against prepared_spells",
     "spellbook": "6 level 1 spells, +2 for each later Wizard level",
     "copy_new": "2 hours and 50 GP per spell level",
-    "copy_own": "1 hour and 10 GP per spell level"
+    "copy_own": "1 hour and 10 GP per spell level",
+    "the_book": "Tiny, 3 pounds, 100 pages; read only by you or with Identify",
+    "lost_book": "write the prepared spells into a new one, as when copying your own book"
    },
    "cases": [
     {
@@ -720,6 +728,78 @@
       "T_prepared_spells[19]==x['chosen']",
       "x['chosen']+x['always_prepared']==x['total']"
      ]
+    },
+    {
+     "id": "wizard.spellcasting/change-all",
+     "situation": "Finishes a Long Rest at level 3 and replaces all six prepared spells with others from the spellbook.",
+     "inputs": {
+      "wizard_level": 3
+     },
+     "expected": {
+      "allowed": true
+     },
+     "basis": "stated",
+     "why": "Any of them.",
+     "math": []
+    },
+    {
+     "id": "wizard.spellcasting/focus",
+     "situation": "Holds the spellbook and has no Component Pouch; casts a Wizard spell whose Material component has no cost and isn't consumed.",
+     "inputs": {
+      "wizard_level": 1
+     },
+     "expected": {
+      "can_cast": true
+     },
+     "basis": "derived",
+     "why": "The spellbook stands in for the Material component.",
+     "math": []
+    },
+    {
+     "id": "wizard.spellcasting/lost-book",
+     "situation": "Loses the spellbook with four level 1 spells prepared; writes them into a new one.",
+     "inputs": {
+      "wizard_level": 1,
+      "spells": 4
+     },
+     "expected": {
+      "hours": 4,
+      "gp": 40
+     },
+     "basis": "stated",
+     "why": "1 hour and 10 GP for each spell level.",
+     "math": [
+      "1*spells==x['hours']",
+      "10*spells==x['gp']"
+     ]
+    },
+    {
+     "id": "wizard.spellcasting/the-book",
+     "situation": "What the spellbook is.",
+     "inputs": {
+      "wizard_level": 1
+     },
+     "expected": {
+      "size": "Tiny",
+      "pounds": 3,
+      "pages": 100
+     },
+     "basis": "stated",
+     "why": "Stated.",
+     "math": []
+    },
+    {
+     "id": "wizard.spellcasting/reading-it",
+     "situation": "Another Wizard opens the spellbook without casting Identify.",
+     "inputs": {
+      "wizard_level": 1
+     },
+     "expected": {
+      "can_read": false
+     },
+     "basis": "stated",
+     "why": "Only you, or someone casting Identify.",
+     "math": []
     }
    ],
    "unsettled": [],
@@ -811,6 +891,19 @@
      },
      "basis": "stated",
      "why": "No Ritual tag.",
+     "math": []
+    },
+    {
+     "id": "wizard.ritual_adept/not-in-book",
+     "situation": "Tries to cast a Wizard spell with the Ritual tag that isn't in the spellbook.",
+     "inputs": {
+      "wizard_level": 1
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "The spell must be in your spellbook.",
      "math": []
     }
    ],
@@ -931,6 +1024,19 @@
      },
      "basis": "stated",
      "why": "Expended slots only.",
+     "math": []
+    },
+    {
+     "id": "wizard.arcane_recovery/unfinished-rest",
+     "situation": "Starts a Short Rest that is interrupted before it ends.",
+     "inputs": {
+      "wizard_level": 5
+     },
+     "expected": {
+      "can_use": false
+     },
+     "basis": "stated",
+     "why": "Only on finishing a Short Rest.",
      "math": []
     }
    ],
@@ -1269,7 +1375,8 @@
    },
    "numbers": {
     "trigger": "every Short Rest",
-    "replace": "one prepared spell"
+    "replace": "one prepared spell",
+    "with_": "another level 1+ spell from the spellbook"
    },
    "cases": [
     {
@@ -1313,6 +1420,19 @@
      "basis": "stated",
      "why": "One.",
      "math": []
+    },
+    {
+     "id": "wizard.memorize_spell/not-in-book",
+     "situation": "Finishes a Short Rest and tries to replace a prepared spell with one that isn't in the spellbook.",
+     "inputs": {
+      "wizard_level": 5
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "Another level 1+ spell from the book.",
+     "math": []
     }
    ],
    "unsettled": [],
@@ -1337,12 +1457,19 @@
      "Choose a level 1 and a level 2 spell in your spellbook that have a casting time of an action. You always have those spells prepared, and you can cast them at their lowest level without expending a spell slot. To cast either spell at a higher level, you must expend a spell slot.",
      "Whenever you finish a Long Rest, you can study your spellbook and replace one of those spells with an eligible spell of the same level from the book."
     ],
-    "related": []
+    "related": [
+     {
+      "page": 78,
+      "quote": "If another Wizard feature gives you spells that you always have prepared, those spells don’t count against the number of spells you can prepare with this feature"
+     }
+    ]
    },
    "numbers": {
     "spells": "one level 1 and one level 2, casting time of an action",
     "cost": "none at the lowest level",
-    "change": "one after a Long Rest"
+    "change": "one after a Long Rest",
+    "from_": "the spellbook",
+    "always_prepared": "both"
    },
    "cases": [
     {
@@ -1386,6 +1513,63 @@
      },
      "basis": "derived",
      "why": "Shield's casting time is a Reaction.",
+     "math": []
+    },
+    {
+     "id": "wizard.spell_mastery/two-level-1",
+     "situation": "Tries to choose two level 1 spells.",
+     "inputs": {
+      "wizard_level": 18
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "One level 1 and one level 2 spell.",
+     "math": []
+    },
+    {
+     "id": "wizard.spell_mastery/not-in-book",
+     "situation": "Tries to choose a spell that isn't in the spellbook.",
+     "inputs": {
+      "wizard_level": 18
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "Spells in your spellbook.",
+     "math": []
+    },
+    {
+     "id": "wizard.spell_mastery/always-prepared",
+     "situation": "Spells ready at level 18: chosen ones and the two mastered ones.",
+     "inputs": {
+      "wizard_level": 18
+     },
+     "expected": {
+      "chosen": 23,
+      "always_prepared": 2,
+      "total": 25
+     },
+     "basis": "derived",
+     "why": "Always prepared, on top of the number.",
+     "math": [
+      "T_prepared_spells[17]==x['chosen']",
+      "x['chosen']+x['always_prepared']==x['total']"
+     ]
+    },
+    {
+     "id": "wizard.spell_mastery/replace",
+     "situation": "Finishes a Long Rest and tries to replace both mastered spells.",
+     "inputs": {
+      "wizard_level": 18
+     },
+     "expected": {
+      "replaced": 1
+     },
+     "basis": "stated",
+     "why": "One each Long Rest.",
      "math": []
     }
    ],
@@ -1484,12 +1668,19 @@
     "quotes": [
      "Choose two level 3 spells in your spellbook as your signature spells. You always have these spells prepared, and you can cast each of them once at level 3 without expending a spell slot. When you do so, you can’t cast them in this way again until you finish a Short or Long Rest. To cast either spell at a higher level, you must expend a spell slot."
     ],
-    "related": []
+    "related": [
+     {
+      "page": 78,
+      "quote": "If another Wizard feature gives you spells that you always have prepared, those spells don’t count against the number of spells you can prepare with this feature"
+     }
+    ]
    },
    "numbers": {
     "spells": "two level 3 spells",
     "free_casts": "each once at level 3",
-    "refill": "Short or Long Rest"
+    "refill": "Short or Long Rest",
+    "from_": "the spellbook",
+    "always_prepared": "both"
    },
    "cases": [
     {
@@ -1542,6 +1733,46 @@
      },
      "basis": "stated",
      "why": "A higher level takes a slot.",
+     "math": []
+    },
+    {
+     "id": "wizard.signature_spells/not-in-book",
+     "situation": "Tries to choose a level 3 spell that isn't in the spellbook.",
+     "inputs": {
+      "wizard_level": 20
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "Spells in your spellbook.",
+     "math": []
+    },
+    {
+     "id": "wizard.signature_spells/always-prepared",
+     "situation": "Whether the two signature spells need a place on the prepared list.",
+     "inputs": {
+      "wizard_level": 20
+     },
+     "expected": {
+      "always_prepared": 2,
+      "places_used": 0
+     },
+     "basis": "derived",
+     "why": "Always prepared, and they don't count against the number.",
+     "math": []
+    },
+    {
+     "id": "wizard.signature_spells/long-rest",
+     "situation": "Both free casts used; finishes a Long Rest.",
+     "inputs": {
+      "wizard_level": 20
+     },
+     "expected": {
+      "free_casts": 2
+     },
+     "basis": "stated",
+     "why": "A Short or Long Rest.",
      "math": []
     }
    ],
@@ -1662,6 +1893,32 @@
       "2+len(T_spell_slots[16])-2==x['total']"
      ],
      "rests_on": "wizard.evoker.evocation_savant/new-level-at-3"
+    },
+    {
+     "id": "wizard.evoker.evocation_savant/other-school",
+     "situation": "Tries to add an Illusion spell for free.",
+     "inputs": {
+      "wizard_level": 3
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "The Evocation school.",
+     "math": []
+    },
+    {
+     "id": "wizard.evoker.evocation_savant/level-3-spell",
+     "situation": "Level 3 tries to add a level 3 Evocation spell for free.",
+     "inputs": {
+      "wizard_level": 3
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "No higher than level 2.",
+     "math": []
     }
    ],
    "unsettled": [
@@ -1771,6 +2028,23 @@
      "why": "Half of 11.",
      "math": [
       "half(sum(d10))==x['damage']"
+     ]
+    },
+    {
+     "id": "wizard.evoker.potent_cantrip/saved",
+     "situation": "A cantrip that calls for a save would deal 9 damage; the target succeeds.",
+     "inputs": {
+      "wizard_level": 3,
+      "damage": 9
+     },
+     "expected": {
+      "damage_taken": 4,
+      "other_effects": false
+     },
+     "basis": "stated",
+     "why": "Half, rounded down, and nothing else.",
+     "math": [
+      "half(damage)==x['damage_taken']"
      ]
     }
    ],

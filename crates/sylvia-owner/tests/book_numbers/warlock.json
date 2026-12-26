@@ -9,9 +9,9 @@
  "class": "warlock",
  "counts": {
   "headings": 14,
-  "cases": 93,
-  "stated": 69,
-  "derived": 24,
+  "cases": 161,
+  "stated": 132,
+  "derived": 29,
   "ruled": 0,
   "assumed": 0,
   "points_the_book_leaves_open": 0,
@@ -218,7 +218,21 @@
      "choose three cantrips, and choose two level 1 spells that have the Ritual tag.",
      "you can push the creature up to 10 feet straight away from you.",
      "you can attack twice with the weapon instead of once when you take the Attack action on your turn.",
-     "You have Truesight with a range of 30 feet."
+     "You have Truesight with a range of 30 feet.",
+     "You can use a Bonus Action to touch a willing creature and perceive through its senses until the end of your next turn.",
+     "you benefit from any special senses possessed by that creature",
+     "is reduced to 0 Hit Points but not killed outright",
+     "you can make it deal Necrotic or Radiant damage instead",
+     "you can take a Reaction to grant it Resistance against that damage",
+     "You can cast Alter Self without expending a spell slot.",
+     "You can cast Silent Image without expending a spell slot.",
+     "You can cast Jump on yourself without expending a spell slot.",
+     "You can cast Arcane Eye without expending a spell slot.",
+     "You can cast Speak with Dead without expending a spell slot.",
+     "you can’t bond with a magic weapon if someone else is attuned to it or another Warlock is bonded with it",
+     "you can cause the weapon to deal Necrotic, Psychic, or Radiant damage or its normal damage type",
+     "You learn the Find Familiar spell and can cast it as a Magic action without expending a spell slot.",
+     "While the book is on your person, you have the chosen spells prepared"
     ],
     "related": [
      {
@@ -278,7 +292,37 @@
      "Eldritch Spear",
      "Lessons of the First Ones",
      "Repelling Blast"
-    ]
+    ],
+    "effects": {
+     "Agonizing Blast": "Charisma modifier added to the damage of one chosen cantrip",
+     "Armor of Shadows": "Mage Armor on yourself, no slot",
+     "Ascendant Step": "Levitate on yourself, no slot",
+     "Devil’s Sight": "see normally in Dim Light and any Darkness within 120 ft",
+     "Devouring Blade": "three attacks with the pact weapon",
+     "Eldritch Mind": "Advantage on saves to keep Concentration",
+     "Eldritch Smite": "once per turn on a pact weapon hit, a slot for 1d8 Force + 1d8 per slot level; Huge or smaller can be Prone",
+     "Eldritch Spear": "+30 ft x Warlock level to the range of one chosen damaging cantrip with range 10 ft or more",
+     "Fiendish Vigor": "False Life on yourself, no slot, highest die",
+     "Gaze of Two Minds": "Bonus Action, touch a willing creature: its senses until the end of your next turn, kept up with a Bonus Action on the same plane; cast from its space within 60 ft",
+     "Gift of the Depths": "breathe underwater, Swim Speed equal to Speed, Water Breathing once per Long Rest",
+     "Gift of the Protectors": "names up to the Charisma modifier, at least 1; a named creature at 0 but not killed outright drops to 1 instead, once per Long Rest",
+     "Investment of the Chain Master": "familiar: Fly or Swim Speed 40 ft, Attack for your Bonus Action, Necrotic or Radiant damage, your save DC, Resistance for your Reaction",
+     "Lessons of the First Ones": "one Origin feat",
+     "Lifedrinker": "once per turn on a pact weapon hit, 1d6 Necrotic, Psychic or Radiant, and a Hit Point Die to heal the roll + Constitution modifier, at least 1",
+     "Mask of Many Faces": "Disguise Self, no slot",
+     "Master of Myriad Forms": "Alter Self, no slot",
+     "Misty Visions": "Silent Image, no slot",
+     "One with Shadows": "Invisibility on yourself in Dim Light or Darkness, no slot",
+     "Otherworldly Leap": "Jump on yourself, no slot",
+     "Pact of the Blade": "Bonus Action: conjure a Simple or Martial Melee weapon or bond with a magic one; proficiency; Charisma to hit and for damage; Necrotic, Psychic, Radiant or normal damage",
+     "Pact of the Chain": "Find Familiar as a Magic action, no slot; special forms; give up an attack for one of the familiar’s",
+     "Pact of the Tome": "three cantrips and two level 1 Rituals from any list while the book is on you",
+     "Repelling Blast": "one chosen attack-roll cantrip pushes a Large or smaller creature up to 10 ft",
+     "Thirsting Blade": "two attacks with the pact weapon",
+     "Visions of Distant Realms": "Arcane Eye, no slot",
+     "Whispers of the Grave": "Speak with Dead, no slot",
+     "Witch Sight": "Truesight 30 ft"
+    }
    },
    "cases": [
     {
@@ -918,6 +962,674 @@
      "basis": "derived",
      "why": "Truesight 30 ft.",
      "math": []
+    },
+    {
+     "id": "warlock.eldritch_invocations/same-twice",
+     "situation": "Tries to take Devil's Sight twice.",
+     "inputs": {
+      "warlock_level": 2
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "Only invocations marked Repeatable.",
+     "math": []
+    },
+    {
+     "id": "warlock.eldritch_invocations/repeatable",
+     "situation": "Takes Agonizing Blast twice, for two different cantrips.",
+     "inputs": {
+      "warlock_level": 2
+     },
+     "expected": {
+      "allowed": true
+     },
+     "basis": "stated",
+     "why": "It is Repeatable, with a different cantrip each time.",
+     "math": []
+    },
+    {
+     "id": "warlock.eldritch_invocations/agonizing-other",
+     "situation": "Agonizing Blast was chosen for Eldritch Blast; another damaging Warlock cantrip hits, Charisma 18.",
+     "inputs": {
+      "warlock_level": 5,
+      "cha": 18
+     },
+     "expected": {
+      "extra": 0
+     },
+     "basis": "stated",
+     "why": "Only the chosen cantrip.",
+     "math": []
+    },
+    {
+     "id": "warlock.eldritch_invocations/spear-short",
+     "situation": "Eldritch Spear: tries to choose a damaging cantrip with a range of 5 ft.",
+     "inputs": {
+      "warlock_level": 5
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "A range of 10 feet or more.",
+     "math": []
+    },
+    {
+     "id": "warlock.eldritch_invocations/spear-other",
+     "situation": "Eldritch Spear was chosen for Eldritch Blast; casts another damaging Warlock cantrip with a range of 30 ft.",
+     "inputs": {
+      "warlock_level": 5,
+      "range": 30
+     },
+     "expected": {
+      "range": 30
+     },
+     "basis": "stated",
+     "why": "Only the chosen cantrip.",
+     "math": []
+    },
+    {
+     "id": "warlock.eldritch_invocations/gaze-cost",
+     "situation": "Gaze of Two Minds: touches a willing ally.",
+     "inputs": {
+      "warlock_level": 5
+     },
+     "expected": {
+      "action_used": false,
+      "bonus_action_used": true,
+      "reaction_used": false,
+      "perceives": true
+     },
+     "basis": "stated",
+     "why": "Stated cost.",
+     "math": []
+    },
+    {
+     "id": "warlock.eldritch_invocations/gaze-unwilling",
+     "situation": "Gaze of Two Minds: touches a creature that isn't willing.",
+     "inputs": {
+      "warlock_level": 5
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "A willing creature.",
+     "math": []
+    },
+    {
+     "id": "warlock.eldritch_invocations/gaze-ends",
+     "situation": "Gaze of Two Minds: the Warlock takes no Bonus Action to keep it up; the end of the Warlock's next turn has passed.",
+     "inputs": {
+      "warlock_level": 5
+     },
+     "expected": {
+      "perceives": false
+     },
+     "basis": "stated",
+     "why": "Until the end of your next turn, unless maintained.",
+     "math": []
+    },
+    {
+     "id": "warlock.eldritch_invocations/gaze-kept",
+     "situation": "Gaze of Two Minds: the Warlock takes a Bonus Action on the next turn to keep it up.",
+     "inputs": {
+      "warlock_level": 5
+     },
+     "expected": {
+      "lasts_until": "the end of the turn after that"
+     },
+     "basis": "stated",
+     "why": "It extends to the end of your next turn.",
+     "math": []
+    },
+    {
+     "id": "warlock.eldritch_invocations/gaze-other-plane",
+     "situation": "Gaze of Two Minds: the ally is on another plane; the Warlock tries to keep it up.",
+     "inputs": {
+      "warlock_level": 5
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "The same plane of existence.",
+     "math": []
+    },
+    {
+     "id": "warlock.eldritch_invocations/gaze-senses",
+     "situation": "Gaze of Two Minds: the Warlock has no Darkvision and the ally has Darkvision 60 ft; the ally is in Darkness.",
+     "inputs": {
+      "warlock_level": 5
+     },
+     "expected": {
+      "sees_with_darkvision": 60
+     },
+     "basis": "stated",
+     "why": "You benefit from its special senses.",
+     "math": []
+    },
+    {
+     "id": "warlock.eldritch_invocations/protectors-killed-outright",
+     "situation": "Gift of the Protectors: damage kills a named ally outright.",
+     "inputs": {
+      "warlock_level": 9
+     },
+     "expected": {
+      "drops_to_1": false,
+      "dead": true
+     },
+     "basis": "stated",
+     "why": "Not if killed outright.",
+     "math": []
+    },
+    {
+     "id": "warlock.eldritch_invocations/protectors-minimum",
+     "situation": "Gift of the Protectors: Charisma 8.",
+     "inputs": {
+      "warlock_level": 9,
+      "cha": 8
+     },
+     "expected": {
+      "names": 1
+     },
+     "basis": "stated",
+     "why": "At least one name.",
+     "math": [
+      "max(mod(cha),1)==x['names']"
+     ]
+    },
+    {
+     "id": "warlock.eldritch_invocations/protectors-actions",
+     "situation": "Gift of the Protectors: what it takes to write a name and to erase one.",
+     "inputs": {
+      "warlock_level": 9
+     },
+     "expected": {
+      "write": "an action of the creature named",
+      "erase": "a Magic action of the Warlock"
+     },
+     "basis": "stated",
+     "why": "Stated.",
+     "math": []
+    },
+    {
+     "id": "warlock.eldritch_invocations/chain-damage-types",
+     "situation": "Investment of the Chain Master: the familiar deals Piercing damage; what the Warlock can make it.",
+     "inputs": {
+      "warlock_level": 5
+     },
+     "expected": {
+      "types": [
+       "Necrotic",
+       "Radiant",
+       "Piercing"
+      ]
+     },
+     "basis": "stated",
+     "why": "Necrotic or Radiant instead, or left as it is.",
+     "math": [],
+     "srd_lite": {
+      "says": "no Find Familiar, so Pact of the Chain has no familiar to give",
+      "kind": "can't happen in SRD Lite",
+      "use_instead": null,
+      "stated_in": "rulesets/srd-lite/ATTRIBUTION.md",
+      "quote": "SRD Lite has a reduced spell list of 117 supported spells, without consumables."
+     }
+    },
+    {
+     "id": "warlock.eldritch_invocations/chain-resistance",
+     "situation": "Investment of the Chain Master: the familiar takes 9 Fire damage; the Warlock takes a Reaction.",
+     "inputs": {
+      "warlock_level": 5,
+      "damage": 9
+     },
+     "expected": {
+      "damage_taken": 4,
+      "reaction_used": true
+     },
+     "basis": "derived",
+     "why": "Resistance against that damage: half, rounded down.",
+     "math": [
+      "half(damage)==x['damage_taken']"
+     ],
+     "srd_lite": {
+      "says": "no Find Familiar, so Pact of the Chain has no familiar to give",
+      "kind": "can't happen in SRD Lite",
+      "use_instead": null,
+      "stated_in": "rulesets/srd-lite/ATTRIBUTION.md",
+      "quote": "SRD Lite has a reduced spell list of 117 supported spells, without consumables."
+     }
+    },
+    {
+     "id": "warlock.eldritch_invocations/lifedrinker-twice",
+     "situation": "Lifedrinker: two pact weapon hits in one turn.",
+     "inputs": {
+      "warlock_level": 9
+     },
+     "expected": {
+      "extra_first": "1d6",
+      "extra_second": 0
+     },
+     "basis": "stated",
+     "why": "Once per turn.",
+     "math": []
+    },
+    {
+     "id": "warlock.eldritch_invocations/lifedrinker-other-weapon",
+     "situation": "Lifedrinker: hits with a weapon that isn't the pact weapon.",
+     "inputs": {
+      "warlock_level": 9
+     },
+     "expected": {
+      "extra": 0
+     },
+     "basis": "stated",
+     "why": "Your pact weapon.",
+     "math": []
+    },
+    {
+     "id": "warlock.eldritch_invocations/lifedrinker-types",
+     "situation": "Lifedrinker: the damage types it can deal.",
+     "inputs": {
+      "warlock_level": 9
+     },
+     "expected": {
+      "types": [
+       "Necrotic",
+       "Psychic",
+       "Radiant"
+      ]
+     },
+     "basis": "stated",
+     "why": "The Warlock chooses.",
+     "math": []
+    },
+    {
+     "id": "warlock.eldritch_invocations/lifedrinker-minimum",
+     "situation": "Lifedrinker: spends a Hit Point Die (d8 shows 1), Constitution 6.",
+     "inputs": {
+      "warlock_level": 9,
+      "con": 6,
+      "d8": 1
+     },
+     "expected": {
+      "healed": 1
+     },
+     "basis": "stated",
+     "why": "1 - 2 is below 1.",
+     "math": [
+      "max(d8+mod(con),1)==x['healed']"
+     ]
+    },
+    {
+     "id": "warlock.eldritch_invocations/alter-self",
+     "situation": "Master of Myriad Forms: casts Alter Self.",
+     "inputs": {
+      "warlock_level": 5
+     },
+     "expected": {
+      "allowed": true,
+      "slots_spent": 0
+     },
+     "basis": "stated",
+     "why": "Without expending a spell slot.",
+     "math": []
+    },
+    {
+     "id": "warlock.eldritch_invocations/silent-image",
+     "situation": "Misty Visions: casts Silent Image.",
+     "inputs": {
+      "warlock_level": 2
+     },
+     "expected": {
+      "allowed": true,
+      "slots_spent": 0
+     },
+     "basis": "stated",
+     "why": "Without expending a spell slot.",
+     "math": [],
+     "srd_lite": {
+      "says": "no Silent Image, so Misty Visions gives nothing",
+      "kind": "can't happen in SRD Lite",
+      "use_instead": null,
+      "stated_in": "rulesets/srd-lite/ATTRIBUTION.md",
+      "quote": "SRD Lite has a reduced spell list of 117 supported spells, without consumables."
+     }
+    },
+    {
+     "id": "warlock.eldritch_invocations/jump",
+     "situation": "Otherworldly Leap: casts Jump on themselves.",
+     "inputs": {
+      "warlock_level": 2
+     },
+     "expected": {
+      "allowed": true,
+      "slots_spent": 0
+     },
+     "basis": "stated",
+     "why": "Without expending a spell slot.",
+     "math": [],
+     "srd_lite": {
+      "says": "no Jump, so Otherworldly Leap gives nothing",
+      "kind": "can't happen in SRD Lite",
+      "use_instead": null,
+      "stated_in": "rulesets/srd-lite/ATTRIBUTION.md",
+      "quote": "SRD Lite has a reduced spell list of 117 supported spells, without consumables."
+     }
+    },
+    {
+     "id": "warlock.eldritch_invocations/jump-ally",
+     "situation": "Otherworldly Leap: tries to cast Jump on an ally without a slot.",
+     "inputs": {
+      "warlock_level": 2
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "On yourself.",
+     "math": []
+    },
+    {
+     "id": "warlock.eldritch_invocations/armor-ally",
+     "situation": "Armor of Shadows: tries to cast Mage Armor on an ally without a slot.",
+     "inputs": {
+      "warlock_level": 1
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "On yourself.",
+     "math": []
+    },
+    {
+     "id": "warlock.eldritch_invocations/vigor-ally",
+     "situation": "Fiendish Vigor: tries to cast False Life on an ally without a slot.",
+     "inputs": {
+      "warlock_level": 2
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "On yourself.",
+     "math": []
+    },
+    {
+     "id": "warlock.eldritch_invocations/shadows-ally",
+     "situation": "One with Shadows: in Dim Light, tries to cast Invisibility on an ally without a slot.",
+     "inputs": {
+      "warlock_level": 5
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "On yourself.",
+     "math": []
+    },
+    {
+     "id": "warlock.eldritch_invocations/arcane-eye",
+     "situation": "Visions of Distant Realms: casts Arcane Eye.",
+     "inputs": {
+      "warlock_level": 9
+     },
+     "expected": {
+      "allowed": true,
+      "slots_spent": 0
+     },
+     "basis": "stated",
+     "why": "Without expending a spell slot.",
+     "math": []
+    },
+    {
+     "id": "warlock.eldritch_invocations/speak-with-dead",
+     "situation": "Whispers of the Grave: casts Speak with Dead.",
+     "inputs": {
+      "warlock_level": 7
+     },
+     "expected": {
+      "allowed": true,
+      "slots_spent": 0
+     },
+     "basis": "stated",
+     "why": "Without expending a spell slot.",
+     "math": [],
+     "srd_lite": {
+      "says": "no Speak with Dead, so Whispers of the Grave gives nothing",
+      "kind": "can't happen in SRD Lite",
+      "use_instead": null,
+      "stated_in": "rulesets/srd-lite/ATTRIBUTION.md",
+      "quote": "SRD Lite has a reduced spell list of 117 supported spells, without consumables."
+     }
+    },
+    {
+     "id": "warlock.eldritch_invocations/shadows-dim",
+     "situation": "One with Shadows: casts Invisibility on themselves in Dim Light.",
+     "inputs": {
+      "warlock_level": 5
+     },
+     "expected": {
+      "allowed": true,
+      "slots_spent": 0
+     },
+     "basis": "stated",
+     "why": "Dim Light or Darkness.",
+     "math": [],
+     "srd_lite": {
+      "says": "no Invisibility, so One with Shadows gives nothing",
+      "kind": "can't happen in SRD Lite",
+      "use_instead": null,
+      "stated_in": "rulesets/srd-lite/ATTRIBUTION.md",
+      "quote": "SRD Lite has a reduced spell list of 117 supported spells, without consumables."
+     }
+    },
+    {
+     "id": "warlock.eldritch_invocations/blade-cost",
+     "situation": "Pact of the Blade: conjures a pact weapon.",
+     "inputs": {
+      "warlock_level": 1
+     },
+     "expected": {
+      "action_used": false,
+      "bonus_action_used": true,
+      "reaction_used": false
+     },
+     "basis": "stated",
+     "why": "Stated cost.",
+     "math": []
+    },
+    {
+     "id": "warlock.eldritch_invocations/blade-ranged",
+     "situation": "Pact of the Blade: tries to conjure a Longbow.",
+     "inputs": {
+      "warlock_level": 1
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "A Simple or Martial Melee weapon.",
+     "math": []
+    },
+    {
+     "id": "warlock.eldritch_invocations/blade-attuned",
+     "situation": "Pact of the Blade: touches a magic weapon that an ally is attuned to and tries to bond with it.",
+     "inputs": {
+      "warlock_level": 1
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "Not if someone else is attuned to it.",
+     "math": []
+    },
+    {
+     "id": "warlock.eldritch_invocations/blade-magic",
+     "situation": "Pact of the Blade: touches a magic weapon that nobody is attuned to or bonded with.",
+     "inputs": {
+      "warlock_level": 1
+     },
+     "expected": {
+      "bond": true
+     },
+     "basis": "stated",
+     "why": "It can be a magic weapon you touch.",
+     "math": []
+    },
+    {
+     "id": "warlock.eldritch_invocations/blade-bonded",
+     "situation": "Pact of the Blade: touches a magic weapon that another Warlock is bonded with.",
+     "inputs": {
+      "warlock_level": 1
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "Not if another Warlock is bonded with it.",
+     "math": []
+    },
+    {
+     "id": "warlock.eldritch_invocations/blade-types",
+     "situation": "Pact of the Blade: the damage types a conjured Greatsword can deal.",
+     "inputs": {
+      "warlock_level": 1
+     },
+     "expected": {
+      "types": [
+       "Necrotic",
+       "Psychic",
+       "Radiant",
+       "Slashing"
+      ]
+     },
+     "basis": "derived",
+     "why": "One of three, or its normal type.",
+     "math": []
+    },
+    {
+     "id": "warlock.eldritch_invocations/blade-again",
+     "situation": "Pact of the Blade: conjures a second pact weapon while bonded with the first.",
+     "inputs": {
+      "warlock_level": 1
+     },
+     "expected": {
+      "first_bond": false,
+      "first_weapon_disappears": true
+     },
+     "basis": "stated",
+     "why": "Using the Bonus Action again ends the bond.",
+     "math": []
+    },
+    {
+     "id": "warlock.eldritch_invocations/blade-dies",
+     "situation": "Pact of the Blade: the Warlock dies while bonded with a conjured weapon.",
+     "inputs": {
+      "warlock_level": 1
+     },
+     "expected": {
+      "bond": false,
+      "weapon_disappears": true
+     },
+     "basis": "stated",
+     "why": "It ends if you die.",
+     "math": []
+    },
+    {
+     "id": "warlock.eldritch_invocations/chain-cast",
+     "situation": "Pact of the Chain: casts Find Familiar.",
+     "inputs": {
+      "warlock_level": 1
+     },
+     "expected": {
+      "action_used": true,
+      "bonus_action_used": false,
+      "reaction_used": false,
+      "slots_spent": 0
+     },
+     "basis": "stated",
+     "why": "Stated cost.",
+     "math": [],
+     "srd_lite": {
+      "says": "no Find Familiar, so Pact of the Chain has no familiar to give",
+      "kind": "can't happen in SRD Lite",
+      "use_instead": null,
+      "stated_in": "rulesets/srd-lite/ATTRIBUTION.md",
+      "quote": "SRD Lite has a reduced spell list of 117 supported spells, without consumables."
+     }
+    },
+    {
+     "id": "warlock.eldritch_invocations/chain-forms",
+     "situation": "Pact of the Chain: the special forms on offer besides the normal ones.",
+     "inputs": {
+      "warlock_level": 1
+     },
+     "expected": {
+      "forms": [
+       "Imp",
+       "Pseudodragon",
+       "Quasit",
+       "Skeleton",
+       "Sphinx of Wonder",
+       "Sprite",
+       "Venomous Snake"
+      ]
+     },
+     "basis": "stated",
+     "why": "Stated.",
+     "math": [],
+     "srd_lite": {
+      "says": "no Find Familiar, so Pact of the Chain has no familiar to give",
+      "kind": "can't happen in SRD Lite",
+      "use_instead": null,
+      "stated_in": "rulesets/srd-lite/ATTRIBUTION.md",
+      "quote": "SRD Lite has a reduced spell list of 117 supported spells, without consumables."
+     }
+    },
+    {
+     "id": "warlock.eldritch_invocations/tome-left-behind",
+     "situation": "Pact of the Tome: leaves the book at an inn and tries to cast one of its cantrips.",
+     "inputs": {
+      "warlock_level": 1
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "Only while the book is on your person.",
+     "math": []
+    },
+    {
+     "id": "warlock.eldritch_invocations/repelling-other",
+     "situation": "Repelling Blast was chosen for Eldritch Blast; another Warlock cantrip hits a Large creature.",
+     "inputs": {
+      "warlock_level": 5
+     },
+     "expected": {
+      "max_pushed": 0
+     },
+     "basis": "stated",
+     "why": "Only the chosen cantrip.",
+     "math": []
+    },
+    {
+     "id": "warlock.eldritch_invocations/repelling-no-attack",
+     "situation": "Repelling Blast: tries to choose a cantrip that calls for a saving throw and no attack roll.",
+     "inputs": {
+      "warlock_level": 5
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "A cantrip that requires an attack roll.",
+     "math": []
     }
    ],
    "unsettled": [],
@@ -976,7 +1688,10 @@
      "The chosen spells must be of a level no higher than what’s shown in the table’s Slot Level column for your level.",
      "Whenever you gain a Warlock level, you can replace one spell on your list with another Warlock spell of an eligible level.",
      "Charisma is the spellcasting ability for your Warlock spells.",
-     "You can use an Arcane Focus as a Spellcasting Focus for your Warlock spells."
+     "You can use an Arcane Focus as a Spellcasting Focus for your Warlock spells.",
+     "Whenever you gain a Warlock level, you can replace one of your cantrips from this feature with another Warlock cantrip of your choice.",
+     "If another Warlock feature gives you spells that you always have prepared, those spells don’t count",
+     "against the number of spells you can prepare with this feature"
     ],
     "related": [
      {
@@ -990,6 +1705,10 @@
      {
       "page": 26,
       "quote": "you can use the spell slots you gain from Pact Magic to cast spells you have prepared from classes with the Spellcasting feature"
+     },
+     {
+      "page": 188,
+      "quote": "A Spellcasting Focus is an object that certain creatures can use in place of a spell’s Material components if those materials aren’t consumed by the spell and don’t have a cost specified."
      }
     ]
    },
@@ -1002,7 +1721,10 @@
     "slots": "from the table, all of one level",
     "refill": "all slots on a Short or Long Rest",
     "change_prepared": "one when gaining a Warlock level",
-    "focus": "Arcane Focus"
+    "focus": "Arcane Focus",
+    "change_cantrip": "one when gaining a Warlock level",
+    "highest_spell_level": "the Slot Level column",
+    "always_prepared": "don't count against prepared_spells"
    },
    "cases": [
     {
@@ -1272,6 +1994,107 @@
      "math": [
       "T_spell_slots[2]==x['pact_slots']"
      ]
+    },
+    {
+     "id": "warlock.pact_magic/prepare-too-high",
+     "situation": "Level 4 tries to prepare a level 3 spell.",
+     "inputs": {
+      "warlock_level": 4
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "The Slot Level at level 4 is 2.",
+     "math": [
+      "T_slot_level[3]==2"
+     ]
+    },
+    {
+     "id": "warlock.pact_magic/always-prepared",
+     "situation": "Fiend Patron, level 5: chosen spells and Fiend Spells.",
+     "inputs": {
+      "warlock_level": 5
+     },
+     "expected": {
+      "chosen": 6,
+      "always_prepared": 6,
+      "total": 12
+     },
+     "basis": "derived",
+     "why": "Spells another Warlock feature keeps prepared don't count against the number.",
+     "math": [
+      "T_prepared_spells[4]==x['chosen']",
+      "x['chosen']+x['always_prepared']==x['total']"
+     ]
+    },
+    {
+     "id": "warlock.pact_magic/change-on-level",
+     "situation": "Reaches level 6 and tries to replace two prepared spells.",
+     "inputs": {
+      "warlock_level": 6
+     },
+     "expected": {
+      "replaced": 1
+     },
+     "basis": "stated",
+     "why": "One on each Warlock level.",
+     "math": []
+    },
+    {
+     "id": "warlock.pact_magic/change-on-rest",
+     "situation": "Tries to replace a prepared spell after a Long Rest.",
+     "inputs": {
+      "warlock_level": 5
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "Only when gaining a Warlock level.",
+     "math": []
+    },
+    {
+     "id": "warlock.pact_magic/replace-cantrip",
+     "situation": "Reaches level 3 and tries to replace both cantrips.",
+     "inputs": {
+      "warlock_level": 3
+     },
+     "expected": {
+      "replaced": 1,
+      "cantrips": 2
+     },
+     "basis": "stated",
+     "why": "One on each Warlock level.",
+     "math": [
+      "T_cantrips[2]==x['cantrips']"
+     ]
+    },
+    {
+     "id": "warlock.pact_magic/long-rest",
+     "situation": "Both slots spent at level 5; Long Rest.",
+     "inputs": {
+      "warlock_level": 5
+     },
+     "expected": {
+      "slots": 2
+     },
+     "basis": "stated",
+     "why": "A Short or Long Rest.",
+     "math": []
+    },
+    {
+     "id": "warlock.pact_magic/focus",
+     "situation": "Holds an Arcane Focus and has no Component Pouch; casts a Warlock spell whose Material component has no cost and isn't consumed.",
+     "inputs": {
+      "warlock_level": 1
+     },
+     "expected": {
+      "can_cast": true
+     },
+     "basis": "derived",
+     "why": "An Arcane Focus stands in for the Material component.",
+     "math": []
     }
    ],
    "unsettled": [],
@@ -1360,6 +2183,19 @@
      },
      "basis": "stated",
      "why": "Long Rest.",
+     "math": []
+    },
+    {
+     "id": "warlock.magical_cunning/interrupted",
+     "situation": "Stops the rite after 30 seconds, both slots spent.",
+     "inputs": {
+      "warlock_level": 5
+     },
+     "expected": {
+      "regained": 0
+     },
+     "basis": "stated",
+     "why": "The slots come back at the end of a 1-minute rite.",
      "math": []
     }
    ],
@@ -1659,6 +2495,47 @@
      },
      "basis": "derived",
      "why": "The automatic success belongs to the free cast.",
+     "math": []
+    },
+    {
+     "id": "warlock.contact_patron/always-prepared",
+     "situation": "Spells this feature keeps prepared.",
+     "inputs": {
+      "warlock_level": 9
+     },
+     "expected": {
+      "always_prepared": [
+       "Contact Other Plane"
+      ]
+     },
+     "basis": "stated",
+     "why": "Always.",
+     "math": []
+    },
+    {
+     "id": "warlock.contact_patron/short-rest",
+     "situation": "Has cast it with this feature; tries again after a Short Rest.",
+     "inputs": {
+      "warlock_level": 9
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "Once until a Long Rest.",
+     "math": []
+    },
+    {
+     "id": "warlock.contact_patron/long-rest",
+     "situation": "Has cast it with this feature; finishes a Long Rest and does it again.",
+     "inputs": {
+      "warlock_level": 9
+     },
+     "expected": {
+      "allowed": true
+     },
+     "basis": "stated",
+     "why": "A Long Rest gives it back.",
      "math": []
     }
    ],
@@ -2007,6 +2884,22 @@
      "math": [
       "mod(cha)+warlock_level==x['temporary_hit_points']"
      ]
+    },
+    {
+     "id": "warlock.fiend_patron.dark_ones_blessing/minimum",
+     "situation": "Drops an enemy; Charisma 3.",
+     "inputs": {
+      "warlock_level": 3,
+      "cha": 3
+     },
+     "expected": {
+      "temporary_hit_points": 1
+     },
+     "basis": "stated",
+     "why": "-4 + 3 is below 1.",
+     "math": [
+      "max(mod(cha)+warlock_level,1)==x['temporary_hit_points']"
+     ]
     }
    ],
    "unsettled": [],
@@ -2123,6 +3016,72 @@
      "math": [
       "T_slot_level[4]==x['slot_level']"
      ]
+    },
+    {
+     "id": "warlock.fiend_patron.fiend_spells/list-5",
+     "situation": "Always prepared at level 5.",
+     "inputs": {
+      "warlock_level": 5
+     },
+     "expected": {
+      "spells": [
+       "Burning Hands",
+       "Command",
+       "Scorching Ray",
+       "Suggestion",
+       "Fireball",
+       "Stinking Cloud"
+      ]
+     },
+     "basis": "stated",
+     "why": "The table, up to that level.",
+     "math": []
+    },
+    {
+     "id": "warlock.fiend_patron.fiend_spells/list-7",
+     "situation": "Always prepared at level 7.",
+     "inputs": {
+      "warlock_level": 7
+     },
+     "expected": {
+      "spells": [
+       "Burning Hands",
+       "Command",
+       "Scorching Ray",
+       "Suggestion",
+       "Fireball",
+       "Stinking Cloud",
+       "Fire Shield",
+       "Wall of Fire"
+      ]
+     },
+     "basis": "stated",
+     "why": "The table, up to that level.",
+     "math": []
+    },
+    {
+     "id": "warlock.fiend_patron.fiend_spells/list-9",
+     "situation": "Always prepared at level 9.",
+     "inputs": {
+      "warlock_level": 9
+     },
+     "expected": {
+      "spells": [
+       "Burning Hands",
+       "Command",
+       "Scorching Ray",
+       "Suggestion",
+       "Fireball",
+       "Stinking Cloud",
+       "Fire Shield",
+       "Wall of Fire",
+       "Geas",
+       "Insect Plague"
+      ]
+     },
+     "basis": "stated",
+     "why": "The table, up to that level.",
+     "math": []
     }
    ],
    "unsettled": [],
@@ -2218,6 +3177,52 @@
      "basis": "stated",
      "why": "Checks and saves.",
      "math": []
+    },
+    {
+     "id": "warlock.fiend_patron.dark_ones_own_luck/minimum",
+     "situation": "Charisma 10.",
+     "inputs": {
+      "warlock_level": 6,
+      "cha": 10
+     },
+     "expected": {
+      "uses_total": 1
+     },
+     "basis": "stated",
+     "why": "At least once.",
+     "math": [
+      "max(mod(cha),1)==x['uses_total']"
+     ]
+    },
+    {
+     "id": "warlock.fiend_patron.dark_ones_own_luck/long-rest",
+     "situation": "All uses spent, Charisma 18; Long Rest.",
+     "inputs": {
+      "warlock_level": 6,
+      "cha": 18
+     },
+     "expected": {
+      "uses_left": 4
+     },
+     "basis": "stated",
+     "why": "All of them.",
+     "math": [
+      "max(mod(cha),1)==x['uses_left']"
+     ]
+    },
+    {
+     "id": "warlock.fiend_patron.dark_ones_own_luck/short-rest",
+     "situation": "All uses spent, Charisma 18; Short Rest.",
+     "inputs": {
+      "warlock_level": 6,
+      "cha": 18
+     },
+     "expected": {
+      "uses_left": 0
+     },
+     "basis": "stated",
+     "why": "Long Rest only.",
+     "math": []
     }
    ],
    "unsettled": [],
@@ -2295,6 +3300,20 @@
      "basis": "stated",
      "why": "It lasts until a different one is chosen.",
      "math": []
+    },
+    {
+     "id": "warlock.fiend_patron.fiendish_resilience/short-rest",
+     "situation": "Has Resistance to Fire; finishes a Short Rest and chooses Cold.",
+     "inputs": {
+      "warlock_level": 10
+     },
+     "expected": {
+      "resistance": "Cold",
+      "fire": false
+     },
+     "basis": "stated",
+     "why": "A new choice on each Short or Long Rest replaces the old one.",
+     "math": []
     }
    ],
    "unsettled": [],
@@ -2327,7 +3346,8 @@
     "dc": "spell save DC",
     "failed": "gone and Incapacitated until the end of your next turn; 8d10 Psychic unless a Fiend",
     "uses_total": 1,
-    "refill": "Long Rest or a Pact Magic slot"
+    "refill": "Long Rest or a Pact Magic slot",
+    "returns_to": "the space it left, or the nearest unoccupied one"
    },
    "cases": [
     {
@@ -2392,6 +3412,100 @@
      "math": [
       "slots-1==x['slots']"
      ]
+    },
+    {
+     "id": "warlock.fiend_patron.hurl_through_hell/save",
+     "situation": "A target with +0 on Charisma saves and +9 on Wisdom saves; its d20 shows 12, and the 8d10 total 44.",
+     "inputs": {
+      "warlock_level": 14,
+      "cha": 20,
+      "cha_save": 0,
+      "d20": 12,
+      "rolled": 44
+     },
+     "expected": {
+      "dc": 18,
+      "save_total": 12,
+      "gone": true,
+      "damage": 44,
+      "type": "Psychic"
+     },
+     "basis": "derived",
+     "why": "A Charisma save: 12 + 0.",
+     "math": [
+      "8+mod(cha)+pb(level)==x['dc']",
+      "d20+cha_save==x['save_total']",
+      "x['save_total']<x['dc']",
+      "rolled==x['damage']"
+     ]
+    },
+    {
+     "id": "warlock.fiend_patron.hurl_through_hell/dice",
+     "situation": "The damage dice.",
+     "inputs": {
+      "warlock_level": 14
+     },
+     "expected": {
+      "dice": "8d10",
+      "type": "Psychic"
+     },
+     "basis": "stated",
+     "why": "Stated.",
+     "math": []
+    },
+    {
+     "id": "warlock.fiend_patron.hurl_through_hell/twice-one-turn",
+     "situation": "Uses it on a hit, restores it with a Pact Magic slot, and tries it on a second hit the same turn.",
+     "inputs": {
+      "warlock_level": 14
+     },
+     "expected": {
+      "allowed": false
+     },
+     "basis": "stated",
+     "why": "Once per turn.",
+     "math": []
+    },
+    {
+     "id": "warlock.fiend_patron.hurl_through_hell/no-attack-roll",
+     "situation": "A creature fails its save against the Warlock's spell, with no attack roll.",
+     "inputs": {
+      "warlock_level": 14
+     },
+     "expected": {
+      "can_use": false
+     },
+     "basis": "stated",
+     "why": "You must hit with an attack roll.",
+     "math": []
+    },
+    {
+     "id": "warlock.fiend_patron.hurl_through_hell/returns",
+     "situation": "The target was sent away; the Warlock's next turn ends and another creature stands in its old space.",
+     "inputs": {
+      "warlock_level": 14
+     },
+     "expected": {
+      "gone": false,
+      "incapacitated": false,
+      "returns_to": "the nearest unoccupied space"
+     },
+     "basis": "stated",
+     "why": "Its old space, or the nearest free one.",
+     "math": []
+    },
+    {
+     "id": "warlock.fiend_patron.hurl_through_hell/short-rest",
+     "situation": "Used once; finishes a Short Rest and expends no slot.",
+     "inputs": {
+      "warlock_level": 14
+     },
+     "expected": {
+      "can_use": false
+     },
+     "basis": "stated",
+     "why": "A Long Rest or a Pact Magic slot.",
+     "math": []
     }
    ],
    "unsettled": [],
