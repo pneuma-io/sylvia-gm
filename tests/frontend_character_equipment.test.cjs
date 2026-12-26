@@ -154,7 +154,7 @@ test('A chosen weapon that has left the pack is no longer sent',()=>{
  assert.equal(draft(['club','spear','longsword']),'club');
  assert.equal(draft(['club','spear'],{main_hand:'spear',main_copy:1}),'spear');
  assert.equal(draft(['club']),'club');
- // What the set holds stays chosen, though the pack no longer lists it.
+ // What the set holds stays chosen, though the pack doesn't list it.
  assert.equal(draft(['spear']),'club');
 });
 test('A magic weapon an older save holds only as a name can be chosen, in either spelling',()=>{

@@ -1424,7 +1424,7 @@
         set.id === policy.shield_set && entity.worn_shield?.inventory_item
           ? [{ id: entity.worn_shield.inventory_item, label: shownShield(policy, entity, inventory) }]
           : [];
-      // A choice that has left the pack since it was made is dropped, or Equip would send what the list no longer has.
+      // A choice that has left the pack since it was made is dropped: Equip sends only what the list offers.
       const offered = [...shields, ...options];
       const stillThere = [
         ['main_hand', 'main_copy'],

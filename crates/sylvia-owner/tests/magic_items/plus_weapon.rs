@@ -775,6 +775,10 @@ fn an_older_pack_equips_every_name_the_page_offers() {
         state["inventory"].as_array_mut().unwrap().push(name.clone());
         state["inventory_quantities"][name.as_str().unwrap()] = json!(1);
     }
+    // A name the rules don't read keeps its place in the pack.
+    let mut pack = bram().1["inventory"].as_array().unwrap().clone();
+    pack.extend(ordinary.iter().cloned());
+    pack.extend(["longsword", "battleaxe", "war_pick", "light_crossbow"].map(J::from));
     let steps = read
         .iter()
         .enumerate()
@@ -788,7 +792,7 @@ fn an_older_pack_equips_every_name_the_page_offers() {
                        "equals": row["shown"]}),
             ];
             if index == 0 {
-                expect.extend(ordinary.iter().map(|name| count("bram", name.as_str().unwrap(), 1)));
+                expect.push(json!({"subject": "state", "path": [ENTITIES, "bram", "inventory"], "equals": pack}));
             }
             json!({"kind": "player_action", "confirm": true,
                    "source": {"kind": "panel", "surface_id": "dnd-inventory", "action_id": format!("prepare-{set}")},
