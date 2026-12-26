@@ -35,26 +35,45 @@ const AMOUNT: &str = r"(?:\d+ \((\d+)d(\d+)(?: ([+−–]) (\d+))?\)|(\d+))";
 /// The creature as its own text calls it: "wolf", "shambling mound".
 const IT: &str = "[a-z][a-z’ -]*?";
 
-/// Traits a fight's rules don't read: how the creature breathes, moves about or is found.
+/// Traits a fight's rules don't read: how the creature breathes, climbs, squeezes through or is
+/// found, what it knows, and where it comes back after its death.
 const NO_RULE_NEEDED: &[&str] = &[
+    "Amorphous",
     "Amphibious",
     "Beast of Burden",
+    "Celestial Restoration",
+    "Compression",
+    "Demonic Restoration",
+    "Diabolical Restoration",
+    "Divine Awareness",
+    "Eldritch Restoration",
+    "Elemental Restoration",
+    "Exalted Restoration",
+    "Fiendish Restoration",
+    "Hellish Restoration",
     "Hold Breath",
     "Iron Scent",
+    "Jumper",
     "Limited Amphibiousness",
     "Mimicry",
+    "Probing Telepathy",
     "Running Leap",
     "Shark Telepathy",
     "Speak with Beasts and Plants",
+    "Spider Climb",
     "Standing Leap",
     "Telepathic Bond",
     "Training",
     "Treasure Sense",
+    "Undead Restoration",
+    "Vampiric Connection",
     "Water Breathing",
 ];
 
-/// Entries the Game Master already records when preparing the creature.
-const ELSEWHERE: &[&str] = &["Multiattack", "Spellcasting"];
+/// Entries the Game Master already records when preparing the creature: its attacks per action, its
+/// spells, and the Dash, Disengage or Hide it takes as a Bonus Action.
+const ELSEWHERE: &[&str] =
+    &["Cunning Action", "Deathless Agility", "Multiattack", "Nimble Escape", "Shadow Stealth", "Spellcasting"];
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
 struct Damage {
@@ -945,10 +964,7 @@ fn read_entry(section: &str, name: &str, text: &str) -> Option<Entry> {
     {
         return None;
     }
-    let (plain, note) = match name.split_once(" (") {
-        Some((plain, note)) => (plain, note.strip_suffix(')')),
-        None => (name, None),
-    };
+    let note = name.split_once(" (").and_then(|(_, note)| note.strip_suffix(')'));
     let cost = match section {
         "Actions" => "action",
         "Bonus Actions" => "bonus_action",
@@ -997,7 +1013,9 @@ fn read_creature(name: &str, body: &str) -> Result<Creature> {
     }
     for (section, entry_name, text) in entries(body[rated.end()..].trim()) {
         let plain = entry_name.split(" (").next().unwrap_or_default().to_owned();
-        if let Some(entry) = read_entry(&section, &entry_name, &text) {
+        if ELSEWHERE.contains(&plain.as_str()) {
+            creature.elsewhere.push(plain);
+        } else if let Some(entry) = read_entry(&section, &entry_name, &text) {
             // A stat block can name two of its entries alike in two sections.
             let mut key = plain.clone();
             if creature.entries.contains_key(&key) {
@@ -1009,8 +1027,6 @@ fn read_creature(name: &str, body: &str) -> Result<Creature> {
             creature.entries.insert(key, entry);
         } else if plain == "Pack Tactics" {
             creature.pack_tactics = true;
-        } else if ELSEWHERE.contains(&plain.as_str()) {
-            creature.elsewhere.push(plain);
         } else if NO_RULE_NEEDED.contains(&plain.as_str()) {
             creature.no_rule_needed.push(plain);
         } else {
