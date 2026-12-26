@@ -53931,6 +53931,10 @@
       "input_schema": {
         "additionalProperties": false,
         "properties": {
+          "cost_counted": {
+            "type": "boolean",
+            "x-sylvia-gm-model-hidden": true
+          },
           "difficult_terrain": {
             "type": "boolean",
             "x-sylvia-gm-role": "ruling"
