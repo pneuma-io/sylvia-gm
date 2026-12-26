@@ -3,6 +3,7 @@
 use crate::chat_start::{ChatChoice, ChatStart};
 use crate::commands::params::{params, protocol, store_error, ArtifactId, Later, Param};
 use crate::dispatch_types::DispatchContext;
+use sylvia_app::campaign_repair_sessions::{RepairEntry, RepairRecord};
 use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
 use sylvia_domain::session::BuilderChatRecord;
 
@@ -267,4 +268,119 @@ pub(crate) async fn handle_ingest_builder_sources(
     reply.insert("sources".into(), Json::Array(safe_sources));
     reply.insert("message_sequence".into(), message.sequence().into());
     Ok(Json::Object(reply))
+}
+
+/// Where the player asked for the repair.
+pub(crate) struct EntryPoint(RepairEntry);
+
+impl Param for EntryPoint {
+    fn read(value: Option<&Json>, key: &str) -> CodedResult<Self> {
+        value
+            .and_then(|value| serde_json::from_value(value.clone()).ok())
+            .map(Self)
+            .ok_or_else(|| CodedError::rejected(format!("{key} must be a campaign repair entry")))
+    }
+}
+
+params! {
+    pub(crate) struct StartCampaignRepair {
+        campaign_id: String, operation_id: String, entry: EntryPoint, provider_id: Option<String>,
+        model_id: Option<String>,
+    }
+}
+
+/// Builder's repair of a saved campaign, in a new repair chat; or the campaign's open repair,
+/// whose chat is answered unchanged. The reply is the chat, with the repair under `repair`.
+pub(crate) async fn handle_start_campaign_repair(
+    ctx: &DispatchContext,
+    p: StartCampaignRepair,
+    choice: ChatChoice,
+) -> CodedResult<Json> {
+    let (provider_id, model_id) = chat_model(ctx, p.provider_id, p.model_id)?;
+    let start = crate::chat_start::chat_start_for(ctx, "builder", &provider_id, &model_id, &choice).await?;
+    let replayed = sylvia_app::campaign_repair_sessions::is_repairing(&ctx.storage_root, &p.campaign_id);
+    let record = sylvia_app::campaign_repair_sessions::start_campaign_repair(
+        &ctx.store,
+        &ctx.storage_root,
+        &p.campaign_id,
+        p.entry.0,
+        &p.operation_id,
+        &provider_id,
+        &model_id,
+    )
+    .await
+    .map_err(store_error)?;
+    let chat = {
+        let _operation = super::operation(ctx)?;
+        ctx.store.call(|store| store.builder_chat_index()).await.map_err(store_error)?
+    }
+    .into_iter()
+    .find(|chat| chat.session().fields().session_id == record.session_id)
+    .ok_or_else(|| CodedError::rejected("The campaign's repair chat is missing"))?;
+    let mut value = started_builder_chat(ctx, &chat, &start, replayed).await?;
+    if let Some(reply) = value.as_object_mut() {
+        let repair = serde_json::to_value(&record)
+            .map_err(|error| CodedError::new("internal_error", error.to_string()))?;
+        reply.insert("repair".into(), repair);
+    }
+    Ok(value)
+}
+
+params! {
+    pub(crate) struct CancelCampaignRepair { campaign_id: String }
+}
+
+/// What cancelling a repair did.
+#[derive(serde::Serialize)]
+struct CancelledRepair {
+    campaign_id: String,
+    /// The repair that was open, or `None` when there was none.
+    repair: Option<RepairRecord>,
+}
+
+/// End the campaign's open repair without changing the campaign, and archive its chat. Cancelling
+/// a campaign with no open repair answers `repair: null`.
+pub(crate) async fn handle_cancel_campaign_repair(
+    ctx: &DispatchContext,
+    p: CancelCampaignRepair,
+) -> CodedResult<Json> {
+    let repair =
+        sylvia_app::campaign_repair_sessions::cancel_campaign_repair(&ctx.storage_root, &p.campaign_id)
+            .map_err(store_error)?;
+    if let Some(open) = &repair {
+        let archive = BuilderChatSession { session_id: open.session_id.clone() };
+        handle_archive_builder_chat(ctx, archive, true).await?;
+    }
+    serde_json::to_value(CancelledRepair { campaign_id: p.campaign_id, repair })
+        .map_err(|error| CodedError::new("internal_error", error.to_string()))
+}
+
+/// Refuse a campaign-changing command ([`crate::method::Method::writes`]) while Builder is
+/// repairing the campaign it names, directly or through its session.
+pub(crate) async fn refuse_while_repairing(
+    ctx: &DispatchContext,
+    campaign_id: Option<&Json>,
+    session_id: Option<&Json>,
+) -> CodedResult<()> {
+    use sylvia_app::campaign_repair_sessions::{any_repairing, is_repairing, repairing_refusal};
+    if !any_repairing(&ctx.storage_root) {
+        return Ok(());
+    }
+    let campaign_id = match (campaign_id, session_id) {
+        (Some(Json::String(campaign_id)), _) => Some(campaign_id.clone()),
+        (_, Some(Json::String(session_id))) => {
+            match ctx.store.session_context(session_id).await {
+                Ok(context) => context.session.campaign_id().map(str::to_owned),
+                // An unknown session is the command's own refusal to give.
+                Err(_) => None,
+            }
+        }
+        _ => None,
+    };
+    match campaign_id {
+        Some(campaign_id) if is_repairing(&ctx.storage_root, &campaign_id) => {
+            Err(repairing_refusal().rejection().expect("a rejected command is a rejection"))
+        }
+        _ => Ok(()),
+    }
 }

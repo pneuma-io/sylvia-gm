@@ -235,7 +235,11 @@ impl CampaignSessionLoop {
                     message.kind() == SessionMessageKind::Evidence
                         && matches!(
                             message.content().get("kind").and_then(Json::as_str),
-                            Some("builder_launch_context" | "import_repair_context")
+                            Some(
+                                "builder_launch_context"
+                                    | "import_repair_context"
+                                    | "campaign_repair_context"
+                            )
                         )
                 });
                 if !request.user_text.is_empty() || !launched {

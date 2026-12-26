@@ -72,6 +72,17 @@ impl ArchiveRow {
         Self { table: self.table, columns }
     }
 
+    /// The row with its columns in its table's order, which the archive's canonical bytes use. A
+    /// column the table doesn't declare follows them, in its order here.
+    #[must_use]
+    pub fn in_table_order(self) -> Self {
+        let order = self.table.columns;
+        let mut columns: Vec<(String, Json)> = self.columns.into_iter().collect();
+        columns
+            .sort_by_key(|(name, _)| order.iter().position(|column| column == name).unwrap_or(order.len()));
+        Self { table: self.table, columns: columns.into_iter().collect() }
+    }
+
     /// The row's columns as one JSON object, to deserialize the columns a caller reads.
     pub fn to_value(&self) -> Json {
         Json::Object(self.columns.clone())

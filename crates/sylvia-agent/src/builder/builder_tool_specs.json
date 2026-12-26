@@ -643,6 +643,63 @@
      "additionalProperties": false
     }
    }
+  },
+  "check_campaign_repair": {
+   "type": "function",
+   "function": {
+    "name": "check_campaign_repair",
+    "description": "Check this chat's campaign repair folder as Sylvia would load it: pack the files, admit the campaign and open it. Return passes, or each problem with its file, line, column and JSON path where known. Changes nothing.",
+    "parameters": {
+     "type": "object",
+     "properties": {},
+     "additionalProperties": false
+    }
+   }
+  },
+  "propose_campaign_repair": {
+   "type": "function",
+   "function": {
+    "name": "propose_campaign_repair",
+    "description": "When the repair folder passes the check, offer it to the player for review with a summary and the rows it changes. Return the check's problems instead when it fails. Changes nothing: only the player's confirmation replaces the campaign, and the original stays restorable.",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "summary": {
+       "type": "string",
+       "description": "What was damaged, what the repair changes and why, in plain words for the player."
+      }
+     },
+     "required": [
+      "summary"
+     ],
+     "additionalProperties": false
+    }
+   }
+  },
+  "drop_private_records": {
+   "type": "function",
+   "function": {
+    "name": "drop_private_records",
+    "description": "Drop damaged rows of the GM's private records (saved thinking and provider continuations), which are kept outside the workspace and can't be edited. Use only for problems whose remedy is drop_private_records, with the lines they name. The player loses those turns' saved thinking; no story, state or rules result is lost. Return what was dropped and a fresh check.",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "lines": {
+       "type": "array",
+       "items": {
+        "type": "integer",
+        "minimum": 1
+       },
+       "minItems": 1,
+       "description": "The private record lines to drop, as the check's remedies name them."
+      }
+     },
+     "required": [
+      "lines"
+     ],
+     "additionalProperties": false
+    }
+   }
   }
  },
  "dynamic": {},

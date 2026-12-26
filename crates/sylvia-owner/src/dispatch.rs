@@ -11,6 +11,9 @@ use sylvia_commands::{answer, PlayerCommand};
 pub async fn dispatch(context: &DispatchContext, method: Method, params: &JsonMap) -> DispatchResult {
     use Method as M;
     use PlayerCommand as C;
+    if method.writes() {
+        builder::refuse_while_repairing(context, params.get("campaign_id"), params.get("session_id")).await?;
+    }
     let handled: CodedResult<Json> = match method {
         // These answer provider errors with the provider-error reply, so they return a
         // `Failure` themselves.
@@ -41,6 +44,10 @@ pub async fn dispatch(context: &DispatchContext, method: Method, params: &JsonMa
             return sessions::run_control::handle_manual_retry_session(context, parse(params)?).await
         }
         M::HandshakeStatus => campaigns::opening::handle_handshake_status().await,
+        M::StartCampaignRepair => {
+            builder::handle_start_campaign_repair(context, parse(params)?, parse(params)?).await
+        }
+        M::CancelCampaignRepair => builder::handle_cancel_campaign_repair(context, parse(params)?).await,
         M::CampaignIndex => answer(context, C::CampaignIndex, params).await,
         M::PlayerProjectionPage => answer(context, C::PlayerProjectionPage, params).await,
         M::PlayerProjectionUpdate => answer(context, C::PlayerProjectionUpdate, params).await,

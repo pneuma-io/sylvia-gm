@@ -54,7 +54,11 @@ impl<'a, O: SelectionOwner> BuilderSourceSelection<'a, O> {
             message.kind() == SessionMessageKind::Evidence
                 && matches!(
                     message.content_kind(),
-                    Some(ContentKind::BuilderLaunchContext | ContentKind::ImportRepairContext)
+                    Some(
+                        ContentKind::BuilderLaunchContext
+                            | ContentKind::ImportRepairContext
+                            | ContentKind::CampaignRepairContext
+                    )
                 )
         });
         let selectable = context.session.role() == WriterRole::Builder

@@ -115,13 +115,17 @@ pub fn builder_prompt(context: &SessionContext) -> CodedResult<String> {
         }),
         "required_character",
     );
-    let repair = when(any_kind("import_repair_context"), "repair");
+    let repair = format!(
+        "{}{}",
+        when(any_kind("import_repair_context"), "repair"),
+        when(any_kind("campaign_repair_context"), "campaign_repair")
+    );
     let head = fill("template", |part| match part {
         "skill_instruction" => skill_instruction.clone(),
         "subflow_instruction" => subflow.to_owned(),
         "launch_instruction" => launch.clone(),
         "participant_instruction" => participant.to_owned(),
-        "repair_instruction" => repair.to_owned(),
+        "repair_instruction" => repair.clone(),
         "required_character_instruction" => required_character.to_owned(),
         other => panic!("unexpected prompt part {other}"),
     });

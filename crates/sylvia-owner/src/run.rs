@@ -598,6 +598,8 @@ async fn serve(
         close_owner(owner, store_thread).await;
         return startup_failed();
     }
+    // A Builder repair check a crash cut short leaves its disposable store; none runs yet.
+    let _ = sylvia_app::campaign_repair_sessions::clear_check_scratch(&owner.context.storage_root);
     let mut ready = JsonMap::new();
     ready.insert("ok".into(), Json::Bool(true));
     ready.insert("type".into(), Json::String("ready".into()));

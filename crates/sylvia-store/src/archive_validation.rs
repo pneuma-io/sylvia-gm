@@ -8,6 +8,7 @@
 //! (`portable_export_invalid_zip` when the archive does not open). Identities are compared as
 //! [`Key`]s, and table keys must ascend ([`tuple_less_equal`]).
 
+use crate::archive_row::ArchiveRow;
 use crate::campaign_archive::{
     self, authority_columns, canonical_authority_record, checked_archive_ledger, failure, limit, FORMAT_ID,
     FORMAT_VERSION, MANIFEST_FIELDS, PRIVATE_FORMAT_VERSION, PRIVATE_MEMBER_NAME, PRODUCT_GENERATION,
@@ -19,7 +20,7 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::Path;
 use sylvia_base::hash::sha256_hex;
 use sylvia_base::json::{self, HookPolicy};
-use sylvia_base::{Json, JsonMap};
+use sylvia_base::{Json, JsonMap, RecordDiagnostic};
 use sylvia_domain::package_archive::zipfile::{ReadError, ZipArchive, ZipInfo, ZIP_STORED};
 use sylvia_domain::package_library::{
     canonical_json_bytes, manifest_from_record, resolve_package_graph, PackageGraphNode, PackageManifest,
@@ -158,6 +159,28 @@ type Checked<T> = Result<T, Fail>;
 
 fn fail(code: &str) -> Fail {
     Fail::Rejected(failure(code))
+}
+
+impl Fail {
+    /// The failure pointed at a saved record. A fault becomes the refusal it would be reported
+    /// as, `portable_export_invalid_archive`, so the record reaches the caller with it.
+    fn at_record(self, outer: impl FnOnce() -> RecordDiagnostic) -> Self {
+        let error = match self {
+            Fail::Rejected(error) => error,
+            Fail::Fault => failure("portable_export_invalid_archive"),
+        };
+        Fail::Rejected(error.at_record(outer))
+    }
+}
+
+/// The archive row a refusal is about, by table and key.
+fn archive_row(table: &str, key: Vec<Json>, column: Option<&str>) -> RecordDiagnostic {
+    RecordDiagnostic {
+        table: Some(table.to_owned()),
+        key,
+        column: column.map(str::to_owned),
+        ..RecordDiagnostic::default()
+    }
 }
 
 impl From<StoreError> for Fail {
@@ -439,6 +462,8 @@ struct Summary {
     required: HashMap<&'static str, HashSet<Key>>,
     manifests: HashMap<Identity, PackageSummary>,
     roots: HashSet<Identity>,
+    /// The first row naming each root package, and its column, for a refusal to point at.
+    root_rows: HashMap<Identity, RecordDiagnostic>,
     lock_memberships: HashMap<String, Vec<(Identity, String)>>,
     lock_membership_orders: HashMap<String, Vec<i64>>,
     lock_closure_sha256: HashMap<String, String>,
@@ -483,6 +508,11 @@ impl Summary {
             summary.required.insert(parent, HashSet::new());
         }
         summary
+    }
+
+    fn add_root(&mut self, identity: Identity, named_by: RecordDiagnostic) {
+        self.root_rows.entry(identity.clone()).or_insert(named_by);
+        self.roots.insert(identity);
     }
 
     fn count(&self, table: &str) -> i64 {
@@ -785,7 +815,9 @@ fn record_authority_summary(
             _ => return Err(fail("portable_export_invalid_authority_order")),
         }
     }
+    let row_key = key_values.clone();
     summary.last_keys.insert(table_name, key_values);
+    let named_by = |column: &str| archive_row(table_name, row_key.clone(), Some(column));
     summary.record_count += 1;
     let table_count = {
         let entry =
@@ -882,11 +914,11 @@ fn record_authority_summary(
         }
         "package_manifests" => record_manifest_summary(summary, &materialized)?,
         "campaign_package_memberships" => {
-            summary.roots.insert(package_identity(&materialized, "sha256")?);
+            summary.add_root(package_identity(&materialized, "sha256")?, named_by("sha256"));
         }
         "campaign_lock_memberships" => {
             let identity = package_identity(&materialized, "content_sha256")?;
-            summary.roots.insert(identity.clone());
+            summary.add_root(identity.clone(), named_by("content_sha256"));
             let lock_id = text("lock_id")?;
             summary.lock_memberships.entry(lock_id.clone()).or_default().push((identity, text("role")?));
             let order = int_of(field("closure_order"))?;
@@ -900,7 +932,7 @@ fn record_authority_summary(
         }
         "package_candidate_memberships" => {
             let identity = package_identity(&materialized, "content_sha256")?;
-            summary.roots.insert(identity.clone());
+            summary.add_root(identity.clone(), named_by("content_sha256"));
             let candidate_id = text("candidate_id")?;
             summary.candidate_memberships.entry(candidate_id.clone()).or_default().push(identity);
             let order = int_of(field("closure_order"))?;
@@ -926,7 +958,7 @@ fn record_authority_summary(
         "package_staging" => record_staging(summary, &materialized)?,
         "actions" if !field("package_id").is_null() => {
             let identity = (text("package_id")?, text("package_version")?, text("package_sha256")?);
-            summary.roots.insert(identity.clone());
+            summary.add_root(identity.clone(), named_by("package_sha256"));
             summary.action_bindings.insert((text("lock_id")?, identity, text("tool_name")?));
         }
         "participants" => {
@@ -935,7 +967,7 @@ fn record_authority_summary(
             }
             if !field("package_id").is_null() {
                 let identity = (text("package_id")?, text("package_version")?, text("package_sha256")?);
-                summary.roots.insert(identity.clone());
+                summary.add_root(identity.clone(), named_by("package_sha256"));
                 summary.participant_bindings.insert((
                     identity,
                     text("kind")?,
@@ -1012,6 +1044,18 @@ fn record_staging(summary: &mut Summary, row: &JsonMap) -> Checked<()> {
     Ok(())
 }
 
+/// One line of `authority.jsonl`: its number, and its table and key when it reads as a row.
+fn authority_line(raw_line: &[u8], line: u64, campaign_id: &str) -> RecordDiagnostic {
+    let row = ArchiveRow::parse_line(raw_line);
+    RecordDiagnostic {
+        table: row.as_ref().map(|row| row.table().name.to_owned()),
+        key: row.as_ref().map(|row| row.key().into_iter().cloned().collect()).unwrap_or_default(),
+        campaign_id: Some(campaign_id.to_owned()),
+        line: Some(line),
+        ..RecordDiagnostic::default()
+    }
+}
+
 /// The authority member streamed line by line into its summary.
 fn scan_authority_member(
     archive: &ZipArchive<'_>,
@@ -1022,6 +1066,7 @@ fn scan_authority_member(
     let mut summary = Summary::new();
     let mut digest = Hasher::new();
     let mut current_line: Vec<u8> = Vec::new();
+    let mut line_number: u64 = 0;
     let framing = || fail("portable_export_invalid_authority_framing");
     read_bounded(archive, info, |chunk| {
         digest.update(chunk);
@@ -1035,17 +1080,26 @@ fn scan_authority_member(
                 break;
             };
             let raw_line: Vec<u8> = current_line.drain(..=newline).take(newline).collect();
+            line_number += 1;
+            let here = || authority_line(&raw_line, line_number, expected_campaign_id);
             if raw_line.contains(&b'\r') {
-                return Err(framing());
+                return Err(framing().at_record(here));
             }
-            record_authority_summary(&mut summary, &raw_line, expected_campaign_id, source_schema_version)?;
+            record_authority_summary(&mut summary, &raw_line, expected_campaign_id, source_schema_version)
+                .map_err(|failure| failure.at_record(here))?;
         }
         Ok(())
     })?;
     if summary.byte_count != info.file_size {
         return Err(fail("portable_export_invalid_member_size"));
     }
-    if !current_line.is_empty() || summary.record_count == 0 {
+    if !current_line.is_empty() {
+        // The last line has no newline: a cut-off record.
+        return Err(
+            framing().at_record(|| authority_line(&current_line, line_number + 1, expected_campaign_id))
+        );
+    }
+    if summary.record_count == 0 {
         return Err(framing());
     }
     summary.sha256 = digest.hex();
@@ -1055,11 +1109,15 @@ fn scan_authority_member(
 /// Each lock's or candidate's packages resolve as a graph, with the roles the lock records.
 fn validate_owned_memberships(
     summary: &Summary,
+    owner_table: &str,
     memberships: &HashMap<String, Vec<Identity>>,
     roles: Option<&HashMap<String, Vec<String>>>,
 ) -> Checked<()> {
-    let graph_failure = || fail("portable_export_invalid_package_graph");
     for (owner, selected) in memberships {
+        let graph_failure = || {
+            fail("portable_export_invalid_package_graph")
+                .at_record(|| archive_row(owner_table, vec![owner.as_str().into()], None))
+        };
         let mut nodes = Vec::new();
         for identity in selected {
             let Some(manifest) = summary.manifests.get(identity) else { return Err(graph_failure()) };
@@ -1068,7 +1126,8 @@ fn validate_owned_memberships(
         if let Err(error) = resolve_package_graph(&nodes) {
             let store: StoreError = error.into();
             return Err(match store.rejection() {
-                Some(coded) if coded.error_type == Some("CommandRejected") => Fail::Rejected(store),
+                Some(coded) if coded.error_type == Some("CommandRejected") => Fail::Rejected(store)
+                    .at_record(|| archive_row(owner_table, vec![owner.as_str().into()], None)),
                 _ => graph_failure(),
             });
         }
@@ -1134,7 +1193,8 @@ fn validate_streamed_authority(summary: &Summary, expected_campaign_id: &str) ->
             || summary.actual_package_digests[table].clone().hex()
                 != summary.expected_package_digests[table].clone().hex()
         {
-            return Err(graph_failure());
+            // The table's rows don't match the package manifests: no one row is to blame.
+            return Err(graph_failure().at_record(|| archive_row(table, Vec::new(), None)));
         }
     }
     let mut reachable: HashSet<Identity> = HashSet::new();
@@ -1143,7 +1203,13 @@ fn validate_streamed_authority(summary: &Summary, expected_campaign_id: &str) ->
         if reachable.contains(&identity) {
             continue;
         }
-        let Some(manifest) = summary.manifests.get(&identity) else { return Err(graph_failure()) };
+        let Some(manifest) = summary.manifests.get(&identity) else {
+            // A root names a package the archive doesn't hold: point at the row that named it.
+            return Err(match summary.root_rows.get(&identity) {
+                Some(named_by) => graph_failure().at_record(|| named_by.clone()),
+                None => graph_failure(),
+            });
+        };
         pending.extend(manifest.graph.dependencies.iter().map(|dependency| {
             (
                 dependency.package_id().to_owned(),
@@ -1179,8 +1245,8 @@ fn validate_streamed_authority(summary: &Summary, expected_campaign_id: &str) ->
             (owner.clone(), memberships.iter().map(|(_, role)| role.clone()).collect())
         })
         .collect();
-    validate_owned_memberships(summary, &lock_identities, Some(&lock_roles))?;
-    validate_owned_memberships(summary, &summary.candidate_memberships, None)?;
+    validate_owned_memberships(summary, "campaign_locks", &lock_identities, Some(&lock_roles))?;
+    validate_owned_memberships(summary, "package_candidates", &summary.candidate_memberships, None)?;
     let current_identities: Vec<Identity> = match &summary.current_lock_id {
         None => Vec::new(),
         Some(lock_id) => {
@@ -1222,7 +1288,10 @@ fn validate_streamed_authority(summary: &Summary, expected_campaign_id: &str) ->
         let roles = lock_roles.get(lock_id).cloned().unwrap_or_default();
         let orders = summary.lock_membership_orders.get(lock_id).cloned().unwrap_or_default();
         if summary.lock_closure_sha256[lock_id] != streamed_closure_digest(&selected, &roles, &orders)? {
-            return Err(graph_failure());
+            let lock = vec![lock_id.as_str().into()];
+            return Err(
+                graph_failure().at_record(|| archive_row("campaign_locks", lock, Some("closure_sha256")))
+            );
         }
     }
     for (candidate_id, selected) in &summary.candidate_memberships {
@@ -1234,7 +1303,9 @@ fn validate_streamed_authority(summary: &Summary, expected_campaign_id: &str) ->
         if summary.candidate_closure_sha256[candidate_id]
             != streamed_closure_digest(selected, &roles, &orders)?
         {
-            return Err(graph_failure());
+            let candidate = vec![candidate_id.as_str().into()];
+            return Err(graph_failure()
+                .at_record(|| archive_row("package_candidates", candidate, Some("closure_sha256"))));
         }
     }
     // Each Builder handoff names an available lock, and its candidate holds the same closure.
@@ -1369,6 +1440,7 @@ pub fn validate_campaign_archive_file(
     let Ok(archive) = ZipArchive::open_file(file) else {
         return Err(failure("portable_export_invalid_zip"));
     };
+    // A refusal keeps the record it points at ([`StoreError::record`]).
     match validate_open_archive(&archive, expected_campaign_id) {
         Ok(manifest) => Ok(manifest),
         Err(Fail::Rejected(error)) => Err(error),
