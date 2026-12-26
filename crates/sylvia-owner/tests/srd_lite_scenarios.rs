@@ -4667,6 +4667,7 @@ fn a_summoned_dragons_breath_leaves_the_dragon_out() {
             ),
             tool("end_combat_turn", json!({})),
             tool("resolve_srd_summon_breath", json!({"breath_direction": direction})),
+            ends_the_fight(),
         ];
         let mut neri = NeriCast::new("summon_dragon", "", "spell_slot_5", json!({}))
             .edit(|neri| carries_material(neri, "engraved_dragon", "summon_dragon.1", 50000))
@@ -11083,6 +11084,7 @@ fn thunderwave_pushes_who_fails_the_save() {
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn thunderwave_pushes_two_creatures_between_the_squares() {
+    // The push sorts the map's bodies by name: Bram, Neri, the wolf.
     let stands = |entity: usize, at: [f64; 3]| json!({"subject": "state", "path": [LASTING, "spatial_scene", "entities", entity, "position"], "equals": at});
     NeriCast::new("thunderwave", "cast-direction", "spell_slot_1", json!({"orientation": [1, 0]}))
         .stage(|scene| scene["entities"][1]["position"] = json!([5.5, 1, 0]))
@@ -11091,8 +11093,8 @@ fn thunderwave_pushes_two_creatures_between_the_squares() {
         .passes(
             "thunderwave-two-between-squares",
             json!([
-                stands(1, [15.5, 1.0, 0.0]),
-                stands(2, [17.0, -7.0, 0.0]),
+                stands(2, [15.5, 1.0, 0.0]),
+                stands(0, [17.0, -7.0, 0.0]),
                 card_detail(2, json!("Pushed 10 feet away")),
                 card_detail(5, json!("Pushed 10 feet away"))
             ]),
