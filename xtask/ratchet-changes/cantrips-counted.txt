@@ -1,0 +1,2 @@
+# How many cantrips a hero has is read from the package and their own grants, so three lines name their fields.
+ruleset-names crates/sylvia-owner +3
