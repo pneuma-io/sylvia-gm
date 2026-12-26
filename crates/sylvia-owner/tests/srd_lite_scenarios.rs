@@ -12791,7 +12791,7 @@ fn a_round_creature_fights_as_a_square_of_the_same_width() {
                     committed(1), footprint(0, square(bram)), footprint(1, square(2.0)),
                     footprint(2, json!({"kind": "circle", "radius": 1.0})), committed(2), stands(0, json!(walk))
                 ])),
-                step("I wait.", vec![ends_the_turn(), goes("wolf-1", prowl)], json!([stands(1, json!(prowl))]))
+                step("I wait.", vec![ends_the_turn(), goes("wolf-1", prowl), ends_the_turn()], json!([stands(1, json!(prowl))]))
             ]
         }));
         assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
