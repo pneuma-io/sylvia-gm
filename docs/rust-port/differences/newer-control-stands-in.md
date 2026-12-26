@@ -1,4 +1,4 @@
-# A newer button can take an older one's place
+# A newer button can take an older one's place, and a list can say what belongs in it
 
 - Part: Rulesets, packages and other content
 - Why: a released button has to stay as it is for saved campaigns, so a better one beside it gave the
@@ -15,3 +15,6 @@ can't take one that changes or drops the older control.
 
 A list the player picks from can also say which values belong in it with `where`, so a list of
 carried armor holds only armor.
+
+The Builder's instructions and its format definitions describe both words, so the Builder can write them
+in a Ruleset it makes or revises.

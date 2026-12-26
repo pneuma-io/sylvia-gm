@@ -1439,6 +1439,24 @@ mod tests {
         ui_surface(panel, &["example.crew".to_owned()], &["raise_flag".to_owned()]).is_ok()
     }
 
+    /// A list may say which of its values belong there, in one expression's text.
+    #[test]
+    fn a_choice_may_say_which_values_belong() {
+        let filtered = |belongs: Json| {
+            json!({"id": "raise", "label": "Raise a flag", "intent": "raise_flag", "params": {},
+                   "bindings": {"sailor": "actor"}, "granted_when": "true",
+                   "choices": {"flag": {"from": "state.flags", "where": belongs}}})
+        };
+        assert!(crew_admitted(filtered(json!("value != 'black'"))));
+        for refused in [json!(true), json!(""), json!(["value != 'black'"]), Json::Null] {
+            assert!(!crew_admitted(filtered(refused.clone())), "{refused}");
+        }
+        // It belongs to a list, not to the control.
+        let mut control = filtered(json!("value != 'black'"));
+        control["where"] = json!("true");
+        assert!(!crew_admitted(control));
+    }
+
     /// The older control has to be there, beside the one that replaces it.
     #[test]
     fn a_control_replaces_another_one_on_its_panel() {
@@ -1478,13 +1496,8 @@ mod tests {
             json!({"id": "hail", "label": "Hail", "say": "I hail.", "granted_when": "true"})
         ));
         assert!(!crew_admitted(json!({"id": "hail", "label": "Hail", "say": "I hail.", "choices": {}})));
-        assert!(crew_admitted(control(json!({"granted_when": "true",
-            "choices": {"flag": {"from": "state.flags", "where": "value != 'black'"}}}))));
         assert!(!crew_admitted(control(json!({"replaces": ""}))));
         assert!(!crew_admitted(control(json!({"replaces": ["hail"]}))));
-        assert!(!crew_admitted(control(
-            json!({"choices": {"flag": {"from": "state.flags", "where": true}}})
-        )));
         assert!(!crew_admitted(
             json!({"id": "hail", "label": "Hail", "say": "I hail.", "replaces": "raise"})
         ));
