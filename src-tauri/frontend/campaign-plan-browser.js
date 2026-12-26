@@ -9,6 +9,7 @@
    * @property {string} id
    * @property {string} title
    * @property {string} [summary]
+   * @property {{ pitch?: string }} [starter]  only on a Plan that offers itself to a new player
    * @property {boolean} [reusable]
    * @property {{ format?: string, acts?: number, protagonist?: string, recommended_level?: number }} [browsing]
    * @property {{ player_character?: { mode?: string } }} [starting_party]
@@ -29,16 +30,24 @@
   }
 
   /**
+   * The Plans in the order they came, those marked as a first adventure ahead of the rest.
+   * @param {CampaignPlan[]} plans
+   */
+  function startersFirst(plans) {
+    return [...plans.filter((plan) => plan.starter), ...plans.filter((plan) => !plan.starter)];
+  }
+
+  /**
    * @param {CampaignPlan[]} plans
    * @param {string} search
    * @param {string} format
    */
   function matchingPlans(plans, search, format) {
     const needle = search.trim().toLocaleLowerCase();
-    return plans.filter(
+    return startersFirst(plans).filter(
       (plan) =>
         (!format || formatKey(plan) === format) &&
-        `${plan.title || ''} ${plan.summary || ''}`.toLocaleLowerCase().includes(needle),
+        `${plan.title || ''} ${plan.starter?.pitch || ''} ${plan.summary || ''}`.toLocaleLowerCase().includes(needle),
     );
   }
 
@@ -111,13 +120,15 @@
         choice.dataset.planChoice = plan.id;
         choice.setAttribute('aria-pressed', String(plan.id === current.selectedId));
         text(choice, 'span', plan.title, 'plan-browser-title');
+        if (plan.starter) text(choice, 'span', 'Good first adventure', 'plan-browser-starter');
         text(
           choice,
           'span',
           [plan.browsing?.format, characterLabel(plan)].filter(Boolean).join(' · '),
           'plan-browser-meta',
         );
-        if (plan.summary) text(choice, 'span', plan.summary, 'plan-browser-pitch');
+        const pitch = plan.starter?.pitch || plan.summary;
+        if (pitch) text(choice, 'span', pitch, 'plan-browser-pitch');
         if (plan.reusable) {
           text(choice, 'span', savedLabel(plan, current.plans), 'plan-browser-meta');
         }
