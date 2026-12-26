@@ -76763,9 +76763,13 @@ tools:
           value:
             path: context._end_turn_save_count
           omit_zero: true
+        - label: Ended
+          value:
+            path: context._end_turn_ended
+          optional: true
         - label: Creature
           value:
-            path: context.actor.name
+            path: context._end_turn_creature
           optional: true
         - label: Conditions after
           value:
@@ -76830,8 +76834,11 @@ tools:
         _turn_effect_count: _turn_effect_count
         _turn_effect_damage_applied: _turn_effect_damage_applied
         _end_turn_save_count: _end_turn_save_count
-        _end_turn_conditions: _end_turn_conditions
+        _end_turn_ended: _end_turn_ended
+        _end_turn_creature: _end_turn_creature
+        _end_turn_display_conditions: _end_turn_display_conditions
         _end_turn_card_title: _end_turn_card_title
+        _spell_featured_equations: _spell_featured_equations
     - call: finish_srd_shared_action_settlements
       params:
         lasting_state: '{_lasting_state_id}'
@@ -76864,16 +76871,23 @@ tools:
           value:
             path: context._end_turn_save_count
           omit_zero: true
+        - label: Ended
+          value:
+            path: context._end_turn_ended
+          optional: true
         - label: Creature
           value:
-            path: context.actor.name
+            path: context._end_turn_creature
           optional: true
         - label: Conditions after
           value:
-            path: context._end_turn_conditions
+            path: context._end_turn_display_conditions
           optional: true
         title:
           path: context._end_turn_card_title
+        equations:
+          path: context._spell_featured_equations
+        details_label: Saving throws and effects
     parameters:
     - param_actor_31b9797345489b71
     - param_witness_state_ids_2d1cb8e3e9d0894a
@@ -84771,6 +84785,155 @@ tools:
     - param_spell_cast_id_d28958f249bbf42c
     - param_spell_cast_owner_f05fc35da48cbe1f
     - param_time_stop_state_ffde41c75687f2dd
+  read_srd_player_sight:
+    description: Whether the player can see a creature. Every character counts as seen, and so does a creature
+      a character summoned, even when Hidden or Invisible. Another kind of creature the player controls needs
+      its source saved on the creature and read here.
+    effects:
+    - set:
+        field: _player_cannot_see
+        value: false
+    - set:
+        field: _player_sight_summoner
+        value: actor_state.summon_caster_state_id
+    - set:
+        field: _player_sight_summoner
+        value: actor_state.created_caster_state_id
+      condition: actor_state.created_caster_state_id != null
+    - set:
+        field: _player_side
+        value: actor_state.creature_kind == 'character'
+    - call: read_srd_player_side
+      params:
+        actor_state: '{_player_sight_summoner}'
+      export_context:
+        _player_side: _player_side
+      condition: _player_sight_summoner != null
+    - condition: _player_side != true
+      on_true:
+      - set:
+          field: _player_cannot_see
+          value: actor_state.hidden == true or 'invisible' in actor_state.conditions
+      - condition: lasting_state.spatial_scene != null
+        on_true:
+        - set:
+            field: _player_sight_bodies
+            value: lasting_state.spatial_scene.entities
+        - for_each:
+            collection: _player_sight_bodies
+            as: _player_sight_body
+            do:
+            - set:
+                field: _player_cannot_see
+                value: true
+              condition: _player_sight_body.active == true and _player_sight_body.metadata.participant_ref
+                == _actor_state_id and _player_sight_body.metadata.player == null
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - param_lasting_state_7bff8d20c3cf7d0f
+  read_srd_player_side:
+    effects:
+    - set:
+        field: _player_side
+        value: actor_state.creature_kind == 'character'
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+  show_srd_end_turn_save:
+    effects:
+    - set:
+        field: _end_turn_save_spell
+        value: '''The effect'''
+    - set:
+        field: _end_turn_save_spell
+        value: definitions.srd_lite_spell_display_names[spell]
+      condition: spell in definitions.srd_lite_spell_display_names
+    - set:
+        field: _end_turn_save_name
+        value: definitions.srd_advancement_ability_names[ability]
+    - set:
+        field: _end_turn_save_after
+        value: ''''''
+    - set:
+        field: _end_turn_save_after
+        value: '''. '' + _end_turn_save_spell + '' continues.'''
+      condition: after == 'continues'
+    - set:
+        field: _end_turn_save_after
+        value: '''. '' + _end_turn_save_spell + '' ends.'''
+      condition: after == 'ends'
+    - set:
+        field: _end_turn_save_after
+        value: '''. Falls asleep.'''
+      condition: after == 'falls_asleep'
+    - set:
+        field: _end_turn_save_ended
+        value: null
+    - set:
+        field: _end_turn_save_ended
+        value: _end_turn_save_spell + ' (saving throw succeeded)'
+      condition: after == 'ends'
+    - set:
+        field: _end_turn_save_label
+        value: creature + ' · ' + _end_turn_save_spell
+    - condition: save_d20 == null
+      on_true:
+      - set:
+          field: _end_turn_save_row
+          value:
+            label: _end_turn_save_label
+            value: '''Automatic success. No roll'' + _end_turn_save_after'
+      on_false:
+      - call: format_srd_information_projection
+        params:
+          message: '{_end_turn_save_name} saving throw · DC {save_dc} · {save_outcome}{_end_turn_save_after}'
+        export_context:
+          _end_turn_save_caption: _info_projection_message
+      - set:
+          field: _end_turn_save_row
+          value:
+            label: _end_turn_save_label
+            value: _end_turn_save_caption
+            equation:
+              die_sides: 20
+              roll: save_d20
+              modifier: save_modifier
+              total: save_total
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: creature
+      type: string
+    - name: spell
+      type: string
+    - name: ability
+      type: string
+    - name: save_dc
+      type: integer
+    - name: save_outcome
+      type: string
+    - name: save_d20
+      type: integer
+      required: false
+    - name: save_modifier
+      type: integer
+      required: false
+    - name: save_total
+      type: integer
+      required: false
+    - name: after
+      type: enum
+      enum_values:
+      - ends
+      - continues
+      - falls_asleep
+      - none
   record_srd_end_turn_save:
     effects:
     - set:
@@ -84790,11 +84953,20 @@ tools:
       params:
         target_state: '{_target_state_id}'
       condition: target_state.has_control_affliction_sources == true
-    - call: end_srd_control_order_turn
-      params:
-        target_state: '{_target_state_id}'
-        lasting_state: '{_lasting_state_id}'
-      condition: target_state.has_control_order_sources == true
+    - set:
+        field: _timed_condition_ended
+        value: []
+    - condition: target_state.has_control_order_sources == true
+      on_true:
+      - call: end_srd_control_order_turn
+        params:
+          target_state: '{_target_state_id}'
+          lasting_state: '{_lasting_state_id}'
+        export_context:
+          _orders_ended: _orders_ended
+      - set:
+          field: _timed_condition_ended
+          value: _orders_ended
     - set:
         field: _timed_condition_card_title
         value: null
@@ -84888,55 +85060,33 @@ tools:
                 source_id: '{_timed_condition_end_turn_source_id}'
               condition: _timed_condition_end_turn_outcome == 'success'
             - set:
-                field: _timed_condition_source_status
-                value: '''source remains'''
+                field: _timed_condition_after
+                value: '''continues'''
             - set:
-                field: _timed_condition_source_status
-                value: '''source ended'''
+                field: _timed_condition_after
+                value: '''ends'''
               condition: _timed_condition_end_turn_outcome == 'success'
-            - call: record_srd_end_turn_save
+            - call: show_srd_end_turn_save
               params:
-                label: '{_timed_condition_end_turn_source.save_ability} save ({_timed_condition_end_turn_source.condition})'
-                value: 'D20 {_timed_condition_end_turn_roll.total} + ({_timed_condition_save_modifier})
-                  = {_timed_condition_save_total} vs DC {_timed_condition_end_turn_source.save_dc}: {_timed_condition_end_turn_outcome};
-                  {_timed_condition_source_status}'
+                creature: '{target_state.name}'
+                spell: '{_timed_condition_end_turn_source.spell_id}'
+                ability: '{_timed_condition_end_turn_source.save_ability}'
+                save_dc: '{_timed_condition_end_turn_source.save_dc}'
+                save_outcome: '{_timed_condition_end_turn_outcome}'
+                save_d20: '{_timed_condition_end_turn_roll.total}'
+                save_modifier: '{_timed_condition_save_modifier}'
+                save_total: '{_timed_condition_save_total}'
+                after: '{_timed_condition_after}'
               export_context:
-                _timed_condition_save_row: _recorded_save_row
-            - condition: _timed_condition_end_turn_roll != null
-              on_true:
-              - set:
-                  field: _visual_repeat_spell_name
-                  value: _timed_condition_end_turn_source.spell_id
-              - condition: _visual_repeat_spell_name in definitions.srd_lite_spell_display_names
-                on_true:
-                - set:
-                    field: _visual_repeat_spell_name
-                    value: definitions.srd_lite_spell_display_names[_visual_repeat_spell_name]
-              - call: format_srd_information_projection
-                params:
-                  message: '{target_state.name} · {_visual_repeat_spell_name}'
-                export_context:
-                  _visual_repeat_label: _info_projection_message
-              - call: format_srd_information_projection
-                params:
-                  message: '{_timed_condition_end_turn_source.save_ability} saving throw · {_timed_condition_end_turn_source.condition}
-                    · DC {_timed_condition_end_turn_source.save_dc} · {_timed_condition_end_turn_outcome}
-                    · {_timed_condition_source_status}'
-                export_context:
-                  _visual_repeat_caption: _info_projection_message
-              - set:
-                  field: _timed_condition_save_row
-                  value:
-                    label: _visual_repeat_label
-                    value: _visual_repeat_caption
-                    equation:
-                      die_sides: 20
-                      roll: _timed_condition_end_turn_roll.total
-                      modifier: _timed_condition_save_modifier
-                      total: _timed_condition_save_total
+                _end_turn_save_row: _end_turn_save_row
+                _end_turn_save_ended: _end_turn_save_ended
             - list_push:
                 list: _timed_condition_save_details
-                value: _timed_condition_save_row
+                value: _end_turn_save_row
+            - list_push:
+                list: _timed_condition_ended
+                value: _end_turn_save_ended
+              condition: _end_turn_save_ended != null
             - set:
                 field: _timed_condition_card_title
                 value: '''End-turn saves'''
@@ -84988,6 +85138,10 @@ tools:
           lasting_state: '{_lasting_state_id}'
         export_context:
           _control_end_rows: _control_end_rows
+          _control_end_ended: _control_end_ended
+      - set:
+          field: _timed_condition_ended
+          value: _timed_condition_ended + _control_end_ended
       - for_each:
           collection: _control_end_rows
           as: _control_end_row
@@ -110425,6 +110579,12 @@ tools:
         field: _control_save_roll
         value: null
     - set:
+        field: _control_save_modifier
+        value: null
+    - set:
+        field: _control_save_total
+        value: null
+    - set:
         field: _control_save_outcome
         value: '''success'''
     - set:
@@ -110491,6 +110651,12 @@ tools:
       - set:
           field: _control_save_roll
           value: _d20_test
+      - set:
+          field: _control_save_modifier
+          value: _combined_modifier
+      - set:
+          field: _control_save_total
+          value: _adjusted_total
       - set:
           field: _control_save_outcome
           value: _outcome
@@ -111519,6 +111685,9 @@ tools:
     - set:
         field: _control_end_rows
         value: []
+    - set:
+        field: _control_end_ended
+        value: []
     - require:
         condition: target_state.control_confusion_pending != true
         error: Resolve the pending Confusion behavior before ending the turn.
@@ -111591,25 +111760,46 @@ tools:
                 _control_save_outcome: _control_save_outcome
                 _control_save_immune: _control_save_immune
                 _control_save_label: _control_save_label
-                _control_save_detail: _control_save_detail
-                _visual_order_save_row: _visual_order_save_row
+                _control_save_modifier: _control_save_modifier
+                _control_save_total: _control_save_total
             - set:
                 field: target_state.last_control_behavior_save
                 value: _control_save_roll
             - set:
                 field: target_state.last_control_behavior_outcome
                 value: _control_save_outcome
+            - set:
+                field: _control_end_after
+                value: '''continues'''
+            - set:
+                field: _control_end_after
+                value: '''falls_asleep'''
+              condition: _control_source.control_profile == 'sleep'
+            - set:
+                field: _control_end_after
+                value: '''ends'''
+              condition: _control_save_outcome == 'success'
+            - call: show_srd_end_turn_save
+              params:
+                creature: '{target_state.name}'
+                spell: '{_control_source.spell_id}'
+                ability: wisdom
+                save_dc: '{_control_source.save_dc}'
+                save_outcome: '{_control_save_outcome}'
+                save_d20: '{_control_save_roll.total}'
+                save_modifier: '{_control_save_modifier}'
+                save_total: '{_control_save_total}'
+                after: '{_control_end_after}'
+              export_context:
+                _end_turn_save_row: _end_turn_save_row
+                _end_turn_save_ended: _end_turn_save_ended
             - list_push:
                 list: _control_end_rows
-                value:
-                  label: _control_source.spell_id
-                  value: _control_save_detail
-            - condition: (_control_source.spell_id == 'fear' or _control_source.spell_id == 'sleep') and
-                _visual_order_save_row != null
-              on_true:
-              - list_push:
-                  list: _control_end_rows
-                  value: _visual_order_save_row
+                value: _end_turn_save_row
+            - list_push:
+                list: _control_end_ended
+                value: _end_turn_save_ended
+              condition: _end_turn_save_ended != null
             - condition: _control_save_outcome == 'success'
               on_true:
               - call: retire_srd_timed_condition_source
@@ -134779,6 +134969,9 @@ tools:
   end_srd_control_order_turn:
     effects:
     - set:
+        field: _orders_ended
+        value: []
+    - set:
         field: _order_ids
         value: []
     - set:
@@ -134795,11 +134988,16 @@ tools:
         - require:
             condition: _order.order_pending != true
             error: Perform the active source-owned order before ending this turn.
-        - call: retire_srd_timed_condition_source
-          params:
-            lasting_state: '{_lasting_state_id}'
-            source_id: '{_order_id}'
-          condition: _order.control_profile == 'command' and target_state.turns_started >= _order.order_next_turn
+        - condition: _order.control_profile == 'command' and target_state.turns_started >= _order.order_next_turn
+          on_true:
+          - call: retire_srd_timed_condition_source
+            params:
+              lasting_state: '{_lasting_state_id}'
+              source_id: '{_order_id}'
+          - list_push:
+              list: _orders_ended
+              value: definitions.srd_lite_spell_display_names.command + ' (its time ran out)'
+            condition: _order.installed == true
     - call: refresh_srd_timed_condition_target
       params:
         target_state: '{_target_state_id}'
@@ -175343,6 +175541,9 @@ tools:
     - param_lasting_state_f791c68f01bb49c8
   resolve_srd_environment_hazard_end_turn:
     effects:
+    - set:
+        field: _hazard_end_rows
+        value: []
     - call: initialize_srd_lite_constants_b0687c946dfe
       export_context: '*'
     - call: initialize_srd_lite_constants_f68db9f9b129
@@ -175381,6 +175582,31 @@ tools:
               _lite_insect_child_summary_rows: _lite_insect_summary_rows
               _lite_insect_child_detail_rows: _lite_insect_detail_rows
               _lite_insect_child_applied: _lite_insect_applied
+              _insect_save_roll: _d20_test
+              _insect_save_outcome: _outcome
+              _insect_save_modifier: _lite_insect_save_modifier
+              _insect_save_total: _lite_insect_save_total
+          - condition: _environment_area.mode == 'insects' and len(_lite_insect_child_detail_rows) > 2
+            on_true:
+            - call: show_srd_end_turn_save
+              params:
+                creature: '{target_state.name}'
+                spell: '{_environment_area.spell}'
+                ability: constitution
+                save_dc: '{_environment_area.save_dc}'
+                save_outcome: '{_insect_save_outcome}'
+                save_d20: '{_insect_save_roll.total}'
+                save_modifier: '{_insect_save_modifier}'
+                save_total: '{_insect_save_total}'
+                after: none
+              export_context:
+                _end_turn_save_row: _end_turn_save_row
+            - list_push:
+                list: _hazard_end_rows
+                value: _end_turn_save_row
+            - list_push:
+                list: _hazard_end_rows
+                value: _lite_insect_child_detail_rows[2]
           - set:
               field: _lite_insect_summary_rows
               value: _lite_insect_summary_rows + _lite_insect_child_summary_rows
@@ -212208,6 +212434,18 @@ tools:
         message: '{area_id}'
       export_context:
         _environment_area_key: _info_projection_message
+    - set:
+        field: _d20_test
+        value: null
+    - set:
+        field: _outcome
+        value: null
+    - set:
+        field: _lite_insect_save_modifier
+        value: null
+    - set:
+        field: _lite_insect_save_total
+        value: null
     - set:
         field: _sphere_event_source
         value: lasting_state.persistent_spell_areas[_environment_area_key]
@@ -350240,6 +350478,7 @@ tools:
         _timed_condition_card_title: _timed_condition_card_title
         _timed_condition_save_details: _timed_condition_save_details
         _timed_condition_end_turn_rolls: _timed_condition_end_turn_rolls
+        _timed_condition_ended: _timed_condition_ended
     - set:
         field: _end_turn_rows
         value: _turn_effect_rows
@@ -350271,9 +350510,6 @@ tools:
           value:
             label: '''Self-Restoration removed'''
             value: _self_restoration_removed
-    - set:
-        field: _end_turn_save_count
-        value: len(_timed_condition_save_details)
     - call: resolve_srd_slow_end_turn
       params:
         target_state: '{_actor_id}'
@@ -350289,6 +350525,9 @@ tools:
       condition: lasting_state.has_spell_environments == true
     - call: initialize_srd_lite_constants_7eb4f21460ba
       export_context: '*'
+    - set:
+        field: _hazard_end_rows
+        value: []
     - call: resolve_srd_environment_hazard_end_turn
       params:
         target_state: '{_actor_id}'
@@ -350299,6 +350538,7 @@ tools:
         _lite_insect_child_summary_rows: _lite_insect_summary_rows
         _lite_insect_child_detail_rows: _lite_insect_detail_rows
         _lite_insect_child_applied: _lite_insect_applied
+        _hazard_end_rows: _hazard_end_rows
     - set:
         field: _lite_insect_summary_rows
         value: _lite_insect_summary_rows + _lite_insect_child_summary_rows
@@ -350315,7 +350555,7 @@ tools:
           value: []
     - set:
         field: _end_turn_rows
-        value: _end_turn_rows + _lite_insect_detail_rows
+        value: _end_turn_rows + _hazard_end_rows
     - condition: actor.rage_active == true and actor.rage_started_turn != _ending_turn and actor.rage_renewed_turn
         != _ending_turn
       on_true:
@@ -350396,19 +350636,46 @@ tools:
             list: _end_turn_rows
             value: _steed_end_row
     - set:
+        field: _end_turn_save_count
+        value: 0
+    - for_each:
+        collection: _end_turn_rows
+        as: _end_turn_thrown_row
+        do:
+        - set:
+            field: _end_turn_save_count
+            value: _end_turn_save_count + 1
+          condition: _end_turn_thrown_row.equation != null and _end_turn_thrown_row.equation.die_sides == 20
+    - set:
+        field: _end_turn_ended
+        value: null
+    - for_each:
+        collection: _timed_condition_ended
+        as: _end_turn_ended_effect
+        do:
+        - condition: _end_turn_ended == null
+          on_true:
+          - set:
+              field: _end_turn_ended
+              value: _end_turn_ended_effect
+          on_false:
+          - set:
+              field: _end_turn_ended
+              value: _end_turn_ended + ', ' + _end_turn_ended_effect
+    - set:
         field: _end_turn_card_title
         value: null
     - set:
         field: _end_turn_card_title
         value: '''End of turn'''
-      condition: len(_end_turn_rows) > 0
+      condition: len(_end_turn_rows) > 0 or _end_turn_ended != null
     - set:
         field: _end_turn_conditions
         value: null
     - set:
         field: _end_turn_conditions
         value: actor.conditions
-      condition: _end_turn_save_count > 0 or _self_restoration_removed != null
+      condition: _end_turn_save_count > 0 or _end_turn_ended != null or _self_restoration_removed != null
     - set:
         field: actor.flurry_attacks_remaining
         value: 0
@@ -350502,6 +350769,60 @@ tools:
       - set:
           field: _end_turn_display_conditions
           value: _end_turn_conditions
+    - set:
+        field: _end_turn_creature
+        value: actor.name
+    - set:
+        field: _player_cannot_see
+        value: false
+    - call: read_srd_player_sight
+      params:
+        actor_state: '{_actor_id}'
+        lasting_state: '{_lasting_state_id}'
+      export_context:
+        _player_cannot_see: _player_cannot_see
+      condition: _end_turn_card_title != null
+    - condition: _player_cannot_see == true
+      on_true:
+      - for_each:
+          collection: _end_turn_rows
+          as: _unseen_row
+          do:
+          - narrate:
+              text: 'The player can''t see this creature and isn''t shown this. {_unseen_row.label}: {_unseen_row.value}'
+              style: system
+      - condition: _end_turn_ended != null and len(_end_turn_rows) == 0
+        on_true:
+        - narrate:
+            text: 'The player can''t see this creature and isn''t shown this. Ended: {_end_turn_ended}'
+            style: system
+      - set:
+          field: _end_turn_rows
+          value: []
+      - set:
+          field: _spell_featured_equations
+          value: []
+      - set:
+          field: _end_turn_save_count
+          value: 0
+      - set:
+          field: _turn_effect_count
+          value: 0
+      - set:
+          field: _turn_effect_damage_applied
+          value: 0
+      - set:
+          field: _end_turn_ended
+          value: null
+      - set:
+          field: _end_turn_creature
+          value: null
+      - set:
+          field: _end_turn_display_conditions
+          value: null
+      - set:
+          field: _end_turn_card_title
+          value: null
     narrative:
       on_success: The package combat budget is closed.
       on_failure: The combat turn cannot end.

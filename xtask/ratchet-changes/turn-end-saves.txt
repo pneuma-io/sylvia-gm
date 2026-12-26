@@ -1,0 +1,3 @@
+# The new scenarios end turns with the ruleset's own calls, and the check names each rule that rolls as a turn ends.
+ruleset-names crates/sylvia-owner +39
+ruleset-names crates/sylvia-app +3

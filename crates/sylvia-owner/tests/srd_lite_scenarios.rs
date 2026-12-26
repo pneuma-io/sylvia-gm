@@ -3709,15 +3709,14 @@ impl NeriCast {
             "shillelagh" => ("druid", 1, "wisdom"),
             "find_steed" => ("paladin", 5, "charisma"),
             "revivify" => ("cleric", 5, "wisdom"),
-            "mass_cure_wounds" | "flame_strike" | "commune" => ("cleric", 9, "wisdom"),
+            "mass_cure_wounds" | "flame_strike" | "commune" | "insect_plague" => ("cleric", 9, "wisdom"),
             "contact_other_plane" => ("warlock", 9, "charisma"),
             "cone_of_cold" => ("sorcerer", 9, "charisma"),
             "fog_cloud" | "fire_bolt" | "shield" | "chromatic_orb" | "thunderwave" | "burning_hands" => {
                 ("sorcerer", 1, "charisma")
             }
-            "web" | "cloud_of_daggers" | "scorching_ray" | "dragons_breath" | "blur" => {
-                ("sorcerer", 3, "charisma")
-            }
+            "web" | "cloud_of_daggers" | "scorching_ray" | "dragons_breath" | "blur" | "hold_person"
+            | "blindness_deafness" => ("sorcerer", 3, "charisma"),
             "lightning_bolt" | "fireball" | "fear" => ("sorcerer", 5, "charisma"),
             "fly" | "vitriolic_sphere" | "ice_storm" | "fire_shield" => ("sorcerer", 7, "charisma"),
             "summon_dragon" => ("wizard", 9, "intelligence"),
@@ -15474,4 +15473,266 @@ fn a_queue_never_tells_what_the_player_does_not_know() {
         let ran = fight.ran(&queues[1]);
         assert_eq!((ran[0].0.as_str(), ran[1].0.as_str()), ("committed", "pending"));
     });
+}
+
+/// A spell cast by the GM's call for Neri, with every component at hand.
+fn neri_casts(spell: &str, slot: &str, extra: J) -> J {
+    let mut arguments = json!({"spell": spell, "caster": "neri", "caster_state": "neri", "slot_resource": slot,
+        "verbal_component_available": true, "somatic_component_available": true,
+        "material_component_available": true, "material_item_ids": ["lute"]});
+    arguments.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
+    tool("cast_spell", arguments)
+}
+
+/// Neri faces one creature of `kind` 10 ft away, on her turn; `replies` are the GM's calls after
+/// the fight starts, the first of them call 2. `throws` are the d20s after both Initiative rolls.
+fn turn_ends(id: &str, bard: (J, J), kind: &str, hp: i64, replies: Vec<J>, throws: Vec<J>, expect: J) {
+    let mut creature = wolf();
+    creature["arguments"]["creature_type"] = json!(kind);
+    creature["arguments"]["hit_points"] = json!(hp);
+    let (member, state) = bard;
+    let mut calls = vec![
+        creature,
+        tool(
+            "start_combat_encounter_entities",
+            json!({"first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+                   "second_surprised": false, "tie_winner": "first",
+                   "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
+                                                body("wolf-1", [10.0, 0.0, 0.0], kind)])]}),
+        ),
+    ];
+    calls.extend(replies);
+    calls.push(json!({"kind": "narration", "text": "The moment passes."}));
+    let mut rolls = rolled(20, &[15, 5]);
+    rolls.extend(throws);
+    let result = play(json!({
+        "id": id, "description": "A creature's turn ends with an effect on it.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": state}}],
+        "participants": [member], "rolls": rolls,
+        "steps": [{"kind": "gm_turn", "message": "I cast my spell.", "replies": calls, "expect": expect}]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Row `row` of the `part` of the card that call `index` showed.
+fn card_part(index: usize, part: &str, row: usize, label: &str, value: J) -> J {
+    let equals = json!({"label": label, "value": value, "emphasis": false});
+    json!({"subject": "tool_results", "path": [index, "result", "result", "result_card", part, row],
+           "equals": equals})
+}
+
+/// The End of turn card of call `index`: how many throws it counts, and each one listed once, as
+/// (caption, die, modifier), with Wolf and `spell` beside them.
+fn throws_shown(index: usize, throws: &[(&str, &str, i64, i64)]) -> Vec<J> {
+    let rows: Vec<J> = throws
+        .iter()
+        .map(|(spell, words, roll, modifier)| {
+            json!({"label": format!("Wolf · {spell}"), "value": words, "emphasis": false,
+                   "equation": {"die_sides": 20, "roll": roll, "modifier": modifier, "total": roll + modifier}})
+        })
+        .collect();
+    let card = |key: &str, equals: J| {
+        json!({"subject": "tool_results", "path": [index, "result", "result", "result_card", key],
+               "equals": equals})
+    };
+    vec![
+        card("title", json!("End of turn")),
+        card_part(index, "summary", 0, "Saving throws", json!(throws.len())),
+        card("details", json!(rows)),
+        card("equations", json!(rows)),
+    ]
+}
+
+/// The effects the card of call `index` says ended.
+fn ended(index: usize, row: usize, effects: &str) -> J {
+    card_part(index, "summary", row, "Ended", json!(effects))
+}
+
+/// The wolf shakes off Sleep at the end of its turn: one throw, listed once, and the closed card
+/// names the spell that ended.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_creature_that_shakes_off_sleep_shows_one_throw() {
+    let mut expect =
+        throws_shown(4, &[("Sleep", "Wisdom saving throw · DC 13 · success. Sleep ends.", 14, 1)]);
+    expect.push(ended(4, 1, "Sleep (saving throw succeeded)"));
+    expect.push(card_part(4, "summary", 2, "Creature", json!("Wolf")));
+    expect.push(card_part(4, "summary", 3, "Conditions after", json!("None")));
+    turn_ends(
+        "turn-end-sleep-ends",
+        rift_member(0, "neri", None),
+        "beast",
+        11,
+        vec![
+            neri_casts("sleep", "spell_slot_1", json!({"environment_origin": [15, 0, 0]})),
+            ends_the_turn(),
+            ends_the_turn(),
+        ],
+        rolled(20, &[3, 14]),
+        J::Array(expect),
+    );
+}
+
+/// The wolf fails Sleep's second throw: it falls asleep, and nothing has ended.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_creature_that_fails_sleep_again_falls_asleep() {
+    let mut expect =
+        throws_shown(4, &[("Sleep", "Wisdom saving throw · DC 13 · failure. Falls asleep.", 4, 1)]);
+    expect.push(card_part(4, "summary", 1, "Creature", json!("Wolf")));
+    turn_ends(
+        "turn-end-sleep-holds",
+        rift_member(0, "neri", None),
+        "beast",
+        11,
+        vec![
+            neri_casts("sleep", "spell_slot_1", json!({"environment_origin": [15, 0, 0]})),
+            ends_the_turn(),
+            ends_the_turn(),
+        ],
+        rolled(20, &[3, 4]),
+        J::Array(expect),
+    );
+}
+
+/// Hold Person holds through one turn's end and ends at the next one.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn hold_person_shows_each_throw_until_it_ends() {
+    let mut expect = throws_shown(
+        4,
+        &[("Hold Person", "Wisdom saving throw · DC 13 · failure. Hold Person continues.", 4, 1)],
+    );
+    expect.extend(throws_shown(
+        6,
+        &[("Hold Person", "Wisdom saving throw · DC 13 · success. Hold Person ends.", 14, 1)],
+    ));
+    expect.push(ended(6, 1, "Hold Person (saving throw succeeded)"));
+    let held = NeriCast::new("hold_person", "cast-group", "spell_slot_2", json!({}));
+    turn_ends(
+        "turn-end-hold-person",
+        held.caster(None),
+        "humanoid",
+        11,
+        vec![
+            neri_casts(
+                "hold_person",
+                "spell_slot_2",
+                json!({"targets": ["wolf-1"], "targets_max_distance": 10, "caster_can_see_all_targets": true,
+                       "all_targets_have_clear_path": true, "material_item_ids": ["component_pouch"]}),
+            ),
+            ends_the_turn(),
+            ends_the_turn(),
+            ends_the_turn(),
+            ends_the_turn(),
+        ],
+        rolled(20, &[3, 4, 14]),
+        J::Array(expect),
+    );
+}
+
+/// Two effects end on one turn: two throws, each listed once, and the closed card names both.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn two_effects_at_one_turn_end_show_two_throws() {
+    let mut expect = throws_shown(
+        7,
+        &[
+            (
+                "Blindness/Deafness",
+                "Constitution saving throw · DC 13 · success. Blindness/Deafness ends.",
+                15,
+                1,
+            ),
+            ("Sleep", "Wisdom saving throw · DC 13 · success. Sleep ends.", 14, 1),
+        ],
+    );
+    expect.push(ended(7, 1, "Blindness/Deafness (saving throw succeeded), Sleep (saving throw succeeded)"));
+    let blinds = NeriCast::new("blindness_deafness", "cast-group", "spell_slot_2", json!({}));
+    turn_ends(
+        "turn-end-two-effects",
+        blinds.caster(None),
+        "beast",
+        11,
+        vec![
+            neri_casts(
+                "blindness_deafness",
+                "spell_slot_2",
+                json!({"targets": ["wolf-1"], "blinded_targets": ["wolf-1"], "deafened_targets": [],
+                       "targets_max_distance": 10, "caster_can_see_all_targets": true,
+                       "all_targets_have_clear_path": true, "material_item_ids": []}),
+            ),
+            ends_the_turn(),
+            ends_the_turn(),
+            neri_casts("sleep", "spell_slot_1", json!({"environment_origin": [15, 0, 0]})),
+            ends_the_turn(),
+            ends_the_turn(),
+        ],
+        rolled(20, &[3, 4, 3, 15, 14]),
+        J::Array(expect),
+    );
+}
+
+/// Insect Plague's throw at a turn's end stands on the card once, with its damage under it.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn insect_plague_shows_its_turn_end_throw_once() {
+    let plague = NeriCast::new("insect_plague", "cast-point", "spell_slot_5", json!({}));
+    let mut dice = rolled(20, &[15]);
+    dice.extend(rolled(10, &[1, 1, 1, 1]));
+    dice.extend(rolled(20, &[4]));
+    dice.extend(rolled(10, &[2, 2, 2, 2]));
+    turn_ends(
+        "turn-end-insect-plague",
+        plague.caster(None),
+        "beast",
+        60,
+        vec![
+            neri_casts(
+                "insect_plague",
+                "spell_slot_5",
+                json!({"environment_origin": [25, 0, 0], "material_item_ids": ["component_pouch"]}),
+            ),
+            ends_the_turn(),
+            ends_the_turn(),
+        ],
+        dice,
+        json!([
+            card_part(4, "summary", 0, "Saving throws", json!(1)),
+            {"subject": "tool_results", "path": [4, "result", "result", "result_card", "details", 0, "label"],
+             "equals": "Wolf · Insect Plague"},
+        ]),
+    );
+}
+
+/// The wolf hid before Sleep reached it: the player is shown no card when it shakes the spell off,
+/// and the GM is told what ended and that the player doesn't know.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn an_unseen_creatures_turn_end_shows_the_player_nothing() {
+    turn_ends(
+        "turn-end-unseen",
+        rift_member(0, "neri", None),
+        "beast",
+        11,
+        vec![
+            ends_the_turn(),
+            wolf_takes(
+                "hide_srd_action",
+                json!({"heavily_obscured": true, "cover": "none", "outside_enemy_line_of_sight": true,
+                       "enemy_within_5_feet": false, "circumstantial_modifier": 0, "advantage": false,
+                       "disadvantage": false}),
+            ),
+            ends_the_turn(),
+            neri_casts("sleep", "spell_slot_1", json!({"environment_origin": [15, 0, 0]})),
+            ends_the_turn(),
+            ends_the_turn(),
+        ],
+        rolled(20, &[18, 3, 14]),
+        json!([
+            {"subject": "tool_results", "path": [7, "result", "result", "result_card"], "equals": null},
+            {"subject": "tool_results", "path": [7, "result", "result", "narrative_directives", 0, "style"],
+             "equals": "system"},
+        ]),
+    );
 }
