@@ -162,6 +162,15 @@
       node('character-chat-back').hidden = !(narrow() && conversationOpen);
     }
 
+    /** Back to choosing a character or a saved chat. */
+    function leaveChat() {
+      chat = null;
+      pendingSend = null;
+      layout();
+      renderSaved();
+      lock();
+    }
+
     // A persona's name is who the player is in the chat, until they type another.
     function renderPersonas() {
       const names = [...new Set(cards.filter((card) => card.persona).map((card) => card.name.slice(0, 60).trim()))];
@@ -501,6 +510,7 @@
         lock();
         return;
       }
+      if (characterId) leaveChat();
       status('Loading characters…');
       busy = true;
       lock();
@@ -526,13 +536,7 @@
         if (dialog.open) void open();
       }),
     );
-    node('character-chat-back').addEventListener('click', () => {
-      chat = null;
-      pendingSend = null;
-      layout();
-      renderSaved();
-      lock();
-    });
+    node('character-chat-back').addEventListener('click', leaveChat);
     node('character-chat-card').addEventListener('change', () => {
       renderCardSummary();
       lock();

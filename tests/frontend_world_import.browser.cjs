@@ -278,6 +278,37 @@ test('closing the screen while it saves lets it finish, and the answer is there 
   await page.close();
 });
 
+test('one without a name is shown to be named, and one unticked while it waits stays out', async () => {
+  const page = await app(browser);
+  await choose(page);
+  await rows(page).filter({ hasText: 'Tamsin Rook' }).getByRole('button', { name: 'Open' }).click();
+  await page.locator('#world-import-name').fill('');
+  await page.locator('#world-import-kind').selectOption('lorebook');
+  assert.equal(await page.locator('#world-import-name').isVisible(), false);
+  await page.locator('#world-import-bring-in').click();
+  assert.equal(await page.locator('#world-import-status').innerText(), 'Give this character a name.');
+  assert.equal(await page.locator('#world-import-name').isVisible(), true, 'the filter hid the row to name');
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'world-import-name');
+  assert.equal((await calls(page, 'save')).length, 0);
+  await page.locator('#world-import-name').fill('Tamsin');
+  await page.evaluate(() => {
+    const { bridge } = window.SylviaState.state;
+    const save = bridge.save_import_review_item;
+    bridge.save_import_review_item = (command) => {
+      const row = [...document.querySelectorAll('#world-import-rows > li')].find((one) => one.textContent.includes('Captain Hale'));
+      const tick = row.querySelector('input');
+      if (tick.checked) tick.click();
+      return save(command);
+    };
+  });
+  await page.locator('#world-import-bring-in').click();
+  await page.locator('#world-import-done').waitFor();
+  assert.deepEqual((await calls(page, 'save')).map(([, command]) => command.name), ['Tamsin', 'Wren', 'Saltmarsh']);
+  assert.equal(await page.locator('#world-import-done-title').innerText(), '1 character, 1 persona and 1 lorebook are in Sylvia.');
+  assert.equal(await page.locator('#world-import-done-failed').innerText(), '');
+  await page.close();
+});
+
 test('one file opens at once, and a choice that can’t be read says so', async () => {
   const page = await app(browser, { items: [ITEMS[1]], counts: { left_alone: 0, pictures: 0, archives: 0, copies: 0, sillytavern: false } });
   await choose(page, '#world-import-files');

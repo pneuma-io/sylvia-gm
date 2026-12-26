@@ -381,6 +381,11 @@
     if (work || !state.bridge?.save_import_review_item) return;
     const unnamed = found.find((item) => item.ticked && !item.name.trim());
     if (unnamed) {
+      if (rowOf(unnamed).hidden) {
+        node('kind').value = '';
+        node('search').value = '';
+        filterRows();
+      }
       if (opened !== unnamed) openRow(found.indexOf(unnamed));
       setStatus(`Give this ${KINDS[unnamed.kind][1]} a name.`);
       $('world-import-name').focus();
@@ -389,8 +394,13 @@
     const saving = { stopped: false };
     setWork(saving);
     const ticked = found.filter((item) => item.ticked);
+    /** @type {FoundItem[]} */
+    const tried = [];
     for (const [index, item] of ticked.entries()) {
       if (saving.stopped) break;
+      // The player can still untick one that waits.
+      if (!item.ticked) continue;
+      tried.push(item);
       setStatus(`Bringing in ${(index + 1).toLocaleString('en-US')} of ${ticked.length.toLocaleString('en-US')}…`);
       try {
         const result = await state.bridge.save_import_review_item({
@@ -414,7 +424,7 @@
     setWork(null);
     setStatus('');
     await refreshLibrary();
-    showDone(ticked);
+    showDone(ticked.filter((item) => item.ticked || tried.includes(item)));
   }
   async function refreshLibrary() {
     try {
