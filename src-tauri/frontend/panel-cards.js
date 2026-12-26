@@ -32,6 +32,7 @@
     panelActionState,
     panelFeatureReason,
     panelIdentifierLabel,
+    panelPlayerReason,
     panelWidget,
     playerControlsActor,
     readySlot,
@@ -1475,14 +1476,21 @@
         [unchanged ? null : prepareAction, policy.prepare_label || 'Equip', `Queued the new ${set.label} weapons`],
         [sets.active_set === set.id ? null : switchAction, 'Use this set', `Queued a switch to the ${set.label} set`],
       ]
-        .map(([action, label, note]) =>
-          action && controlOffered(surface, action, participant.id)
-            ? `<button type="button" class="btn btn-secondary btn-sm ruleset-panel-action" ` +
-              `data-panel-action-id="${escapeHtml(action.id)}" data-panel-actor-id="${escapeHtml(participant.id)}" ` +
-              `data-queue-note="${escapeHtml(note)}" ` +
-              `${panelActionState(surface, action, participant.id)}>${escapeHtml(label)}</button>`
-            : '',
-        )
+        .map(([action, label, note]) => {
+          if (!action || !controlOffered(surface, action, participant.id)) return '';
+          // An empty set says beside its button why it can't be used: a tooltip alone is easy to miss.
+          const answer =
+            action === switchAction && !saved.main_hand ? ownerOption(surface, action, participant.id) : {};
+          const why =
+            answer.available === false && !/^Checking/.test(answer.reason) ? panelPlayerReason(answer.reason) : '';
+          return (
+            `<button type="button" class="btn btn-secondary btn-sm ruleset-panel-action" ` +
+            `data-panel-action-id="${escapeHtml(action.id)}" data-panel-actor-id="${escapeHtml(participant.id)}" ` +
+            `data-queue-note="${escapeHtml(note)}" ` +
+            `${panelActionState(surface, action, participant.id)}>${escapeHtml(label)}</button>` +
+            (why ? `<small class="equipment-why">${escapeHtml(why)}</small>` : '')
+          );
+        })
         .join('');
       const offControl =
         main?.hands === 2

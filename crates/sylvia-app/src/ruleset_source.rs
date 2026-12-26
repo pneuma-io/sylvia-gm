@@ -22,7 +22,8 @@ use sylvia_domain::package_library::canonical_json_bytes;
 use sylvia_domain::package_library::{
     ENGINE_FEATURE_EFFECTS, ENGINE_FEATURE_PANEL_WORKSPACES, ENGINE_FEATURE_SHOT_EFFECTS,
     ENGINE_FEATURE_SPATIAL_CLEARANCE, ENGINE_FEATURE_SPATIAL_MUTATION,
-    ENGINE_FEATURE_SPATIAL_PATH_MOVING_ENTITY, ENGINE_FEATURE_TACTICAL_GRID,
+    ENGINE_FEATURE_SPATIAL_PATH_MOVING_ENTITY, ENGINE_FEATURE_SPATIAL_ROUTE_PRICING,
+    ENGINE_FEATURE_TACTICAL_GRID,
 };
 use sylvia_domain::panel_layout::PANEL_LAYOUT_PATH;
 use sylvia_domain::player_changes::{check_player_changes, PLAYER_CHANGES_PATH};
@@ -714,6 +715,9 @@ fn required_engine_features(value: &Py) -> BTreeSet<String> {
                     add(ENGINE_FEATURE_SPATIAL_MUTATION);
                     add(ENGINE_FEATURE_TACTICAL_GRID);
                 }
+                if item.get("for_each").is_some_and(|step| step.contains("along_route")) {
+                    add(ENGINE_FEATURE_SPATIAL_ROUTE_PRICING);
+                }
                 if let Some(query) = item.get("spatial_query").filter(|query| query.as_dict().is_some()) {
                     add(ENGINE_FEATURE_TACTICAL_GRID);
                     let is_path = query.get("operation").is_some_and(|operation| operation.eq_str("path"));
@@ -721,6 +725,9 @@ fn required_engine_features(value: &Py) -> BTreeSet<String> {
                         add(ENGINE_FEATURE_SPATIAL_CLEARANCE);
                     }
                     let path_query = query.get("query");
+                    if path_query.as_ref().is_some_and(|route| route.contains("thorough")) {
+                        add(ENGINE_FEATURE_SPATIAL_ROUTE_PRICING);
+                    }
                     if is_path && path_query.is_some_and(|path_query| path_query.contains("moving_entity_id"))
                     {
                         add(ENGINE_FEATURE_SPATIAL_PATH_MOVING_ENTITY);

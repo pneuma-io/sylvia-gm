@@ -13,6 +13,7 @@ use super::tool::ToolHost;
 use crate::dice::RollResult;
 use crate::dice_expr::parse_dice_expr;
 use crate::expr::compare::{py_order, Order};
+use crate::expr::eval::Limit;
 use crate::expr::value::{Dict, Value};
 use std::sync::Arc;
 use sylvia_domain::authority::{MechanicsChoiceOption, MechanicsChoiceRequest};
@@ -560,7 +561,8 @@ pub(crate) fn resolve_collection(
     })
 }
 
-/// The body's effects once per item, the item in `as`.
+/// The body's effects once per item, the item in `as`. A loop marked `along_route` that goes over the
+/// points of the route found prices or walks it, and may spend what its legs bring.
 pub(crate) fn handle_for_each(
     body: &Value,
     ctx: &mut ExecutionContext<'_>,
@@ -573,11 +575,13 @@ pub(crate) fn handle_for_each(
     let Some((mut list, _)) = resolve_collection(&collection, ctx)? else {
         return Ok(());
     };
+    let route = map.get("along_route") == Some(&Value::Bool(true))
+        && ctx.budget.route.set_out(&Value::List(list.clone()));
     // The list is walked by index, so items the body adds to it are visited too.
     let mut index = 0;
-    loop {
+    let mut walk = || loop {
         list = ctx.current_list(&list);
-        let Some(item) = list.get(index).cloned() else { break };
+        let Some(item) = list.get(index).cloned() else { return Ok(()) };
         // The body may have added one it couldn't work out.
         ctx.budget.reads(&collection.to_str());
         ctx.give(name.clone(), item.clone());
@@ -586,8 +590,12 @@ pub(crate) fn handle_for_each(
             execute_effect(effect, ctx, host)?;
         }
         index += 1;
+    };
+    let walked = walk();
+    if route && !ctx.budget.route.arrive() && walked.is_ok() {
+        ctx.budget.runs_out(Limit::Price);
     }
-    Ok(())
+    walked
 }
 
 /// The item's `by` field or attribute, or `0`.
