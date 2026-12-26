@@ -65,6 +65,7 @@
         "_lite_weapon_distance": 5,
         "_lite_weapon_target_sees": true,
         "_lo_mockery_penalty": false,
+        "_mark_damage_text": null,
         "_mirror_dice": [],
         "_mirror_redirected": false,
         "_mirror_remaining": 0,
@@ -102,6 +103,12 @@
           "conditions": [],
           "creature_kind": "monster",
           "creature_type": "beast",
+          "creatures_attacked": {
+            "ids": [
+              "neri"
+            ],
+            "turn": 1
+          },
           "damage_immunities": [],
           "damage_resistances": [],
           "damage_vulnerabilities": [],
@@ -898,10 +905,13 @@
         "_aura_life_healed": 0,
         "_end_turn_card_title": null,
         "_end_turn_conditions": null,
+        "_end_turn_creature": "Wolf",
         "_end_turn_display_conditions": "None",
+        "_end_turn_ended": null,
         "_end_turn_rows": [],
         "_end_turn_save_count": 0,
         "_ending_turn": 1,
+        "_hazard_end_rows": [],
         "_lasting_state_id": "state",
         "_life_bond_restored": null,
         "_life_bond_steed_name": null,
@@ -912,6 +922,7 @@
         "_lite_insect_detail_rows": [],
         "_lite_insect_summary_rows": [],
         "_otherworldly_end_rows": [],
+        "_player_cannot_see": false,
         "_self_restoration_removed": null,
         "_space_end_conditions": [],
         "_space_prone_applied": false,
@@ -919,6 +930,7 @@
         "_time_stop_state_id": "state",
         "_timed_condition_card_title": null,
         "_timed_condition_end_turn_rolls": [],
+        "_timed_condition_ended": [],
         "_timed_condition_save_details": [],
         "_turn_effect_count": 0,
         "_turn_effect_damage_applied": 0,
@@ -944,6 +956,12 @@
           "conditions": [],
           "creature_kind": "monster",
           "creature_type": "beast",
+          "creatures_attacked": {
+            "ids": [
+              "neri"
+            ],
+            "turn": 1
+          },
           "damage_immunities": [],
           "damage_resistances": [],
           "damage_vulnerabilities": [],
@@ -1410,32 +1428,6 @@
           "query": {
             "kind": "snapshot",
             "map_id": "field"
-          },
-          "snapshot_id": "31318a62c152b0e5bc37f79562bca21116aee82fe3cc159870865d02bc231459"
-        },
-        {
-          "algorithm_version": "sylvia.spatial.supercover.v2",
-          "geometry_revision": 1,
-          "map_id": "field",
-          "operation": "circle_overlap",
-          "ordered_result_sha256": "a6b3cfddc0c99b7c49a9c63d018728242fdec4031f21e17ae7267d1317781293",
-          "query": {
-            "destination": [
-              5.0,
-              0.0,
-              0.0
-            ],
-            "fixed_entity_id": "neri",
-            "fixed_radius": 2.5,
-            "kind": "circle_overlap",
-            "map_id": "field",
-            "moving_entity_id": "wolf-1",
-            "moving_radius": 2.5,
-            "origin": [
-              5.0,
-              0.0,
-              0.0
-            ]
           },
           "snapshot_id": "31318a62c152b0e5bc37f79562bca21116aee82fe3cc159870865d02bc231459"
         }

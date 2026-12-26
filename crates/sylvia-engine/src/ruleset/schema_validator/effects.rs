@@ -100,6 +100,12 @@ fn validate_single_effect(tool_name: &str, effect: &Data, path: &str) -> EngineR
     }
     if let Data::Dict(body_pairs) = &body {
         match handler {
+            "for_each"
+                if contains(body_pairs, "along_route")
+                    && !matches!(body.get_str("along_route"), Some(Data::Bool(_))) =>
+            {
+                errors.push(format!("Tool '{tool_name}': {path} for_each along_route must be true or false"));
+            }
             "request_choice" => {
                 errors.extend(validate_request_choice_effect(tool_name, effect, &body, path)?)
             }

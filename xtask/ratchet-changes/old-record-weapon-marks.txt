@@ -1,0 +1,2 @@
+# The test against the old record names the weapon table's `weapon_marks`, a field newer than the record, to check it.
+ruleset-names crates/sylvia-app +1

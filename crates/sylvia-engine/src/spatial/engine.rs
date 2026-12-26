@@ -1643,7 +1643,6 @@ fn resolve_circle_route(scene: &CompiledScene, query: &JsonMap) -> JsonMap {
     if blocking.len() > 16 {
         return outcome(json!({"truncated": true}));
     }
-    let mut points = vec![origin, destination];
     let mut elevations = vec![origin[2]];
     if (origin[2] - destination[2]).abs() > EPSILON {
         elevations.push(destination[2]);
@@ -1675,94 +1674,155 @@ fn resolve_circle_route(scene: &CompiledScene, query: &JsonMap) -> JsonMap {
         let outside = offset[0] * offset[0] + offset[1] * offset[1] - reach * reach;
         radius = (along * along - outside).sqrt() - along;
     };
-    for circle in &blocking {
-        let fixed = entity_row(scene, circle["entity_id"].as_str().unwrap());
-        let center = vec3(&fixed["position"]);
-        if min_first([origin[2], destination[2]]) >= center[2] + num(&fixed["height"]) - EPSILON
-            || max_first([origin[2], destination[2]]) + num(&moving["height"]) <= center[2] + EPSILON
-        {
-            continue;
+    // Those in the way at the heights the move is made at, each with how near the mover may come.
+    let in_the_way: Vec<(V3, f64)> = blocking
+        .iter()
+        .filter_map(|circle| {
+            let fixed = entity_row(scene, circle["entity_id"].as_str().unwrap());
+            let center = vec3(&fixed["position"]);
+            let past = min_first([origin[2], destination[2]]) >= center[2] + num(&fixed["height"]) - EPSILON
+                || max_first([origin[2], destination[2]]) + num(&moving["height"]) <= center[2] + EPSILON;
+            (!past).then(|| (center, moving_radius + num(&circle["radius"])))
+        })
+        .collect();
+    let thorough = query.get("thorough") == Some(&json!(true));
+    if thorough && elevations.len() == 1 && parted(&in_the_way, origin, destination) {
+        return outcome(json!({}));
+    }
+    // A pair of creatures further apart than `tight` times their reach gets no support line of
+    // its own: the 16 leave their gap open.
+    let search = |tight: f64| {
+        let mut points = vec![origin, destination];
+        for (center, occupied_radius) in in_the_way.iter().copied() {
+            let mut normals: Vec<f64> = (0..16).map(|index| f64::from(index) * tau / 16.0).collect();
+            for other in &blocking {
+                let other_center = vec3(&entity_row(scene, other["entity_id"].as_str().unwrap())["position"]);
+                let (dx, dy) = (other_center[0] - center[0], other_center[1] - center[1]);
+                let (apart, reach) =
+                    (hypot(&[dx, dy]), occupied_radius + moving_radius + num(&other["radius"]));
+                if apart < reach - EPSILON || apart > reach * tight + EPSILON {
+                    continue;
+                }
+                let angle = float_mod(atan2(dy, dx), tau);
+                if normals.iter().all(|existing| remainder(angle - existing, tau).abs() > EPSILON) {
+                    normals.push(angle);
+                }
+            }
+            let vertices: Vec<(f64, f64)> = if normals.len() == 16 {
+                (0..16)
+                    .map(|index| (f64::from(index * 2 + 1) * pi / 16.0, occupied_radius / cos(pi / 16.0)))
+                    .collect()
+            } else {
+                normals.sort_by(|a, b| a.partial_cmp(b).expect("finite angles"));
+                let mut following: Vec<f64> = normals[1..].to_vec();
+                following.push(normals[0] + tau);
+                normals
+                    .iter()
+                    .zip(&following)
+                    .map(|(first, second)| {
+                        ((first + second) / 2.0, occupied_radius / cos((second - first) / 2.0))
+                    })
+                    .collect()
+            };
+            for (angle, radius) in vertices {
+                for elevation in &elevations {
+                    points.push(clear_of_passable(center, [cos(angle), sin(angle)], radius, *elevation));
+                }
+            }
         }
-        let occupied_radius = moving_radius + num(&circle["radius"]);
-        let mut normals: Vec<f64> = (0..16).map(|index| f64::from(index) * tau / 16.0).collect();
-        for other in &blocking {
-            let other_center = vec3(&entity_row(scene, other["entity_id"].as_str().unwrap())["position"]);
-            let (dx, dy) = (other_center[0] - center[0], other_center[1] - center[1]);
-            if hypot(&[dx, dy]) < occupied_radius + moving_radius + num(&other["radius"]) - EPSILON {
+        let mut costs: HashMap<usize, f64> = HashMap::new();
+        let mut parents: HashMap<usize, usize> = HashMap::new();
+        let mut frontier = BinaryHeap::new();
+        frontier.push(Reverse((Key(dist(&origin, &destination)), Key(0.0), 0usize, -1i64)));
+        while let Some(Reverse((_, Key(cost), current, parent))) = frontier.pop() {
+            if costs.contains_key(&current) {
                 continue;
             }
-            let angle = float_mod(atan2(dy, dx), tau);
-            if normals.iter().all(|existing| remainder(angle - existing, tau).abs() > EPSILON) {
-                normals.push(angle);
+            if parent != -1 {
+                if tests.get() >= maximum {
+                    return outcome(json!({"truncated": true}));
+                }
+                if !clear(points[parent as usize], points[current]) {
+                    continue;
+                }
+                parents.insert(current, parent as usize);
+            }
+            costs.insert(current, cost);
+            if current == 1 {
+                let mut retained = vec![1usize];
+                while *retained.last().unwrap() != 0 {
+                    retained.push(parents[retained.last().unwrap()]);
+                }
+                let path: Vec<V3> = retained.iter().rev().map(|&index| points[index]).collect();
+                let distance = clean(sum_floats(path.windows(2).map(|pair| dist(&pair[0], &pair[1]))));
+                return outcome(json!({"found": true, "points": path, "distance": distance}));
+            }
+            for neighbor in 1..points.len() {
+                if costs.contains_key(&neighbor) {
+                    continue;
+                }
+                let step = edge_costs
+                    .get(&(point_key(points[current]), point_key(points[neighbor])))
+                    .copied()
+                    .unwrap_or_else(|| dist(&points[current], &points[neighbor]));
+                let candidate = cost + step;
+                frontier.push(Reverse((
+                    Key(candidate + dist(&points[neighbor], &destination)),
+                    Key(candidate),
+                    neighbor,
+                    current as i64,
+                )));
             }
         }
-        let vertices: Vec<(f64, f64)> = if normals.len() == 16 {
-            (0..16)
-                .map(|index| (f64::from(index * 2 + 1) * pi / 16.0, occupied_radius / cos(pi / 16.0)))
-                .collect()
-        } else {
-            normals.sort_by(|a, b| a.partial_cmp(b).expect("finite angles"));
-            let mut following: Vec<f64> = normals[1..].to_vec();
-            following.push(normals[0] + tau);
-            normals
-                .iter()
-                .zip(&following)
-                .map(|(first, second)| {
-                    ((first + second) / 2.0, occupied_radius / cos((second - first) / 2.0))
-                })
-                .collect()
-        };
-        for (angle, radius) in vertices {
-            for elevation in &elevations {
-                points.push(clear_of_passable(center, [cos(angle), sin(angle)], radius, *elevation));
+        outcome(json!({}))
+    };
+    let first = search(f64::INFINITY);
+    if !thorough || first["truncated"] != json!(true) {
+        return first;
+    }
+    // Fewer corners make a smaller search, whose way may be a few hundredths of a foot longer.
+    tests.set(0);
+    search(1.0 / cos(pi / 16.0))
+}
+
+/// Whether the circles alone part two points at one height: some closed chain of circles, each
+/// overlapping the next, goes round one point and not the other. Such a chain crosses the line
+/// between them an odd number of times, so a circle reached both ways, by an even and by an odd
+/// number of crossings, is on one.
+fn parted(circles: &[(V3, f64)], origin: V3, destination: V3) -> bool {
+    let apart = |a: V3, b: V3| hypot(&[a[0] - b[0], a[1] - b[1]]);
+    if circles.iter().any(|(at, reach)| apart(*at, origin).min(apart(*at, destination)) < *reach) {
+        return false;
+    }
+    let side = |from: V3, to: V3, at: V3| {
+        (to[0] - from[0]) * (at[1] - from[1]) - (to[1] - from[1]) * (at[0] - from[0])
+    };
+    let crosses = |a: V3, b: V3| {
+        let (first, second) = (side(origin, destination, a), side(origin, destination, b));
+        if (first >= 0.0) == (second >= 0.0) {
+            return false;
+        }
+        let share = first / (first - second);
+        let at = [a[0] + share * (b[0] - a[0]), a[1] + share * (b[1] - a[1]), 0.0];
+        let (dx, dy) = (destination[0] - origin[0], destination[1] - origin[1]);
+        let along = (at[0] - origin[0]) * dx + (at[1] - origin[1]) * dy;
+        0.0 < along && along < dx * dx + dy * dy
+    };
+    // Each circle twice: reached by an even number of crossings, and by an odd one.
+    let mut group: Vec<usize> = (0..circles.len() * 2).collect();
+    for (first, (a, near)) in circles.iter().enumerate() {
+        for (second, (b, far)) in circles.iter().enumerate().skip(first + 1) {
+            if apart(*a, *b) >= near + far - 3.0 * TOUCH {
+                continue;
+            }
+            let odd = usize::from(crosses(*a, *b));
+            for way in [0, 1] {
+                let (from, to) = (group[first * 2 + way], group[second * 2 + (way ^ odd)]);
+                group.iter_mut().filter(|at| **at == from).for_each(|at| *at = to);
             }
         }
     }
-    let mut costs: HashMap<usize, f64> = HashMap::new();
-    let mut parents: HashMap<usize, usize> = HashMap::new();
-    let mut frontier = BinaryHeap::new();
-    frontier.push(Reverse((Key(dist(&origin, &destination)), Key(0.0), 0usize, -1i64)));
-    while let Some(Reverse((_, Key(cost), current, parent))) = frontier.pop() {
-        if costs.contains_key(&current) {
-            continue;
-        }
-        if parent != -1 {
-            if tests.get() >= maximum {
-                return outcome(json!({"truncated": true}));
-            }
-            if !clear(points[parent as usize], points[current]) {
-                continue;
-            }
-            parents.insert(current, parent as usize);
-        }
-        costs.insert(current, cost);
-        if current == 1 {
-            let mut retained = vec![1usize];
-            while *retained.last().unwrap() != 0 {
-                retained.push(parents[retained.last().unwrap()]);
-            }
-            let path: Vec<V3> = retained.iter().rev().map(|&index| points[index]).collect();
-            let distance = clean(sum_floats(path.windows(2).map(|pair| dist(&pair[0], &pair[1]))));
-            return outcome(json!({"found": true, "points": path, "distance": distance}));
-        }
-        for neighbor in 1..points.len() {
-            if costs.contains_key(&neighbor) {
-                continue;
-            }
-            let step = edge_costs
-                .get(&(point_key(points[current]), point_key(points[neighbor])))
-                .copied()
-                .unwrap_or_else(|| dist(&points[current], &points[neighbor]));
-            let candidate = cost + step;
-            frontier.push(Reverse((
-                Key(candidate + dist(&points[neighbor], &destination)),
-                Key(candidate),
-                neighbor,
-                current as i64,
-            )));
-        }
-    }
-    outcome(json!({}))
+    group.chunks(2).any(|ways| ways[0] == ways[1])
 }
 
 /// The resolver for an admitted query's kind.
@@ -1780,4 +1840,30 @@ pub(crate) fn resolve(scene: &CompiledScene, query: &AdmittedSpatialQuery) -> Re
         QueryKind::CircleRoute => resolve_circle_route(scene, payload),
         QueryKind::Placement => super::placement::resolve_placement(scene, payload),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::parted;
+
+    /// Four circles round the middle, each `reach` across from its own, 10 ft from the next.
+    fn four(reach: f64) -> Vec<([f64; 3], f64)> {
+        [[5.0, 5.0], [-5.0, 5.0], [-5.0, -5.0], [5.0, -5.0]].map(|[x, y]| ([x, y, 0.0], reach)).to_vec()
+    }
+
+    const MIDDLE: [f64; 3] = [0.0, 0.0, 0.0];
+    const OUTSIDE: [f64; 3] = [30.0, 0.0, 0.0];
+
+    #[test]
+    fn circles_that_only_touch_leave_the_way_open() {
+        assert!(!parted(&four(5.0), MIDDLE, OUTSIDE));
+        assert!(parted(&four(5.01), MIDDLE, OUTSIDE), "overlapping by a hair, they close it");
+    }
+
+    #[test]
+    fn a_goal_inside_a_circle_is_not_parted_from_anything() {
+        let in_a_circle = [5.0, 5.0, 0.0];
+        assert!(!parted(&four(5.01), OUTSIDE, in_a_circle));
+        assert!(!parted(&four(5.01), in_a_circle, OUTSIDE), "nor a mover who starts in one");
+    }
 }

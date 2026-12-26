@@ -11,6 +11,7 @@
 //! [`ActionError::Store`], whose coded refusals carry their class.
 
 use crate::common::rejected_with;
+use crate::package_mechanic::RunNotes;
 use sylvia_base::{CodedError, Json, JsonMap};
 use sylvia_domain::authority::{
     canonical_payload_is_safe, mechanic_outcome_is_safe, validate_authority_identity, ActionCommand,
@@ -576,8 +577,8 @@ fn execute_on(
         inner.pending_tools.retain(|(known, _)| *known != key);
         inner.pending_tools.push((key.clone(), projection));
     });
-    let mut rolled = Vec::new();
-    let outcome = run_mechanic(store, narration, command, package, &tool, &context, &mut rolled);
+    let mut notes = RunNotes::default();
+    let outcome = run_mechanic(store, narration, command, package, &tool, &context, &mut notes);
     narration.with(|inner| inner.pending_tools.retain(|(known, _)| *known != key));
     let (mut outcome, status) = outcome.map_err(|failure| match failure {
         ExecuteFailure::Domain(error) => measured(error),
@@ -604,7 +605,7 @@ fn execute_on(
                 initiating_session_id: command.initiating_session_id.as_deref(),
                 choice,
                 player_action_origin,
-                after_roll: !rolled.is_empty(),
+                after_roll: !notes.rolled.is_empty(),
             })?;
         return Ok(Decided::Awaiting(awaiting_receipt(&pending)));
     }
@@ -706,7 +707,8 @@ fn holder(command: &ActionCommand, path: &str) -> Option<(String, String)> {
 /// The mechanic run: a `RulesetPreconditionRejected` is raised, and so is a refusal for a value that
 /// couldn't be worked out, with a kept diagnostic for each; any other failure, an unsafe
 /// outcome or one that writes outside the package's state is a Ruleset defect, recorded in the
-/// admin audit, and commits the safe failure outcome. The dice it rolls are added to `rolled`.
+/// admin audit, and commits the safe failure outcome. One that ran out on its way leaves a kept
+/// diagnostic, whatever comes of it.
 fn run_mechanic(
     store: &AuthorityStore,
     narration: &sylvia_store::narration::NarrationState,
@@ -714,7 +716,7 @@ fn run_mechanic(
     package: &PackageLockEntry,
     tool: &super::content_reads::CatalogTool,
     context: &MechanicContext,
-    rolled: &mut Vec<sylvia_engine::dice::RolledDie>,
+    notes: &mut RunNotes,
 ) -> Result<(MechanicOutcome, ActionStatus), ExecuteFailure> {
     use crate::package_mechanic::{not_worked_out, MechanicFailure};
     let defect =
@@ -728,7 +730,9 @@ fn run_mechanic(
             narration.record_admin_full_audit(Json::Object(audit))?;
             Ok((safe_tool_failure_outcome(), ActionStatus::Failed))
         };
-    let outcome = match tool.execute.execute_noting(context, rolled) {
+    let ran = tool.execute.execute_noting(context, notes);
+    notes.keep_ran_out(narration, &command.package_id, &command.tool_name);
+    let outcome = match ran {
         Ok(outcome) => outcome,
         Err(MechanicFailure::Rejected(error)) => return Err(error.into()),
         Err(MechanicFailure::NotWorkedOut(failed)) => {
@@ -873,10 +877,15 @@ pub async fn resolve_mechanics_choice(
     let decided = {
         let (pending, command, basis, package, resolution) =
             (pending.clone(), command.clone(), basis, package.clone(), resolution.clone());
-        let synthetic = synthetic.clone();
+        let (synthetic, handle) = (synthetic.clone(), store.clone());
         store
             .call(move |store| {
-                Ok(resolve_on(store, &pending, &command, &synthetic, &basis, &package, resolution, None))
+                let mut notes = RunNotes::default();
+                let decided = resolve_on(
+                    store, &pending, &command, &synthetic, &basis, &package, resolution, None, &mut notes,
+                );
+                notes.keep_ran_out(handle.narration(), &pending.package_id, &pending.tool_name);
+                Ok(decided)
             })
             .await?
     };
@@ -1013,8 +1022,9 @@ fn resolve_on(
     package: &PackageLockEntry,
     resolution: MechanicsChoiceResolution,
     set_aside: Option<JsonMap>,
+    notes: &mut RunNotes,
 ) -> Result<Decided, ExecuteFailure> {
-    Ok(match answered_on(store, pending, command, synthetic, basis, package, resolution, set_aside)? {
+    Ok(match answered_on(store, pending, command, synthetic, basis, package, resolution, set_aside, notes)? {
         Answered::Asks { answer, next, after_roll } => {
             Decided::Awaiting(store.advance_mechanics_choice(pending, &answer, &next, after_roll)?)
         }
@@ -1044,6 +1054,7 @@ fn answered_on(
     package: &PackageLockEntry,
     resolution: MechanicsChoiceResolution,
     set_aside: Option<JsonMap>,
+    notes: &mut RunNotes,
 ) -> Result<Answered, ExecuteFailure> {
     let Resumed { tool, context, derived_facts } =
         resumed_on(store, pending, synthetic, basis, package, Some(resolution.clone()))?;
@@ -1051,8 +1062,7 @@ fn answered_on(
     let refused_as =
         |reason: &str| ExecuteFailure::Domain(rejected_with(reason, "mechanics_choice_resolution_failed"));
     let failed = || refused_as(CHOICE_NOT_CARRIED_OUT);
-    let mut rolled = Vec::new();
-    let mut outcome = match tool.execute.execute_noting(&context, &mut rolled) {
+    let mut outcome = match tool.execute.execute_noting(&context, notes) {
         Ok(outcome) => outcome,
         // The Ruleset's own reason, where it gave one; the page ends the sentence.
         Err(MechanicFailure::Rejected(error)) => {
@@ -1089,7 +1099,7 @@ fn answered_on(
         return Ok(Answered::Asks {
             answer: Box::new(answer),
             next: Box::new(next),
-            after_roll: !rolled.is_empty(),
+            after_roll: !notes.rolled.is_empty(),
         });
     }
     // The pending choice's own origin, or the preparation click's.

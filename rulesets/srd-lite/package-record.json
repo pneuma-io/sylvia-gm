@@ -29,7 +29,8 @@
       "spatial_circle_overlap.v1",
       "player_action_preflight.v1",
       "spatial_circle_route.v1",
-      "player_action_preflight_path.v1"
+      "player_action_preflight_path.v1",
+      "spatial_route_pricing.v1"
     ],
     "runtime_format": 1
   },
@@ -21339,6 +21340,7 @@
             "x-sylvia-gm-role": "ruling"
           },
           "circumstantial_modifier": {
+            "description": "Leave out the plus of a weapon carried as +1, +2 or +3, like a +1 Longsword: the rules already count it.",
             "type": "integer",
             "x-sylvia-gm-role": "ruling"
           },
@@ -21505,6 +21507,11 @@
               "main",
               "off"
             ],
+            "type": "string",
+            "x-sylvia-gm-role": "choice"
+          },
+          "weapon_mastery_choice": {
+            "description": "For a weapon whose mastery is Push, Topple or Cleave, 'on' uses it when the attack hits and 'off' doesn't. For Cleave, the id of a second creature within 5 feet of the target attacks that one; 'on' is enough when only one enemy is in place. Leave it out unless the player chose for this attack; it then follows their last choice, which starts on.",
             "type": "string",
             "x-sylvia-gm-role": "choice"
           },
@@ -51575,6 +51582,7 @@
             "x-sylvia-gm-role": "ruling"
           },
           "circumstantial_modifier": {
+            "description": "Leave out the plus of a weapon carried as +1, +2 or +3, like a +1 Longsword: the rules already count it.",
             "type": "integer",
             "x-sylvia-gm-role": "ruling"
           },
@@ -51737,6 +51745,11 @@
               "main",
               "off"
             ],
+            "type": "string",
+            "x-sylvia-gm-role": "choice"
+          },
+          "weapon_mastery_choice": {
+            "description": "For a weapon whose mastery is Push, Topple or Cleave, 'on' uses it when the attack hits and 'off' doesn't. For Cleave, the id of a second creature within 5 feet of the target attacks that one; 'on' is enough when only one enemy is in place. Leave it out unless the player chose for this attack; it then follows their last choice, which starts on.",
             "type": "string",
             "x-sylvia-gm-role": "choice"
           },
@@ -51859,6 +51872,7 @@
             "x-sylvia-gm-role": "ruling"
           },
           "circumstantial_modifier": {
+            "description": "Leave out the plus of a weapon carried as +1, +2 or +3, like a +1 Longsword: the rules already count it.",
             "type": "integer",
             "x-sylvia-gm-role": "ruling"
           },
@@ -52021,6 +52035,11 @@
               "main",
               "off"
             ],
+            "type": "string",
+            "x-sylvia-gm-role": "choice"
+          },
+          "weapon_mastery_choice": {
+            "description": "For a weapon whose mastery is Push, Topple or Cleave, 'on' uses it when the attack hits and 'off' doesn't. For Cleave, the id of a second creature within 5 feet of the target attacks that one; 'on' is enough when only one enemy is in place. Leave it out unless the player chose for this attack; it then follows their last choice, which starts on.",
             "type": "string",
             "x-sylvia-gm-role": "choice"
           },
@@ -52388,6 +52407,11 @@
           "use_stunning_strike": {
             "description": "Spend one Focus Point on a hit for Monk level 5 Stunning Strike, at most once this combat turn.",
             "type": "boolean",
+            "x-sylvia-gm-role": "choice"
+          },
+          "weapon_mastery_choice": {
+            "description": "For a weapon whose mastery is Push, Topple or Cleave, 'on' uses it when the attack hits and 'off' doesn't. For Cleave, the id of a second creature within 5 feet of the target attacks that one; 'on' is enough when only one enemy is in place. Leave it out unless the player chose for this attack; it then follows their last choice, which starts on.",
+            "type": "string",
             "x-sylvia-gm-role": "choice"
           },
           "witness_state_ids": {
@@ -53907,6 +53931,10 @@
       "input_schema": {
         "additionalProperties": false,
         "properties": {
+          "cost_counted": {
+            "type": "boolean",
+            "x-sylvia-gm-model-hidden": true
+          },
           "difficult_terrain": {
             "type": "boolean",
             "x-sylvia-gm-role": "ruling"
@@ -55305,6 +55333,59 @@
           "namespace": "sylvia.srd-lite.bg3"
         }
       ],
+      "turn_statuses": [
+        "open"
+      ],
+      "writers": [
+        "dm"
+      ]
+    },
+    {
+      "capability": "dnd.srd.5.2.1.combat-turn-core",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "actor": {
+            "description": "Exact authoritative entity ID of the creature taking this on its own turn, a character or any other creature; do not use its display name.",
+            "type": "string",
+            "x-sylvia-gm-reference": "entity",
+            "x-sylvia-gm-role": "choice"
+          },
+          "actor_state": {
+            "type": "string",
+            "x-sylvia-gm-derived": {
+              "kind": "copy",
+              "source": "actor"
+            },
+            "x-sylvia-gm-reference": "entity"
+          },
+          "known_spell_effect": {
+            "type": "boolean",
+            "x-sylvia-gm-role": "ruling"
+          },
+          "lasting_state": {
+            "type": "string",
+            "x-sylvia-gm-model-hidden": true,
+            "x-sylvia-gm-reference": "entity"
+          },
+          "stance": {
+            "enum": [
+              "standing",
+              "prone"
+            ],
+            "type": "string",
+            "x-sylvia-gm-role": "choice"
+          }
+        },
+        "required": [
+          "actor",
+          "actor_state",
+          "stance"
+        ],
+        "type": "object"
+      },
+      "name": "change_srd_posture",
+      "state_predicates": [],
       "turn_statuses": [
         "open"
       ],
@@ -58969,6 +59050,11 @@
               "shield_inventory_item": "shield",
               "shield_label": "Shield",
               "shield_set": "melee",
+              "weapon_marks": [
+                "+1",
+                "+2",
+                "+3"
+              ],
               "weapons": [
                 {
                   "hands": 1,
@@ -58977,7 +59063,8 @@
                   "sets": [
                     "melee"
                   ],
-                  "versatile": true
+                  "versatile": true,
+                  "words": "battle axe"
                 },
                 {
                   "hands": 1,
@@ -59041,7 +59128,8 @@
                   "sets": [
                     "melee"
                   ],
-                  "versatile": false
+                  "versatile": false,
+                  "words": "great axe"
                 },
                 {
                   "hands": 2,
@@ -59050,7 +59138,8 @@
                   "sets": [
                     "melee"
                   ],
-                  "versatile": false
+                  "versatile": false,
+                  "words": "great club"
                 },
                 {
                   "hands": 2,
@@ -59059,7 +59148,8 @@
                   "sets": [
                     "melee"
                   ],
-                  "versatile": false
+                  "versatile": false,
+                  "words": "great sword"
                 },
                 {
                   "hands": 2,
@@ -59087,7 +59177,8 @@
                     "melee",
                     "ranged"
                   ],
-                  "versatile": false
+                  "versatile": false,
+                  "words": "hand axe"
                 },
                 {
                   "hands": 2,
@@ -59115,7 +59206,7 @@
                   "sets": [
                     "melee"
                   ],
-                  "versatile": false
+                  "versatile": true
                 },
                 {
                   "hands": 2,
@@ -59143,7 +59234,8 @@
                   "sets": [
                     "ranged"
                   ],
-                  "versatile": false
+                  "versatile": false,
+                  "words": "long bow"
                 },
                 {
                   "hands": 1,
@@ -59152,7 +59244,8 @@
                   "sets": [
                     "melee"
                   ],
-                  "versatile": true
+                  "versatile": true,
+                  "words": "long sword"
                 },
                 {
                   "hands": 1,
@@ -59179,7 +59272,8 @@
                   "sets": [
                     "melee"
                   ],
-                  "versatile": false
+                  "versatile": false,
+                  "words": "morning star"
                 },
                 {
                   "hands": 2,
@@ -59215,7 +59309,8 @@
                   "sets": [
                     "melee"
                   ],
-                  "versatile": true
+                  "versatile": true,
+                  "words": "quarter staff"
                 },
                 {
                   "hands": 1,
@@ -59242,7 +59337,8 @@
                   "sets": [
                     "ranged"
                   ],
-                  "versatile": false
+                  "versatile": false,
+                  "words": "short bow"
                 },
                 {
                   "hands": 1,
@@ -59251,7 +59347,8 @@
                   "sets": [
                     "melee"
                   ],
-                  "versatile": false
+                  "versatile": false,
+                  "words": "short sword"
                 },
                 {
                   "hands": 1,
@@ -59307,7 +59404,8 @@
                   "sets": [
                     "melee"
                   ],
-                  "versatile": true
+                  "versatile": true,
+                  "words": "war hammer"
                 },
                 {
                   "hands": 1,
@@ -59716,6 +59814,34 @@
             "material_component_available": true,
             "somatic_component_available": true,
             "verbal_component_available": true
+          }
+        },
+        {
+          "actor_reference": "participant_ref",
+          "bindings": {
+            "actor": "actor",
+            "actor_state": "actor"
+          },
+          "granted_when": "'prone' in actor_state.conditions",
+          "id": "stand-up",
+          "intent": "change_srd_posture",
+          "label": "Stand up",
+          "params": {
+            "stance": "standing"
+          }
+        },
+        {
+          "actor_reference": "participant_ref",
+          "bindings": {
+            "actor": "actor",
+            "actor_state": "actor"
+          },
+          "granted_when": "'prone' not in actor_state.conditions",
+          "id": "drop-prone",
+          "intent": "change_srd_posture",
+          "label": "Drop Prone",
+          "params": {
+            "stance": "prone"
           }
         },
         {
