@@ -9026,6 +9026,266 @@ fn a_known_item_is_worn_as_what_it_is() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
+/// Bram, the ready fighter (Strength 17, level 2: save DC 13), beside the sturdy wolf on his turn.
+/// `geometry` is the map's walls and `hp` his Hit Points; `replies` follow the start.
+fn bram_wrestles_the_wolf(
+    id: &str,
+    hp: i64,
+    geometry: Vec<J>,
+    replies: Vec<J>,
+    rolls: Vec<J>,
+    expect: J,
+) -> JsonMap {
+    bram_wrestles(vec![sturdy_wolf()], id, hp, geometry, replies, rolls, expect)
+}
+
+/// The same, after `before` the fight.
+fn bram_wrestles(
+    before: Vec<J>,
+    id: &str,
+    hp: i64,
+    geometry: Vec<J>,
+    replies: Vec<J>,
+    rolls: Vec<J>,
+    expect: J,
+) -> JsonMap {
+    let (fighter, mut fighter_state) =
+        ready_member("the-cartographers-wake", 1, "bram", Some("player_character"));
+    fighter_state["hp"] = json!(hp);
+    let mut scene =
+        field(vec![body("bram", [0.0, 0.0, 0.0], "humanoid"), body("wolf-1", [5.0, 0.0, 0.0], "beast")]);
+    scene["geometry"] = J::Array(geometry);
+    let mut all = before;
+    all.push(tool(
+        "start_combat_encounter_entities",
+        json!({
+        "first_actor": "bram", "second_actor": "wolf-1", "first_surprised": false,
+        "second_surprised": false, "tie_winner": "first", "combat_scenes": [scene]}),
+    ));
+    all.extend(replies);
+    all.push(json!({"kind": "narration", "text": "Bram and the wolf wrestle."}));
+    let mut all_rolls = vec![d20(20), d20(3)];
+    all_rolls.extend(rolls);
+    play(json!({
+        "id": id, "description": "The ready fighter wrestles a wolf.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"bram": fighter_state}}],
+        "participants": [fighter], "rolls": all_rolls,
+        "steps": [{"kind": "gm_turn", "message": "I grab for the wolf.", "replies": all, "expect": expect}]
+    }))
+}
+
+/// Bram's Unarmed Strike on the wolf with `effect`; the wolf saves with Dexterity (+2).
+fn bram_strikes(effect: &str) -> J {
+    tool(
+        "resolve_unarmed_strike",
+        json!({"actor": "bram", "target_state": "wolf-1", "effect": effect, "hand_free": true,
+               "target_save_ability": "dexterity", "actor_can_see_target": true,
+               "target_can_see_actor": true, "fear_source_in_sight": false}),
+    )
+}
+
+fn bram_walks_to(x: f64, y: f64) -> J {
+    tool("move_srd_scene_creature", json!({"actor_state": "bram", "destination": [x, y, 0]}))
+}
+
+fn wolf_is_at(x: f64) -> J {
+    json!({"subject": "state", "path": [LASTING, "spatial_scene", "entities", 1, "position"],
+           "equals": [x, 0.0, 0.0]})
+}
+
+/// The wolf's conditions, who holds it, and the running grapples.
+fn wolf_is_held(held: bool) -> [J; 3] {
+    let (conditions, by, running) = if held {
+        (json!(["grappled"]), json!("bram"), json!(["wolf-1"]))
+    } else {
+        (json!([]), J::Null, json!([]))
+    };
+    [
+        json!({"subject": "state", "path": [ENTITIES, "wolf-1", "conditions"], "equals": conditions}),
+        json!({"subject": "state", "path": [ENTITIES, "wolf-1", "grappled_by"], "equals": by}),
+        json!({"subject": "state", "path": [LASTING, "srd_grappled_ids"], "equals": running}),
+    ]
+}
+
+/// Row `row` of the card of the tool result at `index`.
+fn result_row(index: usize, row: usize, label: &str, value: &str) -> J {
+    json!({"subject": "tool_results", "path": [index, "result", "result", "result_card", "summary", row],
+           "equals": {"label": label, "value": value, "emphasis": false}})
+}
+
+/// A creature that fails its save against a shove moves 5 feet away on the map.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_shove_back_moves_the_creature() {
+    let result = bram_wrestles_the_wolf(
+        "shove-moves",
+        20,
+        vec![],
+        vec![bram_strikes("shove_push")],
+        vec![d20(2)],
+        json!([committed(2), wolf_is_at(10.0), result_row(2, 5, "Push", "Pushed 5 feet away")]),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// With a wall behind it, a shoved creature stays where it is and the card says why.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_shove_into_a_wall_moves_nobody() {
+    let wall = json!({"id": "wall", "map_id": "field",
+        "volume": {"kind": "box", "min": [7, -20, 0], "max": [8, 20, 10]},
+        "active": true, "movement": "blocking", "visibility": "opaque",
+        "destroyed": {"active": false, "movement": "passable", "visibility": "clear"}});
+    let result = bram_wrestles_the_wolf(
+        "shove-wall",
+        20,
+        vec![wall],
+        vec![bram_strikes("shove_push")],
+        vec![d20(2)],
+        json!([
+            committed(2),
+            wolf_is_at(5.0),
+            result_row(2, 5, "Push", "Held in place: something blocks the way")
+        ]),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A grapple lasts while the grappler stays within reach (SRD 5.2.1, Grappling).
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_grapple_holds_while_the_grappler_is_in_reach() {
+    let [conditions, by, running] = wolf_is_held(true);
+    let result = bram_wrestles_the_wolf(
+        "grapple-in-reach",
+        20,
+        vec![],
+        vec![bram_strikes("grapple"), bram_walks_to(0.0, 5.0)],
+        vec![d20(2)],
+        json!([committed(2), committed(3), conditions, by, running]),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// It ends when the grappler walks out of reach, and the Move card says so.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_grapple_ends_when_the_grappler_walks_away() {
+    let [conditions, by, running] = wolf_is_held(false);
+    let result = bram_wrestles_the_wolf(
+        "grapple-walked-away",
+        20,
+        vec![],
+        vec![bram_strikes("grapple"), bram_walks_to(-20.0, 0.0)],
+        vec![d20(2)],
+        json!([
+            committed(2),
+            committed(3),
+            conditions,
+            by,
+            running,
+            result_row(3, 2, "Grapple", "Bram Alder no longer holds Wolf")
+        ]),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// It ends when the held creature is shoved out of reach.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_grapple_ends_when_the_held_creature_is_pushed_away() {
+    let [conditions, by, running] = wolf_is_held(false);
+    let result = bram_wrestles_the_wolf(
+        "grapple-pushed-away",
+        20,
+        vec![],
+        vec![
+            bram_strikes("grapple"),
+            tool("use_srd_action_surge", json!({"actor": "bram"})),
+            bram_strikes("shove_push"),
+        ],
+        vec![d20(2), d20(2)],
+        json!([committed(2), committed(4), wolf_is_at(10.0), conditions, by, running]),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// It ends when the grappler is knocked out: the held wolf's Bite takes Bram's last Hit Points,
+/// through the attack the Game Master makes in two steps.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_grapple_ends_when_the_grappler_is_knocked_out() {
+    let [conditions, by, running] = wolf_is_held(false);
+    let result = bram_wrestles_the_wolf(
+        "grapple-knocked-out",
+        3,
+        vec![],
+        vec![
+            bram_strikes("grapple"),
+            ends_the_turn(),
+            wolf_bites(json!({"target": "bram"})),
+            tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"})),
+            ends_the_turn(),
+        ],
+        vec![
+            d20(2),
+            d20(19),
+            json!({"sides": 4, "value": 3}),
+            json!({"sides": 4, "value": 2}),
+            d20(20), // the app's Death Saving Throw as his turn starts: 1 Hit Point
+        ],
+        json!([
+            committed(2),
+            committed(5),
+            {"subject": "state", "path": [ENTITIES, "bram", "hp"], "equals": 1},
+            conditions,
+            by,
+            running
+        ]),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Bram holds the wolf and walks away from it. It snaps at him on the way: `bite` is its attack and
+/// damage dice, and `goes_on` says whether he walks on. Either way the grapple is over.
+fn bram_walks_away_and_is_bitten(id: &str, hp: i64, goes_on: bool, bite: Vec<J>, hp_left: i64) {
+    let [conditions, by, running] = wolf_is_held(false);
+    let mut replies = vec![bram_strikes("grapple"), bram_walks_to(-20.0, 0.0)];
+    replies.extend(the_wolf_snaps(goes_on));
+    let mut rolls = vec![d20(2)];
+    rolls.extend(bite);
+    let expect = json!([
+        committed(3),
+        committed(4),
+        committed(6),
+        committed(7),
+        {"subject": "state", "path": [ENTITIES, "bram", "hp"], "equals": hp_left},
+        {"subject": "state", "path": [LASTING, "pending_srd_movement"], "equals": null},
+        conditions,
+        by,
+        running
+    ]);
+    let before = vec![sturdy_wolf(), hostile("wolf-1", "bram")];
+    let result = bram_wrestles(before, id, hp, vec![], replies, rolls, expect);
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// The held creature's Opportunity Attack misses and the grappler walks on out of reach.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_grapple_ends_when_the_grappler_walks_on_after_an_attack() {
+    bram_walks_away_and_is_bitten("grapple-walks-on", 20, true, vec![d20(2)], 20);
+}
+
+/// The attack takes the grappler's last Hit Points, still in reach, and the rest of the move is
+/// cancelled.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_grapple_ends_when_the_grappler_is_knocked_out_on_the_way() {
+    let bite = vec![d20(19), json!({"sides": 4, "value": 3}), json!({"sides": 4, "value": 2})];
+    bram_walks_away_and_is_bitten("grapple-dropped-walking", 3, false, bite, 0);
+}
+
 /// Only a Rogue of level 2 or higher Dashes as a Bonus Action: Bram, a fighter, is refused,
 /// naming the rule. Pip's sheet entry `cunning_action` isn't an option itself.
 #[test]

@@ -43457,6 +43457,9 @@ state_kinds:
             permanent: {}
             permanent_circle_id: {}
             plane: {}
+      srd_grappled_ids:
+        type: array
+        items: {}
       travel_exile_targets:
         type: array
         items: {}
@@ -65952,6 +65955,9 @@ tools:
       error: Use the actual transformed form's source-defined attacks and anatomy.
     effects:
     - set:
+        field: _unarmed_push_text
+        value: null
+    - set:
         field: _unarmed_smite_deferred
         value: false
     - set:
@@ -66445,6 +66451,24 @@ tools:
           field: target_state.last_forced_movement_source
           value: _actor_state_id
         condition: effect == 'shove_push' and _unarmed_success == true
+      - call: push_srd_creature_away
+        params:
+          target_state: '{_target_state_id}'
+          source: '{_actor_state_id}'
+          feet: 5
+        export_context:
+          _unarmed_push_text: _push_text
+        condition: effect == 'shove_push' and _unarmed_success == true
+      - condition: effect == 'grapple' and _unarmed_success == true
+        on_true:
+        - set:
+            field: lasting_state.srd_grappled_ids
+            value: []
+          condition: lasting_state.srd_grappled_ids == null
+        - list_push:
+            list: lasting_state.srd_grappled_ids
+            value: _target_state_id
+          condition: _target_state_id not in lasting_state.srd_grappled_ids
       - set:
           field: _unarmed_roll_kind
           value: '''Saving throw'''
@@ -67007,6 +67031,7 @@ tools:
         _unarmed_hp_lost: _unarmed_hp_lost
         _unarmed_public_dc: _unarmed_public_dc
         _unarmed_result: _unarmed_result
+        _unarmed_push_text: _unarmed_push_text
         _unarmed_roll_kind: _unarmed_roll_kind
         _unarmed_roll_mode: _unarmed_roll_mode
         _unarmed_roller: _unarmed_roller
@@ -67046,7 +67071,7 @@ tools:
         its class damage die. Use the engine’s recorded results.
       - Grapple and Shove use the target's chosen Strength or Dexterity save against the artifact-derived
         save DC.
-      - A successful shove_push records five feet of forced movement without inventing grid coordinates.
+      - A successful shove_push moves the target on the Combat map; the card says how far. Off the map, narrate it.
     metadata:
       category: combat
       costs_action: true
@@ -67100,6 +67125,14 @@ tools:
         - label: Save DC
           value:
             path: context._unarmed_public_dc
+          optional: true
+        - label: Push
+          value:
+            path: context._unarmed_push_text
+          optional: true
+        - label: Grapple
+          value:
+            path: context._grapple_ended_text
           optional: true
         details_label: Calculation
         details:
@@ -67329,6 +67362,7 @@ tools:
         _unarmed_hp_lost: _unarmed_hp_lost
         _unarmed_public_dc: _unarmed_public_dc
         _unarmed_result: _unarmed_result
+        _unarmed_push_text: _unarmed_push_text
         _unarmed_roll_kind: _unarmed_roll_kind
         _unarmed_roll_mode: _unarmed_roll_mode
         _unarmed_roller: _unarmed_roller
@@ -67382,7 +67416,7 @@ tools:
         damage on a hit.
       - Grapple and Shove use the target's chosen Strength or Dexterity save against the artifact-derived
         save DC.
-      - A successful shove_push records five feet of forced movement without inventing grid coordinates.
+      - A successful shove_push moves the target on the Combat map; the card says how far. Off the map, narrate it.
     metadata:
       category: combat
       mutates: true
@@ -67429,6 +67463,14 @@ tools:
         - label: Save DC
           value:
             path: context._unarmed_public_dc
+          optional: true
+        - label: Push
+          value:
+            path: context._unarmed_push_text
+          optional: true
+        - label: Grapple
+          value:
+            path: context._grapple_ended_text
           optional: true
         details_label: Calculation
         details:
@@ -76289,6 +76331,10 @@ tools:
       - set:
           field: target.timed_condition_unowned_poisoned
           value: true
+    - call: settle_srd_grapples
+      export_context:
+        _grapple_ended_text: _grapple_ended_text
+      condition: lasting_state.srd_grappled_ids != null and len(lasting_state.srd_grappled_ids) > 0
     - condition: lasting_state.travel_exile_targets != null and len(lasting_state.travel_exile_targets)
         > 0
       on_true:
@@ -103424,6 +103470,7 @@ tools:
         _unarmed_hp_lost: _unarmed_hp_lost
         _unarmed_public_dc: _unarmed_public_dc
         _unarmed_result: _unarmed_result
+        _unarmed_push_text: _unarmed_push_text
         _unarmed_roll_kind: _unarmed_roll_kind
         _unarmed_roll_mode: _unarmed_roll_mode
         _unarmed_roller: _unarmed_roller
@@ -103505,7 +103552,7 @@ tools:
       - Use the recorded ability modifier and damage dice; Martial Arts alternatives apply only when eligible.
       - Grapple and Shove use the target's chosen Strength or Dexterity save against the artifact-derived
         save DC.
-      - A successful shove_push records five feet of forced movement without inventing grid coordinates.
+      - A successful shove_push moves the target on the Combat map; the card says how far. Off the map, narrate it.
     metadata:
       category: combat
       mutates: true
@@ -103552,6 +103599,14 @@ tools:
         - label: Save DC
           value:
             path: context._unarmed_public_dc
+          optional: true
+        - label: Push
+          value:
+            path: context._unarmed_push_text
+          optional: true
+        - label: Grapple
+          value:
+            path: context._grapple_ended_text
           optional: true
         details_label: Calculation
         details:
@@ -116757,6 +116812,10 @@ tools:
         _opened_received_damage_id: _opened_received_damage_id
       condition: lasting_state.pending_srd_received_damage_ids != null and len(lasting_state.pending_srd_received_damage_ids)
         > 0
+    - call: settle_srd_grapples
+      export_context:
+        _grapple_ended_text: _grapple_ended_text
+      condition: lasting_state.srd_grappled_ids != null and len(lasting_state.srd_grappled_ids) > 0
     - call: settle_srd_travel_exile_returns
       condition: lasting_state.travel_exile_targets != null and len(lasting_state.travel_exile_targets)
         > 0
@@ -131183,6 +131242,10 @@ tools:
     - set:
         field: _scene_movement_distance
         value: _detour_distance
+    - call: settle_srd_grapples
+      export_context:
+        _grapple_ended_text: _grapple_ended_text
+      condition: lasting_state.srd_grappled_ids != null and len(lasting_state.srd_grappled_ids) > 0
     metadata:
       category: movement
       result_card:
@@ -131197,6 +131260,10 @@ tools:
         - label: Distance (feet)
           value:
             path: context._scene_movement_distance
+        - label: Grapple
+          value:
+            path: context._grapple_ended_text
+          optional: true
         - label: Movement spent (feet)
           value:
             path: context._scene_movement_cost
@@ -291615,6 +291682,144 @@ tools:
     - name: caster
       type: string
     - param_lasting_state_7bff8d20c3cf7d0f
+  settle_srd_grapples:
+    description: 'End each running grapple whose grappler can no longer act, or whose two creatures are farther
+      apart on the Combat map than the 5 feet an Unarmed Strike reaches (SRD 5.2.1, Grappling). Off the map the
+      distance is the GM''s. A magical hand''s grip has its own rules. A move that stopped for a Reaction is
+      settled when it is over.'
+    effects:
+    - set:
+        field: _grapple_ended_text
+        value: null
+    - condition: lasting_state.pending_srd_movement == null and lasting_state.srd_grappled_ids != null and
+        len(lasting_state.srd_grappled_ids) > 0
+      on_true:
+      - set:
+          field: _grapple_ids
+          value: lasting_state.srd_grappled_ids
+      - set:
+          field: _grapple_kept
+          value: []
+      - for_each:
+          collection: _grapple_ids
+          as: _grapple_id
+          do:
+          - call: settle_srd_creature_grapple
+            params:
+              held_state: '{_grapple_id}'
+            export_context:
+              _grapple_running: _grapple_running
+              _grapple_one_ended_text: _grapple_ended_text
+          - set:
+              field: _grapple_ended_text
+              value: _grapple_one_ended_text
+            condition: _grapple_one_ended_text != null
+          - list_push:
+              list: _grapple_kept
+              value: _grapple_id
+            condition: _grapple_running == true
+      - set:
+          field: lasting_state.srd_grappled_ids
+          value: _grapple_kept
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_lasting_state_7bff8d20c3cf7d0f
+  settle_srd_creature_grapple:
+    effects:
+    - set:
+        field: _grapple_ended_text
+        value: null
+    - set:
+        field: _grapple_running
+        value: '''grappled'' in held_state.conditions and held_state.grappled_by != null and (held_state.arcane_hand_grapple_ids
+          == null or held_state.grappled_by not in held_state.arcane_hand_grapple_ids)'
+    - condition: _grapple_running == true
+      on_true:
+      - call: qualify_srd_grappler
+        params:
+          grappler_state: '{held_state.grappled_by}'
+          held_state: '{_held_state_id}'
+        export_context:
+          _grapple_holds: _grapple_holds
+          _grapple_holder_name: _grapple_holder_name
+      - condition: _grapple_holds != true
+        on_true:
+        - set:
+            field: _grapple_running
+            value: false
+        - remove_condition:
+            target: held_state
+            condition: grappled
+        - set:
+            field: held_state.grappled_by
+            value: null
+        - set:
+            field: held_state.grapple_escape_dc
+            value: null
+        - call: format_srd_information_projection
+          params:
+            message: '{_grapple_holder_name} no longer holds {held_state.name}'
+          export_context:
+            _grapple_ended_text: _info_projection_message
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: held_state
+      kind: creature
+      resolve: entity
+    - param_lasting_state_7bff8d20c3cf7d0f
+  qualify_srd_grappler:
+    effects:
+    - set:
+        field: _grapple_holder_name
+        value: grappler_state.name
+    - set:
+        field: _grapple_holds
+        value: grappler_state.is_alive == true and grappler_state.hp > 0 and (grappler_state.conditions ==
+          null or not ('incapacitated' in grappler_state.conditions or 'paralyzed' in grappler_state.conditions
+          or 'petrified' in grappler_state.conditions or 'stunned' in grappler_state.conditions or 'unconscious'
+          in grappler_state.conditions))
+    - condition: _grapple_holds == true
+      on_true:
+      - call: find_srd_scene_body
+        params:
+          subject: '{_grappler_state_id}'
+        export_context:
+          _grapple_from: _scene_body
+      - call: find_srd_scene_body
+        params:
+          subject: '{_held_state_id}'
+        export_context:
+          _grapple_to: _scene_body
+      - condition: _grapple_from != null and _grapple_to != null
+        on_true:
+        - set:
+            field: _grapple_bodies
+            value:
+            - _grapple_from
+            - _grapple_to
+        - call: measure_srd_body_grid_distance
+          params:
+            bodies: '{_grapple_bodies}'
+          export_context:
+            _grapple_distance: _grid_distance
+        - set:
+            field: _grapple_holds
+            value: _grapple_distance <= 5
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: grappler_state
+      kind: creature
+      resolve: entity
+    - name: held_state
+      kind: creature
+      resolve: entity
+    - param_lasting_state_7bff8d20c3cf7d0f
   push_srd_subject_away:
     description: 'Push one body straight away from another on the Combat map: the full distance, or one square less
       when something is in the way. Off the map, or where magic holds the area, the text leaves the move to the
@@ -318546,6 +318751,10 @@ tools:
     - param_pending_action_id_fbe040be57330615
   finish_srd_shared_action_settlements:
     effects:
+    - call: settle_srd_grapples
+      export_context:
+        _grapple_ended_text: _grapple_ended_text
+      condition: lasting_state.srd_grappled_ids != null and len(lasting_state.srd_grappled_ids) > 0
     - call: settle_srd_travel_exile_returns
       condition: lasting_state.travel_exile_targets != null and len(lasting_state.travel_exile_targets)
         > 0
@@ -369564,6 +369773,10 @@ tools:
       - set:
           field: lasting_state.pending_srd_movement
           value: null
+      - call: settle_srd_grapples
+        export_context:
+          _grapple_ended_text: _grapple_ended_text
+        condition: lasting_state.srd_grappled_ids != null and len(lasting_state.srd_grappled_ids) > 0
       - set:
           field: _opportunity_status
           value: '''Remaining movement cancelled; committed movement retained'''
@@ -369580,6 +369793,10 @@ tools:
         - label: Status
           value:
             path: context._opportunity_status
+        - label: Grapple
+          value:
+            path: context._grapple_ended_text
+          optional: true
     parameters:
     - name: continue_movement
       type: boolean
