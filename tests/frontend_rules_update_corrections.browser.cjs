@@ -47,7 +47,10 @@ async function review(page, shown) {
       root: document.getElementById('root'),
       bridge: () => bridge,
       campaign: () => 'running',
-      adopted: async () => card.reset(),
+      adopted: async () => {
+        card.reset();
+        if (window.refreshFails) throw new Error('The display could not be refreshed.');
+      },
     });
     window.card = card;
   }, shown);
@@ -81,9 +84,18 @@ test('the review and the finished update say which characters are corrected', as
     await at('adopt').click();
     await at('done').waitFor({ state: 'visible' });
     assert.equal(await words('done'), `Corrected on your characters\n${pim}${left}`);
+    assert.match(await words('saved'), /apart from the changes listed/);
     assert.equal(await at('review').isVisible(), false);
     await page.evaluate(() => window.card.reset());
     assert.equal(await at('done').isVisible(), false);
+
+    // The update is taken, but the campaign's display can't be refreshed: the card still says what changed.
+    const stale = await review(page, preview);
+    await page.evaluate(() => (window.refreshFails = true));
+    await stale('adopt').click();
+    await stale('done').waitFor({ state: 'visible' });
+    assert.match(await words('status'), /Reopen this campaign to refresh its display/);
+    assert.match(await words('saved'), /apart from the changes listed/);
 
     const moved = { ...preview, corrections: undefined };
     moved.saved_values = { updated: ['Pim', 'Tess'], left: [{ name: 'Oda', fault: 'state.ropes: no value' }] };

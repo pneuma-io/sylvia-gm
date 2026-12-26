@@ -305,13 +305,15 @@
             status(
               `Rules updated. Campaign revision ${receipt.resulting_revision}. Previous versions remain retained.`,
             );
-            listCorrections(el('done'), preview, true);
-            el('done').hidden = !el('done').childElementCount;
           }
         } catch {
           if (campaign() === preview.campaign_id)
             status('Rules updated. Reopen this campaign to refresh its display. Previous versions remain retained.');
         }
+        if (campaign() !== preview.campaign_id) return;
+        saved(preview);
+        listCorrections(el('done'), preview, true);
+        el('done').hidden = !el('done').childElementCount;
       } catch (error) {
         // Keep the exact operation identity for an acknowledgement-loss retry.
         if (current(preview.campaign_id, request))
