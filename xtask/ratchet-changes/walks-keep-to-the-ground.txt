@@ -1,0 +1,3 @@
+# The tests that walk SRD Lite's creatures over ledges, stairs and edges start its fights and move them by its own tool names.
+ruleset-names crates/sylvia-app +4
+ruleset-names crates/sylvia-owner +26
