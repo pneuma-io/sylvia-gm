@@ -272,12 +272,15 @@ fn a_choice_with_both_a_list_and_a_range_is_found() {
     assert!(finding.message.contains("one of from, range and text"), "{finding:?}");
 }
 
+/// The most the flag's height may be.
+const MOST: &str = "          max: actor_state.rank\n";
+
 #[test]
 fn a_choice_reads_the_input_it_depends_on_and_no_other() {
     let by_flag = "'if(flag == \"red\", 4, 2)'";
     let with = |max: &str, per: &str| {
         let height = format!("          max: {max}\n{per}");
-        findings_after(replaced("          max: actor_state.rank\n", &height))
+        findings_after(replaced(MOST, &height))
     };
     assert_eq!(with(by_flag, "        per: flag\n"), vec![]);
     let found = with(by_flag, "");
@@ -296,8 +299,8 @@ fn a_choice_reads_the_input_it_depends_on_and_no_other() {
 #[test]
 fn a_number_picked_may_have_a_label_and_the_players_own_words_none() {
     let with = |label: &str| {
-        let height = format!("          max: actor_state.rank\n        label: {label}\n");
-        findings_after(replaced("          max: actor_state.rank\n", &height))
+        let height = format!("{MOST}        label: {label}\n");
+        findings_after(replaced(MOST, &height))
     };
     assert_eq!(with("text(value) + ' fathoms'"), vec![]);
     let found = with("crew.breath");
