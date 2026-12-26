@@ -15103,6 +15103,58 @@ fn the_question_before_a_rangers_level_names_every_pick() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
+/// A Barbarian learns a third weapon mastery at level 4 (#1761). Neither a companion's card nor Sylvia's proposal
+/// takes the level without it: both name it, and the level then puts it on the sheet.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_barbarian_companion_is_asked_for_their_third_weapon_mastery() {
+    let (hero, hero_state) = starter("wizard", "hero");
+    let fixed = json!({"class": "barbarian", "hit_points": "fixed"});
+    let mut third = fixed.clone();
+    third["subclass"] = json!("berserker");
+    third["choice"] = json!({"primal_knowledge": ["animal_handling"]});
+    let (mut mara, mut state) = levelled(starter("barbarian", "mara"), &[fixed.clone(), third]);
+    mara["data"]["party_role"] = json!("companion");
+    state["advancement_target"] = json!(4);
+    let mut without = fixed;
+    without["feat"] = json!("ability_score_improvement");
+    without["increase"] = json!({"strength": 2});
+    let mut with = without.clone();
+    with["choice"] = json!({"weapon_mastery": ["maul"]});
+    let level = |picks: &J| {
+        tool("level_up_character", json!({"character": "mara", "character_state": "mara", "picks": picks}))
+    };
+    let result = play_then(
+        json!({
+            "id": "barbarian-third-mastery", "description": "Level 4 asks a Barbarian for a third weapon mastery.",
+            "covers": [],
+            "initial_state": [{"key": "entities", "value": {"hero": hero_state, "mara": state}},
+                              {"key": "state", "value": rift_041_state()}],
+            "participants": [hero, mara], "rolls": [],
+            "steps": [
+                {"kind": "level_up_card", "character": "mara", "picks": without, "expect": [
+                    {"subject": "receipt", "path": ["next_level"], "equals": 4},
+                    {"subject": "receipt", "path": ["missing"], "equals": ["choice.weapon_mastery"]}]},
+                {"kind": "gm_turn", "message": "Mara takes their next level.",
+                 "replies": [level(&without), level(&with)],
+                 "expect": [
+                    {"subject": "tool_results", "path": [0, "result", "reason"],
+                     "equals": "Still to choose: Weapon Mastery."},
+                    {"subject": "receipt", "path": ["choice", "choice_id"], "equals": "srd-level-up"}]},
+                {"kind": "resolve_choice", "option": "apply", "expect": [
+                    {"subject": "receipt", "path": ["status"], "equals": "committed"}]}
+            ]
+        }),
+        |directory| {
+            passes_startup_check(directory);
+            let sheet = saved_sheet(directory, "mara");
+            assert_eq!(sheet["level"], 4);
+            assert_eq!(sheet["weapon_masteries"], json!(["greataxe", "handaxe", "maul"]));
+        },
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
 /// A Game Master that calls the level-up tool of 0.4.2's rules from memory is told it isn't there, and the
 /// level applies with the one that is.
 #[test]
