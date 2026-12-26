@@ -1339,6 +1339,11 @@ impl PlayerActionChecker {
         sylvia_engine::exec::spending::turn_counts(&ledger.resources, entity, &counts)
     }
 
+    /// Whether this action's Ruleset says when it runs as it is pressed.
+    pub fn declares_at_once(&self) -> bool {
+        self.0.runs_at_once.is_some()
+    }
+
     /// Whether this action runs as it is pressed now, without waiting for the Game Master: what its
     /// `runs_at_once` says for these inputs. `None` when it declares none. One that needs confirming,
     /// that its rules refuse now, or whose condition can't be read waits its turn.

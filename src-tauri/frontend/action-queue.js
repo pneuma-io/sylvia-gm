@@ -367,8 +367,7 @@
     const value = view ? view.queue : state.actionSequence;
     const queue = value?.session_id === state.activeSessionId ? value : null;
     const busy = view?.busy || state.sequencePending || selectedSessionIsWorking() || campaignDisplayPending();
-    const atOnce = ranAtOnce(queue);
-    const steps = atOnce ? [] : queue?.steps || [];
+    const steps = ranAtOnce(queue) ? [] : queue?.steps || [];
     const pending = steps.filter((step) => step.status !== 'committed').length;
     const multipleActors = new Set(steps.map((step) => step.actor).filter(Boolean)).size > 1;
     const stepReason = (/** @type {QueueStep} */ step) =>
@@ -538,10 +537,12 @@
       steps.some((step) => step.status === 'pending') &&
       (fightOver || ['failed', 'paused', 'stale'].includes(queue?.status || ''));
     const offer = queueResponseAction();
+    // Execute asks for a story that never came: of the actions listed, or of one saved outside any queue.
+    // Over a queue that ran at once, or whose actions were taken out again, there is nothing to press for.
     const canRun =
       (steps.some((step) => ['pending', 'executing'].includes(step.status)) &&
         ['ready', 'running'].includes(queue?.status)) ||
-      Boolean(offer && !(atOnce && queue?.committed_action_ids?.includes(offer.action_id))) ||
+      Boolean(offer && (steps.length || !queue)) ||
       (!window.__sylviaPanelContext &&
         (heldForGm(queue, state.activeSessionId) ||
           (decisionPause(queue) && steps.some((step) => step.status === 'pending'))));

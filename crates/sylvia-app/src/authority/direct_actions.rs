@@ -482,7 +482,9 @@ pub(super) fn runs_at_once(
     parameters: &JsonMap,
     campaign: &sylvia_domain::authority::CampaignState,
 ) -> Result<Option<bool>, Failure> {
-    let Some(checker) = &tool.check_player_action else { return Ok(None) };
+    // Asked first: most actions don't declare it, and measuring reads the whole campaign.
+    let checker = tool.check_player_action.as_ref().filter(|checker| checker.declares_at_once());
+    let Some(checker) = checker else { return Ok(None) };
     let seen = seen_of(campaign, false)?;
     Ok(match measured_parameters(tool, parameters, campaign) {
         Ok(measured) => checker.runs_at_once(&measured, &seen),

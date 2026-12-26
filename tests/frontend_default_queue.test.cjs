@@ -122,8 +122,27 @@ test('a marked action on its own runs as it is pressed, asks nobody for a story 
   // The reply the owner still offers for that action isn't one the player has to press for.
   Object.assign(h.api.state.panelProjection,{campaign_id:'campaign',response_action:{action_id:'saved-sails',available:true}});
   assert.doesNotMatch(h.api.sequenceMarkup(),/data-sequence-run/);
-  h.api.state.panelProjection.response_action.action_id='another';
-  assert.match(h.api.sequenceMarkup(),/data-sequence-run/,'another action still waits for its story');
+});
+// The reply to a change that ran at once stays on offer. Taking the next action out again leaves nothing to press for.
+test('after an action that ran at once, queueing another and taking it out again leaves Execute off',async()=>{
+  const h=harness();marking(h,{sails:true});
+  const shown=()=>{h.api.state.actionSequence={...h.saved(),session_id:'gm'};return h.api.sequenceMarkup();};
+  await h.api.appendQueuedAction(h.action('sails'));
+  Object.assign(h.api.state.panelProjection,{campaign_id:'campaign',response_action:{action_id:'saved-sails',available:true}});
+  assert.doesNotMatch(shown(),/data-sequence-run/);
+  await h.api.appendQueuedAction(h.action('attack'));
+  assert.match(shown(),/data-sequence-run/,'Execute can run the queued action');
+  await h.api.editQueuedActions(steps=>steps.filter(step=>step.step_id!=='attack'));
+  assert.deepEqual(h.saved().steps,[]);
+  assert.match(shown(),/Nothing queued/);assert.doesNotMatch(shown(),/data-sequence-run/);
+  assert.equal(h.responses.length,0);
+});
+test('Execute still asks for a story that never came while its actions are listed',async()=>{
+  const h=harness();
+  await h.api.appendQueuedAction(h.action('attack'),{flush:true});
+  h.api.state.actionSequence={...h.saved(),session_id:'gm'};
+  Object.assign(h.api.state.panelProjection,{campaign_id:'campaign',response_action:{action_id:'saved-attack',available:true}});
+  assert.match(h.api.sequenceMarkup(),/data-sequence-run/);
 });
 test('an action marked false, or not marked, waits in the queue as before',async()=>{
   for(const marks of [{sails:false},{}]){
