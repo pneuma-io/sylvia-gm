@@ -1,5 +1,5 @@
 # What the player is owed is told to the Game Master and saved as evidence, which are JSON maps wherever they go.
-json-maps crates/sylvia-agent +6
+json-maps crates/sylvia-agent +7
 # Seven scenarios on SRD Lite play a fallen character, alone and in a party, and the Rulesets made up for the
 # stop pass the turn by the names the engine gives its own order (`combat.current_actor`).
 ruleset-names crates/sylvia-owner +49
