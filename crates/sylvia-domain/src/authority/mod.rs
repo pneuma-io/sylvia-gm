@@ -608,6 +608,8 @@ pub struct MechanicsChoiceResolution {
 #[derive(Debug, Clone, PartialEq)]
 pub struct MechanicContext {
     pub campaign_id: String,
+    /// The campaign's saved revision the call began from.
+    pub campaign_revision: i64,
     pub turn_id: String,
     pub action_id: String,
     pub state: JsonMap,
