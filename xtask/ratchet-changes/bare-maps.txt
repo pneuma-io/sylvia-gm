@@ -1,4 +1,4 @@
 # Scenarios that cast on a map drawn with no floor and no lit zone, near its edge, and that fall there.
 ruleset-names crates/sylvia-owner +80
 # The check that a map drawn bare takes the spells a drawn one does.
-ruleset-names crates/sylvia-app +1
+ruleset-names crates/sylvia-app +2
