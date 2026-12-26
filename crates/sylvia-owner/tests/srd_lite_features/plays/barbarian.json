@@ -619,7 +619,7 @@
       "level": 5,
       "abilities": {"strength": 16},
       "pools": {"rage": [2, 3]},
-      "holds": {"main_hand": "greatsword", "off_hand": null}
+      "holds": {"main_hand": "greatsword", "off_hand": "greatsword"}
     },
     "fight": true,
     "wolf": {"hit_points": 200},
@@ -646,7 +646,7 @@
       "level": 5,
       "abilities": {"strength": 16},
       "pools": {"rage": [2, 3]},
-      "holds": {"main_hand": "greatsword", "off_hand": null}
+      "holds": {"main_hand": "greatsword", "off_hand": "greatsword"}
     },
     "fight": true,
     "wolf": {"hit_points": 200},
@@ -736,7 +736,7 @@
               "fear_source_in_sight": false,
               "attack_name": "Bite",
               "attack_modifier": 4,
-              "damage_expression": "1d4",
+              "damage_expression": "d4",
               "damage_modifier": 1,
               "damage_type": "piercing",
               "advantage": false,
@@ -793,7 +793,7 @@
               "fear_source_in_sight": false,
               "attack_name": "Bite",
               "attack_modifier": 4,
-              "damage_expression": "1d4",
+              "damage_expression": "d4",
               "damage_modifier": 1,
               "damage_type": "piercing",
               "advantage": false,
@@ -896,7 +896,7 @@
               "fear_source_in_sight": false,
               "attack_name": "Bite",
               "attack_modifier": 4,
-              "damage_expression": "1d4",
+              "damage_expression": "d4",
               "damage_modifier": 1,
               "damage_type": "piercing",
               "advantage": false,
