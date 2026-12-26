@@ -1,2 +1,4 @@
 # The played scenario of two companions levelled from one message, and the starting Barbarian it shares with another.
-ruleset-names crates/sylvia-owner +4
+ruleset-names crates/sylvia-owner +3
+# The test that no other control's record carries an answer's words builds a panel's record.
+ruleset-names crates/sylvia-domain +1
