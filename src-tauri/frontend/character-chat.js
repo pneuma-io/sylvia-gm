@@ -6,15 +6,16 @@
   const MAX_TEXT = 8000;
   /**
    * @typedef {{ artifact_id: string, name: string, summary?: string, has_greeting?: boolean, content_sha256: string,
-   *   portrait?: string, persona?: boolean }} CharacterCard
+   *   portrait?: string, picture_removed?: boolean, persona?: boolean }} CharacterCard
    * @typedef {{ provider_id: string, model_id: string, provider_name?: string, model_name?: string }} ChatModel
    * @typedef {{ chat_id: string, character_name: string, preview?: string }} SavedChat
    * @typedef {{ chat_id: string, provider_id: string, user_name: string, card_available: boolean,
-   *   character: { name: string, summary?: string, portrait?: string }, messages: { role: string, text: string }[] }} CharacterChatRecord
+   *   character: { artifact_id: string, name: string, summary?: string, portrait?: string, picture_removed?: boolean }, messages: { role: string, text: string }[] }} CharacterChatRecord
    * @typedef {{ basis: string, operation_id: string }} PendingOperation
    * @typedef {{ chat_id: string, operation_id: string, stopping: boolean }} Reply
    * @typedef {{ document: Document, uuid: () => string, bridge: () => any, models: () => ChatModel[] | null | undefined,
-   *   defaultModel: () => ChatModel | null | undefined, error: (fallback: string, error: unknown) => string }} CharacterChatOptions
+   *   defaultModel: () => ChatModel | null | undefined, error: (fallback: string, error: unknown) => string,
+   *   bringIn: (closed: () => void) => void }} CharacterChatOptions
    */
 
   // Build the dialog once; all card and model text is set with textContent, never as HTML.
@@ -39,7 +40,9 @@
             <div class="character-row">
               <span id="character-chat-card-face"></span>
               <p class="cc-card-summary" id="character-chat-card-summary"></p>
+              <span id="character-chat-card-picture"></span>
             </div>
+            <button class="btn btn-secondary btn-sm" id="character-chat-bring-in" type="button">Bring in a character</button>
             <label for="character-chat-user-name">Your name in the chat</label>
             <input id="character-chat-user-name" type="text" maxlength="60" placeholder="You" autocomplete="off" list="character-chat-personas">
             <datalist id="character-chat-personas"></datalist>
@@ -59,6 +62,7 @@
               <h3 id="character-chat-name"></h3>
               <p id="character-chat-summary"></p>
             </div>
+            <span id="character-chat-picture"></span>
           </div>
           <ol class="cc-log" id="character-chat-log" role="log" aria-live="polite"></ol>
           <p class="cc-typing" id="character-chat-typing" hidden></p>
@@ -69,7 +73,7 @@
             <button class="btn btn-secondary" id="character-chat-stop" type="button" hidden>Stop</button>
           </form>
         </section>
-        <p class="cc-empty" id="character-chat-empty">Choose a character to start a chat, or open a saved one.</p>
+        <p class="cc-empty" id="character-chat-empty"></p>
       </div>
       <p class="cc-status" id="character-chat-status" role="status" aria-live="polite"></p>`;
     document.body.append(dialog);
@@ -135,12 +139,13 @@
       const value = node('character-chat-model').value;
       return value === '' ? null : models()[Number(value)] || null;
     };
-    const { characterFace, characterSummary } = root.SylviaGamePanels;
+    const { characterFace, characterSummary, pictureButton } = root.SylviaGamePanels;
     const narrow = () => dialog.classList.contains('cc-narrow');
 
     function lock() {
       const composerReady = Boolean(chat?.card_available) && !busy;
       node('character-chat-start').disabled = busy || !selectedCard() || !selectedModel();
+      node('character-chat-bring-in').disabled = busy;
       node('character-chat-input').disabled = !composerReady;
       node('character-chat-send').disabled = !composerReady;
       // A chat that can't go on has no box, unless it holds words the player typed before that.
@@ -157,6 +162,15 @@
       node('character-chat-empty').hidden = conversationOpen || narrow();
       node('character-chat-side').hidden = narrow() && conversationOpen;
       node('character-chat-back').hidden = !(narrow() && conversationOpen);
+    }
+
+    /** Back to choosing a character or a saved chat. */
+    function leaveChat() {
+      chat = null;
+      pendingSend = null;
+      layout();
+      renderSaved();
+      lock();
     }
 
     // A persona's name is who the player is in the chat, until they type another.
@@ -177,6 +191,10 @@
         select.append(option);
       }
       if (cards.some((card) => card.artifact_id === previous)) select.value = previous;
+      select.disabled = !cards.length;
+      node('character-chat-empty').textContent = cards.length
+        ? 'Choose a character to start a chat, or open a saved one.'
+        : 'Bring in a character to start a chat.';
       renderCardSummary();
       const modelSelect = node('character-chat-model');
       const previousModel = selectedModel();
@@ -198,11 +216,12 @@
     function renderCardSummary() {
       const card = selectedCard();
       node('character-chat-card-face').innerHTML = card ? characterFace(card.name, card.portrait) : '';
+      node('character-chat-card-picture').innerHTML = card ? pictureButton(card, card.artifact_id) : '';
       node('character-chat-card-summary').textContent = card
         ? [characterSummary(card), card.has_greeting ? '' : 'This card has no greeting, so you speak first.']
             .filter(Boolean)
             .join(' ')
-        : 'No Universal character cards yet. Import one in Settings → Packages → Import Character or Lorebook.';
+        : 'No characters yet. Bring one in from SillyTavern, Marinara Engine or any character card file.';
     }
 
     function renderSaved() {
@@ -250,10 +269,18 @@
       return item;
     }
 
+    /** The picture of the character in the open chat, and its button. */
+    function renderChatPicture() {
+      if (!chat) return;
+      const { artifact_id: id, name, portrait } = chat.character;
+      node('character-chat-face').innerHTML = characterFace(name, portrait);
+      node('character-chat-picture').innerHTML = pictureButton(chat.character, id);
+    }
+
     // Shown only while a chat is open.
     function renderChat() {
       const current = /** @type {CharacterChatRecord} */ (chat);
-      node('character-chat-face').innerHTML = characterFace(current.character.name, current.character.portrait);
+      renderChatPicture();
       node('character-chat-name').textContent = current.character.name;
       node('character-chat-summary').textContent = current.card_available
         ? characterSummary(current.character)
@@ -485,7 +512,8 @@
       }
     }
 
-    async function open() {
+    /** @param {string} [characterId] the character to start with, when there is one */
+    async function open(characterId) {
       if (!dialog.open) dialog.showModal();
       layout();
       // Reopening shows the in-flight operation; only that operation may release its lock.
@@ -493,11 +521,16 @@
         lock();
         return;
       }
+      if (characterId) leaveChat();
       status('Loading characters…');
       busy = true;
       lock();
       try {
         await refresh();
+        if (characterId && cards.some((card) => card.artifact_id === characterId)) {
+          node('character-chat-card').value = characterId;
+          renderCardSummary();
+        }
         status(models().length ? '' : 'Connect a model in Settings before starting a character chat.');
       } catch (error) {
         fail('Could not load character cards', error);
@@ -507,14 +540,22 @@
       }
     }
 
-    node('character-chat-close').addEventListener('click', () => dialog.close());
-    node('character-chat-back').addEventListener('click', () => {
-      chat = null;
-      pendingSend = null;
-      layout();
-      renderSaved();
-      lock();
+    document.addEventListener('sylvia-character-picture', (/** @type {any} */ event) => {
+      const { artifact_id: id, portrait, picture_removed } = event.detail;
+      const card = cards.find((item) => item.artifact_id === id);
+      if (card) Object.assign(card, { portrait, picture_removed });
+      if (chat && chat.character.artifact_id === id) Object.assign(chat.character, { portrait, picture_removed });
+      renderCardSummary();
+      renderChatPicture();
     });
+    node('character-chat-close').addEventListener('click', () => dialog.close());
+    // The import opens over this dialog; what came in is in the list when it closes.
+    node('character-chat-bring-in').addEventListener('click', () =>
+      options.bringIn(() => {
+        if (dialog.open) void open();
+      }),
+    );
+    node('character-chat-back').addEventListener('click', leaveChat);
     node('character-chat-card').addEventListener('change', () => {
       renderCardSummary();
       lock();
@@ -546,7 +587,7 @@
       if (dialog.open) layout();
     });
 
-    return { open, openChat, state: () => ({ cards, chats, chat, busy }) };
+    return { open, openChat, close: () => dialog.close(), state: () => ({ cards, chats, chat, busy }) };
   }
 
   root.SylviaCharacterChat = { create };

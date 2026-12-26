@@ -40,6 +40,7 @@ use sylvia_app::campaign_library_selection::{
 use sylvia_app::campaign_plan_sources::{
     campaign_plan_sources, read_installed_setting, validate_retained_campaign_plan, CampaignPlanToolAuthority,
 };
+use sylvia_app::character_pictures::follow;
 use sylvia_app::library_sources::{LibraryOwner, LibrarySourceReader};
 use sylvia_app::reusable_participants::ReusableParticipant;
 use sylvia_base::hash::sha256_hex;
@@ -839,10 +840,12 @@ fn assemble_turn(
     };
     let workspace = turn.workspace.clone();
     let storage_root = turn.storage_root.clone();
+    let receipts = evidence(context, &["builder_tool_result"], |_| true);
+    let opened_drafts = super::character_profile_tools::OpenedDrafts::from_receipts(receipts);
     let profile_tools = if campaign.is_none() {
         let session_id = turn.session_id.clone();
         let save_root = storage_root.clone();
-        let save: super::character_profile_tools::ProfileSave = Arc::new(move |data: &[u8]| {
+        let save: super::character_profile_tools::ProfileSave = Arc::new(move |data, source| {
             // Save unbound content without selecting or mutating a campaign.
             let canonical =
                 canonical_json_bytes(&sylvia_app::character_profiles::validate_character_profile(data)?);
@@ -851,25 +854,27 @@ fn assemble_turn(
                 &format!("{session_id}:{}", sha256_hex(&canonical)),
                 data,
             )?;
+            if let Some(source) = source {
+                follow(&save_root, &source.artifact_id, &saved.artifact_id)?;
+            }
             Ok(saved.catalog_payload().as_object().cloned().unwrap_or_default())
         });
         let session_id = turn.session_id.clone();
         let import_root = storage_root.clone();
-        let import: super::character_profile_tools::ProfileImport = Arc::new(move |data: &[u8]| {
-            sylvia_app::character_card_import::save_character_card_import(
-                &import_root,
-                &format!("{session_id}:card:{}", sha256_hex(data)),
-                data,
-                None,
-            )
-        });
+        let import = super::character_profile_tools::card_import(import_root, session_id);
         let read_root = storage_root.clone();
         let read: super::character_profile_tools::ProfileRead =
             Arc::new(move |identity: &str, digest: &str| {
                 sylvia_app::character_profiles::load_character_profile(&read_root, identity, Some(digest))
             });
-        super::character_profile_tools::character_profile_tools(&workspace, save, read, Some(import))
-            .map_err(|error| DomainError::uncaught("RuntimeError", error.message))?
+        super::character_profile_tools::character_profile_tools(
+            &workspace,
+            save,
+            read,
+            Some(import),
+            opened_drafts.clone(),
+        )
+        .map_err(|error| DomainError::uncaught("RuntimeError", error.message))?
     } else {
         Vec::new()
     };
@@ -1036,6 +1041,7 @@ fn assemble_turn(
         check_campaign_setting: setting_tools.then_some(check_setting),
         repair_tools,
         profile_tools,
+        opened_drafts,
         no_ruleset_plan_tools: if no_ruleset_plan_chat {
             super::no_ruleset_tools::no_ruleset_plan_tools(&turn.workspace)
                 .map_err(|error| DomainError::uncaught("RuntimeError", error.message))?

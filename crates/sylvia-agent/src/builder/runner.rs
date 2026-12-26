@@ -224,6 +224,8 @@ pub struct RunnerOptions {
     pub available_characters: Json,
     pub available_companions: Json,
     pub builder_application_tools: Vec<ToolSpec>,
+    /// Follows the edits of the drafts that `builder_application_tools` opened.
+    pub opened_drafts: super::character_profile_tools::OpenedDrafts,
     pub allow_public_web: bool,
     /// A campaign-creation research chat's tools: `web_search`, `web_fetch` and
     /// `wiki_search` for the whole turn, in place of the per-message public web search.
@@ -251,6 +253,7 @@ impl Default for RunnerOptions {
             available_characters: Json::Null,
             available_companions: Json::Null,
             builder_application_tools: Vec::new(),
+            opened_drafts: super::character_profile_tools::OpenedDrafts::default(),
             allow_public_web: false,
             research: None,
             activity_progress: None,
@@ -449,7 +452,7 @@ impl AgentRunner {
             && provider.native_web_search()
             && native_web_search_allowed(std::env::var(NATIVE_WEB_SEARCH_SWITCH).ok().as_deref());
         for spec in builder_workspace_tools(&workspace, options.allow_public_web && research.is_none())? {
-            registry.register(spec);
+            registry.register(options.opened_drafts.following(spec));
         }
         if let Some(research) = research {
             for spec in research.tools(native_web_search)? {

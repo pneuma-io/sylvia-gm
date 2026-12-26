@@ -18,6 +18,7 @@
 use super::cp437_table::CP437_HIGH;
 use crate::value_ops::{py_bytes_repr, py_utf8_decode};
 use flate2::{Crc, Decompress, FlushDecompress, Status};
+use std::borrow::Borrow;
 use sylvia_base::text::repr;
 
 /// The exception a `zipfile` read raises: its class decides whether package admission
@@ -100,7 +101,7 @@ fn u64_at(data: &[u8], at: usize) -> u64 {
 /// Random access to an archive's bytes. `len` is taken once, when the archive is opened, so a
 /// file that grows afterwards does not change it. `read_at` returns up to `count` bytes from
 /// `offset`, fewer only at the end; nothing relies on a file cursor.
-pub trait ZipSource: std::fmt::Debug {
+pub trait ZipSource: std::fmt::Debug + Send + Sync {
     /// The byte length of the source.
     fn len(&self) -> u64;
     /// Whether the source has no bytes.
@@ -133,6 +134,12 @@ pub fn file_source(file: &std::fs::File) -> ZipResult<Box<dyn ZipSource + '_>> {
     Ok(Box::new(FileSource { file, len }))
 }
 
+/// [`file_source`] for a file the source keeps open itself.
+pub fn owned_file_source(file: std::fs::File) -> ZipResult<Box<dyn ZipSource>> {
+    let len = file.metadata().map_err(|error| ZipError::Os(error.to_string()))?.len();
+    Ok(Box::new(FileSource { file, len }))
+}
+
 /// A byte slice as a [`ZipSource`].
 pub fn slice_source(data: &[u8]) -> Box<dyn ZipSource + '_> {
     Box::new(SliceSource(data))
@@ -142,32 +149,32 @@ pub fn slice_source(data: &[u8]) -> Box<dyn ZipSource + '_> {
 /// Neither promises a full read, so each call loops until it has `count` bytes or reaches the
 /// end. On Windows `seek_read` also moves the file cursor; nothing here relies on it.
 #[derive(Debug)]
-struct FileSource<'a> {
-    file: &'a std::fs::File,
+struct FileSource<F> {
+    file: F,
     len: u64,
 }
 
-impl FileSource<'_> {
+impl<F: Borrow<std::fs::File>> FileSource<F> {
     fn read_once(&self, offset: u64, buffer: &mut [u8]) -> std::io::Result<usize> {
         #[cfg(windows)]
         {
-            std::os::windows::fs::FileExt::seek_read(self.file, buffer, offset)
+            std::os::windows::fs::FileExt::seek_read(self.file.borrow(), buffer, offset)
         }
         #[cfg(unix)]
         {
-            std::os::unix::fs::FileExt::read_at(self.file, buffer, offset)
+            std::os::unix::fs::FileExt::read_at(self.file.borrow(), buffer, offset)
         }
         #[cfg(not(any(windows, unix)))]
         {
             use std::io::{Read, Seek, SeekFrom};
-            let mut file = self.file;
+            let mut file: &std::fs::File = self.file.borrow();
             file.seek(SeekFrom::Start(offset))?;
             file.read(buffer)
         }
     }
 }
 
-impl ZipSource for FileSource<'_> {
+impl<F: Borrow<std::fs::File> + std::fmt::Debug + Send + Sync> ZipSource for FileSource<F> {
     fn len(&self) -> u64 {
         self.len
     }

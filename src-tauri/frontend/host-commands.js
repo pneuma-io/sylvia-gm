@@ -56,6 +56,7 @@
     campaign_sequel_context: ['request'],
     preview_campaign_sequel: ['request'],
     append_campaign_sequel: ['request'],
+    show_character_picture: ['artifactId', 'shown'],
     delete_reusable_library_entry: ['kind', 'artifactId', 'expectedContentSha256', 'confirmation'],
     saved_lorebook: ['artifactId', 'contentSha256'],
     builder_chat_index: [],
@@ -232,8 +233,18 @@
     set_chat_defaults: ['providerId', 'modelId', 'reasoningEffort?', 'speed?'],
     install_package: ['installId', 'archiveBase64'],
     install_package_file: ['installId'],
-    preview_character_card_file: [],
-    confirm_character_card_import: ['sourceSha256', 'item?', 'characterNote?', 'lorebookName?'],
+    open_import_review: ['folder'],
+    read_import_review: ['reviewId'],
+    save_import_review_item: [
+      'reviewId',
+      'sourceSha256',
+      'item?',
+      'name?',
+      'characterNote?',
+      'lorebook',
+      'withoutPicture?',
+    ],
+    close_import_review: ['reviewId'],
     start_import_repair: ['repairId', 'operationId', 'providerId?', 'modelId?', 'reasoningEffort?', 'speed?'],
     ingest_builder_sources: ['sessionId', 'ingestionId'],
     campaign_party_options: ['rulesetSelection', 'settingId', 'planId'],
@@ -856,6 +867,12 @@
        * @param {unknown} request
        */
       append_campaign_sequel: (request) => invoke('append_campaign_sequel', { request }),
+      /**
+       * Take a saved character's picture off, or put it back: how the character looks now.
+       * @param {string} artifactId
+       * @param {boolean} shown
+       */
+      show_character_picture: (artifactId, shown) => invoke('show_character_picture', { artifactId, shown }),
       /**
        * @param {DeleteReusableLibraryEntryCommand} command
        */
@@ -1504,15 +1521,33 @@
        * @param {string} installId
        */
       install_package_file: (installId) => invoke('install_package_file', { installId }),
-      preview_character_card_file: () => invoke('preview_character_card_file'),
       /**
-       * @param {string} digest
-       * @param {number | null} [item] which of a file's several characters
-       * @param {string} [characterNote] the character's note as the player left it, when the file has one
-       * @param {string} [lorebookName] the lorebook's name, when the file is one
+       * @param {boolean} folder whether the player chooses a folder instead of files
        */
-      confirm_character_card_import: (digest, item = null, characterNote = undefined, lorebookName = undefined) =>
-        invoke('confirm_character_card_import', { sourceSha256: digest, item, characterNote, lorebookName }),
+      open_import_review: (folder) => invoke('open_import_review', { folder }),
+      /**
+       * @param {string} reviewId
+       */
+      read_import_review: (reviewId) => invoke('read_import_review', { reviewId }),
+      /**
+       * One item saved as the player left it: which of its file's several, its name, and its note.
+       * @param {{ review_id: string, source_sha256: string, item: number | null, name: string,
+       *   character_note?: string, lorebook: boolean, without_picture?: boolean }} command
+       */
+      save_import_review_item: (command) =>
+        invoke('save_import_review_item', {
+          reviewId: command.review_id,
+          sourceSha256: command.source_sha256,
+          item: command.item,
+          name: command.name,
+          characterNote: command.character_note,
+          lorebook: command.lorebook,
+          withoutPicture: command.without_picture,
+        }),
+      /**
+       * @param {string} reviewId
+       */
+      close_import_review: (reviewId) => invoke('close_import_review', { reviewId }),
       /**
        * @param {StartImportRepairCommand} command
        */
