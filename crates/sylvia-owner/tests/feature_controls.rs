@@ -362,8 +362,18 @@ fn a_features_control_names_the_older_one_it_stands_in_for() {
             named.map(|action| (action["id"].clone(), action["replaces"].clone())).collect()
         };
         assert_eq!(naming(&post).await, [(json!("use.hooded_lamp"), json!("lamps"))]);
+        // Ann has the feature, so she is offered its button alone; Bo hasn't, and keeps the older one.
+        let either = async |post: &Post, courier: &str| -> Vec<J> {
+            let listed = post.options(courier, &json!([])).await;
+            let ids = listed.into_iter().map(|option| option["action"].clone());
+            ids.filter(|id| *id == "lamps" || *id == "use.hooded_lamp").collect()
+        };
+        assert_eq!(either(&post, "ann").await, ["use.hooded_lamp"]);
+        assert_eq!(either(&post, "bo").await, ["lamps"]);
         post.press("ann", "hooded_lamp").await.unwrap();
         post.reopen().await;
         assert_eq!(naming(&post).await, [(json!("use.hooded_lamp"), json!("lamps"))]);
+        // Spent or not, the working button stays in the older one's place.
+        assert_eq!(either(&post, "ann").await, ["use.hooded_lamp"]);
     });
 }
