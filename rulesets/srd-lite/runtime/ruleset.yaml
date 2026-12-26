@@ -71206,6 +71206,7 @@ tools:
       required: false
       default: 0
     - name: damage_applied
+      type: integer
       required: false
       default: 0
     - name: graze_damage
@@ -71213,6 +71214,7 @@ tools:
       required: false
       default: 0
     - name: redirected
+      type: boolean
       required: false
       default: false
     - param_lasting_state_f791c68f01bb49c8
@@ -367006,8 +367008,8 @@ tools:
       - set:
           field: _weapon_two_handed
           value: '''two_handed'' in definitions.weapons[main_hand].properties or (off_hand == main_hand
-            and ''versatile'' in definitions.weapons[main_hand].properties and (off_copy == null or off_copy
-            == _weapon_validated_main_copy))'
+            and (''versatile'' in definitions.weapons[main_hand].properties or ''two_handed_unless_mounted''
+            in definitions.weapons[main_hand].properties) and (off_copy == null or off_copy == _weapon_validated_main_copy))'
     - condition: _weapon_two_handed == true
       on_true:
       - require:
@@ -368413,6 +368415,7 @@ tools:
             on_true:
             - condition: actor_state.weapon_copy_refs == null and ('two_handed' not in definitions.weapons[_weapon_reconcile_pair.main_hand].properties
                 and 'versatile' not in definitions.weapons[_weapon_reconcile_pair.main_hand].properties
+                and 'two_handed_unless_mounted' not in definitions.weapons[_weapon_reconcile_pair.main_hand].properties
                 and (actor_state.inventory_quantities == null or _weapon_reconcile_pair.main_hand not
                 in actor_state.inventory_quantities or actor_state.inventory_quantities[_weapon_reconcile_pair.main_hand]
                 < 2))
@@ -370538,9 +370541,10 @@ tools:
         on_true:
         - set:
             field: _copy_same_two
-            value: '''two_handed'' in definitions.weapons[_copy_pair.main_hand].properties or (''versatile''
-              in definitions.weapons[_copy_pair.main_hand].properties and (_copy_prior_off == null or
-              _copy_prior_off == _copy_main))'
+            value: '''two_handed'' in definitions.weapons[_copy_pair.main_hand].properties or ((''versatile''
+              in definitions.weapons[_copy_pair.main_hand].properties or ''two_handed_unless_mounted'' in
+              definitions.weapons[_copy_pair.main_hand].properties) and (_copy_prior_off == null or _copy_prior_off
+              == _copy_main))'
       - condition: _copy_same_two == true
         on_true:
         - set:

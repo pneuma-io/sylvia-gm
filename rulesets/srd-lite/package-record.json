@@ -59135,7 +59135,7 @@
                   "sets": [
                     "melee"
                   ],
-                  "versatile": false
+                  "versatile": true
                 },
                 {
                   "hands": 2,

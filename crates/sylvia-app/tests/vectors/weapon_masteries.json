@@ -408,6 +408,10 @@
   {
    "name": "an Opportunity Attack",
    "turn": "brute",
+   "with": {
+    "$distance": 5,
+    "$nearer": 0
+   },
    "modes": [
     "melee"
    ],
@@ -1325,6 +1329,21 @@
    {
     "name": "a creature recorded as indifferent is left alone",
     "toward": "indifferent",
+    "attacks": [
+     {
+      "d20": [
+       15
+      ],
+      "hurt": [
+       "brute"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "a creature indifferent to one of the party is left alone by all of it",
+    "toward": "indifferent",
+    "toward_whom": "friend",
     "attacks": [
      {
       "d20": [

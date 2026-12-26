@@ -69,6 +69,15 @@ struct Use {
     with: J,
 }
 
+impl Use {
+    /// The same use on `route`, which can fix where the target stands.
+    fn on(&self, route: &J) -> Use {
+        let mut with = self.with.clone();
+        extend(&mut with, &route["with"]);
+        Use { weapon: self.weapon.clone(), info: self.info.clone(), with }
+    }
+}
+
 /// Every weapon of the package in each way it can be used: as what it is, and thrown.
 fn uses(game: &Game) -> Vec<Use> {
     let weapons = &game.rules["definitions"][text(&game.table["weapons"])];
@@ -203,6 +212,7 @@ fn every_weapons_mastery_works_on_every_way_to_attack() {
             if !fits {
                 continue;
             }
+            let used = used.on(route);
             for (roll, says) in [("misses", "miss"), ("hits", "hit")] {
                 let nothing = if says == "miss" { json!(0) } else { game.table["nothing"].clone() };
                 let does = &game.table["does"][text(&used.info[text(&game.table["mastery"])])][says];
@@ -335,6 +345,13 @@ fn goes_on(game: &mut Game, used: &Use, route: &J, case: &J) -> Result<(), Strin
         if case["unknown"] == true { None } else { Some(case["toward"].as_str().unwrap_or("hostile")) };
     let plain = (game.table["opening"].clone(), game.table["sheet"].clone());
     let mut joined = joined_by(&plain.0, &first, &beside, at, toward, &J::Null);
+    if let J::String(whom) = &case["toward_whom"] {
+        for step in joined.as_array_mut().expect("steps") {
+            if step["inputs"]["actor_state"] == beside.as_str() {
+                step["inputs"]["toward_state"] = json!(whom);
+            }
+        }
+    }
     let mut creatures = vec![first.clone(), beside];
     if !case["third_at"].is_null() {
         let third = text(&rule["third"]).to_owned();
@@ -420,6 +437,7 @@ fn a_hit_goes_on_to_a_second_creature_when_the_weapon_lets_it() {
             if !rows(&route["modes"]).contains(&used.with["$mode"]) || !route["property"].is_null() {
                 continue;
             }
+            let used = used.on(route);
             for case in rows(&rule["cases"]) {
                 // An attack that asks for something of its own, or follows another in the turn, is
                 // one the wielder takes on their turn.

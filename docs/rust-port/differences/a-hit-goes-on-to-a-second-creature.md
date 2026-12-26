@@ -11,7 +11,7 @@ weapon attack.
 
 Nobody is asked in the middle of the attack. With one enemy in place the attack goes on to it. Any creature of
 the other side in the fight counts, if the attacker can see it, unless it is friendly, an ally, summoned by one
-of the characters or recorded as indifferent. With two or more, an attack made in words is refused before anything is rolled or
+of the characters or recorded as indifferent to any one of the characters in the fight. With two or more, an attack made in words is refused before anything is rolled or
 spent, and the refusal names them: the attack is made again with the one chosen, or with Cleave turned off
 (`weapon_mastery_choice`). The Game Master's call names it for a companion, and an Opportunity Attack takes the
 same choice. A creature that isn't an enemy, or one the map doesn't show the player, is left alone and never
