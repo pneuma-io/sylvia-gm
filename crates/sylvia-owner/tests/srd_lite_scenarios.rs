@@ -2909,14 +2909,19 @@ fn a_creature_nobody_saved_is_caught_before_the_fight() {
 
 /// A fight that 0.4.2 saved with `more` on its map takes the rules update, and `then` follows.
 fn a_042_fight_goes_on(id: &str, initiative: &[i64], more: Vec<J>, then: Vec<J>) {
+    a_shipped_fight_goes_on("shipped-0.4.2", id, initiative, more, then);
+}
+
+/// The same for a fight saved by the version in `tests/fixtures/<shipped>`.
+fn a_shipped_fight_goes_on(shipped: &str, id: &str, initiative: &[i64], more: Vec<J>, then: Vec<J>) {
     let (bram, state) = rift_member(1, "bram", Some("player_character"));
     let all: Vec<J> = (0..then.len()).map(committed).collect();
     let result = play_updating(
-        "shipped-0.4.2",
+        shipped,
         json!({
             "id": id, "description": "A saved fight takes the rules update.", "covers": [],
             "initial_state": [{"key": "entities", "value": {"bram": state}},
-                              {"key": "state", "value": rift_state("shipped-0.4.2")}],
+                              {"key": "state", "value": rift_state(shipped)}],
             "participants": [bram], "rolls": rolled(20, initiative),
             "steps": [
                 step("I wait.", vec![wolf(), bram_faces_the_wolf_beside(more)], json!([committed(1)])),
@@ -2967,6 +2972,26 @@ fn a_042_fight_with_a_wolf_nobody_prepared_ends_after_the_rules_update() {
             the_fight_stops(),
         ],
     );
+}
+
+/// A fight that 0.4.1 or 0.4.2 saved takes a new fact after the rules update: a lantern on the floor.
+/// Then the turn and the fight end.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_fact_is_recorded_in_a_fight_an_earlier_version_saved() {
+    for shipped in ["shipped-0.4.1", "shipped-0.4.2"] {
+        a_shipped_fight_goes_on(
+            shipped,
+            &format!("update-{shipped}-lantern"),
+            &[15, 5],
+            vec![],
+            vec![
+                records_a_lantern(json!({"position": [5, 5, 0]})),
+                tool("end_combat_turn", json!({})),
+                the_fight_stops(),
+            ],
+        );
+    }
 }
 
 /// `play`, starting from SRD Lite 0.3.29 as 0.4.1 shipped it (`tests/fixtures/shipped-0.4.1`), with
