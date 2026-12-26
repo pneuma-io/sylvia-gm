@@ -227,9 +227,12 @@ const G: &str = "short";
             assert!(sentence.source.split(" or ").all(|at| place.is_match(at)), "{sentence:?}");
             assert!(!private.is_match(sentence.source) && !private.is_match(sentence.text), "{sentence:?}");
         }
+        // A release whose every refusal this one still says adds no sentence, and that is right. Its
+        // copy is still read: the test above looks up every refusal of every file the build reads.
+        let read = rules_files(&source_root());
         for older in OLDER_RELEASES {
             let copy = format!("tests/fixtures/shipped-{older}/rulesets/");
-            assert!(SENTENCES.iter().any(|sentence| sentence.source.starts_with(&copy)), "{older}");
+            assert!(read.iter().any(|rules| rules.name.starts_with(&copy)), "{older}");
         }
     }
 
