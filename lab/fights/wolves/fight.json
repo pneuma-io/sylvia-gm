@@ -257,7 +257,6 @@
     "phase": ["combat", "phase"],
     "turn_of": ["combat", "current_actor"],
     "turn_name": ["entities", "{turn_of}", "name"],
-    "turn_hp": ["entities", "{turn_of}", "hp"],
     "action": ["entities", "{turn_of}", "action"],
     "movement": ["entities", "{turn_of}", "movement_remaining"],
     "left_reach": ["state", "pending_srd_movement", "stage"],
@@ -345,16 +344,7 @@
       }
     },
     {
-      "about": "a creature that bite brought down stops where it is: the rules should see to this themselves, and then this goes (#1226)",
-      "when": [
-        { "value": "{left_reach}", "is": "resume" },
-        { "value": "{turn_hp}", "at_most": 0 }
-      ],
-      "tool": "complete_srd_coordinate_movement",
-      "parameters": { "continue_movement": false }
-    },
-    {
-      "about": "and otherwise the move goes on to where it was headed",
+      "about": "after that bite the move goes on to where it was headed",
       "when": [{ "value": "{left_reach}", "is": "resume" }],
       "tool": "complete_srd_coordinate_movement",
       "parameters": { "continue_movement": true }

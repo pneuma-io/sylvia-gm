@@ -33,6 +33,10 @@
 //! own button on the character panel. A feature that asks for picks is given them:
 //! `{"use": {"font_of_magic": {"slot_level": 3}}}`, or `"picks": {"slot_level": 3}` beside `press`.
 //!
+//! `{"not_offered": {"use_srd_action_surge": {"actor": "hero"}}}` is an action the game doesn't offer
+//! then. `"feet": true` beside a place is for a distance measured on the map, which is kept with its
+//! fraction.
+//!
 //! A hero holds what the class's starter does, unless `"holds": {"main_hand": "rapier", "off_hand": null}`
 //! says otherwise, and wears what it does, unless `wears` names other armor.
 //! `data` replaces what the starter chose: their feats and the spells those give, say.
@@ -396,6 +400,27 @@ fn spells_counted(class: &str, hero: &J) -> JsonMap {
     counted.as_object().unwrap().clone()
 }
 
+/// Writes null where the play looks for nothing and the hero's saved state has no such place, because
+/// a scenario never takes a missing place for an empty one. What is there stays as it is, so a check
+/// that something is empty still fails when it isn't.
+fn empty_places(play: &J, state: &mut J) {
+    let steps = play["steps"].as_array().into_iter().flatten();
+    for shown in steps.flat_map(|step| step["shows"].as_array().into_iter().flatten()) {
+        let Some(at) = shown["at"].as_str().and_then(|at| at.strip_prefix("hero.")) else { continue };
+        if shown.get("equals") != Some(&J::Null) {
+            continue;
+        }
+        let (inside, name) = at.rsplit_once('.').unwrap_or(("", at));
+        let inside = inside
+            .split('.')
+            .filter(|part| !part.is_empty())
+            .try_fold(&mut *state, |of, part| of.get_mut(part));
+        if let Some(fields) = inside.and_then(J::as_object_mut) {
+            fields.entry(name).or_insert(J::Null);
+        }
+    }
+}
+
 /// The tool calls one thing done takes, by the hero as the campaign began.
 fn calls(done: &J, hero: &J) -> Result<Vec<J>, String> {
     let (what, with) = done.as_object().expect("a thing done").iter().next().expect("what is done");
@@ -422,6 +447,12 @@ fn calls(done: &J, hero: &J) -> Result<Vec<J>, String> {
         )],
         "ends_the_turn" => vec![ends_the_turn()],
         "ends_the_fight" => vec![ends_the_fight()],
+        "not_offered" => {
+            let (name, inputs) = with.as_object().unwrap().iter().next().expect("what isn't offered");
+            let mut call = tool(name, inputs.clone());
+            call["not_offered"] = json!(true);
+            vec![call]
+        }
         name => vec![tool(name, with.clone())],
     })
 }
@@ -480,10 +511,11 @@ fn played(class: &str, case: &J, play_of_it: &J) -> Result<Option<String>, Strin
         (None, Some(_)) => panic!("{id}: the book has one answer"),
     };
     let mut unseen: Vec<&String> = expected.as_object().unwrap().keys().collect();
-    let (character, state) = match cast(HERO, class, hero) {
+    let (character, mut state) = match cast(HERO, class, hero) {
         Ok(hero) => hero,
         Err(refused) => return Ok(Some(format!("{id}: the hero can't be made: {refused}"))),
     };
+    empty_places(play_of_it, &mut state);
     if play_of_it["spells_counted"] == json!(true) {
         let counted = spells_counted(class, &character);
         let against = expected.as_object().unwrap() != &counted;
@@ -604,8 +636,18 @@ fn played(class: &str, case: &J, play_of_it: &J) -> Result<Option<String>, Strin
             steps.push(json!({"kind": "resume", "expect": []}));
         }
         let mut replies = std::mem::take(&mut before);
+        // What sets the play up has to work, or a refusal later in it would prove nothing.
+        let mut opening: Vec<J> = (0..replies.len())
+            .map(|nth| {
+                json!({"subject": "tool_results", "path": [nth, "result", "status"], "equals": "action_committed"})
+            })
+            .collect();
         if one["press"].is_string() && !replies.is_empty() {
-            steps.push(step("I'm ready.", std::mem::take(&mut replies), json!([])));
+            steps.push(step(
+                "I'm ready.",
+                std::mem::take(&mut replies),
+                J::Array(std::mem::take(&mut opening)),
+            ));
         }
         let mut ends = Vec::new();
         for done in one["do"].as_array().into_iter().flatten() {
@@ -631,6 +673,7 @@ fn played(class: &str, case: &J, play_of_it: &J) -> Result<Option<String>, Strin
                 (None, None, None, Some(book)) => book.clone(),
                 _ => panic!("{id}: {shown} says no value"),
             };
+            let value = if shown["feet"] == json!(true) { json!(value.as_f64().unwrap()) } else { value };
             let at = shown["at"].as_str().unwrap();
             if let Some(at) = at.strip_prefix("saved.") {
                 saved.push((at, value));
@@ -639,7 +682,7 @@ fn played(class: &str, case: &J, play_of_it: &J) -> Result<Option<String>, Strin
             let (subject, path) = place(at, &ends);
             Some(json!({"subject": subject, "path": path, "equals": value}))
         });
-        let expect: Vec<J> = expect.collect();
+        let expect: Vec<J> = opening.into_iter().chain(expect).collect();
         if let Some(feature) = one["press"].as_str() {
             let mut selection = json!({"actor": HERO});
             if one["picks"].is_object() {
