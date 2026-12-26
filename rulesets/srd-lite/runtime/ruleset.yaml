@@ -82589,20 +82589,6 @@ tools:
       - apply_condition:
           target: target_state
           condition: stunned
-      - condition: target_state.superior_defense_expires_tick != null
-        on_true:
-        - set:
-            field: target_state.superior_defense_expires_tick
-            value: null
-        - call: end_srd_rage
-          params:
-            actor_state: '{_target_state_id}'
-          condition: target_state.rage_active == true
-      - condition: target_state.concentration_spell_id != null
-        on_true:
-        - call: end_srd_concentration_from_incapacitation
-          params:
-            caster_state: '{_target_state_id}'
       on_false:
       - condition: target_state.turn_effect_stunned == true and target_state.turn_effect_unowned_stunned
           != true and target_state.timed_condition_stunned != true
@@ -82680,6 +82666,32 @@ tools:
       params:
         target_state: '{_target_state_id}'
         lasting_state: '{_lasting_state_id}'
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_target_state_cb03a83d0b3e524f
+    - param_lasting_state_a0a632fef1e150e2
+  end_srd_activity_from_stun:
+    effects:
+    - condition: target_state.superior_defense_expires_tick != null
+      on_true:
+      - set:
+          field: target_state.superior_defense_expires_tick
+          value: null
+      - call: end_srd_rage
+        params:
+          actor_state: '{_target_state_id}'
+        condition: target_state.rage_active == true
+    - condition: target_state.concentration_spell_id != null
+      on_true:
+      - call: end_srd_concentration_from_incapacitation
+        params:
+          caster_state: '{_target_state_id}'
+      - call: project_srd_turn_modifiers
+        params:
+          target_state: '{_target_state_id}'
+          lasting_state: '{_lasting_state_id}'
     metadata:
       category: internal
       visible_to_player: false
@@ -83215,6 +83227,11 @@ tools:
       params:
         target_state: '{_target_state_id}'
         lasting_state: '{_lasting_state_id}'
+    - call: end_srd_activity_from_stun
+      params:
+        target_state: '{_target_state_id}'
+        lasting_state: '{_lasting_state_id}'
+      condition: target_state.turn_effect_stunned == true
     metadata:
       category: internal
       visible_to_player: false
