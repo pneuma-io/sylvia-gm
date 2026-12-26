@@ -19,6 +19,7 @@
     entityTone,
     hpPanelMarkup,
     inspectableCharacters,
+    magicCopy,
     mapActingActorId,
     mapBodyForActor,
     messageAction,
@@ -1381,6 +1382,7 @@
       const savedMain = policy.weapons.find((/** @type {JsonRecord} */ item) => item.id === saved.main_hand);
       const savedSignature = JSON.stringify([saved.main_hand || '', saved.off_hand || '', refs]);
       const priorDraft = state.equipmentDrafts.get(key);
+      /** @type {JsonRecord} */
       const fresh = {
         savedSignature,
         main_hand: saved.main_hand || '',
@@ -1388,8 +1390,6 @@
         off_copy: offHandCopy(saved, refs, savedMain),
         off_hand: saved.off_hand || (set.id === policy.shield_set ? entity.worn_shield?.inventory_item || '' : ''),
       };
-      const draft = (priorDraft?.savedSignature === savedSignature ? priorDraft : null) || fresh;
-      state.equipmentDrafts.set(key, draft);
       const options = policy.weapons
         .filter(
           (/** @type {JsonRecord} */ item) =>
@@ -1404,21 +1404,47 @@
                 (_, i) => ledger.minimum + i,
               ).filter((serial) => !ledger.removed.includes(serial))
             : Array.from({ length: quantity }, (_, i) => i + 1);
-          // Copies of one weapon read as the weapon, then "(2nd)", "(3rd)": the serial is the Ruleset's.
-          return copies.map((serial, position) => ({
-            ...item,
-            serial,
-            label:
-              copies.length > 1 && position > 0
-                ? `${item.label || panelIdentifierLabel(item.id)} (${ordinalWord(position + 1)})`
-                : item.label,
-          }));
-        });
-      const main = policy.weapons.find((/** @type {JsonRecord} */ item) => item.id === draft.main_hand);
+          // Copies of one weapon read as the weapon, then "(2nd)", "(3rd)": the serial is the Ruleset's. A magic
+          // copy reads by its own name.
+          /** @type {Map<string, number>} */
+          const seen = new Map();
+          return copies.map((serial) => {
+            const label = magicCopy(entity, item.id, serial)?.name || item.label || panelIdentifierLabel(item.id);
+            const position = (seen.get(label) || 0) + 1;
+            seen.set(label, position);
+            return { ...item, serial, label: position > 1 ? `${label} (${ordinalWord(position)})` : label };
+          });
+        })
+        .concat(
+          namedWeapons(policy, inventory)
+            .filter(({ id, weapon }) => carriedCount(entity, id) > 0 && weapon.sets?.includes(set.id))
+            .map(({ id, weapon, label }) => ({ ...weapon, id, label })),
+        );
       const shields =
         set.id === policy.shield_set && entity.worn_shield?.inventory_item
           ? [{ id: entity.worn_shield.inventory_item, label: policy.shield_label || 'Shield' }]
           : [];
+      // A choice that has left the pack since it was made is dropped: Equip sends only what the list offers.
+      const offered = [...shields, ...options];
+      const stillThere = [
+        ['main_hand', 'main_copy'],
+        ['off_hand', 'off_copy'],
+      ].every(
+        ([slot, copy]) =>
+          !priorDraft?.[slot] ||
+          (priorDraft[slot] === fresh[slot] && priorDraft[copy] === fresh[copy]) ||
+          offered.some(
+            (/** @type {JsonRecord} */ item) =>
+              item.id === priorDraft[slot] && (!item.serial || item.serial === priorDraft[copy]),
+          ),
+      );
+      const draft = priorDraft?.savedSignature === savedSignature && stillThere ? priorDraft : fresh;
+      state.equipmentDrafts.set(key, draft);
+      const main =
+        options.find(
+          (/** @type {JsonRecord} */ item) =>
+            item.id === draft.main_hand && (!item.serial || item.serial === draft.main_copy),
+        ) || policy.weapons.find((/** @type {JsonRecord} */ item) => item.id === draft.main_hand);
       const select = (
         /** @type {string} */ slot,
         /** @type {string} */ label,
@@ -1499,14 +1525,17 @@
       if (!set) return null;
       const draft = state.equipmentDrafts?.get(JSON.stringify([surface.id, actorId, set.id]));
       if (!draft) return null;
-      const main = surface.data.equipment.weapons.find((/** @type {JsonRecord} */ item) => item.id === draft.main_hand);
+      const policy = surface.data.equipment;
+      const main =
+        policy.weapons.find((/** @type {JsonRecord} */ item) => item.id === draft.main_hand) ||
+        namedWeapons(policy, [draft.main_hand])[0]?.weapon;
       /** @type {JsonRecord} */
       const loadout = {
         set_name: set.id,
         main_hand: draft.main_hand,
         off_hand: main?.hands === 2 ? '' : draft.off_hand,
       };
-      if (draft.main_hand) loadout.main_copy = draft.main_copy;
+      if (draft.main_hand && draft.main_copy) loadout.main_copy = draft.main_copy;
       if (
         loadout.off_hand &&
         surface.data.equipment.weapons.some((/** @type {JsonRecord} */ item) => item.id === loadout.off_hand)
@@ -1524,6 +1553,71 @@
     return /^[a-z][a-z0-9]*$/.test(label) ? label[0].toUpperCase() + label.slice(1) : label;
   }
   /**
+   * How many carried copies of a weapon each magic item name has.
+   * @param {JsonRecord} entity @param {string} weapon
+   */
+  function magicNames(entity, weapon) {
+    /** @type {Map<string, number>} */
+    const names = new Map();
+    for (const item of Array.isArray(entity?.magic_items) ? entity.magic_items : [])
+      if (item?.weapon === weapon) names.set(String(item.name), (names.get(String(item.name)) || 0) + 1);
+    return names;
+  }
+  /**
+   * The ways the Ruleset reads an item's name in a pack: with a space or a hyphen between its words or none, and in
+   * four kinds of capitals. An item written as one word says its two `words` too ("Battleaxe", "battle axe").
+   * @param {JsonRecord} item
+   */
+  function itemSpellings(item) {
+    const label = String(item.label || panelIdentifierLabel(item.id));
+    const plain = label.toLowerCase();
+    const words = String(item.words || plain);
+    const title = (/** @type {string} */ text) => text.replace(/\b[a-z]/g, (letter) => letter.toUpperCase());
+    const cased = (/** @type {string} */ text) => [
+      text,
+      title(text),
+      text.toUpperCase(),
+      text[0].toUpperCase() + text.slice(1),
+    ];
+    const [first, last] = plain.split(' ');
+    const turned = last ? [`${last}, ${first}`, title(`${last}, ${first}`), first + last] : [];
+    return new Set([
+      String(item.id),
+      label,
+      ...[plain, words, words.replace(' ', '-')].flatMap(cased),
+      title(words).replace(' ', ''),
+      ...turned,
+    ]);
+  }
+  /**
+   * The carried names that say a weapon and one of the policy's marks, in either order ("+1 longsword"), which the
+   * Ruleset turns into that weapon when it's equipped. A name it wouldn't read isn't offered. `weapon` is the
+   * policy's weapon.
+   * @param {JsonRecord} policy @param {unknown[]} inventory
+   */
+  function namedWeapons(policy, inventory) {
+    const marks = Array.isArray(policy.weapon_marks) ? policy.weapon_marks : [];
+    return inventory.flatMap((id) => {
+      if (typeof id !== 'string') return [];
+      const mark = marks.find(
+        (/** @type {string} */ text) => id.startsWith(text) || id.replace(/\)$/, '').endsWith(text),
+      );
+      if (!mark) return [];
+      const named = id.startsWith(mark)
+        ? id.slice(mark.length).replace(/^[ _]/, '')
+        : id.endsWith(` (${mark})`)
+          ? id.slice(0, -mark.length - 3)
+          : id.endsWith(mark)
+            ? id.slice(0, -mark.length).replace(/(, | |_)$/, '')
+            : '';
+      const weapon = policy.weapons.find((/** @type {JsonRecord} */ item) => {
+        const spellings = itemSpellings(item);
+        return spellings.has(named) || spellings.has(named.replace(/s$/i, ''));
+      });
+      return weapon ? [{ id, weapon, label: `${mark} ${weapon.label || panelIdentifierLabel(weapon.id)}` }] : [];
+    });
+  }
+  /**
    * How a carried item reads, wherever a pack is listed. A declared name with a place for the count reads as an
    * amount, as a purse of coins does.
    * @param {string} name @param {number | null} quantity
@@ -1534,12 +1628,21 @@
   }
   // What a carried item is doing, as data attributes a panel look can draw: held in the active weapon set's hands or
   // worn, or one of the equipment policy's weapons. Presentation only; the chip's text is unchanged.
-  /** @param {JsonRecord} item @param {JsonRecord} entity @param {JsonRecord} surface */
-  function inventoryItemMarks(item, entity, surface) {
+  // A pack that lists a weapon's magic copies by name passes each chip's `copyName`, null for the plain ones, so only
+  // the chip of the copy in hand says so.
+  /** @param {JsonRecord} item @param {JsonRecord} entity @param {JsonRecord} surface @param {string | null} [copyName] */
+  function inventoryItemMarks(item, entity, surface, copyName) {
     const id = typeof item === 'string' ? item : item?.item_id || item?.id || '';
-    const active = entity.weapon_sets?.active_set ? entity.weapon_sets[entity.weapon_sets.active_set] : null;
+    const activeSet = entity.weapon_sets?.active_set;
+    const active = activeSet ? entity.weapon_sets[activeSet] : null;
+    const refs = entity.weapon_copy_refs?.[activeSet] || {};
+    const inHand = ['main_hand', 'off_hand'].some(
+      (hand) =>
+        active?.[hand] === id &&
+        (copyName === undefined || (magicCopy(entity, id, refs[hand] || 1)?.name ?? null) === copyName),
+    );
     const held =
-      id && active && [active.main_hand, active.off_hand].includes(id)
+      id && inHand
         ? 'hand'
         : id && [entity.worn_armor?.inventory_item, entity.worn_shield?.inventory_item].includes(id)
           ? 'worn'
@@ -1636,16 +1739,26 @@
             .map((/** @type {JsonRecord} */ owner) => characterActionMarkup(owner, participant.id, true))
             .join('') || '') +
           `<div class="panel-inventory-list">${inventory
-            .map((/** @type {JsonRecord} */ item) => {
+            .flatMap((/** @type {JsonRecord} */ item) => {
               const id = typeof item === 'string' ? item : item?.item_id || item?.id || 'Item';
               const stacked = typeof item === 'string' ? entity?.inventory_quantities?.[item] : item?.quantity;
               const quantity = Number.isFinite(stacked) ? stacked : null;
               const name = String(item?.name || inventoryItemLabel(id, data?.item_names));
-              const { amount, text } = carriedItemText(name, quantity);
-              return (
-                `<span class="panel-inventory-item"${inventoryItemMarks(item, entity, surface)}${amount ? ' data-inventory-counted=""' : ''}>` +
-                `${escapeHtml(text)}</span>`
-              );
+              // Magic copies are listed by their own names, and the rest of the count stays with the plain ones.
+              const magic = magicNames(entity, id);
+              const magicCount = [...magic.values()].reduce((sum, count) => sum + count, 0);
+              const plain = quantity === null ? (magicCount ? 0 : null) : quantity - magicCount;
+              /** @type {[string | null, number | null][]} */
+              const listed = [...magic];
+              if (plain === null || plain > 0 || !magicCount) listed.unshift([null, plain]);
+              return listed.map(([copyName, count]) => {
+                const { amount, text } = carriedItemText(copyName ?? name, count);
+                const marks = inventoryItemMarks(item, entity, surface, listed.length > 1 ? copyName : undefined);
+                return (
+                  `<span class="panel-inventory-item"${marks}${amount ? ' data-inventory-counted=""' : ''}>` +
+                  `${escapeHtml(text)}</span>`
+                );
+              });
             })
             .join('')}</div></div>`
         );
