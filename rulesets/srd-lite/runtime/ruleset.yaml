@@ -46334,6 +46334,10 @@ character_features:
       from: actor.data.classes
       id: actor.data.subclasses[row.id]
       level: row.level
+    order:
+      from: actor.data.classes
+      id: if(row.id == 'cleric', actor.data.cleric_order, if(row.id == 'druid', actor.data.druid_order, null))
+      level: row.level
   moments:
     test:
       gives:
@@ -46343,6 +46347,14 @@ character_features:
         tool: text
       changes:
         advantage: any
+    test_bonus:
+      gives:
+        kind: [ability_check, saving_throw, attack_roll]
+        ability: [strength, dexterity, constitution, intelligence, wisdom, charisma]
+        skill: text
+        tool: text
+      changes:
+        bonus: sum
     test_die:
       gives:
         kind: [ability_check, saving_throw, attack_roll]
@@ -46417,6 +46429,30 @@ character_features:
     long_rest: {back: after a Long Rest}
     turn: {back: on your next turn}
   features:
+    thaumaturge:
+      label: Thaumaturge
+      text: You add your Wisdom modifier, at least +1, to your Intelligence (Arcana or Religion)
+        checks.
+      held_by: {order: thaumaturge, level: 1}
+      answers:
+        at: test_bonus
+        when: kind == 'ability_check' and ability == 'intelligence' and (skill == 'arcana' or skill == 'religion')
+        changes:
+          bonus: max(1, (if(actor_state.form_statistics_replaced == true, actor_state.form_ability_scores.wisdom,
+            if(actor_state.has_recovery_ability_reductions == true, actor_state.ability_scores.wisdom,
+            actor.data.abilities.wisdom)) - 10) // 2)
+    magician:
+      label: Magician
+      text: You add your Wisdom modifier, at least +1, to your Intelligence (Arcana or Nature)
+        checks.
+      held_by: {order: magician, level: 1}
+      answers:
+        at: test_bonus
+        when: kind == 'ability_check' and ability == 'intelligence' and (skill == 'arcana' or skill == 'nature')
+        changes:
+          bonus: max(1, (if(actor_state.form_statistics_replaced == true, actor_state.form_ability_scores.wisdom,
+            if(actor_state.has_recovery_ability_reductions == true, actor_state.ability_scores.wisdom,
+            actor.data.abilities.wisdom)) - 10) // 2)
     danger_sense:
       label: Danger Sense
       text: You have Advantage on Dexterity saving throws unless you are Incapacitated.
@@ -61313,6 +61349,25 @@ tools:
       - set:
           field: _modifier
           value: _form_test_modifier + circumstantial_modifier
+    - moment:
+        name: test_bonus
+        holder: actor_state
+        gives:
+          kind: kind
+          ability: ability
+          skill: skill
+          tool: tool
+      store_as: _bonus_features
+    - set:
+        field: _modifier
+        value: _modifier + _bonus_features.bonus
+    - set:
+        field: _bonus_said
+        value: null
+    - set:
+        field: _bonus_said
+        value: _bonus_features.said
+      condition: len(_bonus_features.said) > 0
     - condition: actor_state.spell_slow == true and ability == 'dexterity' and kind == 'saving_throw'
       on_true:
       - set:
@@ -62300,6 +62355,10 @@ tools:
           value:
             path: context._features_said
           optional: true
+        - label: Bonus from
+          value:
+            path: context._bonus_said
+          optional: true
         - label: Die raised by
           value:
             path: context._die_said
@@ -62455,6 +62514,7 @@ tools:
       export_context:
         _features_said: _features_said
         _die_said: _die_said
+        _bonus_said: _bonus_said
         _total_said: _total_said
         _luck_note: _luck_note
         _heroic_note: _heroic_note
@@ -62689,6 +62749,10 @@ tools:
           value:
             path: context._features_said
           optional: true
+        - label: Bonus from
+          value:
+            path: context._bonus_said
+          optional: true
         - label: Die raised by
           value:
             path: context._die_said
@@ -62803,6 +62867,7 @@ tools:
       export_context:
         _features_said: _features_said
         _die_said: _die_said
+        _bonus_said: _bonus_said
         _total_said: _total_said
         _luck_note: _luck_note
         _heroic_note: _heroic_note
@@ -63028,6 +63093,10 @@ tools:
         - label: Advantage from
           value:
             path: context._features_said
+          optional: true
+        - label: Bonus from
+          value:
+            path: context._bonus_said
           optional: true
         - label: Die raised by
           value:
@@ -67609,6 +67678,7 @@ tools:
       export_context:
         _features_said: _features_said
         _die_said: _die_said
+        _bonus_said: _bonus_said
         _total_said: _total_said
         _luck_note: _luck_note
         _heroic_note: _heroic_note
@@ -71516,6 +71586,7 @@ tools:
       export_context:
         _features_said: _features_said
         _die_said: _die_said
+        _bonus_said: _bonus_said
         _total_said: _total_said
         _luck_note: _luck_note
         _heroic_note: _heroic_note
@@ -71603,6 +71674,10 @@ tools:
         - label: Advantage from
           value:
             path: context._features_said
+          optional: true
+        - label: Bonus from
+          value:
+            path: context._bonus_said
           optional: true
         - label: Die raised by
           value:
@@ -72587,6 +72662,10 @@ tools:
           value:
             path: context._features_said
           optional: true
+        - label: Bonus from
+          value:
+            path: context._bonus_said
+          optional: true
         - label: Die raised by
           value:
             path: context._die_said
@@ -72769,6 +72848,7 @@ tools:
       export_context:
         _features_said: _features_said
         _die_said: _die_said
+        _bonus_said: _bonus_said
         _total_said: _total_said
         _luck_note: _luck_note
         _heroic_note: _heroic_note
@@ -73006,6 +73086,10 @@ tools:
           value:
             path: context._features_said
           optional: true
+        - label: Bonus from
+          value:
+            path: context._bonus_said
+          optional: true
         - label: Die raised by
           value:
             path: context._die_said
@@ -73212,6 +73296,7 @@ tools:
       export_context:
         _features_said: _features_said
         _die_said: _die_said
+        _bonus_said: _bonus_said
         _total_said: _total_said
         _luck_note: _luck_note
         _heroic_note: _heroic_note
@@ -73457,6 +73542,10 @@ tools:
           value:
             path: context._features_said
           optional: true
+        - label: Bonus from
+          value:
+            path: context._bonus_said
+          optional: true
         - label: Die raised by
           value:
             path: context._die_said
@@ -73631,6 +73720,7 @@ tools:
       export_context:
         _features_said: _features_said
         _die_said: _die_said
+        _bonus_said: _bonus_said
         _total_said: _total_said
         _luck_note: _luck_note
         _heroic_note: _heroic_note
@@ -73867,6 +73957,10 @@ tools:
         - label: Advantage from
           value:
             path: context._features_said
+          optional: true
+        - label: Bonus from
+          value:
+            path: context._bonus_said
           optional: true
         - label: Die raised by
           value:
@@ -333659,6 +333753,18 @@ tools:
       - set:
           field: _modifier
           value: _form_test_modifier + circumstantial_modifier
+    - moment:
+        name: test_bonus
+        holder: actor_state
+        gives:
+          kind: kind
+          ability: ability
+          skill: skill
+          tool: tool
+      store_as: _bonus_features
+    - set:
+        field: _modifier
+        value: _modifier + _bonus_features.bonus
     - condition: actor_state.spell_slow == true and ability == 'dexterity' and kind == 'saving_throw'
       on_true:
       - set:

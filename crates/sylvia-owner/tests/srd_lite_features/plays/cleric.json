@@ -689,5 +689,86 @@
         {"at": "ally.hp", "equals": 10}
       ]}
     ]
+  },
+  "cleric.divine_order/thaumaturge-longsword": {
+    "feature": "thaumaturge",
+    "hero": {"level": 1, "abilities": {"strength": 14}, "holds": {"main_hand": "longsword", "off_hand": "shield"}, "data": {"cleric_order": "thaumaturge"}},
+    "fight": true,
+    "rolls": [[20, 15], [8, 1]],
+    "steps": [
+      {"do": [{"resolve_combat_attack": {"actor": "hero", "target": "wolf-1", "weapon": "longsword", "attack_sequence": "primary", "use_graze_on_miss": false, "attack_mode": "melee", "attack_ability": "strength", "circumstantial_modifier": 0, "advantage": false, "disadvantage": false, "target_is_charmer": false, "fear_source_in_sight": false, "wielding_two_handed": false}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.context._attack_adjusted_total", "above": 15, "book": "attack_bonus"},
+        {"at": "wolf.hp", "equals": 37}
+      ]}
+    ]
+  },
+  "cleric.divine_order/cantrips": {
+    "feature": "thaumaturge",
+    "hero": {"level": 1, "data": {"cleric_order": "thaumaturge"}},
+    "cantrips_counted": true
+  },
+  "cleric.divine_order/religion": {
+    "feature": "thaumaturge",
+    "hero": {"level": 1, "abilities": {"intelligence": 10, "wisdom": 16}, "data": {"cleric_order": "thaumaturge"}},
+    "rolls": [[20, 10]],
+    "steps": [
+      {"do": [{"checks": ["intelligence", "religion"]}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.context._adjusted_total", "book": "total"},
+        {"at": "did.0.card.details.1.label", "equals": "Bonus from"},
+        {"at": "did.0.card.details.1.value", "equals": ["Thaumaturge"]}
+      ]}
+    ]
+  },
+  "cleric.divine_order/arcana-no-proficiency": {
+    "feature": "thaumaturge",
+    "hero": {"level": 1, "abilities": {"intelligence": 10, "wisdom": 16}, "data": {"cleric_order": "thaumaturge"}},
+    "rolls": [[20, 10]],
+    "steps": [
+      {"do": [{"checks": ["intelligence", "arcana"]}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.context._adjusted_total", "book": "total"},
+        {"at": "did.0.card.details.1.label", "equals": "Bonus from"},
+        {"at": "did.0.card.details.1.value", "equals": ["Thaumaturge"]}
+      ]}
+    ]
+  },
+  "cleric.divine_order/minimum": {
+    "feature": "thaumaturge",
+    "hero": {"level": 1, "abilities": {"intelligence": 10, "wisdom": 8}, "data": {"cleric_order": "thaumaturge"}},
+    "rolls": [[20, 10]],
+    "steps": [
+      {"do": [{"checks": ["intelligence", "arcana"]}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.context._adjusted_total", "book": "total"},
+        {"at": "did.0.card.details.1.label", "equals": "Bonus from"},
+        {"at": "did.0.card.details.1.value", "equals": ["Thaumaturge"]}
+      ]}
+    ]
+  },
+  "cleric.divine_order/history": {
+    "feature": "thaumaturge",
+    "hero": {"level": 1, "abilities": {"intelligence": 10, "wisdom": 16}, "data": {"cleric_order": "thaumaturge", "skill_proficiencies": ["insight", "religion", "medicine", "persuasion", "perception", "stealth", "survival", "athletics"]}},
+    "rolls": [[20, 10]],
+    "steps": [
+      {"do": [{"checks": ["intelligence", "history"]}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.context._adjusted_total", "book": "total"}
+      ]}
+    ]
+  },
+  "cleric.divine_order/thaumaturge-armor": {
+    "feature": "thaumaturge",
+    "hero": {"level": 1, "wears": {"armor_type": "chain_mail", "inventory_item": "chain_mail", "magic_bonus": 0}, "knows": {"cleric": ["cure_wounds"]}, "data": {"cleric_order": "thaumaturge"}},
+    "ally": {"class": "fighter", "level": 1, "max_hp": 20, "state": {"hp": 5}},
+    "rolls": [],
+    "steps": [
+      {"do": [{"cast_spell_outside_combat": {"spell": "cure_wounds", "caster": "hero", "caster_state": "hero", "spell_grant": "cleric", "slot_resource": "spell_slot_1", "verbal_component_available": true, "somatic_component_available": true, "target": "ally", "caster_can_touch_target": true, "target_distance": 5}}], "shows": [
+        {"at": "did.0.status", "equals": "rejected", "book": "can_cast"},
+        {"at": "hero.worn_armor.armor_type", "equals": "chain_mail"},
+        {"at": "ally.hp", "equals": 5}
+      ]}
+    ]
   }
 }
