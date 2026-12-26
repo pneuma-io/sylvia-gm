@@ -28,4 +28,4 @@ True Strike goes on as a plain weapon attack, without the spell's extra damage.
 The second attack has its own roll. The card gets an "Extra attack" row, such as "Cleave hits Grey Wolf, 4
 damage" or "Cleave misses Grey Wolf", and the roll is under Calculation. If the first hit moved or removed
 somebody so that the second attack no longer fits, the card says why there wasn't one, and it isn't used up.
-A creature the map doesn't show the player is "an unseen creature" there, without its Armor Class.
+A creature the player can't see is "an unseen creature" there, without its Armor Class.

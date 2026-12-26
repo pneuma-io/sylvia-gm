@@ -16,7 +16,7 @@ an attack in words, the extra attack with a second light weapon, and an Opportun
 
 The card has a "Weapon Mastery" row, such as "3 damage on a miss (Graze)". On True Strike's card that row,
 or the one for a Cleave, takes the place of the weapon's name, which moves to the details.
-The row calls a creature the map doesn't show the player "an unseen creature" and leaves out its saving throw.
+The row calls a creature the player can't see "an unseen creature" and leaves out its saving throw.
 
 Push and Topple are the wielder's choice. The attack carries it (`weapon_mastery_choice`, `on` or `off`),
 and each character keeps their last choice for the attacks that say nothing. It starts on.
