@@ -311975,18 +311975,27 @@ tools:
           value: _attack_outcome
         - label: '''Damage'''
           value: _damage_applied
-    - list_push:
-        list: _spell_summary_rows
-        value:
-          label: '''Weapon Mastery'''
-          value: _mastery_text
-      condition: _mastery_text != null
-    - list_push:
-        list: _spell_summary_rows
-        value:
-          label: '''Extra attack'''
-          value: _extra_attack_text
-      condition: _extra_attack_text != null
+    - condition: _mastery_text != null or _extra_attack_text != null
+      on_true:
+      - set:
+          field: _spell_summary_rows
+          value:
+          - label: '''Attack'''
+            value: _attack_outcome
+          - label: '''Damage'''
+            value: _damage_applied
+      - list_push:
+          list: _spell_summary_rows
+          value:
+            label: '''Extra attack'''
+            value: _extra_attack_text
+        condition: _extra_attack_text != null
+      - list_push:
+          list: _spell_summary_rows
+          value:
+            label: '''Weapon Mastery'''
+            value: _mastery_text
+        condition: _mastery_text != null
     - set:
         field: _spell_detail_rows
         value:
@@ -312028,6 +312037,18 @@ tools:
           label: '''Extra attack roll'''
           value: _extra_attack_roll_text
       condition: _extra_attack_roll_text != null
+    - list_push:
+        list: _spell_detail_rows
+        value:
+          label: '''Weapon'''
+          value: weapon
+      condition: _mastery_text != null or _extra_attack_text != null
+    - list_push:
+        list: _spell_detail_rows
+        value:
+          label: '''Weapon Mastery'''
+          value: _mastery_text
+      condition: _mastery_text != null and _extra_attack_text != null
     metadata:
       category: internal
       visible_to_player: false

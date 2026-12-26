@@ -332,7 +332,7 @@ fn true_strike_goes_on_as_a_plain_weapon_attack() {
             {"subject": "receipt", "path": ["status"], "equals": "committed"},
             wolf_hp(32),
             left_with("wolf-2", 36),
-            card_row(3, "Extra attack", json!("Cleave hits Grey Wolf, 4 damage"))
+            card_row(4, "Extra attack", json!("Cleave hits Grey Wolf, 4 damage"))
         ]),
     );
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
@@ -352,7 +352,7 @@ fn true_strike_goes_on_to_neither_of_two() {
             wolf_hp(32),
             left_with("wolf-2", 40),
             left_with("wolf-3", 40),
-            card_row(3, "Extra attack",
+            card_row(4, "Extra attack",
                 json!("No Cleave: it can go on to only one of Grey Wolf, Old Wolf, and none was chosen"))
         ]),
     );
