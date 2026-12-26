@@ -4062,7 +4062,7 @@ fn a_move_over_earthquake_ground_costs_double() {
         "id": "earthquake-ground", "description": "The bard walks over shaken ground.", "covers": [],
         "initial_state": [
             {"key": "entities", "value": {"neri": bard_state}},
-            {"key": "state", "value": {"persistent_spell_areas": {"quake": quake}}}
+            {"key": "state", "value": {"lasting_tick": 0, "persistent_spell_areas": {"quake": quake}}}
         ],
         "participants": [bard], "rolls": rolled(20, &[15, 5]),
         "steps": [step("I step aside while the ground shakes.", replies, expect)]
