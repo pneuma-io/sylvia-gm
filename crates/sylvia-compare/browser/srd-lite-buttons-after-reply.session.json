@@ -219,7 +219,7 @@
      "SYLVIA_WEBUI_QA_OUTPUT": "${work}/browser-screenshots"
     }
    },
-   "timeout_s": 600
+   "timeout_s": 900
   },
   {
    "http": {

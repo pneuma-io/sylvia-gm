@@ -123,7 +123,6 @@ impl Table {
         let database = folder.join("campaign.sqlite3");
         let (store, _thread) =
             StoreHandle::spawn(move || AuthorityStore::open_for_application_owner(&database, None)).unwrap();
-        store.call(move |store| store.resume_agent_session(SESSION)).await.unwrap();
         let table = Self { store, folder };
         for play in 0..40 {
             let (game, revision) = table.game().await;

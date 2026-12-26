@@ -74,12 +74,19 @@ async function press(page) {
   const taken = answerTo(page, ['compose_action_sequence', 'execute_panel_action', 'execute_player_action']);
   await button.click();
   if ((await taken).method !== 'compose_action_sequence') return name;
-  const show = page.getByRole('button', { name: 'Show queue' });
-  if (await show.first().isVisible()) await show.first().click();
-  const execute = page.locator('[data-sequence-execute]:enabled:visible').first();
+  // The queue can be a tab behind another panel: open it to run the action, then go back.
+  const execute = page.locator('[data-sequence-execute]:visible').first();
+  const tab = page.locator('.ruleset-panel-tab[data-workspace-panel="sylvia.action-queue"]:visible').first();
+  await execute.or(tab).first().waitFor();
+  const behind = !(await execute.isVisible());
+  const front = page.locator('.ruleset-panel-tab[aria-selected="true"]:visible');
+  const others = behind ? await front.evaluateAll((tabs) => tabs.map((tab) => tab.dataset.workspacePanel)) : [];
+  if (behind) await tab.click();
   const ran = answerTo(page, ['execute_action_sequence']);
-  await execute.click();
+  await page.locator('[data-sequence-execute]:enabled:visible').first().click();
   await ran;
+  for (const other of others)
+    await page.locator(`.ruleset-panel-tab[data-workspace-panel="${other}"]:visible`).first().click();
   return name;
 }
 
@@ -98,10 +105,13 @@ test('the panel buttons are on and work as soon as a reply has ended, also while
     headless: true,
     channel: process.env.SYLVIA_TEST_BROWSER_CHANNEL || (process.platform === 'win32' ? 'msedge' : undefined),
   });
+  /** @type {import('playwright').Page | null} */
+  let shown = null;
   try {
     const context = await browser.newContext({ viewport: { width: 1920, height: 1080 } });
     const page = await context.newPage();
     page.setDefaultTimeout(60000);
+    shown = page;
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
     await page.goto(origin + '/app.html');
@@ -173,6 +183,14 @@ test('the panel buttons are on and work as soon as a reply has ended, also while
     assert.ok(pressed.length > 0, 'a button was pressed');
     assert.ok((await shortenings(page, sessionId)) > done, 'the presses did not keep the chat from being shortened');
     assert.deepEqual(errors, []);
+  } catch (error) {
+    if (shown && shots) {
+      fs.mkdirSync(shots, { recursive: true });
+      await shown.screenshot({ path: path.join(shots, 'stopped-here.png') });
+      const queue = shown.locator('.action-sequence');
+      console.log(`the queue when it stopped: ${(await queue.allInnerTexts()).join(' | ')}`);
+    }
+    throw error;
   } finally {
     await browser.close();
   }
