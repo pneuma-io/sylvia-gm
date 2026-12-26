@@ -17444,12 +17444,14 @@ definitions:
       record:
         barbarian: berserker
       name: Path of the Berserker
+      note: 'The only Barbarian subclass in these rules.'
       choices: []
     bard:
     - id: college_of_lore
       record:
         bard: college_of_lore
       name: College of Lore
+      note: 'Three more skill proficiencies.'
       choices:
       - id: bonus_proficiencies
         label: Bonus Proficiencies
@@ -17463,12 +17465,14 @@ definitions:
       record:
         cleric: life_domain
       name: Life Domain
+      note: 'Life Domain spells, always prepared: Aid, Bless, Cure Wounds and Lesser Restoration, and more at later levels.'
       choices: []
     druid:
     - id: circle_of_land
       record:
         druid: circle_of_land
       name: Circle of the Land
+      note: 'The spells of a land you choose, always prepared, and more at later levels.'
       choices:
       - id: land
         label: Land
@@ -17479,43 +17483,47 @@ definitions:
         - id: arid
           name: Arid
           min_level: 0
-          note: ''
+          note: 'Fire Bolt, Blur and Burning Hands, and more spells at later levels.'
         - id: polar
           name: Polar
           min_level: 0
-          note: ''
+          note: 'Ray of Frost, Fog Cloud and Hold Person, and more spells at later levels.'
         - id: temperate
           name: Temperate
           min_level: 0
-          note: ''
+          note: 'Shocking Grasp, Misty Step and Sleep, and more spells at later levels.'
         - id: tropical
           name: Tropical
           min_level: 0
-          note: ''
+          note: 'Acid Splash, Ray of Sickness and Web, and more spells at later levels.'
         within: []
     fighter:
     - id: champion
       record:
         fighter: champion
       name: Champion
+      note: 'The only Fighter subclass in these rules.'
       choices: []
     monk:
     - id: warrior_of_the_open_hand
       record:
         monk: warrior_of_the_open_hand
       name: Warrior of the Open Hand
+      note: 'A Flurry of Blows hit can also stop Opportunity Attacks, push the creature or knock it Prone.'
       choices: []
     paladin:
     - id: oath_of_devotion
       record:
         paladin: oath_of_devotion
       name: Oath of Devotion
+      note: 'Oath of Devotion spells, always prepared, and more at later levels.'
       choices: []
     ranger:
     - id: hunter
       record:
         ranger: hunter
       name: Hunter
+      note: 'The only Ranger subclass in these rules.'
       choices:
       - id: hunters_prey
         label: Hunter's Prey
@@ -17537,24 +17545,28 @@ definitions:
       record:
         rogue: thief
       name: Thief
+      note: 'The only Rogue subclass in these rules.'
       choices: []
     sorcerer:
     - id: draconic_sorcery
       record:
         sorcerer: draconic_sorcery
       name: Draconic Sorcery
+      note: 'More Hit Points and a better Armor Class without armor, and Draconic spells that are always prepared.'
       choices: []
     warlock:
     - id: fiend_patron
       record:
         warlock: fiend_patron
       name: Fiend Patron
+      note: 'Fiend spells, always prepared: Burning Hands, Command, Scorching Ray and Suggestion, and more at later levels.'
       choices: []
     wizard:
     - id: evoker
       record:
         wizard: evoker
       name: Evoker
+      note: 'Two more Evocation spells for the spellbook.'
       choices: []
   srd_advancement_fighting_style_feature:
     fighter: 1
@@ -17587,6 +17599,7 @@ definitions:
   srd_advancement_feats:
   - id: ability_score_improvement
     name: Ability Score Improvement
+    note: 'Raise one ability score by 2, or two of them by 1. None goes above 20.'
     category: general
     min_level: 4
     repeatable: true
@@ -17607,6 +17620,7 @@ definitions:
     choices: []
   - id: grappler
     name: Grappler
+    note: ''
     category: general
     min_level: 4
     repeatable: false
@@ -17625,6 +17639,7 @@ definitions:
     choices: []
   - id: alert
     name: Alert
+    note: 'Add your Proficiency Bonus to Initiative rolls.'
     category: origin
     min_level: 1
     repeatable: false
@@ -17639,6 +17654,7 @@ definitions:
     choices: []
   - id: magic_initiate
     name: Magic Initiate
+    note: 'Two cantrips and a level 1 spell from the Cleric, Druid or Wizard list. The spell can be cast once without a slot between Long Rests.'
     category: origin
     min_level: 1
     repeatable: true
@@ -17656,15 +17672,15 @@ definitions:
       - id: cleric
         name: Cleric
         min_level: 0
-        note: ''
+        note: 'Two cantrips and a level 1 spell from the Cleric list.'
       - id: druid
         name: Druid
         min_level: 0
-        note: ''
+        note: 'Two cantrips and a level 1 spell from the Druid list.'
       - id: wizard
         name: Wizard
         min_level: 0
-        note: ''
+        note: 'Two cantrips and a level 1 spell from the Wizard list.'
       within: []
     - id: spells
       label: Two cantrips and a level 1 spell
@@ -17675,6 +17691,7 @@ definitions:
       within: []
   - id: savage_attacker
     name: Savage Attacker
+    note: ''
     category: origin
     min_level: 1
     repeatable: false
@@ -17685,6 +17702,7 @@ definitions:
     choices: []
   - id: skilled
     name: Skilled
+    note: 'Proficiency in three skills or tools.'
     category: origin
     min_level: 1
     repeatable: true
@@ -17702,6 +17720,7 @@ definitions:
       within: []
   - id: archery
     name: Archery
+    note: ''
     category: fighting_style
     min_level: 4
     repeatable: false
@@ -17712,6 +17731,7 @@ definitions:
     choices: []
   - id: defense
     name: Defense
+    note: ''
     category: fighting_style
     min_level: 4
     repeatable: false
@@ -17722,6 +17742,7 @@ definitions:
     choices: []
   - id: great_weapon_fighting
     name: Great Weapon Fighting
+    note: ''
     category: fighting_style
     min_level: 4
     repeatable: false
@@ -17732,6 +17753,7 @@ definitions:
     choices: []
   - id: two_weapon_fighting
     name: Two Weapon Fighting
+    note: ''
     category: fighting_style
     min_level: 4
     repeatable: false
@@ -17742,6 +17764,7 @@ definitions:
     choices: []
   - id: boon_of_combat_prowess
     name: Boon of Combat Prowess
+    note: ''
     category: epic_boon
     min_level: 19
     repeatable: false
@@ -17762,6 +17785,7 @@ definitions:
     choices: []
   - id: boon_of_dimensional_travel
     name: Boon of Dimensional Travel
+    note: ''
     category: epic_boon
     min_level: 19
     repeatable: false
@@ -17782,6 +17806,7 @@ definitions:
     choices: []
   - id: boon_of_fate
     name: Boon of Fate
+    note: ''
     category: epic_boon
     min_level: 19
     repeatable: false
@@ -17802,6 +17827,7 @@ definitions:
     choices: []
   - id: boon_of_irresistible_offense
     name: Boon of Irresistible Offense
+    note: ''
     category: epic_boon
     min_level: 19
     repeatable: false
@@ -17822,6 +17848,7 @@ definitions:
     choices: []
   - id: boon_of_spell_recall
     name: Boon of Spell Recall
+    note: ''
     category: epic_boon
     min_level: 19
     repeatable: false
@@ -17842,6 +17869,7 @@ definitions:
     choices: []
   - id: boon_of_the_night_spirit
     name: Boon of the Night Spirit
+    note: ''
     category: epic_boon
     min_level: 19
     repeatable: false
@@ -17862,6 +17890,7 @@ definitions:
     choices: []
   - id: boon_of_truesight
     name: Boon of Truesight
+    note: ''
     category: epic_boon
     min_level: 19
     repeatable: false
@@ -17903,11 +17932,11 @@ definitions:
     - id: protector
       name: Protector
       min_level: 0
-      note: ''
+      note: 'Training with Heavy armor and proficiency with Martial weapons.'
     - id: thaumaturge
       name: Thaumaturge
       min_level: 0
-      note: ''
+      note: 'One more Cleric cantrip.'
     elemental_affinity:
     - id: acid
       name: Acid
@@ -17951,11 +17980,11 @@ definitions:
     - id: magician
       name: Magician
       min_level: 0
-      note: ''
+      note: 'One more Druid cantrip.'
     - id: warden
       name: Warden
       min_level: 0
-      note: ''
+      note: 'Training with Medium armor and proficiency with Martial weapons.'
     melee_weapons:
     - id: battleaxe
       name: Battleaxe
@@ -18303,43 +18332,43 @@ definitions:
     - id: careful_spell
       name: Careful Spell
       min_level: 0
-      note: ''
+      note: '1 Sorcery Point. When your spell forces a save, chosen creatures, up to your Charisma modifier, succeed. They take no damage if a success would mean half.'
     - id: distant_spell
       name: Distant Spell
       min_level: 0
-      note: ''
+      note: '1 Sorcery Point. Double a spell''s range, or give a spell with a range of Touch a range of 30 feet.'
     - id: empowered_spell
       name: Empowered Spell
       min_level: 0
-      note: ''
+      note: '1 Sorcery Point. After rolling a spell''s damage, reroll some of the dice, up to your Charisma modifier. You keep the new rolls.'
     - id: extended_spell
       name: Extended Spell
       min_level: 0
-      note: ''
+      note: '1 Sorcery Point. Double the duration of a spell that lasts 1 minute or longer, up to 24 hours. You have Advantage on saves to keep Concentration on it.'
     - id: heightened_spell
       name: Heightened Spell
       min_level: 0
-      note: ''
+      note: '2 Sorcery Points. One target of your spell has Disadvantage on its saves against it.'
     - id: quickened_spell
       name: Quickened Spell
       min_level: 0
-      note: ''
+      note: '2 Sorcery Points. Cast a spell that takes an action as a Bonus Action instead. You can''t cast another spell of level 1 or higher that turn.'
     - id: seeking_spell
       name: Seeking Spell
       min_level: 0
-      note: ''
+      note: '1 Sorcery Point. When a spell''s attack roll misses, roll the d20 again. You must use the new roll.'
     - id: subtle_spell
       name: Subtle Spell
       min_level: 0
-      note: ''
+      note: '1 Sorcery Point. Cast a spell without words, gestures or materials, unless a material has a cost or is used up.'
     - id: transmuted_spell
       name: Transmuted Spell
       min_level: 0
-      note: ''
+      note: '1 Sorcery Point. Change a spell''s Acid, Cold, Fire, Lightning, Poison or Thunder damage to another type from that list.'
     - id: twinned_spell
       name: Twinned Spell
       min_level: 0
-      note: ''
+      note: '1 Sorcery Point. For a spell that can target one more creature from a higher slot, count it as one level higher.'
     eldritch_invocations:
     - id: agonizing_blast
       name: Agonizing Blast
@@ -18364,7 +18393,7 @@ definitions:
     - id: eldritch_mind
       name: Eldritch Mind
       min_level: 0
-      note: ''
+      note: 'Advantage on Constitution saves to keep Concentration.'
     - id: eldritch_smite
       name: Eldritch Smite
       min_level: 5
@@ -18396,7 +18425,7 @@ definitions:
     - id: lessons_of_the_first_ones
       name: Lessons of the First Ones
       min_level: 2
-      note: ''
+      note: 'An Origin feat.'
     - id: lifedrinker
       name: Lifedrinker
       min_level: 9
@@ -20278,6 +20307,16 @@ definitions:
     - tiefling_abyssal
     - tiefling_chthonic
     - tiefling_infernal
+  # What each spellcasting lineage gives, in a line for the card.
+  srd_lineage_notes:
+    elf_drow: Light; Bane from level 3 and Blur from level 5.
+    elf_high: A Wizard cantrip you choose; Longstrider from level 3 and Misty Step from level 5.
+    elf_wood: Guidance; Longstrider from level 3 and Enhance Ability from level 5.
+    gnome_forest: Mage Hand, and Speak with Animals.
+    gnome_rock: Light and Mending.
+    tiefling_abyssal: Poison Spray and Thaumaturgy; Ray of Sickness from level 3 and Hold Person from level 5.
+    tiefling_chthonic: Chill Touch and Thaumaturgy; False Life from level 3 and Blindness/Deafness from level 5.
+    tiefling_infernal: Fire Bolt and Thaumaturgy; Burning Hands from level 3 and Blindness/Deafness from level 5.
   srd_lineage_abilities:
   - intelligence
   - wisdom
@@ -40649,6 +40688,20 @@ definitions:
   - suggestion
   # What the map calls the side of the characters, for a creature that is on it.
   srd_party_side_words: [ally, allies, party, friend, friends, friendly, player, players]
+  srd_weapon_mastery_notes:
+    cleave: 'Cleave: once a turn, a melee hit allows an attack on a second creature within reach and within 5 feet of the first. That attack''s damage leaves out the ability modifier.'
+    graze: 'Graze: a miss still deals damage equal to the ability modifier used for the attack.'
+    nick: 'Nick: the extra attack of a Light weapon is part of the Attack action, not a Bonus Action. Once a turn.'
+    push: 'Push: a hit can push a creature of Large size or smaller up to 10 feet straight away from the attacker.'
+    sap: "Sap: a creature that is hit has Disadvantage on its next attack roll before the attacker's next turn starts."
+    slow: "Slow: a creature that is hit and damaged loses 10 feet of Speed until the attacker's next turn starts."
+    topple: 'Topple: a creature that is hit must make a Constitution save or fall Prone.'
+    vex: "Vex: a hit that deals damage gives the attacker Advantage on their next attack roll against that creature before their next turn ends."
+  srd_fighting_style_notes:
+    archery: +2 to attack rolls with Ranged weapons.
+    defense: +1 to Armor Class while wearing armor.
+    great_weapon_fighting: For damage with a Two-Handed or Versatile Melee weapon held in two hands, a 1 or 2 on a damage die counts as a 3.
+    two_weapon_fighting: The extra attack of a Light weapon adds the ability modifier to its damage.
   # Panel cast choices that need something other than one creature.
   # Magic items these rules count. `mark` is the part of the name that says which one it is.
   srd_magic_items:
@@ -41811,6 +41864,7 @@ character_building:
         options:
           from: chosen.class.subclasses
           label: option.name
+          detail: option.note
         then:
         - id: subclass_choice
           label: Subclass choice
@@ -41827,6 +41881,7 @@ character_building:
           options:
             from: item.options
             label: option.name
+            detail: option.note
       - id: fighting_style
         label: Fighting Style
         label_from: definitions.srd_advancement_card_labels.fighting_style
@@ -41839,6 +41894,7 @@ character_building:
         options:
           from: chosen.class.fighting_style.options
           label: option.name
+          detail: definitions.srd_fighting_style_notes[option.id]
       - id: feat
         label: Feat
         label_from: definitions.srd_advancement_card_labels.feat
@@ -41848,6 +41904,7 @@ character_building:
         options:
           from: chosen.class.feats
           label: option.name
+          detail: option.note
           requires:
           - condition: not (option.id in facts.full_feats)
             reason: You already have {option.name} from every spell list.
@@ -41879,6 +41936,7 @@ character_building:
           options:
             from: item.options
             label: option.name
+            detail: option.note
             requires:
             - condition: not (pick.feat in definitions.srd_advancement_feat_spells) or not (definitions.srd_advancement_feat_spells[pick.feat].sources[option.id]
                 in facts.held_spell_sources)
@@ -41922,6 +41980,7 @@ character_building:
         options:
           from: chosen.class.style_swap.options
           label: option.name
+          detail: definitions.srd_fighting_style_notes[option.id]
           requires:
           - condition: (pick.fighting_style == null or pick.fighting_style != option.id) and (pick.feat == null or
               chosen.feat.style != option.id)
@@ -41940,6 +41999,7 @@ character_building:
         options:
           from: item.recordable
           label: option.name
+          detail: option.note
           needs: if(option.need == null or option.need_held == true, null, one(option.need))
       - id: option_replacement
         label: Replace an option
@@ -41956,6 +42016,7 @@ character_building:
           from: if(chosen.option_recorded != null and item.id in chosen.option_recorded, joined(item.options, chosen.option_recorded[item.id]),
             item.options)
           label: option.name
+          detail: if(item.id == 'weapon_mastery', definitions.srd_weapon_mastery_notes[definitions.weapons[option.id].mastery], option.note)
           requires:
           - condition: option.needed_by == null or option.needed_by == ''
             reason: '{option.needed_by} needs it.'
@@ -41980,6 +42041,7 @@ character_building:
         options:
           from: item.options
           label: option.name
+          detail: if(item.id == 'weapon_mastery', definitions.srd_weapon_mastery_notes[definitions.weapons[option.id].mastery], option.note)
       - id: spell_replacement
         label: Replace a spell
         label_from: item.label
@@ -42061,6 +42123,7 @@ character_building:
           from: if(item.book != true, item.options, if(chosen.spellbook == null, item.options, if(chosen.spellbook_bonus
             == null, joined(item.options, chosen.spellbook), joined(joined(item.options, chosen.spellbook), chosen.spellbook_bonus))))
           label: option.name
+          detail: option.note
           requires:
           - condition: item.book != true or option.level == item.spell_level
             reason: '{option.name} isn''t a level {item.spell_level} spell.'
@@ -42103,6 +42166,7 @@ character_building:
         options:
           from: item.options
           label: option.name
+          detail: option.note
           requires:
           - condition: pick.feat_choice == null or not (item.id in pick.feat_choice) or not (option.id in pick.feat_choice[item.id])
             reason: You're already taking {option.name} at this level.
@@ -42146,6 +42210,7 @@ character_building:
         options:
           from: facts.lineages
           label: option.name
+          detail: option.note
       - id: lineage_cantrips
         label: Lineage cantrips
         pick: many
@@ -42179,6 +42244,7 @@ character_building:
       options:
         from: facts.lineages
         label: option.name
+        detail: option.note
     - id: lineage_cantrips
       label: Lineage cantrips
       pick: many
@@ -42209,6 +42275,7 @@ character_building:
       options:
         from: item.options
         label: option.name
+        detail: if(item.id == 'weapon_mastery', definitions.srd_weapon_mastery_notes[definitions.weapons[option.id].mastery], option.note)
         needs: if(option.need == null or option.need_held == true, null, one(option.need))
     apply: take_srd_open_choices
     action: record_srd_class_options
@@ -49751,6 +49818,7 @@ tools:
                       value:
                         id: _ao_feat.id
                         name: _ao_feat.name
+                        note: if(_ao_feat.style != '', definitions.srd_fighting_style_notes[_ao_feat.style], _ao_feat.note)
                         category: _ao_feat.category
                         style: _ao_feat.style
                         increase: _ao_feat.increase
@@ -54507,6 +54575,7 @@ tools:
               value:
                 id: _lineage_id
                 name: _lineage_policy.free_label
+                note: definitions.srd_lineage_notes[_lineage_id]
                 cantrips: if(len(_lineage_policy.lists) > 0, _lineage_policy.complete_cantrips[0],
                   0)
                 cantrip_options: _lineage_spells.cantrips
@@ -54990,6 +55059,7 @@ tools:
                     value:
                       id: _option.id
                       name: _option.name
+                      note: _option.note
                       min_level: _option.min_level
                       need: _need
                       need_name: _need_name
@@ -55056,6 +55126,7 @@ tools:
                             value:
                               id: _option.id + '_' + _feat.id
                               name: _option.name + ' (' + _feat.name + ')'
+                              note: _feat.note
                               feat: _feat.id
                               feat_name: _feat.name
                               feat_repeatable: _feat.repeatable

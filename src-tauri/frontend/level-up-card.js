@@ -210,7 +210,10 @@
         .map((id) => options.find((other) => other.id === id)?.label || id)
         .join(' and ');
     const line = (/** @type {JsonRecord} */ option) =>
-      String(option.detail || (pickedWith(option) && `With ${pickedWith(option)}`) || spells[option.id] || '').trim();
+      [pickedWith(option) && `With ${pickedWith(option)}.`, option.detail || spells[option.id]]
+        .map((/** @type {unknown} */ part) => String(part || '').trim())
+        .filter(Boolean)
+        .join(' ');
     const points = choice.pick === 'allocate' ? record(answer) : {};
     return (
       `<div class="lu-chips${options.some(line) ? ' lu-described' : ''}">` +
