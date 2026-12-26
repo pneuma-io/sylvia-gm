@@ -34,7 +34,7 @@ use crate::package_mechanic::{MechanicFailure, Rolls};
 use serde_json::json;
 use std::collections::BTreeSet;
 use sylvia_base::{Json, JsonMap};
-use sylvia_domain::authority::{CampaignState, MechanicContext, MechanicOutcome, PackageRole};
+use sylvia_domain::authority::{CampaignState, MechanicContext, MechanicOutcome, PackageRole, Participant};
 use sylvia_domain::json_read::python_text;
 use sylvia_engine::ruleset::character_building::ACTION_PARAMETERS;
 use sylvia_store::{AuthorityStore, StoreHandle, StoreResult};
@@ -42,7 +42,7 @@ use sylvia_store::{AuthorityStore, StoreHandle, StoreResult};
 /// The old rules' own read of a character's next level: the export of their options tool.
 const OLD_RULES_EXPORT: &str = "_advancement_options";
 
-/// The level-up cards of a campaign, in participant order.
+/// The level-up cards of a campaign: the player's own characters first, then everyone else.
 pub type LevelUpOffers = Vec<JsonMap>;
 
 /// What the rules got wrong while a card was read: one private record for each. The player reads only that the
@@ -52,7 +52,7 @@ pub(crate) type Faults = Vec<JsonMap>;
 /// The kind of those records.
 const CARD_RULE_FAILED: &str = "level_card_rule_failed";
 
-/// Everyone's next earned level, as the card first shows it, in participant order.
+/// Everyone's next earned level, as the card first shows it.
 pub async fn level_up_offers(store: &StoreHandle, campaign_id: &str) -> Result<LevelUpOffers, ActionError> {
     let _operation = store.operation()?;
     let id = campaign_id.to_owned();
@@ -92,6 +92,13 @@ fn fault(tool: &CatalogTool, code: &str, rule: &str) -> JsonMap {
     .collect()
 }
 
+/// `state`'s participants in the order their cards are shown.
+fn own_first<'a>(state: &'a CampaignState, players: &BTreeSet<String>) -> Vec<&'a Participant> {
+    let mut participants: Vec<_> = state.participants.iter().collect();
+    participants.sort_by_key(|participant| !players.contains(participant.participant_id()));
+    participants
+}
+
 /// The faults that close `card`.
 fn faults_of(tool: &CatalogTool, card: &Card) -> Faults {
     let closing = card.offer.findings.iter().filter(|finding| finding.refuses());
@@ -118,7 +125,7 @@ pub(crate) fn offers_on(
         return old_rules_offers(store, &state, declared.as_ref(), &players);
     };
     let mut offers = Vec::new();
-    for participant in &state.participants {
+    for participant in own_first(&state, &players) {
         let id = participant.participant_id();
         if participant.package_id() != tool.package_id {
             continue;
@@ -492,7 +499,7 @@ fn old_rules_offers(
     };
     let mut complete = true;
     let mut offers = Vec::new();
-    for participant in &state.participants {
+    for participant in own_first(state, players) {
         let id = participant.participant_id();
         if participant.package_id() != tool.package_id {
             continue;

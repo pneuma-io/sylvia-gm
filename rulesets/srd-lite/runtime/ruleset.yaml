@@ -20381,12 +20381,14 @@ definitions:
   # The options a companion's level card starts with, best first: each class's, by the id of the choice.
   srd_recommended_choices:
     barbarian:
+      id: barbarian
       feat: [ability_score_improvement]
       increase: [strength, constitution, dexterity, wisdom, charisma, intelligence]
       primal_knowledge: [perception, athletics, persuasion, stealth, insight, survival, investigation,
         intimidation, deception, acrobatics, history, arcana, medicine, nature, religion, animal_handling,
         sleight_of_hand, performance]
     bard:
+      id: bard
       feat: [ability_score_improvement]
       increase: [charisma, constitution, dexterity, wisdom, intelligence, strength]
       spells: [vicious_mockery, starry_wisp, light, true_strike, foresight, meteor_swarm, power_word_kill,
@@ -20408,6 +20410,7 @@ definitions:
       multiclass_instrument: [musical_instrument_lute, musical_instrument_flute, musical_instrument_drum,
         musical_instrument_lyre]
     cleric:
+      id: cleric
       feat: [ability_score_improvement]
       increase: [wisdom, constitution, dexterity, charisma, intelligence, strength]
       spells: [sacred_flame, guidance, spare_the_dying, light, power_word_heal, sunburst, fire_storm, heal,
@@ -20419,6 +20422,7 @@ definitions:
       spells_left: [thaumaturgy]
       divine_order: [protector]
     druid:
+      id: druid
       feat: [ability_score_improvement]
       increase: [wisdom, constitution, dexterity, charisma, intelligence, strength]
       spells: [starry_wisp, poison_spray, guidance, spare_the_dying, shillelagh, foresight, sunburst,
@@ -20430,15 +20434,18 @@ definitions:
       primal_order: [warden]
       land: [arid, polar, tropical, temperate]
     fighter:
+      id: fighter
       feat: [ability_score_improvement]
       increase: [strength, constitution, wisdom, dexterity, charisma, intelligence]
       increase_by_dexterity: [dexterity, constitution, wisdom, charisma, intelligence, strength]
       fighting_style: [defense, great_weapon_fighting, two_weapon_fighting]
       fighting_style_by_dexterity: [defense, archery, two_weapon_fighting]
     monk:
+      id: monk
       feat: [ability_score_improvement]
       increase: [dexterity, wisdom, constitution, charisma, intelligence, strength]
     paladin:
+      id: paladin
       feat: [ability_score_improvement]
       increase: [strength, charisma, constitution, wisdom, dexterity, intelligence]
       fighting_style: [defense, great_weapon_fighting, two_weapon_fighting]
@@ -20447,6 +20454,7 @@ definitions:
         cure_wounds, shield_of_faith, divine_smite, greater_restoration, revivify, daylight,
         protection_from_evil_and_good]
     ranger:
+      id: ranger
       feat: [ability_score_improvement]
       increase: [dexterity, wisdom, constitution, charisma, intelligence, strength]
       fighting_style: [defense, great_weapon_fighting, two_weapon_fighting]
@@ -20462,6 +20470,7 @@ definitions:
         intimidation, deception, acrobatics, history, arcana, medicine, nature, religion, animal_handling,
         sleight_of_hand, performance]
     rogue:
+      id: rogue
       feat: [ability_score_improvement]
       increase: [dexterity, constitution, wisdom, charisma, intelligence, strength]
       expertise: [sleight_of_hand, stealth, perception, acrobatics, investigation, deception, athletics,
@@ -20472,6 +20481,7 @@ definitions:
         intimidation, deception, acrobatics, history, arcana, medicine, nature, religion, animal_handling,
         sleight_of_hand, performance]
     sorcerer:
+      id: sorcerer
       feat: [ability_score_improvement]
       increase: [charisma, constitution, dexterity, wisdom, intelligence, strength]
       spells: [light, shocking_grasp, fire_bolt, ray_of_frost, chill_touch, acid_splash, poison_spray,
@@ -20484,6 +20494,7 @@ definitions:
         ice_knife, ray_of_sickness, mage_armor, circle_of_death, stoneskin, polymorph, charm_monster,
         daylight, darkvision, alter_self, chromatic_orb, fog_cloud]
     warlock:
+      id: warlock
       feat: [ability_score_improvement]
       increase: [charisma, constitution, dexterity, wisdom, intelligence, strength]
       spells: [eldritch_blast, chill_touch, poison_spray, true_strike, power_word_kill, foresight,
@@ -20500,6 +20511,7 @@ definitions:
       magic_initiate: [ray_of_frost, shocking_grasp, fire_bolt, chill_touch, acid_splash, poison_spray,
         magic_missile, thunderwave, burning_hands, shield, ray_of_sickness]
     wizard:
+      id: wizard
       feat: [ability_score_improvement]
       increase: [intelligence, constitution, dexterity, wisdom, charisma, strength]
       spells: [light, ray_of_frost, fire_bolt, shocking_grasp, chill_touch, acid_splash, poison_spray,
@@ -41648,8 +41660,7 @@ character_building:
           count:
             min: item.choose
             max: item.choose
-          recommended: if(item.id in definitions.srd_recommended_choices[pick.class],
-            definitions.srd_recommended_choices[pick.class][item.id], null)
+          recommended: lookup(one(definitions.srd_recommended_choices[pick.class]), 'id', pick.class, item.id, null)
           options:
             from: item.options
             label: option.name
@@ -41658,8 +41669,8 @@ character_building:
         label_from: definitions.srd_advancement_card_labels.fighting_style
         pick: one
         when: chosen.class.fighting_style != null
-        recommended: definitions.srd_recommended_choices[pick.class][if(character.data.abilities.dexterity > character.data.abilities.strength
-          and 'fighting_style_by_dexterity' in definitions.srd_recommended_choices[pick.class], 'fighting_style_by_dexterity', 'fighting_style')]
+        recommended: lookup(one(definitions.srd_recommended_choices[pick.class]), 'id', pick.class, if(character.data.abilities.dexterity > character.data.abilities.strength
+          and 'fighting_style_by_dexterity' in definitions.srd_recommended_choices[pick.class], 'fighting_style_by_dexterity', 'fighting_style'), null)
         options:
           from: chosen.class.fighting_style.options
           label: option.name
@@ -41681,8 +41692,8 @@ character_building:
           pick: allocate
           when: chosen.feat.increase.amount > 0
           points: chosen.feat.increase.amount
-          recommended: definitions.srd_recommended_choices[pick.class][if(character.data.abilities.dexterity > character.data.abilities.strength
-            and 'increase_by_dexterity' in definitions.srd_recommended_choices[pick.class], 'increase_by_dexterity', 'increase')]
+          recommended: lookup(one(definitions.srd_recommended_choices[pick.class]), 'id', pick.class, if(character.data.abilities.dexterity > character.data.abilities.strength
+            and 'increase_by_dexterity' in definitions.srd_recommended_choices[pick.class], 'increase_by_dexterity', 'increase'), null)
           options:
             from: chosen.feat.increase.abilities
             label: definitions.srd_advancement_ability_names[option.id]
@@ -41797,8 +41808,7 @@ character_building:
             0)
           max: item.choose + if(pick.option_replacement != null and item.id in pick.option_replacement, len(pick.option_replacement[item.id]),
             0)
-        recommended: if(item.id in definitions.srd_recommended_choices[pick.class],
-          definitions.srd_recommended_choices[pick.class][item.id], null)
+        recommended: lookup(one(definitions.srd_recommended_choices[pick.class]), 'id', pick.class, item.id, null)
         options:
           from: item.options
           label: option.name
@@ -41877,8 +41887,7 @@ character_building:
             0)
           max: item.gain + if(pick.option_replacement != null and item.id in pick.option_replacement, len(pick.option_replacement[item.id]),
             0)
-        recommended: if(item.id in definitions.srd_recommended_choices[pick.class],
-          definitions.srd_recommended_choices[pick.class][item.id], null)
+        recommended: lookup(one(definitions.srd_recommended_choices[pick.class]), 'id', pick.class, item.id, null)
         options:
           from: if(item.book != true, item.options, if(chosen.spellbook == null, item.options, if(chosen.spellbook_bonus
             == null, joined(item.options, chosen.spellbook), joined(joined(item.options, chosen.spellbook), chosen.spellbook_bonus))))
@@ -41920,8 +41929,7 @@ character_building:
         count:
           min: item.choose
           max: item.choose
-        recommended: if(item.id in definitions.srd_recommended_choices[pick.class],
-          definitions.srd_recommended_choices[pick.class][item.id], null)
+        recommended: lookup(one(definitions.srd_recommended_choices[pick.class]), 'id', pick.class, item.id, null)
         options:
           from: item.options
           label: option.name

@@ -73,9 +73,8 @@ fn recommended(lists: &J, vectors: &J, definitions: &J) -> (BTreeSet<String>, BT
     let named = |list: &J| rows(list).iter().map(|id| text(id).to_owned()).collect::<Vec<_>>();
     let is = |part: &str, key: &str| rows(&vectors[part]).iter().any(|listed| listed == key);
     let (mut spells, mut options) = (BTreeSet::new(), BTreeSet::new());
-    for (key, list) in
-        lists.as_object().expect("a list for each class").values().filter_map(J::as_object).flatten()
-    {
+    let classes = lists.as_object().expect("a list for each class").values();
+    for (key, list) in classes.filter_map(J::as_object).flatten().filter(|(key, _)| *key != "id") {
         if is("spells", key) {
             spells.extend(named(list));
         } else if lands["list"] == *key {

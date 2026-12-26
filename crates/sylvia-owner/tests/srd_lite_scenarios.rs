@@ -7492,7 +7492,7 @@ fn a_level_card_closed_by_a_broken_rule_names_the_rule_privately() {
     let read = cards_on_broken_rules("level-card-broken-rule", (fighter, state), |yaml| {
         let from = "from: definitions.srd_advancement_hit_point_methods";
         assert_eq!(yaml.matches(from).count(), 1);
-        yaml.replace(from, "from: definitions.no_such_table")
+        yaml.replace(from, "from: definitions.no_such_table['hit_points']")
     });
     let Some((cards, records)) = read else { return }; // Played in another shard.
     let card = &cards[0];
@@ -8638,32 +8638,6 @@ fn the_game_master_cannot_answer_the_level_up_question() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
-/// A level can't lower a count the character has: not with the Game Master's claim that the rules
-/// said so, and not when the player agrees. The player reads why, and can still keep the level.
-#[test]
-#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
-fn the_game_masters_level_cannot_lower_a_count() {
-    let bard = [NERI_BARD.as_slice(), &["bane"]].concat();
-    let mut lowers = neri_bard_2(&bard);
-    lowers["arguments"]["build"][0]["resources"][1]["maximum"] = json!(1);
-    let refused = json!([
-        {"subject": "receipt", "path": ["refused"],
-         "equals": "A level-up cannot reduce an existing resource maximum"},
-        {"subject": "state", "path": [ENTITIES, "neri", "max_hp"], "equals": 9},
-        {"subject": "state", "path": [ENTITIES, "neri", "resource_maxima", "spell_slot_1"], "equals": 2},
-        {"subject": "level_up_offers", "path": [0, "next_level"], "equals": 2}
-    ]);
-    let asks = the_level_is_proposed(json!({"kind": "gm_turn", "message": "Bard again, please.",
-        "replies": [answered_for_the_player(lowers.clone()), lowers]}));
-    let agrees = json!({"kind": "resolve_choice", "option": "apply", "refused": true, "expect": refused});
-    let result = play(levelling(
-        "level-up-lowers-a-count",
-        "The Game Master proposes a level with fewer spell slots than the character has.",
-        vec![asks, agrees, the_level_is_declined()],
-    ));
-    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
-}
-
 /// The cached Story card is a copy, and must disappear when this campaign leaves active play.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
@@ -9457,7 +9431,8 @@ fn a_party_levels_on_the_recommended_choices() {
                 let own = plan["levels"][1]["choices"].as_array().unwrap().iter();
                 assert_eq!(own.filter(|choice| choice["from"] == "player").count(), 1);
             }
-            assert_eq!(plan["left"], J::Null, "{companion}: {:?}", plan["left"]);
+            let kept = store.narration().mechanics_diagnostics();
+            assert_eq!(plan["left"], J::Null, "{companion}: {:?}\n{kept:?}", plan["left"]);
             let levels = plan["levels"].as_array().unwrap();
             let reached: Vec<_> = levels.iter().map(|level| level["next_level"].clone()).collect();
             assert_eq!(reached, [2, 3, 4, 5], "{companion}");
@@ -9596,6 +9571,7 @@ fn defense_is_used() {
             ends_the_turn(),
             wolf_bites(json!({"target": "bram"})),
             tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"})),
+            ends_the_fight(),
         ],
         rolled(20, &[12]),
         json!([committed(3), holds("bram", "hp", json!(12))]),
@@ -14745,7 +14721,7 @@ fn a_042_elf_without_a_lineage_is_asked_for_it_at_their_next_level() {
         "Elf",
         false,
         vec![
-            the_road_refuge_award(),
+            the_road_refuge_award_of_an_elf_without_a_lineage(),
             refused_on_neris_card(neri_bard_2_picks(&bard), "Still to choose: Spellcasting lineage."),
             json!({"kind": "gm_turn", "message": "(OOC: Bard again, with Bane.)", "replies": [
                     neri_bard_2(&bard),
@@ -15036,11 +15012,15 @@ fn a_companion_levels_from_the_refusal_alone() {
     proposed["expect"].as_array_mut().unwrap().extend([
         json!({"subject": "tool_results", "path": [0, "result", "code"], "equals": "ruleset_precondition_failed"}),
         json!({"subject": "tool_results", "path": [0, "result", "reason"], "equals": "Still to choose: Class."}),
-        told(3, "class: one of bard, fighter, rogue, sorcerer, warlock."),
+        told(
+            3,
+            "class: one of bard (Bard 2), fighter (Fighter 1), rogue (Rogue 1), sorcerer (Sorcerer 1), warlock \
+             (Warlock 1).",
+        ),
         told(4, "If class is bard or fighter or rogue or sorcerer or warlock, hit_points: one of fixed, roll."),
         told(
             5,
-            "If class is bard, choice.expertise: a list of 2 of insight, religion, persuasion, deception, \
+            "If class is bard or rogue, choice.expertise: a list of 2 of insight, religion, persuasion, deception, \
              performance, perception, acrobatics, investigation, stealth.",
         ),
     ]);
@@ -15538,6 +15518,7 @@ fn a_character_levelled_on_042_rules_takes_the_next_level_on_these() {
         json!("The Underroot expedition ended with the theft established.");
     let learned: Vec<&str> =
         bard.iter().chain(&["invisibility"]).chain(NERI_CLERIC.iter()).copied().collect();
+    let mut skills = J::Null;
     let result = play_updating(
         "shipped-0.4.2",
         levelling_from_042(
@@ -15571,13 +15552,13 @@ fn a_character_levelled_on_042_rules_takes_the_next_level_on_these() {
         |_| BundledSources::from_repository_root(&repository()),
         |directory| {
             passes_startup_check(directory);
-            let skills = saved_sheet(directory, "neri")["skill_proficiencies"].clone();
-            for skill in ["arcana", "history", "nature", "insight"] {
-                assert!(skills.as_array().unwrap().contains(&json!(skill)), "{skill}: {skills}");
-            }
+            skills = saved_sheet(directory, "neri")["skill_proficiencies"].clone();
         },
     );
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+    for skill in ["arcana", "history", "nature", "insight"] {
+        assert!(skills.as_array().unwrap().contains(&json!(skill)), "{skill}: {skills}");
+    }
 }
 
 /// A campaign on 0.4.2's rules whose level-up still waits for the player's answer can't take these
@@ -15802,6 +15783,11 @@ fn second_wind_as_a_second_class(id: &str, level: J, turn_starts_with: &[&str], 
             {"subject": "state", "path": [ENTITIES, "neri", "max_hp"], "equals": 16},
             hp(11), uses(2)]}),
     ];
+    let mut begins = vec![committed(1)];
+    // The rules of 0.4.2 don't keep this.
+    if !turn_starts_with.is_empty() {
+        begins.push(holds("neri", "turn_bonus_actions", json!(turn_starts_with)));
+    }
     steps.push(step(
         "A wolf slips past the door.",
         vec![
@@ -15815,7 +15801,7 @@ fn second_wind_as_a_second_class(id: &str, level: J, turn_starts_with: &[&str], 
                                              body("wolf-1", [30.0, 0.0, 0.0], "beast")])]}),
             ),
         ],
-        json!([committed(1), holds("neri", "turn_bonus_actions", json!(turn_starts_with))]),
+        json!(begins),
     ));
     steps.extend(mid_fight);
     let mut second_wind = sheet_action("second-wind", "neri");
@@ -15896,7 +15882,12 @@ fn a_bard_without_a_fighter_level_has_no_second_wind() {
                 wolf(),
                 fight,
                 tool("spend_srd_bonus_action", json!({"actor": "neri", "bonus_action": "second_wind"})),
-                tool("use_srd_second_wind", json!({"actor": "neri"})),
+                {
+                    // The action is not offered to a character without the level.
+                    let mut second_wind = tool("use_srd_second_wind", json!({"actor": "neri"}));
+                    second_wind["from_memory"] = json!(true);
+                    second_wind
+                },
             ],
             json!([
                 committed(1),

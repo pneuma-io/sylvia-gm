@@ -262,7 +262,8 @@ impl Search<'_> {
                 let before = self.found;
                 for open in self.each_with_followers(&with, &next, &opened) {
                     let same = followers.iter_mut().find(|known| {
-                        known.choice == open.choice && known.under.get(1..) == Some(&open.under[..])
+                        known.under.get(1..) == Some(&open.under[..])
+                            && asks(&known.choice) == asks(&open.choice)
                     });
                     match same {
                         Some(known) => {
@@ -281,6 +282,11 @@ impl Search<'_> {
         }
         out
     }
+}
+
+/// What a caller reads of `choice` itself, whatever opened it.
+fn asks(choice: &OfferedChoice) -> Vec<String> {
+    Open { under: Vec::new(), choice: choice.clone() }.lines()
 }
 
 impl Open {
