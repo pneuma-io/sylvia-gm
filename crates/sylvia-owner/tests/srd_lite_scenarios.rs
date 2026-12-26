@@ -13528,7 +13528,7 @@ fn the_map_says(directory: &Path, place: [i64; 2]) -> J {
         tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap().block_on(async {
             let revision = CampaignReads::new(store.clone()).campaign_head(id).await.unwrap().state.revision;
             let asked = json!([{"source": walk_button(), "selection": walks_to(place)}]);
-            player_action_availability(&store, id, revision, &asked).await.unwrap()
+            player_action_availability(&store, id, revision, &asked, &json!([])).await.unwrap()
         });
     answer["results"][0].clone()
 }
