@@ -292,7 +292,10 @@ pub trait TurnOwner: OpeningReads {
 
     /// The GM-controlled actor whose turn is up, in play that goes by turns
     /// (`sylvia_app::authority::turn_end`).
-    fn gm_turn_up<'a>(&'a self, campaign_id: &'a str) -> BoxFuture<'a, CodedResult<Option<String>>> {
+    fn gm_turn_up<'a>(
+        &'a self,
+        campaign_id: &'a str,
+    ) -> BoxFuture<'a, CodedResult<Option<sylvia_app::authority::turn_end::TurnUp>>> {
         let _ = campaign_id;
         Box::pin(async { Ok(None) })
     }

@@ -311,7 +311,10 @@ impl TurnOwner for OwnerReads {
         Box::pin(async move { turn_end::turn_ends(self.store(), campaign_id).await.map_err(store_error) })
     }
 
-    fn gm_turn_up<'a>(&'a self, campaign_id: &'a str) -> BoxFuture<'a, CodedResult<Option<String>>> {
+    fn gm_turn_up<'a>(
+        &'a self,
+        campaign_id: &'a str,
+    ) -> BoxFuture<'a, CodedResult<Option<turn_end::TurnUp>>> {
         Box::pin(async move { turn_end::gm_turn_up(self.store(), campaign_id).await.map_err(store_error) })
     }
 
