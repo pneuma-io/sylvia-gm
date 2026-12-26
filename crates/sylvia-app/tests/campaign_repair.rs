@@ -6,7 +6,7 @@ use flate2::read::GzDecoder;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use sylvia_app::campaign_repair::{
-    check_repair_folder, pack_repair_folder, unpack_campaign_archive, CheckStage, RepairCheck,
+    check_repair_folder, pack_repair_folder, unpack_campaign_archive, CheckStage, RepairCheck, RepairProblem,
 };
 
 fn story_archive() -> Vec<u8> {
@@ -127,8 +127,9 @@ async fn a_truncated_history_entry_fails_the_check() {
     let cut = &last[..last.len() / 2];
     std::fs::write(copy.table("agent_session_messages"), messages.replacen(last, cut, 1)).unwrap();
     let check = copy.check().await;
-    assert!(!check.passes(), "a cut-off message must not pass");
-    eprintln!("truncated history: {check:#?}");
+    let problem = only_problem(&check);
+    assert_eq!(problem.code, "portable_export_invalid_authority_framing");
+    assert_eq!(place(problem), ("authority/agent_session_messages.jsonl", 13, None), "{problem:#?}");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -138,15 +139,19 @@ async fn a_broken_package_lock_fails_the_check() {
     let sha = memberships.split("\"content_sha256\":\"").nth(1).unwrap()[..64].to_owned();
     copy.edit("campaign_lock_memberships", &sha, &"0".repeat(64));
     let check = copy.check().await;
-    assert!(!check.passes(), "a lock naming a missing package must not pass");
-    eprintln!("broken lock: {check:#?}");
+    let problem = only_problem(&check);
+    assert_eq!(problem.code, "portable_export_invalid_package_graph");
+    assert_eq!(
+        place(problem),
+        ("authority/campaign_lock_memberships.jsonl", 1, Some("content_sha256")),
+        "{problem:#?}"
+    );
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_broken_state_value_fails_the_check() {
     let copy = Copy::new("state");
     let state = std::fs::read_to_string(copy.table("campaign_state")).unwrap();
-    eprintln!("state row: {state}");
     let value_at = state.find("\"value_json\":").unwrap() + "\"value_json\":".len();
     let rest = &state[value_at..];
     let broken = format!(
@@ -156,8 +161,23 @@ async fn a_broken_state_value_fails_the_check() {
     );
     std::fs::write(copy.table("campaign_state"), broken).unwrap();
     let check = copy.check().await;
-    assert!(!check.passes(), "a state value that isn't JSON must not pass");
-    eprintln!("broken state: {check:#?}");
+    let problem = only_problem(&check);
+    assert!(problem.message.starts_with("Expecting property name"), "{problem:#?}");
+    assert_eq!(place(problem), ("authority/campaign_state.jsonl", 1, Some("value_json")), "{problem:#?}");
+    let record = problem.record.as_ref().unwrap();
+    assert_eq!(record.table.as_deref(), Some("campaign_state"));
+    assert!(record.campaign_id.is_some(), "the refusal names the campaign: {record:#?}");
+}
+
+fn only_problem(check: &RepairCheck) -> &RepairProblem {
+    assert_eq!(check.problems.len(), 1, "{check:#?}");
+    &check.problems[0]
+}
+
+/// The folder file, line and column a problem points at.
+fn place(problem: &RepairProblem) -> (&str, u64, Option<&str>) {
+    let location = problem.location.as_ref().expect("the problem is placed in the folder");
+    (location.file.as_str(), location.line, location.column.as_deref())
 }
 
 /// The text after the JSON value `text` starts with.

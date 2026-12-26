@@ -8,14 +8,16 @@
 //!   manifest fields recomputed and its package blobs taken from the original export. An unchanged
 //!   folder packs into the original archive's exact bytes.
 //! - Checking: the packed copy admitted into a disposable store and opened there as the app opens
-//!   a campaign ([`check_repair_folder`]).
+//!   a campaign ([`check_repair_folder`]). A refusal that names the saved record it is about
+//!   ([`sylvia_base::RecordDiagnostic`]) is placed at that record's file, line and column in the
+//!   folder.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs::File;
 use std::io::{Seek, Write};
 use std::path::{Path, PathBuf};
 use sylvia_base::hash::sha256_hex;
-use sylvia_base::{json, CodedError, Json};
+use sylvia_base::{json, CodedError, Json, RecordDiagnostic};
 use sylvia_domain::package_archive::zipfile::{ZipArchive, ZipInfo, ZIP_STORED};
 use sylvia_domain::package_archive::zipfile_write::{StreamingZipWriter, ZipMember, ZipWriteError};
 use sylvia_domain::package_library::{canonical_json_bytes, validate_portable_path};
@@ -77,6 +79,30 @@ pub struct UnpackedCopy {
 pub struct PackedCopy {
     pub unused_files: Vec<String>,
     pub missing_blobs: Vec<String>,
+    /// Where each line of the packed `authority.jsonl` came from, in order.
+    pub lines: Vec<PackedLine>,
+}
+
+/// One packed authority line: the folder file and line it came from, and its table and key when
+/// it reads as a row.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PackedLine {
+    pub file: String,
+    pub line: u64,
+    pub table: Option<&'static str>,
+    pub key: Vec<Json>,
+}
+
+impl PackedCopy {
+    /// The folder line a refusal's record points at: by its archive line when it has one,
+    /// otherwise by its table and key.
+    fn locate(&self, record: &RecordDiagnostic) -> Option<&PackedLine> {
+        if let Some(line) = record.line {
+            return usize::try_from(line).ok().and_then(|line| self.lines.get(line.checked_sub(1)?));
+        }
+        let table = record.table.as_deref()?;
+        self.lines.iter().find(|packed| packed.table == Some(table) && packed.key == record.key)
+    }
 }
 
 fn unreadable(error: impl std::fmt::Display) -> RepairCopyError {
@@ -326,9 +352,18 @@ pub fn pack_repair_folder(
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
             Err(error) => return Err(error.into()),
         };
-        for raw in data.split(|byte| *byte == b'\n').filter(|line| !line.is_empty()) {
+        for (index, raw) in data.split(|byte| *byte == b'\n').enumerate() {
             let raw = raw.strip_suffix(b"\r").unwrap_or(raw);
+            if raw.is_empty() {
+                continue;
+            }
             let (parsed, line) = archive_line(raw);
+            packed.lines.push(PackedLine {
+                file: file.clone(),
+                line: index as u64 + 1,
+                table: parsed.as_ref().map(|row| row.table().name),
+                key: parsed.as_ref().map(|row| row.key().into_iter().cloned().collect()).unwrap_or_default(),
+            });
             rows.extend(parsed);
             authority.extend_from_slice(&line);
             authority.push(b'\n');
@@ -385,13 +420,26 @@ pub enum CheckStage {
     Open,
 }
 
-/// One problem the check found.
+/// One problem the check found. `record` is the saved record the refusal named, when the check
+/// that refused knew it; `location` is where that record is in the folder, when it is there.
 #[derive(Debug, Clone, PartialEq)]
 pub struct RepairProblem {
     pub stage: CheckStage,
     pub code: String,
     pub message: String,
     pub diagnostics: Vec<Json>,
+    pub record: Option<RecordDiagnostic>,
+    pub location: Option<RepairLocation>,
+}
+
+/// A place in the repair folder: a file, its line (from 1), and the column and JSON path in that
+/// line's row when the refusal named them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RepairLocation {
+    pub file: String,
+    pub line: u64,
+    pub column: Option<String>,
+    pub path: Option<String>,
 }
 
 /// The check's verdict: no problems means the copy can be used.
@@ -406,8 +454,36 @@ impl RepairCheck {
     }
 }
 
-fn problem(stage: CheckStage, error: CodedError) -> RepairProblem {
-    RepairProblem { stage, code: error.code, message: error.message, diagnostics: error.diagnostics }
+fn problem(stage: CheckStage, error: CodedError, packed: &PackedCopy) -> RepairProblem {
+    let record = error.record.map(|record| *record);
+    let location = record.as_ref().and_then(|record| {
+        packed.locate(record).map(|line| RepairLocation {
+            file: line.file.clone(),
+            line: line.line,
+            column: record.column.clone(),
+            path: record.path.clone(),
+        })
+    });
+    RepairProblem {
+        stage,
+        code: error.code,
+        message: error.message,
+        diagnostics: error.diagnostics,
+        record,
+        location,
+    }
+}
+
+/// A problem the pack itself found, about the folder as a whole.
+fn pack_problem(code: &str, message: String) -> RepairProblem {
+    RepairProblem {
+        stage: CheckStage::Pack,
+        code: code.into(),
+        message,
+        diagnostics: Vec::new(),
+        record: None,
+        location: None,
+    }
 }
 
 fn coded(error: sylvia_store::StoreError) -> CodedError {
@@ -433,27 +509,23 @@ pub async fn check_repair_folder(
     let packed = pack_repair_folder(folder, original, private_records, &archive)?;
     let mut check = RepairCheck::default();
     for file in &packed.unused_files {
-        check.problems.push(RepairProblem {
-            stage: CheckStage::Pack,
-            code: "repair_file_unused".into(),
-            message: format!("{file} isn't part of the campaign's portable form, so the check didn't use it"),
-            diagnostics: Vec::new(),
-        });
+        check.problems.push(pack_problem(
+            "repair_file_unused",
+            format!("{file} isn't part of the campaign's portable form, so the check didn't use it"),
+        ));
     }
     for sha256 in &packed.missing_blobs {
-        check.problems.push(RepairProblem {
-            stage: CheckStage::Pack,
-            code: "repair_blob_missing".into(),
-            message: format!("package_blobs names {sha256}, which the original export doesn't hold"),
-            diagnostics: Vec::new(),
-        });
+        check.problems.push(pack_problem(
+            "repair_blob_missing",
+            format!("package_blobs names {sha256}, which the original export doesn't hold"),
+        ));
     }
     let database: PathBuf = scratch.join("authority.sqlite3");
     let opened = database.clone();
     let (store, thread) =
         StoreHandle::spawn(move || AuthorityStore::open_for_application_owner(&opened, None))
             .map_err(unreadable)?;
-    let result = open_checks(&store, &archive).await;
+    let result = open_checks(&store, &archive, &packed).await;
     drop(store);
     thread.join();
     std::fs::remove_dir_all(scratch)?;
@@ -464,19 +536,19 @@ pub async fn check_repair_folder(
 }
 
 /// Admission, then the desktop snapshot, the player view and the tool catalog.
-async fn open_checks(store: &StoreHandle, archive: &Path) -> Result<(), RepairProblem> {
+async fn open_checks(store: &StoreHandle, archive: &Path, packed: &PackedCopy) -> Result<(), RepairProblem> {
     let recovered = crate::authority::portable::recover_campaign(store, "campaign-repair-check", archive)
         .await
-        .map_err(|error| problem(CheckStage::Admission, coded(error)))?;
+        .map_err(|error| problem(CheckStage::Admission, coded(error), packed))?;
     let campaign_id = recovered.campaign_id;
     crate::authority::snapshots::desktop_snapshot(store, &campaign_id, false)
         .await
-        .map_err(|error| problem(CheckStage::Open, coded(error)))?;
+        .map_err(|error| problem(CheckStage::Open, coded(error), packed))?;
     crate::authority::player_projection::player_projection(store, &campaign_id)
         .await
-        .map_err(|error| problem(CheckStage::Open, error.into_coded()))?;
+        .map_err(|error| problem(CheckStage::Open, error.into_coded(), packed))?;
     crate::authority::content_reads::catalog(store, &campaign_id, false)
         .await
-        .map_err(|error| problem(CheckStage::Open, coded(error)))?;
+        .map_err(|error| problem(CheckStage::Open, coded(error), packed))?;
     Ok(())
 }

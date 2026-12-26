@@ -260,12 +260,17 @@ This is the largest new piece. Both validators refuse without saying where:
 - **The stored verifier** (`stored.rs`, `stored_campaigns.rs`, `f5.rs`, `stored_sessions.rs`): "Saved
   campaign records failed an integrity check".
 
-Each refusal will carry a typed `RecordDiagnostic`: table, row key, the campaign id when the row
-belongs to one campaign, column, an optional JSON path, a stable code and a message. The campaign
-id is what lets startup set a campaign aside (#920). It goes beside the refusal's unchanged message and code. The repair
-check maps table + key to the repair folder's file and line. Startup, import and every existing
-reply keep their current messages, so recordings don't change. If attaching the diagnostic changes
-a recorded reply, that change is re-recorded under the #630 procedure and summarised in the PR.
+A refusal carries a typed `RecordDiagnostic` (`sylvia_base::CodedError::record`): table, row key,
+the campaign id when the row belongs to one campaign, column, an optional JSON path, and the
+archive line for an archive refusal. The campaign id is what lets startup set a campaign
+aside (#920). The record is never serialized, so the refusal's message, code and reply are
+unchanged and recordings don't move. Checks attach it where they hold the row: the archive
+validator per `authority.jsonl` line and for the package roots, locks and candidates of its graph
+checks; the stored verifier per campaign, per session and per row of the campaign's state,
+participants, events, actions, mutations and consequences. An inner check's record wins and an
+outer one fills in what it left out, so a JSON column's decoder names the column, its loop the row
+and the campaign pass the campaign. A failure the store reports as a fault rather than a refusal
+carries none. The repair check places the record at its file, line and column in the folder.
 
 The open checks in step 4 (the snapshot, the state schema) already give field paths through the
 domain errors' `RulesetDiagnostic`s. The check keeps those diagnostics.
