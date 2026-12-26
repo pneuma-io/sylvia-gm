@@ -65,6 +65,7 @@
         "_lite_weapon_distance": 5,
         "_lite_weapon_target_sees": true,
         "_lo_mockery_penalty": false,
+        "_mark_damage_text": null,
         "_mirror_dice": [],
         "_mirror_redirected": false,
         "_mirror_remaining": 0,

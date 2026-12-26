@@ -339,7 +339,7 @@
         {"at": "did.1.status", "equals": "action_committed"},
         {"at": "did.2.status", "equals": "action_committed"},
         {"at": "wolf.reaction_available", "equals": true, "book": "opportunity_attacks_provoked"},
-        {"at": "hero.movement_remaining", "from": 30, "book": "movement_this_turn"}
+        {"at": "hero.movement_remaining", "feet": true, "from": 30, "book": "movement_this_turn"}
       ]}
     ]
   },

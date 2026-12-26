@@ -71,7 +71,8 @@
      },
      {
       "at": "wolf.movement_remaining",
-      "equals": 0
+      "equals": 0,
+      "feet": true
      }
     ]
    },
@@ -166,7 +167,8 @@
      },
      {
       "at": "wolf.movement_remaining",
-      "equals": 0
+      "equals": 0,
+      "feet": true
      }
     ]
    },
@@ -751,7 +753,8 @@
      },
      {
       "at": "wolf.movement_remaining",
-      "equals": 0
+      "equals": 0,
+      "feet": true
      },
      {
       "at": "combat.active_actor",
@@ -917,7 +920,8 @@
      },
      {
       "at": "wolf.movement_remaining",
-      "equals": 0
+      "equals": 0,
+      "feet": true
      },
      {
       "at": "combat.active_actor",
@@ -1086,7 +1090,7 @@
   "rage/held": {
     "situation": "Hold Person paralyzes a raging Barbarian: the Rage ends at once.",
     "class": "barbarian",
-    "hero": {"level": 1},
+    "hero": {"level": 1, "state": {"creature_type": "humanoid"}},
     "ally": {"class": "bard", "level": 3, "pools": {"spell_slot_2": [2, 2]}, "knows": {"bard": ["hold_person"]}},
     "at": 20,
     "fight": true,
@@ -2120,6 +2124,20 @@
           {"at": "hero.resources.sorcery_point", "equals": 5}
         ]
       }
+    ]
+  },
+  "martial_arts/only-the-dagger-named": {
+    "situation": "A Monk has a Longsword and a Dagger in hand, and the call names only the Dagger. The Longsword still counts: no Martial Arts die and no free strike.",
+    "class": "monk",
+    "hero": {"level": 1, "holds": {"main_hand": "longsword", "off_hand": "dagger"}},
+    "fight": true,
+    "rolls": [],
+    "steps": [
+      {"do": [{"resolve_unarmed_strike": {"actor": "hero", "actor_state": "hero", "target_state": "wolf-1", "effect": "damage", "attack_ability": "dexterity", "use_martial_arts_die": true, "other_wielded_weapons": ["dagger"], "advantage": false, "disadvantage": false, "actor_can_see_target": true, "target_can_see_actor": true, "target_is_charmer": false, "fear_source_in_sight": false}}, {"resolve_monk_bonus_strike": {"actor": "hero", "actor_state": "hero", "target_state": "wolf-1", "effect": "damage", "attack_ability": "dexterity", "use_martial_arts_die": false, "other_wielded_weapons": ["dagger"], "advantage": false, "disadvantage": false, "actor_can_see_target": true, "target_can_see_actor": true, "target_is_charmer": false, "fear_source_in_sight": false, "sequence": "martial_arts"}}], "shows": [
+        {"at": "did.0.status", "equals": "rejected"},
+        {"at": "did.1.status", "equals": "rejected"},
+        {"at": "wolf.hp", "equals": 40}
+      ]}
     ]
   }
 }
