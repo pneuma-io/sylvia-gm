@@ -20306,7 +20306,19 @@ definitions:
   # isn't here is never offered; a later version that adds it asks for it. A list that isn't named here, such as
   # skills or languages, is offered whole.
   srd_built_options:
-#BUILT#
+    feats: [ability_score_improvement, alert, magic_initiate, skilled, archery, defense, great_weapon_fighting,
+      two_weapon_fighting]
+    divine_order: [protector, thaumaturge]
+    primal_order: [warden, magician]
+    eldritch_invocations: [eldritch_mind, lessons_of_the_first_ones]
+    blessed_strikes: []
+    elemental_fury: []
+    hunters_prey: []
+    defensive_tactics: []
+    elemental_affinity: []
+    metamagic: []
+    weapon_mastery: []
+    class_option_sets: []
   srd_class_option_sets:
     cleric:
     - id: divine_order
