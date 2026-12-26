@@ -3720,7 +3720,7 @@ impl NeriCast {
             "web" | "cloud_of_daggers" | "scorching_ray" | "dragons_breath" | "blur" => {
                 ("sorcerer", 3, "charisma")
             }
-            "lightning_bolt" | "fireball" | "fear" => ("sorcerer", 5, "charisma"),
+            "lightning_bolt" | "fireball" | "fear" | "counterspell" => ("sorcerer", 5, "charisma"),
             "fly" | "vitriolic_sphere" | "ice_storm" | "fire_shield" => ("sorcerer", 7, "charisma"),
             "misty_step" => ("sorcerer", 3, "charisma"),
             "summon_dragon" => ("wizard", 9, "intelligence"),
@@ -5720,6 +5720,132 @@ fn three_quarters_cover_and_shield_both_stop_a_ray() {
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn shield_answers_before_the_mages_first_turn() {
     a_ray_meets_shield_behind("ray-shield-before-a-turn", &[], 10, true);
+}
+
+/// An enemy who casts from their stat block. Their Constitution save is +1 and their spell save DC 14.
+fn cult_mage() -> J {
+    tool(
+        "prepare_srd_creature",
+        json!({"creature_id": "mage-1", "name": "Cult Mage", "source": "Authored stat block.",
+               "armor_class": 12, "hit_points": 40, "speed": 30, "size_rank": 2,
+               "initiative_modifier": 2, "creature_type": "humanoid",
+               "strength_score": 10, "dexterity_score": 14, "constitution_score": 12,
+               "intelligence_score": 16, "wisdom_score": 12, "charisma_score": 10,
+               "strength_save": 0, "dexterity_save": 2, "constitution_save": 1,
+               "intelligence_save": 3, "wisdom_save": 1, "charisma_save": 0,
+               "spellcasting_ability": "intelligence", "spellcasting_modifier": 3,
+               "spell_attack_bonus": 6, "spell_save_dc": 14,
+               "spells": [{"spell": "scorching_ray", "uses_per_day": 3},
+                          {"spell": "counterspell", "uses_per_day": 3}]}),
+    )
+}
+
+/// Three rays are cast and answered with Counterspell: by Neri against the Cult Mage (`neri_counters`), or
+/// by the Cult Mage against Neri. The caster of the rays makes one Constitution save, whose d20 shows
+/// `face`. A failed one loses the rays; a made one looses them, and the first hits for 3 + 3. Either way
+/// the Counterspell is paid for once, and the card shows its one save in one row.
+fn counterspell_answers_rays(id: &str, neri_counters: bool, face: i64, saved: bool) {
+    let (spell, slot) =
+        if neri_counters { ("counterspell", "spell_slot_3") } else { ("scorching_ray", "spell_slot_2") };
+    let (bard, bard_state) = NeriCast::new(spell, "cast-spell", slot, json!({})).caster(None);
+    let neri_hp = bard_state["hp"].as_i64().unwrap();
+    let (first, second) = if neri_counters { ("mage-1", "neri") } else { ("neri", "mage-1") };
+    // A character names the slot they spend; a creature's uses are in its stat block.
+    let cast = |tool_name: &str, by: &str, mut call: J| {
+        call["caster_state"] = json!(by);
+        call["somatic_component_available"] = json!(true);
+        if by == "neri" {
+            call["caster"] = json!("neri");
+            call["slot_resource"] = json!(slot);
+        }
+        tool(tool_name, call)
+    };
+    let completes = || tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"}));
+    let scene =
+        field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"), body("mage-1", [30.0, 0.0, 0.0], "humanoid")]);
+    let mut replies = vec![
+        cult_mage(),
+        tool(
+            "start_combat_encounter_entities",
+            json!({
+            "first_actor": first, "second_actor": second, "first_surprised": false,
+            "second_surprised": false, "tie_winner": "first", "combat_scenes": [scene]}),
+        ),
+        cast(
+            "begin_srd_spell_action",
+            first,
+            json!({
+            "spell": "scorching_ray", "attack_targets": [second, second, second],
+            "verbal_component_available": true}),
+        ),
+        cast(
+            "cast_srd_reaction_spell",
+            second,
+            json!({
+            "spell": "counterspell", "reaction_trigger_id": "action-1"}),
+        ),
+        completes(),
+    ];
+    let mut rolls = rolled(20, &[15, 5, face]);
+    if saved {
+        // The first ray's hit waits for an answer before its damage.
+        replies.push(completes());
+        rolls.extend([rolled(20, &[15]), rolled(6, &[3, 3]), rolled(20, &[2, 2])].concat());
+    }
+    replies.push(ends_the_fight());
+    let hurt = if saved { 6 } else { 0 };
+    let slot_left = if neri_counters || saved { 1 } else { 2 };
+    let mut expect: Vec<J> = (1..replies.len()).map(committed).collect();
+    expect.extend([
+        json!({"subject": "state", "path": [LASTING, "pending_srd_actions"], "equals": {}}),
+        json!({"subject": "state", "path": [ENTITIES, "neri", "resources", slot], "equals": slot_left}),
+        holds(second, "reaction_available", json!(false)),
+        holds("neri", "hp", json!(if neri_counters { neri_hp - hurt } else { neri_hp })),
+        holds("mage-1", "hp", json!(if neri_counters { 40 } else { 40 - hurt })),
+        // A daily use isn't a slot: the Cult Mage's is spent on the lost rays too.
+        json!({"subject": "state", "path": [ENTITIES, "mage-1", "spell_uses_remaining"],
+               "equals": if neri_counters { json!({"scorching_ray": 2, "counterspell": 3}) }
+                         else { json!({"scorching_ray": 3, "counterspell": 2}) }}),
+        json!({"subject": "tool_results", "path": [3, "result", "result", "result_card", "summary"],
+               "equals": []}),
+        json!({"subject": "tool_results", "path": [3, "result", "result", "result_card", "details"],
+               "equals": []}),
+    ]);
+    let result = play(json!({
+        "id": id, "description": "A cast is answered with Counterspell.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+        "participants": [bard], "rolls": rolls,
+        "steps": [step("I watch the mage's hands.", replies, J::Array(expect))]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// The player's Counterspell, and the Cult Mage fails the save: no ray flies.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_players_counterspell_stops_a_spell() {
+    counterspell_answers_rays("counterspell-player-stops", true, 2, false);
+}
+
+/// The Cult Mage makes the save against the player's Counterspell: the rays fly.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_spell_goes_on_through_a_players_counterspell() {
+    counterspell_answers_rays("counterspell-player-resisted", true, 18, true);
+}
+
+/// The Cult Mage's Counterspell, and Neri fails the save: no ray flies, and Neri keeps the slot.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn an_enemys_counterspell_stops_a_spell() {
+    counterspell_answers_rays("counterspell-enemy-stops", false, 2, false);
+}
+
+/// Neri makes the save against the Cult Mage's Counterspell: the rays fly and spend the slot.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_spell_goes_on_through_an_enemys_counterspell() {
+    counterspell_answers_rays("counterspell-enemy-resisted", false, 18, true);
 }
 
 /// Bram strikes the wolf as it leaves him.
