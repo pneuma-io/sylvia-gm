@@ -4,6 +4,3 @@ ruleset-names crates/sylvia-owner +96
 # The tests of what an author may write read `actor_state`, as every control does; the browser tests press SRD Lite's sheet.
 ruleset-names crates/sylvia-app +3
 ruleset-names tests +2
-# The path away from a point reads its query as the checks beside it do, and a test's runner is a unit with an owner.
-json-maps crates/sylvia-engine +3
-ruleset-names crates/sylvia-engine +1
