@@ -19,7 +19,7 @@ impl AuthorityStore {
         current(&self.set_aside)
     }
 
-    /// The saved campaign `campaign_id` was replaced or deleted whole, so it is damaged no longer.
+    /// The saved campaign `campaign_id` was replaced or deleted whole, and its damage with it.
     pub(crate) fn no_longer_damaged(&self, campaign_id: &str) {
         self.set_aside_only(self.set_aside().without(campaign_id));
     }

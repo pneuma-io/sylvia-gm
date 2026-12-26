@@ -63,14 +63,16 @@ fn saved_value(value: ValueRef<'_>) -> (Json, Option<(&'static str, Vec<u8>)>) {
     }
 }
 
+/// A column JSON couldn't hold: its name, SQLite type and bytes.
+type RawColumn = (String, &'static str, Vec<u8>);
+
 /// A query's rows as objects of `columns`, each with the columns JSON couldn't hold.
-#[allow(clippy::type_complexity)]
 fn saved_rows(
     connection: &Connection,
     query: &str,
     columns: &[&str],
     parameters: &[String],
-) -> StoreResult<Vec<(JsonMap, Vec<(String, &'static str, Vec<u8>)>)>> {
+) -> StoreResult<Vec<(JsonMap, Vec<RawColumn>)>> {
     let mut statement = connection.prepare(query)?;
     let mut rows = statement.query(rusqlite::params_from_iter(parameters))?;
     let mut found = Vec::new();

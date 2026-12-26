@@ -259,8 +259,9 @@ impl Hidden {
         self.create_tables(connection)?;
         let checked = (|| {
             for (table, condition) in &conditions {
+                // A view has no `rowid` of its own, and some checks read or order by it.
                 connection.execute_batch(&format!(
-                    "CREATE TEMP VIEW \"{table}\" AS SELECT * FROM main.\"{table}\" \
+                    "CREATE TEMP VIEW \"{table}\" AS SELECT *, rowid AS rowid FROM main.\"{table}\" \
                      WHERE ({condition}) IS NOT TRUE"
                 ))?;
             }
@@ -355,6 +356,17 @@ mod tests {
             .filter(|table| !hidden.contains(table))
             .collect();
         assert_eq!(shared, OWNED_BY_NOBODY);
+        // With something set aside, every table still answers what a saved one does.
+        let nothing_real =
+            Hidden { campaigns: vec![Value::Text("campaign-none".to_owned())], ..Hidden::default() };
+        nothing_real
+            .hiding(&connection, |connection| {
+                for table in &hidden {
+                    named_rows(connection, &format!("SELECT *, rowid FROM \"{table}\" ORDER BY rowid"), &[])?;
+                }
+                Ok(())
+            })
+            .unwrap();
         drop(connection);
         store.close();
         let _ = std::fs::remove_dir_all(&folder);

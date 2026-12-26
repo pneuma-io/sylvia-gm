@@ -551,7 +551,7 @@ fn publish_archive(
 }
 
 /// Delete what is saved of the `damaged` packages, which `admitted` holds whole: their rows, and
-/// the files of `admitted` that no longer read back as themselves. Publishing `admitted` then
+/// the files of `admitted` that don't read back as themselves. Publishing `admitted` then
 /// writes them as for a package never installed.
 fn delete_damaged_package_rows(
     connection: &Connection,

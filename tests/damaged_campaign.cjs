@@ -17,7 +17,6 @@ const origin = process.env.SYLVIA_TEST_WEBUI_ORIGIN;
 const data = process.env.SYLVIA_TEST_DATA_ROOT;
 const shots = process.env.SYLVIA_WEBUI_QA_OUTPUT;
 const NAME = 'Last Cart Through';
-const OTHER = 'The Rift Awakening';
 const DAMAGE = "This campaign's saved data is damaged, so it can't be opened. Your other campaigns are fine.";
 
 /** Run `work` on the saved database, past Sylvia. */
@@ -25,6 +24,9 @@ const database = (work) => {
   const connection = new DatabaseSync(path.join(data, 'authority.sqlite3'), { timeout: 20000 });
   try { return work(connection); } finally { connection.close(); }
 };
+/** The other saved campaign, which nothing happens to. */
+const OTHER = database((connection) =>
+  connection.prepare('SELECT display_name FROM campaigns WHERE display_name <> ?').get(NAME)).display_name;
 const saved = () => database((connection) => connection.prepare(
   'SELECT s.namespace, s.state_key, s.value_json FROM campaign_state s JOIN campaigns c USING (campaign_id) ' +
   'WHERE c.display_name = ? ORDER BY 1, 2').all(NAME));

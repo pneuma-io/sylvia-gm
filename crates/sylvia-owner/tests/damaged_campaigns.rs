@@ -182,7 +182,7 @@ fn launched(database: &Path) -> String {
     first
 }
 
-/// A damaged campaign may show a picture its damaged records no longer name, so deleting the saved
+/// A damaged campaign may show a picture its damaged records have lost the name of, so deleting the saved
 /// character it came from keeps the picture; without one, the picture goes with the character.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_picture_a_damaged_campaign_may_show_is_kept() {
