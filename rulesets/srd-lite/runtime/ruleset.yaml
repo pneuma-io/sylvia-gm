@@ -161987,7 +161987,8 @@ tools:
                       + _cone_axis3[1] ** 2) ** 0.5
               - set:
                   field: _srd_cone_intersects
-                  value: include_origin == true or _cone_forward_extent > 0.000000001
+                  value: include_origin == true or (_cone_target.id != _cone_source.id and _cone_forward_extent
+                    > 0.000000001)
             - condition: _srd_cone_intersects == true
               on_true:
               - require:
@@ -250423,9 +250424,9 @@ tools:
                     <= _sunbeam_y + 30 * abs(_cone_axis[1]) + 2.5 * abs(_cone_axis[0])
               - set:
                   field: _srd_cone_intersects
-                  value: _sunbeam_horizontal_intersection == true and _cone_target.position[2] <= _srd_cone_origin[2]
-                    + sunbeam_height * 0.5 and _cone_target.position[2] + _cone_target.height >= _srd_cone_origin[2]
-                    - sunbeam_height * 0.5
+                  value: _cone_target.id != _cone_source.id and _sunbeam_horizontal_intersection == true and _cone_target.position[2]
+                    <= _srd_cone_origin[2] + sunbeam_height * 0.5 and _cone_target.position[2] + _cone_target.height
+                    >= _srd_cone_origin[2] - sunbeam_height * 0.5
             - condition: _srd_cone_intersects == true
               on_true:
               - require:
