@@ -9120,10 +9120,11 @@ fn settles_in_steps(id: &str, cast: &NeriCast, aim: J, steps: usize, dice: Vec<J
         "verbal_component_available": true, "somatic_component_available": true});
     call.as_object_mut().unwrap().extend(aim.as_object().unwrap().clone());
     let completes = || tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"}));
+    let rolls = [rolled(20, &[15, 5]), dice].concat();
     let result = play(json!({
         "id": id, "description": "A spell attack is rolled, then settled.", "covers": [],
         "initial_state": [{"key": "entities", "value": {"neri": neri_state}}],
-        "participants": [neri], "rolls": [rolled(20, &[15, 5]), dice].concat(),
+        "participants": [neri], "rolls": rolls,
         "steps": [step("I cast at the wolf.", [vec![
             wolf(),
             tool("start_combat_encounter_entities", json!({
@@ -9222,10 +9223,11 @@ fn a_chromatic_orb_that_can_leap_says_so() {
         .edit(|neri| carries_material(neri, "diamond", "chromatic_orb.1", 5000));
     let (neri, neri_state) = cast.caster(Some("companion"));
     let completes = || tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"}));
+    let rolls = [rolled(20, &[15, 5, 15]), rolled(8, &[2, 2, 3])].concat();
     let result = play(json!({
         "id": "orb-leap", "description": "An orb's dice match and its leap is let go.", "covers": [],
         "initial_state": [{"key": "entities", "value": {"neri": neri_state}}],
-        "participants": [neri], "rolls": [rolled(20, &[15, 5, 15]), rolled(8, &[2, 2, 3])].concat(),
+        "participants": [neri], "rolls": rolls,
         "steps": [step("I cast at the wolf.", vec![
             wolf(),
             tool("start_combat_encounter_entities", json!({
@@ -9316,11 +9318,12 @@ fn a_marked_wolf_is_hit_in_steps(id: &str, cast: &NeriCast, aim: J, steps: usize
     let completes =
         vec![tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"})); steps];
     let mut cards = vec![];
+    let rolls = [rolled(20, &[15, 5]), dice].concat();
     let result = play_then(
         json!({
             "id": id, "description": "A spell attack on a marked wolf is rolled, then settled.", "covers": [],
             "initial_state": [{"key": "entities", "value": {"neri": neri_state}}],
-            "participants": [neri], "rolls": [rolled(20, &[15, 5]), dice].concat(),
+            "participants": [neri], "rolls": rolls,
             "steps": [step("I curse the wolf, then cast at it.",
                            [opening, completes, vec![ends_the_fight()]].concat(), json!([committed(5 + steps)]))]
         }),
@@ -9419,10 +9422,11 @@ fn a_hit_waits_for_a_smite(id: &str, role: Option<&str>, waiting: Vec<J>) {
         json!({"subject": "tool_results", "path": [index, "result", "result", "result_card", "summary", row],
                "equals": value})
     };
+    let rolls = [rolled(20, &[15, 5, 15]), rolled(4, &[3])].concat();
     let result = play(json!({
         "id": id, "description": "A hit waits for a Smite, and none comes.", "covers": [],
         "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
-        "participants": [bard], "rolls": [rolled(20, &[15, 5, 15]), rolled(4, &[3])].concat(),
+        "participants": [bard], "rolls": rolls,
         "steps": [step("I stab the wolf.", vec![
             wolf(),
             tool("start_combat_encounter_entities", json!({
