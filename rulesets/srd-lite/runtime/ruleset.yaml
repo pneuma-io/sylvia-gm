@@ -368602,7 +368602,7 @@ tools:
         _weapon_two_handed: _weapon_two_handed
     - require:
         condition: _weapon_pair.main_hand != null
-        error: Prepare a main-hand weapon before activating this set.
+        error: This set has no main-hand weapon. Choose one and press Equip first.
     - set:
         field: actor_state.weapon_sets.active_set
         value: set_name
@@ -368643,6 +368643,12 @@ tools:
     - condition: lasting_state.pending_srd_movement == null
       error: 'A move is waiting: the Game Master settles its Opportunity Attack, then finishes or cancels
         it. If nothing happens, ask the Game Master to finish or cancel it.'
+    # A creature with no saved sets gets them from what it holds, so what it holds is asked instead.
+    - condition: (actor_state.weapon_sets != null and set_name in actor_state.weapon_sets and
+        actor_state.weapon_sets[set_name].main_hand != null) or (actor_state.weapon_sets == null and
+        actor_state.held_items != null and len(actor_state.held_items) > 0)
+      error: This set has no main-hand weapon. Choose one and press Equip first.
+      reason: This set has no main-hand weapon. Choose one and press Equip first.
   describe_srd_attack_routes:
     description: For a refusal, what would reach a target this far away, in a few words. The distance,
       melee reach and movement left, each prepared weapon with its modes, and the Unarmed Strike.
