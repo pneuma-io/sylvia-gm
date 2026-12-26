@@ -15,6 +15,8 @@ const { ScriptedOwner } = require('./stop_resume/scripted-owner.cjs');
 const { launchBrowser, hostContext, openSylvia, controls } = require('./stop_resume/journey-page.cjs');
 
 const SHOTS = process.env.SYLVIA_SMALL_WINDOW_SHOTS || null;
+// A test that closes the app and opens it again loads it twice. Each wait in it keeps its own limit.
+const OPENED_TWICE_MS = 2 * TEST_TIMEOUT_MS;
 const CATALOG = JSON.parse(
   fs.readFileSync(
     path.resolve(__dirname, '../crates/sylvia-app/tests/vectors/ready_campaigns/catalog_vectors.json'),
@@ -252,7 +254,7 @@ test(
   },
 );
 
-test('the card is still there after a restart, with both ways on', { timeout: TEST_TIMEOUT_MS }, async () => {
+test('the card is still there after a restart, with both ways on', { timeout: OPENED_TWICE_MS }, async () => {
   const owner = new SmallWindowOwner();
   await journey(owner, async (page, ui, context) => {
     await startReadyCampaign(page);
@@ -277,7 +279,7 @@ for (const [name, answers] of [
 ]) {
   test(
     `a size that can't be read keeps the card and starts nothing: ${name}`,
-    { timeout: TEST_TIMEOUT_MS },
+    { timeout: OPENED_TWICE_MS },
     async () => {
       const owner = new SmallWindowOwner();
       await journey(owner, async (page, ui, context) => {
