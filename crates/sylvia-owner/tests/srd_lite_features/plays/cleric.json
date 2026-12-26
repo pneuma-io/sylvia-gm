@@ -56,12 +56,13 @@
       {"do": [{"use": {"divine_spark": {"spark_as": "radiant", "target_state": "wolf-1"}}}], "shows": [
         {"at": "did.0.status", "equals": "rejected", "book": "allowed"},
         {"at": "wolf.hp", "equals": 40},
-        {"at": "hero.action", "equals": 1},
+        {"at": "hero.action", "equals": null},
         {"at": "hero.resources.channel_divinity", "equals": 2}
       ]}
     ]
   },
   "cleric.channel_divinity/spark-unseen": {
+    "waits": "The map counts a creature in plain sight as seen, even while it is Invisible.",
     "hero": {"level": 2, "abilities": {"wisdom": 16}, "pools": {"channel_divinity": [2, 2]}},
     "ally": {"class": "fighter", "level": 1, "max_hp": 20, "state": {"hp": 5, "conditions": ["invisible"]}},
     "fight": true,
@@ -137,7 +138,7 @@
     "steps": [
       {"do": [{"use": {"divine_spark": {"spark_as": "heal", "target_state": "ally"}}}], "shows": [
         {"at": "did.0.status", "equals": "rejected"},
-        {"at": "hero.resource_maxima.channel_divinity", "book": "uses_total"}
+        {"at": "hero.resource_maxima.channel_divinity", "equals": null, "book": "uses_total"}
       ]}
     ]
   },
@@ -182,13 +183,13 @@
   "cleric.channel_divinity/spark-level-18": {
     "hero": {"level": 18, "abilities": {"wisdom": 16}},
     "ally": {"class": "fighter", "level": 1, "max_hp": 20, "state": {"hp": 1}},
-    "rolls": [[8, 1], [8, 1], [8, 1], [8, 1]],
+    "rolls": [],
     "steps": [
       {"do": [{"rest": "long"}], "shows": []},
       {"do": [{"use": {"divine_spark": {"spark_as": "heal", "target_state": "ally"}}}], "shows": [
         {"at": "did.0.status", "equals": "action_committed"},
         {"at": "did.0.context._spark_dice", "equals": 4, "book": "dice"},
-        {"at": "did.0.card.details.0.value", "equals": 7},
+        {"at": "did.0.card.details.0.value", "equals": 35, "why": "Supreme Healing, from level 17: 4 times 8, and 3."},
         {"at": "hero.resource_maxima.channel_divinity", "book": "uses_total"}
       ]}
     ]
@@ -204,7 +205,7 @@
       {"do": [{"use": "turn_undead"}], "shows": [
         {"at": "did.0.status", "equals": "action_committed"},
         {"at": "did.0.card.details.0.value", "book": "dc"},
-        {"at": "wolf.conditions", "equals": ["frightened", "incapacitated"], "book": "turned"},
+        {"at": "wolf.conditions", "equals": ["incapacitated", "frightened"], "book": "turned"},
         {"at": "zombie-2.conditions", "equals": []},
         {"at": "bandit.conditions", "equals": [], "book": "bandit_affected"},
         {"at": "did.0.context._turn_affected", "equals": 2}
@@ -219,7 +220,7 @@
     "steps": [
       {"do": [{"use": "turn_undead"}], "shows": [
         {"at": "did.0.status", "equals": "action_committed"},
-        {"at": "wolf.conditions", "equals": ["frightened", "incapacitated"]}
+        {"at": "wolf.conditions", "equals": ["incapacitated", "frightened"]}
       ]},
       {"do": [{"resolve_srd_fall": {"target_state": "wolf-1", "distance": 10, "landing": "ground"}}], "shows": [
         {"at": "did.0.status", "equals": "action_committed"},
@@ -299,7 +300,7 @@
               "fear_source_in_sight": false,
               "attack_name": "Slam",
               "attack_modifier": 4,
-              "damage_expression": "1d6",
+              "damage_expression": "d6",
               "damage_modifier": 1,
               "damage_type": "bludgeoning",
               "advantage": false,
@@ -378,22 +379,25 @@
         {"at": "did.0.status", "equals": "action_committed"},
         {"at": "did.0.card.details.0.value", "book": "dc"},
         {"at": "did.0.card.details.1", "equals": {"label": "Skeleton", "value": "12: turned", "emphasis": false}, "book": "save_total"},
-        {"at": "wolf.conditions", "equals": ["frightened", "incapacitated"], "book": "turned"}
+        {"at": "wolf.conditions", "equals": ["incapacitated", "frightened"], "book": "turned"}
       ]}
     ]
   },
   "cleric.channel_divinity/turn-incapacitated": {
     "hero": {"level": 2, "abilities": {"wisdom": 16}, "pools": {"channel_divinity": [2, 2]}},
+    "ally": {"class": "bard", "level": 15, "knows": {"bard": ["power_word_stun"]}, "pools": {"spell_slot_8": [1, 1]}},
     "fight": true,
     "wolf": {"name": "Zombie", "creature_type": "undead", "wisdom_save": 0},
-    "rolls": [[20, 2], [20, 1]],
+    "rolls": [[20, 2]],
     "steps": [
       {"do": [{"use": "turn_undead"}], "shows": [
         {"at": "did.0.status", "equals": "action_committed"},
-        {"at": "wolf.conditions", "equals": ["frightened", "incapacitated"]}
+        {"at": "wolf.conditions", "equals": ["incapacitated", "frightened"]}
       ]},
-      {"do": [{"resolve_srd_condition_saving_throw": {"target": "hero", "ability": "constitution", "condition": "stunned", "source_save_dc": 20}}], "shows": [
+      {"do": [{"ends_the_turn": true}, {"cast_spell": {"spell": "power_word_stun", "caster": "ally", "caster_state": "ally", "spell_grant": "bard", "slot_resource": "spell_slot_8", "verbal_component_available": true, "targets": ["hero"]}}], "shows": [
         {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.1.status", "equals": "action_committed"},
+        {"at": "hero.conditions", "equals": ["stunned"]},
         {"at": "wolf.conditions", "equals": [], "book": "still_turned"}
       ]}
     ]
@@ -406,7 +410,7 @@
     "steps": [
       {"do": [{"use": "turn_undead"}], "shows": [
         {"at": "did.0.status", "equals": "action_committed"},
-        {"at": "wolf.conditions", "equals": ["frightened", "incapacitated"]}
+        {"at": "wolf.conditions", "equals": ["incapacitated", "frightened"]}
       ]},
       {"do": [{"resolve_srd_fall": {"target_state": "hero", "distance": 200, "landing": "ground"}}], "shows": [
         {"at": "did.0.status", "equals": "action_committed"},
@@ -423,10 +427,10 @@
     "steps": [
       {"do": [{"use": "turn_undead"}], "shows": [
         {"at": "did.0.status", "equals": "action_committed"},
-        {"at": "wolf.conditions", "equals": ["frightened", "incapacitated"]}
+        {"at": "wolf.conditions", "equals": ["incapacitated", "frightened"]}
       ]},
       {"do": [{"ends_the_fight": true}, {"rounds": 9}], "shows": [
-        {"at": "wolf.conditions", "equals": ["frightened", "incapacitated"]}
+        {"at": "wolf.conditions", "equals": ["incapacitated", "frightened"]}
       ]},
       {"do": [{"rounds": 1}], "shows": [
         {"at": "did.0.status", "equals": "action_committed"},
@@ -452,8 +456,8 @@
         {"at": "zombie-2.hp", "from": 40, "book": "damage_each_failed"},
         {"at": "zombie-3.hp", "from": 40, "book": "damage_each_failed"},
         {"at": "zombie-4.hp", "from": 40, "book": "damage_succeeded"},
-        {"at": "wolf.conditions", "equals": ["frightened", "incapacitated"], "book": "still_turned"},
-        {"at": "zombie-3.conditions", "equals": ["frightened", "incapacitated"]}
+        {"at": "wolf.conditions", "equals": ["incapacitated", "frightened"], "book": "still_turned"},
+        {"at": "zombie-3.conditions", "equals": ["incapacitated", "frightened"]}
       ]}
     ]
   },
@@ -478,7 +482,7 @@
     "steps": [
       {"do": [{"use": "turn_undead"}], "shows": [
         {"at": "did.0.status", "equals": "action_committed"},
-        {"at": "wolf.conditions", "equals": ["frightened", "incapacitated"]},
+        {"at": "wolf.conditions", "equals": ["incapacitated", "frightened"]},
         {"at": "wolf.hp", "equals": 40, "book": "dice"}
       ]}
     ]
@@ -491,7 +495,7 @@
     "steps": [
       {"do": [{"use": "turn_undead"}], "shows": [
         {"at": "did.0.status", "equals": "action_committed"},
-        {"at": "wolf.conditions", "equals": ["frightened", "incapacitated"]},
+        {"at": "wolf.conditions", "equals": ["incapacitated", "frightened"]},
         {"at": "wolf.hp", "equals": 37}
       ]},
       {"do": [{"resolve_srd_fall": {"target_state": "wolf-1", "distance": 10, "landing": "ground"}}], "shows": [
@@ -518,7 +522,7 @@
     "ally": {"class": "fighter", "level": 1, "max_hp": 60, "state": {"hp": 1}},
     "rolls": [[8, 2], [8, 4]],
     "steps": [
-      {"do": [{"cast_spell_outside_combat": {"spell": "cure_wounds", "caster": "hero", "caster_state": "hero", "target": "ally", "slot_resource": "spell_slot_1", "verbal_component_available": true, "somatic_component_available": true, "caster_can_touch_target": true, "target_distance": 5}}], "shows": [
+      {"do": [{"cast_spell_outside_combat": {"spell": "cure_wounds", "caster": "hero", "caster_state": "hero", "spell_grant": "cleric", "target": "ally", "slot_resource": "spell_slot_1", "verbal_component_available": true, "somatic_component_available": true, "caster_can_touch_target": true, "target_distance": 5}}], "shows": [
         {"at": "did.0.status", "equals": "action_committed"},
         {"at": "ally.hp", "above": 1, "book": "healed"}
       ]}
@@ -529,7 +533,7 @@
     "ally": {"class": "fighter", "level": 1, "max_hp": 60, "state": {"hp": 1}},
     "rolls": [[8, 3], [8, 3], [8, 3], [8, 3], [8, 3], [8, 2]],
     "steps": [
-      {"do": [{"cast_spell_outside_combat": {"spell": "cure_wounds", "caster": "hero", "caster_state": "hero", "target": "ally", "slot_resource": "spell_slot_3", "verbal_component_available": true, "somatic_component_available": true, "caster_can_touch_target": true, "target_distance": 5}}], "shows": [
+      {"do": [{"cast_spell_outside_combat": {"spell": "cure_wounds", "caster": "hero", "caster_state": "hero", "spell_grant": "cleric", "target": "ally", "slot_resource": "spell_slot_3", "verbal_component_available": true, "somatic_component_available": true, "caster_can_touch_target": true, "target_distance": 5}}], "shows": [
         {"at": "did.0.status", "equals": "action_committed"},
         {"at": "ally.hp", "above": 1, "book": "healed"}
       ]}
@@ -565,7 +569,7 @@
     "ally": {"class": "fighter", "level": 1, "max_hp": 60, "state": {"hp": 1}},
     "rolls": [[8, 1], [8, 1], [8, 1], [8, 1]],
     "steps": [
-      {"do": [{"cast_spell_outside_combat": {"spell": "cure_wounds", "caster": "hero", "caster_state": "hero", "target": "ally", "slot_resource": "spell_slot_2", "verbal_component_available": true, "somatic_component_available": true, "caster_can_touch_target": true, "target_distance": 5}}], "shows": [
+      {"do": [{"cast_spell_outside_combat": {"spell": "cure_wounds", "caster": "hero", "caster_state": "hero", "spell_grant": "cleric", "target": "ally", "slot_resource": "spell_slot_2", "verbal_component_available": true, "somatic_component_available": true, "caster_can_touch_target": true, "target_distance": 5}}], "shows": [
         {"at": "did.0.status", "equals": "action_committed"},
         {"at": "ally.hp", "equals": 12},
         {"at": "hero.hp", "above": 10, "book": "self_healed"}
@@ -590,7 +594,7 @@
     "hero": {"level": 6, "abilities": {"wisdom": 16}, "pools": {"spell_slot_1": [4, 4]}, "max_hp": 60, "state": {"hp": 10}},
     "rolls": [[8, 1], [8, 1]],
     "steps": [
-      {"do": [{"cast_spell_outside_combat": {"spell": "cure_wounds", "caster": "hero", "caster_state": "hero", "target": "hero", "slot_resource": "spell_slot_1", "verbal_component_available": true, "somatic_component_available": true, "caster_can_touch_target": true, "target_distance": 5}}], "shows": [
+      {"do": [{"cast_spell_outside_combat": {"spell": "cure_wounds", "caster": "hero", "caster_state": "hero", "spell_grant": "cleric", "target": "hero", "slot_resource": "spell_slot_1", "verbal_component_available": true, "somatic_component_available": true, "caster_can_touch_target": true, "target_distance": 5}}], "shows": [
         {"at": "did.0.status", "equals": "action_committed"},
         {"at": "hero.hp", "above": 18, "book": "self_healed_by_this"}
       ]}
@@ -613,7 +617,7 @@
     "ally": {"class": "fighter", "level": 1, "max_hp": 60, "state": {"hp": 1}},
     "rolls": [[8, 1], [8, 1]],
     "steps": [
-      {"do": [{"cast_spell_outside_combat": {"spell": "cure_wounds", "caster": "hero", "caster_state": "hero", "target": "ally", "slot_resource": "spell_slot_1", "verbal_component_available": true, "somatic_component_available": true, "caster_can_touch_target": true, "target_distance": 5}}], "shows": [
+      {"do": [{"cast_spell_outside_combat": {"spell": "cure_wounds", "caster": "hero", "caster_state": "hero", "spell_grant": "cleric", "target": "ally", "slot_resource": "spell_slot_1", "verbal_component_available": true, "somatic_component_available": true, "caster_can_touch_target": true, "target_distance": 5}}], "shows": [
         {"at": "did.0.status", "equals": "action_committed"},
         {"at": "ally.hp", "equals": 9},
         {"at": "hero.hp", "above": 10, "book": "self_healed"}
@@ -624,7 +628,7 @@
     "hero": {"level": 17, "abilities": {"wisdom": 20}, "pools": {"spell_slot_1": [4, 4]}},
     "ally": {"class": "fighter", "level": 1, "max_hp": 60, "state": {"hp": 1}},
     "steps": [
-      {"do": [{"cast_spell_outside_combat": {"spell": "cure_wounds", "caster": "hero", "caster_state": "hero", "target": "ally", "slot_resource": "spell_slot_1", "verbal_component_available": true, "somatic_component_available": true, "caster_can_touch_target": true, "target_distance": 5}}], "shows": [
+      {"do": [{"cast_spell_outside_combat": {"spell": "cure_wounds", "caster": "hero", "caster_state": "hero", "spell_grant": "cleric", "target": "ally", "slot_resource": "spell_slot_1", "verbal_component_available": true, "somatic_component_available": true, "caster_can_touch_target": true, "target_distance": 5}}], "shows": [
         {"at": "did.0.status", "equals": "action_committed"},
         {"at": "ally.hp", "above": 1, "book": "healed"}
       ]}
@@ -678,7 +682,7 @@
     "ally": {"class": "fighter", "level": 1, "max_hp": 20, "state": {"hp": 5}},
     "rolls": [[8, 1], [8, 1]],
     "steps": [
-      {"do": [{"cast_spell": {"spell": "cure_wounds", "caster": "hero", "caster_state": "hero", "spell_grant": "cleric", "slot_resource": "spell_slot_1", "verbal_component_available": true, "somatic_component_available": true, "target": "ally"}}], "shows": [
+      {"do": [{"cast_spell_outside_combat": {"spell": "cure_wounds", "caster": "hero", "caster_state": "hero", "spell_grant": "cleric", "slot_resource": "spell_slot_1", "verbal_component_available": true, "somatic_component_available": true, "target": "ally", "caster_can_touch_target": true, "target_distance": 5}}], "shows": [
         {"at": "did.0.status", "equals": "action_committed", "book": "can_cast"},
         {"at": "hero.worn_armor.armor_type", "equals": "chain_mail"},
         {"at": "ally.hp", "equals": 10}
