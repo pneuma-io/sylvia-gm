@@ -56753,6 +56753,11 @@ tools:
         collection: definitions.srd_ammunition
         as: _pack_shot
         do:
+        - call: count_srd_ammunition
+          params:
+            actor_state: '{_actor_state_id}'
+            item: '{_pack_shot}'
+          condition: actor_state.ammunition != null and _pack_shot in actor_state.ammunition
         - call: match_srd_pack_to_ammunition
           params:
             actor_state: '{_actor_state_id}'
@@ -57293,7 +57298,9 @@ tools:
         type: object
   read_srd_ammunition:
     description: How many shots of this ammunition, or how many darts, a creature has left. One whose shots
-      nobody has counted yet has as many as its pack holds.
+      nobody has counted yet has as many as its pack holds. An older campaign's pack can hold ammunition
+      bought but never counted, and still count the shots taken; those bought are shots left too. With no
+      shots left, nothing says whether the pack's count was bought or shot, so it is all there to shoot.
     effects:
     - set:
         field: _shots_left
@@ -57315,6 +57322,24 @@ tools:
           field: _shots_left
           value: actor_state.inventory_quantities[item]
         condition: _shots_left == 1 and actor_state.inventory_quantities != null and item in actor_state.inventory_quantities
+      on_false:
+      - condition: item != 'dart' and actor_state.inventory != null and item in actor_state.inventory and
+          actor_state.inventory_quantities != null and item in actor_state.inventory_quantities
+        on_true:
+        - set:
+            field: _shots_taken
+            value: 0
+        - set:
+            field: _shots_taken
+            value: actor_state.ammunition_expended[item]
+          condition: actor_state.ammunition_expended != null and item in actor_state.ammunition_expended
+        - set:
+            field: _shots_left
+            value: max(_shots_left, actor_state.inventory_quantities[item] - _shots_taken)
+        - set:
+            field: _shots_left
+            value: actor_state.inventory_quantities[item]
+          condition: _shots_left == 0
     metadata:
       category: internal
       visible_to_player: false
@@ -57393,11 +57418,11 @@ tools:
       - set:
           field: actor_state.inventory_quantities.{item}
           value: actor_state.ammunition[item]
-      - set:
-          field: _matched_pack
-          value: without(actor_state.inventory, one(item))
       - condition: actor_state.ammunition[item] > 0 and item not in actor_state.inventory
         on_true:
+        - set:
+            field: _matched_pack
+            value: actor_state.inventory
         - list_push:
             list: _matched_pack
             value: item
@@ -57408,7 +57433,7 @@ tools:
         on_true:
         - set:
             field: actor_state.inventory
-            value: _matched_pack
+            value: without(actor_state.inventory, one(item))
     metadata:
       category: internal
       visible_to_player: false
@@ -57420,6 +57445,47 @@ tools:
       type: boolean
       required: false
       default: false
+  settle_srd_carried_ammunition:
+    description: Make a creature's pack count the shots it has left, for every kind of ammunition somebody has
+      counted. An older campaign's pack can say more than that, or not list the ammunition at all. A pack
+      that is right is left as it is.
+    effects:
+    - condition: actor_state.inventory != null and actor_state.ammunition != null
+      on_true:
+      - for_each:
+          collection: definitions.srd_ammunition
+          as: _settled_kind
+          do:
+          - condition: _settled_kind in actor_state.ammunition
+            on_true:
+            - set:
+                field: _settled_pack
+                value: 0
+            - condition: _settled_kind in actor_state.inventory
+              on_true:
+              - set:
+                  field: _settled_pack
+                  value: -1
+              - set:
+                  field: _settled_pack
+                  value: actor_state.inventory_quantities[_settled_kind]
+                condition: actor_state.inventory_quantities != null and _settled_kind in actor_state.inventory_quantities
+            - condition: _settled_pack != actor_state.ammunition[_settled_kind]
+              on_true:
+              - call: count_srd_ammunition
+                params:
+                  actor_state: '{_actor_state_id}'
+                  item: '{_settled_kind}'
+              - call: match_srd_pack_to_ammunition
+                params:
+                  actor_state: '{_actor_state_id}'
+                  item: '{_settled_kind}'
+                  picked_up: true
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
   recount_srd_weapon_copies:
     description: Match a weapon's copies to its count after a trade. The newest copies that no weapon set
       holds leave first.
@@ -61960,6 +62026,9 @@ tools:
               != true and _setup_body.metadata.creature_type != null and _setup_body.metadata.plane !=
               null and _setup_body.metadata.plane != ''
             error: Every combatant needs one active creature body bound to its actual actor and plane.
+        - call: settle_srd_carried_ammunition
+          params:
+            actor_state: '{_setup_actor}'
     - set:
         field: _initiative_combatants
         value:
@@ -62444,6 +62513,9 @@ tools:
               != true and _setup_body.metadata.creature_type != null and _setup_body.metadata.plane !=
               null and _setup_body.metadata.plane != ''
             error: Every combatant needs one active creature body bound to its actual actor and plane.
+        - call: settle_srd_carried_ammunition
+          params:
+            actor_state: '{_setup_actor}'
     - set:
         field: _initiative_combatants
         value: combatants
@@ -70411,6 +70483,10 @@ tools:
         > 0
       error: The creature has no tracked expended ammunition of this type.
     effects:
+    - call: count_srd_ammunition
+      params:
+        actor_state: '{_actor_state_id}'
+        item: '{ammunition_type}'
     - set:
         field: _ammunition_expended_before
         value: actor_state.ammunition_expended[ammunition_type]
