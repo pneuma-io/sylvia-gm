@@ -3,8 +3,8 @@
 - Part: Playing
 - Why: a panel drawn again while the rules were still being asked folded every action away under "N unavailable
   now", and the ready ones stayed there until something else redrew the panel (#1771).
-- Test: "an action goes where its answer puts it, and waits where it was: beside a spell list" and "...: without
-  one" in `tests/frontend_ready_in_the_open.browser.cjs`.
+- Test: "an action goes where its answer puts it, and waits where it was: beside a spell list" and "...: in
+  the plain view" in `tests/frontend_ready_in_the_open.browser.cjs`.
 
 In a character's panel and in Inventory, an action whose answer is still to come
 stays where it was: in the open, or under "N unavailable now" if the rules refused it last time. When the

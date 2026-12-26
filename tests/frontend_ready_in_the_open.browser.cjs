@@ -1,7 +1,7 @@
 // A character's actions stand in two places: in the open, and folded under "N unavailable now". Only the
 // rules' own no folds one away. The panels are often drawn again while the rules are still being asked, and
 // an action must then stay where it is, and go where its answer puts it without another redraw (#1771).
-// Both character views on the shipped page, with a made-up ruleset, so no name on the page can matter.
+// Both character views on the shipped page, with made-up actions, so no name on the page can matter.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -16,13 +16,16 @@ const shots = process.env.SYLVIA_TEST_SHOTS;
 const TYPES = { '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml' };
 const ACTIONS = ['pull', 'signal', 'stroke', 'ship'];
 
-/** The character panel lists its actions in one place of the code beside a spell list, and in another without. */
+/** The two views of a character's panel: SRD Lite's, with a spell list, and the plain one any new ruleset gets. */
 function boat(spells) {
   const projection = structuredClone(fixture);
   delete projection.layout;
   const find = (renderer) => projection.surfaces.find((surface) => surface.renderer === renderer);
   const map = find('coordinate_map');
-  if (!spells) map.actions = map.actions.filter(({ intent }) => intent !== 'cast_spell');
+  if (!spells) {
+    projection.ruleset_id = 'example.boat';
+    map.actions = map.actions.filter(({ intent }) => intent !== 'cast_spell');
+  }
   find('unit_list').actions = ACTIONS.map((id) => ({ id, intent: `${id}_oar`, label: `Do ${id}`, available: true,
     checks_required: true, bindings: { rower: 'actor' } }));
   return { projection, sheet: find('unit_list').id };
@@ -91,7 +94,7 @@ async function open(browser, projection) {
 const launch = () => chromium.launch({ headless: true, args: ['--disable-gpu'],
   channel: process.env.SYLVIA_TEST_BROWSER_CHANNEL || (process.platform === 'win32' ? 'msedge' : undefined) });
 
-for (const [view, spells] of [['beside a spell list', true], ['without one', false]])
+for (const [view, spells] of [['beside a spell list', true], ['in the plain view', false]])
   test(`an action goes where its answer puts it, and waits where it was: ${view}`, { timeout: TEST_TIMEOUT_MS }, async () => {
     const { projection, sheet } = boat(spells);
     const browser = await launch();
