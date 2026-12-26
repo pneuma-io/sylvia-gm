@@ -365547,6 +365547,7 @@ tools:
         actor_parameter: actor_state
         confirmation: none
         response: on_request
+      runs_at_once: combat.encounter_active != true
       result_card:
         version: 1
         footprint: compact
@@ -365651,6 +365652,7 @@ tools:
         actor_parameter: actor_state
         confirmation: none
         response: on_request
+      runs_at_once: combat.encounter_active != true
       result_card:
         version: 1
         footprint: compact
@@ -366639,6 +366641,7 @@ tools:
         actor_parameter: actor
         confirmation: none
         response: on_request
+      runs_at_once: combat.encounter_active != true
       result_card:
         version: 1
         footprint: compact
