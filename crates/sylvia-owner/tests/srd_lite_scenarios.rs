@@ -4514,6 +4514,18 @@ fn over_rubble(id: &str, scene: J, state: J, steps: Vec<J>) {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
+/// The same mud where the scene doesn't say which plane it lies on: it lies on the material one, as a body
+/// or a wall without a plane does, and 15 ft take 30.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_difficult_area_with_no_plane_recorded_costs_double() {
+    let mut scene = beside_rubble(2);
+    scene["terrain"] = json!([]);
+    scene["zones"] = mud(1);
+    scene["zones"][0]["metadata"].as_object_mut().unwrap().remove("plane").unwrap();
+    over_rubble("mud-without-a-plane", scene, json!({}), walks_from_the_map(17.5, 30.0).into());
+}
+
 /// 15 ft that go 12.5 ft over rubble take 27.5 of Neri's 30, and the map says so before she goes. 20 ft
 /// are too far, and she is told what to do.
 #[test]
