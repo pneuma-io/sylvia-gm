@@ -1382,6 +1382,7 @@
       const savedMain = policy.weapons.find((/** @type {JsonRecord} */ item) => item.id === saved.main_hand);
       const savedSignature = JSON.stringify([saved.main_hand || '', saved.off_hand || '', refs]);
       const priorDraft = state.equipmentDrafts.get(key);
+      /** @type {JsonRecord} */
       const fresh = {
         savedSignature,
         main_hand: saved.main_hand || '',
