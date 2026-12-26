@@ -80713,6 +80713,8 @@ tools:
               gives:
                 kind: "'saving_throw'"
                 ability: ability
+                skill: "''"
+                tool: "''"
             store_as: _reroll_features
           - for_each:
               collection: _reroll_features.rerolls
