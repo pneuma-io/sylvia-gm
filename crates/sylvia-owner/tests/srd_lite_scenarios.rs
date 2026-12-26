@@ -15405,7 +15405,7 @@ fn a_warlock_companion_learns_two_lessons_with_a_level() {
         json!({
             "class": "warlock", "hit_points": "fixed", "option_recorded": recorded,
             "option_learning": {"eldritch_invocations": learning},
-            "option_feat_choice": {"skilled": ["athletics", "survival", "stealth"]},
+            "option_feat_choice": {"skilled": ["athletics", "survival", "intimidation"]},
             "spell_learning": {"warlock_spells": ["bane"]}
         })
     };
@@ -15426,7 +15426,7 @@ fn a_warlock_companion_learns_two_lessons_with_a_level() {
                 "Veya Quill reaches level 2 (Warlock 2): +6 HP (15 total); Magical Cunning; Eldritch Invocations \
                  known already but missing from the sheet: 1 left for the \"Choices to make\" card; Eldritch \
                  Invocations: Lessons of the First Ones (Skilled), Lessons of the First Ones (Alert); Skills or \
-                 tools: Athletics, Survival, Stealth; New Warlock spells: Bane.",
+                 tools: Athletics, Survival, Intimidation; New Warlock spells: Bane.",
             ),
             {"kind": "resolve_choice", "option": "cancel", "expect": [
                 {"subject": "receipt", "path": ["status"], "equals": "committed"}]},
@@ -15637,7 +15637,7 @@ fn a_042_warlock_puts_the_invocation_from_their_notes_on_the_sheet() {
             "option_recorded": {"eldritch_invocations": recorded},
             "option_learning": {"eldritch_invocations": ["lessons_of_the_first_ones_skilled",
                                                          "lessons_of_the_first_ones_alert"]},
-            "option_feat_choice": {"skilled": ["athletics", "survival", "stealth"]},
+            "option_feat_choice": {"skilled": ["athletics", "survival", "intimidation"]},
             "spell_learning": {"warlock_spells": ["bane"]}
         });
         tool("level_up_character", json!({"character": "veya", "character_state": "veya", "picks": picks}))
@@ -16329,7 +16329,7 @@ fn a_levelled_warlock_gets_their_slots_back_on_a_short_rest() {
             json!({"class": "warlock", "hit_points": "fixed",
                    "option_learning": {"eldritch_invocations": ["lessons_of_the_first_ones_skilled",
                                                                 "lessons_of_the_first_ones_alert"]},
-                   "option_feat_choice": {"skilled": ["athletics", "survival", "stealth"]},
+                   "option_feat_choice": {"skilled": ["athletics", "survival", "intimidation"]},
                    "spell_learning": {"warlock_spells": ["bane"]}}),
             json!({"class": "warlock", "hit_points": "fixed", "subclass": "fiend_patron",
                    "spell_learning": {"warlock_spells": ["misty_step"]}}),
