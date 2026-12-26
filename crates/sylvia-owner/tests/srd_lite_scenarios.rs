@@ -9280,6 +9280,22 @@ fn card_summary(index: usize, rows: J) -> J {
 /// Reaction, the next one settles it. Begun is tool result 2, the first completion 3. The Game Master's next
 /// request has the open attack's total, and the one after the last completion has the result.
 fn settles_in_steps(id: &str, cast: &NeriCast, aim: J, steps: usize, dice: Vec<J>, expect: J) {
+    settles_at(wolf_body(30.0, true), id, cast, aim, steps, dice, expect);
+}
+
+/// The wolf's body this far from Neri, on the player's map or, not `seen`, only on the Game Master's.
+fn wolf_body(away: f64, seen: bool) -> J {
+    let mut stands = body("wolf-1", [away, 0.0, 0.0], "beast");
+    if !seen {
+        stands["metadata"].as_object_mut().unwrap().remove("player");
+    }
+    stands
+}
+
+/// [`settles_in_steps`] at a wolf that stands as `target`.
+fn settles_at(target: J, id: &str, cast: &NeriCast, aim: J, steps: usize, dice: Vec<J>, expect: J) {
+    let seen = !target["metadata"]["player"].is_null();
+    let closing = if seen { "AC 12" } else { UNSEEN_ARMOR_CLASS };
     let (neri, neri_state) = cast.caster(Some("companion"));
     let mut call = json!({"spell": cast.spell, "caster": "neri", "caster_state": "neri", "slot_resource": cast.slot,
         "verbal_component_available": true, "somatic_component_available": true});
@@ -9295,14 +9311,16 @@ fn settles_in_steps(id: &str, cast: &NeriCast, aim: J, steps: usize, dice: Vec<J
             tool("start_combat_encounter_entities", json!({
                 "first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
                 "second_surprised": false, "tie_winner": "first",
-                "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
-                                             body("wolf-1", [30.0, 0.0, 0.0], "beast")])]})),
+                "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"), target])]})),
             tool("begin_srd_spell_action", call),
         ], (0..steps).map(|step| if step == 0 { completes() } else { told(completes(), &OPEN_ATTACK) }).collect(),
-           vec![told(ends_the_fight(), &["; damage ", "AC 12"])]].concat(), expect)]
+           vec![told(ends_the_fight(), &["; damage ", closing])]].concat(), expect)]
     }));
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
+
+/// What the Game Master is told of the wolf's Armor Class when the player can't see it. No card has the number.
+const UNSEEN_ARMOR_CLASS: &str = "against Armor Class 12. The player cannot see the target";
 
 /// What the Game Master is told of a spell attack that waits for a Reaction. The player is shown none of it.
 const OPEN_ATTACK: [&str; 2] = ["a total of 20 against Armor Class 12", "ask the player before you go on"];
@@ -9590,14 +9608,35 @@ fn a_fire_bolt_stopped_by_shield_shows_a_miss() {
 /// Neri, in this `role`, hits and waits for a Smite that never comes: `waiting` reads the step that waits,
 /// tool result 3. Settled, its card has the outcome and the damage. Dagger: 15 + 5, then 3 + 2.
 fn a_hit_waits_for_a_smite(id: &str, role: Option<&str>, waiting: Vec<J>) {
+    let settled = vec![
+        plain("Outcome", json!("Hit")),
+        plain("Damage", json!("Damage 5.")),
+        plain("Weapon", json!("Dagger")),
+        hit_with_20(),
+        plain("Target AC", json!(12)),
+    ];
+    a_smite_never_comes(
+        wolf_body(5.0, true),
+        id,
+        role,
+        [waiting, vec![card_summary(4, json!(settled))]].concat(),
+    );
+}
+
+/// The row of a hit on a 15, 20 with the bonus of 5.
+fn hit_with_20() -> J {
+    json!({"label": "Attack roll", "value": "hit", "emphasis": false,
+           "equation": {"die_sides": 20, "roll": 15, "modifier": 5, "total": 20}})
+}
+
+/// [`a_hit_waits_for_a_smite`] on a wolf that stands as `target`; `cards` reads both cards.
+fn a_smite_never_comes(target: J, id: &str, role: Option<&str>, cards: Vec<J>) {
+    let seen = !target["metadata"]["player"].is_null();
+    let private: &[&str] = if seen { &[] } else { &[UNSEEN_ARMOR_CLASS] };
     let (bard, bard_state) = rift_member(0, "neri", role);
     let mut stab = bard_dagger_attack("begin_srd_character_attack", "melee", false);
     stab["arguments"]["request_after_hit_smite"] = json!(true);
     let completes = || tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"}));
-    let card = |index: usize, row: usize, value: J| {
-        json!({"subject": "tool_results", "path": [index, "result", "result", "result_card", "summary", row],
-               "equals": value})
-    };
     let rolls = [rolled(20, &[15, 5, 15]), rolled(4, &[3])].concat();
     let result = play(json!({
         "id": id, "description": "A hit waits for a Smite, and none comes.", "covers": [],
@@ -9608,19 +9647,91 @@ fn a_hit_waits_for_a_smite(id: &str, role: Option<&str>, waiting: Vec<J>) {
             tool("start_combat_encounter_entities", json!({
                 "first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
                 "second_surprised": false, "tie_winner": "first",
-                "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
-                                             body("wolf-1", [5.0, 0.0, 0.0], "beast")])]})),
+                "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"), target])]})),
             stab,
             completes(),
-            told(completes(), &["ask which Smite to add, or none"]),
-            told(ends_the_fight(), &["Damage 5."]),
-        ], J::Array([waiting, vec![
-            wolf_hp_is(6),
-            card(4, 0, plain("Outcome", json!("Hit"))),
-            card(4, 1, plain("Damage", json!("Damage 5."))),
-        ]].concat()))]
+            told(completes(), &[&["ask which Smite to add, or none"][..], private].concat()),
+            told(ends_the_fight(), &[&["Damage 5."][..], private].concat()),
+        ], J::Array([cards, vec![wolf_hp_is(6)]].concat()))]
     }));
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Neri stabs a wolf. The player reads its Armor Class on the card that waits for a Smite and on the settled
+/// one when they can see the wolf. When they can't, neither card nor the call's saved result has it, and the
+/// Game Master is told the number.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_hits_cards_leave_out_the_armor_class_of_a_wolf_the_player_cannot_see() {
+    for seen in [true, false] {
+        let armor_class = if seen { vec![plain("Target AC", json!(12))] } else { vec![] };
+        let waits = vec![plain("Damage", json!("Settled after the Smite choice")), hit_with_20()];
+        let settled = vec![
+            plain("Outcome", json!("Hit")),
+            plain("Damage", json!("Damage 5.")),
+            plain("Weapon", json!("Dagger")),
+            hit_with_20(),
+        ];
+        let saved = |index: usize| {
+            json!({"subject": "tool_results",
+                   "path": [index, "result", "result", "context", "_effective_target_armor_class"],
+                   "equals": if seen { json!(12) } else { J::Null }})
+        };
+        let cards = vec![
+            card_summary(3, json!([waits, armor_class.clone()].concat())),
+            saved(3),
+            card_summary(4, json!([settled, armor_class].concat())),
+            saved(4),
+        ];
+        let id = if seen { "smite-wolf-seen" } else { "smite-wolf-unseen" };
+        a_smite_never_comes(wolf_body(5.0, seen), id, None, cards);
+    }
+}
+
+/// Ray of Frost and Scorching Ray hit a wolf. Their cards say what they were rolled against when the player
+/// can see it, and only what came of it when they can't.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_spell_attacks_card_leaves_out_the_armor_class_of_a_wolf_the_player_cannot_see() {
+    for seen in [true, false] {
+        let shows = |known: &str, unknown: &str| json!(if seen { known } else { unknown });
+        let caption = |index: usize| {
+            json!({"subject": "tool_results",
+                   "path": [index, "result", "result", "result_card", "equations", 0, "value"],
+                   "equals": shows("Attack roll \u{b7} AC 12 \u{b7} Hit", "Attack roll \u{b7} Hit")})
+        };
+        let mut frost = vec![plain("Caster", json!("Neri Vale")), plain("Wolf", json!("Hit; damage 5"))];
+        if seen {
+            frost.push(plain("Target AC", json!(12)));
+        }
+        settles_at(
+            wolf_body(30.0, seen),
+            if seen { "frost-wolf-seen" } else { "frost-wolf-unseen" },
+            &NeriCast::new("ray_of_frost", "cast-spell", "cantrip", json!({})),
+            json!({"target": "wolf-1"}),
+            2,
+            [rolled(20, &[15]), rolled(8, &[5])].concat(),
+            json!([wolf_hp_is(6), no_card(3), card_summary(4, json!(frost)), caption(4)]),
+        );
+        let ray = |row: usize, value: J| {
+            json!({"subject": "tool_results",
+                   "path": [5, "result", "result", "result_card", "summary", row], "equals": plain("Wolf", value)})
+        };
+        settles_at(
+            wolf_body(30.0, seen),
+            if seen { "rays-wolf-seen" } else { "rays-wolf-unseen" },
+            &NeriCast::new("scorching_ray", "cast-spell", "spell_slot_2", json!({})),
+            json!({"attack_targets": ["wolf-1", "wolf-1", "wolf-1"]}),
+            3,
+            [rolled(20, &[2, 15]), rolled(6, &[3, 3]), rolled(20, &[15]), rolled(6, &[2, 2])].concat(),
+            json!([
+                wolf_hp_is(1),
+                ray(4, json!("Miss; damage 0")),
+                ray(5, shows("Hit against AC 12; damage 6", "Hit; damage 6")),
+                ray(6, shows("Hit against AC 12; damage 4", "Hit; damage 4"))
+            ]),
+        );
+    }
 }
 
 /// The player's own hit that waits for a Smite says so: the choice is theirs.

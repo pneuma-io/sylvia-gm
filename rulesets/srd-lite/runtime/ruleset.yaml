@@ -73137,6 +73137,38 @@ tools:
     parameters:
     - param_actor_state_d3c054b169a46c77
     - param_lasting_state_7bff8d20c3cf7d0f
+  read_srd_shown_armor_class:
+    description: 'The Armor Class an attack''s card may show. Exports _shown_armor_class: null when the player can''t
+      see the target. The Game Master is then told the number instead.'
+    effects:
+    - call: read_srd_player_sight
+      params:
+        actor_state: '{_subject_state_id}'
+      export_context:
+        _player_cannot_see: _player_cannot_see
+    - set:
+        field: _shown_armor_class
+        value: armor_class
+    - condition: _player_cannot_see == true and armor_class != null
+      on_true:
+      - narrate:
+          text: 'This attack is against Armor Class {armor_class}. The player cannot see the target, so the card leaves
+            the Armor Class out. Do not tell the player what it is.'
+          style: system
+          priority: high
+      - set:
+          field: _shown_armor_class
+          value: null
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: subject_state
+      kind: creature
+      resolve: entity
+    - name: armor_class
+      type: integer
+      required: false
   read_srd_player_side:
     effects:
     - set:
@@ -120773,6 +120805,13 @@ tools:
         _tsunami_exit_action_id: _pending_action_id
       condition: lasting_state.has_tsunami_pending_exits == true and (lasting_state.pending_srd_action_stack
         == null or len(lasting_state.pending_srd_action_stack) == 0)
+    - call: read_srd_shown_armor_class
+      params:
+        subject_state: '{_pending_action.target_state_id}'
+        armor_class: '{_effective_target_armor_class}'
+      export_context:
+        _effective_target_armor_class: _shown_armor_class
+      condition: _effective_target_armor_class != null
     - condition: _attack_roll != null and _pending_card_summary != null
       on_true:
       - list_push:
@@ -144590,6 +144629,13 @@ tools:
         - list_push:
             list: _spell_detail_rows
             value: _spell_target_detail
+        - call: read_srd_shown_armor_class
+          params:
+            subject_state: '{_target_id}'
+            armor_class: '{_spell_target_armor_class}'
+          export_context:
+            _spell_target_armor_class: _shown_armor_class
+          condition: _spell_target_armor_class != null
         - condition: _card_d20_roll != null
           on_true:
           - list_push:
@@ -144603,6 +144649,13 @@ tools:
               message: Attack roll · AC {_spell_target_armor_class} · {_card_attack_label}
             export_context:
               _visual_target_roll_caption: _info_projection_message
+            condition: _spell_target_armor_class != null
+          - call: format_srd_information_projection
+            params:
+              message: Attack roll · {_card_attack_label}
+            export_context:
+              _visual_target_roll_caption: _info_projection_message
+            condition: _spell_target_armor_class == null
           - list_push:
               list: _spell_detail_rows
               value:
@@ -375874,6 +375927,13 @@ tools:
       export_context:
         _card_damage_roll_text: _recorded_result_text
       condition: _mark_damage_text != null
+    - call: read_srd_shown_armor_class
+      params:
+        subject_state: '{_target_id}'
+        armor_class: '{_spell_target_armor_class}'
+      export_context:
+        _spell_target_armor_class: _shown_armor_class
+      condition: _spell_target_armor_class != null
     - call: record_srd_spell_target_result
       params:
         target: '{_target_id}'
@@ -375883,6 +375943,17 @@ tools:
       export_context:
         _spell_target_summary: _spell_target_summary
         _spell_target_detail: _spell_target_detail
+      condition: _spell_target_armor_class != null
+    - call: record_srd_spell_target_result
+      params:
+        target: '{_target_id}'
+        brief: '{_card_attack_label}; damage {_card_damage}'
+        detail: '{_card_attack_label}. {_card_check_text} Damage {_card_damage} (HP {_card_hp_lost}; temporary
+          HP {_card_temp_lost}). {_card_damage_roll_text}'
+      export_context:
+        _spell_target_summary: _spell_target_summary
+        _spell_target_detail: _spell_target_detail
+      condition: _spell_target_armor_class == null
     - list_push:
         list: _spell_summary_rows
         value: _spell_target_summary
@@ -375896,6 +375967,13 @@ tools:
           message: Attack roll · AC {_spell_target_armor_class} · {_card_attack_label}
         export_context:
           _visual_target_roll_caption: _info_projection_message
+        condition: _spell_target_armor_class != null
+      - call: format_srd_information_projection
+        params:
+          message: Attack roll · {_card_attack_label}
+        export_context:
+          _visual_target_roll_caption: _info_projection_message
+        condition: _spell_target_armor_class == null
       - list_push:
           list: _spell_detail_rows
           value:
