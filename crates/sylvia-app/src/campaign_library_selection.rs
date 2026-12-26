@@ -19,7 +19,9 @@ use crate::campaign_rift::{
 use crate::campaign_starting_world::materialize_starting_world;
 use crate::character_rules::campaign_character_state;
 use crate::common::{canonical, rejected};
-use crate::initial_character_state::{initialize_campaign_character_state, verify_placed_character};
+use crate::initial_character_state::{
+    creation_note, initialize_campaign_character_state, verify_placed_character, CREATION_NOTE,
+};
 use crate::interview_content::require_active_ruleset;
 use crate::plan_snapshot::{retained_plan_snapshot, PlanSnapshotOwner};
 use crate::reusable_participants::parse_setting_character;
@@ -903,6 +905,12 @@ pub fn materialize_library_party<O: SelectionOwner>(
         }));
         if let Some(migration) = &item.source_migration {
             character_file.insert("source_migration".into(), Json::Object(migration.clone()));
+        }
+        let state = Json::Object(item.entity_state.clone());
+        let setting_data = Json::Object(item.setting_data.clone());
+        let made = participants.last().expect("just added");
+        if let Some(note) = creation_note(made, &state, declaration, Some(&setting_data))? {
+            character_file.insert(CREATION_NOTE.into(), note);
         }
         selected_party.push(json!({
             "participant_id": participant_id,

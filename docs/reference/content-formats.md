@@ -702,21 +702,51 @@ or in anything it calls, refuses the whole action. Nothing is saved, the player 
 told that the rule couldn't be worked out and nothing has changed, and the private record names the
 value. A value kept in one of the action's own `_` names counts once a step or a formula reads that
 name, or another name the value has reached: one that nothing reads refuses nothing. In a record only
-the field that failed counts; a list with one such item counts as a whole. A name given a good value
-since, by any step, is good. A `{name}` with no value in a log line, a narration, a question or
+the field that failed counts, read by its name (`_ship.berth`); read as `_ship['crew']`, or from a copy of
+the record, any field counts. A list with one such item counts as a whole. A name given a good value
+since, by any step, is good, and so is a list that a loop's own body has emptied before anything reads it. A `{name}` with no value in a log line, a narration, a question or
 an error's words is told but refuses nothing.
+
+A call may ask the rule it calls for one of that rule's names (`export_context`). When the called rule
+went a way that never set the name, it comes back empty, and that is a value that couldn't be worked out
+like any other: recorded with both rules' names, and it refuses a `failed_values: refuse` action once
+something reads it. When a name may rightly be left unset, set it to `null` at the start of the called
+rule. The Ruleset check warns when nothing in the called rule ever sets the name. Here a crossing asks
+for the toll, which `take_toll` sets only for a passenger who pays:
+
+```yaml
+call: take_toll
+export_context: {_paid: _toll}
+```
 
 A character's creation rules can't declare it. A value they can't work out is null, and the character is
 refused only if a `require` then fails. The player reads that requirement's own sentence, and the
-refusal's diagnostic names the value in `actual`. When no `require` fails the character is made, and
-nothing records the value.
+refusal's diagnostic names the value in `actual`. When no `require` fails the character is made. A
+campaign that starts with them keeps a private note: the value and the reason, each `require` that read
+it and passed, and the exact rules. The player and the Game Master are never given the note. When an
+action is later refused for a value it can't work out, the note is added to that refusal's diagnostic,
+because the value may be missing since the character was made.
 
 A condition, a requirement or a cost that can't be worked out has always refused the whole action, in
 every tool, because the engine can't know which way to go on.
 
+To ask whether something is there, compare the lookup itself with `null`, by `==` or `!=`:
+`definitions.tolls[port] != null`. In that comparison a key or position that isn't there counts as
+null, and so does a lookup in something that is null. That covers the whole path, so
+`definitions.ports[port].tolls[tide] == null` is true when the port has no entry at all. It covers
+nothing else:
+
+- What stands between the brackets has to be worked out. When `state.today` isn't a tide the table has,
+  `tolls[tides[state.today]] == null` is still a mistake, and so is a key that is null.
+- Any other use of a missing lookup is still a mistake: another comparison (`tolls[port] == 3`), a
+  calculation, or an input of a function. After asking, go on with `and`:
+  `tolls[port] != null and tolls[port] > 2`.
+
 Where a value may rightly be missing, say so with `value_or(value, otherwise)`: it gives `value`, or
 `otherwise` when the value is null, was never set, or is under a key or position that isn't there.
-`otherwise` is worked out only then. Any other mistake in `value` is still a mistake. For example, a
+`otherwise` is worked out only then. Any other mistake in `value` is still a mistake. Only the
+value itself may be missing: in `value_or(if(_berth == 3, 5, null), 0)`, a `_berth` that couldn't be worked
+out still counts, because the choice was made with it. For example, a
 sailor's home port, when the ship's papers list one:
 
 ```yaml

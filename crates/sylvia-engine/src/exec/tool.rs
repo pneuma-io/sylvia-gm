@@ -734,10 +734,7 @@ pub fn prepare_tool_context<'a>(
     }
     if !failures.is_empty() {
         if evaluation_error.is_some() && failures.len() < 64 {
-            failures.push(
-                "The Ruleset could not evaluate another precondition. If the declared inputs are complete, report a Ruleset defect."
-                    .into(),
-            );
+            failures.push(RULE_NOT_WORKED_OUT.into());
         }
         let first = failures[0].clone();
         let mut result = failure_with_context(&ctx, first, "precondition")?;
@@ -762,6 +759,12 @@ pub fn prepare_tool_context<'a>(
     }
     Ok(Prepared::Context(Box::new(ctx)))
 }
+
+/// What the Game Master reads when a rule itself is at fault: a row it looks up isn't there, or one of
+/// its preconditions can't be worked out.
+pub const RULE_NOT_WORKED_OUT: &str = "This rule couldn't be worked out with these inputs, so nothing has \
+    changed. If an input is missing or wrong, correct it and call again. Otherwise carry on another way, and \
+    don't narrate this as done.";
 
 /// A count expression over a holder's entity (`actor_state`), as a refresh or refill gives it.
 pub fn holder_count(host: &dyn ToolHost) -> impl Fn(&Value, &str) -> Option<i64> + '_ {
