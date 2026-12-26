@@ -6196,7 +6196,9 @@ fn a_reply_stays_finished_when_its_answer_out_of_character_never_comes() {
     ));
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
     let said = SAID.lock().unwrap();
-    assert!(said.iter().any(|code| code == sylvia_provider::log::ANSWER_NOT_GIVEN), "{said:?}");
+    // Only the share that plays the scenario has a log to read.
+    let logged = said.iter().any(|code| code == sylvia_provider::log::ANSWER_NOT_GIVEN);
+    assert!(logged || !in_this_shard("closing-first-ooc-fails"), "{said:?}");
 }
 
 /// The rules refuse the reply's records three times over, and its scene doesn't answer the player's
