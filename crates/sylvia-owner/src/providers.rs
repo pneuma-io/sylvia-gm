@@ -9,6 +9,7 @@
 //! `discover_provider_models` ([`OwnerRuntimes`]).
 
 use crate::services::ProviderResolver;
+use crate::sign_ins::WatchedSignIn;
 use futures_util::future::BoxFuture;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -21,6 +22,8 @@ use sylvia_provider::config::discovery::{discover_provider_models, network_clien
 use sylvia_provider::config::env::Environment;
 use sylvia_provider::config::protection::PlatformSeal;
 use sylvia_provider::config::provider_settings::{now_isoformat, ConfigSources};
+use sylvia_provider::config::provider_writes::{note_sign_in, sign_in_refused};
+use sylvia_provider::config::user_settings::read_user_settings;
 use sylvia_provider::config::{default_config_path, ConfigFailure, Data};
 use sylvia_provider::factory::DefaultProviderFactory;
 use sylvia_provider::provider::Provider;
@@ -64,6 +67,7 @@ impl RuntimeHooks for OwnerRuntimes {
                 base_url: Data::Str(request.base_url.into()),
                 query: Data::Str(request.query.into()),
                 limit: Data::Int(request.limit),
+                only_model: Some(request.query.into()),
                 ..Discover::default()
             };
             discover_provider_models(
@@ -136,11 +140,45 @@ impl OwnerProviders {
         *current = Some(resolver.clone());
         Ok(resolver)
     }
+
+    /// `provider`, noting for Settings when the service refuses its sign-in and when it answers
+    /// again. A note that cannot be written is logged; the reply never fails for it.
+    fn watched(&self, provider: Arc<dyn Provider>) -> Arc<dyn Provider> {
+        let Some(provider_id) = provider.model_info().map(|model| model.provider_key.clone()) else {
+            return provider;
+        };
+        let refused = read_user_settings(self.sources.seal.as_ref(), &self.config_path)
+            .is_ok_and(|document| sign_in_refused(&document, &provider_id));
+        let (sources, path) = (self.sources.clone(), self.config_path.clone());
+        let note = move |refused: bool| {
+            let sources = ConfigSources {
+                default_config: &sources.default_config,
+                seal: sources.seal.as_ref(),
+                env: &sources.env,
+            };
+            if let Err(failure) = note_sign_in(sources, &path, &provider_id, refused) {
+                let reason = failure.coded().message;
+                sylvia_provider::log::warning(&format!("The sign-in mark was not saved: {reason}"));
+            }
+        };
+        Arc::new(WatchedSignIn::new(provider, refused, Box::new(note)))
+    }
 }
 
 impl ProviderResolver for OwnerProviders {
     fn resolve<'a>(&'a self, session: &'a SessionRecord) -> BoxFuture<'a, CodedResult<Arc<dyn Provider>>> {
-        Box::pin(async move { self.resolver()?.resolve(session).await.map_err(|error| error.into_coded()) })
+        Box::pin(async move {
+            let provider = self.resolver()?.resolve(session).await.map_err(|error| error.into_coded())?;
+            Ok(self.watched(provider))
+        })
+    }
+
+    fn window_was_read(&self, model_id: &str) -> bool {
+        self.resolver().is_ok_and(|resolver| resolver.window_was_read(model_id))
+    }
+
+    fn at_home_address(&self, model_id: &str) -> bool {
+        self.resolver().is_ok_and(|resolver| resolver.at_home_address(model_id))
     }
 
     fn model_choices(&self) -> BoxFuture<'_, CodedResult<Vec<Json>>> {

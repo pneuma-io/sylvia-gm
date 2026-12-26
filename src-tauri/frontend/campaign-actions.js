@@ -28,7 +28,7 @@
   const { campaignLorebooks } = window.SylviaLorebooks;
   const { openBuilderChat, refreshBuilderChats, refreshCampaignIndex } = window.SylviaCampaignIndex;
   const { askInApp, gamePanels } = window.SylviaGamePanels;
-  const { campaignDisplayPending, clearCampaignFrame, openCampaign, updateLifecycleControls } =
+  const { campaignDisplayPending, clearCampaignFrame, followStoryLatest, openCampaign, updateLifecycleControls } =
     window.SylviaSessionView;
   const { renderBuilderSession, renderPlayerProjection } = window.SylviaSessionRender;
   const {
@@ -136,14 +136,20 @@
       };
       // Saved before the play screen opens, so its first draw shows the card as the start's.
       const waiting = state.bridge.start_dm_session ? await startWaitsForLevelUp(start) : null;
-      if (atPreviousSelection()) await openCampaign(result.campaign_id, result.dm_session_id);
+      const tooSmall = state.bridge.start_dm_session && !waiting ? await startWaitsForWindow(start) : null;
+      if (atPreviousSelection()) {
+        if (tooSmall) noteJustMeasured(start.sessionId);
+        await openCampaign(result.campaign_id, result.dm_session_id);
+      }
       if (atReadySelection()) {
         setInlineStatus(
-          waiting ? startingLevelStatus(waiting) : 'Campaign ready. The Game Master is preparing the opening.',
+          waiting
+            ? startingLevelStatus(waiting)
+            : tooSmall?.sentence || 'Campaign ready. The Game Master is preparing the opening.',
         );
         controllers.tutorials?.notify('ready-started', result.dm_session_id);
       }
-      if (!state.bridge.start_dm_session || waiting) return;
+      if (!state.bridge.start_dm_session || waiting || tooSmall) return;
       activity = beginCampaignOpening(start);
       selectedStatus(activity, 'Campaign ready. Game Master is opening the adventure.');
       const opening = runCampaignOpening(activity, start, null, 'Opening interrupted');
@@ -400,6 +406,7 @@
             attemptId: result.dm_attempt_id,
           };
           if (await startWaitsForLevelUp(start)) return;
+          if (await startWaitsForWindow(start)) return;
           openingActivity = beginCampaignOpening(start);
           await runCampaignOpening(openingActivity, start);
         }
@@ -437,7 +444,13 @@
   // A Plan that starts above the party's level offers the level-up card before the Game Master's
   // opening. The start waits, saved by Game Master chat, until the card's button sends the choices
   // with it; nothing changes before then, so leaving and coming back shows the card again.
-  /** @typedef {{ campaignId: string, sessionId: string, turnId: string, attemptId: string }} PendingStart */
+  // A start whose opening is larger than the model's context window waits the same way, on a card
+  // that says so: the player switches the chat's model, which measures again, or starts anyway.
+  /**
+   * @typedef {{ sentence: string, window?: number, needed?: number, unread?: boolean, unaskable?: boolean }} SmallWindow
+   * @typedef {{ campaignId: string, sessionId: string, turnId: string, attemptId: string,
+   *   smallWindow?: SmallWindow, levelUpChoice?: JsonRecord | null }} PendingStart
+   */
   const PENDING_STARTS_KEY = 'sylvia.pendingCampaignStarts.v1';
   /** @returns {Record<string, PendingStart>} */
   function pendingCampaignStarts() {
@@ -486,6 +499,166 @@
     }
     return offers[0];
   }
+  /** What the card says when the model's window can't be read. @type {SmallWindow} */
+  const UNREAD_WINDOW = {
+    unread: true,
+    sentence:
+      "Sylvia couldn't read this model's context window, so it can't tell whether this campaign will start. If the " +
+      'model runs in its own program, open that program and check again. You can also set the limit in Settings, ' +
+      'Models: Model settings, Advanced model settings, or choose another model.',
+  };
+  /** The same for a server Sylvia has nothing to ask, where checking again can't help. @type {SmallWindow} */
+  const UNKNOWN_WINDOW = {
+    unread: true,
+    unaskable: true,
+    sentence:
+      "Sylvia doesn't know this model's context window, so it can't tell whether this campaign will start. Set the " +
+      'limit in Settings, Models: Model settings, Advanced model settings, or choose another model.',
+  };
+  /**
+   * The opening's size when the chat's model is too small for it, UNREAD_WINDOW when the
+   * model's server doesn't say how large a window it has, or UNKNOWN_WINDOW when it can't be asked. Null when the opening fits, and when
+   * there is no window to compare: nobody declared one, or the model's own program manages it.
+   * @param {PendingStart} start @returns {Promise<SmallWindow | null>}
+   */
+  async function openingTooLarge(start) {
+    if (!state.bridge.opening_size) return null;
+    try {
+      const size = await state.bridge.opening_size(start.campaignId, start.sessionId);
+      if (size === null || size?.too_large === false) return null;
+      if (size?.unread === true && size.asks === false) return UNKNOWN_WINDOW;
+      if (size?.too_large !== true || typeof size.sentence !== 'string' || !size.sentence) return UNREAD_WINDOW;
+      return { sentence: size.sentence, window: Number(size.window), needed: Number(size.needed) };
+    } catch {
+      return UNREAD_WINDOW;
+    }
+  }
+  /**
+   * Save the start to wait on the card when its opening is too large for the model, with the
+   * level-up choices it will send. A size nobody knows holds nothing back that the player has just
+   * asked for.
+   * @param {PendingStart} start @param {JsonRecord | null} [levelUpChoice] @returns {Promise<SmallWindow | null>}
+   */
+  async function startWaitsForWindow(start, levelUpChoice = null) {
+    const smallWindow = await openingTooLarge(start);
+    if (!smallWindow || smallWindow.unread) return null;
+    savePendingCampaignStarts({
+      ...pendingCampaignStarts(),
+      [start.sessionId]: { ...start, smallWindow, levelUpChoice },
+    });
+    if (state.activeSessionId === start.sessionId) {
+      noteJustMeasured(start.sessionId);
+      await refreshSelectedCampaign();
+      setInlineStatus(smallWindow.sentence);
+    }
+    return smallWindow;
+  }
+  /** The chats whose waiting start is being measured again. @type {Set<string>} */
+  const measuringStarts = new Set();
+  /** What each waiting start was last measured for, in this run of the app. @type {Map<string, string | null>} */
+  const measuredStarts = new Map();
+  /** Whether the open campaign can be played: not in the Trash or the archive. */
+  function selectedCampaignIsActive() {
+    const lifecycle = state.activeSnapshot?.lifecycle || selectedIndexEntry()?.lifecycle;
+    return !lifecycle || (lifecycle.value || lifecycle) === 'active';
+  }
+  /** What this chat's card says while its start waits on one. @param {string | null} sessionId @returns {SmallWindow | null} */
+  function waitingSmallWindow(sessionId) {
+    return (selectedCampaignIsActive() && pendingCampaignStart(sessionId)?.smallWindow) || null;
+  }
+  /**
+   * What the open chat's opening takes its size from: the chat's model with its settings, and the
+   * campaign as saved, its party included. Null while any of them is still loading, and while the
+   * session is stopped, when nothing can start.
+   * @param {JsonRecord | null | undefined} context the history page's context
+   * @returns {string | null}
+   */
+  function openingDependsOn(context) {
+    const session = context?.session;
+    const revision = state.activeSnapshot?.revision;
+    const model = state.modelChoices.find(
+      (/** @type {JsonRecord} */ choice) =>
+        choice.provider_id === session?.provider_id && choice.model_id === session?.model_id,
+    );
+    if (!model || revision == null || session?.status !== 'active') return null;
+    // When a figure was last read changes nothing about it.
+    const figures = Object.entries(model).filter(([name]) => !name.endsWith('_observed_at'));
+    return JSON.stringify([figures, revision]);
+  }
+  /**
+   * Measure the open chat's waiting start again when something its size depends on has changed, or
+   * the player has opened the campaign or asked. Any other draw measures nothing: measuring builds
+   * the whole opening, and asks a local model's server for its window.
+   * @param {JsonRecord | null | undefined} [context] the history page's context
+   * @returns {Promise<void>}
+   */
+  async function recheckWaitingStart(context = state.displayHistory?.context) {
+    const start = pendingCampaignStart(state.activeSessionId);
+    // A change made while a measurement runs is measured when that one ends.
+    if (!start?.smallWindow || !selectedCampaignIsActive() || measuringStarts.has(start.sessionId)) return;
+    const measuredFor = openingDependsOn(context);
+    const last = measuredStarts.get(start.sessionId);
+    if (measuredFor === null || measuredFor === last) return;
+    measuredStarts.set(start.sessionId, measuredFor);
+    if (last === null) return;
+    await remeasurePendingStart(start, measuredFor);
+    await recheckWaitingStart();
+  }
+  /** Its first draw only notes what this start was measured for. @param {string} sessionId */
+  function noteJustMeasured(sessionId) {
+    measuredStarts.set(sessionId, null);
+  }
+  /**
+   * The next look at this chat's card measures again, unless it was measured for that look.
+   * @param {string | null} sessionId
+   */
+  function forgetMeasuredStart(sessionId) {
+    if (sessionId && measuredStarts.get(sessionId) !== null) measuredStarts.delete(sessionId);
+  }
+  /** The card's "Check again". @param {string} sessionId */
+  async function checkWaitingStart(sessionId) {
+    measuredStarts.delete(sessionId);
+    await recheckWaitingStart();
+    const still = state.activeSessionId === sessionId && waitingSmallWindow(sessionId);
+    if (still) setInlineStatus(still.sentence);
+  }
+  /**
+   * Measure a start waiting on the window card again: with a model it fits, the opening goes
+   * ahead, since the player has already asked for it. With another too small one the card says
+   * that one's sizes, and a size that can't be read leaves the card, saying so.
+   * @param {PendingStart} start @param {string} measuredFor
+   */
+  async function remeasurePendingStart(start, measuredFor) {
+    measuringStarts.add(start.sessionId);
+    try {
+      const smallWindow = await openingTooLarge(start);
+      const waiting = pendingCampaignStart(start.sessionId);
+      if (!waiting?.smallWindow) return;
+      // The player has left the chat, or changed what was measured: this answer is about neither.
+      if (waitingStartMovedOn(start, measuredFor)) {
+        measuredStarts.delete(start.sessionId);
+        return;
+      }
+      if (!smallWindow) {
+        void startPendingCampaign(start.sessionId, waiting.levelUpChoice || null, { anyway: true });
+        return;
+      }
+      if (smallWindow.sentence === waiting.smallWindow.sentence) return;
+      savePendingCampaignStarts({ ...pendingCampaignStarts(), [start.sessionId]: { ...waiting, smallWindow } });
+      await refreshSelectedCampaign();
+      setInlineStatus(smallWindow.sentence);
+    } finally {
+      measuringStarts.delete(start.sessionId);
+    }
+  }
+  /** Whether the open chat has changed since it was measured. @param {PendingStart} start @param {string} measuredFor */
+  function waitingStartMovedOn(start, measuredFor) {
+    return (
+      state.activeSessionId !== start.sessionId ||
+      !selectedCampaignIsActive() ||
+      openingDependsOn(state.displayHistory?.context) !== measuredFor
+    );
+  }
   /** What the waiting start asks of the player, in the Ruleset's words when it gives them. @param {JsonRecord} offer */
   function startingLevelStatus(offer) {
     const name = String(offer.name || 'Your character');
@@ -519,6 +692,11 @@
     );
     if (started) {
       dropPendingCampaignStart(start.sessionId);
+      return;
+    }
+    if (!selectedCampaignIsActive()) return;
+    if (start.smallWindow) {
+      void recheckWaitingStart(context);
       return;
     }
     const offers = context?.level_up_offers;
@@ -588,13 +766,24 @@
    * The level-up card's button before the opening: start the adventure with its choices, on the
    * campaign's open turn. A start that fails with choices waits again, so the card can send them
    * once more; one that has saved its start event is the story's from then on.
-   * @param {string} sessionId @param {JsonRecord | null} levelUpChoice
+   * An opening too large for the model waits on its card first, unless the player starts it anyway.
+   * @param {string} sessionId @param {JsonRecord | null} levelUpChoice @param {{ anyway?: boolean }} [options]
    */
-  async function startPendingCampaign(sessionId, levelUpChoice) {
+  async function startPendingCampaign(sessionId, levelUpChoice, { anyway = false } = {}) {
     const saved = pendingCampaignStart(sessionId);
     if (!saved || !state.bridge.start_dm_session) return;
+    if (!anyway && (await startWaitsForWindow(saved, levelUpChoice))) return;
+    if (!pendingCampaignStart(sessionId)) return;
+    // The card was read from its top; the story is followed from here on.
+    if (saved.smallWindow && state.activeSessionId === sessionId) followStoryLatest();
     const activity = beginCampaignOpening(saved);
-    const start = { ...saved, turnId: await openTurnOf(saved) };
+    /** @type {PendingStart} */
+    const start = {
+      campaignId: saved.campaignId,
+      sessionId: saved.sessionId,
+      turnId: await openTurnOf(saved),
+      attemptId: saved.attemptId,
+    };
     try {
       const opened = await runCampaignOpening(activity, start, levelUpChoice);
       if (selectedActivityMatches(activity)) {
@@ -615,7 +804,7 @@
   }
   /**
    * @typedef {{ session_id: string, role?: string, status?: string, provider_id?: string, model_id?: string }} SessionSummary
-   * @typedef {{ campaign_id: string, display_name?: string, turn_id?: string | null, turn_status?: string, sessions?: SessionSummary[] }} CampaignSummary
+   * @typedef {{ campaign_id: string, display_name?: string, lifecycle?: string, turn_id?: string | null, turn_status?: string, sessions?: SessionSummary[] }} CampaignSummary
    */
   /** @returns {CampaignSummary | null} */
   function selectedIndexEntry() {
@@ -651,6 +840,7 @@
     if (session && !configured && (!session.provider_id || !session.model_id))
       return 'Choose a model for this chat before sending.';
     if (campaignDisplayPending()) return dm ? 'Loading the campaign…' : 'Loading the chat…';
+    if (dm && waitingSmallWindow(state.activeSessionId)) return 'Choose another model, or start anyway on the card.';
     if (dm && pendingCampaignStart(state.activeSessionId)) {
       // The Ruleset's words for its level-up card, when it gives them.
       const offers = state.displayHistory?.context?.level_up_offers;
@@ -954,6 +1144,12 @@
         campaignId,
         state.activeSnapshot.revision,
         `permanently purge ${campaignId}`,
+      );
+      // Its waiting starts go with it.
+      savePendingCampaignStarts(
+        Object.fromEntries(
+          Object.entries(pendingCampaignStarts()).filter(([, start]) => start?.campaignId !== campaignId),
+        ),
       );
       // Its New Campaign form goes back to its own place in the page, with nothing kept from it.
       if (state.constructionDraftId === campaignId) state.constructionDraftId = null;
@@ -1334,6 +1530,9 @@
     settlePendingCampaignStart,
     previewCampaignSequel,
     purgeSelectedCampaign,
+    recheckWaitingStart,
+    forgetMeasuredStart,
+    checkWaitingStart,
     recoverCampaignFile,
     refreshSelectedCampaign,
     refreshSequelConfirmation,
@@ -1349,6 +1548,7 @@
     startPendingCampaign,
     stopSelectedSession,
     trashSelectedCampaign,
+    waitingSmallWindow,
     wirePlayFocus,
   };
 })();

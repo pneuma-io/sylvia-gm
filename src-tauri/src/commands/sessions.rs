@@ -93,6 +93,17 @@ pub async fn session_history_page(
     .await
 }
 
+/// Whether a campaign's opening fits its Game Master's model, before it is sent.
+#[tauri::command]
+pub async fn opening_size(
+    window: WebviewWindow,
+    campaign_id: String,
+    session_id: String,
+) -> Result<Value, String> {
+    owner_call_async(window, "opening_size", json!({"campaign_id": campaign_id, "session_id": session_id}))
+        .await
+}
+
 #[tauri::command]
 pub async fn session_context(window: WebviewWindow, session_id: String) -> Result<Value, String> {
     owner_call_async(window.clone(), "session_context", json!({"session_id": session_id})).await

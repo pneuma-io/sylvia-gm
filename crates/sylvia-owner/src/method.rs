@@ -125,6 +125,7 @@ methods! {
     InspectProviderThinking = "inspect_provider_thinking" [webui diagnostics],
     SessionContext = "session_context" [webui diagnostics],
     SessionHistoryPage = "session_history_page" [webui diagnostics],
+    OpeningSize = "opening_size" [webui diagnostics],
     IngestBuilderSources = "ingest_builder_sources" [diagnostics],
     SteerSession = "steer_session" [webui diagnostics],
     SubmitSessionInput = "submit_session_input" [webui diagnostics],

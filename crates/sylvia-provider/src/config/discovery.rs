@@ -17,6 +17,7 @@ use super::{ConfigFailure, Data};
 use crate::context_capacity::{resolve_context_capacity, CapacityInputs, ResolvedContextCapacity};
 use crate::http::{HttpRequest, HttpTransport, TransportError};
 use crate::request_url::normalise;
+use crate::sign_in::Refusal;
 use std::path::Path;
 use std::sync::Arc;
 use sylvia_base::yaml::data_key_eq;
@@ -281,8 +282,17 @@ async fn model_catalog(
     for _ in 0..100 {
         let url = request_url(&format!("{endpoint}/models"), &params).map_err(Ok)?;
         let reply = fetch(client, "GET", url, headers, None).await.map_err(Err)?;
+        match Refusal::of(reply.status, &reply.content) {
+            Some(Refusal::Key) => return Err(Ok(config(format!("{name} rejected the API credential")))),
+            Some(Refusal::Request(why)) => {
+                return Err(Ok(config(format!(
+                    "{name} refused to list its models: {}. If you know the model’s identifier, enter it under Advanced.",
+                    why.because()
+                ))))
+            }
+            Some(Refusal::Wait) | None => {}
+        }
         match reply.status {
-            401 | 403 => return Err(Ok(config(format!("{name} rejected the API credential")))),
             404 | 405 => {
                 return Err(Ok(config(format!(
                     "{name} does not expose model discovery here. Enter its documented model identifier and limits under Advanced."
@@ -648,6 +658,9 @@ pub struct Discover {
     pub offset: Data,
     pub limit: Data,
     pub headers: Data,
+    /// The id of the one model the answer is for, when it is for one: a server that has to be
+    /// asked about each model by name (Ollama) is asked about no other. The others stay in the list.
+    pub only_model: Option<String>,
 }
 
 impl Default for Discover {
@@ -662,6 +675,7 @@ impl Default for Discover {
             offset: Data::Int(0),
             limit: Data::Int(100),
             headers: Data::None,
+            only_model: None,
         }
     }
 }
@@ -778,7 +792,12 @@ pub async fn discover_provider_models(
             let native_models = lm_studio_capacity_models(&native, &endpoint, &request_headers).await;
             merge_lm_studio_capacity(discovered, &native_models, now)
         } else {
-            merge_ollama_capacity(&native, &endpoint, &request_headers, discovered, now).await
+            let (asked, unasked): (Vec<Data>, Vec<Data>) = discovered
+                .into_iter()
+                .partition(|model| request.only_model.as_ref().is_none_or(|only| id_of(model) == *only));
+            let mut answered = merge_ollama_capacity(&native, &endpoint, &request_headers, asked, now).await;
+            answered.extend(unasked);
+            answered
         };
     }
 
