@@ -84,6 +84,7 @@ pub mod ruleset_testing;
 pub mod runtime_warmup;
 pub mod setting_character_requirements;
 pub mod setting_materializer;
+pub mod shipped_rules;
 pub mod spatial_preview;
 pub mod srd_lite_character_compatibility;
 pub mod srd_lite_weapon_set_migration;

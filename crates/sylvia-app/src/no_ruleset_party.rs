@@ -316,8 +316,9 @@ pub fn check_party_against_plan(records: &[PartyRecord], plan: &JsonMap) -> Doma
 }
 
 /// `saved_card`: the character card profile the Start saved for party member `record_id` in a
-/// construction basis's `canonical_input`, or `None` (no such member, or a typed one). A campaign
-/// started by 0.4.2 also saved the card's kept settings, which stay out of the answer. So does the
+/// construction basis's `canonical_input`, or `None` (no such member, or a typed one). Which file and
+/// picture the character came with stay out of the answer: only the player's screens show them. So do
+/// the card's kept settings, which a campaign started by 0.4.2 also saved, and the
 /// lorebook inside the card when the Start says which lorebooks the player chose, none included:
 /// the campaign then has its own copy of what they chose. A campaign started before there was a
 /// choice has the lorebook here and nowhere else.
@@ -331,8 +332,10 @@ pub fn saved_card(canonical_input: &JsonMap, record_id: &str) -> Option<Json> {
         .filter(|card| card.is_object())
         .map(|card| {
             let mut profile = without_kept_settings(&card["profile"]);
-            if canonical_input.contains_key(LOREBOOKS_INPUT_KEY) {
-                if let Some(profile) = profile.as_object_mut() {
+            if let Some(profile) = profile.as_object_mut() {
+                profile.shift_remove("import_source");
+                profile.shift_remove("assets");
+                if canonical_input.contains_key(LOREBOOKS_INPUT_KEY) {
                     profile.shift_remove("lore");
                 }
             }

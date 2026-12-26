@@ -502,6 +502,11 @@
         { flush: action.response_policy === 'automatic', current: () => current() && scope.owns(args.surface_id) },
       );
     }
+    if (method === 'player_action_availability') {
+      // The window's view of the queue leaves parts of each step out: the steps ahead are this window's own.
+      const queued = queuedAhead();
+      return state.bridge[method]({ ...args, queued: queued.length ? queued : undefined });
+    }
     return state.bridge[method](args);
   }
   function panelWindowBridge() {
@@ -998,9 +1003,9 @@
   }
   // ---- The owner's options: who has each control, whether it can be used now, and why not ----
   // The queue's steps that haven't run, as the owner takes them ahead of what it is asked about.
-  /** @returns {{ source: JsonRecord, selection: unknown }[]} */
-  function queuedAhead() {
-    return (liveQueue()?.steps || [])
+  /** @param {JsonRecord | null} [queue] @returns {{ source: JsonRecord, selection: unknown }[]} */
+  function queuedAhead(queue = liveQueue()) {
+    return (queue?.steps || [])
       .filter(
         (/** @type {JsonRecord} */ step) =>
           ['pending', 'executing', 'awaiting_choice'].includes(step.status) && step.source?.kind === 'panel',
@@ -1008,8 +1013,10 @@
       .map((/** @type {JsonRecord} */ step) => ({ source: step.source, selection: step.selection ?? null }));
   }
   // The queue the owner's answers are asked about, to tell whether they answer for the one now waiting.
-  function queueAsked() {
-    return JSON.stringify(sortedKeys(queuedAhead()));
+  // A panel window's view of the queue leaves parts of each step out, so the view says it itself.
+  /** @param {JsonRecord | null} [queue] @returns {string} */
+  function queueAsked(queue = liveQueue()) {
+    return queue?.asked ?? JSON.stringify(sortedKeys(queuedAhead(queue)));
   }
   /**
    * The owner's answer for one control of a character, or of no one. `granted` is true when the
@@ -3609,7 +3616,11 @@
     });
     window.SylviaTileTable?.attach(
       container,
-      () => void refreshPanelActionChecks(projection, container),
+      () => {
+        panelChecks = checkButtons();
+        const { activeCampaignId, activeSessionId } = state;
+        if (activeCampaignId && activeSessionId) void followButtons(activeCampaignId, activeSessionId);
+      },
       () =>
         !state.panelCommitPending &&
         !panelIntentPending() &&
@@ -3752,7 +3763,8 @@
     });
     wireTacticalGrid(container, projection, savedPreviewHeights);
     wireNetworkGraph(container, projection);
-    void refreshPanelActionChecks(projection, container);
+    checkButtons = () => refreshPanelActionChecks(projection, container).catch(() => {});
+    panelChecks = checkButtons();
     container.querySelectorAll('[data-panel-size-id]').forEach((content) => {
       if (window.__sylviaPanelContext) return;
       /** @type {number | null} */
@@ -3780,6 +3792,88 @@
     playCommittedRigMotion(projection, container);
     // Let replacement maps paint before the shared audio and visual timeline starts.
     if (!gamePanels().presentEffects(projection, animateShots)) animateShots();
+  }
+  // The rules' checks of the buttons drawn last.
+  /** @type {Promise<void>} */
+  let panelChecks = Promise.resolve();
+  /** Asks for the rules' checks that the panels drawn last don't have yet. */
+  let checkButtons = () => Promise.resolve();
+  /** The chat whose buttons are being followed. @type {{ campaignId: string, sessionId: string } | null} */
+  let buttonsFollowed = null;
+  // The owner's count from before the panels now shown were read.
+  /** @type {string | undefined} */
+  let drawnAt;
+  /**
+   * The owner's count of the changes a page shows, and whether it holds the campaign for work of its own.
+   * It reads nothing of the campaign for this. Null when it can't be asked. A panel window asks nothing: it
+   * is given what the main window draws.
+   * @param {string} campaignId @param {string | null | undefined} sessionId
+   * @returns {Promise<{ count: string, busy: boolean } | null>}
+   */
+  async function ownerChanges(campaignId, sessionId) {
+    if (!sessionId || window.__sylviaPanelContext) return null;
+    try {
+      const { epoch, campaign, gated, busy } = await state.bridge.display_changes(campaignId, sessionId);
+      return { count: JSON.stringify([epoch, campaign, gated]), busy: busy === true };
+    } catch {
+      return null;
+    }
+  }
+  /** Ask again for every check that was refused, here and in the panel windows. */
+  function checkRefusedButtonsAgain() {
+    for (const [key, check] of state.panelActionChecks)
+      if (check.available === false && !check.pending) state.panelActionChecks.delete(key);
+    panelChecks = checkButtons();
+    state.panelChecksAgain += 1;
+    publishPanelWorkspace();
+  }
+  /**
+   * Follow the owner after the panels were drawn or their buttons checked, until it is free and nothing moved.
+   * After a reply it can hold the campaign for work of its own, with every button off, for as long as that
+   * takes, and it can begin that between the read of the panels and the checks of their buttons. Each time its
+   * count moves the panels are read again. During a reply the poll reads them, so this only waits.
+   * @param {string} campaignId @param {string} sessionId
+   */
+  async function followButtons(campaignId, sessionId) {
+    if (window.__sylviaPanelContext || !state.bridge?.display_changes) return;
+    if (buttonsFollowed?.campaignId === campaignId && buttonsFollowed.sessionId === sessionId) return;
+    const mine = (buttonsFollowed = { campaignId, sessionId });
+    const open = () =>
+      buttonsFollowed === mine && state.activeCampaignId === campaignId && state.activeSessionId === sessionId;
+    await panelChecks;
+    while (open()) {
+      const now = selectedSessionIsWorking() ? null : await ownerChanges(campaignId, sessionId);
+      if (now && open() && !selectedSessionIsWorking()) {
+        if (now.count !== drawnAt) {
+          const drawn = await drawRulesetPanels(campaignId, false, null, readRulesetPanels(campaignId));
+          drawnAt = now.count;
+          // Work that began and ended since the last read leaves the panels as they were, but the checks of
+          // their buttons may have been refused meanwhile.
+          if (drawn === undefined && !now.busy && open()) checkRefusedButtonsAgain();
+          await panelChecks;
+        } else if (!now.busy) break;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    }
+    if (buttonsFollowed === mine) buttonsFollowed = null;
+  }
+  /**
+   * @param {string} campaignId @param {boolean} [force] @param {string | null} [loadId]
+   * @param {Promise<JsonRecord> | null} [read] a panel read already made, drawn in place of a new one
+   * @returns {Promise<boolean | undefined>}
+   */
+  async function renderRulesetPanels(campaignId, force = false, loadId = null, read = null) {
+    const sessionId = state.activeSessionId;
+    if (read || !campaignId || !sessionId || !state.bridge?.campaign_panels || !state.bridge.display_changes)
+      return drawRulesetPanels(campaignId, force, loadId, read);
+    // Counted before the panels are read, so nothing that changes meanwhile is missed.
+    const before = await ownerChanges(campaignId, sessionId);
+    if (state.activeCampaignId !== campaignId || state.activeSessionId !== sessionId) return;
+    const drawn = await drawRulesetPanels(campaignId, force, loadId);
+    // Panels that weren't drawn keep the older count, so what moved since then is still followed up.
+    if (drawn) drawnAt = before?.count;
+    void followButtons(campaignId, sessionId);
+    return drawn;
   }
   /**
    * The owner's panel projection for the campaign, read now.
@@ -3821,7 +3915,7 @@
    * @param {Promise<JsonRecord> | null} [read] a panel read already made, drawn in place of a new one
    * @returns {Promise<boolean | undefined>}
    */
-  async function renderRulesetPanels(campaignId, force = false, loadId = null, read = null) {
+  async function drawRulesetPanels(campaignId, force = false, loadId = null, read = null) {
     if (!campaignId || !state.bridge || !state.bridge.campaign_panels) {
       ++state.panelProjectionRequestId;
       renderRulesetPanelProjection(null);
@@ -3846,20 +3940,6 @@
         state.activeSessionId !== selectedSession
       )
         return;
-      // The last GM work can release the controls just after the response, without moving the
-      // campaign revision. Recheck once after the queue read. Never enable actions locally or
-      // retry a poll's held presentation, an opening read, or a superseded session.
-      if (!read && !force && !loadId && projection.direct_actions_available === false && !selectedSessionIsWorking()) {
-        await new Promise((resolve) => setTimeout(resolve, 750));
-        if (
-          requestId !== state.panelProjectionRequestId ||
-          state.activeCampaignId !== campaignId ||
-          state.activeSessionId !== selectedSession ||
-          selectedSessionIsWorking()
-        )
-          return;
-        return renderRulesetPanels(campaignId, false, null, readRulesetPanels(campaignId));
-      }
       state.actionSequence = sequence;
       if (state.panelProjection?.campaign_id === campaignId && projection.revision < state.panelProjection.revision)
         return;
@@ -3969,6 +4049,7 @@
     presentNumber,
     projectedActorEntity,
     publishPanelWorkspace,
+    queueAsked,
     queueProjectionSources,
     readRulesetPanels,
     renderRulesetPanelProjection,

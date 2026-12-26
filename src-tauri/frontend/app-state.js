@@ -40,6 +40,7 @@
     activeSessionId: null,
     activeSessionRole: null,
     activeSnapshot: null,
+    refusedQuestion: null, // the open question whose answer the rules refused, as action/sequence
     campaignOpening: null, // selected display work only; never owns a running model turn
     displayHistory: null, // only the selected session's loaded display pages
     selectedTheme: 'slate',
@@ -85,6 +86,8 @@
     panelProjection: null,
     panelOptions: null, // the owner's answer for every control the panels offer, read with them
     panelActionChecks: new Map(),
+    // How often the buttons of unchanged panels were checked again; a panel window draws again when it moves.
+    panelChecksAgain: 0,
     panelCommitPending: false,
     panelIntentPending: null,
     queueDropNote: null, // what a refused queued step stopped, shown in the queue until the next queue change
