@@ -1196,9 +1196,10 @@ fn the_steps_of_an_unfinished_spell_roll_apart() {
     let (once, again) = (cards(false), cards(true));
     let turns: Vec<_> = once.iter().map(|steps| (dice(steps, 20), dice(steps, 6))).collect();
     println!("{turns:?}");
-    let apart = |of: &dyn Fn(&(Vec<J>, Vec<J>)) -> bool| turns.iter().any(of);
-    assert!(apart(&|(hits, _)| hits[1] != hits[2]), "two rays of one spell roll to hit apart: {turns:?}");
-    assert!(apart(&|(_, harms)| harms.iter().any(|harm| *harm != harms[0])), "and for damage: {turns:?}");
+    let hits_apart = turns.iter().any(|(hits, _)| hits[1] != hits[2]);
+    let harms_apart = turns.iter().any(|(_, harms)| harms.iter().any(|harm| *harm != harms[0]));
+    assert!(hits_apart, "two rays of one spell roll to hit apart: {turns:?}");
+    assert!(harms_apart, "and for damage: {turns:?}");
     assert_ne!(turns[0], turns[1], "a later round rolls for itself");
     assert_ne!(turns[..4], turns[4..], "a later fight rolls for itself");
     assert_eq!(once, again, "a refused end changes no roll");
