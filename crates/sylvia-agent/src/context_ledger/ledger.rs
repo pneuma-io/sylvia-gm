@@ -1251,7 +1251,7 @@ impl Planner<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::context_ledger::LEDGER_KEY;
+    use crate::context_ledger::{wire::content_text, LEDGER_KEY};
 
     fn ledger(transport: &str) -> ContextLedger {
         ContextLedger::new(
@@ -1285,8 +1285,8 @@ mod tests {
     }
 
     /// A campaign's earlier replies, read back with other spacing than the ledger first sent them
-    /// in: each request keeps every byte of the one before it, in the same session and in one
-    /// reopened from its saved records, and no reply is sent a second time.
+    /// in: each request keeps every message of the one before it as it was sent, in the same session
+    /// and in one reopened from its saved records, and no reply is sent a second time.
     #[test]
     fn a_reply_read_back_in_other_words_is_not_sent_again() {
         let said = |role: &str, text: &str, identity: String| {
@@ -1304,11 +1304,8 @@ mod tests {
             canonical.push(said("user", &format!("I wait {turn}."), format!("user:{turn}")));
             canonical
         };
-        let bytes = |wire: &[JsonMap]| -> Vec<String> {
-            wire.iter().map(|message| serde_json::to_string(message).unwrap()).collect()
-        };
         let mut saved: Vec<Json> = Vec::new();
-        let mut sent: Vec<Vec<String>> = Vec::new();
+        let mut sent: Vec<Vec<JsonMap>> = Vec::new();
         let mut send = |ledger: &mut ContextLedger, turn: usize, between: &str| {
             let records = saved.clone();
             let history = || records.clone();
@@ -1317,7 +1314,7 @@ mod tests {
             // As the store gives a record back: its canonical text, read again.
             let record = Json::Object(frame.record.clone().expect("each turn adds to the journal"));
             saved.push(serde_json::from_str(&canonical_json(&record)).unwrap());
-            sent.push(bytes(&frame.wire));
+            sent.push(frame.wire);
         };
         let mut first = ledger("chat_completions");
         for turn in 1..=4 {
@@ -1331,12 +1328,12 @@ mod tests {
             assert_eq!(later[..earlier.len()], earlier[..], "turn {turn} keeps what was sent");
         }
         let last = sent.last().unwrap();
-        let times = |text: &str| last.iter().filter(|message| message.contains(text)).count();
+        let times = |text: &str| last.iter().filter(|message| content_text(message).contains(text)).count();
         for turn in 1..=5 {
             assert_eq!(times(&format!("The wolf lunges {turn}.")), 1, "reply {turn} is sent once");
         }
         assert_eq!(times("The wolf lunges 3.It misses 3."), 1, "sent before: as it was sent");
-        assert_eq!(times("The wolf lunges 5.\\n\\nIt misses 5."), 1, "first sent now: two passages");
+        assert_eq!(times("The wolf lunges 5.\n\nIt misses 5."), 1, "first sent now: two passages");
     }
 
     #[test]
