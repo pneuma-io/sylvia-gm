@@ -1243,6 +1243,8 @@ pub struct UsedFeature {
     pub id: String,
     pub label: String,
     pub text: Option<String>,
+    /// The older control its own stands in for.
+    pub replaces: Option<String>,
 }
 
 /// The names a control's own declaration reads, with their values.
@@ -1363,6 +1365,7 @@ impl PlayerActionChecker {
                     id: id.clone(),
                     label: feature.label.clone(),
                     text: feature.text.clone(),
+                    replaces: feature.used.as_ref().and_then(|used| used.replaces.clone()),
                 })
                 .collect(),
         })

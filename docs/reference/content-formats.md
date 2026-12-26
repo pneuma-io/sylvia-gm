@@ -720,11 +720,17 @@ label "Flare". A character is shown the ones it has, each open or off with the r
 already in the player's queue counts as made. A feature added later has its button without a
 change to the panel. Such controls don't count towards the most a panel may declare.
 
+A `use` may name an older control that its own takes the place of, on a panel that has both that one
+and a `per_feature` control: `use: {replaces: lamps, …}`. The feature's control then says `replaces:
+lamps`, and several features may name the same older control. The older one stays in the package, so
+a campaign that began with it still updates.
+
 The ruleset check reads a use as part of the tool that runs it, and reports a mistake at the
 feature. It also reports a feature the tool's input leaves out, a limit whose period doesn't exist
 or never begins, a length of time the clock can't tell, a `while` that names a feature that never
-lasts, a feature that does nothing, a missing saved field, and a `per_feature` control that runs
-another tool or fills in what each feature fills itself.
+lasts, a feature that does nothing, a missing saved field, a `per_feature` control that runs another
+tool or fills in what each feature fills itself, and a use that replaces no older control on such a
+panel.
 
 ## Rich unbound profiles
 

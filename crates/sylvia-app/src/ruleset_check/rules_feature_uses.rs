@@ -11,7 +11,9 @@ use super::rules_features::{meant, text, Check, DEFINITIONS};
 use crate::package_runtime::PACKAGE_RUNTIME_PATH;
 use std::collections::BTreeSet;
 use sylvia_base::yaml::Data;
+use sylvia_base::Json;
 use sylvia_domain::error::RulesetDiagnostic;
+use sylvia_domain::package_library::PackageManifest;
 use sylvia_engine::ruleset::character_features::{
     saved_fields, Clock, Count, Feature, Lasts, Use, Uses, LEVEL, SECTION, WHILE,
 };
@@ -52,6 +54,47 @@ impl Check<'_> {
         found.extend(steps.iter().filter_map(|step| self.use_step(step)));
         found.extend(self.never_begun(&steps));
         found.extend(self.never_started(&steps));
+        found
+    }
+
+    /// A use that `replaces` a control names an ordinary one, on a panel that also has a control for
+    /// each feature: the two are shown in one place.
+    pub(super) fn replaced(&self, manifest: &PackageManifest) -> Vec<RulesetDiagnostic> {
+        let mut found = Vec::new();
+        for (name, feature) in &self.declared.features {
+            let Some(older) = feature.used.as_ref().and_then(|used| used.replaces.as_deref()) else {
+                continue;
+            };
+            // Of each panel that has it: whether it stands for others itself, and whether the panel has a
+            // control for each feature.
+            let panels = manifest.ui_surfaces.iter().filter_map(|panel| {
+                let each = |key: &str| panel.actions.iter().any(|action| action.contains_key(key));
+                let named = panel
+                    .actions
+                    .iter()
+                    .find(|action| action.get("id").and_then(Json::as_str) == Some(older))?;
+                Some((
+                    named.contains_key("per_feature") || named.contains_key("replaces"),
+                    each("per_feature"),
+                ))
+            });
+            let panels: Vec<(bool, bool)> = panels.collect();
+            let problem = if panels.is_empty() {
+                format!("it replaces '{older}', and no panel has a control with that id")
+            } else if panels.iter().any(|(newer, _)| *newer) {
+                format!("it replaces '{older}', which isn't an older control: it stands for others itself")
+            } else if !panels.iter().any(|(_, for_each)| *for_each) {
+                format!("it replaces '{older}', and that control's panel has none for each feature to take its place")
+            } else {
+                continue;
+            };
+            found.push(self.wrong(
+                format!("$.{SECTION}.features.{name}.use.replaces"),
+                problem,
+                "Name the control this feature's own takes the place of, on a panel with a per_feature control, or \
+                 leave replaces out.",
+            ));
+        }
         found
     }
 

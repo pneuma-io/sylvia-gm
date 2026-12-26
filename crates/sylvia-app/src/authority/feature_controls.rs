@@ -4,6 +4,7 @@
 //! with one control, `per_feature: true`. Here that control becomes one for each feature with a
 //! `use`, in the author's order: `<control>.<feature>`, with the feature's own label and text, its
 //! id filled in. A feature added to the Ruleset has its button without a line about it on a panel.
+//! One whose `use` says what it `replaces` says so on its control, on a panel that has that older one.
 //! Who has each one is the feature's `held_by`, asked where every control's `granted_when` is
 //! ([`super::options`]).
 
@@ -13,6 +14,8 @@ use sylvia_store::AuthorityStore;
 
 /// The key of a declared control that stands for every feature.
 const PER_FEATURE: &str = "per_feature";
+/// The key of a control that names the older one it stands in for.
+const REPLACES: &str = "replaces";
 /// The key of a control made here: the feature it uses.
 pub(super) const FEATURE: &str = "feature";
 
@@ -34,6 +37,8 @@ pub(super) fn expanded(
             Some(tools) => tools,
             None => tools.insert(super::content_reads::catalog_on(store, campaign_id, false, true)?),
         };
+        let others = actions.iter().filter(|action| !stands_for_all(action));
+        let ids: Vec<Json> = others.filter_map(|action| action.get("id").cloned()).collect();
         let mut shown = Vec::new();
         for action in std::mem::take(actions) {
             if !stands_for_all(&action) {
@@ -55,6 +60,10 @@ pub(super) fn expanded(
                     .as_object_mut()?
                     .insert(uses.feature_input.clone(), feature.id.clone().into());
                 own.insert(FEATURE.into(), feature.id.clone().into());
+                let older = feature.replaces.clone().map(Json::from);
+                if let Some(older) = older.filter(|older| ids.contains(older)) {
+                    own.insert(REPLACES.into(), older);
+                }
                 if let Some(text) = &feature.text {
                     own.insert("text".into(), text.clone().into());
                 }
