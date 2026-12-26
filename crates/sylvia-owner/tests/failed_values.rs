@@ -186,6 +186,11 @@ async fn an_action_that_must_be_right_is_refused_whole() {
     tokio::task::spawn_blocking(move || thread.join()).await.unwrap();
 }
 
+/// JSON as the store saves it, and reads back in no other form.
+fn saved_text(value: &J) -> String {
+    String::from_utf8(sylvia_domain::package_library::canonical_json_bytes(value)).unwrap()
+}
+
 /// Writes the ferry's record of its start, with one crew member and the note kept with them.
 fn keep_a_start_with(folder: &Path, note: &J) {
     let party = json!({"selected_party": [
@@ -199,7 +204,7 @@ fn keep_a_start_with(folder: &Path, note: &J) {
             "INSERT INTO campaign_operations SELECT 'start', 'confirm_new_campaign', campaign_id, ?1, '', '{}', \
              (SELECT turn_id FROM turns WHERE turns.campaign_id = campaigns.campaign_id LIMIT 1), \
              current_lock_id, 0, 0 FROM campaigns WHERE campaign_id = ?2",
-            [receipt.to_string().as_str(), CAMPAIGN],
+            [saved_text(&receipt).as_str(), CAMPAIGN],
         )
         .unwrap();
     saved
@@ -208,7 +213,7 @@ fn keep_a_start_with(folder: &Path, note: &J) {
              authority_lock_id, confirmation_revision, lane, canonical_input_json, begin_operation_id, \
              begin_revision) SELECT campaign_id, operation_id, basis_turn_id, basis_lock_id, 0, 'quick_start', \
              ?1, operation_id, 1 FROM campaign_operations WHERE operation_id = 'start'",
-            [party.to_string()],
+            [saved_text(&party)],
         )
         .unwrap();
 }
