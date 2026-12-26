@@ -98655,7 +98655,6 @@ tools:
           spell_cast_id: '{_spell_source_cast_id}'
         export_context:
           _spell_summary_rows: _spell_summary_rows
-          _spell_detail_rows: _spell_detail_rows
       - set:
           field: _spell_card_summary
           value: _spell_summary_rows
@@ -326988,7 +326987,8 @@ tools:
         export_context:
           _spell_summary_rows: _spell_summary_rows
           _spell_detail_rows: _spell_detail_rows
-        condition: _spell_definition.family == 'reaction_spell' and _spell_cast_failed != true
+        condition: _spell_definition.family == 'reaction_spell' and _retained_cast_tail_choices.spell
+          != 'counterspell' and _spell_cast_failed != true
     - call: settle_srd_phantom_steed_fades
     - condition: _spell_hit_window_deferred == true
       on_true:
