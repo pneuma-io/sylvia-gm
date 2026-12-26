@@ -41,7 +41,7 @@ fn runner() -> Json {
         "id": "runner", "map_id": "field", "position": [2.5, 2.5, 0.0],
         "footprint": {"kind": "box", "half_extents": [0.4, 0.4]}, "height": 1.8, "facing": [1, 0],
         "active": true, "movement": "blocking", "visibility": "opaque",
-        "metadata": {"participant_ref": "runner", "player": {"label": "Runner", "kind": "unit"}},
+        "metadata": {"player": {"label": "Runner", "kind": "unit"}},
     })
 }
 

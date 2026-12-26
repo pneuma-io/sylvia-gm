@@ -26,6 +26,8 @@ mod features;
 mod magic_items_plus_armor;
 #[path = "magic_items/plus_weapon.rs"]
 mod magic_items_plus_weapon;
+#[path = "srd_lite_scenarios/weapon_masteries.rs"]
+mod weapon_masteries;
 
 fn repository() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -1627,7 +1629,7 @@ fn bard_attacks_wolf_at(id: &str, bard_at: [f64; 3], wolf_body: J, mode: &str, r
             {"kind": "narration", "text": "The dagger flashes."}
         ], "expect": [
             {"subject": "tool_results", "path": [2, "result", "status"], "equals": "action_committed"},
-            {"subject": "tool_results", "path": [2, "result", "result", "result_card", "summary", 4],
+            {"subject": "tool_results", "path": [2, "result", "result", "result_card", "summary", 5],
              "equals": {"label": "Attack", "value": if mode == "thrown" { "Thrown" } else { "Melee" }, "emphasis": false}}
         ]}]
     }))
@@ -5763,8 +5765,8 @@ fn bram_strikes_as_it_leaves() -> Vec<J> {
 
 /// In Bram's first fight the wolf goes first and walks away from him twice: he strikes it once
 /// (4 + 4 + 3 Strength), and has no Reaction for the second time. After his own turn he has it back,
-/// and misses as the wolf leaves again. A companion's turn comes within the Game Master's reply; the
-/// player's character waits for the player.
+/// and misses as the wolf leaves again, which still costs it his 3 Strength (Graze). A companion's
+/// turn comes within the Game Master's reply; the player's character waits for the player.
 fn bram_has_one_reaction_a_round(id: &str, role: &str) {
     let (bram, state) = ready_member("the-cartographers-wake", 1, "bram", Some(role));
     assert!(state.get("reaction_available").is_none(), "a new character");
@@ -5796,7 +5798,8 @@ fn bram_has_one_reaction_a_round(id: &str, role: &str) {
         committed(8),
         committed(9),
         committed(10),
-        wolf_hp(29),
+        // A companion's second strike comes in the same step.
+        wolf_hp(if role == "companion" { 26 } else { 29 }),
         holds("bram", "reaction_available", json!(true)),
     ];
     let steps = if role == "companion" {
@@ -5807,7 +5810,7 @@ fn bram_has_one_reaction_a_round(id: &str, role: &str) {
             strikes_once.into_iter().chain(again).collect(),
         )]
     } else {
-        let again = [committed(1), committed(2), committed(3), committed(4), wolf_hp(29)];
+        let again = [committed(1), committed(2), committed(3), committed(4), wolf_hp(26)];
         vec![
             step("I hold my ground.", first, J::Array(strikes_once.to_vec())),
             step("I let it come.", second, J::Array(again.to_vec())),
@@ -9519,6 +9522,7 @@ fn a_weapon_attack_card_shows_the_target_ac() {
             {"label": "Actor", "value": "Neri Vale", "emphasis": false},
             {"label": "Target", "value": "Wolf", "emphasis": false},
             {"label": "Target AC", "value": 12, "emphasis": false},
+            {"label": "Weapon", "value": "Dagger", "emphasis": false},
             {"label": "Attack", "value": "Melee", "emphasis": false},
             {"label": "Damage", "value": 5, "emphasis": true}]))]}]
     }));
@@ -13552,7 +13556,7 @@ fn a_creature_killed_on_its_way_ends_its_move_and_its_turn() {
         vec![d20(18), json!({"sides": 4, "value": 3})],
         json!([
             committed(8),
-            {"subject": "tool_results", "path": [8, "result", "result", "result_card", "summary", 5],
+            {"subject": "tool_results", "path": [8, "result", "result", "result_card", "summary", 6],
              "equals": {"label": "Movement", "value": HALTED, "emphasis": false}},
             committed(9),
             committed(10),
@@ -16348,6 +16352,41 @@ fn in_a_saved_fight(
 
 fn bram() -> (J, J) {
     ready_member("last-cart-through", 0, "bram", None)
+}
+
+/// "Use this set" is off for a set that holds no weapon, and says why. Behind a queued Equip that
+/// puts one in it, it can be queued, and both run.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_set_that_holds_no_weapon_cannot_be_used() {
+    let empty = "This set has no main-hand weapon. Choose one and press Equip first.";
+    let uses = |set: &str| queue_step("dnd-inventory", &format!("activate-{set}"), json!({"actor": "bram"}));
+    let (fighter, mut state) = bram();
+    state["inventory"].as_array_mut().unwrap().push(json!("dart"));
+    state["inventory_quantities"]["dart"] = json!(1);
+    state["weapon_sets"]["ranged"] = json!({"main_hand": null, "off_hand": null});
+    let far = [30.0, 0.0, 0.0];
+    in_a_saved_fight("empty-set", (fighter, state), far, vec![], vec![], vec![], |fight| {
+        let equips = queue_step(
+            "dnd-inventory",
+            "prepare-ranged",
+            json!({"actor": "bram", "declared_action": [
+                {"set_name": "ranged", "main_hand": "dart", "off_hand": ""}]}),
+        );
+        assert_eq!(fight.said(&[uses("ranged")]), [Some(empty.to_owned())]);
+        assert_eq!(fight.said(&[uses("melee")]), [None]);
+        let both = [equips, uses("ranged")];
+        assert_eq!(fight.said(&both), [None, None]);
+        let ran = fight.ran(&both);
+        assert_eq!((ran[0].0.as_str(), ran[1].0.as_str()), ("committed", "committed"), "{ran:?}");
+    });
+    // Saved sets that don't name this one at all.
+    let (fighter, mut state) = bram();
+    state["weapon_sets"].as_object_mut().unwrap().remove("ranged");
+    in_a_saved_fight("no-ranged-set", (fighter, state), far, vec![], vec![], vec![], |fight| {
+        assert_eq!(fight.said(&[uses("ranged")]), [Some(empty.to_owned())]);
+        assert_eq!(fight.said(&[uses("melee")]), [None]);
+    });
 }
 
 /// What a queued step gives counts for the steps behind it: a Dash's movement for the next move, a

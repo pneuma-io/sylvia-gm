@@ -1,0 +1,4 @@
+# The scenario presses the pack panel's own weapon-set buttons with a Dart, and the page test draws them with a
+# Longbow and a Mace.
+ruleset-names crates/sylvia-owner +8
+ruleset-names tests +7
