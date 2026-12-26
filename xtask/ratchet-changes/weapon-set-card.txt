@@ -1,2 +1,2 @@
 # The card of a weapon change is played: its set, a Dart and a Quarterstaff are named.
-ruleset-names crates/sylvia-owner +6
+ruleset-names crates/sylvia-owner +5
