@@ -331,7 +331,7 @@ fn the_game_master_is_told_how_to_name_the_second_wolf() {
     };
     let mut names_one = bram_swings_at_wolf();
     names_one["arguments"]["weapon_mastery_choice"] = json!("wolf-3");
-    names_one["expect_request"] = json!({"new_contains": [TOLD]});
+    names_one["expect_request"] = json!({"contains": [TOLD]});
     let result = meets_a_pack(
         "mastery-cleave-in-words",
         axe_fighter(),
