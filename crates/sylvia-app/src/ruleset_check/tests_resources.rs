@@ -477,7 +477,10 @@ fn a_spend_whose_amount_is_no_integer_input_is_found() {
 
 #[test]
 fn a_spends_amount_may_be_worked_out_from_what_a_condition_can_read() {
-    let costing = |amount: &str| replaced("amount: effort,", &format!("amount: '{amount}',"));
+    let costing = |amount: &str| {
+        let priced = format!("amount: '{amount}',");
+        move |text: &str| replaced("amount: effort,", &priced)(text)
+    };
     for amount in ["effort - 1", "if(sailor.hands > 1, 1, effort)", "definitions.easy + 1"] {
         assert_eq!(all_findings_after(costing(amount)), Vec::new(), "{amount}");
     }
