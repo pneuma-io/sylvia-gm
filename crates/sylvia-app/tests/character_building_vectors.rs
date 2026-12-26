@@ -378,3 +378,171 @@ fn a_level_brings_the_scores_and_saves_its_class_gives() {
     rogue.data["saving_throw_proficiencies"] = json!(["dexterity", "intelligence"]);
     assert_eq!(saves(&raised(&table, rogue, "rogue")), "charisma dexterity intelligence wisdom");
 }
+
+const CANTRIPS: [&str; 18] = [
+    "acid_splash",
+    "eldritch_blast",
+    "fire_bolt",
+    "guidance",
+    "light",
+    "mage_hand",
+    "mending",
+    "poison_spray",
+    "ray_of_frost",
+    "sacred_flame",
+    "shillelagh",
+    "shocking_grasp",
+    "spare_the_dying",
+    "thaumaturgy",
+    "true_strike",
+    "vicious_mockery",
+    "chill_touch",
+    "starry_wisp",
+];
+
+/// The spells above cantrips one source gives on a sheet, in order.
+fn leveled(character: &Character, source: &str) -> Vec<String> {
+    let grants = character.data["spellcasting_grants"].as_array().expect("a caster has grants");
+    let grant = grants.iter().find(|grant| grant["source"] == source);
+    let grant = grant.unwrap_or_else(|| panic!("no {source} in {grants:?}"));
+    let mut spells: Vec<String> = serde_json::from_value(grant["spells"].clone()).unwrap();
+    spells.retain(|spell| !CANTRIPS.contains(&spell.as_str()));
+    spells
+}
+
+/// The question for the class's new spells, once `picks` are taken.
+fn new_spells(table: &Table, character: &Character, picks: &J, row: &str) -> OfferedChoice {
+    let offer = table.rules.offer(Stage::Advancement, character, picks, &table.campaign);
+    let found = offer.choices.iter().find(|choice| choice.row.as_deref() == Some(row));
+    found.unwrap_or_else(|| panic!("{row} isn't asked: {:#?}", offer.choices)).clone()
+}
+
+/// Why `spell` can't be picked, or nothing where it can.
+fn closed(choice: &OfferedChoice, spell: &str) -> Option<String> {
+    let option = choice.options.iter().find(|option| option.id == spell);
+    let option = option.unwrap_or_else(|| panic!("{spell} isn't listed"));
+    assert_eq!(option.available, option.reason.is_none(), "{spell}");
+    option.reason.clone()
+}
+
+/// `character` due its next level.
+fn due(table: &Table, mut character: Character) -> Character {
+    let offer = table.rules.offer(Stage::Advancement, &character, &json!({}), &table.campaign);
+    character.state[&table.level_due] = json!(offer.next_level);
+    character
+}
+
+fn takes(table: &Table, character: &Character, given: &J) -> Character {
+    let picks = table.complete(character, given);
+    let applied = table.rules.apply(Stage::Advancement, character, &picks, &table.campaign, "spells");
+    applied.unwrap_or_else(|refusal| panic!("{given}: {:#?}", refusal.findings)).character
+}
+
+/// A spell the subclass always gives doesn't count as one of the class's own: the level asks for
+/// another in its place, and the subclass's spells aren't offered as picks.
+#[test]
+fn a_spell_the_subclass_always_gives_uses_no_place() {
+    let vectors = read_json("crates/sylvia-app/tests/vectors/character_building_vectors.json");
+    let table = Table::new(&vectors[0]);
+
+    // The Cleric has Bless and Cure Wounds from level 1. Level 3 brings one spell, and the Life
+    // Domain, which gives both, frees two places.
+    let cleric = due(&table, raised(&table, table.starter("cleric", &json!({})), "cleric"));
+    let life = json!({"class": "cleric", "subclass": "life_domain"});
+    let before = new_spells(&table, &cleric, &json!({"class": "cleric"}), "cleric_spells");
+    assert_eq!(before.count, Some((1, 1)));
+    assert_eq!(closed(&before, "aid"), None);
+    let asked = new_spells(&table, &cleric, &life, "cleric_spells");
+    assert_eq!(asked.count, Some((3, 3)));
+    assert_eq!(closed(&asked, "aid").as_deref(), Some("Aid comes with Life Domain."));
+    assert_eq!(closed(&asked, "hold_person"), None);
+    let mut given = life.clone();
+    given["spell_learning"] =
+        json!({"cleric_spells": ["hold_person", "blindness_deafness", "inflict_wounds"]});
+    let healer = takes(&table, &cleric, &given);
+    let own = leveled(&healer, "cleric");
+    assert_eq!(own.len(), 6, "{own:?}");
+    assert!(own.iter().all(|spell| !["bless", "cure_wounds"].contains(&spell.as_str())), "{own:?}");
+    assert_eq!(
+        sorted(&json!(leveled(&healer, "life_domain"))),
+        sorted(&json!(["aid", "bless", "cure_wounds", "lesser_restoration"]))
+    );
+    // A spell that comes for free is sent back, and nothing about the character changes.
+    given["spell_learning"] = json!({"cleric_spells": ["hold_person", "blindness_deafness", "aid"]});
+    let mut free = table.complete(&cleric, &life);
+    free["spell_learning"] = given["spell_learning"].clone();
+    let refusal = table.rules.apply(Stage::Advancement, &cleric, &free, &table.campaign, "spells");
+    let refusal = refusal.expect_err("a free spell isn't a pick");
+    assert!(refusal.findings.iter().any(|finding| finding.message.contains("Aid")), "{refusal:#?}");
+
+    // A Cleric saved with the two still counted gets both places back with the next level.
+    let mut short = healer;
+    let grants = short.data["spellcasting_grants"].as_array_mut().unwrap();
+    let own = grants.iter_mut().find(|grant| grant["source"] == "cleric").unwrap();
+    for (index, spell) in ["bless", "cure_wounds"].iter().enumerate() {
+        let spells = own["spells"].as_array_mut().unwrap();
+        let last = spells.len() - 1 - index;
+        spells[last] = json!(spell);
+    }
+    let short = due(&table, short);
+    let asked = new_spells(&table, &short, &json!({"class": "cleric"}), "cleric_spells");
+    assert_eq!(asked.count, Some((3, 3)));
+    let whole = takes(&table, &short, &json!({"class": "cleric"}));
+    assert_eq!(leveled(&whole, "cleric").len(), 7);
+
+    // The Sorcerer who has none of them is asked for two, and is told which come for free. One who
+    // learned Chromatic Orb gets its place back, and can't trade it away as well.
+    let sorcerer = raised(&table, table.starter("sorcerer", &json!({})), "sorcerer");
+    let sorcerer = due(&table, sorcerer);
+    let dragon = json!({"class": "sorcerer", "subclass": "draconic_sorcery"});
+    let asked = new_spells(&table, &sorcerer, &dragon, "sorcerer_spells");
+    for (spell, name) in [("alter_self", "Alter Self"), ("dragons_breath", "Dragon’s Breath")] {
+        let reason = format!("{name} comes with Draconic Sorcery.");
+        assert_eq!(closed(&asked, spell), Some(reason));
+    }
+    let base = asked.count.unwrap().0;
+    let mut knows = sorcerer.clone();
+    let grants = knows.data["spellcasting_grants"].as_array_mut().unwrap();
+    let own = grants.iter_mut().find(|grant| grant["source"] == "sorcerer").unwrap();
+    let spells = own["spells"].as_array_mut().unwrap();
+    *spells.iter_mut().find(|spell| **spell == "shield").unwrap() = json!("chromatic_orb");
+    let asked = new_spells(&table, &knows, &dragon, "sorcerer_spells");
+    assert_eq!(asked.count, Some((base + 1, base + 1)));
+    let offer = table.rules.offer(Stage::Advancement, &knows, &dragon, &table.campaign);
+    let swaps = offer.choices.iter().find(|choice| {
+        choice.id == "spell_replacement"
+            && choice.options.iter().any(|option| option.id == "sorcerer_chromatic_orb")
+    });
+    assert_eq!(
+        closed(swaps.expect("a Sorcerer may replace a spell"), "sorcerer_chromatic_orb").as_deref(),
+        Some("Chromatic Orb comes with Draconic Sorcery now, so its place is already free.")
+    );
+    let taken = takes(&table, &knows, &dragon);
+    assert_eq!(
+        leveled(&taken, "sorcerer").len(),
+        leveled(&takes(&table, &sorcerer, &dragon), "sorcerer").len()
+    );
+    assert!(!leveled(&taken, "sorcerer").contains(&"chromatic_orb".to_owned()));
+}
+
+/// The Druid's land gives its own spells, so which places are freed depends on the land: this one
+/// has Fog Cloud, which the polar land always gives and the arid one doesn't.
+#[test]
+fn the_druids_land_frees_the_spells_it_gives() {
+    let vectors = read_json("crates/sylvia-app/tests/vectors/character_building_vectors.json");
+    let table = Table::new(&vectors[0]);
+    let druid = due(&table, raised(&table, table.starter("druid", &json!({})), "druid"));
+    let land = |land: &str| json!({"class": "druid", "subclass": "circle_of_land", "subclass_choice": {"land": [land]}});
+    let arid = new_spells(&table, &druid, &land("arid"), "druid_spells");
+    let polar = new_spells(&table, &druid, &land("polar"), "druid_spells");
+    assert_eq!((arid.count, polar.count), (Some((1, 1)), Some((2, 2))));
+    assert_eq!(closed(&arid, "hold_person"), None);
+    assert_eq!(closed(&polar, "hold_person").as_deref(), Some("Hold Person comes with your chosen land."));
+    // What the class itself always gives was never a pick.
+    assert!(!arid.options.iter().any(|option| option.id == "speak_with_animals"));
+    let taken = takes(&table, &druid, &land("polar"));
+    let own = leveled(&taken, "druid");
+    assert_eq!(own.len(), leveled(&takes(&table, &druid, &land("arid")), "druid").len());
+    assert!(!own.contains(&"fog_cloud".to_owned()), "{own:?}");
+    assert!(leveled(&taken, "land_polar").contains(&"fog_cloud".to_owned()));
+}
