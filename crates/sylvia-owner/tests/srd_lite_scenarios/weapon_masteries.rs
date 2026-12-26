@@ -529,14 +529,14 @@ fn true_strike_goes_on_to_neither_of_two() {
 }
 
 /// Tess, the starter Paladin, with a mastered greataxe in both hands and Divine Smite prepared, hits a wolf
-/// while a second stands beside it, and says she may add a Smite. `smite` is what comes of it: the calls,
-/// and the dice. While she decides, no result is shown and nothing is attacked. Then one card has the
+/// while a second stands beside it, and says they may add a Smite. `smite` is what comes of it: the calls,
+/// and the dice. While they decide, no result is shown and nothing is attacked. Then one card has the
 /// first hit's result and the attack that followed, which is made once: 14 + 3 + 2 hits for 4.
 fn smites_and_goes_on(id: &str, smite: Vec<J>, dice: &[J], damage: &str, wolf_left: i64) {
     let (tess, state) = starter_with("paladin", "tess", |data, state| {
-        data["weapon_masteries"] = json!(["greataxe"]);
-        data["spellcasting_grants"][0]["spells"].as_array_mut().unwrap().push(json!("divine_smite"));
-        state["prepared_spells"].as_array_mut().unwrap().push(json!("divine_smite"));
+        data["weapon_masteries"] = json!(["greataxe", "javelin"]);
+        data["spellcasting_grants"][0]["spells"] = json!(["bless", "divine_smite"]);
+        state["prepared_spells"] = json!(["bless", "divine_smite"]);
         state["inventory"].as_array_mut().unwrap().push(json!("greataxe"));
         state["inventory_quantities"]["greataxe"] = json!(1);
         state.insert("worn_shield".into(), J::Null);
@@ -595,14 +595,14 @@ fn smites_and_goes_on(id: &str, smite: Vec<J>, dice: &[J], damage: &str, wolf_le
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
-/// She lets the Smite go: 6 + 3 on the first wolf, and Cleave goes on to the second.
+/// Tess lets the Smite go: 6 + 3 on the first wolf, and Cleave goes on to the second.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_hit_settled_without_its_smite_still_cleaves() {
     smites_and_goes_on("mastery-cleave-no-smite", vec![], &[axe(6)], "Damage 9.", 31);
 }
 
-/// She adds Divine Smite, 5 + 4 more on the first wolf only, and Cleave goes on to the second once.
+/// Tess adds Divine Smite, 5 + 4 more on the first wolf only, and Cleave goes on to the second once.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_hit_settled_with_a_smite_still_cleaves_once() {
