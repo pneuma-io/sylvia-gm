@@ -63,6 +63,15 @@ pub async fn delete_reusable_library_entry(
 }
 
 #[tauri::command]
+pub async fn show_character_picture(
+    window: WebviewWindow,
+    artifact_id: String,
+    shown: bool,
+) -> Result<Value, String> {
+    owner_call_async(window, "show_character_picture", json!({"artifact_id": artifact_id, "shown": shown})).await
+}
+
+#[tauri::command]
 pub async fn saved_lorebook(
     window: WebviewWindow,
     artifact_id: String,
@@ -70,6 +79,17 @@ pub async fn saved_lorebook(
 ) -> Result<Value, String> {
     let chosen = json!({"artifact_id": artifact_id, "content_sha256": content_sha256});
     owner_call_async(window, "saved_lorebook", chosen).await
+}
+
+#[tauri::command]
+pub async fn read_imported_chat(
+    window: WebviewWindow,
+    artifact_id: String,
+    content_sha256: String,
+    from: i64,
+) -> Result<Value, String> {
+    let page = json!({"artifact_id": artifact_id, "content_sha256": content_sha256, "from": from});
+    owner_call_async(window, "read_imported_chat", page).await
 }
 
 #[tauri::command]

@@ -72,14 +72,16 @@
   /**
    * @param {string} accept
    * @param {boolean} [multiple]
+   * @param {boolean} [folder] every file in one folder the player chooses, and in the folders in it
    * @returns {Promise<File[]>}
    */
-  function chooseFiles(accept, multiple = false) {
+  function chooseFiles(accept, multiple = false, folder = false) {
     return new Promise((resolve) => {
       const input = document.createElement('input');
       input.type = 'file';
       input.accept = accept;
       input.multiple = multiple;
+      input.webkitdirectory = folder;
       input.hidden = true;
       let settled = false;
       const finish = () => {
@@ -99,7 +101,7 @@
   const uploads = {
     install_package_file: ['package', '.sylvia-gm-package,.sylvia-gm-plan'],
     recover_campaign_file: ['recovery', '.sylvia-gm-campaign'],
-    preview_character_card_file: ['character', '.json,.png'],
+    open_import_review: ['import', '.json,.jsonl,.png,.zip'],
     ingest_builder_sources: ['builder', '.md,.txt,.json,.yaml,.yml,.pdf,.csv,.tsv,.html,.docx'],
   };
   const exports = new Set([
@@ -110,23 +112,66 @@
   ]);
 
   /**
+   * @param {string} kind
+   * @param {Record<string, unknown>} params
+   * @param {File[]} files
+   */
+  function upload(kind, params, files) {
+    const body = new FormData();
+    body.append('params', JSON.stringify(params));
+    // By name: a file from a chosen folder is otherwise sent under its path there.
+    files.forEach((file) => body.append('file', file, file.name));
+    return postResponse(`/api/upload/${kind}`, {
+      method: 'POST',
+      headers,
+      credentials: 'same-origin',
+      body,
+    });
+  }
+
+  // ---- A folder for "Bring your world into Sylvia" ----
+  /**
+   * The chosen folder's files that Sylvia still wants, by their places in the list it was given, in
+   * the groups it takes them in.
+   * @type {{ id: string, files: File[], wanted: number[][] } | null}
+   */
+  let folderToSend = null;
+  /** The names in the folder go first. Sylvia answers with the files it wants, and no other is sent. */
+  async function openFolderReview() {
+    folderToSend = null;
+    const files = await chooseFiles('', true, true);
+    if (!files.length) return { status: 'cancelled' };
+    const { wanted, ...reply } = await rpc('list_import_folder', {
+      names: files.map((file) => file.webkitRelativePath),
+      sizes: files.map((file) => file.size),
+    });
+    if (wanted.length) folderToSend = { id: reply.review_id, files, wanted };
+    return reply;
+  }
+  /** @param {NonNullable<typeof folderToSend>} folder */
+  async function sendFolderFiles({ id, files, wanted }) {
+    const next = wanted.shift() || [];
+    if (!wanted.length) folderToSend = null;
+    return upload(
+      'import',
+      { reviewId: id, files: next },
+      next.map((index) => files[index]),
+    );
+  }
+
+  /**
    * @param {string} method
    * @param {Record<string, unknown>} [params]
    */
   async function invoke(method, params = {}) {
+    if (method === 'open_import_review' && params.folder) return openFolderReview();
+    if (method === 'read_import_review' && folderToSend && folderToSend.id === params.reviewId)
+      return sendFolderFiles(folderToSend);
     if (Object.hasOwn(uploads, method)) {
       const [kind, accept] = uploads[method];
-      const files = await chooseFiles(accept, kind === 'builder');
+      const files = await chooseFiles(accept, kind === 'builder' || kind === 'import');
       if (!files.length) return { status: 'cancelled' };
-      const body = new FormData();
-      body.append('params', JSON.stringify(params));
-      files.forEach((file) => body.append('file', file));
-      return postResponse(`/api/upload/${kind}`, {
-        method: 'POST',
-        headers,
-        credentials: 'same-origin',
-        body,
-      });
+      return upload(kind, params, files);
     }
     const result = await rpc(method, params);
     if (exports.has(method) && result.download) {

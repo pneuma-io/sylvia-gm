@@ -243,6 +243,7 @@
     "settings-providers.js",
     "shell.js",
     "shot-playback.js",
+    "stories.js",
     "support-report.js",
     "tactical-map.js",
     "tile-faces.js",
@@ -256,7 +257,8 @@
     "webui-bridge.js",
     "webui-login.html",
     "webui-mobile.css",
-    "webui-mobile.js"
+    "webui-mobile.js",
+    "world-import.js"
   ],
   "format": 1
 }

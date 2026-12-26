@@ -14,6 +14,7 @@
 
 use crate::bundled::index::BundledPackages;
 use crate::character_card_import::imported_portrait;
+use crate::character_pictures::removed;
 use crate::character_profiles::{load_character_profile, PlayerLooks};
 use crate::no_ruleset_party::PARTY_INPUT_KEY;
 use crate::reusable_participants::{kept_picture, source_profile_id};
@@ -199,6 +200,8 @@ pub struct CastMember {
     pub character_file_id: Option<String>,
     /// The art id of the picture it was imported with.
     pub imported_art: Option<String>,
+    /// The saved character that picture is of.
+    pub character_id: Option<String>,
     /// The Setting file the character's source names.
     pub source_path: Option<String>,
     /// Ids the character's state gives for what it is (`created_form_id`, `source`).
@@ -469,19 +472,26 @@ pub async fn campaign_cast(store: &StoreHandle, campaign_id: &str) -> StoreResul
 /// The key of a party member's Character File, in how a campaign was made, that holds the art id of the
 /// picture it was imported with.
 pub const PICTURE_INPUT_KEY: &str = "picture";
+/// Beside it: the saved character the picture is of, so the campaign follows the player's choice about
+/// it ([`crate::character_pictures`]).
+pub const CHARACTER_INPUT_KEY: &str = "pictured_character";
 
 /// Write the imported picture of each Character File in a new campaign's party into how the campaign is
 /// made, so it stays the campaign's own whatever leaves the library.
 pub fn record_pictures(storage_root: &Path, selected_party: &mut [Json]) {
     for member in selected_party {
         let file = member.pointer("/character_file/source_id").and_then(Json::as_str);
-        if let Some(art) = file.and_then(|file| file_picture(storage_root, file)) {
+        let Some(file) = file.map(str::to_owned) else { continue };
+        if let Some(art) = file_picture(storage_root, &file) {
             member["character_file"][PICTURE_INPUT_KEY] = art.into();
+            if let Some(character) = source_profile_id(storage_root, &file) {
+                member["character_file"][CHARACTER_INPUT_KEY] = character.into();
+            }
         }
     }
 }
 
-/// The picture a library file shows: its saved character's, or the one it keeps once that is deleted.
+/// The picture a library file has: its saved character's, or the one it keeps once that is deleted.
 fn file_picture(storage_root: &Path, file: &str) -> Option<String> {
     match source_profile_id(storage_root, file)
         .and_then(|id| load_character_profile(storage_root, &id, None).ok())
@@ -491,26 +501,40 @@ fn file_picture(storage_root: &Path, file: &str) -> Option<String> {
     }
 }
 
-/// The imported pictures a campaign's party shows, by art id.
-pub async fn party_pictures(store: &StoreHandle, campaign_id: &str) -> Vec<String> {
+/// The imported pictures a campaign's party was made with, shown or taken off.
+pub async fn party_pictures(store: &StoreHandle, campaign_id: &str) -> Vec<RecordedPicture> {
     let campaign = campaign_id.to_owned();
     let basis = store.call(move |store| store.campaign_construction_basis(&campaign)).await;
     basis.map(|basis| recorded_pictures(&basis).into_values().collect()).unwrap_or_default()
 }
 
+/// An imported picture in how a campaign was made.
+#[derive(Debug, Clone, PartialEq)]
+pub struct RecordedPicture {
+    pub art_id: String,
+    /// The saved character it is of. `None` in a campaign with a ruleset from before it was recorded.
+    pub character: Option<String>,
+}
+
 /// The imported pictures in how a campaign was made, by the member's id in the campaign. A No Ruleset
-/// party holds its cards whole; the others hold the art id ([`record_pictures`]).
-fn recorded_pictures(basis: &CampaignConstructionBasis) -> BTreeMap<String, String> {
+/// party holds its cards whole; the others hold the ids ([`record_pictures`]).
+fn recorded_pictures(basis: &CampaignConstructionBasis) -> BTreeMap<String, RecordedPicture> {
+    let picture = |art_id: String, character: &Json| RecordedPicture {
+        art_id,
+        character: character.as_str().map(str::to_owned),
+    };
     let party = |key| basis.canonical_input.get(key).and_then(Json::as_array).into_iter().flatten();
     let cards = party(PARTY_INPUT_KEY).filter_map(|member| {
-        let card = member.pointer("/card/profile")?;
-        Some((member["record_id"].as_str()?, PlayerLooks::of(|key| card.get(key)).portrait?))
+        let card = member.get("card")?;
+        let art = PlayerLooks::of(|key| card["profile"].get(key)).portrait?;
+        Some((member["record_id"].as_str()?, picture(art, &card["artifact_id"])))
     });
     let files = party("selected_party").filter_map(|member| {
-        let art = member.get("character_file")?.get(PICTURE_INPUT_KEY)?.as_str()?;
-        Some((member["participant_id"].as_str()?, art.to_owned()))
+        let file = member.get("character_file")?;
+        let art = file.get(PICTURE_INPUT_KEY)?.as_str()?.to_owned();
+        Some((member["participant_id"].as_str()?, picture(art, &file[CHARACTER_INPUT_KEY])))
     });
-    cards.chain(files).map(|(id, art)| (id.to_owned(), art)).collect()
+    cards.chain(files).map(|(id, picture)| (id.to_owned(), picture)).collect()
 }
 
 /// Who in `cast` has a portrait, as [`resolve`] answers. Reads the catalogue and the bundled Plan's
@@ -522,9 +546,19 @@ pub fn portraits_for(
     mut cast: Cast,
 ) -> CastPortraits {
     if let Some(storage_root) = storage_root {
-        for member in cast.members.iter_mut().filter(|member| member.imported_art.is_none()) {
-            let Some(file) = member.character_file_id.as_deref() else { continue };
-            member.imported_art = file_picture(storage_root, file);
+        let removed = removed(storage_root);
+        for member in &mut cast.members {
+            if let Some(file) = member.character_file_id.as_deref() {
+                if member.imported_art.is_none() {
+                    member.imported_art = file_picture(storage_root, file);
+                }
+                if member.character_id.is_none() && !removed.is_empty() {
+                    member.character_id = source_profile_id(storage_root, file);
+                }
+            }
+            if member.character_id.as_ref().is_some_and(|id| removed.contains(id)) {
+                member.imported_art = None;
+            }
         }
     }
     if let Some(plan_id) = cast.plan_id.clone() {
@@ -550,7 +584,7 @@ fn cast_on(store: &AuthorityStore, campaign_id: &str) -> StoreResult<Cast> {
     // The party's Character Files, from how the campaign was made. A campaign without that record
     // keeps initials for its party.
     let mut character_files: BTreeMap<String, String> = BTreeMap::new();
-    let mut imported: BTreeMap<String, String> = BTreeMap::new();
+    let mut imported: BTreeMap<String, RecordedPicture> = BTreeMap::new();
     if let Ok(basis) = store.campaign_construction_basis(campaign_id) {
         let input = &basis.canonical_input;
         cast.plan_id = ["plan_id", "template_id"]
@@ -623,7 +657,9 @@ fn cast_on(store: &AuthorityStore, campaign_id: &str) -> StoreResult<Cast> {
         }
     }
     for member in &mut cast.members {
-        member.imported_art = imported.remove(&member.id);
+        if let Some(RecordedPicture { art_id, character }) = imported.remove(&member.id) {
+            (member.imported_art, member.character_id) = (Some(art_id), character);
+        }
     }
     Ok(cast)
 }

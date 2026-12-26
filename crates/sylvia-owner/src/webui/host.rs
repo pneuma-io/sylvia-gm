@@ -919,7 +919,7 @@ impl LocalWebUI {
 
     /// `upload`: selected files into a temporary folder, then the owner's file command.
     async fn upload(self: &Arc<Self>, request: Request<Incoming>, kind: &str) -> Handled {
-        if !matches!(kind, "package" | "recovery" | "builder" | "character") {
+        if !matches!(kind, "package" | "recovery" | "builder" | "character" | "import") {
             return Err(HttpError::plain(StatusCode::NOT_FOUND).into());
         }
         let boundary = request
@@ -937,7 +937,11 @@ impl LocalWebUI {
         let mut received_params = false;
         let mut total = 0usize;
         let mut paths: Vec<PathBuf> = Vec::new();
-        let limit = if kind == "builder" { 8 } else { 1 };
+        let limit = match kind {
+            "builder" => 8,
+            "import" => sylvia_app::import_review::MAX_FILES,
+            _ => 1,
+        };
         while let Some(mut part) =
             multipart.next_field().await.map_err(|_| invalid("Unsupported upload field."))?
         {
@@ -1012,13 +1016,25 @@ impl LocalWebUI {
             return Err(invalid("Select a file first."));
         }
         let path_text = |path: &PathBuf| Json::String(path.to_string_lossy().into_owned());
-        let result = if kind == "builder" {
+        let result = if matches!(kind, "builder" | "import") {
             let mut owner_params = JsonMap::new();
-            owner_params.insert("session_id".into(), params.get("sessionId").cloned().unwrap_or(Json::Null));
-            owner_params
-                .insert("ingestion_id".into(), params.get("ingestionId").cloned().unwrap_or(Json::Null));
             owner_params.insert("source_paths".into(), Json::Array(paths.iter().map(path_text).collect()));
-            self.file_command("ingest_builder_sources", owner_params).await?
+            let method = if let Some(review_id) = params.get("reviewId").filter(|_| kind == "import") {
+                // More of a folder the page has listed.
+                owner_params.insert("review_id".into(), review_id.clone());
+                owner_params.insert("files".into(), params.get("files").cloned().unwrap_or(Json::Null));
+                "add_import_review_files"
+            } else if kind == "import" {
+                // The uploaded copies are gone once this request is answered.
+                owner_params.insert("read_now".into(), true.into());
+                "open_import_review"
+            } else {
+                for (name, sent) in [("session_id", "sessionId"), ("ingestion_id", "ingestionId")] {
+                    owner_params.insert(name.into(), params.get(sent).cloned().unwrap_or(Json::Null));
+                }
+                "ingest_builder_sources"
+            };
+            self.file_command(method, owner_params).await?
         } else {
             let method = match kind {
                 "package" => "install_package_file",

@@ -45,6 +45,8 @@ const APP_PARTS = [
   'ruleset-browser.js',
   'saved-characters.js',
   'lorebooks.js',
+  'stories.js',
+  'world-import.js',
   'campaign-index.js',
   'game-panels.js',
   'rig-motion.js',

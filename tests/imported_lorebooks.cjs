@@ -1,10 +1,11 @@
-// Bringing lorebooks in from other apps, in the real app: a lorebook file is previewed, saved,
+// Bringing lorebooks in from other apps, in the real app: a lorebook file is looked over, saved,
 // read and deleted in Settings; a character brings her own; both are offered with the party for a
 // ruleset campaign and a No Ruleset one, which is then played. Real rendered UI, the Rust host and
 // owner, and a stand-in model. Every file is made here, in this test's own words.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const { chromium } = require('playwright');
 
@@ -80,40 +81,43 @@ test('lorebooks from other apps are brought in, read, chosen with a party and pl
     await page.locator('#tutorial-welcome').waitFor({ state: 'hidden' });
 
     const bringIn = async (/** @type {string} */ name, /** @type {object} */ content) => {
+      await page.locator('#import-character-card-btn').click();
       const [chooser] = await Promise.all([
         page.waitForEvent('filechooser'),
-        page.locator('#import-character-card-btn').click(),
+        page.locator('#world-import-files').click(),
       ]);
       await chooser.setFiles({
         name,
         mimeType: 'application/json',
         buffer: Buffer.from(JSON.stringify(content)),
       });
+      await details.waitFor();
     };
-    const outcome = page.locator('#character-card-outcome');
-    const preview = page.locator('#lorebook-preview');
+    const details = page.locator('.world-import-details');
+    const save = async (/** @type {string} */ said) => {
+      await page.locator('#world-import-bring-in').click();
+      await page.getByText(said).waitFor();
+      await page.locator('#world-import-done-close').click();
+    };
 
-    // The preview says what comes over and what doesn't, and shows no key.
+    // One file opens at once: it says what comes over and what doesn't, and shows no key.
     await page.locator('#rail-settings-btn').click();
     await page.locator('[data-settings-tab="packages"]').first().click();
     await bringIn('Saltmarsh Ferry.json', saltmarsh);
-    await preview.waitFor({ state: 'visible' });
-    assert.equal(await page.locator('#lorebook-preview-name').inputValue(), 'Saltmarsh Ferry');
-    assert.equal(await page.locator('#lorebook-preview-counts').innerText(), '3 entries · 1 always on · 1 off');
-    assert.match(await page.locator('#lorebook-preview-left-out').innerText(), /Nothing yet/);
-    assert.match(await page.locator('#lorebook-preview-patterns').innerText(), /\/coins\?\/i/);
-    await page.locator('#lorebook-preview-details > summary').click();
-    assert.deepEqual(await page.locator('#lorebook-preview-entries li').allInnerTexts(), [
+    assert.equal(await page.locator('#world-import-name').inputValue(), 'Saltmarsh Ferry');
+    const about = await details.innerText();
+    assert.match(about, /3 entries · 1 always on · 1 off/);
+    assert.match(about, /Left out: .*Nothing yet/);
+    assert.match(about, /Trigger patterns not used: \/coins\?\/i/);
+    await details.locator('summary').click();
+    assert.deepEqual(await details.locator('li').allInnerTexts(), [
       'The drowned bell Always on',
       'The toll',
       'The grey heron Off',
     ]);
     assert.equal((await page.content()).includes(KEY), false);
-    await preview.scrollIntoViewIfNeeded();
-    await shot(page, '1-preview');
-    await page.locator('#confirm-lorebook-btn').click();
-    await preview.waitFor({ state: 'hidden' });
-    assert.match(await outcome.innerText(), /^Saved Saltmarsh Ferry\./);
+    await shot(page, '1-details');
+    await save('1 lorebook is in Sylvia.');
 
     // It is in the library, to read and to delete.
     const books = page.locator('#lorebook-library-list > li');
@@ -123,10 +127,8 @@ test('lorebooks from other apps are brought in, read, chosen with a party and pl
     await page.locator('#lorebook-library').scrollIntoViewIfNeeded();
     await shot(page, '2-library');
     await bringIn('Spare.json', { name: 'Spare', entries: { 0: { uid: 0, key: ['x'], content: 'Spare words.' } } });
-    await preview.waitFor({ state: 'visible' });
-    await page.locator('#lorebook-preview-name').fill('Spare Notes');
-    await page.locator('#confirm-lorebook-btn').click();
-    await preview.waitFor({ state: 'hidden' });
+    await page.locator('#world-import-name').fill('Spare Notes');
+    await save('1 lorebook is in Sylvia.');
     const spare = books.filter({ hasText: 'Spare Notes' });
     await spare.getByRole('button', { name: 'Delete' }).click();
     const question = page.getByRole('dialog').filter({ hasText: 'Campaigns that already use it keep its entries.' });
@@ -150,12 +152,9 @@ test('lorebooks from other apps are brought in, read, chosen with a party and pl
         },
       }),
     );
-    await page.locator('#character-card-preview').waitFor({ state: 'visible' });
-    await page.getByText('Its lorebook comes too').waitFor();
-    await page.locator('#character-card-preview').scrollIntoViewIfNeeded();
+    await page.getByText('The lorebook inside comes too').waitFor();
     await shot(page, '4-character-with-lorebook');
-    await page.locator('#confirm-character-card-btn').click();
-    await page.locator('#character-card-preview').waitFor({ state: 'hidden' });
+    await save('1 character is in Sylvia.');
     await page.locator('#close-settings-btn').click();
 
     // A ruleset campaign offers the library's lorebook with its party.
@@ -226,5 +225,65 @@ test('lorebooks from other apps are brought in, read, chosen with a party and pl
     throw error;
   } finally {
     await browser.close();
+  }
+});
+
+test('a folder chosen in the browser is one list, and its other files stay in the browser', async () => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'sylvia-folder-'));
+  const put = (/** @type {string} */ name, /** @type {string} */ content) => {
+    fs.mkdirSync(path.dirname(path.join(folder, name)), { recursive: true });
+    fs.writeFileSync(path.join(folder, name), content);
+  };
+  put('people/Hanna Reed.json', JSON.stringify(card('Hanna Reed', { description: 'Keeps the lamp at the ferry.' })));
+  put('Night Tides.json', JSON.stringify({ ...saltmarsh, name: 'Night Tides' }));
+  put('app/secrets.json', JSON.stringify({ api_key_other: KEY }));
+  put('notes.txt', 'Nothing.');
+  const browser = await chromium.launch({
+    headless: true,
+    channel: process.env.SYLVIA_TEST_BROWSER_CHANNEL || (process.platform === 'win32' ? 'msedge' : undefined),
+  });
+  const page = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
+  page.setDefaultTimeout(30000);
+  try {
+    await page.goto(origin + '/app.html');
+    await page.locator('#connecting-overlay').waitFor({ state: 'hidden' });
+    const welcome = page.locator('#tutorial-welcome-explore');
+    if (await welcome.isVisible()) await welcome.click();
+    await page.locator('#home-world-import-btn').click();
+    await shot(page, '10-choose-folder');
+    // The names of every file the page sends, one list for each request.
+    await page.evaluate(() => {
+      const seen = /** @type {any} */ (window);
+      const send = window.fetch;
+      seen.sentFiles = [];
+      window.fetch = (address, options) => {
+        const body = options?.body;
+        if (body instanceof FormData)
+          seen.sentFiles.push(body.getAll('file').map((file) => /** @type {File} */ (file).name));
+        return send(address, options);
+      };
+    });
+    const [chooser] = await Promise.all([
+      page.waitForEvent('filechooser'),
+      page.locator('#world-import-folder').click(),
+    ]);
+    await chooser.setFiles(folder);
+    await page.locator('#world-import-review').waitFor();
+    const rows = page.locator('#world-import-rows > li strong');
+    assert.deepEqual(await rows.allTextContents(), ['Hanna Reed', 'Night Tides']);
+    assert.match(await page.locator('#world-import-left').innerText(), /2 other files left alone/);
+    await shot(page, '11-browser-folder');
+    const sent = await page.evaluate(() => /** @type {any} */ (window).sentFiles);
+    assert.deepEqual(sent.map((/** @type {string[]} */ names) => names.sort()), [['Hanna Reed.json', 'Night Tides.json']]);
+    await page.locator('#world-import-bring-in').click();
+    await page.getByText('1 character and 1 lorebook are in Sylvia.').waitFor();
+    await shot(page, '12-browser-folder-done');
+  } catch (error) {
+    await shot(page, 'folder-failure');
+    console.error(await page.locator('#world-import-dialog').innerText());
+    throw error;
+  } finally {
+    await browser.close();
+    fs.rmSync(folder, { recursive: true, force: true });
   }
 });
