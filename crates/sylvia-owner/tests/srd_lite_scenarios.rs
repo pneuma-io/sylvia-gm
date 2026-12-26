@@ -12757,7 +12757,7 @@ fn a_round_creature_fights_as_a_square_of_the_same_width() {
     let inside = 2.0 * 0.7071;
     let away = [-50.0, 0.0, 0.0];
     // The wolf's place and what else stands there, half of Bram's width and of its own, and where each of them
-    // walks. Bram is squared first, and beside him it's the wolf that no longer fits.
+    // walks. Bram is squared first, and beside him it's the wolf that doesn't fit.
     for (id, wolf_at, geometry, [bram, beast], walk, prowl) in [
         ("round-apart", away, vec![pool.clone()], [2.0, 2.0], [0, -10, 0], [-50, 10, 0]),
         ("round-beside", [3.6, 3.6, 0.0], vec![pool.clone()], [2.0, inside], [0, -2, 0], [4, 4, 0]),
