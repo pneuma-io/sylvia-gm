@@ -121,7 +121,7 @@ fn list(items: Vec<JsonMap>) -> Json {
 /// sentence (178 characters): scenarios run without the tool loader, each request listing the tools
 /// offered so far and which can be called. It also has a section (2,553 characters) on
 /// what a revision must keep for saved campaigns to update and what it tells the player, and one
-/// sentence (162 characters) on saying of every spell whether it can go to its caster (#1537). 0.4.1
+/// sentence (162 characters) on saying of every spell whether it can go to its caster. 0.4.1
 /// recorded only the hashes and lengths of that skill and of the Ruleset Builder prompt that includes
 /// it, so their new values are named here, replacing only Python's old ones.
 fn row_74(python: &Json) -> Json {
