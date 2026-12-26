@@ -111,7 +111,8 @@ fn answer(case: &Json, runtimes: &Runtimes<'_>, state: &serde_json::Map<String, 
 }
 
 // D72 and D234. Keep the recorded answers and account only for SRD Lite's changed
-// cast refusal. Preview data, eligibility and all other reasons still compare exactly.
+// cast refusal, and for the move preview giving its feet a unit (move-names-who-may-attack).
+// Preview data, eligibility and all other reasons still compare exactly.
 fn expected_check(input: &Json, wanted: &Json) -> Json {
     if input["package_id"] == "sylvia.srd-lite.bg3"
         && input["declaration"]["name"] == "cast_spell"
@@ -119,7 +120,35 @@ fn expected_check(input: &Json, wanted: &Json) -> Json {
     {
         return json!({"reason": "No Action left"});
     }
-    wanted.clone()
+    let mut wanted = wanted.clone();
+    for row in move_preview_rows(input, &mut wanted).into_iter().flatten() {
+        if row["label"] == "Movement spent" {
+            row["label"] = json!("Movement spent (feet)");
+        }
+    }
+    wanted
+}
+
+/// The rows of SRD Lite's move preview, when `answer` is one.
+fn move_preview_rows<'a>(input: &Json, answer: &'a mut Json) -> Option<&'a mut Vec<Json>> {
+    let moves = input["package_id"] == "sylvia.srd-lite.bg3"
+        && input["declaration"]["name"] == "move_srd_scene_creature"
+        && input["kind"] == "preview";
+    answer.pointer_mut("/preview/preview/summary").filter(|_| moves)?.as_array_mut()
+}
+
+/// 0.4.1's move preview had no line for who may attack on the way (move-names-who-may-attack): takes
+/// it out of `answer`, so that everything else still compares exactly, and says whether it was there.
+fn take_move_warning(input: &Json, answer: &mut Json) -> bool {
+    let Some(rows) = move_preview_rows(input, answer) else { return false };
+    let before = rows.len();
+    rows.retain(|row| {
+        let text = row["value"].as_str().unwrap_or_default();
+        let warns = text.ends_with(" may attack as you leave its reach")
+            || text.ends_with(" may attack as you leave their reach");
+        row["label"] != "Opportunity Attack" || !warns
+    });
+    rows.len() < before
 }
 
 fn compare(name: &str, actual: &Json, wanted: &Json, failures: &mut Vec<String>) {
@@ -207,7 +236,9 @@ fn player_action_checks_and_previews_as_python() {
             input["package_id"].as_str().unwrap(),
             input["declaration"]["name"]
         );
-        compare(&name, &record(input, &runtimes), &expected_check(input, wanted), &mut failures);
+        let mut actual = record(input, &runtimes);
+        take_move_warning(input, &mut actual);
+        compare(&name, &actual, &expected_check(input, wanted), &mut failures);
     }
     assert!(cases.len() > 50);
     assert!(
@@ -286,6 +317,7 @@ fn recorded_test_checks_and_previews_as_python() {
     // platform.
     let differences: Json =
         serde_json::from_str(include_str!("vectors/player_action_check_runs.port-differences.json")).unwrap();
+    let mut warned = 0;
     let mut failures = Vec::new();
     for case in cases {
         let input = expand(case, shared);
@@ -295,8 +327,11 @@ fn recorded_test_checks_and_previews_as_python() {
             .get(identity)
             .or_else(|| overrides["records"].get(identity))
             .unwrap_or(&case["record"]);
-        compare(&name, &record(&input, &runtimes), &expected_check(&input, wanted), &mut failures);
+        let mut actual = record(&input, &runtimes);
+        warned += usize::from(take_move_warning(&input, &mut actual));
+        compare(&name, &actual, &expected_check(&input, wanted), &mut failures);
     }
+    assert!(warned > 0, "a recorded move that leaves an enemy's reach is warned about");
     assert!(
         failures.is_empty(),
         "{} of {} differ, first: {:#?}",

@@ -46776,7 +46776,7 @@ tools:
     - set:
         field: lasting_state.coordinate_fractional_prefix_actor
         value: null
-    - condition: (len(_coordinate_candidates) > 0 or _coordinate_split_resume) and _coordinate_first_exit
+    - condition: (len(_coordinate_candidates) > 0 or _coordinate_split_resume or route_leg == true) and _coordinate_first_exit
         > 0 and _coordinate_requested_distance * _coordinate_first_exit < 0.5
       on_true:
       - set:
@@ -46967,9 +46967,15 @@ tools:
       type: boolean
       required: false
       default: false
+    - name: route_leg
+      type: boolean
+      required: false
+      default: false
+      model_hidden: true
   qualify_srd_creature_space_route:
     description: Select an affordable route using actual movement prices without spending or revealing hidden
-      facts.
+      facts. The first leg is looked at once, inside an along_route loop, because only such a loop may
+      spend the operations the route's legs bring; _detour_settled makes the loop's other rounds do nothing.
     parameters:
     - name: actor_state
       kind: creature
@@ -47031,28 +47037,42 @@ tools:
     - set:
         field: _detour_first
         value: _detour_route.points[1]
-    - call: prepare_srd_creature_space_route
-      params:
-        actor_state: '{_actor_state_id}'
-        destination: '{_detour_first}'
-        mode: '{mode}'
-        difficult_terrain: '{difficult_terrain}'
-        lasting_state: '{_lasting_state_id}'
-        levitate_source_id: '{levitate_source_id}'
-        witness_state_ids: '{witness_state_ids}'
-      export_context: '*'
-      condition: len(_detour_route.points) > 2
-    - call: qualify_srd_celestial_scene_route
-      params:
-        actor_state: '{_actor_state_id}'
-        destination: '{_detour_first}'
-        mode: '{mode}'
-        difficult_terrain: '{difficult_terrain}'
-        lasting_state: '{_lasting_state_id}'
-        levitate_source_id: '{levitate_source_id}'
-        witness_state_ids: '{witness_state_ids}'
-      export_context: '*'
-      condition: len(_detour_route.points) <= 2
+    - set:
+        field: _detour_pricing_points
+        value: _detour_route.points
+    - set:
+        field: _detour_settled
+        value: false
+    - for_each:
+        collection: _detour_pricing_points
+        as: _detour_point
+        along_route: true
+        do:
+        - call: prepare_srd_creature_space_route
+          params:
+            actor_state: '{_actor_state_id}'
+            destination: '{_detour_first}'
+            mode: '{mode}'
+            difficult_terrain: '{difficult_terrain}'
+            lasting_state: '{_lasting_state_id}'
+            levitate_source_id: '{levitate_source_id}'
+            witness_state_ids: '{witness_state_ids}'
+          export_context: '*'
+          condition: _detour_settled != true and len(_detour_route.points) > 2
+        - call: qualify_srd_celestial_scene_route
+          params:
+            actor_state: '{_actor_state_id}'
+            destination: '{_detour_first}'
+            mode: '{mode}'
+            difficult_terrain: '{difficult_terrain}'
+            lasting_state: '{_lasting_state_id}'
+            levitate_source_id: '{levitate_source_id}'
+            witness_state_ids: '{witness_state_ids}'
+          export_context: '*'
+          condition: _detour_settled != true and len(_detour_route.points) <= 2
+        - set:
+            field: _detour_settled
+            value: true
     - condition: len(_detour_route.points) > 2
       on_true:
       - set:
@@ -47062,8 +47082,14 @@ tools:
           field: _detour_edge_costs
           value: []
       - set:
+          field: _detour_priced
+          value: []
+      - set:
           field: _detour_affordable
           value: false
+      - set:
+          field: _detour_settled
+          value: _detour_route.distance > actor_state.movement_remaining + 0.000000001
       - set:
           field: _detour_attempts
           value:
@@ -47079,8 +47105,11 @@ tools:
           collection: _detour_attempts
           as: _detour_attempt
           do:
-          - condition: _detour_affordable != true
+          - condition: _detour_affordable != true and _detour_settled != true
             on_true:
+            - set:
+                field: _detour_settled
+                value: true
             - set:
                 field: _detour_total_cost
                 value: 0
@@ -47096,46 +47125,69 @@ tools:
             - for_each:
                 collection: _detour_pricing_points
                 as: _detour_point
+                along_route: true
                 do:
                 - condition: _detour_point[0] != _detour_previous[0] or _detour_point[1] != _detour_previous[1]
                     or _detour_point[2] != _detour_previous[2]
                   on_true:
-                  - call: srd_information_movement_cost
-                    params:
-                      start: '{_detour_previous}'
-                      end: '{_detour_point}'
-                      actor_subject: '{_actor_state_id}'
-                      movement_mode: '{mode}'
-                      base_difficult: '{difficult_terrain}'
-                      plane: '{_detour_plane}'
-                      ignore_ground_environments: '{_move_ignore_ground_environments}'
-                    export_context:
-                      _route_cost: _route_cost
-                      _route_distance: _route_distance
                   - set:
-                      field: _route_cost
-                      value: _route_distance
-                    condition: actor_state.spell_freedom_of_movement == true
-                  - set:
-                      field: _route_cost
-                      value: _route_cost + _route_distance
-                    condition: '''prone'' in actor_state.conditions'
-                  - set:
-                      field: _route_cost
-                      value: _route_cost + _route_distance
-                    condition: _levitate_grip_walk_budget == true
-                  - set:
-                      field: _route_cost
-                      value: _route_cost + _route_distance
-                    condition: mode == 'swim' and (_ordinary_water_swim == true or _tsunami_ordinary_swim
-                      == true) and (actor_state.swim_speed == null or actor_state.swim_speed <= 0) and actor_state.spell_freedom_of_movement
-                      != true
-                  - list_push:
-                      list: _detour_edge_costs
+                      field: _detour_leg
                       value:
-                        start: _detour_previous
-                        end: _detour_point
-                        cost: _route_cost
+                      - _detour_previous
+                      - _detour_point
+                  - set:
+                      field: _route_cost
+                      value: lookup(_detour_priced, 'leg', _detour_leg, 'cost', -1)
+                  - set:
+                      field: _route_distance
+                      value: lookup(_detour_priced, 'leg', _detour_leg, 'distance', 0)
+                  - condition: _route_cost == -1
+                    on_true:
+                    - set:
+                        field: _detour_settled
+                        value: false
+                    - call: srd_information_movement_cost
+                      params:
+                        start: '{_detour_previous}'
+                        end: '{_detour_point}'
+                        actor_subject: '{_actor_state_id}'
+                        movement_mode: '{mode}'
+                        base_difficult: '{difficult_terrain}'
+                        plane: '{_detour_plane}'
+                        ignore_ground_environments: '{_move_ignore_ground_environments}'
+                      export_context:
+                        _route_cost: _route_cost
+                        _route_distance: _route_distance
+                    - set:
+                        field: _route_cost
+                        value: _route_distance
+                      condition: actor_state.spell_freedom_of_movement == true
+                    - set:
+                        field: _route_cost
+                        value: _route_cost + _route_distance
+                      condition: '''prone'' in actor_state.conditions'
+                    - set:
+                        field: _route_cost
+                        value: _route_cost + _route_distance
+                      condition: _levitate_grip_walk_budget == true
+                    - set:
+                        field: _route_cost
+                        value: _route_cost + _route_distance
+                      condition: mode == 'swim' and (_ordinary_water_swim == true or _tsunami_ordinary_swim
+                        == true) and (actor_state.swim_speed == null or actor_state.swim_speed <= 0) and actor_state.spell_freedom_of_movement
+                        != true
+                    - list_push:
+                        list: _detour_edge_costs
+                        value:
+                          start: _detour_previous
+                          end: _detour_point
+                          cost: _route_cost
+                    - list_push:
+                        list: _detour_priced
+                        value:
+                          leg: _detour_leg
+                          cost: _route_cost
+                          distance: _route_distance
                   - set:
                       field: _detour_total_cost
                       value: _detour_total_cost + _route_cost
@@ -47148,11 +47200,11 @@ tools:
             - set:
                 field: _detour_affordable
                 value: _detour_total_cost <= actor_state.movement_remaining + 0.000000001
-            - condition: _detour_affordable != true and _detour_attempt < 7
+            - condition: _detour_affordable != true and _detour_settled != true and _detour_attempt < 7
               on_true:
               - require:
                   condition: _detour_tests_left > 0
-                  error: Creature-space route search exceeded its bounded search.
+                  error: The rules can't find a way there. Choose a nearer spot.
               - spatial_query:
                   scene: state.spatial_scene
                   operation: circle_route
@@ -47167,6 +47219,7 @@ tools:
                       value: '{_detour_plane}'
                       missing_matches: '{_detour_missing_plane}'
                     max_tests: '{_detour_tests_left}'
+                    thorough: true
                     edge_costs: '{_detour_edge_costs}'
                 store_as: _detour_route
               - set:
@@ -47174,13 +47227,13 @@ tools:
                   value: _detour_tests_left - _detour_route.tests
               - require:
                   condition: _detour_route.truncated != true
-                  error: Creature-space route search exceeded its bounded search.
+                  error: The rules can't find a way there. Choose a nearer spot.
               - require:
                   condition: _detour_route.found == true
-                  error: No legal creature-space route was found for this destination.
+                  error: The rules can't find a way there. Choose a nearer spot.
       - require:
           condition: _detour_affordable == true
-          error: Not enough movement for a route within the bounded priced search.
+          error: Not enough movement for the way there. Choose a nearer spot.
       - call: qualify_srd_coordinate_departure_budget
         params:
           actor: '{_actor_state_id}'
@@ -47197,6 +47250,181 @@ tools:
       - set:
           field: _route_distance
           value: _detour_total_distance
+    metadata:
+      category: internal
+      visible_to_player: false
+      costs_action: false
+  preview_srd_creature_space_route:
+    description: The route a move takes, and the creatures on the player's map that may make an Opportunity
+      Attack on the way.
+    parameters:
+    - name: actor_state
+      kind: creature
+      resolve: entity
+      required: true
+      type: string
+    - name: destination
+      type: array
+      items:
+        type: number
+      min_items: 3
+      max_items: 3
+      required: true
+    - name: mode
+      type: enum
+      required: false
+      enum_values:
+      - walk
+      - fly
+      - climb
+      - swim
+      default: walk
+    - name: difficult_terrain
+      type: boolean
+      required: false
+      default: false
+    - name: lasting_state
+      kind: state
+      required: false
+      default: state
+      resolve: entity
+      model_hidden: true
+      type: string
+    - name: levitate_source_id
+      required: false
+      default: ''
+      model_hidden: true
+      type: string
+    - name: witness_state_ids
+      type: array
+      items:
+        type: string
+      required: false
+    - name: known_spell_effect
+      type: boolean
+      required: false
+      default: false
+    effects:
+    - call: qualify_srd_creature_space_route
+      params:
+        actor_state: '{_actor_state_id}'
+        destination: '{destination}'
+        mode: '{mode}'
+        difficult_terrain: '{difficult_terrain}'
+        lasting_state: '{_lasting_state_id}'
+        levitate_source_id: '{levitate_source_id}'
+        witness_state_ids: '{witness_state_ids}'
+        known_spell_effect: '{known_spell_effect}'
+      export_context: '*'
+    - set:
+        field: _reach_warning
+        value: null
+    - set:
+        field: _reach_names
+        value: []
+    - set:
+        field: _reach_left
+        value: []
+    - set:
+        field: _reach_bodies
+        value: []
+    - set:
+        field: _reach_scene_bodies
+        value: lasting_state.spatial_scene.entities
+    - for_each:
+        collection: _reach_scene_bodies
+        as: _reach_body
+        do:
+        - condition: _reach_body.active == true and _reach_body.metadata.player != null and _reach_body.metadata.participant_ref
+            != null and _reach_body.metadata.creature_type != null and _reach_body.metadata.participant_ref
+            != _actor_state_id
+          on_true:
+          - list_push:
+              list: _reach_bodies
+              value: _reach_body
+    - set:
+        field: _reach_places
+        value: _detour_route.points
+    - set:
+        field: _reach_from
+        value: _detour_route.points[0]
+    - for_each:
+        collection: _reach_places
+        as: _reach_to
+        do:
+        - condition: _reach_to[0] != _reach_from[0] or _reach_to[1] != _reach_from[1] or _reach_to[2] !=
+            _reach_from[2]
+          on_true:
+          - set:
+              field: _reach_mover
+              value:
+                id: _detour_mover.id
+                position: _reach_from
+                footprint: _detour_mover.footprint
+                metadata: _detour_mover.metadata
+          - for_each:
+              collection: _reach_bodies
+              as: _reach_body
+              do:
+              - condition: _reach_body.metadata.participant_ref not in _reach_left
+                on_true:
+                - set:
+                    field: _reach_pair
+                    value:
+                    - _reach_mover
+                    - _reach_body
+                - call: qualify_srd_coordinate_opportunity_reactor
+                  params:
+                    mover_state: '{_actor_state_id}'
+                    reactor_state: '{_reach_body.metadata.participant_ref}'
+                    destination: '{_reach_to}'
+                    bodies: '{_reach_pair}'
+                    as_shown: true
+                  export_context:
+                    _coordinate_reactor: _coordinate_reactor
+                - condition: _coordinate_reactor != null
+                  on_true:
+                  - list_push:
+                      list: _reach_left
+                      value: _reach_body.metadata.participant_ref
+                  - list_push:
+                      list: _reach_names
+                      value: _reach_body.metadata.player.label
+          - set:
+              field: _reach_from
+              value: _reach_to
+    - condition: len(_reach_names) > 0
+      on_true:
+      - set:
+          field: _reach_index
+          value: 0
+      - for_each:
+          collection: _reach_names
+          as: _reach_name
+          do:
+          - set:
+              field: _reach_index
+              value: _reach_index + 1
+          - set:
+              field: _reach_warning
+              value: _reach_warning + ', ' + _reach_name
+            condition: _reach_index > 1 and _reach_index < len(_reach_names)
+          - set:
+              field: _reach_warning
+              value: _reach_warning + ' and ' + _reach_name
+            condition: _reach_index > 1 and _reach_index == len(_reach_names)
+          - set:
+              field: _reach_warning
+              value: _reach_name
+            condition: _reach_index == 1
+      - set:
+          field: _reach_warning
+          value: _reach_warning + ' may attack as you leave its reach'
+        condition: len(_reach_names) == 1
+      - set:
+          field: _reach_warning
+          value: _reach_warning + ' may attack as you leave their reach'
+        condition: len(_reach_names) > 1
     metadata:
       category: internal
       visible_to_player: false
@@ -47223,6 +47451,7 @@ tools:
       params:
         actor_state: '{_actor_state_id}'
         destination: '{destination}'
+        whole_map: true
       export_context:
         _space_route_circles: _space_route_circles
         _space_route_radius: _space_route_radius
@@ -47242,13 +47471,15 @@ tools:
         field: _detour_missing_plane
         value: _detour_plane == 'material'
     - set:
-        field: _detour_route
-        value:
-          points:
-          - _detour_mover.position
-          - destination
-          found: true
-          truncated: false
+        field: _detour_tests_left
+        value: if(_space_route_blocked == true, 16384, 1)
+    - set:
+        field: _detour_circles
+        value: _space_route_circles
+    - set:
+        field: _detour_circles
+        value: []
+      condition: _space_route_blocked != true
     - spatial_query:
         scene: state.spatial_scene
         operation: circle_route
@@ -47257,20 +47488,33 @@ tools:
           moving_entity_id: '{_detour_mover.id}'
           destination: '{destination}'
           moving_radius: '{_space_route_radius}'
-          circles: '{_space_route_circles}'
+          circles: '{_detour_circles}'
           metadata_filter:
             key: plane
             value: '{_detour_plane}'
             missing_matches: '{_detour_missing_plane}'
-          max_tests: 16384
+          max_tests: '{_detour_tests_left}'
+          thorough: true
       store_as: _detour_route
-      condition: _space_route_blocked == true
+      condition: _space_route_blocked == true or (destination[0] >= lasting_state.spatial_scene.map.bounds.min[0]
+        and destination[0] <= lasting_state.spatial_scene.map.bounds.max[0] and destination[1] >= lasting_state.spatial_scene.map.bounds.min[1]
+        and destination[1] <= lasting_state.spatial_scene.map.bounds.max[1] and destination[2] >= lasting_state.spatial_scene.map.bounds.min[2]
+        and destination[2] <= lasting_state.spatial_scene.map.bounds.max[2])
+    - set:
+        field: _detour_route
+        value:
+          points:
+          - _detour_mover.position
+          - destination
+          found: true
+          truncated: false
+      condition: _space_route_blocked != true
     - require:
         condition: _detour_route.truncated != true
-        error: Creature-space route search exceeded its bounded search.
+        error: The rules can't find a way there. Choose a nearer spot.
     - require:
         condition: _detour_route.found == true
-        error: No legal creature-space route was found for this destination.
+        error: The rules can't find a way there. Choose a nearer spot.
     metadata:
       category: internal
       visible_to_player: false
@@ -47325,6 +47569,7 @@ tools:
         destination: '{destination}'
         endpoint: true
         passage: false
+        whole_map: '{whole_map}'
       export_context:
         _space_route_circles: _space_route_circles
         _space_route_radius: _space_route_radius
@@ -47344,8 +47589,13 @@ tools:
         type: number
       min_items: 3
       max_items: 3
+    - name: whole_map
+      type: boolean
+      required: false
+      default: false
   collect_srd_creature_space_intervals:
     description: Collect continuous creature-space intervals from actual scene and relationship records.
+      Only creatures the leg touches count, unless whole_map asks for every one, as a route's plan does.
     parameters:
     - name: actor_state
       kind: creature
@@ -47360,6 +47610,10 @@ tools:
       min_items: 3
       max_items: 3
     - name: endpoint
+      type: boolean
+      required: false
+      default: false
+    - name: whole_map
       type: boolean
       required: false
       default: false
@@ -47390,6 +47644,7 @@ tools:
         rank: '{actor_state.size_rank}'
       export_context:
         _space_width: _space_width
+        _space_widths: _space_widths
     - set:
         field: _space_route_radius
         value: _space_width * 0.5
@@ -47426,12 +47681,21 @@ tools:
     - set:
         field: _space_scene_entities
         value: lasting_state.spatial_scene.entities
+    - set:
+        field: _space_leg_start
+        value: if(len(start) > 0, start, _space_mover.position)
+    - set:
+        field: _space_near
+        value: _space_route_radius + max(_space_widths) * 0.5
     - for_each:
         collection: _space_scene_entities
         as: _space_body
         do:
         - condition: _space_body.active == true and _space_body.id != _space_mover.id and _space_body.metadata.participant_ref
-            != null and (_space_body.metadata.plane == _space_mover.metadata.plane or ((_space_body.metadata.plane
+            != null and (whole_map == true or (abs(_space_body.position[0] - (destination[0] + _space_leg_start[0])
+            * 0.5) <= abs(destination[0] - _space_leg_start[0]) * 0.5 + _space_near and abs(_space_body.position[1]
+            - (destination[1] + _space_leg_start[1]) * 0.5) <= abs(destination[1] - _space_leg_start[1]) *
+            0.5 + _space_near)) and (_space_body.metadata.plane == _space_mover.metadata.plane or ((_space_body.metadata.plane
             == null or _space_body.metadata.plane == 'material') and (_space_mover.metadata.plane == null
             or _space_mover.metadata.plane == 'material'))) and _space_body.metadata.creature_type !=
             'spell_force' and _space_body.metadata.creature_type != 'object' and _space_body.metadata.is_object
@@ -47449,50 +47713,49 @@ tools:
                 nimble: '{_species_traits.nimble}'
                 actor_state: '{_actor_state_id}'
                 other_state: '{_space_body.metadata.participant_ref}'
+                fixed_entity: '{_space_body.id}'
+                fixed_position: '{_space_body.position}'
                 destination: '{destination}'
                 moving_entity: '{_space_mover.id}'
-                moving_position: '{_space_mover.position}'
                 moving_radius: '{_space_route_radius}'
-                start: '{start}'
-              export_context:
-                _space_overlap: _space_overlap
-                _space_allowed: _space_allowed
-                _space_difficult: _space_difficult
-                _space_other_rank: _space_other_rank
-                _space_fixed_radius: _space_fixed_radius
-            - condition: _form_share_creature_space != true
+                start: '{_space_leg_start}'
+                whole_map: '{whole_map}'
+              export_context: '*'
+            - condition: _space_counts == true
               on_true:
-              - set:
-                  field: _space_route_blocked
-                  value: true
-                condition: _space_overlap.hit == true and _space_allowed != true and _space_overlap.starts_inside
-                  != true
-              - list_push:
-                  list: _space_route_circles
-                  value:
-                    entity_id: _space_body.id
-                    radius: _space_fixed_radius
-                    blocking: _space_allowed != true
-              - require:
-                  condition: endpoint != true or _space_overlap.ends_inside != true
-                  error: A willing move cannot end in another creature's occupied space. Check input 'destination'.
-              - require:
-                  condition: passage != true or _space_overlap.hit != true or _space_allowed == true or
-                    _space_overlap.starts_inside == true
-                  error: This creature does not permit passage through its occupied space.
-            - condition: _space_overlap.hit == true and _space_difficult == true
-              on_true:
-              - list_push:
-                  list: _space_intervals
-                  value:
-                    entry: _space_overlap.entry
-                    exit: _space_overlap.exit
-            - condition: _space_overlap.ends_inside == true and actor_state.size_rank != 0 and actor_state.size_rank
-                <= _space_other_rank and _form_share_creature_space != true
-              on_true:
-              - set:
-                  field: _space_turn_prone
-                  value: true
+              - condition: _form_share_creature_space != true
+                on_true:
+                - set:
+                    field: _space_route_blocked
+                    value: true
+                  condition: _space_overlap.hit == true and _space_allowed != true and _space_overlap.starts_inside
+                    != true
+                - list_push:
+                    list: _space_route_circles
+                    value:
+                      entity_id: _space_body.id
+                      radius: _space_fixed_radius
+                      blocking: _space_allowed != true
+                - require:
+                    condition: endpoint != true or _space_overlap.ends_inside != true
+                    error: A willing move cannot end in another creature's occupied space. Check input 'destination'.
+                - require:
+                    condition: passage != true or _space_overlap.hit != true or _space_allowed == true or
+                      _space_overlap.starts_inside == true
+                    error: This creature does not permit passage through its occupied space.
+              - condition: _space_overlap.hit == true and _space_difficult == true
+                on_true:
+                - list_push:
+                    list: _space_intervals
+                    value:
+                      entry: _space_overlap.entry
+                      exit: _space_overlap.exit
+              - condition: _space_overlap.ends_inside == true and actor_state.size_rank != 0 and actor_state.size_rank
+                  <= _space_other_rank and _form_share_creature_space != true
+                on_true:
+                - set:
+                    field: _space_turn_prone
+                    value: true
     metadata:
       category: internal
       visible_to_player: false
@@ -47526,16 +47789,19 @@ tools:
       type: string
       required: true
       resolve: entity
-    - name: moving_entity
+    - name: fixed_entity
       type: string
       required: true
-    - name: moving_position
+    - name: fixed_position
       type: array
       required: true
       items:
         type: number
       min_items: 3
       max_items: 3
+    - name: moving_entity
+      type: string
+      required: true
     - name: moving_radius
       type: number
       required: true
@@ -47548,11 +47814,14 @@ tools:
       max_items: 3
     - name: start
       type: array
-      required: false
+      required: true
       items:
         type: number
-      default: []
+      min_items: 3
       max_items: 3
+    - name: whole_map
+      type: boolean
+      required: true
     - name: lasting_state
       kind: state
       type: string
@@ -47569,57 +47838,62 @@ tools:
         rank: '{other_state.size_rank}'
       export_context:
         _space_width: _space_width
-    - call: srd_information_scene_entity
-      params:
-        subject: '{_other_state_id}'
-      export_context:
-        _info_scene_entity: _info_scene_entity
-    - set:
-        field: _space_fixed_body
-        value: _info_scene_entity
-    - set:
-        field: _space_moving_radius
-        value: moving_radius
     - set:
         field: _space_fixed_radius
         value: _space_width * 0.5
     - set:
-        field: _space_origin
-        value: moving_position
+        field: _space_touches
+        value: min(destination[0], start[0]) < fixed_position[0] + moving_radius + _space_fixed_radius and
+          max(destination[0], start[0]) > fixed_position[0] - moving_radius - _space_fixed_radius and min(destination[1],
+          start[1]) < fixed_position[1] + moving_radius + _space_fixed_radius and max(destination[1], start[1])
+          > fixed_position[1] - moving_radius - _space_fixed_radius and ((destination[0] - start[0]) * (fixed_position[1]
+          - start[1]) - (destination[1] - start[1]) * (fixed_position[0] - start[0])) ** 2 <= (moving_radius
+          + _space_fixed_radius) ** 2 * ((destination[0] - start[0]) ** 2 + (destination[1] - start[1])
+          ** 2)
     - set:
-        field: _space_origin
-        value: start
-      condition: len(start) > 0
-    - spatial_query:
-        scene: state.spatial_scene
-        operation: circle_overlap
-        query:
-          map_id: '{lasting_state.spatial_scene.map.id}'
-          moving_entity_id: '{moving_entity}'
-          fixed_entity_id: '{_space_fixed_body.id}'
-          destination: '{destination}'
-          origin: '{_space_origin}'
-          moving_radius: '{_space_moving_radius}'
-          fixed_radius: '{_space_fixed_radius}'
-      store_as: _space_overlap
-    - set:
-        field: _space_ally
-        value: (actor_state.ally_state_ids != null and _other_state_id in actor_state.ally_state_ids)
-    - set:
-        field: _space_incapacitated
-        value: '''incapacitated'' in other_state.conditions or ''paralyzed'' in other_state.conditions or
-          ''petrified'' in other_state.conditions or ''stunned'' in other_state.conditions or ''unconscious''
-          in other_state.conditions'
-    - set:
-        field: _space_allowed
-        value: _space_ally or _space_incapacitated or other_state.size_rank == 0 or abs(actor_state.size_rank -
-          other_state.size_rank) >= 2 or (nimble == true and other_state.size_rank > actor_state.size_rank)
-    - set:
-        field: _space_difficult
-        value: _space_ally != true and other_state.size_rank != 0
-    - set:
-        field: _space_other_rank
-        value: other_state.size_rank
+        field: _space_counts
+        value: whole_map == true or _space_touches == true
+    - condition: _space_counts == true
+      on_true:
+      - set:
+          field: _space_overlap
+          value:
+            hit: false
+            entry: null
+            exit: null
+            starts_inside: false
+            ends_inside: false
+      - spatial_query:
+          scene: state.spatial_scene
+          operation: circle_overlap
+          query:
+            map_id: '{lasting_state.spatial_scene.map.id}'
+            moving_entity_id: '{moving_entity}'
+            fixed_entity_id: '{fixed_entity}'
+            destination: '{destination}'
+            origin: '{start}'
+            moving_radius: '{moving_radius}'
+            fixed_radius: '{_space_fixed_radius}'
+        store_as: _space_overlap
+        condition: _space_touches == true
+      - set:
+          field: _space_ally
+          value: (actor_state.ally_state_ids != null and _other_state_id in actor_state.ally_state_ids)
+      - set:
+          field: _space_incapacitated
+          value: '''incapacitated'' in other_state.conditions or ''paralyzed'' in other_state.conditions or
+            ''petrified'' in other_state.conditions or ''stunned'' in other_state.conditions or ''unconscious''
+            in other_state.conditions'
+      - set:
+          field: _space_allowed
+          value: _space_ally or _space_incapacitated or other_state.size_rank == 0 or abs(actor_state.size_rank -
+            other_state.size_rank) >= 2 or (nimble == true and other_state.size_rank > actor_state.size_rank)
+      - set:
+          field: _space_difficult
+          value: _space_ally != true and other_state.size_rank != 0
+      - set:
+          field: _space_other_rank
+          value: other_state.size_rank
     metadata:
       category: internal
       visible_to_player: false
@@ -132744,6 +133018,15 @@ tools:
         field: _route_zones
         value: lasting_state.spatial_scene.zones
     - set:
+        field: _route_quake_zones
+        value: []
+    - set:
+        field: _route_here
+        value:
+          plants: 0
+          growth: 0
+          other: 0
+    - set:
         field: _route_plant_records
         value: []
     - set:
@@ -132787,7 +133070,9 @@ tools:
         collection: _route_zones
         as: _route_zone
         do:
-        - condition: _route_zone.metadata.ground_environment != true or ignore_ground_environments != true
+        - condition: _route_zone.metadata.plane == plane and (_route_zone.metadata.difficult == true or _route_zone.metadata.plants
+            == true or _route_zone.id in _ice_storm_route_zone_ids) and (_route_zone.metadata.ground_environment
+            != true or ignore_ground_environments != true)
           on_true:
           - call: srd_information_segment_interval
             params:
@@ -132801,13 +133086,32 @@ tools:
           - condition: _segment_hit == true
             on_true:
             - list_push:
+                list: _route_quake_zones
+                value: _route_zone
+              condition: _route_zone.metadata.source_spell == 'earthquake'
+            - set:
+                field: _route_zone_slows
+                value: _route_zone.metadata.source_spell != 'earthquake' and (_route_zone.metadata.difficult
+                  == true or _route_zone.id in _ice_storm_route_zone_ids)
+            - set:
+                field: _route_zone_counts
+                value:
+                  plants: if(_route_zone.metadata.source_spell != 'earthquake' and _route_zone.metadata.plants
+                    == true, 1, 0)
+                  growth: if(_route_zone_slows and _route_zone.metadata.plant_growth == true, 1, 0)
+                  other: if(_route_zone_slows and _route_zone.metadata.plant_growth != true, 1, 0)
+            - list_push:
                 list: _route_cuts
                 value:
                   t: _segment_entry
+                  turn: 1
+                  counts: _route_zone_counts
             - list_push:
                 list: _route_cuts
                 value:
                   t: _segment_exit
+                  turn: -1
+                  counts: _route_zone_counts
     - set:
         field: _route_minor_intervals
         value: []
@@ -133055,10 +133359,17 @@ tools:
               - start[1] + (end[1] - start[1]) * _route_mid
               - start[2] + (end[2] - start[2]) * _route_mid
           - set:
+              field: _route_plants
+              value: _route_here.plants > 0
+          - set:
+              field: _route_growth_difficult
+              value: _route_here.growth > 0
+          - set:
+              field: _route_nonplant_difficult
+              value: _route_here.other > 0
+          - set:
               field: _route_piece_difficult
-              value: base_difficult == true
-          - call: initialize_srd_lite_constants_81fd644ea494
-            export_context: '*'
+              value: base_difficult == true or _route_growth_difficult or _route_nonplant_difficult
           - set:
               field: _growth_route_extra
               value: 0
@@ -133094,7 +133405,7 @@ tools:
                 condition: _growth_route_inside == true
             condition: lasting_state.has_plant_growth_terrain == true
           - for_each:
-              collection: _route_zones
+              collection: _route_quake_zones
               as: _route_zone
               do:
               - condition: _route_zone.metadata.ground_environment != true or ignore_ground_environments
@@ -133290,6 +133601,13 @@ tools:
               field: _route_cost
               value: _route_cost + _route_piece_cost
         - set:
+            field: _route_here
+            value:
+              plants: _route_here.plants + _route_cut.turn * _route_cut.counts.plants
+              growth: _route_here.growth + _route_cut.turn * _route_cut.counts.growth
+              other: _route_here.other + _route_cut.turn * _route_cut.counts.other
+          condition: _route_cut.counts != null
+        - set:
             field: _route_previous
             value: _route_cut.t
     metadata:
@@ -133402,6 +133720,9 @@ tools:
         field: _detour_walk_points
         value: _detour_route.points
     - set:
+        field: _detour_has_legs
+        value: len(_detour_walk_points) > 2
+    - set:
         field: _detour_final_destination
         value: destination
     - set:
@@ -133419,6 +133740,7 @@ tools:
     - for_each:
         collection: _detour_walk_points
         as: _detour_waypoint
+        along_route: true
         do:
         - condition: _detour_continue == true and (_detour_waypoint[0] != _detour_walk_origin[0] or _detour_waypoint[1]
             != _detour_walk_origin[1] or _detour_waypoint[2] != _detour_walk_origin[2])
@@ -133435,6 +133757,7 @@ tools:
               time_stop_state: '{_time_stop_state_id}'
               celestial_entry_choices: '{celestial_entry_choices}'
               known_spell_effect: '{known_spell_effect}'
+              route_leg: '{_detour_has_legs}'
             export_context: '*'
           - set:
               field: _detour_spent
@@ -133527,15 +133850,19 @@ tools:
       player_controls:
         confirmation: required
         preflight:
-        - qualify_srd_creature_space_route
+        - preview_srd_creature_space_route
         preview:
           version: 1
           footprint: compact
           title: Movement
           summary:
-          - label: Movement spent
+          - label: Movement spent (feet)
             value:
               path: context._route_cost
+          - label: Opportunity Attack
+            value:
+              path: context._reach_warning
+            optional: true
         preflight_path:
           scene: state.spatial_scene
           route: _detour_route
@@ -372296,101 +372623,111 @@ tools:
       resolve: entity
     - param_reactor_state_e1837e15d3b8f483
     - param_destination_897e99fd4c074a9d
+    - name: bodies
+      description: The mover's and the reactor's scene bodies.
+      type: array
+      required: true
+      items:
+        type: object
+      min_items: 2
+      max_items: 2
     - name: ignored
       type: array
       required: false
       items:
         type: string
       default: []
+    - name: as_shown
+      description: For a preview. It leaves out whether the Reaction is free and whether the reactor sees
+        the mover, which the player isn't shown.
+      type: boolean
+      required: false
+      default: false
     - param_lasting_state_7bff8d20c3cf7d0f
     effects:
-    - require:
-        condition: lasting_state.spatial_scene != null
-        error: This operation needs the admitted spatial scene.
-    - require:
-        condition: lasting_state.spatial_scene.map.grid.unit == 'ft'
-        error: SRD scene distances use feet.
-    - spatial_query:
-        scene: state.spatial_scene
-        operation: snapshot
-      store_as: _info_snapshot
     - set:
         field: _coordinate_reactor
         value: null
     - set:
-        field: _coordinate_reactor_ready
-        value: reactor_state.is_alive == true and reactor_state.reaction_available == true and (reactor_state.creature_kind
-          == 'character' or (reactor_state.available_reactions != null and 'opportunity_attack' in reactor_state.available_reactions))
-          and reactor_state.opportunity_attacks_blocked
-          != true and reactor_state.melee_reach != null and reactor_state.melee_reach > 0 and _reactor_state_id
-          != _mover_state_id and _reactor_state_id not in ignored and combat.disengaged_actor != _mover_state_id
+        field: _coordinate_reactor_reach
+        value: reactor_state.melee_reach + if(bodies[0].footprint.kind == 'circle', bodies[0].footprint.radius,
+          bodies[0].footprint.half_extents[0] + bodies[0].footprint.half_extents[1]) + if(bodies[1].footprint.kind
+          == 'circle', bodies[1].footprint.radius, bodies[1].footprint.half_extents[0] + bodies[1].footprint.half_extents[1])
+      condition: reactor_state.melee_reach != null
     - set:
-        field: _coordinate_reactor_capable
-        value: not ('incapacitated' in reactor_state.conditions or 'paralyzed' in reactor_state.conditions
-          or 'petrified' in reactor_state.conditions or 'stunned' in reactor_state.conditions or 'unconscious'
-          in reactor_state.conditions)
-    - set:
-        field: _coordinate_reactor_attitude
-        value: null
-    - set:
-        field: _coordinate_reactor_attitude
-        value: reactor_state.attitudes[_mover_state_id]
-      condition: reactor_state.attitudes != null and _mover_state_id in reactor_state.attitudes
-    - set:
-        field: _coordinate_reactor_hostile
-        value: _coordinate_reactor_attitude == 'hostile' or (_coordinate_reactor_attitude != 'friendly'
-          and reactor_state.fighting_actor_ids != null and _mover_state_id in reactor_state.fighting_actor_ids)
-    - condition: _coordinate_reactor_ready and _coordinate_reactor_capable and _coordinate_reactor_hostile
+        field: _coordinate_reactor_near
+        value: reactor_state.melee_reach != null and min(destination[0], bodies[0].position[0]) <= bodies[1].position[0]
+          + _coordinate_reactor_reach and max(destination[0], bodies[0].position[0]) >= bodies[1].position[0]
+          - _coordinate_reactor_reach and min(destination[1], bodies[0].position[1]) <= bodies[1].position[1]
+          + _coordinate_reactor_reach and max(destination[1], bodies[0].position[1]) >= bodies[1].position[1]
+          - _coordinate_reactor_reach and (destination[2] != bodies[1].position[2] or (destination[0] - bodies[1].position[0])
+          ** 2 + (destination[1] - bodies[1].position[1]) ** 2 >= reactor_state.melee_reach ** 2)
+    - condition: _coordinate_reactor_near == true
       on_true:
-      - call: srd_information_scene_entity
-        params:
-          subject: '{_mover_state_id}'
-        export_context:
-          _info_scene_entity: _info_scene_entity
-          _info_position: _info_position
       - set:
-          field: _coordinate_mover_body
-          value: _info_scene_entity
-      - call: srd_information_scene_entity
-        params:
-          subject: '{_reactor_state_id}'
-        export_context:
-          _info_scene_entity: _info_scene_entity
-          _info_position: _info_position
+          field: _coordinate_reactor_ready
+          value: reactor_state.is_alive == true and (as_shown == true or reactor_state.reaction_available == true)
+            and (reactor_state.creature_kind == 'character' or (reactor_state.available_reactions != null
+            and 'opportunity_attack' in reactor_state.available_reactions)) and reactor_state.opportunity_attacks_blocked
+            != true and reactor_state.melee_reach != null and reactor_state.melee_reach > 0 and _reactor_state_id
+            != _mover_state_id and _reactor_state_id not in ignored and combat.disengaged_actor != _mover_state_id
       - set:
-          field: _coordinate_reactor_body
-          value: _info_scene_entity
-      - condition: _coordinate_mover_body.metadata.plane == _coordinate_reactor_body.metadata.plane
+          field: _coordinate_reactor_capable
+          value: not ('incapacitated' in reactor_state.conditions or 'paralyzed' in reactor_state.conditions
+            or 'petrified' in reactor_state.conditions or 'stunned' in reactor_state.conditions or 'unconscious'
+            in reactor_state.conditions)
+      - set:
+          field: _coordinate_reactor_attitude
+          value: null
+      - set:
+          field: _coordinate_reactor_attitude
+          value: reactor_state.attitudes[_mover_state_id]
+        condition: reactor_state.attitudes != null and _mover_state_id in reactor_state.attitudes
+      - set:
+          field: _coordinate_reactor_hostile
+          value: _coordinate_reactor_attitude == 'hostile' or (_coordinate_reactor_attitude != 'friendly'
+            and reactor_state.fighting_actor_ids != null and _mover_state_id in reactor_state.fighting_actor_ids)
+      - condition: _coordinate_reactor_ready and _coordinate_reactor_capable and _coordinate_reactor_hostile
         on_true:
-        - spatial_query:
-            scene: state.spatial_scene
-            operation: body_proximity
-            query:
-              map_id: '{lasting_state.spatial_scene.map.id}'
-              moving_entity_id: '{_coordinate_mover_body.id}'
-              fixed_entity_id: '{_coordinate_reactor_body.id}'
-              destination: '{destination}'
-              radius: '{reactor_state.melee_reach}'
-              points: true
-          store_as: _coordinate_reach
-        - condition: _coordinate_reach.hit == true and _coordinate_reach.exit < 1
+        - condition: bodies[0].metadata.plane == bodies[1].metadata.plane
           on_true:
-          - call: resolve_srd_opportunity_perception
-            params:
-              observer_state: '{_reactor_state_id}'
-              target_state: '{_mover_state_id}'
-              witness_state_ids: null
-            export_context:
-              _observer_can_see_target: _observer_can_see_target
-          - condition: _observer_can_see_target == true
+          - set:
+              field: _coordinate_pair
+              value:
+                mover: bodies[0].id
+                from: bodies[0].position
+                reactor: bodies[1].id
+          - spatial_query:
+              scene: state.spatial_scene
+              operation: body_proximity
+              query:
+                map_id: '{lasting_state.spatial_scene.map.id}'
+                moving_entity_id: '{_coordinate_pair.mover}'
+                fixed_entity_id: '{_coordinate_pair.reactor}'
+                start: '{_coordinate_pair.from}'
+                destination: '{destination}'
+                radius: '{reactor_state.melee_reach}'
+                points: true
+            store_as: _coordinate_reach
+          - condition: _coordinate_reach.hit == true and _coordinate_reach.exit < 1
             on_true:
-            - set:
-                field: _coordinate_reactor
-                value:
-                  actor: _reactor_state_id
-                  exit: _coordinate_reach.exit
-                  exit_point: _coordinate_reach.exit_point
-                  reach: reactor_state.melee_reach
+            - call: resolve_srd_opportunity_perception
+              params:
+                observer_state: '{_reactor_state_id}'
+                target_state: '{_mover_state_id}'
+                witness_state_ids: null
+              export_context:
+                _observer_can_see_target: _observer_can_see_target
+              condition: as_shown != true
+            - condition: as_shown == true or _observer_can_see_target == true
+              on_true:
+              - set:
+                  field: _coordinate_reactor
+                  value:
+                    actor: _reactor_state_id
+                    exit: _coordinate_reach.exit
+                    exit_point: _coordinate_reach.exit_point
+                    reach: reactor_state.melee_reach
     metadata:
       category: internal
       visible_to_player: false
@@ -372434,6 +372771,15 @@ tools:
       - set:
           field: _coordinate_ignored
           value: lasting_state.pending_srd_movement.ignored
+    - call: srd_information_scene_entity
+      params:
+        subject: '{_actor_state_id}'
+      export_context:
+        _info_scene_entity: _info_scene_entity
+        _info_position: _info_position
+    - set:
+        field: _coordinate_mover_body
+        value: _info_scene_entity
     - set:
         field: _coordinate_frames
         value: lasting_state.spatial_scene.entities
@@ -372441,22 +372787,20 @@ tools:
         collection: _coordinate_frames
         as: _coordinate_frame
         do:
-        - set:
-            field: _coordinate_ref
-            value: _coordinate_frame.id
-        - condition: _coordinate_frame.metadata.participant_ref != null
-          on_true:
-          - set:
-              field: _coordinate_ref
-              value: _coordinate_frame.metadata.participant_ref
         - condition: _coordinate_frame.active == true and _coordinate_frame.metadata.participant_ref !=
             null and _coordinate_frame.metadata.creature_type != null
           on_true:
+          - set:
+              field: _coordinate_bodies
+              value:
+              - _coordinate_mover_body
+              - _coordinate_frame
           - call: qualify_srd_coordinate_opportunity_reactor
             params:
               mover_state: '{_actor_state_id}'
-              reactor_state: '{_coordinate_ref}'
+              reactor_state: '{_coordinate_frame.metadata.participant_ref}'
               destination: '{destination}'
+              bodies: '{_coordinate_bodies}'
               ignored: '{_coordinate_ignored}'
             export_context:
               _coordinate_reactor: _coordinate_reactor
@@ -372478,12 +372822,6 @@ tools:
               - list_push:
                   list: _coordinate_candidates
                   value: _coordinate_reactor
-    - call: srd_information_scene_entity
-      params:
-        subject: '{_actor_state_id}'
-      export_context:
-        _info_scene_entity: _info_scene_entity
-        _info_position: _info_position
     - set:
         field: _coordinate_move_origin
         value: _info_position
