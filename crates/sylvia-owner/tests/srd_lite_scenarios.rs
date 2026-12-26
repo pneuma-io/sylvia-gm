@@ -13167,6 +13167,15 @@ fn tells_sylvia(message: &str, character: &str, set: &str, options: &J, most: i6
     step(message, vec![call], json!(card_offers(0, character, most)))
 }
 
+/// `character`'s card for choices outside a level, on the page: the options of its one choice and how many it takes.
+fn card_offers(index: usize, character: &str, most: i64) -> Vec<J> {
+    [("character", json!(character)), ("stage", json!("between_levels")), ("ready", json!(false))]
+        .into_iter()
+        .map(|(key, equals)| json!({"subject": "level_up_offers", "path": [index, key], "equals": equals}))
+        .chain([json!({"subject": "level_up_offers", "path": [index, "choices", 0, "count"], "equals": [0, most]})])
+        .collect()
+}
+
 /// What the player reads when nothing is missing from the sheet.
 const NOTHING_MISSING: &str = "There's nothing to choose for this character now.";
 
