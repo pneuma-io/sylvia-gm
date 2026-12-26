@@ -48845,19 +48845,16 @@ tools:
       - set:
           field: _hit_die
           value: definitions.srd_advancement_hit_dice[class_id]
-      - dice:
-          expression: 1d{_hit_die}
-        store_as: _hp_roll
       - set:
           field: _hp_base
-          value: _hp_roll.total
+          value: 1
       on_false: []
     - set:
-        field: _hp_gain
-        value: max(1, _hp_base + _new_con) + (_new_con - _old_con) * _prior_character.level
+        field: _hp_added
+        value: (_new_con - _old_con) * _prior_character.level + _build.feature_hp_gain
     - set:
         field: _hp_gain
-        value: _hp_gain + _build.feature_hp_gain
+        value: max(1, _hp_base + _new_con) + _hp_added
     - require:
         condition: _hp_gain >= 1
         error: Level-up choices cannot reduce maximum HP.
@@ -49360,7 +49357,9 @@ tools:
         value: '''+'' + text(_hp_gain) + '' HP ('' + text(_proposed_max_hp) + '' total)'''
     - set:
         field: _level_up_summary
-        value: '''+'' + text(_hp_gain) + '' HP, rolled ('' + text(_proposed_max_hp) + '' total)'''
+        value: '''1d'' + text(_hit_die) + if(_hp_added == 0 - _new_con, '''', if(_hp_added > 0 - _new_con,
+          '' + '' + text(_new_con + _hp_added), '' - '' + text(0 - _new_con - _hp_added))) + '' HP, rolled
+          when you apply it'''
       condition: hp_method == 'roll'
     - set:
         field: _level_up_new
@@ -49467,11 +49466,14 @@ tools:
       - set:
           field: _level_up_outcome
           value: text(_new_level)
-      - set:
-          field: _applied_hp_gain
-          value: _hp_gain
       - condition: hp_method == 'roll'
         on_true:
+        - dice:
+            expression: 1d{_hit_die}
+          store_as: _hp_roll
+        - set:
+            field: _hp_gain
+            value: max(1, _hp_roll.total + _new_con) + _hp_added
         - set:
             field: _applied_hp_roll
             value: _hp_roll
@@ -49479,6 +49481,9 @@ tools:
             field: _applied_hp_modifier
             value: _hp_gain - _hp_roll.total
         on_false: []
+      - set:
+          field: _applied_hp_gain
+          value: _hp_gain
       - set_participant:
           participant: _character_id
           field: level
@@ -53216,7 +53221,8 @@ tools:
       error: A resource change must be at least 1. Check input 'amount'.
     - condition: resource != 'action_surge'
       error: Use use_srd_action_surge to spend its charge and grant the extra action atomically.
-    - condition: target.resources[resource] >= amount
+    - condition: target.resources != null and resource in target.resources and target.resources[resource]
+        >= amount
       error: The target needs the recorded resource and sufficient capacity.
     effects:
     - set:
@@ -86240,8 +86246,8 @@ tools:
         == _caster_state_id) and (targets == null or len(targets) == 0 or (len(targets) == 1 and targets[0]
         == _caster_state_id)))
       error: Shillelagh and Divine Favor affect the actual caster only.
-    - condition: spell != 'fire_shield' or (_target_id == _caster_state_id and (targets == null or len(targets)
-        == 0 or (len(targets) == 1 and targets[0] == _caster_state_id)))
+    - condition: spell != 'fire_shield' or ((_target_id == null or _target_id == _caster_state_id) and
+        (targets == null or len(targets) == 0 or (len(targets) == 1 and targets[0] == _caster_state_id)))
       error: Fire Shield affects its actual caster only.
     - condition: spell != 'fire_shield' or actor_spell_choice == 'warm' or actor_spell_choice == 'chill'
       error: Choose a warm or chill Fire Shield. Check input 'actor_spell_choice'.
@@ -91583,6 +91589,20 @@ tools:
             field: _defense_touch_fact
             value: true
           condition: _defense_touch_fact == null and (definitions.spells[_ms].range_kind == 'self')
+        - condition: _spell_definition.range_kind == 'self' and _spell_definition.base_targets == 1
+          on_true:
+          - set:
+              field: _scalar_target_id
+              value: _caster_state_id
+          - set:
+              field: _defense_dispatch_targets
+              value: []
+          - set:
+              field: _caster_can_touch_target
+              value: true
+          - set:
+              field: _cast_target_willing
+              value: true
         - call: cast_spell_timed_actor_defense
           params:
             spell: '{_ms}'
@@ -93691,11 +93711,12 @@ tools:
     - condition: caster_state.meld_stone_source_id == null or (_target_id == _caster_state_id and (targets
         == null or len(targets) == 0))
       error: A merged caster can cast spells only on the actual caster.
-    - condition: (spell != 'shillelagh' and spell != 'divine_favor') or (_target_id == _caster_state_id
-        and (targets == null or len(targets) == 0 or (len(targets) == 1 and targets[0] == _caster_state_id)))
+    - condition: (spell != 'shillelagh' and spell != 'divine_favor') or ((_target_id == null or _target_id
+        == _caster_state_id) and (targets == null or len(targets) == 0 or (len(targets) == 1 and targets[0]
+        == _caster_state_id)))
       error: Shillelagh and Divine Favor affect the actual caster only.
-    - condition: spell != 'fire_shield' or (_target_id == _caster_state_id and (targets == null or len(targets)
-        == 0 or (len(targets) == 1 and targets[0] == _caster_state_id)))
+    - condition: spell != 'fire_shield' or ((_target_id == null or _target_id == _caster_state_id) and
+        (targets == null or len(targets) == 0 or (len(targets) == 1 and targets[0] == _caster_state_id)))
       error: Fire Shield affects its actual caster only.
     - condition: spell != 'fire_shield' or actor_spell_choice == 'warm' or actor_spell_choice == 'chill'
       error: Choose a warm or chill Fire Shield. Check input 'actor_spell_choice'.
@@ -118900,11 +118921,12 @@ tools:
     - condition: caster_state.meld_stone_source_id == null or (_target_id == _caster_state_id and (targets
         == null or len(targets) == 0))
       error: A merged caster can cast spells only on the actual caster.
-    - condition: (spell != 'shillelagh' and spell != 'divine_favor') or (_target_id == _caster_state_id
-        and (targets == null or len(targets) == 0 or (len(targets) == 1 and targets[0] == _caster_state_id)))
+    - condition: (spell != 'shillelagh' and spell != 'divine_favor') or ((_target_id == null or _target_id
+        == _caster_state_id) and (targets == null or len(targets) == 0 or (len(targets) == 1 and targets[0]
+        == _caster_state_id)))
       error: Shillelagh and Divine Favor affect the actual caster only.
-    - condition: spell != 'fire_shield' or (_target_id == _caster_state_id and (targets == null or len(targets)
-        == 0 or (len(targets) == 1 and targets[0] == _caster_state_id)))
+    - condition: spell != 'fire_shield' or ((_target_id == null or _target_id == _caster_state_id) and
+        (targets == null or len(targets) == 0 or (len(targets) == 1 and targets[0] == _caster_state_id)))
       error: Fire Shield affects its actual caster only.
     - condition: spell != 'fire_shield' or actor_spell_choice == 'warm' or actor_spell_choice == 'chill'
       error: Choose a warm or chill Fire Shield. Check input 'actor_spell_choice'.
@@ -125146,6 +125168,20 @@ tools:
                       value: '''No creatures are listed for it; give it from the fiction.'''
                   - condition: _mf_list != null and len(_mf_list) > 0
                     on_true:
+                    - set:
+                        field: _mf_members
+                        value: []
+                    - for_each:
+                        collection: _mf_list
+                        as: _mf_member
+                        do:
+                        - list_push:
+                            list: _mf_members
+                            value: _mf_member
+                          condition: _mf_member not in _mf_members
+                    - set:
+                        field: _mf_list
+                        value: _mf_members
                     - set:
                         field: _mf_known
                         value: true
@@ -267695,6 +267731,11 @@ tools:
         == 60
       error: This source owner only admits Sunburst's printed Sphere.
     effects:
+    - call: initialize_srd_lite_constants_340dde146c4b
+      export_context: '*'
+    - set:
+        field: _spell_area_last_damage_amount
+        value: 0
     - set:
         field: _visual_original_spell_damage
         value: null
@@ -319057,6 +319098,10 @@ tools:
             field: _caster_id
             value: null
           condition: _casting_pc_actor != true
+        - set:
+            field: _scalar_target_id
+            value: _caster_state_id
+          condition: _spell_definition.range_kind == 'self' and _retained_cast_tail_choices.spell != 'scrying'
         - call: cast_spell_divination_spell
           params:
             message_words: '{_retained_cast_tail_choices.message_words}'
@@ -325391,8 +325436,8 @@ tools:
                     radius: 10
                 store_as: _guardian_proximity
               - condition: _guardian_proximity.hit == true and _guardian_proximity.entry > 0.000000001
-                  and (_owned_guardian.entry_epochs == null or _owned_guardian.entry_epochs[_actor_state_id]
-                  != lasting_state.guardian_entry_epoch)
+                  and (_owned_guardian.entry_epochs == null or _actor_state_id not in _owned_guardian.entry_epochs
+                  or _owned_guardian.entry_epochs[_actor_state_id] != lasting_state.guardian_entry_epoch)
                 on_true:
                 - set:
                     field: lasting_state.spell_force_records.{_owned_guardian_id}.entry_epochs

@@ -2532,6 +2532,289 @@ fn a_second_attack_names_the_spent_action() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
+// Rows that may not be there: rules that read a saved table by a name the table may not have yet
+// (the second creature at a guardian, a rider with no recorded attitude, a resource nobody has),
+// and a list that names one creature several times.
+
+/// `members` of the party on a mapped field with the wolf at `wolf_at`, each side in its own light: the
+/// fight starts, then the GM's `calls`, in one turn.
+fn field_turn(
+    id: &str,
+    members: Vec<(J, J)>,
+    extra: Vec<J>,
+    (wolf_at, party_light, wolf_light): ([f64; 3], &str, &str),
+    calls: Vec<J>,
+    rolls: Vec<J>,
+    expect: J,
+) -> JsonMap {
+    let names: Vec<String> =
+        members.iter().map(|(hero, _)| hero["id"].as_str().unwrap().to_owned()).collect();
+    let mut bodies: Vec<J> = names
+        .iter()
+        .enumerate()
+        .map(|(at, name)| body(name, [0.0, 5.0 * at as f64, 0.0], "humanoid"))
+        .collect();
+    let mut wolf_body = body("wolf-1", wolf_at, "beast");
+    wolf_body["metadata"]["enemy_of"] = json!(names);
+    wolf_body["metadata"]["lighting"] = json!(wolf_light);
+    for hero in &mut bodies {
+        hero["metadata"]["lighting"] = json!(party_light);
+    }
+    bodies.push(wolf_body);
+    let mut combatants = names.clone();
+    combatants.push("wolf-1".into());
+    let mut replies = vec![wolf()];
+    for more in &extra {
+        let name = more["arguments"]["creature_id"].as_str().unwrap();
+        let mut second = body(name, [wolf_at[0], wolf_at[1] + 10.0, 0.0], "beast");
+        second["metadata"]["enemy_of"] = json!(names);
+        bodies.push(second);
+        combatants.push(name.into());
+        replies.push(more.clone());
+    }
+    replies.push(tool(
+        "start_group_combat_encounter",
+        json!({"combatants": combatants, "combat_scenes": [field(bodies)]}),
+    ));
+    replies.extend(calls);
+    replies.push(ends_the_fight());
+    replies.push(json!({"kind": "narration", "text": "So it goes."}));
+    let states: serde_json::Map<String, J> = members
+        .iter()
+        .map(|(hero, state)| (hero["id"].as_str().unwrap().to_owned(), state.clone()))
+        .collect();
+    play(json!({
+        "id": id, "description": "A rule reads a row that may not be there.", "covers": [],
+        "initial_state": [{"key": "entities", "value": states}],
+        "participants": members.into_iter().map(|(hero, _)| hero).collect::<Vec<J>>(),
+        "rolls": rolls,
+        "steps": [{"kind": "gm_turn", "message": "We hold our ground.", "replies": replies, "expect": expect}]
+    }))
+}
+
+/// A companion of the Rift Awakening party at `level` in one class, with `spells` prepared and two
+/// slots of each level in `slots`.
+fn caster(
+    index: usize,
+    id: &str,
+    class: &str,
+    ability: &str,
+    level: i64,
+    spells: &[&str],
+    slots: &[i64],
+) -> (J, J) {
+    let (mut hero, mut state) = rift_member(index, id, Some("companion"));
+    hero["data"]["level"] = json!(level);
+    hero["data"]["classes"] = json!([{"id": class, "level": level}]);
+    hero["data"]["spellcasting_grants"] = json!([{"source": class, "ability": ability, "spells": spells}]);
+    if class == "paladin" {
+        hero["data"]["fighting_styles"] = json!([{"source": "paladin", "style": "defense"}]);
+    }
+    if class == "sorcerer" {
+        // Nobody casts in armor they aren't trained for.
+        state["worn_armor"] = J::Null;
+    }
+    state["prepared_spells"] = json!(spells);
+    state["resources"] = json!({"hit_die": level});
+    for slot in slots {
+        state["resources"][format!("spell_slot_{slot}")] = json!(2);
+    }
+    (hero, state)
+}
+
+fn said(result: &JsonMap) -> String {
+    serde_json::to_string_pretty(result).unwrap()
+}
+
+/// Guardian of Faith strikes every enemy that comes within 10 feet, not only the first. The second
+/// wolf's move was refused with the guardian's own record named.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_guardian_strikes_the_second_creature_too() {
+    let mut second = wolf();
+    second["arguments"]["creature_id"] = json!("wolf-2");
+    let step_in = |who: &str, y: f64| {
+        tool("move_srd_scene_creature", json!({"actor_state": who, "destination": [25.0, y, 0.0]}))
+    };
+    let result = field_turn(
+        "guardian-strikes-the-second",
+        vec![caster(2, "oren", "cleric", "wisdom", 7, &["guardian_of_faith"], &[4])],
+        vec![second],
+        ([40.0, 0.0, 0.0], "bright", "bright"),
+        vec![
+            tool(
+                "begin_srd_spell_action",
+                json!({"spell": "guardian_of_faith", "caster": "oren", "caster_state": "oren",
+                       "slot_resource": "spell_slot_4", "verbal_component_available": true,
+                       "somatic_component_available": true,
+                       "spell_arguments": {"created_actor_position": [20, 0, 0], "created_actor_height": 10,
+                                           "force_id": "guardian-1"}}),
+            ),
+            tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"})),
+            tool("end_combat_turn", json!({})),
+            step_in("wolf-1", 0.0),
+            tool("end_combat_turn", json!({})),
+            step_in("wolf-2", 10.0),
+            tool("end_combat_turn", json!({})),
+        ],
+        [18, 12, 5, 18, 18].iter().map(|value| json!({"sides": 20, "value": value})).collect(),
+        json!([{"subject": "receipt", "path": ["status"], "equals": "committed"},
+               {"subject": "state", "path": [ENTITIES, "wolf-1", "hp"], "equals": 1},
+               {"subject": "state", "path": [ENTITIES, "wolf-2", "hp"], "equals": 1}]),
+    );
+    assert!(passed(&result), "{}", said(&result));
+}
+
+/// Every beam of `spell` goes at one wolf, `place` as [`field_turn`] takes it. Each rolls two d20s and keeps
+/// the higher with `advantage`, the lower without: two hit for 4 each, and a third ray misses. The rules
+/// measure each creature once; the cast was refused because the wolf was listed once for each beam.
+fn beams_at_one_wolf(id: &str, spell: &str, place: ([f64; 3], &str, &str), advantage: bool) {
+    // A ray that hits waits for its Reaction window, so each hit takes one more completion.
+    let (class, slot, beams, completions, damage) = match spell {
+        "eldritch_blast" => ("warlock", "cantrip", 2, 1, rolled(10, &[4])),
+        _ => ("sorcerer", "spell_slot_2", 3, 3, rolled(6, &[2, 2])),
+    };
+    let mut rolls = rolled(20, &[18, 12, 5]);
+    for beam in 0..beams {
+        if beam < 2 {
+            rolls.extend([rolled(20, if advantage { &[2, 14] } else { &[12, 14] }), damage.clone()].concat());
+        } else {
+            rolls.extend(rolled(20, if advantage { &[3, 2] } else { &[14, 2] }));
+        }
+    }
+    let result = field_turn(
+        &format!("{spell}-{id}"),
+        vec![
+            caster(0, "neri", class, "charisma", 5, &[spell], &[2]),
+            rift_member(2, "oren", Some("companion")),
+        ],
+        vec![],
+        place,
+        [
+            vec![tool(
+                "begin_srd_spell_action",
+                json!({"spell": spell, "caster": "neri", "caster_state": "neri",
+                       "slot_resource": slot, "attack_targets": vec!["wolf-1"; beams],
+                       "verbal_component_available": true, "somatic_component_available": true}),
+            )],
+            vec![tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"})); completions],
+        ]
+        .concat(),
+        rolls,
+        json!([{"subject": "receipt", "path": ["status"], "equals": "committed"},
+               {"subject": "state", "path": [ENTITIES, "wolf-1", "hp"], "equals": 3}]),
+    );
+    assert!(passed(&result), "{}", said(&result));
+}
+
+/// Being beside the wolf gives every beam Disadvantage.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn every_beam_can_go_at_one_adjacent_enemy() {
+    for spell in ["eldritch_blast", "scorching_ray"] {
+        beams_at_one_wolf("beside-the-wolf", spell, ([5.0, 0.0, 0.0], "bright", "bright"), false);
+    }
+}
+
+/// Neri can't see the wolf 30 feet off in the dark: Disadvantage. From the dark herself, unseen by a wolf
+/// in the light, she has Advantage.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn every_beam_can_go_at_one_enemy_in_the_dark() {
+    for spell in ["eldritch_blast", "scorching_ray"] {
+        beams_at_one_wolf("wolf-in-the-dark", spell, ([30.0, 0.0, 0.0], "bright", "darkness"), false);
+        beams_at_one_wolf("neri-in-the-dark", spell, ([30.0, 0.0, 0.0], "darkness", "bright"), true);
+    }
+}
+
+/// Sunburst where nobody stands is still cast: its light is a reason of its own. The cast failed,
+/// because the rule asked for the last creature's save.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_sunburst_may_catch_nobody() {
+    NeriCast::new("sunburst", "cast-point", "spell_slot_8", json!({"aim_point":[55,55,0]}))
+        .wolf_at(-30.0)
+        .dice(rolled(6, &[3; 12]))
+        .passes("map-cast-sunburst-nobody", json!([wolf_hp_is(11)]));
+}
+
+/// A spell cast on yourself needs nobody named, from its card or from the Game Master. Each of
+/// these was refused for want of a target, or for not being cast on the caster.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_spell_cast_on_yourself_needs_nobody_named() {
+    let holds =
+        |field: &str, value: &str| json!({"subject":"state","path":[ENTITIES,"neri",field],"equals":value});
+    NeriCast::new("blur", "cast-self", "spell_slot_2", json!({}))
+        .passes("self-blur-card", json!([holds("concentration_spell_id", "blur")]));
+    for (spell, slot, rounds, choices) in [
+        ("blur", "spell_slot_2", 0, json!({})),
+        (
+            "shillelagh",
+            "cantrip",
+            0,
+            json!({"actor_spell_weapon": "quarterstaff", "actor_spell_weapon_hand": "main"}),
+        ),
+        ("fire_shield", "spell_slot_4", 0, json!({"actor_spell_choice": "warm"})),
+        ("commune", "spell_slot_5", 10, json!({})),
+        ("contact_other_plane", "spell_slot_5", 10, json!({"divination_contact_target": "other_entity"})),
+    ] {
+        let cast = NeriCast::new(spell, "cast-self", slot, json!({}));
+        let (neri, state) =
+            if spell == "shillelagh" { cast.edit(holds_a_quarterstaff) } else { cast }.caster(None);
+        let spoken = json!({"verbal_component_available": true, "somatic_component_available": true,
+                            "material_component_available": true});
+        let with = |more: &[&J]| {
+            let mut inputs = spoken.clone();
+            for more in more {
+                inputs.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+            }
+            inputs
+        };
+        let named = json!({"spell": spell, "caster": "neri", "caster_state": "neri", "slot_resource": slot});
+        let mut replies = vec![];
+        if rounds > 0 {
+            replies.push(tool("begin_srd_spell_cast", with(&[&named, &choices])));
+            let on = json!({"caster_state": "neri", "elapsed_rounds": rounds, "uninterrupted": true});
+            replies.push(tool("continue_srd_spell_cast", with(&[&on])));
+        }
+        replies.push(tool("cast_spell_outside_combat", with(&[&named, &choices])));
+        let last = replies.len();
+        replies.push(json!({"kind": "narration", "text": "It is done."}));
+        let result = play(json!({
+            "id": format!("self-{spell}"), "description": "The bard casts a spell on herself.", "covers": [],
+            "initial_state": [{"key": "entities", "value": {"neri": state}}],
+            "participants": [neri], "rolls": rolled(20, if spell == "contact_other_plane" { &[20] } else { &[] }),
+            "steps": [{"kind": "gm_turn", "message": "I cast it.", "replies": replies,
+                       "expect": (0..last).map(committed).collect::<Vec<J>>()}]
+        }));
+        assert!(passed(&result), "{spell}: {}", said(&result));
+    }
+}
+
+/// Whoever has none of a resource is told so. It answered with a Ruleset defect.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_resource_the_target_never_had_is_refused_in_words() {
+    let (neri, state) = rift_member(0, "neri", None);
+    let result = play_then(
+        json!({
+            "id": "a-resource-never-had", "description": "The bard tries to Rage.", "covers": [],
+            "initial_state": [{"key": "entities", "value": {"neri": state}}],
+            "participants": [neri], "rolls": [],
+            "steps": [{"kind": "gm_turn", "message": "I rage!",
+                       "replies": [spend("neri", "rage", 1), {"kind": "narration", "text": "Nothing comes."}],
+                       "expect": []}]
+        }),
+        |directory| {
+            let said = trace(directory).join("\n");
+            assert!(said.contains("The target needs the recorded resource"), "{said}");
+            assert!(!said.contains("report a Ruleset defect"), "{said}");
+        },
+    );
+    assert!(passed(&result), "{}", said(&result));
+}
+
 /// A lamp on the floor that the Game Master gave a creature reference, as the creatures have.
 fn lamp() -> J {
     let mut lamp = body("lamp", [5.0, 5.0, 0.0], "object");
@@ -3416,11 +3699,12 @@ impl NeriCast {
             "shillelagh" => ("druid", 1, "wisdom"),
             "find_steed" => ("paladin", 5, "charisma"),
             "revivify" => ("cleric", 5, "wisdom"),
-            "mass_cure_wounds" | "flame_strike" => ("cleric", 9, "wisdom"),
+            "mass_cure_wounds" | "flame_strike" | "commune" => ("cleric", 9, "wisdom"),
+            "contact_other_plane" => ("warlock", 9, "charisma"),
             "fog_cloud" | "fire_bolt" | "shield" | "chromatic_orb" => ("sorcerer", 1, "charisma"),
-            "web" | "cloud_of_daggers" | "scorching_ray" => ("sorcerer", 3, "charisma"),
+            "web" | "cloud_of_daggers" | "scorching_ray" | "blur" => ("sorcerer", 3, "charisma"),
             "lightning_bolt" | "fireball" => ("sorcerer", 5, "charisma"),
-            "fly" | "vitriolic_sphere" | "ice_storm" => ("sorcerer", 7, "charisma"),
+            "fly" | "vitriolic_sphere" | "ice_storm" | "fire_shield" => ("sorcerer", 7, "charisma"),
             "freezing_sphere" => ("sorcerer", 11, "charisma"),
             "sunburst" => ("sorcerer", 15, "charisma"),
             _ => panic!("no class grants {spell} here"),
@@ -4897,6 +5181,22 @@ fn map_lightning_bolt_runs_along_the_chosen_direction() {
             "map-cast-lightning-bolt",
             json!([wolf_hp_is(3), card_row(7, "Wolf", json!("Save failure; damage 8"))]),
         );
+}
+
+/// Fear's range is Self and it lands on others: the wolf and Bram, both in the Cone, are Frightened. The
+/// caster it starts from isn't.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_self_range_cone_catches_the_others_in_it() {
+    let cone = json!({"orientation": [1, 0]});
+    let fear =
+        NeriCast { spell: "fear", ..NeriCast::new("fireball", "cast-direction", "spell_slot_3", cone) };
+    fear.with_bram([15.0, 0.0, 0.0]).dice(rolled(20, &[1, 1])).passes(
+        "a-self-range-cone",
+        json!([{"subject": "state", "path": [ENTITIES, "wolf-1", "conditions"], "equals": ["frightened"]},
+               {"subject": "state", "path": [ENTITIES, "bram", "conditions"], "equals": ["frightened"]},
+               {"subject": "state", "path": [ENTITIES, "neri", "conditions"], "equals": []}]),
+    );
 }
 
 /// Every ray at the one chosen creature, each its own attack roll: the second misses.
@@ -8205,6 +8505,39 @@ fn a_level_chosen_on_the_card_applies_after_the_players_confirmation() {
          - Hit points: the fixed 5 plus Constitution modifier\n- Expertise: Performance, Persuasion\n\
          - Bard spells: new spells Bane\nApply exactly these choices for this level."
     );
+}
+
+/// A player who has their Hit Points rolled learns the number once the level is theirs. Keeping the
+/// current level and asking again shows the same question, and the level applies with the one roll.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_declined_level_gives_no_second_hit_point_roll() {
+    let bard = [NERI_BARD.as_slice(), &["bane"]].concat();
+    let mut level = neri_bard_2(&bard);
+    level["arguments"]["hp_method"] = json!("roll");
+    let mut card = neri_card(json!([{"source": "bard", "spells": ["bane"]}]));
+    card["hp_method"] = json!("roll");
+    let proposed = offered_as(
+        the_level_is_proposed(json!({"kind": "gm_turn", "message": "", "level_up_choice": card,
+                                     "replies": [level]})),
+        "Neri Vale reaches level 2 (Bard 2): 1d8 + 1 HP, rolled when you apply it; Expertise, Jack of All \
+         Trades; new spell: Bane.",
+    );
+    let applies = json!({"kind": "resolve_choice", "option": "apply", "expect": [
+        {"subject": "receipt", "path": ["status"], "equals": "committed"},
+        {"subject": "receipt", "path": ["result", "result_card", "equation"],
+         "equals": {"die_sides": 8, "roll": 3, "modifier": 1, "total": 4}},
+        {"subject": "state", "path": [ENTITIES, "neri", "max_hp"], "equals": 13},
+        {"subject": "state", "path": [ENTITIES, "neri", "hp"], "equals": 13}]});
+    let mut scenario = levelling(
+        "level-up-one-roll",
+        "Keeping the current level gives no second Hit Point roll.",
+        vec![proposed.clone(), the_level_is_declined(), proposed, applies],
+    );
+    // The dice of the whole scenario: a roll before the answer would leave none for the level.
+    scenario["rolls"] = json!([{"sides": 8, "value": 3}]);
+    let result = play(scenario);
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
 /// A level raises current Hit Points by the gain, as it does the maximum: Neri, hurt at 4 of 9,
