@@ -293,7 +293,7 @@ function constructionContext(answer) {
   nodes['construction-name'].value = 'Start settings';
   nodes['construction-no-requests'] = { checked: true };
   nodes['rift-companions'] = { querySelectorAll: () => [] };
-  for (const id of ['begin-construction-btn', 'cancel-construction-btn', 'construction-next-btn', 'construction-back-btn']) {
+  for (const id of ['begin-construction-btn', 'cancel-construction-btn', 'discard-construction-btn', 'construction-next-btn', 'construction-back-btn']) {
     nodes[id] = { disabled: false };
   }
   const calls = [], status = [], asked = [];
