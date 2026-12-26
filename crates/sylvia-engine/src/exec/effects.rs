@@ -454,12 +454,17 @@ fn handle_require(body: &Value, ctx: &mut ExecutionContext<'_>) -> Result<(), Ex
         },
         _ => return Err(ExecError::effect("require", "A condition is required")),
     };
-    if !ctx.with_eval(|eval| crate::expr::evaluate_condition(&condition, eval))? {
+    let failures = ctx.budget.failures.get();
+    let met = ctx.with_eval(|eval| crate::expr::evaluate_condition(&condition, eval))?;
+    if !met {
         let Value::Dict(map) = body else { unreachable!() };
         let message = map
             .get("error")
             .map_or_else(|| "Requirement not met".to_owned(), |error| resolve_wording(&error.to_str(), ctx));
         return Err(ExecError::precondition(condition, message));
+    }
+    if ctx.budget.failures.get() != failures {
+        ctx.budget.met_on_a_gap.borrow_mut().push(condition);
     }
     Ok(())
 }
@@ -864,14 +869,13 @@ fn handle_nested_call(
                         "Nested context exports require private context-variable names",
                     ));
                 }
-                let Some(value) = result.context.get(&**source) else {
-                    return Err(ExecError::effect(
-                        "call",
-                        format!("Nested tool context does not contain '{source}'"),
-                    ));
-                };
-                ctx.give(destination.clone(), super::context::deep_copy(value));
-                ctx.hand_over(&left_empty, source, destination);
+                match result.context.get(&**source) {
+                    Some(value) => {
+                        ctx.give(destination.clone(), super::context::deep_copy(value));
+                        ctx.hand_over(&left_empty, source, destination);
+                    }
+                    None => ctx.give_unset(destination, source, &tool_name),
+                }
             }
         }
     }

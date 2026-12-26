@@ -91,6 +91,8 @@ pub struct ExecutionBudget {
     /// The running rule's own names whose value couldn't be worked out, or the part of one that
     /// couldn't (`ship.berth`). A list with such an item counts as a whole.
     pub empty_names: RefCell<BTreeSet<String>>,
+    /// The requirements that read a value that couldn't be worked out and passed all the same.
+    pub met_on_a_gap: RefCell<Vec<String>>,
     /// Whether a tool that declares `failed_values: refuse` refused the run.
     pub refused_failed_value: Cell<bool>,
 }
@@ -130,6 +132,7 @@ impl Default for ExecutionBudget {
             failed_values: RefCell::default(),
             failures: Cell::new(0),
             empty_names: RefCell::default(),
+            met_on_a_gap: RefCell::default(),
             refused_failed_value: Cell::new(false),
         }
     }
@@ -344,15 +347,52 @@ fn scalar_attribute(value: &Value, name: &str) -> Value {
     }
 }
 
+/// The path a field access reads by name, as far as its first `[index]`.
+fn path_read(segments: &[(String, Option<Box<Node>>)]) -> String {
+    let indexed = segments.iter().position(|(_, index)| index.is_some());
+    let read = &segments[..indexed.map_or(segments.len(), |last| last + 1)];
+    read.iter().map(|(name, _)| name.as_str()).collect::<Vec<_>>().join(".")
+}
+
+/// The value of a [`value_or`] argument, and how many of the failed values read for it are that value
+/// itself: a name, or the name a choice picked. One read to make the choice, or to work the value out, is
+/// not among them.
+fn stated(node: &Node, ctx: &EvalContext<'_>) -> (EvalResult<Value>, u64) {
+    match node {
+        Node::Field(segments) => {
+            let itself = ctx.budget.is_some_and(|budget| budget.is_empty_at(&path_read(segments)));
+            (field_access(segments, ctx), u64::from(itself))
+        }
+        Node::Call(Function::If, args) if args.len() == 3 => match evaluate(&args[0], ctx) {
+            Ok(condition) => stated(&args[if condition.truthy() { 1 } else { 2 }], ctx),
+            Err(error) => (Err(error), 0),
+        },
+        Node::Call(Function::ValueOr, args) if args.len() == 2 => value_or(&args[0], &args[1], ctx),
+        _ => (evaluate(node, ctx), 0),
+    }
+}
+
+/// `value`, or `otherwise` when it isn't there, which is then no gap; and what [`stated`] gives with it.
+fn value_or(value: &Node, otherwise: &Node, ctx: &EvalContext<'_>) -> (EvalResult<Value>, u64) {
+    let (found, itself) = stated(value, ctx);
+    match &found {
+        Ok(Value::None) => {}
+        Err(EvalError::Expression(error)) if error.says_nothing_is_there() => {}
+        _ => return (found, itself),
+    }
+    if let Some(budget) = ctx.budget {
+        budget.failures.set(budget.failures.get() - itself);
+    }
+    stated(otherwise, ctx)
+}
+
 fn field_access(segments: &[(String, Option<Box<Node>>)], ctx: &EvalContext<'_>) -> EvalResult<Value> {
     let path = || segments.iter().map(|(name, _)| name.as_str()).collect::<Vec<_>>().join(".");
     let mut value = Value::None;
     for (index, (name, index_expr)) in segments.iter().enumerate() {
         value = if index == 0 {
             if let Some(budget) = ctx.budget.filter(|budget| !budget.empty_names.borrow().is_empty()) {
-                let indexed = segments.iter().position(|(_, index)| index.is_some());
-                let read = &segments[..indexed.map_or(segments.len(), |last| last + 1)];
-                budget.reads(&read.iter().map(|(name, _)| name.as_str()).collect::<Vec<_>>().join("."));
+                budget.reads(&path_read(segments));
             }
             resolve_root(name, ctx)
         } else {
@@ -744,18 +784,7 @@ fn call(function: Function, args: &[Node], ctx: &EvalContext<'_>) -> EvalResult<
         return evaluate(if evaluate(condition, ctx)?.truthy() { yes } else { no }, ctx);
     }
     if let (Function::ValueOr, [value, otherwise]) = (function, args) {
-        let failures = ctx.budget.map(|budget| budget.failures.get());
-        let found = evaluate(value, ctx);
-        match &found {
-            Ok(Value::None) => {}
-            Err(EvalError::Expression(error)) if error.says_nothing_is_there() => {}
-            _ => return found,
-        }
-        // `otherwise` stands in for the empty value, so reading that one was no gap.
-        if let (Some(budget), Some(failures)) = (ctx.budget, failures) {
-            budget.failures.set(failures);
-        }
-        return evaluate(otherwise, ctx);
+        return value_or(value, otherwise, ctx).0;
     }
     let values = args.iter().map(|arg| evaluate(arg, ctx)).collect::<EvalResult<Vec<_>>>()?;
     if matches!(function, Function::Max | Function::Min | Function::Abs | Function::Floor | Function::Ceil) {

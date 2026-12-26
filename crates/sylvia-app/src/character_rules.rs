@@ -275,7 +275,13 @@ impl PreparedCharacterRules {
     /// Run the program on fresh private copies and return its local results, in canonical key
     /// order. Without a program, an empty result.
     pub fn check(&self, state: &Json) -> DomainResult<JsonMap> {
-        let Some(checked) = &self.checked else { return Ok(JsonMap::new()) };
+        Ok(self.check_noting(state)?.0)
+    }
+
+    /// [`check`](Self::check), and what the program couldn't work out while no requirement refused
+    /// the character: each value with its reason, and the requirements that read one and passed.
+    fn check_noting(&self, state: &Json) -> DomainResult<(JsonMap, Option<JsonMap>)> {
+        let Some(checked) = &self.checked else { return Ok((JsonMap::new(), None)) };
         let mut inputs = JsonMap::new();
         inputs.insert("participant".into(), self.participant.clone());
         inputs.insert("state".into(), state.clone());
@@ -321,8 +327,25 @@ impl PreparedCharacterRules {
             Err(other) => return Err(DomainError::uncaught(other.class_name(), other.message())),
         }
         let vars = runtime_json(&Value::dict(context.vars))?;
-        Ok(read_back(canonical_json_bytes(&vars)))
+        Ok((read_back(canonical_json_bytes(&vars)), gaps_of(&budget)))
     }
+}
+
+/// The values a passed check couldn't work out, or nothing when it worked out all of them.
+fn gaps_of(budget: &ExecutionBudget) -> Option<JsonMap> {
+    let failed = budget.failed_values.borrow();
+    if failed.is_empty() {
+        return None;
+    }
+    let values =
+        failed.iter().map(|one| serde_json::json!({"value": one.value, "reason": one.reason})).collect();
+    let mut requirements = budget.met_on_a_gap.borrow().clone();
+    requirements.sort();
+    requirements.dedup();
+    Some(JsonMap::from_iter([
+        ("values".into(), Json::Array(values)),
+        ("requirements".into(), Json::from(requirements)),
+    ]))
 }
 
 /// Admit a program once; check each changing state with fresh private runtime data.
@@ -356,4 +379,16 @@ pub fn verify_character_rules(
     campaign_state: Option<&Json>,
 ) -> DomainResult<JsonMap> {
     prepare_character_rules(participant, program, setting_data, campaign_state)?.check(state)
+}
+
+/// [`verify_character_rules`] of a character that is ready to play, and the private note its campaign
+/// keeps when the program met a value it couldn't work out.
+pub(crate) fn creation_gaps(
+    participant: &Json,
+    state: &Json,
+    program: Option<&Json>,
+    setting_data: Option<&Json>,
+) -> DomainResult<Option<JsonMap>> {
+    let (_, gaps) = prepare_character_rules(participant, program, setting_data, None)?.check_noting(state)?;
+    Ok(gaps)
 }

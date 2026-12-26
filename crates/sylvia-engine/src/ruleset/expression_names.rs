@@ -99,8 +99,8 @@ pub const EXPORT_NAME_UNKNOWN: &str = "runtime_export_name_unknown";
 /// What the calls of a runtime ask of the tools they call.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Exports {
-    /// The names asked for that the called tool never has, in tool order. The engine refuses such a
-    /// call every time it runs.
+    /// The names asked for that the called tool never has, in tool order. Such a name comes back empty
+    /// every time the call runs.
     pub unknown: Vec<UnknownName>,
     /// The calls that ask for a name this can't decide: the called tool may write any private name
     /// (see the module notes).
@@ -133,8 +133,8 @@ pub fn exports(ruleset: &Data) -> Exports {
                 path: format!("{}.export_context.{}", call.path, to_str(variable)),
                 name: source.clone(),
                 message: format!(
-                    "the call asks '{}' for '{source}', which that tool never sets, so the call is refused \
-                     every time it runs",
+                    "the call asks '{}' for '{source}', which that tool never sets, so it is empty every \
+                     time the call runs",
                     call.callee
                 ),
             });
