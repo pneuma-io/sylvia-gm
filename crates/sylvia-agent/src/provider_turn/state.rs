@@ -101,6 +101,8 @@ pub struct TurnLocals {
     pub basis_message_id: Option<String>,
     /// This reply's `narrate` blocks, projected for the player, in call order.
     pub beat_blocks: Vec<JsonMap>,
+    /// This reply's calls whose words are in `beat_blocks`: their results say whether they were shown.
+    pub narrated_calls: IndexSet<String>,
     /// Explicit narration on a loader mechanic, indexed by position in this reply only.
     pub mechanic_narration: IndexMap<usize, Json>,
     pub behavior: Option<ModelToolBehavior>,
@@ -161,7 +163,11 @@ pub struct TurnLocals {
     pub narration: String,
     pub native_assistant_content: Option<Vec<JsonMap>>,
     pub native_chat_metadata: Option<JsonMap>,
+    /// The reply is told and only the answer to the player's OOC message is asked for.
+    pub answering_ooc: bool,
     pub ooc_ack_missing: bool,
+    /// Whether this turn already showed the player an OOC answer.
+    pub ooc_answer_shown: bool,
     pub ooc_ack_required: bool,
     /// The question from the rules the player has not answered. While it is open the rules carry
     /// nothing out, so the GM is offered no mechanic and the engine takes no step.
@@ -198,9 +204,19 @@ pub struct TurnLocals {
     pub sequence_narration_facts: Vec<JsonMap>,
     pub settled_narration: Option<String>,
     pub tools: Vec<JsonMap>,
+    /// What the last Campaign File update that changed anything recorded, by its collections, and
+    /// [`REFUSED_ACTION`] when a game call was refused after the closing scene: what a reply that
+    /// ends with its records refused leaves unsaved.
+    pub unsaved: Vec<String>,
+    /// The earlier replies whose records are still unsaved, by the identity in their evidence's
+    /// message ids: this reply's disposition records them.
+    pub unsaved_replies: Vec<String>,
     pub unsupported_speakers: bool,
     pub update: JsonMap,
 }
+
+/// [`TurnLocals::unsaved`]'s entry for a refused game call.
+pub const REFUSED_ACTION: &str = "action";
 
 /// The three obligation groups (always assigned) and the turn locals.
 #[derive(Debug, Clone, PartialEq, Default)]
