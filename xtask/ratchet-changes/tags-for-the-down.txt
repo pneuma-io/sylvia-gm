@@ -1,0 +1,4 @@
+# The map says why a creature is out of action from the field that tells a rest from a fall. Its page test sets the
+# same field.
+ruleset-names src-tauri/frontend +1
+ruleset-names tests +3
