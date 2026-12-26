@@ -184,6 +184,9 @@ fn axe(value: i64) -> J {
     json!({"sides": 12, "value": value})
 }
 
+/// The one of a pack who isn't on the player's map.
+const UNSEEN: &str = "Lurking Wolf";
+
 /// Bram, first in the order, against a wolf and the others of its pack, `names`, who stand beside
 /// it and in his reach. Nobody has recorded them as his enemies: they are in the fight.
 fn meets_a_pack(id: &str, (bram, state): (J, J), names: &[&str], rolls: Vec<J>, turns: Vec<J>) -> JsonMap {
@@ -191,13 +194,19 @@ fn meets_a_pack(id: &str, (bram, state): (J, J), names: &[&str], rolls: Vec<J>, 
     let mut combatants = vec!["bram".to_owned(), "wolf-1".to_owned()];
     let mut bodies =
         vec![body("bram", [0.0, 0.0, 0.0], "humanoid"), body("wolf-1", [5.0, 0.0, 0.0], "beast")];
-    for (index, (name, at)) in names.iter().zip([[5.0, 5.0, 0.0], [0.0, 5.0, 0.0]]).enumerate() {
+    for (index, (name, at)) in
+        names.iter().zip([[5.0, 5.0, 0.0], [0.0, 5.0, 0.0], [5.0, -5.0, 0.0]]).enumerate()
+    {
         let wolf = format!("wolf-{}", index + 2);
         let mut other = sturdy_wolf();
         other["arguments"]["creature_id"] = json!(wolf);
         other["arguments"]["name"] = json!(name);
         wolves.push(other);
-        bodies.push(body(&wolf, at, "beast"));
+        let mut stands = body(&wolf, at, "beast");
+        if *name == UNSEEN {
+            stands["metadata"].as_object_mut().unwrap().remove("player");
+        }
+        bodies.push(stands);
         combatants.push(wolf);
     }
     let mut opening = wolves;
@@ -206,7 +215,7 @@ fn meets_a_pack(id: &str, (bram, state): (J, J), names: &[&str], rolls: Vec<J>, 
         "start_group_combat_encounter",
         json!({"combatants": combatants, "combat_scenes": [field(bodies)]}),
     ));
-    let mut order: Vec<J> = [18, 5, 2, 1].into_iter().take(combatants.len()).map(d20).collect();
+    let mut order: Vec<J> = [18, 5, 3, 2, 1].into_iter().take(combatants.len()).map(d20).collect();
     order.extend(rolls);
     let mut steps = vec![step("Wolves block the path.", opening, json!([committed(starts), wolf_hp(40)]))];
     steps.extend(turns);
@@ -298,6 +307,48 @@ fn a_greataxe_tile_with_two_more_wolves_hits_the_first_and_says_why() {
                 wolf_hp(31),
                 left_with("wolf-2", 40),
                 left_with("wolf-3", 40)
+            ]),
+        )],
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Three wolves stand beside the first, and one of them isn't on the player's map. The Game Master's
+/// attack names none, so it stops at the first: the card names the two the player sees and doesn't
+/// say there is a third. The Game Master is told Cleave works and how to name one. The next hit does,
+/// and goes on to that wolf.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn the_game_master_is_told_how_to_name_the_second_wolf() {
+    const TOLD: &str =
+        "Cleave works with this weapon. This hit could go on to only one creature and the attack \
+                        named none, so it stopped at the first. To go on with a later hit, give that attack \
+                        weapon_mastery_choice 'wolf-2' or 'wolf-3'.";
+    let says = |index: usize, value: &str| {
+        json!({"subject": "tool_results",
+               "path": [index, "result", "result", "result_card", "summary", 7],
+               "equals": row("Extra attack", json!(value), false)})
+    };
+    let mut names_one = bram_swings_at_wolf();
+    names_one["arguments"]["weapon_mastery_choice"] = json!("wolf-3");
+    names_one["expect_request"] = json!({"new_contains": [TOLD]});
+    let result = meets_a_pack(
+        "mastery-cleave-in-words",
+        axe_fighter(),
+        &["Grey Wolf", "Old Wolf", UNSEEN],
+        vec![d20(15), axe(6), d20(15), axe(2), d20(14), axe(4)],
+        vec![step(
+            "I swing at the wolf, and again.",
+            vec![bram_swings_at_wolf(), names_one],
+            json!([
+                committed(0),
+                says(0, "No Cleave: it can go on to only one of Grey Wolf, Old Wolf, and none was chosen"),
+                committed(1),
+                says(1, "Cleave hits Old Wolf, 4 damage"),
+                wolf_hp(26),
+                left_with("wolf-2", 40),
+                left_with("wolf-3", 36),
+                left_with("wolf-4", 40)
             ]),
         )],
     );

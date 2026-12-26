@@ -2,7 +2,7 @@
 
 - Part: Rulesets, packages and other content
 - Why: a character who had mastered a weapon with Cleave got nothing from it on any attack.
-- Test: `weapon_masteries` `a_hit_goes_on_to_a_second_creature_when_the_weapon_lets_it`; `srd_lite_scenarios` `a_greataxe_tile_goes_on_to_the_second_wolf_once_a_turn`, `a_greataxe_tile_shows_a_second_attack_that_misses`, `a_greataxe_tile_with_two_more_wolves_hits_the_first_and_says_why`, `true_strike_goes_on_as_a_plain_weapon_attack`, `true_strike_goes_on_to_neither_of_two`
+- Test: `weapon_masteries` `a_hit_goes_on_to_a_second_creature_when_the_weapon_lets_it`; `srd_lite_scenarios` `a_greataxe_tile_goes_on_to_the_second_wolf_once_a_turn`, `a_greataxe_tile_shows_a_second_attack_that_misses`, `a_greataxe_tile_with_two_more_wolves_hits_the_first_and_says_why`, `the_game_master_is_told_how_to_name_the_second_wolf`, `true_strike_goes_on_as_a_plain_weapon_attack`, `true_strike_goes_on_to_neither_of_two`
 
 When a melee attack with such a weapon hits, the same weapon attacks a second creature within 5 feet of the
 first and in reach, once a turn. A hit deals the weapon's damage without the ability modifier, unless that is
@@ -15,7 +15,8 @@ of the characters or recorded as indifferent to any one of the characters in the
 
 With two or more, the choice is made with the attack (`weapon_mastery_choice`: the creature, or `off`). The
 Attack button and True Strike have nowhere to make it, so an attack that makes no choice is made without a
-second one, and the card says why. An attack settled in two steps, and an Opportunity Attack, are refused
+second one. The card says why and names the ones it could have gone on to. After the Game Master's attack the
+result also says that Cleave works and which ids a later attack can name. An attack settled in two steps, and an Opportunity Attack, are refused
 instead before anything is rolled or spent, and the refusal names the creatures to choose from; so is an attack
 that asks for Cleave without naming one. The Game Master's call names it for a companion. A creature that isn't
 an enemy, or one the map doesn't show the player, is left alone and never mentioned unless it's named. Naming

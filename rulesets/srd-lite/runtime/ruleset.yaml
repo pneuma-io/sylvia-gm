@@ -71485,14 +71485,18 @@ tools:
       Exports _extra_attacks: a list of source, target, needs_hit, once_a_turn, not_attacked_this_turn, near_feet
       and ability_modifier_to_damage, run in order by run_srd_extra_weapon_attacks. With more than one creature to
       choose from it refuses the attack until one is named; an attack made without choosing one (''none_chosen'')
-      makes no extra attack instead, and _extra_attacks_note says so for its card. A creature the map doesn''t show the
-      player is never picked, counted or named here; only a call that names it reaches it.'
+      makes no extra attack instead, _extra_attacks_note says so for its card, and _extra_attacks_ids has the ones
+      to choose from. A creature the map doesn''t show the player is never picked, counted or named here; only a
+      call that names it reaches it.'
     effects:
     - set:
         field: _extra_attacks
         value: []
     - set:
         field: _extra_attacks_note
+        value: null
+    - set:
+        field: _extra_attacks_ids
         value: null
     - call: derive_srd_attack_mastery
       params:
@@ -71588,6 +71592,9 @@ tools:
             text: 'No Cleave: it can go on to only one of {_cleave_names}, and none was chosen'
           export_context:
             _extra_attacks_note: _recorded_result_text
+        - set:
+            field: _extra_attacks_ids
+            value: _cleave_ids
         - set:
             field: _cleave_target_id
             value: null
@@ -72009,6 +72016,7 @@ tools:
       export_context:
         _extra_attacks: _extra_attacks
         _extra_attacks_note: _extra_attacks_note
+        _extra_attacks_ids: _extra_attacks_ids
     - set:
         field: _extra_attacks_follow
         value: len(_extra_attacks) > 0
@@ -72077,11 +72085,16 @@ tools:
           _opened_received_damage_id: _opened_received_damage_id
         condition: lasting_state.pending_srd_received_damage_ids != null and len(lasting_state.pending_srd_received_damage_ids)
           > 0
-    - set:
-        field: _extra_attack_text
-        value: _extra_attacks_note
-      condition: _extra_attacks_note != null and _attack_outcome != null and _attack_outcome != 'miss' and _mirror_redirected
+    - condition: _extra_attacks_note != null and _attack_outcome != null and _attack_outcome != 'miss' and _mirror_redirected
         != true
+      on_true:
+      - set:
+          field: _extra_attack_text
+          value: _extra_attacks_note
+      - narrate:
+          text: Cleave works with this weapon. This hit could go on to only one creature and the attack named none,
+            so it stopped at the first. To go on with a later hit, give that attack weapon_mastery_choice '{_extra_attacks_ids}'.
+          style: system
     - call: finish_srd_shared_action_settlements
       params:
         lasting_state: '{_lasting_state_id}'
