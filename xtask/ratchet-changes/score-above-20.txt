@@ -1,0 +1,2 @@
+# The new scenarios play a Fighter, a Barbarian and a Bard of the ruleset's own, by its own tools and spells.
+ruleset-names crates/sylvia-owner +27

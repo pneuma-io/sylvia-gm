@@ -10039,12 +10039,13 @@ fn a_charisma_of_21_casts(id: &str, cast: Vec<J>) {
     ];
     let last = replies.len() + cast.len() - 1;
     replies.extend(cast);
+    let rolls = [rolled(20, &[15, 5, 17]), rolled(6, &[2, 3, 4])].concat();
     let result = play(json!({
         "id": id, "covers": [],
         "description": "A level 19 Bard with Charisma 21 casts Dissonant Whispers.",
         "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
         "participants": [bard],
-        "rolls": [rolled(20, &[15, 5, 17]), rolled(6, &[2, 3, 4])].concat(),
+        "rolls": rolls,
         "steps": [step("I whisper the wolf's doom at it.", replies, json!([
             committed(last),
             {"subject": "state", "path": [ENTITIES, "wolf-1", "hp"], "equals": 2}
