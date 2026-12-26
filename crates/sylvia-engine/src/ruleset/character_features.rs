@@ -250,6 +250,8 @@ pub struct Use {
     /// a map, each with the player's words for when nothing is chosen.
     #[serde(default)]
     pub chosen: IndexMap<String, String>,
+    /// The older control its own control stands in for, on a panel that has both.
+    pub replaces: Option<String>,
     /// What must hold for it to be used, over the tool's inputs.
     #[serde(default, deserialize_with = "one_or_more")]
     pub needs: Vec<Need>,
