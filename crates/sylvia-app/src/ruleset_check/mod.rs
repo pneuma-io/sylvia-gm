@@ -166,6 +166,10 @@ pub const RULES: &[Rule] = &[
         requires: "a control's granted_when parses and reads only the character, or names an answer some feature gives",
     },
     Rule {
+        code: "control_replaces_invalid",
+        requires: "a control that replaces an older one says who has it, and the older one replaces none and is used like it",
+    },
+    Rule {
         code: "control_input_unfilled",
         requires: "every input a control's tool requires is filled by params, a binding, a choice or a measured fact",
     },

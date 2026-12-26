@@ -578,9 +578,12 @@ fn every_declared_feature_speaks_when_its_holder_reaches_its_moment() {
     for (name, feature) in declared.features.iter().filter(|(_, feature)| !feature.answers.is_empty()) {
         for held in &feature.held_by {
             // One held only while another is in effect is its holder's who uses that one.
-            let first = held.during.as_ref().map(|during| &declared.features[during]);
-            let by =
-                held.row.as_ref().or(first.and_then(|first| first.held_by[0].row.as_ref())).expect("a row");
+            let during = held.during.as_ref().map(|during| &declared.features[during]);
+            let by = held
+                .row
+                .as_ref()
+                .or(during.and_then(|during| during.held_by[0].row.as_ref()))
+                .expect("a row");
             let (trades, knacks) = match by.source.as_str() {
                 "trade" => (json!([{"id": by.id, "rank": by.level.unwrap_or(1)}]), json!([])),
                 "knack" => (json!([]), json!([by.id])),
