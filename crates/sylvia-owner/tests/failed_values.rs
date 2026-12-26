@@ -81,7 +81,7 @@ mechanic_families:
         as: _step
         do:
         - list_push: {list: _steps, value: _step + 1}
-        - set: {field: _spot, value: ['20 - _step / 100', 0, 0]}
+        - set: {field: _spot, value: ['20 - _step * 0.01', 0, 0]}
         - spatial_query:
             scene: state.deck
             operation: circle_route
