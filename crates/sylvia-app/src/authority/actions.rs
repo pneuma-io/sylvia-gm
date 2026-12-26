@@ -1056,7 +1056,10 @@ fn answered_on(
         Ok(outcome) => outcome,
         // The Ruleset's own reason, where it gave one; the page ends the sentence.
         Err(MechanicFailure::Rejected(error)) => {
-            let reason = error.mechanics().and_then(|details| details.refusal_reasons.first());
+            let reason = error.mechanics().and_then(|details| match details.missing_subject {
+                true => Some(error.player_message()),
+                false => details.refusal_reasons.first().map(String::as_str),
+            });
             return Err(reason.map_or_else(failed, |reason| refused_as(reason.trim_end_matches('.'))));
         }
         Err(MechanicFailure::NotWorkedOut(_) | MechanicFailure::Failed { .. }) => {

@@ -122,7 +122,15 @@ pub struct MechanicsDetails {
     /// and the source), so the GM sees the value that decided it. Empty unless the Ruleset
     /// measured some.
     pub derived_facts: Vec<Json>,
+    /// Whether the refusal is for a creature or object the campaign holds nothing about. The message
+    /// names it for the GM; a player is told [`MISSING_SUBJECT`] instead.
+    pub missing_subject: bool,
 }
+
+/// What a player is told when a rule needs a creature or object the campaign holds nothing about. It
+/// names nobody and doesn't say that somebody is there: the player may not know of them.
+pub const MISSING_SUBJECT: &str = "Sylvia is missing something this action needs. Tell the Game Master what \
+     you want to do, or choose another action.";
 
 /// An error the domain raises, with its exact message.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -370,6 +378,24 @@ impl DomainError {
             | Self::Rejected { message, .. }
             | Self::Uncaught { message, .. } => message,
         }
+    }
+
+    /// The message in the words a player may read: [`MISSING_SUBJECT`] where the message names a
+    /// creature or object for the GM, else the message itself.
+    pub fn player_message(&self) -> &str {
+        match self.mechanics() {
+            Some(details) if details.missing_subject => MISSING_SUBJECT,
+            _ => self.message(),
+        }
+    }
+
+    /// This refusal marked as one for a creature or object the campaign holds nothing about. Only a
+    /// mechanics refusal can be; any other error is unchanged.
+    pub fn for_a_missing_subject(mut self) -> Self {
+        if let Self::Rejected { mechanics: Some(details), .. } = &mut self {
+            details.missing_subject = true;
+        }
+        self
     }
 
     /// `error.issues` of an [`DomainError::Issues`] error, else empty.

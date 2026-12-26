@@ -1027,10 +1027,10 @@ pub(super) fn availability_reason(failure: Failure) -> Result<String, Failure> {
     const SELECTIONS: &str = "Choose the required action selections";
     match failure {
         Failure::Domain(error) => match &error {
-            DomainError::Rejected { error_type, message, .. }
+            DomainError::Rejected { error_type, .. }
                 if matches!(*error_type, "CommandRejected" | "MechanicsRejected") =>
             {
-                Ok(message.clone())
+                Ok(error.player_message().to_owned())
             }
             DomainError::Value(_)
             | DomainError::Type(_)

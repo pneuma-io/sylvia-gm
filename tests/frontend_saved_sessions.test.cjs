@@ -3378,6 +3378,29 @@ test('a rules refusal shows the owner reason, saves nothing and invites no blind
   assert.doesNotMatch(html, /Action saved|could not complete|Try again|Awaiting confirmation/);
 });
 
+test('a press refused for something missing tells the player what to do, and shows no more', async () => {
+  const h = harness();
+  configureGM(h);
+  // The owner's words for a creature or object the campaign holds nothing about (sylvia_domain::error).
+  const reason =
+    'Sylvia is missing something this action needs. Tell the Game Master what you want to do, or choose another action.';
+  storyHistory(h, [
+    queueSnapshot('ready', [queueStep('End combat turn', 'pending')]),
+    queueSnapshot('failed', [queueStep('End combat turn', 'pending', { error: reason })], { error: reason }),
+    queueSnapshot('ready', []),
+  ]);
+  await h.openCampaign('campaign', 'gm');
+  const html = h.node('chronology').dataset.chronologyHtml;
+  const card = html.slice(html.indexOf('action-outcomes'));
+  const words = card.replace(/<[^>]*>/g, '\n').split('\n').filter(Boolean);
+  assert.deepEqual(words.slice(1, 4), [
+    'Not done',
+    'Vesper · End combat turn',
+    `${reason} This step was not saved.`,
+  ]);
+  assert.doesNotMatch(html, /Action saved|Try again|Awaiting confirmation/);
+});
+
 test('a choice outside an action’s declared limits is refused in player words, not schema words', async () => {
   const h = harness();
   configureGM(h);

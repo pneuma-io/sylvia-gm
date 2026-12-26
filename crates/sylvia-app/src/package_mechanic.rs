@@ -586,7 +586,13 @@ impl PackageMechanic {
                     |name| context.parameters.get(name),
                     &result.unknown_references,
                 );
-                return Err(rejected(&unknown_reference_reason(&result.unknown_references, &inputs), &[]));
+                let refusal = rejected(&unknown_reference_reason(&result.unknown_references, &inputs), &[]);
+                return Err(match refusal {
+                    MechanicFailure::Rejected(error) => {
+                        MechanicFailure::Rejected(error.for_a_missing_subject())
+                    }
+                    other => other,
+                });
             }
             if kind == Some("precondition") {
                 if let Some(error) = &result.error {

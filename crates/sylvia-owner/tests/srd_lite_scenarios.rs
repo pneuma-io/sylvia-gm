@@ -15,6 +15,7 @@ use sylvia_app::initial_character_state::{
 };
 use sylvia_app::shipped_rules;
 use sylvia_base::JsonMap;
+use sylvia_domain::error::MISSING_SUBJECT;
 use sylvia_owner::ruleset_test_worker::scenario_owner;
 
 fn repository() -> PathBuf {
@@ -4996,6 +4997,66 @@ fn the_game_master_is_told_who_is_missing_from_the_map() {
             {"subject": "tool_results", "path": [2, "result", "reason"],
              "equals": "This campaign has no saved game statistics for 'wolf-2'. This action only works on creatures and objects in the campaign's game state. Choose one that is listed there, add the missing one first if a tool for that is offered, or narrate the outcome without this action."}
         ]))]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// What the Game Master reads about a creature the campaign holds nothing on.
+fn nothing_saved_for(id: &str) -> String {
+    format!(
+        "This campaign has no saved game statistics for '{id}'. This action only works on creatures and \
+         objects in the campaign's game state. Choose one that is listed there, add the missing one first if \
+         a tool for that is offered, or narrate the outcome without this action."
+    )
+}
+
+/// The player ends their turn while the map names a wolf nobody has prepared. They are told only that
+/// something is missing; the Game Master reads which creature it is with the next message, prepares it,
+/// and the player's next press ends the turn. The Game Master isn't told of the first press again.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_press_refused_for_a_missing_creature_is_put_right_by_the_game_master() {
+    let (bram, state) = rift_member(1, "bram", None);
+    let bodies = vec![
+        body("bram", [0.0, 0.0, 0.0], "humanoid"),
+        body("wolf-1", [30.0, 0.0, 0.0], "beast"),
+        body("wolf-2", [30.0, 10.0, 0.0], "beast"),
+    ];
+    let press = |expect: J| {
+        let mut step = on_the_map("end-turn", json!({}));
+        step["step_id"] = json!("end-turn");
+        json!({"kind": "action_sequence", "steps": [step], "expect": expect})
+    };
+    let mut second_wolf = wolf();
+    second_wolf["arguments"]["creature_id"] = json!("wolf-2");
+    second_wolf["expect_request"] =
+        json!({"contains": ["SYLVIA_PLAYER_CONTROL_REFUSALS", nothing_saved_for("wolf-2")]});
+    let mut fight_ends = ends_the_fight();
+    fight_ends["expect_request"] = json!({"new_omits": ["SYLVIA_PLAYER_CONTROL_REFUSALS"]});
+    let result = play(json!({
+        "id": "a-press-refused-for-a-missing-wolf", "description": "The player ends the turn too soon.",
+        "covers": [], "initial_state": [{"key": "entities", "value": {"bram": state}}],
+        "participants": [bram], "rolls": rolled(20, &[15, 5]),
+        "steps": [
+            step("I wait.", vec![
+                wolf(),
+                tool("start_combat_encounter_entities", json!({
+                    "first_actor": "bram", "second_actor": "wolf-1", "first_surprised": false,
+                    "second_surprised": false, "tie_winner": "first", "combat_scenes": [field(bodies)]}))
+            ], json!([committed(1)])),
+            press(json!([
+                {"subject": "receipt", "path": ["status"], "equals": "failed"},
+                {"subject": "receipt", "path": ["error"], "equals": MISSING_SUBJECT},
+                {"subject": "receipt", "path": ["steps", 0, "status"], "equals": "pending"},
+                {"subject": "receipt", "path": ["steps", 0, "error"], "equals": MISSING_SUBJECT}
+            ])),
+            step("I want to end my turn.", vec![second_wolf], json!([committed(0)])),
+            press(json!([
+                {"subject": "receipt", "path": ["status"], "equals": "completed"},
+                {"subject": "receipt", "path": ["error"], "equals": null}
+            ])),
+            step("I let them go.", vec![fight_ends], json!([committed(0)]))
+        ]
     }));
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
@@ -10122,6 +10183,14 @@ impl SavedFight {
 
     /// The same queue run whole: how each step ended (its status, then its error).
     fn ran(&self, queue: &[J]) -> Vec<(String, String)> {
+        let queue = self.ran_on(&self.copy(|_| {}), queue);
+        let text = |value: &J| value.as_str().unwrap_or_default().to_owned();
+        let steps = queue["steps"].as_array().unwrap();
+        steps.iter().map(|step| (text(&step["status"]), text(&step["error"]))).collect()
+    }
+
+    /// `queue` built and run whole on `fight`: the queue as it is saved.
+    fn ran_on(&self, fight: &OpenFight, queue: &[J]) -> J {
         use sylvia_app::action_sequences::{
             compose_action_sequence, execute_action_sequence, ComposeRequest, ExecuteRequest,
         };
@@ -10134,8 +10203,7 @@ impl SavedFight {
                 step
             })
             .collect();
-        let fight = self.copy(|_| {});
-        let queue = self.runtime.block_on(async {
+        self.runtime.block_on(async {
             let store = fight.store();
             let owner =
                 sylvia_app::authority::sequence_owner::AuthoritySequences::new(store, "scenario-owner");
@@ -10156,10 +10224,7 @@ impl SavedFight {
                 confirmation: composed["confirmation"].as_str().map(str::to_owned),
             };
             json!(execute_action_sequence(&owner, &execute, false).await.unwrap())
-        });
-        let text = |value: &J| value.as_str().unwrap_or_default().to_owned();
-        let steps = queue["steps"].as_array().unwrap();
-        steps.iter().map(|step| (text(&step["status"]), text(&step["error"]))).collect()
+        })
     }
 
     /// The queue can be built, and one Execute runs all of it.
@@ -10418,5 +10483,49 @@ fn a_queue_never_tells_what_the_player_does_not_know() {
         assert_eq!(fight.said(&queues[1])[0], None);
         let ran = fight.ran(&queues[1]);
         assert_eq!((ran[0].0.as_str(), ran[1].0.as_str()), ("committed", "pending"));
+    });
+}
+
+/// The player ends their turn while somebody they don't know of stands on the map, whom the campaign holds
+/// nothing about. Neither the answer nor anything else the page reads says who it is, or that anybody is
+/// there; the saved queue keeps the Game Master's own words.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_press_refused_for_a_hidden_creature_doesnt_give_it_away() {
+    use sylvia_app::authority::campaign_panels::presented_campaign_panels;
+    use sylvia_app::authority::direct_actions::player_action_availability;
+    use sylvia_commands::{owner_json::json_value, session_reads::shown_messages};
+    in_a_saved_fight("hidden-missing", bram(), [30.0, 0.0, 0.0], vec![], vec![], vec![], |fight| {
+        let there = fight.copy(|connection| {
+            change_saved(connection, "state", |state| {
+                let mut lurker = body("gravecaller", [30.0, 10.0, 0.0], "undead");
+                lurker["metadata"].as_object_mut().unwrap().remove("player");
+                lurker["metadata"]["name"] = json!("Hollow Abbess");
+                state["spatial_scene"]["entities"].as_array_mut().unwrap().push(lurker);
+            });
+        });
+        let press = on_the_map("end-turn", json!({}));
+        let queue = fight.ran_on(&there, std::slice::from_ref(&press));
+        assert_eq!(queue["status"], "failed", "{queue:#}");
+        assert_eq!(queue["steps"][0]["error"], MISSING_SUBJECT, "{queue:#}");
+        assert_eq!(queue["gm_error"], nothing_saved_for("gravecaller"));
+        let read = fight.runtime.block_on(async {
+            let store = there.store();
+            let page =
+                store.call(|store| store.session_history_page("scenario-session", None, 200)).await.unwrap();
+            assert!(page.messages.iter().any(|message| message.content().contains_key("gm_error")));
+            let request = json!([press]);
+            json!([
+                json_value(&queue).unwrap(),
+                shown_messages(&page.messages).unwrap(),
+                presented_campaign_panels(store, FIGHT, None).await.unwrap(),
+                player_action_availability(store, FIGHT, there.revision, &request, &json!([])).await.unwrap()
+            ])
+        });
+        let read = read.to_string();
+        assert!(read.contains(MISSING_SUBJECT) && read.contains("wolf-1"));
+        for kept in ["gravecaller", "Hollow Abbess", "gm_error", "no saved game statistics"] {
+            assert!(!read.contains(kept), "the page reads {kept:?}");
+        }
     });
 }
