@@ -13,6 +13,7 @@
 use serde::Deserialize;
 use std::collections::BTreeMap;
 use sylvia_base::{Json, JsonMap};
+use sylvia_engine::float_math::hypot;
 
 /// The file format this program reads.
 pub const FORMAT: i64 = 1;
@@ -410,7 +411,7 @@ impl<'a> Reading<'a> {
             while along <= reach {
                 let place =
                     [toward[0] + across * places.spacing, toward[1] + along * places.spacing, from[2]];
-                let walked = (place[0] - from[0]).hypot(place[1] - from[1]);
+                let walked = hypot(&[place[0] - from[0], place[1] - from[1]]);
                 // Closer than now, and not where the other one stands.
                 if walked <= within
                     && gap(place, toward) < now
