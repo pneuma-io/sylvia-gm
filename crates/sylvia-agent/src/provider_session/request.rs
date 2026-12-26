@@ -23,7 +23,7 @@ use sylvia_provider::retry::{with_retry_notice, RetryNotice};
 /// The player's view of a request's retry waits: the attempt's progress shows each wait.
 pub(crate) fn retry_notice(control: &Arc<ProviderControl>) -> RetryNotice {
     let control = Arc::clone(control);
-    Arc::new(move |reason| control.progress.waiting_to_retry(reason.map(|reason| reason.as_str())))
+    Arc::new(move |wait| control.progress.waiting_to_retry(wait))
 }
 use crate::refusals::missing_key;
 use crate::refusals::rejected_with;

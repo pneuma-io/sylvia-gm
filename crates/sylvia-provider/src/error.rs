@@ -258,6 +258,17 @@ pub struct ProviderError {
     pub request_refused: Option<RequestRefused>,
     /// Set when what failed was a campaign's opening, which the player wrote nothing of.
     pub opening: bool,
+    /// The connection of a service that asked for a wait ([`Self::asked_wait`]), for a connection the
+    /// owner knows.
+    pub waited_on: Option<Box<WaitedOn>>,
+}
+
+/// The connection whose service asked for a wait.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WaitedOn {
+    pub provider_id: String,
+    /// The connection's name as the player knows it.
+    pub name: String,
 }
 
 /// An account allowance that is used up, with what the provider said of when it resets.
@@ -307,6 +318,7 @@ impl ProviderError {
             sign_in: None,
             request_refused: None,
             opening: false,
+            waited_on: None,
         }
     }
 
@@ -323,6 +335,16 @@ impl ProviderError {
     /// The same error, marked as a failure of a runtime on this machine to start.
     pub fn at_local_runtime(self) -> Self {
         Self { local_runtime: true, ..self }
+    }
+
+    /// The seconds a service that is busy or limits its pace asked Sylvia to wait, when a player can plan by
+    /// them: a minute or more and less than a week.
+    pub fn asked_wait(&self) -> Option<f64> {
+        let paced = self.busy || self.is(ErrorKind::RateLimit);
+        let otherwise = self.allowance.is_some() || self.request_refused.is_some();
+        self.retry_after.filter(|seconds| {
+            paced && !otherwise && (crate::retry::TOLD_WAIT_SECONDS..604_800.0).contains(seconds)
+        })
     }
 
     /// `isinstance(error, kind)`.

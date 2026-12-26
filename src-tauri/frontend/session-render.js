@@ -4,8 +4,15 @@
   'use strict';
   // ---- Imports ----
   const { lateBound, state } = window.SylviaState;
-  const { $, escapeHtml, friendlyCommandError, narrationProjectionIdentity, renderNarrationMarkdown, whenText } =
-    window.SylviaDom;
+  const {
+    $,
+    escapeHtml,
+    friendlyCommandError,
+    narrationProjectionIdentity,
+    renderNarrationMarkdown,
+    retryWaitText,
+    whenText,
+  } = window.SylviaDom;
   const {
     activityIsWorking,
     ensureSessionActivity,
@@ -389,17 +396,13 @@
     return seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m ${String(seconds % 60).padStart(2, '0')}s`;
   }
   // Correlation comes from saved ingress metadata, never arrival timing or narration text.
-  // A request waiting to be tried again, named by the session's provider (its display name only:
-  // provider IDs are internal). Stop stays available throughout the wait.
-  /** @param {string} reason @param {JsonRecord | null} context */
-  function retryWaitStatus(reason, context) {
-    const providerId = context?.session?.provider_id;
+  // A connection's display name, or undefined: provider IDs are internal.
+  /** @param {string | null | undefined} providerId */
+  function providerName(providerId) {
     const choice = state.modelChoices.find(
       (/** @type {JsonRecord} */ candidate) => candidate.provider_id === providerId,
     );
-    const provider = choice?.provider_name || 'the model provider';
-    if (reason === 'rate_limited') return `${provider} asked Sylvia to slow down, retrying…`;
-    return `Can't reach ${provider}, retrying…`;
+    return choice?.provider_name;
   }
   /**
    * @param {JsonRecord[]} messages
@@ -595,7 +598,11 @@
         'Working';
       if (live && phase === 'tool') status = operations[progress?.operation] || phases.tool;
       if (live && role === 'dm') status = gmActivityStatus(phase, progress) || status;
-      if (live && phase === 'waiting_to_retry') status = retryWaitStatus(progress?.operation, context);
+      if (live && phase === 'waiting_to_retry') {
+        // Stop stays available throughout the wait.
+        const provider = providerName(context?.session?.provider_id) || 'the model provider';
+        status = retryWaitText(provider, progress?.operation, progress?.again_at);
+      }
       if (live && role === 'builder' && group.lastStage) status += ` · Last: ${group.lastStage}`;
       const timing = progress || group.timing;
       // A running turn's time is never less than the time since the player sent it, whatever
@@ -2154,6 +2161,15 @@
     // The owner's own words for a connection that needs a sign-in or a new key, or one refused request.
     const told = terminal?.sign_in || terminal?.request_refused;
     if (told) return told.says;
+    const asked = terminal?.asked_to_wait;
+    if (asked)
+      return [
+        `${providerName(asked.provider_id) || 'The model provider'} asked for a wait of ${asked.wait}.`,
+        'Try again later, or choose another model.',
+        asked.also_check,
+      ]
+        .filter(Boolean)
+        .join(' ');
     if (!used) return [FAILURE_REASONS[terminal?.failure_category], terminal?.also_check].filter(Boolean).join(' ');
     const spent = 'Your allowance with this provider is used up.';
     const another = 'or choose another model for this chat to play on now.';

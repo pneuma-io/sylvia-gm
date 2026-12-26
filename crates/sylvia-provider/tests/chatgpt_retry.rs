@@ -279,7 +279,7 @@ async fn play(home: &Home, executable: &Path, unreachable: bool) -> Run {
     let seen = Arc::clone(&notices);
     let mut allowance = None;
     let (texts, error) = with_ledger_request_scope(with_retry_notice(
-        Arc::new(move |reason| seen.lock().unwrap().push(reason)),
+        Arc::new(move |wait| seen.lock().unwrap().push(wait.map(|wait| wait.reason))),
         async {
             set_ledger_request(Some("ex-1".into()));
             let mut texts = Vec::new();

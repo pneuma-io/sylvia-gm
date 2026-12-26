@@ -6,9 +6,11 @@ mod http_paths;
 use futures_util::StreamExt;
 use http_paths::{provider, PATHS};
 use serde_json::{json, Value};
+use std::sync::{Arc, Mutex};
 use sylvia_provider::error::{ErrorCategory, ErrorKind};
 use sylvia_provider::http::{Piece, ScriptedReply, ScriptedTransport};
 use sylvia_provider::reply::provider_error_reply;
+use sylvia_provider::retry::{with_retry_notice, RetryReason};
 use sylvia_provider::{ProviderError, ProviderRequest};
 
 const WRITTEN: &str = "words the service wrote";
@@ -154,7 +156,9 @@ async fn a_pause_is_as_long_as_the_service_asks_up_to_an_hour() {
             (Some(""), Some(2.0..=2.5)),
             (Some("a little while"), Some(2.0..=2.5)),
             (Some("-7"), Some(2.0..=2.5)),
+            (Some("59"), Some(59.0..=59.0)),
             (Some("3601"), None),
+            (Some("86400"), None),
             (Some("1e300"), None),
             (Some("Fri, 31 Dec 9999 23:59:59 GMT"), None),
         ] {
@@ -168,11 +172,19 @@ async fn a_pause_is_as_long_as_the_service_asks_up_to_an_hour() {
                 let mut request = ProviderRequest::new(vec![json!({"role": "user", "content": "Ready?"})]);
                 request.stream = streamed;
                 let started = tokio::time::Instant::now();
-                let error = if streamed {
-                    provider.generate_stream(request).next().await.unwrap().unwrap_err()
-                } else {
-                    provider.generate(request).await.unwrap_err()
-                };
+                let told = Arc::new(Mutex::new(Vec::new()));
+                let seen = Arc::clone(&told);
+                let asked_at =
+                    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs()
+                        as i64;
+                let error = with_retry_notice(Arc::new(move |wait| seen.lock().unwrap().push(wait)), async {
+                    if streamed {
+                        provider.generate_stream(request).next().await.unwrap().unwrap_err()
+                    } else {
+                        provider.generate(request).await.unwrap_err()
+                    }
+                })
+                .await;
                 // The paused clock counts whole milliseconds.
                 let waited = (started.elapsed().as_secs_f64() * 100.0).round() / 100.0;
                 let which = format!("{path}, streamed {streamed}, {asked:?}: waited {waited} s");
@@ -182,11 +194,31 @@ async fn a_pause_is_as_long_as_the_service_asks_up_to_an_hour() {
                         assert!(waits.contains(&waited), "{which}");
                         assert_eq!(transport.requests().len(), 2, "{which}");
                         assert_eq!(said, UNSAID, "{which}");
+                        // The player is told until when, once, for a wait worth planning by.
+                        let told = told.lock().unwrap();
+                        assert_eq!(told.len(), 2, "{which}: {told:?}");
+                        assert_eq!(told[1], None, "{which}");
+                        let wait = told[0].expect("the wait is shown");
+                        assert_eq!(wait.reason, RetryReason::RateLimited, "{which}");
+                        assert_eq!(wait.again_at.is_some(), waited >= 60.0, "{which}");
+                        if let Some(again_at) = wait.again_at {
+                            assert!((3600..3660).contains(&(again_at - asked_at)), "{which}: {again_at}");
+                        }
                     }
                     None => {
                         assert_eq!(waited, 0.0, "{which}");
                         assert_eq!(transport.requests().len(), 1, "{which}");
-                        assert!(said.starts_with("The provider reported a rate or usage limit."), "{said}");
+                        assert!(told.lock().unwrap().is_empty(), "{which}");
+                        // A wait of a week or more is no time a player can plan by.
+                        let says = match asked {
+                            Some("3601" | "86400") => said == format!(
+                                "The service asked for a wait of about {}. Try again later, or choose another \
+                                 model.",
+                                if asked == Some("86400") { "24 hours" } else { "61 minutes" }
+                            ),
+                            _ => said.starts_with("The provider reported a rate or usage limit."),
+                        };
+                        assert!(says, "{which}: {said}");
                     }
                 }
             }

@@ -300,17 +300,33 @@
     );
   }
 
+  // The player's own clock format.
+  /** @type {Intl.DateTimeFormatOptions} */
+  const CLOCK = { hour: 'numeric', minute: '2-digit' };
+
   /**
    * A moment as the player reads it, after "It resets" and the like: "at 6:30 PM" today, with the day otherwise.
    * @param {number} time  milliseconds since the epoch
    */
   function whenText(time) {
     const moment = new Date(time);
-    /** @type {Intl.DateTimeFormatOptions} */
-    const clock = { hour: 'numeric', minute: '2-digit' };
     return moment.toDateString() === new Date().toDateString()
-      ? `at ${moment.toLocaleTimeString(undefined, clock)}`
-      : `on ${moment.toLocaleString(undefined, { weekday: 'long', day: 'numeric', month: 'long', ...clock })}`;
+      ? `at ${moment.toLocaleTimeString(undefined, CLOCK)}`
+      : `on ${moment.toLocaleString(undefined, { weekday: 'long', day: 'numeric', month: 'long', ...CLOCK })}`;
+  }
+
+  /**
+   * A request waiting to be tried again, for `provider`'s display name: its ID is internal.
+   * @param {string} provider
+   * @param {string | null | undefined} reason
+   * @param {number | null} [againAt]  seconds since the epoch, for a wait the service asked for that is long
+   *   enough to plan by; the line says it once, with no countdown, until that time comes
+   */
+  function retryWaitText(provider, reason, againAt) {
+    if (reason !== 'rate_limited') return `Can't reach ${provider}, retrying…`;
+    if (!againAt || againAt * 1000 <= Date.now()) return `${provider} asked Sylvia to slow down, retrying…`;
+    const at = new Date(againAt * 1000).toLocaleTimeString(undefined, CLOCK);
+    return `${provider} asked Sylvia to slow down. Trying again at ${at}.`;
   }
 
   // ---- Public API ----
@@ -321,6 +337,7 @@
     narrationProjectionIdentity,
     ownerErrorText,
     renderNarrationMarkdown,
+    retryWaitText,
     uploadCommandError,
     whenText,
   };

@@ -88,6 +88,16 @@ pub fn provider_error_reply(error: &ProviderError, submitted_message_id: Option<
         "The selected model is at capacity. Saved work is kept. \
          Try again later or choose another model for this chat."
             .into()
+    } else if let Some(seconds) = error.asked_wait() {
+        let service = error.waited_on.as_ref().map_or("The service", |service| service.name.as_str());
+        let mut text = format!(
+            "{service} asked for a wait of {}. Try again later, or choose another model.",
+            about(seconds)
+        );
+        if error.may_be_credits {
+            text.push_str(&format!(" {}", crate::sign_in::CHECK_CREDITS));
+        }
+        text
     } else if error.busy {
         // Before the kinds a busy service's error may have: a connection, a rate limit.
         BUSY_MESSAGE.into()
@@ -108,11 +118,6 @@ pub fn provider_error_reply(error: &ProviderError, submitted_message_id: Option<
             "The provider reported a rate or usage limit. Check your provider's \
              allowance or try again later. Saved work is kept.",
         );
-        if let Some(delay) = error.retry_after {
-            if 0.0 < delay && delay < 604_800.0 {
-                text.push_str(&format!(" Retry delay: {} seconds.", seconds_text(delay)));
-            }
-        }
         if error.may_be_credits {
             text.push_str(&format!(" {}", crate::sign_in::CHECK_CREDITS));
         }
@@ -205,23 +210,21 @@ fn time_left(seconds: i64) -> String {
     two(hours / 24, "day", hours % 24, "hour")
 }
 
-/// A retry delay in seconds as players read it: six significant digits, without trailing zeros
-/// (`30`, `1.5`, `2.33333`, `604800`). The delay is above 0 and below a week; from 0.0001 s up
-/// this is the text 0.4.1 showed (Python's `:g`), and below it is written out in full.
-fn seconds_text(delay: f64) -> String {
-    let whole_digits = delay.log10().floor() as i32 + 1;
-    let decimals = usize::try_from(6 - whole_digits).unwrap_or(0);
-    let text = format!("{delay:.decimals$}");
-    if text.contains('.') {
-        text.trim_end_matches('0').trim_end_matches('.').to_owned()
-    } else {
-        text
+/// A wait of a minute or more as players read it, never in seconds: whole minutes under two hours, the
+/// nearest hour from there on.
+pub fn about(seconds: f64) -> String {
+    let minutes = (seconds / 60.0).ceil();
+    match (minutes, (minutes / 60.0).round()) {
+        (minutes, _) if minutes <= 1.0 => "about 1 minute".into(),
+        (minutes, _) if minutes < 120.0 => format!("about {minutes:.0} minutes"),
+        (_, hours) => format!("about {hours:.0} hours"),
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{allowance_text, seconds_text, time_left};
+    use super::{about, allowance_text, provider_error_reply, time_left};
+    use crate::error::{ErrorKind, ProviderError, UsedAllowance, WaitedOn};
 
     #[test]
     fn a_used_up_allowance_says_when_it_resets() {
@@ -244,23 +247,51 @@ mod tests {
     }
 
     #[test]
-    fn retry_delays_read_as_they_did() {
-        // Python's f"{delay:g}" for each.
-        for (delay, shown) in [
-            (30.0, "30"),
-            (1.5, "1.5"),
-            (0.25, "0.25"),
-            (2.0 / 3.0 * 3.5, "2.33333"),
-            (120.0, "120"),
-            (0.001, "0.001"),
-            (0.0001, "0.0001"),
-            (0.00012345, "0.00012345"),
-            (9.999995, "10"),
-            (59.9999999, "60"),
-            (123456.7, "123457"),
-            (604799.9, "604800"),
+    fn a_wait_is_told_in_minutes_or_hours() {
+        for (seconds, shown) in [
+            (60.0, "about 1 minute"),
+            (60.5, "about 2 minutes"),
+            (3_600.0, "about 60 minutes"),
+            (3_660.0, "about 61 minutes"),
+            (7_199.0, "about 2 hours"),
+            (7_200.0, "about 2 hours"),
+            (9_000.0, "about 3 hours"),
+            (86_400.0, "about 24 hours"),
+            (604_799.0, "about 168 hours"),
         ] {
-            assert_eq!(seconds_text(delay), shown, "{delay}");
+            assert_eq!(about(seconds), shown, "{seconds}");
         }
+    }
+
+    /// Only a wait that a player can plan by is told, by the name the connection has in Settings. A
+    /// shorter one, none, and one of a week or more leave what the message says without it.
+    #[test]
+    fn a_service_that_asks_for_a_long_wait_is_named_with_it() {
+        let named = |error: ProviderError| ProviderError {
+            waited_on: Some(Box::new(WaitedOn { provider_id: "id-1".into(), name: "Example Cloud".into() })),
+            ..error
+        };
+        let limited = |seconds| ProviderError::rate_limit("private words", seconds);
+        let busy = |seconds| ProviderError::connection("private words", None).at_busy_service(seconds);
+        let said = |error: &ProviderError| provider_error_reply(error, None).message;
+        for (seconds, wait) in [(60.0, "1 minute"), (3_660.0, "61 minutes"), (86_400.0, "24 hours")] {
+            let told = format!("asked for a wait of about {wait}. Try again later, or choose another model.");
+            for error in [limited(Some(seconds)), busy(Some(seconds))] {
+                assert_eq!(said(&error), format!("The service {told}"));
+                assert_eq!(said(&named(error)), format!("Example Cloud {told}"));
+            }
+        }
+        for seconds in [Some(59.0), Some(604_800.0), Some(f64::INFINITY), Some(0.0)] {
+            assert_eq!(said(&named(limited(seconds))), said(&limited(None)), "{seconds:?}");
+            assert_eq!(said(&named(busy(seconds))), said(&busy(None)), "{seconds:?}");
+        }
+        assert!(!said(&limited(Some(59.0))).contains("second"));
+        // Another reason for the same kind of failure keeps its own words.
+        let used =
+            ProviderError { allowance: Some(UsedAllowance { resets_at: None }), ..limited(Some(3_660.0)) };
+        assert!(said(&used).contains("allowance with this provider is used up"), "{}", said(&used));
+        let timeout =
+            ProviderError { retry_after: Some(3_660.0), ..ProviderError::new(ErrorKind::Timeout, "x") };
+        assert!(said(&timeout).contains("timed out"));
     }
 }

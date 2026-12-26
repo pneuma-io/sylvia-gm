@@ -152,9 +152,29 @@ impl RetryReason {
     }
 }
 
+/// A wait that a player is told the end of: one a service asked for, of this many seconds or more.
+pub const TOLD_WAIT_SECONDS: f64 = 60.0;
+
+/// One wait before a request is tried again.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RetryWait {
+    pub reason: RetryReason,
+    /// When the request is tried again, in seconds since the Unix epoch, for a service that asked for
+    /// [`TOLD_WAIT_SECONDS`] or more.
+    pub again_at: Option<i64>,
+}
+
+impl RetryWait {
+    /// A wait for `reason` that takes `seconds`.
+    pub fn new(reason: RetryReason, seconds: f64) -> Self {
+        let told = reason == RetryReason::RateLimited && seconds >= TOLD_WAIT_SECONDS;
+        Self { reason, again_at: told.then(|| now_seconds().saturating_add(seconds.ceil() as i64)) }
+    }
+}
+
 /// What a request's caller is told about its retries: `Some` before each wait, `None` once the
 /// request goes on or gives up.
-pub type RetryNotice = std::sync::Arc<dyn Fn(Option<RetryReason>) + Send + Sync>;
+pub type RetryNotice = std::sync::Arc<dyn Fn(Option<RetryWait>) + Send + Sync>;
 
 tokio::task_local! {
     static RETRY_NOTICE: RetryNotice;
@@ -166,8 +186,8 @@ pub async fn with_retry_notice<F: Future>(notice: RetryNotice, future: F) -> F::
     RETRY_NOTICE.scope(notice, future).await
 }
 
-fn notify(reason: Option<RetryReason>) {
-    let _ = RETRY_NOTICE.try_with(|notice| notice(reason));
+fn notify(wait: Option<RetryWait>) {
+    let _ = RETRY_NOTICE.try_with(|notice| notice(wait));
 }
 
 /// The wait before a retry, given in seconds; tests supply one that returns at once.
@@ -183,10 +203,10 @@ pub struct RuntimeRetries {
 }
 
 impl RuntimeRetries {
-    /// The runtime is waiting to retry, for `reason`.
-    pub fn waiting(&mut self, reason: RetryReason) {
+    /// The runtime is waiting to retry, for `reason` and as many `seconds`.
+    pub fn waiting(&mut self, reason: RetryReason, seconds: f64) {
         self.shown = true;
-        notify(Some(reason));
+        notify(Some(RetryWait::new(reason, seconds)));
     }
 
     /// The runtime went on: any wait shown ends.
@@ -337,7 +357,7 @@ impl<'a> Retries<'a> {
     fn waits(&mut self, reason: RetryReason, delay: f64) -> f64 {
         self.spent += delay;
         self.waiting = true;
-        notify(Some(reason));
+        notify(Some(RetryWait::new(reason, delay)));
         delay
     }
 
@@ -562,22 +582,42 @@ mod tests {
         }
     }
 
+    /// Only a wait that a service asked for, and that is long enough to plan by, says until when.
+    #[test]
+    fn a_wait_of_a_minute_or_more_says_until_when() {
+        for (seconds, told) in [(59.0, false), (60.0, true), (3_660.0, true), (86_400.0, true)] {
+            let before = now_seconds();
+            let again_at = RetryWait::new(RetryReason::RateLimited, seconds).again_at;
+            assert_eq!(again_at.is_some(), told, "{seconds}");
+            if let Some(again_at) = again_at {
+                let waits = again_at - before;
+                assert!((seconds as i64..=seconds as i64 + 5).contains(&waits), "{seconds}: {waits}");
+            }
+            for reason in [RetryReason::Unreachable, RetryReason::Failed] {
+                assert_eq!(RetryWait::new(reason, seconds), RetryWait { reason, again_at: None });
+            }
+        }
+    }
+
     #[tokio::test]
     async fn a_wait_shown_to_the_player_ends_when_the_request_is_dropped() {
         let notices = Arc::new(Mutex::new(Vec::new()));
         let seen = Arc::clone(&notices);
-        with_retry_notice(Arc::new(move |reason| seen.lock().unwrap().push(reason)), async {
-            let config = RetryConfig::default();
-            let mut retries = Retries::new(&config);
-            assert!(retries.wait_after(&unreachable()).is_some());
-            drop(retries);
-            let mut runtime = RuntimeRetries::default();
-            runtime.waiting(RetryReason::RateLimited);
-            runtime.waiting(RetryReason::Failed);
-            drop(runtime);
-            // Nothing shown, nothing to end.
-            drop(RuntimeRetries::default());
-        })
+        with_retry_notice(
+            Arc::new(move |wait| seen.lock().unwrap().push(wait.map(|wait| wait.reason))),
+            async {
+                let config = RetryConfig::default();
+                let mut retries = Retries::new(&config);
+                assert!(retries.wait_after(&unreachable()).is_some());
+                drop(retries);
+                let mut runtime = RuntimeRetries::default();
+                runtime.waiting(RetryReason::RateLimited, 0.5);
+                runtime.waiting(RetryReason::Failed, 0.5);
+                drop(runtime);
+                // Nothing shown, nothing to end.
+                drop(RuntimeRetries::default());
+            },
+        )
         .await;
         assert_eq!(
             *notices.lock().unwrap(),
@@ -630,7 +670,7 @@ mod tests {
 
         fn notice(&self) -> RetryNotice {
             let notices = self.notices.clone();
-            Arc::new(move |reason| notices.lock().unwrap().push(reason))
+            Arc::new(move |wait| notices.lock().unwrap().push(wait.map(|wait| wait.reason)))
         }
     }
 

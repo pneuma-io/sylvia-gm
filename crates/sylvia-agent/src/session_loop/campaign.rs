@@ -350,7 +350,8 @@ fn failure_category(error: &SessionFailure, cancelled: bool) -> String {
 /// `mistake` of a turn that stopped to ask the player, or the `allowance_used` of an account whose allowance
 /// is used up (`resets_at` is null when the provider gave no time), or the connection that needs a sign-in
 /// or a new key (`sign_in`: its id, and what the player is told), or why the service refused this one
-/// request (`request_refused`: what the player is told), or what else to check of a rate limit that may be
+/// request (`request_refused`: what the player is told), or the wait a service asked for (`asked_to_wait`: the
+/// connection and how long, as the player reads it), or what else to check of a rate limit that may be
 /// used-up credits (`also_check`).
 fn terminal_detail(error: &SessionFailure) -> Option<(&'static str, Json)> {
     match error {
@@ -368,6 +369,15 @@ fn terminal_detail(error: &SessionFailure) -> Option<(&'static str, Json)> {
             }
             if let Some(used) = error.allowance {
                 return Some(("allowance_used", json!({"resets_at": used.resets_at})));
+            }
+            if let Some(seconds) = error.asked_wait() {
+                let provider_id = error.waited_on.as_ref().map(|service| service.provider_id.as_str());
+                let mut asked =
+                    json!({"provider_id": provider_id, "wait": sylvia_provider::reply::about(seconds)});
+                if error.may_be_credits {
+                    asked["also_check"] = json!(sylvia_provider::sign_in::CHECK_CREDITS);
+                }
+                return Some(("asked_to_wait", asked));
             }
             error.may_be_credits.then(|| ("also_check", json!(sylvia_provider::sign_in::CHECK_CREDITS)))
         }
@@ -847,6 +857,20 @@ mod tests {
         assert_eq!(terminal_detail(&failed), Some(("allowance_used", json!({"resets_at": 1_800_000_000}))));
         let paused = sylvia_provider::error::ProviderError::rate_limit("a moment", Some(3.0));
         assert_eq!(terminal_detail(&SessionFailure::Turn(TurnFailure::Provider(paused.clone()))), None);
+        let asked = |seconds| sylvia_provider::error::ProviderError {
+            waited_on: Some(Box::new(sylvia_provider::error::WaitedOn {
+                provider_id: "id-1".into(),
+                name: "Example Cloud".into(),
+            })),
+            ..sylvia_provider::error::ProviderError::rate_limit("a moment", Some(seconds))
+        };
+        let kept = |seconds| terminal_detail(&SessionFailure::Turn(TurnFailure::Provider(asked(seconds))));
+        assert_eq!(kept(59.0), None);
+        for (seconds, wait) in [(3_660.0, "about 61 minutes"), (86_400.0, "about 24 hours")] {
+            // The connection's name is the player's own and may change: the saved turn keeps its id.
+            let detail = json!({"provider_id": "id-1", "wait": wait});
+            assert_eq!(kept(seconds), Some(("asked_to_wait", detail)));
+        }
         let unclear = br#"{"error": {"code": "insufficient_quota"}}"#;
         let failed = SessionFailure::Turn(TurnFailure::Provider(paused.refused_with(429, unclear, None)));
         assert_eq!(
