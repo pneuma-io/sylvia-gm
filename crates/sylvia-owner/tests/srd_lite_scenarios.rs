@@ -2666,9 +2666,10 @@ fn a_guardian_strikes_the_second_creature_too() {
 /// the higher with `advantage`, the lower without: two hit for 4 each, and a third ray misses. The rules
 /// measure each creature once; the cast was refused because the wolf was listed once for each beam.
 fn beams_at_one_wolf(id: &str, spell: &str, place: ([f64; 3], &str, &str), advantage: bool) {
-    let (class, slot, beams, damage) = match spell {
-        "eldritch_blast" => ("warlock", "cantrip", 2, rolled(10, &[4])),
-        _ => ("sorcerer", "spell_slot_2", 3, rolled(6, &[2, 2])),
+    // A ray that hits waits for its Reaction window, so each hit takes one more completion.
+    let (class, slot, beams, completions, damage) = match spell {
+        "eldritch_blast" => ("warlock", "cantrip", 2, 1, rolled(10, &[4])),
+        _ => ("sorcerer", "spell_slot_2", 3, 3, rolled(6, &[2, 2])),
     };
     let mut rolls = rolled(20, &[18, 12, 5]);
     for beam in 0..beams {
@@ -2686,15 +2687,16 @@ fn beams_at_one_wolf(id: &str, spell: &str, place: ([f64; 3], &str, &str), advan
         ],
         vec![],
         place,
-        vec![
-            tool(
+        [
+            vec![tool(
                 "begin_srd_spell_action",
                 json!({"spell": spell, "caster": "neri", "caster_state": "neri",
                        "slot_resource": slot, "attack_targets": vec!["wolf-1"; beams],
                        "verbal_component_available": true, "somatic_component_available": true}),
-            ),
-            tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"})),
-        ],
+            )],
+            vec![tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"})); completions],
+        ]
+        .concat(),
         rolls,
         json!([{"subject": "receipt", "path": ["status"], "equals": "committed"},
                {"subject": "state", "path": [ENTITIES, "wolf-1", "hp"], "equals": 3}]),
