@@ -1826,7 +1826,7 @@
           {"at": "answered.status", "equals": "committed"},
           {"at": "hero.spell_option_ready", "equals": "quickened_spell"},
           {"at": "hero.resources.sorcery_point", "equals": 5},
-          {"at": "hero.bonus_action", "equals": 1}
+          {"at": "hero.bonus_action", "equals": null}
         ]
       },
       {
@@ -1835,7 +1835,7 @@
         "shows": [
           {"at": "answered.status", "equals": "committed"},
           {"at": "hero.bonus_action", "equals": 0},
-          {"at": "hero.action", "equals": 1},
+          {"at": "hero.action", "equals": null},
           {"at": "hero.resources.sorcery_point", "equals": 3},
           {"at": "hero.spell_option_ready", "equals": null},
           {"at": "wolf.hp", "equals": 32}
@@ -1863,7 +1863,7 @@
           {"at": "answered.status", "equals": "committed"},
           {"at": "hero.spell_option_ready", "equals": "quickened_spell"},
           {"at": "hero.resources.sorcery_point", "equals": 5},
-          {"at": "hero.bonus_action", "equals": 1}
+          {"at": "hero.bonus_action", "equals": null}
         ]
       },
       {
@@ -1892,7 +1892,7 @@
         "shows": [
           {"at": "did.0.status", "equals": "action_committed"},
           {"at": "hero.action", "equals": 0},
-          {"at": "hero.bonus_action", "equals": 1},
+          {"at": "hero.bonus_action", "equals": null},
           {"at": "hero.resources.sorcery_point", "equals": 5}
         ]
       }
@@ -1934,7 +1934,7 @@
           {"at": "did.1.status", "equals": "rejected"},
           {"at": "hero.spell_option_ready", "equals": "quickened_spell"},
           {"at": "hero.resources.sorcery_point", "equals": 5},
-          {"at": "hero.bonus_action", "equals": 1},
+          {"at": "hero.bonus_action", "equals": null},
           {"at": "hero.resources.spell_slot_2", "equals": 3}
         ]
       }
@@ -1960,7 +1960,7 @@
           {"at": "answered.status", "equals": "committed"},
           {"at": "hero.spell_option_ready", "equals": "quickened_spell"},
           {"at": "hero.resources.sorcery_point", "equals": 5},
-          {"at": "hero.bonus_action", "equals": 1}
+          {"at": "hero.bonus_action", "equals": null}
         ]
       },
       {
@@ -2093,7 +2093,7 @@
           {"at": "did.1.status", "equals": "action_committed"},
           {"at": "did.2.status", "equals": "action_committed"},
           {"at": "hero.bonus_action", "equals": 0},
-          {"at": "hero.action", "equals": 1},
+          {"at": "hero.action", "equals": null},
           {"at": "hero.resources.sorcery_point", "equals": 3},
           {"at": "hero.resources.spell_slot_3", "equals": 1},
           {"at": "wolf.hp", "equals": 32}

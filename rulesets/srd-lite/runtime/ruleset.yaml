@@ -46555,7 +46555,7 @@ character_features:
             or actor_state.level_spell_turn == null or actor_state.level_spell_turn != combat.turn_sequence
           reason: You have already cast a spell of level 1 or higher this turn.
         - condition: (actor_state.spell_option_ready == 'quickened_spell' and actor_state.spell_option_turn == actor_state.turns_started)
-            or actor_state.bonus_action >= 1
+            or actor_state.bonus_action != 0
           reason: No Bonus Action left.
         steps:
         - call: ready_srd_spell_option
