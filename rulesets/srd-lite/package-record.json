@@ -57348,6 +57348,15 @@
             "type": "string",
             "x-sylvia-gm-role": "choice"
           },
+          "position": {
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 3,
+            "minItems": 3,
+            "type": "array",
+            "x-sylvia-gm-role": "choice"
+          },
           "size_rank": {
             "maximum": 5,
             "minimum": 0,
