@@ -19,6 +19,9 @@ begins with one, the action is refused, and the refusal names the rule, the fiel
 is one name, so the steps belong in the rule. A value with full stops further along the path is one name
 there, and is not refused.
 
+A ruleset made in Sylvia from a ruleset source has no way yet to ask for this, and reads its paths as
+before.
+
 Every other package reads its paths as before, because a player's own ruleset may keep a path in a value:
 `actor_state.{track}` with `resources.mana` still writes inside `resources`.
 
