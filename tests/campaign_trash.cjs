@@ -1,6 +1,6 @@
 // The Trash in the real page, over the real host and owner: a campaign moved to the Trash is found
 // again on Home with another campaign open and after a reload, comes back from there, and is deleted
-// from there with its disk space; recovering its exported file says where it is.
+// from there; recovering its exported file says where it is.
 //
 // The browser session crates/sylvia-compare/browser/campaign-trash.session.json starts two ready
 // campaigns, Last Cart Through and The Rift Awakening, and names the profile's folder here.
@@ -116,7 +116,8 @@ test('a campaign in the Trash is listed, restored, deleted and recovered', { tim
     await page.waitForFunction(() => !document.getElementById('player-input').disabled);
     await home();
 
-    // Deleted from the list, with the space it took given back; Cancel keeps it.
+    // Deleted from the list; Cancel keeps it. This barely played campaign takes under 1 MB, which stays
+    // in the file for later: purge_recovered_campaign.rs checks that a long one makes the file smaller.
     await moveToTrash();
     await home();
     const remove = async (word) => {
@@ -135,7 +136,7 @@ test('a campaign in the Trash is listed, restored, deleted and recovered', { tim
     assert.equal(await page.locator('#trash-items-count').innerText(), '(0)');
     const after = size();
     console.log(`the profile went from ${before} to ${after} bytes`);
-    assert.ok(after < before, `deleting gives space back: ${before} to ${after} bytes`);
+    assert.ok(after <= before, `deleting never makes the profile larger: ${before} to ${after} bytes`);
 
     // The exported file now recovers, and the other campaign was never touched.
     await campaignData();
