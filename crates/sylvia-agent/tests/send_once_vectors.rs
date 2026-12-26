@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex};
 use sylvia_agent::context_ledger::journal::native_record;
 use sylvia_agent::context_ledger::ledger::{ContextLedger, WireFrame, CARRY_EACH_PART};
 use sylvia_agent::context_ledger::tools::{CALLABLE_ADDED, CALLABLE_CHANGE_NOTE, CALLABLE_REMOVED};
-use sylvia_agent::context_ledger::{Deferral, Tagged, STABLE_KEY};
+use sylvia_agent::context_ledger::{Deferral, Tagged, LEDGER_KEY, STABLE_KEY};
 use sylvia_agent::provider_session::control_texts::gm_decision_control_message;
 use sylvia_agent::tool_loader::{read_result, tool_name};
 use sylvia_base::JsonMap;
@@ -882,5 +882,64 @@ fn native_deferral_and_whole_catalog_requests_are_unchanged_by_earlier_reads() {
                 .all(|entry| entry.get("l").and_then(Json::as_str) != Some(DEFINITIONS)),
             "{transport}: no loader definitions"
         );
+    }
+}
+
+/// A tool exchange, and the message it follows.
+fn exchange(anchor: &str, call: &str) -> Vec<Tagged> {
+    let calls = json!([{"id": call, "type": "function", "function": {"name": "roll", "arguments": "{}"}}]);
+    vec![
+        Tagged::with(map(json!({"role": "user", "content": anchor})), LEDGER_KEY, json!(anchor)),
+        Tagged::plain(map(json!({"role": "assistant", "content": null, "tool_calls": calls}))),
+        Tagged::plain(map(json!({"role": "tool", "tool_call_id": call, "content": "rolled"}))),
+    ]
+}
+
+/// How many times the request carries `call`.
+fn sent_calls(frame: &WireFrame, call: &str) -> usize {
+    let carries = |entry: &&JsonMap| entry["m"]["tool_calls"][0]["id"].as_str() == Some(call);
+    frame.state.entries.iter().filter(carries).count()
+}
+
+fn reset_of(frame: &WireFrame) -> Option<&str> {
+    frame.record.as_ref().and_then(|record| record.get("reset")).and_then(Json::as_str)
+}
+
+/// A campaign saved while a response's calls were journaled again after it ended: the next request
+/// starts the journal again with each call once, and the one after it continues that journal.
+#[test]
+fn a_journal_that_repeats_an_exchange_starts_again() {
+    for (transport, mut route) in routes() {
+        let fixed: Vec<Tagged> = canonical(0);
+        let turn = exchange("user:message-1", "call-1");
+        let played: Vec<Tagged> = fixed.iter().chain(&turn).cloned().collect();
+        route.request_with("context-1", &played, &catalog());
+        // As it was saved: the exchange ahead of the message it followed.
+        let moved: Vec<Tagged> = fixed.iter().chain(&turn[1..]).chain(&turn[..1]).cloned().collect();
+        let repeated = route.request_with("context-1", &moved, &catalog());
+        assert_eq!(sent_calls(&repeated, "call-1"), 2, "{transport}: the journal this repairs");
+        let repaired = route.request_with("context-1", &played, &catalog());
+        assert_eq!(reset_of(&repaired), Some("exchange_repeated"), "{transport}");
+        assert_eq!(sent_calls(&repaired, "call-1"), 1, "{transport}");
+        let next: Vec<Tagged> = played.iter().cloned().chain(exchange("user:message-2", "call-1")).collect();
+        let after = route.request_with("context-1", &next, &catalog());
+        assert_eq!(reset_of(&after), None, "{transport}: an id used again is not a repeat");
+        assert_eq!(sent_calls(&after, "call-1"), 2, "{transport}");
+    }
+}
+
+/// A model that used one call id twice after the same message, in a reply that then failed: the retry
+/// carries only the first of the calls, and the journal goes on as it was.
+#[test]
+fn a_call_id_used_twice_in_a_failed_reply_is_not_a_repeat() {
+    for (transport, mut route) in routes() {
+        let turn = exchange("user:message-1", "call-1");
+        let once: Vec<Tagged> = canonical(0).into_iter().chain(turn.clone()).collect();
+        let twice: Vec<Tagged> = once.iter().chain(&turn[1..]).cloned().collect();
+        let failed = route.request_with("context-1", &twice, &catalog());
+        assert_eq!(sent_calls(&failed, "call-1"), 2, "{transport}");
+        let retried = route.request_with("context-1", &once, &catalog());
+        assert_eq!(reset_of(&retried), None, "{transport}");
+        assert_eq!(sent_calls(&retried, "call-1"), 2, "{transport}");
     }
 }
