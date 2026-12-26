@@ -9,13 +9,13 @@ first and in reach, once a turn. A hit deals the weapon's damage without the abi
 negative. It works from the Attack button, in words, on an Opportunity Attack and when a spell makes the
 weapon attack.
 
-Nobody is asked in the middle of the attack. With one enemy in place the attack goes on to it: a creature the
-attacker can see that is hostile to them, is fighting them, or is on the side of the creature attacked first (a
-recorded ally). With two or more, an attack made in words is refused before anything is rolled or
+Nobody is asked in the middle of the attack. With one enemy in place the attack goes on to it. Any creature of
+the other side in the fight counts, if the attacker can see it, unless it is friendly, an ally, summoned by one
+of the characters or recorded as indifferent. With two or more, an attack made in words is refused before anything is rolled or
 spent, and the refusal names them: the attack is made again with the one chosen, or with Cleave turned off
 (`weapon_mastery_choice`). The Game Master's call names it for a companion, and an Opportunity Attack takes the
-same choice. A creature nobody has recorded as an enemy, or one the map doesn't show the player, is left alone
-and never mentioned unless it's named. Naming one that can't be attacked refuses the attack too.
+same choice. A creature that isn't an enemy, or one the map doesn't show the player, is left alone and never
+mentioned unless it's named. Naming one that can't be attacked refuses the attack too.
 
 The Attack button and True Strike have nowhere to make that choice. With one enemy in place the hit goes on to
 it (True Strike's as a plain weapon attack, without the spell's extra damage); with two or more the attack is

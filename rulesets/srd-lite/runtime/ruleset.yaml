@@ -71534,8 +71534,7 @@ tools:
     - param_lasting_state_f791c68f01bb49c8
   fits_srd_cleave:
     description: 'Whether Cleave can go on to this creature. One the attacker named may be any creature in place
-      for it; otherwise only an enemy the attacker can see: one hostile to them, fighting them, or on the side of
-      the creature attacked first. Exports _cleave_fits, _cleave_name and _extra_attack_problem.'
+      for it; otherwise only an enemy the attacker can see. Exports _cleave_fits, _cleave_name and _extra_attack_problem.'
     effects:
     - set:
         field: _cleave_fits
@@ -71553,7 +71552,7 @@ tools:
         side_state: '{_near_state_id}'
         lasting_state: '{_lasting_state_id}'
       export_context:
-        _cleave_enemy: _enemy_recorded
+        _cleave_enemy: _is_enemy
     - condition: named != null or _cleave_enemy == true
       on_true:
       - call: check_srd_extra_attack_target

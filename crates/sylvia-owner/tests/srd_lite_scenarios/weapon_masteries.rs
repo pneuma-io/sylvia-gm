@@ -184,7 +184,7 @@ fn axe(value: i64) -> J {
 }
 
 /// Bram, first in the order, against a wolf and the others of its pack, `names`, who stand beside
-/// it and in his reach.
+/// it and in his reach. Nobody has recorded them as his enemies: they are in the fight.
 fn meets_a_pack(id: &str, (bram, state): (J, J), names: &[&str], rolls: Vec<J>, turns: Vec<J>) -> JsonMap {
     let mut wolves = vec![sturdy_wolf()];
     let mut combatants = vec!["bram".to_owned(), "wolf-1".to_owned()];
@@ -199,14 +199,7 @@ fn meets_a_pack(id: &str, (bram, state): (J, J), names: &[&str], rolls: Vec<J>, 
         bodies.push(body(&wolf, at, "beast"));
         combatants.push(wolf);
     }
-    let mut opening = wolves.clone();
-    opening.extend(wolves.iter().map(|wolf| {
-        tool(
-            "record_srd_creature_relationship",
-            json!({"actor_state": wolf["arguments"]["creature_id"], "toward_state": "bram",
-                   "attitude": "hostile"}),
-        )
-    }));
+    let mut opening = wolves;
     let starts = opening.len();
     opening.push(tool(
         "start_group_combat_encounter",

@@ -1307,8 +1307,24 @@
     ]
    },
    {
-    "name": "a creature that isn't known as an enemy is left alone",
+    "name": "an enemy nobody has recorded as one is attacked too",
     "unknown": true,
+    "attacks": [
+     {
+      "d20": [
+       15,
+       15
+      ],
+      "hurt": [
+       "brute",
+       "second"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "a creature recorded as indifferent is left alone",
+    "toward": "indifferent",
     "attacks": [
      {
       "d20": [
