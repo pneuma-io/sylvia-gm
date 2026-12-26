@@ -6,6 +6,9 @@ use crate::commands::params::{
     params, protocol, refused, rejected, resolve_strict, store_error, ArtifactId, Later,
 };
 use crate::dispatch_types::DispatchContext;
+use sylvia_app::character_deletion::{delete_character_profile, picture_original, release_import_original};
+use sylvia_app::character_profiles::load_character_profile;
+use sylvia_app::reusable_participants::kept_picture;
 use sylvia_base::{CodedResult, Json, JsonMap};
 
 /// The failures of a reusable Plan's generalization and snapshot that mean it cannot be
@@ -222,12 +225,36 @@ params! {
     }
 }
 
-/// One saved local Character, Companion or Campaign Plan deleted after its fences.
+/// Whether a campaign was started with the picture `art_id` names.
+async fn in_a_campaign(ctx: &DispatchContext, art_id: &str) -> CodedResult<bool> {
+    match picture_original(art_id) {
+        Some(digest) => {
+            let digest = digest.to_owned();
+            ctx.store.call(move |store| store.started_with(&digest)).await.map_err(store_error)
+        }
+        None => Ok(false),
+    }
+}
+
+/// Remove the kept files of pictures something that showed them is gone from, unless still needed.
+async fn release_pictures(ctx: &DispatchContext, art_ids: Vec<String>) -> CodedResult<()> {
+    for art in art_ids {
+        let needed = in_a_campaign(ctx, &art).await?;
+        if let Some(digest) = picture_original(&art) {
+            release_import_original(&ctx.storage_root, digest, needed)
+                .map_err(|error| library_delete_failure(&error))?;
+        }
+    }
+    Ok(())
+}
+
+/// One saved local Character, Companion, character card or Campaign Plan deleted after its fences.
 pub(crate) async fn handle_delete_reusable_library_entry(
     ctx: &DispatchContext,
     p: DeleteReusableLibraryEntry,
 ) -> CodedResult<Json> {
     let DeleteReusableLibraryEntry { kind, artifact_id, expected_content_sha256, confirmation } = p;
+    let picture = kept_picture(&ctx.storage_root, &artifact_id);
     let deleted = match kind.as_str() {
         "player_character" | "companion" => sylvia_app::reusable_participants::delete_reusable_participant(
             &ctx.storage_root,
@@ -235,13 +262,29 @@ pub(crate) async fn handle_delete_reusable_library_entry(
             &expected_content_sha256,
             &confirmation,
         ),
+        "character_profile" => {
+            let picture = load_character_profile(&ctx.storage_root, &artifact_id, None)
+                .ok()
+                .and_then(|character| character.looks().portrait);
+            let shown = match &picture {
+                Some(art) => in_a_campaign(ctx, art).await?,
+                None => false,
+            };
+            delete_character_profile(
+                &ctx.storage_root,
+                &artifact_id,
+                &expected_content_sha256,
+                &confirmation,
+                shown,
+            )
+        }
         "campaign_plan" => sylvia_app::reusable_plans::delete_reusable_campaign_plan(
             &ctx.storage_root,
             &artifact_id,
             &expected_content_sha256,
             &confirmation,
         ),
-        "lorebook" => sylvia_app::lorebook_library::delete_lorebook(
+        "lorebook" => sylvia_app::character_deletion::delete_lorebook(
             &ctx.storage_root,
             &artifact_id,
             &expected_content_sha256,
@@ -255,6 +298,7 @@ pub(crate) async fn handle_delete_reusable_library_entry(
         }
     }
     .map_err(|error| library_delete_failure(&error))?;
+    release_pictures(ctx, picture.into_iter().collect()).await?;
     let mut value = JsonMap::new();
     value.insert("artifact_id".into(), artifact_id.into());
     value.insert("deleted".into(), deleted.into());
@@ -424,6 +468,7 @@ pub(crate) async fn handle_purge_campaign(ctx: &DispatchContext, p: PurgeCampaig
             None => Ok(()),
         }
     };
+    let pictures = sylvia_app::portraits::party_pictures(&ctx.store, &campaign_id).await;
     let result = sylvia_app::authority::lifecycle::purge_campaign(
         &ctx.store,
         &operation_id,
@@ -441,6 +486,7 @@ pub(crate) async fn handle_purge_campaign(ctx: &DispatchContext, p: PurgeCampaig
         Some(staged) => finalize_builder_source_purge(&staged),
     }
     .map_err(store_error)?;
+    release_pictures(ctx, pictures).await?;
     let mut value = JsonMap::new();
     value.insert("campaign_id".into(), result.campaign_id.as_str().into());
     value.insert("resulting_revision".into(), result.resulting_revision.into());

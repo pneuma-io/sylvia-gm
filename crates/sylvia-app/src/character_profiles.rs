@@ -26,11 +26,11 @@ use sylvia_domain::package_library::canonical_json_bytes;
 pub const MAX_PROFILE_BYTES: usize = 256 * 1024;
 /// The most characters the library saves. Reading it has no limit: whatever is there is listed.
 pub const MAX_SAVED_CHARACTERS: usize = 2_000;
-const LIBRARY: &str = "character-profiles";
-const FILES: [&str; 2] = ["profile.json", "record.json"];
+pub(crate) const LIBRARY: &str = "character-profiles";
+pub(crate) const FILES: [&str; 2] = ["profile.json", "record.json"];
 const RECORD_FORMAT_ID: &str = "sylvia-gm-character-profile-record";
-/// One save at a time in the owner process.
-static LOCK: Mutex<()> = Mutex::new(());
+/// One save or deletion at a time in the owner process.
+pub(crate) static LOCK: Mutex<()> = Mutex::new(());
 
 fn lower_hex(text: &str, length: usize) -> bool {
     text.len() == length && text.bytes().all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
@@ -517,7 +517,7 @@ fn read(path: &Path) -> DomainResult<Vec<u8>> {
 }
 
 /// Reject linked roots before traversing or writing owner-local content.
-fn library_root(storage_root: &Path) -> DomainResult<PathBuf> {
+pub(crate) fn library_root(storage_root: &Path) -> DomainResult<PathBuf> {
     let root = storage_root.join(LIBRARY);
     if lexists(&root) && (is_link_or_reparse(&root)? || !root.is_dir()) {
         return Err(DomainError::value("Character profile library path is unsafe"));
@@ -702,7 +702,7 @@ pub(crate) fn reported_in_catalog(error: &DomainError) -> bool {
 }
 
 /// The names in the library folder, in order: saved characters, and anything else put there.
-fn library_names(root: &Path) -> DomainResult<Vec<String>> {
+pub(crate) fn library_names(root: &Path) -> DomainResult<Vec<String>> {
     let mut names = std::fs::read_dir(root)
         .and_then(|entries| {
             entries
