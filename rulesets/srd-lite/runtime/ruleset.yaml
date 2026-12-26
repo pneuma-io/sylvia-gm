@@ -45856,6 +45856,9 @@ character_features:
     attacked:
       changes:
         attacker_advantage: any
+    turn_ends:
+      changes:
+        ends_unused: any
     initiative_roll:
       changes:
         advantage: any
@@ -45939,6 +45942,10 @@ character_features:
         changes: {advantage: true}
       - at: attacked
         changes: {attacker_advantage: true}
+      # The rule ties it to the turn's first attack roll, so a turn without one leaves nothing behind.
+      - at: turn_ends
+        when: actor_state.attack_roll_turn == null or actor_state.attack_roll_turn != actor_state.turns_started
+        changes: {ends_unused: true}
       use:
         needs:
         - condition: combat.encounter_active == true
@@ -351230,6 +351237,18 @@ tools:
     - set:
         field: _end_turn_rows
         value: _turn_effect_rows
+    - moment:
+        name: turn_ends
+        holder: actor
+      store_as: _turn_end_features
+    - condition: _turn_end_features.ends_unused == true
+      on_true:
+      - feature: {action: end, holder: actor, feature: reckless_attack}
+      - list_push:
+          list: _end_turn_rows
+          value:
+            label: '''Reckless Attack ended'''
+            value: '''You made no attack roll'''
     - for_each:
         collection: _timed_condition_save_details
         as: _end_turn_save

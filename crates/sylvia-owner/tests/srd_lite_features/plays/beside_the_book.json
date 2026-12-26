@@ -1684,13 +1684,15 @@
     "class": "barbarian",
     "hero": {"level": 2, "abilities": {"strength": 16}, "pools": {"rage": [2, 2]}, "max_hp": 30},
     "ally": {"class": "sorcerer", "level": 1},
+    "others": [{"creature_id": "wolf-1", "name": "Wolf", "at": [0, 5]}],
     "at": 20,
     "fight": true,
-    "rolls": [[20, 3], [20, 15], [10, 4]],
+    "rolls": [[20, 1], [20, 2], [20, 3], [20, 15], [10, 4]],
     "steps": [
       {
         "do": [
           {"use": "reckless_attack"},
+          {"attacks": {"weapon": "greataxe", "ability": "strength", "mode": "melee"}},
           {"ends_the_turn": true},
           {
             "cast_spell": {
@@ -1707,9 +1709,33 @@
         ],
         "shows": [
           {"at": "did.0.status", "equals": "action_committed"},
-          {"at": "did.2.status", "equals": "action_committed"},
-          {"at": "did.2.context._spell_attack_advantage", "equals": true},
+          {"at": "did.3.status", "equals": "action_committed"},
+          {"at": "did.3.context._spell_attack_advantage", "equals": true},
           {"at": "hero.hp", "equals": 26}
+        ]
+      }
+    ]
+  },
+  "reckless_attack/no-attack-after-it": {
+    "situation": "Pressed, and the turn ends without an attack roll: it ends there, the turn's card says so, and the wolf attacks without Advantage.",
+    "class": "barbarian",
+    "hero": {"level": 2, "abilities": {"strength": 16}, "pools": {"rage": [2, 2]}},
+    "fight": true,
+    "rolls": [[20, 2], [20, 15], [4, 2]],
+    "steps": [
+      {
+        "do": [
+          {"use": "reckless_attack"},
+          {"ends_the_turn": true},
+          {"resolve_adjudicated_creature_attack": {"target": "hero", "attack_mode": "melee", "normal_range": 5, "long_range": 5, "target_is_charmer": false, "fear_source_in_sight": false, "attack_name": "Bite", "attack_modifier": 4, "damage_expression": "1d4", "damage_modifier": 1, "damage_type": "piercing", "advantage": false, "disadvantage": false}}
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "did.1.card.details.0.label", "equals": "Reckless Attack ended"},
+          {"at": "did.1.card.details.0.value", "equals": "You made no attack roll"},
+          {"at": "did.2.status", "equals": "action_committed"},
+          {"at": "did.2.context._effective_advantage", "equals": false}
         ]
       }
     ]

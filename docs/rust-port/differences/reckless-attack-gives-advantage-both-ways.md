@@ -10,7 +10,7 @@ Reckless Attack. Until the start of their next turn their attack rolls using Str
 an Opportunity Attack and an Unarmed Strike included, and every attack roll against them has
 Advantage, a spell's included. After the turn's first attack roll the button is off and says why.
 
-The book has the choice made with the attack roll itself. Here it is made just before it, so a
-Barbarian who uses it and then doesn't attack still pays the price.
+The book has the choice made with the attack roll itself. Here it is made just before it. If the turn
+then ends without an attack roll, it ends there and nobody gains by it; the turn's card says so.
 
 An attack made in another form isn't covered yet: its rule doesn't say which ability it uses.
