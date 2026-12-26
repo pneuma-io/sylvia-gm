@@ -6,6 +6,9 @@ use crate::error::EngineResult;
 use crate::expr::parser::parse_expression;
 use sylvia_base::yaml::Data;
 
+/// `set`'s declaration that a name in its value may never have been set (`unset_names: empty`).
+pub const UNSET_NAMES: &str = "unset_names";
+
 /// Each effect's body fields, in declaration order.
 pub const EFFECT_BODY_FIELDS: &[(&str, &[&str])] = &[
     ("publish", &["fields"]),
@@ -23,11 +26,11 @@ pub const EFFECT_BODY_FIELDS: &[(&str, &[&str])] = &[
             "max_explosions",
         ],
     ),
-    ("set", &["field", "value"]),
+    ("set", &["field", "value", UNSET_NAMES]),
     ("set_participant", &["participant", "field", "value"]),
     ("create_entity", &["id", "value", "kind"]),
     ("require", &["condition", "error"]),
-    ("request_choice", &["choice_id", "prompt", "options"]),
+    ("request_choice", &["choice_id", "prompt", "options", "decline"]),
     ("apply_damage", &["target", "amount"]),
     ("apply_condition", &["target", "condition"]),
     ("remove_condition", &["target", "condition"]),
@@ -62,7 +65,7 @@ pub const EFFECT_BODY_FIELDS: &[(&str, &[&str])] = &[
         "play_effect",
         &["scene", "snapshot", "recipe", "source", "targets", "point", "area", "path", "params", "delay_ms"],
     ),
-    ("for_each", &["collection", "as", "do"]),
+    ("for_each", &["collection", "as", "do", "along_route"]),
     ("sort", &["collection", "by", "direction"]),
     ("apply_ability_damage", &["target", "ability", "amount"]),
     ("count_successes", &["pool", "modifier", "threshold"]),
@@ -365,6 +368,16 @@ impl Collector {
                         self.push(
                             format!("{item_path}.{handler}.{}", to_str(&name)),
                             "undeclared effect-body field",
+                        );
+                    }
+                    if *handler == "set"
+                        && body
+                            .get_str(UNSET_NAMES)
+                            .is_some_and(|word| data_ops::text(Some(word)) != Some("empty"))
+                    {
+                        self.push(
+                            format!("{item_path}.set.{UNSET_NAMES}"),
+                            "unset_names can only say 'empty'",
                         );
                     }
                     if FIELD_WRITES.contains(handler) {

@@ -39564,6 +39564,7 @@ definitions:
   - {id: ep, value_cp: 50, given_as_change: false}
   - {id: sp, value_cp: 10, given_as_change: true}
   - {id: cp, value_cp: 1, given_as_change: true}
+  srd_ammunition: [arrow, bolt, bullet, dart, needle, sling_bullet]
   srd_weapon_cost_cp:
     battleaxe: 1000
     blowgun: 1000
@@ -45743,6 +45744,7 @@ tools:
         - key: '''_srd_factored_choice_mode'''
           missing: mode == null
           value: mode
+        unset_names: empty
     - call: qualify_srd_lite_shared_movement_body
       params:
         actor_state: '{_actor_state_id}'
@@ -46180,7 +46182,8 @@ tools:
     - require:
         condition: lasting_state.pending_srd_movement == null or lasting_state.pending_srd_movement.stage
           == 'resuming'
-        error: Complete or cancel the saved coordinate movement first.
+        error: 'A move is waiting: the Game Master settles its Opportunity Attack, then finishes or cancels
+          it. If nothing happens, ask the Game Master to finish or cancel it.'
     - call: qualify_srd_creature_space_endpoint
       params:
         actor_state: '{_actor_state_id}'
@@ -46417,7 +46420,8 @@ tools:
       model_hidden: true
   qualify_srd_creature_space_route:
     description: Select an affordable route using actual movement prices without spending or revealing hidden
-      facts.
+      facts. The first leg is looked at once, inside an along_route loop, because only such a loop may
+      spend the operations the route's legs bring; _detour_settled makes the loop's other rounds do nothing.
     parameters:
     - name: actor_state
       kind: creature
@@ -46488,6 +46492,7 @@ tools:
     - for_each:
         collection: _detour_pricing_points
         as: _detour_point
+        along_route: true
         do:
         - call: prepare_srd_creature_space_route
           params:
@@ -46566,6 +46571,7 @@ tools:
             - for_each:
                 collection: _detour_pricing_points
                 as: _detour_point
+                along_route: true
                 do:
                 - condition: _detour_point[0] != _detour_previous[0] or _detour_point[1] != _detour_previous[1]
                     or _detour_point[2] != _detour_previous[2]
@@ -46644,7 +46650,7 @@ tools:
               on_true:
               - require:
                   condition: _detour_tests_left > 0
-                  error: There is no way there that Sylvia can work out. Choose a nearer place.
+                  error: The rules can't find a way there. Choose a nearer spot.
               - spatial_query:
                   scene: state.spatial_scene
                   operation: circle_route
@@ -46667,13 +46673,13 @@ tools:
                   value: _detour_tests_left - _detour_route.tests
               - require:
                   condition: _detour_route.truncated != true
-                  error: There is no way there that Sylvia can work out. Choose a nearer place.
+                  error: The rules can't find a way there. Choose a nearer spot.
               - require:
                   condition: _detour_route.found == true
-                  error: There is no way there that Sylvia can work out. Choose a nearer place.
+                  error: The rules can't find a way there. Choose a nearer spot.
       - require:
           condition: _detour_affordable == true
-          error: "Not enough movement: the way round the creatures in between is longer than the movement left."
+          error: Not enough movement for the way there. Choose a nearer spot.
       - call: qualify_srd_coordinate_departure_budget
         params:
           actor: '{_actor_state_id}'
@@ -46951,10 +46957,10 @@ tools:
       condition: _space_route_blocked != true
     - require:
         condition: _detour_route.truncated != true
-        error: There is no way there that Sylvia can work out. Choose a nearer place.
+        error: The rules can't find a way there. Choose a nearer spot.
     - require:
         condition: _detour_route.found == true
-        error: There is no way there that Sylvia can work out. Choose a nearer place.
+        error: The rules can't find a way there. Choose a nearer spot.
     metadata:
       category: internal
       visible_to_player: false
@@ -47084,6 +47090,7 @@ tools:
         rank: '{actor_state.size_rank}'
       export_context:
         _space_width: _space_width
+        _space_widths: _space_widths
     - set:
         field: _space_route_radius
         value: _space_width * 0.5
@@ -47125,7 +47132,7 @@ tools:
         value: if(len(start) > 0, start, _space_mover.position)
     - set:
         field: _space_near
-        value: _space_route_radius + 10
+        value: _space_route_radius + max(_space_widths) * 0.5
     - for_each:
         collection: _space_scene_entities
         as: _space_body
@@ -47137,7 +47144,8 @@ tools:
             0.5 + _space_near)) and (_space_body.metadata.plane == _space_mover.metadata.plane or ((_space_body.metadata.plane
             == null or _space_body.metadata.plane == 'material') and (_space_mover.metadata.plane == null
             or _space_mover.metadata.plane == 'material'))) and _space_body.metadata.creature_type !=
-            'spell_force'
+            'spell_force' and _space_body.metadata.creature_type != 'object' and _space_body.metadata.is_object
+            != true
           on_true:
           - call: read_srd_space_body_alive
             params:
@@ -48167,7 +48175,7 @@ tools:
                         value: _ao_grant.lists
                     - set:
                         field: _ao_extra
-                        value: definitions.srd_advancement_extra_spell_lists[_ao_source.source]
+                        value: value_or(definitions.srd_advancement_extra_spell_lists[_ao_source.source], null)
                     - set:
                         field: _ao_lists
                         value: _ao_extra.lists
@@ -49108,19 +49116,16 @@ tools:
       - set:
           field: _hit_die
           value: definitions.srd_advancement_hit_dice[class_id]
-      - dice:
-          expression: 1d{_hit_die}
-        store_as: _hp_roll
       - set:
           field: _hp_base
-          value: _hp_roll.total
+          value: 1
       on_false: []
     - set:
-        field: _hp_gain
-        value: max(1, _hp_base + _new_con) + (_new_con - _old_con) * _prior_character.level
+        field: _hp_added
+        value: (_new_con - _old_con) * _prior_character.level + _build.feature_hp_gain
     - set:
         field: _hp_gain
-        value: _hp_gain + _build.feature_hp_gain
+        value: max(1, _hp_base + _new_con) + _hp_added
     - require:
         condition: _hp_gain >= 1
         error: Level-up choices cannot reduce maximum HP.
@@ -49623,7 +49628,9 @@ tools:
         value: '''+'' + text(_hp_gain) + '' HP ('' + text(_proposed_max_hp) + '' total)'''
     - set:
         field: _level_up_summary
-        value: '''+'' + text(_hp_gain) + '' HP, rolled ('' + text(_proposed_max_hp) + '' total)'''
+        value: '''1d'' + text(_hit_die) + if(_hp_added == 0 - _new_con, '''', if(_hp_added > 0 - _new_con,
+          '' + '' + text(_new_con + _hp_added), '' - '' + text(0 - _new_con - _hp_added))) + '' HP, rolled
+          when you apply it'''
       condition: hp_method == 'roll'
     - set:
         field: _level_up_new
@@ -49730,11 +49737,14 @@ tools:
       - set:
           field: _level_up_outcome
           value: text(_new_level)
-      - set:
-          field: _applied_hp_gain
-          value: _hp_gain
       - condition: hp_method == 'roll'
         on_true:
+        - dice:
+            expression: 1d{_hit_die}
+          store_as: _hp_roll
+        - set:
+            field: _hp_gain
+            value: max(1, _hp_roll.total + _new_con) + _hp_added
         - set:
             field: _applied_hp_roll
             value: _hp_roll
@@ -49742,6 +49752,9 @@ tools:
             field: _applied_hp_modifier
             value: _hp_gain - _hp_roll.total
         on_false: []
+      - set:
+          field: _applied_hp_gain
+          value: _hp_gain
       - set_participant:
           participant: _character_id
           field: level
@@ -51956,7 +51969,7 @@ tools:
             do:
             - set:
                 field: _row_spells
-                value: _learned[_row.id]
+                value: value_or(_learned[_row.id], null)
             - for_each:
                 collection: _row_spells
                 as: _spell
@@ -51996,7 +52009,7 @@ tools:
           condition: _policy.class_id == _offered.id
         - set:
             field: _fixed_spells
-            value: definitions.srd_advancement_fixed_spells[_source]
+            value: value_or(definitions.srd_advancement_fixed_spells[_source], null)
         - for_each:
             collection: _fixed_spells
             as: _spell
@@ -52534,14 +52547,14 @@ tools:
           do:
           - set:
               field: _feat_ids
-              value: _feat_choice_ids[_feat_descriptor.id]
+              value: value_or(_feat_choice_ids[_feat_descriptor.id], null)
           - set:
               field: _feat_ids
               value: []
             condition: _feat_ids == null
           - set:
               field: _feat_rows
-              value: _feat_choice_rows[_feat_descriptor.id]
+              value: value_or(_feat_choice_rows[_feat_descriptor.id], null)
           - set:
               field: _feat_rows
               value: []
@@ -53250,6 +53263,9 @@ tools:
         message: One d{_rest_die} Hit Die was spent; Short Rest healing was applied.
     metadata:
       model_behavior: resolves_player_intent
+      player_controls:
+        confirmation: none
+        response: automatic
       category: recovery
       result_card:
         version: 1
@@ -53476,7 +53492,8 @@ tools:
       error: A resource change must be at least 1. Check input 'amount'.
     - condition: resource != 'action_surge'
       error: Use use_srd_action_surge to spend its charge and grant the extra action atomically.
-    - condition: target.resources[resource] >= amount
+    - condition: target.resources != null and resource in target.resources and target.resources[resource]
+        >= amount
       error: The target needs the recorded resource and sufficient capacity.
     effects:
     - set:
@@ -56090,6 +56107,18 @@ tools:
       player_controls:
         confirmation: required
         response: automatic
+        preview:
+          version: 1
+          title:
+            path: parameters.kind
+            labels:
+              short: Short Rest
+              long: Long Rest
+          subtitle:
+            path: parameters.kind
+            labels:
+              short: 1 hour passes for the whole party.
+              long: 8 hours pass for the whole party.
       result_card:
         version: 1
         footprint: compact
@@ -56997,6 +57026,29 @@ tools:
     - require:
         condition: inventory == null or (gave == null and received == null)
         error: Send either inventory or gave and received, not both. gave and received change the pack themselves.
+    - for_each:
+        collection: definitions.srd_ammunition
+        as: _pack_shot
+        do:
+        - call: count_srd_ammunition
+          params:
+            actor_state: '{_actor_state_id}'
+            item: '{_pack_shot}'
+          condition: actor_state.ammunition != null and _pack_shot in actor_state.ammunition
+        - call: match_srd_pack_to_ammunition
+          params:
+            actor_state: '{_actor_state_id}'
+            item: '{_pack_shot}'
+    - set:
+        field: _pack_before
+        value: []
+    - set:
+        field: _pack_before
+        value: actor_state.inventory
+      condition: actor_state.inventory != null
+    - set:
+        field: _pack_counts_before
+        value: actor_state.inventory_quantities
     - condition: gave != null or received != null
       on_true:
       - call: exchange_srd_carried_items
@@ -57065,6 +57117,39 @@ tools:
       - call: reconcile_srd_saved_weapon_inventory
         params:
           actor_state: '{_actor_state_id}'
+    - for_each:
+        collection: definitions.srd_ammunition
+        as: _pack_shot
+        do:
+        - set:
+            field: _pack_change
+            value: 0
+        - condition: _pack_shot in _pack_before
+          on_true:
+          - set:
+              field: _pack_change
+              value: -1
+          - set:
+              field: _pack_change
+              value: 0 - _pack_counts_before[_pack_shot]
+            condition: _pack_counts_before != null and _pack_shot in _pack_counts_before
+        - condition: actor_state.inventory != null and _pack_shot in actor_state.inventory
+          on_true:
+          - set:
+              field: _pack_change
+              value: _pack_change + if(actor_state.inventory_quantities != null and _pack_shot in actor_state.inventory_quantities,
+                actor_state.inventory_quantities[_pack_shot], 1)
+        - condition: _pack_change != 0
+          on_true:
+          - call: add_srd_ammunition
+            params:
+              actor_state: '{_actor_state_id}'
+              item: '{_pack_shot}'
+              change: '{_pack_change}'
+          - call: match_srd_pack_to_ammunition
+            params:
+              actor_state: '{_actor_state_id}'
+              item: '{_pack_shot}'
     metadata:
       category: internal
       visible_to_player: false
@@ -57420,6 +57505,16 @@ tools:
           - list_push:
               list: _trade_kept
               value: _trade_item
+    - for_each:
+        collection: _trade_weapons
+        as: _trade_item
+        do:
+        - condition: _trade_item in _trade_kept and _trade_item in actor_state.inventory
+          on_true:
+          - call: recount_srd_weapon_copies
+            params:
+              actor_state: '{_actor_state_id}'
+              weapon: '{_trade_item}'
     - call: set_srd_carried_inventory
       params:
         actor_state: '{_actor_state_id}'
@@ -57478,6 +57573,196 @@ tools:
       required: false
       items:
         type: object
+  read_srd_ammunition:
+    description: How many shots of this ammunition, or how many darts, a creature has left. One whose shots
+      nobody has counted yet has as many as its pack holds. An older campaign's pack can hold ammunition
+      bought but never counted, and still count the shots taken; those bought are shots left too. With no
+      shots left, nothing says whether the pack's count was bought or shot, so it is all there to shoot.
+    effects:
+    - set:
+        field: _shots_left
+        value: null
+    - set:
+        field: _shots_left
+        value: actor_state.ammunition[item]
+      condition: item != 'dart' and actor_state.ammunition != null and item in actor_state.ammunition
+    - set:
+        field: _shots_left
+        value: actor_state.resources.darts
+      condition: item == 'dart' and actor_state.resources != null
+    - condition: _shots_left == null
+      on_true:
+      - set:
+          field: _shots_left
+          value: if(actor_state.inventory != null and item in actor_state.inventory, 1, 0)
+      - set:
+          field: _shots_left
+          value: actor_state.inventory_quantities[item]
+        condition: _shots_left == 1 and actor_state.inventory_quantities != null and item in actor_state.inventory_quantities
+      on_false:
+      - condition: item != 'dart' and actor_state.inventory != null and item in actor_state.inventory and
+          actor_state.inventory_quantities != null and item in actor_state.inventory_quantities
+        on_true:
+        - set:
+            field: _shots_taken
+            value: 0
+        - set:
+            field: _shots_taken
+            value: actor_state.ammunition_expended[item]
+          condition: actor_state.ammunition_expended != null and item in actor_state.ammunition_expended
+        - set:
+            field: _shots_left
+            value: max(_shots_left, actor_state.inventory_quantities[item] - _shots_taken)
+        - set:
+            field: _shots_left
+            value: actor_state.inventory_quantities[item]
+          condition: _shots_left == 0
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - name: item
+      type: string
+  count_srd_ammunition:
+    description: Write down how many shots of this ammunition, or how many darts, a creature has when nobody
+      has counted them yet.
+    effects:
+    - call: read_srd_ammunition
+      params:
+        actor_state: '{_actor_state_id}'
+        item: '{item}'
+      export_context:
+        _shots_left: _shots_left
+    - condition: item == 'dart'
+      on_true:
+      - set:
+          field: actor_state.resources
+          value: {}
+        condition: actor_state.resources == null
+      - set:
+          field: actor_state.resources.darts
+          value: _shots_left
+      on_false:
+      - set:
+          field: actor_state.ammunition
+          value: {}
+        condition: actor_state.ammunition == null
+      - set:
+          field: actor_state.ammunition.{item}
+          value: _shots_left
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - name: item
+      type: string
+  add_srd_ammunition:
+    description: Change the shots of this ammunition, or the darts, that a creature has counted. One that
+      never counted them is left alone; its first shot counts what the pack holds.
+    effects:
+    - condition: item == 'dart' and actor_state.resources != null and actor_state.resources.darts != null
+      on_true:
+      - set:
+          field: actor_state.resources.darts
+          value: max(0, actor_state.resources.darts + change)
+    - condition: item != 'dart' and actor_state.ammunition != null and item in actor_state.ammunition
+      on_true:
+      - set:
+          field: actor_state.ammunition.{item}
+          value: max(0, actor_state.ammunition[item] + change)
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - name: item
+      type: string
+    - name: change
+      type: integer
+  match_srd_pack_to_ammunition:
+    description: Make the pack's count of this ammunition the shots left. The last one shot leaves the pack;
+      ammunition picked up again comes back to it.
+    effects:
+    - condition: actor_state.inventory != null and actor_state.ammunition != null and item in actor_state.ammunition
+        and (item in actor_state.inventory or picked_up == true)
+      on_true:
+      - set:
+          field: actor_state.inventory_quantities
+          value: {}
+        condition: actor_state.inventory_quantities == null
+      - set:
+          field: actor_state.inventory_quantities.{item}
+          value: actor_state.ammunition[item]
+      - condition: actor_state.ammunition[item] > 0 and item not in actor_state.inventory
+        on_true:
+        - set:
+            field: _matched_pack
+            value: actor_state.inventory
+        - list_push:
+            list: _matched_pack
+            value: item
+        - set:
+            field: actor_state.inventory
+            value: _matched_pack
+      - condition: actor_state.ammunition[item] == 0 and item in actor_state.inventory
+        on_true:
+        - set:
+            field: actor_state.inventory
+            value: without(actor_state.inventory, one(item))
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - name: item
+      type: string
+    - name: picked_up
+      type: boolean
+      required: false
+      default: false
+  settle_srd_carried_ammunition:
+    description: Make a creature's pack count the shots it has left, for every kind of ammunition somebody has
+      counted. An older campaign's pack can say more than that, or not list the ammunition at all. A pack
+      that is right is left as it is.
+    effects:
+    - condition: actor_state.inventory != null and actor_state.ammunition != null
+      on_true:
+      - for_each:
+          collection: definitions.srd_ammunition
+          as: _settled_kind
+          do:
+          - condition: _settled_kind in actor_state.ammunition
+            on_true:
+            - set:
+                field: _settled_pack
+                value: 0
+            - condition: _settled_kind in actor_state.inventory
+              on_true:
+              - set:
+                  field: _settled_pack
+                  value: -1
+              - set:
+                  field: _settled_pack
+                  value: actor_state.inventory_quantities[_settled_kind]
+                condition: actor_state.inventory_quantities != null and _settled_kind in actor_state.inventory_quantities
+            - condition: _settled_pack != actor_state.ammunition[_settled_kind]
+              on_true:
+              - call: count_srd_ammunition
+                params:
+                  actor_state: '{_actor_state_id}'
+                  item: '{_settled_kind}'
+              - call: match_srd_pack_to_ammunition
+                params:
+                  actor_state: '{_actor_state_id}'
+                  item: '{_settled_kind}'
+                  picked_up: true
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
   recount_srd_weapon_copies:
     description: Match a weapon's copies to its count after a trade. The newest copies that no weapon set
       holds leave first.
@@ -61958,7 +62243,7 @@ tools:
       required: false
       default: false
   start_combat_encounter_entities:
-    description: "Roll Initiative and establish an encounter between two canonical creature states. When combat is inactive and the player declares a hostile weapon attack against a known present creature, including a companion, you MUST call this operation before any player-facing prose and before resolving the attack, then follow the freshly exposed combat lifecycle and weapon-attack operations. Do not decide in prose that the attack misses, is deflected, or is de-escalated. Do not restate the scene or ask what the player does instead. Do not substitute an Athletics or other skill check for the attack.\nCoordinate combat requires a saved spatial scene. For the first encounter, supply one scene in combat_scenes using the spatial_scene format 1 content definition: format=1; map with id, revision, bounds.min/max (three coordinates), grid.cell_size/unit='ft'/origin (two coordinates), and layers (id/min_elevation/max_elevation); entities, geometry, zones and terrain arrays. Each combatant needs exactly one active creature body: id, map_id, position (three coordinates), footprint (box.half_extents or circle.radius), height, facing (two coordinates), active, movement, visibility, and metadata with participant_ref equal to its saved actor ID, creature_type, plane and lighting. Choose physical positions and body dimensions from the encounter fiction; do not invent a target-distance substitute. Include known blockers and terrain. Declare metadata.player.label/kind only on bodies and geometry the player knows. \nCoordinate combat uses the saved spatial scene. Supply one combat_scenes entry when admitting a later roster or an actual new arena. Omit it to reuse the scene. For the same map ID, keep the existing bounds, grid and layers: all saved bodies, objects, blockers, zones and terrain remain authoritative; supplied rows with existing IDs do not edit or relocate them. New IDs add genuinely present scene facts. For a new map ID, explicitly place every accompanying saved body/object by its exact ID. Existing dimensions, activity and mechanic metadata are retained; only actual destination position, facing, plane and ambient lighting are admitted. Include active summons, carried/worn objects, and a live Mage Hand with its cargo and caster. Arena replacement is unavailable while an anchored object, wall panel including permanent Stone, retained coordinate area/terrain or anchored light needs its current scene. Those effects are preserved and the operation clearly rejects before initiative; do not remove them or substitute a different map ID to bypass this limit. Exploration does not require map movement."
+    description: "Roll Initiative and establish an encounter between two canonical creature states. When combat is inactive and the player declares a hostile weapon attack against a known present creature, including a companion, you MUST call this operation before any player-facing prose and before resolving the attack, then follow the freshly exposed combat lifecycle and weapon-attack operations. Do not decide in prose that the attack misses, is deflected, or is de-escalated. Do not restate the scene or ask what the player does instead. Do not substitute an Athletics or other skill check for the attack.\nCoordinate combat requires a saved spatial scene. For the first encounter, supply one scene in combat_scenes using the spatial_scene format 1 content definition: format=1; map with id, revision, bounds.min/max (three coordinates), grid.cell_size/unit='ft'/origin (two coordinates), and layers (id/min_elevation/max_elevation); entities, geometry, zones and terrain arrays. Each combatant needs exactly one active creature body: id, map_id, position (three coordinates), footprint (box.half_extents), height, facing (two coordinates), active, movement, visibility, and metadata with participant_ref equal to its saved actor ID, creature_type, plane and lighting. Choose physical positions and body dimensions from the encounter fiction; do not invent a target-distance substitute. Include known blockers and terrain. Declare metadata.player.label/kind only on bodies and geometry the player knows. \nCoordinate combat uses the saved spatial scene. Supply one combat_scenes entry when admitting a later roster or an actual new arena. Omit it to reuse the scene. For the same map ID, keep the existing bounds, grid and layers: all saved bodies, objects, blockers, zones and terrain remain authoritative; supplied rows with existing IDs do not edit or relocate them. New IDs add genuinely present scene facts. For a new map ID, explicitly place every accompanying saved body/object by its exact ID. Existing dimensions, activity and mechanic metadata are retained; only actual destination position, facing, plane and ambient lighting are admitted. Include active summons, carried/worn objects, and a live Mage Hand with its cargo and caster. Arena replacement is unavailable while an anchored object, wall panel including permanent Stone, retained coordinate area/terrain or anchored light needs its current scene. Those effects are preserved and the operation clearly rejects before initiative; do not remove them or substitute a different map ID to bypass this limit. Exploration does not require map movement."
     pre_conditions:
     - condition: combat.encounter_active != true
       error: A combat encounter is already active.
@@ -62014,6 +62299,9 @@ tools:
               != true and _setup_body.metadata.creature_type != null and _setup_body.metadata.plane !=
               null and _setup_body.metadata.plane != ''
             error: Every combatant needs one active creature body bound to its actual actor and plane.
+        - call: settle_srd_carried_ammunition
+          params:
+            actor_state: '{_setup_actor}'
     - set:
         field: _initiative_combatants
         value:
@@ -62458,7 +62746,7 @@ tools:
     parameters:
     - param_combatants_85d2d4fa700e5f64
   start_group_combat_encounter:
-    description: "Roll Initiative once for every living creature taking part in a group encounter. Supply all player characters, GM-controlled companions, and hostiles that are present when combat starts. The engine owns the resulting order; never omit a present companion merely to fit the two-creature encounter operation.\nCoordinate combat requires a saved spatial scene. For the first encounter, supply one scene in combat_scenes using the spatial_scene format 1 content definition: format=1; map with id, revision, bounds.min/max (three coordinates), grid.cell_size/unit='ft'/origin (two coordinates), and layers (id/min_elevation/max_elevation); entities, geometry, zones and terrain arrays. Each combatant needs exactly one active creature body: id, map_id, position (three coordinates), footprint (box.half_extents or circle.radius), height, facing (two coordinates), active, movement, visibility, and metadata with participant_ref equal to its saved actor ID, creature_type, plane and lighting. Choose physical positions and body dimensions from the encounter fiction; do not invent a target-distance substitute. Include known blockers and terrain. Declare metadata.player.label/kind only on bodies and geometry the player knows. \nCoordinate combat uses the saved spatial scene. Supply one combat_scenes entry when admitting a later roster or an actual new arena. Omit it to reuse the scene. For the same map ID, keep the existing bounds, grid and layers: all saved bodies, objects, blockers, zones and terrain remain authoritative; supplied rows with existing IDs do not edit or relocate them. New IDs add genuinely present scene facts. For a new map ID, explicitly place every accompanying saved body/object by its exact ID. Existing dimensions, activity and mechanic metadata are retained; only actual destination position, facing, plane and ambient lighting are admitted. Include active summons, carried/worn objects, and a live Mage Hand with its cargo and caster. Arena replacement is unavailable while an anchored object, wall panel including permanent Stone, retained coordinate area/terrain or anchored light needs its current scene. Those effects are preserved and the operation clearly rejects before initiative; do not remove them or substitute a different map ID to bypass this limit. Exploration does not require map movement."
+    description: "Roll Initiative once for every living creature taking part in a group encounter. Supply all player characters, GM-controlled companions, and hostiles that are present when combat starts. The engine owns the resulting order; never omit a present companion merely to fit the two-creature encounter operation.\nCoordinate combat requires a saved spatial scene. For the first encounter, supply one scene in combat_scenes using the spatial_scene format 1 content definition: format=1; map with id, revision, bounds.min/max (three coordinates), grid.cell_size/unit='ft'/origin (two coordinates), and layers (id/min_elevation/max_elevation); entities, geometry, zones and terrain arrays. Each combatant needs exactly one active creature body: id, map_id, position (three coordinates), footprint (box.half_extents), height, facing (two coordinates), active, movement, visibility, and metadata with participant_ref equal to its saved actor ID, creature_type, plane and lighting. Choose physical positions and body dimensions from the encounter fiction; do not invent a target-distance substitute. Include known blockers and terrain. Declare metadata.player.label/kind only on bodies and geometry the player knows. \nCoordinate combat uses the saved spatial scene. Supply one combat_scenes entry when admitting a later roster or an actual new arena. Omit it to reuse the scene. For the same map ID, keep the existing bounds, grid and layers: all saved bodies, objects, blockers, zones and terrain remain authoritative; supplied rows with existing IDs do not edit or relocate them. New IDs add genuinely present scene facts. For a new map ID, explicitly place every accompanying saved body/object by its exact ID. Existing dimensions, activity and mechanic metadata are retained; only actual destination position, facing, plane and ambient lighting are admitted. Include active summons, carried/worn objects, and a live Mage Hand with its cargo and caster. Arena replacement is unavailable while an anchored object, wall panel including permanent Stone, retained coordinate area/terrain or anchored light needs its current scene. Those effects are preserved and the operation clearly rejects before initiative; do not remove them or substitute a different map ID to bypass this limit. Exploration does not require map movement."
     pre_conditions:
     - condition: combat.encounter_active != true
       error: A combat encounter is already active.
@@ -62498,6 +62786,9 @@ tools:
               != true and _setup_body.metadata.creature_type != null and _setup_body.metadata.plane !=
               null and _setup_body.metadata.plane != ''
             error: Every combatant needs one active creature body bound to its actual actor and plane.
+        - call: settle_srd_carried_ammunition
+          params:
+            actor_state: '{_setup_actor}'
     - set:
         field: _initiative_combatants
         value: combatants
@@ -63054,9 +63345,17 @@ tools:
       error: No combat encounter is active.
     - condition: self_restoration == null or self_restoration == 'none' or combat.turn_active == true
       error: Self-Restoration can be selected only when this operation ends an active turn.
-    - condition: lasting_state.pending_srd_movement == null
-      error: Complete or cancel the saved movement before another player action.
     effects:
+    - condition: lasting_state.pending_srd_movement != null
+      on_true:
+      - call: check_srd_saved_movement_is_over
+        params:
+          lasting_state: '{_lasting_state_id}'
+      - call: end_srd_halted_saved_movement
+        params:
+          lasting_state: '{_lasting_state_id}'
+        export_context:
+          _halted_movement_note: _halted_movement_note
     - call: end_all_srd_rages
       params:
         lasting_state: '{_lasting_state_id}'
@@ -63124,6 +63423,9 @@ tools:
     - set:
         field: _encounter_self_restoration
         value: null
+    - set:
+        field: combat.last_end_reason
+        value: end_reason
     - call: end_combat_turn
       params:
         actor: '{combat.active_actor}'
@@ -63179,9 +63481,6 @@ tools:
     - set:
         field: combat.active_actor_kind
         value: null
-    - set:
-        field: combat.last_end_reason
-        value: end_reason
     - log:
         message: Combat encounter ended.
     - set:
@@ -63279,6 +63578,9 @@ tools:
     - condition: actor.created_spell_id != 'simulacrum'
       error: Use the creator's source-owned Simulacrum subphase.
     effects:
+    - call: square_srd_round_creatures
+      params:
+        lasting_state: '{_lasting_state_id}'
     - set:
         field: state.castable_spells
         value:
@@ -64224,7 +64526,8 @@ tools:
     - condition: actor_state.speed >= 0
       error: Combat Speed cannot be negative.
     - condition: lasting_state.pending_srd_movement == null
-      error: Complete or cancel the saved movement before another player action.
+      error: 'A move is waiting: the Game Master settles its Opportunity Attack, then finishes or cancels
+        it. If nothing happens, ask the Game Master to finish or cancel it.'
     spends:
     - resource: haste_action
       amount: 1
@@ -65587,6 +65890,11 @@ tools:
       - set:
           field: lasting_state.pending_srd_movement.stage
           value: '''resume'''
+      - call: end_srd_halted_saved_movement
+        params:
+          lasting_state: '{_lasting_state_id}'
+        export_context:
+          _halted_movement_note: _halted_movement_note
     narrative:
       on_success: The Opportunity Attack resolves before the target leaves reach.
       on_failure: The Opportunity Attack is rejected.
@@ -65630,6 +65938,10 @@ tools:
           value:
             path: context._damage_applied
           emphasis: true
+        - label: Movement
+          value:
+            path: context._halted_movement_note
+          optional: true
         - label: Sneak Attack
           value:
             path: context._sneak_attack_damage
@@ -66890,6 +67202,7 @@ tools:
         - key: '''_unarmed_target_armor_class'''
           missing: _unarmed_target_armor_class == null
           value: _unarmed_target_armor_class
+        unset_names: empty
     - condition: _unarmed_smite_deferred == true
       on_true:
       - set:
@@ -66985,6 +67298,7 @@ tools:
           - key: '''time_stop_state'''
             missing: _time_stop_state_id == null
             value: _time_stop_state_id
+          unset_names: empty
       - for_each:
           collection: _unarmed_parameter_rows
           as: _unarmed_saved_row
@@ -67561,6 +67875,11 @@ tools:
       - set:
           field: lasting_state.pending_srd_movement.stage
           value: '''resume'''
+      - call: end_srd_halted_saved_movement
+        params:
+          lasting_state: '{_lasting_state_id}'
+        export_context:
+          _halted_movement_note: _halted_movement_note
     narrative:
       template: '{actor.name} uses an Unarmed Strike to attempt {effect}: {_unarmed_success}.'
       result_fields:
@@ -67600,6 +67919,10 @@ tools:
         - label: Attacker
           value:
             path: context.actor.data.name
+        - label: Movement
+          value:
+            path: context._halted_movement_note
+          optional: true
         - label: Target
           value:
             path: context.target_state.name
@@ -70320,10 +70643,15 @@ tools:
       error: Expended ammunition cannot be recovered during an active combat turn.
     - condition: elapsed_minutes >= 1
       error: Recovering ammunition requires at least one minute.
-    - condition: actor_state.ammunition != null and actor_state.ammunition_expended != null and actor_state.ammunition[ammunition_type]
-        != null and actor_state.ammunition_expended[ammunition_type] > 0
+    - condition: actor_state.ammunition != null and actor_state.ammunition_expended != null and ammunition_type
+        in actor_state.ammunition and ammunition_type in actor_state.ammunition_expended and actor_state.ammunition_expended[ammunition_type]
+        > 0
       error: The creature has no tracked expended ammunition of this type.
     effects:
+    - call: count_srd_ammunition
+      params:
+        actor_state: '{_actor_state_id}'
+        item: '{ammunition_type}'
     - set:
         field: _ammunition_expended_before
         value: actor_state.ammunition_expended[ammunition_type]
@@ -70339,6 +70667,11 @@ tools:
     - set:
         field: '{_actor_state_id}.ammunition_expended.{ammunition_type}'
         value: 0
+    - call: match_srd_pack_to_ammunition
+      params:
+        actor_state: '{_actor_state_id}'
+        item: '{ammunition_type}'
+        picked_up: true
     - set:
         field: _ammunition_after
         value: _ammunition_before + _ammunition_recovered
@@ -70667,7 +71000,7 @@ tools:
         value: other_wielded_weapons
     - set:
         field: _equipped_weapon_info
-        value: weapon_info
+        value: value_or(weapon_info, null)
     - condition: actor_state.weapon_sets != null
       on_true:
       - call: derive_srd_equipped_weapon
@@ -71036,7 +71369,8 @@ tools:
     - param_use_haste_action
     pre_conditions:
     - condition: lasting_state.pending_srd_movement == null
-      error: Complete or cancel the saved movement before another player action.
+      error: 'A move is waiting: the Game Master settles its Opportunity Attack, then finishes or cancels
+        it. If nothing happens, ask the Game Master to finish or cancel it.'
   resolve_combat_attack_followup:
     description: Resolve the optional second attack after a primary Light-weapon attack. Use only attack_sequence
       light_bonus or light_nick with a different Light weapon; the Ruleset checks the remaining Bonus
@@ -71081,7 +71415,7 @@ tools:
         value: other_wielded_weapons
     - set:
         field: _equipped_weapon_info
-        value: weapon_info
+        value: value_or(weapon_info, null)
     - condition: actor_state.weapon_sets != null
       on_true:
       - call: derive_srd_equipped_weapon
@@ -71115,7 +71449,7 @@ tools:
     - set:
         field: _light_different_actual_item
         value: actor_state.weapon_sets == null and (len(actor_state.light_attack_source_weapons) > 1 or
-          _equipped_weapon != actor_state.light_attack_source_weapons[0])
+          _equipped_weapon != value_or(actor_state.light_attack_source_weapons[0], null))
     - condition: actor_state.weapon_sets != null
       on_true:
       - set:
@@ -71189,9 +71523,20 @@ tools:
         condition: _equipped_two_handed == false or 'versatile' in _equipped_weapon_info.properties or
           'two_handed' in _equipped_weapon_info.properties or 'two_handed_unless_mounted' in _equipped_weapon_info.properties
         error: This weapon has no two-handed attack mode.
+    - call: count_srd_ammunition
+      params:
+        actor_state: '{_actor_state_id}'
+        item: '{_equipped_weapon_info.ammunition_type}'
+      condition: '''ammunition'' in _equipped_weapon_info.properties'
+    - call: count_srd_ammunition
+      params:
+        actor_state: '{_actor_state_id}'
+        item: dart
+      condition: _equipped_weapon == 'dart'
     - require:
         condition: '''ammunition'' not in _equipped_weapon_info.properties or (actor_state.ammunition
-          != null and actor_state.ammunition[_equipped_weapon_info.ammunition_type] >= 1)'
+          != null and _equipped_weapon_info.ammunition_type in actor_state.ammunition and actor_state.ammunition[_equipped_weapon_info.ammunition_type]
+          >= 1)'
         error: This ranged weapon requires one available piece of its declared ammunition.
     - require:
         condition: _equipped_weapon != 'dart' or (actor_state.resources != null and actor_state.resources.darts
@@ -71400,6 +71745,11 @@ tools:
     - increment:
         field: '{_actor_state_id}.ammunition_expended.{_equipped_weapon_info.ammunition_type}'
         amount: 1
+      condition: '''ammunition'' in _equipped_weapon_info.properties'
+    - call: match_srd_pack_to_ammunition
+      params:
+        actor_state: '{_actor_state_id}'
+        item: '{_equipped_weapon_info.ammunition_type}'
       condition: '''ammunition'' in _equipped_weapon_info.properties'
     - decrement:
         field: '{_actor_state_id}.resources.darts'
@@ -74724,12 +75074,20 @@ tools:
       error: No package combat turn is active.
     - condition: combat.active_actor == _actor_id
       error: Only the active creature can end its turn.
-    - condition: lasting_state.pending_srd_movement == null
-      error: Complete or cancel the saved movement before another player action.
     - condition: lasting_state.reaction_retreat == null
       error: Finish the forced Dissonant Whispers retreat (begin_srd_reaction_retreat, then finish_srd_reaction_retreat)
         before ending the turn.
     effects:
+    - condition: lasting_state.pending_srd_movement != null
+      on_true:
+      - call: check_srd_saved_movement_is_over
+        params:
+          lasting_state: '{_lasting_state_id}'
+      - call: end_srd_halted_saved_movement
+        params:
+          lasting_state: '{_lasting_state_id}'
+        export_context:
+          _halted_movement_note: _halted_movement_note
     - require:
         condition: combat.otherworldly_steed_phase_steed == null
         error: Pause the actual Steed phase before ending the riding caster's turn.
@@ -74776,6 +75134,8 @@ tools:
       player_controls:
         confirmation: required
         response: automatic
+        preflight:
+        - check_srd_saved_movement_is_over
         checks:
         - condition: combat.phase == "turn_active"
           reason: Only on your turn in combat.
@@ -74806,6 +75166,10 @@ tools:
         - label: Conditions after
           value:
             path: context._end_turn_display_conditions
+          optional: true
+        - label: Movement
+          value:
+            path: context._halted_movement_note
           optional: true
         - label: Aura of Life · HP restored
           value:
@@ -80817,20 +81181,6 @@ tools:
       - apply_condition:
           target: target_state
           condition: stunned
-      - condition: target_state.superior_defense_expires_tick != null
-        on_true:
-        - set:
-            field: target_state.superior_defense_expires_tick
-            value: null
-        - call: end_srd_rage
-          params:
-            actor_state: '{_target_state_id}'
-          condition: target_state.rage_active == true
-      - condition: target_state.concentration_spell_id != null
-        on_true:
-        - call: end_srd_concentration_from_incapacitation
-          params:
-            caster_state: '{_target_state_id}'
       on_false:
       - condition: target_state.turn_effect_stunned == true and target_state.turn_effect_unowned_stunned
           != true and target_state.timed_condition_stunned != true
@@ -80908,6 +81258,32 @@ tools:
       params:
         target_state: '{_target_state_id}'
         lasting_state: '{_lasting_state_id}'
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_target_state_cb03a83d0b3e524f
+    - param_lasting_state_a0a632fef1e150e2
+  end_srd_activity_from_stun:
+    effects:
+    - condition: target_state.superior_defense_expires_tick != null
+      on_true:
+      - set:
+          field: target_state.superior_defense_expires_tick
+          value: null
+      - call: end_srd_rage
+        params:
+          actor_state: '{_target_state_id}'
+        condition: target_state.rage_active == true
+    - condition: target_state.concentration_spell_id != null
+      on_true:
+      - call: end_srd_concentration_from_incapacitation
+        params:
+          caster_state: '{_target_state_id}'
+      - call: project_srd_turn_modifiers
+        params:
+          target_state: '{_target_state_id}'
+          lasting_state: '{_lasting_state_id}'
     metadata:
       category: internal
       visible_to_player: false
@@ -81443,6 +81819,11 @@ tools:
       params:
         target_state: '{_target_state_id}'
         lasting_state: '{_lasting_state_id}'
+    - call: end_srd_activity_from_stun
+      params:
+        target_state: '{_target_state_id}'
+        lasting_state: '{_lasting_state_id}'
+      condition: target_state.turn_effect_stunned == true
     metadata:
       category: internal
       visible_to_player: false
@@ -84069,7 +84450,7 @@ tools:
                   value: _grant_policy.lists
               - set:
                   field: _extra_lists
-                  value: definitions.srd_advancement_extra_spell_lists[_grant.source]
+                  value: value_or(definitions.srd_advancement_extra_spell_lists[_grant.source], null)
               - set:
                   field: _allowed_lists
                   value: _extra_lists.lists
@@ -84742,13 +85123,14 @@ tools:
         == _caster_state_id) and (targets == null or len(targets) == 0 or (len(targets) == 1 and targets[0]
         == _caster_state_id)))
       error: Shillelagh and Divine Favor affect the actual caster only.
-    - condition: spell != 'fire_shield' or (_target_id == _caster_state_id and (targets == null or len(targets)
-        == 0 or (len(targets) == 1 and targets[0] == _caster_state_id)))
+    - condition: spell != 'fire_shield' or ((_target_id == null or _target_id == _caster_state_id) and
+        (targets == null or len(targets) == 0 or (len(targets) == 1 and targets[0] == _caster_state_id)))
       error: Fire Shield affects its actual caster only.
     - condition: spell != 'fire_shield' or actor_spell_choice == 'warm' or actor_spell_choice == 'chill'
       error: Choose a warm or chill Fire Shield. Check input 'actor_spell_choice'.
     - condition: lasting_state.pending_srd_movement == null
-      error: Complete or cancel the saved movement before another player action.
+      error: 'A move is waiting: the Game Master settles its Opportunity Attack, then finishes or cancels
+        it. If nothing happens, ask the Game Master to finish or cancel it.'
     spends:
     - resource: action
       amount: 1
@@ -90085,6 +90467,20 @@ tools:
             field: _defense_touch_fact
             value: true
           condition: _defense_touch_fact == null and (definitions.spells[_ms].range_kind == 'self')
+        - condition: _spell_definition.range_kind == 'self' and _spell_definition.base_targets == 1
+          on_true:
+          - set:
+              field: _scalar_target_id
+              value: _caster_state_id
+          - set:
+              field: _defense_dispatch_targets
+              value: []
+          - set:
+              field: _caster_can_touch_target
+              value: true
+          - set:
+              field: _cast_target_willing
+              value: true
         - call: cast_spell_timed_actor_defense
           params:
             spell: '{_ms}'
@@ -90644,6 +91040,7 @@ tools:
           - key: '''_retained_optional_origin_has_clear_path'''
             missing: _fire_dispatch_origin_has_clear_path == null
             value: _fire_dispatch_origin_has_clear_path
+          unset_names: empty
       - set:
           field: _spell_card_summary
           value:
@@ -90820,6 +91217,7 @@ tools:
           - key: '''_retained_optional_origin_has_clear_path'''
             missing: _fire_dispatch_origin_has_clear_path == null
             value: _fire_dispatch_origin_has_clear_path
+          unset_names: empty
       - set:
           field: _retained_cast_tail_choices
           value:
@@ -92191,11 +92589,12 @@ tools:
     - condition: caster_state.meld_stone_source_id == null or (_target_id == _caster_state_id and (targets
         == null or len(targets) == 0))
       error: A merged caster can cast spells only on the actual caster.
-    - condition: (spell != 'shillelagh' and spell != 'divine_favor') or (_target_id == _caster_state_id
-        and (targets == null or len(targets) == 0 or (len(targets) == 1 and targets[0] == _caster_state_id)))
+    - condition: (spell != 'shillelagh' and spell != 'divine_favor') or ((_target_id == null or _target_id
+        == _caster_state_id) and (targets == null or len(targets) == 0 or (len(targets) == 1 and targets[0]
+        == _caster_state_id)))
       error: Shillelagh and Divine Favor affect the actual caster only.
-    - condition: spell != 'fire_shield' or (_target_id == _caster_state_id and (targets == null or len(targets)
-        == 0 or (len(targets) == 1 and targets[0] == _caster_state_id)))
+    - condition: spell != 'fire_shield' or ((_target_id == null or _target_id == _caster_state_id) and
+        (targets == null or len(targets) == 0 or (len(targets) == 1 and targets[0] == _caster_state_id)))
       error: Fire Shield affects its actual caster only.
     - condition: spell != 'fire_shield' or actor_spell_choice == 'warm' or actor_spell_choice == 'chill'
       error: Choose a warm or chill Fire Shield. Check input 'actor_spell_choice'.
@@ -96773,6 +97172,7 @@ tools:
             - key: '''orb_cast_id'''
               missing: orb_cast_id == null
               value: orb_cast_id
+            unset_names: empty
         - for_each:
             collection: _retained_nullable_capture_rows
             as: _retained_nullable_capture_row
@@ -96861,6 +97261,7 @@ tools:
             - key: '''_spell_target_armor_class'''
               missing: _spell_target_armor_class == null
               value: _spell_target_armor_class
+            unset_names: empty
         - for_each:
             collection: _retained_nullable_capture_rows
             as: _retained_nullable_capture_row
@@ -97109,6 +97510,7 @@ tools:
               - key: '''sorcerous_burst_extra_dice'''
                 missing: sorcerous_burst_extra_dice == null
                 value: sorcerous_burst_extra_dice
+              unset_names: empty
           - for_each:
               collection: _retained_nullable_capture_rows
               as: _retained_nullable_capture_row
@@ -97173,6 +97575,7 @@ tools:
               - key: '''_spell_target_armor_class'''
                 missing: _spell_target_armor_class == null
                 value: _spell_target_armor_class
+              unset_names: empty
           - for_each:
               collection: _retained_nullable_capture_rows
               as: _retained_nullable_capture_row
@@ -97752,6 +98155,7 @@ tools:
             - key: '''spell_cast_owner'''
               missing: spell_cast_owner == null
               value: spell_cast_owner
+            unset_names: empty
         - for_each:
             collection: _retained_nullable_capture_rows
             as: _retained_nullable_capture_row
@@ -111710,7 +112114,7 @@ tools:
         value: other_wielded_weapons
     - set:
         field: _equipped_weapon_info
-        value: weapon_info
+        value: value_or(weapon_info, null)
     - condition: actor_state.weapon_sets != null
       on_true:
       - call: derive_srd_equipped_weapon
@@ -111744,7 +112148,7 @@ tools:
     - set:
         field: _light_different_actual_item
         value: actor_state.weapon_sets == null and (len(actor_state.light_attack_source_weapons) > 1 or
-          _equipped_weapon != actor_state.light_attack_source_weapons[0])
+          _equipped_weapon != value_or(actor_state.light_attack_source_weapons[0], null))
     - condition: actor_state.weapon_sets != null
       on_true:
       - set:
@@ -111818,9 +112222,20 @@ tools:
         condition: _equipped_two_handed == false or 'versatile' in _equipped_weapon_info.properties or
           'two_handed' in _equipped_weapon_info.properties or 'two_handed_unless_mounted' in _equipped_weapon_info.properties
         error: This weapon has no two-handed attack mode.
+    - call: count_srd_ammunition
+      params:
+        actor_state: '{_actor_state_id}'
+        item: '{_equipped_weapon_info.ammunition_type}'
+      condition: '''ammunition'' in _equipped_weapon_info.properties'
+    - call: count_srd_ammunition
+      params:
+        actor_state: '{_actor_state_id}'
+        item: dart
+      condition: _equipped_weapon == 'dart'
     - require:
         condition: '''ammunition'' not in _equipped_weapon_info.properties or (actor_state.ammunition
-          != null and actor_state.ammunition[_equipped_weapon_info.ammunition_type] >= 1)'
+          != null and _equipped_weapon_info.ammunition_type in actor_state.ammunition and actor_state.ammunition[_equipped_weapon_info.ammunition_type]
+          >= 1)'
         error: This ranged weapon requires one available piece of its declared ammunition.
     - require:
         condition: _equipped_weapon != 'dart' or (actor_state.resources != null and actor_state.resources.darts
@@ -111998,6 +112413,11 @@ tools:
     - increment:
         field: '{_actor_state_id}.ammunition_expended.{_equipped_weapon_info.ammunition_type}'
         amount: 1
+      condition: '''ammunition'' in _equipped_weapon_info.properties'
+    - call: match_srd_pack_to_ammunition
+      params:
+        actor_state: '{_actor_state_id}'
+        item: '{_equipped_weapon_info.ammunition_type}'
       condition: '''ammunition'' in _equipped_weapon_info.properties'
     - decrement:
         field: '{_actor_state_id}.resources.darts'
@@ -112415,6 +112835,7 @@ tools:
         - key: '''sneak_attack_ally'''
           missing: sneak_attack_ally == null
           value: _sneak_attack_ally_id
+        unset_names: empty
     - for_each:
         collection: _retained_nullable_capture_rows
         as: _retained_nullable_capture_row
@@ -112497,6 +112918,7 @@ tools:
         - key: '''_weapon_proficiency_modifier'''
           missing: _weapon_proficiency_modifier == null
           value: _weapon_proficiency_modifier
+        unset_names: empty
     - for_each:
         collection: _retained_nullable_capture_rows
         as: _retained_nullable_capture_row
@@ -112730,6 +113152,7 @@ tools:
         - key: '''_weapon_proficiency_modifier'''
           missing: _pending_action.context._weapon_proficiency_modifier == null
           value: _pending_action.context._weapon_proficiency_modifier
+        unset_names: empty
     - for_each:
         collection: _retained_nullable_capture_rows
         as: _retained_nullable_capture_row
@@ -112941,6 +113364,7 @@ tools:
         - key: '''_sneak_attack_note'''
           missing: _sneak_attack_note == null
           value: _sneak_attack_note
+        unset_names: empty
     - set:
         field: _hit_weapon_rows
         value:
@@ -113798,6 +114222,7 @@ tools:
         - key: '''time_stop_state'''
           missing: _time_stop_state_id == null
           value: _time_stop_state_id
+        unset_names: empty
     - for_each:
         collection: _retained_nullable_capture_rows
         as: _retained_nullable_capture_row
@@ -113868,6 +114293,7 @@ tools:
         - key: '''_weapon_damage_type'''
           missing: _weapon_damage_type == null
           value: _weapon_damage_type
+        unset_names: empty
     - for_each:
         collection: _retained_nullable_capture_rows
         as: _retained_nullable_capture_row
@@ -114129,6 +114555,7 @@ tools:
         - key: '''_created_attack_cover_bonus'''
           missing: _pending_action.context._created_attack_cover_bonus == null
           value: _pending_action.context._created_attack_cover_bonus
+        unset_names: empty
     - for_each:
         collection: _retained_nullable_capture_rows
         as: _retained_nullable_capture_row
@@ -114293,6 +114720,7 @@ tools:
         - key: '''_steed_slam_target_ac'''
           missing: _steed_slam_target_ac == null
           value: _steed_slam_target_ac
+        unset_names: empty
     - set:
         field: lasting_state.pending_srd_actions.{pending_action_id}.hit_suffix_context
         value: _hit_suffix_context
@@ -117250,11 +117678,12 @@ tools:
     - condition: caster_state.meld_stone_source_id == null or (_target_id == _caster_state_id and (targets
         == null or len(targets) == 0))
       error: A merged caster can cast spells only on the actual caster.
-    - condition: (spell != 'shillelagh' and spell != 'divine_favor') or (_target_id == _caster_state_id
-        and (targets == null or len(targets) == 0 or (len(targets) == 1 and targets[0] == _caster_state_id)))
+    - condition: (spell != 'shillelagh' and spell != 'divine_favor') or ((_target_id == null or _target_id
+        == _caster_state_id) and (targets == null or len(targets) == 0 or (len(targets) == 1 and targets[0]
+        == _caster_state_id)))
       error: Shillelagh and Divine Favor affect the actual caster only.
-    - condition: spell != 'fire_shield' or (_target_id == _caster_state_id and (targets == null or len(targets)
-        == 0 or (len(targets) == 1 and targets[0] == _caster_state_id)))
+    - condition: spell != 'fire_shield' or ((_target_id == null or _target_id == _caster_state_id) and
+        (targets == null or len(targets) == 0 or (len(targets) == 1 and targets[0] == _caster_state_id)))
       error: Fire Shield affects its actual caster only.
     - condition: spell != 'fire_shield' or actor_spell_choice == 'warm' or actor_spell_choice == 'chill'
       error: Choose a warm or chill Fire Shield. Check input 'actor_spell_choice'.
@@ -121290,6 +121719,7 @@ tools:
         - key: '''actor_spell_weapon_hand'''
           missing: actor_spell_weapon_hand == null
           value: actor_spell_weapon_hand
+        unset_names: empty
     - for_each:
         collection: _retained_nullable_capture_rows
         as: _retained_nullable_capture_row
@@ -123495,6 +123925,20 @@ tools:
                       value: '''No creatures are listed for it; give it from the fiction.'''
                   - condition: _mf_list != null and len(_mf_list) > 0
                     on_true:
+                    - set:
+                        field: _mf_members
+                        value: []
+                    - for_each:
+                        collection: _mf_list
+                        as: _mf_member
+                        do:
+                        - list_push:
+                            list: _mf_members
+                            value: _mf_member
+                          condition: _mf_member not in _mf_members
+                    - set:
+                        field: _mf_list
+                        value: _mf_members
                     - set:
                         field: _mf_known
                         value: true
@@ -126030,6 +126474,7 @@ tools:
         - key: '''_weapon_proficiency_modifier'''
           missing: _targeting_action.context._weapon_proficiency_modifier == null
           value: _targeting_action.context._weapon_proficiency_modifier
+        unset_names: empty
     - for_each:
         collection: _retained_nullable_capture_rows
         as: _retained_nullable_capture_row
@@ -126359,6 +126804,7 @@ tools:
           - key: '''_weapon_proficiency_modifier'''
             missing: _weapon_proficiency_modifier == null
             value: _weapon_proficiency_modifier
+          unset_names: empty
       - for_each:
           collection: _retained_nullable_capture_rows
           as: _retained_nullable_capture_row
@@ -126595,6 +127041,7 @@ tools:
         - key: '''_weapon_damage_type'''
           missing: _targeting_action.context._weapon_damage_type == null
           value: _targeting_action.context._weapon_damage_type
+        unset_names: empty
     - for_each:
         collection: _retained_nullable_capture_rows
         as: _retained_nullable_capture_row
@@ -126893,6 +127340,7 @@ tools:
           - key: '''_created_attack_cover_bonus'''
             missing: _created_attack_cover_bonus == null
             value: _created_attack_cover_bonus
+          unset_names: empty
       - for_each:
           collection: _retained_nullable_capture_rows
           as: _retained_nullable_capture_row
@@ -131328,6 +131776,7 @@ tools:
     - for_each:
         collection: _detour_walk_points
         as: _detour_waypoint
+        along_route: true
         do:
         - condition: _detour_continue == true and (_detour_waypoint[0] != _detour_walk_origin[0] or _detour_waypoint[1]
             != _detour_walk_origin[1] or _detour_waypoint[2] != _detour_walk_origin[2])
@@ -135538,7 +135987,8 @@ tools:
         condition: lasting_state.pending_srd_movement == null or lasting_state.pending_srd_movement.stage
           == 'resuming' or lasting_state.pending_srd_movement.stage == 'preparing' or lasting_state.pending_srd_movement.stage
           == 'resolving'
-        error: Resolve the saved coordinate movement Reaction and completion first.
+        error: 'A move is waiting: the Game Master settles its Opportunity Attack, then finishes or cancels
+          it. If nothing happens, ask the Game Master to finish or cancel it.'
     - require:
         condition: lasting_state.reaction_retreat == null or lasting_state.reaction_retreat.stage == 'moving'
         error: A creature owes its forced Dissonant Whispers retreat. Start it with begin_srd_reaction_retreat
@@ -140086,6 +140536,7 @@ tools:
         - key: '''_spell_target_armor_class'''
           missing: _spell_target_armor_class == null
           value: _spell_target_armor_class
+        unset_names: empty
     - for_each:
         collection: _retained_nullable_capture_rows
         as: _retained_nullable_capture_row
@@ -140398,6 +140849,7 @@ tools:
             - key: '''sorcerous_burst_extra_dice'''
               missing: sorcerous_burst_extra_dice == null
               value: sorcerous_burst_extra_dice
+            unset_names: empty
         - for_each:
             collection: _retained_nullable_capture_rows
             as: _retained_nullable_capture_row
@@ -140462,6 +140914,7 @@ tools:
             - key: '''_spell_target_armor_class'''
               missing: _spell_target_armor_class == null
               value: _spell_target_armor_class
+            unset_names: empty
         - for_each:
             collection: _retained_nullable_capture_rows
             as: _retained_nullable_capture_row
@@ -141015,6 +141468,7 @@ tools:
             - key: '''pending_action_id'''
               missing: pending_action_id == null
               value: pending_action_id
+            unset_names: empty
         - for_each:
             collection: _retained_nullable_capture_rows
             as: _retained_nullable_capture_row
@@ -141287,6 +141741,7 @@ tools:
           - key: '''_retained_optional_origin_has_clear_path'''
             missing: origin_has_clear_path == null
             value: origin_has_clear_path
+          unset_names: empty
       - set:
           field: _retained_cast_tail_choices
           value:
@@ -141689,6 +142144,7 @@ tools:
           - key: '''_spell_source_cast_id'''
             missing: _spell_hit_event.spell_consequence_context._spell_source_cast_id == null
             value: _spell_hit_event.spell_consequence_context._spell_source_cast_id
+          unset_names: empty
       - for_each:
           collection: _retained_nullable_capture_rows
           as: _retained_nullable_capture_row
@@ -142955,6 +143411,7 @@ tools:
           - key: '''_winning_form_id'''
             missing: _winning_form_id == null
             value: _winning_form_id
+          unset_names: empty
       - call: project_srd_lite_shared_transformation
         params:
           target_state: '{_target_state_id}'
@@ -147618,6 +148075,7 @@ tools:
           - key: '''_srd_factored_choice_spell'''
             missing: spell == null
             value: spell
+          unset_names: empty
       - call: resolve_srd_lite_shared_recovery_sources
         params:
           _srd_factored_context: '{_srd_factored_context}'
@@ -154325,7 +154783,11 @@ tools:
         value: spell_cast_id
     - set:
         field: lasting_state.timed_condition_sources.{_allocated_timed_condition_source_id}.source_caster_id
+        value: null
+    - set:
+        field: lasting_state.timed_condition_sources.{_allocated_timed_condition_source_id}.source_caster_id
         value: _spell_cast_owner_id
+      condition: spell_cast_owner != null
     - set:
         field: lasting_state.timed_condition_sources.{_allocated_timed_condition_source_id}.ongoing_duration
         value: true
@@ -161127,7 +161589,11 @@ tools:
         value: spell_cast_id
     - set:
         field: lasting_state.timed_condition_sources.{_allocated_timed_condition_source_id}.source_caster_id
+        value: null
+    - set:
+        field: lasting_state.timed_condition_sources.{_allocated_timed_condition_source_id}.source_caster_id
         value: _spell_cast_owner_id
+      condition: spell_cast_owner != null
     - set:
         field: lasting_state.timed_condition_sources.{_allocated_timed_condition_source_id}.ongoing_duration
         value: true
@@ -161194,6 +161660,7 @@ tools:
         - key: '''_srd_factored_choice_mode'''
           missing: mode == null
           value: mode
+        unset_names: empty
     - call: qualify_srd_lite_shared_movement_body
       params:
         actor_state: '{_actor_state_id}'
@@ -161859,7 +162326,8 @@ tools:
                       + _cone_axis3[1] ** 2) ** 0.5
               - set:
                   field: _srd_cone_intersects
-                  value: include_origin == true or _cone_forward_extent > 0.000000001
+                  value: include_origin == true or (_cone_target.id != _cone_source.id and _cone_forward_extent
+                    > 0.000000001)
             - condition: _srd_cone_intersects == true
               on_true:
               - require:
@@ -172037,6 +172505,7 @@ tools:
         - key: '''_srd_factored_choice_start'''
           missing: start == null
           value: start
+        unset_names: empty
     - call: resolve_srd_lite_shared_creature_space_segment
       params:
         _srd_factored_context: '{_srd_factored_context}'
@@ -209988,6 +210457,7 @@ tools:
         - key: '''_srd_factored_choice_start'''
           missing: start == null
           value: start
+        unset_names: empty
     - call: resolve_srd_lite_shared_cylinder_body_segment
       params:
         _srd_factored_context: '{_srd_factored_context}'
@@ -235653,6 +236123,7 @@ tools:
         - key: '''_srd_factored_choice_start'''
           missing: start == null
           value: start
+        unset_names: empty
     - call: resolve_srd_lite_shared_creature_space_segment
       params:
         _srd_factored_context: '{_srd_factored_context}'
@@ -250017,9 +250488,9 @@ tools:
                     <= _sunbeam_y + 30 * abs(_cone_axis[1]) + 2.5 * abs(_cone_axis[0])
               - set:
                   field: _srd_cone_intersects
-                  value: _sunbeam_horizontal_intersection == true and _cone_target.position[2] <= _srd_cone_origin[2]
-                    + sunbeam_height * 0.5 and _cone_target.position[2] + _cone_target.height >= _srd_cone_origin[2]
-                    - sunbeam_height * 0.5
+                  value: _cone_target.id != _cone_source.id and _sunbeam_horizontal_intersection == true and _cone_target.position[2]
+                    <= _srd_cone_origin[2] + sunbeam_height * 0.5 and _cone_target.position[2] + _cone_target.height
+                    >= _srd_cone_origin[2] - sunbeam_height * 0.5
             - condition: _srd_cone_intersects == true
               on_true:
               - require:
@@ -256446,6 +256917,7 @@ tools:
         - key: '''_srd_factored_choice_start'''
           missing: start == null
           value: start
+        unset_names: empty
     - call: resolve_srd_lite_shared_cylinder_body_segment
       params:
         _srd_factored_context: '{_srd_factored_context}'
@@ -256750,6 +257222,7 @@ tools:
         - key: '''_srd_factored_choice_start'''
           missing: start == null
           value: start
+        unset_names: empty
     - call: resolve_srd_lite_shared_cylinder_body_segment
       params:
         _srd_factored_context: '{_srd_factored_context}'
@@ -258899,6 +259372,7 @@ tools:
         - key: '''_srd_factored_choice_mode'''
           missing: mode == null
           value: mode
+        unset_names: empty
     - call: qualify_srd_lite_shared_movement_body
       params:
         actor_state: '{_actor_state_id}'
@@ -265861,6 +266335,11 @@ tools:
         == 60
       error: This source owner only admits Sunburst's printed Sphere.
     effects:
+    - call: initialize_srd_lite_constants_340dde146c4b
+      export_context: '*'
+    - set:
+        field: _spell_area_last_damage_amount
+        value: 0
     - set:
         field: _visual_original_spell_damage
         value: null
@@ -267732,6 +268211,7 @@ tools:
         - key: '''_srd_factored_choice_teleport'''
           missing: teleport == null
           value: teleport
+        unset_names: empty
     - call: qualify_srd_lite_shared_travel_body
       params:
         lasting_state: '{_lasting_state_id}'
@@ -270764,6 +271244,7 @@ tools:
         - key: '''_srd_factored_choice_spell'''
           missing: spell == null
           value: spell
+        unset_names: empty
     - call: resolve_srd_lite_shared_recovery_sources
       params:
         _srd_factored_context: '{_srd_factored_context}'
@@ -296743,6 +297224,7 @@ tools:
         - key: '''_target_id'''
           missing: _produce_event.context._target_id == null
           value: _produce_event.context._target_id
+        unset_names: empty
     - for_each:
         collection: _retained_nullable_capture_rows
         as: _retained_nullable_capture_row
@@ -308163,7 +308645,7 @@ tools:
         value: weapon
     - set:
         field: _equipped_weapon_info
-        value: weapon_info
+        value: value_or(weapon_info, null)
     - set:
         field: _equipped_two_handed
         value: wielding_two_handed
@@ -308206,7 +308688,7 @@ tools:
     - set:
         field: _light_different_actual_item
         value: actor_state.weapon_sets == null and (len(actor_state.light_attack_source_weapons) > 1 or
-          _equipped_weapon != actor_state.light_attack_source_weapons[0])
+          _equipped_weapon != value_or(actor_state.light_attack_source_weapons[0], null))
     - condition: actor_state.weapon_sets != null
       on_true:
       - set:
@@ -308280,9 +308762,20 @@ tools:
         condition: _equipped_two_handed == false or 'versatile' in _equipped_weapon_info.properties or
           'two_handed' in _equipped_weapon_info.properties or 'two_handed_unless_mounted' in _equipped_weapon_info.properties
         error: This weapon has no two-handed attack mode.
+    - call: count_srd_ammunition
+      params:
+        actor_state: '{_actor_state_id}'
+        item: '{_equipped_weapon_info.ammunition_type}'
+      condition: '''ammunition'' in _equipped_weapon_info.properties'
+    - call: count_srd_ammunition
+      params:
+        actor_state: '{_actor_state_id}'
+        item: dart
+      condition: _equipped_weapon == 'dart'
     - require:
         condition: '''ammunition'' not in _equipped_weapon_info.properties or (actor_state.ammunition
-          != null and actor_state.ammunition[_equipped_weapon_info.ammunition_type] >= 1)'
+          != null and _equipped_weapon_info.ammunition_type in actor_state.ammunition and actor_state.ammunition[_equipped_weapon_info.ammunition_type]
+          >= 1)'
         error: This ranged weapon requires one available piece of its declared ammunition.
     - require:
         condition: _equipped_weapon != 'dart' or (actor_state.resources != null and actor_state.resources.darts
@@ -308516,6 +309009,11 @@ tools:
     - increment:
         field: '{_actor_state_id}.ammunition_expended.{_equipped_weapon_info.ammunition_type}'
         amount: 1
+      condition: '''ammunition'' in _equipped_weapon_info.properties'
+    - call: match_srd_pack_to_ammunition
+      params:
+        actor_state: '{_actor_state_id}'
+        item: '{_equipped_weapon_info.ammunition_type}'
       condition: '''ammunition'' in _equipped_weapon_info.properties'
     - decrement:
         field: '{_actor_state_id}.resources.darts'
@@ -312782,6 +313280,7 @@ tools:
         - key: '''_srd_factored_choice_teleport'''
           missing: _move_teleport == null
           value: _move_teleport
+        unset_names: empty
     - call: qualify_srd_lite_shared_travel_body
       params:
         lasting_state: '{_lasting_state_id}'
@@ -313592,6 +314091,7 @@ tools:
         - key: '''_srd_factored_choice_teleport'''
           missing: _move_teleport == null
           value: _move_teleport
+        unset_names: empty
     - call: qualify_srd_lite_shared_travel_body
       params:
         lasting_state: '{_lasting_state_id}'
@@ -313923,6 +314423,7 @@ tools:
         - key: '''_srd_factored_choice_mode'''
           missing: mode == null
           value: mode
+        unset_names: empty
     - call: qualify_srd_lite_shared_movement_body
       params:
         actor_state: '{_actor_state_id}'
@@ -316966,6 +317467,10 @@ tools:
             field: _caster_id
             value: null
           condition: _casting_pc_actor != true
+        - set:
+            field: _scalar_target_id
+            value: _caster_state_id
+          condition: _spell_definition.range_kind == 'self' and _retained_cast_tail_choices.spell != 'scrying'
         - call: cast_spell_divination_spell
           params:
             message_words: '{_retained_cast_tail_choices.message_words}'
@@ -321649,6 +322154,7 @@ tools:
         - key: '''_srd_factored_choice_teleport'''
           missing: teleport == null
           value: teleport
+        unset_names: empty
     - call: qualify_srd_lite_shared_travel_body
       params:
         lasting_state: '{_lasting_state_id}'
@@ -323299,8 +323805,8 @@ tools:
                     radius: 10
                 store_as: _guardian_proximity
               - condition: _guardian_proximity.hit == true and _guardian_proximity.entry > 0.000000001
-                  and (_owned_guardian.entry_epochs == null or _owned_guardian.entry_epochs[_actor_state_id]
-                  != lasting_state.guardian_entry_epoch)
+                  and (_owned_guardian.entry_epochs == null or _actor_state_id not in _owned_guardian.entry_epochs
+                  or _owned_guardian.entry_epochs[_actor_state_id] != lasting_state.guardian_entry_epoch)
                 on_true:
                 - set:
                     field: lasting_state.spell_force_records.{_owned_guardian_id}.entry_epochs
@@ -330214,7 +330720,11 @@ tools:
         value: spell_cast_id
     - set:
         field: lasting_state.timed_condition_sources.{_allocated_timed_condition_source_id}.source_caster_id
+        value: null
+    - set:
+        field: lasting_state.timed_condition_sources.{_allocated_timed_condition_source_id}.source_caster_id
         value: _spell_cast_owner_id
+      condition: spell_cast_owner != null
     - set:
         field: lasting_state.timed_condition_sources.{_allocated_timed_condition_source_id}.ongoing_duration
         value: true
@@ -330913,6 +331423,7 @@ tools:
           - key: '''_winning_form_id'''
             missing: _winning_form_id == null
             value: _winning_form_id
+          unset_names: empty
       - call: project_srd_lite_shared_transformation
         params:
           target_state: '{_target_state_id}'
@@ -337145,6 +337656,7 @@ tools:
         - key: '''_srd_factored_choice_start'''
           missing: start == null
           value: start
+        unset_names: empty
     - call: resolve_srd_lite_shared_creature_space_segment
       params:
         _srd_factored_context: '{_srd_factored_context}'
@@ -347978,7 +348490,8 @@ tools:
     - set:
         field: _space_end_conditions
         value: null
-    - condition: state.spatial_scene != null
+    - condition: state.spatial_scene != null and (combat.encounter_active != true or combat.last_end_reason
+        == null)
       on_true:
       - call: resolve_srd_occupied_space_turn_end
         params:
@@ -356117,6 +356630,17 @@ tools:
             condition: _step_rider_saved != null and _step_rider_saved.active == true and _step_rider_saved.metadata.participant_ref
               == _step_record.rider and _step_rider_saved.metadata.is_object != true
             error: Explicitly supply this pending Steed or rider's exact active creature body.
+        - condition: _step_rider_incoming.footprint.kind == 'circle' and _step_rider_saved.footprint.kind
+            == 'box'
+          on_true:
+          - set:
+              field: _step_rider_square
+              value:
+                footprint: _step_rider_saved.footprint
+          - set:
+              field: _step_rider_incoming
+              value: merge(_step_rider_incoming, _step_rider_square)
+            condition: _step_rider_incoming.footprint.radius == _step_rider_saved.footprint.half_extents[0]
         - require:
             condition: _step_rider_incoming.footprint.kind == _step_rider_saved.footprint.kind and _step_rider_incoming.height
               == _step_rider_saved.height and _step_rider_incoming.metadata.plane == _step_record.plane
@@ -357639,6 +358163,236 @@ tools:
     - name: subject
       kind: creature
       resolve: entity
+  square_srd_round_creatures:
+    description: A creature drawn round is treated as a square of the same width. Where that would reach into
+      a wall or a neighbour, it is the largest square inside its circle. Each change is a new revision of
+      the map, or the engine would refuse to look at it.
+    effects:
+    - set:
+        field: _round_ids
+        value: []
+    - condition: lasting_state.spatial_scene != null
+      on_true:
+      - set:
+          field: _round_rows
+          value: lasting_state.spatial_scene.entities
+      - for_each:
+          collection: _round_rows
+          as: _round_row
+          do:
+          - condition: _round_row.footprint.kind == 'circle' and _round_row.metadata.participant_ref != null
+              and _round_row.metadata.is_object != true
+            on_true:
+            - list_push:
+                list: _round_ids
+                value: _round_row.id
+    - for_each:
+        collection: _round_ids
+        as: _round_id
+        do:
+        - set:
+            field: _round_shares
+            value:
+            - 1
+            - 0.7071
+        - set:
+            field: _round_radius
+            value: 0
+        - set:
+            field: _round_clear
+            value: false
+        - for_each:
+            collection: _round_shares
+            as: _round_share
+            do:
+            - condition: _round_clear == false
+              on_true:
+              - set:
+                  field: _round_rows
+                  value: lasting_state.spatial_scene.entities
+              - set:
+                  field: _round_next
+                  value: []
+              - for_each:
+                  collection: _round_rows
+                  as: _round_row
+                  do:
+                  - condition: _round_row.id == _round_id
+                    on_true:
+                    - set:
+                        field: _round_radius
+                        value: _round_row.footprint.radius
+                      condition: _round_row.footprint.kind == 'circle'
+                    - set:
+                        field: _round_square
+                        value:
+                          kind: '''box'''
+                          half_extents:
+                          - _round_radius * _round_share
+                          - _round_radius * _round_share
+                    - set:
+                        field: _round_footprint_patch
+                        value:
+                          footprint: _round_square
+                    - set:
+                        field: _round_metadata
+                        value: _round_row.metadata
+                    - condition: _round_metadata.srd_hand_occupancy != null
+                      on_true:
+                      - set:
+                          field: _round_metadata_patch
+                          value:
+                            srd_hand_occupancy: merge(_round_metadata.srd_hand_occupancy, _round_footprint_patch)
+                      - set:
+                          field: _round_metadata
+                          value: merge(_round_metadata, _round_metadata_patch)
+                    - condition: _round_metadata.srd_sight_origin != null
+                      on_true:
+                      - set:
+                          field: _round_metadata_patch
+                          value:
+                            srd_sight_origin: null
+                      - set:
+                          field: _round_metadata_patch
+                          value:
+                            srd_sight_origin: merge(_round_metadata.srd_sight_origin, _round_footprint_patch)
+                        condition: _round_share == 1
+                      - set:
+                          field: _round_metadata
+                          value: merge(_round_metadata, _round_metadata_patch)
+                    - set:
+                        field: _round_patch
+                        value:
+                          footprint: _round_square
+                          metadata: _round_metadata
+                    - set:
+                        field: _round_row
+                        value: merge(_round_row, _round_patch)
+                    - set:
+                        field: _round_active
+                        value: _round_row.active
+                    - set:
+                        field: _round_position
+                        value: _round_row.position
+                    - set:
+                        field: _round_plane
+                        value: '''material'''
+                    - set:
+                        field: _round_plane
+                        value: _round_metadata.plane
+                      condition: _round_metadata.plane != null
+                  - list_push:
+                      list: _round_next
+                      value: _round_row
+              - set:
+                  field: lasting_state.spatial_scene.entities
+                  value: _round_next
+              - set:
+                  field: lasting_state.spatial_scene.map.revision
+                  value: lasting_state.spatial_scene.map.revision + 1
+              - condition: _round_active == true
+                on_true:
+                - set:
+                    field: _round_material
+                    value: _round_plane == 'material'
+                - spatial_query:
+                    scene: state.spatial_scene
+                    operation: sweep
+                    query:
+                      map_id: '{lasting_state.spatial_scene.map.id}'
+                      moving_entity_id: '{_round_id}'
+                      destination: '{_round_position}'
+                      include_entities: true
+                      metadata_filter:
+                        key: plane
+                        value: '{_round_plane}'
+                        missing_matches: '{_round_material}'
+                  store_as: _round_fit
+                - set:
+                    field: _round_clear
+                    value: _round_fit.clear
+                on_false:
+                - set:
+                    field: _round_clear
+                    value: true
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_lasting_state_7bff8d20c3cf7d0f
+  admit_srd_lite_scene_bodies:
+    description: A map's bodies as a fight takes them in. An object stands for no creature, so a creature
+      reference on one is dropped. A creature that is new to the map must be a saved one.
+    effects:
+    - set:
+        field: _admitted_bodies
+        value: []
+    - set:
+        field: _admitted_changed
+        value: false
+    - set:
+        field: _admitted_known
+        value: []
+    - for_each:
+        collection: saved_bodies
+        as: _admitted_saved
+        do:
+        - list_push:
+            list: _admitted_known
+            value: _admitted_saved.id
+    - for_each:
+        collection: bodies
+        as: _admitted_body
+        do:
+        - condition: _admitted_body.metadata.participant_ref != null and _admitted_body.metadata.participant_ref
+            != ''
+          on_true:
+          - condition: _admitted_body.metadata.is_object == true
+            on_true:
+            - set:
+                field: _admitted_no_creature
+                value:
+                  participant_ref: null
+            - set:
+                field: _admitted_patch
+                value:
+                  metadata: merge(_admitted_body.metadata, _admitted_no_creature)
+            - set:
+                field: _admitted_body
+                value: merge(_admitted_body, _admitted_patch)
+            - set:
+                field: _admitted_changed
+                value: true
+            on_false:
+            - call: check_srd_lite_scene_creature
+              params:
+                participant_ref: '{_admitted_body.metadata.participant_ref}'
+              condition: _admitted_body.id not in _admitted_known
+        - list_push:
+            list: _admitted_bodies
+            value: _admitted_body
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: bodies
+      type: array
+      items:
+        type: object
+    - name: saved_bodies
+      type: array
+      items:
+        type: object
+  check_srd_lite_scene_creature:
+    description: Refuse a map whose body stands for a creature nobody has saved, before the fight starts.
+    effects: []
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: participant_ref
+      kind: creature
+      resolve: entity
   admit_srd_lite_combat_scene:
     effects:
     - require:
@@ -357653,6 +358407,23 @@ tools:
     - set:
         field: _reentry_saved
         value: lasting_state.spatial_scene
+    - condition: _reentry_saved != null
+      on_true:
+      - call: admit_srd_lite_scene_bodies
+        params:
+          bodies: '{_reentry_saved.entities}'
+          saved_bodies: '{_reentry_saved.entities}'
+        export_context:
+          _admitted_bodies: _admitted_bodies
+          _admitted_changed: _admitted_changed
+      - condition: _admitted_changed == true
+        on_true:
+        - set:
+            field: lasting_state.spatial_scene.entities
+            value: _admitted_bodies
+        - set:
+            field: _reentry_saved
+            value: lasting_state.spatial_scene
     - set:
         field: _reentry_map_changed
         value: false
@@ -357707,8 +358478,22 @@ tools:
               list: _reentry_shape_zones
               value: _reentry_shape_filled
       - set:
+          field: _reentry_saved_bodies
+          value: []
+      - set:
+          field: _reentry_saved_bodies
+          value: _reentry_saved.entities
+        condition: _reentry_saved != null
+      - call: admit_srd_lite_scene_bodies
+        params:
+          bodies: '{_reentry_shape_scene.entities}'
+          saved_bodies: '{_reentry_saved_bodies}'
+        export_context:
+          _admitted_bodies: _admitted_bodies
+      - set:
           field: _reentry_shape_changes
           value:
+            entities: _admitted_bodies
             geometry: _reentry_shape_geometry
             zones: _reentry_shape_zones
       - set:
@@ -358197,6 +358982,9 @@ tools:
         lasting_state: '{_lasting_state_id}'
         scenes: '{scenes}'
     - call: reconcile_srd_lite_exploration_created_actors
+      params:
+        lasting_state: '{_lasting_state_id}'
+    - call: square_srd_round_creatures
       params:
         lasting_state: '{_lasting_state_id}'
     - spatial_query:
@@ -365443,7 +366231,8 @@ tools:
     - param_lasting_state_7bff8d20c3cf7d0f
     pre_conditions:
     - condition: lasting_state.pending_srd_movement == null
-      error: Complete or cancel the saved movement before another player action.
+      error: 'A move is waiting: the Game Master settles its Opportunity Attack, then finishes or cancels
+        it. If nothing happens, ask the Game Master to finish or cancel it.'
   activate_srd_weapon_set:
     description: Switch a prepared weapon set freely on this creature's own turn. Switching never restores
       an Action, attack, Light/Nick use or other resource.
@@ -365515,7 +366304,8 @@ tools:
     - param_lasting_state_7bff8d20c3cf7d0f
     pre_conditions:
     - condition: lasting_state.pending_srd_movement == null
-      error: Complete or cancel the saved movement before another player action.
+      error: 'A move is waiting: the Game Master settles its Opportunity Attack, then finishes or cancels
+        it. If nothing happens, ask the Game Master to finish or cancel it.'
   describe_srd_attack_routes:
     description: For a refusal, what would reach a target this far away, in a few words. The distance,
       melee reach and movement left, each prepared weapon with its modes, and the Unarmed Strike.
@@ -365737,13 +366527,25 @@ tools:
       - require:
           condition: attack_mode != 'thrown' or 'thrown' in _held_info.properties
           error: The weapon in your hand can't be thrown.
+      - set:
+          field: _held_shot
+          value: '''dart'''
+      - set:
+          field: _held_shot
+          value: _held_info.ammunition_type
+        condition: '''ammunition'' in _held_info.properties'
+      - call: read_srd_ammunition
+        params:
+          actor_state: '{_actor_state_id}'
+          item: '{_held_shot}'
+        export_context:
+          _held_shots: _shots_left
+        condition: _held_weapon_id == 'dart' or 'ammunition' in _held_info.properties
       - require:
-          condition: '''ammunition'' not in _held_info.properties or (actor_state.ammunition != null and
-            actor_state.ammunition[_held_info.ammunition_type] >= 1)'
+          condition: '''ammunition'' not in _held_info.properties or _held_shots >= 1'
           error: No ammunition left for the weapon in your hand.
       - require:
-          condition: _held_weapon_id != 'dart' or (actor_state.resources != null and actor_state.resources.darts
-            != null and actor_state.resources.darts >= 1)
+          condition: _held_weapon_id != 'dart' or _held_shots >= 1
           error: No darts left.
       - require:
           condition: attack_ability != 'strength' or _held_info.kind == 'melee' or 'finesse' in _held_info.properties
@@ -366509,7 +367311,8 @@ tools:
     - param_lasting_state_7bff8d20c3cf7d0f
     pre_conditions:
     - condition: lasting_state.pending_srd_movement == null
-      error: Complete or cancel the saved movement before another player action.
+      error: 'A move is waiting: the Game Master settles its Opportunity Attack, then finishes or cancels
+        it. If nothing happens, ask the Game Master to finish or cancel it.'
     - condition: actor_state != null
       error: Name the character whose shield changes. Check input 'actor_state'.
       reason: Choose whose shield to change.
@@ -366682,7 +367485,7 @@ tools:
             value: actor_state.weapon_sets[_release_set]
         - set:
             field: _release_refs
-            value: actor_state.weapon_copy_refs[_release_set]
+            value: value_or(actor_state.weapon_copy_refs[_release_set], null)
         - condition: _release_pair.main_hand == weapon and _release_refs.main_hand == copy_serial
           on_true:
           - set:
@@ -369474,6 +370277,156 @@ tools:
       category: internal
       visible_to_player: false
       costs_action: false
+  read_srd_creature_can_move:
+    description: Whether a creature can move at all by its own effort. It must be alive and above 0 Hit
+      Points, and nothing may hold its Speed at 0.
+    effects:
+    - set:
+        field: _creature_can_move
+        value: creature_state.is_alive == true and creature_state.hp > 0 and creature_state.haste_lethargy
+          != true and (creature_state.timed_control_speed_zero != true or creature_state.spell_freedom_of_movement
+          == true) and not ('grappled' in creature_state.conditions or 'paralyzed' in creature_state.conditions
+          or 'petrified' in creature_state.conditions or 'restrained' in creature_state.conditions or 'stunned'
+          in creature_state.conditions or 'unconscious' in creature_state.conditions)
+    metadata:
+      category: internal
+      visible_to_player: false
+      costs_action: false
+    parameters:
+    - name: creature_state
+      kind: creature
+      resolve: entity
+  read_srd_saved_movement_halt:
+    description: Why the rest of a saved movement is over, or null while it can still go on. It is over when
+      the creature can no longer move, and when a Prone one has too little movement left for even the
+      straight way, whether it crawls or first stands up for half its Speed (SRD 5.2.1, Prone).
+    effects:
+    - set:
+        field: _halted_movement_note
+        value: null
+    - call: read_srd_creature_can_move
+      params:
+        creature_state: '{_mover_state_id}'
+      export_context:
+        _creature_can_move: _creature_can_move
+    - condition: _creature_can_move != true
+      on_true:
+      - set:
+          field: _halted_movement_note
+          value: '''Ends here: the creature can no longer move'''
+      on_false:
+      - condition: '''prone'' in mover_state.conditions and mover_state.movement_remaining != null and lasting_state.spatial_scene
+          != null'
+        on_true:
+        - set:
+            field: _halt_movement
+            value: lasting_state.pending_srd_movement
+        - set:
+            field: _halt_reach
+            value: mover_state.movement_remaining * 0.5
+        - set:
+            field: _halt_dashes
+            value: if(mover_state.dashes_taken == null, 0, mover_state.dashes_taken)
+        - set:
+            field: _halt_reach
+            value: max(_halt_reach, mover_state.movement_remaining - _halt_movement.movement_budget_total //
+              (2 * (1 + _halt_dashes)))
+          condition: mover_state.timed_control_cannot_stand != true
+        - set:
+            field: _halt_bodies
+            value: lasting_state.spatial_scene.entities
+        - for_each:
+            collection: _halt_bodies
+            as: _halt_body
+            do:
+            - condition: _halt_body.active == true and (_halt_body.id == _mover_state_id or _halt_body.metadata.participant_ref
+                == _mover_state_id)
+              on_true:
+              - call: measure_srd_information_distance
+                params:
+                  start: '{_halt_body.position}'
+                  end: '{_halt_movement.destination}'
+                export_context:
+                  _halt_distance: _scene_distance
+              - set:
+                  field: _halted_movement_note
+                  value: '''Ends here: not enough movement left to go on while Prone'''
+                condition: _halt_distance > _halt_reach + 0.000001
+    metadata:
+      category: internal
+      visible_to_player: false
+      costs_action: false
+    parameters:
+    - name: mover_state
+      kind: creature
+      resolve: entity
+    - name: lasting_state
+      kind: state
+      resolve: entity
+      required: false
+      default: state
+  check_srd_saved_movement_is_over:
+    description: Refuse while a saved movement waits that can still go on.
+    effects:
+    - set:
+        field: _saved_movement_waits
+        value: lasting_state.pending_srd_movement != null
+    - condition: _saved_movement_waits == true and lasting_state.pending_srd_movement.stage == 'resume'
+      on_true:
+      - call: read_srd_saved_movement_halt
+        params:
+          mover_state: '{lasting_state.pending_srd_movement.actor}'
+          lasting_state: '{_lasting_state_id}'
+        export_context:
+          _halted_movement_note: _halted_movement_note
+      - set:
+          field: _saved_movement_waits
+          value: _halted_movement_note == null
+    - require:
+        condition: _saved_movement_waits != true
+        error: 'A move is waiting: the Game Master settles its Opportunity Attack, then finishes or cancels
+          it. If nothing happens, ask the Game Master to finish or cancel it.'
+    metadata:
+      category: internal
+      visible_to_player: false
+      costs_action: false
+    parameters:
+    - name: lasting_state
+      kind: state
+      resolve: entity
+      required: false
+      default: state
+  end_srd_halted_saved_movement:
+    description: End a saved movement that can't go on. The distance walked stays. A movement that can still
+      continue is left for the Game Master.
+    effects:
+    - set:
+        field: _halted_movement_note
+        value: null
+    - condition: lasting_state.pending_srd_movement != null and lasting_state.pending_srd_movement.stage
+        == 'resume'
+      on_true:
+      - call: read_srd_saved_movement_halt
+        params:
+          mover_state: '{lasting_state.pending_srd_movement.actor}'
+          lasting_state: '{_lasting_state_id}'
+        export_context:
+          _halted_movement_note: _halted_movement_note
+      - condition: _halted_movement_note != null
+        on_true:
+        - set:
+            field: lasting_state.pending_srd_movement
+            value: null
+    metadata:
+      category: internal
+      visible_to_player: false
+      costs_action: false
+    parameters:
+    - name: lasting_state
+      kind: state
+      resolve: entity
+      required: false
+      default: state
   prepare_srd_coordinate_opportunity:
     description: Choose this saved movement's actual reacting creature and delegate to the unchanged native
       trigger. Declining spends no Reaction; completion preserves the remaining destination. Until the attack is
@@ -369555,9 +370508,18 @@ tools:
       - set:
           field: lasting_state.pending_srd_movement.stage
           value: '''resume'''
+      - call: end_srd_halted_saved_movement
+        params:
+          lasting_state: '{_lasting_state_id}'
+        export_context:
+          _halted_movement_note: _halted_movement_note
       - set:
           field: _opportunity_status
           value: '''Reaction declined; remaining movement awaits completion'''
+      - set:
+          field: _opportunity_status
+          value: _halted_movement_note
+        condition: _halted_movement_note != null
     metadata:
       category: combat
       model_behavior: required_ruleset_decision
@@ -369672,88 +370634,102 @@ tools:
       prefix.
     effects:
     - require:
-        condition: lasting_state.pending_srd_movement != null and lasting_state.pending_srd_movement.stage
+        condition: lasting_state.pending_srd_movement != null
+        error: No move is waiting to be finished.
+    - require:
+        condition: lasting_state.pending_srd_movement.stage
           == 'resume' and combat.opportunity_attack_pending != true
         error: Resolve the saved native movement Reaction first.
     - require:
         condition: lasting_state.pending_srd_movement.actor == combat.active_actor and lasting_state.pending_srd_movement.turn_sequence
           == combat.turn_sequence
         error: The saved movement belongs to a different actor or turn.
-    - set:
-        field: _coordinate_done_ignored
-        value: lasting_state.pending_srd_movement.ignored
-    - list_push:
-        list: _coordinate_done_ignored
-        value: lasting_state.pending_srd_movement.selected_reactor
-    - set:
-        field: lasting_state.pending_srd_movement.ignored
-        value: _coordinate_done_ignored
-    - set:
-        field: _coordinate_remaining_reactors
-        value: []
-    - set:
-        field: _coordinate_saved_candidates
-        value: lasting_state.pending_srd_movement.candidates
-    - for_each:
-        collection: _coordinate_saved_candidates
-        as: _coordinate_candidate
-        do:
-        - condition: _coordinate_candidate.actor not in _coordinate_done_ignored
-          on_true:
-          - list_push:
-              list: _coordinate_remaining_reactors
-              value: _coordinate_candidate
-    - condition: continue_movement == true and len(_coordinate_remaining_reactors) > 0
+    - call: end_srd_halted_saved_movement
+      params:
+        lasting_state: '{_lasting_state_id}'
+      export_context:
+        _halted_movement_note: _halted_movement_note
+    - condition: _halted_movement_note != null
       on_true:
       - set:
-          field: lasting_state.pending_srd_movement.candidates
-          value: _coordinate_remaining_reactors
-      - set:
-          field: lasting_state.pending_srd_movement.stage
-          value: '''selection'''
-      - set:
-          field: lasting_state.pending_srd_movement.selected_reactor
-          value: null
-      - set:
-          field: combat.opportunity_attack_pending
-          value: true
-      - set:
-          field: combat.pending_reaction
-          value:
-            kind: '''movement_opportunity_selection'''
-            provoking_entity: lasting_state.pending_srd_movement.actor
-      - set:
           field: _opportunity_status
-          value: '''Another actual reach-boundary reactor awaits decision'''
-    - condition: continue_movement == true and len(_coordinate_remaining_reactors) == 0
-      on_true:
+          value: _halted_movement_note
+      on_false:
       - set:
-          field: lasting_state.pending_srd_movement.stage
-          value: '''resuming'''
-      - call: move_srd_scene_creature
-        params:
-          actor_state: '{lasting_state.pending_srd_movement.parameters.actor_state}'
-          destination: '{lasting_state.pending_srd_movement.parameters.destination}'
-          mode: '{lasting_state.pending_srd_movement.parameters.mode}'
-          difficult_terrain: '{lasting_state.pending_srd_movement.parameters.difficult_terrain}'
-          lasting_state: '{lasting_state.pending_srd_movement.parameters.lasting_state}'
-          levitate_source_id: '{lasting_state.pending_srd_movement.parameters.levitate_source_id}'
-          witness_state_ids: '{lasting_state.pending_srd_movement.parameters.witness_state_ids}'
-          time_stop_state: '{lasting_state.pending_srd_movement.parameters.time_stop_state}'
-          celestial_entry_choices: '{lasting_state.pending_srd_movement.parameters.celestial_entry_choices}'
-          known_spell_effect: '{lasting_state.pending_srd_movement.parameters.known_spell_effect}'
-        export_context: '*'
+          field: _coordinate_done_ignored
+          value: lasting_state.pending_srd_movement.ignored
+      - list_push:
+          list: _coordinate_done_ignored
+          value: lasting_state.pending_srd_movement.selected_reactor
       - set:
-          field: _opportunity_status
-          value: '''Saved movement continued through the native movement owner'''
-    - condition: continue_movement != true
-      on_true:
+          field: lasting_state.pending_srd_movement.ignored
+          value: _coordinate_done_ignored
       - set:
-          field: lasting_state.pending_srd_movement
-          value: null
+          field: _coordinate_remaining_reactors
+          value: []
       - set:
-          field: _opportunity_status
-          value: '''Remaining movement cancelled; committed movement retained'''
+          field: _coordinate_saved_candidates
+          value: lasting_state.pending_srd_movement.candidates
+      - for_each:
+          collection: _coordinate_saved_candidates
+          as: _coordinate_candidate
+          do:
+          - condition: _coordinate_candidate.actor not in _coordinate_done_ignored
+            on_true:
+            - list_push:
+                list: _coordinate_remaining_reactors
+                value: _coordinate_candidate
+      - condition: continue_movement == true and len(_coordinate_remaining_reactors) > 0
+        on_true:
+        - set:
+            field: lasting_state.pending_srd_movement.candidates
+            value: _coordinate_remaining_reactors
+        - set:
+            field: lasting_state.pending_srd_movement.stage
+            value: '''selection'''
+        - set:
+            field: lasting_state.pending_srd_movement.selected_reactor
+            value: null
+        - set:
+            field: combat.opportunity_attack_pending
+            value: true
+        - set:
+            field: combat.pending_reaction
+            value:
+              kind: '''movement_opportunity_selection'''
+              provoking_entity: lasting_state.pending_srd_movement.actor
+        - set:
+            field: _opportunity_status
+            value: '''Another actual reach-boundary reactor awaits decision'''
+      - condition: continue_movement == true and len(_coordinate_remaining_reactors) == 0
+        on_true:
+        - set:
+            field: lasting_state.pending_srd_movement.stage
+            value: '''resuming'''
+        - call: move_srd_scene_creature
+          params:
+            actor_state: '{lasting_state.pending_srd_movement.parameters.actor_state}'
+            destination: '{lasting_state.pending_srd_movement.parameters.destination}'
+            mode: '{lasting_state.pending_srd_movement.parameters.mode}'
+            difficult_terrain: '{lasting_state.pending_srd_movement.parameters.difficult_terrain}'
+            lasting_state: '{lasting_state.pending_srd_movement.parameters.lasting_state}'
+            levitate_source_id: '{lasting_state.pending_srd_movement.parameters.levitate_source_id}'
+            witness_state_ids: '{lasting_state.pending_srd_movement.parameters.witness_state_ids}'
+            time_stop_state: '{lasting_state.pending_srd_movement.parameters.time_stop_state}'
+            celestial_entry_choices: '{lasting_state.pending_srd_movement.parameters.celestial_entry_choices}'
+            known_spell_effect: '{lasting_state.pending_srd_movement.parameters.known_spell_effect}'
+          export_context: '*'
+        - set:
+            field: _opportunity_status
+            value: '''Saved movement continued through the native movement owner'''
+      - condition: continue_movement != true
+        on_true:
+        - set:
+            field: lasting_state.pending_srd_movement
+            value: null
+        - set:
+            field: _opportunity_status
+            value: '''Remaining movement cancelled; committed movement retained'''
     metadata:
       category: combat
       model_behavior: required_ruleset_decision
@@ -377071,8 +378047,9 @@ parameter_declarations:
       volume is a box {kind: box, min [x,y,z], max [x,y,z]}; destroyed gives active, movement and
       visibility after destruction. occupies_cells (default true) and metadata (default {}) may be
       left out. Zone shapes are a box (min, max) or an upright cylinder (center [x,y,z], radius, height);
-      zone metadata defaults to {}. A creature footprint is {kind: box, half_extents [x,y]} or {kind:
-      circle, radius}. Terrain entries give a grid cell [x,y], a map layer_id and a movement cost.'
+      zone metadata defaults to {}. A creature footprint is {kind: box, half_extents [x,y]}; an
+      object may instead be {kind: circle, radius}. Terrain entries give a grid cell [x,y], a map layer_id
+      and a movement cost.'
   param_body_a9b6a6723d314fb4:
     name: body
     type: array
