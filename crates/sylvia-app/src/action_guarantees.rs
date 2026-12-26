@@ -26,11 +26,10 @@
 //! Every run goes through `PackageMechanic::run`: the same mechanic, state copies and dice as an
 //! ordinary call. Its seed adds a salt naming the run, so the ordinary call's dice are unchanged.
 
-use crate::package_mechanic::{MechanicFailure, PackageMechanic, Rolls, PART_NOT_WORKED_OUT};
+use crate::package_mechanic::{MechanicFailure, PackageMechanic, Rolls, RunNotes, PART_NOT_WORKED_OUT};
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{MechanicContext, MechanicOutcome};
 use sylvia_domain::error::DomainError;
-use sylvia_engine::dice::RolledDie;
 use sylvia_engine::ruleset::action_guarantees::{ActionGuarantees, Boundary, Exit, Lifetime, PendingKind};
 use sylvia_engine::ruleset::character_building::{self, PICKS};
 
@@ -40,23 +39,23 @@ const MAX_RESOLUTIONS: usize = 32;
 /// The consequence kind of a guarantee gap.
 pub const GAP: &str = "action_guarantee_gap";
 
-/// Run `mechanic`'s tool against `context` with the runtime's guarantees. `rolled` takes the dice of
+/// Run `mechanic`'s tool against `context` with the runtime's guarantees. `notes` takes those of
 /// the steps it resolves first and of the tool itself.
 pub(crate) fn execute(
     mechanic: &PackageMechanic,
     context: &MechanicContext,
-    rolled: &mut Vec<RolledDie>,
+    notes: &mut RunNotes,
 ) -> Result<MechanicOutcome, MechanicFailure> {
     let name = mechanic.tool_name();
     let Some(guarantees) = mechanic.guarantees() else {
-        return mechanic.run_noting(name, context, None, Rolls::Campaign, rolled);
+        return mechanic.run_noting(name, context, None, Rolls::Campaign, notes);
     };
     let mut working = context.clone();
     let mut resolved = Vec::new();
     if let Some(boundary) = guarantees.boundary(name) {
-        resolve_open(mechanic, &guarantees, boundary, &mut working, &mut resolved, rolled)?;
+        resolve_open(mechanic, &guarantees, boundary, &mut working, &mut resolved, notes)?;
     }
-    let outcome = mechanic.run_noting(name, &working, None, Rolls::Campaign, rolled)?;
+    let outcome = mechanic.run_noting(name, &working, None, Rolls::Campaign, notes)?;
     let mut gaps = Vec::new();
     let mut after_boundary = Vec::new();
     let mut left_open = Vec::new();
@@ -276,7 +275,7 @@ fn resolve_open(
     boundary: Boundary,
     working: &mut MechanicContext,
     resolved: &mut Vec<(String, MechanicOutcome)>,
-    rolled: &mut Vec<RolledDie>,
+    notes: &mut RunNotes,
 ) -> Result<(), MechanicFailure> {
     let namespace = mechanic.namespace();
     let ends = match boundary {
@@ -308,7 +307,7 @@ fn resolve_open(
                 &context,
                 Some(&salt("boundary", kind, &id)),
                 Rolls::Campaign,
-                rolled,
+                notes,
             ) {
                 Ok(outcome) if outcome.choice.is_some() => {
                     return Err(rejected(&format!(

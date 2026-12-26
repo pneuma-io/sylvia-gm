@@ -8,48 +8,24 @@
 #[path = "table_play/mod.rs"]
 mod table_play;
 
-use serde_json::{json, Value as J};
-use table_play::{extend, read_json, rows, text, Game, People, Saved};
+#[path = "table_play/fight.rs"]
+mod fight;
 
-/// Every d20 shows 15, which hits; every other die shows 1.
-struct Hits;
+use fight::{take, Fight};
+use serde_json::{json, Value as J};
+use table_play::{extend, read_json, rows, text, Game, People};
+
+/// Every d20 shows 15, which hits; every other die shows this number, or its highest.
+struct Hits(i128);
 
 impl sylvia_engine::dice::RollSource for Hits {
     fn randint(&mut self, a: i128, b: i128) -> sylvia_engine::EngineResult<i128> {
-        Ok(if b == 20 { 15 } else { a })
+        Ok(if b == 20 { 15 } else { self.0.clamp(a, b) })
     }
 }
 
 /// The dice are the process's, so the tests that roll them take turns.
 static DICE: std::sync::Mutex<()> = std::sync::Mutex::new(());
-
-/// A fight as it stands, and the sheets of those in it.
-#[derive(Clone)]
-struct Fight {
-    saved: Saved,
-    people: People,
-}
-
-impl Fight {
-    /// What `path` names in the saved values; `*` stands for the last entry.
-    fn at(&self, path: &J) -> J {
-        let mut names = rows(path).iter().map(text);
-        let mut value = self.saved[names.next().expect("a path")].clone();
-        for name in names {
-            value = match (&value, name) {
-                (J::Array(items), "*") => items.last().cloned().unwrap_or(J::Null),
-                (J::Object(fields), "*") => fields.keys().next_back().map_or(J::Null, |key| json!(key)),
-                _ => value[name].clone(),
-            };
-        }
-        value
-    }
-
-    fn hit_points(&self, creature: &str) -> i64 {
-        let held = &self.saved["entities"][creature];
-        held["hp"].as_i64().expect("Hit Points") + held["temp_hp"].as_i64().unwrap_or(0)
-    }
-}
 
 /// A `Game` with the table both files give: the shared one, and this test's own on top.
 fn game() -> Game {
@@ -57,61 +33,6 @@ fn game() -> Game {
     let mut table = read_json(text(&own["shares"]));
     extend(&mut table, &own);
     Game::new(table)
-}
-
-/// What `step` tells its action: the facts a cast needs, its own inputs, and the saved values it names.
-fn inputs_of(game: &mut Game, fight: &Fight, step: &J) -> J {
-    let action = text(&step["action"]);
-    let mut inputs = json!({});
-    if let Some(by) = step["casts_as"].as_str() {
-        inputs = game.facts(action);
-        extend(&mut inputs, &json!({"caster": by, "caster_state": by}));
-        extend(&mut inputs, &game.table["given"]);
-    }
-    extend(&mut inputs, &step["inputs"]);
-    for (input, path) in step["from_saved"].as_object().into_iter().flatten() {
-        inputs[input] = fight.at(path);
-    }
-    inputs
-}
-
-/// Take `steps`, each settled before the next.
-fn take(game: &mut Game, fight: &mut Fight, steps: &J) -> Result<(), String> {
-    for step in rows(steps) {
-        let mut inputs = inputs_of(game, fight, step);
-        for _ in 0..step["times"].as_u64().unwrap_or(1) {
-            run(game, fight, text(&step["action"]), &mut inputs)?;
-            settle(game, fight)?;
-            take(game, fight, &step["then"])?;
-        }
-    }
-    Ok(())
-}
-
-fn run(game: &mut Game, fight: &mut Fight, action: &str, inputs: &mut J) -> Result<(), String> {
-    game.only_declared(action, inputs);
-    fight.saved = game
-        .run(action, &fight.saved, &fight.people, inputs)
-        .map_err(|refusal| format!("{action}: {refusal}"))?;
-    Ok(())
-}
-
-/// Finish every action that waits on an answer. A stage the table names has an answer of its own.
-fn settle(game: &mut Game, fight: &mut Fight) -> Result<(), String> {
-    let settle = game.table["settle"].clone();
-    for _ in 0..8 {
-        let waiting = fight.at(&settle["waiting"]);
-        if waiting.is_null() {
-            return Ok(());
-        }
-        let stage = &fight.at(&settle["held"])[text(&waiting)][text(&settle["stage"])];
-        let answer = stage.as_str().map_or(&J::Null, |stage| &settle["stages"][stage]);
-        let step = if answer.is_null() { &settle } else { answer };
-        let mut inputs = inputs_of(game, fight, step);
-        inputs[text(&settle["input"])] = waiting;
-        run(game, fight, text(&step["action"]), &mut inputs)?;
-    }
-    Err("an action never finished".into())
 }
 
 /// The fight begun, with a caster who knows `spell`: the fight, and the caster's slot for the spell.
@@ -280,7 +201,7 @@ fn find_on_hit_spells(game: &mut Game) -> Vec<OnHit> {
 #[test]
 fn a_spells_damage_on_a_hit_is_added_once_on_every_route() {
     let _turn = DICE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-    let guard = sylvia_engine::dice::install_roll_source(Box::new(Hits)).expect("no other roll source");
+    let guard = sylvia_engine::dice::install_roll_source(Box::new(Hits(1))).expect("no other roll source");
     let mut game = game();
     let mut wrong = Vec::new();
     let on_hit = on_hit_spells(&mut game);
@@ -306,12 +227,67 @@ fn a_spells_damage_on_a_hit_is_added_once_on_every_route() {
     assert!(on_hit.iter().any(|on_hit| on_hit.any != 0), "no spell adds damage to every hit");
 }
 
+/// A mark's die meets the creature's defenses against the mark's own damage type, lasting spells
+/// included: Resistance first, then Vulnerability.
+#[test]
+fn a_marks_die_meets_the_creatures_defenses() {
+    let _turn = DICE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let guard = sylvia_engine::dice::install_roll_source(Box::new(Hits(1))).expect("no other roll source");
+    let mut game = game();
+    let on_hit = on_hit_spells(&mut game);
+    drop(guard);
+    let _guard = sylvia_engine::dice::install_roll_source(Box::new(Hits(5))).expect("no other roll source");
+    let names = game.table["defended_routes"].clone();
+    let routes: Vec<J> = rows(&game.table["routes"])
+        .iter()
+        .filter(|route| rows(&names).contains(&route["name"]))
+        .cloned()
+        .collect();
+    assert_eq!(routes.len(), rows(&names).len(), "every route is one of the ways to hit");
+    let marks: Vec<&OnHit> = on_hit.iter().filter(|on_hit| on_hit.any != 0).collect();
+    assert!(!marks.is_empty(), "no spell adds damage to every hit");
+    let mut wrong = Vec::new();
+    for mark in marks {
+        for defense in rows(&game.table["defenses"].clone()) {
+            for route in &routes {
+                let found = defended(&mut game, mark, defense, route);
+                let meets = defense["only"].is_null() || {
+                    let immune = json!({"state": {"damage_immunities": [defense["only"]]}});
+                    defended(&mut game, mark, &immune, route) == Ok(0)
+                };
+                let expected = if meets { defense["leaves"].as_i64().expect("a number") } else { 5 };
+                if found != Ok(expected) {
+                    wrong.push(format!(
+                        "{}, {}, {}: {found:?}, not {expected}",
+                        mark.spell, defense["name"], route["name"]
+                    ));
+                }
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+/// What a mark adds to a hit by `route` on a creature with `defense`.
+fn defended(game: &mut Game, mark: &OnHit, defense: &J, route: &J) -> Result<i64, String> {
+    let target = text(&game.table["target"]).to_owned();
+    let mut fights = [mark.with.clone(), mark.without.clone()];
+    for fight in &mut fights {
+        let creature = &mut fight.saved.get_mut("entities").expect("creatures")[&target];
+        extend(creature, &defense["state"]);
+        take(game, fight, &defense["steps"])?;
+    }
+    let [with, without] = fights;
+    let guarded = OnHit { spell: mark.spell.clone(), with, without, weapon: mark.weapon, any: mark.any };
+    guarded.adds(game, &route["first"], [route]).and_then(|[added]| added)
+}
+
 /// Whatever drops a marked creature to 0 Hit Points, the spell on it can move on the caster's next
 /// turn; before that it can't.
 #[test]
 fn a_mark_can_move_whatever_dropped_the_creature() {
     let _turn = DICE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-    let guard = sylvia_engine::dice::install_roll_source(Box::new(Hits)).expect("no other roll source");
+    let guard = sylvia_engine::dice::install_roll_source(Box::new(Hits(1))).expect("no other roll source");
     let mut game = game();
     let mut wrong = Vec::new();
     let marks: Vec<&str> = on_hit_spells(&mut game)

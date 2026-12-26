@@ -8,8 +8,9 @@ use super::handlers;
 use super::template::{resolve_params, resolve_template, resolve_wording};
 use super::time;
 use super::tool::{execute_tool, ToolHost};
+use crate::expr::eval::Limit;
 use crate::expr::value::{Dict, Value};
-use crate::expr::EvalError;
+use crate::expr::{EvalError, ExecutionBudget};
 use crate::ruleset::authoring_shape::UNSET_NAMES;
 use crate::ruleset::schema_validator::EffectKind;
 
@@ -57,11 +58,21 @@ fn get<'v>(map: &'v Dict, key: &str) -> Option<&'v Value> {
     map.get(key)
 }
 
+/// Runs one effect. An action that looked for a route and has gone past a limit, before an effect or
+/// inside one, is refused in plain words.
 pub(crate) fn execute_effect(
     effect: &Value,
     ctx: &mut ExecutionContext<'_>,
     host: &dyn ToolHost,
 ) -> Result<(), ExecError> {
+    let result = run_effect(effect, ctx, host);
+    if ctx.budget.ran_out.get() && ctx.budget.route.is_sought() {
+        return Err(ExecError::no_way());
+    }
+    result
+}
+
+fn run_effect(effect: &Value, ctx: &mut ExecutionContext<'_>, host: &dyn ToolHost) -> Result<(), ExecError> {
     ctx.budget.consume_operation().map_err(|error| ExecError::effect("budget", error.message))?;
     let Value::Dict(effect_map) = effect else {
         return Err(ExecError::Python {
@@ -517,6 +528,9 @@ fn handle_log(body: &Value, ctx: &mut ExecutionContext<'_>) -> Result<(), ExecEr
     append_var(ctx, "_logs", Value::dict(entry))
 }
 
+/// Where a tool's narrative directives are kept while it runs.
+pub(super) const NARRATIVE_DIRECTIVES: &str = "_narrative_directives";
+
 /// Emits a narrative directive.
 fn handle_narrate(body: &Value, effect: &Dict, ctx: &mut ExecutionContext<'_>) -> Result<(), ExecError> {
     let (text, style, priority) = match body {
@@ -539,7 +553,7 @@ fn handle_narrate(body: &Value, effect: &Dict, ctx: &mut ExecutionContext<'_>) -
     directive.insert("style".into(), Value::str(style.to_str()));
     directive.insert("priority".into(), Value::str(priority.to_str()));
     directive.insert("source".into(), Value::str(format!("tool:{tool}")));
-    append_var(ctx, "_narrative_directives", Value::dict(directive))
+    append_var(ctx, NARRATIVE_DIRECTIVES, Value::dict(directive))
 }
 
 /// The public result fields.
@@ -638,9 +652,12 @@ fn private_store_as(effect: &Dict, handler: &str) -> Result<String, ExecError> {
 }
 
 /// A failure in a spatial handler becomes its effect's error; its own refusals pass.
-fn in_spatial_handler(error: ExecError, handler: &str) -> ExecError {
+fn in_spatial_handler(error: ExecError, handler: &str, budget: &ExecutionBudget) -> ExecError {
+    if error == ExecError::too_many_map_records() {
+        budget.runs_out(Limit::MapRecords);
+    }
     match error {
-        ExecError::Effect { .. } => error,
+        ExecError::Effect { .. } | ExecError::PreCondition { .. } => error,
         error if error.passes_through() => error,
         other => ExecError::effect(handler, other.message()),
     }
@@ -681,7 +698,18 @@ fn handle_spatial_query(
             .expect("checked above")
             .spatial_query(scene, operation, &query, &snapshot)
     }
-    .map_err(|error| in_spatial_handler(error, "spatial_query"))?;
+    .map_err(|error| in_spatial_handler(error, "spatial_query", ctx.budget))?;
+    if &**operation == "circle_route" {
+        ctx.budget.route.seek();
+        if let Value::Dict(route) = &result {
+            if let Some(points) =
+                route.get("points").filter(|_| route.get("found") == Some(&Value::Bool(true)))
+            {
+                let zones = ctx.state_bridge.as_deref_mut().expect("checked above").spatial_zones(scene);
+                ctx.budget.route.found(points, zones);
+            }
+        }
+    }
     ctx.give(store_as.clone(), result);
     ctx.state_bridge.as_deref_mut().expect("checked above").register_spatial_private_variable(&store_as);
     Ok(())
@@ -746,7 +774,8 @@ fn handle_spatial_mutation(
         .as_deref_mut()
         .expect("checked above")
         .spatial_mutation(scene, &request)
-        .map_err(|error| in_spatial_handler(error, "spatial_mutation"))?;
+        .map_err(|error| in_spatial_handler(error, "spatial_mutation", ctx.budget))?;
+    ctx.budget.route.moves();
     // The bridge wrote the advanced scene to package state itself; the context's entity
     // snapshots are not refreshed.
     ctx.give(store_as.clone(), result);
@@ -845,7 +874,7 @@ fn handle_nested_call(
         }
         if all {
             for (name, value) in &result.context {
-                if name.starts_with('_') {
+                if name.starts_with('_') && name != NARRATIVE_DIRECTIVES {
                     ctx.give(name.clone(), super::context::deep_copy(value));
                     ctx.hand_over(&left_empty, name, name);
                 }
@@ -864,6 +893,10 @@ fn handle_nested_call(
                         "Nested context exports require private context-variable names",
                     ));
                 }
+                // The called tool's words are added below: the caller keeps its own.
+                if destination == NARRATIVE_DIRECTIVES {
+                    continue;
+                }
                 let Some(value) = result.context.get(&**source) else {
                     return Err(ExecError::effect(
                         "call",
@@ -874,6 +907,10 @@ fn handle_nested_call(
                 ctx.hand_over(&left_empty, source, destination);
             }
         }
+    }
+    // What the called tool narrates belongs to the action, whichever tool of it says it.
+    for directive in &result.narrative_directives {
+        append_var(ctx, NARRATIVE_DIRECTIVES, directive.clone())?;
     }
     if store_as.truthy() {
         let store_as = store_as.to_str();

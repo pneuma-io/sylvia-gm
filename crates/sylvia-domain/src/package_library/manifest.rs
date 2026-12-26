@@ -32,10 +32,13 @@ pub const ENGINE_FEATURE_TACTICAL_GRID: &str = "tactical_grid.v1";
 /// The runtime's `character_building` section. A Sylvia without it plays such a package with the
 /// section unread, so a package that has the section requires the feature.
 pub const ENGINE_FEATURE_CHARACTER_BUILDING: &str = "character_building.v1";
+/// A loop `along_route`, and what the route queries take and give for pricing a move.
+pub const ENGINE_FEATURE_SPATIAL_ROUTE_PRICING: &str = "spatial_route_pricing.v1";
 
 pub const SUPPORTED_ENGINE_FEATURES: &[&str] = &[
     "spatial_circle_overlap.v1",
     "spatial_circle_route.v1",
+    ENGINE_FEATURE_SPATIAL_ROUTE_PRICING,
     "player_action_preflight.v1",
     "player_action_preflight_path.v1",
     PRIVATE_STATE_FEATURE,

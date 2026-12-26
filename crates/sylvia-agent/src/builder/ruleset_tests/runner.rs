@@ -976,7 +976,7 @@ async fn read_level_up_card(
 /// One `resolve_choice` step (Sylvia's own scenarios): the player answers the campaign's pending
 /// mechanics choice with its `option`, at the revision the question was asked at, as the story's
 /// choice card does. The receipt is the action's, or `{refused: <message>}` on a step marked
-/// `refused: true`: the answer the owner turns down, with the reason the card shows.
+/// `refused`: the answer the owner turns down, with the reason the card shows.
 async fn play_choice(
     store: &StoreHandle,
     index: usize,
@@ -999,16 +999,15 @@ async fn play_choice(
         session_id: Some(SESSION_ID.into()),
         choice_sequence: i64::try_from(pending.prior_answers.len()).unwrap_or(i64::MAX),
     };
-    let turned_down = step.get("refused") == Some(&Json::Bool(true));
     let answered = sylvia_app::authority::actions::resolve_mechanics_choice(store, OWNER_ID, &command).await;
     let execution = match answered {
-        Err(error) if turned_down => {
+        Err(error) if flag(step, "refused") => {
             let mut receipt = JsonMap::new();
             receipt.insert("refused".into(), error.into_coded().message.into());
             played.receipt = Some(receipt);
             return Ok(());
         }
-        Ok(_) if turned_down => {
+        Ok(_) if flag(step, "refused") => {
             return Err(ScenarioError::Script("The answer was taken; the script expected a refusal.".into()))
         }
         answered => answered?,

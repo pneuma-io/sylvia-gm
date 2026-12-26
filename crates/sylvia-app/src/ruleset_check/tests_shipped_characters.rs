@@ -98,6 +98,24 @@ fn an_unnamed_item_an_uncounted_one_and_an_amount_are_each_found() {
 }
 
 #[test]
+fn a_pack_lists_the_ammunition_a_character_can_shoot() {
+    let pack = |listed: bool, counted: i64, shots: i64| {
+        json!({"inventory": if listed { vec!["rope", "bead"] } else { vec!["rope"] },
+               "inventory_quantities": {"rope": 1, "bead": counted}, "ammunition": {"bead": shots}})
+    };
+    assert_eq!(found("inventory", &pack(true, 20, 20)), []);
+    assert_eq!(found("inventory", &pack(false, 0, 0)), []);
+    let unlisted = ("shipped_shots_unlisted".to_owned(), "$[2].entity_state.ammunition.bead".to_owned());
+    for (listed, counted, shots) in [(false, 20, 20), (true, 19, 20), (true, 20, 0)] {
+        assert_eq!(
+            found("inventory", &pack(listed, counted, shots)),
+            [unlisted.clone()],
+            "{listed} {counted}"
+        );
+    }
+}
+
+#[test]
 fn a_ruleset_without_an_inventory_panel_holds_a_pack_to_nothing() {
     assert_eq!(found("key_value", &json!({"inventory": ["anchor"]})), []);
 }
