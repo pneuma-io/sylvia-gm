@@ -146,6 +146,7 @@ fn run(budget: &ExecutionBudget, effects: &Json) -> Option<String> {
         effects: Value::from_json(effects),
         range: Value::None,
         spends: None,
+        refuses_failed_values: false,
     });
     let result = execute_tool(
         "probe",
