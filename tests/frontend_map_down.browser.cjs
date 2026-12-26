@@ -52,7 +52,7 @@ async function open(browser, projection) {
     await route.fulfill({ body, contentType: TYPES[path.extname(file)] || 'text/html' });
   });
   await page.goto('https://sylvia-down.test/app.html');
-  await page.evaluate(({ projection, map }) => {
+  await page.evaluate((projection) => {
     const api = window.downQA;
     document.getElementById('connecting-overlay').classList.add('hidden');
     document.getElementById('session-frame').style.display = 'flex';
@@ -68,10 +68,9 @@ async function open(browser, projection) {
           revision: command.expected_revision, results: command.requests.map(() => ({ available: true })) }),
       } });
     api.ensureSessionActivity({ sessionId: 'gm', sessionRole: 'dm', campaignId: projection.campaign_id });
-    api.state.tacticalSelections[map] = { actor: 'hero', target: 'sleeper' };
     api.wireControls(); api.initSidebarResize(); api.showSessionView();
     api.renderRulesetPanelProjection(projection); api.renderSidebarState();
-  }, { projection, map: MAP });
+  }, projection);
   return { page, errors, map: page.locator(`[data-panel-id="${MAP}"]`) };
 }
 
@@ -113,6 +112,8 @@ test('standing, down and dead look and sound different on the map', { timeout: T
 
     // The mark of a chosen target is still there on a creature that is down.
     const sleeper = map.locator('[data-tactical-entity="sleeper"]');
+    await sleeper.click();
+    await page.mouse.move(0, 0);
     assert.match(await sleeper.getAttribute('class'), /\btarget\b/);
     assert.notEqual(await sleeper.evaluate((body) => getComputedStyle(body, '::after').content), 'none');
     assert.equal(await map.getByRole('button', { name: /^Sleeper, unconscious/ }).count(), 1);
