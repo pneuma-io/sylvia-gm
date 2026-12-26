@@ -12559,7 +12559,7 @@ definitions:
       musical_instrument_viol: Viol
       navigators_tools: Navigator's Tools
       painters_supplies: Painter's Supplies
-      poisoners_kit: Poisoners Kit
+      poisoners_kit: Poisoner's Kit
       potters_tools: Potter's Tools
       smiths_tools: Smith's Tools
       thieves_tools: Thieves' Tools
@@ -18669,7 +18669,7 @@ definitions:
       min_level: 0
       note: ''
     - id: musical_instrument_pan_flute
-      name: Pan_Flute
+      name: Pan Flute
       min_level: 0
       note: ''
     - id: musical_instrument_shawm
@@ -18689,7 +18689,7 @@ definitions:
       min_level: 0
       note: ''
     - id: poisoners_kit
-      name: Poisoners Kit
+      name: Poisoner's Kit
       min_level: 0
       note: ''
     - id: potters_tools
