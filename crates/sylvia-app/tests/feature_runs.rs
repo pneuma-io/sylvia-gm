@@ -17,7 +17,7 @@ use sylvia_base::JsonMap;
 use sylvia_domain::authority::{MechanicContext, MechanicOutcome};
 use sylvia_domain::package_archive::admit_package_archive;
 use sylvia_domain::package_library::ToolDeclaration;
-use sylvia_engine::ruleset::character_features::{self, CharacterFeatures};
+use sylvia_engine::ruleset::character_features::{self, CharacterFeatures, Pick};
 
 const NAMESPACE: &str = "example.lantern-post";
 const SOURCE: &str = include_str!("lantern_post/ruleset-source.yaml");
@@ -199,6 +199,15 @@ fn declared() -> CharacterFeatures {
     let runtime =
         sylvia_base::yaml::safe_load(runtime).expect("YAML").to_data().expect("data").expect("a value");
     character_features::declared(&runtime).expect("Lantern Post declares features")
+}
+
+/// The first value a pick offers: Lantern Post's lists are all written in its definitions.
+fn first(pick: &Pick) -> Json {
+    let Some(from) = &pick.from else { return json!(1) };
+    let options = sylvia_base::yaml::Options::default();
+    let source = sylvia_base::yaml::load(SOURCE, options).expect("the source reads").to_json().unwrap();
+    let listed = source.pointer(&format!("/{}", from.replace('.', "/")));
+    listed.and_then(|list| list.get(0)).unwrap_or_else(|| panic!("{from} lists something")).clone()
 }
 
 fn lampwright(rank: i64) -> Json {
@@ -569,9 +578,12 @@ fn every_declared_feature_speaks_when_its_holder_reaches_its_moment() {
     for (name, feature) in declared.features.iter().filter(|(_, feature)| !feature.answers.is_empty()) {
         for held in &feature.held_by {
             // One held only while another is in effect is its holder's who uses that one.
-            let first = held.during.as_ref().map(|during| &declared.features[during]);
-            let by =
-                held.row.as_ref().or(first.and_then(|first| first.held_by[0].row.as_ref())).expect("a row");
+            let during = held.during.as_ref().map(|during| &declared.features[during]);
+            let by = held
+                .row
+                .as_ref()
+                .or(during.and_then(|during| during.held_by[0].row.as_ref()))
+                .expect("a row");
             let (trades, knacks) = match by.source.as_str() {
                 "trade" => (json!([{"id": by.id, "rank": by.level.unwrap_or(1)}]), json!([])),
                 "knack" => (json!([]), json!([by.id])),
@@ -585,7 +597,11 @@ fn every_declared_feature_speaks_when_its_holder_reaches_its_moment() {
                 night = night.uses(during);
             }
             if feature.used.as_ref().is_some_and(|used| used.lasts.is_some()) {
-                night = night.uses(name);
+                let mut inputs = json!({"courier": "ann", "feature": name});
+                for (input, pick) in feature.used.iter().flat_map(|used| &used.picks) {
+                    inputs[input] = first(pick);
+                }
+                night = night.after("use_knack", &inputs);
             } else if feature.lasts().is_some() {
                 let on_ann = json!({"courier": "ann", "friend": "ann", "does": "dazzle"});
                 night = night.after("tend_lamp", &on_ann);
@@ -686,6 +702,31 @@ fn a_lasting_use_is_in_effect_until_its_time_is_up() {
     let doused = lit.after("tend_lamp", &json!({"courier": "ann", "does": "put_out"}));
     assert_eq!(doused.entities["ann"]["features_in_effect"], json!([]));
     assert!(!doused.says("ann", "Lamplight"));
+}
+
+/// Which moth it is counts for as long as the shape lasts, and no longer.
+#[test]
+fn a_lasting_use_remembers_what_was_picked() {
+    let night = Night::of(&lampwright(3), &json!([]));
+    let becomes = |night: &Night, moth: &str| {
+        night.after("use_knack", &json!({"courier": "ann", "feature": "moth_shape", "moth": moth})).reopened()
+    };
+    let bonus = |night: &Night| night.errand("sneak")["bonus"].clone();
+    let before = bonus(&night).as_i64().expect("a bonus");
+    let dusk = becomes(&night, "dusk");
+    assert_eq!(
+        dusk.entities["ann"]["features_in_effect"],
+        json!([{"feature": "moth_shape", "from": "ann", "until": 20, "kept": {"moth": "dusk"}}])
+    );
+    assert_eq!(bonus(&dusk), json!(before + 3));
+    // Another shape takes the first one's place.
+    let hawk = becomes(&dusk, "hawk");
+    assert_eq!(bonus(&hawk), json!(before + 1));
+    let over = hawk.passes(&json!({"ticks": 20}));
+    assert_eq!(bonus(&over), json!(before));
+    // A feature that keeps nothing saves nothing more than it did.
+    let lit = night.uses("hooded_lamp");
+    assert_eq!(lit.entities["ann"]["features_in_effect"][0].get("kept"), None);
 }
 
 #[test]
@@ -819,7 +860,7 @@ fn every_declared_use_can_be_used() {
             assert_eq!(unpicked.as_deref(), Some("Make your pick first."), "{name}");
         }
         for (input, pick) in picks {
-            inputs[input] = if pick.range.is_some() { json!(1) } else { json!("Mill Lane") };
+            inputs[input] = first(pick);
         }
         assert_eq!(night.check("use_knack", &inputs).reason, None, "{name} is offered");
         let after = night.after("use_knack", &inputs);

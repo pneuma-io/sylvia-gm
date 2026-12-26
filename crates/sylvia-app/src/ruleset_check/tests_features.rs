@@ -479,7 +479,7 @@ fn features_are_used_by_a_tool_that_takes_who_and_which() {
             && finding.message.contains("no tool uses features")
             && finding
                 .message
-                .contains("flare, hooded_lamp, quick_step, deep_breath, dash, share_oil, shine")),
+                .contains("flare, hooded_lamp, quick_step, deep_breath, dash, share_oil, shine, moth_shape")),
         "{found:#?}"
     );
 }
@@ -488,8 +488,8 @@ fn features_are_used_by_a_tool_that_takes_who_and_which() {
 fn the_tool_that_uses_features_lists_exactly_those_with_a_use() {
     only(
         &findings_with(
-            "[flare, hooded_lamp, quick_step, deep_breath, dash, share_oil, shine]",
-            "[flare, hooded_lamp, night_eyes, deep_breath, dash, share_oil, shine]",
+            "[flare, hooded_lamp, quick_step, deep_breath, dash, share_oil, shine, moth_shape]",
+            "[flare, hooded_lamp, night_eyes, deep_breath, dash, share_oil, shine, moth_shape]",
         ),
         USE_INVALID,
         "$.tools.use_knack.parameters",
@@ -622,6 +622,30 @@ fn what_lasts_needs_a_clock_that_tells_its_time() {
         "$.character_features.clock.now",
         &["state.tiks"],
     );
+}
+
+#[test]
+fn a_use_remembers_only_what_it_was_given_for_as_long_as_it_lasts() {
+    let at = "$.character_features.features.moth_shape";
+    let keeps = "        keeps: moth\n";
+    let wrong = |find: &str, replace: &str, says: &str| {
+        let found = findings_with(find, replace);
+        only(&of(USE_INVALID, found), USE_INVALID, &format!("{at}.use.keeps"), &[says]);
+    };
+    wrong(
+        keeps,
+        "        keeps: mouth\n",
+        "'mouth' is nothing this use picks or is given. Did you mean 'moth'?",
+    );
+    wrong(&format!("        lasts: {{minutes: 10}}\n{keeps}"), keeps, "it lasts no time");
+    // The kind's own rows, which come before the entity's in the source.
+    wrong("            kept: {type: object}\n", "", "declare no 'kept'");
+    // An answer reads what the use keeps, by its name.
+    let says = "'kept.moht' is read, and 'kept', which has moth, doesn't declare 'moht'";
+    let mistyped = findings_with("quiet[kept.moth]", "quiet[kept.moht]");
+    only(&mistyped, "state_field_undeclared", &format!("{at}.answers.changes.bonus"), &[says]);
+    let unkept = findings_with(keeps, "");
+    only(&unkept, "feature_invalid", &format!("{at}.answers.changes.bonus"), &["reads 'kept'"]);
 }
 
 #[test]
