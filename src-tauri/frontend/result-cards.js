@@ -1101,7 +1101,8 @@
       return root(
         'scene',
         `<div class="result-card-band"><span class="result-card-rule"></span><div>${titleMarkup}` +
-          `${outcomeMarkup}${rowsMarkup([...stats, ...facts])}</div><span class="result-card-rule"></span></div>${tail}`,
+          `${outcomeMarkup}${rowsMarkup([...stats, ...facts])}</div><span class="result-card-rule"></span></div>` +
+          `${rowsMarkup(card.equations || [])}${tail}`,
         ' role="note"',
       );
     }
