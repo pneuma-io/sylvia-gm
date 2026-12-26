@@ -11,7 +11,7 @@ use super::protection::unprotect_credentials;
 use super::provider_settings::{
     capacity_from_model_row, capacity_pairs, capacity_source, capacity_timestamp, chat_defaults,
     configured_model_exists, dict, is_profile_id, mapping_get, model_integer, native_setting,
-    provider_preset_id, require_configured_model, text, ConfigSources,
+    provider_preset_id, require_configured_model, text, ConfigSources, LISTED_MODELS,
 };
 use super::typed::given;
 use super::user_settings::{read_user_settings, write_user_settings};
@@ -279,6 +279,8 @@ pub struct SaveProvider {
     pub declared_context_observed_at: Data,
     pub runtime_context_observed_at: Data,
     pub configured_context_observed_at: Data,
+    /// The name came from a list the service itself gave this copy of Sylvia.
+    pub listed_by_service: bool,
 }
 
 impl Default for SaveProvider {
@@ -312,6 +314,7 @@ impl Default for SaveProvider {
             declared_context_observed_at: none(),
             runtime_context_observed_at: none(),
             configured_context_observed_at: none(),
+            listed_by_service: false,
         }
     }
 }
@@ -598,7 +601,16 @@ pub fn save_provider_settings(
     if !replaced {
         updated_models.push(replacement);
     }
-    let entry = dict(vec![
+    let mut listed = match existing.get_str(LISTED_MODELS) {
+        Some(Data::List(listed)) if provider_preset_id(&profile_id, Some(&existing)) == preset_key => {
+            listed.clone()
+        }
+        _ => Vec::new(),
+    };
+    if request.listed_by_service && !listed.iter().any(|name| name.as_str() == Some(&upstream_model_id)) {
+        listed.push(text(&upstream_model_id));
+    }
+    let mut entry = dict(vec![
         ("enabled", Data::Bool(true)),
         ("preset_id", text(preset_key)),
         ("mode", text(preset.mode)),
@@ -608,6 +620,9 @@ pub fn save_provider_settings(
         ("headers", headers_data(&stored_headers)),
         ("models", Data::List(updated_models)),
     ]);
+    if !listed.is_empty() {
+        set(&mut entry, LISTED_MODELS, Data::List(listed));
+    }
     set(get_mut(&mut document, "providers").expect("set above"), &profile_id, entry);
     write_user_settings(sources.seal, config_path, &document)?;
     Ok(dict(vec![
@@ -621,6 +636,43 @@ pub fn save_provider_settings(
         ),
         ("credential_configured", Data::Bool(!stored_credential.is_empty())),
     ]))
+}
+
+/// Keeps, on a saved connection to this service, which of its saved models the service's own list
+/// names. Settings saved before Sylvia kept this learn it from the next list that arrives.
+///
+/// A list is of use without the note, so a file that can't be read or written changes nothing.
+pub(super) fn note_listed_models(
+    sources: ConfigSources<'_>,
+    config_path: &Path,
+    provider_id: &str,
+    service: &str,
+    listed: &[String],
+) {
+    let _guard = CONFIG_LOCK.acquire();
+    let Ok(mut document) = read_user_settings(sources.seal, config_path) else { return };
+    let provider = mapping_get(document.get_str("providers"), provider_id);
+    if provider_preset_id(provider_id, provider) != service {
+        return;
+    }
+    let Some(Data::List(models)) = mapping_get(provider, "models") else { return };
+    let mut noted = match mapping_get(provider, LISTED_MODELS) {
+        Some(Data::List(noted)) => noted.clone(),
+        _ => Vec::new(),
+    };
+    let before = noted.len();
+    for id in models.iter().filter_map(|model| model.as_dict().and(model.get_str("id"))?.as_str()) {
+        let known = noted.iter().any(|name| name.as_str() == Some(id));
+        if !known && listed.iter().any(|name| name == id) {
+            noted.push(text(id));
+        }
+    }
+    if noted.len() == before {
+        return;
+    }
+    let providers = get_mut(&mut document, "providers").expect("read above");
+    set(get_mut(providers, provider_id).expect("read above"), LISTED_MODELS, Data::List(noted));
+    let _ = write_user_settings(sources.seal, config_path, &document);
 }
 
 /// Save the default model.
