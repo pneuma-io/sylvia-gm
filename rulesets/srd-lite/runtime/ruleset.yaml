@@ -42759,7 +42759,9 @@ state_kinds:
               lasting_state: {}
               levitate_source_id: {}
               mode: {}
+              start_drop: {}
               time_stop_state: {}
+              undrawn_ground: {}
               witness_state_ids: {}
           selected_reactor: {}
           stage: {type: string}
@@ -47023,12 +47025,32 @@ tools:
       type: boolean
       required: false
       default: false
+    - name: undrawn_ground
+      type: boolean
+      required: false
+      default: false
+    - name: start_drop
+      type: number
+      required: false
+      default: null
+      model_hidden: true
     pre_conditions: []
     effects:
     - call: refresh_srd_movement_budget
       params:
         actor_state: '{_actor_state_id}'
       condition: actor_state.movement_remaining == null
+    - call: qualify_srd_move_on_the_ground
+      params:
+        actor_state: '{_actor_state_id}'
+        destination: '{destination}'
+        mode: '{mode}'
+        undrawn_ground: '{undrawn_ground}'
+        start_drop: '{start_drop}'
+      export_context:
+        _move_start_drop: _move_start_drop
+        _move_drop: _move_drop
+        _move_fall: _move_fall
     - call: plan_srd_creature_space_route
       params:
         actor_state: '{_actor_state_id}'
@@ -133527,19 +133549,639 @@ tools:
     - name: terrain
     - param_instance_id_423087afbc55012d
     - param_lasting_state_7bff8d20c3cf7d0f
-  move_srd_scene_creature:
-    description: Combat only. Follow a legal creature-space route and consume its actual movement cost.
+  read_srd_ground_below:
+    description: What holds a creature up at a place. `_ground_below.drop` is how far under its feet that is, 0
+      when it stands on something or is in marked water. `id` is what is there, or null when nothing solid is
+      drawn below, and then the ground counts as height 0. `can_fall` is true when marked ground is what a
+      fall would land on. It never refuses.
     effects:
+    - set:
+        field: _ground_below
+        value: null
+    - set:
+        field: _ground_body
+        value: null
+    - set:
+        field: _ground_rows
+        value: lasting_state.spatial_scene.entities
+    - for_each:
+        collection: _ground_rows
+        as: _ground_row
+        do:
+        - set:
+            field: _ground_body
+            value: _ground_row
+          condition: _ground_row.active == true and (_ground_row.id == _actor_state_id or _ground_row.metadata.participant_ref
+            == _actor_state_id)
+      condition: lasting_state.spatial_scene != null
+    - condition: _ground_body != null
+      on_true:
+      - set:
+          field: _ground_place
+          value: _ground_body.position
+      - set:
+          field: _ground_place
+          value: place
+        condition: place != null
+      - set:
+          field: _ground_reach
+          value: _ground_body.footprint.radius
+      - set:
+          field: _ground_reach
+          value: max(_ground_body.footprint.half_extents[0], _ground_body.footprint.half_extents[1])
+        condition: _ground_body.footprint.kind == 'box'
+      - set:
+          field: _ground_height
+          value: null
+      - set:
+          field: _ground_id
+          value: null
+      - set:
+          field: _ground_landing
+          value: null
+      - set:
+          field: _ground_in_water
+          value: false
+      - set:
+          field: _ground_map
+          value: lasting_state.spatial_scene.map
+      - set:
+          field: _ground_found
+          value: null
+      - set:
+          field: _ground_corner
+          value:
+          - max(_ground_place[0] - _ground_reach, _ground_map.bounds.min[0])
+          - max(_ground_place[1] - _ground_reach, _ground_map.bounds.min[1])
+          - _ground_map.bounds.min[2]
+      - set:
+          field: _ground_far_corner
+          value:
+          - min(_ground_place[0] + _ground_reach, _ground_map.bounds.max[0])
+          - min(_ground_place[1] + _ground_reach, _ground_map.bounds.max[1])
+          - min(_ground_place[2] + 0.001, _ground_map.bounds.max[2])
+      - spatial_query:
+          scene: state.spatial_scene
+          operation: area
+          query:
+            map_id: '{_ground_map.id}'
+            shape:
+              kind: box
+              min: '{_ground_corner}'
+              max: '{_ground_far_corner}'
+            include:
+            - geometry
+            max_results: 256
+        store_as: _ground_found
+        condition: aside != true and _ground_corner[0] < _ground_far_corner[0] and _ground_corner[1]
+          < _ground_far_corner[1] and _ground_corner[2] < _ground_far_corner[2]
+      - spatial_query:
+          scene: state.lite_combat_scene_admission
+          operation: area
+          query:
+            map_id: '{_ground_map.id}'
+            shape:
+              kind: box
+              min: '{_ground_corner}'
+              max: '{_ground_far_corner}'
+            include:
+            - geometry
+            max_results: 256
+        store_as: _ground_found
+        condition: aside == true and _ground_corner[0] < _ground_far_corner[0] and _ground_corner[1]
+          < _ground_far_corner[1] and _ground_corner[2] < _ground_far_corner[2]
+      - set:
+          field: _ground_rows
+          value: []
+      - set:
+          field: _ground_rows
+          value: _ground_found.results
+        condition: _ground_found != null
+      - set:
+          field: _ground_pieces
+          value: lasting_state.spatial_scene.geometry
+      - for_each:
+          collection: _ground_rows
+          as: _ground_hit
+          do:
+          - set:
+              field: _ground_row
+              value:
+                id: _ground_hit.id
+                metadata: _ground_hit.metadata
+                volume: lookup(_ground_pieces, 'id', _ground_hit.id, 'volume', null)
+                movement: lookup(_ground_pieces, 'id', _ground_hit.id, 'movement', null)
+          - condition: _ground_row.volume != null and (_ground_row.metadata.plane == null or _ground_row.metadata.plane
+              == _ground_body.metadata.plane)
+            on_true:
+            - condition: _ground_row.volume.kind == 'box'
+              on_true:
+              - set:
+                  field: _ground_bottom
+                  value: _ground_row.volume.min[2]
+              - set:
+                  field: _ground_top
+                  value: _ground_row.volume.max[2]
+              - set:
+                  field: _ground_touches
+                  value: _ground_place[0] + _ground_reach > _ground_row.volume.min[0] + 0.000001 and _ground_place[0]
+                    - _ground_reach < _ground_row.volume.max[0] - 0.000001 and _ground_place[1] + _ground_reach
+                    > _ground_row.volume.min[1] + 0.000001 and _ground_place[1] - _ground_reach < _ground_row.volume.max[1]
+                    - 0.000001
+              - set:
+                  field: _ground_centred
+                  value: _ground_place[0] >= _ground_row.volume.min[0] and _ground_place[0] <= _ground_row.volume.max[0]
+                    and _ground_place[1] >= _ground_row.volume.min[1] and _ground_place[1] <= _ground_row.volume.max[1]
+              on_false:
+              - set:
+                  field: _ground_bottom
+                  value: _ground_row.volume.center[2]
+              - set:
+                  field: _ground_top
+                  value: _ground_row.volume.center[2] + _ground_row.volume.height
+              - set:
+                  field: _ground_touches
+                  value: max(abs(_ground_place[0] - _ground_row.volume.center[0]) - _ground_reach, 0) ** 2 +
+                    max(abs(_ground_place[1] - _ground_row.volume.center[1]) - _ground_reach, 0) ** 2 < _ground_row.volume.radius
+                    ** 2 - 0.000001
+              - set:
+                  field: _ground_centred
+                  value: (_ground_place[0] - _ground_row.volume.center[0]) ** 2 + (_ground_place[1] - _ground_row.volume.center[1])
+                    ** 2 <= _ground_row.volume.radius ** 2
+            - condition: _ground_row.movement == 'blocking' and _ground_touches == true and _ground_top <= _ground_place[2]
+                + 0.000001
+              on_true:
+              - condition: _ground_height == null or _ground_top > _ground_height
+                on_true:
+                - set:
+                    field: _ground_height
+                    value: _ground_top
+                - set:
+                    field: _ground_id
+                    value: _ground_row.id
+              - condition: _ground_centred == true and _ground_row.metadata.ground == true and _ground_row.metadata.plane
+                  == _ground_body.metadata.plane and (_ground_landing == null or _ground_top > _ground_landing)
+                on_true:
+                - set:
+                    field: _ground_landing
+                    value: _ground_top
+            - set:
+                field: _ground_in_water
+                value: true
+              condition: _ground_row.metadata.srd_water.kind == 'water_body' and _ground_centred == true and _ground_place[2]
+                >= _ground_bottom - 0.000001 and _ground_place[2] <= _ground_top + 0.000001
+      - set:
+          field: _ground_height
+          value: min(_ground_place[2], 0)
+        condition: _ground_height == null
+      - set:
+          field: _ground_drop
+          value: max(_ground_place[2] - _ground_height, 0)
+      - set:
+          field: _ground_drop
+          value: 0
+        condition: _ground_in_water == true or _ground_drop <= 0.000001
+      - set:
+          field: _ground_below
+          value:
+            drop: _ground_drop
+            height: _ground_height
+            id: _ground_id
+            can_fall: _ground_landing != null and _ground_landing == _ground_height
+    metadata:
+      category: internal
+      visible_to_player: false
+      costs_action: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - name: place
+      type: array
+      required: false
+      default: null
+      items:
+        type: number
+      min_items: 3
+      max_items: 3
+    - name: aside
+      type: boolean
+      required: false
+      default: false
+      model_hidden: true
+    - param_lasting_state_f791c68f01bb49c8
+  aim_srd_move_on_the_ground:
+    description: Where a walk goes that is given as a place on the map. A creature walks level and comes down at
+      the end, and steps up onto something no more than a third of its height above it. `_walk_lift` is the
+      height it starts from then, or null.
+    effects:
+    - set:
+        field: _walk_destination
+        value: destination
+    - set:
+        field: _walk_lift
+        value: null
+    - set:
+        field: _walk_start_drop
+        value: start_drop
+    - set:
+        field: _walk_body
+        value: null
+    - call: read_srd_ground_below
+      params:
+        actor_state: '{_actor_state_id}'
+        aside: '{aside}'
+      export_context:
+        _ground_below: _ground_below
+        _ground_body: _ground_body
+      condition: mode == 'walk'
+    - condition: mode == 'walk' and _ground_below != null and actor_state.flying_aloft != true and _ground_body.metadata.flying
+        != true and _ground_body.metadata.levitate_source_id == null and actor_state.otherworldly_steed_mount
+        == null and actor_state.phantom_steed_mount == null and (actor_state.flying_speed == null or actor_state.flying_speed
+        <= 0) and (actor_state.spell_flying_speed == null or actor_state.spell_flying_speed <= 0) and (actor_state.climb_speed
+        == null or actor_state.climb_speed <= 0) and actor_state.spell_spider_climb != true
+      on_true:
+      - set:
+          field: _walk_start_drop
+          value: if(start_drop == null, _ground_below.drop, start_drop)
+      - set:
+          field: _walk_body
+          value: _ground_body
+      - condition: undrawn_ground != true and _ground_below.drop == 0
+        on_true:
+        - set:
+            field: _walk_level
+            value: max(destination[2], _walk_body.position[2])
+          condition: _ground_below.id != null
+        - set:
+            field: _walk_level
+            value: destination[2]
+          condition: _ground_below.id == null
+        - set:
+            field: _walk_rise
+            value: _walk_body.position[2] + _walk_body.height * 3 ** -1
+        - condition: _walk_level <= _walk_rise
+          on_true:
+          - set:
+              field: _walk_place
+              value:
+              - destination[0]
+              - destination[1]
+              - _walk_rise
+          - call: read_srd_ground_below
+            params:
+              actor_state: '{_actor_state_id}'
+              aside: '{aside}'
+              place: '{_walk_place}'
+            export_context:
+              _ground_below: _ground_below
+          - condition: _ground_below.id != null and _ground_below.height >= _walk_level - 0.000001
+            on_true:
+            - set:
+                field: _walk_level
+                value: _ground_below.height
+            - set:
+                field: _walk_lift
+                value: _walk_level
+              condition: _walk_level > _walk_body.position[2] + 0.000001
+        - set:
+            field: _walk_destination
+            value:
+            - destination[0]
+            - destination[1]
+            - _walk_level
+    metadata:
+      category: internal
+      visible_to_player: false
+      costs_action: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - name: destination
+      type: array
+      items:
+        type: number
+      min_items: 3
+      max_items: 3
+    - name: mode
+    - name: undrawn_ground
+      type: boolean
+      required: false
+      default: false
+    - name: start_drop
+      type: number
+      required: false
+      default: null
+    - name: aside
+      type: boolean
+      required: false
+      default: false
+      model_hidden: true
+    - param_lasting_state_f791c68f01bb49c8
+  look_at_srd_move:
+    description: A move's route and price for the player's own check, before it is made. It changes only the
+      copy the check works on, where the engine moves nobody. The first look at the ground reads a copy put
+      aside, because a scene the engine has read can't change without a new revision.
+    effects:
+    - set:
+        field: lasting_state.lite_combat_scene_admission
+        value: lasting_state.spatial_scene
+    - call: aim_srd_move_on_the_ground
+      params:
+        actor_state: '{_actor_state_id}'
+        aside: true
+        destination: '{destination}'
+        mode: '{mode}'
+      export_context:
+        _walk_destination: _walk_destination
+        _walk_lift: _walk_lift
+        _walk_start_drop: _walk_start_drop
+        _walk_body: _walk_body
+    - condition: _walk_lift != null
+      on_true:
+      - set:
+          field: _walk_lifted
+          value:
+            position:
+            - _walk_body.position[0]
+            - _walk_body.position[1]
+            - _walk_lift
+      - set:
+          field: _walk_bodies
+          value: lasting_state.spatial_scene.entities
+      - set:
+          field: _walk_bodies_after
+          value: []
+      - for_each:
+          collection: _walk_bodies
+          as: _walk_candidate
+          do:
+          - set:
+              field: _walk_candidate
+              value: merge(_walk_candidate, _walk_lifted)
+            condition: _walk_candidate.id == _walk_body.id
+          - list_push:
+              list: _walk_bodies_after
+              value: _walk_candidate
+      - set:
+          field: lasting_state.spatial_scene.entities
+          value: _walk_bodies_after
     - call: qualify_srd_creature_space_route
       params:
         actor_state: '{_actor_state_id}'
-        destination: '{destination}'
+        destination: '{_walk_destination}'
         mode: '{mode}'
         difficult_terrain: '{difficult_terrain}'
         lasting_state: '{_lasting_state_id}'
         levitate_source_id: '{levitate_source_id}'
         witness_state_ids: '{witness_state_ids}'
         known_spell_effect: '{known_spell_effect}'
+        start_drop: '{_walk_start_drop}'
+      export_context: '*'
+    metadata:
+      category: internal
+      visible_to_player: false
+      costs_action: false
+    parameters:
+    - name: actor_state
+      kind: creature
+      resolve: entity
+      required: true
+      type: string
+    - name: destination
+      type: array
+      items:
+        type: number
+      min_items: 3
+      max_items: 3
+      required: true
+    - name: mode
+      type: enum
+      required: false
+      enum_values:
+      - walk
+      - fly
+      - climb
+      - swim
+      default: walk
+    - name: difficult_terrain
+      type: boolean
+      required: false
+      default: false
+    - name: lasting_state
+      kind: state
+      required: false
+      default: state
+      resolve: entity
+      model_hidden: true
+      type: string
+    - name: levitate_source_id
+      required: false
+      default: ''
+      model_hidden: true
+      type: string
+    - name: witness_state_ids
+      type: array
+      items:
+        type: string
+      required: false
+    - name: known_spell_effect
+      type: boolean
+      required: false
+      default: false
+  qualify_srd_move_on_the_ground:
+    description: A creature that can't fly or climb doesn't walk up into the air. `_move_drop` is how far it
+      comes down at the end of this move, or null, and `_move_fall` what that costs it when it is a fall.
+    effects:
+    - set:
+        field: _move_start_drop
+        value: null
+    - set:
+        field: _move_drop
+        value: null
+    - set:
+        field: _move_fall
+        value: null
+    - call: read_srd_ground_below
+      params:
+        actor_state: '{_actor_state_id}'
+      export_context:
+        _ground_below: _ground_below
+        _ground_body: _ground_body
+      condition: mode == 'walk'
+    - condition: mode == 'walk' and _ground_below != null and actor_state.flying_aloft != true and _ground_body.metadata.flying
+        != true and _ground_body.metadata.levitate_source_id == null and actor_state.otherworldly_steed_mount
+        == null and actor_state.phantom_steed_mount == null and (actor_state.flying_speed == null or actor_state.flying_speed
+        <= 0) and (actor_state.spell_flying_speed == null or actor_state.spell_flying_speed <= 0) and (actor_state.climb_speed
+        == null or actor_state.climb_speed <= 0) and actor_state.spell_spider_climb != true
+      on_true:
+      - set:
+          field: _move_start_drop
+          value: if(start_drop == null, _ground_below.drop, start_drop)
+      - set:
+          field: _move_start_height
+          value: _ground_body.position[2]
+      - call: read_srd_ground_below
+        params:
+          actor_state: '{_actor_state_id}'
+          place: '{destination}'
+        export_context:
+          _ground_below: _ground_below
+      - condition: undrawn_ground != true and _ground_below.drop > _move_start_drop + 0.000001
+        on_true:
+        - require:
+            condition: destination[2] <= _move_start_height + 0.000001
+            error: There's nothing to stand on there at that height.
+        - set:
+            field: _move_drop
+            value: _ground_below.drop
+        - condition: _move_drop >= 10 - 0.000001 and _ground_below.can_fall == true
+          on_true:
+          - set:
+              field: _move_fall_dice
+              value: min(20, floor((_move_drop + 0.000001) // 10))
+          - call: record_srd_result_text
+            params:
+              text: '{_move_fall_dice}d6 Bludgeoning damage, then Prone'
+            export_context:
+              _move_fall: _recorded_result_text
+      - set:
+          field: _move_start_drop
+          value: max(_move_start_drop, _ground_below.drop)
+        condition: undrawn_ground == true
+    metadata:
+      category: internal
+      visible_to_player: false
+      costs_action: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - name: destination
+      type: array
+      items:
+        type: number
+      min_items: 3
+      max_items: 3
+    - name: mode
+    - name: undrawn_ground
+      type: boolean
+      required: false
+      default: false
+    - name: start_drop
+      type: number
+      required: false
+      default: null
+    - param_lasting_state_f791c68f01bb49c8
+  end_srd_move_on_the_ground:
+    description: Where a walk ends past an edge, a drop of less than 10 feet puts the creature's feet on what is
+      below, and a longer one is a fall.
+    effects:
+    - set:
+        field: _move_drop
+        value: null
+    - condition: start_drop != null
+      on_true:
+      - call: read_srd_ground_below
+        params:
+          actor_state: '{_actor_state_id}'
+        export_context:
+          _ground_below: _ground_below
+      - condition: _ground_below != null and _ground_below.drop > start_drop + 0.000001
+        on_true:
+        - set:
+            field: _move_drop
+            value: _ground_below.drop
+        - set:
+            field: _move_falls
+            value: _ground_below.drop >= 10 - 0.000001 and _ground_below.can_fall == true and (lasting_state.pending_srd_action_stack
+              == null or len(lasting_state.pending_srd_action_stack) == 0)
+        - condition: _move_falls == true
+          on_true:
+          - set:
+              field: _move_falling
+              value:
+              - _actor_state_id
+          - call: begin_srd_scene_fall
+            params:
+              target_states: '{_move_falling}'
+              fall_cause: support_lost
+          on_false:
+          - call: move_srd_body_to_height
+            params:
+              actor_state: '{_actor_state_id}'
+              elevation: '{_ground_below.height}'
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - name: start_drop
+      type: number
+      required: false
+      default: null
+    - param_lasting_state_f791c68f01bb49c8
+  move_srd_body_to_height:
+    description: Put a body at another height over the same spot, for nothing.
+    effects:
+    - call: srd_information_scene_entity
+      params:
+        subject: '{_actor_state_id}'
+      export_context:
+        _info_scene_entity: _info_scene_entity
+        _info_position: _info_position
+    - condition: abs(_info_position[2] - elevation) > 0.000000001
+      on_true:
+      - set:
+          field: _water_position
+          value:
+          - _info_position[0]
+          - _info_position[1]
+          - elevation
+      - spatial_mutation:
+          scene: state.spatial_scene
+          map_id: '{lasting_state.spatial_scene.map.id}'
+          expected_revision: '{lasting_state.spatial_scene.map.revision}'
+          target:
+            kind: entity
+            id: '{_info_scene_entity.id}'
+          patch:
+            position: '{_water_position}'
+        store_as: _water_lifted
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - name: elevation
+      type: number
+    - param_lasting_state_f791c68f01bb49c8
+  move_srd_scene_creature:
+    description: Combat only. Follow a legal creature-space route and consume its actual movement cost.
+    effects:
+    - call: aim_srd_move_on_the_ground
+      params:
+        actor_state: '{_actor_state_id}'
+        destination: '{destination}'
+        mode: '{mode}'
+        undrawn_ground: '{undrawn_ground}'
+        start_drop: '{start_drop}'
+      export_context:
+        _walk_destination: _walk_destination
+        _walk_lift: _walk_lift
+        _walk_start_drop: _walk_start_drop
+    - call: move_srd_body_to_height
+      params:
+        actor_state: '{_actor_state_id}'
+        elevation: '{_walk_lift}'
+      condition: _walk_lift != null
+    - call: qualify_srd_creature_space_route
+      params:
+        actor_state: '{_actor_state_id}'
+        destination: '{_walk_destination}'
+        mode: '{mode}'
+        difficult_terrain: '{difficult_terrain}'
+        lasting_state: '{_lasting_state_id}'
+        levitate_source_id: '{levitate_source_id}'
+        witness_state_ids: '{witness_state_ids}'
+        known_spell_effect: '{known_spell_effect}'
+        undrawn_ground: '{undrawn_ground}'
+        start_drop: '{_walk_start_drop}'
       export_context: '*'
     - set:
         field: _detour_walk_points
@@ -133549,7 +134191,7 @@ tools:
         value: len(_detour_walk_points) > 2
     - set:
         field: _detour_final_destination
-        value: destination
+        value: _walk_destination
     - set:
         field: _detour_walk_origin
         value: _detour_route.points[0]
@@ -133603,12 +134245,25 @@ tools:
             - set:
                 field: lasting_state.pending_srd_movement.parameters.destination
                 value: _detour_final_destination
+            - set:
+                field: lasting_state.pending_srd_movement.parameters.undrawn_ground
+                value: undrawn_ground
+            - set:
+                field: lasting_state.pending_srd_movement.parameters.start_drop
+                value: _move_start_drop
     - set:
         field: _scene_movement_cost
         value: _detour_spent
     - set:
         field: _scene_movement_distance
         value: _detour_distance
+    - call: end_srd_move_on_the_ground
+      params:
+        actor_state: '{_actor_state_id}'
+        start_drop: '{_move_start_drop}'
+      export_context:
+        _move_drop: _move_drop
+      condition: lasting_state.pending_srd_movement == null
     metadata:
       category: movement
       result_card:
@@ -133626,6 +134281,10 @@ tools:
         - label: Movement spent (feet)
           value:
             path: context._scene_movement_cost
+        - label: Drop (feet)
+          value:
+            path: context._move_drop
+          optional: true
         - label: Celestial lights
           value:
             path: context._celestial_entry_count
@@ -133675,7 +134334,7 @@ tools:
       player_controls:
         confirmation: required
         preflight:
-        - qualify_srd_creature_space_route
+        - look_at_srd_move
         preview:
           version: 1
           footprint: compact
@@ -133684,6 +134343,15 @@ tools:
           - label: Movement spent
             value:
               path: context._route_cost
+          - label: Drop (feet)
+            value:
+              path: context._move_drop
+            optional: true
+          - label: Fall
+            value:
+              path: context._move_fall
+            optional: true
+            emphasis: true
         preflight_path:
           scene: state.spatial_scene
           route: _detour_route
@@ -133734,6 +134402,17 @@ tools:
       resolve: entity
       required: false
       default: state
+      model_hidden: true
+    - name: undrawn_ground
+      type: boolean
+      required: false
+      default: false
+      description: True only when stairs, a slope or a ledge that the story has already described, and the map
+        doesn't show, hold the creature up at the destination.
+    - name: start_drop
+      type: number
+      required: false
+      default: null
       model_hidden: true
     - name: celestial_entry_choices
       type: array
@@ -372798,6 +373477,11 @@ tools:
           _halted_movement_note: _halted_movement_note
       - condition: _halted_movement_note != null
         on_true:
+        - call: end_srd_move_on_the_ground
+          params:
+            actor_state: '{lasting_state.pending_srd_movement.actor}'
+            start_drop: '{lasting_state.pending_srd_movement.parameters.start_drop}'
+            lasting_state: '{_lasting_state_id}'
         - set:
             field: lasting_state.pending_srd_movement
             value: null
@@ -373090,6 +373774,9 @@ tools:
         - set:
             field: lasting_state.pending_srd_movement.stage
             value: '''resuming'''
+        - set:
+            field: _saved_undrawn_ground
+            value: lasting_state.pending_srd_movement.parameters.undrawn_ground == true
         - call: move_srd_scene_creature
           params:
             actor_state: '{lasting_state.pending_srd_movement.parameters.actor_state}'
@@ -373102,12 +373789,19 @@ tools:
             time_stop_state: '{lasting_state.pending_srd_movement.parameters.time_stop_state}'
             celestial_entry_choices: '{lasting_state.pending_srd_movement.parameters.celestial_entry_choices}'
             known_spell_effect: '{lasting_state.pending_srd_movement.parameters.known_spell_effect}'
+            undrawn_ground: '{_saved_undrawn_ground}'
+            start_drop: '{lasting_state.pending_srd_movement.parameters.start_drop}'
           export_context: '*'
         - set:
             field: _opportunity_status
             value: '''Saved movement continued through the native movement owner'''
       - condition: continue_movement != true
         on_true:
+        - call: end_srd_move_on_the_ground
+          params:
+            actor_state: '{lasting_state.pending_srd_movement.actor}'
+            start_drop: '{lasting_state.pending_srd_movement.parameters.start_drop}'
+            lasting_state: '{_lasting_state_id}'
         - set:
             field: lasting_state.pending_srd_movement
             value: null
