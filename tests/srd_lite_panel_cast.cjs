@@ -277,6 +277,8 @@ test('casting from the Character panel and moving then attacking from the map, o
     // Stop here, and the wolf's turn ends with the next message.
     const opening = `I ready myself as the wolf steps out of the rift. ${wolfMarker} ${fightMarker()}`;
     if (!(await say(page, opening, 'provider_turn_needs_player'))) {
+      const first = await combat(page);
+      assert.equal(first?.current_actor || first?.active_actor, WOLF, "only the wolf's first turn may stop the reply");
       await page.locator('[data-action="leave-interrupted-turn"]').click();
       await say(page, 'I watch the wolf circle.');
     }
