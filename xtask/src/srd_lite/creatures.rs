@@ -124,7 +124,7 @@ struct Condition {
     ends: Ends,
     /// "one of two claws": what holds a grappled target.
     #[serde(skip_serializing_if = "Option::is_none")]
-    held_by: Option<String>,
+    holding_part: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     replaces: Option<String>,
 }
@@ -559,7 +559,7 @@ fn outcome(text: &str) -> (Outcome, String) {
         let named: Vec<String> =
             [1, 2].iter().filter_map(|index| group(&found, *index)).map(|name| name.to_lowercase()).collect();
         let plain =
-            |condition: String, ends: Ends| Condition { condition, ends, held_by: None, replaces: None };
+            |condition: String, ends: Ends| Condition { condition, ends, holding_part: None, replaces: None };
         match clause {
             Clause::Damage | Clause::Plus => read.damage.push(damage(&found)),
             Clause::Bloodied => {
@@ -570,7 +570,7 @@ fn outcome(text: &str) -> (Outcome, String) {
             Clause::Grapple => read.conditions.push(Condition {
                 condition: "grappled".into(),
                 ends: Ends { escape_dc: Some(number(&found[1])), ..Ends::default() },
-                held_by: group(&found, 2),
+                holding_part: group(&found, 2),
                 replaces: None,
             }),
             Clause::Held => read.conditions.extend(
@@ -1009,7 +1009,7 @@ impl EntryReader {
             latest.conditions.push(Condition {
                 condition: found[2].to_lowercase(),
                 ends: Ends { with: Some(found[1].to_lowercase()), ..Ends::default() },
-                held_by: None,
+                holding_part: None,
                 replaces: None,
             });
             if let Some(tail) = group(&found, 3) {

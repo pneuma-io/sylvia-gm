@@ -19902,7 +19902,7 @@ definitions:
         "Consume Memories": {"usable": false, "cost": "action", "not_built": ["Intelligence Saving Throw: DC 16, one creature within 30 feet that is Charmed or Grappled by the aboleth.", "Failure: 10 (3d6) Psychic damage.", "Success: Half damage.", "Failure or Success: The aboleth gains the target\u2019s memories if the target is a Humanoid and is reduced to 0 Hit Points by this action."]}
         "Dominate Mind": {"usable": false, "cost": "action", "per_day": 2, "effects": [{"only": {}, "targets": {"one": true, "within": 30, "seen": true}, "save": {"ability": "wisdom", "dc": 16}}], "not_built": ["Failure: The target has the Charmed condition until the aboleth dies or is on a different plane of existence from the target", "While Charmed, the target acts as an ally to the aboleth and is under its control while within 60 feet of it.", "In addition, the aboleth and the target can communicate telepathically with each other over any distance.", "The target repeats the save whenever it takes damage as well as after every 24 hours it spends at least 1 mile away from the aboleth, ending the effect on itself on a success."]}
         "Mucus Cloud": {"usable": false, "cost": "none", "effects": [{"only": {}, "targets": {"area": {"shape": "emanation", "feet": 5}}, "save": {"ability": "constitution", "dc": 14}}], "not_built": ["While underwater, the aboleth is surrounded by mucus.", "Failure: The target is cursed", "Until the curse ends, the target\u2019s skin becomes slimy, the target can breathe air and water, and it can\u2019t regain Hit Points unless it is underwater.", "While the cursed creature is outside a body of water, the creature takes 6 (1d12) Acid damage at the end of every 10 minutes unless moisture is applied to its skin before those minutes have passed."]}
-        "Tentacle": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 9, "reach": 15}, "hit": {"damage": [{"dice": "2d6", "modifier": 5, "damage_type": "bludgeoning"}]}, "effects": [{"only": {"max_size_rank": 3}, "always": {"conditions": [{"condition": "grappled", "ends": {"escape_dc": 14}, "held_by": "one of four tentacles"}]}}]}
+        "Tentacle": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 9, "reach": 15}, "hit": {"damage": [{"dice": "2d6", "modifier": 5, "damage_type": "bludgeoning"}]}, "effects": [{"only": {"max_size_rank": 3}, "always": {"conditions": [{"condition": "grappled", "ends": {"escape_dc": 14}, "holding_part": "one of four tentacles"}]}}]}
       not_built: ["Legendary Resistance", "Mucus Cloud", "Consume Memories", "Dominate Mind", "Lash (Legendary Action)", "Psychic Drain (Legendary Action)"]
       no_rule_needed: ["Amphibious", "Eldritch Restoration", "Probing Telepathy"]
       elsewhere: ["Multiattack"]
@@ -20390,7 +20390,7 @@ definitions:
       attacks: ["Claws", "Hurl Flame", "Tail"]
       recharges: []
       entries:
-        "Claws": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 6, "reach": 5}, "hit": {"damage": [{"dice": "2d6", "modifier": 3, "damage_type": "piercing"}]}, "effects": [{"only": {"max_size_rank": 3}, "always": {"conditions": [{"condition": "grappled", "ends": {"escape_dc": 13}, "held_by": "both claws"}]}}]}
+        "Claws": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 6, "reach": 5}, "hit": {"damage": [{"dice": "2d6", "modifier": 3, "damage_type": "piercing"}]}, "effects": [{"only": {"max_size_rank": 3}, "always": {"conditions": [{"condition": "grappled", "ends": {"escape_dc": 13}, "holding_part": "both claws"}]}}]}
         "Hurl Flame": {"usable": true, "cost": "action", "attack": {"mode": "ranged", "to_hit": 5, "reach": 5, "range": 150, "long_range": 150}, "hit": {"damage": [{"dice": "5d6", "modifier": 0, "damage_type": "fire"}]}, "not_built": ["If the target is a flammable object that isn\u2019t being worn or carried, it starts burning."]}
         "Tail": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 6, "reach": 10}, "hit": {"damage": [{"dice": "2d10", "modifier": 3, "damage_type": "slashing"}]}}
       not_built: ["Barbed Hide", "Magic Resistance"]
@@ -20664,7 +20664,7 @@ definitions:
       attacks: ["Chain"]
       recharges: []
       entries:
-        "Chain": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 7, "reach": 10}, "hit": {"damage": [{"dice": "2d6", "modifier": 4, "damage_type": "slashing"}]}, "effects": [{"only": {"max_size_rank": 3}, "always": {"conditions": [{"condition": "grappled", "ends": {"escape_dc": 14}, "held_by": "one of two chains"}, {"condition": "restrained", "ends": {"with": "grappled"}}]}}]}
+        "Chain": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 7, "reach": 10}, "hit": {"damage": [{"dice": "2d6", "modifier": 4, "damage_type": "slashing"}]}, "effects": [{"only": {"max_size_rank": 3}, "always": {"conditions": [{"condition": "grappled", "ends": {"escape_dc": 14}, "holding_part": "one of two chains"}, {"condition": "restrained", "ends": {"with": "grappled"}}]}}]}
         "Conjure Infernal Chain": {"usable": true, "cost": "action", "effects": [{"only": {}, "targets": {"one": true, "within": 60, "seen": true}, "save": {"ability": "dexterity", "dc": 15}, "failure": {"damage": [{"dice": "2d4", "modifier": 4, "damage_type": "fire"}], "conditions": [{"condition": "restrained", "ends": {"turn": "end", "whose": "source"}}]}, "failure_also": [{"only": {"max_size_rank": 3}, "outcome": {"moves": {"toward": true, "feet": 30}}}]}], "not_built": ["The devil conjures a fiery chain to bind a creature.", "at which point the chain disappears", "Success: The chain disappears."]}
         "Unnerving Gaze": {"usable": false, "cost": "reaction", "not_built": ["Trigger: A creature the devil can see starts its turn within 30 feet of the devil and can see the devil.", "Response\u2014Wisdom Saving Throw: DC 15, the triggering creature.", "Failure: The target has the Frightened condition until the end of its turn.", "Success: The target is immune to this devil\u2019s Unnerving Gaze for 24 hours."]}
       not_built: ["Magic Resistance", "Unnerving Gaze"]
@@ -20692,7 +20692,7 @@ definitions:
       recharges: []
       entries:
         "Paralyzing Tentacles": {"usable": true, "cost": "action", "effects": [{"only": {}, "targets": {"one": true, "has_condition": "grappled", "held_by_source": true}, "save": {"ability": "constitution", "dc": 13}, "failure": {"conditions": [{"condition": "poisoned", "ends": {"save_each_turn": true, "rounds": 10}}, {"condition": "paralyzed", "ends": {"with": "poisoned"}}]}}]}
-        "Pincer": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 6, "reach": 10}, "hit": {"damage": [{"dice": "d10", "modifier": 4, "damage_type": "bludgeoning"}]}, "effects": [{"only": {"max_size_rank": 3}, "always": {"conditions": [{"condition": "grappled", "ends": {"escape_dc": 14}, "held_by": "one of two pincers"}]}}]}
+        "Pincer": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 6, "reach": 10}, "hit": {"damage": [{"dice": "d10", "modifier": 4, "damage_type": "bludgeoning"}]}, "effects": [{"only": {"max_size_rank": 3}, "always": {"conditions": [{"condition": "grappled", "ends": {"escape_dc": 14}, "holding_part": "one of two pincers"}]}}]}
       not_built: ["Sense Magic"]
       no_rule_needed: ["Amphibious"]
       elsewhere: ["Multiattack"]
@@ -21299,7 +21299,7 @@ definitions:
       attacks: ["Claw"]
       recharges: []
       entries:
-        "Claw": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 3, "reach": 5}, "hit": {"damage": [{"dice": "d6", "modifier": 1, "damage_type": "bludgeoning"}]}, "effects": [{"only": {"max_size_rank": 2}, "always": {"conditions": [{"condition": "grappled", "ends": {"escape_dc": 11}, "held_by": "one of two claws"}]}}]}
+        "Claw": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 3, "reach": 5}, "hit": {"damage": [{"dice": "d6", "modifier": 1, "damage_type": "bludgeoning"}]}, "effects": [{"only": {"max_size_rank": 2}, "always": {"conditions": [{"condition": "grappled", "ends": {"escape_dc": 11}, "holding_part": "one of two claws"}]}}]}
       not_built: []
       no_rule_needed: ["Amphibious"]
       elsewhere: []
@@ -21399,7 +21399,7 @@ definitions:
       attacks: ["Tentacles"]
       recharges: []
       entries:
-        "Tentacles": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 5, "reach": 10}, "hit": {"damage": [{"dice": "2d6", "modifier": 3, "damage_type": "bludgeoning"}]}, "effects": [{"only": {"max_size_rank": 2}, "always": {"conditions": [{"condition": "grappled", "ends": {"escape_dc": 13}, "held_by": "all eight tentacles"}, {"condition": "restrained", "ends": {"with": "grappled"}}]}}]}
+        "Tentacles": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 5, "reach": 10}, "hit": {"damage": [{"dice": "2d6", "modifier": 3, "damage_type": "bludgeoning"}]}, "effects": [{"only": {"max_size_rank": 2}, "always": {"conditions": [{"condition": "grappled", "ends": {"escape_dc": 13}, "holding_part": "all eight tentacles"}, {"condition": "restrained", "ends": {"with": "grappled"}}]}}]}
       not_built: ["Ink Cloud"]
       no_rule_needed: ["Water Breathing"]
       elsewhere: []
@@ -21432,7 +21432,7 @@ definitions:
       attacks: ["Claw", "Sting"]
       recharges: []
       entries:
-        "Claw": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 5, "reach": 5}, "hit": {"damage": [{"dice": "d6", "modifier": 3, "damage_type": "bludgeoning"}]}, "effects": [{"only": {"max_size_rank": 3}, "always": {"conditions": [{"condition": "grappled", "ends": {"escape_dc": 13}, "held_by": "one of two claws"}]}}]}
+        "Claw": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 5, "reach": 5}, "hit": {"damage": [{"dice": "d6", "modifier": 3, "damage_type": "bludgeoning"}]}, "effects": [{"only": {"max_size_rank": 3}, "always": {"conditions": [{"condition": "grappled", "ends": {"escape_dc": 13}, "holding_part": "one of two claws"}]}}]}
         "Sting": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 5, "reach": 5}, "hit": {"damage": [{"dice": "d8", "modifier": 3, "damage_type": "piercing"}, {"dice": "2d10", "modifier": 0, "damage_type": "poison"}]}}
       not_built: []
       no_rule_needed: []
@@ -21557,7 +21557,7 @@ definitions:
       attacks: ["Pincer"]
       recharges: []
       entries:
-        "Pincer": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 9, "reach": 10}, "hit": {"damage": [{"dice": "2d10", "modifier": 5, "damage_type": "slashing"}]}, "effects": [{"only": {"max_size_rank": 2}, "always": {"conditions": [{"condition": "grappled", "ends": {"escape_dc": 15}, "held_by": "one of two pincers"}]}}]}
+        "Pincer": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 9, "reach": 10}, "hit": {"damage": [{"dice": "2d10", "modifier": 5, "damage_type": "slashing"}]}, "effects": [{"only": {"max_size_rank": 2}, "always": {"conditions": [{"condition": "grappled", "ends": {"escape_dc": 15}, "holding_part": "one of two pincers"}]}}]}
         "Pummel": {"usable": true, "cost": "action", "effects": [{"only": {}, "targets": {"one": true, "has_condition": "grappled", "held_by_source": true}, "save": {"ability": "dexterity", "dc": 17}, "failure": {"damage": [{"dice": "3d6", "modifier": 5, "damage_type": "bludgeoning"}]}, "half_on_success": true}]}
       not_built: ["Magic Resistance"]
       no_rule_needed: ["Demonic Restoration"]
@@ -21700,7 +21700,7 @@ definitions:
       recharges: []
       entries:
         "Beak": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 4, "reach": 5}, "hit": {"damage": [{"dice": "2d6", "modifier": 2, "damage_type": "piercing"}]}}
-        "Tentacles": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 4, "reach": 5}, "hit": {"damage": [{"dice": "d10", "modifier": 2, "damage_type": "slashing"}]}, "effects": [{"only": {"max_size_rank": 2}, "always": {"conditions": [{"condition": "grappled", "ends": {"escape_dc": 12}, "held_by": "all four tentacles"}]}}]}
+        "Tentacles": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 4, "reach": 5}, "hit": {"damage": [{"dice": "d10", "modifier": 2, "damage_type": "slashing"}]}, "effects": [{"only": {"max_size_rank": 2}, "always": {"conditions": [{"condition": "grappled", "ends": {"escape_dc": 12}, "holding_part": "all four tentacles"}]}}]}
       not_built: []
       no_rule_needed: []
       elsewhere: ["Multiattack"]
@@ -21711,7 +21711,7 @@ definitions:
       attacks: ["Rend"]
       recharges: []
       entries:
-        "Rend": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 6, "reach": 5}, "hit": {"damage": [{"dice": "d8", "modifier": 4, "damage_type": "piercing"}]}, "effects": [{"only": {"max_size_rank": 2}, "always": {"conditions": [{"condition": "grappled", "ends": {"escape_dc": 14}, "held_by": "both of the griffon\u2019s front claws"}]}}]}
+        "Rend": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 6, "reach": 5}, "hit": {"damage": [{"dice": "d8", "modifier": 4, "damage_type": "piercing"}]}, "effects": [{"only": {"max_size_rank": 2}, "always": {"conditions": [{"condition": "grappled", "ends": {"escape_dc": 14}, "holding_part": "both of the griffon\u2019s front claws"}]}}]}
       not_built: []
       no_rule_needed: []
       elsewhere: ["Multiattack"]
@@ -22063,7 +22063,7 @@ definitions:
         "Fling": {"usable": false, "cost": "action", "not_built": ["The kraken throws a Large or smaller creature Grappled by it to a space it can see within 60 feet of itself that isn\u2019t in the air.", "Dexterity Saving Throw: DC 25, the creature thrown and each creature in the destination space.", "Failure: 18 (4d8) Bludgeoning damage, and the target has the Prone condition.", "Success: Half damage only."]}
         "Lightning Strike": {"usable": true, "cost": "action", "effects": [{"only": {}, "targets": {"one": true, "within": 120, "seen": true}, "save": {"ability": "dexterity", "dc": 23}, "failure": {"damage": [{"dice": "6d10", "modifier": 0, "damage_type": "lightning"}]}, "half_on_success": true}]}
         "Swallow": {"usable": false, "cost": "action", "not_built": ["Dexterity Saving Throw: DC 25, one creature Grappled by the kraken (it can have up to four creatures swallowed at a time).", "Failure: 23 (3d8 + 10) Piercing damage.", "If the target is Large or smaller, it is swallowed and no longer Grappled", "A swallowed creature has the Restrained condition, has Total Cover against attacks and other effects outside the kraken, and takes 24 (7d6) Acid damage at the start of each of its turns.", "If the kraken takes 50 damage or more on a single turn from a creature inside it, the kraken must succeed on a DC 25 Constitution saving throw at the end of that turn or regurgitate all swallowed creatures, each of which falls in a space within 10 feet of the kraken with the Prone condition.", "If the kraken dies, any swallowed creature no longer has the Restrained condition and can escape from the corpse using 15 feet of movement, exiting Prone."]}
-        "Tentacle": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 17, "reach": 30}, "hit": {"damage": [{"dice": "4d6", "modifier": 10, "damage_type": "bludgeoning"}], "conditions": [{"condition": "grappled", "ends": {"escape_dc": 20}, "held_by": "one of ten tentacles"}, {"condition": "restrained", "ends": {"with": "grappled"}}]}}
+        "Tentacle": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 17, "reach": 30}, "hit": {"damage": [{"dice": "4d6", "modifier": 10, "damage_type": "bludgeoning"}], "conditions": [{"condition": "grappled", "ends": {"escape_dc": 20}, "holding_part": "one of ten tentacles"}, {"condition": "restrained", "ends": {"with": "grappled"}}]}}
       not_built: ["Legendary Resistance", "Siege Monster", "Fling", "Swallow", "Storm Bolt (Legendary Action)", "Toxic Ink (Legendary Action)"]
       no_rule_needed: ["Amphibious"]
       elsewhere: ["Multiattack"]
@@ -22428,7 +22428,7 @@ definitions:
       recharges: []
       entries:
         "Bite": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 6, "reach": 5}, "hit": {"damage": [{"dice": "2d8", "modifier": 3, "damage_type": "piercing"}], "conditions": [{"condition": "poisoned", "ends": {"long_rest_save": {"ability": "constitution", "dc": 15}}}]}, "not_built": ["Failure: The target\u2019s Hit Point maximum decreases by 5 (1d10) and doesn\u2019t return to normal until the Poisoned condition ends on the target."]}
-        "Tentacle": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 6, "reach": 10}, "hit": {"damage": [{"dice": "2d8", "modifier": 3, "damage_type": "piercing"}]}, "effects": [{"only": {"max_size_rank": 2}, "always": {"conditions": [{"condition": "grappled", "ends": {"escape_dc": 13}, "held_by": "one of two tentacles"}]}}]}
+        "Tentacle": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 6, "reach": 10}, "hit": {"damage": [{"dice": "2d8", "modifier": 3, "damage_type": "piercing"}]}, "effects": [{"only": {"max_size_rank": 2}, "always": {"conditions": [{"condition": "grappled", "ends": {"escape_dc": 13}, "holding_part": "one of two tentacles"}]}}]}
         "Tentacle Slam": {"usable": true, "cost": "action", "effects": [{"only": {}, "targets": {"has_condition": "grappled", "held_by_source": true}, "save": {"ability": "constitution", "dc": 14}, "failure": {"damage": [{"dice": "3d8", "modifier": 3, "damage_type": "bludgeoning"}], "conditions": [{"condition": "stunned", "ends": {"turn": "start", "whose": "source"}}]}, "half_on_success": true}]}
       not_built: []
       no_rule_needed: []
@@ -22754,7 +22754,7 @@ definitions:
       recharges: []
       entries:
         "Beak": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 13, "reach": 10}, "hit": {"damage": [{"dice": "3d12", "modifier": 9, "damage_type": "piercing"}]}}
-        "Talons": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 13, "reach": 5}, "hit": {"damage": [{"dice": "4d6", "modifier": 9, "damage_type": "slashing"}]}, "effects": [{"only": {"max_size_rank": 4}, "always": {"conditions": [{"condition": "grappled", "ends": {"escape_dc": 19}, "held_by": "both talons"}, {"condition": "restrained", "ends": {"with": "grappled"}}]}}]}
+        "Talons": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 13, "reach": 5}, "hit": {"damage": [{"dice": "4d6", "modifier": 9, "damage_type": "slashing"}]}, "effects": [{"only": {"max_size_rank": 4}, "always": {"conditions": [{"condition": "grappled", "ends": {"escape_dc": 19}, "holding_part": "both talons"}, {"condition": "restrained", "ends": {"with": "grappled"}}]}}]}
       not_built: ["Swoop"]
       no_rule_needed: []
       elsewhere: ["Multiattack"]
@@ -22766,7 +22766,7 @@ definitions:
       recharges: []
       entries:
         "Bite": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 7, "reach": 5}, "hit": {"damage": [{"dice": "3d8", "modifier": 4, "damage_type": "piercing"}]}}
-        "Tentacle": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 7, "reach": 60}, "hit": {"conditions": [{"condition": "grappled", "ends": {"escape_dc": 14}, "held_by": "one of six tentacles"}, {"condition": "poisoned", "ends": {"with": "grappled"}}]}, "not_built": ["The tentacle can be damaged, freeing a creature it has Grappled when destroyed (AC 20, HP 10, Immunity to Poison and Psychic damage).", "Damaging the tentacle deals no damage to the roper, and a destroyed tentacle regrows at the start of the roper\u2019s next turn."]}
+        "Tentacle": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 7, "reach": 60}, "hit": {"conditions": [{"condition": "grappled", "ends": {"escape_dc": 14}, "holding_part": "one of six tentacles"}, {"condition": "poisoned", "ends": {"with": "grappled"}}]}, "not_built": ["The tentacle can be damaged, freeing a creature it has Grappled when destroyed (AC 20, HP 10, Immunity to Poison and Psychic damage).", "Damaging the tentacle deals no damage to the roper, and a destroyed tentacle regrows at the start of the roper\u2019s next turn."]}
       not_built: ["Reel"]
       no_rule_needed: ["Spider Climb"]
       elsewhere: ["Multiattack"]
@@ -23328,7 +23328,7 @@ definitions:
       recharges: []
       entries:
         "Bite": {"usable": false, "cost": "action", "not_built": ["(Bat or Vampire Form Only)", "Constitution Saving Throw: DC 17, one creature within 5 feet that is willing or that has the Grappled, Incapacitated, or Restrained condition.", "Failure: 6 (1d4 + 4) Piercing damage plus 13 (3d8) Necrotic damage.", "The target\u2019s Hit Point maximum decreases by an amount equal to the Necrotic damage taken, and the vampire regains Hit Points equal to that amount.", "A Humanoid reduced to 0 Hit Points by this damage and then buried rises the following sunset as a Vampire Spawn under the vampire\u2019s control."]}
-        "Grave Strike": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 9, "reach": 5}, "hit": {"damage": [{"dice": "d8", "modifier": 4, "damage_type": "bludgeoning"}, {"dice": "2d6", "modifier": 0, "damage_type": "necrotic"}]}, "effects": [{"only": {"max_size_rank": 3}, "always": {"conditions": [{"condition": "grappled", "ends": {"escape_dc": 14}, "held_by": "one of two hands"}]}}], "not_built": ["(Vampire Form Only)"]}
+        "Grave Strike": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 9, "reach": 5}, "hit": {"damage": [{"dice": "d8", "modifier": 4, "damage_type": "bludgeoning"}, {"dice": "2d6", "modifier": 0, "damage_type": "necrotic"}]}, "effects": [{"only": {"max_size_rank": 3}, "always": {"conditions": [{"condition": "grappled", "ends": {"escape_dc": 14}, "holding_part": "one of two hands"}]}}], "not_built": ["(Vampire Form Only)"]}
       not_built: ["Legendary Resistance", "Misty Escape", "Vampire Weakness", "Running Water", "Stake to the Heart", "Sunlight", "Bite", "Charm", "Shape-Shift", "Beguile (Legendary Action)", "Deathless Strike (Legendary Action)"]
       no_rule_needed: ["Spider Climb"]
       elsewhere: ["Multiattack"]
@@ -23351,7 +23351,7 @@ definitions:
       recharges: []
       entries:
         "Bite": {"usable": false, "cost": "action", "not_built": ["Constitution Saving Throw: DC 14, one creature within 5 feet that is willing or that has the Grappled, Incapacitated, or Restrained condition.", "Failure: 5 (1d4 + 3) Piercing damage plus 10 (3d6) Necrotic damage.", "The target\u2019s Hit Point maximum decreases by an amount equal to the Necrotic damage taken, and the vampire regains Hit Points equal to that amount."]}
-        "Claw": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 6, "reach": 5}, "hit": {"damage": [{"dice": "2d4", "modifier": 3, "damage_type": "slashing"}]}, "effects": [{"only": {"max_size_rank": 2}, "always": {"conditions": [{"condition": "grappled", "ends": {"escape_dc": 13}, "held_by": "one of two claws"}]}}]}
+        "Claw": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 6, "reach": 5}, "hit": {"damage": [{"dice": "2d4", "modifier": 3, "damage_type": "slashing"}]}, "effects": [{"only": {"max_size_rank": 2}, "always": {"conditions": [{"condition": "grappled", "ends": {"escape_dc": 13}, "holding_part": "one of two claws"}]}}]}
       not_built: ["Vampire Weakness", "Running Water", "Stake to the Heart", "Sunlight", "Bite"]
       no_rule_needed: ["Spider Climb"]
       elsewhere: ["Multiattack", "Deathless Agility"]
@@ -47732,8 +47732,8 @@ state_kinds:
             creature_source_id: {}
             ends_owner: {}
             ends_phase: {}
-            ends_turn: {}
-            ends_with: {}
+            over_at_turn: {}
+            tied_to: {}
             second_failure: {}
             source_is_magical: {type: boolean}
             wakes: {type: boolean}
@@ -79051,8 +79051,8 @@ tools:
           creature_sequence: lasting_state.timed_condition_sources[_held_source_id].sequence
           ends_owner: _held_owner
           ends_phase: _held_phase
-          ends_turn: _held_turn
-          ends_with: row.ends.with
+          over_at_turn: _held_turn
+          tied_to: row.ends.with
           second_failure: _held_second
           wakes: row.ends.wakes == true
           dispel_ongoing: false
@@ -79787,7 +79787,7 @@ tools:
           - set:
               field: _held_due
               value: _held.ends_phase != null and _held.ends_phase == boundary_phase and _held.ends_owner == boundary_actor
-                and boundary_turn >= _held.ends_turn
+                and boundary_turn >= _held.over_at_turn
           - call: check_srd_creature_hold
             params:
               target_state: '{_held.target_state_id}'
@@ -79799,7 +79799,7 @@ tools:
           - set:
               field: _held_due
               value: true
-            condition: (_held.ends_with == 'grappled' and _held_grappled != true) or (_held.ends_with == 'poisoned' and
+            condition: (_held.tied_to == 'grappled' and _held_grappled != true) or (_held.tied_to == 'poisoned' and
               _held_poisoned != true)
           - condition: _held_due == true
             on_true:
