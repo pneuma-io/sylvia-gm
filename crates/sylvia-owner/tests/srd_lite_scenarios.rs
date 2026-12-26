@@ -7948,9 +7948,9 @@ fn card_summary(index: usize, rows: J) -> J {
     json!({"subject": "tool_results", "path": [index, "result", "result", "result_card", "summary"], "equals": rows})
 }
 
-/// `cast` at the wolf, settled in two steps: its attack is rolled, then its hit is completed. `expect` reads
-/// the open attack's card as tool result 3 and the settled one's as 4.
-fn settles_in_two_steps(id: &str, cast: &NeriCast, aim: J, dice: Vec<J>, expect: J) {
+/// `cast` at the wolf, begun and then completed `steps` times: the step that rolls a hit leaves it open for a
+/// Reaction, the next one settles it. Begun is tool result 2, the first completion 3.
+fn settles_in_steps(id: &str, cast: &NeriCast, aim: J, steps: usize, dice: Vec<J>, expect: J) {
     let (neri, neri_state) = cast.caster(Some("companion"));
     let mut call = json!({"spell": cast.spell, "caster": "neri", "caster_state": "neri", "slot_resource": cast.slot,
         "verbal_component_available": true, "somatic_component_available": true});
@@ -7960,7 +7960,7 @@ fn settles_in_two_steps(id: &str, cast: &NeriCast, aim: J, dice: Vec<J>, expect:
         "id": id, "description": "A spell attack is rolled, then settled.", "covers": [],
         "initial_state": [{"key": "entities", "value": {"neri": neri_state}}],
         "participants": [neri], "rolls": [rolled(20, &[15, 5]), dice].concat(),
-        "steps": [step("I cast at the wolf.", vec![
+        "steps": [step("I cast at the wolf.", [vec![
             wolf(),
             tool("start_combat_encounter_entities", json!({
                 "first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
@@ -7968,10 +7968,7 @@ fn settles_in_two_steps(id: &str, cast: &NeriCast, aim: J, dice: Vec<J>, expect:
                 "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
                                              body("wolf-1", [30.0, 0.0, 0.0], "beast")])]})),
             tool("begin_srd_spell_action", call),
-            completes(),
-            completes(),
-            ends_the_fight(),
-        ], expect)]
+        ], (0..steps).map(|_| completes()).collect(), vec![ends_the_fight()]].concat(), expect)]
     }));
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
@@ -7981,23 +7978,27 @@ fn plain(label: &str, value: J) -> J {
     json!({"label": label, "value": value, "emphasis": false})
 }
 
-/// What an open attack says: true before it is settled, and after.
-const A_HIT_SO_FAR: &str = "Attack total 20: a hit, unless a Reaction changes it";
+/// The `index`th tool result shows the player no card: a step that leaves an attack open would tell them that
+/// their enemy has a Reaction.
+fn no_card(index: usize) -> J {
+    json!({"subject": "tool_results", "path": [index, "result", "result", "result_card"], "equals": null})
+}
 
-/// Ray of Frost settled in two steps (#1699). The settled card says it hit, against what, and for how
-/// much, with the roll; the open attack's card doesn't stay waiting. 15 + 5 against the wolf's AC 12.
+/// Ray of Frost settled in two steps (#1699): only the settled attack has a card. It says that the ray hit,
+/// against what, and for how much, with the roll. 15 + 5 against the wolf's AC 12.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
-fn a_ray_of_frost_settled_in_two_steps_shows_its_result() {
-    settles_in_two_steps(
+fn a_ray_of_frost_settled_in_steps_shows_its_result() {
+    settles_in_steps(
         "two-steps-ray-of-frost",
         &NeriCast::new("ray_of_frost", "cast-spell", "cantrip", json!({})),
         json!({"target": "wolf-1"}),
+        2,
         [rolled(20, &[15]), rolled(8, &[5])].concat(),
         json!([
             wolf_hp_is(6),
-            card_summary(2, json!([plain("Casting", json!("Begun"))])),
-            card_summary(3, json!([plain("Caster", json!("Neri Vale")), plain("Wolf", json!(A_HIT_SO_FAR))])),
+            no_card(2),
+            no_card(3),
             card_summary(
                 4,
                 json!([
@@ -8015,19 +8016,22 @@ fn a_ray_of_frost_settled_in_two_steps_shows_its_result() {
 /// Chromatic Orb settles by the same step; no two of its dice match, so no leap follows.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
-fn a_chromatic_orb_settled_in_two_steps_shows_its_result() {
-    settles_in_two_steps(
+fn a_chromatic_orb_settled_in_steps_shows_its_result() {
+    settles_in_steps(
         "two-steps-chromatic-orb",
         &NeriCast::new("chromatic_orb", "cast-spell", "spell_slot_1", json!({}))
             .edit(|neri| carries_material(neri, "diamond", "chromatic_orb.1", 5000)),
         json!({"target": "wolf-1", "selected_damage_type": "fire"}),
+        2,
         [rolled(20, &[15]), rolled(8, &[2, 3, 5])].concat(),
         json!([
             wolf_hp_is(1),
+            no_card(3),
             card_summary(
                 4,
                 json!([
                     plain("Caster", json!("Neri Vale")),
+                    plain("Spell slots spent", json!(1)),
                     plain("Wolf", json!("Hit; damage 10")),
                     plain("Target AC", json!(12))
                 ])
@@ -8036,31 +8040,28 @@ fn a_chromatic_orb_settled_in_two_steps_shows_its_result() {
     );
 }
 
-/// The first of three rays hits and waits, then settles; the other two miss in the same step.
+/// The first ray misses, and the other two hit and wait in turn: one card at the end, each ray on it once.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
-fn scorching_rays_settled_in_two_steps_show_their_results() {
-    settles_in_two_steps(
-        "two-steps-scorching-ray",
+fn scorching_rays_settled_in_steps_share_one_card() {
+    settles_in_steps(
+        "steps-scorching-ray",
         &NeriCast::new("scorching_ray", "cast-spell", "spell_slot_2", json!({})),
         json!({"attack_targets": ["wolf-1", "wolf-1", "wolf-1"]}),
-        [rolled(20, &[15]), rolled(6, &[3, 3]), rolled(20, &[2, 2])].concat(),
+        3,
+        [rolled(20, &[2, 15]), rolled(6, &[3, 3]), rolled(20, &[15]), rolled(6, &[2, 2])].concat(),
         json!([
-            wolf_hp_is(5),
+            wolf_hp_is(1),
+            no_card(3),
+            no_card(4),
             card_summary(
-                3,
+                5,
                 json!([
                     plain("Caster", json!("Neri Vale")),
                     plain("Spell slots spent", json!(1)),
-                    plain("Wolf", json!(A_HIT_SO_FAR))
-                ])
-            ),
-            card_summary(
-                4,
-                json!([
-                    plain("Wolf", json!("Hit against AC 12; damage 6")),
                     plain("Wolf", json!("Miss; damage 0")),
-                    plain("Wolf", json!("Miss; damage 0"))
+                    plain("Wolf", json!("Hit against AC 12; damage 6")),
+                    plain("Wolf", json!("Hit against AC 12; damage 4"))
                 ])
             )
         ]),
@@ -8100,6 +8101,7 @@ fn a_fire_bolt_stopped_by_shield_shows_a_miss() {
             ends_the_fight(),
         ], json!([
             {"subject": "state", "path": [ENTITIES, "mage", "hp"], "equals": hp},
+            no_card(2),
             card_summary(4, json!([
                 plain("Caster", json!("Neri Vale")),
                 plain("Neri Vale", json!("Miss; damage 0")),
@@ -8110,8 +8112,8 @@ fn a_fire_bolt_stopped_by_shield_shows_a_miss() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
-/// A hit that waits for a Smite says when its damage is settled, not that it is unresolved; settled without
-/// one, its card has the outcome and the damage. Dagger: 15 + 5, then 3 + 2.
+/// A hit that waits for a Smite has no card; settled without one, its card has the outcome and the damage.
+/// Dagger: 15 + 5, then 3 + 2.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_hit_that_waits_for_a_smite_shows_its_result_when_settled() {
@@ -8140,7 +8142,7 @@ fn a_hit_that_waits_for_a_smite_shows_its_result_when_settled() {
             ends_the_fight(),
         ], json!([
             wolf_hp_is(6),
-            card(3, 0, plain("Damage", json!("Settled after the Smite choice"))),
+            no_card(3),
             card(4, 0, plain("Outcome", json!("Hit"))),
             card(4, 1, plain("Damage", json!("Damage 5.")))
         ]))]

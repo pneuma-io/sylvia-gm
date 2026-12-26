@@ -64804,20 +64804,6 @@ tools:
       on_failure: The movement does not create an available Opportunity Attack trigger.
     metadata:
       category: combat
-      result_card:
-        version: 1
-        footprint: inline
-        title: Opportunity Attack available
-        summary:
-        - label: Actor
-          value:
-            path: context.reactor_state.name
-        - label: Target
-          value:
-            path: context.provoking_state.name
-        - label: Outcome
-          value: Reaction offered
-          emphasis: true
     parameters:
     - param_provoking_state_234d6c9f396415f4
     - param_reactor_state_e1837e15d3b8f483
@@ -90398,7 +90384,7 @@ tools:
           field: _spell_card_summary
           value:
           - label: '''Attack'''
-            value: '''A hit, unless a Reaction changes it'''
+            value: '''Awaiting defensive Reaction'''
       - set:
           field: _spell_detail_rows
           value:
@@ -96635,15 +96621,12 @@ tools:
         - call: record_srd_spell_target_result
           params:
             target: '{_target_id}'
-            brief: 'Attack total {_card_d20_total}: a hit, unless a Reaction changes it'
+            brief: Attack total {_card_d20_total}
             detail: Saved D20 {_card_d20_roll.results}; attack total {_card_d20_total}. Its
               damage and later effects come after any Reaction.
           export_context:
             _spell_target_summary: _spell_target_summary
             _spell_target_detail: _spell_target_detail
-        - list_push:
-            list: _spell_summary_rows
-            value: _spell_target_summary
         - list_push:
             list: _spell_detail_rows
             value: _spell_target_detail
@@ -96651,7 +96634,7 @@ tools:
           on_true:
           - call: format_srd_information_projection
             params:
-              message: Attack roll · a hit, unless a Reaction changes it
+              message: Attack roll
             export_context:
               _visual_target_roll_caption: _info_projection_message
           - list_push:
@@ -96949,15 +96932,12 @@ tools:
           - call: record_srd_spell_target_result
             params:
               target: '{_target_id}'
-              brief: 'Attack total {_card_d20_total}: a hit, unless a Reaction changes it'
+              brief: Attack total {_card_d20_total}
               detail: Saved D20 {_card_d20_roll.results}; attack total {_card_d20_total}. Its
                 damage and later effects come after any Reaction.
             export_context:
               _spell_target_summary: _spell_target_summary
               _spell_target_detail: _spell_target_detail
-          - list_push:
-              list: _spell_summary_rows
-              value: _spell_target_summary
           - list_push:
               list: _spell_detail_rows
               value: _spell_target_detail
@@ -96965,7 +96945,7 @@ tools:
             on_true:
             - call: format_srd_information_projection
               params:
-                message: Attack roll · a hit, unless a Reaction changes it
+                message: Attack roll
               export_context:
                 _visual_target_roll_caption: _info_projection_message
             - list_push:
@@ -98461,15 +98441,12 @@ tools:
         - call: record_srd_spell_target_result
           params:
             target: '{_target_id}'
-            brief: 'Attack total {_card_d20_total}: a hit, unless a Reaction changes it'
+            brief: Attack total {_card_d20_total}
             detail: Saved D20 {_card_d20_roll.results}; attack total {_card_d20_total}. Its
               damage and the next ray come after any Reaction.
           export_context:
             _spell_target_summary: _spell_target_summary
             _spell_target_detail: _spell_target_detail
-        - list_push:
-            list: _spell_summary_rows
-            value: _spell_target_summary
         - list_push:
             list: _spell_detail_rows
             value: _spell_target_detail
@@ -116599,12 +116576,10 @@ tools:
       on_true:
       - set:
           field: _pending_card_title
-          value: '''Weapon hit'''
+          value: ''''''
       - set:
           field: _pending_card_summary
-          value:
-          - label: '''Damage'''
-            value: '''Settled after the Smite choice'''
+          value: []
       - set:
           field: _pending_card_details
           value: []
@@ -116620,6 +116595,10 @@ tools:
           or _pending_completion_kind == 'teleport_resolution') or lasting_state.pending_srd_actions[pending_action_id].stage
           == 'attack_hit_riders') or (lasting_state.pending_srd_actions[pending_action_id].owner_kind
           == 'chromatic_orb' and lasting_state.pending_srd_actions[pending_action_id].stage == 'chromatic_orb_choice')
+    - set:
+        field: _pending_card_title
+        value: ''''''
+      condition: _pending_completion_kind == 'spell_attack' and _pending_completion_stage == 'spell_attack_reaction'
     - condition: _keep_spell_hit_open != true
       on_true:
       - set:
@@ -121181,12 +121160,10 @@ tools:
       condition: lasting_state.pending_srd_actions[_pending_action_id].slow_cast == null
     - set:
         field: _pending_card_title
-        value: _casting_requirements.name
+        value: ''''''
     - set:
         field: _pending_card_summary
-        value:
-        - label: '''Casting'''
-          value: '''Begun'''
+        value: []
     - set:
         field: _pending_card_details
         value: []
@@ -140203,15 +140180,12 @@ tools:
         - call: record_srd_spell_target_result
           params:
             target: '{_target_id}'
-            brief: 'Attack total {_card_d20_total}: a hit, unless a Reaction changes it'
+            brief: Attack total {_card_d20_total}
             detail: Saved D20 {_card_d20_roll.results}; attack total {_card_d20_total}. Its
               damage and later effects come after any Reaction.
           export_context:
             _spell_target_summary: _spell_target_summary
             _spell_target_detail: _spell_target_detail
-        - list_push:
-            list: _spell_summary_rows
-            value: _spell_target_summary
         - list_push:
             list: _spell_detail_rows
             value: _spell_target_detail
@@ -141522,11 +141496,6 @@ tools:
           _mirror_dice: _mirror_dice
           _mirror_source_id: _mirror_source_id
           _mirror_remaining: _mirror_remaining
-      - set:
-          field: _spell_card_summary
-          value:
-          - label: '''Caster'''
-            value: caster_state.name
       - for_each:
           collection: _spell_summary_rows
           as: _settled_attack_row
@@ -311466,19 +311435,22 @@ tools:
           _spell_attack_outcome: _spell_attack_outcome
           _spell_hit_window_deferred: _spell_hit_window_deferred
           _card_d20_total: _card_d20_total
+      - set:
+          field: _orb_card_title
+          value: '''Chromatic Orb'''
       - condition: _spell_hit_window_deferred == true
         on_true:
+        - set:
+            field: _orb_card_title
+            value: ''''''
         - call: record_srd_spell_target_result
           params:
             target: '{_target_id}'
-            brief: 'Attack total {_card_d20_total}: a hit, unless a Reaction changes it'
+            brief: Attack total {_card_d20_total}
             detail: Its damage and any further leap come after any Reaction.
           export_context:
             _spell_target_summary: _spell_target_summary
             _spell_target_detail: _spell_target_detail
-        - list_push:
-            list: _spell_summary_rows
-            value: _spell_target_summary
         - list_push:
             list: _spell_detail_rows
             value: _spell_target_detail
@@ -311502,7 +311474,8 @@ tools:
       result_card:
         version: 1
         footprint: compact
-        title: Chromatic Orb
+        title:
+          path: context._orb_card_title
         summary:
           path: context._spell_summary_rows
         details_label: Targets and calculations
@@ -316512,6 +316485,18 @@ tools:
         - list_push:
             list: _spell_card_summary
             value: _material_row
+    - condition: _spell_hit_window_deferred == true
+      on_true:
+      - set:
+          field: _spell_card_cast_rows
+          value: []
+      - for_each:
+          collection: _spell_card_summary
+          as: _spell_card_cast_row
+          do:
+          - list_push:
+              list: _spell_card_cast_rows
+              value: _spell_card_cast_row
     - set:
         field: _spell_card_shown
         value: 0
@@ -317554,8 +317539,8 @@ tools:
           value: null
       - set:
           field: lasting_state.pending_srd_actions.{_pending_action_id}.spell_consequence_context._spell_card_summary
-          value: _spell_card_summary
-        condition: _spell_card_summary != null
+          value: _spell_card_cast_rows
+        condition: _spell_card_cast_rows != null
       - set:
           field: lasting_state.pending_srd_actions.{_pending_action_id}.spell_consequence_context._spell_cast_failed
           value: null
@@ -371294,6 +371279,19 @@ tools:
     - set:
         field: _spell_card_summary
         value: _spell_summary_rows
+    - condition: _lite_ray_event.spell_consequence_context != null and _lite_ray_event.spell_consequence_context._spell_card_summary
+        != null
+      on_true:
+      - set:
+          field: _spell_card_summary
+          value: _lite_ray_event.spell_consequence_context._spell_card_summary
+      - for_each:
+          collection: _spell_summary_rows
+          as: _settled_attack_row
+          do:
+          - list_push:
+              list: _spell_card_summary
+              value: _settled_attack_row
     metadata:
       category: internal
       visible_to_player: false
