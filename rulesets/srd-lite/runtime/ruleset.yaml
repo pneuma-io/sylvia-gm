@@ -39518,6 +39518,8 @@ definitions:
   - starry_wisp
   - stoneskin
   - suggestion
+  # What the map calls the side of the characters, for a creature that is on it.
+  srd_party_side_words: [ally, allies, party, friend, friends, friendly, player, players]
   # Panel cast choices that need something other than one creature.
   # Magic items these rules count. `mark` is the part of the name that says which one it is.
   srd_magic_items:
@@ -72970,6 +72972,33 @@ tools:
       type: string
     - name: magnitude
       type: integer
+  read_srd_card_name:
+    description: 'What an attack''s card calls a creature. Exports _card_name, its name, or ''an unseen creature''
+      when it stands on the map and the map doesn''t show it to the player; _card_name_first, the same at the start
+      of a line; and _card_unseen, when the card leaves out what is known of the creature.'
+    effects:
+    - call: find_srd_scene_body
+      params:
+        subject: '{_subject_state_id}'
+      export_context:
+        _card_body: _scene_body
+    - set:
+        field: _card_unseen
+        value: _card_body != null and _card_body.metadata.player == null
+    - set:
+        field: _card_name
+        value: if(_card_unseen, 'an unseen creature', subject_state.name)
+    - set:
+        field: _card_name_first
+        value: if(_card_unseen, 'An unseen creature', subject_state.name)
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: subject_state
+      kind: creature
+      resolve: entity
+    - param_lasting_state_f791c68f01bb49c8
   resolve_srd_weapon_mastery:
     description: 'What a weapon''s mastery does once its attack is settled, the same for every kind of weapon
       attack. Exports _mastery_text, one line for the attack''s card, or null. Graze''s damage is dealt where the
@@ -72988,6 +73017,14 @@ tools:
     - condition: mastery != null and attack_outcome != 'miss' and redirected != true and target_state.is_alive ==
         true
       on_true:
+      - call: read_srd_card_name
+        params:
+          subject_state: '{_target_state_id}'
+          lasting_state: '{_lasting_state_id}'
+        export_context:
+          _card_name: _card_name
+          _card_name_first: _card_name_first
+          _card_unseen: _card_unseen
       - condition: mastery == 'vex' and damage_applied > 0
         on_true:
         - call: install_srd_mastery_effect
@@ -73001,7 +73038,7 @@ tools:
             magnitude: 0
         - call: record_srd_result_text
           params:
-            text: Advantage on {actor_state.name}'s next attack against {target_state.name} (Vex)
+            text: Advantage on {actor_state.name}'s next attack against {_card_name} (Vex)
           export_context:
             _mastery_text: _recorded_result_text
       - condition: mastery == 'sap'
@@ -73017,7 +73054,7 @@ tools:
             magnitude: 0
         - call: record_srd_result_text
           params:
-            text: Disadvantage on {target_state.name}'s next attack (Sap)
+            text: Disadvantage on {_card_name}'s next attack (Sap)
           export_context:
             _mastery_text: _recorded_result_text
       - condition: mastery == 'slow' and damage_applied > 0
@@ -73033,16 +73070,20 @@ tools:
             magnitude: 10
         - call: record_srd_result_text
           params:
-            text: '{target_state.name}''s Speed is 10 feet lower until {actor_state.name}''s next turn (Slow)'
+            text: '{_card_name_first}''s Speed is 10 feet lower until {actor_state.name}''s next turn (Slow)'
           export_context:
             _mastery_text: _recorded_result_text
       - condition: mastery == 'push' and target_state.size_rank != null and target_state.size_rank > 3
         on_true:
         - call: record_srd_result_text
           params:
-            text: '{target_state.name} is too large to push (Push)'
+            text: '{_card_name_first} is too large to push (Push)'
           export_context:
             _mastery_text: _recorded_result_text
+        - set:
+            field: _mastery_text
+            value: '"An unseen creature isn''t pushed (Push)"'
+          condition: _card_unseen == true
       - condition: mastery == 'push' and (target_state.size_rank == null or target_state.size_rank <= 3)
         on_true:
         - call: push_srd_creature_away
@@ -73070,7 +73111,7 @@ tools:
           on_true:
           - call: record_srd_result_text
             params:
-              text: '{target_state.name} can''t be knocked Prone (Topple)'
+              text: '{_card_name_first} can''t be knocked Prone (Topple)'
             export_context:
               _mastery_text: _recorded_result_text
           on_false:
@@ -73115,15 +73156,23 @@ tools:
                 source_state_id: '{_actor_state_id}'
             - call: record_srd_result_text
               params:
-                text: '{target_state.name} falls Prone (Topple, Constitution save {_topple_total} against {_topple_dc})'
+                text: '{_card_name_first} falls Prone (Topple, Constitution save {_topple_total} against {_topple_dc})'
               export_context:
                 _mastery_text: _recorded_result_text
+            - set:
+                field: _mastery_text
+                value: '''An unseen creature falls Prone (Topple)'''
+              condition: _card_unseen == true
             on_false:
             - call: record_srd_result_text
               params:
-                text: '{target_state.name} stays standing (Topple, Constitution save {_topple_total} against {_topple_dc})'
+                text: '{_card_name_first} stays standing (Topple, Constitution save {_topple_total} against {_topple_dc})'
               export_context:
                 _mastery_text: _recorded_result_text
+            - set:
+                field: _mastery_text
+                value: '''An unseen creature stays standing (Topple)'''
+              condition: _card_unseen == true
     metadata:
       category: internal
       visible_to_player: false
@@ -73722,14 +73771,21 @@ tools:
           field: _extra_attack_words
           value: if(_extra_attack_outcome == 'miss', 'misses', if(_extra_attack_outcome == 'critical_hit', 'critically
             hits', 'hits'))
+      - call: read_srd_card_name
+        params:
+          subject_state: '{_target_state_id}'
+          lasting_state: '{_lasting_state_id}'
+        export_context:
+          _card_name: _card_name
+          _card_unseen: _card_unseen
       - call: record_srd_result_text
         params:
-          text: '{source} {_extra_attack_words} {target_state.name}, {_extra_attack_damage} damage'
+          text: '{source} {_extra_attack_words} {_card_name}, {_extra_attack_damage} damage'
         export_context:
           _extra_line: _recorded_result_text
       - call: record_srd_result_text
         params:
-          text: '{source} {_extra_attack_words} {target_state.name}'
+          text: '{source} {_extra_attack_words} {_card_name}'
         export_context:
           _extra_line: _recorded_result_text
         condition: _extra_attack_outcome == 'miss' and _extra_attack_damage == 0
@@ -73744,6 +73800,12 @@ tools:
             Class {_extra_attack_armor_class}'
         export_context:
           _extra_roll_line: _recorded_result_text
+      - call: record_srd_result_text
+        params:
+          text: '{source}: {_extra_attack_roll.total} + ({_extra_attack_modifier}) = {_extra_attack_total}'
+        export_context:
+          _extra_roll_line: _recorded_result_text
+        condition: _card_unseen == true
     metadata:
       category: internal
       visible_to_player: false

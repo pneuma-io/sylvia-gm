@@ -187,6 +187,9 @@ fn axe(value: i64) -> J {
 /// The one of a pack who isn't on the player's map.
 const UNSEEN: &str = "Lurking Wolf";
 
+/// One the map marks as the characters' friend, and nothing else does.
+const FRIEND: &str = "Shepherd Dog";
+
 /// Bram, first in the order, against a wolf and the others of its pack, `names`, who stand beside
 /// it and in his reach. Nobody has recorded them as his enemies: they are in the fight.
 fn meets_a_pack(id: &str, (bram, state): (J, J), names: &[&str], rolls: Vec<J>, turns: Vec<J>) -> JsonMap {
@@ -205,6 +208,9 @@ fn meets_a_pack(id: &str, (bram, state): (J, J), names: &[&str], rolls: Vec<J>, 
         let mut stands = body(&wolf, at, "beast");
         if *name == UNSEEN {
             stands["metadata"].as_object_mut().unwrap().remove("player");
+        }
+        if *name == FRIEND {
+            stands["metadata"]["player"]["side"] = json!("ally");
         }
         bodies.push(stands);
         combatants.push(wolf);
@@ -381,6 +387,92 @@ fn the_game_master_is_told_how_to_name_the_second_wolf() {
             ]),
         )],
     );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// The map marks the dog as a friend. The hit doesn't go on to it, though it stands in reach.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_greataxe_tile_passes_over_a_friend_on_the_map() {
+    let result = meets_a_pack(
+        "mastery-cleave-friend",
+        axe_fighter(),
+        &[FRIEND],
+        vec![d20(15), axe(6)],
+        vec![shoots(
+            "attack-melee-strength",
+            json!([
+                {"subject": "receipt", "path": ["status"], "equals": "committed"},
+                wolf_hp(31),
+                left_with("wolf-2", 40)
+            ]),
+        )],
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// The Game Master names the wolf that isn't on the player's map. The hit goes on to it, and the
+/// card says what Bram rolled and dealt, but not its name or its Armor Class.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_second_attack_says_nothing_of_a_wolf_the_player_cannot_see() {
+    let card = |path: J, value: J| {
+        let mut full = json!([0, "result", "result", "result_card"]).as_array().unwrap().clone();
+        full.extend(path.as_array().unwrap().iter().cloned());
+        json!({"subject": "tool_results", "path": full, "equals": value})
+    };
+    let mut names_it = bram_swings_at_wolf();
+    names_it["arguments"]["weapon_mastery_choice"] = json!("wolf-2");
+    let result = meets_a_pack(
+        "mastery-cleave-unseen",
+        axe_fighter(),
+        &[UNSEEN],
+        vec![d20(15), axe(6), d20(14), axe(4)],
+        vec![step(
+            "I swing at the wolf, and at whatever growls beside it.",
+            vec![names_it],
+            json!([
+                committed(0),
+                card(
+                    json!(["summary", 7]),
+                    row("Extra attack", json!("Cleave hits an unseen creature, 4 damage"), false)
+                ),
+                card(json!(["details", 0, "value"]), json!("Cleave: 14 + (6) = 20")),
+                wolf_hp(31),
+                left_with("wolf-2", 36)
+            ]),
+        )],
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Bram knocks down a wolf that isn't on the player's map. The card says it falls, and not its name
+/// or its saving throw.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_mastery_says_nothing_of_a_wolf_the_player_cannot_see() {
+    let (bram, state) = wields("bram", "Bram Alder", "maul", [true, true]);
+    let mut lurks = body("wolf-1", [5.0, 0.0, 0.0], "beast");
+    lurks["metadata"].as_object_mut().unwrap().remove("player");
+    let start = tool(
+        "start_group_combat_encounter",
+        json!({"combatants": ["bram", "wolf-1"],
+               "combat_scenes": [field(vec![body("bram", [0.0, 0.0, 0.0], "humanoid"), lurks])]}),
+    );
+    let result = play(json!({
+        "id": "mastery-topple-unseen", "description": "Something falls in the dark.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"bram": state}}],
+        "participants": [bram],
+        "rolls": [d20(18), d20(2), d20(15), d6(1), d6(1), d20(2)],
+        "steps": [step("I swing at the noise.", vec![sturdy_wolf(), start, bram_swings_at_wolf()], json!([
+            committed(2),
+            {"subject": "tool_results",
+             "path": [2, "result", "result", "result_card", "summary", 7],
+             "equals": row("Weapon Mastery", json!("An unseen creature falls Prone (Topple)"), false)},
+            wolf_hp(35),
+            holds("wolf-1", "conditions", json!(["prone"]))
+        ]))]
+    }));
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
