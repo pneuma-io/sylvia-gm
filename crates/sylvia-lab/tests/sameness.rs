@@ -17,6 +17,7 @@ use std::io::Read as _;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use sylvia_agent::session_loop::campaign::CampaignSessionLoop;
 use sylvia_app::authority::snapshots::campaign_head;
 use sylvia_app::bundled_packages::{BundledPackages, BundledSources};
 use sylvia_base::hash::sha256_hex;
@@ -31,8 +32,9 @@ use sylvia_engine::dice_stream::DiceStream;
 use sylvia_lab::fight::Fight;
 use sylvia_lab::{Lab, OWNER};
 use sylvia_owner::dispatch::{dispatch, DispatchContext, Failure};
-use sylvia_owner::leases::DEFAULT_DISCONNECT_GRACE_SECONDS;
+use sylvia_owner::leases::{monotonic, Leases, DEFAULT_DISCONNECT_GRACE_SECONDS};
 use sylvia_owner::method::Method;
+use sylvia_owner::owner_reads::OwnerReads;
 use sylvia_owner::services::ProviderResolver;
 use sylvia_provider::provider::Provider;
 use sylvia_provider::types::{ModelInfo, ProviderResponse, ProviderStreamChunk};
@@ -506,7 +508,15 @@ fn desktop_on(scratch: &Scratch) -> (DispatchContext, StoreThread) {
     // As the owner does when it starts.
     store.narration().set_disconnect_grace(DEFAULT_DISCONNECT_GRACE_SECONDS).unwrap();
     let bundled = Arc::new(BundledPackages::new(BundledSources::from_repository_root(&repository())));
-    (DispatchContext::new(OWNER.into(), scratch.0.clone(), store, bundled), thread)
+    let mut context = DispatchContext::new(OWNER.into(), scratch.0.clone(), store.clone(), bundled);
+    // A page says every two seconds that it still reads the reply, and one nobody reads is stopped.
+    // Here the test reads it to its end, however busy the computer is.
+    let a_day = 86_400.0;
+    let leases = Leases::new(store.clone(), DEFAULT_DISCONNECT_GRACE_SECONDS, a_day, a_day, monotonic());
+    let owner = Arc::new(OwnerReads::for_owner(store.clone(), OWNER));
+    context.campaign_loop = Arc::new(CampaignSessionLoop::new(owner, leases.loop_hooks()));
+    context.leases = leases;
+    (context, thread)
 }
 
 /// Buttons asked for while a reply finishes are compared once it has. One that is off for another
