@@ -1,0 +1,3 @@
+# The one place that names creatures reads the turn order's fields; the places that read them before are left as they are.
+ruleset-names src-tauri/frontend +1
+ruleset-names tests +2

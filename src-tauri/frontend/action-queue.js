@@ -28,7 +28,7 @@
     renderRulesetPanels,
   } = window.SylviaGamePanels;
   const { weaponReloadPlan } = window.SylviaRigMotion;
-  const { tacticalBodyName } = lateBound('SylviaTacticalMap', ['tacticalBodyName']);
+  const { creatureName } = window.SylviaCreatureNames;
   // Defined in scripts that load after this one: looked up when called.
   const { campaignDisplayPending } = lateBound('SylviaSessionView', ['campaignDisplayPending']);
   const { refreshSelectedCampaign } = lateBound('SylviaCampaignActions', ['refreshSelectedCampaign']);
@@ -379,28 +379,19 @@
       reason
         ? `<details class="sequence-issue"><summary>${escapeHtml(label)}</summary><p role="status">${escapeHtml(reason)}</p></details>`
         : '';
-    // A target's name from the map, else from the campaign's creatures (after a fight the map is
-    // gone), else its id in words: a player never reads a raw id.
+    // A target's one name, on the map or after the fight, else its id in words: a player never reads a raw id.
     // A map body answers to its own id and to the actor it stands for, however the map names it.
     const bodyNames = (/** @type {JsonRecord} */ entity) =>
       [entity.id, entity.actor_ref, entity.participant_ref, entity.metadata?.participant_ref].filter(
         (/** @type {unknown} */ key) => typeof key === 'string' && key,
       );
     const targetLabel = (/** @type {string} */ id) => {
-      const surfaces = state.panelProjection?.surfaces || [];
-      const bodies = surfaces.flatMap((/** @type {PanelSurface} */ surface) =>
-        Array.isArray(surface.data?.entities) ? surface.data.entities : [],
-      );
-      const target = bodies.find((/** @type {JsonRecord} */ entity) => bodyNames(entity).includes(id));
-      const recorded = surfaces
-        .map((/** @type {PanelSurface} */ surface) => surface.data?.entities)
-        .find(
-          (/** @type {JsonRecord | undefined} */ entities) =>
-            entities && !Array.isArray(entities) && typeof entities[id]?.name === 'string',
-        )?.[id];
-      const body = target ? tacticalBodyName(target) : '';
-      const named = body && body !== id && !/^participant-[0-9a-f]+$/i.test(body) ? body : '';
-      return named || target?.name || recorded?.name || panelIdentifierLabel(id);
+      const target = (state.panelProjection?.surfaces || [])
+        .flatMap((/** @type {PanelSurface} */ surface) =>
+          Array.isArray(surface.data?.entities) ? surface.data.entities : [],
+        )
+        .find((/** @type {JsonRecord} */ entity) => bodyNames(entity).includes(id));
+      return creatureName(id) || (target && creatureName(target.id)) || target?.name || panelIdentifierLabel(id);
     };
     // A pending step in the player's words: the spell it casts, or how far a move goes from where the
     // character stands once the steps before it have run.
