@@ -1211,7 +1211,7 @@ fn wolf_bites(extra: J) -> J {
     let mut arguments = json!({
         "target": "neri", "attack_mode": "melee", "normal_range": 5, "long_range": 5,
         "target_is_charmer": false, "fear_source_in_sight": false, "attack_name": "Bite",
-        "attack_modifier": 4, "damage_expression": "2d4", "damage_modifier": 2,
+        "attack_modifier": 4, "damage_expression": "1d6", "damage_modifier": 2,
         "damage_type": "piercing", "advantage": false, "disadvantage": false});
     for (key, value) in extra.as_object().unwrap() {
         arguments[key] = value.clone();
@@ -1269,8 +1269,7 @@ fn a_bite_measures_its_distance_and_sight_on_the_map() {
         vec![
             json!({"sides": 20, "value": 15}),
             json!({"sides": 20, "value": 14}),
-            json!({"sides": 4, "value": 3}),
-            json!({"sides": 4, "value": 2}),
+            json!({"sides": 6, "value": 5}),
         ],
         json!([
             {"subject": "tool_results", "path": [4, "result", "status"], "equals": "action_committed"},
@@ -1326,8 +1325,7 @@ fn a_diagonal_neighbour_is_within_a_five_foot_bite() {
         vec![
             json!({"sides": 20, "value": 15}),
             json!({"sides": 20, "value": 14}),
-            json!({"sides": 4, "value": 3}),
-            json!({"sides": 4, "value": 2}),
+            json!({"sides": 6, "value": 5}),
         ],
         json!([
             {"subject": "tool_results", "path": [4, "result", "status"], "equals": "action_committed"},
@@ -1383,15 +1381,14 @@ fn two_diagonal_squares_are_within_a_ten_foot_reach() {
         "diagonal-reach",
         [10.0, 10.0, 0.0],
         vec![
-            wolf_bites(json!({"normal_range": 10, "long_range": 10})),
+            wolf_bites(json!({"attack_name": "Lashing Vine", "normal_range": 10, "long_range": 10})),
             tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"})),
             ends_the_fight(),
         ],
         vec![
             json!({"sides": 20, "value": 15}),
             json!({"sides": 20, "value": 14}),
-            json!({"sides": 4, "value": 3}),
-            json!({"sides": 4, "value": 2}),
+            json!({"sides": 6, "value": 5}),
         ],
         json!([
             {"subject": "tool_results", "path": [4, "result", "status"], "equals": "action_committed"},
@@ -1550,7 +1547,7 @@ fn witnesses_are_every_other_creature_that_sees_the_target() {
         "initial_state": [{"key": "entities", "value": {"neri": bard_state, "bram": fighter_state}}],
         "participants": [bard, fighter],
         "rolls": [{"sides": 20, "value": 15}, {"sides": 20, "value": 5}, {"sides": 20, "value": 15},
-                  {"sides": 20, "value": 14}, {"sides": 4, "value": 3}, {"sides": 4, "value": 2}],
+                  {"sides": 20, "value": 14}, {"sides": 6, "value": 5}],
         "steps": [{"kind": "gm_turn", "message": "I wait for the wolf.", "replies": [
             wolf(),
             tool("start_combat_encounter_entities", json!({
@@ -6896,8 +6893,7 @@ fn a_monster_that_has_attacked_cannot_disengage() {
         vec![
             json!({"sides": 20, "value": 15}),
             json!({"sides": 20, "value": 14}),
-            json!({"sides": 4, "value": 3}),
-            json!({"sides": 4, "value": 2}),
+            json!({"sides": 6, "value": 5}),
         ],
         json!([
             {"subject": "tool_results", "path": [5, "result", "status"], "equals": "action_committed"},
@@ -7023,8 +7019,7 @@ fn a_bonus_action_disengage_leaves_the_action_for_an_attack() {
         vec![
             json!({"sides": 20, "value": 15}),
             json!({"sides": 20, "value": 14}),
-            json!({"sides": 4, "value": 3}),
-            json!({"sides": 4, "value": 2}),
+            json!({"sides": 6, "value": 5}),
         ],
         json!([
             {"subject": "tool_results", "path": [5, "result", "status"], "equals": "action_committed"},
@@ -9332,8 +9327,7 @@ fn a_monster_attack_card_shows_the_target_ac() {
         vec![
             json!({"sides": 20, "value": 15}),
             json!({"sides": 20, "value": 14}),
-            json!({"sides": 4, "value": 3}),
-            json!({"sides": 4, "value": 2}),
+            json!({"sides": 6, "value": 5}),
         ],
         json!([card_summary(
             5,
@@ -11452,11 +11446,7 @@ fn a_hit_writes_only_its_hit_line() {
         "outcome-hit",
         9,
         vec![wolf_attacks(outcome_lines())],
-        vec![
-            json!({"sides": 20, "value": 15}),
-            json!({"sides": 4, "value": 1}),
-            json!({"sides": 4, "value": 1}),
-        ],
+        vec![json!({"sides": 20, "value": 15}), json!({"sides": 6, "value": 2})],
         json!([
             {"subject": "tool_results", "path": [2, "result", "status"], "equals": "action_committed"},
             player_lines(2, json!([ON_HIT])),
@@ -11496,13 +11486,9 @@ fn a_miss_writes_only_its_miss_line() {
 fn a_hit_that_drops_the_target_writes_its_kill_line() {
     let result = wolf_goes_first(
         "outcome-kill",
-        9,
+        8,
         vec![wolf_attacks(outcome_lines())],
-        vec![
-            json!({"sides": 20, "value": 15}),
-            json!({"sides": 4, "value": 4}),
-            json!({"sides": 4, "value": 4}),
-        ],
+        vec![json!({"sides": 20, "value": 15}), json!({"sides": 6, "value": 6})],
         json!([
             {"subject": "tool_results", "path": [2, "result", "status"], "equals": "action_committed"},
             player_lines(2, json!([ON_KILL])),
@@ -11524,10 +11510,8 @@ fn a_hit_on_a_target_already_at_0_writes_its_hit_line() {
         vec![
             json!({"sides": 20, "value": 15}),
             json!({"sides": 20, "value": 14}),
-            json!({"sides": 4, "value": 1}),
-            json!({"sides": 4, "value": 1}),
-            json!({"sides": 4, "value": 1}),
-            json!({"sides": 4, "value": 1}),
+            json!({"sides": 6, "value": 2}),
+            json!({"sides": 6, "value": 2}),
         ],
         json!([
             {"subject": "tool_results", "path": [2, "result", "status"], "equals": "action_committed"},
@@ -11578,11 +11562,7 @@ fn an_attack_without_lines_gives_todays_results() {
         "outcome-none",
         9,
         vec![wolf_attacks(json!({})), tool("end_combat_turn", json!({}))],
-        vec![
-            json!({"sides": 20, "value": 15}),
-            json!({"sides": 4, "value": 2}),
-            json!({"sides": 4, "value": 3}),
-        ],
+        vec![json!({"sides": 20, "value": 15}), json!({"sides": 6, "value": 5})],
         json!([
             {"subject": "tool_results", "path": [2, "result", "result", "narrative_directives"], "equals": []},
             {"subject": "tool_results", "path": [3, "result", "result", "narrative_directives"], "equals": []}
