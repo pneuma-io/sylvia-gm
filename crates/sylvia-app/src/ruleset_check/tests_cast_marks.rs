@@ -14,7 +14,7 @@ fn missing(text: &str) -> Vec<String> {
     let crowd = json!({"user": "actor", "at": "targets", "charm": "spell", "cost": "slot"});
     let record = json!({"ui_surfaces": [{"id": "hall", "actions": [
         {"id": "charm", "bindings": bindings}, {"id": "charm-many", "bindings": crowd}, {"id": "wait"}]}]});
-    let found = unmarked("example.charms", &record, &safe_load(text).unwrap());
+    let found = unmarked("example.charms", &record, &data(text));
     assert!(found.iter().all(|finding| finding.code == "cast_self_mark_missing"));
     found.into_iter().map(|finding| finding.path.unwrap()).collect()
 }
@@ -60,7 +60,7 @@ fn no_shipped_spell_is_aimed_where_the_rule_cant_see() {
     let rules = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../rulesets/srd-lite");
     let read = |file: &str| std::fs::read_to_string(rules.join(file)).unwrap();
     let record: Json = serde_json::from_str(&read("package-record.json")).unwrap();
-    let runtime = safe_load(&read("runtime/ruleset.yaml")).unwrap();
+    let runtime = data(&read("runtime/ruleset.yaml"));
     assert_eq!(unseen(&record, &runtime), Vec::<String>::new());
 }
 
@@ -80,7 +80,7 @@ tools:
     - list_push: {{list: _charms, value: {{spell: _charm, label: _label, slots: _slots, targeting: {entry}}}}}
 "
         );
-        unseen(&record, &safe_load(&text).unwrap())
+        unseen(&record, &data(&text))
     };
     assert_eq!(list("definitions.others[_charm]", "_aim"), Vec::<String>::new());
     assert_eq!(list("{action: \"'charm'\"}", "_aim"), Vec::<String>::new());
@@ -88,6 +88,10 @@ tools:
     assert_eq!(list("aim_for(_charm)", "_aim"), ["aim_for(_charm)"]);
     assert_eq!(list("{action: _how}", "_aim"), ["_how"]);
     assert_eq!(list("definitions.others[_charm]", "aim_for(_charm)"), ["aim_for(_charm)"]);
+}
+
+fn data(text: &str) -> Data {
+    safe_load(text).unwrap().to_data().unwrap().unwrap()
 }
 
 /// The aims given to a castable spell that `unmarked` can't read: by the spell's id in a table of aims, else
