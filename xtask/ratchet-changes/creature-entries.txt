@@ -1,0 +1,5 @@
+# The creature entries' fights and the reader's own tests write tool names, inputs and stat block
+# fields. No engine line changed: its tests use a name the rules now declare as well.
+ruleset-names crates/sylvia-engine +3
+ruleset-names crates/sylvia-owner +147
+ruleset-names xtask +130

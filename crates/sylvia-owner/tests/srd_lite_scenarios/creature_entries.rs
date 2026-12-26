@@ -538,6 +538,40 @@ fn an_entry_that_is_not_built_is_refused() {
     );
 }
 
+/// A creature has one Reaction a round: an entry that takes it is refused until the creature's next
+/// turn starts.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn an_entry_that_takes_a_reaction_comes_once_a_round() {
+    let spark = || {
+        uses(
+            "wolf-1",
+            "Spark",
+            json!({"targets": ["neri"], "effect": [{
+                "cost": "reaction", "save_ability": "dexterity", "save_dc": 12,
+                "damage": [{"dice": "d6", "damage_type": "lightning"}]}]}),
+        )
+    };
+    let next = || tool("end_combat_turn", json!({}));
+    let fight = Fight {
+        id: "one-reaction".into(),
+        prepared: vec![creature("wolf-1", "Crackle", json!({}))],
+        second: "neri",
+        bodies: wolf_and_bard(),
+        turn: vec![spark(), spark(), next(), next(), spark()],
+        rolls: vec![d6(3), d20(2), d6(3), d20(2)],
+    };
+    fight.play(
+        json!([
+            committed(2),
+            refused(3, "The creature has already used its Reaction this round."),
+            committed(6),
+            holds("neri", "hp", json!(34))
+        ]),
+        |_| {},
+    );
+}
+
 /// A lion's Roar frightens until the start of the lion's next turn.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]

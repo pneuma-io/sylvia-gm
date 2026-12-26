@@ -83071,14 +83071,6 @@ tools:
             'reaction') or not ('incapacitated' in actor_state.conditions or 'paralyzed' in actor_state.conditions or 'petrified'
             in actor_state.conditions or 'stunned' in actor_state.conditions or 'unconscious' in actor_state.conditions)
           error: The creature can't act while it is Incapacitated.
-      - condition: _effect_entry.cost == 'reaction'
-        on_true:
-        - require:
-            condition: actor_state.reaction_available != false
-            error: The creature has already used its Reaction this round.
-        - set:
-            field: actor_state.reaction_available
-            value: false
       - condition: _effect_entry.cost == 'action' or _effect_entry.cost == 'bonus_action'
         on_true:
         - condition: combat.encounter_active == true and _effect_entry.cost == 'action'
@@ -83116,6 +83108,15 @@ tools:
           field: _effect_moved
           value: actor_state.movement_spent
         condition: actor_state.movement_spent != null
+    - require:
+        condition: _effect_entry.cost != 'reaction' or actor_state == null or actor_state.reaction_available == true
+          or actor_state.reaction_available == null
+        error: The creature has already used its Reaction this round.
+    - condition: _effect_entry.cost == 'reaction' and actor_state != null
+      on_true:
+      - set:
+          field: actor_state.reaction_available
+          value: false
     - set:
         field: _effect_parts
         value: _effect_entry.effects
