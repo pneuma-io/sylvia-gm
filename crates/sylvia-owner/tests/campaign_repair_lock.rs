@@ -102,6 +102,15 @@ async fn an_open_repair_locks_its_campaign_against_play() {
         refused(&context, Method::SubmitSessionInput, input).await.as_deref(),
         Some("campaign_repair_open")
     );
+    // Queued actions and a draft's Interview answers are saved in the campaign too: the swap would lose them.
+    for method in [Method::ComposeActionSequence, Method::AdvanceGuidedCampaignDraft] {
+        assert_eq!(
+            refused(&context, method, json!({"campaign_id": campaign_id})).await.as_deref(),
+            Some("campaign_repair_open"),
+            "{}",
+            method.name()
+        );
+    }
     // Reading still works.
     let snapshot = dispatch(&context, Method::Snapshot, &params(json!({"campaign_id": campaign_id}))).await;
     assert!(snapshot.is_ok(), "{snapshot:?}");
@@ -435,6 +444,7 @@ async fn the_page_follows_a_repair_from_its_start_to_the_version_it_kept() {
 fn every_campaign_changing_command_is_marked() {
     let writes: Vec<&str> = [
         Method::ExecutePlayerAction,
+        Method::ComposeActionSequence,
         Method::ExecuteActionSequence,
         Method::ExecutePanelAction,
         Method::ExecuteAction,
@@ -445,6 +455,10 @@ fn every_campaign_changing_command_is_marked() {
         Method::RenameCampaign,
         Method::PurgeCampaign,
         Method::RestoreRepairBackup,
+        Method::NavigateGuidedCampaignDraft,
+        Method::AdvanceGuidedCampaignDraft,
+        Method::StartGuidedCreationSubflow,
+        Method::ReturnGuidedCreationSubflow,
     ]
     .into_iter()
     .filter(|method| !method.writes())
