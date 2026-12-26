@@ -10,7 +10,7 @@
 
 use super::coverage::{checked_outcomes, is_int};
 use super::plain;
-use super::provider::{DecisionOwner, RulesetTestProvider, StoryReader};
+use super::provider::{DecisionOwner, RulesetTestProvider, StoryReader, WORDS_IN_CALL};
 use crate::builder::is_authority_error;
 use crate::campaign_memory::KnowledgeReference;
 use crate::owner_port::{OpeningReads, TurnOwner};
@@ -734,6 +734,11 @@ async fn play_turn(
     let scripted =
         RulesetTestProvider::stopping(&replies, Some(index), decision_owner, stop.clone(), Some(story));
     *provider = Some(Arc::clone(&scripted));
+    let environment = if replies.iter().any(|reply| reply.contains_key(WORDS_IN_CALL)) {
+        crate::context_ledger::with_loader_calls(Environment::current())
+    } else {
+        crate::context_ledger::with_direct_calls(Environment::current())
+    };
     let adapter = Arc::new(
         ProviderSessionAdapter::new(
             Arc::clone(context.turn_owner) as Arc<dyn OpeningReads>,
@@ -744,7 +749,7 @@ async fn play_turn(
             None,
             None,
             None,
-            &crate::context_ledger::with_direct_calls(Environment::current()),
+            &environment,
         )?
         .with_turn_owner(Arc::clone(context.turn_owner), Arc::new(rank_references)),
     );
