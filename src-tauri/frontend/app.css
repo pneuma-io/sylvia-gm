@@ -12049,7 +12049,8 @@ dialog.app-dialog .tutorial-entry {
 .tactical-world.show-cover-info .tactical-geometry-name {
   display: none;
 }
-/* Bodies stack living over defeated, the acting body over the rest, and the one under the pointer on top. */
+/* Bodies stack living over dead, the acting body over the rest, and the one under the pointer on top. A dead
+   one never rises, so the living one on a shared spot is seen and picked. */
 .ruleset-map-panel .tactical-entity[data-defeated] {
   z-index: 5;
   filter: grayscale(1);
@@ -12058,10 +12059,49 @@ dialog.app-dialog .tutorial-entry {
 .ruleset-map-panel .tactical-entity[data-defeated] .map-name-label {
   text-decoration: line-through;
 }
-.ruleset-map-panel .tactical-entity.actor {
+/* A living body that is down lies on its side, faces nowhere and carries a small lying figure. It keeps its
+   side's colour and its name, so it reads neither as standing nor as dead. */
+.ruleset-map-panel .tactical-entity[data-down] > :is(.map-token-label, .actor-portrait) {
+  transform: rotate(90deg);
+  opacity: 0.6;
+}
+.tactical-entity[data-down] > .map-token-facing {
+  display: none;
+}
+/* A third of its figure, and never too small on the screen to make out, however far out the map is. */
+.map-body-mark {
+  --mark-least: 12px;
+  position: absolute;
+  z-index: 9;
+  width: max(var(--mark-size), calc(var(--mark-least) / var(--tactical-zoom, 1)));
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  box-sizing: border-box;
+  border: 1px solid var(--text-bright);
+  border-radius: 25%;
+  background: #000;
+  color: var(--text-bright);
+  pointer-events: none;
+}
+.map-body-mark[data-body-mark='down'] {
+  --mark-least: 16px;
+}
+.map-body-mark.beneath {
+  z-index: 5;
+}
+.map-body-mark path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.map-body-mark circle {
+  fill: currentColor;
+}
+.ruleset-map-panel .tactical-entity.actor:not([data-defeated]) {
   z-index: 7;
 }
-.ruleset-map-panel .tactical-entity:is(:hover, :focus-visible) {
+.ruleset-map-panel .tactical-entity:not([data-defeated]):is(:hover, :focus-visible) {
   z-index: 8;
 }
 .ruleset-map-panel .coordinate-world .tactical-entity .map-name-label {

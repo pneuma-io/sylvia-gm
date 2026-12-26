@@ -1,0 +1,2 @@
+# Two lines of a map test set how wide a figure is, in the field the map draws it from.
+ruleset-names tests +2
