@@ -27,7 +27,7 @@ pub mod weburl;
 pub mod winreg;
 pub mod yaml;
 
-pub use error::{CodedError, CodedResult};
+pub use error::{CodedError, CodedResult, RecordDiagnostic};
 
 /// JSON value used at Sylvia's extension points (package-declared fields, provider payloads).
 ///

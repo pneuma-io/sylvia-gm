@@ -173,6 +173,7 @@ const SylviaGMFrontend = (() => {
     trashSelectedCampaign,
     wirePlayFocus,
   } = window.SylviaCampaignActions;
+  const { wireDamagedCampaigns } = window.SylviaDamagedCampaigns;
   const {
     reconnect,
     renderResponseBlocks,
@@ -426,6 +427,7 @@ const SylviaGMFrontend = (() => {
     state.controlsWired = true;
     initComposerResize();
     wirePlayFocus();
+    wireDamagedCampaigns();
     $('story-jump-btn')?.addEventListener('click', () => followStoryLatest());
 
     document.querySelectorAll('.theme-btn').forEach((button) => {

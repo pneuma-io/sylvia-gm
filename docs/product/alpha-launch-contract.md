@@ -1065,6 +1065,11 @@ Builder chats do not block it. An idle turn waiting for the player is saved stat
 Archive and Restore retain that turn without completing or discarding it. Delete first creates an indefinite
 recoverable tombstone. Permanent purge is a separate explicit irreversible local-store action;
 independent exports/backups remain untouched, and recovery under a colliding local ID fails closed.
+Home lists the campaigns in the Trash whether or not one is open. Restore and permanent deletion work
+from that list, deletion gives the disk space back, and recovering the file of a campaign that is in
+the Trash says so and how to get it back.
+A campaign whose saved data is damaged never keeps Sylvia from starting or the others from being played.
+Home shows it on its own card, which says what is wrong; the player can keep a copy of it or delete it.
 
 Home campaign entries and independent Builder chats offer reversible Archive actions and a shared
 archived-items collection with explicit Restore. Archived items leave normal navigation and recent

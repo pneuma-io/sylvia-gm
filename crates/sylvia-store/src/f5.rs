@@ -191,6 +191,21 @@ fn verify_adaptations(connection: &Connection) -> StoreResult<HashMap<String, Pa
         }
         let (source_campaign_id, participant_id) =
             (row.text("source_campaign_id")?, row.text("participant_id")?);
+        // The campaign a character came from may be damaged and out of sight here. The one that plays
+        // the character has it whole and only loses the comparison with where it came from.
+        let source_out_of_sight = connection
+            .query_row(
+                "SELECT 1 FROM main.campaigns WHERE campaign_id = ? \
+                 AND campaign_id NOT IN (SELECT campaign_id FROM campaigns)",
+                [&source_campaign_id],
+                |_| Ok(()),
+            )
+            .optional()?
+            .is_some();
+        if source_out_of_sight {
+            adaptations.insert(operation_id, artifact_from_adaptation_row(&row)?);
+            continue;
+        }
         let (source_columns, mut source_rows) = named_rows(
             connection,
             "SELECT * FROM participants WHERE campaign_id = ? AND participant_id = ?",

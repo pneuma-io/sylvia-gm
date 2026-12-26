@@ -57,14 +57,35 @@ startup verifier checks the whole database. Today, if one campaign's rows are da
 to fail it, Sylvia shows "data unavailable" and doesn't start. That's the worst case this work
 exists for, since it's what a bug in an update or the compatibility code would cause. In 0.5:
 
-- The verifier's precise diagnostics (section 7) name the campaign whose rows fail.
-- Sylvia starts with that campaign **set aside**. Its rows stay untouched, it's left out of play
-  and writes, and it's listed as unavailable with the diagnostic.
-- Its card offers Fix with Builder like any campaign that won't open. The repair copy comes from an
-  export of its rows taken without the verifier.
-- Damage that can't be attributed to one campaign (shared tables such as packages, or the schema
-  itself) still stops the start. In that case the startup message shows the precise diagnostic, and
-  the database backup remains the way out.
+- **One place decides.** At start-up the store runs its verifiers over everything. If they fail, it
+  finds the campaigns that fail on their own, and the rest must pass without them
+  (`sylvia_store::set_aside`). Those campaigns are **set aside**: their rows stay as they are and
+  every whole-store check leaves them out. While one runs, temporary views named like the saved
+  tables hide the damaged campaign's rows from it, so the verifiers themselves didn't change. A
+  profile from an older Sylvia is upgraded the same way.
+- **The list always shows it.** The card says: "This campaign's saved data is damaged, so it can't be
+  opened. Your other campaigns are fine." Every command for the campaign is refused with those
+  words, except the ones that keep a copy of it or delete it, and Fix with Builder once this design's
+  repair is there.
+- **A copy to keep** holds the campaign's rows exactly as they are saved (`sylvia_store::exact_export`),
+  since Export checks what it wrote and refuses a damaged campaign. The repair copy is made the same
+  way.
+- **A damaged or missing package.** If Sylvia ships that exact package, start-up writes it back from
+  the installation and nothing is set aside. Otherwise every campaign that uses it is set aside, and
+  the card names the package and says that importing it again puts it right. That import brings the
+  campaigns back at once.
+- **Damage that comes while Sylvia runs** is decided at the next start, or as soon as the campaign
+  list can't read the campaign.
+- **Back up all data** holds the damaged campaign's rows as they are and names it.
+- No package file is removed while a campaign is set aside, because its own list of those it needs
+  can't be relied on.
+- Tools and tests that open a profile to show it is sound use the strict open
+  (`open_for_application_owner`), which a damaged campaign still refuses.
+
+Some damage still stops the start: rows that belong to no campaign, package or import, a broken
+database file, and values SQLite's own constraints refuse. The startup message then shows the precise
+diagnostic, and the database backup remains the way out. A damaged campaign whose character another
+campaign adapted can't be deleted, as before.
 
 ## 4. The repair
 
@@ -260,12 +281,17 @@ This is the largest new piece. Both validators refuse without saying where:
 - **The stored verifier** (`stored.rs`, `stored_campaigns.rs`, `f5.rs`, `stored_sessions.rs`): "Saved
   campaign records failed an integrity check".
 
-Each refusal will carry a typed `RecordDiagnostic`: table, row key, the campaign id when the row
-belongs to one campaign, column, an optional JSON path, a stable code and a message. The campaign
-id is what lets startup set a campaign aside (#920). It goes beside the refusal's unchanged message and code. The repair
-check maps table + key to the repair folder's file and line. Startup, import and every existing
-reply keep their current messages, so recordings don't change. If attaching the diagnostic changes
-a recorded reply, that change is re-recorded under the #630 procedure and summarised in the PR.
+A refusal carries a typed `RecordDiagnostic` (`sylvia_base::CodedError::record`): table, row key,
+the campaign id when the row belongs to one campaign, column, an optional JSON path, and the
+archive line for an archive refusal. The campaign id is what lets startup set a campaign
+aside (#920). The record is never serialized, so the refusal's message, code and reply are
+unchanged and recordings don't move. Checks attach it where they hold the row: the archive
+validator per `authority.jsonl` line and for the package roots, locks and candidates of its graph
+checks; the stored verifier per campaign, per session and per row of the campaign's state,
+participants, events, actions, mutations and consequences. An inner check's record wins and an
+outer one fills in what it left out, so a JSON column's decoder names the column, its loop the row
+and the campaign pass the campaign. A failure the store reports as a fault rather than a refusal
+carries none. The repair check places the record at its file, line and column in the folder.
 
 The open checks in step 4 (the snapshot, the state schema) already give field paths through the
 domain errors' `RulesetDiagnostic`s. The check keeps those diagnostics.

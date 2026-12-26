@@ -225,12 +225,15 @@ params! {
     }
 }
 
-/// Whether a campaign was started with the picture `art_id` names.
+/// Whether a campaign was started with the picture `art_id` names. A damaged campaign may have lost
+/// that record and get it back in its repair, so while there is one, every picture counts as shown.
 async fn in_a_campaign(ctx: &DispatchContext, art_id: &str) -> CodedResult<bool> {
     match picture_original(art_id) {
         Some(digest) => {
             let digest = digest.to_owned();
-            ctx.store.call(move |store| store.started_with(&digest)).await.map_err(store_error)
+            let shown =
+                ctx.store.call(move |store| store.started_with(&digest)).await.map_err(store_error)?;
+            Ok(shown || !ctx.store.set_aside().campaigns().is_empty())
         }
         None => Ok(false),
     }
@@ -677,6 +680,9 @@ pub(crate) async fn handle_export_campaign(
     let operation_id = p.operation_id.get()?;
     let campaign_id = p.campaign_id.get()?;
     let include_thinking = p.include_thinking.get()?;
+    if ctx.store.set_aside().campaign(&campaign_id).is_some() {
+        return keep_damaged_campaign(ctx, &campaign_id, &target, include_thinking, as_file).await;
+    }
     let result = sylvia_app::authority::portable::export_campaign(
         &ctx.store,
         &operation_id,
@@ -691,17 +697,47 @@ pub(crate) async fn handle_export_campaign(
     value.insert("captured_revision".into(), result.captured_revision.into());
     value.insert("archive_sha256".into(), result.archive_sha256.into());
     value.insert("byte_count".into(), result.byte_count.into());
+    exported_reply(value, &target, as_file)
+}
+
+/// The export command's reply: the export's facts, and for the file command the archive's path.
+fn exported_reply(value: JsonMap, target: &std::path::Path, as_file: bool) -> CodedResult<Json> {
     if !as_file {
         return Ok(Json::Object(value));
     }
     // A failure to resolve the written archive is an internal error.
-    let resolved = resolve_strict(&target).map_err(|error| {
-        sylvia_base::CodedError::new("internal_error", error.to_string()).with_error_type("OSError")
-    })?;
+    let resolved = resolve_strict(target).map_err(|error| os_failure(&error))?;
     let mut reply = JsonMap::new();
     reply.insert("export".into(), Json::Object(value));
     reply.insert("artifact_path".into(), resolved.to_string_lossy().into_owned().into());
     Ok(Json::Object(reply))
+}
+
+/// A damaged campaign's export: its rows exactly as they are saved, for safekeeping. It can't be
+/// imported, which `damaged` tells the page.
+async fn keep_damaged_campaign(
+    ctx: &DispatchContext,
+    campaign_id: &str,
+    target: &std::path::Path,
+    include_thinking: bool,
+    as_file: bool,
+) -> CodedResult<Json> {
+    let kept = sylvia_app::authority::portable::export_campaign_exact(
+        &ctx.store,
+        campaign_id,
+        target,
+        include_thinking,
+    )
+    .await
+    .map_err(store_error)?;
+    let data = std::fs::read(target).map_err(|error| os_failure(&error))?;
+    let mut value = JsonMap::new();
+    value.insert("campaign_id".into(), campaign_id.into());
+    value.insert("captured_revision".into(), kept.captured_revision.into());
+    value.insert("archive_sha256".into(), sylvia_base::hash::sha256_hex(&data).into());
+    value.insert("byte_count".into(), data.len().into());
+    value.insert("damaged".into(), true.into());
+    exported_reply(value, target, as_file)
 }
 
 params! {

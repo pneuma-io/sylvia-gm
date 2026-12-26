@@ -36,6 +36,14 @@ macro_rules! methods {
                     $(Self::$variant => has!(diagnostics; $($flag)*),)+
                 }
             }
+
+            /// It works on a damaged campaign: it keeps a copy of it or deletes it. Any other command
+            /// for that campaign is refused.
+            pub fn answers_damaged(self) -> bool {
+                match self {
+                    $(Self::$variant => has!(damaged; $($flag)*),)+
+                }
+            }
         }
     };
 }
@@ -48,6 +56,9 @@ macro_rules! has {
         true
     };
     (diagnostics; diagnostics $($rest:ident)*) => {
+        true
+    };
+    (damaged; damaged $($rest:ident)*) => {
         true
     };
     ($want:ident; $other:ident $($rest:ident)*) => {
@@ -170,13 +181,13 @@ methods! {
     RestoreArchivedCampaign = "restore_archived_campaign" [webui diagnostics],
     TrashCampaign = "trash_campaign" [webui diagnostics],
     RestoreTrashedCampaign = "restore_trashed_campaign" [webui diagnostics],
-    PurgeCampaign = "purge_campaign" [webui diagnostics],
+    PurgeCampaign = "purge_campaign" [webui diagnostics damaged],
     BackupDatabase = "backup_database" [diagnostics],
     ExportCampaignPlanFile = "export_campaign_plan_file" [diagnostics],
     ExportPackageCandidate = "export_package_candidate" [diagnostics],
     ExportPackageCandidateFile = "export_package_candidate_file" [diagnostics],
-    ExportCampaign = "export_campaign" [diagnostics],
-    ExportCampaignFile = "export_campaign_file" [diagnostics],
+    ExportCampaign = "export_campaign" [diagnostics damaged],
+    ExportCampaignFile = "export_campaign_file" [diagnostics damaged],
     RecoverCampaign = "recover_campaign" [diagnostics],
     RecoverCampaignFile = "recover_campaign_file" [diagnostics],
     OnePromptBuildStatus = "one_prompt_build_status" [webui],

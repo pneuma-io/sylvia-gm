@@ -1,0 +1,4 @@
+# A damaged campaign's exact copy holds each saved row as a JSON object, readable or not.
+json-maps crates/sylvia-store +5
+# The page asks for that copy and for a damaged campaign's card, and gets JSON objects back.
+json-maps crates/sylvia-owner +3

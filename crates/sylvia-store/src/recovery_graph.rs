@@ -14,9 +14,10 @@ use crate::recovery_staging::{recovery_failure, uncaught, StagedCampaignArchive}
 use crate::rows::{exists, named_rows, stored_text, value_int, Named};
 use crate::schema::{self, Known, CAMPAIGN_SCHEMA_VERSION};
 use rusqlite::types::Value;
-use rusqlite::Connection;
+use rusqlite::{Connection, OptionalExtension};
 use sylvia_base::hash::sha256_hex;
 use sylvia_base::{Json, JsonMap};
+use sylvia_domain::authority::LifecycleState;
 use sylvia_domain::package_library::canonical_json_bytes;
 
 /// Every primary and unique identity of each recovered relation, the primary first.
@@ -568,8 +569,28 @@ impl<'a> Recovery<'a> {
         exists(connection, "SELECT 1 FROM campaigns WHERE campaign_id = ?", &[&self.staged.campaign_id])
     }
 
+    /// The name of the archive's campaign when this profile has it in the Trash.
+    fn name_in_trash(&self, connection: &Connection) -> StoreResult<Option<String>> {
+        Ok(connection
+            .query_row(
+                "SELECT display_name FROM campaigns WHERE campaign_id = ? AND lifecycle = ?",
+                [self.staged.campaign_id.as_str(), LifecycleState::Tombstoned.as_str()],
+                |row| row.get(0),
+            )
+            .optional()?)
+    }
+
     /// Every collision and reuse decision, before any write.
     fn plan(&self, connection: &Connection) -> StoreResult<RecoveryPlan> {
+        if let Some(name) = self.name_in_trash(connection)? {
+            return Err(rejected(
+                &format!(
+                    "“{name}” is in the Trash. Restore it from the Trash on Home, or delete it there \
+                     permanently and then recover this file again."
+                ),
+                "portable_recovery_campaign_in_trash",
+            ));
+        }
         if self.campaign_exists(connection)? {
             return Err(rejected(
                 "Portable recovery campaign identity collision: campaign already exists",
@@ -776,11 +797,14 @@ impl AuthorityStore {
             connection.execute_batch("ROLLBACK")?;
             return Ok(replay);
         }
-        crate::stored::verify_stored_authority(connection)?;
-        crate::packages::verify_package_authority(connection)?;
-        if version == CAMPAIGN_SCHEMA_VERSION {
-            crate::f5::verify_f5_campaign_authority(connection)?;
-        }
+        self.verify_others(connection, |connection| {
+            crate::stored::verify_stored_authority(connection)?;
+            crate::packages::verify_package_authority(connection)?;
+            if version == CAMPAIGN_SCHEMA_VERSION {
+                crate::f5::verify_f5_campaign_authority(connection)?;
+            }
+            Ok(())
+        })?;
         // Planned before the migration so a collision refuses without migrating, and again after
         // it against the migrated schema.
         recovery.plan(connection)?;
@@ -803,10 +827,7 @@ impl AuthorityStore {
         };
         recovery.insert_receipt(connection, &result)?;
         crate::verify::verify_exact_schema_identity(connection, Some(CAMPAIGN_SCHEMA_VERSION))?;
-        crate::stored::verify_stored_authority(connection)?;
-        crate::packages::verify_package_authority(connection)?;
-        crate::f5::verify_f5_campaign_authority(connection)?;
-        crate::continuity::verify_authority(connection)?;
+        self.verify_others(connection, crate::stored::verify_current_authority)?;
         if let Some(fault) = &self.faults.before_recovery_commit {
             fault()?;
         }

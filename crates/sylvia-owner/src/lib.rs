@@ -14,6 +14,7 @@ pub mod chat_start;
 pub mod claude_settings_cli;
 pub mod commands;
 pub mod creation_catalog;
+pub mod damaged_campaigns;
 pub mod desktop_update;
 pub mod diagnostics;
 pub mod dictation;

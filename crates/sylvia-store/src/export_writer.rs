@@ -97,7 +97,7 @@ fn from_backup(failure: BackupFailure) -> ExportFailure {
     ExportFailure::new(failure.code())
 }
 
-fn fixed_zip_info(name: &str) -> ZipMember {
+pub(crate) fn fixed_zip_info(name: &str) -> ZipMember {
     ZipMember {
         filename: name.to_owned(),
         date_time: (1980, 1, 1, 0, 0, 0),

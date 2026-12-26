@@ -1,0 +1,433 @@
+{
+ "name": "damaged-campaign",
+ "description": "tests/damaged_campaign.cjs against the Rust host and owner: two ready campaigns, one of which is damaged in the saved database while Sylvia is closed (#920). Started again, Home has its card and the other plays; a copy of it is kept and can't be imported; it is deleted, and Sylvia starts once more.",
+ "webui": true,
+ "standin": true,
+ "steps": [
+  {
+   "http": {
+    "method": "GET",
+    "path": "/app.html",
+    "headers": [
+     [
+      "Sec-Fetch-Site",
+      "none"
+     ],
+     [
+      "Sec-Fetch-Mode",
+      "navigate"
+     ],
+     [
+      "Sec-Fetch-Dest",
+      "document"
+     ]
+    ]
+   },
+   "save_cookie": true
+  },
+  {
+   "http": {
+    "method": "POST",
+    "path": "/api/command",
+    "headers": [
+     [
+      "Origin",
+      "${origin}"
+     ],
+     [
+      "X-Sylvia-WebUI",
+      "1"
+     ],
+     [
+      "Content-Type",
+      "application/json"
+     ],
+     [
+      "Cookie",
+      "${cookie}"
+     ]
+    ],
+    "json": {
+     "id": "c31",
+     "method": "save_provider_settings",
+     "params": {
+      "provider_id": "standin",
+      "preset_id": "custom",
+      "display_name": "Synthetic offline test",
+      "base_url": "${standin_url}",
+      "credential": "${standin_key}",
+      "model_id": "${standin_model}",
+      "model_name": "Synthetic offline test",
+      "context_window": 4000000,
+      "configured_context_window": 1000000,
+      "max_output_tokens": 4096,
+      "transport": "chat_completions"
+     }
+    }
+   }
+  },
+  {
+   "http": {
+    "method": "POST",
+    "path": "/api/command",
+    "headers": [
+     [
+      "Origin",
+      "${origin}"
+     ],
+     [
+      "X-Sylvia-WebUI",
+      "1"
+     ],
+     [
+      "Content-Type",
+      "application/json"
+     ],
+     [
+      "Cookie",
+      "${cookie}"
+     ]
+    ],
+    "json": {
+     "id": "c32",
+     "method": "model_choices"
+    }
+   },
+   "save": {
+    "provider_id": "/json/result/0/provider_id",
+    "model_id": "/json/result/0/model_id"
+   }
+  },
+  {
+   "http": {
+    "method": "POST",
+    "path": "/api/command",
+    "headers": [
+     [
+      "Origin",
+      "${origin}"
+     ],
+     [
+      "X-Sylvia-WebUI",
+      "1"
+     ],
+     [
+      "Content-Type",
+      "application/json"
+     ],
+     [
+      "Cookie",
+      "${cookie}"
+     ]
+    ],
+    "json": {
+     "id": "c33",
+     "method": "set_default_model",
+     "params": {
+      "provider_id": "${provider_id}",
+      "model_id": "${model_id}"
+     }
+    }
+   }
+  },
+  {
+   "http": {
+    "method": "POST",
+    "path": "/api/command",
+    "headers": [
+     [
+      "Origin",
+      "${origin}"
+     ],
+     [
+      "X-Sylvia-WebUI",
+      "1"
+     ],
+     [
+      "Content-Type",
+      "application/json"
+     ],
+     [
+      "Cookie",
+      "${cookie}"
+     ]
+    ],
+    "json": {
+     "id": "c34",
+     "method": "ready_campaign_catalog"
+    }
+   },
+   "save": {
+    "rift": "/json/result/3/content_sha256",
+    "cart": "/json/result/1/content_sha256"
+   }
+  },
+  {
+   "http": {
+    "method": "POST",
+    "path": "/api/command",
+    "headers": [
+     [
+      "Origin",
+      "${origin}"
+     ],
+     [
+      "X-Sylvia-WebUI",
+      "1"
+     ],
+     [
+      "Content-Type",
+      "application/json"
+     ],
+     [
+      "Cookie",
+      "${cookie}"
+     ]
+    ],
+    "json": {
+     "id": "c-trash-rift",
+     "method": "start_ready_campaign",
+     "params": {
+      "operation_id": "trash-rift",
+      "template_id": "rift-awakening",
+      "expected_content_sha256": "${rift}",
+      "display_name": "The Rift Awakening",
+      "provider_id": "${provider_id}",
+      "model_id": "${model_id}",
+      "model_guidance_override": true
+     }
+    }
+   },
+   "timeout_s": 600
+  },
+  {
+   "http": {
+    "method": "POST",
+    "path": "/api/command",
+    "headers": [
+     [
+      "Origin",
+      "${origin}"
+     ],
+     [
+      "X-Sylvia-WebUI",
+      "1"
+     ],
+     [
+      "Content-Type",
+      "application/json"
+     ],
+     [
+      "Cookie",
+      "${cookie}"
+     ]
+    ],
+    "json": {
+     "id": "c-trash-cart",
+     "method": "start_ready_campaign",
+     "params": {
+      "operation_id": "trash-cart",
+      "template_id": "last-cart-through",
+      "expected_content_sha256": "${cart}",
+      "display_name": "Last Cart Through",
+      "provider_id": "${provider_id}",
+      "model_id": "${model_id}",
+      "model_guidance_override": true
+     }
+    }
+   },
+   "timeout_s": 600
+  },
+  {
+   "id": "healthy",
+   "run": {
+    "argv": [
+     "node",
+     "--test",
+     "tests/damaged_campaign.cjs"
+    ],
+    "env": {
+     "SYLVIA_TEST_WEBUI_ORIGIN": "${origin}",
+     "SYLVIA_TEST_DATA_ROOT": "${data_root}",
+     "SYLVIA_WEBUI_QA_OUTPUT": "${work}/browser-screenshots",
+     "SYLVIA_TEST_PART": "healthy"
+    }
+   },
+   "timeout_s": 1200
+  },
+  {
+   "http": {
+    "method": "POST",
+    "path": "/api/stop",
+    "headers": [
+     [
+      "Origin",
+      "${origin}"
+     ],
+     [
+      "X-Sylvia-WebUI",
+      "1"
+     ],
+     [
+      "Content-Type",
+      "application/json"
+     ],
+     [
+      "Cookie",
+      "${cookie}"
+     ]
+    ],
+    "json": {}
+   }
+  },
+  {
+   "id": "damage",
+   "run": {
+    "argv": [
+     "node",
+     "--test",
+     "tests/damaged_campaign.cjs"
+    ],
+    "env": {
+     "SYLVIA_TEST_WEBUI_ORIGIN": "${origin}",
+     "SYLVIA_TEST_DATA_ROOT": "${data_root}",
+     "SYLVIA_WEBUI_QA_OUTPUT": "${work}/browser-screenshots",
+     "SYLVIA_TEST_PART": "damage"
+    }
+   },
+   "timeout_s": 1200
+  },
+  {
+   "relaunch": true
+  },
+  {
+   "http": {
+    "method": "GET",
+    "path": "/app.html",
+    "headers": [
+     [
+      "Sec-Fetch-Site",
+      "none"
+     ],
+     [
+      "Sec-Fetch-Mode",
+      "navigate"
+     ],
+     [
+      "Sec-Fetch-Dest",
+      "document"
+     ]
+    ]
+   },
+   "save_cookie": true
+  },
+  {
+   "id": "damaged",
+   "run": {
+    "argv": [
+     "node",
+     "--test",
+     "tests/damaged_campaign.cjs"
+    ],
+    "env": {
+     "SYLVIA_TEST_WEBUI_ORIGIN": "${origin}",
+     "SYLVIA_TEST_DATA_ROOT": "${data_root}",
+     "SYLVIA_WEBUI_QA_OUTPUT": "${work}/browser-screenshots",
+     "SYLVIA_TEST_PART": "damaged"
+    }
+   },
+   "timeout_s": 1200
+  },
+  {
+   "http": {
+    "method": "POST",
+    "path": "/api/stop",
+    "headers": [
+     [
+      "Origin",
+      "${origin}"
+     ],
+     [
+      "X-Sylvia-WebUI",
+      "1"
+     ],
+     [
+      "Content-Type",
+      "application/json"
+     ],
+     [
+      "Cookie",
+      "${cookie}"
+     ]
+    ],
+    "json": {}
+   }
+  },
+  {
+   "relaunch": true
+  },
+  {
+   "http": {
+    "method": "GET",
+    "path": "/app.html",
+    "headers": [
+     [
+      "Sec-Fetch-Site",
+      "none"
+     ],
+     [
+      "Sec-Fetch-Mode",
+      "navigate"
+     ],
+     [
+      "Sec-Fetch-Dest",
+      "document"
+     ]
+    ]
+   },
+   "save_cookie": true
+  },
+  {
+   "id": "deleted",
+   "run": {
+    "argv": [
+     "node",
+     "--test",
+     "tests/damaged_campaign.cjs"
+    ],
+    "env": {
+     "SYLVIA_TEST_WEBUI_ORIGIN": "${origin}",
+     "SYLVIA_TEST_DATA_ROOT": "${data_root}",
+     "SYLVIA_WEBUI_QA_OUTPUT": "${work}/browser-screenshots",
+     "SYLVIA_TEST_PART": "deleted"
+    }
+   },
+   "timeout_s": 1200
+  },
+  {
+   "http": {
+    "method": "POST",
+    "path": "/api/stop",
+    "headers": [
+     [
+      "Origin",
+      "${origin}"
+     ],
+     [
+      "X-Sylvia-WebUI",
+      "1"
+     ],
+     [
+      "Content-Type",
+      "application/json"
+     ],
+     [
+      "Cookie",
+      "${cookie}"
+     ]
+    ],
+    "json": {}
+   }
+  }
+ ]
+}

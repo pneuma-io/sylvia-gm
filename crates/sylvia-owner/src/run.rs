@@ -305,7 +305,7 @@ impl Owner {
         let backup: crate::desktop_update::service::Backup = Arc::new(move |target: &Path| {
             let target = target.to_path_buf();
             store
-                .call_blocking(move |store| store.backup_database(&target))
+                .call_blocking(move |store| store.backup_database(&target).map(drop))
                 .map_err(crate::commands::params::store_error)
         });
         let service = Arc::new(DesktopUpdateService::new(
@@ -523,6 +523,16 @@ async fn serve(
                 result
             };
             timed("startup_prepare_storage", &mut || store.prepare_new_campaign_storage())?;
+            // Before the installs, which pass over a damaged package they would otherwise add again.
+            let mut packages = 0;
+            if !store.set_aside().packages().is_empty() {
+                timed("startup_put_back_packages", &mut || {
+                    packages = crate::damaged_campaigns::put_back_bundled(store, &bundled)?;
+                    Ok(())
+                })?;
+            }
+            let campaigns = store.set_aside().campaigns().len();
+            step_diagnostics.record_damage(campaigns, packages);
             let mut installed = None;
             timed("startup_preinstall_srd", &mut || {
                 installed = crate::preinstall::preinstall_bundled_srd(store, &bundled)?;

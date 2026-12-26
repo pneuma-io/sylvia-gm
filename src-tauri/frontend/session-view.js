@@ -38,6 +38,7 @@
     'submitInput',
   ]);
   const { renderSidebarState } = lateBound('SylviaShell', ['renderSidebarState']);
+  const { isDamaged, showDamagedCampaign } = lateBound('SylviaDamagedCampaigns', ['isDamaged', 'showDamagedCampaign']);
   // ---- End of imports ----
   /**
    * @typedef {{ id: string, campaignId: string, sessionId: string | null, history: string, snapshot: string,
@@ -95,6 +96,10 @@
   // ---- Open a campaign session and render its authoritative projection ----
   /** @param {string} campaignId @param {string | null} [sessionId] */
   async function openCampaign(campaignId, sessionId = null, { restoreOnly = false } = {}) {
+    if (isDamaged(state.campaigns.find((/** @type {ViewIndexEntry} */ entry) => entry.campaign_id === campaignId))) {
+      showDamagedCampaign(campaignId);
+      return;
+    }
     const retryDisplay = campaignDisplayPending();
     cancelCampaignOpening();
     const previousView = state.view;
@@ -257,6 +262,17 @@
   function updateLifecycleControls(indexEntry, snapshot) {
     const lifecycle = snapshot && ((snapshot.lifecycle && snapshot.lifecycle.value) || snapshot.lifecycle);
     const selected = Boolean(snapshot);
+    // What happened to one campaign isn't left standing under another.
+    const campaignId = state.activeCampaignId || '';
+    for (const target of ['campaign-management', 'campaign-deletion']) {
+      const status = $(`${target}-status`);
+      if ((status.dataset.campaignId || '') !== campaignId) setInlineStatus('', target);
+      status.dataset.campaignId = campaignId;
+    }
+    // An export or a recovery keeps its line until its file is written or read.
+    const data = $('campaign-data-status');
+    if ((data.dataset.campaignId || '') !== campaignId && !data.dataset.running) data.textContent = '';
+    data.dataset.campaignId = campaignId;
     const updateRules = $('campaign-rules-update');
     if (updateRules) {
       const id = `${snapshot?.campaign_id || ''}:${state.activeSessionRole || ''}`;
@@ -292,7 +308,7 @@
     $('trash-campaign-btn').disabled = !selected || !['active', 'archived'].includes(lifecycle);
     $('purge-campaign-btn').disabled = !selected || lifecycle !== 'tombstoned';
     $('settings-campaign-context').textContent = selected
-      ? `Selected: ${snapshot.display_name || snapshot.campaign_id} · ${lifecycle}`
+      ? `Selected: ${snapshot.display_name || snapshot.campaign_id} · ${lifecycle === 'tombstoned' ? 'in the Trash' : lifecycle}`
       : 'Select a campaign to export, rename, archive, or delete.';
   }
   function clearCampaignFrame() {

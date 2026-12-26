@@ -31,6 +31,8 @@ function campaigns() {
       session_activity_ordinal: 60, sessions: [session('draft-builder', 'builder')] },
     { ...srd, campaign_id: 'barrow', display_name: 'Old Barrow Crawl', lifecycle: 'archived', revision: 19,
       session_activity_ordinal: 1, sessions: [session('barrow-gm')] },
+    { ...srd, campaign_id: 'mill', display_name: 'The Drowned Mill', lifecycle: 'tombstoned', revision: 23,
+      session_activity_ordinal: 2, sessions: [session('mill-gm', 'dm', 'stopped')] },
   ];
 }
 
@@ -55,6 +57,7 @@ async function openHome(browser, viewport, { empty = false, recap = null } = {})
     document.getElementById('connecting-overlay').classList.add('hidden');
     document.getElementById('session-frame').style.display = 'flex';
     window.calls = [];
+    window.trashCalls = [];
     const call = (name, value = () => null) => async (...args) => { window.calls.push(name); return value(...args); };
     const campaign = (id) => api.state.campaigns.find((entry) => entry.campaign_id === id);
     const chats = [{ display_name: 'Goblin stat blocks', session: { session_id: 'chat-a', role: 'builder', status: 'active' } }];
@@ -69,6 +72,15 @@ async function openHome(browser, viewport, { empty = false, recap = null } = {})
           lifecycle: 'active', display_name: campaign(id)?.display_name })),
         archive_campaign: call('archive_campaign', (_op, id) => { campaign(id).lifecycle = 'archived'; }),
         restore_archived_campaign: call('restore_archived_campaign', (_op, id) => { campaign(id).lifecycle = 'active'; }),
+        restore_trashed_campaign: call('restore_trashed_campaign', (_op, id, revision) => {
+          window.trashCalls.push([id, revision]);
+          campaign(id).lifecycle = window.trashedFrom || 'active';
+        }),
+        purge_campaign: call('purge_campaign', (_op, id, revision, confirmation) => {
+          window.trashCalls.push([id, revision, confirmation]);
+          if (window.failPurge) throw new Error('command_rejected: another campaign still uses a character of it');
+          api.state.campaigns = api.state.campaigns.filter((entry) => entry.campaign_id !== id);
+        }),
         submit_session_input: call('submit_session_input'),
         session_context: call('session_context', () => ({ messages: [] })),
         ready_campaign_catalog: call('ready_campaign_catalog', () => []),
@@ -451,6 +463,75 @@ test('Home archive, restore, keyboard focus and narrow layout', { timeout: TEST_
       overflow: false, scrolls: true });
     await page.locator('#archived-items summary').scrollIntoViewIfNeeded();
     assert.equal(await page.locator('#archived-items summary').isVisible(), true);
+    assert.deepEqual(errors, []);
+  } finally { await browser.close(); }
+});
+
+test('the Trash on Home lists, restores and deletes a campaign that is not open', { timeout: TEST_TIMEOUT_MS }, async () => {
+  const browser = await launch();
+  try {
+    const { page, errors } = await openHome(browser, { width: 1400, height: 900 });
+    const status = page.locator('#archive-action-status');
+    const list = page.locator('#trash-items-list');
+    assert.equal(await page.locator('#trash-items-count').innerText(), '(1)');
+    assert.equal(await page.locator('.campaign-shelf-item[data-home-campaign-id="mill"]').count(), 0);
+    await page.locator('#trash-items summary').focus();
+    await page.keyboard.press('Enter');
+    assert.match(await list.innerText(), /The Drowned Mill/);
+
+    await page.getByRole('button', { name: 'Restore The Drowned Mill' }).click();
+    await page.locator('.campaign-shelf-item[data-home-campaign-id="mill"]').waitFor();
+    assert.equal(await status.innerText(), '“The Drowned Mill” restored.');
+    assert.match(await list.innerText(), /The Trash is empty/);
+
+    // One that was archived before the Trash goes back there, and the line says where.
+    await page.evaluate(() => {
+      const { state } = window.homeTest;
+      state.campaigns.find((entry) => entry.campaign_id === 'mill').lifecycle = 'tombstoned';
+      window.trashedFrom = 'archived';
+      window.homeTest.renderHome();
+    });
+    await page.getByRole('button', { name: 'Restore The Drowned Mill' }).click();
+    await status.filter({ hasText: 'Archived' }).waitFor();
+    assert.equal(await status.innerText(), '“The Drowned Mill” restored. It is back under Archived.');
+    assert.equal(await page.locator('.campaign-shelf-item[data-home-campaign-id="mill"]').count(), 0);
+
+    // Deleting asks first; Cancel, and an owner that refuses, keep the campaign in the list.
+    await page.evaluate(async () => {
+      const { state } = window.homeTest;
+      state.campaigns.find((entry) => entry.campaign_id === 'mill').lifecycle = 'tombstoned';
+      window.homeTest.renderHome();
+      window.failPurge = true;
+    });
+    const remove = page.getByRole('button', { name: 'Delete The Drowned Mill permanently' });
+    await remove.click();
+    await page.locator('.ask-dialog button[value="cancel"]').click();
+    await remove.click();
+    assert.match(await page.locator('.ask-dialog').innerText(), /“The Drowned Mill”[\s\S]*cannot be undone/);
+    await page.locator('.ask-dialog input').fill('DELETE');
+    await page.locator('.ask-dialog button[value="confirm"]').click();
+    await status.filter({ hasText: 'Delete failed' }).waitFor();
+    assert.match(await status.innerText(), /still in the Trash: another campaign still uses a character of it/);
+    assert.match(await list.innerText(), /The Drowned Mill/);
+    await page.evaluate(() => { window.failPurge = false; });
+    await remove.click();
+    await page.locator('.ask-dialog input').fill('DELETE');
+    await page.locator('.ask-dialog button[value="confirm"]').click();
+    await status.filter({ hasText: 'permanently deleted' }).waitFor();
+    assert.equal(await page.locator('#trash-items-count').innerText(), '(0)');
+    assert.deepEqual(await page.evaluate(() => window.trashCalls),
+      [['mill', 23], ['mill', 23], ['mill', 23, 'permanently purge mill'], ['mill', 23, 'permanently purge mill']]);
+
+    // Narrow: the two buttons and a long name stay on the page.
+    await page.evaluate((name) => {
+      const { state } = window.homeTest;
+      state.campaigns.push({ campaign_id: 'long-trashed', display_name: name, lifecycle: 'tombstoned', revision: 1,
+        sessions: [] });
+      window.homeTest.renderHome();
+    }, LONG_NAME);
+    await page.setViewportSize({ width: 390, height: 844 });
+    assert.equal(await page.evaluate(() => document.getElementById('home-view').scrollWidth >
+      document.getElementById('home-view').clientWidth), false);
     assert.deepEqual(errors, []);
   } finally { await browser.close(); }
 });

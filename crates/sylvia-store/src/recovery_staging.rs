@@ -608,9 +608,11 @@ pub fn stage_campaign_archive(path: &Path) -> StoreResult<StagedCampaignArchive>
     })?;
     let manifest =
         crate::archive_validation::validate_campaign_archive_file(&raw, &campaign_id).map_err(|error| {
-            match error.rejection() {
-                Some(coded) => recovery_failure(&coded.code, Some(refusal_detail(&raw))),
-                None => error,
+            let Some(coded) = error.rejection() else { return error };
+            let refused = recovery_failure(&coded.code, Some(refusal_detail(&raw)));
+            match error.record() {
+                Some(record) => refused.at_record(|| record.clone()),
+                None => refused,
             }
         })?;
     let mut authority_spool = spool()?;

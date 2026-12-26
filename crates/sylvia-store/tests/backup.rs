@@ -103,7 +103,7 @@ fn every_backup_scenario_ends_as_it_does_in_python() {
         store.close();
         let want = &expected[name];
         match outcome {
-            Ok(()) => {
+            Ok(_) => {
                 assert_eq!(want["ok"], true, "{name}: Python failed with {want}");
                 // List before opening the copy: reading a WAL database creates its sidecars.
                 let mut siblings: Vec<String> = std::fs::read_dir(target.parent().unwrap())

@@ -49,10 +49,23 @@ pub(crate) async fn handle_backup_database(ctx: &DispatchContext, p: BackupDatab
         sylvia_base::CodedError::new("internal_error", error.to_string()).with_error_type("OSError")
     })?;
     let operation = crate::commands::operation(ctx)?;
-    ctx.store.call(move |store| store.backup_database(&target)).await.map_err(store_error)?;
+    let damaged = ctx
+        .store
+        .call(move |store| {
+            let set_aside = store.backup_database(&target)?;
+            let named = store.campaign_index_entries()?;
+            let named = named.into_iter().filter(|entry| set_aside.campaign(&entry.campaign_id).is_some());
+            Ok(named.map(|entry| Json::from(entry.display_name)).collect::<Vec<_>>())
+        })
+        .await
+        .map_err(store_error)?;
     drop(operation);
     let mut reply = JsonMap::new();
     reply.insert("backup_id".into(), backup_id.into());
     reply.insert("status".into(), "created".into());
+    // The backup holds a damaged campaign's rows as they are, and its summary says which.
+    if !damaged.is_empty() {
+        reply.insert("damaged_campaigns".into(), Json::Array(damaged));
+    }
     Ok(Json::Object(reply))
 }

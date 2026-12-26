@@ -239,6 +239,10 @@
             <button type="button" class="btn btn-secondary" id="tutorial-resume-btn" hidden>Resume tutorial</button>
           </div>
         </section>
+        <section class="home-damaged" id="home-damaged" aria-label="Damaged campaigns" hidden>
+          <p class="home-damaged-status" id="home-damaged-status" role="status"></p>
+          <div id="home-damaged-list"></div>
+        </section>
         <section class="home-recent" id="home-recent" aria-labelledby="home-recent-title">
           <h2 class="visually-hidden" id="home-recent-title">Most recently updated campaign</h2>
           <div class="home-empty-copy">Your most recently active campaign will appear here.</div>
@@ -257,6 +261,11 @@
           <summary>Archived chats and campaigns <span id="archived-items-count"></span></summary>
           <p>Restore an item to continue where you left off.</p>
           <div id="archived-items-list"></div>
+        </details>
+        <details class="archived-items" id="trash-items">
+          <summary>Trash <span id="trash-items-count"></span></summary>
+          <p>Campaigns you moved to the Trash stay here until you restore them or delete them permanently.</p>
+          <div id="trash-items-list"></div>
         </details>
         <p class="list-action-status" id="archive-action-status" role="status" hidden></p>
       </main>
@@ -2293,7 +2302,10 @@
                       <strong>Archive</strong> moves a campaign off your active list; <strong>Restore</strong> brings it
                       back.
                     </li>
-                    <li><strong>Move to Trash</strong> keeps it recoverable until you delete it permanently.</li>
+                    <li>
+                      <strong>Move to Trash</strong> moves it to the Trash at the bottom of Home. You can restore it
+                      there, or delete it permanently.
+                    </li>
                   </ul>
                 </div>
               </section>
@@ -2574,6 +2586,7 @@
     <script src="campaign-construction.js"></script>
     <script src="one-prompt.js"></script>
     <script src="campaign-actions.js"></script>
+    <script src="damaged-campaigns.js"></script>
     <script src="play-loop.js"></script>
     <script src="shell.js"></script>
     <script src="app.js"></script>

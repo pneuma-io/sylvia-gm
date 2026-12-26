@@ -67,6 +67,10 @@
     'stopStreamHeartbeat',
   ]);
   const { renderSidebarState } = lateBound('SylviaShell', ['renderSidebarState']);
+  const { isDamaged, renderDamagedCampaigns } = lateBound('SylviaDamagedCampaigns', [
+    'isDamaged',
+    'renderDamagedCampaigns',
+  ]);
   // ---- End of imports ----
 
   function showSessionView() {
@@ -335,8 +339,11 @@
   }
   function renderHomeContents() {
     renderArchivedItems();
+    renderTrash();
+    renderDamagedCampaigns();
     const campaigns = state.campaigns.filter(
-      (/** @type {IndexCampaign} */ campaign) => campaign.lifecycle === 'active',
+      // A damaged campaign has its own card above.
+      (/** @type {IndexCampaign} */ campaign) => campaign.lifecycle === 'active' && !isDamaged(campaign),
     );
     const count = campaigns.length;
     $('home-campaign-count').textContent = `${count} ongoing campaign${count === 1 ? '' : 's'}`;
@@ -648,6 +655,106 @@
           else void setCampaignArchived(button.dataset.restoreCampaign, false);
         });
       });
+  }
+  // The campaigns in the Trash, whichever campaign is open or none: nothing else leads back to them.
+  function renderTrash() {
+    const campaigns = state.campaigns.filter(
+      (/** @type {IndexCampaign} */ campaign) => campaign.lifecycle === 'tombstoned',
+    );
+    $('trash-items-count').textContent = `(${campaigns.length})`;
+    const markup =
+      campaigns
+        .map((/** @type {IndexCampaign} */ campaign) => {
+          const [id, name] = [escapeHtml(campaign.campaign_id), escapeHtml(campaign.display_name)];
+          const disabled = state.archivingItems.has(campaign.campaign_id) ? 'disabled' : '';
+          const type = campaign.availability === 'draft' ? 'Campaign draft' : 'Campaign';
+          return (
+            `<div class="archived-item"><div><strong>${name}</strong><small>${type}</small></div>` +
+            '<div class="archived-item-actions">' +
+            `<button class="btn btn-secondary btn-sm" type="button" aria-label="Restore ${name}" ` +
+            `data-restore-trashed="${id}" ${disabled}>Restore</button>` +
+            `<button class="btn btn-danger btn-sm" type="button" aria-label="Delete ${name} permanently" ` +
+            `data-delete-trashed="${id}" ${disabled}>Delete permanently</button></div></div>`
+          );
+        })
+        .join('') || '<p class="home-empty-copy">The Trash is empty.</p>';
+    const list = $('trash-items-list');
+    if (list.dataset.markup === markup) return;
+    list.dataset.markup = markup;
+    list.innerHTML = markup;
+    list.querySelectorAll('[data-restore-trashed]').forEach((/** @type {DataButton} */ button) => {
+      button.addEventListener('click', () => {
+        void restoreTrashedCampaign(button.dataset.restoreTrashed);
+      });
+    });
+    list.querySelectorAll('[data-delete-trashed]').forEach((/** @type {DataButton} */ button) => {
+      button.addEventListener('click', () => {
+        void deleteTrashedCampaign(button.dataset.deleteTrashed);
+      });
+    });
+  }
+  /**
+   * Run one action on a campaign in the Trash, with its buttons off until the list is read again.
+   * @param {string} campaignId
+   * @param {(campaign: IndexCampaign) => Promise<string | null>} action  what to tell the player
+   * @param {string} failed
+   */
+  async function changeTrashedCampaign(campaignId, action, failed) {
+    const campaign = state.campaigns.find((/** @type {IndexCampaign} */ entry) => entry.campaign_id === campaignId);
+    if (!campaign || !state.bridge || state.archivingItems.has(campaignId)) return;
+    state.archivingItems.add(campaignId);
+    renderHome();
+    try {
+      const message = await action(campaign);
+      if (message) archiveStatus('archive-action-status', message);
+    } catch (error) {
+      archiveStatus('archive-action-status', friendlyCommandError(failed, error));
+    } finally {
+      state.archivingItems.delete(campaignId);
+      renderHome();
+    }
+  }
+  /** @param {string} campaignId */
+  function restoreTrashedCampaign(campaignId) {
+    return changeTrashedCampaign(
+      campaignId,
+      async (campaign) => {
+        await state.bridge.restore_trashed_campaign(`restore-${crypto.randomUUID()}`, campaignId, campaign.revision);
+        await refreshCampaignIndex();
+        const restored = state.campaigns.find((/** @type {IndexCampaign} */ entry) => entry.campaign_id === campaignId);
+        const place = restored?.lifecycle === 'archived' ? ' It is back under Archived.' : '';
+        return `“${campaign.display_name}” restored.${place}`;
+      },
+      'Restore failed. The campaign is still in the Trash',
+    );
+  }
+  /** @param {string} campaignId */
+  function deleteTrashedCampaign(campaignId) {
+    return changeTrashedCampaign(
+      campaignId,
+      async (campaign) => {
+        const confirmation = await askInApp({
+          title: 'Delete permanently',
+          message:
+            `Permanently delete “${campaign.display_name}” and all its saved play? ` +
+            'This cannot be undone. Type DELETE to continue.',
+          field: { match: 'DELETE' },
+          confirmLabel: 'Delete permanently',
+          danger: true,
+        });
+        if (confirmation !== 'DELETE') return null;
+        archiveStatus('archive-action-status', `Deleting “${campaign.display_name}”…`);
+        await state.bridge.purge_campaign(
+          `purge-${crypto.randomUUID()}`,
+          campaignId,
+          campaign.revision,
+          `permanently purge ${campaignId}`,
+        );
+        await refreshCampaignIndex();
+        return `“${campaign.display_name}” permanently deleted.`;
+      },
+      'Delete failed. The campaign is still in the Trash',
+    );
   }
   /** @param {string} sessionId @param {boolean} archived */
   async function setBuilderArchived(sessionId, archived) {

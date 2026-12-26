@@ -10,7 +10,7 @@
 //! say) escapes, and startup words it ([`crate::StoreError::at_startup`]).
 
 use crate::campaigns::{current_lock_record, current_package_ids};
-use crate::error::{schema_identity, StoreError, StoreResult};
+use crate::error::{column, row, schema_identity, AtRecord, StoreError, StoreResult};
 use crate::json_text::{dump, load_json};
 use crate::rows::{named_rows, stored_int, stored_text, text_is, value_text, Named};
 use rusqlite::types::Value;
@@ -332,15 +332,43 @@ pub(crate) fn read_lock(connection: &Connection, campaign_id: &str) -> StoreResu
 
 /// The stored-content verifier (see the module documentation).
 pub fn verify_stored_authority(connection: &Connection) -> StoreResult<()> {
-    let integrity: Vec<String> = named_rows(connection, "PRAGMA integrity_check", &[])?
-        .1
-        .iter()
-        .map(|row| stored_text(&row[0]).map(|text| sylvia_base::text::casefold(&text)))
-        .collect::<StoreResult<_>>()?;
-    if integrity != ["ok"] {
+    verify_integrity(connection)?;
+    verify_stored_rows(connection)
+}
+
+/// SQLite's own check of the file and of each table's rules for its values.
+pub(crate) fn verify_integrity(connection: &Connection) -> StoreResult<()> {
+    if !crate::set_aside::integrity_holds(connection)? {
         return Err(invalid());
     }
-    if connection.query_row("PRAGMA foreign_key_check", [], |_| Ok(())).optional()?.is_some() {
+    Ok(())
+}
+
+/// Every verifier of the store's rows at its schema version: this module's, the packages', the
+/// campaign authority's from schema 5 and continuity's from schema 9.
+pub(crate) fn verify_every_row(connection: &Connection, version: i64) -> StoreResult<()> {
+    use crate::schema::{
+        CAMPAIGN_SCHEMA_VERSION, PRE_DRAFT_LIFECYCLE_SCHEMA_VERSION, PRE_OWNERSHIP_CAMPAIGN_SCHEMA_VERSION,
+    };
+    verify_stored_rows(connection)?;
+    crate::packages::verify_package_authority(connection)?;
+    if (PRE_OWNERSHIP_CAMPAIGN_SCHEMA_VERSION..=CAMPAIGN_SCHEMA_VERSION).contains(&version) {
+        crate::f5::verify_f5_campaign_authority(connection)?;
+    }
+    if version >= PRE_DRAFT_LIFECYCLE_SCHEMA_VERSION {
+        crate::continuity::verify_authority(connection)?;
+    }
+    Ok(())
+}
+
+/// [`verify_integrity`] and [`verify_every_row`] at the current schema.
+pub(crate) fn verify_current_authority(connection: &Connection) -> StoreResult<()> {
+    verify_integrity(connection)?;
+    verify_every_row(connection, crate::schema::CAMPAIGN_SCHEMA_VERSION)
+}
+
+fn verify_stored_rows(connection: &Connection) -> StoreResult<()> {
+    if !crate::set_aside::foreign_keys_hold(connection)? {
         return Err(invalid());
     }
     // Its refusals are its own; a SQLite error escapes.
@@ -414,6 +442,7 @@ pub fn verify_stored_authority(connection: &Connection) -> StoreResult<()> {
     for values in campaigns {
         let campaign = Named { columns: &columns, values };
         let campaign_id = campaign.text("campaign_id")?;
+        let here = || row("campaigns", vec![campaign_id.as_str().into()], &campaign_id);
         if campaign.get("current_lock_id")? == &Value::Null {
             let draft = || -> StoreResult<bool> {
                 Ok(campaign.text("lock_hash")? == UNBOUND_CAMPAIGN_LOCK_HASH
@@ -446,12 +475,12 @@ pub fn verify_stored_authority(connection: &Connection) -> StoreResult<()> {
                     )?)
             };
             if !draft()? {
-                return Err(invalid());
+                return Err(invalid().at_record(here));
             }
         } else {
-            let package_lock = read_lock(connection, &campaign_id)?;
+            let package_lock = read_lock(connection, &campaign_id).at_record(here)?;
             if lock_representation(&package_lock) != campaign.text("lock_hash")? {
-                return Err(invalid());
+                return Err(invalid().at_record(|| column("lock_hash")).at_record(here));
             }
         }
         crate::stored_campaigns::verify_campaign_authority(
@@ -462,7 +491,8 @@ pub fn verify_stored_authority(connection: &Connection) -> StoreResult<()> {
                 current_revision: stored_int(campaign.get("revision")?)?,
                 current_writer: &campaign.text("writer")?,
             },
-        )?;
+        )
+        .at_record(here)?;
     }
     if tables(connection)?.iter().any(|name| name == "campaign_operations") {
         crate::stored_construction::verify_construction_authority(connection)?;
