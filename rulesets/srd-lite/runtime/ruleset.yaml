@@ -65837,11 +65837,18 @@ tools:
   raise_srd_prone_creature:
     description: Internal. Outside a fight there is time to stand up, so a Prone creature that can stand does.
     effects:
-    - condition: target.is_alive == true and target.hp > 0 and target.conditions != null and 'prone' in target.conditions and target.timed_control_cannot_stand
-        != true and not ('grappled' in target.conditions or 'incapacitated' in target.conditions or 'paralyzed'
-        in target.conditions or 'petrified' in target.conditions or 'restrained' in target.conditions or 'stunned'
-        in target.conditions or 'unconscious' in target.conditions) and (target.speed == null or target.speed
-        > 0) and (target.timed_control_speed_zero != true or target.spell_freedom_of_movement == true)
+    - set:
+        field: _creature_can_move
+        value: false
+    - condition: target.conditions != null and 'prone' in target.conditions
+      on_true:
+      - call: read_srd_creature_can_move
+        params:
+          creature_state: '{target}'
+        export_context:
+          _creature_can_move: _creature_can_move
+    - condition: _creature_can_move == true and target.timed_control_cannot_stand != true and 'incapacitated'
+        not in target.conditions and (target.speed == null or target.speed > 0)
       on_true:
       - call: remove_srd_condition
         params:
