@@ -10,7 +10,10 @@
 //! - `session_evidence_of_kinds` must be `session_context`'s evidence messages of those kinds, in
 //!   order;
 //! - `narration_basis` must be the latest input `session_context` holds for each narration attempt
-//!   its messages name, and for one they don't.
+//!   its messages name, and for one they don't;
+//! - `session_messages_after` must be the rest of `session_context`'s messages wherever it is cut,
+//!   and `session_has_messages` must know exactly their ids;
+//! - `session_context_since` must be `session_context`, whatever part of it was read before.
 //!
 //! And every campaign's targeted reads against its complete snapshot: `campaign_now`,
 //! `action_commit_sequence`, `action_call_events`, `latest_action`, each action's saved origin, and
@@ -25,8 +28,8 @@ use sylvia_app::player_actions::player_action_origins;
 use sylvia_base::Json;
 use sylvia_domain::authority::{ActionRecord, CampaignSnapshot, CanonicalEvent, CanonicalEventType};
 use sylvia_domain::player_actions::PLAYER_ACTION_ORIGIN;
-use sylvia_domain::session::{SessionMessage, SessionMessageKind};
-use sylvia_store::{AuthorityStore, StoreResult};
+use sylvia_domain::session::{SessionContext, SessionMessage, SessionMessageKind};
+use sylvia_store::{AuthorityStore, StoreHandle, StoreResult};
 
 const DATABASES: [&str; 9] = [
     "sequence_owner/final",
@@ -192,6 +195,18 @@ fn targeted_session_reads_match_the_whole_session() {
                 let found = store.narration_basis(session_id, attempt).unwrap();
                 assert_eq!(found.as_deref(), wanted, "{name} {session_id} {attempt}");
             }
+            let sequences = whole.messages.iter().map(SessionMessage::sequence);
+            for after in [-1].into_iter().chain(sequences) {
+                let (session, rest) = store.session_messages_after(session_id, after).unwrap();
+                assert_eq!(session, whole.session, "{name} {session_id} after {after}");
+                let wanted: Vec<SessionMessage> =
+                    whole.messages.iter().filter(|message| message.sequence() > after).cloned().collect();
+                assert_eq!(rest, wanted, "{name} {session_id} after {after}");
+            }
+            let mut ids: Vec<&str> = whole.messages.iter().map(SessionMessage::message_id).collect();
+            assert!(store.session_has_messages(session_id, &ids).unwrap(), "{name} {session_id}");
+            ids.push("message-never-saved");
+            assert!(!store.session_has_messages(session_id, &ids).unwrap(), "{name} {session_id}");
             let all: Vec<&str> = kinds.iter().copied().collect();
             let wanted: Vec<SessionMessage> = evidence
                 .iter()
@@ -210,6 +225,39 @@ fn targeted_session_reads_match_the_whole_session() {
     assert!(found >= 40, "{found} of {latest_reads} latest reads found a message");
     assert!(with_sequence_ids >= 20, "{with_sequence_ids} reads asked for a sequence id");
     assert!(inputs >= 5, "{inputs} narration attempts had an input");
+}
+
+#[tokio::test]
+async fn a_chat_read_before_goes_on_to_the_whole_chat() {
+    let (mut chats, mut with_interviews) = (0, 0);
+    for name in DATABASES {
+        let file = database("since", name);
+        let ids = rows(
+            &Connection::open(&file).unwrap(),
+            "SELECT session_id FROM agent_sessions ORDER BY session_id",
+        );
+        let (store, thread) =
+            StoreHandle::spawn(move || AuthorityStore::open_for_application_owner(&file, None)).unwrap();
+        for id in &ids {
+            let whole = store.session_context(id).await.unwrap();
+            chats += usize::from(whole.messages.len() > 1);
+            with_interviews += usize::from(
+                whole.messages.iter().any(|message| message.content().contains_key("interview_transcript")),
+            );
+            for read in 0..=whole.messages.len() {
+                let earlier = SessionContext {
+                    session: whole.session.clone(),
+                    messages: whole.messages[..read].to_vec(),
+                };
+                let now = store.session_context_since(earlier).await.unwrap();
+                assert!(now == whole, "{name} {id}, {read} messages read before");
+            }
+        }
+        drop(store);
+        tokio::task::spawn_blocking(move || thread.join()).await.unwrap();
+    }
+    assert!(chats >= 5, "{chats} chats with more than one message");
+    assert!(with_interviews >= 1, "a chat with its parent's interview");
 }
 
 #[test]

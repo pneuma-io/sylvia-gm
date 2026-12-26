@@ -28,6 +28,21 @@ use sylvia_provider::BoxFuture;
 pub trait OpeningReads: Send + Sync {
     fn session_context<'a>(&'a self, session_id: &'a str) -> BoxFuture<'a, CodedResult<SessionContext>>;
 
+    /// The session without its messages. By default [`Self::session_context`]'s; an owner with a
+    /// read of just the session overrides it, as a long campaign's chat is slow to load.
+    fn session_record<'a>(&'a self, session_id: &'a str) -> BoxFuture<'a, CodedResult<SessionRecord>> {
+        Box::pin(async move { Ok(self.session_context(session_id).await?.session) })
+    }
+
+    /// [`Self::session_context`] now, given the same chat read `earlier`. By default it is read
+    /// again; an owner that can read just the messages saved since overrides it.
+    fn session_context_since<'a>(
+        &'a self,
+        earlier: SessionContext,
+    ) -> BoxFuture<'a, CodedResult<SessionContext>> {
+        Box::pin(async move { self.session_context(&earlier.session.fields().session_id).await })
+    }
+
     /// The session's evidence messages whose content `kind` is one of `content_kinds`, in order.
     /// By default those of [`Self::session_context`]'s messages; an owner with a read of just
     /// those messages overrides it.
@@ -430,6 +445,16 @@ pub trait TurnOwner: OpeningReads {
         &'a self,
         session_id: &'a str,
     ) -> BoxFuture<'a, Result<HeldWork, AuthorityFailure>>;
+
+    /// [`Self::agent_session_work`], given the chat read `earlier`. By default it is read again; an
+    /// owner that can read just the messages saved since overrides it.
+    fn agent_session_work_since<'a>(
+        &'a self,
+        session_id: &'a str,
+        _earlier: Option<SessionContext>,
+    ) -> BoxFuture<'a, Result<HeldWork, AuthorityFailure>> {
+        self.agent_session_work(session_id)
+    }
 
     /// A Builder session's context under its held work.
     fn builder_session_work<'a>(

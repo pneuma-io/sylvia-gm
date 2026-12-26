@@ -113,6 +113,7 @@ impl DmEvents<'_> {
                             canonical,
                             receipts: std::mem::take(&mut self.outcome.receipts),
                             interruption: None,
+                            chat: None,
                         });
                         Ok(())
                     }
@@ -222,9 +223,9 @@ impl CampaignSessionLoop {
         self.reserve_session(&request.session_id).await?;
         let _reservation = Reservation { state: &self.state, session_id: request.session_id.clone() };
         let held = self.owner.agent_session_work(&request.session_id).await.map_err(owner_failure)?;
-        let context = held.context.clone();
+        let HeldWork { context, work } = held;
         let outcome = self.run_with_session_work(request, provider, context).await;
-        drop(held);
+        drop(work);
         outcome
     }
 
@@ -356,13 +357,11 @@ impl CampaignSessionLoop {
                 .await
                 .map_err(failure)?;
         }
-        let history = owner.session_context(&request.session_id).await.map_err(failure)?;
-        let mut provider_input = SessionProviderInput::new(
-            context.session.clone(),
-            history,
-            Vec::new(),
-            Arc::new(ProviderControl::new()),
-        );
+        let session = context.session.clone();
+        // The chat as it was when this reply took the campaign's work, and what was saved since.
+        let history = owner.session_context_since(context).await.map_err(failure)?;
+        let mut provider_input =
+            SessionProviderInput::new(session, history, Vec::new(), Arc::new(ProviderControl::new()));
         provider_input.basis_message_id = Some(request.message_id.clone());
         // Leaving a failed turn behind the message also ends a GM-controlled actor's turn there. A
         // pressed action leaves the fight where the action put it: after End turn, the turn now
@@ -477,7 +476,7 @@ impl CampaignSessionLoop {
             content.insert("kind".into(), json!(kind));
             content.insert("event".into(), json!(kind));
             if request.input_kind == SessionInputKind::PlayerActionResponse {
-                let session = owner.session_context(&request.session_id).await.map_err(failure)?.session;
+                let session = owner.session_record(&request.session_id).await.map_err(failure)?;
                 let campaign_id = session.campaign_id().unwrap_or_default();
                 let records = owner.player_action_context(campaign_id).await.map_err(failure)?;
                 let mut ids = Vec::new();
@@ -641,6 +640,7 @@ impl CampaignSessionLoop {
             source_order: 0,
             outcome: Outcome::default(),
         };
+        let chat = Arc::clone(&provider_input.history);
         let ran = provider.run(provider_input, &mut events).await;
         let outcome = std::mem::take(&mut events.outcome);
         receipts.extend(outcome.receipts);
@@ -664,7 +664,12 @@ impl CampaignSessionLoop {
             .append_session_canonical_references(&request.session_id, &canonical)
             .await
             .map_err(owner_failure)?;
-        Ok(SessionRunResult { canonical, receipts: std::mem::take(receipts), interruption: None })
+        Ok(SessionRunResult {
+            canonical,
+            receipts: std::mem::take(receipts),
+            interruption: None,
+            chat: Some(chat),
+        })
     }
 
     /// A failed or cancelled attempt: interrupt it, record its terminal and committed results,
@@ -734,7 +739,12 @@ impl CampaignSessionLoop {
             return Err(failure(owner_error));
         }
         if was_cancelled {
-            return Ok(SessionRunResult { canonical, receipts, interruption: Some(interruption) });
+            return Ok(SessionRunResult {
+                canonical,
+                receipts,
+                interruption: Some(interruption),
+                chat: None,
+            });
         }
         Err(error)
     }
@@ -753,8 +763,8 @@ impl CampaignSessionLoop {
             .finish_private_provider_attempt(session_id, &interruption.failed_attempt_id, false)
             .await
             .map_err(owner_failure)?;
-        let first = owner.session_context(session_id).await.map_err(failure)?;
-        let basis = first
+        let context = owner.session_context(session_id).await.map_err(failure)?;
+        let basis = context
             .messages
             .iter()
             .find(|message| {
@@ -764,7 +774,6 @@ impl CampaignSessionLoop {
             })
             .cloned()
             .ok_or_else(|| failure(rejected("Interrupted session input identity is unavailable")))?;
-        let context = owner.session_context(session_id).await.map_err(failure)?;
         let terminal_id = format!("terminal-{}", interruption.failed_attempt_id);
         if context.messages.iter().any(|message| message.message_id() == terminal_id) {
             return Ok(());
@@ -832,7 +841,7 @@ impl CampaignSessionLoop {
             .finish_private_provider_attempt(ids.session_id, ids.attempt_id, true)
             .await
             .map_err(owner_failure)?;
-        let session = owner.session_context(ids.session_id).await.map_err(failure)?.session;
+        let session = owner.session_record(ids.session_id).await.map_err(failure)?;
         if session.role() != WriterRole::Dm {
             return Ok(());
         }

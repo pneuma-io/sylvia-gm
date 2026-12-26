@@ -268,8 +268,8 @@ fn prepare(
     owner_id: &str,
     request: &CampaignFileUpdate,
 ) -> Result<Stage, Failure> {
-    let context = super::content_reads::active_dm_context(store, &request.session_id)?;
-    let plan = super::content_reads::accepted_structured_plan(store, &context.session)?;
+    let session = super::content_reads::active_dm_session(store, &request.session_id)?;
+    let plan = super::content_reads::accepted_structured_plan(store, &session)?;
     let all_updates = &request.updates;
     let operation = |item: &JsonMap| item.get("operation").and_then(Json::as_str).map(str::to_owned);
     let character_updates: Vec<&JsonMap> =
@@ -296,14 +296,14 @@ fn prepare(
     for message_id in &request.basis_message_ids {
         validate_authority_identity(message_id, "Campaign File provenance", false).map_err(|_| invalid())?;
     }
-    let known: BTreeSet<&str> = context.messages.iter().map(|message| message.message_id()).collect();
-    if !request.basis_message_ids.iter().all(|id| known.contains(id.as_str())) {
+    let basis: Vec<&str> = request.basis_message_ids.iter().map(String::as_str).collect();
+    if !store.session_has_messages(&request.session_id, &basis)? {
         return Err(rejected_with(
             "Campaign File provenance is unavailable",
             "campaign_file_provenance_unavailable",
         ));
     }
-    let campaign_id = context.session.campaign_id().expect("an active DM session has a campaign").to_owned();
+    let campaign_id = session.campaign_id().expect("an active DM session has a campaign").to_owned();
     let snapshot = store.campaign_head(&campaign_id)?;
     let resolved_turn_id = continuity_turn(&snapshot, request.turn_id.as_deref())?;
     let mut inventory_revision = snapshot.state.revision;

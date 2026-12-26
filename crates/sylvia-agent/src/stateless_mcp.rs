@@ -293,8 +293,8 @@ pub async fn call_action_sequence_tool(
         .into());
     };
     validate_parameters(parameters, &tool.input_schema)?;
-    let context = owner.session_context(session_id).await?;
-    if context.session.campaign_id() != Some(campaign_id) || context.session.role() != WriterRole::Dm {
+    let session = owner.session_record(session_id).await?;
+    if session.campaign_id() != Some(campaign_id) || session.role() != WriterRole::Dm {
         return Err(CodedError::rejected("Action sequence belongs to another GM campaign")
             .with_error_type("CommandRejected")
             .into());

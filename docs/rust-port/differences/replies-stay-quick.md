@@ -4,7 +4,7 @@
 - Why: before its first request, a reply loaded the whole history up to fourteen times after a press
   and up to six after a message, and again for each Campaign File save and as it ended, so the wait
   grew all through a campaign.
-- Test: `a_reply_never_loads_the_whole_history` in `crates/sylvia-owner/tests/reply_reads.rs`, and
+- Test: `a_reply_never_loads_the_whole_history_and_loads_its_chat_once` in `crates/sylvia-owner/tests/reply_reads.rs`, and
   `targeted_campaign_reads_match_the_whole_campaign` in
   `crates/sylvia-app/tests/targeted_session_reads.rs`.
 

@@ -109,7 +109,8 @@ fn message_table(session: &SessionRecord) -> &'static str {
     }
 }
 
-/// Every saved message of a session, decoded from its rows.
+/// Every saved message of a session, decoded from its rows. It takes longer as a chat grows, so a
+/// Game Master's reply does it once (`read_meter::whole_chats` counts it in tests).
 pub(crate) fn read_messages(connection: &Connection, session_id: &str) -> StoreResult<Vec<SessionMessage>> {
     let session = read_session(connection, session_id)?;
     let (columns, rows) = named_rows(
@@ -117,6 +118,8 @@ pub(crate) fn read_messages(connection: &Connection, session_id: &str) -> StoreR
         &format!("SELECT * FROM {} WHERE session_id = ? ORDER BY sequence", message_table(&session)),
         &[&session_id],
     )?;
+    #[cfg(feature = "read-meter")]
+    crate::read_meter::whole_chat(session_id, rows.len());
     rows.into_iter().map(|values| message_from_row(&Named { columns: &columns, values })).collect()
 }
 
@@ -810,6 +813,52 @@ impl AuthorityStore {
         })();
         let _ = connection.execute_batch(if result.is_ok() { "COMMIT" } else { "ROLLBACK" });
         result
+    }
+
+    /// The session as it is now and the messages saved after `sequence`, in one transaction. Messages
+    /// are only ever added, so a chat read up to `sequence` and these are the whole chat.
+    pub fn session_messages_after(
+        &self,
+        session_id: &str,
+        sequence: i64,
+    ) -> StoreResult<(SessionRecord, Vec<SessionMessage>)> {
+        self.ensure_session_schema()?;
+        let connection = self.connect()?;
+        connection.execute_batch("BEGIN")?;
+        let result = (|| {
+            let session = read_session(&connection, session_id)?;
+            let (columns, rows) = named_rows(
+                &connection,
+                &format!(
+                    "SELECT * FROM {} WHERE session_id = ? AND sequence > ? ORDER BY sequence",
+                    message_table(&session)
+                ),
+                &[&session_id, &sequence],
+            )?;
+            let messages = rows
+                .into_iter()
+                .map(|values| message_from_row(&Named { columns: &columns, values }))
+                .collect::<StoreResult<_>>()?;
+            Ok((session, messages))
+        })();
+        let _ = connection.execute_batch(if result.is_ok() { "COMMIT" } else { "ROLLBACK" });
+        result
+    }
+
+    /// Whether the session has saved a message under every one of these ids.
+    pub fn session_has_messages(&self, session_id: &str, message_ids: &[&str]) -> StoreResult<bool> {
+        self.ensure_session_schema()?;
+        let connection = self.connect()?;
+        let table = message_table(&read_session(&connection, session_id)?);
+        let (_, missing) = named_rows(
+            &connection,
+            &format!(
+                "SELECT 1 FROM json_each(?) AS wanted WHERE NOT EXISTS (SELECT 1 FROM {table} \
+                 WHERE session_id = ? AND message_id = wanted.value) LIMIT 1"
+            ),
+            &[&crate::player_reads::json_list(message_ids), &session_id],
+        )?;
+        Ok(missing.is_empty())
     }
 
     /// The session without its messages: [`AuthorityStore::session_context`]'s `session`, refused

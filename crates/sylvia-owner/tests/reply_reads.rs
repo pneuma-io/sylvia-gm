@@ -1,6 +1,6 @@
 //! A Game Master's reply never loads a campaign's whole history, which grows all through a long
 //! campaign: before its first request, between its requests and after its last one, each step
-//! reads the part it uses.
+//! reads the part it uses. Its chat, which grows as long, it loads once, for its first request.
 //!
 //! The replies run through the production session loop with scripted answers (`run_scenario`, the
 //! owner's `scenario_owner`) on a small made-up Ruleset with one button. `read_meter` names every
@@ -17,6 +17,9 @@ use sylvia_store::read_meter;
 
 /// The most whole histories one reply may load.
 const MOST: usize = 0;
+
+/// The most whole chats one reply may load: the one its first request is built from.
+const MOST_CHATS: usize = 1;
 
 /// A bell on a ferry, which anyone may ring.
 const SOURCE: &str = "format: 1
@@ -63,8 +66,8 @@ impl Drop for Scratch {
     }
 }
 
-/// Plays the steps and names every call that loaded a whole history on the way.
-async fn whole_histories(name: &str, steps: &[J]) -> Vec<String> {
+/// Plays the steps: every call that loaded a whole history on the way, and every load of a whole chat.
+async fn whole_loads(name: &str, steps: &[J]) -> (Vec<String>, Vec<String>) {
     let compiled = compile_ruleset_source(SOURCE.as_bytes()).expect("the bell's ruleset compiles");
     let archive = materialize_package_archive(&[compiled.draft]).expect("it archives").archive;
     let folder = std::env::temp_dir().join(format!("sylvia-reply-reads-{name}-{}", std::process::id()));
@@ -78,21 +81,22 @@ async fn whole_histories(name: &str, steps: &[J]) -> Vec<String> {
     read_meter::start();
     let result = run_scenario(&archive, scenario.as_object().unwrap(), &scratch.0, &scenario_owner).await;
     let _ = read_meter::finish();
-    let loads = read_meter::whole_histories();
+    let loads = (read_meter::whole_histories(), read_meter::whole_chats());
     let result = J::Object(result);
     assert_eq!(result["status"], "passed", "{name}: {result:#}");
     loads
 }
 
-/// What the reply in the last step loaded, over the steps before it.
-async fn loaded_by_the_last(name: &str, steps: &[J]) -> Vec<String> {
-    let before = whole_histories(name, &steps[..steps.len() - 1]).await;
-    let mut loads = whole_histories(name, steps).await;
+/// What the reply in the last step loaded, over the steps before it: the whole histories, and how
+/// many whole chats.
+async fn loaded_by_the_last(name: &str, steps: &[J]) -> (Vec<String>, usize) {
+    let (before, chats_before) = whole_loads(name, &steps[..steps.len() - 1]).await;
+    let (mut loads, chats) = whole_loads(name, steps).await;
     for place in before {
         let own = loads.iter().position(|load| *load == place);
         loads.remove(own.unwrap_or_else(|| panic!("{name}: {place} is in only one of the two runs")));
     }
-    loads
+    (loads, chats.len() - chats_before.len())
 }
 
 fn says(text: &str) -> J {
@@ -125,7 +129,7 @@ fn fails() -> J {
 
 /// One test, because the meter counts for the whole process.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_reply_never_loads_the_whole_history() {
+async fn a_reply_never_loads_the_whole_history_and_loads_its_chat_once() {
     let retried = json!({"kind": "gm_turn", "retry": true, "expect": rings(1),
                          "replies": [says("The bell has rung.")]});
     let rang = json!({"kind": "gm_turn", "message": "I ring it.", "expect": rings(1), "replies": [
@@ -146,11 +150,19 @@ async fn a_reply_never_loads_the_whole_history() {
     ];
     let mut over = Vec::new();
     for (name, steps) in replies {
-        let loads = loaded_by_the_last(name, &steps).await;
-        println!("{name}: {} {loads:?}", loads.len());
+        let (loads, chats) = loaded_by_the_last(name, &steps).await;
+        println!("{name}: {} {loads:?}, chats {chats}", loads.len());
+        // The runner loads the chat itself to press Retry, as the owner's command does.
+        if chats > MOST_CHATS + usize::from(name == "retried") {
+            over.push(format!("{name} loaded the whole chat {chats} times"));
+        }
         if loads.len() > MOST {
             over.push(format!("{name} loaded {} whole histories: {}", loads.len(), loads.join(", ")));
         }
     }
-    assert!(over.is_empty(), "a reply may load {MOST}:\n{}", over.join("\n"));
+    assert!(
+        over.is_empty(),
+        "a reply may load {MOST} whole histories and {MOST_CHATS} whole chat:\n{}",
+        over.join("\n")
+    );
 }

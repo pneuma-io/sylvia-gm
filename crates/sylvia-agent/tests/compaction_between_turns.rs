@@ -88,7 +88,7 @@ async fn the_players_next_turn_cancels_a_compaction_between_turns_at_once() {
     let endless: Arc<dyn SessionProvider> = Arc::new(Endless { started: Mutex::new(Some(started_tx)) });
     let compaction = tokio::spawn({
         let session_loop = Arc::clone(&session_loop);
-        async move { session_loop.run_maintenance(SESSION, "ahead-1", endless).await }
+        async move { session_loop.run_maintenance(SESSION, "ahead-1", endless, None).await }
     });
     started_rx.await.expect("the compaction reaches its provider");
     assert!(session_loop.maintenance_running(SESSION));
@@ -184,7 +184,7 @@ async fn a_cancelled_compaction_between_turns_saves_no_checkpoint() {
     let compact = compact_ahead_provider(model.clone(), conversation(24));
     let compaction = tokio::spawn({
         let session_loop = Arc::clone(&session_loop);
-        async move { session_loop.run_maintenance(SESSION, "ahead-1", compact).await }
+        async move { session_loop.run_maintenance(SESSION, "ahead-1", compact, None).await }
     });
     second_rx.await.expect("the history needs a second summary piece");
 
@@ -205,7 +205,7 @@ async fn below_its_line_a_compaction_between_turns_calls_no_model() {
     let session_loop = CampaignSessionLoop::new(owner.clone(), LoopHooks::default());
     let model = Arc::new(Pieces::new(None));
     let compact = compact_ahead_provider(model.clone(), conversation(3));
-    let ran = session_loop.run_maintenance(SESSION, "ahead-1", compact).await.expect("it runs");
+    let ran = session_loop.run_maintenance(SESSION, "ahead-1", compact, None).await.expect("it runs");
     assert!(ran);
     assert_eq!(model.calls.load(Ordering::SeqCst), 0, "a short history is left as it is");
     session_loop.assert_idle(SESSION).expect("nothing is held afterwards");

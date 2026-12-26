@@ -14,7 +14,7 @@ use sylvia_domain::authority::{
     CampaignConstructionBasis, CampaignDisplaySnapshot, CampaignHead, CampaignIndexEntry, CampaignSnapshot,
     CanonicalEvent, CanonicalReplay, ModelDecisionBoundary,
 };
-use sylvia_domain::session::{SessionContext, SessionMessage};
+use sylvia_domain::session::{SessionContext, SessionMessage, SessionRecord};
 use sylvia_provider::BoxFuture;
 use sylvia_store::{AuthorityStore, StoreError, StoreHandle, StoreResult};
 
@@ -120,6 +120,20 @@ pub fn model_tool(tool: content_reads::CatalogTool) -> ModelMechanicsTool {
 impl OpeningReads for OwnerReads {
     fn session_context<'a>(&'a self, session_id: &'a str) -> BoxFuture<'a, CodedResult<SessionContext>> {
         Box::pin(async move { self.store.session_context(session_id).await.map_err(coded) })
+    }
+
+    fn session_record<'a>(&'a self, session_id: &'a str) -> BoxFuture<'a, CodedResult<SessionRecord>> {
+        Box::pin(async move {
+            let _operation = self.store.operation().map_err(coded)?;
+            self.store.session_record(session_id).await.map_err(coded)
+        })
+    }
+
+    fn session_context_since<'a>(
+        &'a self,
+        earlier: SessionContext,
+    ) -> BoxFuture<'a, CodedResult<SessionContext>> {
+        Box::pin(async move { self.store.session_context_since(earlier).await.map_err(coded) })
     }
 
     fn session_evidence<'a>(

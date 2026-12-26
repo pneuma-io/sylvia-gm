@@ -469,8 +469,21 @@ impl TurnOwner for OwnerReads {
     ) -> BoxFuture<'a, Result<HeldWork, AuthorityFailure>> {
         Box::pin(async move {
             let held = self.store().agent_session_work(session_id).await.map_err(store_failure)?;
-            let context = held.context.clone();
-            Ok(HeldWork { context, work: Box::new(held) })
+            let (context, work) = held.split();
+            Ok(HeldWork { context, work: Box::new(work) })
+        })
+    }
+
+    fn agent_session_work_since<'a>(
+        &'a self,
+        session_id: &'a str,
+        earlier: Option<SessionContext>,
+    ) -> BoxFuture<'a, Result<HeldWork, AuthorityFailure>> {
+        Box::pin(async move {
+            let held =
+                self.store().agent_session_work_since(session_id, earlier).await.map_err(store_failure)?;
+            let (context, work) = held.split();
+            Ok(HeldWork { context, work: Box::new(work) })
         })
     }
 

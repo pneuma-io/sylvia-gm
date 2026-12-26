@@ -22,9 +22,14 @@ static COUNTERS: Mutex<Option<Counters>> = Mutex::new(None);
 /// The calls that loaded a campaign's whole history.
 static WHOLE: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
+/// The loads of every message of a chat, each by how many it read.
+static CHATS: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
 /// Count from zero every connection opened from here on, until [`finish`].
 pub fn start() {
-    WHOLE.lock().unwrap_or_else(PoisonError::into_inner).clear();
+    for loads in [&WHOLE, &CHATS] {
+        loads.lock().unwrap_or_else(PoisonError::into_inner).clear();
+    }
     *COUNTERS.lock().unwrap_or_else(PoisonError::into_inner) = Some(Counters::new());
 }
 
@@ -38,6 +43,18 @@ pub fn finish() -> Steps {
 /// its `file:line`, in order.
 pub fn whole_histories() -> Vec<String> {
     WHOLE.lock().unwrap_or_else(PoisonError::into_inner).clone()
+}
+
+/// Between [`start`] and [`finish`], each load of every message of a chat (`AuthorityStore::session_context` and the
+/// like), as `<session> (<messages>)`, in order.
+pub fn whole_chats() -> Vec<String> {
+    CHATS.lock().unwrap_or_else(PoisonError::into_inner).clone()
+}
+
+pub(crate) fn whole_chat(session_id: &str, messages: usize) {
+    if COUNTERS.lock().unwrap_or_else(PoisonError::into_inner).is_some() {
+        CHATS.lock().unwrap_or_else(PoisonError::into_inner).push(format!("{session_id} ({messages})"));
+    }
 }
 
 fn place(caller: &Location<'_>) -> String {

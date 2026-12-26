@@ -27,7 +27,7 @@ use super::{
 use crate::json_map::object;
 use crate::owner_port::AuthorityFailure;
 pub use crate::owner_port::NarrationStream;
-use crate::owner_port::{ManualRetryCall, NarrationAttemptStart, RetryRefusal, TurnOwner};
+use crate::owner_port::{HeldWork, ManualRetryCall, NarrationAttemptStart, RetryRefusal, TurnOwner};
 use crate::provider_turn::TurnFailure;
 use crate::refusals::missing_key;
 use crate::refusals::rejected;
