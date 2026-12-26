@@ -8787,6 +8787,386 @@ fn cunning_action_hides() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
+/// Pip hides behind a crate (Stealth 11 + 7 = 18) and ends her turn; then the wolf, 5 ft away,
+/// Searches for her with `search_die`. Its proximity alone doesn't refuse the Hide.
+fn the_wolf_searches_for_pip(id: &str, search_die: i64, expect: J) -> JsonMap {
+    the_wolf_searches_for(id, |_| {}, vec![d20(11), d20(search_die)], expect)
+}
+
+/// [`the_wolf_searches_for_pip`] with Pip's saved state changed first, and every die after the first two.
+fn the_wolf_searches_for(id: &str, pip_state: fn(&mut J), rolls: Vec<J>, expect: J) -> JsonMap {
+    rogue_fight(
+        id,
+        pip_state,
+        5.0,
+        vec![
+            pip_bonus(json!({"bonus_action": "hide", "heavily_obscured": false, "cover": "total",
+                              "outside_enemy_line_of_sight": true, "enemy_within_5_feet": true})),
+            ends_the_turn(),
+            wolf_takes(
+                "search_srd_action",
+                json!({"skill": "perception", "target_state": "pip", "target_number": 10,
+                       "circumstantial_modifier": 0, "advantage": false, "disadvantage": false}),
+            ),
+            ends_the_turn(),
+        ],
+        rolls,
+        expect,
+    )
+}
+
+/// An enemy that finds a Hidden creature ends its hiding, and with it the Invisible condition
+/// (SRD 5.2.1, Hide).
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn an_enemy_that_finds_a_hidden_creature_ends_its_hiding() {
+    let result = the_wolf_searches_for_pip(
+        "search-finds",
+        20,
+        json!([
+            committed(2),
+            committed(4),
+            {"subject": "state", "path": [ENTITIES, "pip", "hidden"], "equals": false},
+            {"subject": "state", "path": [ENTITIES, "pip", "hidden_check_total"], "equals": null},
+            {"subject": "state", "path": [ENTITIES, "pip", "conditions"], "equals": []}
+        ]),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A Search that misses the Hide total leaves the creature hidden.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_failed_search_leaves_a_creature_hidden() {
+    let result = the_wolf_searches_for_pip(
+        "search-misses",
+        2,
+        json!([
+            committed(2),
+            committed(4),
+            {"subject": "state", "path": [ENTITIES, "pip", "hidden"], "equals": true},
+            {"subject": "state", "path": [ENTITIES, "pip", "hidden_check_total"], "equals": 18},
+            {"subject": "state", "path": [ENTITIES, "pip", "conditions"], "equals": ["invisible"]}
+        ]),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// The hider's own total decides, not the number the GM gives: 13 beats the 10 the wolf was given
+/// and not Pip's 18.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_search_must_beat_the_hiders_own_total() {
+    let result = the_wolf_searches_for_pip(
+        "search-hiders-total",
+        12,
+        json!([
+            committed(4),
+            {"subject": "tool_results", "path": [4, "result", "result", "context", "_d20_total"], "equals": 13},
+            {"subject": "tool_results", "path": [4, "result", "result", "context", "_d20_outcome"],
+             "equals": "failure"},
+            {"subject": "state", "path": [ENTITIES, "pip", "hidden"], "equals": true}
+        ]),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// The wolf hides from Pip (Stealth 15 + 2 = 17). On her next turn she Searches for it with
+/// `search_die`: `card` is what the player reads, and `hidden` whether the wolf still is.
+fn pip_searches_for_the_wolf(id: &str, search_die: i64, card: J, hidden: bool) {
+    let (rogue, rogue_state) = pip();
+    let start = tool(
+        "start_combat_encounter_entities",
+        json!({"first_actor": "pip", "second_actor": "wolf-1", "first_surprised": false,
+               "second_surprised": false, "tie_winner": "first",
+               "combat_scenes": [field(vec![body("pip", [0.0, 0.0, 0.0], "humanoid"),
+                                            body("wolf-1", [30.0, 0.0, 0.0], "beast")])]}),
+    );
+    let hides = wolf_takes(
+        "hide_srd_action",
+        json!({"heavily_obscured": true, "cover": "none", "outside_enemy_line_of_sight": true,
+               "enemy_within_5_feet": false, "circumstantial_modifier": 0, "advantage": false,
+               "disadvantage": false}),
+    );
+    let searches = tool(
+        "search_srd_action",
+        json!({"actor": "pip", "skill": "perception", "target_state": "wolf-1", "target_number": 10,
+               "circumstantial_modifier": 0, "advantage": false, "disadvantage": false}),
+    );
+    let result = play(json!({
+        "id": id, "description": "The ready rogue looks for a wolf that hid.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"pip": rogue_state}}],
+        "participants": [rogue], "rolls": [d20(15), d20(5), d20(15), d20(search_die)],
+        "steps": [
+            step("I wait.", vec![sturdy_wolf(), start, ends_the_turn(), hides, ends_the_turn()],
+                 json!([committed(3), holds("wolf-1", "hidden_check_total", json!(17))])),
+            step("Where did it go?", vec![searches], json!([
+                committed(0),
+                {"subject": "tool_results", "path": [0, "result", "result", "result_card", "summary"], "equals": card},
+                holds("wolf-1", "hidden", json!(hidden))
+            ]))
+        ]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A player's character finds the hidden wolf, and the card names it.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_player_finds_a_hidden_enemy() {
+    let row = |label: &str, value: J| json!({"label": label, "value": value, "emphasis": label == "Outcome"});
+    pip_searches_for_the_wolf(
+        "search-player-finds",
+        20,
+        json!([
+            row("Outcome", json!("Success")),
+            row("DC", json!(17)),
+            row("Found", json!("Wolf")),
+            row("Actor", json!("Pip Venn")),
+            row("Ability", json!("Wisdom"))
+        ]),
+        false,
+    );
+}
+
+/// A player's failed Search says nothing of what is there: no creature, and no DC, which would be the
+/// hider's own total.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_players_failed_search_gives_nothing_away() {
+    let row = |label: &str, value: J| json!({"label": label, "value": value, "emphasis": label == "Outcome"});
+    pip_searches_for_the_wolf(
+        "search-player-fails",
+        2,
+        json!([
+            row("Outcome", json!("Failure")),
+            row("Actor", json!("Pip Venn")),
+            row("Ability", json!("Wisdom"))
+        ]),
+        true,
+    );
+}
+
+/// Pip is Invisible already when she hides, and the wolf finds her: that ends her hiding and
+/// nothing else, so she stays Invisible. She rolls Initiative with Advantage, on two dice.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn being_found_leaves_an_invisible_creature_invisible() {
+    let result = the_wolf_searches_for(
+        "found-while-invisible",
+        |pip| pip["conditions"] = json!(["invisible"]),
+        vec![d20(5), d20(11), d20(20)],
+        json!([
+            committed(2),
+            committed(4),
+            holds("pip", "hidden", json!(false)),
+            holds("pip", "conditions", json!(["invisible"]))
+        ]),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// The call at `index` names a spell SRD Lite doesn't have.
+fn no_such_spell(index: usize) -> J {
+    json!({"subject": "tool_results", "path": [index, "result", "code"], "equals": "spell_unavailable"})
+}
+
+/// One turn for each of `spells`, in which `call` with it is refused, a Contingency holding Invisibility.
+/// Then a turn in which the same call with `cast` goes through.
+fn only_one_is_cast(spells: &[&str], cast: &str, refusal: J, call: impl Fn(&str) -> J) -> Vec<J> {
+    let mut steps: Vec<J> = spells
+        .iter()
+        .map(|spell| {
+            let mut refused = call(spell);
+            if *spell == "contingency" && refused["arguments"]["spell"] == "contingency" {
+                refused["arguments"]["contingent_spell"] = json!("invisibility");
+            }
+            step("I try a spell.", vec![refused], json!([refusal]))
+        })
+        .collect();
+    steps.push(step("I try another.", vec![call(cast)], json!([committed(0)])));
+    steps
+}
+
+/// No character casts any of `spells`, in a fight or out of one, even with them saved as prepared.
+/// The same call casts Mage Armor.
+fn no_character_casts(id: &str, spells: &[&str]) {
+    let (bard, mut bard_state) = mage_armor_bard();
+    bard_state["prepared_spells"].as_array_mut().unwrap().extend(spells.iter().map(|spell| json!(spell)));
+    let starts = tool(
+        "start_combat_encounter_entities",
+        json!({"first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+               "second_surprised": false, "tie_winner": "first",
+               "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
+                                            body("wolf-1", [30.0, 0.0, 0.0], "beast")])]}),
+    );
+    let mut steps = only_one_is_cast(spells, "mage_armor", no_such_spell(0), |spell| {
+        mage_armor_call("cast_spell_outside_combat", spell)
+    });
+    steps.push(step("A wolf!", vec![wolf(), starts], json!([committed(1)])));
+    steps.extend(only_one_is_cast(spells, "mage_armor", no_such_spell(0), |spell| {
+        mage_armor_call("begin_srd_spell_action", spell)
+    }));
+    let result = play(json!({
+        "id": id, "description": "A bard tries spells SRD Lite doesn't have.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+        "participants": [bard], "rolls": rolled(20, &[15, 5]), "steps": steps
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// No creature brings any of `spells` from its stat block, or casts one in a fight. The same stat block
+/// with Fire Bolt is taken, and so is that spell.
+fn no_stat_block_brings(id: &str, spells: &[&str]) {
+    let mage = |spell: &str| {
+        let mut mage = wolf();
+        let more = json!({
+            "creature_id": "mage-1", "name": "Mage", "source": "SRD 5.2.1 Mage stat block.",
+            "creature_type": "humanoid", "spellcasting_ability": "charisma", "spellcasting_modifier": 3,
+            "spell_attack_bonus": 5, "spell_save_dc": 13, "cantrip_scaling_level": 1,
+            "spells": [{"spell": spell, "uses_per_day": 0}]});
+        mage["arguments"].as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+        mage
+    };
+    let casts = |spell: &str| {
+        tool(
+            "begin_srd_spell_action",
+            json!({"spell": spell, "caster_state": "mage-1", "target": "bram",
+                   "verbal_component_available": true, "somatic_component_available": true,
+                   "material_component_available": true, "caster_can_see_target": true}),
+        )
+    };
+    let (fighter, fighter_state) =
+        ready_member("the-cartographers-wake", 1, "bram", Some("player_character"));
+    let starts = tool(
+        "start_combat_encounter_entities",
+        json!({"first_actor": "mage-1", "second_actor": "bram", "first_surprised": false,
+               "second_surprised": false, "tie_winner": "first",
+               "combat_scenes": [field(vec![body("bram", [0.0, 0.0, 0.0], "humanoid"),
+                                            body("mage-1", [30.0, 0.0, 0.0], "humanoid")])]}),
+    );
+    let mut steps = only_one_is_cast(
+        spells,
+        "fire_bolt",
+        refused(0, "This spell is excluded from the SRD Lite normal-player catalogue."),
+        mage,
+    );
+    let mut begins = starts;
+    for spell in spells {
+        steps.push(step(
+            "I hold my ground.",
+            vec![begins, casts(spell), ends_the_turn()],
+            json!([no_such_spell(1)]),
+        ));
+        begins = ends_the_turn();
+    }
+    let completes = tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"}));
+    steps.push(step(
+        "I hold my ground.",
+        vec![begins, casts("fire_bolt"), completes, ends_the_turn()],
+        json!([committed(1), committed(2)]),
+    ));
+    let result = play(json!({
+        "id": id, "description": "A mage's stat block lists spells SRD Lite doesn't have.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"bram": fighter_state}}],
+        "participants": [fighter], "rolls": rolled(20, &[15, 5, 2]), "steps": steps
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// The spells that would make a creature Invisible, or hold one that does. SRD Lite has none of them.
+const INVISIBILITY_SPELLS: [&str; 4] = ["invisibility", "greater_invisibility", "sequester", "contingency"];
+
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn no_character_casts_an_invisibility_spell() {
+    no_character_casts("no-invisibility-character", &INVISIBILITY_SPELLS);
+}
+
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn no_stat_block_brings_an_invisibility_spell() {
+    no_stat_block_brings("no-invisibility-stat-block", &INVISIBILITY_SPELLS);
+}
+
+/// Hide as a Bonus Action doesn't ask how close the enemies are.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_bonus_action_hide_needs_no_word_on_close_enemies() {
+    let result = rogue_fight(
+        "hide-closeness-left-out",
+        |_| {},
+        5.0,
+        vec![pip_bonus(json!({"bonus_action": "hide", "heavily_obscured": false, "cover": "total",
+                              "outside_enemy_line_of_sight": true}))],
+        vec![d20(11)],
+        json!([committed(2), holds("pip", "hidden", json!(true))]),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// In an enemy's sight Hide is refused for that reason, and the Bonus Action isn't spent.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn hide_in_an_enemys_sight_says_so() {
+    let result = rogue_fight(
+        "hide-in-sight",
+        |_| {},
+        30.0,
+        vec![
+            pip_bonus(json!({"bonus_action": "hide", "heavily_obscured": false, "cover": "three_quarters",
+                              "outside_enemy_line_of_sight": false, "enemy_within_5_feet": false})),
+            pip_bonus(json!({"bonus_action": "dash"})),
+        ],
+        vec![],
+        json!([
+            refused(
+                2,
+                "An enemy can see this creature here, so it can't Hide. Check input 'outside_enemy_line_of_sight'."
+            ),
+            committed(3)
+        ]),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Outside a fight, a carried item the rules know is worn as what it is and nothing else:
+/// clothes aren't armor, Leather Armor isn't plate, and each armor still goes off and on. An item
+/// the story made up is the armor the GM says it is.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_known_item_is_worn_as_what_it_is() {
+    let (rogue, mut rogue_state) = pip();
+    let carried = rogue_state["inventory"].as_array_mut().unwrap();
+    carried.extend([json!("travelers_clothes"), json!("wardens_old_coat")]);
+    let wear = |item: J| tool("change_srd_equipment", json!({"actor": "pip", "slot": "armor", "item": item}));
+    let as_armor =
+        |item: &str, kind: &str| json!([{"inventory_item": item, "armor_type": kind, "magic_bonus": 0}]);
+    let result = play(json!({
+        "id": "worn-as-what-it-is", "description": "The ready rogue changes her armor.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"pip": rogue_state}}],
+        "participants": [rogue], "rolls": [],
+        "steps": [{"kind": "gm_turn", "message": "I change my armor.", "replies": [
+            wear(json!([])),
+            wear(as_armor("travelers_clothes", "plate_armor")),
+            wear(as_armor("leather", "plate_armor")),
+            wear(as_armor("leather", "leather_armor")),
+            wear(json!([])),
+            wear(as_armor("wardens_old_coat", "hide_armor")),
+            {"kind": "narration", "text": "Pip settles the coat on her shoulders."}
+        ], "expect": [
+            committed(0),
+            refused(1, "That item isn't armor. Check input 'item'."),
+            refused(2, "That item is a different kind of armor. Wear it as what it is. Check input 'item'."),
+            committed(3),
+            committed(4),
+            committed(5),
+            {"subject": "state", "path": [ENTITIES, "pip", "worn_armor", "armor_type"], "equals": "hide_armor"}
+        ]}]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
 /// Only a Rogue of level 2 or higher Dashes as a Bonus Action: Bram, a fighter, is refused,
 /// naming the rule. Pip's sheet entry `cunning_action` isn't an option itself.
 #[test]
