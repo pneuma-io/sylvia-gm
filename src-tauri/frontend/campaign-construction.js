@@ -386,7 +386,10 @@
           (/** @type {JsonRecord} */ item) => item.id === selection.archetype_id && item.campaign_ready !== false,
         );
       const targetChanged = savedTarget && !partySourceIdentityMatches(savedTarget, selectedPartySourceIdentity());
-      if (targetChanged || missingCompanions.length || missingPlayer) {
+      // Only a party this Interview saved can have gone missing. One that merely stood in the form, such as
+      // the last Plan's own Player Character, is left behind with that Plan.
+      const partySaved = savedTarget || state.constructionAnswers.participants;
+      if (targetChanged || (partySaved && (missingCompanions.length || missingPlayer))) {
         state.campaignPartyRepair = {
           campaignId,
           sessionId,
@@ -1287,6 +1290,13 @@
         state.constructionAnswers[currentStep] = captured;
         if (currentStep === 'ruleset' || currentStep === 'setting') renderSidebarState();
         if (currentStep === 'participants') {
+          clearPendingPartySelection(localStorage, campaignId, sessionId);
+        }
+        // A party picked for another adventure, and never saved, stays behind with it.
+        if (
+          currentStep === 'plan' &&
+          !loadPendingPartySelection(localStorage, campaignId, sessionId, selectedPartySourceIdentity())
+        ) {
           clearPendingPartySelection(localStorage, campaignId, sessionId);
         }
         await loadContribution(result.current_step);
@@ -2340,6 +2350,9 @@
       $('construction-no-requests').checked = true;
       $('construction-premise').value = '';
       $('construction-premise').disabled = true;
+      $('construction-template').value = '';
+      renderCampaignPartyOptions(null);
+      updateConstructionMode();
       state.hasDerivedCampaignPlan =
         Array.isArray(interviewState.subflows) &&
         interviewState.subflows.some(

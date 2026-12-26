@@ -14,6 +14,8 @@ const repository = path.resolve(__dirname, '..');
 const shots = process.env.SYLVIA_NEW_CAMPAIGN_SHOTS || '';
 
 const RULESET = { id: 'sylvia.srd-lite.bg3', version: '0.3.34', content_sha256: 'a'.repeat(64) };
+// The Plan the tests choose.
+const CART = 'last-cart-through';
 const SETTING = { id: 'pneuma.severed-lands', version: '1.0.0', content_sha256: 'b'.repeat(64) };
 
 // What the creation catalogue offers: SRD Lite with Severed Lands and the shipped Plans.
@@ -58,8 +60,9 @@ const WREN = {
     entity_state: { max_hp: 11, armor_class: 14, speed: 35, inventory: ['longbow'], prepared_spells: [] } },
 };
 
-async function openHome(browser) {
-  const page = await browser.newPage({ viewport: { width: 1920, height: 1032 } });
+async function openHome(browser, viewport = { width: 1920, height: 1032 },
+  options = { [CART]: partyOptions(CART) }) {
+  const page = await browser.newPage({ viewport });
   loadTolerant(page);
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
@@ -83,20 +86,32 @@ async function openHome(browser) {
     window.calls = [];
     let revision = 0;
     let sequence = 1;
+    let draft = 'draft-1';
+    const interview = () => `${draft}-interview`;
     // Each session's saved history. The Interview's holds its answers and, last, its current state.
     const answers = [];
     const interviewState = { kind: 'campaign_interview_state', phase: 'draft', construction_revision: 0,
       current_step: 'ruleset', answers: {}, subflows: [] };
     const chats = { 'pc-chat': [] };
-    const history = (sessionId) => sessionId === 'draft-1-interview'
+    const history = (sessionId) => sessionId === interview()
       ? [...answers, { message_id: `state-${revision}`, sequence: sequence + 1, kind: 'evidence',
         content: { ...interviewState, construction_revision: revision } }]
       : chats[sessionId] || [];
     const sessionFor = (sessionId) => ({ session_id: sessionId, role: 'builder',
-      campaign_id: sessionId === 'draft-1-interview' ? 'draft-1' : null, status: 'active' });
-    const draftEntry = { campaign_id: 'draft-1', display_name: 'New campaign interview', lifecycle: 'active',
+      campaign_id: sessionId === interview() ? draft : null, status: 'active' });
+    const entry = () => ({ campaign_id: draft, display_name: 'New campaign interview', lifecycle: 'active',
       availability: 'draft', revision: 0, ruleset_label: 'Not selected', campaign_setting_label: 'Not selected',
-      sessions: [{ session_id: 'draft-1-interview', role: 'builder', status: 'active' }] };
+      sessions: [{ session_id: interview(), role: 'builder', status: 'active' }] });
+    let draftEntry = entry();
+    // The player leaves this Draft where it is and goes Home; the next New Campaign makes another.
+    window.secondDraft = () => {
+      draft = 'draft-2';
+      draftEntry = entry();
+      revision = 0;
+      answers.length = 0;
+      Object.assign(interviewState, { current_step: 'ruleset', answers: {} });
+      showHome();
+    };
     window.builderChats = [];
     Object.assign(state, {
       campaigns: [], builderChats: [], campaignIndexStatus: 'ready',
@@ -117,7 +132,7 @@ async function openHome(browser) {
         },
         create_guided_campaign_draft: async () => {
           state.campaigns.push(draftEntry);
-          return { campaign_id: 'draft-1', builder_session_id: 'draft-1-interview', construction_revision: 0 };
+          return { campaign_id: draft, builder_session_id: interview(), construction_revision: 0 };
         },
         campaign_creation_catalog: async () => catalog,
         campaign_party_options: async (request) => {
@@ -149,10 +164,10 @@ async function openHome(browser) {
           window.calls.push(['launch', command.purpose, command.provider_id, command.reasoning_effort]);
           chats['pc-chat'] = [{ message_id: 'launch', sequence: 1, kind: 'evidence', content: {
             kind: 'builder_launch_context', purpose: command.purpose, interview_step: 'participants',
-            launch_request: { campaign_id: 'draft-1', parent_session_id: 'draft-1-interview',
+            launch_request: { campaign_id: draft, parent_session_id: interview(),
               session_id: 'pc-chat', purpose: command.purpose } } }];
           window.builderChats = [{ session: sessionFor('pc-chat'), display_name: 'New character · Last Cart Through' }];
-          return { status: 'independent', campaign_id: 'draft-1', parent_session_id: 'draft-1-interview',
+          return { status: 'independent', campaign_id: draft, parent_session_id: interview(),
             child_session_id: 'pc-chat', purpose: command.purpose, current_step: 'participants',
             construction_revision: revision };
         },
@@ -173,7 +188,7 @@ async function openHome(browser) {
         },
         start_guided_campaign: async (command) => {
           window.calls.push(['start', command.player_character_id, command.companion_ids]);
-          return { campaign_id: 'draft-1', builder_session_id: 'draft-1-interview' };
+          return { campaign_id: draft, builder_session_id: interview() };
         },
         finalize_campaign_construction: async (...args) => {
           window.calls.push(['handoff', args[1], args[2], args[3]?.reasoning_effort]);
@@ -187,7 +202,7 @@ async function openHome(browser) {
     wireControls();
     showHome();
   }, { catalog: catalog(), wren: WREN,
-    partyOptions: Object.fromEntries(['last-cart-through'].map((id) => [id, partyOptions(id)])) });
+    partyOptions: options });
   return { page, errors };
 }
 
@@ -200,6 +215,7 @@ async function shot(page, name) {
   await page.screenshot({ path: path.join(shots, `${name}.png`) });
 }
 
+const visible = (page, selector) => page.locator(selector).isVisible();
 const saved = (page) => page.evaluate(() => window.saved.slice());
 const progress = (page) => page.locator('#construction-progress').innerText();
 // Continue, then the next page. The party page keeps Continue disabled until a character is chosen.
@@ -209,6 +225,86 @@ async function next(page) {
   await page.waitForFunction((text) => document.getElementById('construction-progress').textContent !== text
     && document.getElementById('construction-status').textContent !== 'Saving…', before);
 }
+
+// Two Plans whose casts differ: The Honest Thief has a companion of its own, and Dead Inventory's Player Character is fixed.
+const REPAIR = '#construction-party-repair';
+function castApart(options) {
+  const own = { id: 'cast-vesper', name: 'Vesper Lane', summary: 'A lookout.', campaign_ready: true, reusable: false };
+  options['the-honest-thief'] = { ...partyOptions('the-honest-thief'), companions: [own] };
+  const lead = { id: 'cast-lead', name: 'Ines Marrow', summary: 'A clerk.', campaign_ready: true, source_ref: { id: 'ines', path: 'ines.json' } };
+  options['dead-inventory'] = { ...partyOptions('dead-inventory'), player_archetypes: [lead], starting_party: {
+    player_character: { mode: 'fixed', character: lead.source_ref }, required_companions: [], custom_companions: { minimum: 0, maximum: 2 } } };
+  return options;
+}
+
+for (const viewport of [{ width: 1920, height: 1080 }, { width: 1366, height: 768 }, { width: 390, height: 844 }])
+  test(`picking a Plan never warns about a character nobody saved, in a first and a second campaign, at ${viewport.width}x${viewport.height}`,
+    { timeout: TEST_TIMEOUT_MS }, async () => {
+      const browser = await launch();
+      try {
+        const { page, errors } = await openHome(browser, viewport, castApart({ [CART]: partyOptions(CART) }));
+        const pick = async (id) => {
+          await page.locator(`[data-plan-choice="${id}"]`).click();
+          await page.waitForFunction((id) => window.newCampaignTest.state.campaignPartyOptions?.template_id === id, id);
+        };
+        const begin = async () => {
+          await page.locator('#home-new-campaign-btn').click();
+          await page.locator('#construction-panel:not([hidden])').waitFor();
+          await page.waitForFunction(() => document.getElementById('construction-package').value !== '');
+          await next(page);
+        };
+        await begin();
+        // A Plan that fixes its own Player Character, then another: the player has chosen nobody.
+        await pick('dead-inventory');
+        await pick('the-honest-thief');
+        assert.equal(await visible(page, REPAIR), false, await page.locator(REPAIR).innerText());
+        await next(page);
+        await page.locator('#rift-archetype').selectOption('starter-ranger');
+        await page.locator('#rift-companions input[type="checkbox"]').first().check();
+
+        // A second campaign starts with no Plan and no party of the first one's.
+        await page.evaluate(() => window.secondDraft());
+        await begin();
+        await shot(page, `second-campaign-${viewport.width}x${viewport.height}`);
+        assert.equal(await page.locator('[data-plan-choice][aria-pressed="true"]').count(), 0, 'no Plan is chosen yet');
+        await pick(CART);
+        await shot(page, `second-campaign-plan-${viewport.width}x${viewport.height}`);
+        assert.equal(await visible(page, REPAIR), false, await page.locator(REPAIR).innerText());
+        await next(page);
+        assert.equal(await page.locator('#rift-archetype').inputValue(), '');
+        assert.equal(await page.locator('#rift-companions input:checked').count(), 0);
+
+        // A character picked but not saved, then another adventure: opened again from Home, still nothing to warn about.
+        await page.locator('#rift-archetype').selectOption('starter-ranger');
+        await page.locator('#construction-back-btn').click();
+        await page.waitForFunction(() => document.getElementById('construction-progress').textContent === 'Step 2 of 5');
+        await pick('the-honest-thief');
+        await next(page);
+        await page.evaluate(() => window.newCampaignTest.showHome());
+        await page.locator('#campaign-shelves [data-home-campaign-id="draft-2"]').click();
+        await page.locator('#construction-panel:not([hidden])').waitFor();
+        await page.waitForFunction(() => window.newCampaignTest.state.campaignPartyOptions?.template_id === 'the-honest-thief');
+        assert.equal(await progress(page), 'Step 3 of 5');
+        assert.equal(await visible(page, REPAIR), false, await page.locator(REPAIR).innerText());
+        await page.locator('#construction-back-btn').click();
+        await page.waitForFunction(() => document.getElementById('construction-progress').textContent === 'Step 2 of 5');
+        await pick(CART);
+        await next(page);
+
+        // Negative: a party this campaign did save, and its new Plan doesn't have, still asks to be chosen again.
+        await page.locator('#rift-archetype').selectOption('starter-ranger');
+        await next(page);
+        await page.locator('#construction-back-btn').click();
+        await page.waitForFunction(() => document.getElementById('construction-progress').textContent === 'Step 3 of 5');
+        await page.locator('#construction-back-btn').click();
+        await page.waitForFunction(() => document.getElementById('construction-progress').textContent === 'Step 2 of 5');
+        await pick('dead-inventory');
+        assert.match(await page.locator(REPAIR).innerText(), /A saved Player Character or companion is unavailable/);
+        assert.deepEqual(errors, []);
+      } finally {
+        await browser.close();
+      }
+    });
 
 test('New Campaign reaches Review in five pages with SRD Lite chosen and the header following the answers',
   { timeout: TEST_TIMEOUT_MS }, async () => {
@@ -236,7 +332,7 @@ test('New Campaign reaches Review in five pages with SRD Lite chosen and the hea
       // Page 2: the adventure and its name.
       assert.equal(await progress(page), 'Step 2 of 5');
       assert.equal(await page.locator('#session-subtitle').innerText(), 'SRD Lite · Severed Lands');
-      await page.locator('[data-plan-choice="last-cart-through"]').click();
+      await page.locator(`[data-plan-choice="${CART}"]`).click();
       assert.match(await page.locator('[data-plan-detail]').innerText(), /Your own character/);
       assert.equal(await page.locator('#construction-name').isVisible(), true, 'the name is on the adventure page');
       assert.equal(await page.locator('#construction-name').inputValue(), 'Last Cart Through');
@@ -292,8 +388,6 @@ test('New Campaign reaches Review in five pages with SRD Lite chosen and the hea
     }
   });
 
-const visible = (page, selector) => page.locator(selector).isVisible();
-
 test('a character made in Builder from the party step comes back chosen and previewed, and Begin asks for no second model',
   { timeout: TEST_TIMEOUT_MS }, async () => {
     const browser = await launch();
@@ -303,7 +397,7 @@ test('a character made in Builder from the party step comes back chosen and prev
       await page.locator('#construction-panel:not([hidden])').waitFor();
       await page.waitForFunction(() => document.getElementById('construction-package').value !== '');
       await next(page);
-      await page.locator('[data-plan-choice="last-cart-through"]').click();
+      await page.locator(`[data-plan-choice="${CART}"]`).click();
       await next(page);
       assert.equal(await progress(page), 'Step 3 of 5');
       await page.waitForFunction(() => document.getElementById('rift-archetype').options.length > 1);
