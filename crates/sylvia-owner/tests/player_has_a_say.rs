@@ -63,6 +63,10 @@ model_decision_boundary:
   actor_entities: {namespace: example.watch, key: entities}
   participant_control: {field: control, player_values: [player]}
   default_owner: gm
+  out_of_play:
+    field: lost_at_sea
+    equals: true
+    says: {one: is lost at sea, several: are lost at sea}
 ui_surfaces: []
 operating_guide: null
 ";
@@ -201,13 +205,14 @@ fn calls(tool: &str, arguments: J) -> J {
 }
 
 /// The player writes and the GM ends `ends` turns, then tells the scene: the reply is over, with
-/// `breaths` drawn.
-fn night(message: &str, ends: usize, breaths: i64) -> J {
+/// `breaths` drawn, and the page tells the player what is `next`.
+fn night(message: &str, ends: usize, breaths: i64, next: &J) -> J {
     let mut replies = vec![json!({"kind": "tool", "tool": "end_the_turn", "arguments": {}}); ends];
     replies.push(json!({"kind": "narration", "text": "The fire burns low."}));
     json!({
         "kind": "gm_turn", "message": message, "replies": replies,
-        "expect": [{"subject": "state", "path": ["example.watch.combat", "breaths"],
+        "expect": [{"subject": "whats_next", "path": [], "equals": next},
+                   {"subject": "state", "path": ["example.watch.combat", "breaths"],
                     "equals": breaths}]
     })
 }
@@ -215,14 +220,14 @@ fn night(message: &str, ends: usize, breaths: i64) -> J {
 /// One scenario at a time: they share the process's dice.
 static ONE_AT_A_TIME: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
-/// A watch by the rules in `source`, begun as `combat` says: Ann is the player's and sleeps, the
+/// A watch by the rules in `source`, begun as `ann` and `combat` say: Ann is the player's and sleeps, the
 /// `others` are the GM's.
-fn watch(id: &str, source: &str, others: &[&str], combat: J, steps: Vec<J>) {
+fn watch(id: &str, source: &str, ann: J, others: &[&str], combat: J, steps: Vec<J>) {
     let _alone = ONE_AT_A_TIME.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     let compiled = compile_ruleset_source(source.as_bytes()).expect("the watch's ruleset compiles");
     let archive =
         materialize_package_archive(&[compiled.draft]).expect("the watch's ruleset archives").archive;
-    let mut entities = json!({"ann": {}});
+    let mut entities = json!({"ann": ann});
     let mut watchers = vec![watcher("ann", "Ann", "player")];
     for other in others {
         entities[*other] = json!({});
@@ -250,8 +255,19 @@ fn watch(id: &str, source: &str, others: &[&str], combat: J, steps: Vec<J>) {
 #[test]
 fn a_turn_the_rules_pass_inside_anothers_end_is_the_replys_last() {
     let begins = json!({"whose_watch": "guard", "ann_wakes": false, "breaths": 0});
-    let nights = vec![night("I sleep.", 1, 1), night("I dream of the sea.", 1, 2)];
-    watch("night-watch", SOURCE, &["guard"], begins, nights);
+    let waits = json!({"kind": "next_turn"});
+    let nights = vec![night("I sleep.", 1, 1, &waits), night("I dream of the sea.", 1, 2, &waits)];
+    watch("night-watch", SOURCE, json!({}), &["guard"], begins, nights);
+}
+
+/// The Ruleset says when a character is out of play. The player with nobody left in play is told so by
+/// name and in the Ruleset's words, and isn't asked to let the next turn begin.
+#[test]
+fn a_player_with_nobody_left_in_play_is_told_by_name() {
+    let begins = json!({"whose_watch": "guard", "ann_wakes": false, "breaths": 0});
+    let gone = json!({"kind": "out_of_play", "names": ["Ann"], "says": "is lost at sea"});
+    let nights = vec![night("I am gone.", 1, 1, &gone)];
+    watch("lost-watch", SOURCE, json!({"lost_at_sea": true}), &["guard"], begins, nights);
 }
 
 /// The Ruleset declares no turn end, and the engine keeps the order: the guard and the cook have one
@@ -259,8 +275,9 @@ fn a_turn_the_rules_pass_inside_anothers_end_is_the_replys_last() {
 #[test]
 fn a_turn_order_the_engine_keeps_goes_round_once_a_reply() {
     let begins = json!({"current_actor": "guard", "breaths": 0});
-    let nights = vec![night("I sleep.", 2, 1), night("I dream of the sea.", 2, 2)];
-    watch("engine-watch", &engine_kept(), &["guard", "cook"], begins, nights);
+    let waits = json!({"kind": "next_turn"});
+    let nights = vec![night("I sleep.", 2, 1, &waits), night("I dream of the sea.", 2, 2, &waits)];
+    watch("engine-watch", &engine_kept(), json!({}), &["guard", "cook"], begins, nights);
 }
 
 /// The cook comes to the fire and goes back inside the guard's turn, after a turn of the cook's own. That
@@ -268,11 +285,11 @@ fn a_turn_order_the_engine_keeps_goes_round_once_a_reply() {
 #[test]
 fn acting_inside_anothers_turn_is_no_turn_of_ones_own() {
     let begins = json!({"current_actor": "cook", "whose_watch": "cook", "breaths": 0});
-    let mut night = night("I sleep.", 1, 1);
+    let mut night = night("I sleep.", 1, 1, &json!({"kind": "next_turn"}));
     let calls = ["stir_the_fire", "stir_the_fire", "end_the_turn"]
         .map(|tool| json!({"kind": "tool", "tool": tool, "arguments": {}}));
     night["replies"].as_array_mut().unwrap().splice(1..1, calls);
-    watch("called-watch", &cook_is_called(), &["guard", "cook"], begins, vec![night]);
+    watch("called-watch", &cook_is_called(), json!({}), &["guard", "cook"], begins, vec![night]);
 }
 
 /// The guard's end opens the cook's turn. Words told before the cook acts end no turn, so the cook still
@@ -280,10 +297,10 @@ fn acting_inside_anothers_turn_is_no_turn_of_ones_own() {
 #[test]
 fn telling_something_in_a_new_turn_does_not_end_it() {
     let begins = json!({"whose_watch": "guard", "ann_wakes": false, "breaths": 0});
-    let mut night = night("I sleep.", 2, 1);
+    let mut night = night("I sleep.", 2, 1, &json!({"kind": "next_turn"}));
     let words = calls("narrate", json!({"blocks": [{"kind": "narration", "text": "The cook yawns."}]}));
     night["replies"].as_array_mut().unwrap().insert(1, words);
-    watch("told-watch", &one_end_opens_the_next(), &["guard", "cook"], begins, vec![night]);
+    watch("told-watch", &one_end_opens_the_next(), json!({}), &["guard", "cook"], begins, vec![night]);
 }
 
 /// The reply fails just after the cook's end opened the guard's turn. A Retry finds that turn still to be
@@ -291,13 +308,13 @@ fn telling_something_in_a_new_turn_does_not_end_it() {
 #[test]
 fn a_retry_plays_the_turn_that_had_just_begun() {
     let begins = json!({"current_actor": "cook", "whose_watch": "cook", "breaths": 0});
-    let mut failed = night("I sleep.", 1, 0);
+    let mut failed = night("I sleep.", 1, 0, &J::Null);
     failed["replies"][1] = json!({"kind": "fail"});
     failed["fails"] = json!(true);
-    let mut again = night("", 2, 1);
+    let mut again = night("", 2, 1, &json!({"kind": "next_turn"}));
     again.as_object_mut().unwrap().remove("message");
     again["retry"] = json!(true);
-    watch("retried-watch", &cook_is_called(), &["guard", "cook"], begins, vec![failed, again]);
+    watch("retried-watch", &cook_is_called(), json!({}), &["guard", "cook"], begins, vec![failed, again]);
 }
 
 /// The guard hands the turn to the cook and takes it back, and the cook's own turn follows in the same
@@ -305,10 +322,10 @@ fn a_retry_plays_the_turn_that_had_just_begun() {
 #[test]
 fn a_turn_handed_over_and_taken_back_is_one_turn() {
     let begins = json!({"current_actor": "guard", "whose_watch": "guard", "round": 1, "breaths": 0});
-    let mut night = night("I sleep.", 2, 1);
+    let mut night = night("I sleep.", 2, 1, &json!({"kind": "next_turn"}));
     let there_and_back = [calls("stir_the_fire", json!({})), calls("stir_the_fire", json!({}))];
     night["replies"].as_array_mut().unwrap().splice(0..0, there_and_back);
-    watch("handed-watch", &guard_hands_over(), &["guard", "cook"], begins, vec![night]);
+    watch("handed-watch", &guard_hands_over(), json!({}), &["guard", "cook"], begins, vec![night]);
 }
 
 /// A scratch folder, removed afterwards.
