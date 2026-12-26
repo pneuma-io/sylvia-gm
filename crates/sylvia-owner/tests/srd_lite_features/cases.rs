@@ -772,7 +772,7 @@ fn played(class: &str, case: &J, play_of_it: &J) -> Result<Option<String>, Strin
 
 /// What a creature of a play is called: its id and its name.
 fn called(creature: &J) -> impl Iterator<Item = &str> {
-    ["creature_id", "name"].into_iter().filter_map(|field| creature[field].as_str())
+    ["creature_id", "name"].into_iter().filter_map(move |field| creature[field].as_str())
 }
 
 /// Where the calls that use a feature tell of a creature the player can't see: in the result the campaign
