@@ -1,0 +1,6 @@
+# The plays of thirty-nine class features against the printed rules: the runner that reads each play builds SRD Lite's
+# characters and calls its tools, and the plays saved by 0.4.2 do the same. A new play is a line of JSON and adds none.
+ruleset-names crates/sylvia-owner +96
+# The tests of what an author may write read `actor_state`, as every control does; the browser tests press SRD Lite's sheet.
+ruleset-names crates/sylvia-app +3
+ruleset-names tests +2
