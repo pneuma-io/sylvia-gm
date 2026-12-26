@@ -3,7 +3,10 @@
 //! the second, replays and conflicting answers, then a reopen (`separate`) or Rust's own export and
 //! a recovery into a fresh database (`repeated`), then the second answer committing once and every
 //! replay after another reopen. Each answer must be 0.4.1's, and the final database 0.4.1's, row
-//! for row. The helpers are `choice_resolution.rs`'s.
+//! for row. One declared difference (`differences/question-set-aside.md`): the questions are asked after
+//! a roll, which the open question now notes, so the exported archive has another size and hash. The
+//! recovery's receipt is compared without them, after checking that they are the archive's own. The
+//! helpers are `choice_resolution.rs`'s.
 
 use flate2::read::GzDecoder;
 use serde_json::json;
@@ -14,6 +17,7 @@ use sylvia_app::authority::actions::{
     execute_action, resolve_mechanics_choice, ActionError, ActionExecution,
 };
 use sylvia_app::authority::portable::{export_campaign, recover_campaign};
+use sylvia_base::hash::sha256_hex;
 use sylvia_base::Json;
 use sylvia_domain::authority::{
     ActionCommand, MechanicsChoiceRequest, ResolveMechanicsChoiceCommand, WriterRole,
@@ -138,6 +142,42 @@ fn table_rows(path: &Path) -> BTreeMap<String, Vec<String>> {
         .collect()
 }
 
+/// The recovery receipts' rows in `rows` with the archive's size and hash, and the hash of the payload
+/// that holds both, put as names. `archive` is the file they must describe, where it is at hand.
+fn name_the_archive(rows: &mut BTreeMap<String, Vec<String>>, database: &Path, archive: Option<&Path>) {
+    let connection = rusqlite::Connection::open(database).unwrap();
+    let mut receipts = connection
+        .prepare(
+            "SELECT archive_sha256, archive_byte_count, semantic_payload_sha256, semantic_payload_json \
+             FROM campaign_recovery_receipts",
+        )
+        .unwrap();
+    let receipts = receipts
+        .query_map([], |row| {
+            Ok((
+                row.get::<_, String>(0)?,
+                row.get::<_, i64>(1)?,
+                row.get::<_, String>(2)?,
+                row.get::<_, String>(3)?,
+            ))
+        })
+        .unwrap();
+    for receipt in receipts {
+        let (hash, size, payload_hash, payload) = receipt.unwrap();
+        assert_eq!(payload_hash, sha256_hex(&payload), "the receipt's payload has another hash");
+        if let Some(archive) = archive {
+            let bytes = std::fs::read(archive).unwrap();
+            assert_eq!((&hash, size), (&sha256_hex(&bytes), bytes.len() as i64), "not the archive's");
+        }
+        for row in rows.get_mut("campaign_recovery_receipts").unwrap() {
+            *row = row
+                .replace(&hash, "<archive hash>")
+                .replace(&payload_hash, "<payload hash>")
+                .replace(&size.to_string(), "<archive size>");
+        }
+    }
+}
+
 fn open(path: &Path) -> (StoreHandle, StoreThread) {
     let path = path.to_path_buf();
     let (handle, thread) =
@@ -221,7 +261,9 @@ async fn pending_choices_survive_reopen_export_and_recovery_as_in_python() {
         close(handle, thread).await;
         let python = folder.join(format!("{name}-python.sqlite3"));
         std::fs::write(&python, gunzip(&vectors.join(name).join("final.sqlite3.gz"))).unwrap();
-        let (rust_rows, python_rows) = (table_rows(&database), table_rows(&python));
+        let (mut rust_rows, mut python_rows) = (table_rows(&database), table_rows(&python));
+        name_the_archive(&mut rust_rows, &database, Some(&archive));
+        name_the_archive(&mut python_rows, &python, None);
         for (table, rows) in &python_rows {
             if rust_rows.get(table) != Some(rows) {
                 failures.push(format!("{name}: the final {table} rows differ from Python's"));

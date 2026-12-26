@@ -1,0 +1,315 @@
+{
+ "name": "open-question",
+ "description": "tests/open_question.cjs against the Rust host and owner: the ready Rift Awakening campaign (SRD Lite, the player's bard with a fighter and a cleric companion) on a stand-in model whose call markers award a level and propose it, which asks the player. The question to the player's character is answered after a typed message whose reply saved a note; the question about a companion, on a phone, is set aside from its card and then in words. The app is then closed and opened again: both entries are still told, nothing of the companion changed, and the question asked again takes its answer.",
+ "webui": true,
+ "standin": true,
+ "steps": [
+  {
+   "http": {
+    "method": "GET",
+    "path": "/app.html",
+    "headers": [
+     [
+      "Sec-Fetch-Site",
+      "none"
+     ],
+     [
+      "Sec-Fetch-Mode",
+      "navigate"
+     ],
+     [
+      "Sec-Fetch-Dest",
+      "document"
+     ]
+    ]
+   },
+   "save_cookie": true
+  },
+  {
+   "http": {
+    "method": "POST",
+    "path": "/api/command",
+    "headers": [
+     [
+      "Origin",
+      "${origin}"
+     ],
+     [
+      "X-Sylvia-WebUI",
+      "1"
+     ],
+     [
+      "Content-Type",
+      "application/json"
+     ],
+     [
+      "Cookie",
+      "${cookie}"
+     ]
+    ],
+    "json": {
+     "id": "c31",
+     "method": "save_provider_settings",
+     "params": {
+      "provider_id": "standin",
+      "preset_id": "custom",
+      "display_name": "Synthetic offline test",
+      "base_url": "${standin_url}",
+      "credential": "${standin_key}",
+      "model_id": "${standin_model}",
+      "model_name": "Synthetic offline test",
+      "context_window": 4000000,
+      "configured_context_window": 1000000,
+      "max_output_tokens": 4096,
+      "transport": "chat_completions"
+     }
+    }
+   }
+  },
+  {
+   "http": {
+    "method": "POST",
+    "path": "/api/command",
+    "headers": [
+     [
+      "Origin",
+      "${origin}"
+     ],
+     [
+      "X-Sylvia-WebUI",
+      "1"
+     ],
+     [
+      "Content-Type",
+      "application/json"
+     ],
+     [
+      "Cookie",
+      "${cookie}"
+     ]
+    ],
+    "json": {
+     "id": "c32",
+     "method": "model_choices"
+    }
+   },
+   "save": {
+    "provider_id": "/json/result/0/provider_id",
+    "model_id": "/json/result/0/model_id"
+   }
+  },
+  {
+   "http": {
+    "method": "POST",
+    "path": "/api/command",
+    "headers": [
+     [
+      "Origin",
+      "${origin}"
+     ],
+     [
+      "X-Sylvia-WebUI",
+      "1"
+     ],
+     [
+      "Content-Type",
+      "application/json"
+     ],
+     [
+      "Cookie",
+      "${cookie}"
+     ]
+    ],
+    "json": {
+     "id": "c33",
+     "method": "set_default_model",
+     "params": {
+      "provider_id": "${provider_id}",
+      "model_id": "${model_id}"
+     }
+    }
+   }
+  },
+  {
+   "http": {
+    "method": "POST",
+    "path": "/api/command",
+    "headers": [
+     [
+      "Origin",
+      "${origin}"
+     ],
+     [
+      "X-Sylvia-WebUI",
+      "1"
+     ],
+     [
+      "Content-Type",
+      "application/json"
+     ],
+     [
+      "Cookie",
+      "${cookie}"
+     ]
+    ],
+    "json": {
+     "id": "c34",
+     "method": "ready_campaign_catalog"
+    }
+   },
+   "save": {
+    "rift": "/json/result/3/content_sha256",
+    "rift_id": "/json/result/3/id"
+   }
+  },
+  {
+   "http": {
+    "method": "POST",
+    "path": "/api/command",
+    "headers": [
+     [
+      "Origin",
+      "${origin}"
+     ],
+     [
+      "X-Sylvia-WebUI",
+      "1"
+     ],
+     [
+      "Content-Type",
+      "application/json"
+     ],
+     [
+      "Cookie",
+      "${cookie}"
+     ]
+    ],
+    "json": {
+     "id": "c35",
+     "method": "start_ready_campaign",
+     "params": {
+      "operation_id": "open-question-rift",
+      "template_id": "rift-awakening",
+      "expected_content_sha256": "${rift}",
+      "display_name": "Rift Awakening",
+      "provider_id": "${provider_id}",
+      "model_id": "${model_id}",
+      "model_guidance_override": true
+     }
+    }
+   },
+   "save": {
+    "campaign_id": "/json/result/campaign_id"
+   },
+   "timeout_s": 600
+  },
+  {
+   "id": "play",
+   "run": {
+    "argv": [
+     "node",
+     "--test",
+     "tests/open_question.cjs"
+    ],
+    "env": {
+     "SYLVIA_TEST_WEBUI_ORIGIN": "${origin}",
+     "SYLVIA_TEST_CAMPAIGN_ID": "${campaign_id}",
+     "SYLVIA_TEST_OPEN_QUESTION_PHASE": "play",
+     "SYLVIA_WEBUI_QA_OUTPUT": "${work}/browser-screenshots"
+    }
+   },
+   "timeout_s": 900
+  },
+  {
+   "http": {
+    "method": "POST",
+    "path": "/api/stop",
+    "headers": [
+     [
+      "Origin",
+      "${origin}"
+     ],
+     [
+      "X-Sylvia-WebUI",
+      "1"
+     ],
+     [
+      "Content-Type",
+      "application/json"
+     ],
+     [
+      "Cookie",
+      "${cookie}"
+     ]
+    ],
+    "json": {}
+   }
+  },
+  {
+   "relaunch": true
+  },
+  {
+   "http": {
+    "method": "GET",
+    "path": "/app.html",
+    "headers": [
+     [
+      "Sec-Fetch-Site",
+      "none"
+     ],
+     [
+      "Sec-Fetch-Mode",
+      "navigate"
+     ],
+     [
+      "Sec-Fetch-Dest",
+      "document"
+     ]
+    ]
+   },
+   "save_cookie": true
+  },
+  {
+   "id": "reopened",
+   "run": {
+    "argv": [
+     "node",
+     "--test",
+     "tests/open_question.cjs"
+    ],
+    "env": {
+     "SYLVIA_TEST_WEBUI_ORIGIN": "${origin}",
+     "SYLVIA_TEST_CAMPAIGN_ID": "${campaign_id}",
+     "SYLVIA_TEST_OPEN_QUESTION_PHASE": "reopened",
+     "SYLVIA_WEBUI_QA_OUTPUT": "${work}/browser-screenshots"
+    }
+   },
+   "timeout_s": 900
+  },
+  {
+   "http": {
+    "method": "POST",
+    "path": "/api/stop",
+    "headers": [
+     [
+      "Origin",
+      "${origin}"
+     ],
+     [
+      "X-Sylvia-WebUI",
+      "1"
+     ],
+     [
+      "Content-Type",
+      "application/json"
+     ],
+     [
+      "Cookie",
+      "${cookie}"
+     ]
+    ],
+    "json": {}
+   }
+  }
+ ]
+}

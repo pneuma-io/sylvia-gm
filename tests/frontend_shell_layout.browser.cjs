@@ -631,9 +631,22 @@ test('queue badge truth and reveal, initial framing, map overview and preview-on
     await toggle.click();
     const overview = page.locator('[data-map-overview]');
     assert.equal(await overview.isVisible(), true);
-    const area = await scroll.boundingBox(), panel = await overview.boundingBox();
-    assert.ok(panel.y > area.y + area.height / 2 && panel.y + panel.height <= area.y + area.height,
-      'the overview sits at the bottom of the visible map');
+    // Beside the map, never over it: the legend and every token's name label stay readable.
+    const beside = async (message) => {
+      const area = await scroll.boundingBox(), panel = await overview.boundingBox();
+      assert.ok(panel.x + panel.width <= area.x && panel.y + panel.height <= area.y + area.height, message);
+      const covered = await page.evaluate(() => {
+        const box = document.querySelector('[data-map-overview]').getBoundingClientRect();
+        return [...document.querySelectorAll('.map-legend, .map-name-label')].filter((node) => {
+          const own = node.getBoundingClientRect();
+          return own.width && own.left < box.right && own.right > box.left && own.top < box.bottom && own.bottom > box.top
+            && getComputedStyle(node.closest('.tactical-scroll') || node).display !== 'none'
+            && !(node.closest('.tactical-scroll') && own.right <= node.closest('.tactical-scroll').getBoundingClientRect().left);
+        }).map((node) => node.textContent);
+      });
+      assert.deepEqual(covered, [], message);
+    };
+    await beside('the open overview covers no label or legend');
     const viewWidth = () => page.locator('[data-map-overview-view]').evaluate((node) => parseFloat(node.style.width));
     const before = await viewWidth();
     await page.setViewportSize({ width: 1200, height: 1000 });
@@ -642,8 +655,7 @@ test('queue badge truth and reveal, initial framing, map overview and preview-on
     await page.locator('#sidebar-resize-handle').focus();
     await page.keyboard.press('End');
     await page.waitForFunction((value) => parseFloat(document.querySelector('[data-map-overview-view]').style.width) > value, narrowed);
-    const moved = await overview.boundingBox(), resized = await scroll.boundingBox();
-    assert.ok(moved.y + moved.height <= resized.y + resized.height, 'the overview follows the resized map');
+    await beside('the overview follows the resized map');
 
     await page.evaluate((mapId) => {
       const api = window.layoutTest;
