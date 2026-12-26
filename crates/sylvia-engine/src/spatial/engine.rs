@@ -1841,3 +1841,29 @@ pub(crate) fn resolve(scene: &CompiledScene, query: &AdmittedSpatialQuery) -> Re
         QueryKind::Placement => super::placement::resolve_placement(scene, payload),
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::parted;
+
+    /// Four circles round the middle, each `reach` across from its own, 10 ft from the next.
+    fn four(reach: f64) -> Vec<([f64; 3], f64)> {
+        [[5.0, 5.0], [-5.0, 5.0], [-5.0, -5.0], [5.0, -5.0]].map(|[x, y]| ([x, y, 0.0], reach)).to_vec()
+    }
+
+    const MIDDLE: [f64; 3] = [0.0, 0.0, 0.0];
+    const OUTSIDE: [f64; 3] = [30.0, 0.0, 0.0];
+
+    #[test]
+    fn circles_that_only_touch_leave_the_way_open() {
+        assert!(!parted(&four(5.0), MIDDLE, OUTSIDE));
+        assert!(parted(&four(5.01), MIDDLE, OUTSIDE), "overlapping by a hair, they close it");
+    }
+
+    #[test]
+    fn a_goal_inside_a_circle_is_not_parted_from_anything() {
+        let in_a_circle = [5.0, 5.0, 0.0];
+        assert!(!parted(&four(5.01), OUTSIDE, in_a_circle));
+        assert!(!parted(&four(5.01), in_a_circle, OUTSIDE), "nor a mover who starts in one");
+    }
+}

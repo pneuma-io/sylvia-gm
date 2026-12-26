@@ -1,13 +1,15 @@
 //! The operations a found route's legs bring to an action, and what may spend them.
 
 use serde_json::{json, Value as Json};
+use sylvia_base::yaml::Data;
 use sylvia_engine::exec::context::NestedMode;
 use sylvia_engine::exec::{execute_tool, Combat, ExecTool, ToolHost};
 use sylvia_engine::expr::eval::{
-    operations_to_price, ExecutionBudget, MAX_ROUTE_LEGS, MAX_ROUTE_OPERATIONS, OPERATIONS_PER_LEG,
-    OPERATIONS_PER_ZONE, OPERATIONS_TO_WALK_A_LEG,
+    operations_to_price, ExecutionBudget, Limit, RanOut, RanOutAt, MAX_ROUTE_LEGS, MAX_ROUTE_OPERATIONS,
+    OPERATIONS_PER_LEG, OPERATIONS_PER_ZONE, OPERATIONS_TO_WALK_A_LEG,
 };
 use sylvia_engine::expr::value::{Dict, Value};
+use sylvia_engine::ruleset::validate_effects;
 use sylvia_engine::Dice;
 
 /// The points of a route with so many legs.
@@ -172,6 +174,8 @@ fn refusal(sought: bool, effects: Json) -> String {
     }
     let said = run(&budget, &effects).expect("ten operations aren't enough");
     assert!(budget.ran_out.get());
+    let kept = budget.ran_out_on.take().map(|ran_out| (ran_out.limit, ran_out.at, ran_out.operations));
+    assert_eq!(kept, sought.then_some((Limit::Operations, RanOutAt::BeforeTheMove, 10)));
     said
 }
 
@@ -179,11 +183,11 @@ fn refusal(sought: bool, effects: Json) -> String {
 /// what its legs bring, and only such a loop counts as pricing it.
 #[test]
 fn a_loop_over_the_points_prices_the_route_only_when_it_says_so() {
-    let looks = |along: bool| {
+    let looks = |along: Json| {
         let mut body = json!({"collection": "_points", "as": "_point",
                               "do": vec![json!({"set": {"field": "_seen", "value": "_point"}}); 10]});
-        if along {
-            body["along_route"] = json!(true);
+        if along != false {
+            body["along_route"] = along;
         }
         json!([{"set": {"field": "_points", "value": (0..=MAX_ROUTE_LEGS).collect::<Vec<_>>()}}, {"for_each": body}])
     };
@@ -194,19 +198,21 @@ fn a_loop_over_the_points_prices_the_route_only_when_it_says_so() {
         budget
     };
     let told = "The rules can't find a way there. Choose a nearer spot.";
-    assert_eq!(run(&found(40), &looks(true)), None);
-    assert_eq!(run(&found(40), &looks(false)).as_deref(), Some(told));
+    assert_eq!(run(&found(40), &looks(json!(true))), None);
+    for other in [json!(false), json!("no"), json!("true"), json!(1)] {
+        assert_eq!(run(&found(40), &looks(other.clone())).as_deref(), Some(told), "{other}");
+    }
 
     // What is left for the price after a look at the points.
-    let to_price = |along: bool| {
+    let to_price = |along: Json| {
         let budget = found(20_000);
         assert_eq!(run(&budget, &looks(along)), None);
         assert!(budget.route.set_out(&route(MAX_ROUTE_LEGS)));
         (0..operations_to_price(MAX_ROUTE_LEGS)).for_each(|_| budget.consume_operation().unwrap());
         budget.route.arrive()
     };
-    assert!(to_price(false), "a preview takes nothing from it");
-    assert!(!to_price(true));
+    assert!(to_price(json!(false)), "a preview takes nothing from it");
+    assert!(!to_price(json!(true)));
 }
 
 /// The search for patterns takes an operation for each try, inside one expression. Whether the last
@@ -235,5 +241,73 @@ fn a_move_that_runs_out_inside_an_expression_says_the_same_as_between_steps() {
         assert_eq!(refusal(true, effects.clone()), told, "{effects}");
         let other = refusal(false, effects.clone());
         assert!(other.contains("operation budget exceeded"), "{other}: {effects}");
+    }
+}
+
+/// Whatever makes a route too dear to price, the refusal keeps what was used. The first loop ends less than
+/// a leg past what pricing may take, and the second is stopped a leg past it.
+#[test]
+fn a_route_too_dear_to_price_leaves_a_record_of_it() {
+    let to_price = operations_to_price(MAX_ROUTE_LEGS);
+    let a_leg = OPERATIONS_PER_LEG + 7 * OPERATIONS_PER_ZONE;
+    for (steps, used) in
+        [(520, to_price + 1..to_price + a_leg), (900, to_price + a_leg..to_price + a_leg + 1)]
+    {
+        let budget = ExecutionBudget::default();
+        budget.route.seek();
+        budget.route.found(&route(MAX_ROUTE_LEGS), 7);
+        let body = vec![json!({"set": {"field": "_seen", "value": 1}}); steps];
+        let effects = json!([
+            {"set": {"field": "_points", "value": (0..=MAX_ROUTE_LEGS).collect::<Vec<_>>()}},
+            {"for_each": {"collection": "_points", "as": "_point", "along_route": true, "do": body}}
+        ]);
+        let told = "The rules can't find a way there. Choose a nearer spot.";
+        assert_eq!(run(&budget, &effects).as_deref(), Some(told));
+        let kept = budget.ran_out_on.take().expect("a record");
+        assert_eq!((kept.limit, kept.at, kept.legs, kept.zones), (Limit::Price, RanOutAt::OnTheRoute, 48, 7));
+        assert!(used.contains(&kept.route_operations), "{used:?}: {kept:?}");
+    }
+}
+
+/// A rule that never ends once the creature is there has nothing to do with how far it went. The record
+/// says so.
+#[test]
+fn running_out_after_the_move_is_told_from_running_out_on_it() {
+    let budget = ExecutionBudget::default();
+    budget.route.seek();
+    budget.route.found(&route(3), 0);
+    assert!(budget.route.set_out(&route(3)));
+    budget.route.moves();
+    (0..100).for_each(|_| budget.consume_operation().unwrap());
+    assert!(budget.route.arrive());
+    assert_eq!(left(&budget), 20_000);
+    let at = RanOutAt::AfterTheMove;
+    let kept =
+        RanOut { limit: Limit::Operations, at, operations: 20_000, route_operations: 100, legs: 3, zones: 0 };
+    assert_eq!(budget.ran_out_on.take(), Some(kept));
+}
+
+#[test]
+fn a_loop_goes_along_the_route_or_does_not() {
+    let findings = |along: Data| {
+        let text = |text: &str| Data::Str(text.into());
+        let step = Data::Dict(vec![(
+            text("set"),
+            Data::Dict(vec![(text("field"), text("_seen")), (text("value"), text("1"))]),
+        )]);
+        let body = vec![
+            (text("collection"), text("_points")),
+            (text("as"), text("_point")),
+            (text("do"), Data::List(vec![step])),
+            (text("along_route"), along),
+        ];
+        let effect = Data::Dict(vec![(text("for_each"), Data::Dict(body))]);
+        validate_effects("walk", &[effect]).expect("checked").into_iter().collect::<Vec<String>>()
+    };
+    for fits in [true, false] {
+        assert_eq!(findings(Data::Bool(fits)), Vec::<String>::new());
+    }
+    for other in [Data::Str("no".into()), Data::Str("true".into()), Data::Int(1), Data::None] {
+        assert_eq!(findings(other), ["Tool 'walk': effect 0 for_each along_route must be true or false"]);
     }
 }
