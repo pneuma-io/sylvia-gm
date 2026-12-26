@@ -409,7 +409,7 @@ async fn case(context: &Context<'_>, steps: &[&Offer], checked: Checked<'_>) -> 
         let Some(error) = error else { continue };
         let offer_control = steps.get(index).map_or(control.as_str(), |offer| offer.label.as_str());
         let detail = format!("step {index} ({status}): {error}");
-        if error == "Native action did not commit" {
+        if error.starts_with("This rule couldn't be worked out, so nothing has changed.") {
             found.push(context.finding(
                 Kind::AcceptedThenFailed,
                 &format!("{}: {error}", steps[index].action),
