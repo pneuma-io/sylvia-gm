@@ -70484,6 +70484,7 @@ tools:
         actor_parameter: actor
         preflight:
         - qualify_srd_held_weapon_attack
+        - qualify_srd_clear_line_attack
         checks:
         - condition: combat.phase == "turn_active"
           reason: Only on your turn in combat.
@@ -365493,6 +365494,94 @@ tools:
       enum_values:
       - main
       - 'off'
+    metadata:
+      category: internal
+      visible_to_player: false
+  qualify_srd_clear_line_attack:
+    description: Whether an object the player is shown stands wholly between an attacker and its target,
+      in words for the player, before the attack is made. Something the player isn't shown is never named
+      here; resolve_srd_settled_weapon_attack decides every attack.
+    effects:
+    - condition: lasting_state.spatial_scene != null
+      on_true:
+      - set:
+          field: _line_actor
+          value: null
+      - set:
+          field: _line_target
+          value: null
+      - set:
+          field: _line_bodies
+          value: lasting_state.spatial_scene.entities
+      - for_each:
+          collection: _line_bodies
+          as: _line_body
+          do:
+          - set:
+              field: _line_actor
+              value: _line_body
+            condition: _line_body.active == true and (_line_body.id == _actor_state_id or _line_body.metadata.participant_ref
+              == _actor_state_id)
+          - set:
+              field: _line_target
+              value: _line_body
+            condition: _line_body.active == true and (_line_body.id == _target_id or _line_body.metadata.participant_ref
+              == _target_id)
+      - condition: _line_actor != null and _line_target != null
+        on_true:
+        - condition: _line_actor.id != _line_target.id and _line_actor.metadata.plane == _line_target.metadata.plane
+          on_true:
+          - spatial_query:
+              scene: state.spatial_scene
+              operation: snapshot
+            store_as: _line_snapshot
+          - spatial_query:
+              scene: state.spatial_scene
+              operation: exposure
+              snapshot: '{_line_snapshot}'
+              query:
+                map_id: '{lasting_state.spatial_scene.map.id}'
+                observer:
+                  point: '{_line_actor.position}'
+                target:
+                  entity_id: '{_line_target.id}'
+                samples:
+                  horizontal: 3
+                  vertical: 3
+                include:
+                - geometry
+            store_as: _line_exposure
+          - set:
+              field: _line_blocker
+              value: null
+          - set:
+              field: _line_all_shown
+              value: _line_exposure.visible_samples == 0
+          - set:
+              field: _line_occluders
+              value: _line_exposure.occluders
+          - for_each:
+              collection: _line_occluders
+              as: _line_occluder
+              do:
+              - condition: _line_occluder.metadata.player == null or _line_occluder.metadata.display_anchor
+                  != null
+                on_true:
+                - set:
+                    field: _line_all_shown
+                    value: false
+                on_false:
+                - set:
+                    field: _line_blocker
+                    value: _line_occluder.metadata.player.label
+                  condition: _line_blocker == null
+          - require:
+              condition: _line_all_shown != true or _line_blocker == null
+              error: '{_line_blocker} is in the way. Move to where you have a clear line to the target.'
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - param_target_36c2c24d9d69fc48
+    - param_lasting_state_7bff8d20c3cf7d0f
     metadata:
       category: internal
       visible_to_player: false
