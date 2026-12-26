@@ -1635,12 +1635,18 @@ impl AnthropicProvider {
             let body = response.read_all().await.map_err(CallFailure::from_transport)?;
             if response.status >= 400 {
                 let message = crate::chat::status_error_message(response.status, &body);
-                return Err(CallFailure::Provider(status_error(
+                let refused = status_error(
                     response.status,
                     &message,
                     response.header("retry-after"),
                     &self.retry_config.retryable_statuses,
-                )));
+                )
+                .refused_with(
+                    response.status,
+                    &body,
+                    crate::retry::retry_after_seconds(response.header("retry-after")),
+                );
+                return Err(CallFailure::Provider(refused));
             }
             crate::openai_compat::sdk_completion_data(&response, &body).map_err(CallFailure::Malformed)
         })
@@ -1862,12 +1868,18 @@ impl<'a> StreamRun<'a> {
             if response.status >= 400 {
                 let body = response.read_all().await.map_err(OpenFailure::Transport)?;
                 let message = crate::chat::status_error_message(response.status, &body);
-                return Err(OpenFailure::Status(status_error(
+                let refused = status_error(
                     response.status,
                     &message,
                     response.header("retry-after"),
                     &provider.retry_config.retryable_statuses,
-                )));
+                )
+                .refused_with(
+                    response.status,
+                    &body,
+                    crate::retry::retry_after_seconds(response.header("retry-after")),
+                );
+                return Err(OpenFailure::Status(refused));
             }
             Ok(response)
         })
