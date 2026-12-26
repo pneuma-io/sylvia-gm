@@ -7532,8 +7532,8 @@ fn srd_lite_with_runtime(folder: &Path, edit: impl FnOnce(&str) -> String) -> Bu
     BundledSources { srd_root: root, ..BundledSources::from_repository_root(&repository()) }
 }
 
-/// Plays nothing: opens `character`'s saved campaign on SRD Lite as `edit` breaks it, reads the story's cards
-/// twice, and gives them with the private records kept.
+/// The story goes on in `character`'s campaign on SRD Lite as `edit` breaks it. Then the saved campaign is
+/// opened, and the story's cards are read twice and given with the private records kept.
 fn cards_on_broken_rules(id: &str, character: (J, J), edit: fn(&str) -> String) -> Option<(J, Vec<J>)> {
     use sylvia_app::authority::advancement::level_up_offers;
     use sylvia_store::{AuthorityStore, StoreHandle};
@@ -7545,7 +7545,7 @@ fn cards_on_broken_rules(id: &str, character: (J, J), edit: fn(&str) -> String) 
             "id": id, "description": "A card on rules with a mistake in them.", "covers": [],
             "initial_state": [{"key": "entities", "value": {who: state}},
                               {"key": "state", "value": rift_041_state()}],
-            "participants": [participant], "rolls": [], "steps": []
+            "participants": [participant], "rolls": [], "steps": [step("We walk on.", vec![wolf()], json!([committed(0)]))]
         }),
         |folder| srd_lite_with_runtime(folder, edit),
         |directory| {
@@ -15491,9 +15491,10 @@ fn at_the_start((participant, state): (J, J), campaign: &J) -> (J, J) {
     (participant, J::Object(state))
 }
 
-/// An adventure that begins at level 3: the player takes both levels for their bard on her card. The
-/// companion's wait on his: Sylvia proposes one, and the player takes the other.
-fn begins_at_level_3(method: &str) {
+/// An adventure that begins at level 3, with a companion called `companion`. The player takes both levels for
+/// their bard on her card, before the companion's or after them. The companion's wait on his: Sylvia proposes
+/// one, and the player takes the other. The story doesn't start until everyone has theirs.
+fn begins_at_level_3(method: &str, companion: &str, own_first: bool) {
     let plan = read_json("campaign-plans/last-cart-through/plan.json");
     let mut campaign = plan["initial_state"]["mechanics"][0]["value"].clone();
     assert_eq!(campaign["advancement"]["method"], "fixed");
@@ -15503,12 +15504,15 @@ fn begins_at_level_3(method: &str) {
         campaign["advancement"][field] = value;
     }
     let (neri, neri_state) = at_the_start(rift_member(0, "neri", None), &campaign);
-    let (bram, bram_state) = at_the_start(rift_member(1, "bram", Some("companion")), &campaign);
+    let (bram, bram_state) = at_the_start(rift_member(1, companion, Some("companion")), &campaign);
     let bard = [NERI_BARD.as_slice(), &["bane"]].concat();
     // One Hit Point Die for each level.
     let level = |id: &str, level: i64| json!({"subject": "state", "path": [ENTITIES, id, "resource_maxima", "hit_die"], "equals": level});
     let brams = |picks: J| {
-        tool("level_up_character", json!({"character": "bram", "character_state": "bram", "picks": picks}))
+        tool(
+            "level_up_character",
+            json!({"character": companion, "character_state": companion, "picks": picks}),
+        )
     };
     let proposes = |message: &str, reply: J, offered: J| {
         json!({"kind": "gm_turn", "message": message, "replies": [reply], "expect": [
@@ -15518,33 +15522,66 @@ fn begins_at_level_3(method: &str) {
     let offers = |next: J| json!({"subject": "level_up_offers", "path": [0, "next_level"], "equals": next});
     let offers_nothing = json!({"subject": "level_up_offers", "path": [], "equals": []});
     let bram_name = bram["data"]["name"].clone();
+    let first = |name: &J, played: bool| {
+        [("name", name.clone()), ("played", json!(played)), ("next_level", json!(2)), ("open", json!(true))]
+            .map(|(key, value)| json!({"subject": "level_up_offers", "path": [0, key], "equals": value}))
+    };
+    let neri_name = neri["data"]["name"].clone();
+    let still = |own: J, card: [J; 4]| J::Array([vec![own], card.to_vec()].concat());
+    // Sylvia can't start the story while anyone's levels wait.
+    let held_back = |card: [J; 4]| {
+        let refused = json!({"subject": "tool_results", "path": [0, "result", "code"], "equals": "unavailable_catalog_tool"});
+        json!({"kind": "gm_turn", "message": "We walk up to the stalled wagon.",
+               "replies": [wolf(), asks_out_of_character("Some levels are still to take first.")],
+               "expect": still(refused, card)})
+    };
+    // What the story asks once this character has both: the other's first level, or nothing more.
+    let after = |own_waits: bool, others_wait: bool| match (own_waits, others_wait) {
+        (true, _) => Some(first(&neri_name, true)),
+        (_, true) => Some(first(&bram_name, false)),
+        _ => None,
+    };
+    let closes = |own: J, card: Option<[J; 4]>| match card {
+        Some(card) => still(own, card),
+        None => json!([own, offers_nothing]),
+    };
+    let neris = vec![
+        on_neris_card(neri_bard_2_picks(&bard), json!([level("neri", 2), offers(json!(3))])),
+        on_neris_card(neri_bard_3_picks(), closes(level("neri", 3), after(false, own_first))),
+    ];
+    let companions = vec![
+        proposes(
+            "(OOC: And Bram.)",
+            brams(json!({"class": "fighter", "hit_points": "fixed"})),
+            level(companion, 1),
+        ),
+        applies(json!([level(companion, 2)])),
+        json!({"kind": "player_action", "source": {"kind": "level_up"},
+               "selection": {"character": companion,
+                             "picks": {"class": "fighter", "hit_points": "fixed", "subclass": "champion"}},
+               "expect": closes(level(companion, 3), after(!own_first, false))}),
+    ];
+    let asks = json!({"kind": "gm_turn", "message": "(OOC: Which levels do we take first?)",
+        "replies": [asks_out_of_character("Neri and Bram each take levels 2 and 3. What does Neri choose?")],
+        "expect": [offers(json!(2)),
+                   {"subject": "level_up_offers", "path": [0, "name"], "equals": neri_name},
+                   {"subject": "level_up_offers", "path": [0, "played"], "equals": true},
+                   {"subject": "level_up_offers", "path": [0, "open"], "equals": true},
+                   {"subject": "level_up_offers", "path": [1, "name"], "equals": bram_name},
+                   {"subject": "level_up_offers", "path": [1, "open"], "equals": true},
+                   {"subject": "level_up_offers", "path": [0, "choices", 0, "options", 1, "id"], "equals": "bard"},
+                   {"subject": "level_up_offers", "path": [0, "choices", 0, "options", 1, "available"], "equals": true}]});
+    let halfway = held_back(after(!own_first, own_first).expect("one of them still waits"));
+    let (one, other) = if own_first { (neris, companions) } else { (companions, neris) };
+    let begins = step("We walk up to the stalled wagon.", vec![wolf()], json!([committed(0)]));
+    let steps = [vec![asks], one, vec![halfway], other, vec![begins]].concat();
     let result = play(json!({
-        "id": format!("level-up-start-{method}"), "covers": [],
+        "id": format!("level-up-start-{method}-{companion}-{}", if own_first { "last" } else { "first" }), "covers": [],
         "description": "An adventure that begins at level 3 asks for each starting level.",
-        "initial_state": [{"key": "entities", "value": {"neri": neri_state, "bram": bram_state}},
+        "initial_state": [{"key": "entities", "value": {"neri": neri_state, companion: bram_state}},
                           {"key": "state", "value": campaign}],
         "participants": [neri, bram], "rolls": [],
-        "steps": [
-            {"kind": "gm_turn", "message": "(OOC: Which levels do we take first?)",
-             "replies": [asks_out_of_character("Neri and Bram each take levels 2 and 3. What does Neri choose?")],
-             "expect": [offers(json!(2)),
-                        {"subject": "level_up_offers", "path": [0, "name"], "equals": "Neri Vale"},
-                        {"subject": "level_up_offers", "path": [0, "played"], "equals": true},
-                        {"subject": "level_up_offers", "path": [0, "open"], "equals": true},
-                        {"subject": "level_up_offers", "path": [0, "choices", 0, "options", 1, "id"], "equals": "bard"},
-                        {"subject": "level_up_offers", "path": [0, "choices", 0, "options", 1, "available"], "equals": true}]},
-            on_neris_card(neri_bard_2_picks(&bard), json!([level("neri", 2), offers(json!(3))])),
-            on_neris_card(neri_bard_3_picks(), json!([level("neri", 3), offers(json!(2)),
-                {"subject": "level_up_offers", "path": [0, "name"], "equals": bram_name},
-                {"subject": "level_up_offers", "path": [0, "played"], "equals": false}])),
-            proposes("(OOC: And Bram.)", brams(json!({"class": "fighter", "hit_points": "fixed"})), level("bram", 1)),
-            applies(json!([level("bram", 2), offers(json!(3))])),
-            {"kind": "player_action", "source": {"kind": "level_up"},
-             "selection": {"character": "bram",
-                           "picks": {"class": "fighter", "hit_points": "fixed", "subclass": "champion"}},
-             "expect": [level("bram", 3), offers_nothing]},
-            step("We walk up to the stalled wagon.", vec![wolf()], json!([committed(0)]))
-        ]
+        "steps": steps
     }));
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
@@ -15554,8 +15591,11 @@ fn begins_at_level_3(method: &str) {
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_plan_that_starts_above_level_1_asks_for_each_starting_level() {
     for method in ["fixed", "milestone", "xp"] {
-        begins_at_level_3(method);
+        begins_at_level_3(method, "bram", true);
     }
+    // The characters are kept in the order of their ids: one companion's is before the player's own, and one's after.
+    begins_at_level_3("fixed", "zed", false);
+    begins_at_level_3("fixed", "bram", false);
 }
 
 /// A character with a level due when the campaign takes these rules levels on them.
