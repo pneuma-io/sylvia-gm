@@ -10375,7 +10375,7 @@ fn a_caster_stunned_by_a_monk_loses_the_spell_at_once() {
                "slot_resource": "spell_slot_3", "verbal_component_available": true,
                "somatic_component_available": true, "material_component_available": true,
                "material_item_ids": ["component_pouch"], "all_targets_willing": true,
-               "targets_max_distance": 0, "caster_can_see_all_targets": true,
+               "targets_max_distance": 0, "caster_can_touch_all_targets": true, "caster_can_see_all_targets": true,
                "all_targets_have_clear_path": true}),
     );
     let meets = tool(
