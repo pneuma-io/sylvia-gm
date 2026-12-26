@@ -2538,6 +2538,54 @@ fn a_second_attack_names_the_spent_action() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
+/// The player throws a dagger at a wolf wholly behind a wagon on the map. The refusal names the wagon
+/// and nothing else, and spends nothing: from a clear place the same throw is made.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_blocked_throw_names_what_is_in_the_way() {
+    let (bard, bard_state) = rift_member(0, "neri", None);
+    let mut wagon = yard_wall("wagon", [7.0, -5.0, 0.0], [9.0, 5.0, 12.0]);
+    wagon["metadata"] = json!({"player": {"label": "Stranded wagon", "kind": "structure"}});
+    let mut scene =
+        field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"), body("wolf-1", [15.0, 0.0, 0.0], "beast")]);
+    scene["geometry"] = json!([wagon]);
+    let throw = |revision: i64| {
+        json!({"step_id": format!("throw-{revision}"),
+               "source": {"kind": "panel", "surface_id": "srd-coordinate-map",
+                          "action_id": "attack-thrown-dexterity"},
+               "selection": {"map_revision": revision, "actor": "neri", "target": "wolf-1"}})
+    };
+    let result = play(json!({
+        "id": "blocked-throw", "description": "The player attacks from behind a wagon.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+        "participants": [bard],
+        "rolls": [{"sides": 20, "value": 15}, {"sides": 20, "value": 5},
+                  {"sides": 20, "value": 15}, {"sides": 4, "value": 3}],
+        "steps": [
+            {"kind": "gm_turn", "message": "I keep my guard up against the wolf.", "replies": [
+                wolf(),
+                tool("start_combat_encounter_entities", json!({
+                    "first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+                    "second_surprised": false, "tie_winner": "first", "combat_scenes": [scene]})),
+                {"kind": "narration", "text": "The wolf waits behind the wagon."}
+            ], "expect": []},
+            {"kind": "action_sequence", "steps": [throw(1)], "expect": [
+                {"subject": "receipt", "path": ["steps", 0, "error"],
+                 "equals": "Stranded wagon is in the way. Move to where you have a clear line to the target."},
+                {"subject": "state", "path": [ENTITIES, "neri", "action"], "equals": 1}
+            ]},
+            {"kind": "player_action", "confirm": true,
+             "source": {"kind": "panel", "surface_id": "srd-coordinate-map", "action_id": "move-walk"},
+             "selection": {"map_revision": 1, "actor": "neri", "aim_point": [15.0, -15.0, 0.0]},
+             "expect": [{"subject": "receipt", "path": ["status"], "equals": "committed"}]},
+            {"kind": "action_sequence", "steps": [throw(2)], "expect": [
+                {"subject": "receipt", "path": ["steps", 0, "status"], "equals": "committed"}
+            ]}
+        ]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
 // Rows that may not be there: rules that read a saved table by a name the table may not have yet
 // (the second creature at a guardian, a rider with no recorded attitude, a resource nobody has),
 // and a list that names one creature several times.
