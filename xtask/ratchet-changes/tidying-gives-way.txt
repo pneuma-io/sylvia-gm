@@ -1,0 +1,5 @@
+# A checkpoint saved between replies keeps the untyped map it was made as, through the owner's port and the
+# session loop, down to the store.
+json-maps crates/sylvia-agent +2
+json-maps crates/sylvia-owner +1
+json-maps crates/sylvia-store +1
