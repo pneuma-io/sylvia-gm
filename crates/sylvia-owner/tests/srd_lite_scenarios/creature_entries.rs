@@ -377,6 +377,44 @@ fn a_flying_snakes_bite_adds_its_poison_to_a_fixed_1() {
         });
 }
 
+/// A Satyr's hooves push a Medium target 10 feet straight away on the Combat map, and leave a Large
+/// one where it stands.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_satyrs_hooves_push_their_target_away_on_the_map() {
+    let hooves = json!({"attack_name": "Hooves", "attack_modifier": 5, "damage_expression": "d4",
+                        "damage_modifier": 3, "damage_type": "bludgeoning"});
+    let satyr = || creature("wolf-1", "Old Reed", json!({"stat_block": "Satyr", "creature_type": "fey"}));
+    Fight {
+        id: "satyr-pushes".into(),
+        prepared: vec![satyr()],
+        second: "neri",
+        bodies: wolf_and_bard(),
+        turn: vec![wolf_attacks(hooves.clone())],
+        rolls: vec![d20(15), d4(2)],
+    }
+    .play(json!([committed(2), holds("neri", "hp", json!(35))]), |directory| {
+        assert_eq!(all_beside(directory, WHAT_IT_DOES), [json!(["Pushed 10 feet away"])]);
+        assert_eq!(bard_position(directory), [-10.0, 0.0, 0.0]);
+    });
+    let mut at_a_horse = hooves;
+    at_a_horse["target"] = json!("horse-1");
+    let mut bodies = wolf_and_bard();
+    bodies[1]["position"] = json!([0.0, 30.0, 0.0]);
+    bodies.push(body("horse-1", [0.0, 0.0, 0.0], "beast"));
+    Fight {
+        id: "satyr-cannot-push-a-large-one".into(),
+        prepared: vec![satyr(), creature("horse-1", "Barley", json!({"size_rank": 3}))],
+        second: "horse-1",
+        bodies,
+        turn: vec![wolf_attacks(at_a_horse)],
+        rolls: vec![d20(15), d4(2)],
+    }
+    .play(json!([committed(3), holds("horse-1", "hp", json!(35))]), |directory| {
+        assert_eq!(all_beside(directory, WHAT_IT_DOES), [] as [J; 0]);
+    });
+}
+
 fn hound() -> J {
     creature("hound-1", "Cinder", json!({"stat_block": "Hell Hound", "creature_type": "fiend"}))
 }
