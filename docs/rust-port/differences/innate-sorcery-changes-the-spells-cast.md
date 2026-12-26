@@ -13,3 +13,6 @@ feat or a species isn't changed, and neither is any other weapon attack.
 
 The spell's card says what gave it: "Advantage from" and "Save DC raised by". A spell with several
 attack rolls still refuses an Advantage the Game Master names for all of them at once.
+
+A spell that goes on asking for saves keeps the save DC it was cast with; the book would lower it by
+1 when the minute ends.
