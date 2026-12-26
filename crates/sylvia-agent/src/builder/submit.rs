@@ -441,7 +441,7 @@ fn campaign_repair_tools_for(
     else {
         return Ok(Vec::new());
     };
-    let folder = Arc::new(repair_folder(&turn.storage_root, &repair.campaign_id, &repair.repair_id));
+    let folder = Arc::new(repair_folder(&turn.storage_root, &repair.campaign_id, &repair.repair_id)?);
     let checking: CheckRun = {
         let (turn, folder, running) = (Arc::clone(turn), Arc::clone(&folder), Arc::new(Mutex::new(())));
         let repair_id = repair.repair_id.clone();

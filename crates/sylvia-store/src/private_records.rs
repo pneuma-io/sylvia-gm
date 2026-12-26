@@ -215,10 +215,10 @@ pub fn encode(rows: &[Vec<Value>], session_ids: &HashSet<String>) -> StoreResult
 /// its byte order mark, UTF-16 or UTF-32), as 0.4.1 accepted them. Empty data is no rows. A lone
 /// surrogate is refused.
 pub fn decode(data: &[u8], session_ids: &HashSet<String>) -> StoreResult<Vec<JsonMap>> {
-    let lines = member_lines(data);
     if data.len() > MAX_BYTES {
         return Err(reject());
     }
+    let lines = member_lines(data);
     if !data.is_empty() && !data.ends_with(b"\n") {
         return Err(reject_at(lines.len() - 1, None, None));
     }
@@ -345,5 +345,82 @@ mod tests {
         let invalid = invalid_rows(cut.as_bytes(), &sessions);
         assert_eq!(invalid.iter().map(|record| record.line).collect::<Vec<_>>(), [Some(2)]);
         assert!(invalid_rows(b"", &sessions).is_empty());
+    }
+
+    /// Every way a row is refused, with saved thinking in it: neither the refusal nor the list of
+    /// damaged rows, which a repair shows to Builder's model, holds any of the payload.
+    #[test]
+    fn no_refusal_repeats_the_payload() {
+        const THINKING: &str = "SAVED-THINKING";
+        let sessions: HashSet<String> = ["s".to_owned()].into();
+        let with = |edit: &dyn Fn(&mut JsonMap)| {
+            let mut row: Json = serde_json::from_str(&row("s", "a", 0, "completed")).unwrap();
+            let row = row.as_object_mut().unwrap();
+            row.insert("payload".into(), THINKING.into());
+            edit(row);
+            serde_json::to_string(row).unwrap()
+        };
+        let set =
+            |field: &'static str, value: Json| with(&|row| drop(row.insert(field.into(), value.clone())));
+        let whole = with(&|_| {});
+        let continuation = |payload: String| {
+            with(&|row| {
+                row.insert("kind".into(), "continuation".into());
+                row.insert("payload".into(), payload.clone().into());
+            })
+        };
+        let mut damaged: Vec<(String, Vec<u8>)> = vec![
+            ("cut row".into(), whole[..whole.len() - 5].into()),
+            ("not an object".into(), format!("[\"{THINKING}\"]").into()),
+            ("extra field".into(), set("thinking", THINKING.into()).into()),
+            ("missing field".into(), with(&|row| drop(row.remove("status"))).into()),
+            (
+                "repeated field".into(),
+                whole.replacen('{', &format!("{{\"payload\":\"{THINKING}\","), 1).into(),
+            ),
+            ("not UTF-8".into(), [whole.as_bytes(), b"\xff"].concat()),
+            ("lone surrogate".into(), whole.replace(THINKING, &format!("{THINKING}\\ud800")).into()),
+            ("payload not text".into(), set("payload", serde_json::json!({"text": THINKING})).into()),
+            ("order below zero".into(), set("source_order", (-1).into()).into()),
+            ("order not an integer".into(), set("source_order", 1.5.into()).into()),
+            ("unknown session".into(), set("session_id", "gone".into()).into()),
+            ("unknown kind".into(), set("kind", "other".into()).into()),
+            ("unknown status".into(), set("status", "other".into()).into()),
+            ("continuation not JSON".into(), continuation(THINKING.into()).into()),
+            ("continuation not an object".into(), continuation(format!("[\"{THINKING}\"]")).into()),
+            (
+                "continuation repeating a name".into(),
+                continuation(format!("{{\"{THINKING}\":1,\"{THINKING}\":2}}")).into(),
+            ),
+            ("same identity twice".into(), format!("{whole}\n{whole}").into()),
+            (
+                "two statuses in one attempt".into(),
+                format!(
+                    "{whole}\n{}",
+                    with(&|row| {
+                        row.insert("source_order".into(), 1.into());
+                        row.insert("status".into(), "partial".into());
+                    })
+                )
+                .into(),
+            ),
+            ("row over its size".into(), set("payload", THINKING.repeat(MAX_ROW_BYTES / 10).into()).into()),
+        ];
+        for field in FIELDS.into_iter().filter(|field| !matches!(*field, "source_order" | "payload")) {
+            damaged.push((format!("empty {field}"), set(field, "".into()).into()));
+        }
+        for (name, mut data) in damaged {
+            let shown = |data: &[u8]| {
+                let refused = decode(data, &sessions).map(drop).expect_err(&name);
+                assert!(refused.record().is_some(), "{name}: the refusal names its row");
+                let listed = invalid_rows(data, &sessions);
+                assert!(!listed.is_empty(), "{name}");
+                format!("{refused:?} {listed:?}")
+            };
+            let unfinished = shown(&data);
+            data.push(b'\n');
+            let finished = shown(&data);
+            assert!(!format!("{unfinished}{finished}").contains(THINKING), "{name}: {unfinished} {finished}");
+        }
     }
 }

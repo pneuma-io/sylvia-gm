@@ -305,6 +305,12 @@ async fn damaged_private_records_are_each_named_and_can_only_be_dropped() {
     std::fs::write(&copy.private, damaged).unwrap();
     let reported = serde_json::to_value(CampaignRepairCheck::from(&copy.check().await)).unwrap();
     assert_eq!(reported["status"], "fails");
+    // Builder's model reads this reply, so the saved thinking itself is never in it.
+    for line in &lines {
+        let row: serde_json::Value = serde_json::from_str(line).unwrap();
+        let payload = row["payload"].to_string();
+        assert!(payload.len() > 4 && !reported.to_string().contains(payload.trim_matches('"')), "{payload}");
+    }
     let problems = reported["problems"].as_array().unwrap();
     assert_eq!(problems.len(), 2, "{reported:#}");
     for (problem, line) in problems.iter().zip([1, 2]) {

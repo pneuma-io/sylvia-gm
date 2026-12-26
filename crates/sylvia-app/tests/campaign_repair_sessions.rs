@@ -3,12 +3,14 @@
 //! `story_exported` campaign recovered into a fresh store.
 
 use flate2::read::GzDecoder;
+use std::collections::BTreeMap;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use sylvia_app::campaign_repair_sessions::{
     cancel_campaign_repair, check_scratch, clear_check_scratch, is_repairing, open_repair, repair_folder,
-    start_campaign_repair, workspace, RepairContext, RepairEntry, ORIGINAL,
+    start_campaign_repair, workspace, RepairContext, RepairEntry, RepairRecord, ORIGINAL,
 };
+use sylvia_domain::authority::LifecycleState;
 use sylvia_store::{AuthorityStore, StoreHandle};
 
 fn story_archive() -> Vec<u8> {
@@ -68,7 +70,7 @@ async fn a_repair_copies_the_campaign_into_a_builder_chat_and_locks_it() {
     assert_eq!(record.entry, entry);
 
     // The original export sits outside the chat's workspace, which holds the repair folder.
-    let folder = repair_folder(&root, &campaign_id, &record.repair_id);
+    let folder = repair_folder(&root, &campaign_id, &record.repair_id).unwrap();
     assert!(folder.join(ORIGINAL).is_file());
     let chat_workspace = workspace(&root, &record.session_id);
     assert!(chat_workspace.join("manifest.json").is_file());
@@ -120,11 +122,11 @@ fn check_scratch_is_short_and_cleared_at_start_up() {
     if root.exists() {
         std::fs::remove_dir_all(&root).unwrap();
     }
-    let long_id = format!("repair-{}", "x".repeat(120));
+    let long_id = format!("repair-{}", "x".repeat(100));
     let scratch = check_scratch(&root, &long_id, "chat");
     let relative = scratch.strip_prefix(&root).unwrap().to_string_lossy().into_owned();
     assert!(relative.len() < 40, "{relative}");
-    assert!(!scratch.starts_with(repair_folder(&root, "campaign", &long_id)));
+    assert!(!scratch.starts_with(repair_folder(&root, "campaign", &long_id).unwrap()));
     assert_ne!(scratch, check_scratch(&root, &long_id, "apply"));
 
     std::fs::create_dir_all(scratch.join("left-by-a-crash")).unwrap();
@@ -134,4 +136,137 @@ fn check_scratch_is_short_and_cleared_at_start_up() {
     assert!(root.exists(), "only the checks' folder goes");
     clear_check_scratch(&root).unwrap();
     std::fs::remove_dir_all(&root).unwrap();
+}
+
+/// Every file and folder under `root` but the database's own, with each file's contents.
+fn tree(root: &Path) -> BTreeMap<PathBuf, Option<Vec<u8>>> {
+    let mut found = BTreeMap::new();
+    let mut pending = vec![root.to_path_buf()];
+    while let Some(folder) = pending.pop() {
+        for entry in std::fs::read_dir(&folder).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                pending.push(path.clone());
+                found.insert(path, None);
+            } else if !path.file_name().unwrap().to_string_lossy().starts_with("authority.sqlite3") {
+                let data = std::fs::read(&path).unwrap();
+                found.insert(path, Some(data));
+            }
+        }
+    }
+    found
+}
+
+/// Start a repair with nothing but the campaign and the operation to choose.
+async fn start(
+    store: &StoreHandle,
+    root: &Path,
+    campaign_id: &str,
+    operation: &str,
+) -> sylvia_store::StoreResult<RepairRecord> {
+    start_campaign_repair(store, root, campaign_id, RepairEntry::OpenFailed, operation, "fixture", "model")
+        .await
+}
+
+/// The refusal's code.
+fn code<T: std::fmt::Debug>(result: sylvia_store::StoreResult<T>) -> String {
+    result.unwrap_err().rejection().expect("a coded refusal").code
+}
+
+/// A `repair.json` naming `repair_id`, and a folder it would point at, both at `campaign`.
+fn plant_repair(campaign: &Path, campaign_id: &str, repair_id: &str) {
+    let record = RepairRecord {
+        repair_id: repair_id.into(),
+        campaign_id: campaign_id.into(),
+        session_id: "session-builder-1".into(),
+        captured_revision: 1,
+        entry: RepairEntry::OpenFailed,
+    };
+    std::fs::create_dir_all(campaign.join("kept")).unwrap();
+    std::fs::write(campaign.join("kept/file.txt"), b"kept").unwrap();
+    std::fs::write(campaign.join("repair.json"), serde_json::to_vec(&record).unwrap()).unwrap();
+}
+
+/// A campaign id is refused before it joins a path, so no request reaches a folder outside
+/// `campaign-repairs`, even where one holds a repair record.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_id_that_is_not_plain_touches_nothing() {
+    let (root, store, _) = story_store("ids").await;
+    let ids = ["../x", "..\\x", "x/y", "x\\y", "..", ".", "", "C:x", "x.", "campaign one"];
+    std::fs::create_dir_all(root.join("campaign-repairs")).unwrap();
+    plant_repair(&root.join("x"), "../x", "kept");
+    plant_repair(&root.join("campaign-repairs/x/y"), "x/y", "kept");
+    let absolute = root.join("x").to_string_lossy().into_owned();
+    let before = tree(&root);
+    for id in ids.into_iter().chain([absolute.as_str()]) {
+        assert_eq!(
+            code(start(&store, &root, id, "operation-ids").await),
+            "campaign_repair_id_invalid",
+            "{id}"
+        );
+        assert_eq!(code(cancel_campaign_repair(&root, id)), "campaign_repair_id_invalid", "{id}");
+        assert_eq!(code(open_repair(&root, id)), "campaign_repair_id_invalid", "{id}");
+        assert!(!is_repairing(&root, id), "{id}");
+        assert!(repair_folder(&root, "campaign", id).is_err(), "{id}");
+        assert!(tree(&root) == before, "{id} changed something on disk");
+    }
+}
+
+/// The ids read back from `repair.json` are checked too. A record that doesn't hold up locks the
+/// campaign until the repair is cancelled, which removes the record and nothing it names.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_damaged_repair_record_is_only_ever_removed() {
+    let (root, store, campaign_id) = story_store("damaged-record").await;
+    plant_repair(&root.join("x"), "x", "kept");
+    let campaign = root.join("campaign-repairs").join(&campaign_id);
+    let kept = tree(&root);
+    for (named_campaign, named_repair) in
+        [(campaign_id.as_str(), "../../x"), (campaign_id.as_str(), "..\\..\\x"), ("another", "kept")]
+    {
+        plant_repair(&campaign, named_campaign, named_repair);
+        assert!(is_repairing(&root, &campaign_id));
+        assert_eq!(code(open_repair(&root, &campaign_id)), "campaign_repair_record_damaged");
+        assert_eq!(
+            code(start(&store, &root, &campaign_id, "operation-damaged").await),
+            "campaign_repair_record_damaged"
+        );
+        assert_eq!(cancel_campaign_repair(&root, &campaign_id).unwrap(), None);
+        assert!(!is_repairing(&root, &campaign_id));
+        assert!(campaign.join("kept/file.txt").is_file(), "{named_repair}");
+        let now = tree(&root);
+        assert!(kept.iter().all(|(path, data)| now.get(path) == Some(data)), "{named_repair}");
+    }
+    std::fs::write(campaign.join("repair.json"), b"{cut").unwrap();
+    assert_eq!(cancel_campaign_repair(&root, &campaign_id).unwrap(), None);
+    // Unlocked, the campaign can be repaired again.
+    start(&store, &root, &campaign_id, "operation-after").await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_repair_of_no_campaign_leaves_nothing_behind() {
+    let (root, store, _) = story_store("missing").await;
+    std::fs::create_dir_all(root.join("campaign-repairs")).unwrap();
+    let before = tree(&root);
+    start(&store, &root, "campaign-gone", "operation-gone").await.unwrap_err();
+    assert!(tree(&root) == before);
+}
+
+/// The copy is taken only of a campaign at rest: while a reply runs a repair is refused and
+/// nothing is copied, so what the reply saves can't be missing from the copy.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_repair_waits_for_the_running_reply() {
+    let (root, store, campaign_id) = story_store("running").await;
+    let before = tree(&root);
+    let reply =
+        store.lanes().work.begin(&campaign_id, || async { Ok(LifecycleState::Active) }).await.unwrap();
+    assert_eq!(
+        code(start(&store, &root, &campaign_id, "operation-running").await),
+        "campaign_work_in_progress"
+    );
+    assert!(!is_repairing(&root, &campaign_id));
+    assert!(tree(&root) == before);
+    drop(reply);
+    start(&store, &root, &campaign_id, "operation-running").await.unwrap();
+    // The start's hold on the campaign ends with it; from here the record is the lock.
+    drop(store.lanes().work.begin(&campaign_id, || async { Ok(LifecycleState::Active) }).await.unwrap());
 }

@@ -10,6 +10,9 @@ macro_rules! methods {
         }
 
         impl Method {
+            /// Every method, so a test can ask each one a question.
+            pub const ALL: &[Self] = &[$(Self::$variant,)+];
+
             pub fn parse(name: &str) -> Option<Self> {
                 match name {
                     $($name => Some(Self::$variant),)+
@@ -96,7 +99,7 @@ methods! {
     PortraitImage = "portrait_image" [webui],
     DisplayChanges = "display_changes" [webui diagnostics],
     ActionSequence = "action_sequence" [webui diagnostics],
-    ComposeActionSequence = "compose_action_sequence" [webui diagnostics],
+    ComposeActionSequence = "compose_action_sequence" [webui diagnostics writes],
     ExecuteActionSequence = "execute_action_sequence" [webui diagnostics writes],
     PlayerOptions = "player_options" [webui diagnostics],
     PlayerActionAvailability = "player_action_availability" [webui diagnostics],
@@ -138,7 +141,7 @@ methods! {
     InspectProviderThinking = "inspect_provider_thinking" [webui diagnostics],
     SessionContext = "session_context" [webui diagnostics],
     SessionHistoryPage = "session_history_page" [webui diagnostics],
-    IngestBuilderSources = "ingest_builder_sources" [diagnostics],
+    IngestBuilderSources = "ingest_builder_sources" [diagnostics writes],
     SteerSession = "steer_session" [webui diagnostics writes],
     SubmitSessionInput = "submit_session_input" [webui diagnostics writes],
     InterruptStream = "interrupt_stream" [webui diagnostics],
@@ -157,14 +160,14 @@ methods! {
     ConfirmCharacterCardImport = "confirm_character_card_import" [webui diagnostics],
     PreviewCharacterCardFile = "preview_character_card_file" [diagnostics],
     InstallPackageFile = "install_package_file" [diagnostics],
-    StartGuidedCampaign = "start_guided_campaign" [webui diagnostics],
+    StartGuidedCampaign = "start_guided_campaign" [webui diagnostics writes],
     CreateGuidedCampaignDraft = "create_guided_campaign_draft" [webui diagnostics],
-    NavigateGuidedCampaignDraft = "navigate_guided_campaign_draft" [webui diagnostics],
-    AdvanceGuidedCampaignDraft = "advance_guided_campaign_draft" [webui diagnostics],
+    NavigateGuidedCampaignDraft = "navigate_guided_campaign_draft" [webui diagnostics writes],
+    AdvanceGuidedCampaignDraft = "advance_guided_campaign_draft" [webui diagnostics writes],
     GuidedCampaignContribution = "guided_campaign_contribution" [webui diagnostics],
     SaveReusableCampaignPlan = "save_reusable_campaign_plan" [webui diagnostics],
-    StartGuidedCreationSubflow = "start_guided_creation_subflow" [webui diagnostics],
-    ReturnGuidedCreationSubflow = "return_guided_creation_subflow" [webui diagnostics],
+    StartGuidedCreationSubflow = "start_guided_creation_subflow" [webui diagnostics writes],
+    ReturnGuidedCreationSubflow = "return_guided_creation_subflow" [webui diagnostics writes],
     ConfirmNewCampaign = "confirm_new_campaign" [webui diagnostics],
     BeginCampaignConstruction = "begin_campaign_construction" [webui diagnostics writes],
     CompleteCampaignConstruction = "complete_campaign_construction" [diagnostics writes],
@@ -179,8 +182,8 @@ methods! {
     StopAgentSession = "stop_agent_session" [webui diagnostics writes],
     ResumeAgentSession = "resume_agent_session" [webui diagnostics writes],
     RenameCampaign = "rename_campaign" [webui diagnostics writes],
-    ArchiveCampaign = "archive_campaign" [webui diagnostics],
-    RestoreArchivedCampaign = "restore_archived_campaign" [webui diagnostics],
+    ArchiveCampaign = "archive_campaign" [webui diagnostics writes],
+    RestoreArchivedCampaign = "restore_archived_campaign" [webui diagnostics writes],
     TrashCampaign = "trash_campaign" [webui diagnostics writes],
     RestoreTrashedCampaign = "restore_trashed_campaign" [webui diagnostics writes],
     PurgeCampaign = "purge_campaign" [webui diagnostics writes],

@@ -12,6 +12,9 @@
 //! - `<repair_id>/provider-private.jsonl`, the GM's private records from that export, kept out of
 //!   Builder's workspace.
 //!
+//! Both ids name folders, so each is checked as a plain identifier before it joins a path
+//! ([`plain_id`]), whether it came from a request or was read back from a record.
+//!
 //! The repair chat is an ordinary Builder chat whose workspace is the unpacked repair folder. Its
 //! first message is a `campaign_repair_context` evidence record naming the repair.
 
@@ -21,7 +24,7 @@ use std::path::{Path, PathBuf};
 use sylvia_base::hash::sha256_hex;
 use sylvia_base::Json;
 use sylvia_domain::session::{ContentKind, SessionMessageKind};
-use sylvia_domain::DomainError;
+use sylvia_domain::{DomainError, DomainResult};
 use sylvia_store::{StoreError, StoreHandle, StoreResult};
 
 const REPAIRS: &str = "campaign-repairs";
@@ -77,13 +80,31 @@ impl RepairContext {
     }
 }
 
-fn campaign_folder(storage_root: &Path, campaign_id: &str) -> PathBuf {
-    storage_root.join(REPAIRS).join(campaign_id)
+/// Letters, digits, hyphens and underscores, as every id Sylvia makes: one folder name that can't
+/// leave the folder it joins.
+fn plain_id(id: &str) -> bool {
+    (1..=128).contains(&id.len())
+        && id.bytes().all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'))
+}
+
+fn joined(folder: &Path, id: &str) -> DomainResult<PathBuf> {
+    if plain_id(id) {
+        return Ok(folder.join(id));
+    }
+    Err(DomainError::command_rejected_with(
+        "This campaign's id can't name a repair folder",
+        "campaign_repair_id_invalid",
+        Vec::new(),
+    ))
+}
+
+fn campaign_folder(storage_root: &Path, campaign_id: &str) -> DomainResult<PathBuf> {
+    joined(&storage_root.join(REPAIRS), campaign_id)
 }
 
 /// The folder holding one repair's original export and private records.
-pub fn repair_folder(storage_root: &Path, campaign_id: &str, repair_id: &str) -> PathBuf {
-    campaign_folder(storage_root, campaign_id).join(repair_id)
+pub fn repair_folder(storage_root: &Path, campaign_id: &str, repair_id: &str) -> DomainResult<PathBuf> {
+    joined(&campaign_folder(storage_root, campaign_id)?, repair_id)
 }
 
 /// Where the checks' disposable stores live, outside every campaign's repair folder.
@@ -107,9 +128,10 @@ pub fn clear_check_scratch(storage_root: &Path) -> std::io::Result<()> {
     }
 }
 
-/// Whether `campaign_id` has an open repair, which locks it against play.
+/// Whether `campaign_id` has an open repair, which locks it against play. An id that can't name a
+/// repair folder never has one.
 pub fn is_repairing(storage_root: &Path, campaign_id: &str) -> bool {
-    campaign_folder(storage_root, campaign_id).join(RECORD).is_file()
+    campaign_folder(storage_root, campaign_id).is_ok_and(|folder| folder.join(RECORD).is_file())
 }
 
 /// Whether any campaign has an open repair, so a caller can skip looking up which.
@@ -119,15 +141,42 @@ pub fn any_repairing(storage_root: &Path) -> bool {
         .unwrap_or(false)
 }
 
-/// The campaign's open repair.
-pub fn open_repair(storage_root: &Path, campaign_id: &str) -> Result<Option<RepairRecord>, RepairCopyError> {
-    let path = campaign_folder(storage_root, campaign_id).join(RECORD);
-    let data = match std::fs::read(&path) {
+/// A campaign's `repair.json`.
+enum Saved {
+    None,
+    Open(RepairRecord),
+    /// It doesn't read as this campaign's repair with plain ids, so nothing in it is used.
+    Damaged,
+}
+
+fn saved_repair(storage_root: &Path, campaign_id: &str) -> StoreResult<Saved> {
+    let data = match std::fs::read(campaign_folder(storage_root, campaign_id)?.join(RECORD)) {
         Ok(data) => data,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Saved::None),
         Err(error) => return Err(error.into()),
     };
-    serde_json::from_slice(&data).map(Some).map_err(|error| RepairCopyError::Unreadable(error.to_string()))
+    Ok(match serde_json::from_slice::<RepairRecord>(&data) {
+        Ok(open)
+            if open.campaign_id == campaign_id && plain_id(&open.repair_id) && plain_id(&open.session_id) =>
+        {
+            Saved::Open(open)
+        }
+        _ => Saved::Damaged,
+    })
+}
+
+/// The campaign's open repair.
+pub fn open_repair(storage_root: &Path, campaign_id: &str) -> StoreResult<Option<RepairRecord>> {
+    match saved_repair(storage_root, campaign_id)? {
+        Saved::None => Ok(None),
+        Saved::Open(open) => Ok(Some(open)),
+        Saved::Damaged => Err(DomainError::command_rejected_with(
+            "This campaign's repair record is damaged. Cancel the repair to unlock the campaign",
+            "campaign_repair_record_damaged",
+            Vec::new(),
+        )
+        .into()),
+    }
 }
 
 fn copy_error(error: RepairCopyError) -> StoreError {
@@ -143,6 +192,9 @@ pub fn workspace(storage_root: &Path, session_id: &str) -> PathBuf {
 /// thinking, unpack it into a new Builder chat's workspace, give the chat its context, and write
 /// the repair record that locks the campaign. `nonce` makes the repair's identity unique to this
 /// request; the owner passes its operation id.
+///
+/// The copy is of a campaign at rest: a reply or action still running refuses the repair, and
+/// none can begin until the record holds the lock.
 pub async fn start_campaign_repair(
     store: &StoreHandle,
     storage_root: &Path,
@@ -152,17 +204,28 @@ pub async fn start_campaign_repair(
     provider_id: &str,
     model_id: &str,
 ) -> StoreResult<RepairRecord> {
-    if let Some(open) = open_repair(storage_root, campaign_id).map_err(copy_error)? {
+    campaign_folder(storage_root, campaign_id)?;
+    let _lane = store.lanes().owner.acquire(campaign_id).await;
+    if let Some(open) = open_repair(storage_root, campaign_id)? {
         return Ok(open);
     }
+    let _at_rest = store.lanes().work.reserve_transition(campaign_id).await.map_err(still_running)?;
     let digest = sha256_hex(serde_json::json!([campaign_id, nonce]).to_string().as_bytes());
     let repair_id = format!("repair-{}", &digest[..24]);
     let session_id = format!("session-builder-{}", &digest[24..48]);
-    let folder = repair_folder(storage_root, campaign_id, &repair_id);
+    let folder = repair_folder(storage_root, campaign_id, &repair_id)?;
     std::fs::create_dir_all(&folder)?;
     let original = folder.join(ORIGINAL);
     let exported =
-        crate::authority::portable::export_campaign(store, nonce, campaign_id, &original, true).await?;
+        match crate::authority::portable::export_campaign(store, nonce, campaign_id, &original, true).await {
+            Ok(exported) => exported,
+            Err(error) => {
+                // Nothing was copied (there may be no such campaign), so no folder stays for it.
+                let _ = std::fs::remove_dir_all(&folder);
+                let _ = std::fs::remove_dir(campaign_folder(storage_root, campaign_id)?);
+                return Err(error);
+            }
+        };
     let workspace = workspace(storage_root, &session_id);
     crate::import_repair_sessions::check_private_path(storage_root, &workspace)?;
     unpack_campaign_archive(&original, &workspace, &folder.join(PRIVATE_RECORDS)).map_err(copy_error)?;
@@ -200,8 +263,21 @@ pub async fn start_campaign_repair(
         entry,
     };
     let encoded = serde_json::to_vec_pretty(&record).expect("a repair record is JSON");
-    write_atomically(&campaign_folder(storage_root, campaign_id).join(RECORD), &encoded)?;
+    write_atomically(&campaign_folder(storage_root, campaign_id)?.join(RECORD), &encoded)?;
     Ok(record)
+}
+
+/// The campaign's own work refusing a repair, in the player's terms; any other refusal as it is.
+fn still_running(error: StoreError) -> StoreError {
+    match error.rejection() {
+        Some(refused) if refused.code == "campaign_work_in_progress" => DomainError::command_rejected_with(
+            "Wait for the Game Master's reply to finish, or stop it, then start the repair",
+            "campaign_work_in_progress",
+            Vec::new(),
+        )
+        .into(),
+        _ => error,
+    }
 }
 
 /// Write `data` beside `path` and rename it into place, so the record is whole or absent.
@@ -213,13 +289,20 @@ fn write_atomically(path: &Path, data: &[u8]) -> std::io::Result<()> {
 
 /// End the campaign's open repair without changing the campaign: remove the record, which unlocks
 /// it, then the unused export and private records. The chat itself is left for the caller to
-/// archive. Returns the repair that was open, or `None` when there was none.
+/// archive. Returns the repair that was open, or `None` when there was none. A damaged record goes
+/// too, so it can't lock the campaign for good, but nothing it names is touched.
 pub fn cancel_campaign_repair(storage_root: &Path, campaign_id: &str) -> StoreResult<Option<RepairRecord>> {
-    let Some(open) = open_repair(storage_root, campaign_id).map_err(copy_error)? else {
-        return Ok(None);
+    let record = campaign_folder(storage_root, campaign_id)?.join(RECORD);
+    let open = match saved_repair(storage_root, campaign_id)? {
+        Saved::None => return Ok(None),
+        Saved::Damaged => {
+            std::fs::remove_file(record)?;
+            return Ok(None);
+        }
+        Saved::Open(open) => open,
     };
-    std::fs::remove_file(campaign_folder(storage_root, campaign_id).join(RECORD))?;
-    let folder = repair_folder(storage_root, campaign_id, &open.repair_id);
+    std::fs::remove_file(record)?;
+    let folder = repair_folder(storage_root, campaign_id, &open.repair_id)?;
     if folder.exists() {
         std::fs::remove_dir_all(&folder)?;
     }
