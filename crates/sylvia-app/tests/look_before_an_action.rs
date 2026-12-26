@@ -66,12 +66,13 @@ tools:
       - call: look_at_the_way_out
         params: {boat: '{_boat_id}'}
         export_context: {_way: _way, _fuel: _fuel}
+      - set: {field: _berth, value: '_way.points[1]'}
       - spatial_mutation:
           scene: state.chart
           map_id: '{state.chart.map.id}'
           expected_revision: '{state.chart.map.revision}'
           target: {kind: entity, id: '{_boat_id}'}
-          patch: {position: '{_way.points[1]}'}
+          patch: {position: '{_berth}'}
         store_as: _sailed
       - decrement: {field: state.fuel, amount: _fuel}
   look_at_the_way_out:

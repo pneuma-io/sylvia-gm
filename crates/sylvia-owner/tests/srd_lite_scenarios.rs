@@ -10601,7 +10601,8 @@ fn the_options_and_the_run_agree_on_every_queue_that_does_not_roll() {
     });
 }
 
-/// `key`'s saved value (`state`, `entities` or `combat`), changed in a copy of the campaign.
+/// `key`'s saved value (`state`, `entities` or `combat`), changed in a copy of the campaign. The last
+/// record of a change to it is changed too, because a campaign whose value and records differ won't open.
 fn change_saved(connection: &rusqlite::Connection, key: &str, change: impl FnOnce(&mut J)) {
     let read = "SELECT value_json FROM campaign_state WHERE state_key = ?1";
     use sylvia_base::json::{dumps, Dump};
@@ -10609,13 +10610,14 @@ fn change_saved(connection: &rusqlite::Connection, key: &str, change: impl FnOnc
         connection.query_row(read, [key], |row| Ok(row.get_ref(0)?.as_bytes().unwrap().to_vec())).unwrap();
     let mut value: J = serde_json::from_slice(&saved).unwrap();
     change(&mut value);
-    let changed = connection
-        .execute(
-            "UPDATE campaign_state SET value_json = ?1 WHERE state_key = ?2",
-            rusqlite::params![dumps(&value, Dump::CANONICAL), key],
-        )
-        .unwrap();
-    assert_eq!(changed, 1);
+    for update in [
+        "UPDATE campaign_state SET value_json = ?1 WHERE state_key = ?2",
+        "UPDATE mutations SET after_json = ?1 WHERE rowid = (SELECT max(rowid) FROM mutations WHERE state_key = ?2)",
+    ] {
+        let changed =
+            connection.execute(update, rusqlite::params![dumps(&value, Dump::CANONICAL), key]).unwrap();
+        assert_eq!(changed, 1, "{update}");
+    }
 }
 
 /// Nothing the player doesn't know shows in what a queue refuses or allows: not a creature hidden on
