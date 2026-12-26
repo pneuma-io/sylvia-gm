@@ -1,7 +1,7 @@
 //! Command dispatch: each method's handler.
 
 use crate::commands::params::parse;
-use crate::commands::{builder, campaigns, character_chat, packages, providers, sessions};
+use crate::commands::{builder, campaigns, character_chat, import_review, packages, providers, sessions};
 pub use crate::dispatch_types::{DispatchContext, DispatchResult, Failure};
 use crate::method::Method;
 use sylvia_base::{CodedResult, Json, JsonMap};
@@ -142,6 +142,12 @@ pub async fn dispatch(context: &DispatchContext, method: Method, params: &JsonMa
             packages::handle_character_card_import(context, packages::CardImport::Confirm(parse(params)?))
                 .await
         }
+        M::OpenImportReview => import_review::handle_open_import_review(context, parse(params)?).await,
+        M::ReadImportReview => import_review::handle_read_import_review(context, parse(params)?).await,
+        M::SaveImportReviewItem => {
+            import_review::handle_save_import_review_item(context, parse(params)?).await
+        }
+        M::CloseImportReview => import_review::handle_close_import_review(context, parse(params)?).await,
         M::ExportPackageCandidate => {
             packages::handle_export_package_candidate(context, parse(params)?, false).await
         }
@@ -238,6 +244,9 @@ pub async fn dispatch(context: &DispatchContext, method: Method, params: &JsonMa
         }
         M::DeleteReusableLibraryEntry => {
             campaigns::library::handle_delete_reusable_library_entry(context, parse(params)?).await
+        }
+        M::ShowCharacterPicture => {
+            campaigns::library::handle_show_character_picture(context, parse(params)?).await
         }
         M::SavedLorebook => campaigns::library::handle_saved_lorebook(context, parse(params)?).await,
         M::InspectProviderThinking => {

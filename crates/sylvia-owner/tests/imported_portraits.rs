@@ -93,13 +93,23 @@ async fn delete(context: &DispatchContext, kind: &str, id: &str, content_sha256:
     assert_eq!(answer["deleted"], true, "{id}");
 }
 
+/// The player takes a character's picture off, or puts it back.
+async fn show_picture(context: &DispatchContext, character: &Json, shown: bool) -> Json {
+    call(context, "show_character_picture", json!({"artifact_id": character["id"], "shown": shown})).await
+}
+
+/// How many characters have the player's choice about their picture saved.
+fn choices(folder: &std::path::Path) -> usize {
+    std::fs::read_dir(folder.join("character-pictures")).map_or(0, Iterator::count)
+}
+
 /// What the Game Master reads about the party member at `source` and `path`, which must say nothing of the
 /// picture `art`; nor may a search find it.
 async fn gm_reads(store: &StoreHandle, campaign: &str, source: &str, path: &str, art: &str) -> String {
     let read = read_campaign_reference(store, campaign, &json!(source), &json!(path), None).await.unwrap();
     let digest = art.strip_prefix("imported-").expect("an imported picture");
     let text = Json::Object(read).to_string();
-    for picture in [digest, r#"picture\""#, "card://"] {
+    for picture in [digest, r#"picture\""#, "card://", "pictured_character", "no picture"] {
         assert!(!text.contains(picture), "{path} tells the Game Master of the picture: {text}");
     }
     let search = KnowledgeSearch { query: json!(digest), sources: None, limit: json!(8), offset: json!(0) };
@@ -200,6 +210,20 @@ async fn an_imported_party_shows_its_pictures_in_a_no_ruleset_campaign() {
         gm_reads(&store, &draft.campaign_id, "campaign_state", "pc-wren/card", art.as_str().unwrap()).await;
     assert!(card.contains("A courier with a limp."), "{card}");
 
+    // The player takes her picture off: the campaign follows, and it can be put back.
+    let looks = show_picture(&context, &wren, false).await;
+    assert_eq!(looks, json!({"artifact_id": wren["id"], "picture_removed": true, "persona": true}));
+    let asked = json!({"campaign_id": draft.campaign_id});
+    let without = call(&context, "campaign_portraits", asked.clone()).await;
+    assert_eq!((&without["actors"], &without["speakers"]), (&json!({}), &json!({})), "{without}");
+    let listed = call(&context, "campaign_creation_catalog", json!({})).await;
+    let item = listed.as_array().unwrap().iter().find(|item| item["id"] == wren["id"]).unwrap().clone();
+    assert_eq!((item.get("portrait"), &item["picture_removed"]), (None, &json!(true)));
+    gm_reads(&store, &draft.campaign_id, "campaign_state", "pc-wren/card", art.as_str().unwrap()).await;
+    assert_eq!(show_picture(&context, &wren, true).await["portrait"], art);
+    assert_eq!(call(&context, "campaign_portraits", asked).await, shown);
+    assert_eq!(choices(&folder), 0);
+
     // Both are deleted from the library: the campaign still shows her, until it is deleted too.
     for character in [&wren, &bram] {
         let text = |key: &str| character[key].as_str().unwrap();
@@ -222,7 +246,7 @@ async fn an_imported_party_shows_its_pictures_in_a_no_ruleset_campaign() {
         "expected_revision": trashed["resulting_revision"],
         "confirmation": format!("permanently purge {}", draft.campaign_id)});
     call(&context, "purge_campaign", purge).await;
-    assert_eq!(originals(), 0);
+    assert_eq!((originals(), choices(&folder)), (0, 0));
 
     drop(context);
     drop(store);
@@ -237,6 +261,14 @@ async fn a_campaign_with_a_ruleset_keeps_its_picture_whatever_leaves_the_library
     store.call(move |store| preinstall_bundled(store, &installing)).await.unwrap();
     let avatar = format!("data:image/png;base64,{}", b64::b64encode(&png()));
     let wren = import(&context, &folder, "wren.json", persona(&avatar)).await;
+    let text = |key: &str| wren[key].as_str().unwrap();
+
+    // With no campaign, the player's choice about her picture goes with her.
+    show_picture(&context, &wren, false).await;
+    assert_eq!(choices(&folder), 1);
+    delete(&context, "character_profile", text("id"), text("content_sha256")).await;
+    assert_eq!(choices(&folder), 0);
+    assert_eq!(import(&context, &folder, "wren.json", persona(&avatar)).await["id"], wren["id"]);
 
     // Her Character File for the ruleset, from a shipped starter's numbers.
     let authority = bundled.bundled_rift_authority().unwrap();
@@ -285,11 +317,25 @@ async fn a_campaign_with_a_ruleset_keeps_its_picture_whatever_leaves_the_library
 
     delete(&context, "player_character", &file.artifact_id, &file.content_sha256).await;
     assert_eq!(look().await, shown, "her Character File is gone");
-    let text = |key: &str| wren[key].as_str().unwrap();
+    show_picture(&context, &wren, false).await;
+    let without = look().await;
+    assert!(!without.to_string().contains(&art), "taken off, with her Character File gone: {without}");
+    show_picture(&context, &wren, true).await;
     delete(&context, "character_profile", text("id"), text("content_sha256")).await;
     assert_eq!(look().await, shown, "the saved character is gone too");
     assert_eq!(call(&context, "portrait_image", json!({"art_id": art})).await["image"], json!(avatar));
     assert_eq!(originals(), 1, "only the file with the picture the campaign shows");
+
+    // Brought in again, taken off and deleted: the picture stays off in the campaign that plays her.
+    import(&context, &folder, "wren.json", persona(&avatar)).await;
+    show_picture(&context, &wren, false).await;
+    delete(&context, "character_profile", text("id"), text("content_sha256")).await;
+    assert_eq!((look().await, choices(&folder)), (without.clone(), 1));
+    // Brought in once more with her picture, she has it.
+    import(&context, &folder, "wren.json", persona(&avatar)).await;
+    assert_eq!((look().await, choices(&folder)), (shown, 0));
+    show_picture(&context, &wren, false).await;
+    delete(&context, "character_profile", text("id"), text("content_sha256")).await;
 
     let state = snapshot(&store, &campaign).await.unwrap().state;
     let trash = json!({"operation_id": "rift-trash", "campaign_id": campaign,
@@ -300,7 +346,7 @@ async fn a_campaign_with_a_ruleset_keeps_its_picture_whatever_leaves_the_library
         "expected_revision": trashed["resulting_revision"],
         "confirmation": format!("permanently purge {campaign}")});
     call(&context, "purge_campaign", purge).await;
-    assert_eq!(originals(), 0);
+    assert_eq!((originals(), choices(&folder)), (0, 0));
 
     drop(context);
     drop(store);
