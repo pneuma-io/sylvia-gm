@@ -30,7 +30,8 @@ window from the next reply on. Before, Sylvia kept the window it first read unti
 
 When the model's server refuses a request that cannot be shortened, the player reads the window's
 size and what to do: load the model with a larger window or choose another, then press Retry (in a
-Builder chat, send the message again). `/compact` on a chat with nothing to shorten says that.
+Builder chat, send the message again). `/compact` on a chat with nothing to shorten says that. When
+nobody has set the model's limit, a refused opening also says where to set it.
 
 The code is `opening_size` in `crates/sylvia-agent/src/provider_session/opening_size.rs`,
 `small_window` in `sylvia-provider`, and `cannot_shorten` in `working_context.rs`.

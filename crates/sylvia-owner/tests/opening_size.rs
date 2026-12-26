@@ -660,6 +660,33 @@ async fn a_custom_connection_at_home_leaves_the_window_unread_and_a_public_one_d
     .await;
 }
 
+/// On a model whose limit nobody has set, a refused opening says why, that the campaign is saved
+/// and where to set the limit, and Retry then starts that same campaign.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_refused_opening_on_a_model_with_no_limit_says_where_to_set_one() {
+    for preset in ["custom", "llama_cpp"] {
+        let server = ModelServer::start(0);
+        let (url, room) = (server.url.clone(), Arc::clone(&server.room));
+        with_campaign(&format!("no-limit-{preset}"), &server, Some(200_000), |game| async move {
+            declare_as(&game.context, preset, &url, None).await;
+            let refusal = game.open().await.unwrap_err();
+            for words in [
+                "This model's context window is too small to start the campaign.",
+                "Your campaign is saved.",
+                "then press Retry.",
+                "Set this model's limit in Settings, Models: Model settings, Advanced model settings",
+            ] {
+                assert!(refusal.contains(words), "{preset}: {refusal}");
+            }
+            assert_eq!(game.index().await[0]["campaign_id"], game.campaign.as_str(), "it is still there");
+            room.store(usize::MAX, Ordering::SeqCst);
+            let started = game.retry(&game.opening, "retry-opening").await.unwrap();
+            assert!(!started["canonical"].as_array().unwrap().is_empty(), "{preset}: {started}");
+        })
+        .await;
+    }
+}
+
 /// The words of a refusal are true: Retry goes on once the model has room, for the opening and
 /// for a reply, and a new message is not taken before that.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
