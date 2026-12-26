@@ -1,0 +1,2 @@
+# Two map tests for figures that share a square read the recorded SRD Lite board, by its file name.
+ruleset-names tests +2
