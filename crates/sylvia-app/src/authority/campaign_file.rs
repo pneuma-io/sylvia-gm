@@ -15,7 +15,7 @@ use sylvia_base::hash::sha256_hex;
 use sylvia_base::{text, Json, JsonMap};
 use sylvia_domain::authority::{
     owned_payload, validate_authority_identity, validate_authority_identity_value, ActionCommand,
-    ActionStatus, CampaignContinuityCommand, CampaignSnapshot, TurnStatus, WriterRole,
+    ActionStatus, CampaignContinuityCommand, CampaignHead, TurnStatus, WriterRole,
 };
 use sylvia_domain::campaign_ending::{check_ending_progress, ending_progress_id, intended_endings};
 use sylvia_domain::inventory::{INVENTORY_ENTITY_KIND, INVENTORY_RECORD_ID};
@@ -170,7 +170,7 @@ pub async fn update_campaign_file(
 }
 
 /// The one open TURN a continuity admission belongs to.
-fn continuity_turn(snapshot: &CampaignSnapshot, requested: Option<&str>) -> Result<String, DomainError> {
+fn continuity_turn(snapshot: &CampaignHead, requested: Option<&str>) -> Result<String, DomainError> {
     if let Some(requested) = requested {
         validate_authority_identity(requested, "Campaign continuity turn", false)?;
         let open =
@@ -304,7 +304,7 @@ fn prepare(
         ));
     }
     let campaign_id = context.session.campaign_id().expect("an active DM session has a campaign").to_owned();
-    let snapshot = store.snapshot(&campaign_id)?;
+    let snapshot = store.campaign_head(&campaign_id)?;
     let resolved_turn_id = continuity_turn(&snapshot, request.turn_id.as_deref())?;
     let mut inventory_revision = snapshot.state.revision;
     let all_json = Json::Array(all_updates.iter().cloned().map(Json::Object).collect());
@@ -616,7 +616,7 @@ type EditableFields<'a> = dyn Fn(&AuthorityStore) -> Result<Option<BTreeSet<Stri
 fn note(
     store: &AuthorityStore,
     update: &JsonMap,
-    snapshot: &CampaignSnapshot,
+    snapshot: &CampaignHead,
     secrets: &[(String, JsonMap)],
     revealed_to_player: &BTreeSet<String>,
     protected_facts: &BTreeMap<String, String>,

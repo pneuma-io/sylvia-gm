@@ -133,9 +133,15 @@ async fn a_reply_never_loads_the_whole_history() {
                          "replies": [says("The bell has rung.")]});
     let rang = json!({"kind": "gm_turn", "message": "I ring it.", "expect": rings(1), "replies": [
         {"kind": "tool", "tool": "ring_bell", "arguments": {}}, says("It rings.")]});
+    let noted = json!({"kind": "gm_turn", "message": "I look for a boat.", "expect": rings(0), "replies": [
+        {"kind": "tool", "tool": "update_campaign_file", "arguments": {
+            "state_change": "changed", "state_change_summary": "The player has seen the boat.",
+            "scenes": [{"summary": "A quay with a boat."}],
+            "revised_player_facing_response": [says("A boat lies at the quay.")]}}]});
     let replies = [
         ("typed", vec![message("I wait."), message("I look around.")]),
         ("rung-by-the-gm", vec![message("I wait."), rang]),
+        ("noted-in-the-campaign-file", vec![message("I wait."), noted]),
         ("pressed", vec![message("I wait."), press(1), answered(1)]),
         ("pressed-again", vec![press(1), answered(1), press(2), answered(2)]),
         ("pressed-after-a-failure", vec![fails(), press(2), answered(2)]),

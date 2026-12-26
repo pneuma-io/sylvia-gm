@@ -2,7 +2,7 @@
 
 - Part: Playing
 - Why: before its first request, a reply loaded the whole history up to fourteen times after a press
-  and up to six after a message, and more times as it ended, so the wait grew all through a campaign.
+  and up to six after a message, and again for each Campaign File save and as it ended, so the wait grew all through a campaign.
 - Test: `a_reply_never_loads_the_whole_history` in `crates/sylvia-owner/tests/reply_reads.rs`, and
   `targeted_campaign_reads_match_the_whole_campaign` in
   `crates/sylvia-app/tests/targeted_session_reads.rs`.
@@ -12,5 +12,4 @@ shown, one attempt's events, some actions' records or events, or the committed a
 is read when its step runs, so a step still sees what an earlier one saved. What a reply is sent, does,
 saves and shows is unchanged.
 
-The Campaign File's own save and leaving another character's unfinished turn still load the whole
-history.
+The page's own reads of the whole story, and of what an unfinished reply saved, still load it.
