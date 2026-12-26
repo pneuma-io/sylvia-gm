@@ -4640,7 +4640,7 @@ fn the_two_meet(scene: J) -> Vec<J> {
 /// is what is taken off her 30.
 fn walks_from_the_map(to: f64, cost: f64) -> [J; 2] {
     let walk = |preview: bool, expect: J| {
-        json!({"kind": "player_action", "preview_only": preview, "expect": expect,
+        json!({"kind": "player_action", "preview_only": preview, "confirm": !preview, "expect": expect,
                "source": {"kind": "panel", "surface_id": "srd-coordinate-map", "action_id": "move-walk"},
                "selection": {"map_revision": 1, "actor": "neri", "aim_point": [to, 2.5, 0]}})
     };
@@ -4682,7 +4682,7 @@ fn a_difficult_area_with_no_plane_recorded_costs_double() {
     over_rubble("mud-without-a-plane", scene, json!({}), walks_from_the_map(17.5, 30.0).into());
 }
 
-/// 15 ft that go 12.5 ft over rubble take 27.5 of Neri's 30, and the map says so before she goes. 20 ft
+/// 10 ft that go 7.5 ft over rubble take 17.5 of Neri's 30, and the map says so before she goes. 20 ft
 /// are too far, and she is told what to do.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
@@ -4694,7 +4694,7 @@ fn a_move_over_the_maps_difficult_squares_costs_double() {
                    "selection": {"map_revision": 1, "actor": "neri", "aim_point": [22.5, 2.5, 0]}}],
         "expect": [{"subject": "receipt", "path": ["steps", 0, "error"], "equals":
                     "The creature does not have enough movement remaining. Choose a nearer spot."}]});
-    let [preview, walk] = walks_from_the_map(17.5, 27.5);
+    let [preview, walk] = walks_from_the_map(12.5, 17.5);
     over_rubble("rubble-costs-double", beside_rubble(2), json!({}), vec![preview, too_far, walk]);
 }
 
@@ -4788,7 +4788,7 @@ fn a_042_fight_over_rubble_plays_on_after_the_rules_update() {
             {"subject": "receipt", "path": ["state_kept"], "equals": true}]}),
         json!({"kind": "resume", "expect": []}),
     ];
-    steps.extend(walks_from_the_map(17.5, 27.5));
+    steps.extend(walks_from_the_map(12.5, 17.5));
     let wolf_comes =
         tool("move_srd_scene_creature", json!({"actor_state": "wolf-1", "destination": [2.5, 22.5, 0]}));
     let on = vec![ends_the_turn(), wolf_comes, ends_the_turn()];
