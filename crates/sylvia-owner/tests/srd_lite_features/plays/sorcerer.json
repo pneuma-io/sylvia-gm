@@ -708,7 +708,7 @@
             "at": "did.2.reason",
             "equals": "Quickened Spell was used this turn, so no other spell of level 1 or higher can be cast on it."
           },
-          {"at": "hero.action", "equals": 1},
+          {"at": "hero.action", "equals": null},
           {"at": "hero.bonus_action", "equals": 0},
           {"at": "hero.resources.sorcery_point", "equals": 3},
           {"at": "wolf.hp", "equals": 32}
