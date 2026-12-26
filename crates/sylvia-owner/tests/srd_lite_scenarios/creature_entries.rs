@@ -538,36 +538,128 @@ fn an_entry_that_is_not_built_is_refused() {
     );
 }
 
+const REACTION_SPENT: &str =
+    "The Reaction is spent until the next turn, or until six seconds pass outside combat.";
+
+/// An entry of a creature of the Plan's own: a small shock that takes `cost`.
+fn spark(cost: &str) -> J {
+    uses(
+        "wolf-1",
+        "Spark",
+        json!({"targets": ["neri"], "effect": [{
+            "cost": cost, "save_ability": "dexterity", "save_dc": 12,
+            "damage": [{"dice": "d6", "damage_type": "lightning"}]}]}),
+    )
+}
+
+/// The bard beside a creature that is already there, with `under` on it. No fight is on.
+fn beside_a_crackling_wolf(id: &str, under: J, replies: Vec<J>, rolls: Vec<J>, expect: J) {
+    let (bard, bard_state) = sturdy_bard(40);
+    let mut wolf = json!({
+        "name": "Crackle", "source": "A creature of the Plan's own.", "creature_kind": "monster",
+        "creature_type": "beast", "hp": 40, "max_hp": 40, "temp_hp": 0, "armor_class": 12, "speed": 40,
+        "initiative_modifier": 2, "size_rank": 2, "is_alive": true, "conditions": [],
+        "exhaustion_level": 0, "bloodied": false, "stable": false, "death_successes": 0,
+        "death_failures": 0, "resources": {}, "resource_maxima": {}, "reaction_available": true,
+        "saving_throw_modifiers": {"dexterity": 2}, "available_reactions": ["opportunity_attack"],
+        "damage_immunities": [], "damage_resistances": [], "damage_vulnerabilities": []});
+    wolf.as_object_mut().unwrap().extend(under.as_object().unwrap().clone());
+    let result = play(json!({
+        "id": id, "description": "A creature that is already there uses an entry.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state, "wolf-1": wolf}}],
+        "participants": [bard], "rolls": rolls, "steps": [step("I stand my ground.", replies, expect)]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Confusion and Slow take a creature's Reaction away, for its stat block's entries too.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_confused_or_slowed_creature_has_no_reaction_for_its_entries() {
+    for (id, under, reason) in [
+        ("confused-spark", "control_confusion_active", "Confusion prevents Bonus Actions and Reactions."),
+        ("slowed-spark", "spell_slow", "Slow prevents Reactions."),
+    ] {
+        beside_a_crackling_wolf(
+            id,
+            json!({under: true}),
+            vec![spark("reaction")],
+            vec![],
+            json!([refused(0, reason), holds("neri", "hp", json!(40))]),
+        );
+    }
+}
+
+/// Outside a fight a spent Reaction is back after six seconds.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_reaction_spent_outside_a_fight_comes_back() {
+    let wait = tool("advance_srd_lasting_time", json!({"elapsed_rounds": 2}));
+    beside_a_crackling_wolf(
+        "spark-again",
+        json!({}),
+        vec![spark("reaction"), spark("reaction"), wait, spark("reaction")],
+        vec![d6(3), d20(2), d6(3), d20(2)],
+        json!([
+            committed(0),
+            refused(1, REACTION_SPENT),
+            committed(2),
+            committed(3),
+            holds("neri", "hp", json!(34))
+        ]),
+    );
+}
+
+/// Under Slow a creature takes an Action or a Bonus Action, not both.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_slowed_creature_takes_one_entry_a_turn() {
+    let start = tool(
+        "start_combat_encounter_entities",
+        json!({"first_actor": "wolf-1", "second_actor": "neri", "first_surprised": false,
+               "second_surprised": false, "tie_winner": "first", "combat_scenes": [field(wolf_and_bard())]}),
+    );
+    let flash = uses(
+        "wolf-1",
+        "Flash",
+        json!({"targets": ["neri"], "effect": [{
+            "cost": "bonus_action", "save_ability": "dexterity", "save_dc": 12,
+            "damage": [{"dice": "d6", "damage_type": "radiant"}]}]}),
+    );
+    for (id, under, second, left) in [
+        ("slowed-turn", true, refused(2, "No Bonus Action or Action left"), 37),
+        ("whole-turn", false, committed(2), 34),
+    ] {
+        let mut rolls = vec![d20(15), d20(5), d6(3), d20(2)];
+        if !under {
+            rolls.extend([d6(3), d20(2)]);
+        }
+        beside_a_crackling_wolf(
+            id,
+            json!({"spell_slow": under}),
+            vec![start.clone(), spark("action"), flash.clone(), ends_the_fight()],
+            rolls,
+            json!([committed(0), committed(1), second, holds("neri", "hp", json!(left))]),
+        );
+    }
+}
+
 /// A creature has one Reaction a round: an entry that takes it is refused until the creature's next
 /// turn starts.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn an_entry_that_takes_a_reaction_comes_once_a_round() {
-    let spark = || {
-        uses(
-            "wolf-1",
-            "Spark",
-            json!({"targets": ["neri"], "effect": [{
-                "cost": "reaction", "save_ability": "dexterity", "save_dc": 12,
-                "damage": [{"dice": "d6", "damage_type": "lightning"}]}]}),
-        )
-    };
     let next = || tool("end_combat_turn", json!({}));
     let fight = Fight {
         id: "one-reaction".into(),
         prepared: vec![creature("wolf-1", "Crackle", json!({}))],
         second: "neri",
         bodies: wolf_and_bard(),
-        turn: vec![spark(), spark(), next(), next(), spark()],
+        turn: vec![spark("reaction"), spark("reaction"), next(), next(), spark("reaction")],
         rolls: vec![d6(3), d20(2), d6(3), d20(2)],
     };
     fight.play(
-        json!([
-            committed(2),
-            refused(3, "The creature has already used its Reaction this round."),
-            committed(6),
-            holds("neri", "hp", json!(34))
-        ]),
+        json!([committed(2), refused(3, REACTION_SPENT), committed(6), holds("neri", "hp", json!(34))]),
         |_| {},
     );
 }
