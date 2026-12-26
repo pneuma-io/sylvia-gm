@@ -44,11 +44,11 @@ impl Fight {
 
     /// With the bard at `hp` when the fight starts, and `after` it is over.
     fn play_with(self, hp: i64, after: Vec<J>, expect: J, saved: impl FnOnce(&Path)) {
-        let result = self.result(hp, after, expect, saved);
+        let result = self.result(hp, after, expect, true, saved);
         assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
     }
 
-    fn result(self, hp: i64, after: Vec<J>, expect: J, saved: impl FnOnce(&Path)) -> JsonMap {
+    fn result(self, hp: i64, after: Vec<J>, expect: J, ends: bool, saved: impl FnOnce(&Path)) -> JsonMap {
         let (bard, state) = sturdy_bard(hp);
         let first = self.prepared[0]["arguments"]["creature_id"].clone();
         let mut replies = self.prepared;
@@ -58,7 +58,9 @@ impl Fight {
                    "second_surprised": false, "tie_winner": "first", "combat_scenes": [field(self.bodies)]}),
         ));
         replies.extend(self.turn);
-        replies.push(ends_the_fight());
+        if ends {
+            replies.push(ends_the_fight());
+        }
         replies.extend(after);
         let mut rolls = vec![d20(15), d20(5)];
         rolls.extend(self.rolls);
@@ -259,11 +261,11 @@ fn a_creature_without_a_stat_block_adds_nothing_to_its_hit() {
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_pack_attacks_with_advantage() {
-    for (id, conditions, rolls) in [
-        ("pack-advantage", json!([]), vec![d20(2), d20(15), d4(1), d4(1)]),
-        ("pack-stunned", json!(["stunned", "incapacitated"]), vec![d20(2)]),
+    for (id, stunned, rolls) in [
+        ("pack-advantage", false, vec![d20(2), d20(15), d4(1), d4(1)]),
+        ("pack-stunned", true, vec![d20(2), d20(2)]),
     ] {
-        let hit = rolls.len() > 1;
+        let hit = !stunned;
         let (bard, state) = sturdy_bard(40);
         let mut scene = wolf_and_bard();
         scene.push(body("wolf-2", [-5.0, 0.0, 0.0], "beast"));
@@ -277,11 +279,12 @@ fn a_pack_attacks_with_advantage() {
                 json!({"combatants": ["wolf-1", "neri", "wolf-2"], "combat_scenes": [field(scene)]}),
             ),
         ];
-        for condition in conditions.as_array().unwrap() {
+        if stunned {
             replies.push(tool(
-                "apply_srd_condition",
-                json!({"target": "wolf-2", "condition": condition, "source_state_id": "neri",
-                       "source_is_magical": false}),
+                "resolve_srd_creature_effect",
+                json!({"entry": "Falling Rock", "targets": ["wolf-2"], "effect": [{
+                    "cost": "none", "save_ability": "constitution", "save_dc": 30, "condition": "stunned",
+                    "condition_ends": "one_minute"}]}),
             ));
         }
         let call = replies.len();
@@ -637,8 +640,8 @@ fn a_traps_name_is_text_and_its_numbers_are_bounded() {
             "participants": [bard], "rolls": [d6(3), d20(2)],
             "steps": [step("I open the chest.", vec![
                 trap("Flame", 99, "d6"), trap("Flame", 12, "99d99"), trap(named, 12, "d6")], json!([
-                {"subject": "tool_results", "path": [0, "ok"], "equals": false},
-                {"subject": "tool_results", "path": [1, "ok"], "equals": false},
+                {"subject": "tool_results", "path": [0, "result", "status"], "equals": "rejected"},
+                {"subject": "tool_results", "path": [1, "result", "status"], "equals": "rejected"},
                 committed(2),
                 holds("neri", "hp", json!(37))]))]
         }),
@@ -849,9 +852,10 @@ fn ways(entry: &J) -> Vec<Way> {
     if entry["attack"]["advantage_if"] == "hurt" {
         ways.push(Way { hurt: true, ..usual });
     }
-    // A condition that ends at a turn is there one turn before that, and gone after it.
+    // A condition that ends at a turn is still there on the bard's own turn, with the fight going on, and
+    // gone after the turn it ends with. (The end of a fight ends the turn under way.)
     if let Some(turns) = turns_held(entry) {
-        ways.push(Way { turns: turns - 1, ..usual });
+        ways.push(Way { turns: 1, ..usual });
         ways.push(Way { turns, ..usual });
     }
     ways
@@ -1027,7 +1031,7 @@ fn plays_wrong(block: &str, name: &str, entry: &J, way: Way) -> Option<String> {
         rolls: dice,
     };
     let mut unsaid = Vec::new();
-    let result = fight.result(start, vec![], json!(expect), |directory| {
+    let result = fight.result(start, vec![], json!(expect), way.turns != 1, |directory| {
         let cards = serde_json::to_string(&cards(directory)).unwrap();
         unsaid = told.into_iter().filter(|words| !cards.contains(words)).collect();
     });

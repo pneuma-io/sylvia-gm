@@ -71235,7 +71235,12 @@ tools:
         _creature_attack_entry_name: _creature_attack_entry_name
         _creature_attack_advantage: _creature_attack_advantage
         _creature_damage_dice: _creature_damage_dice
+        _creature_modifier_shift: _creature_modifier_shift
         _creature_moved_feet: _creature_moved_feet
+    - set:
+        field: _damage_modifier
+        value: _damage_modifier + _creature_modifier_shift
+      condition: _creature_modifier_shift != 0
     - set:
         field: _condition_advantage
         value: true
@@ -81937,6 +81942,9 @@ tools:
         field: _creature_damage_dice
         value: damage_expression
     - set:
+        field: _creature_modifier_shift
+        value: 0
+    - set:
         field: _creature_moved_feet
         value: 0
     - condition: actor_state.creature_kind == 'monster' and actor_state.form_attack_in_progress != true and actor_state.form_statistics_replaced
@@ -82031,6 +82039,9 @@ tools:
           - set:
               field: _creature_damage_dice
               value: _creature_attack_entry.hit.bloodied_damage[0].dice
+          - set:
+              field: _creature_modifier_shift
+              value: _creature_attack_entry.hit.bloodied_damage[0].modifier - _creature_attack_entry.hit.damage[0].modifier
     metadata:
       category: internal
       visible_to_player: false
@@ -83776,7 +83787,16 @@ tools:
         _creature_attack_entry_name: _creature_attack_entry_name
         _creature_attack_advantage: _creature_attack_advantage
         _creature_damage_dice: _creature_damage_dice
+        _creature_modifier_shift: _creature_modifier_shift
         _creature_moved_feet: _creature_moved_feet
+    - condition: _creature_modifier_shift != 0
+      on_true:
+      - set:
+          field: damage_modifier
+          value: damage_modifier + _creature_modifier_shift
+      - set:
+          field: _damage_modifier
+          value: damage_modifier
     - set:
         field: _condition_advantage
         value: true
@@ -125868,6 +125888,7 @@ tools:
     - name: damage_expression
       type: enum
       enum_values:
+      - fixed-1
       - d4
       - d6
       - d8
@@ -312075,7 +312096,16 @@ tools:
         _creature_attack_entry_name: _creature_attack_entry_name
         _creature_attack_advantage: _creature_attack_advantage
         _creature_damage_dice: _creature_damage_dice
+        _creature_modifier_shift: _creature_modifier_shift
         _creature_moved_feet: _creature_moved_feet
+    - condition: _creature_modifier_shift != 0
+      on_true:
+      - set:
+          field: damage_modifier
+          value: damage_modifier + _creature_modifier_shift
+      - set:
+          field: _damage_modifier
+          value: damage_modifier
     - set:
         field: _creature_second
         value: null
@@ -313940,6 +313970,7 @@ tools:
     - name: damage_expression
       type: enum
       enum_values:
+      - fixed-1
       - d4
       - d6
       - d8
