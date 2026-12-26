@@ -23,6 +23,13 @@ pub(crate) fn dump(value: &Json) -> String {
     dumps(value, Dump::CANONICAL)
 }
 
+/// The descriptor's `after_roll`, a member only when the action had rolled dice before it asked.
+fn note_roll(descriptor: &mut JsonMap, after_roll: bool) {
+    if after_roll {
+        descriptor.insert("after_roll".into(), true.into());
+    }
+}
+
 /// The descriptor of one request: its identity, prompt and options.
 pub(crate) fn request_descriptor(choice: &MechanicsChoiceRequest) -> JsonMap {
     choice_payload(choice)
@@ -48,6 +55,9 @@ pub(crate) fn pending_from_row(row: &Named<'_>) -> StoreResult<PendingMechanicsA
         let mut request = JsonMap::new();
         for key in ["choice_id", "prompt", "options"] {
             request.insert(key.into(), descriptor.get(key)?.clone());
+        }
+        if let Some(decline) = descriptor.get("decline") {
+            request.insert("decline".into(), decline.clone());
         }
         let choice = choice_from_payload(&Json::Object(request)).ok()?;
         let answers = answers_from_payload(descriptor.get("prior_answers").unwrap_or(&Json::Null)).ok()?;
@@ -83,10 +93,11 @@ pub(crate) fn pending_from_row(row: &Named<'_>) -> StoreResult<PendingMechanicsA
             _ => None,
         },
         prior_answers,
+        after_roll: descriptor.get("after_roll") == Some(&Json::Bool(true)),
     })
 }
 
-fn table_exists(connection: &Connection, name: &str) -> StoreResult<bool> {
+pub(crate) fn table_exists(connection: &Connection, name: &str) -> StoreResult<bool> {
     Ok(!named_rows(connection, "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", &[&name])?
         .1
         .is_empty())
@@ -99,6 +110,45 @@ fn pending_on(connection: &Connection, campaign_id: &str) -> StoreResult<Option<
         &[&campaign_id],
     )?;
     rows.into_iter().next().map(|values| pending_from_row(&Named { columns: &columns, values })).transpose()
+}
+
+/// Whether a question asked at `basis` may still be answered at `revision`: the one rule for a
+/// campaign that is saved while a question is open.
+///
+/// An answer carries the action out again from the game state, the characters and the rules version
+/// the question was asked on, so it holds through any save that changed none of those. Only a
+/// Campaign File note is such a save: it writes a record beside the game and never into it. Every
+/// other save that moves a campaign on may change what the action reads, and so may a kind of save
+/// this rule has never heard of; after one, no answer fits.
+///
+/// The rules have the last word: the answer is accepted only if they come to the same question
+/// again.
+pub(crate) fn answers_still_fit(
+    connection: &Connection,
+    campaign_id: &str,
+    basis: i64,
+    revision: i64,
+) -> StoreResult<bool> {
+    if revision == basis {
+        return Ok(true);
+    }
+    // A campaign whose file has never held a note has no column for one.
+    let notes_are_kept = named_rows(connection, "PRAGMA table_info(campaign_revisions)", &[])?
+        .1
+        .iter()
+        .any(|column| text_is(&column[1], "continuity_operation_id"));
+    if !notes_are_kept {
+        return Ok(false);
+    }
+    let saves = named_rows(
+        connection,
+        "SELECT continuity_operation_id FROM campaign_revisions \
+         WHERE campaign_id = ? AND revision > ? AND revision <= ?",
+        &[&campaign_id, &basis, &revision],
+    )?
+    .1;
+    Ok(basis.checked_add(saves.len() as i64) == Some(revision)
+        && saves.iter().all(|save| !matches!(save[0], rusqlite::types::Value::Null)))
 }
 
 /// The receipt of a choice still awaiting the player.
@@ -203,6 +253,7 @@ impl AuthorityStore {
         if let Some(origin) = reservation.player_action_origin {
             descriptor.insert("player_action_origin".into(), Json::Object(origin.clone()));
         }
+        note_roll(&mut descriptor, reservation.after_roll);
         let descriptor_json = dump(&Json::Object(descriptor));
         let descriptor_sha256 = sha256_hex(descriptor_json.as_bytes());
         let connection = self.connect()?;
@@ -319,12 +370,14 @@ impl AuthorityStore {
         outcome
     }
 
-    /// One answer and the next request saved, without committing any mechanical effect.
+    /// One answer and the next request saved, without committing any mechanical effect. `after_roll`:
+    /// the action has rolled dice by the time it asks `next_choice`.
     pub fn advance_mechanics_choice(
         &self,
         pending: &PendingMechanicsAction,
         answer: &MechanicsChoiceAnswer,
         next_choice: &MechanicsChoiceRequest,
+        after_roll: bool,
     ) -> StoreResult<AwaitingChoiceReceipt> {
         if pending.prior_answers.len() >= 63
             || answer.request != pending.choice
@@ -344,6 +397,7 @@ impl AuthorityStore {
         if let Some(origin) = &pending.player_action_origin {
             descriptor.insert("player_action_origin".into(), Json::Object(origin.clone()));
         }
+        note_roll(&mut descriptor, after_roll);
         let encoded = dump(&Json::Object(descriptor));
         let digest = sha256_hex(encoded.as_bytes());
         let connection = self.connect()?;
@@ -356,11 +410,14 @@ impl AuthorityStore {
                 &[&pending.campaign_id],
             )?
             .1;
-            let current = stored.as_ref() == Some(pending)
-                && campaign.first().is_some_and(|row| {
-                    value_int(&row[0]) == Some(pending.basis_revision) && text_is(&row[1], &pending.lock_id)
-                });
-            if !current {
+            let now = campaign.first().filter(|row| text_is(&row[1], &pending.lock_id));
+            let fits = match now.and_then(|row| value_int(&row[0])) {
+                Some(revision) => {
+                    answers_still_fit(&connection, &pending.campaign_id, pending.basis_revision, revision)?
+                }
+                None => false,
+            };
+            if stored.as_ref() != Some(pending) || !fits {
                 return Err(stale_revision("Mechanics choice basis has drifted"));
             }
             connection.execute(
@@ -383,6 +440,12 @@ impl AuthorityStore {
             choice: next_choice.clone(),
             choice_sequence: pending.prior_answers.len() as i64 + 1,
         })
+    }
+
+    /// Whether `pending`'s question may still be answered at `revision` ([`answers_still_fit`]).
+    pub fn question_still_fits(&self, pending: &PendingMechanicsAction, revision: i64) -> StoreResult<bool> {
+        let connection = self.connect_read_only()?;
+        answers_still_fit(&connection, &pending.campaign_id, pending.basis_revision, revision)
     }
 
     /// What this resolution identity already answered, from its committed resolution, the pending
@@ -503,4 +566,6 @@ pub struct ChoiceReservation<'a> {
     pub initiating_session_id: Option<&'a str>,
     pub choice: &'a MechanicsChoiceRequest,
     pub player_action_origin: Option<&'a JsonMap>,
+    /// The action had rolled dice when it asked.
+    pub after_roll: bool,
 }

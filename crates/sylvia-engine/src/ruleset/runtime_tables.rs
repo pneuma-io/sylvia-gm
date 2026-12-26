@@ -29,6 +29,9 @@ pub struct ToolParameter {
     pub from_state: Data,
 }
 
+/// The key a tool declares its [`ToolDef::failed_values`] under.
+pub const FAILED_VALUES: &str = "failed_values";
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct ToolDef {
     pub name: Data,
@@ -41,6 +44,9 @@ pub struct ToolDef {
     pub range: Data,
     /// What a run the player or GM decided pays (`resources.rs`); `None` when it pays nothing.
     pub spends: Data,
+    /// `refuse` when a value the tool can't work out refuses the whole run
+    /// (`exec/failed_values.rs`); `None` when that value is empty and the run goes on.
+    pub failed_values: Data,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -163,6 +169,7 @@ pub fn tables_of_resolved(ruleset: Vec<(Data, Data)>) -> EngineResult<RuntimeTab
                 metadata: get_or(definition, "metadata", Data::Dict(Vec::new())),
                 range: get(definition, "range", Data::None),
                 spends: get(definition, "spends", Data::None),
+                failed_values: get(definition, FAILED_VALUES, Data::None),
             };
             // A later duplicate key replaces the earlier tool in place, as a dict assignment does.
             match tools

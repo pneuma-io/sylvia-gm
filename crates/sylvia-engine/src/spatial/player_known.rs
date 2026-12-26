@@ -3,7 +3,7 @@
 //! needs it too; `sylvia-app::tactical_grid` re-exports it.
 
 use super::{admit_spatial_query, admit_spatial_scene, AdmittedSpatialScene, SpatialError};
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 use sylvia_base::{Json, JsonMap};
 
 /// The closed public presentation record.
@@ -150,13 +150,7 @@ const SCENE_SECTIONS: [&str; 5] = ["map", "entities", "geometry", "zones", "terr
 pub fn player_known_spatial_value(value: &Json) -> Result<Json, SpatialError> {
     Ok(match value {
         Json::Object(map) => {
-            // A `format` of `1`, `1.0` or `true` counts as 1.
-            let format_is_one = match map.get("format") {
-                Some(Json::Number(number)) => number.as_f64() == Some(1.0),
-                Some(Json::Bool(flag)) => *flag,
-                _ => false,
-            };
-            if format_is_one && SCENE_SECTIONS.iter().all(|key| map.contains_key(*key)) {
+            if is_scene(map) {
                 Json::Object(player_known_spatial_scene(value, true)?)
             } else {
                 let mut projected = JsonMap::new();
@@ -171,4 +165,68 @@ pub fn player_known_spatial_value(value: &Json) -> Result<Json, SpatialError> {
         }
         other => other.clone(),
     })
+}
+
+/// Whether a value is a saved scene. A `format` of `1`, `1.0` or `true` counts as 1.
+fn is_scene(map: &JsonMap) -> bool {
+    let format_is_one = match map.get("format") {
+        Some(Json::Number(number)) => number.as_f64() == Some(1.0),
+        Some(Json::Bool(flag)) => *flag,
+        _ => false,
+    };
+    format_is_one && SCENE_SECTIONS.iter().all(|key| map.contains_key(*key))
+}
+
+/// What [`bodies_only`] took: by body and by the name it stood under.
+pub type BodyNames = BTreeMap<(String, String), Json>;
+
+/// Takes out of the scenes in `state` who every body is but `mover`: the others then stand where
+/// they stood, and nothing they might do is known. A name is any value of a body's metadata that
+/// names a saved record (a creature), whatever the Ruleset calls it. [`name_bodies`] puts them back.
+pub fn bodies_only(state: &mut JsonMap, mover: &str) -> BodyNames {
+    let records = state.values().filter_map(Json::as_object).flatten();
+    let others: HashSet<String> = records
+        .filter(|(id, record)| record.as_object().is_some() && *id != mover)
+        .map(|(id, _)| id.clone())
+        .collect();
+    let mut names = BodyNames::new();
+    let mut take = |body: &str, metadata: &mut Json| {
+        let Some(metadata) = metadata.as_object_mut() else { return };
+        metadata.retain(|key, value| {
+            let named = value.as_str().is_some_and(|id| others.contains(id));
+            if named {
+                names.insert((body.to_owned(), key.clone()), value.take());
+            }
+            !named
+        });
+    };
+    state.values_mut().for_each(|value| each_body(value, &mut take));
+    names
+}
+
+/// Puts back what [`bodies_only`] took.
+pub fn name_bodies(state: &mut JsonMap, names: &BodyNames) {
+    let mut put = |body: &str, metadata: &mut Json| {
+        let Some(metadata) = metadata.as_object_mut() else { return };
+        for ((_, key), name) in names.iter().filter(|((id, _), _)| id == body) {
+            metadata.insert(key.clone(), name.clone());
+        }
+    };
+    state.values_mut().for_each(|value| each_body(value, &mut put));
+}
+
+/// `visit` with each body of the scenes in `value`: its id and its metadata.
+fn each_body(value: &mut Json, visit: &mut impl FnMut(&str, &mut Json)) {
+    if value.as_object().is_some_and(is_scene) {
+        for body in value["entities"].as_array_mut().into_iter().flatten() {
+            let id = body["id"].as_str().unwrap_or_default().to_owned();
+            if let Some(metadata) = body.get_mut("metadata") {
+                visit(&id, metadata);
+            }
+        }
+    } else if let Some(items) = value.as_array_mut() {
+        items.iter_mut().for_each(|item| each_body(item, visit));
+    } else if let Some(fields) = value.as_object_mut() {
+        fields.values_mut().for_each(|field| each_body(field, visit));
+    }
 }
