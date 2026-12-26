@@ -93,9 +93,12 @@ test('a rule at fault has words for the player, not the Game Master’s', () => 
     assert.doesNotMatch(html, /GAME MASTER|Try again/);
   }
   const { friendlyCommandError, ownerErrorText } = sandbox.window.SylviaDom;
-  const refusal = `${code}: This rule couldn't be worked out, so nothing has changed.`;
-  assert.match(friendlyCommandError('Panel action could not be completed', refusal), /^This rule couldn’t be .* tell the Game Master/);
-  assert.match(ownerErrorText(new Error(refusal)), /^This rule couldn’t be .* tell the Game Master/);
+  const words = "This rule couldn't be worked out, so nothing has changed.";
+  // As the desktop app throws it, and as the browser version does.
+  for (const error of [`${code}: ${words}`, new Error(`${code}: ${words}`), Object.assign(new Error(words), { code })]) {
+    assert.match(friendlyCommandError('Panel action could not be completed', error), /^This rule couldn’t be .* tell the Game Master/);
+    assert.match(ownerErrorText(error), /^This rule couldn’t be .* tell the Game Master/);
+  }
   assert.equal(friendlyCommandError('Panel action could not be completed', 'ruleset_precondition_failed: Too far.'),
     'Panel action could not be completed: Too far.');
 });

@@ -267,9 +267,13 @@
   /** What the player reads when a rule itself is at fault, as opposed to one that refuses. */
   const RULE_FAULT =
     'This rule couldn’t be worked out, so nothing has changed. Try it another way, or tell the Game Master what you’d like to do instead.';
-  /** @param {unknown} error  whatever was thrown */
+  /**
+   * The desktop app puts the owner's code before the message; the browser version gives it as `code`.
+   * @param {any} error  whatever was thrown
+   */
   function isRuleFault(error) {
-    return /^(?:Error:\s*)?tool_execution_failed:/.test(String(error || ''));
+    const code = 'tool_execution_failed';
+    return error?.code === code || new RegExp(`^(?:Error:\\s*)?${code}:`).test(String(error?.message || error || ''));
   }
 
   /**
@@ -277,7 +281,7 @@
    * @param {any} error  whatever was thrown
    */
   function ownerErrorText(error) {
-    if (isRuleFault(error?.message || error)) return RULE_FAULT;
+    if (isRuleFault(error)) return RULE_FAULT;
     return String(error?.message || error || '')
       .replace(/^Error:\s*/, '')
       .replace(/^[a-z]+(?:_[a-z]+)+:\s+/, '')
