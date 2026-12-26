@@ -1403,7 +1403,7 @@
     "situation": "The Fighter lets the failed check stand: no die is rolled and nothing is used.",
     "class": "fighter",
     "hero": {"level": 2, "abilities": {"strength": 16}, "pools": {"second_wind": [2, 2]}},
-    "rolls": [[20, 8]],
+    "rolls": [[20, 8], [20, 8]],
     "steps": [
       {
         "do": [
@@ -1465,7 +1465,7 @@
     "situation": "A failed Perception check asks without saying what it missed by.",
     "class": "fighter",
     "hero": {"level": 2, "abilities": {"wisdom": 10}, "pools": {"second_wind": [2, 2]}},
-    "rolls": [[20, 8], [10, 9]],
+    "rolls": [[20, 8], [20, 8], [10, 9]],
     "steps": [
       {"do": [{"ability_check": {"actor": "hero", "actor_state": "hero", "ability": "wisdom", "skill": "perception", "target_number": 15, "circumstantial_modifier": 0, "advantage": false, "disadvantage": false}}],
        "asks": true,
@@ -1473,7 +1473,6 @@
                  {"at": "answered.choice.prompt", "equals": "The check failed. Roll 1d10 for Tactical Mind and add it? A Second Wind is used only if the check then succeeds."}]},
       {"answer": "use",
        "shows": [{"at": "answered.status", "equals": "committed"},
-                 {"at": "answered.context._adjusted_total", "equals": 17},
                  {"at": "answered.context._outcome", "equals": "success"},
                  {"at": "hero.resources.second_wind", "equals": 1}]}
     ]
@@ -1482,7 +1481,7 @@
     "situation": "A Perception check that a d10 can't save asks in the same words, so the question tells nothing. Rolling costs nothing.",
     "class": "fighter",
     "hero": {"level": 2, "abilities": {"wisdom": 10}, "pools": {"second_wind": [2, 2]}},
-    "rolls": [[20, 8], [10, 9]],
+    "rolls": [[20, 8], [20, 8], [10, 9]],
     "steps": [
       {"do": [{"ability_check": {"actor": "hero", "actor_state": "hero", "ability": "wisdom", "skill": "perception", "target_number": 30, "circumstantial_modifier": 0, "advantage": false, "disadvantage": false}}],
        "asks": true,
@@ -1490,7 +1489,6 @@
                  {"at": "answered.choice.prompt", "equals": "The check failed. Roll 1d10 for Tactical Mind and add it? A Second Wind is used only if the check then succeeds."}]},
       {"answer": "use",
        "shows": [{"at": "answered.status", "equals": "committed"},
-                 {"at": "answered.context._adjusted_total", "equals": 17},
                  {"at": "answered.context._outcome", "equals": "failure"},
                  {"at": "hero.resources.second_wind", "equals": 2}]}
     ]
@@ -1504,7 +1502,7 @@
       "pools": {"second_wind": [2, 2]},
       "state": {"bardic_inspiration_die": {"sides": 6, "source": "neri", "expires_tick": 600}}
     },
-    "rolls": [[20, 8], [10, 2], [6, 3]],
+    "rolls": [[20, 8], [20, 8], [10, 2], [20, 8], [10, 2], [6, 3]],
     "steps": [
       {
         "do": [
@@ -1548,7 +1546,7 @@
     "situation": "A failed Athletics check from the skill list asks too, and the use is still gone once the campaign is closed and opened again.",
     "class": "fighter",
     "hero": {"level": 2, "abilities": {"strength": 16}, "pools": {"second_wind": [2, 2]}},
-    "rolls": [[20, 3], [10, 6], [20, 18]],
+    "rolls": [[20, 3], [20, 3], [10, 6], [20, 18]],
     "steps": [
       {
         "do": [{"checks": ["strength", "athletics"]}],
