@@ -72,6 +72,7 @@ test('a campaign in the Trash is listed, restored, deleted and recovered', { tim
     const download = page.waitForEvent('download');
     await page.locator('#export-campaign-btn').click();
     await (await download).saveAs(exported);
+    await page.locator('#campaign-data-status', { hasText: 'Exported' }).waitFor();
     await page.locator('#close-settings-btn').click();
     await home();
     await moveToTrash();
@@ -87,6 +88,7 @@ test('a campaign in the Trash is listed, restored, deleted and recovered', { tim
     await open(OTHER);
     await campaignData();
     assert.equal(await page.locator('#campaign-management-status').innerText(), '');
+    assert.equal(await page.locator('#campaign-data-status').innerText(), '', 'nor its export');
     await home();
     assert.equal(await page.locator('#trash-items-count').innerText(), '(1)');
     await load();

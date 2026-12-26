@@ -980,9 +980,15 @@
     setInlineStatus('Campaign Draft · narrative play', 'construction');
   }
   // Keep archive results visible in the Settings panel where the operation began.
-  /** @param {string} message */
-  function setCampaignDataStatus(message) {
-    $('campaign-data-status').textContent = message;
+  // `running` keeps the line while its file is written or read, whichever campaign is opened meanwhile.
+  /**
+   * @param {string} message
+   * @param {boolean} [running]
+   */
+  function setCampaignDataStatus(message, running = false) {
+    const status = $('campaign-data-status');
+    status.textContent = message;
+    status.dataset.running = running ? 'true' : '';
   }
   function sequelSelectionIsCurrent(dialog = state.sequelDialog) {
     return (
@@ -1229,7 +1235,7 @@
     const nonce = Date.now();
     const exportId = `export-file-${nonce}`;
     const name = selectedIndexEntry()?.display_name;
-    setCampaignDataStatus('Choose export destination…');
+    setCampaignDataStatus('Choose export destination…', true);
     // The desktop host says when the destination is chosen and the archive is being written,
     // which can take minutes on a slow disk. Without that event the status stays as is.
     let unlisten = null;
@@ -1243,6 +1249,7 @@
           setCampaignDataStatus(
             `Exporting ${name ? `“${name}”` : 'the campaign'}… This can take a few ` +
               'minutes on a slow disk. Keep Sylvia open until it finishes.',
+            true,
           );
         });
       }
@@ -1271,7 +1278,7 @@
   async function recoverCampaignFile() {
     if (!state.bridge || !state.bridge.recover_campaign_file) return;
     const recoveryId = `recover-file-${Date.now()}`;
-    setCampaignDataStatus('Choose campaign archive…');
+    setCampaignDataStatus('Choose campaign archive…', true);
     // The desktop host, or the browser's own file picker, says when a file is chosen and being read.
     /** @typedef {{ recovery_id?: string, file_name?: string | null }} RecoveryReading */
     let finished = false;
@@ -1280,6 +1287,7 @@
       setCampaignDataStatus(
         `Reading ${chosen.file_name || 'the chosen file'}… A large campaign can take a few minutes. ` +
           'Keep Sylvia open until it finishes.',
+        true,
       );
     };
     const chosenInBrowser = (/** @type {Event} */ event) =>

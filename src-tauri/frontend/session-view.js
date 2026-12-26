@@ -258,12 +258,16 @@
     const lifecycle = snapshot && ((snapshot.lifecycle && snapshot.lifecycle.value) || snapshot.lifecycle);
     const selected = Boolean(snapshot);
     // What happened to one campaign isn't left standing under another.
+    const campaignId = state.activeCampaignId || '';
     for (const target of ['campaign-management', 'campaign-deletion']) {
       const status = $(`${target}-status`);
-      const campaignId = state.activeCampaignId || '';
       if ((status.dataset.campaignId || '') !== campaignId) setInlineStatus('', target);
       status.dataset.campaignId = campaignId;
     }
+    // An export or a recovery keeps its line until its file is written or read.
+    const data = $('campaign-data-status');
+    if ((data.dataset.campaignId || '') !== campaignId && !data.dataset.running) data.textContent = '';
+    data.dataset.campaignId = campaignId;
     const updateRules = $('campaign-rules-update');
     if (updateRules) {
       const id = `${snapshot?.campaign_id || ''}:${state.activeSessionRole || ''}`;
