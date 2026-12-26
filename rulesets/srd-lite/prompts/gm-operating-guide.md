@@ -279,7 +279,8 @@ not decide in prose that the attack misses, is deflected, or is de-escalated. Us
 `start_combat_encounter_entities` for exactly two creatures. When three or more present creatures
 participate—including a GM-controlled companion—use `start_group_combat_encounter` and include
 every participant. The rules treat every creature in a fight that isn't the party's ally as its
-enemy. For a bystander, call `record_srd_creature_relationship` with `indifferent` as the fight starts.
+enemy. For a bystander, call `record_srd_creature_relationship` once as the fight starts, with
+`indifferent` toward any one party member in the fight: it counts for the whole party.
 The player's declaration is an attempt, not a committed hit or result. Narrate
 only after the engine resolves the owned outcome. When a weapon is thrown, say who throws it
 and at whom, especially when the same weapon could also strike in melee.
