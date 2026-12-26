@@ -40,18 +40,27 @@ pub enum ResponseArgument {
     /// The closing scene is shown and the rules refused a change it tells: the update may add a
     /// passage after it.
     FollowOn,
+    /// The closing scene is shown and the player's out-of-character message has no answer yet: the
+    /// update may add one after the scene.
+    Answer,
     /// The closing scene is shown: the update can't revise what the player has read.
     Withheld,
 }
 
 impl ResponseArgument {
+    /// What the update may add after a shown closing scene: what [`d::words_check`] accepts there.
+    pub fn after_the_scene(refusal: ShownRefusal, answer_owed: bool) -> Self {
+        match refusal {
+            ShownRefusal::Untold => Self::FollowOn,
+            _ if answer_owed => Self::Answer,
+            _ => Self::Withheld,
+        }
+    }
+
     pub fn of(state: &ProviderTurnState) -> Self {
         let locals = &state.locals;
         if locals.closing_words_shown {
-            return match locals.shown_refusal {
-                ShownRefusal::Untold => Self::FollowOn,
-                _ => Self::Withheld,
-            };
+            return Self::after_the_scene(locals.shown_refusal, d::ooc_answer_is_owed(state));
         }
         if locals.buffered_narration.is_some() || locals.buffered_raw_response_blocks.is_some() {
             return Self::Optional;
@@ -82,9 +91,13 @@ pub fn require_checked_campaign_file_narration(
                 ResponseArgument::Withheld => {
                     properties.shift_remove(CAMPAIGN_FILE_REVISED_NARRATION_ARGUMENT);
                 }
-                ResponseArgument::FollowOn => {
+                ResponseArgument::FollowOn | ResponseArgument::Answer => {
+                    let description = match response {
+                        ResponseArgument::Answer => "campaign_file_ooc_answer_description",
+                        _ => "campaign_file_follow_on_description",
+                    };
                     if let Some(argument) = properties.get_mut(CAMPAIGN_FILE_REVISED_NARRATION_ARGUMENT) {
-                        argument["description"] = guidance_value("campaign_file_follow_on_description");
+                        argument["description"] = guidance_value(description);
                     }
                 }
                 ResponseArgument::Required | ResponseArgument::Optional => {}
@@ -408,6 +421,7 @@ pub async fn prepare_provider_round(
     state.locals.local_tool_results = IndexMap::new();
     state.locals.local_tool_failures = IndexSet::new();
     state.locals.beat_blocks = Vec::new();
+    state.locals.narrated_calls = IndexSet::new();
     state.locals.sequence_narration_facts = Vec::new();
     state.locals.assistant_text = Vec::new();
     state.locals.assistant_reasoning = Vec::new();
@@ -475,7 +489,8 @@ pub async fn stream_provider_round(
     use crate::session_loop::ProviderEvent;
     use sylvia_base::json::{self, Dump};
 
-    if !state.locals.pending_narration_facts.is_empty() {
+    let answering = state.locals.answering_ooc;
+    if !state.locals.pending_narration_facts.is_empty() && !answering {
         let facts =
             Json::Array(state.locals.pending_narration_facts.clone().into_iter().map(Json::Object).collect());
         let data = json::dumps(&facts, Dump::CANONICAL);
@@ -508,7 +523,10 @@ pub async fn stream_provider_round(
     }
     let controls = std::mem::take(&mut state.locals.current_application_controls);
     state.locals.inference_messages.extend(controls.into_iter().map(Tagged::plain));
-    if d::campaign_file_needs_narration(state) {
+    if answering {
+        // The controls below ask for the scene, and the player has it.
+        state.locals.decision_boundary = None;
+    } else if d::campaign_file_needs_narration(state) {
         let message = campaign_file_updated_narration_message(
             state.locals.opening_footing.as_ref(),
             state.locals.current_player_action.as_deref(),

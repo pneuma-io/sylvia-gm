@@ -102,11 +102,14 @@ impl Mistakes {
     }
 }
 
+/// The code of a turn that stopped to ask the player.
+pub const ASKS_THE_PLAYER: &str = "provider_turn_needs_player";
+
 /// The turn's ending at the limit. Its diagnostic names the last mistake, which the stopped turn
 /// keeps so the player's question can say what went wrong.
 pub fn ask_player(mistake: Mistake) -> CodedError {
     let mut error = CodedError::new(
-        "provider_turn_needs_player",
+        ASKS_THE_PLAYER,
         format!(
             "The model made {MISTAKE_LIMIT} mistakes in a row on this turn (the last time, {}). \
              Retry to let it keep trying, or leave the turn here: everything already saved stays saved.",
@@ -120,7 +123,7 @@ pub fn ask_player(mistake: Mistake) -> CodedError {
 
 /// The last mistake named by a turn that stopped to ask the player.
 pub fn asked_player_about(error: &CodedError) -> Option<&str> {
-    if error.code != "provider_turn_needs_player" {
+    if error.code != ASKS_THE_PLAYER {
         return None;
     }
     error.diagnostics.iter().find_map(|diagnostic| diagnostic.get("mistake")?.as_str())

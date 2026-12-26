@@ -26,10 +26,15 @@ use crate::session_loop::{
     CatalogSupplier, ProviderEvent, SessionEvents, SessionProvider, SessionProviderError,
     SessionProviderInput,
 };
+use crate::tool_loader::MECHANIC_TOOL_NAME;
 
 /// The label of the context record saying which listed
 /// tools can be called at this step.
 pub const CALLABLE_LABEL: &str = "SYLVIA_GM_CALLABLE_TOOLS";
+
+/// A tool reply's `words_in_call` (Sylvia's own scenarios): the call is made through Sylvia's loader,
+/// with these words for the player inside it. A turn with such a reply is played on the loader.
+pub const WORDS_IN_CALL: &str = "words_in_call";
 
 /// `decision_owner()`: who holds the campaign's model decision now (`"none"`, `"gm"`, ...).
 pub type DecisionOwner = Arc<dyn Fn() -> BoxFuture<'static, CodedResult<String>> + Send + Sync>;
@@ -97,6 +102,17 @@ fn changes_said(newest_first: &[String]) -> BTreeMap<String, bool> {
 /// what the record parsing raises).
 fn raised(message: &str) -> ProviderError {
     ProviderError::new(ErrorKind::Internal, message)
+}
+
+/// Whether a request's messages hold a tool call that none of them gives the result of.
+fn holds_an_unanswered_call(messages: &[Json]) -> bool {
+    let answered: BTreeSet<String> =
+        messages.iter().filter_map(|message| message.get("tool_call_id").map(python_text)).collect();
+    messages
+        .iter()
+        .flat_map(|message| listed(message.get("tool_calls")))
+        .filter_map(|call| call.get("id").map(python_text))
+        .any(|id| !answered.contains(&id))
 }
 
 /// The model of a reply's `connection` (Sylvia's own scenarios): a transport's name, or `ollama`
@@ -324,6 +340,10 @@ impl RulesetTestProvider {
         {
             return Err(self.fail("The request carries text the saved expectation omits."));
         }
+        // A model service refuses a request that holds a call and no result for it.
+        if holds_an_unanswered_call(messages) {
+            return Err(self.fail("The request carries a tool call without its result."));
+        }
         // `omits_everywhere` (Sylvia's own scenarios): text the GM's request must not carry in any
         // part of a message, a tool call's arguments included, or in any tool it is given.
         let everything = || request.messages.iter().chain(request.tools.iter().flatten());
@@ -361,13 +381,36 @@ impl RulesetTestProvider {
                 .collect()
         };
         let text = |key: &str| reply.get(key).map(python_text).unwrap_or_default();
-        let (name, arguments) = if reply.get("kind").and_then(Json::as_str) == Some("tool") {
+        let (name, arguments) = if let Some(words) = reply.get(WORDS_IN_CALL) {
+            // The call as every game action is made through Sylvia's loader.
+            let offered = request.tools.iter().flatten().any(|tool| {
+                tool.get("function").and_then(|function| function.get("name")).and_then(Json::as_str)
+                    == Some(MECHANIC_TOOL_NAME)
+            });
+            if !offered {
+                return Err(self.fail("This request offers no loader to make the scripted call through."));
+            }
+            let arguments = serde_json::json!({
+                "name": text("tool"),
+                "arguments": reply.get("arguments").cloned().unwrap_or(Json::Null),
+                "narrate": words,
+            });
+            (MECHANIC_TOOL_NAME.to_owned(), arguments)
+        } else if reply.get("kind").and_then(Json::as_str) == Some("tool") {
             let tool = reply.get("tool").and_then(Json::as_str).unwrap_or_default();
-            let matches = aliases_of(tool);
+            let arguments = reply.get("arguments").cloned().unwrap_or(Json::Null);
+            // A tool reply's `not_offered` (Sylvia's own scenarios): the model calls a tool this
+            // request doesn't let it call.
+            let not_offered = reply.get("not_offered") == Some(&Json::Bool(true));
+            let matches = match aliases_of(tool) {
+                offered if not_offered && offered.is_empty() => vec![tool.to_owned()],
+                _ if not_offered => return Err(self.fail("The scripted operation is available here.")),
+                offered => offered,
+            };
             if matches.len() != 1 {
                 return Err(self.fail("The scripted operation is not uniquely available at this request."));
             }
-            (matches[0].clone(), reply.get("arguments").cloned().unwrap_or(Json::Null))
+            (matches[0].clone(), arguments)
         } else {
             // Complete narration through the exposed disposition tool when the normal loop
             // uses it.
@@ -575,5 +618,14 @@ mod tests {
         assert_eq!((kept.get("attack"), kept.get("hide")), (Some(&true), Some(&false)));
         // A full record ends the chain: changes before it stop applying.
         assert!(said(&[&full, &add]).is_empty());
+    }
+
+    #[test]
+    fn a_call_without_its_result_is_seen() {
+        let calls = serde_json::json!({"role": "assistant", "tool_calls": [{"id": "a"}, {"id": "b"}]});
+        let result = |id: &str| serde_json::json!({"role": "tool", "tool_call_id": id, "content": "{}"});
+        assert!(holds_an_unanswered_call(&[calls.clone(), result("a")]));
+        assert!(!holds_an_unanswered_call(&[calls, result("a"), result("b")]));
+        assert!(!holds_an_unanswered_call(&[]));
     }
 }
