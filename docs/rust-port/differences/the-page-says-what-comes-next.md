@@ -6,7 +6,7 @@
   said nothing of it either.
 - Test: `crates/sylvia-owner/tests/player_has_a_say.rs` and `a_fallen_character_alone_makes_one_save_a_reply`
   in `crates/sylvia-owner/tests/srd_lite_scenarios.rs` (what is said), `tests/frontend_whats_next.test.cjs`
-  (the words), `tests/frontend_whats_next.browser.cjs` (both ways on after a death), and
+  (the words), `tests/frontend_whats_next.browser.cjs` (both ways on after a death, and **Go on**), and
   `tests/srd_lite_next_turn_waits.cjs`, which plays a fallen character on the page to stable and to a death.
 
 The end of the story shows one of two cards, and the message box stays free under it:
@@ -19,7 +19,9 @@ The end of the story shows one of two cards, and the message box stays free unde
   the first card doesn't.
 
 Both are read from what is saved, so they are there again when the campaign is opened later. Neither shows
-while a reply is on its way, while a choice is open, or when an adventure's ending asks something.
+while a reply is on its way, while a choice is open, when an adventure's ending asks something, or while the
+message box is closed (a stopped session). **Go on** sends once however often it is pressed, and leaves an
+unfinished out-of-character note in its box.
 
 A Ruleset says when a character is out of play: `model_decision_boundary.out_of_play`, one field of the
 character's state and the value it then has. That is the only place the page learns it from, so a campaign on a

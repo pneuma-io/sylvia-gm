@@ -1,5 +1,5 @@
-// The card after the death of every character the player controls, on the real page with a stand-in owner:
-// both its buttons are pressed. srd_lite_next_turn_waits.cjs presses the other card's, in a played fight.
+// The cards that say what the player can do once a reply has left them no turn of their own, on the real
+// page with a stand-in owner. srd_lite_next_turn_waits.cjs plays the first of them in a fight.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -8,7 +8,14 @@ const { chromium } = require('playwright');
 const { loadTolerant, TEST_TIMEOUT_MS } = require('./browser_timeouts.cjs');
 const { frontendFile, APP_PARTS } = require('./frontend_sources.cjs');
 const frontend = path.resolve(__dirname, '../src-tauri/frontend');
-const PARTS = ['state', 'ensureSessionActivity', 'renderDMHistory', 'showSessionView', 'wireControls'];
+const PARTS = [
+  'state',
+  'ensureSessionActivity',
+  'refreshSessionInputAdmission',
+  'renderDMHistory',
+  'showSessionView',
+  'wireControls',
+];
 const TYPES = { '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.html': 'text/html' };
 
 /** The page in a campaign's story, where the owner says what is `next`. */
@@ -40,10 +47,14 @@ async function story(browser, next, width = 1366) {
       activeSessionRole: 'dm',
       activeSnapshot: { revision: 1 },
       campaignIndexStatus: 'ready',
-      campaigns: [{ campaign_id: 'the-watch', display_name: 'The Watch', lifecycle: 'active', sessions: [session] }],
+      campaigns: [{ campaign_id: 'the-watch', turn_id: 'turn-1', lifecycle: 'active', sessions: [session] }],
       bridge: {
-        submit_session_input: async (command) => {
-          window.sent.push(command.user_text);
+        // The reply is on its way until the test ends it.
+        submit_session_input: (command) => {
+          window.sent.push({ text: command.user_text, note: command.ooc_text });
+          return new Promise((resolve) => {
+            window.replyEnds = () => resolve({ status: 'completed' });
+          });
         },
       },
     });
@@ -85,3 +96,66 @@ for (const width of [1366, 390]) {
     }
   });
 }
+
+test('Go on sends one message however often it is pressed', { timeout: TEST_TIMEOUT_MS }, async () => {
+  const browser = await launch();
+  try {
+    const { page, errors, card } = await story(browser, { kind: 'next_turn' });
+    assert.match(await card.innerText(), /^The next turn waits for you\. Say something, or let it begin\./);
+    // Both clicks land before the page draws anything again.
+    await card.getByRole('button', { name: 'Go on' }).evaluate((button) => {
+      button.click();
+      button.click();
+    });
+    await page.waitForFunction(() => window.sent.length);
+    const left = !(await card.isVisible());
+    await page.evaluate(() => window.replyEnds());
+    // A message waiting its turn would be sent now, as the reply ends.
+    await page.waitForFunction(() => window.sent.length > 1 || !document.getElementById('send-btn').hidden);
+    await page.waitForTimeout(500);
+    assert.deepEqual(await page.evaluate(() => window.sent), [{ text: 'Go on.', note: null }]);
+    assert.ok(left, 'the card goes with the press');
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+});
+
+test('Go on leaves an unfinished note in its box', { timeout: TEST_TIMEOUT_MS }, async () => {
+  const browser = await launch();
+  try {
+    const { page, errors, card } = await story(browser, { kind: 'next_turn' });
+    await page.locator('#ooc-note summary').click();
+    await page.locator('#ooc-input').fill('Could we ta');
+    await page.locator('#player-input').fill('I open my ey');
+    await card.getByRole('button', { name: 'Go on' }).click();
+    await page.waitForFunction(() => window.sent.length);
+    assert.deepEqual(await page.evaluate(() => window.sent), [{ text: 'Go on.', note: null }]);
+    assert.equal(await page.locator('#ooc-input').inputValue(), 'Could we ta');
+    assert.equal(await page.locator('#player-input').inputValue(), 'I open my ey');
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+});
+
+test('the card shows only while the player can write', { timeout: TEST_TIMEOUT_MS }, async () => {
+  const browser = await launch();
+  try {
+    const { page, errors, card } = await story(browser, { kind: 'next_turn' });
+    assert.ok(await card.isVisible());
+    const session = (status) =>
+      page.evaluate((status) => {
+        window.nextQA.state.campaigns[0].sessions[0].status = status;
+        window.nextQA.refreshSessionInputAdmission();
+      }, status);
+    await session('stopped');
+    assert.match(await page.locator('#player-input').getAttribute('placeholder'), /^Session stopped\./);
+    assert.ok(!(await card.isVisible()), 'a stopped session offers nothing to say');
+    await session('active');
+    assert.ok(await card.isVisible(), 'it is back once the session goes on');
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+});

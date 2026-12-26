@@ -214,7 +214,7 @@
    * @param {string} text
    * @param {{ builderStart?: boolean, builderSessionId?: string | null, playerAction?: PlayerAction | null,
    *   campaignEndingChoice?: unknown, levelUpChoice?: unknown, builderQuestionAnswers?: unknown, discardInterruption?: boolean,
-   *   queued?: QueuedSend | null }} [options]
+   *   queued?: QueuedSend | null, withNote?: boolean }} [options]
    */
   async function submitInput(
     text,
@@ -227,6 +227,7 @@
       builderQuestionAnswers = null,
       discardInterruption = false,
       queued = null,
+      withNote = true,
     } = {},
   ) {
     if (builderSessionId && !builderStart) return;
@@ -242,7 +243,7 @@
     const compact = text.trim() === '/compact' && !playerAction && !builderStart && !queued;
     const oocText = queued
       ? queued.oocText
-      : !compact && !playerAction && !appChoice && sessionRole === 'dm'
+      : withNote && !compact && !playerAction && !appChoice && sessionRole === 'dm'
         ? $('ooc-input').value
         : '';
     if ((!playerAction && !builderStart && !appChoice && !text.trim() && !oocText.trim()) || !sessionId) return;

@@ -3008,11 +3008,18 @@
     const does = {
       write: () => $('player-input').focus(),
       home: () => showHome(),
-      'go-on': () => void submitInput(GO_ON),
+      // One press, one message: a second would wait its turn and let another turn begin unasked. A
+      // note the player is still writing stays in its box.
+      'go-on': () => {
+        const activity = selectedActivity();
+        if (!activityIsWorking(activity) && !activity?.queuedSend) void submitInput(GO_ON, { withNote: false });
+      },
     };
     container.querySelectorAll('[data-whats-next]').forEach((button) => {
       replaceClickHandler(button, () => does[button.dataset.whatsNext]?.());
     });
+    // A card just drawn shows only while the message box is open.
+    refreshSessionInputAdmission();
   }
 
   /** The jump pill's place at the top of the story, shown while an open card is scrolled past. */
