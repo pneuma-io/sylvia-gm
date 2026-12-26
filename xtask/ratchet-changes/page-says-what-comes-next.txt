@@ -1,4 +1,5 @@
 # What the page tells the player is read from the campaign's own state and sent with the session history, both JSON maps.
+json-maps crates/sylvia-agent +1
 json-maps crates/sylvia-app +8
 json-maps crates/sylvia-commands +1
 # A page test plays a fight with a wolf on SRD Lite until the character is stable and until they die.
