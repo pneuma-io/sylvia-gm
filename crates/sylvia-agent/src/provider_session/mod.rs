@@ -10,6 +10,7 @@
 //! - [`arguments`]: a mechanic call's derived, normalized and missing arguments.
 //! - [`campaign_file`]: the Campaign File and response-block helpers the tool batch uses.
 //! - [`narration_facts`]: the exact facts a GM narrates from after committed work.
+//! - [`opening_size`]: a campaign's first request, measured without sending it.
 
 pub mod arguments;
 pub mod campaign_file;
@@ -20,6 +21,7 @@ pub mod ledger_route;
 pub mod local_window;
 pub mod messages;
 pub mod narration_facts;
+pub mod opening_size;
 pub mod request;
 pub mod tagged;
 pub mod texts;
