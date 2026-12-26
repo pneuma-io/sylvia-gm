@@ -5,6 +5,7 @@
 
 use serde_json::{json, Value as J};
 use std::path::Path;
+use std::sync::Arc;
 use sylvia_agent::builder::ruleset_tests::prepare_campaign;
 use sylvia_app::authority::actions::{execute_action, ActionExecution};
 use sylvia_app::authority::campaign_creation::create_campaign;
@@ -12,6 +13,7 @@ use sylvia_app::authority::campaign_panels::campaign_panels;
 use sylvia_app::authority::direct_actions::player_action_availability;
 use sylvia_app::authority::options::player_options;
 use sylvia_app::authority::snapshots;
+use sylvia_app::bundled_packages::{BundledPackages, BundledSources, BUNDLED_RIICHI_PACKAGES};
 use sylvia_app::package_materialization::materialize_package_archive;
 use sylvia_app::ruleset_source::compile_ruleset_source;
 use sylvia_base::JsonMap;
@@ -49,6 +51,7 @@ action_guarantees:
   boundaries:
     turn_start:
     - {tool: take_the_oar, holder: rower}
+    turn_end: [ship_the_oar]
 mechanic_families:
   pull:
     parameters:
@@ -86,6 +89,13 @@ mechanic_families:
     pre_conditions: []
     effects:
     - log: {message: A rower takes the oar.}
+    narrative: {}
+  ship:
+    parameters:
+    - {name: rower, type: entity_id, source: choice, resolve: entity, kind: rower}
+    pre_conditions: []
+    effects:
+    - log: {message: The oar is shipped.}
     narrative: {}
   hail:
     parameters:
@@ -129,6 +139,10 @@ public_actions:
    reference_availability: included, gameplay_resolution: engine_family, deterministic_part: null,
    gm_part: null}
 - {name: take_the_oar, family: oar, description: Begin a rower's turn., configure: {},
+   capability: example.rowing.crew, state_predicates: [], turn_statuses: [open], writers: [dm],
+   reference_availability: included, gameplay_resolution: engine_family, deterministic_part: null,
+   gm_part: null}
+- {name: ship_the_oar, family: ship, description: End a rower's turn., configure: {},
    capability: example.rowing.crew, state_predicates: [], turn_statuses: [open], writers: [dm],
    reference_availability: included, gameplay_resolution: engine_family, deterministic_part: null,
    gm_part: null}
@@ -231,6 +245,16 @@ ui_surfaces:
     granted_when: 'true'
     choices:
       word: {from: definitions.flags, label: value}
+  - id: ship-the-oar
+    label: Ship the oar
+    intent: ship_the_oar
+    params: {}
+    bindings: {rower: actor}
+    granted_when: 'true'
+  - id: ask-for-rest
+    label: Ask for a rest
+    say: I ask the captain for a rest.
+    granted_when: actor.data.name == 'Bo'
   - id: ring-bell
     label: Ring the bell
     intent: ring_bell
@@ -268,13 +292,31 @@ fn declare_copy(record: &mut JsonMap, tool: &str, input: &str, source: &str) {
         json!({"kind": "copy", "source": source});
 }
 
+/// Declare `raise_signal`'s `reach`, when the rules have it, as a distance Sylvia measures.
+fn declare_measured_reach(record: &mut JsonMap) {
+    let tools = record.get_mut("tools").and_then(J::as_array_mut).expect("the record lists its tools");
+    let signal = tools.iter_mut().find(|listed| listed["name"] == "raise_signal").expect("listed");
+    if let Some(reach) = signal["input_schema"]["properties"].get_mut("reach") {
+        reach["x-sylvia-gm-fact"] = json!({"fact": "distance", "from": "rower", "to": "rower"});
+    }
+}
+
 /// The crew's campaign: Ann, a mate (rank 2, steady), and Bo, a hand (rank 1, shaken).
 async fn crew(directory: &Path) -> (StoreHandle, StoreThread) {
-    let mut compiled = compile_ruleset_source(SOURCE.as_bytes()).expect("the crew's ruleset compiles");
+    crew_on(directory, SOURCE).await
+}
+
+fn archive(source: &str) -> Vec<u8> {
+    let mut compiled = compile_ruleset_source(source.as_bytes()).expect("the crew's ruleset compiles");
     declare_copy(&mut compiled.draft.record, "hail_the_shore", "voice", "rower");
     declare_copy(&mut compiled.draft.record, "pass_the_word", "echo", "word");
-    let archive =
-        materialize_package_archive(&[compiled.draft]).expect("the crew's ruleset archives").archive;
+    declare_measured_reach(&mut compiled.draft.record);
+    materialize_package_archive(&[compiled.draft]).expect("the crew's ruleset archives").archive
+}
+
+/// The crew's campaign on the rules in `source`.
+async fn crew_on(directory: &Path, source: &str) -> (StoreHandle, StoreThread) {
+    let archive = archive(source);
     let scenario = json!({
         "participants": [rower("ann", "Ann"), rower("bo", "Bo")],
         "initial_state": [{"key": "entities", "value": {
@@ -361,12 +403,29 @@ fn a_control_a_character_doesnt_have_isnt_listed_for_it() {
     runtime().block_on(async {
         let directory = scratch("options-granted");
         let (store, thread) = crew(directory.path()).await;
-        let options = json!(player_options(&store, CAMPAIGN).await.unwrap());
+        let options = json!(player_options(&store, &nothing_bundled(), CAMPAIGN, &json!([])).await.unwrap());
         assert!(option(character(&options, "ann"), "call-the-stroke").is_some(), "{options:#}");
         assert!(option(character(&options, "bo"), "call-the-stroke").is_none(), "{options:#}");
         // A control that binds no character is listed once.
         let shared = options["shared"].as_array().unwrap();
         assert_eq!(shared.iter().filter(|option| option["action"] == "ring-bell").count(), 1);
+        close(store, thread).await;
+    });
+}
+
+#[test]
+fn a_control_that_only_asks_the_game_master_says_so_and_is_never_refused() {
+    runtime().block_on(async {
+        let directory = scratch("options-asks");
+        let (store, thread) = crew(directory.path()).await;
+        let options = json!(player_options(&store, &nothing_bundled(), CAMPAIGN, &json!([])).await.unwrap());
+        // Only a hand has it, though it runs no tool.
+        assert!(option(character(&options, "ann"), "ask-for-rest").is_none(), "{options:#}");
+        let rest = option(character(&options, "bo"), "ask-for-rest").unwrap();
+        assert_eq!((rest["asks_gm"].clone(), rest["available"].clone()), (json!(true), json!(true)));
+        assert_eq!((rest["reason"].clone(), rest["cost"].clone()), (J::Null, J::Null));
+        // A control that runs a tool doesn't ask, whether it can be used or not.
+        assert_eq!(option(character(&options, "bo"), "raise-signal").unwrap()["asks_gm"], false);
         close(store, thread).await;
     });
 }
@@ -379,10 +438,19 @@ fn an_option_says_whether_it_can_be_done_now_why_not_and_what_it_costs() {
         let mut sequence = 0;
         // Turns run once a rower takes the oar: from then on strokes are counted.
         call(&store, &mut sequence, "take_the_oar", json!({"rower": "ann"})).await;
-        let options = json!(player_options(&store, CAMPAIGN).await.unwrap());
+        let options = json!(player_options(&store, &nothing_bundled(), CAMPAIGN, &json!([])).await.unwrap());
         let ann = option(character(&options, "ann"), "pull-oar").unwrap();
         assert_eq!(ann["available"], true, "{ann:#}");
+        // What the turn gives and what is left, in the Ruleset's own words.
+        let turn: Vec<&J> =
+            options["characters"].as_array().unwrap().iter().map(|item| &item["turn"]).collect();
+        let strokes =
+            |left: i64| json!([{"resource": "strokes", "label": "Oar stroke", "left": left, "full": 2}]);
+        assert_eq!(turn, vec![&strokes(2), &strokes(0)]);
         assert_eq!(ann["cost"]["text"], "1 Oar stroke");
+        // Its rules say what a stroke costs, and say nothing of the signal's cost.
+        assert_eq!(ann["cost_declared"], true);
+        assert_eq!(option(character(&options, "bo"), "raise-signal").unwrap()["cost_declared"], false);
         assert_eq!(ann["cost"]["spends"][0]["alternatives"][0]["resource"], "strokes");
         let bo = option(character(&options, "bo"), "pull-oar").unwrap();
         assert_eq!(bo["available"], false, "{bo:#}");
@@ -391,6 +459,115 @@ fn an_option_says_whether_it_can_be_done_now_why_not_and_what_it_costs() {
         assert_eq!(
             (shaken["available"].clone(), shaken["reason"].clone()),
             (json!(false), json!("Too shaken to signal."))
+        );
+        close(store, thread).await;
+    });
+}
+
+const MEASURED_GUARANTEES: &str = "action_guarantees:
+  format: 1
+  facts: {tool: measure_the_reach, supports: [distance]}
+";
+const MEASURING_FAMILY: &str = "mechanic_families:
+  measure:
+    parameters: []
+    pre_conditions: []
+    effects:
+    - log: {message: The reach is measured.}
+    narrative: {}
+";
+const MEASURING_TOOL: &str = "private_mechanics:
+- {name: measure_the_reach, family: measure, description: Measure the reach., configure: {}}
+";
+
+/// The crew's rules with a measured `reach` in `raise_signal`, whose measuring tool answers nothing.
+/// `states` are the state conditions the action needs to be offered at all.
+fn signals_with_reach(states: &str) -> String {
+    let flag = "    - {name: flag, type: string, source: choice}\n";
+    let action =
+        "Raise a signal flag., configure: {},\n   capability: example.rowing.crew, state_predicates: [";
+    assert!(SOURCE.contains(flag) && SOURCE.contains(action));
+    SOURCE
+        .replace("action_guarantees:\n  format: 1\n", MEASURED_GUARANTEES)
+        .replace("mechanic_families:\n", MEASURING_FAMILY)
+        .replace("private_mechanics: []\n", MEASURING_TOOL)
+        .replace(flag, &format!("{flag}    - {{name: reach, type: number, source: choice}}\n"))
+        .replace(action, &format!("{action}{states}"))
+}
+
+/// Each flag Ann can raise, with why it can't be picked.
+fn flags(options: &J) -> Vec<(J, J)> {
+    let signal = option(character(options, "ann"), "raise-signal").unwrap();
+    let values = signal["choices"]["flag"]["values"].as_array().unwrap();
+    values.iter().map(|value| (value["label"].clone(), value["reason"].clone())).collect()
+}
+
+/// An action its rules withdraw for now (its state conditions don't hold) still says why in the
+/// Ruleset's words while the player's pick, and a distance measured from it, are open.
+#[test]
+fn a_withdrawn_action_with_a_measured_input_keeps_the_rulesets_reason() {
+    runtime().block_on(async {
+        let directory = scratch("options-withdrawn");
+        let source = signals_with_reach("{namespace: example.rowing, key: combat.flags_out, equals: true}");
+        let (store, thread) = crew_on(directory.path(), &source).await;
+        let options = json!(player_options(&store, &nothing_bundled(), CAMPAIGN, &json!([])).await.unwrap());
+        let reason = |who: &str| option(character(&options, who), "raise-signal").unwrap()["reason"].clone();
+        assert_eq!(reason("bo"), "Too shaken to signal.");
+        assert_eq!(reason("ann"), "This action isn't available right now");
+        assert_eq!(flags(&options)[1], (json!("black"), json!("Nobody raises the black flag.")));
+        close(store, thread).await;
+    });
+}
+
+/// A pick whose distance can't be measured is off alone, in the Ruleset's words when its rules
+/// refuse the pick anyway. The character's other controls keep their answers.
+#[test]
+fn a_pick_that_cannot_be_measured_is_off_alone() {
+    runtime().block_on(async {
+        let directory = scratch("options-unmeasured");
+        let (store, thread) = crew_on(directory.path(), &signals_with_reach("")).await;
+        let options = json!(player_options(&store, &nothing_bundled(), CAMPAIGN, &json!([])).await.unwrap());
+        assert_eq!(
+            flags(&options),
+            vec![
+                (json!("blue"), json!("Sylvia can't measure this on the map")),
+                (json!("black"), json!("Nobody raises the black flag.")),
+            ]
+        );
+        let call = option(character(&options, "ann"), "call-the-stroke").unwrap();
+        assert_eq!(call["available"], true, "{call:#}");
+        close(store, thread).await;
+    });
+}
+
+/// A tool that takes its creature from the turn has none to take before anyone has a turn. What the
+/// Ruleset says about the fight itself is still the reason, in the words that are for the player.
+#[test]
+fn an_action_of_the_turn_says_the_rulesets_reason_when_nobody_has_a_turn() {
+    runtime().block_on(async {
+        let directory = scratch("options-no-turn");
+        let flag = "    - {name: flag, type: string, source: choice}\n    pre_conditions:\n";
+        assert!(SOURCE.contains(flag));
+        let source = SOURCE.replace(
+            flag,
+            "    - {name: flag, type: string, source: choice}
+    - {name: caller, type: entity_id, source: state, from_state: combat.rowing_now, resolve: entity,
+       kind: rower}
+    pre_conditions:
+    - condition: caller.nerve >= 1
+      error: The caller is too shaken.
+    - condition: combat.under_way == true
+      error: No package race is under way.
+    - condition: combat.under_way == true
+      error: Signals wait for the race. Check input 'caller'.
+",
+        );
+        let (store, thread) = crew_on(directory.path(), &source).await;
+        let options = json!(player_options(&store, &nothing_bundled(), CAMPAIGN, &json!([])).await.unwrap());
+        let signal = option(character(&options, "ann"), "raise-signal").unwrap();
+        assert_eq!(
+            (&signal["available"], &signal["reason"]),
+            (&json!(false), &json!("Signals wait for the race."))
         );
         close(store, thread).await;
     });
@@ -426,7 +603,7 @@ fn each_value_of_a_choice_is_decided_on_its_own() {
     runtime().block_on(async {
         let directory = scratch("options-choices");
         let (store, thread) = crew(directory.path()).await;
-        let options = json!(player_options(&store, CAMPAIGN).await.unwrap());
+        let options = json!(player_options(&store, &nothing_bundled(), CAMPAIGN, &json!([])).await.unwrap());
         let signal = option(character(&options, "ann"), "raise-signal").unwrap();
         // The flag is still to pick, so the option itself is offered.
         assert_eq!((signal["available"].clone(), signal["open"].clone()), (json!(true), json!(["flag"])));
@@ -453,7 +630,7 @@ fn a_copied_input_follows_the_input_it_copies() {
     runtime().block_on(async {
         let directory = scratch("options-copies");
         let (store, thread) = crew(directory.path()).await;
-        let options = json!(player_options(&store, CAMPAIGN).await.unwrap());
+        let options = json!(player_options(&store, &nothing_bundled(), CAMPAIGN, &json!([])).await.unwrap());
         let hail = |who: &str| option(character(&options, who), "hail-the-shore").unwrap().clone();
         assert_eq!((hail("ann")["available"].clone(), hail("ann")["open"].clone()), (json!(true), json!([])));
         assert_eq!(
@@ -480,13 +657,16 @@ fn an_option_and_the_availability_check_give_one_answer() {
         let (store, thread) = crew(directory.path()).await;
         let mut sequence = 0;
         call(&store, &mut sequence, "take_the_oar", json!({"rower": "ann"})).await;
-        let options = json!(player_options(&store, CAMPAIGN).await.unwrap());
+        let options = json!(player_options(&store, &nothing_bundled(), CAMPAIGN, &json!([])).await.unwrap());
         let revision = options["revision"].as_i64().unwrap();
         for who in ["ann", "bo"] {
-            for listed in character(&options, who).iter().filter(|option| option["open"] == json!([])) {
-                let request = json!([{"source": {"kind": "panel", "surface_id": listed["surface"], "action_id": listed["action"]},
-                                      "selection": {"actor": who}}]);
-                let checked = player_action_availability(&store, CAMPAIGN, revision, &request).await.unwrap();
+            // One that only gives the player words runs nothing, so there is nothing to check.
+            let whole = |option: &&J| option["open"] == json!([]) && option["asks_gm"] == false;
+            for listed in character(&options, who).iter().filter(whole) {
+                let request = json!([step_on(&listed["surface"], &listed["action"], who)]);
+                let checked = player_action_availability(&store, CAMPAIGN, revision, &request, &json!([]))
+                    .await
+                    .unwrap();
                 let result = &checked["results"][0];
                 let cost = result.get("cost").cloned().unwrap_or(J::Null);
                 assert_eq!(
@@ -509,11 +689,267 @@ fn a_campaign_not_in_play_offers_nothing_and_says_why() {
         let mut sequence = 0;
         call(&store, &mut sequence, "take_the_oar", json!({"rower": "ann"})).await;
         let _turn = sylvia_app::authority::turns::complete_turn(&store, CAMPAIGN, TURN).await;
-        let options = json!(player_options(&store, CAMPAIGN).await.unwrap());
+        let options = json!(player_options(&store, &nothing_bundled(), CAMPAIGN, &json!([])).await.unwrap());
         for listed in character(&options, "ann") {
             assert_eq!(listed["available"], false, "{listed:#}");
             assert_eq!(listed["reason"], "Gameplay is unavailable in this session");
         }
+        close(store, thread).await;
+    });
+}
+
+/// A queued step, as the page and the availability check name it.
+fn step(action: &str, rower: &str) -> J {
+    step_on(&json!("crew"), &json!(action), rower)
+}
+
+fn step_on(panel: &J, action: &J, rower: &str) -> J {
+    json!({"source": {"kind": "panel", "surface_id": panel, "action_id": action}, "selection": {"actor": rower}})
+}
+
+#[test]
+fn an_option_counts_what_the_steps_already_queued_will_spend() {
+    runtime().block_on(async {
+        let directory = scratch("options-queued");
+        let (store, thread) = crew(directory.path()).await;
+        let mut sequence = 0;
+        call(&store, &mut sequence, "take_the_oar", json!({"rower": "ann"})).await;
+        let answers = async |queued: J, rower: &str, action: &str| {
+            let options = json!(player_options(&store, &nothing_bundled(), CAMPAIGN, &queued).await.unwrap());
+            let shown = option(character(&options, rower), action).unwrap().clone();
+            // The check on the pick says the same.
+            let revision = snapshots::snapshot(&store, CAMPAIGN).await.unwrap().state.revision;
+            let request = json!([step(action, rower)]);
+            let checked =
+                player_action_availability(&store, CAMPAIGN, revision, &request, &queued).await.unwrap();
+            assert_eq!(checked["results"][0]["reason"], shown["reason"], "{action}");
+            (shown["available"].clone(), shown["reason"].clone())
+        };
+        let pull = || step("pull-oar", "ann");
+        let spent = json!("No Oar stroke left after the steps already queued.");
+        // Ann holds two strokes this turn.
+        assert_eq!(answers(json!([]), "ann", "pull-oar").await, (json!(true), J::Null));
+        assert_eq!(answers(json!([pull()]), "ann", "pull-oar").await, (json!(true), J::Null));
+        assert_eq!(answers(json!([pull(), pull()]), "ann", "pull-oar").await, (json!(false), spent));
+        // Something else she can do costs no stroke; what Bo can do isn't hers to spend.
+        assert_eq!(answers(json!([pull(), pull()]), "ann", "hail-the-shore").await, (json!(true), J::Null));
+        let bo = answers(json!([]), "bo", "pull-oar").await;
+        assert_eq!(answers(json!([pull(), pull()]), "bo", "pull-oar").await, bo);
+        // A step that doesn't resolve now takes nothing.
+        assert_eq!(answers(json!([step("gone", "ann"), pull()]), "ann", "pull-oar").await.0, true);
+        // Nothing follows the turn's queued end.
+        let ended = (json!(false), json!("Ship the oar is already queued."));
+        assert_eq!(answers(json!([step("ship-the-oar", "ann")]), "ann", "pull-oar").await, ended);
+        // Asking changed nothing.
+        assert_eq!(answers(json!([]), "ann", "pull-oar").await, (json!(true), J::Null));
+        close(store, thread).await;
+    });
+}
+
+const GIVING_FAMILIES: &str = "mechanic_families:
+  tune:
+    parameters:
+    - {name: rower, type: entity_id, source: choice, resolve: entity, kind: rower}
+    pre_conditions: []
+    effects:
+    - set: {field: rower.nerve, value: rower.nerve + 1}
+    narrative: {}
+  dare:
+    parameters:
+    - {name: rower, type: entity_id, source: choice, resolve: entity, kind: rower}
+    pre_conditions: []
+    effects:
+    - dice: {expression: d6}
+      store_as: _dared
+    - set: {field: rower.nerve, value: _dared}
+    narrative: {}
+";
+
+/// The crew's rules with two ways to find nerve: a tune, which always gives some, and a dare, which
+/// rolls for it.
+fn with_ways_to_find_nerve() -> String {
+    let action = |name: &str, family: &str| {
+        format!(
+            "- {{name: {name}, family: {family}, description: Find some nerve., configure: {{}},\n   \
+             capability: example.rowing.crew, state_predicates: [], turn_statuses: [open], writers: [dm],\n   \
+             reference_availability: included, gameplay_resolution: engine_family,\n   \
+             deterministic_part: null, gm_part: null}}\n"
+        )
+    };
+    let control = |id: &str, intent: &str| {
+        format!(
+            "  - id: {id}\n    label: {id}\n    intent: {intent}\n    params: {{}}\n    \
+             bindings: {{rower: actor}}\n    granted_when: 'true'\n"
+        )
+    };
+    let (actions, controls) = ("public_actions:\n", "  - id: ring-bell\n");
+    assert!(SOURCE.contains(actions) && SOURCE.contains(controls));
+    let tools = action("hum_a_tune", "tune") + &action("take_a_dare", "dare");
+    let buttons = control("hum-a-tune", "hum_a_tune") + &control("take-a-dare", "take_a_dare");
+    SOURCE
+        .replace("mechanic_families:\n", GIVING_FAMILIES)
+        .replace(actions, &format!("{actions}{tools}"))
+        .replace(controls, &format!("{buttons}{controls}"))
+}
+
+/// A queued step runs on a copy for the steps behind it, so what it gives counts as what it spends
+/// does. One that rolls can't be known before it runs, and the options say the queue isn't counted.
+#[test]
+fn what_a_queued_step_gives_opens_the_controls_behind_it() {
+    runtime().block_on(async {
+        let directory = scratch("options-given");
+        let (store, thread) = crew_on(directory.path(), &with_ways_to_find_nerve()).await;
+        let asked = async |queued: J| {
+            json!(player_options(&store, &nothing_bundled(), CAMPAIGN, &queued).await.unwrap())
+        };
+        let signal = |options: &J, rower: &str| {
+            let shown = option(character(options, rower), "raise-signal").unwrap();
+            (shown["available"].clone(), shown["reason"].clone())
+        };
+        let shaken = (json!(false), json!("Too shaken to signal."));
+        // Bo is too shaken to signal, and the tune he hums first steadies him.
+        let options = asked(json!([])).await;
+        assert_eq!((signal(&options, "bo"), &options["queue_counted"]), (shaken.clone(), &json!(true)));
+        let options = asked(json!([step("hum-a-tune", "bo")])).await;
+        assert_eq!(
+            (signal(&options, "bo"), &options["queue_counted"]),
+            ((json!(true), J::Null), &json!(true))
+        );
+        // Ann's tune is hers.
+        assert_eq!(signal(&asked(json!([step("hum-a-tune", "ann")])).await, "bo"), shaken);
+        // A dare is rolled for: nobody knows yet.
+        let options = asked(json!([step("take-a-dare", "bo")])).await;
+        assert_eq!((signal(&options, "bo"), &options["queue_counted"]), (shaken.clone(), &json!(false)));
+        // Asking changed nothing, and the run agrees with the answer.
+        assert_eq!(signal(&asked(json!([])).await, "bo"), shaken);
+        let mut sequence = 0;
+        call(&store, &mut sequence, "hum_a_tune", json!({"rower": "bo"})).await;
+        call(&store, &mut sequence, "raise_signal", json!({"rower": "bo", "flag": "blue"})).await;
+        close(store, thread).await;
+    });
+}
+
+/// An app that ships no Ruleset it can read.
+fn nothing_bundled() -> Arc<BundledPackages> {
+    bundling(Path::new("no-such-archive"))
+}
+
+/// An app whose one Ruleset archive is `archive`, in place of the one it ships there.
+fn bundling(archive: &Path) -> Arc<BundledPackages> {
+    let mut sources = BundledSources::from_repository_root(Path::new("no-such-folder"));
+    sources.riichi_archive = archive.to_owned();
+    Arc::new(BundledPackages::new(sources))
+}
+
+/// The crew's rules at `version`, with a control's `granted_when` replaced, or left out.
+fn rules(version: &str, grants: &[(&str, Option<&str>)]) -> String {
+    let mut source = SOURCE.replacen("version: 1.0.0", &format!("version: {version}"), 1);
+    for (control, granted_when) in grants {
+        let at = source.find(&format!("  - id: {control}\n")).expect("the control is declared");
+        let start = at + source[at..].find("    granted_when: ").expect("it says who has it");
+        let end = start + source[start..].find('\n').unwrap() + 1;
+        let line = granted_when.map(|value| format!("    granted_when: {value}\n")).unwrap_or_default();
+        source.replace_range(start..end, &line);
+    }
+    source
+}
+
+async fn install(store: &StoreHandle, version: &str, grants: &[(&str, Option<&str>)]) {
+    install_source(store, version, &rules(version, grants)).await;
+}
+
+async fn install_source(store: &StoreHandle, version: &str, source: &str) {
+    let (archive, id) = (archive(source), format!("install-{version}"));
+    let _operation = store.operation().unwrap();
+    store
+        .call(move |store| sylvia_app::package_library::install_package_archive(&*store, &archive, &id))
+        .await
+        .unwrap();
+}
+
+#[test]
+fn older_rules_learn_who_has_a_control_from_a_newer_version_and_never_guess() {
+    runtime().block_on(async {
+        let directory = scratch("options-newer");
+        let silent = ["call-the-stroke", "ask-for-rest", "raise-signal", "pass-the-word"];
+        let (store, thread) =
+            crew_on(directory.path(), &rules("1.2.0", &silent.map(|control| (control, None)))).await;
+        let granted = async |rower: &str, action: &str| {
+            let options =
+                json!(player_options(&store, &nothing_bundled(), CAMPAIGN, &json!([])).await.unwrap());
+            option(character(&options, rower), action).map(|option| option["granted"].clone())
+        };
+        let (yes, not_known) = (Some(json!(true)), Some(J::Null));
+        // Nothing newer is installed, and an older version is never asked.
+        install(&store, "1.1.0", &[("call-the-stroke", Some("'false'"))]).await;
+        for rower in ["ann", "bo"] {
+            assert_eq!(granted(rower, "call-the-stroke").await, not_known);
+            assert_eq!(granted(rower, "ask-for-rest").await, not_known);
+        }
+        // Of two newer versions the newest answers: 1.10 comes after 1.9.
+        let nobody = [("call-the-stroke", Some("'false'")), ("ask-for-rest", Some("'false'"))];
+        let unrecorded = [
+            ("raise-signal", Some("actor.data.no_such_field >= 1")),
+            ("pass-the-word", Some("actor.data.no_such_field != null and actor.data.no_such_field >= 1")),
+            ("pull-oar", Some("'false'")),
+        ];
+        install(&store, "1.10.0", &unrecorded).await;
+        install(&store, "1.9.0", &nobody).await;
+        assert_eq!(granted("ann", "call-the-stroke").await, yes);
+        assert_eq!(granted("bo", "call-the-stroke").await, None);
+        assert_eq!(granted("ann", "ask-for-rest").await, None);
+        assert_eq!(granted("bo", "ask-for-rest").await, yes);
+        // A field the campaign's rules don't declare and its character doesn't record hides nothing,
+        // however the newer rules ask for it.
+        assert_eq!(granted("ann", "raise-signal").await, not_known);
+        assert_eq!(granted("ann", "pass-the-word").await, not_known);
+        // The campaign's own word wins.
+        assert_eq!(granted("ann", "pull-oar").await, yes);
+        // A newer version never says what a control costs here, so the panel's hint still counts.
+        let options = json!(player_options(&store, &nothing_bundled(), CAMPAIGN, &json!([])).await.unwrap());
+        assert_eq!(option(character(&options, "ann"), "call-the-stroke").unwrap()["cost_declared"], false);
+        close(store, thread).await;
+    });
+}
+
+#[test]
+fn a_newer_version_that_is_only_bundled_answers_without_being_installed() {
+    runtime().block_on(async {
+        let shipped = BUNDLED_RIICHI_PACKAGES[0].0;
+        let named = |source: String| source.replacen(&format!("id: {PACKAGE}"), &format!("id: {shipped}"), 1);
+        let silent = [("call-the-stroke", None), ("ask-for-rest", None), ("raise-signal", None)];
+        let nobody = [("call-the-stroke", Some("'false'")), ("ask-for-rest", Some("'false'"))];
+        let broken = [("raise-signal", Some("actor.data.no_such_field >= 1"))];
+        let directory = scratch("options-bundled");
+        let (store, thread) = crew_on(directory.path(), &named(rules("1.2.0", &silent))).await;
+        let write = |version: &str, grants: &[(&str, Option<&str>)]| {
+            let path = directory.path().join(format!("{version}.sylvia-gm-package"));
+            std::fs::write(&path, archive(&named(rules(version, grants)))).unwrap();
+            bundling(&path)
+        };
+        let granted = async |bundled: &Arc<BundledPackages>, rower: &str, action: &str| {
+            let options = json!(player_options(&store, bundled, CAMPAIGN, &json!([])).await.unwrap());
+            option(character(&options, rower), action).map(|option| option["granted"].clone())
+        };
+        let (yes, not_known) = (Some(json!(true)), Some(J::Null));
+        let newer = write("1.10.0", &broken);
+        assert_eq!(granted(&newer, "ann", "call-the-stroke").await, yes);
+        assert_eq!(granted(&newer, "bo", "call-the-stroke").await, None);
+        assert_eq!(granted(&newer, "bo", "ask-for-rest").await, yes);
+        assert_eq!(granted(&newer, "ann", "raise-signal").await, not_known);
+        // Reading it left the player's data as it was.
+        let operation = store.operation().unwrap();
+        let versions = store.call(move |store| store.published_versions(shipped)).await.unwrap();
+        drop(operation);
+        assert_eq!(versions.into_iter().map(|(version, _)| version).collect::<Vec<_>>(), ["1.2.0"]);
+        // An app that ships the campaign's own version, an older one or a file it can't read has
+        // nothing to add.
+        for bundled in [write("1.2.0", &nobody), write("1.1.0", &nobody), nothing_bundled()] {
+            assert_eq!(granted(&bundled, "bo", "call-the-stroke").await, not_known);
+        }
+        // An installed version later than the bundled one answers.
+        install_source(&store, "1.11.0", &named(rules("1.11.0", &nobody))).await;
+        assert_eq!(granted(&newer, "ann", "call-the-stroke").await, None);
         close(store, thread).await;
     });
 }

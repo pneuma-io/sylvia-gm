@@ -277,6 +277,8 @@ test('casting from the Character panel and moving then attacking from the map, o
     // Stop here, and the wolf's turn ends with the next message.
     const opening = `I ready myself as the wolf steps out of the rift. ${wolfMarker} ${fightMarker()}`;
     if (!(await say(page, opening, 'provider_turn_needs_player'))) {
+      const first = await combat(page);
+      assert.equal(first?.current_actor || first?.active_actor, WOLF, "only the wolf's first turn may stop the reply");
       await page.locator('[data-action="leave-interrupted-turn"]').click();
       await say(page, 'I watch the wolf circle.');
     }
@@ -410,6 +412,16 @@ test('casting from the Character panel and moving then attacking from the map, o
     assert.equal(await map.locator('.map-spell-row [data-cast-spell="vicious_mockery"]').getAttribute('aria-disabled'), 'true');
     assert.equal(await map.locator('.map-commit-strip .map-commit-reason').count(), 1);
     assert.ok((await map.locator('.map-commit-strip').innerText()).includes(reason), 'beside Queue');
+    // The map's own buttons that need the action look off and say why; Move, still paid for, doesn't.
+    for (const id of ['dash', 'dodge', 'attack-melee-strength']) {
+      const button = map.locator(`[data-tactical-action="${id}"]`);
+      const why = (await button.getAttribute('aria-description')) || '';
+      assert.match(why, /action|attack/i, `${id} says why`);
+      assert.doesNotMatch(why, /prerequisites/, `${id} says why in the rules' words`);
+      assert.equal(await button.evaluate((item) => getComputedStyle(item).borderTopStyle), 'dashed', `${id} looks off`);
+    }
+    const walk = map.locator('[data-tactical-action="move-walk"]');
+    assert.equal(await walk.evaluate((item) => getComputedStyle(item).borderTopStyle), 'solid', 'Move is still lit');
     await shot(page, '6-action-spent');
 
     // Neri's next turn: move, then attack from the map bar. The first move stops short of the wolf.

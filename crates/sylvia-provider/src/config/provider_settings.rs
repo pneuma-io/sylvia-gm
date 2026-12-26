@@ -86,6 +86,26 @@ pub fn canonical_model_id(provider_id: &str, upstream_model_id: &str) -> String 
     format!("{}/{upstream_model_id}", provider_id.replace('_', "-"))
 }
 
+/// On a saved connection: the models its service's own list named. The rest the player typed.
+pub(super) const LISTED_MODELS: &str = "listed_models";
+
+/// Whether the saved model's name came from its service's own list, and not from the player.
+pub fn model_was_listed(
+    sources: ConfigSources<'_>,
+    config_path: &Path,
+    provider_id: &str,
+    upstream_model_id: &str,
+) -> Result<bool, ConfigFailure> {
+    let document = read_user_settings(sources.seal, config_path)?;
+    let provider = mapping_get(document.get_str("providers"), provider_id);
+    // A ChatGPT model is only ever saved from the account's own list.
+    if provider_preset_id(provider_id, provider) == "chatgpt_subscription" {
+        return Ok(true);
+    }
+    let Some(Data::List(listed)) = mapping_get(provider, LISTED_MODELS) else { return Ok(false) };
+    Ok(listed.iter().any(|name| name.as_str() == Some(upstream_model_id)))
+}
+
 /// Whether the settings document saves this model under this connection.
 pub(super) fn configured_model_exists(document: &Data, provider_id: &str, canonical: &str) -> bool {
     let provider = mapping_get(document.get_str("providers"), provider_id);
