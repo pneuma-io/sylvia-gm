@@ -773,8 +773,8 @@ fn never_happens(case: &J) -> bool {
     case["srd_lite"]["kind"] == "can't happen in SRD Lite"
 }
 
-/// The features all of whose cases have a play, by the last part of the book's name for them, and
-/// the ones a play uses.
+/// The features all of whose cases have a play, by the last part of the book's name for them, the
+/// ones a play uses, and the ones a play beside the book says it is of (`"feature": "initiative_swap"`).
 pub(super) fn features_played() -> std::collections::BTreeSet<String> {
     let mut found = std::collections::BTreeSet::new();
     for class in CLASSES {
@@ -793,6 +793,9 @@ pub(super) fn features_played() -> std::collections::BTreeSet<String> {
             }
         }
     }
+    let beside = read_json("crates/sylvia-owner/tests/srd_lite_features/plays/beside_the_book.json");
+    let of = |play: &J| play["feature"].as_str().map(str::to_owned);
+    found.extend(beside.as_object().unwrap().values().filter_map(of));
     found
 }
 

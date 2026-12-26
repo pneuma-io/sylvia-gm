@@ -1185,6 +1185,7 @@
     ]
   },
   "alert/swaps": {
+    "feature": "initiative_swap",
     "situation": "A character with Alert who rolls low takes an ally's place in Initiative, and the ally takes theirs. Only allies in the fight are offered, and the card says it for both.",
     "class": "rogue",
     "hero": {"level": 1, "data": {"origin_feats": ["alert"]}},
