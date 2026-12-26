@@ -50,7 +50,7 @@ async function buttonsOn(page) {
   );
 }
 
-/** The answer to the page's next request for one of `methods`, which must be a good one.
+/** The page's next request for one of `methods` and its answer, which must be a good one.
  * @param {import('playwright').Page} page @param {string[]} methods @param {string} [words] */
 async function answerTo(page, methods, words = '') {
   const response = await page.waitForResponse(
@@ -62,39 +62,36 @@ async function answerTo(page, methods, words = '') {
     { timeout: 120000 },
   );
   const answer = await response.json();
-  assert.ok(answer.ok, `${response.request().postDataJSON().method}: ${JSON.stringify(answer).slice(0, 600)}`);
-  return response.request().postDataJSON();
+  const { method, params } = response.request().postDataJSON();
+  assert.ok(answer.ok, `${method}: ${JSON.stringify(answer).slice(0, 600)}`);
+  return { method, params, result: answer.result };
 }
 
-/** Press the first button in sight that is on, and run the queue when it was queued. Answers what it pressed.
+/** Press the first button in sight that is on, and see its action done and told. Answers what it pressed.
  * @param {import('playwright').Page} page */
 async function press(page) {
   const button = page.locator('#ruleset-panels [data-panel-action-id]:enabled:visible').first();
   const name = await button.innerText();
   const taken = answerTo(page, ['compose_action_sequence', 'execute_panel_action', 'execute_player_action']);
-  await button.click();
-  if ((await taken).method !== 'compose_action_sequence') return name;
-  // The queue can be a tab behind another panel: open it to run the action, then go back.
-  const execute = page.locator('[data-sequence-execute]:visible').first();
-  const tab = page.locator('.ruleset-panel-tab[data-workspace-panel="sylvia.action-queue"]:visible').first();
-  await execute.or(tab).first().waitFor();
-  const behind = !(await execute.isVisible());
-  if (behind && shots) {
-    fs.mkdirSync(shots, { recursive: true });
-    await page.screenshot({ path: path.join(shots, 'queue-behind-a-tab.png') });
-  }
-  const front = page.locator('.ruleset-panel-tab[aria-selected="true"]:visible');
-  const others = behind ? await front.evaluateAll((tabs) => tabs.map((tab) => tab.dataset.workspacePanel)) : [];
-  if (behind) await tab.click();
-  const off = (await execute.isVisible()) && (await execute.isDisabled());
-  console.log(
-    `${name}: queued, ${behind ? 'its tab was behind another' : 'in sight'}, Execute ${off ? 'still off' : 'on'}`,
-  );
   const ran = answerTo(page, ['execute_action_sequence']);
-  await page.locator('[data-sequence-execute]:enabled:visible').first().click();
-  await ran;
-  for (const other of others)
-    await page.locator(`.ruleset-panel-tab[data-workspace-panel="${other}"]:visible`).first().click();
+  const told = answerTo(page, ['submit_session_input']);
+  // Awaited below only for a queued action.
+  for (const later of [ran, told]) later.catch(() => {});
+  await button.click();
+  const { method, result } = await taken;
+  if (method !== 'compose_action_sequence') return name;
+  // The page runs an action the rules mark automatic by itself. Any other waits for Execute, in a queue that
+  // can be a tab behind another panel.
+  if (result.steps.at(-1).response_policy !== 'automatic') {
+    const execute = page.locator('[data-sequence-execute]:visible').first();
+    const tab = page.locator('.ruleset-panel-tab[data-workspace-panel="sylvia.action-queue"]:visible').first();
+    await execute.or(tab).first().waitFor();
+    if (!(await execute.isVisible())) await tab.click();
+    await page.locator('[data-sequence-execute]:enabled:visible').first().click();
+  }
+  const steps = (await ran).result.steps;
+  assert.equal(steps.at(-1).status, 'committed', `${name}: ${JSON.stringify(steps).slice(0, 600)}`);
+  await told;
   return name;
 }
 
