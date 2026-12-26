@@ -46736,7 +46736,8 @@ tools:
     - require:
         condition: lasting_state.pending_srd_movement == null or lasting_state.pending_srd_movement.stage
           == 'resuming'
-        error: Complete or cancel the saved coordinate movement first.
+        error: 'A move is waiting: the Game Master settles its Opportunity Attack, then finishes or cancels
+          it. If nothing happens, ask the Game Master to finish or cancel it.'
     - call: qualify_srd_creature_space_endpoint
       params:
         actor_state: '{_actor_state_id}'
@@ -64880,9 +64881,17 @@ tools:
       error: No combat encounter is active.
     - condition: self_restoration == null or self_restoration == 'none' or combat.turn_active == true
       error: Self-Restoration can be selected only when this operation ends an active turn.
-    - condition: lasting_state.pending_srd_movement == null
-      error: Complete or cancel the saved movement before another player action.
     effects:
+    - condition: lasting_state.pending_srd_movement != null
+      on_true:
+      - call: check_srd_saved_movement_is_over
+        params:
+          lasting_state: '{_lasting_state_id}'
+      - call: end_srd_halted_saved_movement
+        params:
+          lasting_state: '{_lasting_state_id}'
+        export_context:
+          _halted_movement_note: _halted_movement_note
     - call: end_all_srd_rages
       params:
         lasting_state: '{_lasting_state_id}'
@@ -66053,7 +66062,8 @@ tools:
     - condition: actor_state.speed >= 0
       error: Combat Speed cannot be negative.
     - condition: lasting_state.pending_srd_movement == null
-      error: Complete or cancel the saved movement before another player action.
+      error: 'A move is waiting: the Game Master settles its Opportunity Attack, then finishes or cancels
+        it. If nothing happens, ask the Game Master to finish or cancel it.'
     spends:
     - resource: haste_action
       amount: 1
@@ -67426,6 +67436,11 @@ tools:
       - set:
           field: lasting_state.pending_srd_movement.stage
           value: '''resume'''
+      - call: end_srd_halted_saved_movement
+        params:
+          lasting_state: '{_lasting_state_id}'
+        export_context:
+          _halted_movement_note: _halted_movement_note
     narrative:
       on_success: The Opportunity Attack resolves before the target leaves reach.
       on_failure: The Opportunity Attack is rejected.
@@ -67473,6 +67488,10 @@ tools:
           value:
             path: context._damage_applied
           emphasis: true
+        - label: Movement
+          value:
+            path: context._halted_movement_note
+          optional: true
         - label: Sneak Attack
           value:
             path: context._sneak_attack_damage
@@ -69419,6 +69438,11 @@ tools:
       - set:
           field: lasting_state.pending_srd_movement.stage
           value: '''resume'''
+      - call: end_srd_halted_saved_movement
+        params:
+          lasting_state: '{_lasting_state_id}'
+        export_context:
+          _halted_movement_note: _halted_movement_note
     narrative:
       template: '{actor.name} uses an Unarmed Strike to attempt {effect}: {_unarmed_success}.'
       result_fields:
@@ -69458,6 +69482,10 @@ tools:
         - label: Attacker
           value:
             path: context.actor.data.name
+        - label: Movement
+          value:
+            path: context._halted_movement_note
+          optional: true
         - label: Target
           value:
             path: context.target_state.name
@@ -72916,7 +72944,8 @@ tools:
     - param_use_haste_action
     pre_conditions:
     - condition: lasting_state.pending_srd_movement == null
-      error: Complete or cancel the saved movement before another player action.
+      error: 'A move is waiting: the Game Master settles its Opportunity Attack, then finishes or cancels
+        it. If nothing happens, ask the Game Master to finish or cancel it.'
   resolve_combat_attack_followup:
     description: Resolve the optional second attack after a primary Light-weapon attack. Use only attack_sequence
       light_bonus or light_nick with a different Light weapon; the Ruleset checks the remaining Bonus
@@ -76649,12 +76678,20 @@ tools:
       error: No package combat turn is active.
     - condition: combat.active_actor == _actor_id
       error: Only the active creature can end its turn.
-    - condition: lasting_state.pending_srd_movement == null
-      error: Complete or cancel the saved movement before another player action.
     - condition: lasting_state.reaction_retreat == null
       error: Finish the forced Dissonant Whispers retreat (begin_srd_reaction_retreat, then finish_srd_reaction_retreat)
         before ending the turn.
     effects:
+    - condition: lasting_state.pending_srd_movement != null
+      on_true:
+      - call: check_srd_saved_movement_is_over
+        params:
+          lasting_state: '{_lasting_state_id}'
+      - call: end_srd_halted_saved_movement
+        params:
+          lasting_state: '{_lasting_state_id}'
+        export_context:
+          _halted_movement_note: _halted_movement_note
     - require:
         condition: combat.otherworldly_steed_phase_steed == null
         error: Pause the actual Steed phase before ending the riding caster's turn.
@@ -76704,6 +76741,8 @@ tools:
       player_controls:
         confirmation: required
         response: automatic
+        preflight:
+        - check_srd_saved_movement_is_over
         checks:
         - condition: combat.phase == "turn_active"
           reason: Only on your turn in combat.
@@ -76734,6 +76773,10 @@ tools:
         - label: Conditions after
           value:
             path: context._end_turn_display_conditions
+          optional: true
+        - label: Movement
+          value:
+            path: context._halted_movement_note
           optional: true
         - label: Aura of Life · HP restored
           value:
@@ -86730,7 +86773,8 @@ tools:
     - condition: spell != 'fire_shield' or actor_spell_choice == 'warm' or actor_spell_choice == 'chill'
       error: Choose a warm or chill Fire Shield. Check input 'actor_spell_choice'.
     - condition: lasting_state.pending_srd_movement == null
-      error: Complete or cancel the saved movement before another player action.
+      error: 'A move is waiting: the Game Master settles its Opportunity Attack, then finishes or cancels
+        it. If nothing happens, ask the Game Master to finish or cancel it.'
     spends:
     - resource: action
       amount: 1
@@ -137607,7 +137651,8 @@ tools:
         condition: lasting_state.pending_srd_movement == null or lasting_state.pending_srd_movement.stage
           == 'resuming' or lasting_state.pending_srd_movement.stage == 'preparing' or lasting_state.pending_srd_movement.stage
           == 'resolving'
-        error: Resolve the saved coordinate movement Reaction and completion first.
+        error: 'A move is waiting: the Game Master settles its Opportunity Attack, then finishes or cancels
+          it. If nothing happens, ask the Game Master to finish or cancel it.'
     - require:
         condition: lasting_state.reaction_retreat == null or lasting_state.reaction_retreat.stage == 'moving'
         error: A creature owes its forced Dissonant Whispers retreat. Start it with begin_srd_reaction_retreat
@@ -368411,6 +368456,113 @@ tools:
     parameters:
     - param_actor_state_d3c054b169a46c77
     - param_lasting_state_f791c68f01bb49c8
+  describe_srd_weapon_set_change:
+    description: The card's rows after a weapon set changed. They name the set, what it now holds, and the set
+      in hand. Exports _weapon_set_rows.
+    effects:
+    - set:
+        field: _set_main_name
+        value: null
+    - condition: main_hand != null and main_hand in definitions.srd_weapon_names
+      on_true:
+      - call: read_srd_weapon_copy_name
+        params:
+          actor_state: '{_actor_state_id}'
+          weapon: '{main_hand}'
+          weapon_copy_serial: '{main_copy}'
+        export_context:
+          _set_main_name: _weapon_copy_name
+    - set:
+        field: _set_off_name
+        value: null
+    - condition: off_hand != null and off_hand in definitions.srd_weapon_names
+      on_true:
+      - call: read_srd_weapon_copy_name
+        params:
+          actor_state: '{_actor_state_id}'
+          weapon: '{off_hand}'
+          weapon_copy_serial: '{off_copy}'
+        export_context:
+          _set_off_name: _weapon_copy_name
+    - set:
+        field: _set_off_name
+        value: '''Shield'''
+      condition: _set_off_name == null and off_hand != null and actor_state.worn_shield != null and off_hand
+        == actor_state.worn_shield.inventory_item
+    - set:
+        field: _set_holds
+        value: '''Empty'''
+    - set:
+        field: _set_holds
+        value: _set_main_name
+      condition: _set_main_name != null
+    - set:
+        field: _set_holds
+        value: _set_main_name + ', both hands'
+      condition: _set_main_name != null and two_handed == true
+    - set:
+        field: _set_holds
+        value: _set_main_name + ' and ' + _set_off_name
+      condition: _set_main_name != null and _set_off_name != null and two_handed != true
+    - set:
+        field: _set_holds
+        value: _set_off_name + ', off hand'
+      condition: _set_main_name == null and _set_off_name != null
+    - set:
+        field: _set_in_hand
+        value: '''None'''
+    - set:
+        field: _set_in_hand
+        value: '''Melee'''
+      condition: actor_state.weapon_sets.active_set == 'melee'
+    - set:
+        field: _set_in_hand
+        value: '''Ranged'''
+      condition: actor_state.weapon_sets.active_set == 'ranged'
+    - set:
+        field: _weapon_set_rows
+        value:
+        - label: '''Creature'''
+          value: actor_state.name
+    - list_push:
+        list: _weapon_set_rows
+        value:
+          label: '''Melee set'''
+          value: _set_holds
+      condition: set_name == 'melee'
+    - list_push:
+        list: _weapon_set_rows
+        value:
+          label: '''Ranged set'''
+          value: _set_holds
+      condition: set_name == 'ranged'
+    - list_push:
+        list: _weapon_set_rows
+        value:
+          label: '''Active set'''
+          value: _set_in_hand
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - param_set_name_b404f698b7a03992
+    - name: main_hand
+      required: false
+    - name: off_hand
+      required: false
+    - name: two_handed
+      type: boolean
+      required: false
+      default: false
+    - name: main_copy
+      type: integer
+      required: false
+      minimum: 1
+    - name: off_copy
+      type: integer
+      required: false
+      minimum: 1
   prepare_srd_weapon_set:
     description: Prepare actual carried weapons. This costs one Action during combat and is free outside
       combat. Off-hand attacks remain explicit.
@@ -368575,6 +368727,23 @@ tools:
     - call: apply_srd_active_weapon_set
       params:
         actor_state: '{_actor_state_id}'
+    - call: describe_srd_weapon_set_change
+      params:
+        actor_state: '{_actor_state_id}'
+        set_name: '{_weapon_selected_set}'
+        main_hand: '{_weapon_pair.main_hand}'
+        off_hand: '{_weapon_pair.off_hand}'
+        two_handed: '{_weapon_two_handed}'
+        main_copy: '{_weapon_new_main_copy}'
+        off_copy: '{_weapon_new_off_copy}'
+      export_context:
+        _weapon_set_rows: _weapon_set_rows
+    - list_push:
+        list: _weapon_set_rows
+        value:
+          label: '''Magic weapon'''
+          value: _magic_told
+      condition: _magic_told != null
     metadata:
       model_behavior: supports_player_intent
       category: equipment
@@ -368583,21 +368752,13 @@ tools:
         actor_parameter: actor_state
         confirmation: none
         response: on_request
+      runs_at_once: combat.encounter_active != true
       result_card:
         version: 1
         footprint: compact
         title: Prepared weapons
         summary:
-        - label: Creature
-          value:
-            path: context.actor_state.name
-        - label: Active set
-          value:
-            path: context.actor_state.weapon_sets.active_set
-        - label: Magic weapon
-          value:
-            path: context._magic_told
-          optional: true
+          path: context._weapon_set_rows
     parameters:
     - param_actor_state_d3c054b169a46c77
     - name: loadout
@@ -368630,7 +368791,8 @@ tools:
     - param_lasting_state_7bff8d20c3cf7d0f
     pre_conditions:
     - condition: lasting_state.pending_srd_movement == null
-      error: Complete or cancel the saved movement before another player action.
+      error: 'A move is waiting: the Game Master settles its Opportunity Attack, then finishes or cancels
+        it. If nothing happens, ask the Game Master to finish or cancel it.'
   activate_srd_weapon_set:
     description: Switch a prepared weapon set freely on this creature's own turn. Switching never restores
       an Action, attack, Light/Nick use or other resource.
@@ -368668,6 +368830,8 @@ tools:
         off_hand: '{_weapon_pair.off_hand}'
         main_copy: '{_copy_refs.main_hand}'
         off_copy: '{_copy_refs.off_hand}'
+      export_context:
+        _weapon_two_handed: _weapon_two_handed
     - require:
         condition: _weapon_pair.main_hand != null
         error: Prepare a main-hand weapon before activating this set.
@@ -368677,6 +368841,17 @@ tools:
     - call: apply_srd_active_weapon_set
       params:
         actor_state: '{_actor_state_id}'
+    - call: describe_srd_weapon_set_change
+      params:
+        actor_state: '{_actor_state_id}'
+        set_name: '{set_name}'
+        main_hand: '{_weapon_pair.main_hand}'
+        off_hand: '{_weapon_pair.off_hand}'
+        two_handed: '{_weapon_two_handed}'
+        main_copy: '{_copy_refs.main_hand}'
+        off_copy: '{_copy_refs.off_hand}'
+      export_context:
+        _weapon_set_rows: _weapon_set_rows
     metadata:
       model_behavior: supports_player_intent
       category: equipment
@@ -368685,24 +368860,21 @@ tools:
         actor_parameter: actor_state
         confirmation: none
         response: on_request
+      runs_at_once: combat.encounter_active != true
       result_card:
         version: 1
         footprint: compact
         title: Active weapons
         summary:
-        - label: Creature
-          value:
-            path: context.actor_state.name
-        - label: Active set
-          value:
-            path: context.actor_state.weapon_sets.active_set
+          path: context._weapon_set_rows
     parameters:
     - param_actor_state_d3c054b169a46c77
     - param_set_name_b404f698b7a03992
     - param_lasting_state_7bff8d20c3cf7d0f
     pre_conditions:
     - condition: lasting_state.pending_srd_movement == null
-      error: Complete or cancel the saved movement before another player action.
+      error: 'A move is waiting: the Game Master settles its Opportunity Attack, then finishes or cancels
+        it. If nothing happens, ask the Game Master to finish or cancel it.'
   describe_srd_attack_routes:
     description: For a refusal, what would reach a target this far away, in a few words. The distance,
       melee reach and movement left, each prepared weapon with its modes, and the Unarmed Strike.
@@ -369763,6 +369935,7 @@ tools:
         actor_parameter: actor
         confirmation: none
         response: on_request
+      runs_at_once: combat.encounter_active != true
       result_card:
         version: 1
         footprint: compact
@@ -369785,7 +369958,8 @@ tools:
     - param_lasting_state_7bff8d20c3cf7d0f
     pre_conditions:
     - condition: lasting_state.pending_srd_movement == null
-      error: Complete or cancel the saved movement before another player action.
+      error: 'A move is waiting: the Game Master settles its Opportunity Attack, then finishes or cancels
+        it. If nothing happens, ask the Game Master to finish or cancel it.'
     - condition: actor_state != null
       error: Name the character whose shield changes. Check input 'actor_state'.
       reason: Choose whose shield to change.
@@ -372767,6 +372941,156 @@ tools:
       category: internal
       visible_to_player: false
       costs_action: false
+  read_srd_creature_can_move:
+    description: Whether a creature can move at all by its own effort. It must be alive and above 0 Hit
+      Points, and nothing may hold its Speed at 0.
+    effects:
+    - set:
+        field: _creature_can_move
+        value: creature_state.is_alive == true and creature_state.hp > 0 and creature_state.haste_lethargy
+          != true and (creature_state.timed_control_speed_zero != true or creature_state.spell_freedom_of_movement
+          == true) and not ('grappled' in creature_state.conditions or 'paralyzed' in creature_state.conditions
+          or 'petrified' in creature_state.conditions or 'restrained' in creature_state.conditions or 'stunned'
+          in creature_state.conditions or 'unconscious' in creature_state.conditions)
+    metadata:
+      category: internal
+      visible_to_player: false
+      costs_action: false
+    parameters:
+    - name: creature_state
+      kind: creature
+      resolve: entity
+  read_srd_saved_movement_halt:
+    description: Why the rest of a saved movement is over, or null while it can still go on. It is over when
+      the creature can no longer move, and when a Prone one has too little movement left for even the
+      straight way, whether it crawls or first stands up for half its Speed (SRD 5.2.1, Prone).
+    effects:
+    - set:
+        field: _halted_movement_note
+        value: null
+    - call: read_srd_creature_can_move
+      params:
+        creature_state: '{_mover_state_id}'
+      export_context:
+        _creature_can_move: _creature_can_move
+    - condition: _creature_can_move != true
+      on_true:
+      - set:
+          field: _halted_movement_note
+          value: '''Ends here: the creature can no longer move'''
+      on_false:
+      - condition: '''prone'' in mover_state.conditions and mover_state.movement_remaining != null and lasting_state.spatial_scene
+          != null'
+        on_true:
+        - set:
+            field: _halt_movement
+            value: lasting_state.pending_srd_movement
+        - set:
+            field: _halt_reach
+            value: mover_state.movement_remaining * 0.5
+        - set:
+            field: _halt_dashes
+            value: if(mover_state.dashes_taken == null, 0, mover_state.dashes_taken)
+        - set:
+            field: _halt_reach
+            value: max(_halt_reach, mover_state.movement_remaining - _halt_movement.movement_budget_total //
+              (2 * (1 + _halt_dashes)))
+          condition: mover_state.timed_control_cannot_stand != true
+        - set:
+            field: _halt_bodies
+            value: lasting_state.spatial_scene.entities
+        - for_each:
+            collection: _halt_bodies
+            as: _halt_body
+            do:
+            - condition: _halt_body.active == true and (_halt_body.id == _mover_state_id or _halt_body.metadata.participant_ref
+                == _mover_state_id)
+              on_true:
+              - call: measure_srd_information_distance
+                params:
+                  start: '{_halt_body.position}'
+                  end: '{_halt_movement.destination}'
+                export_context:
+                  _halt_distance: _scene_distance
+              - set:
+                  field: _halted_movement_note
+                  value: '''Ends here: not enough movement left to go on while Prone'''
+                condition: _halt_distance > _halt_reach + 0.000001
+    metadata:
+      category: internal
+      visible_to_player: false
+      costs_action: false
+    parameters:
+    - name: mover_state
+      kind: creature
+      resolve: entity
+    - name: lasting_state
+      kind: state
+      resolve: entity
+      required: false
+      default: state
+  check_srd_saved_movement_is_over:
+    description: Refuse while a saved movement waits that can still go on.
+    effects:
+    - set:
+        field: _saved_movement_waits
+        value: lasting_state.pending_srd_movement != null
+    - condition: _saved_movement_waits == true and lasting_state.pending_srd_movement.stage == 'resume'
+      on_true:
+      - call: read_srd_saved_movement_halt
+        params:
+          mover_state: '{lasting_state.pending_srd_movement.actor}'
+          lasting_state: '{_lasting_state_id}'
+        export_context:
+          _halted_movement_note: _halted_movement_note
+      - set:
+          field: _saved_movement_waits
+          value: _halted_movement_note == null
+    - require:
+        condition: _saved_movement_waits != true
+        error: 'A move is waiting: the Game Master settles its Opportunity Attack, then finishes or cancels
+          it. If nothing happens, ask the Game Master to finish or cancel it.'
+    metadata:
+      category: internal
+      visible_to_player: false
+      costs_action: false
+    parameters:
+    - name: lasting_state
+      kind: state
+      resolve: entity
+      required: false
+      default: state
+  end_srd_halted_saved_movement:
+    description: End a saved movement that can't go on. The distance walked stays. A movement that can still
+      continue is left for the Game Master.
+    effects:
+    - set:
+        field: _halted_movement_note
+        value: null
+    - condition: lasting_state.pending_srd_movement != null and lasting_state.pending_srd_movement.stage
+        == 'resume'
+      on_true:
+      - call: read_srd_saved_movement_halt
+        params:
+          mover_state: '{lasting_state.pending_srd_movement.actor}'
+          lasting_state: '{_lasting_state_id}'
+        export_context:
+          _halted_movement_note: _halted_movement_note
+      - condition: _halted_movement_note != null
+        on_true:
+        - set:
+            field: lasting_state.pending_srd_movement
+            value: null
+    metadata:
+      category: internal
+      visible_to_player: false
+      costs_action: false
+    parameters:
+    - name: lasting_state
+      kind: state
+      resolve: entity
+      required: false
+      default: state
   prepare_srd_coordinate_opportunity:
     description: Choose this saved movement's actual reacting creature and delegate to the unchanged native
       trigger. Declining spends no Reaction; completion preserves the remaining destination. Until the attack is
@@ -372848,9 +373172,18 @@ tools:
       - set:
           field: lasting_state.pending_srd_movement.stage
           value: '''resume'''
+      - call: end_srd_halted_saved_movement
+        params:
+          lasting_state: '{_lasting_state_id}'
+        export_context:
+          _halted_movement_note: _halted_movement_note
       - set:
           field: _opportunity_status
           value: '''Reaction declined; remaining movement awaits completion'''
+      - set:
+          field: _opportunity_status
+          value: _halted_movement_note
+        condition: _halted_movement_note != null
     metadata:
       category: combat
       model_behavior: required_ruleset_decision
@@ -372965,88 +373298,102 @@ tools:
       prefix.
     effects:
     - require:
-        condition: lasting_state.pending_srd_movement != null and lasting_state.pending_srd_movement.stage
+        condition: lasting_state.pending_srd_movement != null
+        error: No move is waiting to be finished.
+    - require:
+        condition: lasting_state.pending_srd_movement.stage
           == 'resume' and combat.opportunity_attack_pending != true
         error: Resolve the saved native movement Reaction first.
     - require:
         condition: lasting_state.pending_srd_movement.actor == combat.active_actor and lasting_state.pending_srd_movement.turn_sequence
           == combat.turn_sequence
         error: The saved movement belongs to a different actor or turn.
-    - set:
-        field: _coordinate_done_ignored
-        value: lasting_state.pending_srd_movement.ignored
-    - list_push:
-        list: _coordinate_done_ignored
-        value: lasting_state.pending_srd_movement.selected_reactor
-    - set:
-        field: lasting_state.pending_srd_movement.ignored
-        value: _coordinate_done_ignored
-    - set:
-        field: _coordinate_remaining_reactors
-        value: []
-    - set:
-        field: _coordinate_saved_candidates
-        value: lasting_state.pending_srd_movement.candidates
-    - for_each:
-        collection: _coordinate_saved_candidates
-        as: _coordinate_candidate
-        do:
-        - condition: _coordinate_candidate.actor not in _coordinate_done_ignored
-          on_true:
-          - list_push:
-              list: _coordinate_remaining_reactors
-              value: _coordinate_candidate
-    - condition: continue_movement == true and len(_coordinate_remaining_reactors) > 0
+    - call: end_srd_halted_saved_movement
+      params:
+        lasting_state: '{_lasting_state_id}'
+      export_context:
+        _halted_movement_note: _halted_movement_note
+    - condition: _halted_movement_note != null
       on_true:
       - set:
-          field: lasting_state.pending_srd_movement.candidates
-          value: _coordinate_remaining_reactors
-      - set:
-          field: lasting_state.pending_srd_movement.stage
-          value: '''selection'''
-      - set:
-          field: lasting_state.pending_srd_movement.selected_reactor
-          value: null
-      - set:
-          field: combat.opportunity_attack_pending
-          value: true
-      - set:
-          field: combat.pending_reaction
-          value:
-            kind: '''movement_opportunity_selection'''
-            provoking_entity: lasting_state.pending_srd_movement.actor
-      - set:
           field: _opportunity_status
-          value: '''Another actual reach-boundary reactor awaits decision'''
-    - condition: continue_movement == true and len(_coordinate_remaining_reactors) == 0
-      on_true:
+          value: _halted_movement_note
+      on_false:
       - set:
-          field: lasting_state.pending_srd_movement.stage
-          value: '''resuming'''
-      - call: move_srd_scene_creature
-        params:
-          actor_state: '{lasting_state.pending_srd_movement.parameters.actor_state}'
-          destination: '{lasting_state.pending_srd_movement.parameters.destination}'
-          mode: '{lasting_state.pending_srd_movement.parameters.mode}'
-          difficult_terrain: '{lasting_state.pending_srd_movement.parameters.difficult_terrain}'
-          lasting_state: '{lasting_state.pending_srd_movement.parameters.lasting_state}'
-          levitate_source_id: '{lasting_state.pending_srd_movement.parameters.levitate_source_id}'
-          witness_state_ids: '{lasting_state.pending_srd_movement.parameters.witness_state_ids}'
-          time_stop_state: '{lasting_state.pending_srd_movement.parameters.time_stop_state}'
-          celestial_entry_choices: '{lasting_state.pending_srd_movement.parameters.celestial_entry_choices}'
-          known_spell_effect: '{lasting_state.pending_srd_movement.parameters.known_spell_effect}'
-        export_context: '*'
+          field: _coordinate_done_ignored
+          value: lasting_state.pending_srd_movement.ignored
+      - list_push:
+          list: _coordinate_done_ignored
+          value: lasting_state.pending_srd_movement.selected_reactor
       - set:
-          field: _opportunity_status
-          value: '''Saved movement continued through the native movement owner'''
-    - condition: continue_movement != true
-      on_true:
+          field: lasting_state.pending_srd_movement.ignored
+          value: _coordinate_done_ignored
       - set:
-          field: lasting_state.pending_srd_movement
-          value: null
+          field: _coordinate_remaining_reactors
+          value: []
       - set:
-          field: _opportunity_status
-          value: '''Remaining movement cancelled; committed movement retained'''
+          field: _coordinate_saved_candidates
+          value: lasting_state.pending_srd_movement.candidates
+      - for_each:
+          collection: _coordinate_saved_candidates
+          as: _coordinate_candidate
+          do:
+          - condition: _coordinate_candidate.actor not in _coordinate_done_ignored
+            on_true:
+            - list_push:
+                list: _coordinate_remaining_reactors
+                value: _coordinate_candidate
+      - condition: continue_movement == true and len(_coordinate_remaining_reactors) > 0
+        on_true:
+        - set:
+            field: lasting_state.pending_srd_movement.candidates
+            value: _coordinate_remaining_reactors
+        - set:
+            field: lasting_state.pending_srd_movement.stage
+            value: '''selection'''
+        - set:
+            field: lasting_state.pending_srd_movement.selected_reactor
+            value: null
+        - set:
+            field: combat.opportunity_attack_pending
+            value: true
+        - set:
+            field: combat.pending_reaction
+            value:
+              kind: '''movement_opportunity_selection'''
+              provoking_entity: lasting_state.pending_srd_movement.actor
+        - set:
+            field: _opportunity_status
+            value: '''Another actual reach-boundary reactor awaits decision'''
+      - condition: continue_movement == true and len(_coordinate_remaining_reactors) == 0
+        on_true:
+        - set:
+            field: lasting_state.pending_srd_movement.stage
+            value: '''resuming'''
+        - call: move_srd_scene_creature
+          params:
+            actor_state: '{lasting_state.pending_srd_movement.parameters.actor_state}'
+            destination: '{lasting_state.pending_srd_movement.parameters.destination}'
+            mode: '{lasting_state.pending_srd_movement.parameters.mode}'
+            difficult_terrain: '{lasting_state.pending_srd_movement.parameters.difficult_terrain}'
+            lasting_state: '{lasting_state.pending_srd_movement.parameters.lasting_state}'
+            levitate_source_id: '{lasting_state.pending_srd_movement.parameters.levitate_source_id}'
+            witness_state_ids: '{lasting_state.pending_srd_movement.parameters.witness_state_ids}'
+            time_stop_state: '{lasting_state.pending_srd_movement.parameters.time_stop_state}'
+            celestial_entry_choices: '{lasting_state.pending_srd_movement.parameters.celestial_entry_choices}'
+            known_spell_effect: '{lasting_state.pending_srd_movement.parameters.known_spell_effect}'
+          export_context: '*'
+        - set:
+            field: _opportunity_status
+            value: '''Saved movement continued through the native movement owner'''
+      - condition: continue_movement != true
+        on_true:
+        - set:
+            field: lasting_state.pending_srd_movement
+            value: null
+        - set:
+            field: _opportunity_status
+            value: '''Remaining movement cancelled; committed movement retained'''
     metadata:
       category: combat
       model_behavior: required_ruleset_decision
