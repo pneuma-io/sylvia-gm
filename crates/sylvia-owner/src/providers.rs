@@ -177,6 +177,10 @@ impl ProviderResolver for OwnerProviders {
         self.resolver().is_ok_and(|resolver| resolver.window_was_read(model_id))
     }
 
+    fn at_home_address(&self, model_id: &str) -> bool {
+        self.resolver().is_ok_and(|resolver| resolver.at_home_address(model_id))
+    }
+
     fn model_choices(&self) -> BoxFuture<'_, CodedResult<Vec<Json>>> {
         Box::pin(async move { self.resolver()?.model_choices().map_err(|error| error.into_coded()) })
     }

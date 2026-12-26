@@ -2987,12 +2987,14 @@
 
   /**
    * The card a start waits on when its opening is larger than the model's context window. It has
-   * the level-up card's look, and always both ways on.
-   * @param {{ sentence: string, unread?: boolean }} smallWindow
+   * the level-up card's look, and always both ways on. "Check again" shows where asking can help.
+   * @param {{ sentence: string, unread?: boolean, unaskable?: boolean }} smallWindow
    */
   function smallWindowCardMarkup(smallWindow) {
     const title = smallWindow.unread
-      ? "This model's context window couldn't be read"
+      ? smallWindow.unaskable
+        ? "This model's context window isn't known"
+        : "This model's context window couldn't be read"
       : 'This model is too small for this campaign';
     return (
       '<section class="level-up-card" data-chronology-key="small-window" data-small-window-card ' +
@@ -3002,7 +3004,9 @@
       `${title}</h3></div>` +
       `<p>${escapeHtml(smallWindow.sentence)}</p>` +
       '<div class="lu-footer"><p>Your campaign is saved. Nothing has been sent to the model.</p>' +
-      '<button type="button" class="btn btn-secondary" data-small-window-check>Check again</button>' +
+      (smallWindow.unaskable
+        ? ''
+        : '<button type="button" class="btn btn-secondary" data-small-window-check>Check again</button>') +
       '<button type="button" class="btn btn-secondary" data-small-window-start>Start anyway</button>' +
       '<button type="button" class="btn btn-primary" data-small-window-model>Choose another model</button></div>' +
       '</section>'

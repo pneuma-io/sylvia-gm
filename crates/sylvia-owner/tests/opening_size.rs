@@ -628,8 +628,34 @@ async fn a_window_that_is_large_enough_or_not_declared_is_not_too_small() {
     with_campaign("enough", &server, Some(200_000), |game| async move {
         assert_eq!(game.size().await["too_large"], false);
         declare(&game.context, &url, None).await;
-        assert_eq!(game.size().await, Json::Null, "nothing to compare, and nothing asking again would tell");
+        assert_eq!(game.size().await, json!({"unread": true, "asks": false}), "at home, and nothing to ask");
         game.open().await.unwrap();
+    })
+    .await;
+}
+
+/// A model on this computer or its network saved as a custom connection, with no limit set, leaves
+/// the size unread. One at a public address has nothing to compare, and nothing is sent to either.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_custom_connection_at_home_leaves_the_window_unread_and_a_public_one_does_not() {
+    let server = ModelServer::start(usize::MAX);
+    let (url, requests, asked) =
+        (server.url.clone(), Arc::clone(&server.requests), Arc::clone(&server.asked));
+    with_campaign("home-address", &server, Some(200_000), |game| async move {
+        let at_home = json!({"unread": true, "asks": false});
+        for address in [url.as_str(), "http://192.168.1.20:1234/v1", "http://games-room.lan:1234/v1"] {
+            declare(&game.context, address, None).await;
+            asked.lock().unwrap().clear();
+            assert_eq!(game.size().await, at_home, "{address}");
+            assert!(asked.lock().unwrap().is_empty(), "{address}: the server is asked nothing");
+            declare(&game.context, address, Some(16_000)).await;
+            assert_eq!(game.size().await["too_large"], true, "{address}: measured against the limit set");
+        }
+        for address in ["https://models.example.com/v1", "http://203.0.113.7:1234/v1"] {
+            declare(&game.context, address, None).await;
+            assert_eq!(game.size().await, Json::Null, "{address}");
+        }
+        assert!(requests.lock().unwrap().is_empty(), "nothing is sent to the model");
     })
     .await;
 }

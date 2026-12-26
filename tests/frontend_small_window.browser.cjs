@@ -28,6 +28,9 @@ const UNREAD =
   "Sylvia couldn't read this model's context window, so it can't tell whether this campaign will start. If the model " +
   'runs in its own program, open that program and check again. You can also set the limit in Settings, Models: ' +
   'Model settings, Advanced model settings, or choose another model.';
+const UNKNOWN =
+  "Sylvia doesn't know this model's context window, so it can't tell whether this campaign will start. Set the limit " +
+  'in Settings, Models: Model settings, Advanced model settings, or choose another model.';
 const sentence = (window) =>
   `This model's context window holds ${window} tokens, and Sylvia needs about 32,000 to start this campaign. ` +
   'Load the model with a larger context window, or choose another model.';
@@ -71,7 +74,7 @@ class SmallWindowOwner extends ScriptedOwner {
       provider_name: 'Test Transport',
       model_id: model,
       model_name: model === 'small' ? SMALL : LARGE,
-      context_window: this.windows[model],
+      context_window: this.windows[model] === 'unaskable' ? null : this.windows[model],
       capability_registry_version: 'sylvia.capability.registry.v1',
       capability_tier_id: null,
       capability_evidence_sha256: null,
@@ -90,6 +93,7 @@ class SmallWindowOwner extends ScriptedOwner {
         const model = this.model;
         await new Promise((resolve) => setTimeout(resolve, this.measureTakes || 0));
         if (this.unknown) return { unread: true };
+        if (this.windows[model] === 'unaskable') return { unread: true, asks: false };
         if (this.unmeasured) throw new Error('provider_error: Sylvia could not connect to the provider.');
         const window = this.windows[model];
         if (window == null) return null;
@@ -508,6 +512,33 @@ test(
       assert.equal(starts(owner).length, 1, 'the opening the player asked for ran once');
       assert.equal(await card(page).count(), 0);
       assert.equal(await savedStart(page), null);
+    });
+  },
+);
+
+test(
+  'a model at home with no limit set keeps the card, and a limit saved for it starts the adventure',
+  { timeout: TEST_TIMEOUT_MS },
+  async () => {
+    const owner = new SmallWindowOwner({ windows: { small: 8192, large: 'unaskable' } });
+    await journey(owner, async (page, ui) => {
+      await startReadyCampaign(page);
+      await card(page).getByRole('button', { name: 'Choose another model' }).click();
+      await page.locator('#chat-model-results').getByText(LARGE).click();
+      await card(page).getByText(UNKNOWN).waitFor();
+      await card(page).getByRole('heading', { name: "This model's context window isn't known" }).waitFor();
+      assert.equal(await card(page).getByRole('button', { name: 'Check again' }).count(), 0, 'nothing to ask');
+      assert.equal(await card(page).getByRole('button', { name: 'Start anyway' }).isEnabled(), true);
+      assert.equal(await card(page).getByRole('button', { name: 'Choose another model' }).isEnabled(), true);
+      await page.waitForTimeout(500);
+      assert.equal(starts(owner).length, 0, 'the opening waits for the player');
+      if (SHOTS) await card(page).screenshot({ path: path.join(SHOTS, 'small-window-unknown.png') });
+
+      // The player sets the limit in Settings, as the card says.
+      owner.windows.large = 65536;
+      await page.evaluate(() => window.SylviaSettingsModels.refreshModelChoices());
+      await ui.story.getByText(OPENING).waitFor();
+      assert.equal(starts(owner).length, 1);
     });
   },
 );

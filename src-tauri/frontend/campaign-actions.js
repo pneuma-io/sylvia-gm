@@ -447,7 +447,7 @@
   // A start whose opening is larger than the model's context window waits the same way, on a card
   // that says so: the player switches the chat's model, which measures again, or starts anyway.
   /**
-   * @typedef {{ sentence: string, window?: number, needed?: number, unread?: boolean }} SmallWindow
+   * @typedef {{ sentence: string, window?: number, needed?: number, unread?: boolean, unaskable?: boolean }} SmallWindow
    * @typedef {{ campaignId: string, sessionId: string, turnId: string, attemptId: string,
    *   smallWindow?: SmallWindow, levelUpChoice?: JsonRecord | null }} PendingStart
    */
@@ -507,9 +507,17 @@
       'model runs in its own program, open that program and check again. You can also set the limit in Settings, ' +
       'Models: Model settings, Advanced model settings, or choose another model.',
   };
+  /** The same for a server Sylvia has nothing to ask, where checking again can't help. @type {SmallWindow} */
+  const UNKNOWN_WINDOW = {
+    unread: true,
+    unaskable: true,
+    sentence:
+      "Sylvia doesn't know this model's context window, so it can't tell whether this campaign will start. Set the " +
+      'limit in Settings, Models: Model settings, Advanced model settings, or choose another model.',
+  };
   /**
-   * The opening's size when the chat's model is too small for it, or UNREAD_WINDOW when the
-   * model's server doesn't say how large a window it has. Null when the opening fits, and when
+   * The opening's size when the chat's model is too small for it, UNREAD_WINDOW when the
+   * model's server doesn't say how large a window it has, or UNKNOWN_WINDOW when it can't be asked. Null when the opening fits, and when
    * there is no window to compare: nobody declared one, or the model's own program manages it.
    * @param {PendingStart} start @returns {Promise<SmallWindow | null>}
    */
@@ -518,6 +526,7 @@
     try {
       const size = await state.bridge.opening_size(start.campaignId, start.sessionId);
       if (size === null || size?.too_large === false) return null;
+      if (size?.unread === true && size.asks === false) return UNKNOWN_WINDOW;
       if (size?.too_large !== true || typeof size.sentence !== 'string' || !size.sentence) return UNREAD_WINDOW;
       return { sentence: size.sentence, window: Number(size.window), needed: Number(size.needed) };
     } catch {

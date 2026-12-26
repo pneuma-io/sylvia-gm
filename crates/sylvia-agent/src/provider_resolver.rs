@@ -23,6 +23,7 @@ use sylvia_provider::config::{
     load_config, provider_credentials, ConfigFailure, Data, ProviderDef, SylviaGMConfig,
 };
 use sylvia_provider::context_capacity::{resolve_context_capacity, CapacityInputs, CONTEXT_CAPACITY_SOURCES};
+use sylvia_provider::endpoints::local_server;
 use sylvia_provider::ollama_native::speaks_native;
 use sylvia_provider::provider::{BoxFuture, Provider};
 use sylvia_provider::pyurl::UrlError;
@@ -735,6 +736,16 @@ impl ConfiguredProviderResolver {
     /// reply. True for a model no local server answers for.
     pub fn window_was_read(&self, model_id: &str) -> bool {
         !self.lock().window_unread.contains(model_id)
+    }
+
+    /// Whether the connection's address for this model is this computer or its local network.
+    pub fn at_home_address(&self, model_id: &str) -> bool {
+        let state = self.lock();
+        let models = state.registry.list_models(None);
+        let Some(model) = models.into_iter().find(|model| model.id == model_id) else { return false };
+        self.definitions
+            .iter()
+            .any(|(name, definition)| *name == model.provider_key && local_server(&definition.base_url))
     }
 
     /// The configured catalogue choices, without connection details or credentials.
