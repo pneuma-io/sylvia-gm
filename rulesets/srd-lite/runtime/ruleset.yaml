@@ -12718,6 +12718,34 @@ definitions:
       from_level: 1
       ability: ''
       subclass: ''
+  - id: innate_sorcery
+    sources:
+    - class: sorcerer
+      by_level:
+      - 2
+      - 2
+      - 2
+      - 2
+      - 2
+      - 2
+      - 2
+      - 2
+      - 2
+      - 2
+      - 2
+      - 2
+      - 2
+      - 2
+      - 2
+      - 2
+      - 2
+      - 2
+      - 2
+      - 2
+      per_level: 0
+      from_level: 1
+      ability: ''
+      subclass: ''
   - id: sorcery_point
     sources:
     - class: sorcerer
@@ -45833,6 +45861,13 @@ character_features:
     pact_rite:
       changes:
         slots_back: highest
+    casting:
+      gives:
+        spell: text
+        casting_class: [bard, cleric, druid, paladin, ranger, sorcerer, warlock, wizard, none]
+      changes:
+        save_dc: sum
+        attack_advantage: any
     turning:
       changes:
         radiant_dice: highest
@@ -46295,6 +46330,41 @@ character_features:
       answers:
         at: pact_rite
         changes: {slots_back: 4}
+    innate_sorcery:
+      label: Innate Sorcery
+      text: As a Bonus Action, for 1 minute your Sorcerer spells have a spell save DC 1 higher and Advantage on
+        their attack rolls. You can do this twice before each Long Rest.
+      held_by: {class: sorcerer, level: 1}
+      answers:
+        at: casting
+        when: casting_class == 'sorcerer'
+        changes: {save_dc: 1, attack_advantage: true}
+      use:
+        spends:
+        - {resource: bonus_action, amount: 1}
+        - {resource: action, amount: 1, when: actor_state.spell_slow == true}
+        needs:
+        - condition: value_or(actor_state.resources.innate_sorcery, 2) >= 1
+          reason: Innate Sorcery is spent. It comes back after a Long Rest.
+        lasts: {minutes: 1}
+        steps:
+        # A Sorcerer saved before this was counted has both uses.
+        - condition: actor_state.resources.innate_sorcery == null
+          on_true:
+          - set:
+              field: actor_state.resource_maxima.innate_sorcery
+              value: 2
+          - set:
+              field: actor_state.resources.innate_sorcery
+              value: 2
+        - call: spend_srd_resource
+          params:
+            target: '{_actor_state_id}'
+            resource: innate_sorcery
+            amount: 1
+        - list_push:
+            list: _feature_rows
+            value: {label: "'Uses left'", value: actor_state.resources.innate_sorcery}
     font_of_magic:
       label: "Font of Magic: Sorcery Points"
       text: Expend a spell slot to gain Sorcery Points equal to its level.
@@ -51738,6 +51808,7 @@ tools:
                   - wholeness_of_body
                   - indomitable
                   - rage
+                  - innate_sorcery
                   - sorcery_point
                   - wild_shape
                   - spell_slot_1
@@ -54471,6 +54542,7 @@ tools:
               focus_point: Focus Point
               hit_die: Hit Die
               indomitable: Indomitable
+              innate_sorcery: Innate Sorcery
               lay_on_hands: Lay on Hands
               rage: Rage
               second_wind: Second Wind
@@ -54640,6 +54712,7 @@ tools:
               focus_point: Focus Point
               hit_die: Hit Die
               indomitable: Indomitable
+              innate_sorcery: Innate Sorcery
               lay_on_hands: Lay on Hands
               rage: Rage
               second_wind: Second Wind
@@ -56054,6 +56127,7 @@ tools:
         - focus_point
         - hit_die
         - indomitable
+        - innate_sorcery
         - lay_on_hands
         - rage
         - second_wind
@@ -56079,6 +56153,7 @@ tools:
           focus_point: '''Focus Points'''
           hit_die: '''Hit Dice'''
           indomitable: '''Indomitable'''
+          innate_sorcery: '''Innate Sorcery'''
           lay_on_hands: '''Lay on Hands'''
           rage: '''Rage'''
           second_wind: '''Second Wind'''
@@ -77736,6 +77811,7 @@ tools:
       - tireless
       - natures_veil
       - magical_cunning
+      - innate_sorcery
       - font_of_magic
       - font_of_magic_slot
       - sorcerous_restoration
@@ -86555,6 +86631,26 @@ tools:
     - name: wizard_subclass
       required: false
       default: ''
+  read_srd_casting_features:
+    description: What a character's class features change for one casting, by the class the spell is cast from ('none'
+      for a feat's or a species' spell). Rolls, spends and saves nothing. Exports _casting_features.
+    effects:
+    - moment:
+        name: casting
+        holder: caster_state
+        gives:
+          spell: spell
+          casting_class: casting_class
+      store_as: _casting_features
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_caster_state_5310b8b23a525eea
+    - name: spell
+      type: string
+    - name: casting_class
+      type: string
   validate_srd_spell_grants:
     effects:
     - set:
@@ -86812,6 +86908,9 @@ tools:
           - set:
               field: _grant_ability
               value: _grant.ability
+          - set:
+              field: _grant_class
+              value: if(_grant_policy.class_id == '', 'none', _grant_policy.class_id)
           - set:
               field: _grant_focus
               value: _grant_policy.focus
@@ -89122,6 +89221,7 @@ tools:
           ritual: '{_ritual_cast}'
         export_context:
           _casting_ability: _grant_ability
+          _casting_class: _grant_class
           _character_focus_kinds: _grant_focus
           _grant_slots_allowed: _grant_slots_allowed
           _grant_free_limit: _grant_free_limit
@@ -89161,6 +89261,13 @@ tools:
           field: _concentration_modifier
           value: _concentration_modifier + _casting_proficiency
         condition: _casting_character_data.saving_throw_proficiencies != null and 'constitution' in _casting_character_data.saving_throw_proficiencies
+      - call: read_srd_casting_features
+        params:
+          caster_state: '{_caster_state_id}'
+          spell: '{_ms}'
+          casting_class: '{_casting_class}'
+        export_context:
+          _casting_features: _casting_features
       - set:
           field: _casting_profile
           value:
@@ -89168,7 +89275,7 @@ tools:
             modifier: _casting_modifier
             scaling_level: _casting_character_data.level
             attack_bonus: _casting_modifier + _casting_proficiency
-            save_dc: 8 + _casting_modifier + _casting_proficiency
+            save_dc: 8 + _casting_modifier + _casting_proficiency + _casting_features.save_dc
             concentration_save_modifier: _concentration_modifier
             proficiency_bonus: _casting_proficiency
       - condition: combat.encounter_active != true and _ms == 'thaumaturgy'
@@ -89347,6 +89454,9 @@ tools:
       - set:
           field: _casting_profile
           value: caster_state.spellcasting_profile
+      - set:
+          field: _casting_features
+          value: null
       - condition: combat.encounter_active != true and _ms == 'thaumaturgy'
         on_true:
         - call: qualify_srd_lite_exploration_thaumaturgy
@@ -90041,6 +90151,28 @@ tools:
         field: _spell_advantage
         value: advantage
       condition: advantage != null
+    - set:
+        field: _casting_advantage
+        value: _casting_features != null and _casting_features.attack_advantage == true
+    - set:
+        field: _one_attack_advantage
+        value: _spell_advantage == true or _casting_advantage == true
+    - condition: _casting_features != null and len(_casting_features.said) > 0
+      on_true:
+      - list_push:
+          list: _spell_detail_rows
+          value:
+            label: '''Advantage from'''
+            value: _casting_features.said
+        condition: _casting_advantage == true and (_spell_definition.family == 'spell_attack_damage' or _spell_definition.family
+          == 'multi_spell_attack_damage' or _spell_definition.family == 'instantaneous_attack_area_save_damage' or _spell_definition.family
+          == 'true_strike')
+      - list_push:
+          list: _spell_detail_rows
+          value:
+            label: '''Save DC raised by'''
+            value: _casting_features.said
+        condition: _casting_features.save_dc > 0 and _spell_definition.save_ability != null and _spell_definition.save_ability != 'none'
     - set:
         field: _spell_disadvantage
         value: false
@@ -91176,7 +91308,7 @@ tools:
               casting_ability: '{_casting_profile.ability}'
               casting_attack_bonus: '{_casting_profile.attack_bonus}'
               casting_scaling_level: '{_casting_profile.scaling_level}'
-              advantage: '{_spell_advantage}'
+              advantage: '{_one_attack_advantage}'
               disadvantage: '{_spell_disadvantage}'
               lasting_state: '{_lasting_state_id}'
               fire_bolt_object_facts: '{fire_bolt_object_facts}'
@@ -91245,7 +91377,7 @@ tools:
               requires_sight: '{_spell_definition.requires_sight}'
               target_distance: '{_cantrip_fact_target_distance}'
               caster_can_see_target: '{_caster_can_see_target}'
-              advantage: '{_spell_advantage}'
+              advantage: '{_one_attack_advantage}'
               disadvantage: '{_spell_disadvantage}'
               target_can_see_caster: '{_target_can_see_caster}'
               enemy_within_5_feet: '{_enemy_within_5_feet}'
@@ -91266,6 +91398,7 @@ tools:
               spell_cast_owner: '{_caster_state_id}'
               actual_spell_level: '{_slot_level}'
               orb_cast_id: '{_spell_source_cast_id}'
+              casting_advantage: '{_casting_advantage}'
             export_context:
               _spell_attack: _spell_attack
               _spell_attack_outcome: _spell_attack_outcome
@@ -91304,6 +91437,9 @@ tools:
                 value: _nested_spell_row
       - condition: _spell_cast_failed != true and (_spell_definition.family == 'multi_spell_attack_damage')
         on_true:
+        - require:
+            condition: _spell_advantage == false
+            error: Shared caller Advantage or Disadvantage cannot be copied across independent spell attacks.
         - call: cast_spell_multi_attack_damage
           params:
             spell: '{_ms}'
@@ -91340,7 +91476,7 @@ tools:
             scalar_caster_sight_supplied: '{_scalar_caster_sight_supplied}'
             scalar_target_can_see_caster: '{_target_can_see_caster}'
             scalar_cover: '{_spell_cover}'
-            scalar_advantage: '{_spell_advantage}'
+            scalar_advantage: '{_casting_advantage}'
             scalar_disadvantage: '{_spell_disadvantage}'
             casting_ability: '{_casting_profile.ability}'
             casting_modifier: '{_casting_profile.modifier}'
@@ -92999,6 +93135,7 @@ tools:
       - call: cast_srd_true_strike
         export_context: '*'
         params:
+          casting_advantage: '{_casting_advantage}'
           caster_state: '{_caster_state_id}'
           caster: '{_caster_id}'
           target: '{_instant_cast__target_id}'
@@ -93044,7 +93181,7 @@ tools:
           construct_save_disadvantage: '{_spell_definition.construct_save_disadvantage}'
           target_distance: '{target_distance}'
           caster_can_see_target: '{_caster_can_see_target}'
-          advantage: '{_spell_advantage}'
+          advantage: '{_one_attack_advantage}'
           disadvantage: '{_spell_disadvantage}'
           target_can_see_caster: '{_target_can_see_caster}'
           enemy_within_5_feet: '{_enemy_within_5_feet}'
@@ -100393,6 +100530,9 @@ tools:
             - key: '''advantage'''
               missing: advantage == null
               value: advantage
+            - key: '''casting_advantage'''
+              missing: casting_advantage == null
+              value: casting_advantage
             - key: '''disadvantage'''
               missing: disadvantage == null
               value: disadvantage
@@ -100540,6 +100680,10 @@ tools:
     - param_actual_spell_level_93943fcd145370dd
     - param_spell_cast_owner_f05fc35da48cbe1f
     - param_orb_cast_id_383d9fe9ed0a1cb2
+    - name: casting_advantage
+      type: boolean
+      required: false
+      default: false
   validate_spell_multi_attack_subset_entry:
     pre_conditions:
     - condition: entry_id in attack_targets
@@ -101660,7 +101804,7 @@ tools:
         == false and scalar_target_can_see_caster == true and scalar_cover == 'none'
       error: Independent spell attacks require their bounded list projections rather than scalar target
         facts.
-    - condition: scalar_advantage == false and scalar_disadvantage == false
+    - condition: scalar_disadvantage == false
       error: Shared caller Advantage or Disadvantage cannot be copied across independent spell attacks.
     - condition: targets_max_distance <= range_feet and all_attack_targets_have_clear_path == true
       error: Every declared spell-attack target must be in range and have a clear path.
@@ -102429,7 +102573,7 @@ tools:
                 caster_can_see_target: '{_multi_caster_can_see_target}'
                 target_can_see_caster: '{_multi_target_can_see_caster}'
                 target_within_5_feet: '{_multi_target_within_5_feet}'
-                initial_advantage: false
+                initial_advantage: '{scalar_advantage}'
                 initial_disadvantage: false
                 enemy_within_5_feet: '{enemy_within_5_feet}'
                 close_enemy_can_see_caster: '{close_enemy_can_see_caster}'
@@ -109769,6 +109913,7 @@ tools:
           ritual: '{_ritual_cast}'
         export_context:
           _casting_ability: _grant_ability
+          _casting_class: _grant_class
           _character_focus_kinds: _grant_focus
           _grant_slots_allowed: _grant_slots_allowed
           _grant_free_limit: _grant_free_limit
@@ -109808,6 +109953,13 @@ tools:
           field: _concentration_modifier
           value: _concentration_modifier + _casting_proficiency
         condition: _casting_character_data.saving_throw_proficiencies != null and 'constitution' in _casting_character_data.saving_throw_proficiencies
+      - call: read_srd_casting_features
+        params:
+          caster_state: '{_caster_state_id}'
+          spell: '{spell}'
+          casting_class: '{_casting_class}'
+        export_context:
+          _casting_features: _casting_features
       - set:
           field: _casting_profile
           value:
@@ -109815,7 +109967,7 @@ tools:
             modifier: _casting_modifier
             scaling_level: _casting_character_data.level
             attack_bonus: _casting_modifier + _casting_proficiency
-            save_dc: 8 + _casting_modifier + _casting_proficiency
+            save_dc: 8 + _casting_modifier + _casting_proficiency + _casting_features.save_dc
             concentration_save_modifier: _concentration_modifier
             proficiency_bonus: _casting_proficiency
       - require:
@@ -121656,6 +121808,7 @@ tools:
           ritual: '{_ritual_cast}'
         export_context:
           _casting_ability: _grant_ability
+          _casting_class: _grant_class
           _character_focus_kinds: _grant_focus
           _grant_slots_allowed: _grant_slots_allowed
           _grant_free_limit: _grant_free_limit
@@ -121695,6 +121848,13 @@ tools:
           field: _concentration_modifier
           value: _concentration_modifier + _casting_proficiency
         condition: _casting_character_data.saving_throw_proficiencies != null and 'constitution' in _casting_character_data.saving_throw_proficiencies
+      - call: read_srd_casting_features
+        params:
+          caster_state: '{_caster_state_id}'
+          spell: '{_ms}'
+          casting_class: '{_casting_class}'
+        export_context:
+          _casting_features: _casting_features
       - set:
           field: _casting_profile
           value:
@@ -121702,7 +121862,7 @@ tools:
             modifier: _casting_modifier
             scaling_level: _casting_character_data.level
             attack_bonus: _casting_modifier + _casting_proficiency
-            save_dc: 8 + _casting_modifier + _casting_proficiency
+            save_dc: 8 + _casting_modifier + _casting_proficiency + _casting_features.save_dc
             concentration_save_modifier: _concentration_modifier
             proficiency_bonus: _casting_proficiency
       - condition: combat.encounter_active != true and _ms == 'thaumaturgy'
@@ -196490,6 +196650,7 @@ tools:
           ritual: '{_ritual_cast}'
         export_context:
           _casting_ability: _grant_ability
+          _casting_class: _grant_class
           _character_focus_kinds: _grant_focus
           _grant_slots_allowed: _grant_slots_allowed
           _grant_free_limit: _grant_free_limit
@@ -196529,6 +196690,13 @@ tools:
           field: _concentration_modifier
           value: _concentration_modifier + _casting_proficiency
         condition: caster.data.saving_throw_proficiencies != null and 'constitution' in caster.data.saving_throw_proficiencies
+      - call: read_srd_casting_features
+        params:
+          caster_state: '{_caster_state_id}'
+          spell: '{spell}'
+          casting_class: '{_casting_class}'
+        export_context:
+          _casting_features: _casting_features
       - set:
           field: _casting_profile
           value:
@@ -196536,7 +196704,7 @@ tools:
             modifier: _casting_modifier
             scaling_level: caster.data.level
             attack_bonus: _casting_modifier + _casting_proficiency
-            save_dc: 8 + _casting_modifier + _casting_proficiency
+            save_dc: 8 + _casting_modifier + _casting_proficiency + _casting_features.save_dc
             concentration_save_modifier: _concentration_modifier
             proficiency_bonus: _casting_proficiency
       - require:
@@ -305634,6 +305802,7 @@ tools:
           ritual: '{_ritual_cast}'
         export_context:
           _casting_ability: _grant_ability
+          _casting_class: _grant_class
           _character_focus_kinds: _grant_focus
           _grant_slots_allowed: _grant_slots_allowed
           _grant_free_limit: _grant_free_limit
@@ -305673,6 +305842,13 @@ tools:
           field: _concentration_modifier
           value: _concentration_modifier + _casting_proficiency
         condition: _casting_character_data.saving_throw_proficiencies != null and 'constitution' in _casting_character_data.saving_throw_proficiencies
+      - call: read_srd_casting_features
+        params:
+          caster_state: '{_caster_state_id}'
+          spell: '{_ms}'
+          casting_class: '{_casting_class}'
+        export_context:
+          _casting_features: _casting_features
       - set:
           field: _casting_profile
           value:
@@ -305680,7 +305856,7 @@ tools:
             modifier: _casting_modifier
             scaling_level: _casting_character_data.level
             attack_bonus: _casting_modifier + _casting_proficiency
-            save_dc: 8 + _casting_modifier + _casting_proficiency
+            save_dc: 8 + _casting_modifier + _casting_proficiency + _casting_features.save_dc
             concentration_save_modifier: _concentration_modifier
             proficiency_bonus: _casting_proficiency
       - require:
@@ -312913,7 +313089,7 @@ tools:
         wielding_two_handed: '{wielding_two_handed}'
         mounted: false
         circumstantial_modifier: 0
-        advantage: false
+        advantage: '{casting_advantage}'
         disadvantage: '{_true_strike_nearby_disadvantage}'
         actor_can_see_target: '{_true_strike_can_see}'
         target_can_see_actor: '{_true_strike_target_can_see}'
@@ -312975,6 +313151,10 @@ tools:
       category: internal
       visible_to_player: false
     parameters:
+    - name: casting_advantage
+      type: boolean
+      required: false
+      default: false
     - param_caster_state_5310b8b23a525eea
     - param_caster_933551b622c76cdc
     - param_target_36c2c24d9d69fc48
@@ -314516,6 +314696,9 @@ tools:
       - set:
           field: _orb_source
           value: lasting_state.pending_srd_actions[pending_action_id].orb_source
+      - set:
+          field: _orb_casting_advantage
+          value: _orb_source.parameters.casting_advantage == true
       - call: resolve_srd_chromatic_orb_leap
         params:
           spell: '{_orb_source.parameters.spell}'
@@ -314559,7 +314742,7 @@ tools:
           requires_sight: '{_orb_source.parameters.requires_sight}'
           target_distance: '{_launch_orb_target_distance}'
           caster_can_see_target: '{_launch_orb_caster_can_see_target}'
-          advantage: false
+          advantage: '{_orb_casting_advantage}'
           disadvantage: false
           target_can_see_caster: '{_launch_orb_target_can_see_caster}'
           enemy_within_5_feet: '{_launch_orb_enemy_within_5_feet}'
@@ -374216,7 +374399,7 @@ tools:
                 caster_can_see_target: '{_multi_caster_can_see_target}'
                 target_can_see_caster: '{_multi_target_can_see_caster}'
                 target_within_5_feet: '{_multi_target_within_5_feet}'
-                initial_advantage: false
+                initial_advantage: '{scalar_advantage}'
                 initial_disadvantage: false
                 enemy_within_5_feet: '{enemy_within_5_feet}'
                 close_enemy_can_see_caster: '{close_enemy_can_see_caster}'
@@ -382328,6 +382511,7 @@ parameter_declarations:
     - focus_point
     - hit_die
     - indomitable
+    - innate_sorcery
     - lay_on_hands
     - rage
     - second_wind
