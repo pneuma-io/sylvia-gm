@@ -1,0 +1,3 @@
+# Who the player's map shows is read from the campaign's state, and what isn't shown is taken out of the panels before they are sent: both are JSON maps.
+json-maps crates/sylvia-app +8
+json-maps crates/sylvia-engine +4

@@ -104,6 +104,10 @@ inside Ruleset evaluation so actor references and visible terrain costs remain u
 renderer projections still expose only the closed public display record. Preview and
 button-readiness checks use this view. Admission and execution recheck the full scene,
 so an undisclosed obstacle or terrain cost can still change the committed outcome.
+The page's panels are held to the same view: a creature whose body has no public display is left out of the
+Encounter panel, its `order` and its `order_values`, and out of every other panel's records, unless it is a
+participant. On its turn the page names nobody. The Game Master and the engine read the panels whole.
+
 Required panel confirmation binds the known-scene parameters, selected intent, revision,
 operation and package. Execution validates that same confirmation while retaining its
 independently resolved full-scene route and costs. An undisclosed detour does not require

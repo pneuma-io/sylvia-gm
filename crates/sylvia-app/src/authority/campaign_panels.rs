@@ -253,18 +253,45 @@ pub async fn campaign_panels(
     campaign_id: &str,
     after_revision: Option<&Json>,
 ) -> Result<JsonMap, ActionError> {
+    panels_for(store, campaign_id, after_revision, Reader::Game).await
+}
+
+/// The same panels for the page: without the creatures the player isn't shown.
+pub(super) async fn player_campaign_panels(
+    store: &StoreHandle,
+    campaign_id: &str,
+    after_revision: Option<&Json>,
+) -> Result<JsonMap, ActionError> {
+    panels_for(store, campaign_id, after_revision, Reader::Player).await
+}
+
+/// Who reads the panels.
+#[derive(Clone, Copy, PartialEq)]
+enum Reader {
+    Game,
+    Player,
+}
+
+async fn panels_for(
+    store: &StoreHandle,
+    campaign_id: &str,
+    after_revision: Option<&Json>,
+    reader: Reader,
+) -> Result<JsonMap, ActionError> {
     let _operation = store.operation()?;
     let live = Live { busy: store.lanes().work.count(campaign_id) != 0 };
     let transitioning = store.lanes().work.ensure_not_transitioning(campaign_id).err();
     let (campaign, after) = (campaign_id.to_owned(), after_revision.cloned());
-    let answer: StoreResult<Result<JsonMap, ActionError>> =
-        store.call(move |store| Ok(panels_on(store, &campaign, after.as_ref(), &live, transitioning))).await;
+    let answer: StoreResult<Result<JsonMap, ActionError>> = store
+        .call(move |store| Ok(panels_on(store, &campaign, after.as_ref(), &live, transitioning, reader)))
+        .await;
     answer?
 }
 
 /// The panels the player is shown. While the GM's response is live they are those of the point the
 /// player has reached, captured when the point moved, so nothing the response has not yet
-/// narrated shows; otherwise they are the campaign's panels now.
+/// narrated shows; otherwise they are the campaign's panels now. Neither holds a creature the player
+/// isn't shown ([`super::out_of_sight`]).
 pub async fn presented_campaign_panels(
     store: &StoreHandle,
     campaign_id: &str,
@@ -273,7 +300,7 @@ pub async fn presented_campaign_panels(
     if let Some(panels) = store.narration().presentation(campaign_id).and_then(|point| point.panels) {
         return Ok(std::sync::Arc::unwrap_or_clone(panels));
     }
-    campaign_panels(store, campaign_id, after_revision).await.map(Json::from)
+    player_campaign_panels(store, campaign_id, after_revision).await.map(Json::from)
 }
 
 #[expect(clippy::too_many_lines, reason = "one sequence of steps, not yet split into smaller functions")]
@@ -283,6 +310,7 @@ fn panels_on(
     after_revision: Option<&Json>,
     live: &Live,
     transitioning: Option<sylvia_store::StoreError>,
+    reader: Reader,
 ) -> Result<JsonMap, ActionError> {
     let query = DisplayQuery {
         actions_after_revision: after_revision.and_then(Json::as_i64),
@@ -308,6 +336,10 @@ fn panels_on(
     let surfaces = crate::package_library::project_surfaces(&prompts, &ui, &capabilities)?.ui_surfaces;
     let surfaces = crate::launch_compatibility::player_ui_surfaces(&surfaces, &lock)?;
     let mut linked = project_surface_data(store, &snapshot.state, surfaces)?;
+    if reader == Reader::Player {
+        let unseen = super::out_of_sight::out_of_sight(&snapshot.state);
+        super::out_of_sight::keep_out_of_sight(&mut linked, &snapshot.state, &unseen);
+    }
     let actions_available = !live.busy
         && snapshot.state.writer == WriterRole::Dm
         && snapshot.state.lifecycle == LifecycleState::Active
