@@ -147,28 +147,31 @@ fn catalogue_matches_python_bytes() {
         ),
         (
             "package_archive",
-            "21e98eebaba95869d84c1b2ae63e81c9bae99bc70da3de73c020e5f7771a2050",
+            "3de3a938cdb870eed745c1d3be4b8328f1e4b49fee302baff45370fd40cf1636",
             "VD12, VD13, VD14: spell, slot, recipients and direction on a coordinate map (#607, #1089); a panel action may carry a cost or a message; \
              VD20: who has a control, where its choices come from, a participant's entity kind (#1152); \
-             a control asks for its picks (docs/rust-port/differences/a-button-asks-for-its-picks.md)",
+             a control asks for its picks (docs/rust-port/differences/a-button-asks-for-its-picks.md); \
+             up to 32 controls on a panel (docs/rust-port/differences/a-panel-holds-32-controls.md)",
         ),
         (
             "package_draft_record",
-            "5f1fd769d85f71588f0c1382b954d0f751634d7c3eeae8476f3cbc3452316ae6",
+            "d02a4e8ed7273f444365dcef11031fa77928210597bb81f17cbef8a0f7014156",
             "VD12, VD13, VD14: spell, slot, recipients and direction on a coordinate map (#607, #1089); a panel action may carry a cost or a message; \
              VD20: who has a control, where its choices come from, a participant's entity kind (#1152); \
-             a control asks for its picks (docs/rust-port/differences/a-button-asks-for-its-picks.md)",
+             a control asks for its picks (docs/rust-port/differences/a-button-asks-for-its-picks.md); \
+             up to 32 controls on a panel (docs/rust-port/differences/a-panel-holds-32-controls.md)",
         ),
         (
             "panel_declaration",
-            "33410593bc7dffb80617ab2a230550ebf34aa516e3fb51bb851f2069d4bbd217",
+            "6433767bed87e5b964e9ebce02ce19f361ec30f5e25337f555bd216d14bef740",
             "VD12, VD13, VD14: spell, slot, recipients and direction on a coordinate map (#607, #1089); a panel action may carry a cost or a message; \
              VD20: who has a control, where its choices come from (#1152); \
-             a control asks for its picks (docs/rust-port/differences/a-button-asks-for-its-picks.md)",
+             a control asks for its picks (docs/rust-port/differences/a-button-asks-for-its-picks.md); \
+             up to 32 controls on a panel (docs/rust-port/differences/a-panel-holds-32-controls.md)",
         ),
         (
             "ruleset_source",
-            "c5ba021be489694cdb64104a56dee62358708651bd335b1b5ad696de7f3aa165",
+            "dc20f977f254fa1c96d7f3739a4b8b9bde4c1acc17e50ede5051bd2dbcef84ba",
             "VD12, VD13, VD14: spell, slot, recipients and direction on a coordinate map (#607, #1089); a panel action may carry a cost or a message; \
              VD16: the play_effect step (#917); VD17: the effects section (#917); VD19: state kinds and a parameter's kind (#1152); \
              VD20: who has a control, where its choices come from, a participant's entity kind (#1152); \
@@ -180,7 +183,8 @@ fn catalogue_matches_python_bytes() {
              what characters have (docs/rust-port/differences/features-are-declared-as-data.md); \
              features that are used (docs/rust-port/differences/features-can-be-used.md); \
              a control asks for its picks (docs/rust-port/differences/a-button-asks-for-its-picks.md); \
-             a tool may be refused whole (docs/rust-port/differences/action-refused-whole.md)",
+             a tool may be refused whole (docs/rust-port/differences/action-refused-whole.md); \
+             up to 32 controls on a panel (docs/rust-port/differences/a-panel-holds-32-controls.md)",
         ),
     ];
     for (name, expected) in hashes {
