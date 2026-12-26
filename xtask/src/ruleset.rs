@@ -20,8 +20,8 @@ use sylvia_app::bundled_packages::{BundledPackages, BundledSources};
 use sylvia_app::package_materialization::materialize_package_archive;
 use sylvia_app::package_runtime::PACKAGE_RUNTIME_PATH;
 use sylvia_app::ruleset_check::{
-    check_package, check_shipped_pack, counts_by_rule, is_character_of, locate_lines, locate_record_lines,
-    undecided_exports, PACKAGE_RECORD_PATH,
+    check_package, check_shipped_names, check_shipped_pack, counts_by_rule, is_character_of, locate_lines,
+    locate_record_lines, names_by_package, undecided_exports, PACKAGE_RECORD_PATH,
 };
 use sylvia_app::ruleset_source::compile_ruleset_source;
 use sylvia_domain::error::RulesetDiagnostic;
@@ -187,6 +187,9 @@ pub(crate) fn bundled(root: &Path) -> Result<Vec<Checked>> {
         point_at_sources(root, &sources, &mut findings)?;
         checked.push(Checked::new((*name).to_owned(), admitted, findings));
     }
+    let names: BTreeMap<_, _> =
+        archives.iter().flat_map(|(_, admitted)| names_by_package(admitted)).collect();
+    let none = BTreeMap::new();
     for character in shipped_characters(root)? {
         let mut of = archives.iter().zip(&mut checked).filter_map(|((_, admitted), checked)| {
             let is_ruleset = |manifest: &&_| is_character_of(manifest, &character.value["participant"]);
@@ -198,6 +201,8 @@ pub(crate) fn bundled(root: &Path) -> Result<Vec<Checked>> {
         let state = format!("{}.entity_state", character.path);
         let mut found =
             check_shipped_pack(ruleset, &character.file, &state, &character.value["entity_state"]);
+        let names = names.get(ruleset.package_id.as_str()).unwrap_or(&none);
+        found.extend(check_shipped_names(ruleset, names, &character.file, &character.path, &character.value));
         if !found.is_empty() {
             let text = std::fs::read_to_string(root.join(&character.file)).context(&character.file)?;
             locate_lines(&mut found, &character.file, &text);

@@ -55,6 +55,7 @@
     tacticalSelection,
     tacticalSelectionGuidance,
     lostTargetNote,
+    targetUsed,
     tacticalWorldPoint,
     updateTacticalPreviewDisplay,
     wireTacticalGrid,
@@ -73,6 +74,7 @@
     'tacticalSelection',
     'tacticalSelectionGuidance',
     'lostTargetNote',
+    'targetUsed',
     'tacticalWorldPoint',
     'updateTacticalPreviewDisplay',
     'wireTacticalGrid',
@@ -815,7 +817,7 @@
       .map((condition) =>
         asleep && condition === 'unconscious'
           ? '<span class="panel-condition" data-condition-rest>asleep</span>'
-          : `<span class="panel-condition">${escapeHtml(condition)}</span>`,
+          : `<span class="panel-condition">${escapeHtml(gameName('conditions', condition))}</span>`,
       )
       .join('')}</div>`;
   }
@@ -1035,8 +1037,26 @@
     );
     if (!found) return { granted: own || !(actionBindsActor(action) || messageAction(action)) ? false : null };
     if (options.revision === state.panelProjection.revision && options.queue_asked === queueAsked()) return found;
-    const { granted, asks_gm, cost_declared } = found;
-    return { granted, asks_gm, cost_declared, available: false, reason: 'Checking whether this action is available…' };
+    const { granted, asks_gm, cost_declared, status, cautions } = found;
+    const reason = 'Checking whether this action is available…';
+    return { granted, asks_gm, cost_declared, status, cautions, available: false, reason };
+  }
+  /**
+   * What the Ruleset has the player read before using a control with what is picked: its lines about
+   * the control as a whole, and about the values picked now.
+   * @param {JsonRecord} surface @param {JsonRecord} action @param {string | null} actorId
+   * @param {JsonRecord | null} [selection]
+   */
+  function cautionsMarkup(surface, action, actorId, selection = null) {
+    const picked = (/** @type {string} */ input) =>
+      selection?.choices?.[input] ?? selection?.[action.bindings?.[input]] ?? null;
+    return (ownerOption(surface, action, actorId).cautions || [])
+      .filter(
+        (/** @type {JsonRecord} */ line) =>
+          line.input == null || JSON.stringify(picked(line.input)) === JSON.stringify(line.value),
+      )
+      .map((/** @type {JsonRecord} */ line) => `<span class="control-caution">${escapeHtml(line.text)}</span>`)
+      .join('');
   }
   // The character a control's answer is read for: the map's or network's acting creature, or the
   // panel's character.
@@ -1160,7 +1180,7 @@
   /** @param {JsonRecord} step @param {JsonRecord | null} action */
   function queuedStepName(step, action) {
     const spell = step.selection?.spell;
-    if (typeof spell === 'string' && spell) return `Cast ${panelIdentifierLabel(spell)}`;
+    if (typeof spell === 'string' && spell) return `Cast ${gameName('spells', spell)}`;
     return step.label || action?.label || action?.id || 'an earlier action';
   }
   /**
@@ -1210,7 +1230,7 @@
     }
     const left = entity?.resources?.[/** @type {string} */ (cost.slot)];
     if (cost.slot && Number.isInteger(left) && left - slots <= 0)
-      return `No ${panelIdentifierLabel(cost.slot).toLowerCase()} left after the spells already queued.`;
+      return `No ${resourceWords(cost.slot)} left after the spells already queued.`;
     if (cost.economy === 'movement' && movement > 0 && !dash) {
       const remaining = movementLeft(combat);
       if (remaining !== undefined && movement >= remaining) return 'Your movement is already queued.';
@@ -1359,7 +1379,7 @@
       !(Number(maxima[resource]) > 0) &&
       !(Number(entity.resources?.[resource]) > 0)
     )
-      return `No ${panelIdentifierLabel(resource)}.`;
+      return `No ${gameName('resources', resource)}.`;
     return '';
   }
   // An action that only offers the player words for the GM: it runs no rules of its own.
@@ -1395,8 +1415,7 @@
     const uses = cost.resource ? entity.resources?.[cost.resource] : null;
     if (Number.isFinite(uses) && uses <= 0) return 'No uses left.';
     if (cost.item && actorId) {
-      if (!(carriedCount(entity, cost.item) >= 1))
-        return `No ${action.label || panelIdentifierLabel(cost.item)} carried.`;
+      if (!(carriedCount(entity, cost.item) >= 1)) return `No ${action.label || gameName('items', cost.item)} carried.`;
       if (entity[`${cost.item}_uses`] === 0) return 'No uses left.';
     }
     const economy = cost.economy || 'none';
@@ -1656,7 +1675,7 @@
     }
     const slot = choice?.slot;
     if (slot && Number.isInteger(entity.resources?.[slot]) && entity.resources[slot] <= 0)
-      return `No ${panelIdentifierLabel(slot).toLowerCase()} left.`;
+      return `No ${resourceWords(slot)} left.`;
     return queuedSpendReason([bodyId, actorRef], action, { spell: choice?.spell, slot }, entity);
   }
   /**
@@ -1724,7 +1743,7 @@
     if (!slot) return '';
     if (/^cantrips?$/i.test(slot)) return 'Cantrip';
     const number = /_(\d+)$/.exec(slot);
-    return number ? `Level ${Number(number[1])}` : panelIdentifierLabel(slot);
+    return number ? `Level ${Number(number[1])}` : gameName('resources', slot);
   }
   /**
    * One spell card, the same in the Character panel and on the Combat map: the spell's full name
@@ -1799,6 +1818,11 @@
     }
     why.textContent = reason;
   }
+  // The panel whose control a button runs: the one it names, when it is drawn in another, else the one it is in.
+  /** @param {PanelElement} button */
+  function buttonPanelId(button) {
+    return button.dataset.panelOwner || button.closest('[data-panel-id]')?.dataset.panelId;
+  }
   /** @param {JsonRecord | null} projection @param {PanelElement} container */
   async function refreshPanelActionChecks(projection, container) {
     if (!projection || !state.bridge?.player_action_availability || selectedSessionIsWorking()) return;
@@ -1809,7 +1833,7 @@
         Array.from(container.querySelectorAll('[data-panel-action-id]'))
           .map((button) => {
             const surface = projection.surfaces.find(
-              (/** @type {JsonRecord} */ item) => item.id === button.closest('[data-panel-id]')?.dataset.panelId,
+              (/** @type {JsonRecord} */ item) => item.id === buttonPanelId(button),
             );
             const action = surface?.actions?.find(
               (/** @type {JsonRecord} */ item) => item.id === button.dataset.panelActionId,
@@ -2029,6 +2053,40 @@
       ? text.replace(/[_-]/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase())
       : text;
   }
+  /**
+   * The Ruleset's own name for one of its ids, from the `names` its panels declare by kind; a carried
+   * item's is in the inventory panel's `item_names`. "" when no panel names it.
+   * @param {string} kind @param {unknown} id @param {JsonRecord[]} [surfaces]
+   */
+  function declaredName(kind, id, surfaces = state.panelProjection?.surfaces || []) {
+    const key = String(id ?? '');
+    for (const surface of surfaces) {
+      const names = kind === 'items' ? surface?.data?.item_names : surface?.data?.names?.[kind];
+      if (!names || typeof names !== 'object' || !Object.hasOwn(names, key)) continue;
+      const name = names[key];
+      if (typeof name === 'string' && name && !name.includes('{count}')) return name;
+    }
+    return '';
+  }
+  // The name a player reads for a Ruleset's id: the Ruleset's own, or the id's words from one that
+  // names none.
+  /** @param {string} kind @param {unknown} id */
+  function gameName(kind, id) {
+    return declaredName(kind, id) || panelIdentifierLabel(id);
+  }
+  // The same where a heading or a list wants a capital: only words made from an id are changed.
+  /** @param {string} kind @param {unknown} id @param {JsonRecord[]} [surfaces] */
+  function gameTitle(kind, id, surfaces) {
+    return (
+      declaredName(kind, id, surfaces) ||
+      panelIdentifierLabel(id).replace(/\b\w/g, (/** @type {string} */ letter) => letter.toUpperCase())
+    );
+  }
+  // A resource inside a sentence: "No spell slot 1 left."
+  /** @param {string} id */
+  function resourceWords(id) {
+    return declaredName('resources', id) || panelIdentifierLabel(id).toLowerCase();
+  }
   // Present only the selected actor's saved values; selection never runs mechanics.
   /** @param {JsonRecord} surface @param {JsonRecord} selection */
   function selectedMapActorMarkup(surface, selection) {
@@ -2074,7 +2132,7 @@
         ['party', 'unit_list'].includes(item.renderer) && item.data?.entities?.[actorId],
     )?.data.entities[actorId];
     if (['fire', 'burst', 'full-auto'].includes(action.id) && entity?.weapon?.id) {
-      return `${action.label || action.id} · ${panelIdentifierLabel(entity.weapon.id)}`;
+      return `${action.label || action.id} · ${gameName('items', entity.weapon.id)}`;
     }
     const set = entity?.weapon_sets?.[entity.weapon_sets.active_set];
     if (
@@ -2084,7 +2142,7 @@
         (action.params?.attack_mode === 'melee' && entity.weapon_sets.active_set !== 'ranged'))
     ) {
       // The weapon in hand names the attack; the ability stays beside it when the mode has two.
-      const weapon = capitalized(panelIdentifierLabel(set.main_hand));
+      const weapon = capitalized(gameName('items', set.main_hand));
       const ability = /\((Str|Dex)\)/.exec(action.label || '')?.[1];
       return ability ? `${weapon} (${ability})` : weapon;
     }
@@ -2286,7 +2344,7 @@
           icon: suiteIcon(suiteActionIcon(action) || 'burstarea'),
           label: choice.label,
           level: spellLevelLabel(slot),
-          school: school ? panelIdentifierLabel(school).replace(/\b\w/g, (letter) => letter.toUpperCase()) : '',
+          school: school ? gameTitle('schools', school) : '',
           left: Number.isInteger(count) ? count : null,
           reason: spellCardBlockedReason(surface, action, actor, { spell: choice.spell, slot }),
           compact: true,
@@ -2576,7 +2634,7 @@
     const sets = entity?.weapon_sets;
     if (!sets || typeof sets !== 'object') return '';
     const active = sets.active_set;
-    const held = active ? heldWeapons(entity, active).map(panelIdentifierLabel) : [];
+    const held = active ? heldWeapons(entity, active).map((weapon) => gameName('items', weapon)) : [];
     if (!active || !held.length) return '<div class="weapon-set-line panel-unit-meta">No weapon set in hand</div>';
     return `<div class="weapon-set-line"><span>${escapeHtml(panelIdentifierLabel(active))}</span> ${escapeHtml(held.join(' / '))}</div>`;
   }
@@ -2871,7 +2929,7 @@
           : '';
     return (
       `<span class="sq-weap">${chamber ? `<i class="cdot" data-chamber="${escapeHtml(chamber)}" title="Chamber ${escapeHtml(chamber)}"></i>` : ''}` +
-      `${escapeHtml(panelIdentifierLabel(weapon.label || weapon.id || 'Weapon'))}` +
+      `${escapeHtml(weapon.label ? panelIdentifierLabel(weapon.label) : gameName('items', weapon.id || 'Weapon'))}` +
       `${Number.isFinite(rounds) ? ` · ${escapeHtml(rounds)}${Number.isFinite(capacity) ? `/${escapeHtml(capacity)}` : ''}` : ''} ${warn}</span>`
     );
   }
@@ -3646,11 +3704,11 @@
           return;
         const activity = selectedActivity();
         const campaignId = state.activeCampaignId;
-        const panel = /** @type {PanelElement} */ (button.closest('[data-panel-id]'));
+        const panelId = buttonPanelId(button);
         const sessionId = state.activeSessionId;
         // Panel controls exist only when a projection drew them.
         const surface = /** @type {JsonRecord} */ (projection).surfaces.find(
-          (/** @type {JsonRecord} */ entry) => entry.id === panel.dataset.panelId,
+          (/** @type {JsonRecord} */ entry) => entry.id === panelId,
         );
         const action =
           surface && Array.isArray(surface.actions)
@@ -3658,6 +3716,18 @@
             : null;
         if (!action || !panelActionAvailable(surface, action, button.dataset.panelActorId, button.dataset.panelPieceId))
           return;
+        // A line a character keeps asks first, in the Ruleset's words; what has changed meanwhile is checked again.
+        const question = button.dataset.statusConfirm;
+        if (question) {
+          const ahead = queuedAhead().length ? ' Your queued actions run first.' : '';
+          const sure = await askInApp({
+            message: question + (action.response_policy === 'automatic' ? ahead : ''),
+            confirmLabel: button.textContent.trim(),
+            cancelLabel: 'Keep it',
+          });
+          if (!sure || !selectedActivityMatches(activity) || selectedSessionIsWorking()) return;
+          if (!panelActionAvailable(surface, action, button.dataset.panelActorId)) return;
+        }
         button.disabled = true;
         const selection = JSON.parse(
           JSON.stringify(
@@ -3696,6 +3766,7 @@
                 ? `Queued ${mapCommitLabel(surface, action)}`
                 : button.dataset.queueNote || `Queued ${named || action.label || action.id}`,
             };
+            if (['tactical_grid', 'coordinate_map'].includes(surface.renderer)) targetUsed(surface, action);
             return;
           }
           // Streamed mechanics can advance after the last full campaign refresh.
@@ -3703,7 +3774,7 @@
           if (selectedActivityMatches(activity)) state.activeSnapshot = actionSnapshot;
           const command = {
             campaign_id: campaignId,
-            surface_id: panel.dataset.panelId,
+            surface_id: panelId,
             panel_action_id: button.dataset.panelActionId,
             operation_id: `panel-${crypto.randomUUID()}`,
             expected_revision: actionSnapshot.revision,
@@ -3731,6 +3802,8 @@
           if (receipt.status === 'committed') controllers.tutorials?.notify('action-committed', sessionId);
           if (selectedActivityMatches(activity)) clearPanelRecovery();
           if (receipt.status !== 'failed' && surface.renderer === 'inventory') state.equipmentDrafts?.clear();
+          if (receipt.status !== 'failed' && ['tactical_grid', 'coordinate_map'].includes(surface.renderer))
+            targetUsed(surface, action);
           selectedStatus(
             activity,
             receipt.status === 'failed' ? 'Panel action failed' : 'Panel action completed',
@@ -4009,11 +4082,14 @@
     confirmPlayerAction,
     controlOffered,
     currentPanelRenderContext,
+    declaredName,
     displayIdentifier,
     entityTone,
     creatureDefeated,
     existingPanelHost,
+    gameName,
     gamePanels,
+    gameTitle,
     hpPanelMarkup,
     inspectableCharacters,
     mapActingActorId,
@@ -4025,6 +4101,7 @@
     messageAction,
     offHandCopy,
     notOffered,
+    cautionsMarkup,
     ownerOption,
     panelActionAvailable,
     panelActionBlockedReason,

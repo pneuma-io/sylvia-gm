@@ -13,10 +13,14 @@
     carriedCount,
     characterInspection,
     characterPickerMarkup,
+    cautionsMarkup,
     conditionPanelMarkup,
     controlOffered,
+    declaredName,
     displayIdentifier,
     entityTone,
+    gameName,
+    gameTitle,
     hpPanelMarkup,
     inspectableCharacters,
     mapActingActorId,
@@ -130,6 +134,43 @@
     return onMap ? { owner: map, action: onMap } : null;
   }
   /**
+   * Whether a control is drawn as a line its character keeps rather than as an ordinary button.
+   * @param {JsonRecord} owner @param {JsonRecord} action @param {string} actorId
+   */
+  function keepsLine(owner, action, actorId) {
+    return (
+      ['party', 'unit_list', 'inventory'].includes(owner.renderer) &&
+      Boolean(ownerOption(owner, action, actorId).status)
+    );
+  }
+  /**
+   * The lines a character keeps while they last (a spell they hold, a lamp they carry), each with the
+   * control that ends it. `button` is false where the line is only read.
+   * @param {string} actorId @param {boolean} [button]
+   */
+  function statusLinesMarkup(actorId, button = true) {
+    return (state.panelProjection?.surfaces || [])
+      .flatMap((/** @type {JsonRecord} */ owner) =>
+        (owner.actions || [])
+          .filter((/** @type {JsonRecord} */ action) => keepsLine(owner, action, actorId))
+          .map((/** @type {JsonRecord} */ action) => {
+            const { status } = ownerOption(owner, action, actorId);
+            const label = String(action.label || action.id);
+            return (
+              `<div class="panel-status-line"><span>${escapeHtml(status.text)}</span>` +
+              (button
+                ? `<button type="button" class="btn btn-secondary btn-sm ruleset-panel-action" data-panel-action-id="${escapeHtml(action.id)}" ` +
+                  `data-panel-owner="${escapeHtml(owner.id)}" data-panel-actor-id="${escapeHtml(actorId)}" data-status-confirm="${escapeHtml(status.confirm || '')}" ` +
+                  `data-queue-note="${escapeHtml(`Queued ${label}: ${status.text}`)}" ` +
+                  `aria-label="${escapeHtml(`${label}: ${status.text}`)}" ${panelActionState(owner, action, actorId)}>${escapeHtml(label)}</button>`
+                : '') +
+              '</div>'
+            );
+          }),
+      )
+      .join('');
+  }
+  /**
    * One feature button. A rules action runs from the panel; a map action readies on the map in a fight
    * and otherwise offers its words for the GM; a message action offers its words. The reason line
    * says why it can't be used now, or what a click does.
@@ -150,7 +191,7 @@
       const reason = panelActionBlockedReason(owner, action, actorId);
       return (
         `<button type="button" class="feature-tile ruleset-panel-action${reason ? ' is-off' : ''}" ${attributes}data-panel-action-id="${id}" ` +
-        `data-panel-actor-id="${escapeHtml(actorId)}" ${panelActionState(owner, action, actorId)}>${inner}${why(reason, ownerOption(owner, action, actorId).cost?.text || '')}</button>`
+        `data-panel-actor-id="${escapeHtml(actorId)}" ${panelActionState(owner, action, actorId)}>${inner}${why(reason, ownerOption(owner, action, actorId).cost?.text || '')}${cautionsMarkup(owner, action, actorId)}</button>`
       );
     }
     const reason = onMap && fighting ? panelFeatureReason(owner, action, actorId) : wordsReason(owner, action, actorId);
@@ -175,7 +216,7 @@
   function featureTileMarkup(surface, actorId, key, value) {
     const entity = surface.data?.entities?.[actorId] || {};
     const dice = key === 'hit_die' && Number.isInteger(entity.hit_die_size);
-    const label = dice ? 'Hit Dice' : panelIdentifierLabel(key);
+    const label = dice ? 'Hit Dice' : gameName('resources', key);
     const shown = dice ? `${value}d${entity.hit_die_size}` : value;
     const plain = `<span data-resource-tile="${escapeHtml(key)}">${escapeHtml(label)}<b>${escapeHtml(shown)}</b></span>`;
     const feature = resourceFeature(surface, actorId, key);
@@ -227,6 +268,7 @@
   // it doesn't have.
   /** @param {JsonRecord} surface @param {JsonRecord} action @param {string} actorId */
   function shownAsFeature(surface, action, actorId) {
+    if (keepsLine(surface, action, actorId)) return true;
     if (!hintsPlace(surface, action, actorId))
       return !groupedAction(action) || !controlOffered(surface, action, actorId);
     return (
@@ -293,7 +335,12 @@
         .filter((/** @type {JsonRecord} */ action) => typeof action.say === 'string' && actionBindsActor(action))
         .map((/** @type {JsonRecord} */ action) => ({ owner: map, action })),
     ]
-      .filter(({ owner, action }) => !partyAction(action) && ownerOption(owner, action, actorId).granted === true)
+      .filter(
+        ({ owner, action }) =>
+          !partyAction(action) &&
+          ownerOption(owner, action, actorId).granted === true &&
+          !keepsLine(owner, action, actorId),
+      )
       .map(({ owner, action }) => featureButtonMarkup(owner, action, actorId, named(action)));
     const rests = (surface.actions || [])
       .filter((/** @type {JsonRecord} */ action) => partyAction(action) && controlOffered(surface, action, actorId))
@@ -360,7 +407,7 @@
         (typeof participant.kind === 'string' && !participant.kind.includes('.') ? participant.kind : '');
       const entity = detailSurface?.data?.entities?.[participant.id] || entities[participant.id] || {};
       const resources = heldResources(entity)
-        .map(([name, value]) => `${panelIdentifierLabel(name)}: ${value}`)
+        .map(([name, value]) => `${gameName('resources', name)}: ${value}`)
         .join(' · ');
       const playerControlled = controlledActorIds && controlledActorIds.has(participant.id);
       const combat = state.panelProjection?.surfaces.find(
@@ -424,7 +471,7 @@
       // Suite card: the whole card face is the inspect control; vitals, AP and weapon read at a glance.
       const shortClass = [
         details.class_id || details.class || entity.class_id
-          ? panelIdentifierLabel(details.class_id || details.class || entity.class_id)
+          ? gameName('classes', details.class_id || details.class || entity.class_id)
           : '',
         Number.isFinite(details.level ?? entity.level) ? `L${details.level ?? entity.level}` : '',
       ]
@@ -437,7 +484,7 @@
           ? details.classes
               .map(
                 (/** @type {JsonRecord} */ item) =>
-                  `${panelIdentifierLabel(item.id || '').replace(/\b\w/g, (/** @type {string} */ letter) => letter.toUpperCase())}${Number.isFinite(item.level) ? ` ${item.level}` : ''}`,
+                  `${gameTitle('classes', item.id || '')}${Number.isFinite(item.level) ? ` ${item.level}` : ''}`,
               )
               .join(' / ')
           : shortClass;
@@ -484,6 +531,7 @@
             displayIdentifier(id),
         ) +
         conditionPanelMarkup(entity) +
+        statusLinesMarkup(participant.id) +
         `<details class="roster-inspection" data-character-expansion="${escapeHtml(participant.id)}"${inspection.expanded.includes(participant.id) ? ' open' : ''}><summary aria-label="Details for ${escapeHtml(details.name || participant.id)}">Details</summary>` +
         (controlLabels.length
           ? `<div class="panel-unit-meta">${controlLabels.map(escapeHtml).join(' · ')}</div>`
@@ -500,11 +548,18 @@
     });
     const drones = cards.filter((card) => card.drone);
     // Contacts: projected opposing bodies this roster already carries, read-only (no control or inspection).
-    // Only a projected side counts; a monster coloured hostile on the map without one is not a contact.
+    // Only a projected side counts; a monster coloured hostile on the map without one is not a contact, and
+    // one the Encounter panel lists is not repeated here.
+    const fighting = new Set(
+      (state.panelProjection?.surfaces || [])
+        .filter((/** @type {JsonRecord} */ item) => item.renderer === 'encounter')
+        .flatMap((/** @type {JsonRecord} */ item) => encounterOrder(item.data)),
+    );
     const contacts = Object.entries(entities)
       .filter(([id, entity]) => {
         if (!entity || typeof entity !== 'object') return false;
         if (participants.some((member) => member.id === id) || controlledActorIds?.has(id)) return false;
+        if (fighting.has(id)) return false;
         const display = mapBodyForActor(id)?.display || { side: entity.side };
         return Boolean(display.side) && entityTone(id, display) === 'hostile';
       })
@@ -514,7 +569,7 @@
           `<div class="squad-card squad-contact${entity.downed ? ' down' : ''}" data-contact-entity="${escapeHtml(id)}">` +
           `<span class="panel-actor-token" data-tone="hostile" data-portrait-actor="${escapeHtml(id)}" aria-hidden="true">${escapeHtml(actorInitials(name))}</span>` +
           `<span class="sq-main"><span class="sq-name"><strong>${escapeHtml(name)}</strong>` +
-          `${entity.class_id ? `<small>${escapeHtml(panelIdentifierLabel(entity.class_id))}</small>` : ''}</span>` +
+          `${entity.class_id ? `<small>${escapeHtml(gameName('classes', entity.class_id))}</small>` : ''}</span>` +
           `<span class="sq-bars">${
             suiteBar(entity.hp, entity.max_hp, 'hostile', 'HP') ||
             (Number.isFinite(entity.hp) ? `<span class="sq-num">HP <b>${escapeHtml(entity.hp)}</b></span>` : '')
@@ -673,11 +728,11 @@
     const details = participant?.data || {};
     const level = details.level ?? entity.level;
     const description = [
-      details.class_id || details.class || entity.class_id,
+      gameName('classes', details.class_id || details.class || entity.class_id || ''),
       Number.isFinite(level) ? `Level ${level}` : '',
     ]
       .filter(Boolean)
-      .map((value) => escapeHtml(panelIdentifierLabel(value)))
+      .map((value) => escapeHtml(value))
       .join(' · ');
     const values = ['aptitudes', 'skills']
       .map((field) => {
@@ -687,7 +742,7 @@
         return entries.length
           ? `<details class="character-stat-group" data-character-stat="${escapeHtml(JSON.stringify([actorId, field]))}"><summary>${escapeHtml(panelIdentifierLabel(field))}</summary>` +
               entries
-                .map(([name, value]) => `<span>${escapeHtml(panelIdentifierLabel(name))} <b>${value}</b></span>`)
+                .map(([name, value]) => `<span>${escapeHtml(gameName('skills', name))} <b>${value}</b></span>`)
                 .join('') +
               '</details>'
           : '';
@@ -716,15 +771,16 @@
       (compact
         ? ''
         : `<div class="character-vitals">${hpPanelMarkup(entity)}${personalResourceMarkup(entity)}</div>` +
-          conditionPanelMarkup(entity)) +
+          conditionPanelMarkup(entity) +
+          statusLinesMarkup(actorId)) +
       (!compact && weaponCardMarkup(entity)
         ? `<div class="character-loadout"><strong>Ready weapon</strong>${weaponCardMarkup(entity)}`
         : `<div class="character-loadout"><strong>Ready equipment</strong>${weaponReadinessMarkup(entity || {})}` +
-          (entity?.weapon?.id ? `<h4>${escapeHtml(panelIdentifierLabel(entity.weapon.id))}</h4>` : '')) +
+          (entity?.weapon?.id ? `<h4>${escapeHtml(gameName('items', entity.weapon.id))}</h4>` : '')) +
       weaponSetMarkup(entity) +
       (!compact && entity?.resources
         ? `<div class="character-resources">${heldResources(entity)
-            .map(([key, value]) => `<span>${escapeHtml(panelIdentifierLabel(key))}<b>${escapeHtml(value)}</b></span>`)
+            .map(([key, value]) => `<span>${escapeHtml(gameName('resources', key))}<b>${escapeHtml(value)}</b></span>`)
             .join('')}</div>`
         : '') +
       '</div>' +
@@ -802,15 +858,17 @@
       ? details.classes
           .map(
             (/** @type {JsonRecord} */ item) =>
-              `${word(item.id)}${Number.isFinite(item.level) ? ` ${item.level}` : ''}`,
+              `${gameTitle('classes', item.id)}${Number.isFinite(item.level) ? ` ${item.level}` : ''}`,
           )
           .join(' / ')
       : '';
     // Species, class, then background, each named as what it is: "Elf · Ranger 1 · Soldier background",
     // never "Elf Soldier", which reads as one ancestry.
-    const species = typeof details.species === 'string' && details.species ? word(details.species) : '';
+    const species = typeof details.species === 'string' && details.species ? gameTitle('species', details.species) : '';
     const background =
-      typeof details.background === 'string' && details.background ? `${word(details.background)} background` : '';
+      typeof details.background === 'string' && details.background
+        ? `${gameTitle('backgrounds', details.background)} background`
+        : '';
     const fraction =
       Number.isFinite(entity.hp) && Number.isFinite(entity.max_hp) && entity.max_hp > 0
         ? Math.max(0, Math.min(1, entity.hp / entity.max_hp))
@@ -902,7 +960,7 @@
         label,
         level: spellLevelLabel(resource),
         summary: typeof summaries[spell] === 'string' ? summaries[spell].trim() : '',
-        school: category ? word(category) : '',
+        school: category ? gameTitle('schools', category) : '',
         left: Number.isInteger(count) ? count : null,
         reason: spellReason(action, choice),
         sharedReason,
@@ -954,6 +1012,7 @@
       `<div class="grim-id"><small class="op-kicker">Inspecting</small><h3><strong>${escapeHtml(name)}</strong></h3><p>${escapeHtml([species, classes, background].filter(Boolean).join(' · '))}</p>` +
       `<div class="grim-vitals">${flask}${shield}${speed}</div></div></header>` +
       conditionPanelMarkup(entity) +
+      statusLinesMarkup(actorId) +
       (spellCards.length
         ? `<section class="grim-book" ${sharedReason ? `data-grimoire-shared-why="${escapeHtml(sharedReason)}"` : ''}><span class="grim-sec">Prepared · choose, then target on the ${escapeHtml(map.title || 'map')}</span>` +
           (sharedReason ? `<p class="grim-book-why" role="note">${escapeHtml(sharedReason)}</p>` : '') +
@@ -962,11 +1021,11 @@
       Array.from(
         families,
         ([prefix, items]) =>
-          `<section class="grim-slots" aria-label="${escapeHtml(word(prefix))}"><span class="grim-sec">${escapeHtml(word(prefix))}</span>` +
+          `<section class="grim-slots" aria-label="${escapeHtml(gameTitle('resources', prefix))}"><span class="grim-sec">${escapeHtml(gameTitle('resources', prefix))}</span>` +
           `<div class="grim-ribbon">${items
             .map(
               ([number, value, key]) =>
-                `<span class="grim-tier" title="${escapeHtml(word(key))}: ${escapeHtml(value)}"><small>${escapeHtml(fantasy ? romanNumeral(number) : number)}</small>` +
+                `<span class="grim-tier" title="${escapeHtml(gameTitle('resources', key))}: ${escapeHtml(value)}"><small>${escapeHtml(fantasy ? romanNumeral(number) : number)}</small>` +
                 `${'<i class="on"></i>'.repeat(Math.min(value, 6))}${value === 0 ? '<em>0</em>' : ''}</span>`,
             )
             .join('')}</div></section>`,
@@ -975,7 +1034,7 @@
         ? `<div class="grim-runes" role="list" aria-label="${escapeHtml(word('abilities'))}">${abilities
             .map(
               ([key, score]) =>
-                `<span role="listitem" class="grim-rune${saves.includes(key) ? ' save' : ''}" title="${escapeHtml(word(key))} ${escapeHtml(score)}${saves.includes(key) ? ` · ${escapeHtml(word(savesKey))}` : ''}">` +
+                `<span role="listitem" class="grim-rune${saves.includes(key) ? ' save' : ''}" title="${escapeHtml(gameTitle('abilities', key))} ${escapeHtml(score)}${saves.includes(key) ? ` · ${escapeHtml(word(savesKey))}` : ''}">` +
                 `<small>${escapeHtml(String(key).slice(0, 3).toUpperCase())}</small><b>${escapeHtml(score)}</b></span>`,
             )
             .join('')}</div>`
@@ -983,8 +1042,8 @@
       `<div class="character-loadout grim-gear">${weaponSetMarkup(entity)}</div>` +
       featureTilesMarkup(surface, actorId, otherResources) +
       characterFeaturesMarkup(surface, actorId) +
-      preparedSpellAskMarkup(entity, mapSpells, spellCards.length > 0, word, categories, summaries) +
-      proficiencyMarkup(details, entity, word) +
+      preparedSpellAskMarkup(entity, mapSpells, spellCards.length > 0, categories, summaries) +
+      proficiencyMarkup(details, entity) +
       characterActionMarkup(surface, actorId) +
       actionReadinessMarkup(entity || {}, actorId) +
       (!participant
@@ -1000,11 +1059,10 @@
    * @param {JsonRecord} entity
    * @param {Set<unknown>} mapSpells  the spells the map offers this character as cards
    * @param {boolean} mapListed  whether the sheet already lists spells the map can cast
-   * @param {(value: unknown) => string} word
    * @param {Record<string, string>} categories
    * @param {Record<string, string>} summaries  what each spell does, in one line
    */
-  function preparedSpellAskMarkup(entity, mapSpells, mapListed, word, categories, summaries) {
+  function preparedSpellAskMarkup(entity, mapSpells, mapListed, categories, summaries) {
     const prepared = Array.isArray(entity.prepared_spells)
       ? entity.prepared_spells.filter((/** @type {unknown} */ spell) => typeof spell === 'string' && spell)
       : [];
@@ -1015,8 +1073,8 @@
       `<section class="grim-book grim-asks" aria-label="${escapeHtml(heading)}"><span class="grim-sec">${escapeHtml(heading)}</span>` +
       asks
         .map((/** @type {string} */ spell) => {
-          const label = word(spell);
-          const category = typeof categories[spell] === 'string' ? word(categories[spell].trim()) : '';
+          const label = gameTitle('spells', spell);
+          const category = typeof categories[spell] === 'string' ? gameTitle('schools', categories[spell].trim()) : '';
           const summary = typeof summaries[spell] === 'string' ? summaries[spell].trim() : '';
           return (
             `<button type="button" class="grim-ask" data-grimoire-ask="${escapeHtml(label)}" ` +
@@ -1033,27 +1091,27 @@
   /**
    * What the character is trained in and the feats they have, from the character's own record;
    * its Expertise skills are kept with its current state.
-   * @param {JsonRecord} details @param {JsonRecord | undefined} entity @param {(value: unknown) => string} word
+   * @param {JsonRecord} details @param {JsonRecord | undefined} entity
    */
-  function proficiencyMarkup(details, entity, word) {
+  function proficiencyMarkup(details, entity) {
     /** @type {JsonRecord} */
     const record = { ...details, expertise: entity?.expertise_skills };
     const groups = [
-      ['skill_proficiencies', 'Skills'],
-      ['expertise', 'Expertise'],
-      ['tool_proficiencies', 'Tools'],
-      ['weapon_proficiencies', 'Weapons'],
-      ['armor_proficiencies', 'Armour'],
-      ['origin_feats', 'Feats'],
-      ['feats', 'Feats'],
+      ['skill_proficiencies', 'Skills', 'skills'],
+      ['expertise', 'Expertise', 'skills'],
+      ['tool_proficiencies', 'Tools', 'proficiencies'],
+      ['weapon_proficiencies', 'Weapons', 'proficiencies'],
+      ['armor_proficiencies', 'Armour', 'proficiencies'],
+      ['origin_feats', 'Feats', 'feats'],
+      ['feats', 'Feats', 'feats'],
     ]
-      .map(([field, title]) => {
+      .map(([field, title, kind]) => {
         const items = Array.isArray(record[field])
           ? record[field].filter((/** @type {unknown} */ item) => typeof item === 'string' && item)
           : [];
         return items.length
           ? `<div class="grim-proficiency" data-proficiency="${escapeHtml(field)}"><small>${escapeHtml(title)}</small>` +
-              `<span>${items.map((/** @type {string} */ item) => escapeHtml(word(item.replace(/^musical_instrument_/, '')))).join(', ')}</span></div>`
+              `<span>${items.map((/** @type {string} */ item) => escapeHtml(declaredName(kind, item) || gameTitle(kind, item.replace(/^musical_instrument_/, '')))).join(', ')}</span></div>`
           : '';
       })
       .join('');
@@ -1099,12 +1157,12 @@
         )
         .join('')}</nav>`;
     })();
-    const chevrons = [classId ? panelIdentifierLabel(classId) : '', Number.isFinite(level) ? `L${level}` : ''].filter(
+    const chevrons = [classId ? gameName('classes', classId) : '', Number.isFinite(level) ? `L${level}` : ''].filter(
       Boolean,
     );
-    const description = [classId, Number.isFinite(level) ? `Level ${level}` : '']
+    const description = [classId ? gameName('classes', classId) : '', Number.isFinite(level) ? `Level ${level}` : '']
       .filter(Boolean)
-      .map((value) => escapeHtml(panelIdentifierLabel(value)))
+      .map((value) => escapeHtml(value))
       .join(' · ');
     const hero =
       `<section class="op-hero"><div class="op-art no-art" role="img" data-portrait-actor="${escapeHtml(actorId)}" data-portrait-name="${escapeHtml(name)}" aria-label="${escapeHtml(name)}: initials (no portrait projected)">` +
@@ -1203,7 +1261,7 @@
           : '';
       weaponSection =
         `<section class="op-weapon character-loadout" data-rig-owner="${escapeHtml(actorId)}">` +
-        `<header class="op-weapon-head"><strong>${escapeHtml(panelIdentifierLabel(weapon.label || weapon.id || 'Weapon'))}</strong>` +
+        `<header class="op-weapon-head"><strong>${escapeHtml(weapon.label ? panelIdentifierLabel(weapon.label) : gameName('items', weapon.id || 'Weapon'))}</strong>` +
         (weapon.mechanism
           ? `<span class="suite-tag">${weapon.mechanism === 'SELF_LOADING' ? 'Self-loading' : 'Manual action'}</span>`
           : '') +
@@ -1235,6 +1293,7 @@
       opSwitch +
       hero +
       conditionPanelMarkup(entity) +
+      statusLinesMarkup(actorId) +
       weaponSection +
       weaponSetMarkup(entity) +
       resources +
@@ -1257,6 +1316,26 @@
       '</div>'
     );
   }
+  // The creatures the Encounter panel lists, in turn order: none while no fight is on.
+  /** @param {JsonRecord} data @returns {string[]} */
+  function encounterOrder(data) {
+    const combat = data?.combat;
+    if (combat?.encounter_active !== true) return [];
+    const turnOrderIds = Array.isArray(combat.order)
+      ? combat.order
+          .map((/** @type {JsonRecord} */ entry) =>
+            typeof entry === 'string' ? entry : entry && (entry.entity_id || entry.id),
+          )
+          .filter(Boolean)
+      : [];
+    return [
+      ...new Set(
+        (turnOrderIds.length ? turnOrderIds : [combat.order_first, combat.order_second, combat.current_actor]).filter(
+          Boolean,
+        ),
+      ),
+    ];
+  }
   /** @param {JsonRecord} data */
   function renderEncounterPanel(data) {
     const combat = data && data.combat && typeof data.combat === 'object' ? data.combat : {};
@@ -1270,20 +1349,7 @@
         entry.data?.name || entities[entry.id]?.name || entry.id,
       ]),
     ]);
-    const turnOrderIds = Array.isArray(combat.order)
-      ? combat.order
-          .map((/** @type {JsonRecord} */ entry) =>
-            typeof entry === 'string' ? entry : entry && (entry.entity_id || entry.id),
-          )
-          .filter(Boolean)
-      : [];
-    const orderedIds = [
-      ...new Set(
-        (turnOrderIds.length ? turnOrderIds : [combat.order_first, combat.order_second, combat.current_actor]).filter(
-          Boolean,
-        ),
-      ),
-    ];
+    const orderedIds = encounterOrder(data);
     const header =
       `<div class="ladder-head"><div class="ladder-seal" aria-hidden="true"><small>Round</small><b>${escapeHtml(combat.round || 1)}</b></div>` +
       `<div class="panel-unit-meta">Round ${escapeHtml(combat.round || 1)} · ` +
@@ -1302,7 +1368,7 @@
         ? participant.classes
             .map(
               (/** @type {JsonRecord} */ item) =>
-                `${String(panelIdentifierLabel(item.id || '')).replace(/\b\w/g, (letter) => letter.toUpperCase())}${Number.isFinite(item.level) ? ` ${item.level}` : ''}`,
+                `${gameTitle('classes', item.id || '')}${Number.isFinite(item.level) ? ` ${item.level}` : ''}`,
             )
             .join(' / ')
         : '';
@@ -1322,6 +1388,7 @@
             ? `<span class="ladder-vitals">${vitals.map((item) => `<span>${escapeHtml(item)}</span>`).join('')}</span>`
             : '') +
           conditionPanelMarkup(entity) +
+          statusLinesMarkup(id) +
           '</div></section>'
         );
       return (
@@ -1342,6 +1409,7 @@
             .join(' · ') || panelIdentifierLabel(entity.creature_kind || 'creature'),
         )}</small></span><span class="ladder-in">in ${index}</span>` +
         conditionPanelMarkup(entity) +
+        statusLinesMarkup(id, false) +
         '</div>'
       );
     });
@@ -1610,7 +1678,7 @@
                 )
               : [];
             return (
-              `<div class="loadout-weapon"><div class="panel-unit-meta"><strong>${escapeHtml(panelIdentifierLabel(weaponName))}</strong></div>` +
+              `<div class="loadout-weapon"><div class="panel-unit-meta"><strong>${escapeHtml(gameName('items', weaponName))}</strong></div>` +
               `<div class="panel-unit-meta">${ammunition}</div>` +
               (spares.length
                 ? `<div class="weapon-spares"><span>Spare magazines</span>${spares

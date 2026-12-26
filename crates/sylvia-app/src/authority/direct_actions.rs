@@ -475,7 +475,10 @@ pub(super) fn check_player_action(
 
 /// The campaign's state and participants as a package check reads them: whole, or as the
 /// player's view, which sees only known geometry. Made once for every check of one read.
-fn seen_of(campaign: &sylvia_domain::authority::CampaignState, player_view: bool) -> Result<Seen, Failure> {
+pub(super) fn seen_of(
+    campaign: &sylvia_domain::authority::CampaignState,
+    player_view: bool,
+) -> Result<Seen, Failure> {
     let mut seen = Seen { state: campaign.state.clone(), participants: participants(campaign) };
     if player_view {
         let known = |value: JsonMap| -> Result<JsonMap, Failure> {
@@ -1374,6 +1377,23 @@ impl<'a> Moment<'a> {
     /// Whether the steps queued ahead leave the game where the Ruleset has `tool` to use.
     pub(super) fn offers_after_the_queue(&self, tool: &super::content_reads::CatalogTool) -> bool {
         self.queued.as_ref().is_some_and(|queue| queue.offers(tool))
+    }
+
+    /// What the Ruleset has the player read before using this control with these inputs, on the
+    /// campaign as the queued steps leave it.
+    pub(super) fn cautions(
+        &self,
+        control: &ResolvedControl,
+        per: Option<&str>,
+        open: &BTreeSet<String>,
+    ) -> Vec<String> {
+        let (Some(checker), Ok(now)) = (&control.tool.check_player_action, &self.seen) else {
+            return Vec::new();
+        };
+        let mut open = open.clone();
+        open.extend(open_facts(control));
+        let seen = self.queued.as_ref().map_or(now, Queued::after);
+        checker.cautions(per, &control.parameters, seen, &open)
     }
 
     /// Why no control can be used now, if none can.

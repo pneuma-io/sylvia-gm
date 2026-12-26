@@ -327,6 +327,56 @@ params, binding or choice fills, a malformed choice, a missing `reason`, and a c
 input of the wrong kind, each with its file, line and what to change. A package without
 these declarations still installs and plays as before, with the findings listed.
 
+### A line a character keeps, and what to read first
+
+A control on a `party`, `unit_list` or `inventory` panel can keep a line on its character for as long
+as the character has it. `status.text` gives the words and `status.confirm` what is asked before the
+control runs; both are expressions that read what a choice reads. The control is drawn as that line
+with its button, on every card that shows the character, and not among the ordinary buttons. Without
+`confirm` nothing is asked. A `text` that can't be worked out leaves an ordinary button.
+
+```json
+{"id": "douse", "label": "Put out", "intent": "put_out_lamp", "bindings": {"bearer": "actor"},
+ "granted_when": "actor_state.lamp != none",
+ "status": {"text": "'Carrying a lit ' + actor_state.lamp",
+            "confirm": "'Put out the ' + actor_state.lamp + '? It goes dark now.'"}}
+```
+
+What the player reads or sees about a tool, beyond using it, goes in the tool's `metadata` under
+`player_notes`, beside `player_controls`. A Sylvia that doesn't know a note passes over it; inside
+`player_controls` it would take the tool's buttons off the panels, so the ruleset check reports it there
+(`control_note_misplaced`).
+
+A tool can name up to 8 things to read before it is used, in `player_notes.cautions`. A caution
+never turns a control off. Each has a condition (`when`) and its words (`text`, written like a
+precondition's `reason`). With `per` it is worked out for each value of that input and shown only
+while that value is picked; without it, it is about the control as a whole.
+
+```yaml
+player_notes:
+  cautions:
+  - per: charm
+    when: bearer_state.lamp != none and definitions.charms[charm].needs_dark == true
+    text: This puts out your lamp.
+```
+
+A caution is worked out on the campaign as the queued steps leave it. One that reads another input
+still to pick, or can't be worked out, isn't shown.
+
+A spell in `castable_spells` says that its caster can be its target with `targeting.self: true`.
+While it is readied, a click on the caster's own token aims it there, and the
+map offers "Cast on yourself". `self: false`, or no `self` on a spell while another of the same
+character's spells has one, says that it can't: that click changes nothing and answers "This can't target
+your own character. Choose another target." When none of the character's spells has a `self`, the page
+doesn't know: the click aims the spell there and the rules answer, as for any other target. So say it of
+every spell that takes one target, or of none.
+
+The ruleset check reports a status that doesn't parse or reads what it may not
+(`control_status_invalid`), and a caution without a condition or words, with a `per` that isn't an
+input, or that reads an input still to pick (`control_caution_invalid`). Once one spell has a `self`, it
+reports every one-target `targeting` the runtime writes without one (`cast_self_mark_missing`); Builder's
+`check_ruleset_draft` lists those under `warnings` and accepts the draft.
+
 ## What a carried item is called
 
 A panel with `renderer: inventory` names the items a character carries from the `item_names`
@@ -352,6 +402,36 @@ player as written.
 The characters Sylvia ships are held to the same list: each item in a shipped character's
 `inventory` has a name there and a number in `inventory_quantities`, and an amount is a counted
 item ("bead", 9), not an item of its own ("9 glass beads"). A player's own character isn't.
+
+## What a panel calls the ruleset's things
+
+The panels show many of a ruleset's own ids: a spell a character has prepared, a condition, a
+resource, a class. Their names come from the `names` field of a panel's data (a source of kind
+`object`), by kind. Every panel uses them, so one panel declares them for all.
+
+```json
+{"kind": "object", "fields": {
+  "crew": {"kind": "participants", "kinds": ["sailor"]},
+  "names": {"kind": "literal", "value": {
+    "spells": "definitions.knot_names",
+    "conditions": {"sea_sick": "Seasick"},
+    "proficiencies": ["definitions.tool_names", {"any_boat": "Any boat"}]}}}}
+```
+
+- A kind is given as a map from id to name, as the path of one in the ruleset's definitions, or as a
+  list of these, where a later one stands over an earlier. Use the path of the table the rules
+  themselves read, so that a name is written once. The page gets the finished names.
+- The kinds are `abilities`, `backgrounds`, `classes`, `conditions`, `feats`, `proficiencies`,
+  `resources`, `schools`, `skills`, `species` and `spells`. A spell and an item may share an id;
+  a carried item's name stays in the inventory panel's `item_names`.
+- Numbered resources (`rations_1`, `rations_2`) stand in one row. It is headed by the name of
+  the id they share, `rations`.
+
+An id without a name is shown as its own words, which loses what the id can't hold: "Hunters Mark".
+The ruleset check reports each id a panel can show without a name (`panel_name_missing`): every id a
+character's schemas, its entity's kind or `spell_categories` list and, for the characters Sylvia
+ships, every id they hold. It also reports a declaration that can't be read or a path that
+leads to no map of names (`panel_names_invalid`).
 
 ## What a panel says about each character
 
@@ -381,6 +461,26 @@ out: nothing is shown as zero for want of an answer. The ruleset check reports a
 expression that doesn't parse, one that reads another name and one that reads a field the
 character's kind doesn't declare, each with its line. A group whose id is the name of a list in
 the character's record stands in for that list on the character sheet.
+
+## Whose side a creature on a map is on
+
+A creature on a map can carry a side in `metadata.player.side`, and the map colours its token by it:
+`ally`, `hostile` or `neutral`. A ruleset whose rules work sides out themselves names the rule in the
+map's source, so the token shows the side the rules use:
+
+```json
+"sides": {"kind": "literal", "value": {
+  "rule": "tell_the_boats_apart", "ally": "_ours", "hostile": "_theirs"}}
+```
+
+- `rule` is a tool of the runtime that needs no input. It runs on a copy of the campaign each time
+  the panels are read, so it changes nothing. A roll, a question or any other effect that would
+  change something makes it fail.
+- `ally` and `hostile` name the two values it sets, each a list of creature ids: those on the player
+  characters' side, and those against them. A creature on the map in neither list is neutral.
+
+The rule's answer replaces what the body says. When the rule can't run, the map shows what is saved.
+The ruleset check reports a rule the runtime doesn't have and one that needs an input.
 
 ## What a tool costs: resources and spends
 

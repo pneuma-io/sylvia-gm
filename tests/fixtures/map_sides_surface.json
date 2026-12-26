@@ -1,0 +1,264 @@
+{
+  "id": "water",
+  "title": "water",
+  "icon": "◇",
+  "renderer": "coordinate_map",
+  "source": {
+    "fields": {
+      "scene": {
+        "key": "state.water",
+        "kind": "state",
+        "namespace": "example.rowing"
+      },
+      "sides": {
+        "kind": "literal",
+        "value": {
+          "ally": "_ours",
+          "hostile": "_theirs",
+          "rule": "tell_the_boats_apart"
+        }
+      }
+    },
+    "kind": "object"
+  },
+  "group": null,
+  "order": 0,
+  "default_size": 180,
+  "minimum_size": 96,
+  "default_placement": "docked",
+  "allowed_placements": [
+    "docked",
+    "window"
+  ],
+  "actions": [
+    {
+      "actor_reference": "rower",
+      "bindings": {
+        "rower": "actor"
+      },
+      "id": "wave",
+      "intent": "hail_the_shore",
+      "label": "Wave",
+      "params": {},
+      "available": true,
+      "actor_parameter": "rower",
+      "response_policy": "on_request",
+      "checks_required": true,
+      "map_preview_enabled": false
+    }
+  ],
+  "data": {
+    "format": 1,
+    "map_revision": 1,
+    "map": {
+      "id": "bay",
+      "revision": 1,
+      "bounds": {
+        "min": [
+          -20,
+          -20,
+          0
+        ],
+        "max": [
+          20,
+          20,
+          5
+        ]
+      },
+      "grid": {
+        "cell_size": 5,
+        "unit": "ft",
+        "origin": [
+          -20,
+          -20
+        ]
+      },
+      "layers": [
+        {
+          "id": "sea",
+          "min_elevation": 0,
+          "max_elevation": 5
+        }
+      ]
+    },
+    "geometry": [],
+    "entities": [
+      {
+        "id": "boat-ann",
+        "map_id": "bay",
+        "position": [
+          -15.0,
+          0,
+          0
+        ],
+        "footprint": {
+          "kind": "circle",
+          "radius": 1
+        },
+        "height": 2,
+        "facing": [
+          1,
+          0
+        ],
+        "active": true,
+        "movement": "blocking",
+        "visibility": "clear",
+        "display": {
+          "label": "ann",
+          "kind": "boat",
+          "side": "ally"
+        },
+        "actor_ref": "ann"
+      },
+      {
+        "id": "boat-bo",
+        "map_id": "bay",
+        "position": [
+          0.0,
+          0,
+          0
+        ],
+        "footprint": {
+          "kind": "circle",
+          "radius": 1
+        },
+        "height": 2,
+        "facing": [
+          1,
+          0
+        ],
+        "active": true,
+        "movement": "blocking",
+        "visibility": "clear",
+        "display": {
+          "label": "bo",
+          "kind": "boat",
+          "side": "ally"
+        },
+        "actor_ref": "bo"
+      },
+      {
+        "id": "boat-cy",
+        "map_id": "bay",
+        "position": [
+          -10.0,
+          0,
+          0
+        ],
+        "footprint": {
+          "kind": "circle",
+          "radius": 1
+        },
+        "height": 2,
+        "facing": [
+          1,
+          0
+        ],
+        "active": true,
+        "movement": "blocking",
+        "visibility": "clear",
+        "display": {
+          "label": "cy",
+          "kind": "boat",
+          "side": "hostile"
+        },
+        "actor_ref": "cy"
+      },
+      {
+        "id": "boat-di",
+        "map_id": "bay",
+        "position": [
+          -5.0,
+          0,
+          0
+        ],
+        "footprint": {
+          "kind": "circle",
+          "radius": 1
+        },
+        "height": 2,
+        "facing": [
+          1,
+          0
+        ],
+        "active": true,
+        "movement": "blocking",
+        "visibility": "clear",
+        "display": {
+          "label": "di",
+          "kind": "boat",
+          "side": "neutral"
+        },
+        "actor_ref": "di"
+      },
+      {
+        "id": "boat-fay",
+        "map_id": "bay",
+        "position": [
+          5.0,
+          0,
+          0
+        ],
+        "footprint": {
+          "kind": "circle",
+          "radius": 1
+        },
+        "height": 2,
+        "facing": [
+          1,
+          0
+        ],
+        "active": true,
+        "movement": "blocking",
+        "visibility": "clear",
+        "display": {
+          "label": "fay",
+          "kind": "boat",
+          "side": "hostile"
+        },
+        "actor_ref": "fay"
+      },
+      {
+        "id": "boat-gus",
+        "map_id": "bay",
+        "position": [
+          10.0,
+          0,
+          0
+        ],
+        "footprint": {
+          "kind": "circle",
+          "radius": 1
+        },
+        "height": 2,
+        "facing": [
+          1,
+          0
+        ],
+        "active": true,
+        "movement": "blocking",
+        "visibility": "clear",
+        "display": {
+          "label": "gus",
+          "kind": "boat",
+          "side": "neutral"
+        },
+        "actor_ref": "gus"
+      }
+    ],
+    "zones": [],
+    "terrain": [],
+    "objectives": [],
+    "selection": {},
+    "preview": {
+      "authoritative": false,
+      "label": "Preview only — the owner resolves the committed action",
+      "map_revision": 1,
+      "path_cost": null,
+      "los": null,
+      "exposure": null,
+      "crossed_zones": []
+    },
+    "actor_reference": "rower"
+  }
+}

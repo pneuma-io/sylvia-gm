@@ -112,6 +112,17 @@ pub struct ControlCalculation {
     pub condition: Option<String>,
 }
 
+/// A line the player reads before using the control, when `when` holds. With `per` it is worked out
+/// for each value of that input. It never turns the control off.
+#[derive(Debug, Clone, PartialEq, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ControlCaution {
+    pub per: Option<String>,
+    pub when: String,
+    /// The words, written like a precondition's `error`.
+    pub text: String,
+}
+
 /// The route a preflight owner chooses, drawn on `scene` with the preflight scalar `cost`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PreflightPath {
@@ -131,6 +142,7 @@ pub struct PlayerControls {
     pub checks: Vec<ControlCheck>,
     pub queries: Vec<ControlQuery>,
     pub calculations: Vec<ControlCalculation>,
+    pub cautions: Vec<ControlCaution>,
     /// The queries a map preview draws, by operation, in declaration order.
     pub map_preview: Option<Vec<(SpatialOperation, String)>>,
     pub available: bool,
@@ -148,6 +160,7 @@ impl Default for PlayerControls {
             checks: Vec::new(),
             queries: Vec::new(),
             calculations: Vec::new(),
+            cautions: Vec::new(),
             map_preview: None,
             available: true,
             preflight: Vec::new(),
@@ -309,6 +322,24 @@ fn valid_control_queries(queries: &Json, calculations: &Json) -> bool {
     true
 }
 
+/// The most lines a tool may declare for before it is used.
+pub(crate) const MAX_CAUTIONS: usize = 8;
+
+/// The declared lines that can be read; the ruleset check reports the others, which cost the player
+/// nothing but the line.
+fn cautions(declared: Option<&Json>) -> Vec<ControlCaution> {
+    let listed = declared.and_then(Json::as_array).into_iter().flatten().take(MAX_CAUTIONS);
+    listed.filter_map(|item| serde_json::from_value(item.clone()).ok()).collect()
+}
+
+/// A tool's player controls with what its `player_notes` add. The notes stand beside `player_controls`,
+/// not in it: Sylvia up to 0.4.2 takes a tool with a control key it doesn't know off the panels, and
+/// passes over a metadata key it doesn't know.
+pub(crate) fn controls_and_notes(controls: Option<&Json>, notes: Option<&Json>) -> PlayerControls {
+    let noted = |name: &str| notes.and_then(|notes| notes.get(name));
+    PlayerControls { cautions: cautions(noted("cautions")), ..parse_player_controls(controls) }
+}
+
 /// Disable malformed direct controls without withdrawing the underlying chat mechanic. `None`
 /// stands for an absent declaration.
 pub fn parse_player_controls(value: Option<&Json>) -> PlayerControls {
@@ -447,6 +478,7 @@ pub fn parse_player_controls(value: Option<&Json>) -> PlayerControls {
                 condition: item.get("condition").and_then(Json::as_str).map(str::to_owned),
             })
             .collect(),
+        cautions: Vec::new(),
         map_preview: map_preview.and_then(Json::as_object).map(|drawn| {
             drawn
                 .iter()

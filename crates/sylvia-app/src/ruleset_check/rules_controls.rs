@@ -14,19 +14,25 @@ pub use super::panel_characters::{CHARACTER_ROOTS, CHOICE_ROOTS};
 use super::rules::runtime_tool;
 use super::PACKAGE_RECORD_PATH;
 use crate::package_runtime::PACKAGE_RUNTIME_PATH;
+use crate::player_actions::MAX_CAUTIONS;
 use std::collections::{BTreeMap, BTreeSet};
 use sylvia_base::yaml::Data;
 use sylvia_base::Json;
 use sylvia_domain::error::RulesetDiagnostic;
-use sylvia_domain::package_library::{PackageManifest, ToolDeclaration};
+use sylvia_domain::package_library::{PackageManifest, Renderer, ToolDeclaration};
 use sylvia_engine::expr::parse_expression;
-use sylvia_engine::ruleset::expression_names::placeholders;
+use sylvia_engine::ruleset::expression_names::{placeholders, roots_read};
 use sylvia_engine::ruleset::state_kinds::{Declarations, Root, COMBAT_KIND, STATE_KIND};
 
 const GRANTED_WHEN_MISSING: &str = "control_granted_when_missing";
 const GRANTED_WHEN_INVALID: &str = "control_granted_when_invalid";
 const INPUT_UNFILLED: &str = "control_input_unfilled";
 const CHOICE_INVALID: &str = "control_choice_invalid";
+const STATUS_INVALID: &str = "control_status_invalid";
+const CAUTION_INVALID: &str = "control_caution_invalid";
+const NOTE_MISPLACED: &str = "control_note_misplaced";
+/// What a tool says under `player_notes`.
+const NOTES: [&str; 1] = ["cautions"];
 const REASON_MISSING: &str = "precondition_reason_missing";
 const REASON_READS: &str = "precondition_reason_reads";
 const ACTOR_KIND: &str = "control_actor_kind";
@@ -52,6 +58,14 @@ struct Declared {
     cost: Option<Json>,
     #[serde(default)]
     choices: BTreeMap<String, Choice>,
+    status: Option<Status>,
+}
+
+/// The line a control keeps on its character.
+#[derive(Debug, serde::Deserialize)]
+struct Status {
+    text: String,
+    confirm: Option<String>,
 }
 
 /// Where one input's values come from.
@@ -74,6 +88,21 @@ impl Declared {
         let bound = self.bindings.iter().filter(|(_, selection)| selection.as_str() == Some(ACTOR_SELECTION));
         bound.map(|(input, _)| input.clone()).collect()
     }
+
+    /// The inputs the player picks: on the map or panel, or from the control's own choices.
+    fn picked(&self) -> BTreeSet<String> {
+        let bound = self.bindings.iter().filter(|(_, selection)| selection.as_str() != Some(ACTOR_SELECTION));
+        bound.map(|(input, _)| input).chain(self.choices.keys()).cloned().collect()
+    }
+}
+
+/// A tool that controls run.
+struct Reached<'a> {
+    name: &'a str,
+    /// The inputs every one of its controls binds to the character.
+    acting: BTreeSet<String>,
+    /// The inputs the player picks on any of them.
+    picked: BTreeSet<String>,
 }
 
 /// What a control's texts may read, and how the state check reads each root.
@@ -121,8 +150,7 @@ pub(super) fn controls(
     let read = declarations.unwrap_or(&empty);
     let artifacts = entity_kinds(record);
     let mut found = Vec::new();
-    // Each tool a control runs, with the inputs every one of its controls binds to the character.
-    let mut reached: Vec<(&str, BTreeSet<String>)> = Vec::new();
+    let mut reached: Vec<Reached<'_>> = Vec::new();
     for (surface_index, surface) in manifest.ui_surfaces.iter().enumerate() {
         // The entity kinds of the characters who can see this surface's controls.
         let viewers = viewers(&artifacts, &surface.source.clone().map_or(Json::Null, Json::from));
@@ -140,23 +168,29 @@ pub(super) fn controls(
             };
             let control = Control { id, action: &action, path: &path, read, scopes: &scopes };
             found.extend(control.granted_when());
+            found.extend(control.status(surface.renderer_kind()));
             if let Some(bound) = &bound_kind {
                 found.extend(control.actor_kind(bound, &viewers));
             }
             if let Some(tool) = tool {
                 found.extend(control.inputs(tool));
-                let acting = action.acting();
-                match reached.iter_mut().find(|(name, _)| *name == tool.name) {
-                    Some((_, every)) => every.retain(|input| acting.contains(input)),
-                    None => reached.push((&tool.name, acting)),
+                let (acting, picked) = (action.acting(), action.picked());
+                match reached.iter_mut().find(|other| other.name == tool.name) {
+                    Some(other) => {
+                        other.acting.retain(|input| acting.contains(input));
+                        other.picked.extend(picked);
+                    }
+                    None => reached.push(Reached { name: &tool.name, acting, picked }),
                 }
             }
         }
     }
-    for (name, acting) in reached {
+    for Reached { name, acting, picked } in reached {
         if let Some(tool) = runtime_tool(runtime, name) {
             found.extend(reasons(id, name, tool));
             found.extend(reason_reads(id, name, tool, &acting));
+            found.extend(misplaced_notes(id, name, tool));
+            found.extend(cautions(id, name, tool, &picked));
         }
     }
     found
@@ -224,6 +258,28 @@ impl Control<'_> {
         let at = format!("{}.granted_when", self.path);
         let text = granted.as_str().unwrap_or_default();
         self.expression(text, &at, |scopes| &scopes.granted, GRANTED_WHEN_INVALID, "granted_when")
+    }
+
+    /// The words of the line it keeps on its character, read as a choice's values are.
+    fn status(&self, renderer: Option<Renderer>) -> Vec<RulesetDiagnostic> {
+        let Some(status) = &self.action.status else { return Vec::new() };
+        if !matches!(renderer, Some(Renderer::Party | Renderer::UnitList | Renderer::Inventory)) {
+            return vec![self.finding(
+                STATUS_INVALID,
+                &format!("{}.status", self.path),
+                format!("{} keeps a line on its character, which this panel's controls can't", self.label()),
+                "Move the control to a party, unit_list or inventory panel, or leave status out.",
+            )];
+        }
+        let words = [("text", Some(&status.text)), ("confirm", status.confirm.as_ref())];
+        words
+            .into_iter()
+            .filter_map(|(key, words)| Some((key, words?)))
+            .flat_map(|(key, words)| {
+                let at = format!("{}.status.{key}", self.path);
+                self.expression(words, &at, |scopes| &scopes.choice, STATUS_INVALID, &format!("status {key}"))
+            })
+            .collect()
     }
 
     /// The tool input the panel binds the character to has the kind of every character who can
@@ -446,6 +502,100 @@ fn reasons(id: &str, name: &str, tool: &Data) -> Vec<RulesetDiagnostic> {
             )
         })
         .collect()
+}
+
+/// Each note a tool gives inside `player_controls`: a key there that isn't a control's takes the tool's
+/// buttons off the panels, and nothing on the panel says why.
+fn misplaced_notes(id: &str, name: &str, tool: &Data) -> Vec<RulesetDiagnostic> {
+    let controls = tool.get_str("metadata").and_then(|metadata| metadata.get_str("player_controls"));
+    let misplaced =
+        NOTES.iter().filter(|note| controls.is_some_and(|controls| controls.get_str(note).is_some()));
+    misplaced
+        .map(|note| {
+            finding(
+                NOTE_MISPLACED,
+                id,
+                PACKAGE_RUNTIME_PATH,
+                Some(format!("$.tools.{name}.metadata.player_controls.{note}")),
+                format!(
+                    "tool '{name}': {note} is inside player_controls, so the tool's buttons aren't shown"
+                ),
+                "Move it to player_notes, beside player_controls in the tool's metadata.",
+            )
+        })
+        .collect()
+}
+
+/// Each line a tool has the player read before using it: its shape, that `per` is an input, that
+/// `when` parses, and that it reads no input still to pick.
+fn cautions(id: &str, name: &str, tool: &Data, picked: &BTreeSet<String>) -> Vec<RulesetDiagnostic> {
+    let notes = tool.get_str("metadata").and_then(|metadata| metadata.get_str("player_notes"));
+    let Some(declared) = notes.and_then(|notes| notes.get_str("cautions")) else {
+        return Vec::new();
+    };
+    let at = format!("$.tools.{name}.metadata.player_notes.cautions");
+    let invalid = |at: String, message: String, guidance: &str| {
+        finding(CAUTION_INVALID, id, PACKAGE_RUNTIME_PATH, Some(at), message, guidance)
+    };
+    let items = match declared {
+        Data::List(items) if items.len() <= MAX_CAUTIONS => items,
+        _ => {
+            return vec![invalid(
+                at,
+                format!("tool '{name}': its cautions aren't a list of at most {MAX_CAUTIONS}"),
+                "Give a list of {per, when, text}.",
+            )]
+        }
+    };
+    let inputs: BTreeSet<&str> = match tool.get_str("parameters") {
+        Some(Data::List(parameters)) => {
+            parameters.iter().filter_map(|parameter| text(parameter.get_str("name"))).collect()
+        }
+        _ => BTreeSet::new(),
+    };
+    let mut found = Vec::new();
+    for (index, item) in items.iter().enumerate() {
+        let at = format!("{at}[{index}]");
+        let field = |key: &str| text(item.get_str(key)).filter(|words| !words.trim().is_empty());
+        let known = matches!(item, Data::Dict(fields)
+            if fields.iter().all(|(key, _)| matches!(text(Some(key)), Some("per" | "when" | "text"))));
+        let (Some(when), Some(words), true) = (field("when"), field("text"), known) else {
+            found.push(invalid(
+                at,
+                format!("tool '{name}': a caution needs when and text, and may have per, all text"),
+                "Say when the player reads the line (when, a condition) and its words (text).",
+            ));
+            continue;
+        };
+        if let Some(per) = item.get_str("per") {
+            if !text(Some(per)).is_some_and(|per| inputs.contains(per)) {
+                found.push(invalid(
+                    format!("{at}.per"),
+                    format!("tool '{name}': a caution is given per value of something that isn't one of its inputs"),
+                    "Name one of the tool's own inputs, or remove per for a line about the control as a whole.",
+                ));
+                continue;
+            }
+        }
+        let Some(mut read) = roots_read(when) else {
+            found.push(invalid(
+                format!("{at}.when"),
+                format!("tool '{name}': the caution's when {when:?} doesn't parse"),
+                "Write it as an expression that compares a value, such as a level with a number.",
+            ));
+            continue;
+        };
+        read.extend(placeholders(words).iter().filter_map(|path| path.split('.').next()).map(str::to_owned));
+        let per = text(item.get_str("per"));
+        for input in picked.iter().filter(|input| Some(input.as_str()) != per && read.contains(*input)) {
+            found.push(invalid(
+                at.clone(),
+                format!("tool '{name}': the caution reads '{input}', which the player hasn't picked when it is shown"),
+                "Name that input in per to have the line for each of its values, or leave it out.",
+            ));
+        }
+    }
+    found
 }
 
 /// Each `reason` that tells the player of something they may not know: it reads anything but

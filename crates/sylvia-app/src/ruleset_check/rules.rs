@@ -125,13 +125,16 @@ impl Package<'_> {
             declarations.as_ref(),
             &runtime_tools,
         ));
+        found.extend(super::rules_cast_marks::unmarked(id, &record, &raw));
         found.extend(super::rules_character_lines::character_lines(
             id,
             self.manifest,
             &record,
             declarations.as_ref(),
         ));
+        found.extend(super::rules_map_sides::map_sides(id, self.manifest, &runtime_tools));
         found.extend(super::rules_item_names::placeholders(id, self.manifest));
+        found.extend(super::rules_panel_names::panel_names(self.manifest, &record, &raw));
         found.extend(super::rules_resources::resources(
             id,
             self.manifest,
