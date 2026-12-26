@@ -142,6 +142,7 @@ async fn a_longer_telling_is_shown_from_its_beginning() {
 }
 
 /// Words sent on their own tell the last passage again. They are said to be shown, and they are.
+/// This Ruleset never gives the player a turn, so the reply still ends with closing words.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_scene_in_words_already_told_is_shown() {
     let settle = json!({"kind": "tool", "tool": "update_campaign_file", "arguments": {
@@ -154,6 +155,8 @@ async fn a_scene_in_words_already_told_is_shown() {
             moves("come_closer", COMING),
             scene,
             when(settle, "Shown to the player.",
+                 json!([COMING, "card: come_closer", COMING])),
+            when(says("What do you do?"), "Shown to the player.",
                  json!([COMING, "card: come_closer", COMING])),
         ]}]),
     )
