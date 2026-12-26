@@ -14,7 +14,7 @@ use sylvia_app::bundled_packages::{BundledPackages, BundledSources};
 use sylvia_base::json::{self, Dump};
 use sylvia_base::{Json, JsonMap};
 use sylvia_owner::creation_catalog::{
-    campaign_creation_catalog, declared_item_names, migrate_legacy_builder_chats,
+    campaign_creation_catalog, declared_item_names, migrate_legacy_builder_chats, plan_levels,
 };
 use sylvia_store::AuthorityStore;
 
@@ -253,6 +253,42 @@ fn a_profile_without_legacy_chats_is_left_alone() {
     let bundled = BundledPackages::new(BundledSources::from_repository_root(&shipped_0_4_1()));
     let store = AuthorityStore::open_for_application_owner(&work.join("authority.sqlite3"), None).unwrap();
     assert_eq!(migrate_legacy_builder_chats(&store, &bundled, &work).unwrap(), Vec::<String>::new());
+    drop(store);
+    let _ = std::fs::remove_dir_all(&work);
+}
+
+/// A new player's first catalog says the levels each Plan's own state runs between, when its Ruleset
+/// says where they are, and the catalog a model may read never does.
+#[test]
+fn a_plan_row_says_the_levels_its_own_state_runs_between() {
+    let work = fresh_work("catalog-starting-level");
+    std::fs::create_dir_all(&work).unwrap();
+    let bundled = BundledPackages::new(BundledSources::from_repository_root(&repository()));
+    let store = AuthorityStore::open_for_application_owner(&work.join("authority.sqlite3"), None).unwrap();
+    let mut plans = 0;
+    for row in campaign_creation_catalog(&work, &store, &bundled, false).unwrap() {
+        assert!(!row.contains_key("starting_level") && !row.contains_key("maximum_level"));
+        let row = Json::Object(row);
+        let said = plan_levels(&row, &work, &store, &bundled).unwrap();
+        if row["kind"] != "campaign_plan" {
+            assert_eq!(said, None, "{}", row["id"]);
+            continue;
+        }
+        let part = |key: &str| row["ruleset"][key].as_str().unwrap();
+        let identity = (part("id"), part("version"), part("content_sha256"));
+        let manifest = bundled.bundled_rift_manifest(identity).unwrap();
+        let declared = manifest.is_some_and(|manifest| manifest.plan_levels.is_some());
+        let file = repository().join("campaign-plans").join(row["id"].as_str().unwrap()).join("plan.json");
+        let own = std::fs::read_to_string(file).ok().and_then(|text| {
+            let plan: Json = json::loads(&text).unwrap();
+            let advancement = &plan["initial_state"]["mechanics"][0]["value"]["advancement"];
+            let starting = advancement["starting_level"].as_i64()?;
+            Some((starting, advancement["maximum_level"].as_i64().filter(|highest| *highest > starting)))
+        });
+        assert_eq!(said, own.filter(|_| declared), "{}", row["id"]);
+        plans += 1;
+    }
+    assert!(plans >= 16);
     drop(store);
     let _ = std::fs::remove_dir_all(&work);
 }

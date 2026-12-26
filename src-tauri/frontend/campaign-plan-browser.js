@@ -10,7 +10,9 @@
    * @property {string} title
    * @property {string} [summary]
    * @property {boolean} [reusable]
-   * @property {{ format?: string, acts?: number, protagonist?: string, recommended_level?: number }} [browsing]
+   * @property {{ format?: string, acts?: number, protagonist?: string, recommended_level?: string }} [browsing]
+   * @property {number} [starting_level]  where the owner could read it from the Plan
+   * @property {number} [maximum_level]  the same, when the party can rise above its first level
    * @property {{ player_character?: { mode?: string } }} [starting_party]
    */
   /**
@@ -46,6 +48,30 @@
   function characterLabel(plan) {
     if (plan.starting_party?.player_character?.mode !== 'fixed') return 'Your own character';
     return plan.browsing?.protagonist ? `Play as ${plan.browsing.protagonist}` : 'Fixed protagonist';
+  }
+
+  /**
+   * The level an adventure is written for, "level 2", or the levels a longer one spans, "levels 1–12". It
+   * is the Plan's public level, or the levels the owner read from the Plan; '' when neither says.
+   * It describes the adventure, not the characters, who may have levels still to choose.
+   * @param {CampaignPlan | null | undefined} plan
+   */
+  function writtenFor(plan) {
+    const told = plan?.browsing?.recommended_level || '';
+    if (told && !Number(told)) return `levels ${told}`;
+    const level = Number(plan?.starting_level ?? told);
+    if (!Number.isInteger(level) || level <= 0) return '';
+    const highest = Number(plan?.maximum_level);
+    return highest > level ? `levels ${level}–${highest}` : `level ${level}`;
+  }
+
+  /**
+   * The same as numbers, for a sentence: [2], or [1, 12] for a span; [] when the Plan doesn't say.
+   * @param {CampaignPlan | null | undefined} plan
+   * @returns {number[]}
+   */
+  function writtenForLevels(plan) {
+    return (writtenFor(plan).match(/^levels? (\d+)(?:\s*[–-]\s*(\d+))?/) || []).slice(1).filter(Boolean).map(Number);
   }
 
   /**
@@ -141,12 +167,7 @@
       text(
         detail,
         'p',
-        [
-          selected.browsing?.format,
-          selected.browsing?.recommended_level ? `Level ${selected.browsing.recommended_level}` : '',
-        ]
-          .filter(Boolean)
-          .join(' · '),
+        [selected.browsing?.format, writtenFor(selected).replace(/^l/, 'L')].filter(Boolean).join(' · '),
         'plan-browser-meta',
       );
       if (selected.summary) text(detail, 'p', selected.summary);
@@ -178,7 +199,7 @@
     };
   }
 
-  const api = { create, matchingPlans, characterLabel };
+  const api = { create, matchingPlans, characterLabel, writtenFor, writtenForLevels };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (typeof window !== 'undefined') window.SylviaPlanBrowser = api;
 })();

@@ -572,6 +572,16 @@ within their group; area identities and positions are unique within the table.
 The synthetic `tests/fixtures/piece-table/signal-console.json` demonstrates a
 non-Mahjong composition with private programs and a public route.
 
+## The levels a Plan runs between
+
+A Ruleset may say where its starting state keeps the level a campaign starts at, and the highest its
+party can reach: `starting_level`, and `maximum_level` beside it, on one `state_schemas` entry. Each is a
+path of at most 16 segments inside that key's value, such as `["advancement", "starting_level"]`. New
+Campaign then shows the levels each Plan's own `initial_state` sets: "level 2", or "levels 1 to 8" where
+the highest is above the first. A Ruleset that doesn't declare them, and a Plan that sets no whole number
+there, show none. The paths aren't part of the state's schema, so adding them changes no saved
+campaign's contract.
+
 ## Private collections and public results
 
 `state_schemas` defaults to `visibility: public`. An engine-owned root declares
