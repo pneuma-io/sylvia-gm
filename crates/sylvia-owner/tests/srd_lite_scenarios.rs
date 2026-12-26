@@ -7780,7 +7780,7 @@ fn a_wall_that_stands_on_the_ground_stops_an_opportunity_attack() {
         let result = play(json!({
             "id": id, "description": "The bard walks away from a wolf across what stands between.",
             "covers": [], "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
-            "participants": [bard], "rolls": rolled(20, &[15, 5, 1]),
+            "participants": [bard], "rolls": rolled(20, if reacts { &[15, 5, 1] } else { &[15, 5] }),
             "steps": [step("I walk away.", replies, J::Array(expect))]
         }));
         assert!(passed(&result), "{id}: {}", serde_json::to_string_pretty(&result).unwrap());
