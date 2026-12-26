@@ -28,6 +28,7 @@
     chronologyKeyAttribute,
     forgetDrawnMarkup,
     openCampaign,
+    readStoryFrom,
     renderSessionModelState,
     replaceClickHandler,
     selectedCampaignOpening,
@@ -51,13 +52,21 @@
     'returnCreationSubflow',
     'updateCampaignReturnControl',
   ]);
-  const { pendingCampaignStart, refreshSessionInputAdmission, settlePendingCampaignStart, startPendingCampaign } =
-    lateBound('SylviaCampaignActions', [
-      'pendingCampaignStart',
-      'refreshSessionInputAdmission',
-      'settlePendingCampaignStart',
-      'startPendingCampaign',
-    ]);
+  const {
+    checkWaitingStart,
+    pendingCampaignStart,
+    refreshSessionInputAdmission,
+    settlePendingCampaignStart,
+    startPendingCampaign,
+    waitingSmallWindow,
+  } = lateBound('SylviaCampaignActions', [
+    'checkWaitingStart',
+    'pendingCampaignStart',
+    'refreshSessionInputAdmission',
+    'settlePendingCampaignStart',
+    'startPendingCampaign',
+    'waitingSmallWindow',
+  ]);
   const { openConnectionSettings, openSettings } = lateBound('SylviaSettingsProviders', [
     'openConnectionSettings',
     'openSettings',
@@ -1853,6 +1862,7 @@
       });
       wireResultCardActions(container);
       wireLevelUpCards(container);
+      wireSmallWindowCard(container);
     });
     const history = state.displayHistory;
     if (history?.sessionId === activity.sessionId) history.projections = projections;
@@ -2932,6 +2942,8 @@
    */
   function withLevelUpCards(messages, cards, offers, { sessionId = '', busy = false, choicePending = false } = {}) {
     const result = [...cards];
+    const smallWindow = busy ? null : waitingSmallWindow(sessionId);
+    if (smallWindow) return [...result, smallWindowCardMarkup(smallWindow)];
     const list = levelUpList(offers).filter(
       (offer) => typeof offer.character === 'string' && Number.isInteger(offer.next_level),
     );
@@ -2971,6 +2983,68 @@
       else atEnd.push(markup);
     }
     return [...result, ...atEnd];
+  }
+
+  /**
+   * The card a start waits on when its opening is larger than the model's context window. It has
+   * the level-up card's look, and always both ways on.
+   * @param {{ sentence: string, unread?: boolean }} smallWindow
+   */
+  function smallWindowCardMarkup(smallWindow) {
+    const title = smallWindow.unread
+      ? "This model's context window couldn't be read"
+      : 'This model is too small for this campaign';
+    return (
+      '<section class="level-up-card" data-chronology-key="small-window" data-small-window-card ' +
+      `aria-label="${title}">` +
+      '<div class="level-up-kicker">Before the adventure starts</div>' +
+      '<div class="level-up-head"><h3>' +
+      `${title}</h3></div>` +
+      `<p>${escapeHtml(smallWindow.sentence)}</p>` +
+      '<div class="lu-footer"><p>Your campaign is saved. Nothing has been sent to the model.</p>' +
+      '<button type="button" class="btn btn-secondary" data-small-window-check>Check again</button>' +
+      '<button type="button" class="btn btn-secondary" data-small-window-start>Start anyway</button>' +
+      '<button type="button" class="btn btn-primary" data-small-window-model>Choose another model</button></div>' +
+      '</section>'
+    );
+  }
+  /** @param {SessionElement} container */
+  function wireSmallWindowCard(container) {
+    const card = container.querySelector('[data-small-window-card]');
+    if (!card) return;
+    // Its first line says what the choice is about, so Story starts there on a small window too.
+    if (!card.dataset.shown) {
+      card.dataset.shown = 'true';
+      readStoryFrom(/** @type {HTMLElement} */ (card));
+    }
+    replaceClickHandler(card, (/** @type {MouseEvent} */ event) => {
+      const target = /** @type {HTMLElement} */ (event.target);
+      const sessionId = state.activeSessionId || '';
+      const check = /** @type {HTMLButtonElement | null} */ (target.closest('[data-small-window-check]'));
+      if (check && !check.disabled) {
+        check.disabled = true;
+        check.textContent = 'Checking…';
+        void Promise.resolve(checkWaitingStart(sessionId)).finally(() => {
+          check.disabled = false;
+          check.textContent = 'Check again';
+        });
+      }
+      const start = /** @type {HTMLButtonElement | null} */ (target.closest('[data-small-window-start]'));
+      if (start && !start.disabled) {
+        start.disabled = true;
+        const choice = pendingCampaignStart(sessionId)?.levelUpChoice || null;
+        void Promise.resolve(startPendingCampaign(sessionId, choice, { anyway: true })).finally(() => {
+          start.disabled = false;
+        });
+      } else if (target.closest('[data-small-window-model]')) {
+        // The page closes an open picker on a click outside it, this one included.
+        setTimeout(() => {
+          const picker = $('chat-model-picker-btn');
+          if ($('chat-model-popover').hidden) picker.click();
+          picker.focus();
+        });
+      }
+    });
   }
 
   /** Wire the level-up cards and the jump back to one scrolled past. @param {SessionElement} container */
