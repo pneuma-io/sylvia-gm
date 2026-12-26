@@ -3,7 +3,9 @@
 //! - d20 tests only when the outcome is uncertain and never invented competence; declared
 //!   hostility starts combat, with no prose de-escalation; the engine, not the model, binds the
 //!   acting creature;
-//! - the shipped spell catalogue names the Lite version that ships it.
+//! - the shipped spell catalogue names the Lite version that ships it;
+//! - every rule that asks whether a creature's Speed is held at 0 asks the same;
+//! - the area the Combat map draws for a spell is the area the spell's own rule uses.
 
 use std::path::{Path, PathBuf};
 use sylvia_app::bundled_packages::{BundledPackages, BundledSources};
@@ -30,8 +32,12 @@ fn runtime() -> Json {
     safe_load(&text).unwrap().to_json().unwrap()
 }
 
+fn runtime_block(name: &str) -> Json {
+    runtime()[name].clone()
+}
+
 fn runtime_tools() -> Json {
-    runtime()["tools"].clone()
+    runtime_block("tools")
 }
 
 /// The GM operating guide with its whitespace collapsed.
@@ -197,6 +203,120 @@ fn every_tool_a_player_uses_on_their_turn_is_offered_on_it() {
     }
     let missing: Vec<&String> = players.iter().filter(|name| !offered(name)).collect();
     assert!(missing.is_empty(), "no player-intent model_behavior: {missing:?}");
+}
+
+/// Every condition and value in `rule`, with its whitespace collapsed.
+fn expressions(rule: &Json, into: &mut Vec<String>) {
+    match rule {
+        Json::Object(fields) => fields.values().for_each(|field| expressions(field, into)),
+        Json::Array(items) => items.iter().for_each(|item| expressions(item, into)),
+        Json::String(text) => into.push(text.split_whitespace().collect::<Vec<_>>().join(" ")),
+        _ => (),
+    }
+}
+
+/// What holds a creature's Speed at 0 is one list: `read_srd_creature_can_move` says it, and each
+/// rule that moves a creature asks it again in its own condition, where a rule can't be called. One
+/// that asks less lets a creature walk that another has stopped.
+#[test]
+fn every_rule_that_moves_a_creature_asks_the_same_of_its_speed() {
+    let tools = runtime_tools();
+    let asks = |rule: &Json| {
+        let mut found = Vec::new();
+        expressions(rule, &mut found);
+        found.retain(|text| {
+            text.contains("timed_control_speed_zero != true") && text.contains("'restrained' in")
+        });
+        for text in &mut found {
+            for creature in ["actor_state.", "target_state.", "creature_state."] {
+                *text = text.replace(creature, "");
+            }
+            // A courier's freedom and conditions are read before its pace is.
+            *text = text
+                .replace("_courier_source_freedom", "spell_freedom_of_movement")
+                .replace("_body_conditions", "conditions");
+        }
+        found
+    };
+    let said = asks(&tools["read_srd_creature_can_move"]);
+    let [said] = said.as_slice() else { panic!("one statement, not {said:?}") };
+    let held = &said[said.find("(timed_control_speed_zero").unwrap()..];
+    let mut rules = Vec::new();
+    for (name, rule) in tools.as_object().unwrap() {
+        for asked in asks(rule) {
+            assert!(asked.contains(held), "{name} asks {asked}\nand not {held}");
+            rules.push(name.as_str());
+        }
+    }
+    assert!(rules.len() > 8, "the rules that ask it: {rules:?}");
+}
+
+/// The shape and size, in feet, of the area `spell`'s own profile gives its rule, or `None` if the
+/// profile gives none.
+fn area_of(spell: &Json) -> Option<(String, f64)> {
+    let feet = |name: &str| spell[name].as_f64().filter(|feet| *feet > 0.0);
+    let shape = spell["area_shape"].as_str();
+    // A profile that gives only `area_feet` leaves the shape to its rule.
+    let (assumed, size) = feet("radius_feet")
+        .map(|size| ("sphere", size))
+        .or_else(|| feet("area_radius_feet").map(|size| ("cylinder", size)))
+        .or_else(|| feet("area_size_feet").map(|size| ("", size)))
+        .or_else(|| feet("area_feet").map(|size| ("", size)))?;
+    Some((shape.unwrap_or(assumed).to_owned(), size))
+}
+
+/// The Combat map draws each area as large as the spell's own rule makes it. Each known difference is
+/// named with its reason, and a name that agrees has to go.
+#[test]
+fn the_map_draws_each_spells_area_as_its_rule_has_it() {
+    // The map draws a 5-foot cube, and its rule covers a 7-foot sphere.
+    let undecided = ["cloud_of_daggers"];
+    // Its rule holds its size: `map_web_fills_the_chosen_point` plays it.
+    let sized_by_its_rule = ["web"];
+    // It grows with the slot, and the map draws the smallest.
+    let grows = ["fog_cloud"];
+    let definitions = runtime_block("definitions");
+    let (mut differs, mut unsized_, mut growing, mut drawn) = (vec![], vec![], vec![], 0);
+    for (name, choice) in definitions["srd_map_cast_choices"].as_object().unwrap() {
+        let (Some(shape), Some(size)) = (choice["shape"].as_str(), choice["size"].as_f64()) else { continue };
+        drawn += 1;
+        let spell = &definitions["spells"][name.as_str()];
+        match area_of(spell) {
+            None => unsized_.push(name.as_str()),
+            Some((ruled, feet)) if feet != size || !(ruled.is_empty() || ruled == shape) => {
+                differs.push(name.as_str());
+            }
+            Some(_) => {}
+        }
+        if ["radius_per_slot_level", "area_per_slot_level"]
+            .iter()
+            .any(|step| spell[*step].as_f64().is_some_and(|feet| feet > 0.0))
+        {
+            growing.push(name.as_str());
+        }
+    }
+    assert!(drawn > 0, "the map draws no spell's area");
+    assert_eq!(differs, undecided, "the map draws these spells' areas differently from their rules");
+    assert_eq!(unsized_, sized_by_its_rule, "these spells' profiles give no area to compare");
+    assert_eq!(growing, grows, "these spells' areas grow with the slot, and the map draws one size");
+}
+
+/// `definitions.srd_ammunition` is every kind of ammunition a weapon shoots and nothing else but the dart, a
+/// weapon that is thrown by the piece. A kind missing here would be bought and never counted as shots.
+#[test]
+fn every_kind_of_ammunition_a_weapon_shoots_is_counted() {
+    let definitions = runtime_block("definitions");
+    let weapons = definitions["weapons"].as_object().unwrap();
+    let mut shot: Vec<&str> =
+        weapons.values().filter_map(|weapon| weapon.get("ammunition_type")?.as_str()).collect();
+    assert!(weapons.contains_key("dart"), "darts are weapons");
+    shot.push("dart");
+    shot.sort_unstable();
+    shot.dedup();
+    let mut counted: Vec<&str> =
+        definitions["srd_ammunition"].as_array().unwrap().iter().map(|kind| kind.as_str().unwrap()).collect();
+    counted.sort_unstable();
+    assert_eq!(counted, shot);
 }
 
 /// Each rule a tool's effects call, with the kind of roll it asks for.
