@@ -173,7 +173,8 @@ class Fallen {
       if (!calls) calls = combat?.encounter_active ? [] : opening(this.hero, this.name, this.wolfLabel);
       if (calls.length) return calls.shift();
       if (!combat?.encounter_active) return null;
-      const actor = combat.current_actor || combat.active_actor;
+      // The panels name nobody while a creature the player isn't shown has the turn.
+      const actor = combat.current_actor || combat.active_actor || WOLF;
       if (actor === WOLF) calls = [...turn];
       else if (entities[this.hero].hp > 0 && !ended) {
         ended = true;
@@ -267,10 +268,6 @@ async function falls(play) {
 async function sitDown() {
   const browser = await chromium.launch();
   const gm = await gameMaster();
-  after(async () => {
-    await browser.close();
-    gm.close();
-  });
   const page = await browser.newPage({ viewport: { width: 1366, height: 768 } });
   page.setDefaultTimeout(30000);
   /** @type {string[]} */ const errors = [];
@@ -281,12 +278,17 @@ async function sitDown() {
   await page.reload();
   await page.locator('#connecting-overlay').waitFor({ state: 'hidden' });
   await page.getByRole('button', { name: 'Explore on my own' }).click();
-  return { page, gm, errors };
+  return { browser, page, gm, errors };
 }
 
 /** The one page both plays use. @type {ReturnType<typeof sitDown> | undefined} */
 let seated;
 const table = () => (seated ??= sitDown());
+after(async () => {
+  const { browser, gm } = (await seated) || {};
+  await browser?.close();
+  gm?.close();
+});
 
 test('an enemy the player is not shown is named nowhere, on its turn or off it', { timeout: 600000 }, async () => {
   const { page, gm, errors } = await table();
