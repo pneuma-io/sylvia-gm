@@ -717,7 +717,7 @@ test('queue badge truth and reveal, initial framing, map overview and preview-on
     // The rules stopped the run for the GM: while she settles it there is nothing to review.
     const working = (phase) => page.evaluate((phase) => {
       const api = window.layoutTest;
-      Object.assign(api.state.actionSequence, { pause_reason: 'Required Ruleset decision: opportunity_attack' });
+      Object.assign(api.state.actionSequence, { pause_reason: 'Required Ruleset decision: settle_the_move' });
       api.state.sessionActivities.get('layout-gm').phase = phase;
       api.renderRulesetPanelProjection(api.state.panelProjection);
     }, phase);
