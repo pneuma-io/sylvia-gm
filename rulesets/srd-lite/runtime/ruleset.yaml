@@ -120652,13 +120652,6 @@ tools:
             pending_action_id {pending_action_id}.'
           style: system
           priority: high
-    - condition: _pending_completion_stage == 'chromatic_orb_choice' and _pending_card_summary != null
-      on_true:
-      - list_push:
-          list: _pending_card_summary
-          value:
-            label: '''Leap'''
-            value: '''Two dice match: the orb can leap'''
     - condition: _keep_spell_hit_open != true
       on_true:
       - set:

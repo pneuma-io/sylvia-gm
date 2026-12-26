@@ -9424,7 +9424,7 @@ fn a_chromatic_orb_that_can_leap_says_so() {
                 plain("Material used", json!("diamond (retained)")),
                 plain("Wolf", json!("Hit; damage 7")),
                 plain("Target AC", json!(12)),
-                plain("Leap", json!("Two dice match: the orb can leap"))
+                plain("Wolf", json!("Matching d8 results: a leap is available"))
             ])),
             card_summary(5, json!([plain("Leap", json!("Declined"))]))
         ]))]
