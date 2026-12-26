@@ -1,0 +1,3 @@
+# Two functions that admit a path query's own keys (`away_from`, and the spaces of others) take the query
+# as every other check in `spatial/query.rs` does.
+json-maps crates/sylvia-engine +2
