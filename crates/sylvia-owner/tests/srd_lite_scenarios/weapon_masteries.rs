@@ -133,11 +133,12 @@ fn a_companion_and_the_player_each_have_their_own_mastery_choice() {
                                             body("wolf-1", [5.0, 0.0, 0.0], "beast")])]}),
     );
     let hit = [d20(15), d6(1), d6(1)];
+    let rolls = [&[d20(18), d20(14), d20(2)][..], &hit, &hit, &hit, &[d20(2)]].concat();
     let result = play(json!({
         "id": "mastery-own-choice", "description": "Two fighters choose for themselves.", "covers": [],
         "initial_state": [{"key": "entities", "value": {"bram": bram_state, "dara": dara_state}}],
         "participants": [dara, bram],
-        "rolls": [&[d20(18), d20(14), d20(2)][..], &hit, &hit, &hit, &[d20(2)]].concat(),
+        "rolls": rolls,
         "steps": [
             step("Bram, hit it, but keep it standing.",
                 vec![sturdy_wolf(), start, swings("bram", Some("off")), ends_the_turn()],
