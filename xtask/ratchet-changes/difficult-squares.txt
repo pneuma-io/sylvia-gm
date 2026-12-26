@@ -1,0 +1,3 @@
+# Played scenarios of a move over the map's own difficult squares (#1536).
+# They name the SRD Lite tools, fields, buttons and creatures they play.
+ruleset-names crates/sylvia-owner +21
