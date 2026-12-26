@@ -1,7 +1,7 @@
 # A fact a spell needs can be recorded during a fight
 
 - Part: Playing
-- Why: thirty rules that record a plain fact (what a hand looks like, an object, a break in it, its
+- Why: 25 rules that record a plain fact (what a hand looks like, an object, a break in it, its
   material, whether it is open) refused as soon as a fight had begun. Mage Hand and Mending need such
   a fact, so a player who first cast them in a fight was refused, with nothing they could do about it.
 - Test: `mage_hand_is_cast_in_a_fight_with_nothing_recorded_before_it`,
