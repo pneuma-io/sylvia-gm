@@ -174,11 +174,15 @@ fn saved(folder: &Path) -> BTreeMap<String, Vec<String>> {
             } else if name.ends_with(".sqlite3") {
                 tables(&path, &name, &mut all);
             } else if !name.contains(".sqlite3") {
-                all.insert(path.display().to_string(), vec![format!("{:?}", std::fs::read(&path).unwrap())]);
+                all.insert(path.display().to_string(), saved_file(&path));
             }
         }
     }
     all
+}
+
+fn saved_file(path: &Path) -> Vec<String> {
+    vec![format!("{:?}", std::fs::read(path).unwrap())]
 }
 
 fn tables(database: &Path, name: &str, all: &mut BTreeMap<String, Vec<String>>) {
@@ -398,7 +402,10 @@ async fn a_local_models_server_is_asked_only_what_it_has_loaded() {
         with_campaign(&format!("local-{preset}"), &server, Some(16_000), |game| async move {
             declare_as(&game.context, preset, &url, Some(16_000)).await;
             asked.lock().unwrap().clear();
-            let before = saved(&game.folder);
+            let settings = game.folder.join("config.yaml");
+            // Its lines, whichever way this system ends them.
+            let read = || std::fs::read_to_string(&settings).unwrap().replace('\r', "");
+            let (mut before, chosen) = (saved(&game.folder), read());
             let size = game.size().await;
             assert_eq!(size["too_large"], true, "{size}");
             assert!(requests.lock().unwrap().is_empty(), "no message goes to the model");
@@ -409,6 +416,12 @@ async fn a_local_models_server_is_asked_only_what_it_has_loaded() {
                 let about_models = line.starts_with("get ") || (line == "post /api/show" && body < 100);
                 assert!(about_models, "{preset}: {line} with {body} bytes");
             }
+            // The first list that arrives leaves the names it has in the settings, whoever asked for it.
+            let noted = read();
+            assert_eq!(noted, chosen + "    listed_models:\n    - narrator\n");
+            before.insert(settings.display().to_string(), saved_file(&settings));
+            assert_unchanged(&before, &saved(&game.folder));
+            assert_eq!(game.size().await, size, "asking again gives the same answer");
             assert_unchanged(&before, &saved(&game.folder));
         })
         .await;
