@@ -223,7 +223,7 @@ function harness(stepIds = ['participants'], storage = null) {
     'renderCharacterProfiles', 'updateCharacterProfileControls', 'adaptSelectedCharacterProfile',
     'applyStartingPartyPolicy', 'renderNoRulesetPartyOptions', 'updateNoRulesetParty',
     'noRulesetPartyProblem', 'noRulesetPartySelection', 'updateReusableLibraryDeleteControls',
-    'renderSidebarState',
+    'renderSidebarState', 'updateLifecycleControls',
   ] } });
   const api = context.window.partyTest;
   api.state.view = 'session';
@@ -1384,6 +1384,30 @@ test('campaign recovery shows the file being read, then where a campaign in the 
   assert.equal(h.node('campaign-data-status').textContent,
     'Recovery failed: “The Mill” is in the Trash. Restore it from the Trash on Home.');
   assert.equal(listeners.has('campaign-recovery-reading'), false, 'the recovery is no longer listening');
+});
+
+test('an export line stays while its file is written, and goes when the next campaign is opened', async () => {
+  const h = harness();
+  const line = () => h.node('campaign-data-status').textContent;
+  const open = (campaignId) => {
+    h.state.activeCampaignId = campaignId;
+    h.updateLifecycleControls(null, { campaign_id: campaignId, display_name: campaignId, lifecycle: 'active' });
+  };
+  open('campaign-a');
+  const written = deferred();
+  h.state.bridge = { export_campaign_file: () => written.promise };
+  h.wireControls();
+  h.node('export-campaign-btn').dispatchEvent({ type: 'click' });
+  await h.flush();
+  open('campaign-b');
+  assert.equal(line(), 'Choose export destination…', 'an export that is still running keeps its line');
+  written.resolve({ status: 'exported', file_name: 'Mill.sylvia-gm-campaign' });
+  await h.flush();
+  assert.equal(line(), 'Exported Mill.sylvia-gm-campaign');
+  open('campaign-b');
+  assert.equal(line(), 'Exported Mill.sylvia-gm-campaign', 'the same campaign again keeps it');
+  open('campaign-c');
+  assert.equal(line(), '');
 });
 
 test('an Interview save and contribution reply cannot repaint a different session', async () => {
