@@ -82,6 +82,9 @@ fn archive() -> Vec<u8> {
     materialize_package_archive(&[compiled.draft]).unwrap().archive
 }
 
+/// The scripted dice belong to the whole process, so one scenario plays at a time.
+static ONE_AT_A_TIME: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
 /// The played campaign, opened again as the window opens it.
 async fn reopened(scratch: &Scratch) -> (StoreHandle, StoreThread) {
     let database = scratch.0.join("campaign.sqlite3");
@@ -97,6 +100,7 @@ async fn reopened(scratch: &Scratch) -> (StoreHandle, StoreThread) {
 /// and it fails again. The campaign is as it was, and only the second is the player's to hear about.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn the_story_knows_the_players_failed_action_from_the_game_masters_step() {
+    let _one = ONE_AT_A_TIME.lock().await;
     let scratch = Scratch::new("failed-step");
     let load = json!({"subject": "state", "path": ["example.winch.state", "load"], "equals": "a full cart"});
     let scenario = json!({
@@ -144,6 +148,7 @@ async fn the_story_knows_the_players_failed_action_from_the_game_masters_step() 
 /// and the next Retry arrives. The same refusals of a message keep their words and say that work is kept.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_refused_opening_says_what_can_be_done_and_not_that_work_is_kept() {
+    let _one = ONE_AT_A_TIME.lock().await;
     const CONTENT: &str = "misalignment_policy_violation";
     const TOLD: &str = "A full cart waits under the winch.";
     let refusals = [

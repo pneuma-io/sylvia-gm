@@ -74,7 +74,8 @@ pub const MAX_TIMEOUT_RETRIES: u32 = 3;
 
 /// How long an unreachable network or server name is retried, in seconds of waiting, without
 /// using `max_retries`: OpenCode's `UNREACHABLE_WINDOW` (one hour), so a dropped Wi-Fi or a
-/// sleeping laptop resumes the turn instead of failing it.
+/// sleeping laptop resumes the turn instead of failing it. It is also the most a request waits, all
+/// told, because a service's `Retry-After` asks it to.
 pub const UNREACHABLE_WINDOW_SECONDS: f64 = 3_600.0;
 
 /// The longest wait between retries while the network is unreachable: OpenCode's
@@ -212,6 +213,8 @@ pub struct Retries<'a> {
     timeouts: u32,
     unreachable_tries: u32,
     unreachable_waited: f64,
+    /// The waits a service asked for so far, in seconds.
+    asked_waited: f64,
     waiting: bool,
     /// Whether the whole request is held to [`UNREACHABLE_WINDOW_SECONDS`].
     bounded: bool,
@@ -228,6 +231,7 @@ impl<'a> Retries<'a> {
             timeouts: 0,
             unreachable_tries: 0,
             unreachable_waited: 0.0,
+            asked_waited: 0.0,
             waiting: false,
             bounded: false,
             spent: 0.0,
@@ -258,7 +262,8 @@ impl<'a> Retries<'a> {
     /// `retry_after`; timeouts and connection errors use backoff (and a connection error's own
     /// `retry_after`). After `max_retries` retries, or [`MAX_TIMEOUT_RETRIES`] timeouts, the
     /// request gives up. An unreachable network is retried for [`UNREACHABLE_WINDOW_SECONDS`]
-    /// besides. A runtime on this machine that could not be found or started
+    /// besides. One whose service asks for more waiting than that gives up at once, so the player reads
+    /// why and can go on another way. A runtime on this machine that could not be found or started
     /// ([`ProviderError::local_runtime`](crate::error::ProviderError::local_runtime)) is not
     /// waited for: waiting does not install or start it.
     ///
@@ -302,6 +307,13 @@ impl<'a> Retries<'a> {
         let delay = build_delay(attempt, self.config, error.retry_after);
         if past_the_hour(delay) {
             return None;
+        }
+        if error.retry_after.is_some() {
+            if self.asked_waited + delay > UNREACHABLE_WINDOW_SECONDS {
+                crate::log::warning("The service asks for a wait of more than an hour; giving up");
+                return None;
+            }
+            self.asked_waited += delay;
         }
         let reason = if rate_limited {
             let cause = if error.busy { "The service is busy" } else { "Rate limit hit" };
@@ -535,6 +547,19 @@ mod tests {
         let mut retries = Retries::new(&config);
         retries.spent(UNREACHABLE_WINDOW_SECONDS * 2.0);
         assert!(retries.wait_after(&connection()).is_some_and(|wait| wait >= 2.0));
+    }
+
+    #[test]
+    fn the_waits_a_service_asks_for_are_an_hour_at_most_all_told() {
+        let asks = |seconds: f64| ProviderError::rate_limit("slow down", Some(seconds));
+        let config = RetryConfig::default();
+        let mut retries = Retries::new(&config);
+        assert_eq!(retries.wait_after(&asks(300.0)), Some(300.0));
+        assert_eq!(retries.wait_after(&asks(3_300.0)), Some(3_300.0));
+        assert_eq!(retries.wait_after(&asks(1.0)), None, "the hour is used up");
+        for longer in [3_601.0, 86_400.0, f64::MAX] {
+            assert_eq!(Retries::new(&config).wait_after(&asks(longer)), None, "{longer}");
+        }
     }
 
     #[tokio::test]
