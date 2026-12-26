@@ -1589,7 +1589,7 @@
       "state": {"bardic_inspiration_die": {"sides": 8, "source": "hero", "expires_tick": 1200}}},
     "rolls": [[20, 5], [20, 5], [20, 2], [20, 5], [20, 2], [8, 8]],
     "steps": [
-      {"do": [{"d20_test": {"actor": "hero", "actor_state": "hero", "kind": "saving_throw", "ability": "wisdom", "target_number": 20, "circumstantial_modifier": 0, "advantage": false, "disadvantage": false}}], "asks": true, "shows": [
+      {"do": [{"resolve_srd_condition_saving_throw": {"target": "hero", "ability": "wisdom", "condition": "paralyzed", "source_save_dc": 20, "circumstantial_modifier": 0, "disadvantage": false}}], "asks": true, "shows": [
         {"at": "answered.choice.choice_id", "equals": "srd-save-reroll"}
       ]},
       {"answer": "use", "asks": true, "shows": [
@@ -1612,7 +1612,7 @@
     "hero": {"level": 13, "abilities": {"wisdom": 12}, "pools": {"indomitable": [2, 2]}},
     "rolls": [[20, 5], [20, 5]],
     "steps": [
-      {"do": [{"d20_test": {"actor": "hero", "actor_state": "hero", "kind": "saving_throw", "ability": "wisdom", "target_number": 16, "circumstantial_modifier": 0, "advantage": false, "disadvantage": false}}], "asks": true, "shows": [{"at": "answered.choice.choice_id", "equals": "srd-save-reroll"}]},
+      {"do": [{"resolve_srd_condition_saving_throw": {"target": "hero", "ability": "wisdom", "condition": "paralyzed", "source_save_dc": 16, "circumstantial_modifier": 0, "disadvantage": false}}], "asks": true, "shows": [{"at": "answered.choice.choice_id", "equals": "srd-save-reroll"}]},
       {"answer": "keep", "shows": [
         {"at": "answered.status", "equals": "committed"},
         {"at": "answered.context._outcome", "equals": "failure"},
@@ -1626,7 +1626,7 @@
     "hero": {"level": 9, "abilities": {"wisdom": 12}, "pools": {"indomitable": [0, 1]}},
     "rolls": [[20, 5]],
     "steps": [
-      {"do": [{"d20_test": {"actor": "hero", "actor_state": "hero", "kind": "saving_throw", "ability": "wisdom", "target_number": 16, "circumstantial_modifier": 0, "advantage": false, "disadvantage": false}}], "shows": [
+      {"do": [{"resolve_srd_condition_saving_throw": {"target": "hero", "ability": "wisdom", "condition": "paralyzed", "source_save_dc": 16, "circumstantial_modifier": 0, "disadvantage": false}}], "shows": [
         {"at": "did.0.status", "equals": "action_committed"},
         {"at": "did.0.context._outcome", "equals": "failure"}
       ]}

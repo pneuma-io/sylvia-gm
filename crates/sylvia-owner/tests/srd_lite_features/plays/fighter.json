@@ -620,7 +620,7 @@
     "hero": {"level": 9, "abilities": {"wisdom": 12}, "pools": {"indomitable": [1, 1]}},
     "rolls": [[20, 5], [20, 5], [20, 8]],
     "steps": [
-      {"do": [{"d20_test": {"actor": "hero", "actor_state": "hero", "kind": "saving_throw", "ability": "wisdom", "target_number": 16, "circumstantial_modifier": 0, "advantage": false, "disadvantage": false}}], "asks": true, "shows": [{"at": "answered.choice.choice_id", "equals": "srd-save-reroll"}]},
+      {"do": [{"resolve_srd_condition_saving_throw": {"target": "hero", "ability": "wisdom", "condition": "paralyzed", "source_save_dc": 16, "circumstantial_modifier": 0, "disadvantage": false}}], "asks": true, "shows": [{"at": "answered.choice.choice_id", "equals": "srd-save-reroll"}]},
       {"answer": "use", "shows": [
         {"at": "answered.status", "equals": "committed"},
         {"at": "answered.context._adjusted_total", "book": "total"},
@@ -638,7 +638,7 @@
     "hero": {"level": 9, "abilities": {"wisdom": 12}, "pools": {"indomitable": [1, 1]}},
     "rolls": [[20, 5], [20, 5], [20, 2]],
     "steps": [
-      {"do": [{"d20_test": {"actor": "hero", "actor_state": "hero", "kind": "saving_throw", "ability": "wisdom", "target_number": 16, "circumstantial_modifier": 0, "advantage": false, "disadvantage": false}}], "asks": true, "shows": [{"at": "answered.choice.choice_id", "equals": "srd-save-reroll"}]},
+      {"do": [{"resolve_srd_condition_saving_throw": {"target": "hero", "ability": "wisdom", "condition": "paralyzed", "source_save_dc": 16, "circumstantial_modifier": 0, "disadvantage": false}}], "asks": true, "shows": [{"at": "answered.choice.choice_id", "equals": "srd-save-reroll"}]},
       {"answer": "use", "shows": [
         {"at": "answered.status", "equals": "committed"},
         {"at": "answered.context._adjusted_total", "book": "total"},
@@ -655,7 +655,7 @@
     "hero": {"level": 9, "abilities": {"constitution": 16}, "pools": {"indomitable": [1, 1]}},
     "rolls": [[20, 2], [20, 2], [20, 5]],
     "steps": [
-      {"do": [{"d20_test": {"actor": "hero", "actor_state": "hero", "kind": "saving_throw", "ability": "constitution", "target_number": 20, "circumstantial_modifier": 0, "advantage": false, "disadvantage": false}}], "asks": true, "shows": [{"at": "answered.choice.choice_id", "equals": "srd-save-reroll"}]},
+      {"do": [{"resolve_srd_condition_saving_throw": {"target": "hero", "ability": "constitution", "condition": "paralyzed", "source_save_dc": 20, "circumstantial_modifier": 0, "disadvantage": false}}], "asks": true, "shows": [{"at": "answered.choice.choice_id", "equals": "srd-save-reroll"}]},
       {"answer": "use", "shows": [
         {"at": "answered.status", "equals": "committed"},
         {"at": "answered.context._adjusted_total", "book": "total"}
@@ -669,7 +669,7 @@
     "hero": {"level": 13, "abilities": {"wisdom": 12}, "pools": {"indomitable": [2, 2]}},
     "rolls": [[20, 1], [20, 1], [20, 2], [20, 1], [20, 2], [20, 9]],
     "steps": [
-      {"do": [{"d20_test": {"actor": "hero", "actor_state": "hero", "kind": "saving_throw", "ability": "wisdom", "target_number": 20, "circumstantial_modifier": 0, "advantage": false, "disadvantage": false}}], "asks": true, "shows": [{"at": "answered.choice.choice_id", "equals": "srd-save-reroll"}]},
+      {"do": [{"resolve_srd_condition_saving_throw": {"target": "hero", "ability": "wisdom", "condition": "paralyzed", "source_save_dc": 20, "circumstantial_modifier": 0, "disadvantage": false}}], "asks": true, "shows": [{"at": "answered.choice.choice_id", "equals": "srd-save-reroll"}]},
       {"answer": "use", "asks": true, "shows": [{"at": "answered.choice.choice_id", "equals": "srd-save-reroll", "book": "can_reroll_again"}]},
       {"answer": "use", "shows": [
         {"at": "answered.status", "equals": "committed"},
@@ -693,7 +693,7 @@
     "hero": {"level": 9, "also": {"class": "rogue", "level": 3}, "abilities": {"wisdom": 12}, "pools": {"indomitable": [1, 1]}},
     "rolls": [[20, 5], [20, 5], [20, 8]],
     "steps": [
-      {"do": [{"d20_test": {"actor": "hero", "actor_state": "hero", "kind": "saving_throw", "ability": "wisdom", "target_number": 16, "circumstantial_modifier": 0, "advantage": false, "disadvantage": false}}], "asks": true, "shows": [{"at": "answered.choice.choice_id", "equals": "srd-save-reroll"}]},
+      {"do": [{"resolve_srd_condition_saving_throw": {"target": "hero", "ability": "wisdom", "condition": "paralyzed", "source_save_dc": 16, "circumstantial_modifier": 0, "disadvantage": false}}], "asks": true, "shows": [{"at": "answered.choice.choice_id", "equals": "srd-save-reroll"}]},
       {"answer": "use", "shows": [
         {"at": "answered.status", "equals": "committed"},
         {"at": "answered.context._adjusted_total", "book": "total"}
