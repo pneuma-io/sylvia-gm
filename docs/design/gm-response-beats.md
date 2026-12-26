@@ -204,7 +204,7 @@ a committed TALK segment, so it is canonical from the moment it is shown.
 | Case | What happens |
 | --- | --- |
 | A reply's batch has a refused call | Its words are not released; they stay a draft in the exchange, as today, and the correction asks for new ones. Calls in the batch that committed before the refusal are shown without them (rule 2). |
-| Stop mid-response | Beats shown stay. The point is dropped, so held mechanics appear, with the usual notice ("Game changes were saved, but Sylvia couldn't finish the narration"). A redirected message continues the same turn after the shown beats. |
+| Stop mid-response | Beats shown stay. The point is dropped, so held mechanics appear, with the notice "You stopped this reply. Everything up to here is saved.". A redirected message continues the same turn after the shown beats. |
 | Provider failure | The same, with the Retry card. |
 | Retry | Continues the turn. The GM's context has the shown beats in order as its own words and the committed results after them as narration facts; its next words follow on and never repeat a beat. The narration-only Retry does the same from the saved result. |
 | Resume after a restart or reconnect | Unchanged: a disconnected attempt keeps its point through its grace and replays what the page has not acknowledged; an expired one is interrupted as above. |

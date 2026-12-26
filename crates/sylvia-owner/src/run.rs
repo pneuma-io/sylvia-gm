@@ -4,8 +4,9 @@
 //! - One blocking thread reads stdin and hands frames to the loop over a channel.
 //! - One task owns stdout, so replies never interleave.
 //!
-//! Ordinary commands run in the loop itself, one after another, so the next request is read
-//! only once the previous one is answered. Display reads go to [`DisplayReads`], two at a time.
+//! Ordinary commands run in the loop itself, one after another, so the next one starts only once the
+//! previous one is answered. A page's signals about a reply under way, and Stop, don't wait for them:
+//! they are answered beside whatever runs. Display reads go to [`DisplayReads`], two at a time.
 //! Commands that can wait on a model run as their own tasks and answer whenever they finish.
 //!
 //! The desktop update's startup check runs before any saved data opens, and again under the
@@ -26,6 +27,8 @@ use crate::display_reads::DisplayReads;
 use crate::method::Method;
 use crate::problem_report::{problem_report, Open, ISSUE_PAGE};
 use crate::protocol::{self, Frame};
+use std::collections::VecDeque;
+use std::future::Future;
 use std::io::{BufRead, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -47,6 +50,60 @@ fn is_display_read(method: Method) -> bool {
             | Method::CampaignPanels
             | Method::CampaignPortraits
     )
+}
+
+/// A page's signals about a reply that is under way, and Stop: each is answered at once, also while
+/// another command is running ([`answer_beside`]).
+fn is_stream_signal(method: Method) -> bool {
+    matches!(
+        method,
+        Method::StreamHeartbeat
+            | Method::ProviderStreamHeartbeat
+            | Method::DisconnectStream
+            | Method::DisconnectProviderStream
+            | Method::ReconnectStream
+            | Method::ReconnectProviderStream
+            | Method::NarrationAttemptStatus
+            | Method::ProviderStreamStatus
+            | Method::InterruptStream
+            | Method::InterruptProviderStream
+    )
+}
+
+/// The request in `frame` when it is a stream signal the owner answers now.
+fn stream_signal(frame: &Frame, admits: impl Fn(&Request) -> bool) -> Option<Request> {
+    let Frame::Message(request) = frame else { return None };
+    let id = request.get("id").and_then(Json::as_str).filter(|id| !id.is_empty());
+    validate(request, id)
+        .ok()
+        .filter(|request| request.method.is_some_and(is_stream_signal) && admits(request))
+}
+
+/// Run a command that is answered in its turn. The commands that arrive meanwhile wait behind it,
+/// in order, except a stream signal, which is answered beside it: a page that beats, comes back or
+/// presses Stop is heard however long the command takes.
+async fn answer_beside(
+    work: impl Future<Output = Json>,
+    frames: &mut mpsc::UnboundedReceiver<Frame>,
+    waiting: &mut VecDeque<Frame>,
+    admits: impl Fn(&Request) -> bool,
+    mut answer: impl FnMut(Request),
+) -> Json {
+    tokio::pin!(work);
+    let mut open = true;
+    loop {
+        let frame = tokio::select! {
+            reply = &mut work => return reply,
+            frame = frames.recv(), if open => frame,
+        };
+        match frame {
+            Some(frame) => match stream_signal(&frame, &admits) {
+                Some(signal) => answer(signal),
+                None => waiting.push_back(frame),
+            },
+            None => open = false,
+        }
+    }
 }
 
 /// Commands that may wait on a model, and the portrait image read (one file, off the loop): each
@@ -649,11 +706,26 @@ async fn serve(
     };
     let mut workers = tokio::task::JoinSet::new();
     let running = Arc::new(AtomicUsize::new(0));
+    // Answers to stream signals. They are not admitted work, so an update does not wait for them.
+    let mut signals = tokio::task::JoinSet::new();
+    let answer_signal = |signals: &mut tokio::task::JoinSet<()>, request: Request| {
+        let (owner, replies) = (Arc::clone(&owner), replies.clone());
+        signals.spawn(async move {
+            let Request { id, name, method, params, .. } = request;
+            replies.send(execute_request(&owner, &id, &name, method, &params).await);
+        });
+    };
+    // What arrived while a command was answered in its turn.
+    let mut waiting = VecDeque::new();
 
     let code = loop {
-        let frame = tokio::select! {
-            frame = frames.recv() => frame,
-            Some(_) = workers.join_next(), if !workers.is_empty() => continue,
+        let frame = match waiting.pop_front() {
+            Some(frame) => Some(frame),
+            None => tokio::select! {
+                frame = frames.recv() => frame,
+                Some(_) = workers.join_next(), if !workers.is_empty() => continue,
+                Some(_) = signals.join_next(), if !signals.is_empty() => continue,
+            },
         };
         let request = match frame {
             None | Some(Frame::End) => break EXIT_OK,
@@ -728,6 +800,9 @@ async fn serve(
                     }),
                 );
             }
+            _ if is_stream_signal(method) => {
+                answer_signal(&mut signals, Request { id, name, method: Some(method), params, load_id });
+            }
             _ if is_worker(method) => {
                 if let Err(error) = generation_session(method, &params) {
                     // Refused before it runs: a `request_rejected` record, and a reply with
@@ -758,7 +833,14 @@ async fn serve(
                 });
             }
             _ => {
-                let reply = execute_request(&owner, &id, &name, Some(method), &params).await;
+                let reply = answer_beside(
+                    execute_request(&owner, &id, &name, Some(method), &params),
+                    frames,
+                    &mut waiting,
+                    |signal| owner.gates().refusal(&signal.id, signal.method).is_none(),
+                    |signal| answer_signal(&mut signals, signal),
+                )
+                .await;
                 replies.send(reply);
             }
         }
@@ -790,6 +872,7 @@ async fn serve(
     // Workers still running after five seconds are abandoned.
     workers.abort_all();
     while workers.join_next().await.is_some() {}
+    signals.shutdown().await;
     close_owner(owner, store_thread).await;
     code
 }
@@ -1510,5 +1593,59 @@ mod tests {
         let (reply, recorded) = reply_for("r", Err(Failure::Internal { error_type: "KeyError" }), None);
         assert_eq!(reply["error"], json!({"code": "internal_error", "message": INTERNAL_ERROR_MESSAGE}));
         assert_eq!(recorded, Some(("internal_error".to_owned(), "KeyError")));
+    }
+
+    fn request_frame(id: &str, method: Method) -> Frame {
+        let mut request = JsonMap::new();
+        request.insert("id".into(), id.into());
+        request.insert("method".into(), method.name().into());
+        Frame::Message(request)
+    }
+
+    /// While a command takes minutes, every signal that arrives is answered then, and the other
+    /// commands wait behind it in the order they came.
+    #[tokio::test(start_paused = true)]
+    async fn stream_signals_are_answered_beside_a_slow_command() {
+        let (sender, mut frames) = mpsc::unbounded_channel();
+        let started = tokio::time::Instant::now();
+        let page = tokio::spawn(async move {
+            for (id, method) in [
+                ("beat", Method::StreamHeartbeat),
+                ("index", Method::CampaignIndex),
+                ("back", Method::ReconnectStream),
+                ("stop", Method::InterruptStream),
+                ("refused", Method::StreamHeartbeat),
+                ("say", Method::SubmitSessionInput),
+            ] {
+                tokio::time::sleep(Duration::from_secs(20)).await;
+                sender.send(request_frame(id, method)).unwrap();
+            }
+        });
+        let mut waiting = VecDeque::new();
+        let mut answered = Vec::new();
+        let slow = async {
+            tokio::time::sleep(Duration::from_secs(300)).await;
+            Json::from("done")
+        };
+        let reply = answer_beside(
+            slow,
+            &mut frames,
+            &mut waiting,
+            |signal| signal.id != "refused",
+            |signal| answered.push((signal.id, started.elapsed().as_secs())),
+        )
+        .await;
+        page.await.unwrap();
+        assert_eq!(reply, "done");
+        assert_eq!(started.elapsed().as_secs(), 300, "a closed pipe doesn't cut the command short");
+        assert_eq!(answered, [("beat".to_owned(), 20), ("back".to_owned(), 60), ("stop".to_owned(), 80)]);
+        let ids: Vec<_> = waiting
+            .iter()
+            .map(|frame| match frame {
+                Frame::Message(request) => request["id"].as_str().unwrap(),
+                other => panic!("{other:?}"),
+            })
+            .collect();
+        assert_eq!(ids, ["index", "refused", "say"]);
     }
 }

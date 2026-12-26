@@ -673,7 +673,9 @@ this store. Providers without reasoning output remain valid.
 
 Canonical stream messages carry durable sequence identifiers so reconnect can replay completed segments. Provisional tokens carry ephemeral stream/segment identity and are never replayed as canonical after failure.
 
-On desktop disconnect, the owner allows a short configurable implementation-level grace interval. If no authorized client reconnects, it cancels unfinished inference, discards incomplete prose, preserves committed mechanics, and records/serves the manual Retry state. It does not continue inference invisibly.
+A page's signals about a reply under way (its beat, its leaving, its return) and Stop are answered when they arrive, also while the owner runs another command, so a slow command of the application's own is never taken for a page that has gone.
+
+On desktop disconnect, the owner allows a short configurable implementation-level grace interval. The reply goes on during it, and one that ends within it is finished and saved as with the page there. If no authorized client reconnects in time, the owner cancels unfinished inference, discards incomplete prose, preserves committed mechanics, and records/serves the manual Retry state. It does not continue inference invisibly.
 
 ### 9.4 Provider calls: send, recover, retry
 

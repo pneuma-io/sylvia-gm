@@ -8,6 +8,12 @@
 //! from its start until it completes, is interrupted or expires. An attempt's `cancel` runs with
 //! the data lock released (still inside the region), so a cancel handle that reads the narration
 //! state cannot deadlock.
+//!
+//! An attempt goes on while its client is away: it presents, streams, flushes and completes in its
+//! disconnect grace as it does with the page there, and only [`expire_narration`] ends it for the
+//! client's absence. A client's own signals (its beat, disconnect and reconnect) read and write the
+//! attempt without the region, so none of them waits for an operation that holds it, however long
+//! that takes.
 
 use super::actions::ActionError;
 use super::narration::{CancelHandle, NarrationAttempt, NarrationState, Presentation};
@@ -229,12 +235,8 @@ async fn present(
     let narration = store.narration();
     let key = key(campaign_id, attempt_id);
     let _region = narration.region().await;
-    let (buffered, previous) = live_attempt(narration, &key, |attempt| {
-        if attempt.disconnect_deadline.is_some() {
-            return Err(rejected("Disconnected narration cannot present"));
-        }
-        Ok((!attempt.buffer.is_empty(), attempt.presented.clone()))
-    })?;
+    let (buffered, previous) =
+        live_attempt(narration, &key, |attempt| Ok((!attempt.buffer.is_empty(), attempt.presented.clone())))?;
     if buffered {
         flush_buffer(store, &key).await?;
     }
@@ -314,9 +316,6 @@ pub async fn emit_narration_token(
     let key = key(campaign_id, attempt_id);
     let _region = narration.region().await;
     let switched = live_attempt(narration, &key, |attempt| {
-        if attempt.disconnect_deadline.is_some() {
-            return Err(rejected("Disconnected narration cannot accept tokens"));
-        }
         Ok(attempt.channel.is_some_and(|current| current != channel))
     })?;
     if switched {
@@ -365,12 +364,7 @@ pub async fn flush_narration(
     let narration = store.narration();
     let key = key(campaign_id, attempt_id);
     let _region = narration.region().await;
-    let buffered = live_attempt(narration, &key, |attempt| {
-        if attempt.disconnect_deadline.is_some() {
-            return Err(rejected("Disconnected narration cannot flush"));
-        }
-        Ok(!attempt.buffer.is_empty())
-    })?;
+    let buffered = live_attempt(narration, &key, |attempt| Ok(!attempt.buffer.is_empty()))?;
     if buffered {
         flush_buffer(store, &key).await?;
     }
@@ -437,9 +431,6 @@ async fn complete_attempt(
     let key = key(campaign_id, attempt_id);
     let _region = narration.region().await;
     let (retry_basis, talk, last_action_id, at_choice) = live_attempt(narration, &key, |attempt| {
-        if attempt.disconnect_deadline.is_some() {
-            return Err(rejected("Disconnected narration cannot complete"));
-        }
         let talk = (attempt.channel == Some(ProseChannel::Talk) && !attempt.buffer.is_empty()).then(|| {
             NarrationSegment {
                 campaign_id: attempt.campaign_id.clone(),
@@ -497,8 +488,10 @@ async fn complete_attempt(
         }
     }
     // The attempt becomes terminal, then its campaign work finishes as its guard drops.
+    // An attempt that finished while its client was away ended as completed, not disconnected.
     let work = attempt(narration, &key, |attempt| {
         attempt.terminal = true;
+        attempt.disconnect_deadline = None;
         attempt.work.take()
     })?;
     drop(work);
@@ -563,7 +556,6 @@ pub async fn disconnect_narration(
         return Err(rejected("Narration disconnect grace was not injected"));
     };
     let key = key(campaign_id, attempt_id);
-    let _region = narration.region().await;
     live_attempt(narration, &key, |attempt| Ok(*attempt.disconnect_deadline.get_or_insert(now + grace)))
 }
 
@@ -580,22 +572,19 @@ pub async fn reconnect_narration(
     let now = finite(now, "Reconnect time must be finite")?;
     let narration = store.narration();
     let key = key(campaign_id, attempt_id);
-    {
-        let _region = narration.region().await;
-        let elapsed = live_attempt(narration, &key, |attempt| {
-            Ok(match attempt.disconnect_deadline {
-                Some(deadline) if now >= deadline => true,
-                Some(_) => {
-                    attempt.disconnect_deadline = None;
-                    false
-                }
-                None => false,
-            })
-        })?;
-        if elapsed {
-            expire_locked(store, &key).await?;
-            return Err(rejected("Narration reconnect deadline elapsed"));
+    let elapsed = live_attempt(narration, &key, |attempt| {
+        let elapsed = attempt.disconnect_deadline.is_some_and(|deadline| now >= deadline);
+        if !elapsed {
+            attempt.disconnect_deadline = None;
         }
+        Ok(elapsed)
+    })?;
+    if elapsed {
+        let _region = narration.region().await;
+        // The attempt may have ended while this waited.
+        live_attempt(narration, &key, |_| Ok(()))?;
+        expire_locked(store, &key).await?;
+        return Err(rejected("Narration reconnect deadline elapsed"));
     }
     // A resumed client is shown what it was shown before, and the live response's beats as they
     // are presented.
@@ -610,28 +599,28 @@ pub async fn reconnect_narration(
     .await?)
 }
 
-/// The attempt's transport lifecycle.
+/// The attempt's transport lifecycle, once what is running in the region is saved: an ended
+/// attempt's records can be read.
 pub async fn narration_attempt_status(
     store: &StoreHandle,
     campaign_id: &str,
     attempt_id: &str,
 ) -> Result<String, ActionError> {
-    Ok(narration_attempt_lifecycle(store, campaign_id, attempt_id).await?.0)
+    let _region = store.narration().region().await;
+    Ok(narration_attempt_lifecycle(store, campaign_id, attempt_id)?.0)
 }
 
-/// [`narration_attempt_status`], and whether the attempt is or ended disconnected: a grace was
-/// running (a completion refuses a disconnected attempt, so one that ended so was interrupted
-/// because its client went away). The stream heartbeat and reconnect answer an attempt that
-/// ended while attached as ended, and keep refusing one that ended in its grace.
-pub async fn narration_attempt_lifecycle(
+/// The attempt's transport lifecycle now, and whether the attempt is or ended disconnected: a
+/// grace was running (a completion clears it, so one that ended so was interrupted while its
+/// client was away). The stream heartbeat and reconnect answer an attempt that ended while
+/// attached as ended, and keep refusing one that ended in its grace.
+pub fn narration_attempt_lifecycle(
     store: &StoreHandle,
     campaign_id: &str,
     attempt_id: &str,
 ) -> Result<(String, bool), ActionError> {
     let _operation = store.operation()?;
-    let narration = store.narration();
-    let _region = narration.region().await;
-    attempt(narration, &key(campaign_id, attempt_id), |attempt| {
+    attempt(store.narration(), &key(campaign_id, attempt_id), |attempt| {
         let status = if attempt.terminal {
             if attempt.interruption_id.is_none() {
                 "completed"

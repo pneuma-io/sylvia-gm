@@ -174,6 +174,11 @@ pub(crate) struct Step {
     /// after a browser test signed in, or for a stream lease's real timer to run out.
     #[serde(default)]
     pub sleep_s: Option<u64>,
+    /// Hold the saved data's write lock for this many seconds from this step on, without waiting
+    /// for them to pass: a command that saves something takes that long, as it can on a slow or
+    /// busy computer. The owner waits for the lock; it never sees an error.
+    #[serde(default)]
+    pub hold_saves_s: Option<u64>,
     /// Start the owner again on the same data folder. Must follow a `shutdown` step or a
     /// refused launch. The recording keeps the previous launch's exit code and the new
     /// launch's ready message. A launch the owner refuses is recorded with its reply and exit
@@ -581,9 +586,15 @@ fn run_steps(
             recorded.push(Json::Object(entry));
             continue;
         }
+        if let Some(seconds) = step.hold_saves_s {
+            hold_saves(database, Duration::from_secs(seconds))?;
+            entry.insert("hold_saves_s".into(), seconds.into());
+        }
         if let Some(seconds) = step.sleep_s {
             std::thread::sleep(Duration::from_secs(seconds));
             entry.insert("sleep_s".into(), seconds.into());
+        }
+        if step.hold_saves_s.or(step.sleep_s).is_some() {
             recorded.push(Json::Object(entry));
             continue;
         }
@@ -718,6 +729,20 @@ fn run_steps(
         None => refused_exit.flatten(),
     };
     Ok((ready, recorded, exit_code, stopped))
+}
+
+/// [`Step::hold_saves_s`]: take the write lock of `database`, and release it `time` later.
+fn hold_saves(database: &Path, time: Duration) -> Result<(), String> {
+    let failed = |error: rusqlite::Error| format!("could not hold the saves: {error}");
+    let connection = rusqlite::Connection::open(database).map_err(failed)?;
+    connection.busy_timeout(Duration::from_secs(30)).map_err(failed)?;
+    connection.execute_batch("BEGIN IMMEDIATE").map_err(failed)?;
+    std::thread::spawn(move || {
+        std::thread::sleep(time);
+        // Nothing was written, so ending the transaction only lets the lock go.
+        let _ = connection.execute_batch("ROLLBACK");
+    });
+    Ok(())
 }
 
 /// Whether `reply` is a refusal with one of `codes`.
