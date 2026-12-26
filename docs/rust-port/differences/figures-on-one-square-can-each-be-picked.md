@@ -1,6 +1,6 @@
 # Two creatures on one square can each be picked
 
-- Part: Maps
+- Part: Playing
 - Why: figures on one spot were drawn on top of each other, so only the top one could be seen or clicked. It happens
   when a creature falls onto another, stands over a fallen one, or flies above one.
 - Test: `tests/frontend_map_shared_spot.test.cjs`, `tests/frontend_map_shared_spot.browser.cjs`
