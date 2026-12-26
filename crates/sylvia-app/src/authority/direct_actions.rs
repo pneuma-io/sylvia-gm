@@ -1376,6 +1376,23 @@ impl<'a> Moment<'a> {
         self.queued.as_ref().is_some_and(|queue| queue.offers(tool))
     }
 
+    /// What the Ruleset has the player read before using this control with these inputs, on the
+    /// campaign as the queued steps leave it.
+    pub(super) fn cautions(
+        &self,
+        control: &ResolvedControl,
+        per: Option<&str>,
+        open: &BTreeSet<String>,
+    ) -> Vec<String> {
+        let (Some(checker), Ok(now)) = (&control.tool.check_player_action, &self.seen) else {
+            return Vec::new();
+        };
+        let mut open = open.clone();
+        open.extend(open_facts(control));
+        let seen = self.queued.as_ref().map_or(now, Queued::after);
+        checker.cautions(per, &control.parameters, seen, &open)
+    }
+
     /// Why no control can be used now, if none can.
     pub(super) fn closed(&self) -> Option<&'static str> {
         self.seen.as_ref().err().copied()

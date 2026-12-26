@@ -4055,6 +4055,25 @@ html[data-host-platform='linux']
   background: color-mix(in srgb, var(--accent-primary) 14%, transparent);
   color: var(--text-dim);
 }
+/* A line a character keeps while it lasts, with the button that ends it. */
+.panel-status-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin-top: 4px;
+  color: var(--text-dim);
+  font-size: 0.72rem;
+}
+/* What to read before using a control; it turns nothing off. */
+.control-caution {
+  display: block;
+  color: var(--accent-red-bright);
+}
+.feature-tile .control-caution {
+  font-size: 10.5px;
+  line-height: 1.25;
+}
 /* Carried items are a list to read, not controls: no frames that look pressable. */
 .panel-inventory-list {
   display: flex;
@@ -4220,10 +4239,19 @@ html[data-host-platform='linux']
   stroke-width: 2;
   stroke-dasharray: 5 4;
 }
+/* Dots, where an attack's line is dashes. */
+.tactical-preview-ray.helps {
+  stroke: var(--ally);
+  stroke-width: 4;
+  stroke-dasharray: 0.1 8;
+}
 .tactical-preview-contact {
   fill: var(--accent-red-bright);
   stroke: var(--bg-primary);
   stroke-width: 1.5;
+}
+.tactical-preview-contact.helps {
+  fill: var(--ally);
 }
 .tactical-preview-zone {
   fill: var(--accent-green);
@@ -11671,6 +11699,16 @@ dialog.app-dialog .tutorial-entry {
   border-radius: 1px;
   background: var(--device);
 }
+.map-legend-item[data-legend='helped']::before {
+  content: '+';
+  box-sizing: border-box;
+  width: 13px;
+  height: 13px;
+  border: 3px double var(--ally);
+  color: var(--ally);
+  font: 700 9px / 7px var(--font-number);
+  text-align: center;
+}
 .ruleset-map-panel .tactical-scroll {
   margin: 0 10px;
   border-color: color-mix(in srgb, var(--border-color) 70%, transparent);
@@ -11796,6 +11834,25 @@ dialog.app-dialog .tutorial-entry {
     linear-gradient(var(--hostile), var(--hostile)) bottom center / 1.5px 6px no-repeat,
     linear-gradient(var(--hostile), var(--hostile)) left center / 6px 1.5px no-repeat,
     linear-gradient(var(--hostile), var(--hostile)) right center / 6px 1.5px no-repeat;
+}
+/* A creature the readied action helps: a double ring with a plus, where an attack has one ring with ticks. */
+.ruleset-map-panel .tactical-entity.target.helped {
+  border-color: var(--ally);
+  color: var(--ally);
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ally) 30%, transparent);
+}
+.ruleset-map-panel .tactical-entity.target.helped::after {
+  content: '+';
+  display: grid;
+  justify-items: center;
+  align-items: start;
+  border: 4px double var(--ally);
+  background: none;
+  color: var(--ally);
+  font: 700 14px / 0 var(--font-number);
+  text-shadow: 0 0 3px #000;
+  animation: none;
 }
 @keyframes suite-spin {
   to {

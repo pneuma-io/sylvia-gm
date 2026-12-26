@@ -5,7 +5,7 @@
 //! state, the previewer through the player-known scene boundary.
 
 use crate::package_runtime::{parse_runtime, validate_runtime_declaration, PackageRuntimeFailure};
-use crate::player_actions::{PlayerControls, SpatialOperation};
+use crate::player_actions::{ControlCaution, PlayerControls, SpatialOperation};
 use crate::result_cards::{project_activity_label, project_result_card};
 use crate::shipped_rules;
 use serde_json::json;
@@ -22,6 +22,7 @@ use sylvia_engine::exec::bridge::{json_safe, mutable_json, nested_get};
 use sylvia_engine::exec::context::{deep_copy, ChoiceControl, NestedMode, ProcedureExecutor};
 use sylvia_engine::exec::procedures::ExecProcedure;
 use sylvia_engine::exec::spending::{BridgeCounts, Cost, Ledger, TurnCount};
+use sylvia_engine::exec::template::resolve_template;
 use sylvia_engine::exec::tool::{holder_count, prepare_tool_context, reads_open, Prepared, ToolResult};
 use sylvia_engine::exec::ExecutionContext;
 use sylvia_engine::exec::{
@@ -1122,7 +1123,10 @@ impl ControlInner {
     ) -> Result<Self, PackageRuntimeFailure> {
         let runtime = parse_runtime(package_id, runtime_bytes)?;
         let metadata = crate::package_runtime::tool_metadata_of(&runtime, &declaration.name)?;
-        let policy = crate::player_actions::parse_player_controls(metadata.get("player_controls"));
+        let policy = crate::player_actions::controls_and_notes(
+            metadata.get("player_controls"),
+            metadata.get("player_notes"),
+        );
         Ok(Self {
             package_id: package_id.to_owned(),
             tool_name: declaration.name.clone(),
@@ -1229,8 +1233,15 @@ impl PlayerActionChecker {
     /// from) over `names`, with the Ruleset's definitions and configuration. `None` when it
     /// doesn't evaluate: such an expression can't grant a control or offer a value.
     pub fn evaluate(&self, expression: &str, names: &ControlNames) -> Option<Json> {
+        self.evaluate_over(
+            expression,
+            &names.iter().map(|(name, value)| ((*name).to_owned(), value.clone())).collect(),
+        )
+    }
+
+    fn evaluate_over(&self, expression: &str, names: &JsonMap) -> Option<Json> {
         let host = self.0.host();
-        let vars = dict_of(&names.iter().map(|(name, value)| ((*name).to_owned(), value.clone())).collect());
+        let vars = dict_of(names);
         let combat = vars.get("combat").cloned().unwrap_or_else(|| Value::dict(Dict::new()));
         let empty = Dict::new();
         let eval = sylvia_engine::expr::eval::EvalContext {
@@ -1318,6 +1329,68 @@ impl PlayerActionChecker {
             let failed = self.0.policy.checks.iter().find(|check| fails(&check.condition));
             failed.map(|check| check.reason.clone())
         })
+    }
+
+    /// Whether the Ruleset says that using this tool with `picked` (an input and its value; none for
+    /// the tool as a whole) helps its target.
+    pub(crate) fn helps(&self, picked: Option<(&str, &Json)>) -> bool {
+        let Some(helps) = &self.0.policy.helps else { return false };
+        let names = picked.map(|(input, value)| (input.to_owned(), value.clone())).into_iter().collect();
+        helps.per.as_deref() == picked.map(|(input, _)| input)
+            && self.evaluate_over(&helps.when, &names) == Some(Json::Bool(true))
+    }
+
+    /// The Ruleset's lines before this tool is used with these inputs: the declared ones for `per`
+    /// that hold now. One that reads an input still to pick, or can't be worked out, says nothing.
+    pub(crate) fn cautions(
+        &self,
+        per: Option<&str>,
+        parameters: &JsonMap,
+        seen: &Seen,
+        open: &BTreeSet<String>,
+    ) -> Vec<String> {
+        let declared: Vec<&ControlCaution> =
+            self.0.policy.cautions.iter().filter(|caution| caution.per.as_deref() == per).collect();
+        if declared.is_empty() {
+            return Vec::new();
+        }
+        self.worked_out(&declared, parameters, seen, open).unwrap_or_default()
+    }
+
+    fn worked_out(
+        &self,
+        declared: &[&ControlCaution],
+        parameters: &JsonMap,
+        seen: &Seen,
+        open: &BTreeSet<String>,
+    ) -> Control<Vec<String>> {
+        let inner = &*self.0;
+        let host = inner.host();
+        let tool = host.tool(&inner.tool_name).ok_or(ControlError::Other)?;
+        let mut bridge = seen.bridge(&inner.package_id)?;
+        let bound = runtime_parameters(tool, &dict_of(parameters), &bridge, false)?;
+        let budget = ExecutionBudget { open_inputs: open.clone(), ..ExecutionBudget::default() };
+        let mut dice = Dice::new();
+        let prepared = prepare_tool_context(
+            &inner.tool_name,
+            &bound,
+            &*host,
+            Some(&mut bridge),
+            Combat::Bridge,
+            &budget,
+            &mut dice,
+            None,
+            None,
+            NestedMode::Preflight,
+        )?;
+        let Prepared::Context(mut ctx) = prepared else { return Ok(Vec::new()) };
+        prepare_player_control_values(&inner.policy, &mut ctx)?;
+        let holds = |caution: &&&ControlCaution| {
+            !reads_open(&caution.when, open) && condition_holds(&caution.when, &ctx).unwrap_or(false)
+        };
+        let words = declared.iter().filter(holds).map(|caution| resolve_template(&caution.text, &ctx));
+        // A placeholder that couldn't be filled stays in braces.
+        Ok(words.filter(|words| !words.contains(['{', '}']) && !names_an_internal_id(words)).collect())
     }
 
     /// Whether the Ruleset says what this tool costs; an empty `spends` says it costs nothing.

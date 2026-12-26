@@ -19,6 +19,11 @@
 //! - A control that only gives the player words for the Game Master runs nothing, so there is
 //!   nothing to refuse: it is listed under each character that has it, marked `asks_gm`. The same
 //!   on every host: one without a Game Master says so itself.
+//! - A control with a `status` keeps a line on its character, and what is asked before it runs.
+//! - What a tool has the player read before using it (`cautions`) comes with the option, for the
+//!   value it is about.
+//! - A tool that helps its target says so (`helps`), as a whole or for the values that make it a help,
+//!   so that a panel doesn't draw a friend like the target of an attack.
 //! - A map's cast gives each spell the character can cast with it, with each slot, decided with
 //!   the target still to pick.
 //! - A choice from a list gives each value with its label and its own decision; a bounded number
@@ -116,6 +121,39 @@ pub struct PlayerOption {
     pub choices: BTreeMap<String, Choice>,
     /// A map's cast: each spell the character can cast with it, with each of its slots.
     pub casts: Vec<Cast>,
+    /// The line the control keeps on its character.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub status: Option<Status>,
+    /// What the player should read before using it.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub cautions: Vec<Caution>,
+    /// What makes using it a help to its target.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub helps: Vec<Helps>,
+}
+
+/// A line on a character that stands as long as it has the control.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Status {
+    pub text: String,
+    /// What is asked before the control runs; nothing is asked without it.
+    pub confirm: Option<String>,
+}
+
+/// A line to read before using a control. It never turns the control off.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Caution {
+    /// The input and the value of it the line is about; both `null` for the control as a whole.
+    pub input: Option<String>,
+    pub value: Json,
+    pub text: String,
+}
+
+/// The input and the value of it with which a control helps its target; both `null` when it always does.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Helps {
+    pub input: Option<String>,
+    pub value: Json,
 }
 
 /// One spell and slot of a map's cast (`castable_spells`), decided on its own.
@@ -510,6 +548,9 @@ fn option(
         open: BTreeSet::new(),
         choices: BTreeMap::new(),
         casts: Vec::new(),
+        status: None,
+        cautions: Vec::new(),
+        helps: Vec::new(),
     };
     let Some(intent) = control.intent else { return Ok(option) };
     let resolved = match tool_for(reads, intent)? {
@@ -523,21 +564,79 @@ fn option(
     match resolved {
         Err(failure) => option.answer = Answer::no(direct_actions::availability_reason(failure)?),
         Ok(unpicked) => {
+            option.status = status(reads, control, &unpicked.control.tool, character);
             for (input, declared) in control.choices() {
                 option
                     .choices
                     .insert(input.to_owned(), choice(reads, &unpicked, character, input, declared)?);
             }
+            // What the player may read about: the control as a whole, then each value they can pick.
+            let mut picks: Vec<Option<(&str, &Json)>> = vec![None];
             if let (Some(spell), Some(slot), Some(character)) =
                 (control.input_from(SPELL_SOURCE), control.input_from(SLOT_SOURCE), character)
             {
                 option.casts = casts(reads, control, &unpicked, (spell, slot), character)?;
+                picks.extend(option.casts.iter().map(|cast| Some((spell, &cast.spell))));
+                picks.dedup();
+            }
+            for (input, choice) in &option.choices {
+                let Choice::Values(values) = choice else { continue };
+                picks.extend(values.iter().map(|value| Some((input.as_str(), &value.value))));
+            }
+            let checker = unpicked.control.tool.check_player_action.as_ref();
+            for picked in picks {
+                option.cautions.extend(cautions(reads, &unpicked, picked));
+                if checker.is_some_and(|checker| checker.helps(picked)) {
+                    let (input, value) = picked.unzip();
+                    option.helps.push(Helps {
+                        input: input.map(str::to_owned),
+                        value: value.cloned().unwrap_or(Json::Null),
+                    });
+                }
             }
             option.open.clone_from(&unpicked.open);
             option.answer = decide(reads, unpicked)?;
         }
     }
     Ok(option)
+}
+
+/// The line a control declares for its character, in the Ruleset's words. One that doesn't work out to
+/// words is no line; the control is then drawn like any other.
+fn status(
+    reads: &Reads<'_>,
+    control: &Control<'_>,
+    tool: &CatalogTool,
+    character: Option<&str>,
+) -> Option<Status> {
+    let declared = control.action.get("status")?;
+    let checker = tool.check_player_action.as_ref()?;
+    let names = character_names(reads.moment.campaign, &tool.package_id, character);
+    let words = |key: &str| match checker.evaluate(declared.get(key)?.as_str()?, &names)? {
+        Json::String(words) if !words.trim().is_empty() => Some(words),
+        _ => None,
+    };
+    Some(Status { text: words("text")?, confirm: words("confirm") })
+}
+
+/// The lines about one value of an input, or about the control as a whole.
+fn cautions(reads: &Reads<'_>, unpicked: &Unpicked, picked: Option<(&str, &Json)>) -> Vec<Caution> {
+    let mut about = unpicked.clone();
+    if let Some((input, value)) = picked {
+        about.open.remove(input);
+        about.control.parameters.insert(input.to_owned(), value.clone());
+        direct_actions::fill_copied_inputs(&mut about.control);
+    }
+    let lines = reads.moment.cautions(&about.control, picked.map(|(input, _)| input), &about.open);
+    let (input, value) = picked.unzip();
+    lines
+        .into_iter()
+        .map(|text| Caution {
+            input: input.map(str::to_owned),
+            value: value.cloned().unwrap_or(Json::Null),
+            text,
+        })
+        .collect()
 }
 
 /// Each spell and slot of the map's `castable_spells` the character can cast with this control.

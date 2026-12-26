@@ -8,7 +8,7 @@
 //! graph, and then each manifest declaration with its player controls, activity label and
 //! result card.
 
-use crate::player_actions::{parse_player_controls, PlayerControls};
+use crate::player_actions::{controls_and_notes, PlayerControls};
 use crate::result_card_admission::{validate_activity_label, validate_result_card_declaration};
 use std::collections::HashSet;
 use std::sync::{Mutex, OnceLock, PoisonError};
@@ -772,7 +772,7 @@ pub fn validate_package_runtime(
             });
         };
         let metadata = json_of(&tool.metadata);
-        let policy = parse_player_controls(metadata.get("player_controls"));
+        let policy = controls_and_notes(metadata.get("player_controls"), metadata.get("player_notes"));
         if policy.preflight.iter().any(|name| runtime.tool(name).is_none()) {
             return reject("Player preflight names an unavailable runtime tool");
         }
@@ -1311,7 +1311,7 @@ pub fn package_tool_player_controls(
 ) -> Result<PlayerControls, PackageRuntimeFailure> {
     let runtime = parse_runtime(package_id, runtime_bytes)?;
     let metadata = tool_metadata(runtime_tool(&runtime, &declaration.name)?)?;
-    Ok(parse_player_controls(metadata.get("player_controls")))
+    Ok(controls_and_notes(metadata.get("player_controls"), metadata.get("player_notes")))
 }
 
 pub(crate) fn rejection(message: &str) -> PackageRuntimeFailure {
