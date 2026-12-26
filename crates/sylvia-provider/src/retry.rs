@@ -1,6 +1,6 @@
 //! Retry timing and the one retry policy every provider request uses.
 
-use crate::error::{ErrorKind, ProviderResult};
+use crate::error::{ErrorKind, ProviderResult, TOLD_WAIT_SECONDS};
 use crate::provider::ChunkStream;
 use crate::types::RetryConfig;
 use std::future::Future;
@@ -151,9 +151,6 @@ impl RetryReason {
         }
     }
 }
-
-/// A wait that a player is told the end of: one a service asked for, of this many seconds or more.
-pub const TOLD_WAIT_SECONDS: f64 = 60.0;
 
 /// One wait before a request is tried again.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
