@@ -1,6 +1,6 @@
 // A character's actions stand in two places: in the open, and folded under "N unavailable now". Only the
 // rules' own no folds one away. The panels are often drawn again while the rules are still being asked, and
-// an action must then stay where it is, and go where its answer puts it without another redraw (#1771).
+// an action must then stay where it is, and go where its answer puts it without another redraw.
 // Both character views on the shipped page, with made-up actions, so no name on the page can matter.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
