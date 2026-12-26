@@ -19,9 +19,10 @@ use sylvia_provider::config::provider_settings::{
     now_isoformat, provider_settings, require_configured_model, ConfigSources,
 };
 use sylvia_provider::config::provider_writes::{
-    remove_provider_settings, save_provider_settings, set_chat_defaults_settings, set_default_model_settings,
-    SaveProvider,
+    note_sign_in, remove_provider_settings, save_provider_settings, set_chat_defaults_settings,
+    set_default_model_settings, sign_in_refused, SaveProvider,
 };
+use sylvia_provider::config::user_settings::read_user_settings;
 use sylvia_provider::config::validation::{validate_provider_model, Validate};
 use sylvia_provider::config::{default_config_path, reply_json, Data};
 
@@ -102,6 +103,21 @@ pub(crate) async fn handle_validate_provider_model(
     let report = validate_provider_model(sources, &path, &request, network_clients().as_ref())
         .await
         .map_err(config_error)?;
+    // Settings marks what the service said of the saved key; one typed into the form isn't saved yet.
+    let typed = |key: &str| match params.get(key) {
+        Some(Json::String(text)) => !text.trim().is_empty(),
+        Some(Json::Object(headers)) => !headers.is_empty(),
+        _ => false,
+    };
+    if let (Some(provider_id), false) =
+        (request.provider_id.as_str(), typed("credential") || typed("headers"))
+    {
+        match report.get_str("authentication").and_then(Data::as_str) {
+            Some("passed") => note_sign_in(sources, &path, provider_id, false).map_err(config_error)?,
+            Some("failed") => note_sign_in(sources, &path, provider_id, true).map_err(config_error)?,
+            _ => {}
+        }
+    }
     reply(&report)
 }
 
@@ -230,6 +246,33 @@ pub(crate) fn claude_install_system() -> sylvia_provider::claude::install::Insta
     )
 }
 
+/// One action on an account whose refused sign-in Settings may be marking. Signing in again signs
+/// the refused one out first, so that "signed in" afterwards means the new sign-in, and a
+/// cancelled attempt leaves the account truly signed out. An account reported as signed out has
+/// nothing left to be refused.
+fn account_action<E>(
+    sources: ConfigSources<'_>,
+    storage_root: &std::path::Path,
+    provider_id: &str,
+    action: &Json,
+    run: impl Fn(&Json) -> Result<JsonMap, E>,
+) -> Result<JsonMap, E> {
+    let path = storage_root.join("config.yaml");
+    let refused = || {
+        read_user_settings(sources.seal, &path).is_ok_and(|document| sign_in_refused(&document, provider_id))
+    };
+    if action.as_str() == Some("login") && refused() {
+        // If this fails, the sign-in below still runs, and says so if it fails too.
+        let _ = run(&Json::String("logout".into()));
+    }
+    let result = run(action)?;
+    if result.get("signed_in") == Some(&Json::Bool(false)) && refused() {
+        // Unwritten, the mark stays until the next answer; the account's own state is still told.
+        let _ = note_sign_in(sources, &path, provider_id, false);
+    }
+    Ok(result)
+}
+
 /// Sylvia's own Claude Code copy and its sign-in. The provider resolver reloads after
 /// `add_model`; a connection error is the owner's protocol refusal with its text. The action
 /// installs, signs in and runs the binary, so it runs on a blocking thread.
@@ -243,14 +286,16 @@ pub(crate) async fn handle_claude_connection(ctx: &DispatchContext, params: &Jso
         let default_config = default_config_path();
         let env = Environment::current();
         let sources = ConfigSources { default_config: &default_config, seal: &PlatformSeal, env: &env };
-        claude_settings_action(
-            sources,
-            &storage_root,
-            &action,
-            &options,
-            &claude_install_system,
-            &now_isoformat,
-        )
+        account_action(sources, &storage_root, "claude_runtime", &action, |action| {
+            claude_settings_action(
+                sources,
+                &storage_root,
+                action,
+                &options,
+                &claude_install_system,
+                &now_isoformat,
+            )
+        })
     })
     .await
     .map_err(|error| CodedError::new("internal_error", error.to_string()))?;
@@ -282,15 +327,17 @@ pub(crate) async fn handle_chatgpt_connection(ctx: &DispatchContext, params: &Js
         let default_config = default_config_path();
         let env = Environment::current();
         let sources = ConfigSources { default_config: &default_config, seal: &PlatformSeal, env: &env };
-        chatgpt_settings_action(
-            sources,
-            &storage_root,
-            &action,
-            &model,
-            None,
-            &open_in_browser,
-            &now_isoformat,
-        )
+        account_action(sources, &storage_root, "chatgpt_subscription", &action, |action| {
+            chatgpt_settings_action(
+                sources,
+                &storage_root,
+                action,
+                &model,
+                None,
+                &open_in_browser,
+                &now_isoformat,
+            )
+        })
     })
     .await
     .map_err(|error| CodedError::new("internal_error", error.to_string()))?;
@@ -709,6 +756,45 @@ pub(crate) async fn handle_inspect_provider_thinking(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Signing in again with a refused sign-in signs it out first, so the account never answers
+    /// "signed in" for the refused one while the new sign-in waits, or after it is cancelled.
+    #[test]
+    fn a_refused_sign_in_is_signed_out_before_the_new_one_starts() {
+        let mut suffix = [0u8; 8];
+        getrandom::getrandom(&mut suffix).unwrap();
+        let folder = std::env::temp_dir().join(format!("sylvia-sign-in-again-{}", hex::encode(suffix)));
+        std::fs::create_dir(&folder).unwrap();
+        let default_config = default_config_path();
+        let env = Environment::default();
+        let sources = ConfigSources { default_config: &default_config, seal: &PlatformSeal, env: &env };
+        let path = folder.join("config.yaml");
+        let signed_in = std::cell::Cell::new(true);
+        let asked = std::cell::RefCell::new(Vec::new());
+        let act = |action: &str| {
+            account_action(sources, &folder, "claude_runtime", &Json::String(action.into()), |action| {
+                let action = action.as_str().unwrap().to_owned();
+                if action == "logout" {
+                    signed_in.set(false);
+                }
+                asked.borrow_mut().push(action);
+                let mut status = JsonMap::new();
+                status.insert("signed_in".into(), Json::Bool(signed_in.get()));
+                Ok::<_, ()>(status)
+            })
+            .unwrap()
+        };
+        let marked = || sign_in_refused(&read_user_settings(&PlatformSeal, &path).unwrap(), "claude_runtime");
+        act("login");
+        assert_eq!(asked.take(), ["login"], "a working sign-in is left alone");
+        note_sign_in(sources, &path, "claude_runtime", true).unwrap();
+        act("status");
+        assert!(marked(), "the account can't tell that its sign-in was refused");
+        act("login");
+        assert_eq!(asked.take(), ["status", "logout", "login"]);
+        assert!(!marked(), "signed out: nothing is left to be refused");
+        std::fs::remove_dir_all(&folder).unwrap();
+    }
 
     /// `tests/vectors/admin_full_audit_vectors.json`: the recorded export document for two
     /// traces (nested values, Unicode, escapes, empty containers, a float) and one diagnostic,

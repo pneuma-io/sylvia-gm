@@ -208,7 +208,10 @@ fn owner_failure(error: AuthorityFailure) -> SessionFailure {
 /// records, so they go to the log as a code. The unwind saves the words the reply still held.
 fn ending_failure(error: AuthorityFailure) -> SessionFailure {
     let error = error.into_coded();
-    if !is_command_rejected(&error) && error.code != "idempotency_conflict" {
+    // The store reports a fault of its own (a full disk) under this code, without a class.
+    let fault = error.code == "internal_error";
+    let refused = is_command_rejected(&error) || error.code == "idempotency_conflict";
+    if fault || !refused {
         return failure(error);
     }
     sylvia_provider::log::warning_code(sylvia_provider::log::REPLY_NOT_ENDED);
@@ -343,13 +346,42 @@ fn failure_category(error: &SessionFailure, cancelled: bool) -> String {
     }
 }
 
-/// The last mistake of a turn that stopped to ask the player, which its terminal keeps.
-fn asked_player_about(error: &SessionFailure) -> Option<String> {
+/// What a failed turn's terminal keeps besides its category, so the story can say why it ended: the last
+/// `mistake` of a turn that stopped to ask the player, or the `allowance_used` of an account whose allowance
+/// is used up (`resets_at` is null when the provider gave no time), or the connection that needs a sign-in
+/// or a new key (`sign_in`: its id, and what the player is told), or why the service refused this one
+/// request (`request_refused`: what the player is told), or what else to check of a rate limit that may be
+/// used-up credits (`also_check`).
+fn terminal_detail(error: &SessionFailure) -> Option<(&'static str, Json)> {
     match error {
         SessionFailure::Turn(TurnFailure::Coded(error)) => {
-            crate::provider_turn::mistakes::asked_player_about(error).map(str::to_owned)
+            crate::provider_turn::mistakes::asked_player_about(error)
+                .map(|mistake| ("mistake", json!(mistake)))
+        }
+        SessionFailure::Turn(TurnFailure::Provider(error)) => {
+            if let Some(needed) = &error.sign_in {
+                let says = needed.sign_in.after_a_reply(error.opening);
+                return Some(("sign_in", json!({"provider_id": needed.provider_id, "says": says})));
+            }
+            if let Some(why) = error.request_refused {
+                return Some(("request_refused", json!({"says": why.after_a_reply(error.opening)})));
+            }
+            if let Some(used) = error.allowance {
+                return Some(("allowance_used", json!({"resets_at": used.resets_at})));
+            }
+            error.may_be_credits.then(|| ("also_check", json!(sylvia_provider::sign_in::CHECK_CREDITS)))
         }
         _ => None,
+    }
+}
+
+/// `error` as an opening that failed is told, when it is one's: the player wrote nothing of it.
+fn told_for(error: SessionFailure, opening: bool) -> SessionFailure {
+    match error {
+        SessionFailure::Turn(TurnFailure::Provider(error)) if opening => {
+            SessionFailure::Turn(TurnFailure::Provider(error.in_an_opening()))
+        }
+        other => other,
     }
 }
 
@@ -764,6 +796,30 @@ fn excluding_admitted_work<T>(
 mod tests {
     use super::*;
 
+    /// The owner's reason for not ending a told reply is about its records: the log gets the code, the
+    /// player gets what became of the reply. Any other failure stays as it is.
+    #[test]
+    fn a_reply_the_owner_will_not_end_leaves_its_code_in_the_log() {
+        static SAID: Mutex<Vec<String>> = Mutex::new(Vec::new());
+        sylvia_provider::log::set_warning_sink(Arc::new(|code: &str| {
+            SAID.lock().unwrap().push(code.to_owned());
+        }));
+        let told = |error: CodedError| match ending_failure(AuthorityFailure::Coded(error)) {
+            SessionFailure::Turn(TurnFailure::Coded(error)) => error.message,
+            _ => panic!("an ending the owner refuses is a coded failure"),
+        };
+        let said = || {
+            SAID.lock().unwrap().iter().filter(|code| *code == sylvia_provider::log::REPLY_NOT_ENDED).count()
+        };
+        assert_eq!(told(CodedError::new("internal_error", "The disk is full")), "The disk is full");
+        assert_eq!(said(), 0);
+        assert_eq!(
+            told(rejected("Record the scene's facts first")),
+            "The Game Master's reply was cut off. Everything up to here is saved."
+        );
+        assert_eq!(said(), 1);
+    }
+
     fn refusal(state: &LoopState) -> CodedError {
         excluding_admitted_work(state, "session-1", || -> CodedResult<()> {
             panic!("refused work must not write")
@@ -775,6 +831,52 @@ mod tests {
         assert_eq!(error.code, "builder_chat_work_in_progress");
         assert_eq!(error.message, "Finish or stop this Builder's work before archiving it");
         assert_eq!(error.error_type, Some("CommandRejected"));
+    }
+
+    #[test]
+    fn a_used_up_allowance_is_kept_with_its_reset() {
+        for (resets_at, kept) in [(Some(1_800_000_000), json!(1_800_000_000)), (None, Json::Null)] {
+            let error = sylvia_provider::error::ProviderError::allowance_used("used up", resets_at);
+            let failed = SessionFailure::Turn(TurnFailure::Provider(error));
+            assert_eq!(terminal_detail(&failed), Some(("allowance_used", json!({"resets_at": kept}))));
+        }
+        // An allowance that is known to be used up says when it starts again, whatever else may be checked.
+        let mut both = sylvia_provider::error::ProviderError::allowance_used("used up", Some(1_800_000_000));
+        both.may_be_credits = true;
+        let failed = SessionFailure::Turn(TurnFailure::Provider(both));
+        assert_eq!(terminal_detail(&failed), Some(("allowance_used", json!({"resets_at": 1_800_000_000}))));
+        let paused = sylvia_provider::error::ProviderError::rate_limit("a moment", Some(3.0));
+        assert_eq!(terminal_detail(&SessionFailure::Turn(TurnFailure::Provider(paused.clone()))), None);
+        let unclear = br#"{"error": {"code": "insufficient_quota"}}"#;
+        let failed = SessionFailure::Turn(TurnFailure::Provider(paused.refused_with(429, unclear, None)));
+        assert_eq!(
+            terminal_detail(&failed),
+            Some(("also_check", json!(sylvia_provider::sign_in::CHECK_CREDITS)))
+        );
+    }
+
+    #[test]
+    fn a_refused_sign_in_is_kept_with_its_connection_and_words() {
+        use sylvia_provider::{error::ProviderError, sign_in::SignIn, sign_in::SignInNeeded};
+        let mut error = ProviderError::signed_out("sign in");
+        let sign_in = SignIn::Refused("Claude");
+        error.sign_in = Some(Box::new(SignInNeeded { provider_id: "claude_runtime".into(), sign_in }));
+        let says = "Claude refused this sign-in. Sign in again in Settings, then retry. Saved work is kept.";
+        assert_eq!(
+            terminal_detail(&SessionFailure::Turn(TurnFailure::Provider(error))),
+            Some(("sign_in", json!({"provider_id": "claude_runtime", "says": says})))
+        );
+    }
+
+    #[test]
+    fn a_refused_request_is_kept_with_its_words_and_no_connection() {
+        use sylvia_provider::error::{ErrorKind, ProviderError};
+        use sylvia_provider::reply::provider_error_reply;
+        let error = ProviderError::new(ErrorKind::Authentication, "no").refused_with(403, b"{}", None);
+        let says = provider_error_reply(&error, None).message;
+        let failed = SessionFailure::Turn(TurnFailure::Provider(error));
+        assert_eq!(terminal_detail(&failed), Some(("request_refused", json!({"says": says}))));
+        assert_eq!(failure_category(&failed, false), "invalid_request");
     }
 
     #[test]
