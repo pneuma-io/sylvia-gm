@@ -48,15 +48,16 @@ impl OpenedDrafts {
         let drafts = Self::default();
         for receipt in receipts {
             let tool = text(receipt, "tool_name");
-            if let Ok(Json::Object(arguments)) = json::loads(text(receipt, "arguments")) {
-                drafts.record(tool, &arguments, receipt.get("result").unwrap_or(&Json::Null));
+            if let Ok(arguments) = json::loads(text(receipt, "arguments")) {
+                let edited = arguments.get("expected_version").and_then(Json::as_str).unwrap_or_default();
+                drafts.record(tool, edited, receipt.get("result").unwrap_or(&Json::Null));
             }
         }
         drafts
     }
 
-    /// Note what `tool` did, by its `arguments` and its `result`.
-    fn record(&self, tool: &str, arguments: &JsonMap, result: &Json) {
+    /// Note what `tool` did, by the version it `edited` and its `result`.
+    fn record(&self, tool: &str, edited: &str, result: &Json) {
         let Some(result) =
             result.as_object().filter(|result| result.get("success") == Some(&Json::Bool(true)))
         else {
@@ -68,7 +69,7 @@ impl OpenedDrafts {
                 text(result, "source_artifact_id").into(),
                 text(result, "source_content_sha256").into(),
             )),
-            "edit_file" => self.character(path, text(arguments, "expected_version")),
+            "edit_file" => self.character(path, edited),
             _ => None,
         };
         if let Some(character) = character {
@@ -94,7 +95,7 @@ impl OpenedDrafts {
             let (drafts, edit) = (self.clone(), Arc::clone(&tool.handler));
             tool.handler = Arc::new(move |params: &JsonMap| {
                 let result = edit(params)?;
-                drafts.record("edit_file", params, &result);
+                drafts.record("edit_file", text(params, "expected_version"), &result);
                 Ok(result)
             });
         }
@@ -309,7 +310,7 @@ fn open_profile(owner: &Owner, params: &JsonMap) -> Result<Json, Stop> {
         ("source_artifact_id", source.artifact_id.into()),
         ("source_content_sha256", source.content_sha256.into()),
     ]));
-    owner.opened.record("open_character_profile", params, &answer);
+    owner.opened.record("open_character_profile", "", &answer);
     Ok(answer)
 }
 
