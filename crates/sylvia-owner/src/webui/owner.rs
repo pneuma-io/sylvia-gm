@@ -1,6 +1,6 @@
 //! `OwnerProcess`: bounded requests multiplexed over the same private pipes the desktop uses.
 
-use super::{token_hex, WebUIError, MAX_BYTES, OWNER_EXIT_TIMEOUT};
+use super::{token_hex, WebUIError, MAX_BYTES, UNAVAILABLE, UNUSED_OWNER_EXIT_SECONDS};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
@@ -11,10 +11,24 @@ use sylvia_base::{Json, JsonMap};
 use sylvia_store::launch::LaunchHandshake;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::process::{Child, ChildStdin, ChildStdout, Command};
-use tokio::sync::oneshot;
+use tokio::sync::{oneshot, Notify};
+
+#[cfg(windows)]
+const CREATE_NEW_PROCESS_GROUP: u32 = 0x0000_0200;
 
 const DISCONNECTED: &str = "The Sylvia owner disconnected. Saved work is retained.";
 const STOPPED_AGAIN: &str = "The Sylvia owner is stopped. Launch it again to continue.";
+
+/// How closing the owner went.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Closed {
+    /// It saved everything and ended.
+    Cleanly,
+    /// It has ended, and something went wrong on the way.
+    Uncleanly(WebUIError),
+    /// It is still running and said why, so it can be asked again.
+    Refused(WebUIError),
+}
 
 type Pending = Arc<Mutex<HashMap<String, oneshot::Sender<Result<Json, WebUIError>>>>>;
 
@@ -82,12 +96,14 @@ impl OwnerProcess {
     pub async fn start(&self) -> Result<(), WebUIError> {
         let mut handshake = LaunchHandshake::new();
         let credential = handshake.issue().map_err(|error| WebUIError::unavailable(error.message))?;
-        let child = Command::new(&self.program)
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::null())
-            .kill_on_drop(true)
-            .spawn();
+        let mut command = Command::new(&self.program);
+        command.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).kill_on_drop(true);
+        // The terminal's Ctrl+C is for this host, which then closes its owner in order.
+        #[cfg(unix)]
+        command.process_group(0);
+        #[cfg(windows)]
+        command.creation_flags(CREATE_NEW_PROCESS_GROUP);
+        let child = command.spawn();
         let failed = || {
             WebUIError::unavailable(
                 "Sylvia could not open this data root. If it is already open in another desktop or \
@@ -126,7 +142,7 @@ impl OwnerProcess {
         }
         .await;
         if launched.is_err() {
-            let _ = self.close().await;
+            self.close_unused().await;
             return Err(failed());
         }
         let pending = Arc::clone(&self.pending);
@@ -189,57 +205,77 @@ impl OwnerProcess {
         outcome
     }
 
-    /// `close()`: collect the child, reporting a nonzero exit or forced cleanup as failure.
-    pub async fn close(&self) -> Result<(), WebUIError> {
+    /// Close the owner and wait until it has ended, however long the save it is finishing takes:
+    /// nothing here ends an owner that is still working. `end_now` does, for the person who presses
+    /// Ctrl+C a second time and for an owner that never became ready.
+    pub async fn close(&self, end_now: &Notify) -> Closed {
         let mut child_slot = self.child.lock().await;
-        let Some(child) = child_slot.as_mut() else { return Ok(()) };
-        let mut failure: Option<&'static str> = None;
+        let Some(child) = child_slot.as_mut() else { return Closed::Cleanly };
+        let mut forced = false;
         if child.try_wait().ok().flatten().is_none() {
-            let attempt = async {
+            let leaves = async {
                 if self.reader_running() {
-                    tokio::time::timeout(Duration::from_secs(10), self.call("shutdown", &JsonMap::new()))
-                        .await
-                        .map_err(|_| "timed out")?
-                        .map_err(|_| "did not finish gracefully")?;
-                } else {
-                    self.stdin.lock().await.take();
+                    match self.call("shutdown", &JsonMap::new()).await {
+                        // It is closing, or its pipe has ended: its exit code says how that went.
+                        Ok(_) => {}
+                        Err(error) if matches!(error.code.as_str(), "outcome_unknown" | UNAVAILABLE) => {}
+                        Err(error) => return Err(error),
+                    }
                 }
-                tokio::time::timeout(Duration::from_secs(OWNER_EXIT_TIMEOUT), child.wait())
-                    .await
-                    .map_err(|_| "timed out")?
-                    .map_err(|_| "did not finish gracefully")?;
-                Ok::<(), &'static str>(())
+                self.hang_up().await;
+                let _ = child.wait().await;
+                Ok(())
             };
-            if let Err(reason) = attempt.await {
-                failure = Some(reason);
+            tokio::select! {
+                left = leaves => {
+                    if let Err(error) = left {
+                        return Closed::Refused(error);
+                    }
+                }
+                () = end_now.notified() => forced = true,
+            }
+            if forced {
                 // Only this host's own child.
                 let _ = child.start_kill();
                 let _ = child.wait().await;
             }
         }
-        let status = child.try_wait().ok().flatten();
-        let code = status.map(exit_code);
-        if status.is_some() {
-            if let Some(reader) = self.reader.lock().expect("reader lock").take() {
-                reader.abort();
-            }
-            self.stdin.lock().await.take();
-            *child_slot = None;
+        let code = child.try_wait().ok().flatten().map(exit_code);
+        if let Some(reader) = self.reader.lock().expect("reader lock").take() {
+            reader.abort();
         }
+        *child_slot = None;
+        drop(child_slot);
+        self.hang_up().await;
         let shown = code.map_or_else(|| "None".to_owned(), |code| code.to_string());
-        if let Some(reason) = failure {
-            return Err(WebUIError::new(
-                format!("Sylvia owner shutdown {reason} (exit {shown}). Saved work is retained; launch again to inspect it."),
-                "owner_close_failed",
-            ));
+        let how = if forced { "was ended before it had finished" } else { "did not close cleanly" };
+        if code == Some(0) && !forced {
+            return Closed::Cleanly;
         }
-        if code != Some(0) {
-            return Err(WebUIError::new(
-                format!("Sylvia owner did not close cleanly (exit {shown}). Saved work is retained; launch again to inspect it."),
-                "owner_close_failed",
-            ));
+        Closed::Uncleanly(WebUIError::new(
+            format!("Sylvia owner {how} (exit {shown}). Saved work is retained; launch again to inspect it."),
+            "owner_close_failed",
+        ))
+    }
+
+    /// Close an owner that has nothing of the player's to finish, because it never became ready or
+    /// no page was ever served: it is ended if it does not leave within [`UNUSED_OWNER_EXIT_SECONDS`].
+    pub async fn close_unused(&self) {
+        let end_now = Notify::new();
+        let limit = async {
+            tokio::time::sleep(Duration::from_secs(UNUSED_OWNER_EXIT_SECONDS)).await;
+            end_now.notify_one();
+            std::future::pending::<()>().await;
+        };
+        tokio::select! {
+            _ = self.close(&end_now) => {}
+            () = limit => {}
         }
-        Ok(())
+    }
+
+    /// Let go of the owner's input, which an owner takes as its notice to close.
+    pub async fn hang_up(&self) {
+        self.stdin.lock().await.take();
     }
 }
 

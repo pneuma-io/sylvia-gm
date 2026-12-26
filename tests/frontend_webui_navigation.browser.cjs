@@ -63,36 +63,62 @@ test('Game panels to bottom Builder exposes conversation and composer at 390x844
   } finally { await browser.close(); }
 });
 
-test('rendered Stop reports an abnormal close and retains drafts; clean close disables the workspace', async () => {
+// Each case is what the host answers to one Stop press after another ask, and what the page says at
+// the end. `lost` ends the connection instead of answering.
+const UNCLEAN = 'Sylvia owner did not close cleanly (exit 23). Saved work is retained; launch again to inspect it.';
+const CLOSED = { status: 'closed' };
+const CLOSING = { status: 'closing' };
+const STOPS = [
+  { name: 'closes at once', answers: [CLOSED], says: 'Local WebUI stopped · Saved work retained', stopped: true },
+  { name: 'closes badly', answers: [{ status: 'closed', clean: false, message: UNCLEAN }], says: `Local WebUI stopped · ${UNCLEAN}`, stopped: true },
+  { name: 'saves for a while', answers: [CLOSING, CLOSING, CLOSED], says: 'Local WebUI stopped · Saved work retained', stopped: true },
+  { name: 'closes between two asks', answers: [CLOSING, 'lost'], says: 'Local WebUI stopped · Saved work retained', stopped: true },
+  { name: 'saves for a while and closes badly', answers: [CLOSING, { status: 'closed', clean: false, message: UNCLEAN }], says: `Local WebUI stopped · ${UNCLEAN}`, stopped: true },
+  { name: 'refuses, then closes', answers: [{ refused: 'Sylvia is busy.' }], says: 'Sylvia is busy.', stopped: false },
+];
+
+test('Stop says how the close went, says so while Sylvia is still saving, and keeps the drafts', async () => {
   const browser = await chromium.launch({ headless: true, channel: process.env.SYLVIA_TEST_BROWSER_CHANNEL || (process.platform === 'win32' ? 'msedge' : undefined) });
   try {
-    for (const code of [0, 23]) {
+    for (const { name, answers, says, stopped } of STOPS) {
       const page = await browser.newPage();
       let stops = 0;
+      let answer = () => {};
+      let asked = new Promise(resolve => { answer = resolve; });
+      const next = async () => { const send = await asked; asked = new Promise(resolve => { answer = resolve; }); await send(); };
       await page.route('https://sylvia-stop.test/**', async route => {
         const pathname = new URL(route.request().url()).pathname;
         if (pathname === '/api/command') return route.fulfill({ json: { ok: true, result: [] } });
         if (pathname === '/api/stop') {
-          stops++;
-          return route.fulfill({ status: code ? 400 : 200, json: code
-            ? { ok: false, error: { code: 'owner_close_failed', message: 'Sylvia owner did not close cleanly (exit 23). Saved work is retained; launch again to inspect it.' } }
-            : { ok: true, result: { status: 'closed' } } });
+          const reply = answers[stops++];
+          // Held until the test has looked at the page.
+          return answer(() => {
+            if (reply === 'lost') return route.abort('connectionreset');
+            if (reply.refused) return route.fulfill({ status: 400, json: { ok: false, error: { code: 'command_rejected', message: reply.refused } } });
+            return route.fulfill({ json: { ok: true, result: reply } });
+          });
         }
         if (pathname === '/webui-bridge.js') return route.fulfill({ body: fs.readFileSync(path.join(frontend, 'webui-bridge.js')), contentType: 'text/javascript' });
-        return route.fulfill({ contentType: 'text/html', body: '<!doctype html><html><head><script>window.flushes=0;window.SylviaGMFrontend={flushBrowserDrafts:async()=>{window.flushes++}}</script><script src="webui-bridge.js"></script></head><body><main id="session-frame"><textarea id="draft">Synthetic unsent draft</textarea></main></body></html>' });
+        return route.fulfill({ contentType: 'text/html', body: '<!doctype html><html><head><meta charset="utf-8"><script>window.flushes=0;window.SylviaGMFrontend={flushBrowserDrafts:async()=>{window.flushes++}}</script><script src="webui-bridge.js"></script></head><body><main id="session-frame"><textarea id="draft">Synthetic unsent draft</textarea></main></body></html>' });
       });
       try {
         await page.goto('https://sylvia-stop.test/');
         const status = page.locator('.webui-session-bar output');
         await status.filter({ hasText: 'This computer only' }).waitFor();
-        await page.locator('[data-webui-stop]').click();
-        await status.filter({ hasText: code ? 'exit 23' : 'Local WebUI stopped' }).waitFor();
-        assert.equal(await page.evaluate(() => window.SylviaWebUI.isStopped()), code === 0);
-        assert.equal(await page.locator('#session-frame').evaluate(node => node.inert), code === 0);
-        assert.equal(await page.locator('[data-webui-stop]').isEnabled(), code !== 0);
+        const stop = page.locator('[data-webui-stop]');
+        await stop.click();
+        for (let ask = 0; ask < answers.length; ask++) {
+          await status.filter({ hasText: ask ? 'Sylvia is still saving. It closes by itself when that is done.' : 'Sylvia is closing…' }).waitFor();
+          assert.equal(await stop.isEnabled(), false, `${name}: a second press is not taken while Sylvia closes`);
+          await next();
+        }
+        await status.filter({ hasText: says }).waitFor();
+        assert.equal(await page.evaluate(() => window.SylviaWebUI.isStopped()), stopped, name);
+        assert.equal(await page.locator('#session-frame').evaluate(node => node.inert), stopped, name);
+        assert.equal(await stop.isEnabled(), !stopped, name);
         assert.equal(await page.locator('#draft').inputValue(), 'Synthetic unsent draft');
         assert.equal(await page.evaluate(() => window.flushes), 1);
-        assert.equal(stops, 1, 'failure is not automatically replayed');
+        assert.equal(stops, answers.length, `${name}: nothing is asked again once it has an answer`);
       } finally { await page.close(); }
     }
   } finally { await browser.close(); }

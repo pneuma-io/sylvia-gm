@@ -90,9 +90,9 @@ Sylvia in a browser, open PowerShell in that folder and choose a data directory 
 
 Open the loopback address printed after the owner is ready. No Python or source checkout is
 needed. The host binds to `127.0.0.1` only. Closing a browser tab keeps the host running;
-use **Stop local WebUI** in the browser or Ctrl+C in the host terminal to stop it. Wait for the
-process to exit before reopening the same data directory. A desktop or another host already
-using that directory is rejected by the owner's writer lock.
+use **Stop local WebUI** in the browser or Ctrl+C in the host terminal to stop it. It ends once the
+save it is finishing is done. Wait for the process to exit before reopening the same data directory.
+A desktop or another host already using that directory is rejected by the owner's writer lock.
 
 From a source checkout, run the same command through cargo:
 `cargo run -p sylvia-owner --bin sylvia-gm-owner -- --webui --data-root "D:\Sylvia-browser-data"`.
