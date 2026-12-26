@@ -574,6 +574,7 @@
         "hero": {"level": "$level", "knows": "$both_know", "pools": {"spell_slot_1": [4, 4], "spell_slot_2": [2, 2]}},
         "ally": {"class": "fighter", "level": 1, "max_hp": 60, "state": {"hp": 1}},
         "fight": true,
+        "field": {"lit": true},
         "rolls": "$both_dice",
         "steps": [
           {
