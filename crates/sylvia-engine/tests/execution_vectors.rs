@@ -7,5 +7,5 @@ mod exec_common;
 #[test]
 fn tools_execute_as_python() {
     let vectors = serde_json::from_str(include_str!("vectors/execution_vectors.json")).expect("valid JSON");
-    exec_common::check_all(&vectors, 2500);
+    exec_common::check_all("execution_vectors", &vectors, 2500);
 }

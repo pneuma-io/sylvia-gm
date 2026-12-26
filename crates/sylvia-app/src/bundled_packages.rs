@@ -22,7 +22,7 @@ use sylvia_domain::package_library::{
     ParticipantArtifactDeclaration, CAMPAIGN_SETTING_KNOWLEDGE_PATH,
 };
 
-const SRD_PACKAGE_ID: &str = "sylvia.srd-lite.bg3";
+pub(crate) const SRD_PACKAGE_ID: &str = "sylvia.srd-lite.bg3";
 const SEVERED_LANDS_PACKAGE_ID: &str = "pneuma.severed-lands";
 pub const BUNDLED_RIICHI_PACKAGES: [(&str, &str); 2] =
     [("pneuma.riichi-mahjong", "0.1.1"), ("pneuma.riichi-club", "0.1.1")];

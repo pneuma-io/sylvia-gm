@@ -167,7 +167,15 @@ pub fn format_request(
 ) -> ResponsesResult<JsonMap> {
     let mut request = JsonMap::new();
     request.insert("model".into(), Json::String(model_id.into()));
-    request.insert("input".into(), Json::Array(input(messages)?));
+    let mut items = input(messages)?;
+    crate::tool_history::make_distinct(items.iter_mut().filter_map(|item| {
+        match item.get("type").and_then(Json::as_str) {
+            Some("function_call") => item.get_mut("call_id").map(crate::tool_history::Id::Call),
+            Some("function_call_output") => item.get_mut("call_id").map(crate::tool_history::Id::Result),
+            _ => None,
+        }
+    }));
+    request.insert("input".into(), Json::Array(items));
     request.insert("stream".into(), Json::Bool(stream));
     let converted = tools(tool_list);
     if !converted.is_empty() {

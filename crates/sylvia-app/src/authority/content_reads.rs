@@ -22,6 +22,7 @@ use sylvia_domain::package_library::{
 };
 use sylvia_domain::session::{SessionContext, SessionRecord, SessionStatus};
 use sylvia_domain::DomainError;
+use sylvia_store::catalog_reads::CatalogBasis;
 use sylvia_store::{AuthorityStore, StoreError, StoreHandle, StoreResult};
 
 pub const RULESET_GM_OPERATING_GUIDE_PATH: &str = "prompts/gm-operating-guide.md";
@@ -173,6 +174,65 @@ pub(super) fn catalog_on(
         ))
     });
     Ok(available)
+}
+
+/// Whether the tool called `name` could be called with `state` as the campaign's records.
+pub(super) fn admitted_on(basis: &CatalogBasis, state: &JsonMap, name: &str) -> bool {
+    let entries = basis.lock.package_lock.entries().iter();
+    let capabilities: Vec<String> = entries.flat_map(|entry| entry.capabilities().to_vec()).collect();
+    let mut named = basis.declarations.iter().filter(|(_, declaration)| declaration.name == name);
+    basis.lifecycle == "active"
+        && named.any(|(_, declaration)| {
+            declaration_admitted(declaration, state, &basis.turn_status, &basis.writer, &capabilities)
+        })
+}
+
+/// Whether the campaign, with the records in `seen`, waits for a decision its Ruleset requires (a
+/// reaction to a move): the tools a queue stops for once a step has run.
+pub(super) fn waits_for_a_decision(
+    store: &AuthorityStore,
+    basis: &CatalogBasis,
+    seen: &crate::package_mechanic::Seen,
+) -> StoreResult<bool> {
+    let state = &seen.state;
+    let capabilities: Vec<String> = basis
+        .lock
+        .package_lock
+        .entries()
+        .iter()
+        .flat_map(|entry| entry.capabilities().iter().cloned())
+        .collect();
+    let required = |tool: &CatalogTool| {
+        use ModelToolBehavior::{RequiredEngineTransition, RequiredRulesetDecision};
+        [RequiredEngineTransition, RequiredRulesetDecision].contains(&tool.model_behavior)
+            && !tool.permanently_refused
+            && crate::package_library::state_predicates_match(&tool.model_behavior_state_predicates, state)
+    };
+    for (entry, declaration) in &basis.declarations {
+        if declaration.input_schema.contains_key("x-sylvia-gm-character-update")
+            || !declaration_admitted(declaration, state, &basis.turn_status, &basis.writer, &capabilities)
+        {
+            continue;
+        }
+        let identity = (
+            entry.package_id().to_owned(),
+            entry.version().to_owned(),
+            entry.sha256().to_owned(),
+            declaration.name.clone(),
+        );
+        // Read where it is kept: hundreds of tools are open in a fight, and a copy of each is slow.
+        let kept = store.tool_cache().with(|cache| {
+            cache.tools.get(&identity).and_then(|tool| tool.downcast_ref::<CatalogTool>()).map(required)
+        });
+        let waits = match kept {
+            Some(waits) => waits,
+            None => package_tool(store, entry, declaration)?.as_ref().is_some_and(required),
+        };
+        if waits {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 /// An unchecked package failure: its class and message.
