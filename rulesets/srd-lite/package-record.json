@@ -47256,10 +47256,19 @@
             "type": "string",
             "x-sylvia-gm-role": "choice"
           },
+          "start_drop": {
+            "type": "number",
+            "x-sylvia-gm-model-hidden": true
+          },
           "time_stop_state": {
             "type": "string",
             "x-sylvia-gm-model-hidden": true,
             "x-sylvia-gm-reference": "entity"
+          },
+          "undrawn_ground": {
+            "description": "True only when stairs, a slope or a ledge that the story has already described, and the map doesn't show, hold the creature up at the destination.",
+            "type": "boolean",
+            "x-sylvia-gm-role": "ruling"
           },
           "witness_state_ids": {
             "items": {

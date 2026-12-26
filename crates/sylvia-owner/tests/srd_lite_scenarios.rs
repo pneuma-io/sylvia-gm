@@ -12611,7 +12611,7 @@ fn the_player_walks_away_from_the_map(
         json!({
             "id": id, "description": "The player walks out of a wolf's reach from the map.", "covers": [],
             "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
-            "participants": [bard], "rolls": [rolled(20, &[15, 5]), rolls].concat(), "steps": steps
+            "participants": [bard], "rolls": ([rolled(20, &[15, 5]), rolls].concat()), "steps": steps
         }),
         |directory| assert_eq!(end_turn_button(directory), button),
     );
@@ -13057,8 +13057,8 @@ fn walks_to([x, y]: [i64; 2]) -> J {
     json!({"map_revision": 1, "actor": "neri", "aim_point": [x, y, 0]})
 }
 
-/// What the map answers before she walks to `place`, from the campaign saved in `directory`.
-fn the_map_says(directory: &Path, place: [i64; 2]) -> J {
+/// What the map answers before the walk to `selection`, from the campaign saved in `directory`.
+fn the_map_says(directory: &Path, selection: J) -> J {
     use sylvia_app::authority::{campaign_reads::CampaignReads, direct_actions::player_action_availability};
     use sylvia_store::{AuthorityStore, StoreHandle};
 
@@ -13069,7 +13069,7 @@ fn the_map_says(directory: &Path, place: [i64; 2]) -> J {
     let answer =
         tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap().block_on(async {
             let revision = CampaignReads::new(store.clone()).campaign_head(id).await.unwrap().state.revision;
-            let asked = json!([{"source": walk_button(), "selection": walks_to(place)}]);
+            let asked = json!([{"source": walk_button(), "selection": selection}]);
             player_action_availability(&store, id, revision, &asked).await.unwrap()
         });
     answer["results"][0].clone()
@@ -13086,7 +13086,7 @@ fn a_way_blocked_by_unseen_creatures_gives_nobody_away() {
         "Not enough movement for the way there. Choose a nearer spot."});
     neri_walks_past("past-unseen-wolves", 30, 0, false, false, &[(place, refused)], |directory| {
         passes_startup_check(directory);
-        let says = the_map_says(directory, place);
+        let says = the_map_says(directory, walks_to(place));
         assert_eq!(says["available"], json!(true), "{says}");
         assert!(!says.to_string().contains("wolf"), "{says}");
     });
@@ -13126,4 +13126,296 @@ fn a_way_that_can_be_priced_can_be_walked() {
         assert_eq!(walked(directory).len(), 41);
     });
     crowd(11).goes_to("too-dear-to-price", [40.0, 0.0], json!([refused(1, told), committed(2)]), |_| ());
+}
+
+/// A solid piece of the map, from `min` to `max`, that can be stood on.
+fn stands_on(id: &str, min: [f64; 3], max: [f64; 3]) -> J {
+    json!({"id": id, "map_id": "field", "active": true, "movement": "blocking", "visibility": "opaque",
+           "occupies_cells": false,
+           "metadata": {"plane": "material", "ground": true, "player": {"label": id, "kind": "geometry"}},
+           "volume": {"kind": "box", "min": min, "max": max},
+           "destroyed": {"active": false, "movement": "passable", "visibility": "clear"}})
+}
+
+/// How a move ends: with the feet at this height, in a fall to height 0 when the turn ends, or refused.
+#[derive(Clone, Copy)]
+enum Ends {
+    At(f64),
+    Falls,
+    Refused,
+}
+
+const NOTHING_THERE: &str = "There's nothing to stand on there at that height.";
+
+/// Bram, with `speeds`, walks once from `from` to `to` on a map of `pieces`, by the map's own button, or by
+/// the Game Master's call with `extra` in it. The map says beforehand whether he may.
+fn bram_walks(id: &str, pieces: &[J], speeds: J, extra: Option<J>, [from, to]: [[f64; 3]; 2], ends: Ends) {
+    let (fighter, mut state) = fighter_of_level(1);
+    state.as_object_mut().unwrap().extend(speeds.as_object().unwrap().clone());
+    let mut scene = field(vec![body("bram", from, "humanoid"), body("wolf-1", [-50.0, -50.0, 0.0], "beast")]);
+    scene["map"]["bounds"]["min"] = json!([-60, -60, -2]);
+    scene["map"]["layers"][0]["min_elevation"] = json!(-2);
+    scene["geometry"] = json!(pieces);
+    let start = tool(
+        "start_combat_encounter_entities",
+        json!({"first_actor": "bram", "second_actor": "wolf-1", "first_surprised": false,
+               "second_surprised": false, "tie_winner": "first", "combat_scenes": [scene]}),
+    );
+    let stands = |[x, y, z]: [f64; 3]| {
+        json!({"subject": "state", "path": [LASTING, "spatial_scene", "entities", 0, "position"],
+               "equals": [x, y, z]})
+    };
+    let button = extra.is_none();
+    let mut expect = vec![stands(match ends {
+        Ends::At(height) => [to[0], to[1], height],
+        Ends::Falls => [to[0], to[1], from[2]],
+        Ends::Refused => from,
+    })];
+    let selection = json!({"map_revision": 1, "actor": "bram", "aim_point": to});
+    let mut steps =
+        vec![step("I look round.", vec![sturdy_wolf(), start], json!([committed(0), committed(1)]))];
+    let look = json!({"steps": steps, "selection": selection});
+    steps.push(if let Some(extra) = extra {
+        let mut call = json!({"actor_state": "bram", "destination": to});
+        call.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
+        expect.push(match ends {
+            Ends::Refused => refused(0, NOTHING_THERE),
+            _ => committed(0),
+        });
+        step("I go there.", vec![tool("move_srd_scene_creature", call)], json!(expect))
+    } else {
+        expect.push(match ends {
+            Ends::Refused => {
+                json!({"subject": "receipt", "path": ["steps", 0, "error"], "equals": NOTHING_THERE})
+            }
+            _ => json!({"subject": "receipt", "path": ["steps", 0, "status"], "equals": "committed"}),
+        });
+        json!({"kind": "action_sequence", "expect": expect,
+               "steps": [{"step_id": "walk", "source": walk_button(), "selection": selection}]})
+    });
+    let mut rolls = vec![d20(15), d20(5)];
+    if matches!(ends, Ends::Falls) {
+        rolls.push(json!({"sides": 6, "value": 4}));
+        let hurt = json!(state["hp"].as_i64().unwrap() - 4);
+        let landed = json!([committed(0), stands([to[0], to[1], 0.0]), holds("bram", "hp", hurt)]);
+        steps.push(step("I land.", vec![ends_the_turn(), ends_the_turn()], landed));
+    }
+    let plays = |steps: &J, rolls: &[J], saved: &dyn Fn(&Path)| {
+        let scenario = json!({
+            "id": id, "description": "Bram walks on and off things.", "covers": [],
+            "initial_state": [{"key": "entities", "value": {"bram": &state}}], "participants": [&fighter],
+            "rolls": rolls, "steps": steps
+        });
+        let result = play_then(scenario, saved);
+        assert!(passed(&result), "{id}: {}", serde_json::to_string_pretty(&result).unwrap());
+    };
+    if button && in_this_shard(id) {
+        plays(&look["steps"], &rolls[..2], &|directory| {
+            let says = the_map_says(directory, look["selection"].clone());
+            let refused = matches!(ends, Ends::Refused);
+            assert_eq!(says["available"], json!(!refused), "{id}: {says}");
+            if refused {
+                assert_eq!(says["reason"], json!(NOTHING_THERE), "{id}: {says}");
+            }
+        });
+    }
+    plays(&json!(steps), &rolls, &|directory| passes_startup_check(directory));
+}
+
+/// A creature that can't fly or climb ends its walk standing on something. It isn't walked up a wall or
+/// into the air; past an edge it steps down, or falls when that is 10 feet or more. The map and the Game
+/// Master's call do the same, and the map says so before the press. A step up to a third of its height is
+/// walked.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_walk_ends_on_something_to_stand_on() {
+    let floor = || stands_on("floor", [-60.0, -60.0, -1.0], [60.0, 60.0, 0.0]);
+    let ledge = |height: f64| stands_on("ledge", [-20.0, -10.0, 0.0], [3.0, 10.0, height]);
+    let foot = [6.0, 0.0, 0.0];
+    let high = |height: f64| vec![floor(), ledge(height)];
+    let cases: Vec<(&str, Vec<J>, J, [[f64; 3]; 2], Ends)> = vec![
+        ("flat", vec![floor()], json!({}), [foot, [12.0, 0.0, 0.0]], Ends::At(0.0)),
+        ("air", vec![floor()], json!({}), [foot, [6.0, 0.0, 10.0]], Ends::Refused),
+        ("air-no-floor", vec![], json!({}), [foot, [12.0, 0.0, 10.0]], Ends::Refused),
+        ("up-the-wall", high(15.0), json!({}), [[3.5, 0.0, 0.0], [3.5, 0.0, 10.0]], Ends::Refused),
+        ("along-the-ledge", high(10.0), json!({}), [[0.0, 0.0, 10.0], [-8.0, 0.0, 10.0]], Ends::At(10.0)),
+        ("to-its-edge", high(10.0), json!({}), [[0.0, 0.0, 10.0], [3.2, 0.0, 10.0]], Ends::At(10.0)),
+        // The Game Master names the ground itself; a click gives his own height.
+        ("down-to-the-ground", high(5.0), json!({}), [[0.0, 0.0, 5.0], [8.0, 0.0, 0.0]], Ends::At(0.0)),
+        ("down-ten-feet", high(10.0), json!({}), [[0.0, 0.0, 10.0], [8.0, 0.0, 0.0]], Ends::Falls),
+        ("up-a-step", high(1.5), json!({}), [foot, [0.0, 0.0, 0.0]], Ends::At(1.5)),
+        ("up-a-step-by-its-height", high(1.5), json!({}), [foot, [0.0, 0.0, 1.5]], Ends::At(1.5)),
+        ("off-a-low-ledge", high(5.0), json!({}), [[0.0, 0.0, 5.0], [8.0, 0.0, 5.0]], Ends::At(0.0)),
+        ("off-a-high-ledge", high(10.0), json!({}), [[0.0, 0.0, 10.0], [8.0, 0.0, 10.0]], Ends::Falls),
+        // Nothing holds him up on the map, so whatever does goes on doing it.
+        ("on-an-undrawn-ledge", vec![], json!({}), [[0.0, 0.0, 10.0], [8.0, 0.0, 10.0]], Ends::At(10.0)),
+        ("flies", vec![floor()], json!({"flying_speed": 30}), [foot, [6.0, 0.0, 10.0]], Ends::At(10.0)),
+        (
+            "climbs",
+            high(15.0),
+            json!({"climb_speed": 30}),
+            [[3.5, 0.0, 0.0], [3.5, 0.0, 10.0]],
+            Ends::At(10.0),
+        ),
+    ];
+    for (case, pieces, speeds, way, ends) in cases {
+        bram_walks(&format!("walk-{case}-button"), &pieces, speeds.clone(), None, way, ends);
+        bram_walks(&format!("walk-{case}-gm"), &pieces, speeds, Some(json!({})), way, ends);
+    }
+    // The Game Master knows of stairs the map doesn't show.
+    let stairs = Some(json!({"undrawn_ground": true}));
+    let up = [foot, [12.0, 0.0, 10.0]];
+    bram_walks("walk-undrawn-stairs", &[floor()], json!({}), stairs, up, Ends::At(10.0));
+}
+
+/// An upper floor with stairs beside it. Before a click on the ground the map says it is a fall and what
+/// that costs; before one on the stairs it doesn't. He walks down them and up again, unhurt.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_click_off_an_upper_floor_is_called_a_fall_and_the_stairs_are_walked() {
+    let (fighter, state) = fighter_of_level(1);
+    let mut scene = field(vec![
+        body("bram", [1.25, 6.0, 10.0], "humanoid"),
+        body("wolf-1", [-50.0, -50.0, 0.0], "beast"),
+    ]);
+    scene["map"]["bounds"]["min"] = json!([-60, -60, -2]);
+    scene["map"]["layers"][0]["min_elevation"] = json!(-2);
+    let mut pieces = vec![
+        stands_on("floor", [-60.0, -60.0, -1.0], [60.0, 60.0, 0.0]),
+        stands_on("upper", [-20.0, -10.0, 9.0], [3.0, 10.0, 10.0]),
+    ];
+    for (index, top) in [8.0, 6.0, 4.0, 2.0].into_iter().enumerate() {
+        let from = 3.0 + 2.5 * index as f64;
+        pieces.push(stands_on(&format!("stair-{index}"), [from, 4.0, 0.0], [from + 2.5, 8.0, top]));
+    }
+    scene["geometry"] = json!(pieces);
+    let start = tool(
+        "start_combat_encounter_entities",
+        json!({"first_actor": "bram", "second_actor": "wolf-1", "first_surprised": false,
+               "second_surprised": false, "tie_winner": "first", "combat_scenes": [scene]}),
+    );
+    let clicks = |to: [f64; 3], rows: J| {
+        json!({"kind": "player_action", "preview_only": true, "source": walk_button(),
+               "selection": {"map_revision": 1, "actor": "bram", "aim_point": to},
+               "expect": [{"subject": "receipt", "path": ["preview", "summary"], "equals": rows}]})
+    };
+    let row = |label: &str, value: J| json!({"label": label, "value": value, "emphasis": label == "Fall"});
+    let feet =
+        |spent: f64, drop: f64| vec![row("Movement spent", json!(spent)), row("Drop (feet)", json!(drop))];
+    let mut falls = feet(5.0, 10.0);
+    falls.push(row("Fall", json!("1d6 Bludgeoning damage, then Prone")));
+    let goes = |(x, z): (f64, f64)| {
+        tool("move_srd_scene_creature", json!({"actor_state": "bram", "destination": [x, 6.0, z]}))
+    };
+    // Down the stairs and up again. Each move is given at the height he has then, as a click is.
+    let way = [
+        (4.25, 10.0),
+        (6.75, 8.0),
+        (9.25, 6.0),
+        (11.75, 4.0),
+        (14.0, 2.0),
+        (11.75, 0.0),
+        (9.25, 2.0),
+        (6.75, 4.0),
+        (4.25, 6.0),
+        (1.25, 8.0),
+    ];
+    let down = way[..5].iter().copied().map(goes).collect();
+    let up = way[5..].iter().copied().map(goes).collect();
+    let at = |x: f64, z: f64, spent: f64| {
+        json!([committed(4),
+               {"subject": "state", "path": [LASTING, "spatial_scene", "entities", 0, "position"],
+                "equals": [x, 6.0, z]},
+               holds("bram", "movement_spent", json!(spent)),
+               holds("bram", "hp", state["hp"].clone())])
+    };
+    let result = play(json!({
+        "id": "stairs-beside-an-upper-floor", "description": "Bram comes down from an upper floor.",
+        "covers": [], "initial_state": [{"key": "entities", "value": {"bram": &state}}],
+        "participants": [fighter], "rolls": [d20(15), d20(5)],
+        "steps": [
+            step("I look down.", vec![sturdy_wolf(), start], json!([committed(0), committed(1)])),
+            clicks([5.25, 3.0, 10.0], json!(falls)),
+            clicks([4.25, 6.0, 10.0], json!(feet(3.0, 2.0))),
+            step("I take the stairs.", down, at(14.0, 0.0, 12.75)),
+            step("And up again.", up, at(1.25, 10.0, 25.5))
+        ]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// The wolf leaves Bram's reach past the edge of the ledge they stand on, and is stopped there: the Game
+/// Master cancels the rest of its move. It isn't left standing in the air.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_walk_cut_short_past_an_edge_comes_down() {
+    let (fighter, fighter_state) = fighter_of_level(1);
+    let mut scene =
+        field(vec![body("bram", [0.0, 0.0, 5.0], "humanoid"), body("wolf-1", [2.0, 0.0, 5.0], "beast")]);
+    scene["map"]["bounds"]["min"] = json!([-60, -60, -2]);
+    scene["map"]["layers"][0]["min_elevation"] = json!(-2);
+    scene["geometry"] = json!([
+        stands_on("floor", [-60.0, -60.0, -1.0], [60.0, 60.0, 0.0]),
+        stands_on("ledge", [-20.0, -10.0, 0.0], [3.0, 10.0, 5.0]),
+    ]);
+    let start = tool(
+        "start_combat_encounter_entities",
+        json!({"first_actor": "bram", "second_actor": "wolf-1", "first_surprised": false,
+               "second_surprised": false, "tie_winner": "first", "combat_scenes": [scene]}),
+    );
+    let walks = json!({"actor_state": "wolf-1", "destination": [30.0, 0.0, 5.0]});
+    let replies = vec![
+        sturdy_wolf(),
+        hostile("bram", "wolf-1"),
+        start,
+        ends_the_turn(),
+        tool("move_srd_scene_creature", walks),
+        answers_the_leaving_wolf("bram", false, json!({})),
+        the_waiting_move(false),
+        ends_the_turn(),
+    ];
+    let result = play(json!({
+        "id": "walk-cut-short", "description": "The wolf is stopped past the edge.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"bram": fighter_state}}],
+        "participants": [fighter], "rolls": [d20(15), d20(5)],
+        "steps": [step("I let it go.", replies, json!([
+            committed(4), committed(5), committed(6),
+            {"subject": "state", "path": NO_SAVED_MOVE, "equals": null},
+            {"subject": "state", "path": [LASTING, "spatial_scene", "entities", 1, "position", 2], "equals": 0.0}
+        ]))]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A wolf that Fear drives off its low ledge comes down too: a move that a spell orders is a move.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_frightened_creature_flees_off_a_ledge_and_comes_down() {
+    let mut cast = NeriCast {
+        spell: "fear",
+        class: ("sorcerer", 5, "charisma"),
+        ..NeriCast::new("web", "cast-direction", "spell_slot_3", json!({"orientation": [1, 0]}))
+    }
+    // Its save against the spell, and at the end of its turn below the ledge, out of her sight, the next.
+    .dice(vec![d20(2), d20(2)])
+    .stage(|scene| {
+        scene["map"]["bounds"]["min"] = json!([-60, -60, -2]);
+        scene["map"]["layers"][0]["min_elevation"] = json!(-2);
+        scene["geometry"] = json!([
+            stands_on("floor", [-60.0, -60.0, -1.0], [60.0, 60.0, 0.0]),
+            stands_on("ledge", [8.0, -10.0, 0.0], [14.0, 10.0, 3.0]),
+        ]);
+    });
+    cast.wolf_at = [10.0, 0.0, 3.0];
+    let flees = json!({"actor_state": "wolf-1", "can_flee": true, "safe_route": true, "route_blocked": true,
+                       "destination": [30, 0, 3], "visible_fear_casters": ["neri"]});
+    let turn = step(
+        "I watch it run.",
+        vec![ends_the_turn(), tool("resolve_srd_fear_turn", flees), ends_the_turn()],
+        json!([committed(0), committed(1),
+               {"subject": "state", "path": [LASTING, "spatial_scene", "entities", 1, "position"],
+                "equals": [30, 0, 0]}]),
+    );
+    let result = cast.play_steps("fear-off-a-ledge", vec![cast.commits(json!([])), turn]);
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }

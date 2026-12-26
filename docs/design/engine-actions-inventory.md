@@ -30,7 +30,7 @@ Inputs the host fills are counted, not listed.
 | theatre of the mind only | 293 |
 | derived when saved | 16 |
 | always (caller) | 2439 |
-| always (GM rules) | 946 |
+| always (GM rules) | 947 |
 
 ## Tools
 
@@ -1688,9 +1688,10 @@ Inputs the host fills are counted, not listed.
 | `known_spell_effect` | optional | always (GM rules) | A3 |
 | `lasting_state` | optional | always (caller) | C2 |
 | `mode` | optional | always (caller) | C1 |
+| `undrawn_ground` | optional | always (GM rules) | A3 |
 | `witness_state_ids` | optional | always (GM rules) | A3 |
 
-2 more filled by the host and never shown to the model.
+3 more filled by the host and never shown to the model.
 
 ### `observe_srd_information_proxy`
 

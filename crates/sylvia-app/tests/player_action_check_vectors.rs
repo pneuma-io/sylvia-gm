@@ -119,7 +119,31 @@ fn expected_check(input: &Json, wanted: &Json) -> Json {
     {
         return json!({"reason": "No Action left"});
     }
+    if walks_into_the_air(input) {
+        return match input["kind"].as_str() {
+            Some("check") => json!({"reason": "There's nothing to stand on there at that height."}),
+            _ => json!({"preview": null}),
+        };
+    }
     wanted.clone()
+}
+
+/// SRD Lite's Move, on foot, to a place higher than the creature stands. The recorded maps draw nothing to
+/// stand on there (`docs/rust-port/differences/a-walk-ends-on-something-to-stand-on.md`).
+fn walks_into_the_air(input: &Json) -> bool {
+    let parameters = &input["parameters"];
+    input["package_id"] == "sylvia.srd-lite.bg3"
+        && input["declaration"]["name"] == "move_srd_scene_creature"
+        && parameters["mode"].as_str().is_none_or(|mode| mode == "walk")
+        && parameters["destination"][2].as_f64() > height_of(&input["state"], &parameters["actor_state"])
+}
+
+/// The height of a creature's body on the map in this state.
+fn height_of(state: &Json, creature: &Json) -> Option<f64> {
+    let scene = state.as_object()?.values().find_map(|value| value.get("spatial_scene"))?;
+    let bodies = scene["entities"].as_array()?;
+    let body = bodies.iter().find(|body| body["metadata"]["participant_ref"] == *creature)?;
+    body["position"][2].as_f64()
 }
 
 fn compare(name: &str, actual: &Json, wanted: &Json, failures: &mut Vec<String>) {
