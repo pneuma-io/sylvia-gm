@@ -302,8 +302,8 @@ fn learn(class: &str, hero: &J, data: &mut JsonMap, record: &J) {
     }
 }
 
-/// The feature a `use` names, with what is picked for it: `"tireless"`, or
-/// `{"font_of_magic": {"slot_level": 3}}`.
+/// The feature a `use` names, with what is picked for it: `"tireless"`,
+/// or `{"font_of_magic": {"slot_level": 3}}`.
 fn used(with: &J) -> (&str, JsonMap) {
     match with.as_object().and_then(|with| with.iter().next()) {
         Some((feature, picks)) => (feature, picks.as_object().unwrap().clone()),
