@@ -1,0 +1,4 @@
+# The placement query's new part is admitted and answered as the engine's other map queries are.
+json-maps crates/sylvia-engine +5
+# One line reads the engine's own field for a body that blocks the way; the rules use the same word.
+ruleset-names crates/sylvia-engine +1

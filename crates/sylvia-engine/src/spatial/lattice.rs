@@ -103,7 +103,6 @@ fn on_line(solid: &SpatialObject, from: V3, to: V3, height: f64) -> bool {
 struct Tests<'s> {
     scene: &'s CompiledScene,
     mover: &'s SpatialObject,
-    origin: V3,
     /// Where a way starts: the origin, or a hair from it on the side the query names.
     start: V3,
     half_width: f64,
@@ -234,12 +233,13 @@ pub(crate) fn resolve_lattice(scene: &CompiledScene, query: &JsonMap) -> JsonMap
         .collect();
     let without: Vec<&str> =
         lattice["without_geometry"].as_array().into_iter().flatten().filter_map(Json::as_str).collect();
-    let there =
-        |item: &SpatialObject| item.kind != ObjectKind::Geometry || !without.contains(&item.id.as_str());
-    let solids = scene.objects.iter().filter(|item| {
+    let solid = |item: &SpatialObject| {
         item.active
             && item.blocks_movement
-            && there(item)
+            && (item.kind != ObjectKind::Geometry || !without.contains(&item.id.as_str()))
+    };
+    let solids = scene.objects.iter().filter(|item| {
+        solid(item)
             && (item.kind != ObjectKind::Entity || !left_out.contains(&item.id.as_str()))
             && matches_metadata(item, Some(&query["metadata_filter"]))
     });
@@ -250,11 +250,7 @@ pub(crate) fn resolve_lattice(scene: &CompiledScene, query: &JsonMap) -> JsonMap
             .objects
             .iter()
             .filter(|item| {
-                item.kind == ObjectKind::Geometry
-                    && item.active
-                    && item.blocks_movement
-                    && there(item)
-                    && matches_metadata(item, Some(selector))
+                item.kind == ObjectKind::Geometry && solid(item) && matches_metadata(item, Some(selector))
             })
             .collect(),
     };
@@ -262,7 +258,6 @@ pub(crate) fn resolve_lattice(scene: &CompiledScene, query: &JsonMap) -> JsonMap
     let mut tests = Tests {
         scene,
         mover,
-        origin,
         start: origin,
         half_width: number(&lattice["width"]) / 2.0,
         half_extents: [0, 1].map(|i| (upper[i] - lower[i]) / 2.0),
