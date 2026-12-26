@@ -2613,6 +2613,21 @@
       `<b>${escapeHtml(actorInitials(name))}</b></span>`
     );
   }
+  /**
+   * The button that takes a saved character's picture off, or puts it back (portraits.js does it). Nothing for
+   * one that came without.
+   * @param {{ name?: string, portrait?: string, picture_removed?: boolean }} card
+   * @param {string} id
+   */
+  function pictureButton(card, id) {
+    if (!card.portrait && !card.picture_removed) return '';
+    const label = card.portrait ? 'Remove picture' : 'Put the picture back';
+    return (
+      `<span class="picture-choice"><button type="button" class="btn btn-secondary btn-sm" ` +
+      `data-picture-of="${escapeHtml(id)}" data-picture-shown="${card.portrait ? '' : 'yes'}" ` +
+      `aria-label="${escapeHtml(`${label}: ${card.name || ''}`)}">${label}</button></span>`
+    );
+  }
   // The importer's placeholder for a card without a line about itself (sylvia-app's IMPORTED_SUMMARY).
   // It is written for models, so a player never sees it.
   const IMPORTED_CARD_SUMMARY = 'Imported character source; explicit target adaptation required.';
@@ -3999,6 +4014,7 @@
     actionReadinessMarkup,
     actorInitials,
     characterFace,
+    pictureButton,
     characterSummary,
     actorTokenMarkup,
     askInApp,

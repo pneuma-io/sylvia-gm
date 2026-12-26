@@ -14,7 +14,7 @@ use sylvia_app::bundled_packages::BundledPackages;
 use sylvia_app::bundled_starter_characters::available_reusable_participants;
 use sylvia_app::campaign_library_selection::participant_catalog_payload;
 use sylvia_app::campaign_plan_sources::{campaign_plan_sources, validate_retained_campaign_plan};
-use sylvia_app::character_profiles::character_profile_catalog;
+use sylvia_app::character_list::saved_characters;
 use sylvia_app::interview_content::ARCHIVED_RULESET_IDS;
 use sylvia_app::lorebook_library::lorebook_catalog;
 use sylvia_app::reusable_participants::{compatible_reusable_participants, ReusableParticipant};
@@ -470,15 +470,10 @@ fn catalog(
     let mut on_profile = |identity: &str, error: &DomainError| {
         record_invalid(&mut unavailable, "character_profile", identity, error);
     };
-    match character_profile_catalog(storage_root, &mut on_profile) {
-        Ok(profiles) => {
-            for profile in profiles {
-                let mut item = profile.catalog_payload();
-                if with_looks {
-                    profile.looks().add_to(&mut item);
-                    profile.add_lorebooks_to(&mut item);
-                }
-                items.push(object(&item)?);
+    match saved_characters(storage_root, &mut on_profile) {
+        Ok(characters) => {
+            for character in characters {
+                items.push(object(if with_looks { &character.players_item } else { &character.item })?);
             }
         }
         Err(error) if caught(&error) => {
