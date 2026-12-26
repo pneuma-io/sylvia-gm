@@ -174,7 +174,7 @@
     "ally": {"class": "bard", "level": 7, "knows": {"bard": ["charm_monster"]}, "pools": {"spell_slot_4": [1, 1]}},
     "at": 20,
     "fight": true,
-    "rolls": [[20, 1]],
+    "rolls": [],
     "steps": [
       {"do": [{"use_srd_rage": {"actor": "hero"}}, {"ends_the_turn": true}, {"cast_spell": {"spell": "charm_monster", "caster": "ally", "caster_state": "ally", "spell_grant": "bard", "slot_resource": "spell_slot_4", "verbal_component_available": true, "somatic_component_available": true, "targets": ["hero"]}}], "shows": [
         {"at": "did.0.status", "equals": "action_committed"},

@@ -1,0 +1,3 @@
+# The check that a character belongs to the campaign's rules. SRD Lite's other tools ask it too, with no
+# player's sentence for it: no released version saves a character that fails it.
+ruleset-check sylvia.srd-lite.bg3:precondition_reason_missing +1
