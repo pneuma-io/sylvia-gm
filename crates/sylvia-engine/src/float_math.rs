@@ -184,18 +184,31 @@ pub fn min_first(values: impl IntoIterator<Item = f64>) -> f64 {
     values.fold(first, |best, value| if value < best { value } else { best })
 }
 
-/// The platform C library's `cos`. The argument passes through `black_box` so the compiler
-/// can't fold a constant call with its own arithmetic, which can round differently.
+/// `cos`, computed by the program itself: the systems' maths libraries round the last digit
+/// differently, and a fight must come out the same on each. So [`sin`], [`atan2`] and [`pow`].
 pub fn cos(x: f64) -> f64 {
-    std::hint::black_box(x).cos()
+    libm::cos(x)
 }
 
-/// The platform C library's `sin`, as [`cos`].
+/// `sin`, as [`cos`].
 pub fn sin(x: f64) -> f64 {
-    std::hint::black_box(x).sin()
+    libm::sin(x)
 }
 
-/// The platform C library's `atan2`, as [`cos`].
+/// `atan2`, as [`cos`].
 pub fn atan2(y: f64, x: f64) -> f64 {
-    std::hint::black_box(y).atan2(std::hint::black_box(x))
+    libm::atan2(y, x)
+}
+
+/// `x` to the power `y`, as [`cos`]. A square, a root and an inverse are correctly rounded.
+pub fn pow(x: f64, y: f64) -> f64 {
+    if y == 2.0 {
+        x * x
+    } else if y == 0.5 {
+        x.sqrt()
+    } else if y == -1.0 {
+        1.0 / x
+    } else {
+        libm::pow(x, y)
+    }
 }

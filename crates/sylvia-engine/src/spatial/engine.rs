@@ -1,9 +1,8 @@
 //! The float geometry behind every spatial query except placement.
 //!
 //! Each resolver takes an admitted query's payload and returns the result payload in its
-//! recorded key order. Floats match the recorded results exactly: sums are compensated,
-//! `hypot`, `dist` and `round` are `crate::float_math`, and `cos`, `sin` and `atan2` are the
-//! platform C library's, so a few results are recorded per platform.
+//! recorded key order. Floats match the recorded results exactly: sums are compensated, and
+//! `hypot`, `dist`, `round`, `cos`, `sin` and `atan2` are `crate::float_math`, the same on every system.
 
 use super::clearance::swept_footprint_hits_box;
 use super::convex::{convex_overlap, V3};
