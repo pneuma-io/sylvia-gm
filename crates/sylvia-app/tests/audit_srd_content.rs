@@ -49,6 +49,14 @@ fn tool_properties(record: &Json, name: &str) -> Json {
 }
 
 #[test]
+fn a_bystander_is_recorded_once_for_the_whole_party() {
+    let guide = guide();
+    for phrase in ["once as the fight starts", "it counts for the whole party"] {
+        assert!(guide.contains(phrase), "the GM guide lost: {phrase}");
+    }
+}
+
+#[test]
 fn d20_tests_are_only_for_uncertain_outcomes_and_never_invent_competence() {
     let description = runtime_tools()["d20_test"]["description"].as_str().unwrap().to_owned();
     assert!(description.contains("only when success or failure is genuinely uncertain"));
