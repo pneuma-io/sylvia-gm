@@ -12228,6 +12228,221 @@ fn a_042_character_of_an_unknown_species_levels_up_unasked() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
+/// Neri's first Fighter level as Sylvia proposes it: Archery, Second Wind and three masteries beside
+/// her bard spells.
+fn neri_fighter_1() -> J {
+    let mut level = neri_bard_2(&NERI_BARD);
+    let arguments = level["arguments"].as_object_mut().unwrap();
+    arguments.remove("expertise");
+    arguments["class_id"] = json!("fighter");
+    arguments["choices_summary"] =
+        json!("Fighter 1: Archery, Second Wind, and Weapon Mastery with the dagger, rapier and shortbow.");
+    let build = &mut arguments["build"][0];
+    build["weapon_proficiencies"] = json!(["simple_weapons", "martial_weapons"]);
+    build["weapon_masteries"] = json!(["dagger", "rapier", "shortbow"]);
+    build["fighting_styles"] = json!([{"source": "fighter", "style": "archery"}]);
+    build["mechanical_sources"] = json!("SRD 5.2.1 Fighter class table, level 1, and Multiclassing.");
+    build["resources"] = json!([{"id": "bardic_inspiration", "maximum": 3, "source": "bard"},
+                                {"id": "spell_slot_1", "maximum": 2, "source": "bard"}]);
+    build["features"] = json!([{"id": "fighting_style", "source": "fighter", "choice": "archery"},
+                               {"id": "second_wind", "source": "fighter", "choice": "none"},
+                               {"id": "weapon_mastery", "source": "fighter", "choice": "dagger, rapier, shortbow"}]);
+    level
+}
+
+/// Neri, hurt, takes her second level as a Fighter. A wolf attacks, and her turn starts with the
+/// Bonus Actions `turn_starts_with`. After `mid_fight` she uses Second Wind from the Character panel:
+/// 1d10 + 1 Hit Points for one use and her Bonus Action. A second one that turn is refused.
+fn second_wind_as_a_second_class(id: &str, turn_starts_with: &[&str], mid_fight: Vec<J>) -> J {
+    let (bard, mut bard_state) = rift_member(0, "neri", None);
+    bard_state["hp"] = json!(4);
+    let hp = |hp: i64| json!({"subject": "state", "path": [ENTITIES, "neri", "hp"], "equals": hp});
+    let uses = |left: i64| json!({"subject": "state", "path": [ENTITIES, "neri", "resources", "second_wind"], "equals": left});
+    let mut steps = vec![
+        step("We reach the Road Refuge and bar the door.", vec![neri_earns_level_2()], json!([committed(0)])),
+        the_level_is_proposed(json!({"kind": "gm_turn",
+            "message": "(OOC: I'll take a level of Fighter, with Archery.)", "replies": [neri_fighter_1()]})),
+        json!({"kind": "resolve_choice", "option": "apply", "expect": [
+            {"subject": "receipt", "path": ["status"], "equals": "committed"},
+            {"subject": "state", "path": [ENTITIES, "neri", "max_hp"], "equals": 16},
+            hp(11), uses(2)]}),
+    ];
+    steps.push(step(
+        "A wolf slips past the door.",
+        vec![
+            wolf(),
+            tool(
+                "start_combat_encounter_entities",
+                json!({
+                "first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+                "second_surprised": false, "tie_winner": "first",
+                "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
+                                             body("wolf-1", [30.0, 0.0, 0.0], "beast")])]}),
+            ),
+        ],
+        json!([committed(1), holds("neri", "turn_bonus_actions", json!(turn_starts_with))]),
+    ));
+    steps.extend(mid_fight);
+    let mut second_wind = sheet_action("second-wind", "neri");
+    second_wind["expect"] = json!([
+        {"subject": "receipt", "path": ["status"], "equals": "committed"},
+        hp(16), uses(1),
+        {"subject": "state", "path": [ENTITIES, "neri", "bonus_action"], "equals": 0}]);
+    steps.push(second_wind);
+    steps.push(step(
+        "(OOC: Second Wind again.)",
+        vec![tool("use_srd_second_wind", json!({"actor": "neri"}))],
+        json!([refused(0, "No Bonus Action left"), hp(16), uses(1)]),
+    ));
+    json!({
+        "id": id, "description": "A bard with a Fighter level uses Second Wind in a fight.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state}},
+                          {"key": "state", "value": rift_state("shipped-0.4.2")}],
+        "participants": [bard],
+        "rolls": [{"sides": 20, "value": 15}, {"sides": 20, "value": 5}, {"sides": 10, "value": 4}],
+        "steps": steps
+    })
+}
+
+/// Second Wind comes with the first Fighter level, whichever class the character began in.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_bard_with_a_fighter_level_uses_second_wind_in_a_fight() {
+    let result = play(second_wind_as_a_second_class("second-wind-second-class", &["second_wind"], vec![]));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// The same character, who took that level and started the fight on 0.4.2's rules, which left Second
+/// Wind out of her turn's Bonus Actions, takes the update mid-turn: Second Wind works at once.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_042_bard_with_a_fighter_level_uses_second_wind_after_the_update() {
+    let result = play_updating(
+        "shipped-0.4.2",
+        second_wind_as_a_second_class("second-wind-042-second-class", &[], takes_the_update().to_vec()),
+        |_| BundledSources::from_repository_root(&repository()),
+        passes_startup_check,
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A character with no Fighter level who asks for Second Wind in a fight is refused by name and keeps
+/// her Bonus Action.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_bard_without_a_fighter_level_has_no_second_wind() {
+    let (bard, bard_state) = rift_member(0, "neri", None);
+    let fight = tool(
+        "start_combat_encounter_entities",
+        json!({
+            "first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+            "second_surprised": false, "tie_winner": "first",
+            "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
+                                         body("wolf-1", [30.0, 0.0, 0.0], "beast")])]}),
+    );
+    let result = play(json!({
+        "id": "second-wind-no-fighter", "description": "A bard with no Fighter level asks for Second Wind.",
+        "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+        "participants": [bard], "rolls": [d20(15), d20(5)],
+        "steps": [step(
+            "I catch my second wind.",
+            vec![
+                wolf(),
+                fight,
+                tool("spend_srd_bonus_action", json!({"actor": "neri", "bonus_action": "second_wind"})),
+                tool("use_srd_second_wind", json!({"actor": "neri"})),
+            ],
+            json!([
+                committed(1),
+                refused(2, "Only a Fighter has Second Wind. Check input 'bonus_action'."),
+                refused(3, "The character has no authoritative Fighter level."),
+                holds("neri", "bonus_action", json!(1)),
+            ]),
+        )]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Rage for a character who takes Barbarian second: Bram, a Fighter out of his armor, gains it with
+/// the level and rages in his next fight, for one use and his Bonus Action.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_fighter_with_a_barbarian_level_rages_in_a_fight() {
+    let (bram, bram_state) = starter_with("fighter", "bram", |_, state| {
+        state.insert("worn_armor".into(), J::Null);
+    });
+    let has = |field: &[&str], value: J| {
+        let path: Vec<&str> = [ENTITIES, "bram"].iter().chain(field).copied().collect();
+        json!({"subject": "state", "path": path, "equals": value})
+    };
+    let award = tool(
+        "award_srd_advancement",
+        json!({"character": "bram", "character_state": "bram", "award_id": "ra-01-road-refuge", "xp": 0,
+               "evidence": "Bram drove off the wolves and reached the Road Refuge."}),
+    );
+    let level = tool(
+        "level_up_srd_character",
+        json!({
+            "character": "bram", "character_state": "bram", "class_id": "barbarian", "hp_method": "fixed",
+            "choices_summary": "Barbarian 1: Rage, Unarmored Defense, and Weapon Mastery with the greataxe and handaxe.",
+            "build": [{
+                "abilities": bram["data"]["abilities"],
+                "skill_proficiencies": bram["data"]["skill_proficiencies"],
+                "tool_proficiencies": bram["data"]["tool_proficiencies"],
+                "weapon_proficiencies": ["simple_weapons", "martial_weapons"],
+                "weapon_masteries": ["greatsword", "flail", "spear", "greataxe", "handaxe"],
+                "saving_throw_proficiencies": ["strength", "constitution"],
+                "fighting_styles": bram["data"]["fighting_styles"],
+                "armor_class": 14, "speed": 30, "feature_hp_gain": 0,
+                "mechanical_sources": "SRD 5.2.1 Barbarian class table, level 1, and Multiclassing.",
+                "spellcasting": [], "prepared_spells": [],
+                "resources": [{"id": "rage", "maximum": 2, "source": "barbarian"}],
+                "features": [{"id": "rage", "source": "barbarian", "choice": "none"},
+                             {"id": "unarmored_defense", "source": "barbarian", "choice": "none"},
+                             {"id": "weapon_mastery", "source": "barbarian", "choice": "greataxe, handaxe"}]
+            }]
+        }),
+    );
+    let fight = tool(
+        "start_combat_encounter_entities",
+        json!({
+            "first_actor": "bram", "second_actor": "wolf-1", "first_surprised": false,
+            "second_surprised": false, "tie_winner": "first",
+            "combat_scenes": [field(vec![body("bram", [0.0, 0.0, 0.0], "humanoid"),
+                                         body("wolf-1", [5.0, 0.0, 0.0], "beast")])]}),
+    );
+    let result = play(json!({
+        "id": "rage-second-class", "description": "A fighter with a Barbarian level rages in a fight.",
+        "covers": [],
+        "initial_state": [{"key": "entities", "value": {"bram": bram_state}},
+                          {"key": "state", "value": rift_state("shipped-0.4.2")}],
+        "participants": [bram],
+        "rolls": [d20(15), d20(5)],
+        "steps": [
+            step("We reach the Road Refuge and bar the door.", vec![award], json!([committed(0)])),
+            {"kind": "gm_turn", "message": "(OOC: I'll take a level of Barbarian.)", "replies": [level],
+             "expect": [{"subject": "receipt", "path": ["choice", "choice_id"], "equals": "srd-level-up"}]},
+            {"kind": "resolve_choice", "option": "apply", "expect": [
+                {"subject": "receipt", "path": ["status"], "equals": "committed"},
+                has(&["max_hp"], json!(21)), has(&["resources", "rage"], json!(2))]},
+            step(
+                "A wolf slips past the door. I rage.",
+                vec![wolf(), fight, tool("use_srd_rage", json!({"actor": "bram"}))],
+                json!([
+                    committed(1),
+                    committed(2),
+                    has(&["rage_active"], json!(true)),
+                    has(&["resources", "rage"], json!(1)),
+                    has(&["bonus_action"], json!(0)),
+                    has(&["damage_resistances"], json!(["bludgeoning", "piercing", "slashing"]))
+                ]),
+            ),
+        ]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
 /// `member` after the levels `picks` choose, each worked out by the package's own character rules.
 /// A choice the picks leave out and the rules let them take none of is answered with none.
 fn levelled((mut participant, state): (J, J), picks: &[J]) -> (J, J) {

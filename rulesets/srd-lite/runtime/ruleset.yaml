@@ -64075,10 +64075,12 @@ tools:
     - condition: combat.turn_active != true or combat.active_actor == _actor_id
       error: A Bonus Action can be spent only by the active creature on its turn. Check input 'actor'.
     - condition: bonus_action in actor_state.available_bonus_actions or (actor_state.creature_kind ==
-        'character' and (bonus_action == 'dash' or bonus_action == 'disengage' or bonus_action == 'hide'))
+        'character' and (bonus_action == 'dash' or bonus_action == 'disengage' or bonus_action == 'hide'
+        or bonus_action == 'second_wind'))
       error: The creature's canonical artifact does not grant that Bonus Action. Check input 'bonus_action'.
     - condition: actor_state.turn_bonus_actions == null or bonus_action == 'cunning_action' or bonus_action
-        in actor_state.turn_bonus_actions or actor_state.bonus_action == 0
+        == 'second_wind' or bonus_action in actor_state.turn_bonus_actions or actor_state.bonus_action
+        == 0
       error: Only a Rogue of level 2 or higher (Cunning Action) can take Dash, Disengage or Hide as a
         Bonus Action. Check input 'bonus_action'.
       reason: Only a Rogue of level 2 or higher has Cunning Action.
@@ -64141,6 +64143,9 @@ tools:
     - require:
         condition: bonus_action != 'cunning_action'
         error: Cunning Action is taken as dash, disengage or hide; name which one. Check input 'bonus_action'.
+    - require:
+        condition: bonus_action != 'second_wind' or 'second_wind' in _cunning_bonus_actions
+        error: Only a Fighter has Second Wind. Check input 'bonus_action'.
     - require:
         condition: bonus_action in _cunning_bonus_actions
         error: Only a Rogue of level 2 or higher (Cunning Action) can take Dash, Disengage or Hide as a Bonus
@@ -75868,7 +75873,8 @@ tools:
   derive_srd_cunning_action:
     description: 'Cunning Action (SRD 5.2.1 Rogue level 2): on its turn a Rogue of level 2 or higher can
       take Dash, Disengage or Hide as a Bonus Action. Exports _cunning_action and _cunning_bonus_actions,
-      the creature''s granted Bonus Actions with those three added when it has the feature. A sheet''s
+      the creature''s granted Bonus Actions with those three added when it has the feature, and Second
+      Wind (Fighter level 1) for any character with a Fighter level, whichever class came first. A sheet''s
       cunning_action entry names the feature, not an option, and is left out.'
     effects:
     - set:
@@ -75912,6 +75918,12 @@ tools:
               field: _cunning_action
               value: true
             condition: _cunning_class.id == 'rogue' and _cunning_class.level >= 2
+          - list_push:
+              list: _cunning_bonus_actions
+              value: '''second_wind'''
+            store_as: _cunning_bonus_actions
+            condition: _cunning_class.id == 'fighter' and _cunning_class.level >= 1 and not ('second_wind'
+              in _cunning_bonus_actions)
     - condition: _cunning_action == true
       on_true:
       - set:
