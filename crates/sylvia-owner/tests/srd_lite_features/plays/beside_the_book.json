@@ -45,20 +45,20 @@
      {
       "at": "wolf.conditions",
       "equals": [
-       "frightened",
-       "incapacitated"
+       "incapacitated",
+       "frightened"
       ]
      },
      {
-      "at": "answered.card.details.0.label",
+      "at": "saved.begin_combat_turn.1.card.details.0.label",
       "equals": "Turned"
      },
      {
-      "at": "answered.card.details.0.value",
+      "at": "saved.begin_combat_turn.1.card.details.0.value",
       "equals": "It runs 40 feet away."
      },
      {
-      "at": "answered.result.logs.0.message",
+      "at": "saved.begin_combat_turn.1.logs.0.message",
       "equals": "Zombie is Turned by Oren Reed. It runs 40 feet away. Its turn isn’t over."
      },
      {
@@ -144,16 +144,16 @@
      {
       "at": "wolf.conditions",
       "equals": [
-       "frightened",
-       "incapacitated"
+       "incapacitated",
+       "frightened"
       ]
      },
      {
-      "at": "answered.context._turn_effect_rows",
+      "at": "saved.begin_combat_turn.1.context._turn_effect_rows",
       "equals": []
      },
      {
-      "at": "answered.result.logs.0.message",
+      "at": "saved.begin_combat_turn.1.logs.0.message",
       "equals": "Zombie is Turned by Oren Reed. It runs 40 feet away. Its turn isn’t over. The player can’t see it."
      },
      {
@@ -250,16 +250,16 @@
      {
       "at": "wolf.conditions",
       "equals": [
-       "frightened",
-       "incapacitated"
+       "incapacitated",
+       "frightened"
       ]
      },
      {
-      "at": "answered.card.details.0.label",
+      "at": "saved.begin_combat_turn.1.card.details.0.label",
       "equals": "Turned"
      },
      {
-      "at": "answered.card.details.0.value",
+      "at": "saved.begin_combat_turn.1.card.details.0.value",
       "equals": "It has nowhere farther to run."
      },
      {
@@ -300,7 +300,7 @@
   ]
  },
  "turn_undead/held-fast": {
-  "situation": "A turned Zombie that is Restrained can't move, and its turn goes on.",
+  "situation": "A turned Zombie that the Cleric holds can't move, and its turn goes on.",
   "class": "cleric",
   "hero": {
    "level": 2,
@@ -312,6 +312,10 @@
      2,
      2
     ]
+   },
+   "holds": {
+    "main_hand": null,
+    "off_hand": null
    }
   },
   "fight": true,
@@ -320,36 +324,64 @@
    "creature_type": "undead",
    "wisdom_save": 0
   },
-  "at": 20,
+  "at": 5,
   "rolls": [
    [
     20,
-    2
+    1
    ],
    [
     20,
-    1
+    2
    ]
   ],
   "steps": [
    {
     "do": [
      {
-      "use": "turn_undead"
+      "resolve_unarmed_strike": {
+       "actor": "hero",
+       "actor_state": "hero",
+       "target_state": "wolf-1",
+       "effect": "grapple",
+       "attack_ability": "strength",
+       "use_martial_arts_die": false,
+       "advantage": false,
+       "disadvantage": false,
+       "actor_can_see_target": true,
+       "target_can_see_actor": true,
+       "target_is_charmer": false,
+       "fear_source_in_sight": false,
+       "target_save_ability": "strength",
+       "hand_free": true
+      }
      },
      {
-      "resolve_srd_condition_saving_throw": {
-       "target": "wolf-1",
-       "ability": "strength",
-       "condition": "restrained",
-       "source_save_dc": 20
-      }
+      "ends_the_turn": true
+     },
+     {
+      "ends_the_turn": true
+     },
+     {
+      "use": "turn_undead"
      }
     ],
     "shows": [
      {
-      "at": "did.1.status",
+      "at": "did.0.status",
       "equals": "action_committed"
+     },
+     {
+      "at": "did.3.status",
+      "equals": "action_committed"
+     },
+     {
+      "at": "wolf.conditions",
+      "equals": [
+       "grappled",
+       "incapacitated",
+       "frightened"
+      ]
      }
     ]
    },
@@ -369,17 +401,17 @@
       "equals": "wolf-1"
      },
      {
-      "at": "answered.card.details.0.label",
+      "at": "saved.begin_combat_turn.3.card.details.0.label",
       "equals": "Turned"
      },
      {
-      "at": "answered.card.details.0.value",
+      "at": "saved.begin_combat_turn.3.card.details.0.value",
       "equals": "It tries to run, but can’t move."
      },
      {
       "at": "map.entities.1.position",
       "equals": [
-       20.0,
+       5.0,
        0.0,
        0.0
       ]
@@ -417,6 +449,15 @@
    }
   },
   "fight": true,
+  "before_the_fight": [
+   {
+    "record_srd_creature_relationship": {
+     "actor_state": "hero",
+     "toward_state": "wolf-1",
+     "attitude": "hostile"
+    }
+   }
+  ],
   "wolf": {
    "name": "Zombie",
    "creature_type": "undead",
@@ -437,13 +478,6 @@
    {
     "do": [
      {
-      "record_srd_creature_relationship": {
-       "actor_state": "hero",
-       "toward_state": "wolf-1",
-       "attitude": "hostile"
-      }
-     },
-     {
       "use": "turn_undead"
      },
      {
@@ -452,19 +486,19 @@
     ],
     "shows": [
      {
-      "at": "did.2.status",
+      "at": "did.1.status",
       "equals": "action_committed"
      },
      {
-      "at": "answered.card.details.0.label",
+      "at": "saved.begin_combat_turn.1.card.details.0.label",
       "equals": "Turned"
      },
      {
-      "at": "answered.card.details.0.value",
+      "at": "saved.begin_combat_turn.1.card.details.0.value",
       "equals": "It starts to run."
      },
      {
-      "at": "answered.result.logs.0.message",
+      "at": "saved.begin_combat_turn.1.logs.0.message",
       "equals": "Zombie is Turned by Oren Reed. It starts to run. An Opportunity Attack holds it up; it runs on afterwards. Its turn isn’t over."
      },
      {
@@ -513,11 +547,11 @@
       "equals": "action_committed"
      },
      {
-      "at": "did.3.card.summary.1.label",
+      "at": "saved.complete_srd_coordinate_movement.0.card.summary.1.label",
       "equals": "Turned"
      },
      {
-      "at": "did.3.card.summary.1.value",
+      "at": "saved.complete_srd_coordinate_movement.0.card.summary.1.value",
       "equals": "It runs 39 feet away."
      },
      {
@@ -552,6 +586,15 @@
    }
   },
   "fight": true,
+  "before_the_fight": [
+   {
+    "record_srd_creature_relationship": {
+     "actor_state": "hero",
+     "toward_state": "wolf-1",
+     "attitude": "hostile"
+    }
+   }
+  ],
   "wolf": {
    "name": "Zombie",
    "creature_type": "undead",
@@ -575,13 +618,6 @@
   "steps": [
    {
     "do": [
-     {
-      "record_srd_creature_relationship": {
-       "actor_state": "hero",
-       "toward_state": "wolf-1",
-       "attitude": "hostile"
-      }
-     },
      {
       "use": "turn_undead"
      },
@@ -841,7 +877,7 @@
      "max": [
       100,
       100,
-      5
+      10
      ]
     }
    ]
@@ -975,15 +1011,15 @@
      {
       "at": "wolf.conditions",
       "equals": [
-       "frightened",
-       "incapacitated"
+       "incapacitated",
+       "frightened"
       ]
      },
      {
       "at": "zombie-2.conditions",
       "equals": [
-       "frightened",
-       "incapacitated"
+       "incapacitated",
+       "frightened"
       ]
      },
      {
@@ -1051,7 +1087,7 @@
     "situation": "Hold Person paralyzes a raging Barbarian: the Rage ends at once.",
     "class": "barbarian",
     "hero": {"level": 1},
-    "ally": {"class": "bard", "level": 3, "knows": {"bard": ["hold_person"]}},
+    "ally": {"class": "bard", "level": 3, "pools": {"spell_slot_2": [2, 2]}, "knows": {"bard": ["hold_person"]}},
     "at": 20,
     "fight": true,
     "rolls": [[20, 1]],
@@ -1089,7 +1125,7 @@
     "fight": true,
     "rolls": [[20, 15], [4, 1]],
     "steps": [
-      {"do": [{"use_srd_rage": {"actor": "hero"}}, {"ends_the_turn": true}, {"resolve_adjudicated_creature_attack": {"target": "hero", "attack_mode": "melee", "normal_range": 5, "long_range": 5, "target_is_charmer": false, "fear_source_in_sight": false, "attack_name": "Bite", "attack_modifier": 20, "damage_expression": "1d4", "damage_modifier": 5, "damage_type": "fire", "advantage": false, "disadvantage": false}}], "shows": [
+      {"do": [{"use_srd_rage": {"actor": "hero"}}, {"ends_the_turn": true}, {"resolve_adjudicated_creature_attack": {"target": "hero", "attack_mode": "melee", "normal_range": 5, "long_range": 5, "target_is_charmer": false, "fear_source_in_sight": false, "attack_name": "Bite", "attack_modifier": 20, "damage_expression": "d4", "damage_modifier": 5, "damage_type": "fire", "advantage": false, "disadvantage": false}}], "shows": [
         {"at": "did.2.status", "equals": "action_committed"},
         {"at": "hero.hp", "equals": 0},
         {"at": "hero.rage_active", "equals": false}
@@ -1138,7 +1174,7 @@
       {"do": [{"use": "turn_undead"}, {"ends_the_turn": true}], "shows": [
         {"at": "did.0.status", "equals": "action_committed"},
         {"at": "did.1.status", "equals": "action_committed"},
-        {"at": "wolf.conditions", "equals": ["frightened", "incapacitated"]},
+        {"at": "wolf.conditions", "equals": ["incapacitated", "frightened"]},
         {"at": "map.entities.1.position", "equals": [50.0, 0.0, 0.0]},
         {"at": "wolf.movement_remaining", "equals": 0}
       ]}

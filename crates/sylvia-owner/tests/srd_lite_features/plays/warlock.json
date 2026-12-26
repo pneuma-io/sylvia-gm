@@ -91,7 +91,7 @@
     "fight": true,
     "rolls": [[20, 15], [4, 1]],
     "steps": [
-      {"do": [{"ends_the_turn": true}, {"resolve_adjudicated_creature_attack": {"target": "hero", "attack_mode": "melee", "normal_range": 5, "long_range": 5, "target_is_charmer": false, "fear_source_in_sight": false, "attack_name": "Bite", "attack_modifier": 20, "damage_expression": "1d4", "damage_modifier": 12, "damage_type": "slashing", "advantage": false, "disadvantage": false}}], "shows": [
+      {"do": [{"ends_the_turn": true}, {"resolve_adjudicated_creature_attack": {"target": "hero", "attack_mode": "melee", "normal_range": 5, "long_range": 5, "target_is_charmer": false, "fear_source_in_sight": false, "attack_name": "Bite", "attack_modifier": 20, "damage_expression": "d4", "damage_modifier": 12, "damage_type": "slashing", "advantage": false, "disadvantage": false}}], "shows": [
         {"at": "did.1.status", "equals": "action_committed"},
         {"at": "hero.hp", "from": 100, "book": "taken"}
       ]}
@@ -106,7 +106,7 @@
     ]
   },
   "warlock.fiend_patron.fiendish_resilience/keeps": {
-    "hero": {"level": 10, "max_hp": 100, "state": {"hp": 100}},
+    "hero": {"level": 10, "max_hp": 100, "pools": {"spell_slot_5": [2, 2]}, "state": {"hp": 100}},
     "steps": [
       {"do": [{"rest": "short"}, {"use": {"fiendish_resilience": {"resistance_to": "fire"}}}], "shows": [
         {"at": "did.1.status", "equals": "action_committed"}
@@ -117,7 +117,7 @@
     ]
   },
   "warlock.fiend_patron.fiendish_resilience/short-rest": {
-    "hero": {"level": 10, "max_hp": 100, "state": {"hp": 100}},
+    "hero": {"level": 10, "max_hp": 100, "pools": {"spell_slot_5": [2, 2]}, "state": {"hp": 100}},
     "steps": [
       {"do": [{"rest": "short"}, {"use": {"fiendish_resilience": {"resistance_to": "fire"}}}], "shows": [
         {"at": "hero.damage_resistances", "equals": ["fire"]}
