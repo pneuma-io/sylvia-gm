@@ -530,7 +530,7 @@ fn true_strike_goes_on_to_neither_of_two() {
 
 /// Tess, the starter Paladin, with a mastered greataxe in both hands and Divine Smite prepared, hits a wolf
 /// while a second stands beside it, and says they may add a Smite. `smite` is what comes of it: the calls,
-/// and the dice. While they decide, no result is shown and nothing is attacked. Then one card has the
+/// and the dice. While they decide, the card shows the roll only and nothing more is attacked. Then one card has the
 /// first hit's result and the attack that followed, which is made once: 14 + 3 + 2 hits for 4.
 fn smites_and_goes_on(id: &str, smite: Vec<J>, dice: &[J], damage: &str, wolf_left: i64) {
     let (tess, state) = starter_with("paladin", "tess", |data, state| {
@@ -581,7 +581,12 @@ fn smites_and_goes_on(id: &str, smite: Vec<J>, dice: &[J], damage: &str, wolf_le
             step("I bring the axe down on the wolf.", calls.concat(), json!([
                 committed(settled),
                 shows(4, &[json!("title")], json!("Smite choice")),
-                shows(4, &[json!("summary")], json!([row("Damage", json!("Settled after the Smite choice"), false)])),
+                shows(4, &[json!("summary")], json!([
+                    row("Damage", json!("Settled after the Smite choice"), false),
+                    {"label": "Attack roll", "value": "hit", "emphasis": false,
+                     "equation": {"die_sides": 20, "roll": 15, "modifier": 5, "total": 20}},
+                    row("Target AC", json!(12), false)
+                ])),
                 shows(settled, &[json!("summary"), json!(0)], row("Outcome", json!("Hit"), false)),
                 shows(settled, &[json!("summary"), json!(1)], row("Damage", json!(damage), false)),
                 shows(settled, &[json!("summary"), json!(2)], row("Weapon", json!("Greataxe"), false)),
