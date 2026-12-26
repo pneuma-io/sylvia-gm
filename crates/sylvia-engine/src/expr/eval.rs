@@ -113,6 +113,43 @@ pub struct RouteAllowance {
     a_leg: Cell<u64>,
     /// [`operations_to_price`] the latest route found.
     to_price: Cell<u64>,
+    /// The legs of the latest route found, and the zones on its map.
+    size: Cell<(u64, u64)>,
+}
+
+/// What an action that looked for a route had too little of.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Limit {
+    /// Its own operations, `max_operations`.
+    Operations,
+    /// What may be spent on pricing the route, [`operations_to_price`].
+    Price,
+    /// The spatial results one action may store.
+    MapRecords,
+}
+
+/// How far an action that ran out had come.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RanOutAt {
+    /// Off the route, before anything on the map had moved.
+    BeforeTheMove,
+    /// In a loop `along_route`, pricing the route or walking it.
+    OnTheRoute,
+    /// Off the route, once something on the map had moved.
+    AfterTheMove,
+}
+
+/// An action that looked for a route and ran out. The player is told to choose a nearer spot, which
+/// is no help when the rule itself never ends, so this is what says so.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RanOut {
+    pub limit: Limit,
+    pub at: RanOutAt,
+    /// The action's own operations used, and the route's.
+    pub operations: u64,
+    pub route_operations: u64,
+    pub legs: u64,
+    pub zones: u64,
 }
 
 impl RouteAllowance {
@@ -131,6 +168,7 @@ impl RouteAllowance {
         let Value::List(items) = points else { return };
         let legs = (items.len() as u64).saturating_sub(1);
         self.to_price.set(operations_to_price(legs));
+        self.size.set((legs, zones));
         let legs = legs.min(MAX_ROUTE_LEGS);
         let a_leg = OPERATIONS_PER_LEG + zones * OPERATIONS_PER_ZONE;
         self.a_leg.set(a_leg);
@@ -198,8 +236,10 @@ pub struct ExecutionBudget {
     /// check on the pick. Empty for every run that does something.
     pub open_inputs: BTreeSet<String>,
     pub route: RouteAllowance,
-    /// Whether the action has asked for an operation it didn't have.
+    /// Whether the action has gone past a limit.
     pub ran_out: Cell<bool>,
+    /// The first limit it went past, if it had looked for a route by then.
+    pub ran_out_on: RefCell<Option<RanOut>>,
     /// What a value stands as when it can't be worked out, by its rule and its text. Empty but for
     /// rules that are already published and can't be corrected.
     pub stands_as: StandsAs,
@@ -248,6 +288,7 @@ impl Default for ExecutionBudget {
             open_inputs: BTreeSet::new(),
             route: RouteAllowance::default(),
             ran_out: Cell::new(false),
+            ran_out_on: RefCell::default(),
             stands_as: StandsAs::new(),
             failed_values: RefCell::default(),
             failures: Cell::new(0),
@@ -265,13 +306,33 @@ impl ExecutionBudget {
         }
         self.operations.set(self.operations.get() + 1);
         if too_dear || self.operations.get() > self.max_operations {
-            self.ran_out.set(true);
+            self.runs_out(if too_dear { Limit::Price } else { Limit::Operations });
             return Err(EngineError::of(
                 ErrorKind::RuntimeError,
                 "Package runtime operation budget exceeded",
             ));
         }
         Ok(())
+    }
+
+    /// The action has gone past `limit`: whatever its rules make of it, it is refused.
+    pub(crate) fn runs_out(&self, limit: Limit) {
+        if !self.ran_out.replace(true) && self.route.is_sought() {
+            let (legs, zones) = self.route.size.get();
+            let at = match (limit, self.route.walking.get(), self.route.moved.get()) {
+                (Limit::Price, ..) | (_, true, _) => RanOutAt::OnTheRoute,
+                (_, false, true) => RanOutAt::AfterTheMove,
+                (_, false, false) => RanOutAt::BeforeTheMove,
+            };
+            *self.ran_out_on.borrow_mut() = Some(RanOut {
+                limit,
+                at,
+                operations: self.operations.get().min(self.max_operations),
+                route_operations: self.route.brought.get() - self.route.left.get(),
+                legs,
+                zones,
+            });
+        }
     }
 
     /// Whether the value at `path` (`name`, `name.field`) is, holds or is part of one that couldn't be
