@@ -14653,9 +14653,9 @@ fn records_a_tear() -> J {
     )
 }
 
-/// `key` of the first body on the map after the two fighters.
-fn third_body(key: &[&str], equals: J) -> J {
-    let mut path = json!([LASTING, "spatial_scene", "entities", 2]);
+/// `key` of the `index`th body on the map, whose bodies are saved in the order of their names.
+fn body_holds(index: usize, key: &[&str], equals: J) -> J {
+    let mut path = json!([LASTING, "spatial_scene", "entities", index]);
     path.as_array_mut().unwrap().extend(key.iter().map(|part| json!(part)));
     json!({"subject": "state", "path": path, "equals": equals})
 }
@@ -14687,8 +14687,8 @@ fn mage_hand_is_cast_in_a_fight_with_nothing_recorded_before_it() {
                 committed(1),
                 committed(2),
                 holds("neri", "action", json!(0)),
-                third_body(&["id"], json!("pale-hand")),
-                third_body(&["position"], json!([5, 5, 0]))
+                body_holds(1, &["id"], json!("pale-hand")),
+                body_holds(1, &["position"], json!([5, 5, 0]))
             ]),
         )],
     );
@@ -14737,7 +14737,7 @@ fn mending_is_cast_in_a_fight_with_nothing_recorded_before_it() {
                 json!({"object_target_id": "lantern", "object_break_id": "tear"}),
             ),
         ],
-        json!([committed(0), committed(1), third_body(&["metadata", "srd_object_breaks"], json!([]))]),
+        json!([committed(0), committed(1), body_holds(0, &["metadata", "srd_object_breaks"], json!([]))]),
     ));
     let result = neri_fights("mending").play_steps("mending-first-in-a-fight", steps);
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
@@ -14775,7 +14775,7 @@ fn a_tear_found_in_a_fight_is_mended_after_it() {
                 committed(3),
                 committed(4),
                 committed(5),
-                third_body(&["metadata", "srd_object_breaks"], json!([]))
+                body_holds(0, &["metadata", "srd_object_breaks"], json!([]))
             ]),
         )],
     );
@@ -14789,32 +14789,34 @@ fn a_tear_found_in_a_fight_is_mended_after_it() {
 fn an_object_named_in_a_fight_needs_a_place_on_the_map() {
     let result = neri_fights("mending").play_steps(
         "object-needs-a-place",
-        vec![step(
-            "What does the wolf have round its neck?",
-            vec![
+        vec![
+            step("Is there a lantern?", vec![
                 records_a_lantern(json!({})),
                 records_a_lantern(json!({"position": [500, 0, 0]})),
+            ], json!([
+                refused(0, "In a fight, say where this object is on the map, or who carries or wears it. Check input 'position'."),
+                refused(1, "That place is off the map. Check input 'position'.")
+            ])),
+            step("What does the wolf have round its neck?", vec![
                 records_a_lantern(json!({"carried_by": "bram"})),
                 records_a_lantern(json!({"worn_by": "wolf-1"})),
-            ],
-            json!([
-                refused(0, "In a fight, say where this object is on the map, or who carries or wears it. Check input 'position'."),
-                refused(1, "That place is off the map. Check input 'position'."),
-                refused(2, "Nobody on the map is called 'bram'. Name the creature that carries or wears this object."),
-                committed(3),
-                third_body(&["id"], json!("lantern")),
-                third_body(&["map_id"], json!("field")),
-                third_body(&["position"], json!([10.0, 0.0, 0.0])),
-                third_body(&["metadata", "worn_by"], json!("wolf-1")),
-                third_body(&["metadata", "plane"], json!("material")),
-                third_body(&["metadata", "lighting"], json!("bright"))
-            ]),
-        )],
+            ], json!([
+                refused(0, "Nobody on the map is called 'bram'. Name the creature that carries or wears this object."),
+                committed(1),
+                body_holds(0, &["id"], json!("lantern")),
+                body_holds(0, &["map_id"], json!("field")),
+                body_holds(0, &["position"], json!([10.0, 0.0, 0.0])),
+                body_holds(0, &["metadata", "worn_by"], json!("wolf-1")),
+                body_holds(0, &["metadata", "plane"], json!("material")),
+                body_holds(0, &["metadata", "lighting"], json!("bright"))
+            ])),
+        ],
     );
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
-/// Every tool that records a plain fact works during a fight, on things the fight brought up.
+/// Every tool SRD Lite offers that records a plain fact works during a fight, on things the fight
+/// brought up.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn every_plain_fact_can_be_recorded_in_a_fight() {
@@ -14844,7 +14846,6 @@ fn every_plain_fact_can_be_recorded_in_a_fight() {
             json!({"material": "iron", "size": "tiny", "durability": "resilient"}),
         ),
         about("record_srd_object_attachment", json!({"fixed_to_surface": false})),
-        about("record_srd_levitate_object_looseness", json!({"loose": true})),
         about("record_srd_minor_world_subject", json!({"kind": "other", "nonliving": true})),
         about("record_srd_ordinary_flame", json!({"exposed": true})),
         about("record_srd_wind_flame_protection", json!({"protected": false})),
@@ -14927,7 +14928,7 @@ fn no_fact_is_recorded_while_a_spell_waits() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
-/// The same for a chest and a pond the map already had, and for a place the party knows.
+/// The same for a chest and a pond the map already had.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_fact_about_the_map_can_be_recorded_in_a_fight() {
@@ -14943,21 +14944,11 @@ fn a_fact_about_the_map_can_be_recorded_in_a_fight() {
         );
     });
     let facts = vec![
-        tool("record_srd_telekinesis_object_size", json!({"object_id": "chest", "size": "small"})),
-        tool(
-            "record_srd_reverse_gravity_anchoring",
-            json!({"subject": "chest", "anchored": true, "grabbable": true}),
-        ),
         tool(
             "record_srd_object_holder",
             json!({"actor_state": "neri", "object_id": "chest", "held_as": "carried"}),
         ),
         tool("record_srd_water_body", json!({"geometry_id": "pond", "flow": "standing"})),
-        tool(
-            "record_srd_find_path_location",
-            json!({"actor_state": "neri", "location_subject": "chest", "location_name": "The old chest",
-                   "familiar": true, "stationary": true, "specific": true}),
-        ),
     ];
     let expect = (0..facts.len()).map(committed).collect();
     let result =
