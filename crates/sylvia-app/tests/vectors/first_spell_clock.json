@@ -551,5 +551,77 @@
  },
  "left_out": {
   "shield": "Its one round runs from a reaction, which only a fight offers, and a fight's own turns start the clock."
+ },
+ "on_yourself": {
+  "about": "Spells whose range is Self land on their caster, so nobody has to be named.",
+  "range": "range_kind",
+  "yourself": "self",
+  "aimed_at_others": {
+   "divine_smite": "It adds damage to a hit on somebody.",
+   "fear": "Its cone starts at the caster and frightens others.",
+   "shield": "A reaction, which only a fight offers. It has its own scenario.",
+   "true_strike": "It is an attack with a weapon."
+  },
+  "casts": {
+   "1_minute": [
+    {
+     "action": "begin_srd_spell_cast",
+     "names_spell": true
+    },
+    {
+     "action": "continue_srd_spell_cast",
+     "inputs": {
+      "elapsed_rounds": 10,
+      "uninterrupted": true,
+      "verbal_component_available": true,
+      "somatic_component_available": true,
+      "material_component_available": true
+     }
+    },
+    {
+     "action": "cast_spell_outside_combat",
+     "names_spell": true
+    }
+   ],
+   "10_minutes": [
+    {
+     "action": "begin_srd_spell_cast",
+     "names_spell": true
+    },
+    {
+     "action": "continue_srd_spell_cast",
+     "inputs": {
+      "elapsed_rounds": 100,
+      "uninterrupted": true,
+      "verbal_component_available": true,
+      "somatic_component_available": true,
+      "material_component_available": true
+     }
+    },
+    {
+     "action": "cast_spell_outside_combat",
+     "names_spell": true
+    }
+   ]
+  },
+  "choices": {
+   "contact_other_plane": {
+    "divination_contact_target": "other_entity"
+   },
+   "legend_lore": {
+    "divination_subject": "the old crown"
+   },
+   "misty_step": {
+    "travel_destination": [
+     10,
+     10,
+     0
+    ]
+   },
+   "shillelagh": {
+    "actor_spell_weapon": "quarterstaff",
+    "actor_spell_weapon_hand": "main"
+   }
+  }
  }
 }

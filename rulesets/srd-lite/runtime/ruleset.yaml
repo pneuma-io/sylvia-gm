@@ -39564,6 +39564,7 @@ definitions:
   - {id: ep, value_cp: 50, given_as_change: false}
   - {id: sp, value_cp: 10, given_as_change: true}
   - {id: cp, value_cp: 1, given_as_change: true}
+  srd_ammunition: [arrow, bolt, bullet, dart, needle, sling_bullet]
   srd_weapon_cost_cp:
     battleaxe: 1000
     blowgun: 1000
@@ -48940,19 +48941,16 @@ tools:
       - set:
           field: _hit_die
           value: definitions.srd_advancement_hit_dice[class_id]
-      - dice:
-          expression: 1d{_hit_die}
-        store_as: _hp_roll
       - set:
           field: _hp_base
-          value: _hp_roll.total
+          value: 1
       on_false: []
     - set:
-        field: _hp_gain
-        value: max(1, _hp_base + _new_con) + (_new_con - _old_con) * _prior_character.level
+        field: _hp_added
+        value: (_new_con - _old_con) * _prior_character.level + _build.feature_hp_gain
     - set:
         field: _hp_gain
-        value: _hp_gain + _build.feature_hp_gain
+        value: max(1, _hp_base + _new_con) + _hp_added
     - require:
         condition: _hp_gain >= 1
         error: Level-up choices cannot reduce maximum HP.
@@ -49455,7 +49453,9 @@ tools:
         value: '''+'' + text(_hp_gain) + '' HP ('' + text(_proposed_max_hp) + '' total)'''
     - set:
         field: _level_up_summary
-        value: '''+'' + text(_hp_gain) + '' HP, rolled ('' + text(_proposed_max_hp) + '' total)'''
+        value: '''1d'' + text(_hit_die) + if(_hp_added == 0 - _new_con, '''', if(_hp_added > 0 - _new_con,
+          '' + '' + text(_new_con + _hp_added), '' - '' + text(0 - _new_con - _hp_added))) + '' HP, rolled
+          when you apply it'''
       condition: hp_method == 'roll'
     - set:
         field: _level_up_new
@@ -49562,11 +49562,14 @@ tools:
       - set:
           field: _level_up_outcome
           value: text(_new_level)
-      - set:
-          field: _applied_hp_gain
-          value: _hp_gain
       - condition: hp_method == 'roll'
         on_true:
+        - dice:
+            expression: 1d{_hit_die}
+          store_as: _hp_roll
+        - set:
+            field: _hp_gain
+            value: max(1, _hp_roll.total + _new_con) + _hp_added
         - set:
             field: _applied_hp_roll
             value: _hp_roll
@@ -49574,6 +49577,9 @@ tools:
             field: _applied_hp_modifier
             value: _hp_gain - _hp_roll.total
         on_false: []
+      - set:
+          field: _applied_hp_gain
+          value: _hp_gain
       - set_participant:
           participant: _character_id
           field: level
@@ -53311,7 +53317,8 @@ tools:
       error: A resource change must be at least 1. Check input 'amount'.
     - condition: resource != 'action_surge'
       error: Use use_srd_action_surge to spend its charge and grant the extra action atomically.
-    - condition: target.resources[resource] >= amount
+    - condition: target.resources != null and resource in target.resources and target.resources[resource]
+        >= amount
       error: The target needs the recorded resource and sufficient capacity.
     effects:
     - set:
@@ -56844,6 +56851,29 @@ tools:
     - require:
         condition: inventory == null or (gave == null and received == null)
         error: Send either inventory or gave and received, not both. gave and received change the pack themselves.
+    - for_each:
+        collection: definitions.srd_ammunition
+        as: _pack_shot
+        do:
+        - call: count_srd_ammunition
+          params:
+            actor_state: '{_actor_state_id}'
+            item: '{_pack_shot}'
+          condition: actor_state.ammunition != null and _pack_shot in actor_state.ammunition
+        - call: match_srd_pack_to_ammunition
+          params:
+            actor_state: '{_actor_state_id}'
+            item: '{_pack_shot}'
+    - set:
+        field: _pack_before
+        value: []
+    - set:
+        field: _pack_before
+        value: actor_state.inventory
+      condition: actor_state.inventory != null
+    - set:
+        field: _pack_counts_before
+        value: actor_state.inventory_quantities
     - condition: gave != null or received != null
       on_true:
       - call: exchange_srd_carried_items
@@ -56912,6 +56942,39 @@ tools:
       - call: reconcile_srd_saved_weapon_inventory
         params:
           actor_state: '{_actor_state_id}'
+    - for_each:
+        collection: definitions.srd_ammunition
+        as: _pack_shot
+        do:
+        - set:
+            field: _pack_change
+            value: 0
+        - condition: _pack_shot in _pack_before
+          on_true:
+          - set:
+              field: _pack_change
+              value: -1
+          - set:
+              field: _pack_change
+              value: 0 - _pack_counts_before[_pack_shot]
+            condition: _pack_counts_before != null and _pack_shot in _pack_counts_before
+        - condition: actor_state.inventory != null and _pack_shot in actor_state.inventory
+          on_true:
+          - set:
+              field: _pack_change
+              value: _pack_change + if(actor_state.inventory_quantities != null and _pack_shot in actor_state.inventory_quantities,
+                actor_state.inventory_quantities[_pack_shot], 1)
+        - condition: _pack_change != 0
+          on_true:
+          - call: add_srd_ammunition
+            params:
+              actor_state: '{_actor_state_id}'
+              item: '{_pack_shot}'
+              change: '{_pack_change}'
+          - call: match_srd_pack_to_ammunition
+            params:
+              actor_state: '{_actor_state_id}'
+              item: '{_pack_shot}'
     metadata:
       category: internal
       visible_to_player: false
@@ -57267,6 +57330,16 @@ tools:
           - list_push:
               list: _trade_kept
               value: _trade_item
+    - for_each:
+        collection: _trade_weapons
+        as: _trade_item
+        do:
+        - condition: _trade_item in _trade_kept and _trade_item in actor_state.inventory
+          on_true:
+          - call: recount_srd_weapon_copies
+            params:
+              actor_state: '{_actor_state_id}'
+              weapon: '{_trade_item}'
     - call: set_srd_carried_inventory
       params:
         actor_state: '{_actor_state_id}'
@@ -57325,6 +57398,196 @@ tools:
       required: false
       items:
         type: object
+  read_srd_ammunition:
+    description: How many shots of this ammunition, or how many darts, a creature has left. One whose shots
+      nobody has counted yet has as many as its pack holds. An older campaign's pack can hold ammunition
+      bought but never counted, and still count the shots taken; those bought are shots left too. With no
+      shots left, nothing says whether the pack's count was bought or shot, so it is all there to shoot.
+    effects:
+    - set:
+        field: _shots_left
+        value: null
+    - set:
+        field: _shots_left
+        value: actor_state.ammunition[item]
+      condition: item != 'dart' and actor_state.ammunition != null and item in actor_state.ammunition
+    - set:
+        field: _shots_left
+        value: actor_state.resources.darts
+      condition: item == 'dart' and actor_state.resources != null
+    - condition: _shots_left == null
+      on_true:
+      - set:
+          field: _shots_left
+          value: if(actor_state.inventory != null and item in actor_state.inventory, 1, 0)
+      - set:
+          field: _shots_left
+          value: actor_state.inventory_quantities[item]
+        condition: _shots_left == 1 and actor_state.inventory_quantities != null and item in actor_state.inventory_quantities
+      on_false:
+      - condition: item != 'dart' and actor_state.inventory != null and item in actor_state.inventory and
+          actor_state.inventory_quantities != null and item in actor_state.inventory_quantities
+        on_true:
+        - set:
+            field: _shots_taken
+            value: 0
+        - set:
+            field: _shots_taken
+            value: actor_state.ammunition_expended[item]
+          condition: actor_state.ammunition_expended != null and item in actor_state.ammunition_expended
+        - set:
+            field: _shots_left
+            value: max(_shots_left, actor_state.inventory_quantities[item] - _shots_taken)
+        - set:
+            field: _shots_left
+            value: actor_state.inventory_quantities[item]
+          condition: _shots_left == 0
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - name: item
+      type: string
+  count_srd_ammunition:
+    description: Write down how many shots of this ammunition, or how many darts, a creature has when nobody
+      has counted them yet.
+    effects:
+    - call: read_srd_ammunition
+      params:
+        actor_state: '{_actor_state_id}'
+        item: '{item}'
+      export_context:
+        _shots_left: _shots_left
+    - condition: item == 'dart'
+      on_true:
+      - set:
+          field: actor_state.resources
+          value: {}
+        condition: actor_state.resources == null
+      - set:
+          field: actor_state.resources.darts
+          value: _shots_left
+      on_false:
+      - set:
+          field: actor_state.ammunition
+          value: {}
+        condition: actor_state.ammunition == null
+      - set:
+          field: actor_state.ammunition.{item}
+          value: _shots_left
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - name: item
+      type: string
+  add_srd_ammunition:
+    description: Change the shots of this ammunition, or the darts, that a creature has counted. One that
+      never counted them is left alone; its first shot counts what the pack holds.
+    effects:
+    - condition: item == 'dart' and actor_state.resources != null and actor_state.resources.darts != null
+      on_true:
+      - set:
+          field: actor_state.resources.darts
+          value: max(0, actor_state.resources.darts + change)
+    - condition: item != 'dart' and actor_state.ammunition != null and item in actor_state.ammunition
+      on_true:
+      - set:
+          field: actor_state.ammunition.{item}
+          value: max(0, actor_state.ammunition[item] + change)
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - name: item
+      type: string
+    - name: change
+      type: integer
+  match_srd_pack_to_ammunition:
+    description: Make the pack's count of this ammunition the shots left. The last one shot leaves the pack;
+      ammunition picked up again comes back to it.
+    effects:
+    - condition: actor_state.inventory != null and actor_state.ammunition != null and item in actor_state.ammunition
+        and (item in actor_state.inventory or picked_up == true)
+      on_true:
+      - set:
+          field: actor_state.inventory_quantities
+          value: {}
+        condition: actor_state.inventory_quantities == null
+      - set:
+          field: actor_state.inventory_quantities.{item}
+          value: actor_state.ammunition[item]
+      - condition: actor_state.ammunition[item] > 0 and item not in actor_state.inventory
+        on_true:
+        - set:
+            field: _matched_pack
+            value: actor_state.inventory
+        - list_push:
+            list: _matched_pack
+            value: item
+        - set:
+            field: actor_state.inventory
+            value: _matched_pack
+      - condition: actor_state.ammunition[item] == 0 and item in actor_state.inventory
+        on_true:
+        - set:
+            field: actor_state.inventory
+            value: without(actor_state.inventory, one(item))
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - name: item
+      type: string
+    - name: picked_up
+      type: boolean
+      required: false
+      default: false
+  settle_srd_carried_ammunition:
+    description: Make a creature's pack count the shots it has left, for every kind of ammunition somebody has
+      counted. An older campaign's pack can say more than that, or not list the ammunition at all. A pack
+      that is right is left as it is.
+    effects:
+    - condition: actor_state.inventory != null and actor_state.ammunition != null
+      on_true:
+      - for_each:
+          collection: definitions.srd_ammunition
+          as: _settled_kind
+          do:
+          - condition: _settled_kind in actor_state.ammunition
+            on_true:
+            - set:
+                field: _settled_pack
+                value: 0
+            - condition: _settled_kind in actor_state.inventory
+              on_true:
+              - set:
+                  field: _settled_pack
+                  value: -1
+              - set:
+                  field: _settled_pack
+                  value: actor_state.inventory_quantities[_settled_kind]
+                condition: actor_state.inventory_quantities != null and _settled_kind in actor_state.inventory_quantities
+            - condition: _settled_pack != actor_state.ammunition[_settled_kind]
+              on_true:
+              - call: count_srd_ammunition
+                params:
+                  actor_state: '{_actor_state_id}'
+                  item: '{_settled_kind}'
+              - call: match_srd_pack_to_ammunition
+                params:
+                  actor_state: '{_actor_state_id}'
+                  item: '{_settled_kind}'
+                  picked_up: true
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
   recount_srd_weapon_copies:
     description: Match a weapon's copies to its count after a trade. The newest copies that no weapon set
       holds leave first.
@@ -61861,6 +62124,9 @@ tools:
               != true and _setup_body.metadata.creature_type != null and _setup_body.metadata.plane !=
               null and _setup_body.metadata.plane != ''
             error: Every combatant needs one active creature body bound to its actual actor and plane.
+        - call: settle_srd_carried_ammunition
+          params:
+            actor_state: '{_setup_actor}'
     - set:
         field: _initiative_combatants
         value:
@@ -62345,6 +62611,9 @@ tools:
               != true and _setup_body.metadata.creature_type != null and _setup_body.metadata.plane !=
               null and _setup_body.metadata.plane != ''
             error: Every combatant needs one active creature body bound to its actual actor and plane.
+        - call: settle_srd_carried_ammunition
+          params:
+            actor_state: '{_setup_actor}'
     - set:
         field: _initiative_combatants
         value: combatants
@@ -70199,10 +70468,15 @@ tools:
       error: Expended ammunition cannot be recovered during an active combat turn.
     - condition: elapsed_minutes >= 1
       error: Recovering ammunition requires at least one minute.
-    - condition: actor_state.ammunition != null and actor_state.ammunition_expended != null and actor_state.ammunition[ammunition_type]
-        != null and actor_state.ammunition_expended[ammunition_type] > 0
+    - condition: actor_state.ammunition != null and actor_state.ammunition_expended != null and ammunition_type
+        in actor_state.ammunition and ammunition_type in actor_state.ammunition_expended and actor_state.ammunition_expended[ammunition_type]
+        > 0
       error: The creature has no tracked expended ammunition of this type.
     effects:
+    - call: count_srd_ammunition
+      params:
+        actor_state: '{_actor_state_id}'
+        item: '{ammunition_type}'
     - set:
         field: _ammunition_expended_before
         value: actor_state.ammunition_expended[ammunition_type]
@@ -70218,6 +70492,11 @@ tools:
     - set:
         field: '{_actor_state_id}.ammunition_expended.{ammunition_type}'
         value: 0
+    - call: match_srd_pack_to_ammunition
+      params:
+        actor_state: '{_actor_state_id}'
+        item: '{ammunition_type}'
+        picked_up: true
     - set:
         field: _ammunition_after
         value: _ammunition_before + _ammunition_recovered
@@ -71069,9 +71348,20 @@ tools:
         condition: _equipped_two_handed == false or 'versatile' in _equipped_weapon_info.properties or
           'two_handed' in _equipped_weapon_info.properties or 'two_handed_unless_mounted' in _equipped_weapon_info.properties
         error: This weapon has no two-handed attack mode.
+    - call: count_srd_ammunition
+      params:
+        actor_state: '{_actor_state_id}'
+        item: '{_equipped_weapon_info.ammunition_type}'
+      condition: '''ammunition'' in _equipped_weapon_info.properties'
+    - call: count_srd_ammunition
+      params:
+        actor_state: '{_actor_state_id}'
+        item: dart
+      condition: _equipped_weapon == 'dart'
     - require:
         condition: '''ammunition'' not in _equipped_weapon_info.properties or (actor_state.ammunition
-          != null and actor_state.ammunition[_equipped_weapon_info.ammunition_type] >= 1)'
+          != null and _equipped_weapon_info.ammunition_type in actor_state.ammunition and actor_state.ammunition[_equipped_weapon_info.ammunition_type]
+          >= 1)'
         error: This ranged weapon requires one available piece of its declared ammunition.
     - require:
         condition: _equipped_weapon != 'dart' or (actor_state.resources != null and actor_state.resources.darts
@@ -71280,6 +71570,11 @@ tools:
     - increment:
         field: '{_actor_state_id}.ammunition_expended.{_equipped_weapon_info.ammunition_type}'
         amount: 1
+      condition: '''ammunition'' in _equipped_weapon_info.properties'
+    - call: match_srd_pack_to_ammunition
+      params:
+        actor_state: '{_actor_state_id}'
+        item: '{_equipped_weapon_info.ammunition_type}'
       condition: '''ammunition'' in _equipped_weapon_info.properties'
     - decrement:
         field: '{_actor_state_id}.resources.darts'
@@ -84653,8 +84948,8 @@ tools:
         == _caster_state_id) and (targets == null or len(targets) == 0 or (len(targets) == 1 and targets[0]
         == _caster_state_id)))
       error: Shillelagh and Divine Favor affect the actual caster only.
-    - condition: spell != 'fire_shield' or (_target_id == _caster_state_id and (targets == null or len(targets)
-        == 0 or (len(targets) == 1 and targets[0] == _caster_state_id)))
+    - condition: spell != 'fire_shield' or ((_target_id == null or _target_id == _caster_state_id) and
+        (targets == null or len(targets) == 0 or (len(targets) == 1 and targets[0] == _caster_state_id)))
       error: Fire Shield affects its actual caster only.
     - condition: spell != 'fire_shield' or actor_spell_choice == 'warm' or actor_spell_choice == 'chill'
       error: Choose a warm or chill Fire Shield. Check input 'actor_spell_choice'.
@@ -89997,6 +90292,20 @@ tools:
             field: _defense_touch_fact
             value: true
           condition: _defense_touch_fact == null and (definitions.spells[_ms].range_kind == 'self')
+        - condition: _spell_definition.range_kind == 'self' and _spell_definition.base_targets == 1
+          on_true:
+          - set:
+              field: _scalar_target_id
+              value: _caster_state_id
+          - set:
+              field: _defense_dispatch_targets
+              value: []
+          - set:
+              field: _caster_can_touch_target
+              value: true
+          - set:
+              field: _cast_target_willing
+              value: true
         - call: cast_spell_timed_actor_defense
           params:
             spell: '{_ms}'
@@ -92105,11 +92414,12 @@ tools:
     - condition: caster_state.meld_stone_source_id == null or (_target_id == _caster_state_id and (targets
         == null or len(targets) == 0))
       error: A merged caster can cast spells only on the actual caster.
-    - condition: (spell != 'shillelagh' and spell != 'divine_favor') or (_target_id == _caster_state_id
-        and (targets == null or len(targets) == 0 or (len(targets) == 1 and targets[0] == _caster_state_id)))
+    - condition: (spell != 'shillelagh' and spell != 'divine_favor') or ((_target_id == null or _target_id
+        == _caster_state_id) and (targets == null or len(targets) == 0 or (len(targets) == 1 and targets[0]
+        == _caster_state_id)))
       error: Shillelagh and Divine Favor affect the actual caster only.
-    - condition: spell != 'fire_shield' or (_target_id == _caster_state_id and (targets == null or len(targets)
-        == 0 or (len(targets) == 1 and targets[0] == _caster_state_id)))
+    - condition: spell != 'fire_shield' or ((_target_id == null or _target_id == _caster_state_id) and
+        (targets == null or len(targets) == 0 or (len(targets) == 1 and targets[0] == _caster_state_id)))
       error: Fire Shield affects its actual caster only.
     - condition: spell != 'fire_shield' or actor_spell_choice == 'warm' or actor_spell_choice == 'chill'
       error: Choose a warm or chill Fire Shield. Check input 'actor_spell_choice'.
@@ -111737,9 +112047,20 @@ tools:
         condition: _equipped_two_handed == false or 'versatile' in _equipped_weapon_info.properties or
           'two_handed' in _equipped_weapon_info.properties or 'two_handed_unless_mounted' in _equipped_weapon_info.properties
         error: This weapon has no two-handed attack mode.
+    - call: count_srd_ammunition
+      params:
+        actor_state: '{_actor_state_id}'
+        item: '{_equipped_weapon_info.ammunition_type}'
+      condition: '''ammunition'' in _equipped_weapon_info.properties'
+    - call: count_srd_ammunition
+      params:
+        actor_state: '{_actor_state_id}'
+        item: dart
+      condition: _equipped_weapon == 'dart'
     - require:
         condition: '''ammunition'' not in _equipped_weapon_info.properties or (actor_state.ammunition
-          != null and actor_state.ammunition[_equipped_weapon_info.ammunition_type] >= 1)'
+          != null and _equipped_weapon_info.ammunition_type in actor_state.ammunition and actor_state.ammunition[_equipped_weapon_info.ammunition_type]
+          >= 1)'
         error: This ranged weapon requires one available piece of its declared ammunition.
     - require:
         condition: _equipped_weapon != 'dart' or (actor_state.resources != null and actor_state.resources.darts
@@ -111917,6 +112238,11 @@ tools:
     - increment:
         field: '{_actor_state_id}.ammunition_expended.{_equipped_weapon_info.ammunition_type}'
         amount: 1
+      condition: '''ammunition'' in _equipped_weapon_info.properties'
+    - call: match_srd_pack_to_ammunition
+      params:
+        actor_state: '{_actor_state_id}'
+        item: '{_equipped_weapon_info.ammunition_type}'
       condition: '''ammunition'' in _equipped_weapon_info.properties'
     - decrement:
         field: '{_actor_state_id}.resources.darts'
@@ -117177,11 +117503,12 @@ tools:
     - condition: caster_state.meld_stone_source_id == null or (_target_id == _caster_state_id and (targets
         == null or len(targets) == 0))
       error: A merged caster can cast spells only on the actual caster.
-    - condition: (spell != 'shillelagh' and spell != 'divine_favor') or (_target_id == _caster_state_id
-        and (targets == null or len(targets) == 0 or (len(targets) == 1 and targets[0] == _caster_state_id)))
+    - condition: (spell != 'shillelagh' and spell != 'divine_favor') or ((_target_id == null or _target_id
+        == _caster_state_id) and (targets == null or len(targets) == 0 or (len(targets) == 1 and targets[0]
+        == _caster_state_id)))
       error: Shillelagh and Divine Favor affect the actual caster only.
-    - condition: spell != 'fire_shield' or (_target_id == _caster_state_id and (targets == null or len(targets)
-        == 0 or (len(targets) == 1 and targets[0] == _caster_state_id)))
+    - condition: spell != 'fire_shield' or ((_target_id == null or _target_id == _caster_state_id) and
+        (targets == null or len(targets) == 0 or (len(targets) == 1 and targets[0] == _caster_state_id)))
       error: Fire Shield affects its actual caster only.
     - condition: spell != 'fire_shield' or actor_spell_choice == 'warm' or actor_spell_choice == 'chill'
       error: Choose a warm or chill Fire Shield. Check input 'actor_spell_choice'.
@@ -123423,6 +123750,20 @@ tools:
                       value: '''No creatures are listed for it; give it from the fiction.'''
                   - condition: _mf_list != null and len(_mf_list) > 0
                     on_true:
+                    - set:
+                        field: _mf_members
+                        value: []
+                    - for_each:
+                        collection: _mf_list
+                        as: _mf_member
+                        do:
+                        - list_push:
+                            list: _mf_members
+                            value: _mf_member
+                          condition: _mf_member not in _mf_members
+                    - set:
+                        field: _mf_list
+                        value: _mf_members
                     - set:
                         field: _mf_known
                         value: true
@@ -265814,6 +266155,11 @@ tools:
         == 60
       error: This source owner only admits Sunburst's printed Sphere.
     effects:
+    - call: initialize_srd_lite_constants_340dde146c4b
+      export_context: '*'
+    - set:
+        field: _spell_area_last_damage_amount
+        value: 0
     - set:
         field: _visual_original_spell_damage
         value: null
@@ -308236,9 +308582,20 @@ tools:
         condition: _equipped_two_handed == false or 'versatile' in _equipped_weapon_info.properties or
           'two_handed' in _equipped_weapon_info.properties or 'two_handed_unless_mounted' in _equipped_weapon_info.properties
         error: This weapon has no two-handed attack mode.
+    - call: count_srd_ammunition
+      params:
+        actor_state: '{_actor_state_id}'
+        item: '{_equipped_weapon_info.ammunition_type}'
+      condition: '''ammunition'' in _equipped_weapon_info.properties'
+    - call: count_srd_ammunition
+      params:
+        actor_state: '{_actor_state_id}'
+        item: dart
+      condition: _equipped_weapon == 'dart'
     - require:
         condition: '''ammunition'' not in _equipped_weapon_info.properties or (actor_state.ammunition
-          != null and actor_state.ammunition[_equipped_weapon_info.ammunition_type] >= 1)'
+          != null and _equipped_weapon_info.ammunition_type in actor_state.ammunition and actor_state.ammunition[_equipped_weapon_info.ammunition_type]
+          >= 1)'
         error: This ranged weapon requires one available piece of its declared ammunition.
     - require:
         condition: _equipped_weapon != 'dart' or (actor_state.resources != null and actor_state.resources.darts
@@ -308472,6 +308829,11 @@ tools:
     - increment:
         field: '{_actor_state_id}.ammunition_expended.{_equipped_weapon_info.ammunition_type}'
         amount: 1
+      condition: '''ammunition'' in _equipped_weapon_info.properties'
+    - call: match_srd_pack_to_ammunition
+      params:
+        actor_state: '{_actor_state_id}'
+        item: '{_equipped_weapon_info.ammunition_type}'
       condition: '''ammunition'' in _equipped_weapon_info.properties'
     - decrement:
         field: '{_actor_state_id}.resources.darts'
@@ -316925,6 +317287,10 @@ tools:
             field: _caster_id
             value: null
           condition: _casting_pc_actor != true
+        - set:
+            field: _scalar_target_id
+            value: _caster_state_id
+          condition: _spell_definition.range_kind == 'self' and _retained_cast_tail_choices.spell != 'scrying'
         - call: cast_spell_divination_spell
           params:
             message_words: '{_retained_cast_tail_choices.message_words}'
@@ -323259,8 +323625,8 @@ tools:
                     radius: 10
                 store_as: _guardian_proximity
               - condition: _guardian_proximity.hit == true and _guardian_proximity.entry > 0.000000001
-                  and (_owned_guardian.entry_epochs == null or _owned_guardian.entry_epochs[_actor_state_id]
-                  != lasting_state.guardian_entry_epoch)
+                  and (_owned_guardian.entry_epochs == null or _actor_state_id not in _owned_guardian.entry_epochs
+                  or _owned_guardian.entry_epochs[_actor_state_id] != lasting_state.guardian_entry_epoch)
                 on_true:
                 - set:
                     field: lasting_state.spell_force_records.{_owned_guardian_id}.entry_epochs
@@ -365981,13 +366347,25 @@ tools:
       - require:
           condition: attack_mode != 'thrown' or 'thrown' in _held_info.properties
           error: The weapon in your hand can't be thrown.
+      - set:
+          field: _held_shot
+          value: '''dart'''
+      - set:
+          field: _held_shot
+          value: _held_info.ammunition_type
+        condition: '''ammunition'' in _held_info.properties'
+      - call: read_srd_ammunition
+        params:
+          actor_state: '{_actor_state_id}'
+          item: '{_held_shot}'
+        export_context:
+          _held_shots: _shots_left
+        condition: _held_weapon_id == 'dart' or 'ammunition' in _held_info.properties
       - require:
-          condition: '''ammunition'' not in _held_info.properties or (actor_state.ammunition != null and
-            actor_state.ammunition[_held_info.ammunition_type] >= 1)'
+          condition: '''ammunition'' not in _held_info.properties or _held_shots >= 1'
           error: No ammunition left for the weapon in your hand.
       - require:
-          condition: _held_weapon_id != 'dart' or (actor_state.resources != null and actor_state.resources.darts
-            != null and actor_state.resources.darts >= 1)
+          condition: _held_weapon_id != 'dart' or _held_shots >= 1
           error: No darts left.
       - require:
           condition: attack_ability != 'strength' or _held_info.kind == 'melee' or 'finesse' in _held_info.properties

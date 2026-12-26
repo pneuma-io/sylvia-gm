@@ -26,9 +26,13 @@ fn record() -> Json {
     serde_json::from_str(&std::fs::read_to_string(ruleset().join("package-record.json")).unwrap()).unwrap()
 }
 
-fn runtime_tools() -> Json {
+fn runtime_block(name: &str) -> Json {
     let text = std::fs::read_to_string(ruleset().join("runtime").join("ruleset.yaml")).unwrap();
-    safe_load(&text).unwrap().to_json().unwrap()["tools"].clone()
+    safe_load(&text).unwrap().to_json().unwrap()[name].clone()
+}
+
+fn runtime_tools() -> Json {
+    runtime_block("tools")
 }
 
 /// The GM operating guide with its whitespace collapsed.
@@ -240,4 +244,22 @@ fn every_rule_that_moves_a_creature_asks_the_same_of_its_speed() {
         }
     }
     assert!(rules.len() > 8, "the rules that ask it: {rules:?}");
+}
+
+/// `definitions.srd_ammunition` is every kind of ammunition a weapon shoots and nothing else but the dart, a
+/// weapon that is thrown by the piece. A kind missing here would be bought and never counted as shots.
+#[test]
+fn every_kind_of_ammunition_a_weapon_shoots_is_counted() {
+    let definitions = runtime_block("definitions");
+    let weapons = definitions["weapons"].as_object().unwrap();
+    let mut shot: Vec<&str> =
+        weapons.values().filter_map(|weapon| weapon.get("ammunition_type")?.as_str()).collect();
+    assert!(weapons.contains_key("dart"), "darts are weapons");
+    shot.push("dart");
+    shot.sort_unstable();
+    shot.dedup();
+    let mut counted: Vec<&str> =
+        definitions["srd_ammunition"].as_array().unwrap().iter().map(|kind| kind.as_str().unwrap()).collect();
+    counted.sort_unstable();
+    assert_eq!(counted, shot);
 }
