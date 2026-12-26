@@ -46340,6 +46340,7 @@ character_features:
         when: casting_class == 'sorcerer'
         changes: {save_dc: 1, attack_advantage: true}
       use:
+        replaces: innate-sorcery
         spends:
         - {resource: bonus_action, amount: 1}
         - {resource: action, amount: 1, when: actor_state.spell_slow == true}
