@@ -4,11 +4,13 @@
 //! refused for its estimated size: it is sent and measured.
 
 use serde_json::{json, Value as J};
+use std::sync::{Arc, Mutex};
 use sylvia_base::JsonMap;
 use sylvia_provider::catalog::{output_allowance, DEFAULT_OUTPUT_ALLOWANCE};
 use sylvia_provider::context_fit::ContextFittingProvider;
 use sylvia_provider::error::ErrorKind;
 use sylvia_provider::hooks::HookManager;
+use sylvia_provider::log::{set_warning_sink, HISTORY_REPAIRED};
 use sylvia_provider::types::{ModelInfo, ProviderResponse};
 use sylvia_provider::{BoxFuture, ChunkStream, Provider, ProviderRequest, ProviderResult};
 
@@ -213,4 +215,20 @@ async fn a_local_server_that_cut_the_prompt_is_not_trusted() {
     assert_eq!(outcome("byok", 4_098, 80_000).await, Ok(()));
     // A report as large as the window is a filled context on any route.
     assert!(outcome("byok", 8_192, 20_000).await.is_err());
+}
+
+/// A damaged history is put right in every request of its campaign, and is one line in the runtime log.
+#[tokio::test]
+async fn a_history_put_right_is_logged_once_for_each_campaign() {
+    static LINES: Mutex<Vec<String>> = Mutex::new(Vec::new());
+    set_warning_sink(Arc::new(|code| LINES.lock().unwrap().push(code.to_owned())));
+    let lost = json!({"role": "tool", "tool_call_id": "gone", "content": "rolled"});
+    let turn = async |campaign: &str| {
+        let provider = fitting(model("ollama", 49_152));
+        provider.set_audit_context(json!({"campaign_id": campaign}).as_object().unwrap());
+        let messages = vec![small().remove(0), lost.clone()];
+        provider.generate(ProviderRequest::new(messages)).await.unwrap();
+        LINES.lock().unwrap().iter().filter(|code| *code == HISTORY_REPAIRED).count()
+    };
+    assert_eq!([turn("one").await, turn("one").await, turn("two").await], [1, 1, 2]);
 }

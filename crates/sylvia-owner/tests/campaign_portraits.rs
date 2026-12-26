@@ -6,9 +6,6 @@
 use serde_json::json;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use sylvia_app::authority::guided::{
-    advance_guided_campaign_draft, create_guided_campaign_draft, AdvanceAnswer,
-};
 use sylvia_app::bundled_packages::{BundledPackages, BundledSources};
 use sylvia_app::ready_campaigns::{ready_campaign_catalog, start_ready_campaign, ReadyStart};
 use sylvia_base::hash::sha256_hex;
@@ -18,7 +15,9 @@ use sylvia_owner::method::Method;
 use sylvia_owner::preinstall::preinstall_bundled;
 use sylvia_store::{AuthorityStore, StoreHandle};
 
-const SETTING_ID: &str = "pneuma.severed-lands";
+#[path = "support/rift.rs"]
+mod rift;
+use rift::{start_guided_rift, SETTING_ID};
 
 fn repository_root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..").join("..")
@@ -84,59 +83,6 @@ async fn call(context: &DispatchContext, method: &str, params: Json) -> Json {
     dispatch(context, method, &params).await.unwrap_or_else(|error| panic!("{method:?} failed: {error:?}"))
 }
 
-/// A new guided campaign from the shipped Rift Plan with the Open Adventurer and no companions.
-async fn start_guided_rift(context: &DispatchContext) -> String {
-    let draft = create_guided_campaign_draft(
-        &context.store,
-        "portraits-draft",
-        "Portraits Rift",
-        "session-portraits-rift",
-        "standin",
-        "standin/standin-narrator",
-    )
-    .await
-    .unwrap_or_else(|error| panic!("the guided draft: {error:?}"));
-    let answers = [
-        ("ruleset", "D&D 5e SRD 5.2.1", json!({"candidate_id": "sylvia.srd-lite.bg3"})),
-        ("setting", "Severed Lands", json!({"setting_id": SETTING_ID})),
-        ("plan", "The Rift Awakening", json!({"plan_id": "the-rift-awakening"})),
-        ("name", "Rift", json!({"display_name": "Portraits Rift"})),
-        ("participants", "The adventurer", json!({"archetype_id": "open-adventurer", "companion_ids": []})),
-        ("boundaries_preferences", "None", json!({"boundaries": "", "preferences": ""})),
-        ("specific_requests", "No additional requests", json!({"requests": []})),
-    ];
-    let mut revision = 0;
-    for (ordinal, (step, visible, answer)) in answers.iter().enumerate() {
-        revision = advance_guided_campaign_draft(
-            &context.store,
-            &context.bundled,
-            &AdvanceAnswer {
-                operation_id: &format!("portraits-answer-{ordinal}"),
-                campaign_id: &draft.campaign_id,
-                builder_session_id: &draft.builder_session_id,
-                expected_construction_revision: revision,
-                current_step: step,
-                visible_answer: visible,
-                answer,
-            },
-        )
-        .await
-        .unwrap_or_else(|error| panic!("the guided {step} answer: {error:?}"))
-        .construction_revision;
-    }
-    call(
-        context,
-        "start_guided_campaign",
-        json!({"operation_id": "portraits-start", "campaign_id": draft.campaign_id,
-               "builder_session_id": draft.builder_session_id, "display_name": "Portraits Rift",
-               "candidate_id": "sylvia.srd-lite.bg3", "setting_id": SETTING_ID,
-               "plan_id": "the-rift-awakening", "player_character_id": "open-adventurer",
-               "companion_ids": []}),
-    )
-    .await;
-    draft.campaign_id
-}
-
 async fn participant_ids(store: &StoreHandle, campaign_id: &str) -> Vec<String> {
     let campaign = campaign_id.to_owned();
     let snapshot = store.call(move |store| store.snapshot(&campaign)).await.unwrap();
@@ -200,7 +146,7 @@ async fn ready_campaigns_and_a_new_rift_show_their_portraits_by_id() {
 
     // A new Rift campaign: the Open Adventurer keeps initials; the opening creature's Plan entry
     // names its Setting file.
-    let rift = start_guided_rift(&context).await;
+    let rift = start_guided_rift(&context, "open-adventurer").await;
     let answer = call(&context, "campaign_portraits", json!({"campaign_id": rift})).await;
     for participant in participant_ids(&store, &rift).await {
         assert!(

@@ -11,7 +11,7 @@ use super::data::from_json;
 use super::loader::{load_config, provider_credentials};
 use super::presets::{presets, Preset};
 use super::provider_settings::{dict, discovery_model, provider_preset_id, text, ConfigSources};
-use super::provider_writes::{base_url, known_preset, private_headers};
+use super::provider_writes::{base_url, known_preset, note_listed_models, private_headers};
 use super::user_settings::read_user_settings;
 use super::{ConfigFailure, Data};
 use crate::context_capacity::{resolve_context_capacity, CapacityInputs, ResolvedContextCapacity};
@@ -780,6 +780,11 @@ pub async fn discover_provider_models(
         } else {
             merge_ollama_capacity(&native, &endpoint, &request_headers, discovered, now).await
         };
+    }
+
+    if existing.is_some() {
+        let listed: Vec<String> = discovered.iter().map(id_of).collect();
+        note_listed_models(sources, config_path, &requested_id, preset.id, &listed);
     }
 
     // `unique.setdefault(model_id, model)` after the search filter, then the stable sort.

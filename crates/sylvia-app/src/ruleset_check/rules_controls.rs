@@ -48,6 +48,8 @@ struct Declared {
     #[serde(default)]
     bindings: BTreeMap<String, Json>,
     granted_when: Option<Json>,
+    /// The panel's old hint of what the control costs and whose it is.
+    cost: Option<Json>,
     #[serde(default)]
     choices: BTreeMap<String, Choice>,
 }
@@ -208,8 +210,15 @@ impl Control<'_> {
                 GRANTED_WHEN_MISSING,
                 self.path,
                 format!("{} doesn't say who has it, so every character is offered it", self.label()),
-                "Add granted_when: the condition on the character under which it has this \
-                 control at all; write \"true\" when every character has it.",
+                if self.action.cost.is_some() {
+                    "Replace its cost hint with granted_when: the condition on the character under \
+                     which it has this control at all, such as the class, resource or item the hint \
+                     names; write \"true\" when every character has it. What using it costs goes in \
+                     its tool's spends."
+                } else {
+                    "Add granted_when: the condition on the character under which it has this \
+                     control at all; write \"true\" when every character has it."
+                },
             )];
         };
         let at = format!("{}.granted_when", self.path);

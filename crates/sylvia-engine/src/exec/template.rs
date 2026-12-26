@@ -28,11 +28,32 @@ fn shown(value: &Value) -> String {
     value.to_str()
 }
 
-/// Each `{path}` replaced by its value, left as is when the value is `None` (and, under
-/// [`super::context::ExpressionFailure::Refuse`], noted so the effect fails). Matches are
-/// found left to right without overlaps, so a `{` that opens no valid placeholder is skipped
-/// one character at a time.
+/// Each `{path}` replaced by its value, by nothing when the value is `None` (which is recorded).
 pub fn resolve_template(template: &str, context: &ExecutionContext<'_>) -> String {
+    fill(template, |path, out| match context.resolve_field(path) {
+        Value::None => context.record_failed_value(&format!("{{{path}}}"), "it has no value"),
+        value => out.push_str(&shown(&value)),
+    })
+}
+
+/// [`resolve_template`] for words someone reads: a log line, a narration, a question. A blank in them is
+/// recorded and told like any other, but a tool that declares `failed_values: refuse` isn't refused for
+/// it, because nothing but the wording is wrong.
+pub(crate) fn resolve_wording(text: &str, context: &ExecutionContext<'_>) -> String {
+    let failures = context.budget.failures.get();
+    let filled = resolve_template(text, context);
+    context.budget.failures.set(failures);
+    filled
+}
+
+/// `text` with each `{path}` it still holds taken out.
+pub(crate) fn without_placeholders(text: &str) -> String {
+    fill(text, |_, _| {})
+}
+
+/// `template` with `write` called at each `{path}`. Matches are found left to right without
+/// overlaps, so a `{` that opens no valid placeholder is skipped one character at a time.
+fn fill(template: &str, mut write: impl FnMut(&str, &mut String)) -> String {
     let mut out = String::with_capacity(template.len());
     let mut rest = template;
     while let Some(open) = rest.find('{') {
@@ -40,18 +61,7 @@ pub fn resolve_template(template: &str, context: &ExecutionContext<'_>) -> Strin
         let after = &rest[open + 1..];
         match after.find('}').filter(|&close| placeholder_path(&after[..close])) {
             Some(close) => {
-                let path = &after[..close];
-                match context.resolve_field(path) {
-                    Value::None => {
-                        if context.expression_failure == super::context::ExpressionFailure::Refuse {
-                            context.unfilled_placeholders.borrow_mut().push(path.to_owned());
-                        }
-                        out.push('{');
-                        out.push_str(path);
-                        out.push('}');
-                    }
-                    value => out.push_str(&shown(&value)),
-                }
+                write(&after[..close], &mut out);
                 rest = &after[close + 1..];
             }
             None => {

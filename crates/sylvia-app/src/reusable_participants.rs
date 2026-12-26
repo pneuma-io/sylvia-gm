@@ -39,7 +39,9 @@ pub const SETTING_CHARACTER_FORMAT_VERSION: i64 = 2;
 const MAX_LIBRARY_PARTICIPANTS: usize = 256;
 const MAX_PARTICIPANT_BYTES: usize = 256 * 1024;
 const LIBRARY_NAME: &str = "participants";
-const OWNED_NAMES: [&str; 3] = ["profile.md", "payload.json", "record.json"];
+const OWNED_NAMES: [&str; 4] = ["profile.md", "payload.json", "record.json", PICTURE_NAME];
+/// The art id of the picture of the saved character a file was made from, once that one is deleted.
+const PICTURE_NAME: &str = "picture.txt";
 const SCHEMA_MISMATCH: &str = "Reusable participant does not match its exact schema";
 const INCOMPATIBLE: &str = "Reusable participant record is incompatible";
 
@@ -595,6 +597,7 @@ pub fn save_reusable_participant(
     record.insert("summary".into(), Json::from(summary));
     record.insert("content_sha256".into(), Json::from(content_sha256.as_str()));
     insert_bindings(&mut record, package, declaration, Some(campaign_setting));
+    let made_from = source_profile.as_ref().and_then(|source| source["artifact_id"].as_str());
     let target = library_root(storage_root).join(&artifact_id);
     let load = || {
         load_reusable_participant(
@@ -627,6 +630,10 @@ pub fn save_reusable_participant(
         atomic_write(&staged.join("profile.md"), profile.as_bytes())?;
         atomic_write(&staged.join("payload.json"), &canonical_json_bytes(&payload))?;
         atomic_write(&staged.join("record.json"), &canonical_json_bytes(&Json::Object(record)))?;
+        if let Some(art_id) = made_from.and_then(|id| picture_kept_from(storage_root, id)) {
+            std::fs::write(staged.join(PICTURE_NAME), art_id)
+                .map_err(|error| os_error(&error, &staged.join(PICTURE_NAME)))?;
+        }
         std::fs::rename(&staged, &target).map_err(|error| os_error(&error, &staged))
     })();
     let cleaned = std::fs::remove_dir_all(&temporary).map_err(|error| os_error(&error, &temporary));
@@ -706,6 +713,49 @@ pub(crate) fn source_profile_id(storage_root: &Path, artifact_id: &str) -> Optio
     let record = read_text(&library_root(storage_root).join(artifact_id).join("record.json")).ok()?;
     let source = validate_source_profile(loads(&record).ok()?.get("source_profile")?).ok()??;
     source["artifact_id"].as_str().map(str::to_owned)
+}
+
+/// The picture kept for a library participant whose saved character is deleted.
+pub fn kept_picture(storage_root: &Path, artifact_id: &str) -> Option<String> {
+    if !is_artifact_id(artifact_id) {
+        return None;
+    }
+    read_text(&library_root(storage_root).join(artifact_id).join(PICTURE_NAME)).ok()
+}
+
+/// The library's participants, whatever Ruleset they are for.
+fn participant_ids(storage_root: &Path) -> Vec<String> {
+    std::fs::read_dir(library_root(storage_root))
+        .into_iter()
+        .flatten()
+        .filter_map(|entry| Some(entry.ok()?.file_name().to_string_lossy().into_owned()))
+        .filter(|name| is_artifact_id(name))
+        .collect()
+}
+
+/// The picture other participants keep of this deleted character.
+fn picture_kept_from(storage_root: &Path, profile_id: &str) -> Option<String> {
+    participant_ids(storage_root)
+        .iter()
+        .filter(|id| source_profile_id(storage_root, id).as_deref() == Some(profile_id))
+        .find_map(|id| kept_picture(storage_root, id))
+}
+
+/// Whether a participant keeps this picture.
+pub(crate) fn shows_picture(storage_root: &Path, art_id: &str) -> bool {
+    participant_ids(storage_root).iter().any(|id| kept_picture(storage_root, id).as_deref() == Some(art_id))
+}
+
+/// Keep the picture of a saved character with every participant made from it, before it is deleted.
+pub(crate) fn keep_pictures(storage_root: &Path, profile_id: &str, art_id: &str) -> DomainResult<()> {
+    let _guard = LIBRARY_WRITE_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    for id in participant_ids(storage_root) {
+        if source_profile_id(storage_root, &id).as_deref() == Some(profile_id) {
+            let path = library_root(storage_root).join(id).join(PICTURE_NAME);
+            std::fs::write(&path, art_id).map_err(|error| os_error(&error, &path))?;
+        }
+    }
+    Ok(())
 }
 
 /// `load_reusable_participant(storage_root, artifact_id, package=..., declaration=...,
