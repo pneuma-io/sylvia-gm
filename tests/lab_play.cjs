@@ -264,6 +264,21 @@ async function play(browser, origin, dice, recorded) {
     if (shots && dice === 1) await page.screenshot({ path: path.join(shots, 'opened.png') });
     if (dice === 1) await keep(page, 'opened.sqlite3');
     while (did.length < PLAYS_IN_A_FIGHT && !(await ended(page))) {
+      // The enemy's turn waits for the player after a fallen hero's own turn has passed.
+      const goOn = page.locator('.whats-next-card').getByRole('button', { name: 'Go on' });
+      if (await goOn.isVisible()) {
+        assert.equal(
+          (await page.locator('.whats-next-card').innerText()).split('\n')[0],
+          'The next turn waits for you.',
+        );
+        if (shots) await page.screenshot({ path: path.join(shots, `waits-${dice}.png`) });
+        did.push('go on');
+        pressed = '';
+        tooFar.clear();
+        await goOn.click();
+        await settled(page);
+        continue;
+      }
       let open = (await choices(page)).filter(
         ({ key }) => ![refusedKeys, tooFar, unaimed].some((keys) => keys.has(key)),
       );
@@ -359,6 +374,7 @@ async function main() {
   const browser = await playwright[kind].launch({ channel: kind === name ? undefined : name });
   const recorded = recordedRefusals();
   const found = { won: 0, lost: 0 };
+  let wentOn = false;
   let failed = false;
   let stopped = false;
   try {
@@ -374,6 +390,7 @@ async function main() {
           failed = true;
         }
         stopped ||= !result.ending;
+        wentOn ||= result.did.includes('go on');
         if (result.ending) found[result.ending] = (found[result.ending] || 0) + 1;
       }
     }
@@ -384,6 +401,7 @@ async function main() {
   console.log(JSON.stringify(found));
   assert.ok(!failed, 'every fight ended with nothing newly refused');
   assert.ok(found.won && found.lost, `a win and a loss in ${FIGHTS} fights`);
+  assert.ok(wentOn, 'a turn waited for the player, and Go on let it begin');
 }
 
 main().catch((error) => {

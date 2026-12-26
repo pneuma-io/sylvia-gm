@@ -2980,12 +2980,15 @@
     lead: `${[names.slice(0, -1).join(', '), ...names.slice(-1)].filter(Boolean).join(' and ')} ${says}.`,
     rest: 'The story can still go on: tell the Game Master what happens next. Your campaign is saved, and you can start another from Home.',
   });
-  const NEXT_TURN_WAITS = 'The next turn waits for you. Say something, or let it begin.';
+  const NEXT_TURN_WAITS = 'The next turn waits for you.';
+  const SAY_OR_BEGIN = 'Say something, or let it begin.';
   /** What letting the next turn begin says in the story, as the player's own message. */
   const GO_ON = 'Go on.';
 
-  /** @param {JsonRecord | null | undefined} next */
+  /** A host with no Game Master has nobody to write to, so there only the next turn can begin.
+   * @param {JsonRecord | null | undefined} next */
   function whatsNextMarkup(next) {
+    const alone = Boolean(state.applicationInfo?.no_game_master_note);
     /** @type {(action: string, label: string, primary?: boolean) => string} */
     const button = (action, label, primary = false) =>
       `<button type="button" class="btn ${primary ? 'btn-primary' : 'btn-secondary'} btn-sm" data-whats-next="${action}">${label}</button>`;
@@ -2993,7 +2996,7 @@
     const card = (kind, words, buttons) =>
       `<div class="story-card whats-next-card" data-chronology-key="whats-next-${kind}" role="status">` +
       `<div>${words}</div><div class="retry-card-choices">${buttons}</div></div>`;
-    if (next?.kind === 'out_of_play') {
+    if (next?.kind === 'out_of_play' && !alone) {
       const { lead, rest } = outOfPlayWords((next.names || []).map(String), String(next.says));
       return card(
         'out-of-play',
@@ -3001,7 +3004,9 @@
         button('write', 'Write to the Game Master', true) + button('home', 'Go to Home'),
       );
     }
-    return next?.kind === 'next_turn' ? card('next-turn', NEXT_TURN_WAITS, button('go-on', 'Go on', true)) : '';
+    if (next?.kind !== 'next_turn') return '';
+    const words = alone ? NEXT_TURN_WAITS : `${NEXT_TURN_WAITS} ${SAY_OR_BEGIN}`;
+    return card('next-turn', words, button('go-on', 'Go on', true));
   }
   /** @param {SessionElement} container */
   function wireWhatsNext(container) {

@@ -139,6 +139,30 @@ test('Go on leaves an unfinished note in its box', { timeout: TEST_TIMEOUT_MS },
   }
 });
 
+test('where nobody reads a message, the next turn can still begin', { timeout: TEST_TIMEOUT_MS }, async () => {
+  const browser = await launch();
+  try {
+    const { page, errors, card } = await story(browser, { kind: 'next_turn' });
+    // The Lab's host: no model, so no message box, and it says that there is no Game Master.
+    const without = (note) =>
+      page.evaluate((note) => {
+        Object.assign(window.nextQA.state.campaigns[0].sessions[0], { provider_id: null, model_id: null });
+        window.nextQA.state.applicationInfo = note ? { no_game_master_note: note } : null;
+        window.nextQA.refreshSessionInputAdmission();
+      }, note);
+    await without('');
+    assert.ok(!(await card.isVisible()), 'a campaign that only lacks its model has a message box to open first');
+    await without('Nobody reads a message here.');
+    await card.getByRole('button', { name: 'Go on' }).click();
+    await page.waitForFunction(() => window.sent.length);
+    assert.deepEqual(await page.evaluate(() => window.sent), [{ text: 'Go on.', note: null }]);
+    assert.ok(!(await card.isVisible()), 'the card goes with the press');
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+});
+
 test('the card shows only while the player can write', { timeout: TEST_TIMEOUT_MS }, async () => {
   const browser = await launch();
   try {
