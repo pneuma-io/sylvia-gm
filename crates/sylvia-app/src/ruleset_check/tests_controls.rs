@@ -157,6 +157,15 @@ fn a_control_without_granted_when_is_found() {
 }
 
 #[test]
+fn a_control_with_only_the_old_hint_is_told_what_replaces_it() {
+    let hinted = replaced("    granted_when: actor", "    cost: {class: signaller} # actor");
+    let found = findings_after(hinted);
+    let finding = only(&found, "control_granted_when_missing");
+    let guidance = finding.guidance.as_deref().unwrap_or_default();
+    assert!(guidance.starts_with("Replace its cost hint with granted_when"), "{finding:?}");
+}
+
+#[test]
 fn a_message_control_without_granted_when_is_found() {
     let found = findings_after(replaced("    granted_when: 'true'\n", ""));
     let finding = only(&found, "control_granted_when_missing");

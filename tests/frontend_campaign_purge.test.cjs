@@ -30,7 +30,7 @@ function purgeContext(answer, { switchTo = null } = {}) {
       (entry) => entry.campaign_id === context.state.activeCampaignId) || null,
     setInlineStatus: (text, target) => status.push([text, target]),
     updateModelSwitchButtons() {}, refreshCampaignIndex: async () => {}, updateLifecycleControls() {},
-    clearCampaignFrame() {},
+    clearCampaignFrame() {}, hideConstructionPanel() {},
   };
   vm.runInNewContext(section('  async function purgeSelectedCampaign() {',
     '  // ---- Start a no-rules campaign'), context);

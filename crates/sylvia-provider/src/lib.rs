@@ -9,6 +9,7 @@
 //! - [`reply`] holds the owner's player-facing sentence for each provider error.
 //! - [`retry`] holds `provider/_retry.py` and `provider/_retry_after.py`.
 //! - [`tool_delta`] holds `provider/_tool_delta.py`.
+//! - `tool_history` puts right the tool calls of a request whose saved conversation is damaged.
 //! - [`chat`] holds the Chat Completions transport (`provider/_openai_compat.py` without HTTP).
 //! - [`http`] holds the HTTP seam and the scripted transport for tests.
 //! - [`sse`] holds the OpenAI SDK's server-sent-event reading.
@@ -80,6 +81,7 @@ pub mod timestamp;
 pub mod tls;
 pub mod token_estimate;
 pub mod tool_delta;
+pub(crate) mod tool_history;
 pub mod types;
 
 pub use error::{ErrorCategory, ErrorKind, ProviderError, ProviderResult};
