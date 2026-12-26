@@ -325,6 +325,7 @@ pub fn validate_parameters(parameters: &JsonMap, schema: &JsonMap) -> DomainResu
         state_changed: false,
         refusal_reasons: Vec::new(),
         derived_facts: Vec::new(),
+        missing_subject: false,
     };
     Err(DomainError::mechanics_rejected(
         "Tool parameters do not match the exposed operation schema",
