@@ -12,6 +12,10 @@ and swimming add their own extra foot, as before. Flying and jumping creatures p
 ground below, and neither does one that is pushed, pulled or falling. A square on one floor does not count on
 another. The map shows the cost before the player commits, and it is what is taken.
 
+An area of Difficult Terrain the scene gives no name to show was left out of the player's map, so the map
+showed too low a cost and let the player queue a move that was then refused. The map now shows it as
+"Difficult ground" and counts it (`a_difficult_area_nobody_named_is_shown_and_priced_before_the_move`).
+
 An area of Difficult Terrain that doesn't say which plane it lies on now lies on the material plane, as a
 creature or a wall without one does. Before, it cost nothing extra
 (`a_difficult_area_with_no_plane_recorded_costs_double`).

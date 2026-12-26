@@ -5124,10 +5124,15 @@ fn the_two_meet(scene: J) -> Vec<J> {
 /// Neri walks to `to` ft from the map's panel: the map says she spends `cost` before she goes, and that
 /// is what is taken off her 30.
 fn walks_from_the_map(to: f64, cost: f64) -> [J; 2] {
+    walks_from_the_map_at(1, to, cost)
+}
+
+/// The same on the map's `revision`.
+fn walks_from_the_map_at(revision: i64, to: f64, cost: f64) -> [J; 2] {
     let walk = |preview: bool, expect: J| {
         json!({"kind": "player_action", "preview_only": preview, "confirm": !preview, "expect": expect,
                "source": {"kind": "panel", "surface_id": "srd-coordinate-map", "action_id": "move-walk"},
-               "selection": {"map_revision": 1, "actor": "neri", "aim_point": [to, 2.5, 0]}})
+               "selection": {"map_revision": revision, "actor": "neri", "aim_point": [to, 2.5, 0]}})
     };
     [
         walk(true, json!([{"subject": "receipt", "path": ["map_preview", "path", "cost"], "equals": cost}])),
@@ -5165,6 +5170,22 @@ fn a_difficult_area_with_no_plane_recorded_costs_double() {
     scene["zones"] = mud(1);
     scene["zones"][0]["metadata"].as_object_mut().unwrap().remove("plane").unwrap();
     over_rubble("mud-without-a-plane", scene, json!({}), walks_from_the_map(17.5, 30.0).into());
+}
+
+/// Mud the scene gives no name to show. The rules charge for it, so the map shows it as difficult ground,
+/// and says the 30 ft that 15 ft take before she goes.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_difficult_area_nobody_named_is_shown_and_priced_before_the_move() {
+    let mut scene = beside_rubble(2);
+    scene["terrain"] = json!([]);
+    scene["zones"] = mud(1);
+    scene["zones"][0]["metadata"].as_object_mut().unwrap().remove("player").unwrap();
+    let [preview, mut walk] = walks_from_the_map_at(2, 17.5, 30.0);
+    walk["expect"].as_array_mut().unwrap().push(json!({
+        "subject": "state", "path": [LASTING, "spatial_scene", "zones", 0, "metadata", "player"],
+        "equals": {"label": "Difficult ground", "kind": "terrain"}}));
+    over_rubble("mud-without-a-name", scene, json!({}), vec![preview, walk]);
 }
 
 /// 10 ft that go 7.5 ft over rubble take 17.5 of Neri's 30, and the map says so before she goes. 20 ft
@@ -14820,6 +14841,114 @@ fn a_players_move_is_attacked_and_cancelled() {
     the_player_backs_away_at_once("player-move-cancelled", None, Some(false), rolled(20, &[1]), json!([]));
 }
 
+/// The card of the reply at `index`: its title and its one line.
+fn reads(index: usize, title: &str, line: &str) -> [J; 2] {
+    let card = |path: J, text: &str| {
+        let path = [json!([index, "result", "result", "result_card"]), path]
+            .map(|part| part.as_array().unwrap().clone());
+        json!({"subject": "tool_results", "path": path.concat(), "equals": text})
+    };
+    [card(json!(["title"]), title), card(json!(["summary", 0, "value"]), line)]
+}
+
+/// `wolf` lets her go.
+fn lets_her_go(wolf: &str) -> J {
+    tool(
+        "prepare_srd_coordinate_opportunity",
+        json!({"reactor_state": wolf, "actor_can_see_target": true, "target_can_see_actor": true,
+               "take_reaction": false}),
+    )
+}
+
+/// The bard walks away from a wolf 5 ft east of her and another at `second`. `settled` follows her move,
+/// which is reply 5; `cards` is what the cards on the way say.
+fn walks_away_from_two(id: &str, second: [f64; 3], rolls: &[i64], settled: Vec<J>, cards: &[[J; 2]]) {
+    let mut other = wolf();
+    other["arguments"]["creature_id"] = json!("wolf-2");
+    let scene = field(vec![
+        body("neri", [0.0, 0.0, 0.0], "humanoid"),
+        body("wolf-1", [5.0, 0.0, 0.0], "beast"),
+        body("wolf-2", second, "beast"),
+    ]);
+    let mut replies = vec![
+        wolf(),
+        other,
+        hostile("wolf-1", "neri"),
+        hostile("wolf-2", "neri"),
+        tool(
+            "start_group_combat_encounter",
+            json!({"combatants": ["neri", "wolf-1", "wolf-2"], "combat_scenes": [scene]}),
+        ),
+        the_players_bard_backs_away(),
+    ];
+    replies.extend(settled);
+    replies.push(ends_the_fight());
+    let (bard, bard_state) = rift_member(0, "neri", None);
+    let result = play(json!({
+        "id": id, "description": "The player's own character walks away from two wolves.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+        "participants": [bard], "rolls": rolled(20, rolls),
+        "steps": [step("I back away from the wolves.", replies, cards.concat().into())]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+fn she_goes_on() -> J {
+    tool("complete_srd_coordinate_movement", json!({"continue_movement": true}))
+}
+
+const NONE_MADE: &str = "No Opportunity Attack is made. The rest of the move can go on.";
+const ANOTHER: &str = "Another Opportunity Attack has to be settled before the move goes on.";
+const MOVE_MADE: &str = "The rest of the move has been made.";
+
+/// Two wolves could bite the bard as she walks away. The first lets her go, the second misses, and she
+/// gets there. Each card on the way says in plain words what has just happened, and names nobody.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn each_card_of_a_move_two_wolves_could_stop_reads_plainly() {
+    let mut settled = vec![lets_her_go("wolf-1"), she_goes_on()];
+    settled.extend(the_wolf_snaps(true));
+    settled[2]["arguments"]["reactor_state"] = json!("wolf-2");
+    let cards = [
+        reads(6, "Opportunity Attack", NONE_MADE),
+        reads(7, "Rest of the move", ANOTHER),
+        reads(8, "Opportunity Attack", "The Opportunity Attack is ready to be rolled."),
+        reads(10, "Rest of the move", MOVE_MADE),
+    ];
+    walks_away_from_two("move-cards", [0.0, 5.0, 0.0], &[15, 5, 4, 1], settled, &cards);
+}
+
+/// The second wolf stands farther along her way. Her move goes on and is stopped once more, so the card
+/// doesn't say that it has been made until it has.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn the_card_of_a_move_stopped_twice_says_it_is_made_only_at_its_end() {
+    let settled = vec![lets_her_go("wolf-1"), she_goes_on(), lets_her_go("wolf-2"), she_goes_on()];
+    let cards = [reads(7, "Rest of the move", ANOTHER), reads(9, "Rest of the move", MOVE_MADE)];
+    walks_away_from_two("move-stopped-twice", [-10.0, 5.0, 0.0], &[15, 5, 4], settled, &cards);
+}
+
+/// The Game Master calls off the rest of her move, and its card says where she is.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn the_card_of_a_move_called_off_reads_plainly() {
+    let mut replies = the_players_fight_starts();
+    replies.extend([
+        the_players_bard_backs_away(),
+        lets_her_go("wolf-1"),
+        tool("complete_srd_coordinate_movement", json!({"continue_movement": false})),
+        ends_the_fight(),
+    ]);
+    let line = "The rest of the move is called off. The creature stays where it is.";
+    let expect = reads(5, "Rest of the move", line);
+    the_player_backs_away(
+        "move-called-off",
+        None,
+        vec![step("I back away from the wolf.", replies, expect.to_vec().into())],
+        vec![],
+    );
+}
+
 /// The bite takes the bard's last Hit Point as she walks away. The rules end the rest of her move, and
 /// her turn ends.
 #[test]
@@ -15596,7 +15725,10 @@ fn a_round_creature_fights_as_a_square_of_the_same_width() {
     let pool = solid("pool", "passable", water, [30.0, -20.0, -20.0], [50.0, 20.0, 0.0]);
     let plain = json!({"plane": "material"});
     let wall = solid("wall", "blocking", plain, [1.5, 1.5, 0.0], [10.0, 10.0, 10.0]);
-    #[expect(clippy::approx_constant, reason = "the ruleset's factor, just under 1/√2: the square stays inside")]
+    #[expect(
+        clippy::approx_constant,
+        reason = "the ruleset's factor, just under 1/√2: the square stays inside"
+    )]
     let inside = 2.0 * 0.7071;
     let away = [-50.0, 0.0, 0.0];
     // The wolf's place and what else stands there, half of Bram's width and of its own, and where each of them

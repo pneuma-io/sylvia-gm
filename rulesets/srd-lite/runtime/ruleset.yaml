@@ -362213,12 +362213,33 @@ tools:
       - set:
           field: _visual_old_zones
           value: lasting_state.spatial_scene.zones
+      - set:
+          field: _map_ground_named
+          value: false
       - for_each:
           collection: _visual_old_zones
           as: _visual_old_zone
           do:
           - condition: _visual_old_zone.metadata.srd_lite_persistent_spell_map != true
             on_true:
+            - condition: _visual_old_zone.metadata.difficult == true and _visual_old_zone.metadata.player == null
+              on_true:
+              - set:
+                  field: _visual_ground_known
+                  value:
+                    player:
+                      label: '''Difficult ground'''
+                      kind: '''terrain'''
+              - set:
+                  field: _visual_ground
+                  value:
+                    metadata: merge(_visual_old_zone.metadata, _visual_ground_known)
+              - set:
+                  field: _visual_old_zone
+                  value: merge(_visual_old_zone, _visual_ground)
+              - set:
+                  field: _map_ground_named
+                  value: true
             - list_push:
                 list: _map_next_zones
                 value: _visual_old_zone
@@ -362994,7 +363015,7 @@ tools:
           error: Known spell extents exceed the existing scene-zone limit.
       - set:
           field: _map_zones_changed
-          value: len(_map_next_zones) != len(lasting_state.spatial_scene.zones)
+          value: _map_ground_named or len(_map_next_zones) != len(lasting_state.spatial_scene.zones)
       - set:
           field: _map_zone_index
           value: 0
@@ -372795,7 +372816,7 @@ tools:
           value: '''selection'''
       - set:
           field: _opportunity_status
-          value: '''Native Opportunity Attack prepared'''
+          value: '''The Opportunity Attack is ready to be rolled.'''
     - condition: take_reaction != true
       on_true:
       - set:
@@ -372808,7 +372829,7 @@ tools:
           _halted_movement_note: _halted_movement_note
       - set:
           field: _opportunity_status
-          value: '''Reaction declined; remaining movement awaits completion'''
+          value: '''No Opportunity Attack is made. The rest of the move can go on.'''
       - set:
           field: _opportunity_status
           value: _halted_movement_note
@@ -372821,7 +372842,7 @@ tools:
       result_card:
         version: 1
         footprint: compact
-        title: Movement Reaction decision
+        title: Opportunity Attack
         summary:
         - label: Status
           value:
@@ -372993,7 +373014,7 @@ tools:
               provoking_entity: lasting_state.pending_srd_movement.actor
         - set:
             field: _opportunity_status
-            value: '''Another actual reach-boundary reactor awaits decision'''
+            value: '''Another Opportunity Attack has to be settled before the move goes on.'''
       - condition: continue_movement == true and len(_coordinate_remaining_reactors) == 0
         on_true:
         - set:
@@ -373014,7 +373035,11 @@ tools:
           export_context: '*'
         - set:
             field: _opportunity_status
-            value: '''Saved movement continued through the native movement owner'''
+            value: '''The rest of the move has been made.'''
+        - set:
+            field: _opportunity_status
+            value: '''Another Opportunity Attack has to be settled before the move goes on.'''
+          condition: lasting_state.pending_srd_movement != null
       - condition: continue_movement != true
         on_true:
         - set:
@@ -373022,7 +373047,7 @@ tools:
             value: null
         - set:
             field: _opportunity_status
-            value: '''Remaining movement cancelled; committed movement retained'''
+            value: '''The rest of the move is called off. The creature stays where it is.'''
     metadata:
       category: combat
       model_behavior: required_ruleset_decision
@@ -373031,7 +373056,7 @@ tools:
       result_card:
         version: 1
         footprint: compact
-        title: Saved movement completion
+        title: Rest of the move
         summary:
         - label: Status
           value:
