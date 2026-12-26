@@ -676,7 +676,7 @@ async fn an_answer_is_replied_to_and_the_rest_of_the_message_goes_on() {
              "replies": [says("Both bets are settled.")], "expect": [coins(1)]},
             {"kind": "gm_turn", "message": "I pocket the last coin.",
              "replies": [{"kind": "narration", "text": "It's yours.",
-                "expect_request": {"contains": [asks], "omits": [still_waits]}}],
+                "expect_request": {"contains": [asks], "new_omits": [still_waits]}}],
              "expect": [coins(1)]},
         ]),
     )
