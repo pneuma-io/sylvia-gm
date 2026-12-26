@@ -101,6 +101,7 @@ Ported: 136 of 136 (#561 removed `model_guidance`), plus two added after the por
 | `inspect_provider_thinking` | `providers.handle_inspect_provider_thinking` | yes | yes | `library-commands` |
 | `session_context` | `sessions.handle_session_context` | yes | yes | `session-reads` |
 | `session_history_page` | `sessions.handle_session_context` | yes | yes | `session-reads` |
+| `opening_size` | Rust only (#1397): `sessions::opening_size::handle_opening_size` | yes | yes | none: `sylvia-owner/tests/opening_size.rs` |
 | `ingest_builder_sources` | `builder.handle_ingest_builder_sources` | no | yes | `builder-sources` |
 | `steer_session` | `sessions.handle_steer_session` | yes | yes | `session-switches` |
 | `submit_session_input` | `sessions.handle_submit_session_input` | yes | yes | `submit-refusals` (before the loop; the run waits for lane 4's T5a) |

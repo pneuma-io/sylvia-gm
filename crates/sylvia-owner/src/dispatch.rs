@@ -207,6 +207,7 @@ pub async fn dispatch(context: &DispatchContext, method: Method, params: &JsonMa
             let read = sessions::reads::SessionRead::HistoryPage(parse(params)?);
             sessions::reads::handle_session_context(context, read).await
         }
+        M::OpeningSize => sessions::opening_size::handle_opening_size(context, parse(params)?).await,
         M::IngestBuilderSources => builder::handle_ingest_builder_sources(context, parse(params)?).await,
         M::ArchiveBuilderChat => builder::handle_archive_builder_chat(context, parse(params)?, true).await,
         M::RestoreBuilderChat => builder::handle_archive_builder_chat(context, parse(params)?, false).await,

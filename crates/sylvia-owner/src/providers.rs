@@ -172,6 +172,10 @@ impl ProviderResolver for OwnerProviders {
         })
     }
 
+    fn window_was_read(&self, model_id: &str) -> bool {
+        self.resolver().is_ok_and(|resolver| resolver.window_was_read(model_id))
+    }
+
     fn model_choices(&self) -> BoxFuture<'_, CodedResult<Vec<Json>>> {
         Box::pin(async move { self.resolver()?.model_choices().map_err(|error| error.into_coded()) })
     }

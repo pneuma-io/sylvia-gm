@@ -130,6 +130,7 @@
     set_mechanics_choice_aside: ['campaignId', 'actionId', 'requestId', 'choiceId', 'choiceSequence', 'sessionId?'],
     session_context: ['sessionId'],
     session_history_page: ['sessionId', 'beforeSequence?', 'limit?'],
+    opening_size: ['campaignId', 'sessionId'],
     inspect_provider_thinking: ['sessionId', 'attemptId', 'responseId'],
     steer_session: ['sessionId', 'messageId', 'text'],
     package_candidates: [],
@@ -1085,6 +1086,11 @@
        */
       session_history_page: (sessionId, beforeSequence = null, limit = 50) =>
         invoke('session_history_page', { sessionId, beforeSequence, limit }),
+      /**
+       * @param {string} campaignId
+       * @param {string} sessionId
+       */
+      opening_size: (campaignId, sessionId) => invoke('opening_size', { campaignId, sessionId }),
       /**
        * @param {string} sessionId
        * @param {string} messageId
