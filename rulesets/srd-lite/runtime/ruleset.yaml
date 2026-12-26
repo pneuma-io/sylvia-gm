@@ -80302,7 +80302,6 @@ tools:
     pre_conditions:
     - condition: actor.validation_status == 'validated'
       error: A quarantined Player Character cannot use a class feature.
-      reason: This character can't be played yet.
     - condition: actor_state.is_alive == true and actor_state.hp >= 1
       error: A dead or dying character cannot use a class feature.
       reason: You can't do that at 0 Hit Points.
@@ -168789,6 +168788,9 @@ tools:
         condition: _info_scene_entity.metadata.plane != null
         error: Point sight needs the observer's actual admitted scene plane.
     - set:
+        field: _sight_tallest
+        value: _info_scene_entity.height
+    - set:
         field: _illumination_point_origin
         value: _info_position
     - set:
@@ -168842,6 +168844,9 @@ tools:
           condition: _info_scene_entity.metadata.is_object == true and _info_scene_entity.metadata.plane
             == _illumination_point_plane and _info_scene_entity.metadata.lighting != null
           error: Body sight needs its actual same-plane object and admitted ambient lighting.
+      - set:
+          field: _sight_tallest
+          value: max(_sight_tallest, _info_scene_entity.height)
       - set:
           field: _illumination_point_ambient
           value: _info_scene_entity.metadata.lighting
@@ -168951,6 +168956,7 @@ tools:
                 field: _lb
                 value:
                   v: _illumination_point_barrier.volume
+                  tallest: _sight_tallest
                   p:
                   - _illumination_point_origin[0] + (point[0] - _illumination_point_origin[0]) * (_segment_entry
                     + _segment_exit) * 0.5
@@ -168959,10 +168965,12 @@ tools:
                   - _illumination_point_origin[2] + (point[2] - _illumination_point_origin[2]) * (_segment_entry
                     + _segment_exit) * 0.5
             - condition: (_lb.v.kind == 'box' and _lb.p[0] > _lb.v.min[0] and _lb.p[0] < _lb.v.max[0]
-                and _lb.p[1] > _lb.v.min[1] and _lb.p[1] < _lb.v.max[1] and _lb.p[2] > _lb.v.min[2] and
-                _lb.p[2] < _lb.v.max[2]) or (_lb.v.kind == 'cylinder' and (_lb.p[0] - _lb.v.center[0])
-                ** 2 + (_lb.p[1] - _lb.v.center[1]) ** 2 < _lb.v.radius ** 2 and _lb.p[2] > _lb.v.center[2]
-                and _lb.p[2] < _lb.v.center[2] + _lb.v.height)
+                and _lb.p[1] > _lb.v.min[1] and _lb.p[1] < _lb.v.max[1] and _lb.p[2] < _lb.v.max[2] and
+                (_lb.p[2] > _lb.v.min[2] or (_lb.p[2] == _lb.v.min[2] and _lb.v.max[2] - _lb.v.min[2]
+                >= _lb.tallest))) or (_lb.v.kind == 'cylinder' and (_lb.p[0] - _lb.v.center[0]) ** 2 +
+                (_lb.p[1] - _lb.v.center[1]) ** 2 < _lb.v.radius ** 2 and _lb.p[2] < _lb.v.center[2] +
+                _lb.v.height and (_lb.p[2] > _lb.v.center[2] or (_lb.p[2] == _lb.v.center[2] and _lb.v.height
+                >= _lb.tallest)))
               on_true:
               - set:
                   field: _illumination_point_opaque
@@ -173859,6 +173867,9 @@ tools:
         condition: _info_scene_entity.metadata.plane != null
         error: Point sight needs the observer's actual admitted scene plane.
     - set:
+        field: _sight_tallest
+        value: max(_info_scene_entity.height, _illumination_target_entity.height)
+    - set:
         field: _illumination_point_origin
         value: _info_position
     - set:
@@ -174031,6 +174042,7 @@ tools:
                 field: _lb
                 value:
                   v: _illumination_point_barrier.volume
+                  tallest: _sight_tallest
                   p:
                   - _illumination_point_origin[0] + (_lit_target_point[0] - _illumination_point_origin[0])
                     * (_segment_entry + _segment_exit) * 0.5
@@ -174039,10 +174051,12 @@ tools:
                   - _illumination_point_origin[2] + (_lit_target_point[2] - _illumination_point_origin[2])
                     * (_segment_entry + _segment_exit) * 0.5
             - condition: (_lb.v.kind == 'box' and _lb.p[0] > _lb.v.min[0] and _lb.p[0] < _lb.v.max[0]
-                and _lb.p[1] > _lb.v.min[1] and _lb.p[1] < _lb.v.max[1] and _lb.p[2] > _lb.v.min[2] and
-                _lb.p[2] < _lb.v.max[2]) or (_lb.v.kind == 'cylinder' and (_lb.p[0] - _lb.v.center[0])
-                ** 2 + (_lb.p[1] - _lb.v.center[1]) ** 2 < _lb.v.radius ** 2 and _lb.p[2] > _lb.v.center[2]
-                and _lb.p[2] < _lb.v.center[2] + _lb.v.height)
+                and _lb.p[1] > _lb.v.min[1] and _lb.p[1] < _lb.v.max[1] and _lb.p[2] < _lb.v.max[2] and
+                (_lb.p[2] > _lb.v.min[2] or (_lb.p[2] == _lb.v.min[2] and _lb.v.max[2] - _lb.v.min[2]
+                >= _lb.tallest))) or (_lb.v.kind == 'cylinder' and (_lb.p[0] - _lb.v.center[0]) ** 2 +
+                (_lb.p[1] - _lb.v.center[1]) ** 2 < _lb.v.radius ** 2 and _lb.p[2] < _lb.v.center[2] +
+                _lb.v.height and (_lb.p[2] > _lb.v.center[2] or (_lb.p[2] == _lb.v.center[2] and _lb.v.height
+                >= _lb.tallest)))
               on_true:
               - set:
                   field: _illumination_point_opaque
@@ -261967,6 +261981,9 @@ tools:
         condition: _info_scene_entity.metadata.plane != null
         error: Point sight needs the observer's actual admitted scene plane.
     - set:
+        field: _sight_tallest
+        value: _info_scene_entity.height
+    - set:
         field: _illumination_point_origin
         value: _info_position
     - set:
@@ -262020,6 +262037,9 @@ tools:
           condition: _info_scene_entity.metadata.is_object == true and _info_scene_entity.metadata.plane
             == _illumination_point_plane and _info_scene_entity.metadata.lighting != null
           error: Body sight needs its actual same-plane object and admitted ambient lighting.
+      - set:
+          field: _sight_tallest
+          value: max(_sight_tallest, _info_scene_entity.height)
       - set:
           field: _illumination_point_ambient
           value: _info_scene_entity.metadata.lighting
@@ -262129,6 +262149,7 @@ tools:
                 field: _lb
                 value:
                   v: _illumination_point_barrier.volume
+                  tallest: _sight_tallest
                   p:
                   - _illumination_point_origin[0] + (point[0] - _illumination_point_origin[0]) * (_segment_entry
                     + _segment_exit) * 0.5
@@ -262137,10 +262158,12 @@ tools:
                   - _illumination_point_origin[2] + (point[2] - _illumination_point_origin[2]) * (_segment_entry
                     + _segment_exit) * 0.5
             - condition: (_lb.v.kind == 'box' and _lb.p[0] > _lb.v.min[0] and _lb.p[0] < _lb.v.max[0]
-                and _lb.p[1] > _lb.v.min[1] and _lb.p[1] < _lb.v.max[1] and _lb.p[2] > _lb.v.min[2] and
-                _lb.p[2] < _lb.v.max[2]) or (_lb.v.kind == 'cylinder' and (_lb.p[0] - _lb.v.center[0])
-                ** 2 + (_lb.p[1] - _lb.v.center[1]) ** 2 < _lb.v.radius ** 2 and _lb.p[2] > _lb.v.center[2]
-                and _lb.p[2] < _lb.v.center[2] + _lb.v.height)
+                and _lb.p[1] > _lb.v.min[1] and _lb.p[1] < _lb.v.max[1] and _lb.p[2] < _lb.v.max[2] and
+                (_lb.p[2] > _lb.v.min[2] or (_lb.p[2] == _lb.v.min[2] and _lb.v.max[2] - _lb.v.min[2]
+                >= _lb.tallest))) or (_lb.v.kind == 'cylinder' and (_lb.p[0] - _lb.v.center[0]) ** 2 +
+                (_lb.p[1] - _lb.v.center[1]) ** 2 < _lb.v.radius ** 2 and _lb.p[2] < _lb.v.center[2] +
+                _lb.v.height and (_lb.p[2] > _lb.v.center[2] or (_lb.p[2] == _lb.v.center[2] and _lb.v.height
+                >= _lb.tallest)))
               on_true:
               - set:
                   field: _illumination_point_opaque
@@ -262274,6 +262297,9 @@ tools:
         condition: _info_scene_entity.metadata.plane != null
         error: Point sight needs the observer's actual admitted scene plane.
     - set:
+        field: _sight_tallest
+        value: max(_info_scene_entity.height, _presence_sight_body.height)
+    - set:
         field: _illumination_point_origin
         value: _info_position
     - set:
@@ -262328,6 +262354,9 @@ tools:
           condition: _info_scene_entity.metadata.is_object == true and _info_scene_entity.metadata.plane
             == _illumination_point_plane and _info_scene_entity.metadata.lighting != null
           error: Body sight needs its actual same-plane object and admitted ambient lighting.
+      - set:
+          field: _sight_tallest
+          value: max(_sight_tallest, _info_scene_entity.height)
       - set:
           field: _illumination_point_ambient
           value: _info_scene_entity.metadata.lighting
@@ -262438,6 +262467,7 @@ tools:
                 field: _lb
                 value:
                   v: _illumination_point_barrier.volume
+                  tallest: _sight_tallest
                   p:
                   - _illumination_point_origin[0] + (_presence_sight_point[0] - _illumination_point_origin[0])
                     * (_segment_entry + _segment_exit) * 0.5
@@ -262446,10 +262476,12 @@ tools:
                   - _illumination_point_origin[2] + (_presence_sight_point[2] - _illumination_point_origin[2])
                     * (_segment_entry + _segment_exit) * 0.5
             - condition: (_lb.v.kind == 'box' and _lb.p[0] > _lb.v.min[0] and _lb.p[0] < _lb.v.max[0]
-                and _lb.p[1] > _lb.v.min[1] and _lb.p[1] < _lb.v.max[1] and _lb.p[2] > _lb.v.min[2] and
-                _lb.p[2] < _lb.v.max[2]) or (_lb.v.kind == 'cylinder' and (_lb.p[0] - _lb.v.center[0])
-                ** 2 + (_lb.p[1] - _lb.v.center[1]) ** 2 < _lb.v.radius ** 2 and _lb.p[2] > _lb.v.center[2]
-                and _lb.p[2] < _lb.v.center[2] + _lb.v.height)
+                and _lb.p[1] > _lb.v.min[1] and _lb.p[1] < _lb.v.max[1] and _lb.p[2] < _lb.v.max[2] and
+                (_lb.p[2] > _lb.v.min[2] or (_lb.p[2] == _lb.v.min[2] and _lb.v.max[2] - _lb.v.min[2]
+                >= _lb.tallest))) or (_lb.v.kind == 'cylinder' and (_lb.p[0] - _lb.v.center[0]) ** 2 +
+                (_lb.p[1] - _lb.v.center[1]) ** 2 < _lb.v.radius ** 2 and _lb.p[2] < _lb.v.center[2] +
+                _lb.v.height and (_lb.p[2] > _lb.v.center[2] or (_lb.p[2] == _lb.v.center[2] and _lb.v.height
+                >= _lb.tallest)))
               on_true:
               - set:
                   field: _illumination_point_opaque
@@ -303213,6 +303245,9 @@ tools:
         condition: _info_scene_entity.metadata.plane != null
         error: Point sight needs the observer's actual admitted scene plane.
     - set:
+        field: _sight_tallest
+        value: max(_info_scene_entity.height, _presence_sight_body.height)
+    - set:
         field: _illumination_point_origin
         value: _info_position
     - set:
@@ -303267,6 +303302,9 @@ tools:
           condition: _info_scene_entity.metadata.is_object == true and _info_scene_entity.metadata.plane
             == _illumination_point_plane and _info_scene_entity.metadata.lighting != null
           error: Body sight needs its actual same-plane object and admitted ambient lighting.
+      - set:
+          field: _sight_tallest
+          value: max(_sight_tallest, _info_scene_entity.height)
       - set:
           field: _illumination_point_ambient
           value: _info_scene_entity.metadata.lighting
@@ -303398,6 +303436,7 @@ tools:
                 field: _lb
                 value:
                   v: _illumination_point_barrier.volume
+                  tallest: _sight_tallest
                   p:
                   - _illumination_point_origin[0] + (_presence_sight_point[0] - _illumination_point_origin[0])
                     * (_segment_entry + _segment_exit) * 0.5
@@ -303406,10 +303445,12 @@ tools:
                   - _illumination_point_origin[2] + (_presence_sight_point[2] - _illumination_point_origin[2])
                     * (_segment_entry + _segment_exit) * 0.5
             - condition: (_lb.v.kind == 'box' and _lb.p[0] > _lb.v.min[0] and _lb.p[0] < _lb.v.max[0]
-                and _lb.p[1] > _lb.v.min[1] and _lb.p[1] < _lb.v.max[1] and _lb.p[2] > _lb.v.min[2] and
-                _lb.p[2] < _lb.v.max[2]) or (_lb.v.kind == 'cylinder' and (_lb.p[0] - _lb.v.center[0])
-                ** 2 + (_lb.p[1] - _lb.v.center[1]) ** 2 < _lb.v.radius ** 2 and _lb.p[2] > _lb.v.center[2]
-                and _lb.p[2] < _lb.v.center[2] + _lb.v.height)
+                and _lb.p[1] > _lb.v.min[1] and _lb.p[1] < _lb.v.max[1] and _lb.p[2] < _lb.v.max[2] and
+                (_lb.p[2] > _lb.v.min[2] or (_lb.p[2] == _lb.v.min[2] and _lb.v.max[2] - _lb.v.min[2]
+                >= _lb.tallest))) or (_lb.v.kind == 'cylinder' and (_lb.p[0] - _lb.v.center[0]) ** 2 +
+                (_lb.p[1] - _lb.v.center[1]) ** 2 < _lb.v.radius ** 2 and _lb.p[2] < _lb.v.center[2] +
+                _lb.v.height and (_lb.p[2] > _lb.v.center[2] or (_lb.p[2] == _lb.v.center[2] and _lb.v.height
+                >= _lb.tallest)))
               on_true:
               - set:
                   field: _illumination_point_opaque
@@ -342583,6 +342624,9 @@ tools:
         condition: _info_scene_entity.metadata.plane != null
         error: Point sight needs the observer's actual admitted scene plane.
     - set:
+        field: _sight_tallest
+        value: max(_info_scene_entity.height, _presence_sight_body.height)
+    - set:
         field: _illumination_point_origin
         value: _info_position
     - set:
@@ -342640,6 +342684,9 @@ tools:
           condition: _info_scene_entity.metadata.is_object == true and _info_scene_entity.metadata.plane
             == _illumination_point_plane and _info_scene_entity.metadata.lighting != null
           error: Body sight needs its actual same-plane object and admitted ambient lighting.
+      - set:
+          field: _sight_tallest
+          value: max(_sight_tallest, _info_scene_entity.height)
       - set:
           field: _illumination_point_ambient
           value: _info_scene_entity.metadata.lighting
@@ -342752,6 +342799,7 @@ tools:
                 field: _lb
                 value:
                   v: _illumination_point_barrier.volume
+                  tallest: _sight_tallest
                   p:
                   - _illumination_point_origin[0] + (_presence_sight_point[0] - _illumination_point_origin[0])
                     * (_segment_entry + _segment_exit) * 0.5
@@ -342760,10 +342808,12 @@ tools:
                   - _illumination_point_origin[2] + (_presence_sight_point[2] - _illumination_point_origin[2])
                     * (_segment_entry + _segment_exit) * 0.5
             - condition: (_lb.v.kind == 'box' and _lb.p[0] > _lb.v.min[0] and _lb.p[0] < _lb.v.max[0]
-                and _lb.p[1] > _lb.v.min[1] and _lb.p[1] < _lb.v.max[1] and _lb.p[2] > _lb.v.min[2] and
-                _lb.p[2] < _lb.v.max[2]) or (_lb.v.kind == 'cylinder' and (_lb.p[0] - _lb.v.center[0])
-                ** 2 + (_lb.p[1] - _lb.v.center[1]) ** 2 < _lb.v.radius ** 2 and _lb.p[2] > _lb.v.center[2]
-                and _lb.p[2] < _lb.v.center[2] + _lb.v.height)
+                and _lb.p[1] > _lb.v.min[1] and _lb.p[1] < _lb.v.max[1] and _lb.p[2] < _lb.v.max[2] and
+                (_lb.p[2] > _lb.v.min[2] or (_lb.p[2] == _lb.v.min[2] and _lb.v.max[2] - _lb.v.min[2]
+                >= _lb.tallest))) or (_lb.v.kind == 'cylinder' and (_lb.p[0] - _lb.v.center[0]) ** 2 +
+                (_lb.p[1] - _lb.v.center[1]) ** 2 < _lb.v.radius ** 2 and _lb.p[2] < _lb.v.center[2] +
+                _lb.v.height and (_lb.p[2] > _lb.v.center[2] or (_lb.p[2] == _lb.v.center[2] and _lb.v.height
+                >= _lb.tallest)))
               on_true:
               - set:
                   field: _illumination_point_opaque
