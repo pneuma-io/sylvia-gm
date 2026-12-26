@@ -22,6 +22,9 @@ const MAX_PNG_CHUNKS: usize = 4096;
 const MAX_INFLATED_TEXT: u64 = 4 * 1024 * 1024;
 
 pub(crate) const PNG_SIGNATURE: &[u8] = b"\x89PNG\r\n\x1a\n";
+/// What a player is told about a picture that is only a picture.
+pub(crate) const PICTURE_ONLY: &str =
+    "This picture has no character in it. Export the character from its app as a PNG character card.";
 const DAMAGED_PICTURE: &str =
     "This picture is damaged or incomplete. Copy it again, or export the character again from its app.";
 
@@ -230,9 +233,7 @@ fn read_png(source: &[u8]) -> DomainResult<CardFile<'_>> {
     let count = |keyword: &[u8]| chunks.iter().filter(|chunk| is_card(chunk, keyword)).count();
     let (v2, v3) = (count(b"chara"), count(b"ccv3"));
     if v2 + v3 == 0 {
-        return Err(refused(
-            "This picture has no character in it. Export the character from its app as a PNG character card.",
-        ));
+        return Err(refused(PICTURE_ONLY));
     }
     if v2 > 1 || v3 > 1 {
         return Err(refused(

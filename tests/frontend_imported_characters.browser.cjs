@@ -1,5 +1,5 @@
-// A character's own picture and a player's persona, from the import preview to the lists that offer
-// them: Settings, the No Ruleset party and Character chat. The pictures are drawn here.
+// A character's own picture and a player's persona, from the import list to the lists that offer
+// them: the No Ruleset party and Character chat. The pictures are drawn here.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -12,6 +12,7 @@ const TYPES = { '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png
 
 async function openApp(browser) {
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  page.setDefaultTimeout(10000);
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.route('https://sylvia-imported.test/**', async (route) => {
@@ -50,20 +51,28 @@ async function openApp(browser) {
       card('bram', 'Old Bram', {}),
     ];
     window.calls = [];
-    const report = (more) => ({ imported: ['name'], transformed: [], preserved_only: [], unsupported: [], omitted: [], ...more });
-    window.previews = [];
-    window.report = report;
+    const found = (kind, name, more) => ({
+      kind, name, file: `${name}.json`, source_sha256: 'a'.repeat(64), in_library: kind === 'character', summary: '', conversion_preview: {}, ...more,
+    });
     state.modelChoices = [{ provider_id: 'p', model_id: 'm', provider_name: 'Provider', model_name: 'Model' }];
     state.campaignCreationCatalog = window.library;
     state.bridge = {
       portrait_image: async (art) => ({ art_id: art, image: images[art] ?? null }),
-      preview_character_card_file: async () => window.previews.shift(),
-      confirm_character_card_import: async (digest, item) => {
+      open_import_review: async () => ({
+        status: 'ready', review_id: 'review', files: 4, read: 4, unread: [], counts: {}, items: [
+          found('character', 'Tamsin Rook', { portrait: 'imported-tamsin' }),
+          found('character', 'Old Bram', {}),
+          found('character', 'Torn Page', { conversion_preview: { left_out: ['Portrait (damaged)'] } }),
+          found('persona', 'Wren', { item: 0, portrait: 'imported-wren' }),
+          found('persona', 'Captain Hale', { item: 1 }),
+        ],
+      }),
+      save_import_review_item: async ({ item, name, source_sha256: digest }) => {
         window.calls.push([digest, item]);
-        const name = ['Wren', 'Captain Hale'][item ?? 0];
         window.library = [...window.library, card(`persona-${name}`, name, { persona: true, portrait: item === 0 ? 'imported-wren' : undefined })];
         return { status: 'imported', profile: { id: `persona-${name}`, name } };
       },
+      close_import_review: async () => ({ status: 'closed' }),
       campaign_creation_catalog: async () => window.library,
       character_chat: async () => ({
         cards: window.library.map((item) => ({ ...item, artifact_id: item.id, content_sha256: 'c', has_greeting: true })),
@@ -73,8 +82,7 @@ async function openApp(browser) {
     };
     wireControls();
     document.getElementById('connecting-overlay').style.display = 'none';
-    document.getElementById('settings-overlay').style.display = 'flex';
-    for (let node = document.getElementById('import-character-card-btn'); node; node = node.parentElement) node.hidden = false;
+    document.getElementById('session-frame').style.display = 'flex';
   });
   return { page, errors };
 }
@@ -90,20 +98,7 @@ const face = (page, within) =>
     return shown ? 'picture' : slot.querySelector('b').textContent;
   });
 
-const preview = (page, answer) =>
-  page.evaluate((shown) => {
-    const { conversion_preview: more, items, ...rest } = shown;
-    const whole = (one) => ({ ...one, conversion_preview: window.report(one.conversion_preview) });
-    window.previews.push({
-      status: 'preview',
-      source_sha256: 'a'.repeat(64),
-      ...whole({ ...rest, conversion_preview: more }),
-      ...(items ? { items: items.map(whole) } : {}),
-    });
-    document.getElementById('import-character-card-btn').click();
-  }, answer);
-
-test('an imported picture and persona show from the preview to the lists that offer them', async () => {
+test('an imported picture and persona show from the import list to the lists that offer them', async () => {
   const browser = await chromium.launch({
     headless: true,
     args: ['--disable-gpu'],
@@ -111,59 +106,34 @@ test('an imported picture and persona show from the preview to the lists that of
   });
   try {
     const { page, errors } = await openApp(browser);
-    const box = '#character-card-preview';
     const shot = async (name, where) => {
       const output = process.env.SYLVIA_QA_SCREENSHOTS;
       if (!output) return;
       fs.mkdirSync(output, { recursive: true });
       await page.locator(where).screenshot({ path: path.join(output, `${name}.png`) });
     };
-    const noPicture = page.locator('#character-card-preview-no-picture');
-
-    // One character with its picture, then one without, then one whose picture can't be shown.
-    await preview(page, { name: 'Tamsin Rook', summary: 'Keeps the ferry.', portrait: 'imported-tamsin' });
-    await page.locator(box).waitFor({ state: 'visible' });
-    assert.equal(await face(page, box), 'picture');
-    assert.equal(await noPicture.isVisible(), false);
-    assert.equal(await page.locator('#character-card-preview-choice').isVisible(), false);
-    await preview(page, { name: 'Old Bram', summary: '' });
-    await page.getByText('Old Bram — Universal character card').waitFor();
-    assert.equal(await face(page, box), 'OB');
-    assert.equal(await noPicture.innerText(), 'No picture in this file');
-    const fault = 'Portrait (damaged)';
-    await preview(page, { name: 'Torn Page', summary: '', conversion_preview: { left_out: [fault] } });
-    await page.getByText(`Left out: ${fault}.`).waitFor();
-    assert.equal(await noPicture.isVisible(), false, 'the file has a picture, so it says why it is not shown');
-
-    // A file of two personas: each is chosen by name and saved, and the file stays open for the other.
-    await preview(page, {
-      name: 'Wren',
-      persona: true,
-      items: [
-        { name: 'Wren', persona: true, summary: 'A courier with a limp.', portrait: 'imported-wren' },
-        { name: 'Captain Hale', persona: true, summary: '', conversion_preview: { missing: ['Description'] } },
-      ],
-    });
-    await page.getByText('Wren — Your persona').waitFor();
-    assert.equal(await face(page, box), 'picture');
-    await shot('imported-persona-preview', box);
-    const choice = page.locator('#character-card-preview-item');
-    assert.deepEqual(await choice.locator('option').allInnerTexts(), ['Wren', 'Captain Hale']);
-    await choice.selectOption('1');
-    await page.getByText('Not in this file: Description.').waitFor();
-    assert.match(await page.locator(box).innerText(), /Captain Hale — Your persona[\s\S]*This persona has no description\./);
-    await page.locator('#confirm-character-card-btn').click();
-    await page.getByText('Saved Captain Hale as your persona.').waitFor();
-    assert.equal(await page.locator('#character-card-preview-title').innerText(), 'Wren — Your persona');
-    assert.equal(await page.locator('#character-card-preview-choice').isVisible(), false);
-    await page.locator('#confirm-character-card-btn').click();
-    await page.getByText('Saved Wren as your persona.').waitFor();
-    assert.equal(await page.locator(box).isVisible(), false);
-    assert.deepEqual(await page.evaluate(() => window.calls.map(([, item]) => item)), [1, 0]);
+    // The list shows each picture, and the details say why there is none.
+    await page.locator('#import-character-card-btn').evaluate((button) => button.click());
+    await page.locator('#world-import-files').click();
+    await page.locator('#world-import-review').waitFor();
+    const row = (index) => `#world-import-rows > li:nth-child(${index})`;
+    const shown = [];
+    for (const index of [1, 2, 3, 4, 5]) shown.push(await face(page, row(index)));
+    assert.deepEqual(shown, ['picture', 'OB', 'TP', 'picture', 'CH']);
+    await page.locator(row(2)).getByRole('button').click();
+    await page.getByText('No picture in this file.').waitFor();
+    await page.locator(row(3)).getByRole('button').click();
+    await page.getByText('Left out: Portrait (damaged).').waitFor();
+    assert.equal(await page.getByText('No picture in this file.').count(), 0, 'the file has a picture, so it says why it is not shown');
+    await shot('imported-list', '#world-import-dialog');
+    await page.locator('#world-import-bring-in').click();
+    await page.getByText('2 personas are in Sylvia.').waitFor();
+    assert.equal(await page.locator('#world-import-chat').isVisible(), false, 'nobody chats with a persona');
+    await page.locator('#world-import-done-close').click();
+    assert.deepEqual(await page.evaluate(() => window.calls.map(([, item]) => item)), [0, 1]);
 
     // The No Ruleset party: personas first for the Player Character and last for companions.
     await page.evaluate(() => {
-      document.getElementById('settings-overlay').style.display = 'none';
       const party = document.getElementById('no-ruleset-party');
       for (let node = party; node; node = node.parentElement) node.hidden = false;
       document.body.append(party);
@@ -172,8 +142,8 @@ test('an imported picture and persona show from the preview to the lists that of
     const player = page.locator('#no-ruleset-player');
     assert.deepEqual(await player.locator('option').allInnerTexts(), [
       'Choose your Player Character…',
-      'Captain Hale (you)',
       'Wren (you)',
+      'Captain Hale (you)',
       'Tamsin Rook',
       'Torn Page',
       'Old Bram',
@@ -214,7 +184,7 @@ test('an imported picture and persona show from the preview to the lists that of
     assert.equal(await name.inputValue(), '');
     assert.deepEqual(
       await page.locator('#character-chat-personas option').evaluateAll((options) => options.map((option) => option.value)),
-      ['Captain Hale', 'Wren'],
+      ['Wren', 'Captain Hale'],
     );
     // One persona is who the player is, until they type a name of their own.
     await page.evaluate(() => {
