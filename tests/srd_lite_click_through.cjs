@@ -131,6 +131,10 @@ async function combat(page, campaignId) {
 async function settled(page) {
   // The message box can stay open while Sylvia narrates, and a saved action is followed by its narration
   // after a short gap, so the page must stay quiet for a while, not just for one look.
+  // The quiet counts from this look on: the last look may have been before the message was sent.
+  await page.evaluate(() => {
+    window.__journeyQuietSince = 0;
+  });
   await page.waitForFunction(
     () => {
       const text = document.body.innerText;
