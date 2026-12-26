@@ -43852,6 +43852,7 @@ state_kinds:
       attack_rider_source_ids:
         type: array
         items: {}
+      attack_roll_turn: {type: integer}
       attacks_per_action: {type: integer}
       attitudes:
         type: object
@@ -45850,6 +45851,9 @@ character_features:
         tool: text
       changes:
         second_chances: list
+    attacked:
+      changes:
+        attacker_advantage: any
     initiative_roll:
       changes:
         advantage: any
@@ -45922,6 +45926,31 @@ character_features:
           or 'paralyzed' in actor_state.conditions or 'petrified' in actor_state.conditions or 'stunned'
           in actor_state.conditions or 'unconscious' in actor_state.conditions)
         changes: {advantage: true}
+    reckless_attack:
+      label: Reckless Attack
+      text: Before your first attack roll on your turn, attack recklessly. Until the start of your next turn, you have
+        Advantage on attack rolls using Strength, and attack rolls against you have Advantage.
+      held_by: {class: barbarian, level: 2}
+      answers:
+      - at: test
+        when: kind == 'attack_roll' and ability == 'strength'
+        changes: {advantage: true}
+      - at: attacked
+        changes: {attacker_advantage: true}
+      use:
+        needs:
+        - condition: combat.turn_active == true and combat.active_actor == _actor_state_id
+          reason: Use this on your turn in a fight.
+        - condition: actor_state.attack_roll_turn == null or actor_state.attack_roll_turn != actor_state.turns_started
+          reason: You have already made an attack roll this turn.
+        lasts: {turns: 1}
+        steps:
+        - list_push:
+            list: _feature_rows
+            value: {label: "'Lasts until'", value: "'The start of your next turn'"}
+        - list_push:
+            list: _feature_rows
+            value: {label: "'Attack rolls against you'", value: "'Have Advantage too'"}
     feral_instinct:
       label: Feral Instinct
       text: You have Advantage on Initiative rolls.
@@ -66665,6 +66694,7 @@ tools:
         target_can_see_actor: '{target_can_see_actor}'
         fear_source_in_sight: '{fear_source_in_sight}'
         attack_kind: melee
+        attack_ability: '{_reaction_ability}'
       export_context:
         _condition_advantage: _condition_advantage
         _condition_disadvantage: _condition_disadvantage
@@ -67825,6 +67855,7 @@ tools:
           target_can_see_actor: '{target_can_see_actor}'
           fear_source_in_sight: '{fear_source_in_sight}'
           attack_kind: melee
+          attack_ability: '{_natural_attack_ability}'
         export_context:
           _condition_advantage: _condition_advantage
           _condition_disadvantage: _condition_disadvantage
@@ -71896,6 +71927,9 @@ tools:
       params:
         actor_state: '{_actor_state_id}'
       condition: actor_state != null and actor_state.rage_active == true and _actor_state_id != _target_state_id
+    - call: note_srd_attack_roll
+      params:
+        actor_state: '{_actor_state_id}'
     - set:
         field: _illumination_actor_can_see_target
         value: actor_can_see_target
@@ -71986,6 +72020,22 @@ tools:
           or 'restrained' in target_state.conditions or 'stunned' in target_state.conditions or 'unconscious'
           in target_state.conditions or ('prone' in target_state.conditions and attack_distance <= 5))
           or _turn_effect_attack_advantage == true or actor_state.spell_foresight == true
+    # What the attacker's features say about a roll with this ability. A creature's own attack names none.
+    - condition: attack_ability != null
+      on_true:
+      - moment:
+          name: test
+          holder: actor_state
+          gives:
+            kind: "'attack_roll'"
+            ability: attack_ability
+            skill: "''"
+            tool: "''"
+        store_as: _attack_features
+      - set:
+          field: _condition_advantage
+          value: true
+        condition: _attack_features.advantage == true
     - set:
         field: _condition_disadvantage
         value: (actor_state.armor_untrained == true or _illumination_actor_can_see_target == false or
@@ -72143,6 +72193,9 @@ tools:
     - name: attack_kind
       required: false
       default: unknown
+    - name: attack_ability
+      required: false
+      description: The ability the attack roll uses.
     - param_lasting_state_f791c68f01bb49c8
   resolve_combat_attack:
     description: Resolve one SRD weapon attack, spending a new Attack action only when no Extra Attack
@@ -73202,6 +73255,7 @@ tools:
         target_can_see_actor: '{_lite_weapon_target_sees}'
         fear_source_in_sight: '{fear_source_in_sight}'
         attack_kind: '{attack_mode}'
+        attack_ability: '{_actual_weapon_attack_ability}'
       export_context:
         _condition_advantage: _condition_advantage
         _condition_disadvantage: _condition_disadvantage
@@ -77455,6 +77509,20 @@ tools:
       visible_to_player: false
     parameters:
     - param_actor_state_d3c054b169a46c77
+  note_srd_attack_roll:
+    description: Remembers that a creature with uses of Rage made an attack roll on its own turn, for the choice it has
+      only before the first one.
+    effects:
+    - set:
+        field: actor_state.attack_roll_turn
+        value: actor_state.turns_started
+      condition: value_or(actor_state.resource_maxima.rage, 0) > 0 and combat.turn_active == true and combat.active_actor
+        == _actor_state_id and actor_state.turns_started != null
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
   qualify_srd_rage_damage:
     description: 'Rage Damage (SRD 5.2.1): a raging creature''s attack using Strength, with a weapon or an
       Unarmed Strike, deals its Rage Damage bonus more. Exports _rage_damage (0 when it doesn''t apply).'
@@ -77983,6 +78051,7 @@ tools:
       - natures_veil
       - magical_cunning
       - innate_sorcery
+      - reckless_attack
       - font_of_magic
       - font_of_magic_slot
       - sorcerous_restoration
@@ -84425,6 +84494,14 @@ tools:
     - set:
         field: lasting_state.turn_effects
         value: _remaining_attack_effects
+    - moment:
+        name: attacked
+        holder: target_state
+      store_as: _attacked_features
+    - set:
+        field: _turn_effect_attack_advantage
+        value: true
+      condition: _attacked_features.attacker_advantage == true
     metadata:
       category: internal
       visible_to_player: false
@@ -99471,6 +99548,9 @@ tools:
           attacker_id: '{_caster_state_id}'
         export_context:
           _turn_effect_attack_advantage: _turn_effect_attack_advantage
+      - call: note_srd_attack_roll
+        params:
+          actor_state: '{_caster_state_id}'
       - set:
           field: _spell_attack_advantage
           value: (advantage) or _turn_effect_attack_advantage == true
@@ -101239,6 +101319,9 @@ tools:
           attacker_id: '{_caster_state_id}'
         export_context:
           _turn_effect_attack_advantage: _turn_effect_attack_advantage
+      - call: note_srd_attack_roll
+        params:
+          actor_state: '{_caster_state_id}'
       - set:
           field: _spell_attack_advantage
           value: (initial_advantage) or _turn_effect_attack_advantage == true
@@ -129283,6 +129366,7 @@ tools:
           target_can_see_actor: '{target_can_see_actor}'
           fear_source_in_sight: '{fear_source_in_sight}'
           attack_kind: '{attack_mode}'
+          attack_ability: '{_actual_weapon_attack_ability}'
         export_context:
           _condition_advantage: _condition_advantage
           _condition_disadvantage: _condition_disadvantage
@@ -312069,6 +312153,7 @@ tools:
         target_can_see_actor: '{_lite_weapon_target_sees}'
         fear_source_in_sight: '{fear_source_in_sight}'
         attack_kind: '{attack_mode}'
+        attack_ability: '{_actual_weapon_attack_ability}'
       export_context:
         _condition_advantage: _condition_advantage
         _condition_disadvantage: _condition_disadvantage
@@ -313719,6 +313804,9 @@ tools:
           attacker_id: '{_caster_state_id}'
         export_context:
           _turn_effect_attack_advantage: _turn_effect_attack_advantage
+      - call: note_srd_attack_roll
+        params:
+          actor_state: '{_caster_state_id}'
       - set:
           field: _spell_attack_advantage
           value: (advantage) or _turn_effect_attack_advantage == true

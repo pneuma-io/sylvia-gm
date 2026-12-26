@@ -1,0 +1,16 @@
+# Reckless Attack gives Advantage both ways
+
+- Part: Playing
+- Why: the Barbarian's feature was words on the sheet; no rule read it.
+- Test: `sylvia-owner/tests/srd_lite_features/cases.rs` (the `reckless_attack` plays of
+  `plays/barbarian.json` and `plays/beside_the_book.json`).
+
+On their turn in a fight, before their first attack roll, a Barbarian of level 2 or higher can use
+Reckless Attack. Until the start of their next turn their attack rolls using Strength have Advantage,
+an Opportunity Attack and an Unarmed Strike included, and every attack roll against them has
+Advantage, a spell's included. After the turn's first attack roll the button is off and says why.
+
+The book has the choice made with the attack roll itself. Here it is made just before it, so a
+Barbarian who uses it and then doesn't attack still pays the price.
+
+An attack made in another form isn't covered yet: its rule doesn't say which ability it uses.
