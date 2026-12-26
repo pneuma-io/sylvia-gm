@@ -1,0 +1,4 @@
+# The page's own request field for a panel, in the two requests that ask before an action, and in one test's request.
+# Two more test lines queue the ruleset's own walk and end of turn beside a rest, as a player does.
+ruleset-names src-tauri/frontend +2
+ruleset-names tests +3
