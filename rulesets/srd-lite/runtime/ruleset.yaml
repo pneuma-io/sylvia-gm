@@ -19903,8 +19903,8 @@ definitions:
         "Dominate Mind": {"usable": false, "cost": "action", "per_day": 2, "effects": [{"only": {}, "targets": {"one": true, "within": 30, "seen": true}, "save": {"ability": "wisdom", "dc": 16}}], "not_built": ["Failure: The target has the Charmed condition until the aboleth dies or is on a different plane of existence from the target", "While Charmed, the target acts as an ally to the aboleth and is under its control while within 60 feet of it.", "In addition, the aboleth and the target can communicate telepathically with each other over any distance.", "The target repeats the save whenever it takes damage as well as after every 24 hours it spends at least 1 mile away from the aboleth, ending the effect on itself on a success."]}
         "Mucus Cloud": {"usable": false, "cost": "none", "effects": [{"only": {}, "targets": {"area": {"shape": "emanation", "feet": 5}}, "save": {"ability": "constitution", "dc": 14}}], "not_built": ["While underwater, the aboleth is surrounded by mucus.", "Failure: The target is cursed", "Until the curse ends, the target\u2019s skin becomes slimy, the target can breathe air and water, and it can\u2019t regain Hit Points unless it is underwater.", "While the cursed creature is outside a body of water, the creature takes 6 (1d12) Acid damage at the end of every 10 minutes unless moisture is applied to its skin before those minutes have passed."]}
         "Tentacle": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 9, "reach": 15}, "hit": {"damage": [{"dice": "2d6", "modifier": 5, "damage_type": "bludgeoning"}]}, "effects": [{"only": {"max_size_rank": 3}, "always": {"conditions": [{"condition": "grappled", "ends": {"escape_dc": 14}, "held_by": "one of four tentacles"}]}}]}
-      not_built: ["Eldritch Restoration", "Legendary Resistance", "Mucus Cloud", "Probing Telepathy", "Consume Memories", "Dominate Mind", "Lash (Legendary Action)", "Psychic Drain (Legendary Action)"]
-      no_rule_needed: ["Amphibious"]
+      not_built: ["Legendary Resistance", "Mucus Cloud", "Consume Memories", "Dominate Mind", "Lash (Legendary Action)", "Psychic Drain (Legendary Action)"]
+      no_rule_needed: ["Amphibious", "Eldritch Restoration", "Probing Telepathy"]
       elsewhere: ["Multiattack"]
     "Adult Black Dragon":
       challenge_rating: "14"
@@ -19978,10 +19978,9 @@ definitions:
       entries:
         "Fire Breath": {"usable": true, "cost": "action", "recharge": 5, "effects": [{"only": {}, "targets": {"area": {"shape": "cone", "feet": 60}}, "save": {"ability": "dexterity", "dc": 21}, "failure": {"damage": [{"dice": "12d10", "modifier": 0, "damage_type": "fire"}]}, "half_on_success": true}]}
         "Rend": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 14, "reach": 10}, "hit": {"damage": [{"dice": "2d8", "modifier": 8, "damage_type": "slashing"}, {"dice": "d8", "modifier": 0, "damage_type": "fire"}]}}
-        "Spellcasting": {"usable": false, "cost": "action", "effects": [{"only": {}, "targets": {"area": {"shape": "cone", "feet": 60}, "not_while_affected": true}, "save": {"ability": "strength", "dc": 21}}], "not_built": ["The dragon casts one of the following spells, requiring no Material components and using Charisma as the spellcasting ability (spell save DC 21, +13 to hit with spell attacks): At Will: Detect Magic, Guiding Bolt (level 2 version), Shapechange (Beast or Humanoid form only, no Temporary Hit Points gained from the spell, and no Concentration or Temporary Hit Points required to maintain the spell) 1/Day Each: Flame Strike, Zone of Truth Weakening Breath.", "Failure: The target has Disadvantage on Strength-based D20 Tests and subtracts 3 (1d6) from its damage rolls", "It repeats the save at the end of each of its turns, ending the effect on itself on a success.", "After 1 minute, it succeeds automatically."]}
-      not_built: ["Legendary Resistance", "Weakening Breath", "Spellcasting", "Banish (Legendary Action)", "Guiding Light (Legendary Action)", "Pounce (Legendary Action)"]
+      not_built: ["Legendary Resistance", "Weakening Breath", "Banish (Legendary Action)", "Guiding Light (Legendary Action)", "Pounce (Legendary Action)"]
       no_rule_needed: ["Amphibious"]
-      elsewhere: ["Multiattack"]
+      elsewhere: ["Multiattack", "Spellcasting"]
     "Adult Green Dragon":
       challenge_rating: "15"
       condition_immunities: ["poisoned"]
@@ -20127,10 +20126,9 @@ definitions:
       entries:
         "Fire Breath": {"usable": true, "cost": "action", "recharge": 5, "effects": [{"only": {}, "targets": {"area": {"shape": "cone", "feet": 90}}, "save": {"ability": "dexterity", "dc": 24}, "failure": {"damage": [{"dice": "13d10", "modifier": 0, "damage_type": "fire"}]}, "half_on_success": true}]}
         "Rend": {"usable": false, "cost": "action", "not_built": ["Melee Attack Roll: +17 to hit, reach 15 ft Hit: 19 (2d8 + 10) Slashing damage plus 9 (2d8) Fire damage."]}
-        "Spellcasting": {"usable": false, "cost": "action", "effects": [{"only": {}, "targets": {"area": {"shape": "cone", "feet": 90}, "not_while_affected": true}, "save": {"ability": "strength", "dc": 24}}], "not_built": ["The dragon casts one of the following spells, requiring no Material components and using Charisma as the spellcasting ability (spell save DC 24, +16 to hit with spell attacks): At Will: Detect Magic, Guiding Bolt (level 4 version), Shapechange (Beast or Humanoid form only, no Temporary Hit Points gained from the spell, and no Concentration or Temporary Hit Points required to maintain the spell) 1/Day Each: Flame Strike (level 6 version), Word of Recall, Zone of Truth Weakening Breath.", "Failure: The target has Disadvantage on Strength-based D20 Tests and subtracts 5 (1d10) from its damage rolls", "It repeats the save at the end of each of its turns, ending the effect on itself on a success.", "After 1 minute, it succeeds automatically."]}
-      not_built: ["Legendary Resistance", "Weakening Breath", "Rend", "Spellcasting", "Banish (Legendary Action)", "Guiding Light (Legendary Action)", "Pounce (Legendary Action)"]
+      not_built: ["Legendary Resistance", "Weakening Breath", "Rend", "Banish (Legendary Action)", "Guiding Light (Legendary Action)", "Pounce (Legendary Action)"]
       no_rule_needed: ["Amphibious"]
-      elsewhere: ["Multiattack"]
+      elsewhere: ["Multiattack", "Spellcasting"]
     "Ancient Green Dragon":
       challenge_rating: "22"
       condition_immunities: ["poisoned"]
@@ -20279,9 +20277,9 @@ definitions:
       entries:
         "Light Crossbow": {"usable": true, "cost": "action", "attack": {"mode": "ranged", "to_hit": 7, "reach": 5, "range": 80, "long_range": 320}, "hit": {"damage": [{"dice": "d8", "modifier": 4, "damage_type": "piercing"}, {"dice": "6d6", "modifier": 0, "damage_type": "poison"}]}}
         "Shortsword": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 7, "reach": 5}, "hit": {"damage": [{"dice": "d6", "modifier": 4, "damage_type": "piercing"}, {"dice": "5d6", "modifier": 0, "damage_type": "poison"}], "conditions": [{"condition": "poisoned", "ends": {"turn": "start", "whose": "source"}}]}}
-      not_built: ["Evasion", "Cunning Action"]
+      not_built: ["Evasion"]
       no_rule_needed: []
-      elsewhere: ["Multiattack"]
+      elsewhere: ["Multiattack", "Cunning Action"]
     "Awakened Shrub":
       challenge_rating: "0"
       condition_immunities: []
@@ -20395,8 +20393,8 @@ definitions:
         "Claws": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 6, "reach": 5}, "hit": {"damage": [{"dice": "2d6", "modifier": 3, "damage_type": "piercing"}]}, "effects": [{"only": {"max_size_rank": 3}, "always": {"conditions": [{"condition": "grappled", "ends": {"escape_dc": 13}, "held_by": "both claws"}]}}]}
         "Hurl Flame": {"usable": true, "cost": "action", "attack": {"mode": "ranged", "to_hit": 5, "reach": 5, "range": 150, "long_range": 150}, "hit": {"damage": [{"dice": "5d6", "modifier": 0, "damage_type": "fire"}]}, "not_built": ["If the target is a flammable object that isn\u2019t being worn or carried, it starts burning."]}
         "Tail": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 6, "reach": 10}, "hit": {"damage": [{"dice": "2d10", "modifier": 3, "damage_type": "slashing"}]}}
-      not_built: ["Barbed Hide", "Diabolical Restoration", "Magic Resistance"]
-      no_rule_needed: []
+      not_built: ["Barbed Hide", "Magic Resistance"]
+      no_rule_needed: ["Diabolical Restoration"]
       elsewhere: ["Multiattack"]
     "Basilisk":
       challenge_rating: "3"
@@ -20429,7 +20427,7 @@ definitions:
       recharges: []
       entries:
         "Beard": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 5, "reach": 5}, "hit": {"damage": [{"dice": "d8", "modifier": 3, "damage_type": "piercing"}], "conditions": [{"condition": "poisoned", "ends": {"turn": "start", "whose": "source"}}]}, "not_built": ["Until this poison ends, the target can\u2019t regain Hit Points."]}
-        "Infernal Glaive": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 5, "reach": 10}, "hit": {"damage": [{"dice": "d10", "modifier": 3, "damage_type": "slashing"}]}, "effects": [{"only": {}, "save": {"ability": "constitution", "dc": 12}}], "not_built": ["If the target is a creature and doesn\u2019t already have an infernal wound, it is subjected to the following effect.", "Failure: The target receives an infernal wound", "While wounded, the target loses 5 (1d10) Hit Points at the start of each of its turns.", "The wound closes after 1 minute, after a spell restores Hit Points to the target, or after the target or a creature within 5 feet of it takes an action to stanch the wound, doing so by succeeding on a DC 12 Wisdom (Medicine) check."]}
+        "Infernal Glaive": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 5, "reach": 10}, "hit": {"damage": [{"dice": "d10", "modifier": 3, "damage_type": "slashing"}]}, "not_built": ["If the target is a creature and doesn\u2019t already have an infernal wound, it is subjected to the following effect.", "Failure: The target receives an infernal wound", "While wounded, the target loses 5 (1d10) Hit Points at the start of each of its turns.", "The wound closes after 1 minute, after a spell restores Hit Points to the target, or after the target or a creature within 5 feet of it takes an action to stanch the wound, doing so by succeeding on a DC 12 Wisdom (Medicine) check.", "Constitution Saving Throw: DC 12."]}
       not_built: ["Magic Resistance"]
       no_rule_needed: []
       elsewhere: ["Multiattack"]
@@ -20489,8 +20487,8 @@ definitions:
       recharges: []
       entries:
         "Dissolving Pseudopod": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 5, "reach": 10}, "hit": {"damage": [{"dice": "4d6", "modifier": 3, "damage_type": "acid"}]}, "not_built": ["Nonmagical armor worn by the target takes a \u22121 penalty to the AC it offers.", "The armor is destroyed if the penalty reduces its AC to 10.", "The penalty can be removed by casting the Mending spell on the armor."]}
-      not_built: ["Amorphous", "Corrosive Form", "Spider Climb", "Split"]
-      no_rule_needed: []
+      not_built: ["Corrosive Form", "Split"]
+      no_rule_needed: ["Amorphous", "Spider Climb"]
       elsewhere: []
     "Blink Dog":
       challenge_rating: "1/4"
@@ -20510,7 +20508,7 @@ definitions:
       attacks: ["Beak"]
       recharges: []
       entries:
-        "Beak": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 4, "reach": 5}, "hit": {"damage": [{"dice": "d4", "modifier": 2, "damage_type": "piercing"}], "bloodied_damage": [{"dice": "d8", "modifier": 2, "damage_type": "piercing"}]}}
+        "Beak": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 4, "reach": 5}, "hit": {"damage": [{"dice": "d4", "modifier": 2, "damage_type": "piercing"}], "bloodied_damage": [{"dice": "d8", "modifier": 2, "damage_type": "piercing"}], "bloodied_target": true}}
       not_built: []
       no_rule_needed: []
       elsewhere: []
@@ -20546,8 +20544,8 @@ definitions:
       entries:
         "Claw": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 8, "reach": 10}, "hit": {"damage": [{"dice": "2d8", "modifier": 4, "damage_type": "slashing"}]}}
         "Infernal Sting": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 8, "reach": 10}, "hit": {"damage": [{"dice": "2d10", "modifier": 4, "damage_type": "piercing"}, {"dice": "4d8", "modifier": 0, "damage_type": "poison"}], "conditions": [{"condition": "poisoned", "ends": {"turn": "start", "whose": "source"}}]}, "not_built": ["While Poisoned, the target can\u2019t regain Hit Points."]}
-      not_built: ["Diabolical Restoration", "Magic Resistance"]
-      no_rule_needed: []
+      not_built: ["Magic Resistance"]
+      no_rule_needed: ["Diabolical Restoration"]
       elsewhere: ["Multiattack"]
     "Brass Dragon Wyrmling":
       challenge_rating: "1"
@@ -20643,8 +20641,8 @@ definitions:
       recharges: []
       entries:
         "Scratch": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 4, "reach": 5}, "hit": {"damage": [{"dice": "", "modifier": 1, "damage_type": "slashing"}]}}
-      not_built: ["Jumper"]
-      no_rule_needed: []
+      not_built: []
+      no_rule_needed: ["Jumper"]
       elsewhere: []
     "Centaur Trooper":
       challenge_rating: "2"
@@ -20669,8 +20667,8 @@ definitions:
         "Chain": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 7, "reach": 10}, "hit": {"damage": [{"dice": "2d6", "modifier": 4, "damage_type": "slashing"}]}, "effects": [{"only": {"max_size_rank": 3}, "always": {"conditions": [{"condition": "grappled", "ends": {"escape_dc": 14}, "held_by": "one of two chains"}, {"condition": "restrained", "ends": {"with": "grappled"}}]}}]}
         "Conjure Infernal Chain": {"usable": true, "cost": "action", "effects": [{"only": {}, "targets": {"one": true, "within": 60, "seen": true}, "save": {"ability": "dexterity", "dc": 15}, "failure": {"damage": [{"dice": "2d4", "modifier": 4, "damage_type": "fire"}], "conditions": [{"condition": "restrained", "ends": {"turn": "end", "whose": "source"}}]}, "failure_also": [{"only": {"max_size_rank": 3}, "outcome": {"moves": {"toward": true, "feet": 30}}}]}], "not_built": ["The devil conjures a fiery chain to bind a creature.", "at which point the chain disappears", "Success: The chain disappears."]}
         "Unnerving Gaze": {"usable": false, "cost": "reaction", "not_built": ["Trigger: A creature the devil can see starts its turn within 30 feet of the devil and can see the devil.", "Response\u2014Wisdom Saving Throw: DC 15, the triggering creature.", "Failure: The target has the Frightened condition until the end of its turn.", "Success: The target is immune to this devil\u2019s Unnerving Gaze for 24 hours."]}
-      not_built: ["Diabolical Restoration", "Magic Resistance", "Unnerving Gaze"]
-      no_rule_needed: []
+      not_built: ["Magic Resistance", "Unnerving Gaze"]
+      no_rule_needed: ["Diabolical Restoration"]
       elsewhere: ["Multiattack"]
     "Chimera":
       challenge_rating: "6"
@@ -20741,7 +20739,7 @@ definitions:
       attacks: ["Petrifying Bite"]
       recharges: []
       entries:
-        "Petrifying Bite": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 3, "reach": 5}, "hit": {"damage": [{"dice": "d4", "modifier": 1, "damage_type": "piercing"}]}, "effects": [{"only": {}, "save": {"ability": "constitution", "dc": 11}, "failure": {"conditions": [{"condition": "restrained", "ends": {"turn": "end", "whose": "target", "repeats_save": true}}]}, "second_failure": {"conditions": [{"condition": "petrified", "ends": {}, "replaces": "restrained"}]}}], "not_built": ["for 24 hours"]}
+        "Petrifying Bite": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 3, "reach": 5}, "hit": {"damage": [{"dice": "d4", "modifier": 1, "damage_type": "piercing"}]}, "effects": [{"only": {}, "save": {"ability": "constitution", "dc": 11}, "failure": {"conditions": [{"condition": "restrained", "ends": {"turn": "end", "whose": "target", "repeats_save": true}}]}, "second_failure": {"conditions": [{"condition": "petrified", "ends": {"rounds": 14400}, "replaces": "restrained"}]}}]}
       not_built: []
       no_rule_needed: []
       elsewhere: []
@@ -20855,7 +20853,7 @@ definitions:
       attacks: ["Bite"]
       recharges: []
       entries:
-        "Bite": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 4, "reach": 5}, "hit": {"damage": [{"dice": "d4", "modifier": 2, "damage_type": "piercing"}]}, "effects": [{"only": {}, "save": {"ability": "constitution", "dc": 12}, "failure": {"conditions": [{"condition": "poisoned", "ends": {}}]}}], "not_built": ["While Poisoned, the target\u2019s Hit Point maximum doesn\u2019t return to normal when finishing a Long Rest, and it repeats the save every 24 hours that elapse, ending the effect on itself on a success.", "Subsequent Failures: The Poisoned target\u2019s Hit Point maximum decreases by 5 (1d10)."]}
+        "Bite": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 4, "reach": 5}, "hit": {"damage": [{"dice": "d4", "modifier": 2, "damage_type": "piercing"}]}, "effects": [{"only": {}, "save": {"ability": "constitution", "dc": 12}, "failure": {"conditions": [{"condition": "poisoned", "ends": {"long_rest_save": {"ability": "constitution", "dc": 12}}}]}}], "not_built": ["While Poisoned, the target\u2019s Hit Point maximum doesn\u2019t return to normal when finishing a Long Rest", "Subsequent Failures: The Poisoned target\u2019s Hit Point maximum decreases by 5 (1d10)."]}
       not_built: []
       no_rule_needed: []
       elsewhere: ["Multiattack"]
@@ -20878,8 +20876,8 @@ definitions:
       recharges: []
       entries:
         "Holy Mace": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 8, "reach": 5}, "hit": {"damage": [{"dice": "d6", "modifier": 4, "damage_type": "bludgeoning"}, {"dice": "4d8", "modifier": 0, "damage_type": "radiant"}]}}
-      not_built: ["Exalted Restoration", "Magic Resistance", "Divine Aid"]
-      no_rule_needed: []
+      not_built: ["Magic Resistance", "Divine Aid"]
+      no_rule_needed: ["Exalted Restoration"]
       elsewhere: ["Multiattack", "Spellcasting"]
     "Dire Wolf":
       challenge_rating: "1"
@@ -20902,8 +20900,8 @@ definitions:
         "Create Whirlwind": {"usable": false, "cost": "action", "not_built": ["The djinni conjures a whirlwind at a point it can see within 120 feet.", "The whirlwind fills a 20-foot-radius, 60-foot-high Cylinder centered on that point.", "The whirlwind lasts until the djinni\u2019s Concentration on it ends.", "The djinni can move the whirlwind up to 20 feet at the start of each of its turns.", "Whenever the whirlwind enters a creature\u2019s space or a creature enters the whirlwind, that creature is subjected to the following effect.", "Strength Saving Throw: DC 17 (a creature makes this save only once per turn, and the djinni is unaffected).", "Failure: While in the whirlwind, the target has the Restrained condition and moves with the whirlwind.", "At the start of each of its turns, the Restrained target takes 21 (6d6) Thunder damage.", "At the end of each of its turns, the target repeats the save, ending the effect on itself on a success."]}
         "Storm Blade": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 9, "reach": 5}, "hit": {"damage": [{"dice": "2d6", "modifier": 5, "damage_type": "slashing"}, {"dice": "2d6", "modifier": 0, "damage_type": "lightning"}]}}
         "Storm Bolt": {"usable": true, "cost": "action", "attack": {"mode": "ranged", "to_hit": 9, "reach": 5}, "hit": {"damage": [{"dice": "3d8", "modifier": 0, "damage_type": "thunder"}]}, "effects": [{"only": {"max_size_rank": 3}, "always": {"conditions": [{"condition": "prone", "ends": {}}]}}], "not_built": ["range 120 feet."]}
-      not_built: ["Elemental Restoration", "Magic Resistance", "Wishes", "Create Whirlwind"]
-      no_rule_needed: []
+      not_built: ["Magic Resistance", "Wishes", "Create Whirlwind"]
+      no_rule_needed: ["Elemental Restoration"]
       elsewhere: ["Multiattack", "Spellcasting"]
     "Doppelganger":
       challenge_rating: "3"
@@ -20962,8 +20960,8 @@ definitions:
       entries:
         "Foreleg": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 7, "reach": 10}, "hit": {"damage": [{"dice": "2d8", "modifier": 4, "damage_type": "piercing"}]}}
         "Poison Burst": {"usable": true, "cost": "action", "attack": {"mode": "ranged", "to_hit": 6, "reach": 5, "range": 120, "long_range": 120}, "hit": {"damage": [{"dice": "3d6", "modifier": 3, "damage_type": "poison"}]}}
-      not_built: ["Spider Climb", "Sunlight Sensitivity", "Web Walker", "Magic of the Spider Queen"]
-      no_rule_needed: []
+      not_built: ["Sunlight Sensitivity", "Web Walker", "Magic of the Spider Queen"]
+      no_rule_needed: ["Spider Climb"]
       elsewhere: ["Multiattack"]
     "Druid":
       challenge_rating: "2"
@@ -21034,8 +21032,8 @@ definitions:
       entries:
         "Heated Blade": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 10, "reach": 5}, "hit": {"damage": [{"dice": "2d6", "modifier": 6, "damage_type": "slashing"}, {"dice": "2d12", "modifier": 0, "damage_type": "fire"}]}}
         "Hurl Flame": {"usable": true, "cost": "action", "attack": {"mode": "ranged", "to_hit": 8, "reach": 5, "range": 120, "long_range": 120}, "hit": {"damage": [{"dice": "7d6", "modifier": 0, "damage_type": "fire"}]}}
-      not_built: ["Elemental Restoration", "Magic Resistance", "Wishes"]
-      no_rule_needed: []
+      not_built: ["Magic Resistance", "Wishes"]
+      no_rule_needed: ["Elemental Restoration"]
       elsewhere: ["Multiattack", "Spellcasting"]
     "Elephant":
       challenge_rating: "4"
@@ -21069,8 +21067,8 @@ definitions:
       entries:
         "Entangling Rope": {"usable": true, "cost": "action", "effects": [{"only": {}, "targets": {"one": true, "within": 120, "seen": true}, "save": {"ability": "strength", "dc": 16}, "failure": {"damage": [{"dice": "4d6", "modifier": 0, "damage_type": "force"}]}}], "not_built": ["(Requires Magic Rope)", "the target has the Restrained condition until the rope is destroyed, the erinyes uses a Bonus Action to release the target, or the erinyes uses Entangling Rope again"]}
         "Withering Sword": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 8, "reach": 5}, "hit": {"damage": [{"dice": "2d8", "modifier": 4, "damage_type": "slashing"}, {"dice": "2d10", "modifier": 0, "damage_type": "necrotic"}]}}
-      not_built: ["Diabolical Restoration", "Magic Resistance", "Magic Rope", "Parry"]
-      no_rule_needed: []
+      not_built: ["Magic Resistance", "Magic Rope", "Parry"]
+      no_rule_needed: ["Diabolical Restoration"]
       elsewhere: ["Multiattack"]
     "Ettercap":
       challenge_rating: "2"
@@ -21082,8 +21080,8 @@ definitions:
         "Bite": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 4, "reach": 5}, "hit": {"damage": [{"dice": "d6", "modifier": 2, "damage_type": "piercing"}, {"dice": "d4", "modifier": 0, "damage_type": "poison"}], "conditions": [{"condition": "poisoned", "ends": {"turn": "start", "whose": "source"}}]}}
         "Claw": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 4, "reach": 5}, "hit": {"damage": [{"dice": "2d4", "modifier": 2, "damage_type": "slashing"}]}}
         "Web Strand": {"usable": false, "cost": "action", "recharge": 5, "effects": [{"only": {}, "targets": {"one": true, "within": 30, "seen": true, "max_size_rank": 3}, "save": {"ability": "dexterity", "dc": 12}}], "not_built": ["Failure: The target has the Restrained condition until the web is destroyed (AC 10; HP 5; Vulnerability to Fire damage; Immunity to Bludgeoning, Poison, and Psychic damage)"]}
-      not_built: ["Spider Climb", "Web Walker", "Web Strand", "Reel"]
-      no_rule_needed: []
+      not_built: ["Web Walker", "Web Strand", "Reel"]
+      no_rule_needed: ["Spider Climb"]
       elsewhere: ["Multiattack"]
     "Ettin":
       challenge_rating: "4"
@@ -21391,8 +21389,8 @@ definitions:
       recharges: []
       entries:
         "Bite": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 4, "reach": 5}, "hit": {"damage": [{"dice": "d8", "modifier": 2, "damage_type": "piercing"}]}}
-      not_built: ["Spider Climb"]
-      no_rule_needed: []
+      not_built: []
+      no_rule_needed: ["Spider Climb"]
       elsewhere: []
     "Giant Octopus":
       challenge_rating: "1"
@@ -21470,8 +21468,8 @@ definitions:
       entries:
         "Bite": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 5, "reach": 5}, "hit": {"damage": [{"dice": "d8", "modifier": 3, "damage_type": "piercing"}, {"dice": "2d6", "modifier": 0, "damage_type": "poison"}]}}
         "Web": {"usable": false, "cost": "action", "recharge": 5, "effects": [{"only": {}, "targets": {"one": true, "within": 60, "seen": true}, "save": {"ability": "dexterity", "dc": 13}}], "not_built": ["Failure: The target has the Restrained condition until the web is destroyed (AC 10; HP 5; Vulnerability to Fire damage; Immunity to Poison and Psychic damage)"]}
-      not_built: ["Spider Climb", "Web Walker", "Web"]
-      no_rule_needed: []
+      not_built: ["Web Walker", "Web"]
+      no_rule_needed: ["Spider Climb"]
       elsewhere: []
     "Giant Toad":
       challenge_rating: "1"
@@ -21536,8 +21534,8 @@ definitions:
       recharges: []
       entries:
         "Bite": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 5, "reach": 5}, "hit": {"damage": [{"dice": "d4", "modifier": 3, "damage_type": "piercing"}, {"dice": "2d4", "modifier": 0, "damage_type": "poison"}]}}
-      not_built: ["Spider Climb"]
-      no_rule_needed: []
+      not_built: []
+      no_rule_needed: ["Spider Climb"]
       elsewhere: []
     "Gibbering Mouther":
       challenge_rating: "2"
@@ -21561,8 +21559,8 @@ definitions:
       entries:
         "Pincer": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 9, "reach": 10}, "hit": {"damage": [{"dice": "2d10", "modifier": 5, "damage_type": "slashing"}]}, "effects": [{"only": {"max_size_rank": 2}, "always": {"conditions": [{"condition": "grappled", "ends": {"escape_dc": 15}, "held_by": "one of two pincers"}]}}]}
         "Pummel": {"usable": true, "cost": "action", "effects": [{"only": {}, "targets": {"one": true, "has_condition": "grappled", "held_by_source": true}, "save": {"ability": "dexterity", "dc": 17}, "failure": {"damage": [{"dice": "3d6", "modifier": 5, "damage_type": "bludgeoning"}]}, "half_on_success": true}]}
-      not_built: ["Demonic Restoration", "Magic Resistance"]
-      no_rule_needed: []
+      not_built: ["Magic Resistance"]
+      no_rule_needed: ["Demonic Restoration"]
       elsewhere: ["Multiattack", "Spellcasting"]
     "Gladiator":
       challenge_rating: "5"
@@ -21608,9 +21606,9 @@ definitions:
       entries:
         "Scimitar": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 4, "reach": 5}, "hit": {"damage": [{"dice": "d6", "modifier": 2, "damage_type": "slashing"}], "advantage_damage": [{"dice": "d4", "modifier": 0, "damage_type": "slashing"}]}}
         "Shortbow": {"usable": true, "cost": "action", "attack": {"mode": "ranged", "to_hit": 4, "reach": 5, "range": 80, "long_range": 320}, "hit": {"damage": [{"dice": "d6", "modifier": 2, "damage_type": "piercing"}], "advantage_damage": [{"dice": "d4", "modifier": 0, "damage_type": "piercing"}]}}
-      not_built: ["Nimble Escape", "Redirect Attack"]
+      not_built: ["Redirect Attack"]
       no_rule_needed: []
-      elsewhere: ["Multiattack"]
+      elsewhere: ["Multiattack", "Nimble Escape"]
     "Goblin Minion":
       challenge_rating: "1/8"
       condition_immunities: []
@@ -21619,9 +21617,9 @@ definitions:
       recharges: []
       entries:
         "Dagger": {"usable": true, "cost": "action", "attack": {"mode": "either", "to_hit": 4, "reach": 5, "range": 20, "long_range": 60}, "hit": {"damage": [{"dice": "d4", "modifier": 2, "damage_type": "piercing"}]}}
-      not_built: ["Nimble Escape"]
+      not_built: []
       no_rule_needed: []
-      elsewhere: []
+      elsewhere: ["Nimble Escape"]
     "Goblin Warrior":
       challenge_rating: "1/4"
       condition_immunities: []
@@ -21631,9 +21629,9 @@ definitions:
       entries:
         "Scimitar": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 4, "reach": 5}, "hit": {"damage": [{"dice": "d6", "modifier": 2, "damage_type": "slashing"}], "advantage_damage": [{"dice": "d4", "modifier": 0, "damage_type": "slashing"}]}}
         "Shortbow": {"usable": true, "cost": "action", "attack": {"mode": "ranged", "to_hit": 4, "reach": 5, "range": 80, "long_range": 320}, "hit": {"damage": [{"dice": "d6", "modifier": 2, "damage_type": "piercing"}], "advantage_damage": [{"dice": "d4", "modifier": 0, "damage_type": "piercing"}]}}
-      not_built: ["Nimble Escape"]
+      not_built: []
       no_rule_needed: []
-      elsewhere: []
+      elsewhere: ["Nimble Escape"]
     "Gold Dragon Wyrmling":
       challenge_rating: "3"
       condition_immunities: []
@@ -21668,8 +21666,8 @@ definitions:
       recharges: []
       entries:
         "Pseudopod": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 3, "reach": 5}, "hit": {"damage": [{"dice": "2d8", "modifier": 1, "damage_type": "acid"}]}, "not_built": ["Nonmagical armor worn by the target takes a \u22121 penalty to the AC it offers.", "The armor is destroyed if the penalty reduces its AC to 10.", "The penalty can be removed by casting the Mending spell on the armor."]}
-      not_built: ["Amorphous", "Corrosive Form"]
-      no_rule_needed: []
+      not_built: ["Corrosive Form"]
+      no_rule_needed: ["Amorphous"]
       elsewhere: []
     "Green Dragon Wyrmling":
       challenge_rating: "2"
@@ -21760,8 +21758,8 @@ definitions:
       entries:
         "Bite": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 8, "reach": 10}, "hit": {"damage": [{"dice": "2d12", "modifier": 4, "damage_type": "piercing"}, {"dice": "4d10", "modifier": 0, "damage_type": "poison"}]}}
         "Poisonous Spittle": {"usable": true, "cost": "action", "effects": [{"only": {}, "targets": {"one": true, "within": 60, "seen": true}, "save": {"ability": "constitution", "dc": 16}, "failure": {"damage": [{"dice": "7d8", "modifier": 0, "damage_type": "poison"}], "conditions": [{"condition": "blinded", "ends": {"turn": "start", "whose": "source"}}]}, "half_on_success": true}]}
-      not_built: ["Celestial Restoration"]
-      no_rule_needed: []
+      not_built: []
+      no_rule_needed: ["Celestial Restoration"]
       elsewhere: ["Multiattack", "Spellcasting"]
     "Half-Dragon":
       challenge_rating: "5"
@@ -21819,8 +21817,8 @@ definitions:
       entries:
         "Rend": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 7, "reach": 5}, "hit": {"damage": [{"dice": "d4", "modifier": 4, "damage_type": "slashing"}, {"dice": "2d8", "modifier": 0, "damage_type": "poison"}]}}
         "Stench": {"usable": false, "cost": "none", "not_built": ["Constitution Saving Throw: DC 16, any creature that starts its turn in a 10-foot Emanation originating from the hezrou.", "Failure: The target has the Poisoned condition until the start of its next turn."]}
-      not_built: ["Demonic Restoration", "Magic Resistance", "Stench", "Leap"]
-      no_rule_needed: []
+      not_built: ["Magic Resistance", "Stench", "Leap"]
+      no_rule_needed: ["Demonic Restoration"]
       elsewhere: ["Multiattack"]
     "Hill Giant":
       challenge_rating: "5"
@@ -21901,8 +21899,8 @@ definitions:
         "Hurl Flame": {"usable": true, "cost": "action", "attack": {"mode": "ranged", "to_hit": 8, "reach": 5, "range": 150, "long_range": 150}, "hit": {"damage": [{"dice": "5d8", "modifier": 4, "damage_type": "fire"}]}, "not_built": ["If the target is a flammable object that isn\u2019t being worn or carried, it starts burning."]}
         "Infernal Tail": {"usable": true, "cost": "action", "effects": [{"only": {}, "targets": {"one": true, "within": 10, "seen": true}, "save": {"ability": "dexterity", "dc": 17}, "failure": {"damage": [{"dice": "d8", "modifier": 6, "damage_type": "necrotic"}]}}], "not_built": ["the target receives an infernal wound if it doesn\u2019t have one", "While wounded, the target loses 10 (3d6) Hit Points at the start of each of its turns.", "The wound closes after 1 minute, after a spell restores Hit Points to the target, or after the target or a creature within 5 feet of it takes an action to stanch the wound, doing so by succeeding on a DC 17 Wisdom (Medicine) check."]}
         "Searing Fork": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 10, "reach": 10}, "hit": {"damage": [{"dice": "2d8", "modifier": 6, "damage_type": "piercing"}, {"dice": "2d8", "modifier": 0, "damage_type": "fire"}]}}
-      not_built: ["Diabolical Restoration", "Magic Resistance"]
-      no_rule_needed: []
+      not_built: ["Magic Resistance"]
+      no_rule_needed: ["Diabolical Restoration"]
       elsewhere: ["Multiattack"]
     "Hunter Shark":
       challenge_rating: "2"
@@ -21946,8 +21944,8 @@ definitions:
       entries:
         "Ice Spear": {"usable": true, "cost": "action", "returns_to_hand": true, "attack": {"mode": "either", "to_hit": 10, "reach": 5, "range": 30, "long_range": 120}, "hit": {"damage": [{"dice": "2d8", "modifier": 5, "damage_type": "piercing"}, {"dice": "3d6", "modifier": 0, "damage_type": "cold"}]}, "not_built": ["Until the end of its next turn, the target can\u2019t take a Bonus Action or Reaction, its Speed decreases by 10 feet, and it can move or take one action on its turn, not both."]}
         "Tail": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 10, "reach": 10}, "hit": {"damage": [{"dice": "3d6", "modifier": 5, "damage_type": "bludgeoning"}, {"dice": "4d8", "modifier": 0, "damage_type": "cold"}]}}
-      not_built: ["Diabolical Restoration", "Magic Resistance", "Ice Wall"]
-      no_rule_needed: []
+      not_built: ["Magic Resistance", "Ice Wall"]
+      no_rule_needed: ["Diabolical Restoration"]
       elsewhere: ["Multiattack"]
     "Ice Mephit":
       challenge_rating: "1/2"
@@ -22089,8 +22087,8 @@ definitions:
       recharges: []
       entries:
         "Vile Slime": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 2, "reach": 5}, "hit": {"damage": [{"dice": "d4", "modifier": 0, "damage_type": "poison"}]}}
-      not_built: ["Hellish Restoration"]
-      no_rule_needed: []
+      not_built: []
+      no_rule_needed: ["Hellish Restoration"]
       elsewhere: []
     "Lich":
       challenge_rating: "21"
@@ -22124,8 +22122,8 @@ definitions:
       recharges: []
       entries:
         "Bite": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 2, "reach": 5}, "hit": {"damage": [{"dice": "", "modifier": 1, "damage_type": "piercing"}]}}
-      not_built: ["Spider Climb"]
-      no_rule_needed: []
+      not_built: []
+      no_rule_needed: ["Spider Climb"]
       elsewhere: []
     "Mage":
       challenge_rating: "6"
@@ -22196,8 +22194,8 @@ definitions:
       entries:
         "Constrict": {"usable": true, "cost": "action", "effects": [{"only": {}, "targets": {"one": true, "within": 5, "seen": true, "max_size_rank": 2}, "save": {"ability": "strength", "dc": 17}, "failure": {"damage": [{"dice": "2d10", "modifier": 4, "damage_type": "bludgeoning"}], "conditions": [{"condition": "grappled", "ends": {"escape_dc": 14}}, {"condition": "restrained", "ends": {"with": "grappled"}}]}}]}
         "Pact Blade": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 10, "reach": 5}, "hit": {"damage": [{"dice": "d10", "modifier": 5, "damage_type": "slashing"}, {"dice": "2d6", "modifier": 0, "damage_type": "necrotic"}]}}
-      not_built: ["Demonic Restoration", "Magic Resistance", "Reactive", "Teleport", "Parry"]
-      no_rule_needed: []
+      not_built: ["Magic Resistance", "Reactive", "Teleport", "Parry"]
+      no_rule_needed: ["Demonic Restoration"]
       elsewhere: ["Multiattack"]
     "Mastiff":
       challenge_rating: "1/8"
@@ -22317,8 +22315,8 @@ definitions:
         "Channel Negative Energy": {"usable": true, "cost": "action", "attack": {"mode": "ranged", "to_hit": 9, "reach": 5, "range": 60, "long_range": 60}, "hit": {"damage": [{"dice": "6d6", "modifier": 4, "damage_type": "necrotic"}]}}
         "Dreadful Glare": {"usable": true, "cost": "action", "effects": [{"only": {}, "targets": {"one": true, "within": 60, "seen": true}, "save": {"ability": "wisdom", "dc": 17}, "failure": {"damage": [{"dice": "6d6", "modifier": 4, "damage_type": "psychic"}], "conditions": [{"condition": "paralyzed", "ends": {"turn": "end", "whose": "source"}}]}}]}
         "Rotting Fist": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 9, "reach": 5}, "hit": {"damage": [{"dice": "2d10", "modifier": 4, "damage_type": "bludgeoning"}, {"dice": "3d6", "modifier": 0, "damage_type": "necrotic"}]}, "not_built": ["If the target is a creature, it is cursed", "While cursed, the target can\u2019t regain Hit Points, it gains no benefit from finishing a Long Rest, and its Hit Point maximum decreases by 10 (3d6) every 24 hours that elapse.", "A creature dies and turns to dust if reduced to 0 Hit Points by this attack."]}
-      not_built: ["Legendary Resistance", "Magic Resistance", "Undead Restoration", "Whirlwind of Sand", "Dread Command (Legendary Action)", "Glare (Legendary Action)", "Necrotic Strike (Legendary Action)"]
-      no_rule_needed: []
+      not_built: ["Legendary Resistance", "Magic Resistance", "Whirlwind of Sand", "Dread Command (Legendary Action)", "Glare (Legendary Action)", "Necrotic Strike (Legendary Action)"]
+      no_rule_needed: ["Undead Restoration"]
       elsewhere: ["Multiattack", "Spellcasting"]
     "Nalfeshnee":
       challenge_rating: "13"
@@ -22327,10 +22325,10 @@ definitions:
       attacks: ["Rend"]
       recharges: ["Horror Nimbus"]
       entries:
-        "Horror Nimbus": {"usable": true, "cost": "bonus_action", "recharge": 5, "effects": [{"only": {}, "targets": {"area": {"shape": "emanation", "feet": 15}}, "save": {"ability": "wisdom", "dc": 15}, "failure": {"damage": [{"dice": "8d6", "modifier": 0, "damage_type": "psychic"}], "conditions": [{"condition": "frightened", "ends": {"rounds": 10}}]}, "immune_after_success": true}], "not_built": ["until it takes damage, or until it ends its turn with the nalfeshnee out of line of sight"]}
+        "Horror Nimbus": {"usable": true, "cost": "bonus_action", "recharge": 5, "effects": [{"only": {}, "targets": {"area": {"shape": "emanation", "feet": 15}}, "save": {"ability": "wisdom", "dc": 15}, "failure": {"damage": [{"dice": "8d6", "modifier": 0, "damage_type": "psychic"}], "conditions": [{"condition": "frightened", "ends": {"rounds": 10, "wakes": true}}]}, "immune_after_success": true}], "not_built": ["or until it ends its turn with the nalfeshnee out of line of sight"]}
         "Rend": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 10, "reach": 10}, "hit": {"damage": [{"dice": "2d10", "modifier": 5, "damage_type": "slashing"}, {"dice": "2d10", "modifier": 0, "damage_type": "force"}]}}
-      not_built: ["Demonic Restoration", "Magic Resistance", "Teleport", "Pursuit"]
-      no_rule_needed: []
+      not_built: ["Magic Resistance", "Teleport", "Pursuit"]
+      no_rule_needed: ["Demonic Restoration"]
       elsewhere: ["Multiattack"]
     "Night Hag":
       challenge_rating: "5"
@@ -22373,8 +22371,8 @@ definitions:
       recharges: []
       entries:
         "Pseudopod": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 4, "reach": 5}, "hit": {"damage": [{"dice": "3d6", "modifier": 2, "damage_type": "acid"}]}}
-      not_built: ["Amorphous", "Spider Climb", "Split"]
-      no_rule_needed: []
+      not_built: ["Split"]
+      no_rule_needed: ["Amorphous", "Spider Climb"]
       elsewhere: []
     "Octopus":
       challenge_rating: "0"
@@ -22384,8 +22382,8 @@ definitions:
       recharges: []
       entries:
         "Tentacles": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 4, "reach": 5}, "hit": {"damage": [{"dice": "", "modifier": 1, "damage_type": "bludgeoning"}]}}
-      not_built: ["Compression", "Ink Cloud"]
-      no_rule_needed: ["Water Breathing"]
+      not_built: ["Ink Cloud"]
+      no_rule_needed: ["Compression", "Water Breathing"]
       elsewhere: []
     "Ogre":
       challenge_rating: "2"
@@ -22429,7 +22427,7 @@ definitions:
       attacks: ["Bite", "Tentacle"]
       recharges: []
       entries:
-        "Bite": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 6, "reach": 5}, "hit": {"damage": [{"dice": "2d8", "modifier": 3, "damage_type": "piercing"}], "conditions": [{"condition": "poisoned", "ends": {}}]}, "effects": [{"only": {}, "save": {"ability": "constitution", "dc": 15}}], "not_built": ["Whenever the Poisoned target finishes a Long Rest, it is subjected to the following effect.", "Failure: The target\u2019s Hit Point maximum decreases by 5 (1d10) and doesn\u2019t return to normal until the Poisoned condition ends on the target", "Success: The Poisoned condition ends."]}
+        "Bite": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 6, "reach": 5}, "hit": {"damage": [{"dice": "2d8", "modifier": 3, "damage_type": "piercing"}], "conditions": [{"condition": "poisoned", "ends": {"long_rest_save": {"ability": "constitution", "dc": 15}}}]}, "not_built": ["Failure: The target\u2019s Hit Point maximum decreases by 5 (1d10) and doesn\u2019t return to normal until the Poisoned condition ends on the target."]}
         "Tentacle": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 6, "reach": 10}, "hit": {"damage": [{"dice": "2d8", "modifier": 3, "damage_type": "piercing"}]}, "effects": [{"only": {"max_size_rank": 2}, "always": {"conditions": [{"condition": "grappled", "ends": {"escape_dc": 13}, "held_by": "one of two tentacles"}]}}]}
         "Tentacle Slam": {"usable": true, "cost": "action", "effects": [{"only": {}, "targets": {"has_condition": "grappled", "held_by_source": true}, "save": {"ability": "constitution", "dc": 14}, "failure": {"damage": [{"dice": "3d8", "modifier": 3, "damage_type": "bludgeoning"}], "conditions": [{"condition": "stunned", "ends": {"turn": "start", "whose": "source"}}]}, "half_on_success": true}]}
       not_built: []
@@ -22465,9 +22463,9 @@ definitions:
       recharges: []
       entries:
         "Rend": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 5, "reach": 5}, "hit": {"damage": [{"dice": "d6", "modifier": 3, "damage_type": "slashing"}]}}
-      not_built: ["Nimble Escape"]
+      not_built: []
       no_rule_needed: []
-      elsewhere: []
+      elsewhere: ["Nimble Escape"]
     "Pegasus":
       challenge_rating: "2"
       condition_immunities: []
@@ -22487,8 +22485,8 @@ definitions:
       recharges: []
       entries:
         "Bite": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 5, "reach": 5}, "hit": {"damage": [{"dice": "d10", "modifier": 3, "damage_type": "piercing"}, {"dice": "2d8", "modifier": 0, "damage_type": "poison"}]}, "not_built": ["If this damage reduces the target to 0 Hit Points, the target becomes Stable, and it has the Poisoned condition for 1 hour.", "While Poisoned, the target also has the Paralyzed condition."]}
-      not_built: ["Ethereal Sight", "Spider Climb", "Web Walker", "Ethereal Jaunt"]
-      no_rule_needed: []
+      not_built: ["Ethereal Sight", "Web Walker", "Ethereal Jaunt"]
+      no_rule_needed: ["Spider Climb"]
       elsewhere: ["Multiattack"]
     "Piranha":
       challenge_rating: "0"
@@ -22533,12 +22531,12 @@ definitions:
       attacks: ["Bite", "Devilish Claw", "Fiery Mace"]
       recharges: []
       entries:
-        "Bite": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 14, "reach": 10}, "hit": {"damage": [{"dice": "3d6", "modifier": 8, "damage_type": "piercing"}]}, "effects": [{"only": {}, "save": {"ability": "constitution", "dc": 21}, "failure": {"conditions": [{"condition": "poisoned", "ends": {"rounds": 10}}]}}], "not_built": ["While Poisoned, the target can\u2019t regain Hit Points and takes 21 (6d6) Poison damage at the start of each of its turns, and it repeats the save at the end of each of its turns, ending the effect on itself on a success."]}
+        "Bite": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 14, "reach": 10}, "hit": {"damage": [{"dice": "3d6", "modifier": 8, "damage_type": "piercing"}]}, "effects": [{"only": {}, "save": {"ability": "constitution", "dc": 21}, "failure": {"conditions": [{"condition": "poisoned", "ends": {"save_each_turn": true, "rounds": 10}}]}}], "not_built": ["While Poisoned, the target can\u2019t regain Hit Points and takes 21 (6d6) Poison damage at the start of each of its turns"]}
         "Devilish Claw": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 14, "reach": 10}, "hit": {"damage": [{"dice": "4d8", "modifier": 8, "damage_type": "necrotic"}]}}
         "Fear Aura": {"usable": false, "cost": "none", "not_built": ["The pit fiend emanates an aura in a 20- foot Emanation while it doesn\u2019t have the Incapacitated condition.", "Wisdom Saving Throw: DC 21, any enemy that starts its turn in the aura.", "Failure: The target has the Frightened condition until the start of its next turn.", "Success: The target is immune to this pit fiend\u2019s aura for 24 hours."]}
         "Fiery Mace": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 14, "reach": 10}, "hit": {"damage": [{"dice": "4d6", "modifier": 8, "damage_type": "force"}, {"dice": "6d6", "modifier": 0, "damage_type": "fire"}]}}
-      not_built: ["Diabolical Restoration", "Fear Aura", "Legendary Resistance", "Magic Resistance", "Hellfire Spellcasting"]
-      no_rule_needed: []
+      not_built: ["Fear Aura", "Legendary Resistance", "Magic Resistance", "Hellfire Spellcasting"]
+      no_rule_needed: ["Diabolical Restoration"]
       elsewhere: ["Multiattack"]
     "Planetar":
       challenge_rating: "16"
@@ -22549,8 +22547,8 @@ definitions:
       entries:
         "Holy Burst": {"usable": true, "cost": "action", "effects": [{"only": {}, "targets": {"area": {"shape": "sphere", "feet": 20, "within": 120}, "enemies": true}, "save": {"ability": "dexterity", "dc": 20}, "failure": {"damage": [{"dice": "7d6", "modifier": 0, "damage_type": "radiant"}]}, "half_on_success": true}]}
         "Radiant Sword": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 12, "reach": 10}, "hit": {"damage": [{"dice": "2d6", "modifier": 7, "damage_type": "slashing"}, {"dice": "4d8", "modifier": 0, "damage_type": "radiant"}]}}
-      not_built: ["Divine Awareness", "Exalted Restoration", "Magic Resistance", "Divine Aid"]
-      no_rule_needed: []
+      not_built: ["Magic Resistance", "Divine Aid"]
+      no_rule_needed: ["Divine Awareness", "Exalted Restoration"]
       elsewhere: ["Multiattack", "Spellcasting"]
     "Plesiosaurus":
       challenge_rating: "2"
@@ -22666,8 +22664,8 @@ definitions:
       entries:
         "Baleful Command": {"usable": true, "cost": "action", "recharge": 5, "effects": [{"only": {}, "targets": {"area": {"shape": "emanation", "feet": 30}, "enemies": true}, "save": {"ability": "wisdom", "dc": 18}, "failure": {"damage": [{"dice": "8d6", "modifier": 0, "damage_type": "psychic"}], "conditions": [{"condition": "frightened", "ends": {"turn": "start", "whose": "source"}}, {"condition": "incapacitated", "ends": {"turn": "start", "whose": "source"}}]}}]}
         "Cursed Touch": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 10, "reach": 5}, "hit": {"damage": [{"dice": "2d6", "modifier": 5, "damage_type": "slashing"}, {"dice": "3d12", "modifier": 0, "damage_type": "necrotic"}]}, "not_built": ["If the target is a creature, it is cursed", "While cursed, the target gains no benefit from finishing a Short or Long Rest."]}
-      not_built: ["Greater Magic Resistance", "Fiendish Restoration"]
-      no_rule_needed: []
+      not_built: ["Greater Magic Resistance"]
+      no_rule_needed: ["Fiendish Restoration"]
       elsewhere: ["Multiattack", "Spellcasting"]
     "Rat":
       challenge_rating: "0"
@@ -22769,8 +22767,8 @@ definitions:
       entries:
         "Bite": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 7, "reach": 5}, "hit": {"damage": [{"dice": "3d8", "modifier": 4, "damage_type": "piercing"}]}}
         "Tentacle": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 7, "reach": 60}, "hit": {"conditions": [{"condition": "grappled", "ends": {"escape_dc": 14}, "held_by": "one of six tentacles"}, {"condition": "poisoned", "ends": {"with": "grappled"}}]}, "not_built": ["The tentacle can be damaged, freeing a creature it has Grappled when destroyed (AC 20, HP 10, Immunity to Poison and Psychic damage).", "Damaging the tentacle deals no damage to the roper, and a destroyed tentacle regrows at the start of the roper\u2019s next turn."]}
-      not_built: ["Spider Climb", "Reel"]
-      no_rule_needed: []
+      not_built: ["Reel"]
+      no_rule_needed: ["Spider Climb"]
       elsewhere: ["Multiattack"]
     "Rust Monster":
       challenge_rating: "1/2"
@@ -22792,9 +22790,9 @@ definitions:
       recharges: []
       entries:
         "Rend": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 6, "reach": 5}, "hit": {"damage": [{"dice": "2d6", "modifier": 4, "damage_type": "slashing"}]}}
-      not_built: ["Nimble Escape"]
+      not_built: []
       no_rule_needed: ["Running Leap"]
-      elsewhere: ["Multiattack"]
+      elsewhere: ["Multiattack", "Nimble Escape"]
     "Sahuagin Warrior":
       challenge_rating: "1/2"
       condition_immunities: []
@@ -22884,9 +22882,9 @@ definitions:
       recharges: []
       entries:
         "Draining Swipe": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 4, "reach": 5}, "hit": {"damage": [{"dice": "d6", "modifier": 2, "damage_type": "necrotic"}]}, "not_built": ["the target\u2019s Strength score decreases by 1d4", "The target dies if this reduces that score to 0.", "If a Humanoid is slain by this attack, a Shadow rises from the corpse 1d4 hours later."]}
-      not_built: ["Amorphous", "Sunlight Weakness", "Shadow Stealth"]
-      no_rule_needed: []
-      elsewhere: []
+      not_built: ["Sunlight Weakness"]
+      no_rule_needed: ["Amorphous"]
+      elsewhere: ["Shadow Stealth"]
     "Shambling Mound":
       challenge_rating: "5"
       condition_immunities: ["deafened", "exhaustion"]
@@ -22954,8 +22952,8 @@ definitions:
       entries:
         "Flying Sword": {"usable": true, "cost": "action", "attack": {"mode": "either", "to_hit": 15, "reach": 10, "range": 120, "long_range": 120}, "hit": {"damage": [{"dice": "4d6", "modifier": 8, "damage_type": "slashing"}, {"dice": "8d8", "modifier": 0, "damage_type": "radiant"}]}, "not_built": ["Hit or Miss: The sword magically returns to the solar\u2019s hand or hovers within 5 feet of the solar immediately after a ranged attack."]}
         "Slaying Bow": {"usable": false, "cost": "action", "effects": [{"only": {}, "targets": {"one": true, "within": 600, "seen": true}, "save": {"ability": "dexterity", "dc": 21}}], "not_built": ["Failure: If the creature has 100 Hit Points or fewer, it dies", "It otherwise takes 24 (4d8 + 6) Piercing damage plus 36 (8d8) Radiant damage."]}
-      not_built: ["Divine Awareness", "Exalted Restoration", "Legendary Resistance", "Magic Resistance", "Slaying Bow", "Divine Aid", "Blinding Gaze (Legendary Action)", "Radiant Teleport (Legendary Action)"]
-      no_rule_needed: []
+      not_built: ["Legendary Resistance", "Magic Resistance", "Slaying Bow", "Divine Aid", "Blinding Gaze (Legendary Action)", "Radiant Teleport (Legendary Action)"]
+      no_rule_needed: ["Divine Awareness", "Exalted Restoration"]
       elsewhere: ["Multiattack", "Spellcasting"]
     "Specter":
       challenge_rating: "1"
@@ -22988,9 +22986,8 @@ definitions:
       recharges: []
       entries:
         "Claw": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 12, "reach": 5}, "hit": {"damage": [{"dice": "4d6", "modifier": 6, "damage_type": "slashing"}]}}
-        "Roar": {"usable": true, "cost": "action", "per_day": 3, "effects": [{"only": {}, "targets": {"area": {"shape": "emanation", "feet": 500}, "enemies": true}, "save": {"ability": "wisdom", "dc": 20}, "failure": {"conditions": [{"condition": "frightened", "ends": {"rounds": 10}}]}}, {"only": {}, "targets": {"area": {"shape": "emanation", "feet": 500}, "enemies": true}, "save": {"ability": "wisdom", "dc": 20}, "failure": {"conditions": [{"condition": "paralyzed", "ends": {"save_each_turn": true, "rounds": 10}}]}}], "not_built": ["The sphinx emits a magical roar.", "Whenever it roars, the roar has a different effect, as detailed below (the sequence resets when it takes a Long Rest): First Roar.", "Second Roar."]}
-        "Third Roar": {"usable": true, "cost": "action", "effects": [{"only": {}, "targets": {"area": {"shape": "emanation", "feet": 500}, "enemies": true}, "save": {"ability": "constitution", "dc": 20}, "failure": {"damage": [{"dice": "8d10", "modifier": 0, "damage_type": "thunder"}], "conditions": [{"condition": "prone", "ends": {}}]}, "half_on_success": true}]}
-      not_built: ["Inscrutable", "Legendary Resistance", "Arcane Prowl (Legendary Action)", "Weight of Years (Legendary Action)"]
+        "Roar": {"usable": false, "cost": "action", "per_day": 3, "effects": [{"only": {}, "targets": {"area": {"shape": "emanation", "feet": 500}, "enemies": true}, "save": {"ability": "wisdom", "dc": 20}, "failure": {"conditions": [{"condition": "frightened", "ends": {"rounds": 10}}]}}, {"only": {}, "targets": {"area": {"shape": "emanation", "feet": 500}, "enemies": true}, "save": {"ability": "wisdom", "dc": 20}, "failure": {"conditions": [{"condition": "paralyzed", "ends": {"save_each_turn": true, "rounds": 10}}]}}, {"only": {}, "targets": {"area": {"shape": "emanation", "feet": 500}, "enemies": true}, "save": {"ability": "constitution", "dc": 20}, "failure": {"damage": [{"dice": "8d10", "modifier": 0, "damage_type": "thunder"}], "conditions": [{"condition": "prone", "ends": {}}]}, "half_on_success": true}], "not_built": ["The sphinx emits a magical roar.", "Whenever it roars, the roar has a different effect, as detailed below (the sequence resets when it takes a Long Rest): First Roar.", "Second Roar.", "Third Roar."]}
+      not_built: ["Inscrutable", "Legendary Resistance", "Roar", "Arcane Prowl (Legendary Action)", "Weight of Years (Legendary Action)"]
       no_rule_needed: []
       elsewhere: ["Multiattack", "Spellcasting"]
     "Sphinx of Wonder":
@@ -23012,8 +23009,8 @@ definitions:
       recharges: []
       entries:
         "Bite": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 4, "reach": 5}, "hit": {"damage": [{"dice": "", "modifier": 1, "damage_type": "piercing"}, {"dice": "d4", "modifier": 0, "damage_type": "poison"}]}}
-      not_built: ["Spider Climb", "Web Walker"]
-      no_rule_needed: []
+      not_built: ["Web Walker"]
+      no_rule_needed: ["Spider Climb"]
       elsewhere: []
     "Spirit Naga":
       challenge_rating: "8"
@@ -23024,8 +23021,8 @@ definitions:
       entries:
         "Bite": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 7, "reach": 10}, "hit": {"damage": [{"dice": "d6", "modifier": 4, "damage_type": "piercing"}, {"dice": "4d6", "modifier": 0, "damage_type": "poison"}]}}
         "Necrotic Ray": {"usable": true, "cost": "action", "attack": {"mode": "ranged", "to_hit": 6, "reach": 5, "range": 60, "long_range": 60}, "hit": {"damage": [{"dice": "6d6", "modifier": 0, "damage_type": "necrotic"}]}}
-      not_built: ["Fiendish Restoration"]
-      no_rule_needed: []
+      not_built: []
+      no_rule_needed: ["Fiendish Restoration"]
       elsewhere: ["Multiattack", "Spellcasting"]
     "Sprite":
       challenge_rating: "1/4"
@@ -23049,9 +23046,9 @@ definitions:
       entries:
         "Hand Crossbow": {"usable": true, "cost": "action", "attack": {"mode": "ranged", "to_hit": 4, "reach": 5, "range": 30, "long_range": 120}, "hit": {"damage": [{"dice": "d6", "modifier": 2, "damage_type": "piercing"}, {"dice": "2d6", "modifier": 0, "damage_type": "poison"}]}}
         "Shortsword": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 4, "reach": 5}, "hit": {"damage": [{"dice": "d6", "modifier": 2, "damage_type": "piercing"}, {"dice": "2d6", "modifier": 0, "damage_type": "poison"}]}}
-      not_built: ["Cunning Action"]
+      not_built: []
       no_rule_needed: []
-      elsewhere: []
+      elsewhere: ["Cunning Action"]
     "Steam Mephit":
       challenge_rating: "1/4"
       condition_immunities: ["exhaustion", "poisoned"]
@@ -23156,8 +23153,8 @@ definitions:
       recharges: []
       entries:
         "Bites": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 3, "reach": 5}, "hit": {"damage": [{"dice": "2d4", "modifier": 1, "damage_type": "poison"}], "bloodied_damage": [{"dice": "d4", "modifier": 1, "damage_type": "poison"}]}}
-      not_built: ["Spider Climb", "Swarm"]
-      no_rule_needed: []
+      not_built: ["Swarm"]
+      no_rule_needed: ["Spider Climb"]
       elsewhere: []
     "Swarm of Piranhas":
       challenge_rating: "1"
@@ -23227,9 +23224,9 @@ definitions:
       recharges: []
       entries:
         "Rend": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 5, "reach": 5}, "hit": {"damage": [{"dice": "2d6", "modifier": 3, "damage_type": "slashing"}]}, "effects": [{"only": {"max_size_rank": 3}, "always": {"conditions": [{"condition": "prone", "ends": {}}]}}]}
-      not_built: ["Nimble Escape"]
+      not_built: []
       no_rule_needed: []
-      elsewhere: []
+      elsewhere: ["Nimble Escape"]
     "Tough":
       challenge_rating: "1/2"
       condition_immunities: []
@@ -23332,8 +23329,8 @@ definitions:
       entries:
         "Bite": {"usable": false, "cost": "action", "not_built": ["(Bat or Vampire Form Only)", "Constitution Saving Throw: DC 17, one creature within 5 feet that is willing or that has the Grappled, Incapacitated, or Restrained condition.", "Failure: 6 (1d4 + 4) Piercing damage plus 13 (3d8) Necrotic damage.", "The target\u2019s Hit Point maximum decreases by an amount equal to the Necrotic damage taken, and the vampire regains Hit Points equal to that amount.", "A Humanoid reduced to 0 Hit Points by this damage and then buried rises the following sunset as a Vampire Spawn under the vampire\u2019s control."]}
         "Grave Strike": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 9, "reach": 5}, "hit": {"damage": [{"dice": "d8", "modifier": 4, "damage_type": "bludgeoning"}, {"dice": "2d6", "modifier": 0, "damage_type": "necrotic"}]}, "effects": [{"only": {"max_size_rank": 3}, "always": {"conditions": [{"condition": "grappled", "ends": {"escape_dc": 14}, "held_by": "one of two hands"}]}}], "not_built": ["(Vampire Form Only)"]}
-      not_built: ["Legendary Resistance", "Misty Escape", "Spider Climb", "Vampire Weakness", "Running Water", "Stake to the Heart", "Sunlight", "Bite", "Charm", "Shape-Shift", "Beguile (Legendary Action)", "Deathless Strike (Legendary Action)"]
-      no_rule_needed: []
+      not_built: ["Legendary Resistance", "Misty Escape", "Vampire Weakness", "Running Water", "Stake to the Heart", "Sunlight", "Bite", "Charm", "Shape-Shift", "Beguile (Legendary Action)", "Deathless Strike (Legendary Action)"]
+      no_rule_needed: ["Spider Climb"]
       elsewhere: ["Multiattack"]
     "Vampire Familiar":
       challenge_rating: "3"
@@ -23343,9 +23340,9 @@ definitions:
       recharges: []
       entries:
         "Umbral Dagger": {"usable": true, "cost": "action", "attack": {"mode": "either", "to_hit": 5, "reach": 5, "range": 20, "long_range": 60}, "hit": {"damage": [{"dice": "d4", "modifier": 3, "damage_type": "piercing"}, {"dice": "3d4", "modifier": 0, "damage_type": "necrotic"}]}, "not_built": ["If the target is reduced to 0 Hit Points by this attack, the target becomes Stable but has the Poisoned condition for 1 hour.", "While it has the Poisoned condition, the target has the Paralyzed condition."]}
-      not_built: ["Vampiric Connection", "Deathless Agility"]
-      no_rule_needed: []
-      elsewhere: ["Multiattack"]
+      not_built: []
+      no_rule_needed: ["Vampiric Connection"]
+      elsewhere: ["Multiattack", "Deathless Agility"]
     "Vampire Spawn":
       challenge_rating: "5"
       condition_immunities: []
@@ -23355,9 +23352,9 @@ definitions:
       entries:
         "Bite": {"usable": false, "cost": "action", "not_built": ["Constitution Saving Throw: DC 14, one creature within 5 feet that is willing or that has the Grappled, Incapacitated, or Restrained condition.", "Failure: 5 (1d4 + 3) Piercing damage plus 10 (3d6) Necrotic damage.", "The target\u2019s Hit Point maximum decreases by an amount equal to the Necrotic damage taken, and the vampire regains Hit Points equal to that amount."]}
         "Claw": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 6, "reach": 5}, "hit": {"damage": [{"dice": "2d4", "modifier": 3, "damage_type": "slashing"}]}, "effects": [{"only": {"max_size_rank": 2}, "always": {"conditions": [{"condition": "grappled", "ends": {"escape_dc": 13}, "held_by": "one of two claws"}]}}]}
-      not_built: ["Spider Climb", "Vampire Weakness", "Running Water", "Stake to the Heart", "Sunlight", "Bite", "Deathless Agility"]
-      no_rule_needed: []
-      elsewhere: ["Multiattack"]
+      not_built: ["Vampire Weakness", "Running Water", "Stake to the Heart", "Sunlight", "Bite"]
+      no_rule_needed: ["Spider Climb"]
+      elsewhere: ["Multiattack", "Deathless Agility"]
     "Venomous Snake":
       challenge_rating: "1/8"
       condition_immunities: []
@@ -23390,8 +23387,8 @@ definitions:
         "Shred": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 6, "reach": 5}, "hit": {"damage": [{"dice": "2d6", "modifier": 3, "damage_type": "piercing"}, {"dice": "3d6", "modifier": 0, "damage_type": "poison"}]}}
         "Spores": {"usable": true, "cost": "action", "recharge": 6, "effects": [{"only": {}, "targets": {"area": {"shape": "emanation", "feet": 20}}, "save": {"ability": "constitution", "dc": 15}, "failure": {"conditions": [{"condition": "poisoned", "ends": {"save_each_turn": true}}]}}], "not_built": ["While Poisoned, the target takes 5 (1d10) Poison damage at the start of each of its turns.", "Emptying a flask of Holy Water on the target ends the effect early."]}
         "Stunning Screech": {"usable": false, "cost": "action", "per_day": 1, "not_built": ["Constitution Saving Throw: DC 15, each creature in a 20-foot Emanation originating from the vrock (demons succeed automatically).", "Failure: 10 (3d6) Thunder damage, and the target has the Stunned condition until the end of the vrock\u2019s next turn."]}
-      not_built: ["Demonic Restoration", "Magic Resistance", "Stunning Screech"]
-      no_rule_needed: []
+      not_built: ["Magic Resistance", "Stunning Screech"]
+      no_rule_needed: ["Demonic Restoration"]
       elsewhere: ["Multiattack"]
     "Vulture":
       challenge_rating: "0"
@@ -23479,7 +23476,7 @@ definitions:
       attacks: ["Bite", "Handaxe", "Rend"]
       recharges: []
       entries:
-        "Bite": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 7, "reach": 5}, "hit": {"damage": [{"dice": "2d12", "modifier": 4, "damage_type": "piercing"}]}, "effects": [{"only": {"types": ["humanoid"]}, "save": {"ability": "constitution", "dc": 14}, "immune_after_success": true}], "not_built": ["(Bear or Hybrid Form Only)", "Failure: The target is cursed", "If the cursed target drops to 0 Hit Points, it instead becomes a Werebear under the GM\u2019s control and has 10 Hit Points."]}
+        "Bite": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 7, "reach": 5}, "hit": {"damage": [{"dice": "2d12", "modifier": 4, "damage_type": "piercing"}]}, "not_built": ["(Bear or Hybrid Form Only)", "Failure: The target is cursed", "If the cursed target drops to 0 Hit Points, it instead becomes a Werebear under the GM\u2019s control and has 10 Hit Points.", "Constitution Saving Throw: DC 14."]}
         "Handaxe": {"usable": true, "cost": "action", "attack": {"mode": "either", "to_hit": 7, "reach": 5, "range": 20, "long_range": 60}, "hit": {"damage": [{"dice": "3d6", "modifier": 4, "damage_type": "slashing"}]}, "not_built": ["(Humanoid or Hybrid Form Only)"]}
         "Rend": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 7, "reach": 5}, "hit": {"damage": [{"dice": "2d8", "modifier": 4, "damage_type": "slashing"}]}, "not_built": ["(Bear or Hybrid Form Only)"]}
       not_built: ["Shape-Shift"]
@@ -23492,7 +23489,7 @@ definitions:
       attacks: ["Gore", "Javelin", "Tusk"]
       recharges: []
       entries:
-        "Gore": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 5, "reach": 5}, "hit": {"damage": [{"dice": "2d8", "modifier": 3, "damage_type": "piercing"}]}, "effects": [{"only": {"types": ["humanoid"]}, "save": {"ability": "constitution", "dc": 12}, "immune_after_success": true}], "not_built": ["(Boar or Hybrid Form Only)", "Failure: The target is cursed", "If the cursed target drops to 0 Hit Points, it instead becomes a Wereboar under the GM\u2019s control and has 10 Hit Points."]}
+        "Gore": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 5, "reach": 5}, "hit": {"damage": [{"dice": "2d8", "modifier": 3, "damage_type": "piercing"}]}, "not_built": ["(Boar or Hybrid Form Only)", "Failure: The target is cursed", "If the cursed target drops to 0 Hit Points, it instead becomes a Wereboar under the GM\u2019s control and has 10 Hit Points.", "Constitution Saving Throw: DC 12."]}
         "Javelin": {"usable": true, "cost": "action", "attack": {"mode": "either", "to_hit": 5, "reach": 5, "range": 30, "long_range": 120}, "hit": {"damage": [{"dice": "3d6", "modifier": 3, "damage_type": "piercing"}]}, "not_built": ["(Humanoid or Hybrid Form Only)"]}
         "Tusk": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 5, "reach": 5}, "hit": {"damage": [{"dice": "2d6", "modifier": 3, "damage_type": "piercing"}]}, "effects": [{"only": {"max_size_rank": 2, "charged_feet": 20}, "always": {"damage": [{"dice": "2d6", "modifier": 0, "damage_type": "piercing"}], "conditions": [{"condition": "prone", "ends": {}}]}}], "not_built": ["(Boar or Hybrid Form Only)"]}
       not_built: ["Shape-Shift"]
@@ -23505,7 +23502,7 @@ definitions:
       attacks: ["Bite", "Hand Crossbow", "Scratch"]
       recharges: []
       entries:
-        "Bite": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 5, "reach": 5}, "hit": {"damage": [{"dice": "2d4", "modifier": 3, "damage_type": "piercing"}]}, "effects": [{"only": {"types": ["humanoid"]}, "save": {"ability": "constitution", "dc": 11}, "immune_after_success": true}], "not_built": ["(Rat or Hybrid Form Only)", "Failure: The target is cursed", "If the cursed target drops to 0 Hit Points, it instead becomes a Wererat under the GM\u2019s control and has 10 Hit Points."]}
+        "Bite": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 5, "reach": 5}, "hit": {"damage": [{"dice": "2d4", "modifier": 3, "damage_type": "piercing"}]}, "not_built": ["(Rat or Hybrid Form Only)", "Failure: The target is cursed", "If the cursed target drops to 0 Hit Points, it instead becomes a Wererat under the GM\u2019s control and has 10 Hit Points.", "Constitution Saving Throw: DC 11."]}
         "Hand Crossbow": {"usable": true, "cost": "action", "attack": {"mode": "ranged", "to_hit": 5, "reach": 5, "range": 30, "long_range": 120}, "hit": {"damage": [{"dice": "d6", "modifier": 3, "damage_type": "piercing"}]}, "not_built": ["(Humanoid or Hybrid Form Only)"]}
         "Scratch": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 5, "reach": 5}, "hit": {"damage": [{"dice": "d6", "modifier": 3, "damage_type": "slashing"}]}}
       not_built: ["Shape-Shift"]
@@ -23518,7 +23515,7 @@ definitions:
       attacks: ["Bite", "Longbow", "Scratch"]
       recharges: []
       entries:
-        "Bite": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 5, "reach": 5}, "hit": {"damage": [{"dice": "2d8", "modifier": 3, "damage_type": "piercing"}]}, "effects": [{"only": {"types": ["humanoid"]}, "save": {"ability": "constitution", "dc": 13}, "immune_after_success": true}], "not_built": ["(Tiger or Hybrid Form Only)", "Failure: The target is cursed", "If the cursed target drops to 0 Hit Points, it instead becomes a Weretiger under the GM\u2019s control and has 10 Hit Points."]}
+        "Bite": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 5, "reach": 5}, "hit": {"damage": [{"dice": "2d8", "modifier": 3, "damage_type": "piercing"}]}, "not_built": ["(Tiger or Hybrid Form Only)", "Failure: The target is cursed", "If the cursed target drops to 0 Hit Points, it instead becomes a Weretiger under the GM\u2019s control and has 10 Hit Points.", "Constitution Saving Throw: DC 13."]}
         "Longbow": {"usable": true, "cost": "action", "attack": {"mode": "ranged", "to_hit": 4, "reach": 5, "range": 150, "long_range": 600}, "hit": {"damage": [{"dice": "2d8", "modifier": 2, "damage_type": "piercing"}]}, "not_built": ["(Humanoid or Hybrid Form Only)"]}
         "Scratch": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 5, "reach": 5}, "hit": {"damage": [{"dice": "2d6", "modifier": 3, "damage_type": "slashing"}]}}
       not_built: ["Prowl", "Shape-Shift"]
@@ -23531,7 +23528,7 @@ definitions:
       attacks: ["Bite", "Longbow", "Scratch"]
       recharges: []
       entries:
-        "Bite": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 5, "reach": 5}, "hit": {"damage": [{"dice": "2d8", "modifier": 3, "damage_type": "piercing"}]}, "effects": [{"only": {"types": ["humanoid"]}, "save": {"ability": "constitution", "dc": 12}, "immune_after_success": true}], "not_built": ["(Wolf or Hybrid Form Only)", "Failure: The target is cursed", "If the cursed target drops to 0 Hit Points, it instead becomes a Werewolf under the GM\u2019s control and has 10 Hit Points."]}
+        "Bite": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 5, "reach": 5}, "hit": {"damage": [{"dice": "2d8", "modifier": 3, "damage_type": "piercing"}]}, "not_built": ["(Wolf or Hybrid Form Only)", "Failure: The target is cursed", "If the cursed target drops to 0 Hit Points, it instead becomes a Werewolf under the GM\u2019s control and has 10 Hit Points.", "Constitution Saving Throw: DC 12."]}
         "Longbow": {"usable": true, "cost": "action", "attack": {"mode": "ranged", "to_hit": 4, "reach": 5, "range": 150, "long_range": 600}, "hit": {"damage": [{"dice": "2d8", "modifier": 2, "damage_type": "piercing"}]}, "not_built": ["(Humanoid or Hybrid Form Only)"]}
         "Scratch": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 5, "reach": 5}, "hit": {"damage": [{"dice": "2d6", "modifier": 3, "damage_type": "slashing"}]}}
       not_built: ["Shape-Shift"]
@@ -60978,7 +60975,7 @@ tools:
         field: _entries_not_built
         value:
           names: _prepared_block.not_built
-          note: '''The rules can''t carry these out yet. Choose another of its actions and don''t narrate their effects.'''
+          note: '"The rules can''t carry these out yet. Choose another of its actions and don''t narrate their effects."'
       condition: _prepared_block != null and len(_prepared_block.not_built) > 0
     - set:
         field: creature_id.proficiency_bonus
@@ -79118,7 +79115,7 @@ tools:
       condition: row.ends.turn != null and _held_owner == _target_state_id
     - set:
         field: _creature_condition_text
-        value: _held_name + ' until the ' + row.ends.turn + ' of the attacker''s next turn'
+        value: _held_name + ' until the ' + row.ends.turn + " of the attacker's next turn"
       condition: row.ends.turn != null and _held_owner != _target_state_id
     - set:
         field: _creature_condition_text
@@ -80793,6 +80790,48 @@ tools:
       required: false
       default: false
     - param_lasting_state_7bff8d20c3cf7d0f
+  spend_srd_creature_entry_action:
+    description: Take a creature's action for an entry of its stat block. A slowed creature has no Bonus Action left after
+      it.
+    spends:
+    - one_of:
+      - resource: surged_action
+        amount: 1
+        holder: actor_state
+      - resource: action
+        amount: 1
+        holder: actor_state
+    - resource: bonus_action
+      amount: 1
+      holder: actor_state
+      when: actor_state.spell_slow == true and actor_state.control_confusion_active != true
+    effects: []
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+  spend_srd_creature_entry_bonus_action:
+    description: Take a creature's Bonus Action for an entry of its stat block.
+    pre_conditions:
+    - condition: actor_state.control_confusion_active != true
+      error: Confusion prevents Bonus Actions and Reactions.
+    - condition: actor_state.control_order_blocks_bonus != true
+      error: Command Halt prevents Bonus Actions on this turn.
+    spends:
+    - resource: bonus_action
+      amount: 1
+      holder: actor_state
+    - resource: action
+      amount: 1
+      holder: actor_state
+      when: actor_state.spell_slow == true
+    effects: []
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
   spend_srd_creature_entry:
     description: Mark an entry with a recharge or a number of uses as used, and refuse one that isn't ready.
     effects:
@@ -81129,51 +81168,6 @@ tools:
       error: A trap or a hazard needs 'effect'.
     - condition: len(entry) <= 80 and '.' not in entry and '{' not in entry and '}' not in entry
       error: Give 'entry' as a plain name of at most 80 characters, without periods or braces.
-    - condition: actor_state == null or combat.encounter_active != true or combat.active_actor == _actor_state_id or not
-        (actor_state != null and ((len(effect) > 0 and effect[0].cost == 'action') or (len(effect) == 0 and
-        actor_state.own_entries != null and entry in actor_state.own_entries and actor_state.own_entries[entry].cost
-        == 'action') or (len(effect) == 0 and if(stat_block != null and stat_block != '', stat_block,
-        if(actor_state.stat_block == null, actor_state.name, actor_state.stat_block)) in definitions.creature_entries
-        and entry in definitions.creature_entries[if(stat_block != null and stat_block != '', stat_block,
-        if(actor_state.stat_block == null, actor_state.name, actor_state.stat_block))].entries and
-        definitions.creature_entries[if(stat_block != null and stat_block != '', stat_block, if(actor_state.stat_block
-        == null, actor_state.name, actor_state.stat_block))].entries[entry].cost == 'action')) or actor_state != null
-        and ((len(effect) > 0 and effect[0].cost == 'bonus_action') or (len(effect) == 0 and actor_state.own_entries
-        != null and entry in actor_state.own_entries and actor_state.own_entries[entry].cost == 'bonus_action') or
-        (len(effect) == 0 and if(stat_block != null and stat_block != '', stat_block, if(actor_state.stat_block ==
-        null, actor_state.name, actor_state.stat_block)) in definitions.creature_entries and entry in
-        definitions.creature_entries[if(stat_block != null and stat_block != '', stat_block, if(actor_state.stat_block
-        == null, actor_state.name, actor_state.stat_block))].entries and definitions.creature_entries[if(stat_block !=
-        null and stat_block != '', stat_block, if(actor_state.stat_block == null, actor_state.name,
-        actor_state.stat_block))].entries[entry].cost == 'bonus_action')))
-      error: Only the creature whose turn it is can do this.
-    spends:
-    - one_of:
-      - resource: surged_action
-        amount: 1
-        holder: actor_state
-      - resource: action
-        amount: 1
-        holder: actor_state
-      when: actor_state != null and ((len(effect) > 0 and effect[0].cost == 'action') or (len(effect) == 0 and
-        actor_state.own_entries != null and entry in actor_state.own_entries and actor_state.own_entries[entry].cost
-        == 'action') or (len(effect) == 0 and if(stat_block != null and stat_block != '', stat_block,
-        if(actor_state.stat_block == null, actor_state.name, actor_state.stat_block)) in definitions.creature_entries
-        and entry in definitions.creature_entries[if(stat_block != null and stat_block != '', stat_block,
-        if(actor_state.stat_block == null, actor_state.name, actor_state.stat_block))].entries and
-        definitions.creature_entries[if(stat_block != null and stat_block != '', stat_block, if(actor_state.stat_block
-        == null, actor_state.name, actor_state.stat_block))].entries[entry].cost == 'action'))
-    - resource: bonus_action
-      amount: 1
-      holder: actor_state
-      when: actor_state != null and ((len(effect) > 0 and effect[0].cost == 'bonus_action') or (len(effect) == 0 and
-        actor_state.own_entries != null and entry in actor_state.own_entries and actor_state.own_entries[entry].cost
-        == 'bonus_action') or (len(effect) == 0 and if(stat_block != null and stat_block != '', stat_block,
-        if(actor_state.stat_block == null, actor_state.name, actor_state.stat_block)) in definitions.creature_entries
-        and entry in definitions.creature_entries[if(stat_block != null and stat_block != '', stat_block,
-        if(actor_state.stat_block == null, actor_state.name, actor_state.stat_block))].entries and
-        definitions.creature_entries[if(stat_block != null and stat_block != '', stat_block, if(actor_state.stat_block
-        == null, actor_state.name, actor_state.stat_block))].entries[entry].cost == 'bonus_action'))
     effects:
     - set:
         field: _creature_effect_rows
@@ -81271,15 +81265,28 @@ tools:
         - set:
             field: actor_state.reaction_available
             value: false
-      - condition: _effect_entry.cost == 'action' and combat.encounter_active == true
+      - condition: _effect_entry.cost == 'action' or _effect_entry.cost == 'bonus_action'
         on_true:
-        - call: check_srd_turn_action
+        - require:
+            condition: combat.encounter_active != true or combat.active_actor == _actor_state_id
+            error: Only the creature whose turn it is can do this.
+        - condition: combat.encounter_active == true and _effect_entry.cost == 'action'
+          on_true:
+          - call: check_srd_turn_action
+            params:
+              actor_state: '{_actor_state_id}'
+              magic_action: false
+          - set:
+              field: combat.action_taken
+              value: '''creature_effect'''
+        - call: spend_srd_creature_entry_action
           params:
             actor_state: '{_actor_state_id}'
-            magic_action: false
-        - set:
-            field: combat.action_taken
-            value: creature_effect
+          condition: _effect_entry.cost == 'action'
+        - call: spend_srd_creature_entry_bonus_action
+          params:
+            actor_state: '{_actor_state_id}'
+          condition: _effect_entry.cost == 'bonus_action'
       - call: spend_srd_creature_entry
         params:
           actor_state: '{_actor_state_id}'
@@ -81431,7 +81438,6 @@ tools:
     - call: finish_srd_shared_action_settlements
       params:
         lasting_state: '{_lasting_state_id}'
-        known_spell_effect: '{known_spell_effect}'
       export_context: '*'
     metadata:
       category: combat
@@ -81478,7 +81484,6 @@ tools:
     - param_srd_creature_stat_block
     - param_srd_creature_given_effect
     - param_lasting_state_f791c68f01bb49c8
-    - param_known_spell_effect_c456f907323fe8b9
   resolve_adjudicated_creature_attack:
     description: Resolve one current non-participant creature attack using GM-adjudicated values from
       its admitted Campaign Setting stat block. Use the exact target entity ID from authoritative campaign
