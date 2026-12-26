@@ -109,7 +109,7 @@ fn a_pack_lists_the_ammunition_a_character_can_shoot() {
     for (listed, counted, shots) in [(false, 20, 20), (true, 19, 20), (true, 20, 0)] {
         assert_eq!(
             found("inventory", &pack(listed, counted, shots)),
-            [unlisted.clone()],
+            std::slice::from_ref(&unlisted),
             "{listed} {counted}"
         );
     }
