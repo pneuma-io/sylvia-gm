@@ -8,7 +8,7 @@
 const { test } = require('node:test');
 const { TEST_TIMEOUT_MS } = require('./browser_timeouts.cjs');
 const assert = require('node:assert/strict');
-const { ScriptedOwner } = require('./stop_resume/scripted-owner.cjs');
+const { RESETS_AT, ScriptedOwner } = require('./stop_resume/scripted-owner.cjs');
 const path = require('node:path');
 const { launchBrowser, hostContext, openSylvia, controls, contrast, focusLook, focusShown, placement } =
   require('./stop_resume/journey-page.cjs');
@@ -101,6 +101,137 @@ test('manual Retry: a failed reply offers Retry, keeps the message box open, and
       assert.equal(count(owner, 'submit_session_input'), 1, 'Retry did not resend the message');
       assert.equal(count(owner, 'manual_retry_session'), 1);
       await shot(page, 'retry-answered');
+    });
+  });
+
+// Send a message that meets the same failure on every try, press Retry twice, and check each time that the
+// line under the message box says `says` and the story's box says `boxSays`.
+async function failsOnEveryTry({ owner, page, ui }, { marker, says, boxSays, picture }) {
+  await openCampaign(page, ui, 'Greyhook');
+  await send(ui, `${marker} I open the door.`);
+  const box = page.locator('.retry-card');
+  for (let retries = 0; retries <= 2; retries++) {
+    if (retries) await ui.retry.click();
+    await owner.failedTries(retries + 1);
+    await ui.status.filter({ hasText: says }).waitFor();
+    assert.match(await ui.status.innerText(), retries ? /^Retry failed: / : /^Session request failed: Your message/);
+    await enabled(page, ui.retry);
+    await box.filter({ hasText: boxSays }).waitFor();
+    await shot(page, `${picture}-${retries}`);
+  }
+  assert.equal(count(owner, 'manual_retry_session'), 2);
+  assert.equal(count(owner, 'submit_session_input'), 1);
+}
+
+const connection = (provider_id, name, mode) => ({ provider_id, preset_id: provider_id, name, mode,
+  signed_out_mark: `You’re not signed in to ${name}.`, base_url: 'https://example.invalid', credential_configured: true, header_count: 0, credential_error: null,
+  models: [{ id: 'model0', canonical_id: `${provider_id}/model0`, name: `${name} model`, transport: 'claude_code',
+    configured_context_window: 1000000, effective_context_window: 1000000, effective_context_source: 'configured' }] });
+
+test('a rejected sign-in says why and what to do on every try, and Settings marks the account until it is signed in',
+  { timeout: TEST_TIMEOUT_MS }, async () => {
+    await journey(async (played) => {
+      const { owner } = played;
+      owner.connections = [connection('claude_runtime', 'Claude', 'subscription'), connection('second', 'Second', 'api')];
+      await failsOnEveryTry(played, { marker: '[signin]', picture: 'sign-in-rejected',
+        says: 'Claude refused this sign-in. Sign in again in Settings, then retry. Saved work is kept.',
+        boxSays: 'Claude refused this sign-in. Sign in again in Settings, then retry. Saved work is kept.' });
+      const { page } = played;
+      // The box's button goes straight to the account that needs it.
+      await page.getByRole('button', { name: 'Open Settings', exact: true }).click();
+      await page.getByText('Claude refused this sign-in. Sign in again.').waitFor();
+      await page.getByRole('button', { name: 'Back to your models' }).click();
+      const saved = name => page.locator('.saved-model-connection').filter({ hasText: `${name} model` });
+      await saved('Claude').getByText('Claude refused this sign-in.').waitFor();
+      assert.match(await saved('Claude').innerText(), /Can’t be used yet · 1,000,000/);
+      assert.match(await saved('Second').innerText(), /Saved · 1,000,000/);
+      assert.equal(await saved('Second').locator('.settings-note-warn').count(), 0);
+      await shot(page, 'sign-in-marked-in-settings');
+      await saved('Claude').getByRole('button', { name: 'Sign in again', exact: true }).click();
+      await page.getByText('Claude refused this sign-in. Sign in again.').waitFor();
+      await shot(page, 'sign-in-marked-account');
+      await page.getByRole('button', { name: 'Sign in again with Claude Code' }).click();
+      await page.locator('#claude-connection-status', { hasText: 'Finish sign-in in your browser' }).waitFor();
+      owner.signedIn();
+      await page.locator('#claude-connection-status', { hasText: 'Claude Code is signed in.' }).waitFor();
+      await page.getByRole('button', { name: 'Back to your models' }).click();
+      await saved('Claude').getByText('Saved · 1,000,000').waitFor();
+      assert.equal(await page.locator('.saved-model-connection .settings-note-warn').count(), 0);
+    });
+  });
+
+test('a refused key says so on every try, and its button opens that connection to enter a new one',
+  { timeout: TEST_TIMEOUT_MS }, async () => {
+    await journey(async (played) => {
+      const { owner, page } = played;
+      owner.connections = [connection('claude_runtime', 'Claude', 'subscription'), connection('second', 'Second', 'api')];
+      const says = 'The service refused this connection’s key. Enter a new key in Settings, then retry. Saved work is kept.';
+      await failsOnEveryTry(played, { marker: '[key]', picture: 'key-refused', says, boxSays: says });
+      await page.getByRole('button', { name: 'Open Settings', exact: true }).click();
+      await page.getByText('Using Second. Connection settings are shared by its models.').waitFor();
+      await page.locator('#provider-credential').waitFor();
+      await shot(page, 'key-refused-connection');
+    });
+  });
+
+test('a request the service refused while the key is good asks for no new key, and Settings marks nothing',
+  { timeout: TEST_TIMEOUT_MS }, async () => {
+    await journey(async (played) => {
+      const { owner, page } = played;
+      owner.connections = [connection('claude_runtime', 'Claude', 'subscription'), connection('second', 'Second', 'api')];
+      const says = 'The service refused this request: its content check stopped it. Reword your message, or choose ' +
+        'another model for this chat. Saved work is kept.';
+      await failsOnEveryTry(played, { marker: '[refused]', picture: 'request-refused', says, boxSays: says });
+      assert.equal(await page.getByRole('button', { name: 'Open Settings', exact: true }).count(), 0);
+      assert.doesNotMatch(await page.locator('.retry-card').innerText(), /key/);
+    });
+  });
+
+test('Settings marks a saved account that nobody is signed in to, before anything is asked of it',
+  { timeout: TEST_TIMEOUT_MS }, async () => {
+    await journey(async ({ owner, page }) => {
+      owner.connections = [connection('claude_runtime', 'Claude', 'subscription')];
+      owner.claude = { signed_in: false, login_pending: false };
+      await page.locator('#home-settings-btn').click();
+      const saved = page.locator('.saved-model-connection');
+      await saved.getByText('You’re not signed in to Claude.').waitFor();
+      await shot(page, 'signed-out-marked-in-settings');
+      await saved.getByRole('button', { name: 'Sign in to Claude', exact: true }).click();
+      await page.getByRole('button', { name: 'Sign in with Claude Code' }).waitFor();
+    });
+  });
+
+test('a used-up allowance says when it resets on the player’s clock, or where to look, on every try',
+  { timeout: TEST_TIMEOUT_MS }, async () => {
+    // The same reset, written as each player's system writes a date and time, in their own time zone. Edge on
+    // Windows writes it as the computer it runs on does, whatever language a test asks for. There the weekday,
+    // day, month and time still have to be the right ones, in whatever order that computer puts them.
+    const exactly = said => said.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s/g, '\\s');
+    const anyOrder = parts => parts.map(part =>
+      `(?=.*(?<![\\p{L}\\d:])${exactly(part)}(?![\\p{L}\\d:]).*\\. Retry then)`).join('') + '.*';
+    const PARTS = [{ weekday: 'long' }, { day: 'numeric' }, { month: 'long' }, { hour: 'numeric', minute: '2-digit' }];
+    for (const [locale, timezoneId, written] of [
+      ['en-US', 'America/New_York', ([weekday, day, month, time]) => `${weekday}, ${month} ${day} at ${time}`],
+      ['en-AU', 'Australia/Brisbane', ([weekday, day, month, time]) => `${weekday},? ${day} ${month} at ${time}`],
+    ]) await journey(async (played) => {
+      // Each part by itself, first as the asked language writes it and then as this browser does.
+      const [asked, own] = await played.page.evaluate(([at, language, timeZone, wanted]) =>
+        [language, undefined].map(writer => wanted.map(options =>
+          new Date(at * 1000).toLocaleString(writer, { timeZone, ...options }))),
+      [RESETS_AT, locale, timezoneId, PARTS]);
+      const followsTheTest = await played.page.evaluate(language => {
+        const writes = writer => new Date(0).toLocaleString(writer, { dateStyle: 'full', timeStyle: 'short' });
+        return writes(undefined) === writes(language);
+      }, locale);
+      const time = followsTheTest ? written(asked.map(exactly)) : anyOrder(own);
+      await failsOnEveryTry(played, { marker: '[limit-told]', picture: `allowance-reset-told-${locale}`,
+        says: 'It resets in 3 days.', boxSays: new RegExp(`is used up\\. It resets on ${time}\\. Retry then, or`, 'u') });
+    }, { locale, timezoneId });
+    await journey(async (played) => {
+      await failsOnEveryTry(played, { marker: '[limit]', picture: 'allowance-reset-not-told',
+        says: "The provider didn't say when it resets",
+        boxSays: 'The provider didn’t say when it resets; your account page with the provider can show it.' });
+      assert.doesNotMatch(await played.page.locator('.retry-card').innerText(), /It resets/);
     });
   });
 
