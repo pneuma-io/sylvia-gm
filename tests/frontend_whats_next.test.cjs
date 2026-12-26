@@ -29,6 +29,17 @@ test('a player with nobody left in play is told so by name, with two ways on and
   assert.match(several(['Ann', 'Bo', 'Cy, the cook']), /^Ann, Bo and Cy, the cook are ashore\. The/);
 });
 
+test('with no Game Master to write to, only the next turn can begin', () => {
+  const { state } = sandbox.window.SylviaState;
+  state.applicationInfo = { no_game_master_note: 'Nobody reads a message here.' };
+  try {
+    assert.equal(words(whatsNextMarkup({ kind: 'next_turn' })), 'The next turn waits for you.[Go on]');
+    assert.equal(whatsNextMarkup({ kind: 'out_of_play', names: ['Ann'], says: 'is ashore' }), '');
+  } finally {
+    state.applicationInfo = null;
+  }
+});
+
 test('there is no card when the player has nothing to be told', () => {
   for (const nothing of [undefined, null, {}, { kind: 'something_new' }]) assert.equal(whatsNextMarkup(nothing), '');
 });

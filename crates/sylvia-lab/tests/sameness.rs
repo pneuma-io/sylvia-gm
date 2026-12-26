@@ -133,14 +133,17 @@ const MODEL_STATE: [&str; 6] = [
 ];
 
 /// The records the desktop keeps of its Game Master's work with a model, by kind. The Lab has no
-/// model, so its session has none of them.
-const MODEL_RECORDS: [&str; 8] = [
+/// model, so its session has none of them but the one that hands the story back to the player, which
+/// each names after its own reply; the page's `whats_next`, compared with the rest, is read from it.
+const MODEL_RECORDS: [&str; 10] = [
     "gm_system_contract",
     "gm_turn_activity",
     "gm_wire_journal",
     "mechanics_activity",
     "provider_held_narration",
     "provider_mechanics_action_contract",
+    "provider_player_turn_step",
+    "provider_story_goes_back",
     "provider_tool_calls",
     "provider_tool_results",
 ];
