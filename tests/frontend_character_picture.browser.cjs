@@ -75,6 +75,7 @@ async function app(browser) {
     token.dataset.portraitActor = 'pc-wren';
     token.id = 'token';
     token.textContent = 'W';
+    token.style.cssText = 'position: relative; display: block; width: 40px; height: 40px';
     const places = document.createElement('main');
     places.id = 'places';
     places.style.cssText = 'position: fixed; inset: 0; z-index: 9; overflow: auto; padding: 16px; background: var(--bg)';
@@ -95,10 +96,11 @@ test('a picture is taken off and put back wherever the character is shown', asyn
     const { page, errors } = await app(browser);
     const shown = async (count) =>
       page.waitForFunction(
-        (wanted) => document.querySelectorAll('#places .actor-portrait').length === wanted,
+        (wanted) => [...document.querySelectorAll('#places .actor-portrait')]
+          .filter((picture) => picture.checkVisibility()).length === wanted,
         count,
       );
-    // In Settings, as the player's own character, and in the campaign.
+    // In Settings, as the player's own character, and in the campaign. Her row among the companions is hidden.
     await shown(3);
     const settings = page.locator('#saved-characters-list');
     assert.equal(await settings.getByRole('button', { name: 'Remove picture: Wren' }).count(), 1);
@@ -106,6 +108,7 @@ test('a picture is taken off and put back wherever the character is shown', asyn
     await settings.getByRole('button', { name: 'Remove picture: Wren' }).focus();
     await page.keyboard.press('Enter');
     await shown(0);
+    assert.equal(await page.locator('#places .actor-portrait').count(), 0, 'nor in the hidden row');
     const back = settings.getByRole('button', { name: 'Put the picture back: Wren' });
     assert.equal(await back.evaluate((button) => button === document.activeElement), true, 'the focus stays');
     assert.equal(await page.locator('#no-ruleset-player').inputValue(), 'wren', 'the chosen party stays');
