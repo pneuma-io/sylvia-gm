@@ -182,7 +182,7 @@ test('A magic item name is shown as text',()=>{
 test('A Shield with a plus can be worn from the pack, and is called by its name',()=>{
  const shield=(entity)=>{
   const {api,loadout}=setup('vesper');
-  Object.assign(loadout.data.entities.vesper,{weapon_sets:{active_set:null},worn_shield:null,...entity});
+  Object.assign(loadout.data.entities.vesper,{weapon_sets:{active_set:null},worn_shield:null,last_shield:null,...entity});
   loadout.data.equipment={sets:[],weapons:[],weapon_marks:['+1','+2','+3'],shield_inventory_item:'shield',shield_label:'Shield',
    shield_set:'melee',wear_shield_action:'wear',remove_shield_action:'remove'};
   loadout.actions=[{id:'wear',label:'Wear'},{id:'remove',label:'Remove'}];
@@ -195,7 +195,11 @@ test('A Shield with a plus can be worn from the pack, and is called by its name'
  assert.deepEqual(shield({inventory:['shield','+1 Shield'],inventory_quantities:{'+1 Shield':0,shield:1}}),['Shield carried','wear']);
  assert.deepEqual(shield({inventory:['+1 Shield'],worn_shield:{inventory_item:'+1 Shield',armor_type:'shield',magic_bonus:1}}),['+1 Shield equipped','remove']);
  const own={inventory_item:'Sentinel Shield',armor_type:'shield',magic_bonus:1};
- assert.equal(shield({inventory:['Sentinel Shield'],worn_shield:own}),null);
- assert.deepEqual(shield({inventory:['Sentinel Shield','shield'],worn_shield:own}),['+1 Shield equipped','remove']);
+ assert.deepEqual(shield({inventory:['Sentinel Shield'],worn_shield:own}),['Sentinel Shield equipped','remove']);
+ assert.deepEqual(shield({inventory:['Sentinel Shield'],last_shield:own}),['Sentinel Shield carried','wear']);
+ assert.deepEqual(shield({inventory:['Sentinel Shield','shield','+1 Shield'],last_shield:own}),['Sentinel Shield carried','wear']);
+ assert.deepEqual(shield({inventory:['Sentinel Shield','+2 Shield'],last_shield:own}),['+2 Shield carried','wear']);
+ assert.deepEqual(shield({inventory:['shield'],last_shield:own}),['Shield carried','wear']);
+ assert.equal(shield({inventory:['Sentinel Shield']}),null);
  for(const name of ['+4 shield','+1 shield of the moon','Shieldwall +1','+1  shield'])assert.equal(shield({inventory:[name],inventory_quantities:{}}),null);
 });

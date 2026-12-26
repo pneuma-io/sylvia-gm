@@ -45203,6 +45203,7 @@ state_kinds:
           position: {}
           target: {}
           tick: {}
+      last_shield: {type: [object, 'null']}
       last_sleet_storm_save:
         type: object
         properties:
@@ -54059,6 +54060,23 @@ tools:
           inventory_item: '{_equipment_old.inventory_item}'
           armor_type: '{_equipment_old.armor_type}'
           magic_bonus: '{_equipment_old.magic_bonus}'
+        export_context:
+          _equipment_off_name: _kept_name
+      - condition: slot == 'shield'
+        on_true:
+        - call: read_srd_magic_armor_name
+          params:
+            name: '{_equipment_off_name}'
+          export_context:
+            _equipment_off_item: _armor_item
+        - condition: _equipment_off_item == null and _equipment_off_name != 'shield'
+          on_true:
+          - set:
+              field: actor_state.last_shield
+              value:
+                inventory_item: _equipment_off_name
+                armor_type: _equipment_old.armor_type
+                magic_bonus: _equipment_old.magic_bonus
     - require:
         condition: _equipment_changed.armor_type in definitions.srd_armor
         error: Select a supported SRD armor or shield type.
@@ -368846,6 +368864,21 @@ tools:
                       inventory_item: _shield_entry
                       armor_type: '''shield'''
                       magic_bonus: _shield_entry_plus
+        # A Shield with a name of its own goes back on as what it was when it came off.
+        - condition: actor_state.last_shield != null and actor_state.last_shield.inventory_item in actor_state.inventory
+            and actor_state.last_shield.magic_bonus >= _shield_plus and (actor_state.inventory_quantities
+            == null or actor_state.last_shield.inventory_item not in actor_state.inventory_quantities or
+            actor_state.inventory_quantities[actor_state.last_shield.inventory_item] > 0)
+          on_true:
+          - set:
+              field: _shield_item
+              value: []
+          - list_push:
+              list: _shield_item
+              value:
+                inventory_item: actor_state.last_shield.inventory_item
+                armor_type: actor_state.last_shield.armor_type
+                magic_bonus: actor_state.last_shield.magic_bonus
     - call: change_srd_equipment
       params:
         actor: '{_actor_id}'

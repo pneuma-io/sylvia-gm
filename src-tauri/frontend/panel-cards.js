@@ -1599,8 +1599,9 @@
     return namedItems(policy, policy.weapons, inventory).map(({ id, item, label }) => ({ id, weapon: item, label }));
   }
   /**
-   * What to call the Shield a player has: the worn one, or the best of the carried ones, which is the one
-   * the Ruleset puts on. Null without one. A plus in its name or on the worn Shield is part of what it's called.
+   * What to call the Shield a player has: the worn one, or the best of the carried ones, which is the one the Ruleset
+   * puts on. Null without one. A plus in its name or on the worn Shield is part of what it's called. A Shield with a
+   * name of its own is called that; the Ruleset keeps the last one taken off as `last_shield`.
    * @param {JsonRecord} policy @param {JsonRecord} entity @param {unknown[]} inventory
    */
   function shownShield(policy, entity, inventory) {
@@ -1608,14 +1609,25 @@
     if (!item) return null;
     const label = policy.shield_label || 'Shield';
     const marks = policy.weapon_marks || [];
-    const named = namedItems(policy, [{ id: item, label }], inventory)
+    const known = (/** @type {unknown[]} */ names) => namedItems(policy, [{ id: item, label }], names);
+    const called = (/** @type {JsonRecord} */ shield) => {
+      const name = shield.inventory_item;
+      if (name && name !== item && !known([name]).length) return panelIdentifierLabel(name);
+      return Number(shield.magic_bonus) > 0 ? `+${Number(shield.magic_bonus)} ${label}` : label;
+    };
+    if (entity.worn_shield) return called(entity.worn_shield);
+    const best = known(inventory)
       .filter(({ id }) => carriedCount(entity, id) > 0)
-      .sort((a, b) => marks.indexOf(b.mark) - marks.indexOf(a.mark));
-    const carried = named[0]?.label || (inventory.includes(item) ? label : null);
-    const worn = entity.worn_shield;
-    // A Shield with a name of its own isn't one the button can put back on, so it isn't offered to take off.
-    if (!worn || !carried) return carried;
-    return Number(worn.magic_bonus) > 0 ? `+${Number(worn.magic_bonus)} ${label}` : label;
+      .sort((a, b) => marks.indexOf(b.mark) - marks.indexOf(a.mark))[0];
+    const last = entity.last_shield;
+    if (
+      last &&
+      inventory.includes(last.inventory_item) &&
+      carriedCount(entity, last.inventory_item) > 0 &&
+      Number(last.magic_bonus) >= Number(best?.mark || 0)
+    )
+      return called(last);
+    return best?.label || (inventory.includes(item) ? label : null);
   }
   /**
    * The carried names that say one of `items` and one of the policy's marks, in either order.

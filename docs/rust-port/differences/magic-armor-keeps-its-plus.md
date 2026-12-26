@@ -11,4 +11,5 @@ worn. The panel names the Shield it's about to put on or take off (*+1 Shield ca
 pack. A Shield or armor carried by its plain name and worn with a plus takes the plus into its name, so it keeps it. The
 *Shield* card says *Magic shield: +1 Shield*.
 
-Any other name stays as it was, and so does a Shield with a name of its own.
+Any other name stays as it was. A Shield with a name of its own ("Sentinel Shield") keeps the name and is shown by it: the
+player can take it off with the button and put it back on as it was, with its plus.

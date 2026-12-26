@@ -136,7 +136,8 @@ fn a_shield_saved_with_its_plus_keeps_it_when_taken_off() {
     );
 }
 
-/// A Shield with a name of its own keeps the name, whatever is in it, and the Game Master puts it on again.
+/// A Shield with a name of its own keeps the name, whatever is in it. The button puts it on again as it was, and
+/// so does the Game Master.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_shield_with_any_name_keeps_it() {
@@ -146,12 +147,61 @@ fn a_shield_with_any_name_keeps_it() {
         "magic-shield-any-name",
         (who, state),
         vec![
-            button("remove-shield", vec![saved("worn_shield", J::Null), saved("inventory", pack.clone())]),
+            button(
+                "remove-shield",
+                vec![
+                    saved("worn_shield", J::Null),
+                    saved("inventory", pack.clone()),
+                    saved("armor_class", json!(17)),
+                ],
+            ),
+            button(
+                "wear-shield",
+                vec![
+                    shield(AWKWARD, 1),
+                    saved("inventory", pack.clone()),
+                    saved("armor_class", json!(20)),
+                    named("+1 Shield"),
+                ],
+            ),
+            button("remove-shield", vec![]),
             step(
                 "I take it up again.",
                 vec![wears("shield", a_shield(AWKWARD, 1))],
                 J::Array(vec![shield(AWKWARD, 1), saved("inventory", pack), saved("armor_class", json!(20))]),
             ),
+        ],
+    );
+}
+
+/// The last Shield taken off goes back on before a plain one, and after a better one. Once it's sold, the button
+/// puts on the plain one.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn the_button_puts_back_a_shield_with_its_own_name() {
+    let own = "Sentinel Shield";
+    plays(
+        "magic-shield-own-name",
+        one_handed(),
+        vec![
+            pack_turn("I take both.", vec![gets(&[own, "shield"])], vec![count(own, 1)]),
+            step(
+                "I strap the Sentinel Shield on.",
+                vec![wears("shield", a_shield(own, 1))],
+                J::Array(vec![shield(own, 1), saved("armor_class", json!(20))]),
+            ),
+            button("remove-shield", vec![saved("armor_class", json!(17))]),
+            button("wear-shield", vec![shield(own, 1), saved("armor_class", json!(20))]),
+            button("remove-shield", vec![]),
+            pack_turn("I find a better one.", vec![gets(&["+2 shield"])], vec![count("+2 Shield", 1)]),
+            button("wear-shield", vec![shield("+2 Shield", 2), saved("armor_class", json!(21))]),
+            button("remove-shield", vec![]),
+            pack_turn(
+                "I sell the two good ones.",
+                vec![changes(json!({"gave": [item(own, 1), item("+2 Shield", 1)]}))],
+                vec![],
+            ),
+            button("wear-shield", vec![shield("shield", 0), saved("armor_class", json!(19))]),
         ],
     );
 }
