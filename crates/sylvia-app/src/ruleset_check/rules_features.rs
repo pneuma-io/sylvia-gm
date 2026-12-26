@@ -103,6 +103,7 @@ pub(super) fn features(
     }
     found.extend(check.never_raised(&steps));
     found.extend(check.uses(raw, runtime));
+    found.extend(check.replaced(manifest));
     found
 }
 
