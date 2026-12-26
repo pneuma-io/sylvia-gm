@@ -456,7 +456,8 @@ fn a_thrown_magic_dagger_leaves_the_plain_ones() {
 }
 
 /// Pip's Light extra attack with a +1 dagger in the off hand adds the plus, and still no ability
-/// modifier: shortsword 4 + 3, dagger 3 + 1. The shortsword's Vex gives the dagger Advantage.
+/// modifier: shortsword 4 + 3, dagger 3 + 1. The shortsword's Vex gives the dagger Advantage,
+/// and with it Sneak Attack: 2 more.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn the_off_hand_attack_counts_it() {
@@ -471,7 +472,7 @@ fn the_off_hand_attack_counts_it() {
     plays(
         "magic-off-hand",
         pip(),
-        starts(vec![d20(14), d6(4), d20(6), d20(2), json!({"sides": 4, "value": 3})]),
+        starts(vec![d20(14), d6(4), d20(6), d20(2), d6(2), json!({"sides": 4, "value": 3})]),
         vec![
             award("pip", "+1 dagger", vec![holds_name("pip", "+1 Dagger", "dagger", 5)]),
             step(
@@ -485,7 +486,7 @@ fn the_off_hand_attack_counts_it() {
             step(
                 "I strike with both.",
                 fights,
-                json!([committed(2), committed(3), wolf_hp(29), equation(3, 6, 6)]),
+                json!([committed(2), committed(3), wolf_hp(27), equation(3, 6, 6)]),
             ),
         ],
     );
