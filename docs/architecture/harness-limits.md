@@ -88,6 +88,7 @@ first") is also on this list. Claude Code and Codex queue the message instead (#
 | `MAX_RELEASE_URL`, `MANIFEST_LIMIT`, `ARTIFACT_LIMIT`, `EXPANDED_LIMIT`, `MAX_RECOVERY_STARTS` | `sylvia-owner` `desktop_update/` | (see files) | Update manifest, download and recovery bounds |
 | `MAX_SECONDS`, `MAX_LENGTH` | `sylvia-owner` `dictation/` | 120 s, 448 tokens | One dictation recording and its transcript |
 | `MAX_BYTES`, `MAX_UPLOAD_BYTES`, `MAX_UPLOAD_PARAMS_BYTES`, `OWNER_EXIT_TIMEOUT` | `sylvia-owner` `webui/mod.rs` | 64 MB, 48 MB, 16 KB, 25 s | Remote WebUI request sizes and shutdown |
+| `YIELDING_SAVE_TIMEOUT` | `sylvia-store` `work.rs` | 30 s | How long a press waits for the one message Sylvia's own work on the chat has already begun to save: as long as every save waits for the database (`BUSY_TIMEOUT`), so the press is never refused sooner than its own save would be |
 | `EFFECTS_READY_TIMEOUT_MS` | page `panel-host.js` | 2 s | Waiting for panel effects before showing a panel |
 
 The WebUI's login rate limit (5 a minute) and its 32 remote sessions are security bounds in

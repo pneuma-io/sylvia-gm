@@ -35,7 +35,7 @@ sylvia-compare = { path = "../sylvia-compare" }
 hex.workspace = true
 serde_json.workspace = true
 flate2.workspace = true
-tokio = { workspace = true, features = ["rt-multi-thread"] }
+tokio = { workspace = true, features = ["rt-multi-thread", "test-util"] }
 
 [lints]
 workspace = true

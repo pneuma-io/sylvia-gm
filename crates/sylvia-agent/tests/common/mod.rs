@@ -9,7 +9,7 @@ pub mod turn_state;
 
 use serde_json::Value as J;
 use std::sync::Mutex;
-use sylvia_agent::owner_port::{HeldWork, NarrationAttemptStart, OpeningReads, TurnOwner};
+use sylvia_agent::owner_port::{HeldWork, NarrationAttemptStart, OpeningReads, TurnOwner, YieldingHeldWork};
 use sylvia_agent::stateless_mcp::listing::CatalogEntry;
 use sylvia_agent::stateless_mcp::AuthorityFailure;
 use sylvia_agent::stateless_mcp::ModelMechanicsTool;
@@ -544,6 +544,8 @@ pub struct Recorded {
     /// Sessions whose wire journal holds a correction control whose count differs from
     /// Python's (differences row 85).
     pub count_journals: Mutex<Vec<J>>,
+    /// The campaign work that gives way: a test presses a button through it.
+    pub work: sylvia_store::work::CampaignWork,
 }
 
 impl Recorded {
@@ -572,6 +574,7 @@ impl Recorded {
             claude_floors: Mutex::default(),
             answered: Mutex::default(),
             count_journals: Mutex::default(),
+            work: sylvia_store::work::CampaignWork::default(),
         }
     }
 
@@ -1707,6 +1710,20 @@ impl TurnOwner for Recorded {
         // Python's owner may refuse the work (a session no longer active): its refusal, in class.
         let result = self.outcome("agent_session_work", serde_json::json!([session_id]));
         Box::pin(async move { result.map(|value| held_work(&value)) })
+    }
+    fn agent_session_yielding_work<'a>(
+        &'a self,
+        session_id: &'a str,
+        stop: std::sync::Arc<dyn Fn() + Send + Sync>,
+    ) -> BoxFuture<'a, Result<Option<YieldingHeldWork>, AuthorityFailure>> {
+        let result = self.outcome("agent_session_yielding_work", serde_json::json!([session_id]));
+        Box::pin(async move {
+            let context = session_context(&result?);
+            let campaign = context.session.campaign_id().unwrap().to_owned();
+            let active = || async { Ok(LifecycleState::Active) };
+            let work = self.work.begin_yielding(&campaign, active, stop).await.unwrap();
+            Ok(work.map(|work| YieldingHeldWork { context, work, operation: Box::new(()) }))
+        })
     }
     fn builder_session_work<'a>(
         &'a self,

@@ -7,7 +7,7 @@ use crate::handle::StoreHandle;
 use crate::json_text::json_string;
 use crate::lanes::builder_chat_lane;
 use crate::rows::{named_rows, parse, Named};
-use crate::work::CampaignWorkGuard;
+use crate::work::{CampaignWorkGuard, YieldingWork};
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{LifecycleState, WriterRole};
 use sylvia_domain::session::{
@@ -197,6 +197,14 @@ pub struct HeldSession {
     _operation: crate::owner_lifecycle::OperationGuard,
 }
 
+/// A DM session's operation that gives way to the player ([`crate::work`]): its context, read once the
+/// work was registered.
+pub struct YieldingSession {
+    pub context: SessionContext,
+    pub work: YieldingWork,
+    pub operation: crate::owner_lifecycle::OperationGuard,
+}
+
 impl StoreHandle {
     /// The campaign's work, refused as campaign work admission refuses it.
     async fn campaign_work(&self, campaign_id: &str) -> StoreResult<CampaignWorkGuard> {
@@ -219,19 +227,46 @@ impl StoreHandle {
             return Err(command_rejected("DM sessions require campaign authority"));
         };
         let work = self.campaign_work(&campaign_id).await?;
+        let context = self.writing_context(session_id, &campaign_id).await?;
+        Ok(HeldSession { context, _work: SessionWork::Campaign(work), _operation: operation })
+    }
+
+    /// [`Self::agent_session_work`] for work that gives way: a player's action, or a change of the
+    /// campaign's rules or lifecycle, calls `stop`. `None` while one of those is under way.
+    pub async fn agent_session_yielding_work(
+        &self,
+        session_id: &str,
+        stop: std::sync::Arc<dyn Fn() + Send + Sync>,
+    ) -> StoreResult<Option<YieldingSession>> {
+        let operation = self.operation()?;
+        let initial = self.session_record(session_id).await?;
+        let Some(campaign_id) = initial.campaign_id().map(str::to_owned) else {
+            return Err(command_rejected("DM sessions require campaign authority"));
+        };
+        let read = campaign_id.clone();
+        let lifecycle = || async move { self.call(move |store| store.campaign_lifecycle(&read)).await };
+        let Some(work) = self.lanes().work.begin_yielding(&campaign_id, lifecycle, stop).await? else {
+            return Ok(None);
+        };
+        let context = self.writing_context(session_id, &campaign_id).await?;
+        Ok(Some(YieldingSession { context, work, operation }))
+    }
+
+    /// The session's context, while it is active and still its campaign's writer.
+    async fn writing_context(&self, session_id: &str, campaign_id: &str) -> StoreResult<SessionContext> {
         let context = self.raw_context(session_id).await?;
-        if context.session.campaign_id() != Some(campaign_id.as_str()) {
+        if context.session.campaign_id() != Some(campaign_id) {
             return Err(command_rejected("Agent session campaign identity changed"));
         }
         if context.session.fields().status != SessionStatus::Active {
             return Err(command_rejected("Agent session is not active"));
         }
-        let id = campaign_id.clone();
+        let id = campaign_id.to_owned();
         let writer = self.call(move |store| store.campaign_head(&id)).await?.state.writer;
         if writer != context.session.role() {
             return Err(command_rejected("Agent session no longer holds campaign writer authority"));
         }
-        Ok(HeldSession { context, _work: SessionWork::Campaign(work), _operation: operation })
+        Ok(context)
     }
 
     /// One active Builder session's operation, under a standalone chat's owner lane (re-entrant on

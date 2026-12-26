@@ -1,11 +1,12 @@
 // The panel buttons after a reply, on an SRD Lite campaign: real rendered UI, the Rust host and owner, and
 // a stand-in model that takes three seconds over every answer. Between replies Sylvia works on the chat by
-// itself, and once the chat is long enough it has the model shorten it, which holds the campaign for
-// seconds. The browser session crates/sylvia-compare/browser/srd-lite-buttons-after-reply.session.json
+// itself, and once the chat is long enough it has the model shorten it, which takes seconds. The browser session crates/sylvia-compare/browser/srd-lite-buttons-after-reply.session.json
 // starts the campaign (Rift Awakening) on a small window and names it here.
 //
-// The player only writes messages. After every reply the buttons that were on before it must be on again
-// with nothing clicked, until one of the replies was followed by a shortening.
+// First the player only writes messages. After every reply the buttons that were on before it must be on
+// again with nothing clicked, and stay on, until one of the replies was followed by a shortening. Then the
+// player presses a button as soon as each reply has ended. Every press goes through, and the chat is still
+// shortened, by the replies themselves.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -49,17 +50,50 @@ async function buttonsOn(page) {
   );
 }
 
-/** Whether the chat has been shortened. @param {import('playwright').Page} page @param {string} sessionId */
-async function shortened(page, sessionId) {
+/** The answer to the page's next request for one of `methods`, which must be a good one.
+ * @param {import('playwright').Page} page @param {string[]} methods @param {string} [words] */
+async function answerTo(page, methods, words = '') {
+  const response = await page.waitForResponse(
+    (response) => {
+      if (new URL(response.url()).pathname !== '/api/command') return false;
+      const asked = response.request().postDataJSON();
+      return methods.includes(asked?.method) && JSON.stringify(asked.params).includes(words);
+    },
+    { timeout: 120000 },
+  );
+  const answer = await response.json();
+  assert.ok(answer.ok, `${response.request().postDataJSON().method}: ${JSON.stringify(answer).slice(0, 600)}`);
+  return response.request().postDataJSON();
+}
+
+/** Press the first button in sight that is on, and run the queue when it was queued. Answers what it pressed.
+ * @param {import('playwright').Page} page */
+async function press(page) {
+  const button = page.locator('#ruleset-panels [data-panel-action-id]:enabled:visible').first();
+  const name = await button.innerText();
+  const taken = answerTo(page, ['compose_action_sequence', 'execute_panel_action', 'execute_player_action']);
+  await button.click();
+  if ((await taken).method !== 'compose_action_sequence') return name;
+  const show = page.getByRole('button', { name: 'Show queue' });
+  if (await show.first().isVisible()) await show.first().click();
+  const execute = page.locator('[data-sequence-execute]:enabled:visible').first();
+  const ran = answerTo(page, ['execute_action_sequence']);
+  await execute.click();
+  await ran;
+  return name;
+}
+
+/** How often the chat has been shortened. @param {import('playwright').Page} page @param {string} sessionId */
+async function shortenings(page, sessionId) {
   const history = await command(page, 'session_history_page', {
     session_id: sessionId,
     before_sequence: null,
     limit: 80,
   });
-  return history.messages.some((message) => message.content?.kind === 'working_context_checkpoint');
+  return history.messages.filter((message) => message.content?.kind === 'working_context_checkpoint').length;
 }
 
-test('the panel buttons come back by themselves after every reply, also while the chat is shortened', async () => {
+test('the panel buttons are on and work as soon as a reply has ended, also while the chat is shortened', async () => {
   const browser = await chromium.launch({
     headless: true,
     channel: process.env.SYLVIA_TEST_BROWSER_CHANNEL || (process.platform === 'win32' ? 'msedge' : undefined),
@@ -86,25 +120,18 @@ test('the panel buttons come back by themselves after every reply, also while th
     const before = await buttonsOn(page);
     assert.ok(before.length > 0, 'the panels have buttons that are on');
 
+    console.log(`the buttons that are on: ${before.join('; ')}`);
     let sessionId = '';
-    let done = false;
+    let done = 0;
     /** @type {number[]} */
     const waited = [];
     for (let reply = 1; reply <= REPLIES && !done; reply += 1) {
       await page.waitForFunction(() => !document.getElementById('player-input').disabled);
       await page.locator('#player-input').fill(`Day ${reply}. ${STORY.repeat(140)}`);
-      const answered = page.waitForResponse(
-        (response) =>
-          new URL(response.url()).pathname === '/api/command' &&
-          response.request().postDataJSON()?.method === 'submit_session_input',
-        { timeout: 120000 },
-      );
+      const answered = answerTo(page, ['submit_session_input'], `Day ${reply}. `);
       await page.locator('#send-btn').click();
-      const response = await answered;
-      sessionId = response.request().postDataJSON().params.sessionId;
+      sessionId = (await answered).params.sessionId;
       assert.ok(sessionId, 'the message names its chat');
-      const answer = await response.json();
-      assert.ok(answer.ok, JSON.stringify(answer).slice(0, 600));
       const ended = Date.now();
       let missing = before;
       while (missing.length && Date.now() - ended < 120000) {
@@ -119,13 +146,32 @@ test('the panel buttons come back by themselves after every reply, also while th
       }
       assert.deepEqual(missing, [], `after reply ${reply}, off for ${waited.at(-1)} ms`);
       // The next message would stop a shortening under way, so it gets time to finish.
+      let off = 0;
       for (let look = 0; look < 24 && !done; look += 1) {
-        done = await shortened(page, sessionId);
+        const on = new Set(await buttonsOn(page));
+        // One look can fall while the panels are drawn again.
+        off = before.every((button) => on.has(button)) ? 0 : off + 1;
+        assert.ok(off < 2, `after reply ${reply} a button went off again while Sylvia worked on the chat`);
+        done = await shortenings(page, sessionId);
         if (!done) await page.waitForTimeout(500);
       }
     }
     console.log(`the buttons were back after ${waited.join(', ')} ms`);
     assert.ok(done, `the chat was not shortened within ${REPLIES} replies`);
+
+    /** @type {string[]} */
+    const pressed = [];
+    for (let reply = REPLIES + 1; reply <= 2 * REPLIES && (await shortenings(page, sessionId)) === done; reply += 1) {
+      await page.waitForFunction(() => !document.getElementById('player-input').disabled);
+      await page.locator('#player-input').fill(`Day ${reply}. ${STORY.repeat(140)}`);
+      const answered = answerTo(page, ['submit_session_input'], `Day ${reply}. `);
+      await page.locator('#send-btn').click();
+      await answered;
+      pressed.push(await press(page));
+    }
+    console.log(`pressed as each reply ended: ${pressed.join('; ')}`);
+    assert.ok(pressed.length > 0, 'a button was pressed');
+    assert.ok((await shortenings(page, sessionId)) > done, 'the presses did not keep the chat from being shortened');
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();

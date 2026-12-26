@@ -7,7 +7,7 @@ use crate::commands::params::{rejected, store_error};
 use crate::owner_reads::OwnerReads;
 use sylvia_agent::owner_port::{
     AttemptStarted, HeldWork, LoopRetryNarration, ManualRetryCall, NarrationAttemptStart, RetryRefusal,
-    TurnOwner,
+    TurnOwner, YieldingHeldWork,
 };
 use sylvia_agent::session_loop::campaign::NarrationStream;
 use sylvia_agent::session_loop::SessionFailure;
@@ -471,6 +471,22 @@ impl TurnOwner for OwnerReads {
             let held = self.store().agent_session_work(session_id).await.map_err(store_failure)?;
             let context = held.context.clone();
             Ok(HeldWork { context, work: Box::new(held) })
+        })
+    }
+
+    fn agent_session_yielding_work<'a>(
+        &'a self,
+        session_id: &'a str,
+        stop: Arc<dyn Fn() + Send + Sync>,
+    ) -> BoxFuture<'a, Result<Option<YieldingHeldWork>, AuthorityFailure>> {
+        Box::pin(async move {
+            let held =
+                self.store().agent_session_yielding_work(session_id, stop).await.map_err(store_failure)?;
+            Ok(held.map(|held| YieldingHeldWork {
+                context: held.context,
+                work: held.work,
+                operation: Box::new(held.operation),
+            }))
         })
     }
 

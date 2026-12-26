@@ -1,6 +1,7 @@
 //! Compaction between turns: it runs while the player reads and types, and the player's next
-//! input never waits for it. A new turn cancels it at once, a cancelled compaction saves no
-//! checkpoint, and below its line it calls no model at all.
+//! input never waits for it. A new turn or a pressed button cancels it at once, a cancelled compaction
+//! saves no checkpoint, the next request shortens what it has to itself, and below its line it calls no
+//! model at all.
 
 mod common;
 
@@ -15,8 +16,11 @@ use sylvia_agent::session_loop::{
     SessionEvents, SessionFailure, SessionProvider, SessionProviderError, SessionProviderInput,
     SessionRunRequest,
 };
-use sylvia_agent::working_context::{compact_ahead_provider, CompactMessages};
+use sylvia_agent::working_context::{
+    compact_ahead_provider, estimate_tokens, CompactMessages, WorkingContextOptions, WorkingContextProvider,
+};
 use sylvia_base::JsonMap;
+use sylvia_domain::authority::LifecycleState;
 use sylvia_provider::error::ProviderResult;
 use sylvia_provider::types::{ModelInfo, ProviderResponse};
 use sylvia_provider::{BoxFuture, ChunkStream, Provider, ProviderRequest};
@@ -36,7 +40,7 @@ fn session() -> J {
 }
 
 fn held_session() -> J {
-    json!({"name": "agent_session_work", "args": [SESSION], "result": session()})
+    json!({"name": "agent_session_yielding_work", "args": [SESSION], "result": session()})
 }
 
 /// The turn's own read of the session, refused as a transient storage error: the turn has been
@@ -156,6 +160,113 @@ impl Provider for Pieces {
     fn close(&self) -> BoxFuture<'_, ()> {
         Box::pin(async {})
     }
+}
+
+/// The player presses a button: the campaign's work is asked for as a player's action asks for it.
+async fn press(owner: &Recorded) {
+    let active = || async { Ok(LifecycleState::Active) };
+    let pressed = tokio::time::timeout(PROMPT, owner.work.begin_direct_action("campaign-x", active));
+    pressed.await.expect("the press does not wait for the compaction").expect("the press goes through");
+}
+
+/// A compaction is stopped by a press while its provider runs, whether it reads the chat or waits for the
+/// model.
+#[tokio::test]
+async fn a_pressed_button_cancels_a_compaction_between_turns_at_once() {
+    let owner = Arc::new(Recorded::from_reads(vec![held_session()]));
+    let session_loop = Arc::new(CampaignSessionLoop::new(owner.clone(), LoopHooks::default()));
+    let (started_tx, started_rx) = oneshot::channel();
+    let endless: Arc<dyn SessionProvider> = Arc::new(Endless { started: Mutex::new(Some(started_tx)) });
+    let compaction = tokio::spawn({
+        let session_loop = Arc::clone(&session_loop);
+        async move { session_loop.run_maintenance(SESSION, "ahead-1", endless).await }
+    });
+    started_rx.await.expect("the compaction reaches its provider");
+    assert!(!owner.work.busy("campaign-x"), "the player's buttons are on");
+    press(&owner).await;
+    assert!(!compaction.await.unwrap().expect("a cancelled compaction is not a failure"));
+    session_loop.assert_idle(SESSION).expect("nothing is held afterwards");
+    owner.check("a_pressed_button_cancels_a_compaction_between_turns_at_once");
+}
+
+/// A model with the window of [`Pieces`] that answers everything and keeps what it was sent.
+struct Answers {
+    model: ModelInfo,
+    sent: Mutex<Vec<Vec<J>>>,
+}
+
+impl Provider for Answers {
+    fn model_info(&self) -> Option<&ModelInfo> {
+        Some(&self.model)
+    }
+
+    fn generate(&self, request: ProviderRequest) -> BoxFuture<'_, ProviderResult<ProviderResponse>> {
+        self.sent.lock().unwrap().push(request.messages);
+        let content = Some("The party walked on past the mill.".into());
+        Box::pin(async { Ok(ProviderResponse { content, ..Default::default() }) })
+    }
+
+    fn generate_stream(&self, _request: ProviderRequest) -> ChunkStream<'_> {
+        panic!("this test asks for whole answers")
+    }
+
+    fn close(&self) -> BoxFuture<'_, ()> {
+        Box::pin(async {})
+    }
+}
+
+/// Every compaction between turns is stopped by a press before it could save anything, on a chat over
+/// twice as long as the model's window. The next request shortens the chat itself and fits the window.
+#[tokio::test]
+async fn presses_that_stop_every_compaction_leave_the_next_request_within_its_limit() {
+    const PRESSES: usize = 5;
+    let owner = Arc::new(Recorded::from_reads(vec![held_session(); PRESSES]));
+    let session_loop = Arc::new(CampaignSessionLoop::new(owner.clone(), LoopHooks::default()));
+    let chat = conversation(110);
+    for number in 0..PRESSES {
+        let (second_tx, second_rx) = oneshot::channel();
+        let compact = compact_ahead_provider(Arc::new(Pieces::new(Some(second_tx))), Arc::clone(&chat));
+        let compaction = tokio::spawn({
+            let session_loop = Arc::clone(&session_loop);
+            async move { session_loop.run_maintenance(SESSION, &format!("ahead-{number}"), compact).await }
+        });
+        second_rx.await.expect("the model is asked for a summary");
+        press(&owner).await;
+        assert!(!compaction.await.unwrap().expect("a cancelled compaction is not a failure"));
+    }
+    // A checkpoint append would have been an unrecorded call.
+    owner.check("presses_that_stop_every_compaction_leave_the_next_request_within_its_limit");
+
+    let model = Pieces::new(None).model;
+    let window = model.context_window.unwrap();
+    let model = Arc::new(Answers { model, sent: Mutex::default() });
+    let saved = Arc::new(Mutex::new(Vec::new()));
+    let options = WorkingContextOptions::new({
+        let saved = Arc::clone(&saved);
+        Arc::new(move |checkpoint: JsonMap| {
+            saved.lock().unwrap().push(checkpoint);
+            Box::pin(async { Ok(()) })
+        })
+    });
+    let input = SessionProviderInput::new(
+        common::session_context(&session()).session,
+        common::session_context(&session()),
+        Vec::new(),
+        Arc::default(),
+    );
+    let mut messages: Vec<J> = (*chat)(input).await.unwrap().into_iter().map(J::Object).collect();
+    messages.push(json!({"role": "user", "content": "I knock at the mill."}));
+    let whole = estimate_tokens(&json!(messages));
+    assert!(whole > 2 * window, "the chat is {whole} tokens, over the window's {window}");
+    let provider = WorkingContextProvider::new(model.clone(), options);
+    provider.generate(ProviderRequest::new(messages)).await.expect("the request is answered");
+    assert!(!saved.lock().unwrap().is_empty(), "the request shortened the chat");
+    let sent = model.sent.lock().unwrap();
+    for request in sent.iter() {
+        let tokens = estimate_tokens(&json!(request));
+        assert!(tokens < window, "a request of {tokens} tokens for a window of {window}");
+    }
+    assert!(json!(sent.last()).to_string().contains("I knock at the mill."), "the player's words are sent");
 }
 
 /// A saved conversation of `exchanges` player and GM exchanges, each about 3,000 characters.

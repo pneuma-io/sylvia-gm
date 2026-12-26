@@ -1,6 +1,6 @@
 {
  "name": "srd-lite-buttons-after-reply",
- "description": "tests/srd_lite_buttons_after_reply.cjs against the Rust host and owner: the ready Rift Awakening campaign (SRD Lite) on a stand-in model with a small window that takes three seconds over every answer. The player only writes messages, until the chat has been shortened after a reply, which then takes several seconds; after every reply the panel buttons that were on before it are on again by themselves.",
+ "description": "tests/srd_lite_buttons_after_reply.cjs against the Rust host and owner: the ready Rift Awakening campaign (SRD Lite) on a stand-in model with a small window that takes three seconds over every answer. The player first only writes messages, until the chat has been shortened after a reply; after every reply the panel buttons that were on before it are on again by themselves and stay on. Then the player presses a button as soon as each reply has ended, and every press goes through, until the chat has been shortened again.",
  "webui": true,
  "standin": true,
  "standin_usage": "measured",
