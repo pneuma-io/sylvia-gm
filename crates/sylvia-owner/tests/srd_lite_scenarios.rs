@@ -15297,7 +15297,7 @@ fn a_raging_character_dropped_to_0_hit_points_falls_prone() {
         |state| state["hp"] = json!(3),
         vec![step(
             "I rage and stand my ground.",
-            [vec![rage()], wolfs_turn, vec![ends_the_turn()]].concat(),
+            [vec![rage()], wolfs_turn, vec![ends_the_fight()]].concat(),
             json!([
                 committed(2),
                 committed(4),
@@ -15337,28 +15337,29 @@ fn a_character_healed_after_the_fight_stands() {
 }
 
 /// A creature that can't stand when the fight ends stays Prone, and is Prone when the next one starts:
-/// Bram at 0 Hit Points, and Neri held at Speed 0.
+/// Neri at 0 Hit Points, and Bram held at Speed 0.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_creature_that_cannot_stand_starts_the_next_fight_prone() {
     let both_are_down = |index: usize| {
         json!([
             committed(index),
-            holds("bram", "conditions", json!(["unconscious", "prone"])),
-            holds("neri", "conditions", json!(["restrained", "prone"]))
+            holds("neri", "conditions", json!(["unconscious", "prone"])),
+            holds("bram", "conditions", json!(["restrained", "prone"]))
         ])
     };
     let mut replies = the_wolf_drops_bram();
+    replies[1] = wolf_bites(json!({"target": "neri"}));
     replies.push(ends_the_fight());
     let result = the_pair_meets_the_wolf(
         "still-down-next-fight",
         |entities| {
-            bram_is_nearly_down(entities);
-            entities["neri"]["conditions"] = json!(["restrained", "prone"]);
+            entities["neri"]["hp"] = json!(3);
+            entities["bram"]["conditions"] = json!(["restrained", "prone"]);
         },
         &ALL_THREE,
         vec![
-            step("It brings me down. The fighting stops.", replies, both_are_down(3)),
+            step("It brings Neri down. The fighting stops.", replies, both_are_down(3)),
             step(
                 "It starts again.",
                 vec![tool(
