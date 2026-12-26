@@ -11564,7 +11564,8 @@ fn save_packs(revision: u64, changes: &[(&str, J)]) -> J {
 
 // Goods that change hands: what is bought, sold or carried is what the hands can use.
 
-/// One trade: `who` receives `received` and gives `gave`, at `revision` of their Campaign File entry.
+/// One trade: `who` receives `received` and gives `gave`, at the campaign's `revision`, which each committed
+/// action raises by one.
 fn trade(revision: u64, who: &str, received: &[(&str, u64)], gave: &[(&str, u64)], expect: J) -> J {
     let goods = |list: &[(&str, u64)]| -> J {
         list.iter().map(|(item, quantity)| json!({"inventory_item": item, "quantity": quantity})).collect()
@@ -11800,7 +11801,7 @@ fn an_older_pack_that_runs_dry_stays_dry() {
                  "expect": J::Array([vec![
                     refused(2, "This ranged weapon requires one available piece of its declared ammunition."),
                     committed(3)], out(&empty)].concat())},
-                trade(1, "bram", &[("rope", 1)], &[], J::Array(out(&roped)))
+                trade(28, "bram", &[("rope", 1)], &[], J::Array(out(&roped)))
             ]
         }),
         |_| BundledSources::from_repository_root(&repository()),
