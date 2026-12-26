@@ -1392,6 +1392,32 @@ test('reopened package routine receipts group by their saved attempt without lea
   }
 });
 
+test('what a result tells the GM alone is nowhere in the Story', async () => {
+  const shown = { version: 1, title: 'The turn is over', summary: [], details: [], actions: [] };
+  for (const result_card of [null, shown]) {
+    const h = harness();
+    configureGM(h);
+    const result = { status: 'committed', activity_label: 'End the turn', result_card, logs: [],
+      context: { secret: 'PRIVATE LOOKOUT' },
+      narrative_directives: [{ text: 'The player does not know: the lookout woke.', style: 'system' }] };
+    h.state.bridge.session_context = async () => ({ messages: [
+      { sequence: 1, message_id: 'input', kind: 'user', content: { text: 'I end my turn.' } },
+      { sequence: 2, message_id: 'ended', kind: 'canonical_reference', canonical_sequence: 28,
+        content: { event_type: 'tool_result', safe_payload: { status: 'committed', result } } },
+      { sequence: 3, message_id: 'results', kind: 'evidence', content: {
+        kind: 'provider_tool_results', activity: { attempt_id: 'a', basis_message_id: 'input' },
+        results: [{ name: 'custom_end', content: JSON.stringify({ action_id: 'end', result }) }] } },
+    ] });
+    h.state.bridge.player_projection = async () => [{ kind: 'tool_card', sequence: 28,
+      safe_payload: { status: 'committed', result, action_id: 'end', tool_name: 'custom_end' } }];
+    await h.openCampaign('campaign', 'gm');
+    const html = h.node('chronology').dataset.chronologyHtml;
+    assert.match(html, /I end my turn/);
+    if (result_card) assert.match(html, /The turn is over/);
+    assert.doesNotMatch(html, /lookout|does not know/i);
+  }
+});
+
 test('bookkeeping classification preserves failure and authored result cards', async () => {
   for (const result of [
     { status: 'failed' }, { status: 'rejected' }, { status: 'committed', success: false },

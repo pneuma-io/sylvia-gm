@@ -18,28 +18,28 @@
     "host_contract": 1,
     "requires": [
       "campaign_starting_events.v1",
-      "character_features.v1",
       "character_rule_results.v1",
-      "dry_run.v1",
       "entity_creation.v1",
       "participant_mutation.v1",
       "required_starting_state.v1",
       "runtime_immutable_collections.v1",
       "runtime_require.v1",
-      "spatial_path_away.v1",
       "starting_state_validation.v1",
       "tactical_grid.v1",
       "spatial_circle_overlap.v1",
       "player_action_preflight.v1",
       "spatial_circle_route.v1",
       "player_action_preflight_path.v1",
-      "spatial_route_pricing.v1"
+      "spatial_route_pricing.v1",
+      "character_features.v1",
+      "dry_run.v1",
+      "spatial_path_away.v1"
     ],
     "runtime_format": 1
   },
   "content_declarations": "content/content-declarations.json",
   "content_kind": "ruleset",
-  "content_sha256": "9fdcd3bcb6b48da7854e8783301b6578f7a598b85f7bec36554063ec4747bed4",
+  "content_sha256": "5e68819eb0f6f4d62ff5d5ff9874528e4ce5b6971284efb05ae6c071cb5e4b69",
   "dependencies": [
     {
       "content_sha256": "a5af232e51e11302b02874c85a289031380c5c03ea967851f63f3f99a79d7ef3",
@@ -71,9 +71,9 @@
       "sha256": "4dceabcd2e0baeac281f7124bb7e1b30bfb6c907e1a15ef05fc997fe28601445"
     },
     {
-      "bytes": 2543,
+      "bytes": 2426,
       "path": "LITE-ANCESTRY-ADAPTATIONS.md",
-      "sha256": "60281b2fa803e5fe44730ffd0ffc13cd36ec1dddac150134dd0dd2a9e7e9b217"
+      "sha256": "e5f80f788f71c32ff0190c94bf41081cbeea3c879dfd9524162ebcecf0aed317"
     },
     {
       "bytes": 1066,
@@ -101,9 +101,9 @@
       "sha256": "43df1803786de700f1f389d14db9a365cd3555c16516f29aa14bac2e2ac1a444"
     },
     {
-      "bytes": 131547,
+      "bytes": 130789,
       "path": "content/character-creation-state.json",
-      "sha256": "7924577e87bab290121b4599bd58f78fe4751c071abc84f848290feeaabd8be4"
+      "sha256": "016eefbb5cf6eaf3a898a74cf84aef5f7c2d4d7046cd54329766c811983316c1"
     },
     {
       "bytes": 7155,
@@ -196,9 +196,9 @@
       "sha256": "09b98a065358f9834cc677c93871aad0fe048fd2d637871948400482084e0d98"
     },
     {
-      "bytes": 29550,
+      "bytes": 28986,
       "path": "prompts/gm-operating-guide.md",
-      "sha256": "d55414b3eb486e33c792e2fcb89ae85324cb372035c63c56a3e11e754f8415dd"
+      "sha256": "0851f8e44ade6349dd79a39d676ce8f8fcaa092cf325c3ae9e1ef69a67bcc655"
     },
     {
       "bytes": 753326,
@@ -216,9 +216,9 @@
       "sha256": "e99cb13cdf36dca41c67b9041bf91a536c8b49c730bb27a8909eb4385a8908e3"
     },
     {
-      "bytes": 14593886,
+      "bytes": 15028255,
       "path": "runtime/ruleset.yaml",
-      "sha256": "0ce7b94c7d8fadb39d6dbd343859a0353d730c25d610c8e715ca5cff088446b2"
+      "sha256": "315bdaac45bf19a3a91bd0ecb0462a0a47c5b9d34d793f3ac97e9e0072caf751"
     },
     {
       "bytes": 59661,
@@ -226,9 +226,9 @@
       "sha256": "363223a289fb2aef7928e0ca2c283b854d2ff5c7c35a3bafe20abb943153211c"
     },
     {
-      "bytes": 272882,
+      "bytes": 293729,
       "path": "support/private-tool-descriptions.json",
-      "sha256": "5fddaa29bc741a0f0dd07cd035943d844803694cd3188a355490a25b85270ab8"
+      "sha256": "219afde4e46725fcedcb63a17de687c498ffda8a9f4991259663919f58c50679"
     }
   ],
   "id": "sylvia.srd-lite.bg3",
@@ -10986,29 +10986,29 @@
             "wizard": []
           },
           "srd_species_ids": {
-            "Dragonborn": "dragonborn",
-            "Drow": "elf",
-            "Dwarf": "dwarf",
-            "Elf": "elf",
-            "Forest Gnome": "gnome",
-            "Gnome": "gnome",
-            "Goliath": "goliath",
-            "Halfling": "halfling",
-            "High Elf": "elf",
-            "Human": "human",
-            "Orc": "orc",
-            "Rock Gnome": "gnome",
-            "Tiefling": "tiefling",
-            "Wood Elf": "elf",
             "dragonborn": "dragonborn",
+            "Dragonborn": "dragonborn",
             "dwarf": "dwarf",
+            "Dwarf": "dwarf",
             "elf": "elf",
+            "Elf": "elf",
             "gnome": "gnome",
+            "Gnome": "gnome",
             "goliath": "goliath",
+            "Goliath": "goliath",
             "halfling": "halfling",
+            "Halfling": "halfling",
             "human": "human",
+            "Human": "human",
             "orc": "orc",
-            "tiefling": "tiefling"
+            "Orc": "orc",
+            "tiefling": "tiefling",
+            "Tiefling": "tiefling",
+            "Drow": "elf",
+            "High Elf": "elf",
+            "Wood Elf": "elf",
+            "Forest Gnome": "gnome",
+            "Rock Gnome": "gnome"
           },
           "srd_species_lineages": {
             "elf": [
@@ -53934,6 +53934,10 @@
       "input_schema": {
         "additionalProperties": false,
         "properties": {
+          "cost_counted": {
+            "type": "boolean",
+            "x-sylvia-gm-model-hidden": true
+          },
           "difficult_terrain": {
             "type": "boolean",
             "x-sylvia-gm-role": "ruling"
@@ -55332,6 +55336,59 @@
           "namespace": "sylvia.srd-lite.bg3"
         }
       ],
+      "turn_statuses": [
+        "open"
+      ],
+      "writers": [
+        "dm"
+      ]
+    },
+    {
+      "capability": "dnd.srd.5.2.1.combat-turn-core",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "actor": {
+            "description": "Exact authoritative entity ID of the creature taking this on its own turn, a character or any other creature; do not use its display name.",
+            "type": "string",
+            "x-sylvia-gm-reference": "entity",
+            "x-sylvia-gm-role": "choice"
+          },
+          "actor_state": {
+            "type": "string",
+            "x-sylvia-gm-derived": {
+              "kind": "copy",
+              "source": "actor"
+            },
+            "x-sylvia-gm-reference": "entity"
+          },
+          "known_spell_effect": {
+            "type": "boolean",
+            "x-sylvia-gm-role": "ruling"
+          },
+          "lasting_state": {
+            "type": "string",
+            "x-sylvia-gm-model-hidden": true,
+            "x-sylvia-gm-reference": "entity"
+          },
+          "stance": {
+            "enum": [
+              "standing",
+              "prone"
+            ],
+            "type": "string",
+            "x-sylvia-gm-role": "choice"
+          }
+        },
+        "required": [
+          "actor",
+          "actor_state",
+          "stance"
+        ],
+        "type": "object"
+      },
+      "name": "change_srd_posture",
+      "state_predicates": [],
       "turn_statuses": [
         "open"
       ],
@@ -59942,6 +59999,34 @@
             "material_component_available": true,
             "somatic_component_available": true,
             "verbal_component_available": true
+          }
+        },
+        {
+          "actor_reference": "participant_ref",
+          "bindings": {
+            "actor": "actor",
+            "actor_state": "actor"
+          },
+          "granted_when": "'prone' in actor_state.conditions",
+          "id": "stand-up",
+          "intent": "change_srd_posture",
+          "label": "Stand up",
+          "params": {
+            "stance": "standing"
+          }
+        },
+        {
+          "actor_reference": "participant_ref",
+          "bindings": {
+            "actor": "actor",
+            "actor_state": "actor"
+          },
+          "granted_when": "'prone' not in actor_state.conditions",
+          "id": "drop-prone",
+          "intent": "change_srd_posture",
+          "label": "Drop Prone",
+          "params": {
+            "stance": "prone"
           }
         },
         {
