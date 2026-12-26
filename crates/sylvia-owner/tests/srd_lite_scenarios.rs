@@ -2529,6 +2529,147 @@ fn a_second_attack_names_the_spent_action() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
+/// A lamp on the floor that the Game Master gave a creature reference, as the creatures have.
+fn lamp() -> J {
+    let mut lamp = body("lamp", [5.0, 5.0, 0.0], "object");
+    lamp["movement"] = json!("passable");
+    lamp["metadata"]["is_object"] = json!(true);
+    lamp["metadata"]["player"] = json!({"label": "Lamp", "kind": "object"});
+    lamp
+}
+
+/// Bram and the wolf, with `more` on the map.
+fn bram_faces_the_wolf_beside(more: Vec<J>) -> J {
+    let mut bodies =
+        vec![body("bram", [0.0, 0.0, 0.0], "humanoid"), body("wolf-1", [30.0, 0.0, 0.0], "beast")];
+    bodies.extend(more);
+    tool(
+        "start_combat_encounter_entities",
+        json!({"first_actor": "bram", "second_actor": "wolf-1", "first_surprised": false,
+               "second_surprised": false, "tie_winner": "first", "combat_scenes": [field(bodies)]}),
+    )
+}
+
+fn the_fight_stops() -> J {
+    tool("end_combat_encounter", json!({"end_reason": "fighting_stopped"}))
+}
+
+/// A lamp is a lamp, whatever reference it came with: turns pass and the fight ends. Both were
+/// refused, because the rules took the lamp for a creature.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_lamp_with_a_creature_reference_is_still_a_lamp() {
+    let (bram, state) = rift_member(1, "bram", Some("player_character"));
+    let result = play(json!({
+        "id": "a-lamp-on-the-map", "description": "Bram and a wolf fight beside a lamp.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"bram": state}}],
+        "participants": [bram], "rolls": rolled(20, &[15, 5]),
+        "steps": [step("I wait.", vec![
+            wolf(),
+            bram_faces_the_wolf_beside(vec![lamp()]),
+            tool("end_combat_turn", json!({})),
+            the_fight_stops()
+        ], json!([
+            committed(1), committed(2), committed(3),
+            {"subject": "state", "path": [LASTING, "spatial_scene", "entities", 2, "id"], "equals": "lamp"},
+            {"subject": "state", "path": [LASTING, "spatial_scene", "entities", 2, "metadata", "participant_ref"], "equals": null}
+        ]))]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A creature on the map that nobody has saved is caught before the fight starts. Prepared, it joins.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_creature_nobody_saved_is_caught_before_the_fight() {
+    let (bram, state) = rift_member(1, "bram", Some("player_character"));
+    let second = || body("wolf-2", [30.0, 10.0, 0.0], "beast");
+    let mut other = wolf();
+    other["arguments"]["creature_id"] = json!("wolf-2");
+    let result = play_then(
+        json!({
+            "id": "a-wolf-nobody-saved", "description": "A second wolf stands on the map.", "covers": [],
+            "initial_state": [{"key": "entities", "value": {"bram": state}}],
+            "participants": [bram], "rolls": rolled(20, &[15, 5]),
+            "steps": [step("I draw my sword.", vec![
+                wolf(),
+                bram_faces_the_wolf_beside(vec![second()]),
+                other,
+                bram_faces_the_wolf_beside(vec![second()]),
+                tool("end_combat_turn", json!({})),
+                the_fight_stops()
+            ], json!([committed(2), committed(3), committed(4), committed(5)]))]
+        }),
+        |directory| {
+            let said = trace(directory).join("\n");
+            assert!(said.contains("'wolf-2'"), "the refusal names the wolf: {said}");
+        },
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A fight that 0.4.2 saved with `more` on its map takes the rules update, and `then` follows.
+fn a_042_fight_goes_on(id: &str, initiative: &[i64], more: Vec<J>, then: Vec<J>) {
+    let (bram, state) = rift_member(1, "bram", Some("player_character"));
+    let all: Vec<J> = (0..then.len()).map(committed).collect();
+    let result = play_updating(
+        "shipped-0.4.2",
+        json!({
+            "id": id, "description": "A saved fight takes the rules update.", "covers": [],
+            "initial_state": [{"key": "entities", "value": {"bram": state}},
+                              {"key": "state", "value": rift_state("shipped-0.4.2")}],
+            "participants": [bram], "rolls": rolled(20, initiative),
+            "steps": [
+                step("I wait.", vec![wolf(), bram_faces_the_wolf_beside(more)], json!([committed(1)])),
+                {"kind": "rules_update", "expect": [
+                    {"subject": "receipt", "path": ["preview", "compatible"], "equals": true},
+                    {"subject": "receipt", "path": ["adoption", "status"], "equals": "committed"},
+                    {"subject": "receipt", "path": ["state_kept"], "equals": true}]},
+                {"kind": "resume", "expect": []},
+                step("I put my sword away.", then, json!(all))
+            ]
+        }),
+        |_| BundledSources::from_repository_root(&repository()),
+        passes_startup_check,
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A fight that 0.4.2 saved beside such a lamp, and a barrel nobody marked as an object, can end
+/// after the rules update.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_042_fight_beside_a_lamp_ends_after_the_rules_update() {
+    a_042_fight_goes_on(
+        "update-042-lamp",
+        &[15, 5],
+        vec![lamp(), body("barrel", [5.0, 10.0, 0.0], "object")],
+        vec![tool("end_combat_turn", json!({})), the_fight_stops()],
+    );
+}
+
+/// 0.4.2 also let a fight start with a wolf on the map that nobody had prepared. No turn could end
+/// and the fight couldn't either. It ends now; prepared, the wolf joins the next one.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_042_fight_with_a_wolf_nobody_prepared_ends_after_the_rules_update() {
+    let second = || body("wolf-2", [30.0, 10.0, 0.0], "beast");
+    let mut other = wolf();
+    other["arguments"]["creature_id"] = json!("wolf-2");
+    a_042_fight_goes_on(
+        "update-042-wolf-nobody-prepared",
+        &[15, 5, 15, 5],
+        vec![second()],
+        vec![
+            the_fight_stops(),
+            other,
+            bram_faces_the_wolf_beside(vec![second()]),
+            tool("end_combat_turn", json!({})),
+            the_fight_stops(),
+        ],
+    );
+}
+
 /// `play`, starting from SRD Lite 0.3.29 as 0.4.1 shipped it (`tests/fixtures/shipped-0.4.1`), with
 /// the live SRD Lite as the update a `rules_update` step takes.
 fn play_from_041(scenario: J) -> JsonMap {
