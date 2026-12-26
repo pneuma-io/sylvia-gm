@@ -236,7 +236,9 @@ fn a_preview_past_something_overdue_is_what_the_press_does() {
             .expect("the boat sailed")
             .value;
         assert_eq!(state["fuel"], 100 - fuel, "tide {tide}: the price shown is the price paid");
-        assert_eq!(state["chart"]["entities"][0]["position"], json!([30, 0, 0]), "tide {tide}");
+        let vessels = state["chart"]["entities"].as_array().unwrap();
+        let tern = vessels.iter().find(|vessel| vessel["id"] == "tern").unwrap();
+        assert_eq!(tern["position"], json!([30, 0, 0]), "tide {tide}");
         assert_eq!(state["dredgers"], dredgers, "tide {tide}");
     }
 }
