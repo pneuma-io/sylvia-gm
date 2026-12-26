@@ -23,7 +23,8 @@ while a reply is on its way, while a choice is open, when an adventure's ending 
 message box is closed (a stopped session). **Go on** sends once however often it is pressed, and leaves an
 unfinished out-of-character note in its box.
 
-A Ruleset says when a character is out of play: `model_decision_boundary.out_of_play`, one field of the
-character's state and the value it then has. That is the only place the page learns it from, so a campaign on a
-Ruleset without it shows nothing new after a death. The code is
+A Ruleset says when a character is out of play, and in what words: `model_decision_boundary.out_of_play`, one
+field of the character's state, the value it then has, and what the page says after one name and after several
+("has died", "have died"). That is the only place the page learns it from, so a campaign on a Ruleset without it
+shows nothing new after a death. The code is
 `crates/sylvia-app/src/authority/whats_next.rs`.

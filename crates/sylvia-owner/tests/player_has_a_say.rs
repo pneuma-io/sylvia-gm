@@ -63,7 +63,10 @@ model_decision_boundary:
   actor_entities: {namespace: example.watch, key: entities}
   participant_control: {field: control, player_values: [player]}
   default_owner: gm
-  out_of_play: {field: lost_at_sea, equals: true}
+  out_of_play:
+    field: lost_at_sea
+    equals: true
+    says: {one: is lost at sea, several: are lost at sea}
 ui_surfaces: []
 operating_guide: null
 ";
@@ -258,11 +261,11 @@ fn a_turn_the_rules_pass_inside_anothers_end_is_the_replys_last() {
 }
 
 /// The Ruleset says when a character is out of play. The player with nobody left in play is told so by
-/// name, and isn't asked to let the next turn begin.
+/// name and in the Ruleset's words, and isn't asked to let the next turn begin.
 #[test]
 fn a_player_with_nobody_left_in_play_is_told_by_name() {
     let begins = json!({"whose_watch": "guard", "ann_wakes": false, "breaths": 0});
-    let gone = json!({"kind": "out_of_play", "names": ["Ann"]});
+    let gone = json!({"kind": "out_of_play", "names": ["Ann"], "says": "is lost at sea"});
     let nights = vec![night("I am gone.", 1, 1, &gone)];
     watch("lost-watch", SOURCE, json!({"lost_at_sea": true}), &["guard"], begins, nights);
 }

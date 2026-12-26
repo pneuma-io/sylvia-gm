@@ -75,12 +75,12 @@ const launch = () =>
   });
 
 for (const width of [1366, 390]) {
-  test(`after a death both ways on work, at ${width} px`, { timeout: TEST_TIMEOUT_MS }, async () => {
+  test(`with nobody left in play both ways on work, at ${width} px`, { timeout: TEST_TIMEOUT_MS }, async () => {
     const browser = await launch();
     try {
-      const gone = { kind: 'out_of_play', names: ['Ann <b>Reed</b>'] };
+      const gone = { kind: 'out_of_play', names: ['Ann <b>Reed</b>'], says: 'is lost at sea' };
       const { page, errors, card } = await story(browser, gone, width);
-      assert.match(await card.innerText(), /^Ann <b>Reed<\/b> has died\. The story can still go on/);
+      assert.match(await card.innerText(), /^Ann <b>Reed<\/b> is lost at sea\. The story can still go on/);
       assert.deepEqual(await card.getByRole('button').allInnerTexts(), ['Write to the Game Master', 'Go to Home']);
       await card.getByRole('button', { name: 'Write to the Game Master' }).click();
       await page.keyboard.type('Her sister finds the letter.');

@@ -1,7 +1,8 @@
 //! What the player can do next, where the story leaves them without a turn of their own to take.
 //!
 //! - **Out of play.** Every character the player controls is out of play by the Ruleset's own word
-//!   (`model_decision_boundary.out_of_play`): the page says so by name, and what still works.
+//!   (`model_decision_boundary.out_of_play`): the page says so by name and in the Ruleset's words, and
+//!   what still works.
 //! - **The next turn waits.** The latest reply handed the story back before another turn began
 //!   (`sylvia-agent`'s `hand_back`), and the player hasn't had their say since.
 //!
@@ -12,7 +13,7 @@ use crate::decision_scope::players_out_of_play;
 use sylvia_base::JsonMap;
 use sylvia_store::{AuthorityStore, StoreHandle, StoreResult};
 
-/// `{kind: "out_of_play", names}` or `{kind: "next_turn"}`; `None` when the page has nothing to say.
+/// `{kind: "out_of_play", names, says}` or `{kind: "next_turn"}`; `None` when the page has nothing to say.
 pub async fn whats_next(
     store: &StoreHandle,
     session_id: &str,
@@ -29,7 +30,9 @@ fn on(store: &AuthorityStore, session_id: &str, campaign_id: &str) -> StoreResul
     if let Some(declared) = super::content_reads::decision_scope_declaration(store, &state)? {
         let names = players_out_of_play(&state, &declared);
         if !names.is_empty() {
+            let form = if names.len() == 1 { "one" } else { "several" };
             next.insert("kind".into(), "out_of_play".into());
+            next.insert("says".into(), declared["out_of_play"]["says"][form].clone());
             next.insert("names".into(), names.into());
             return Ok(Some(next));
         }

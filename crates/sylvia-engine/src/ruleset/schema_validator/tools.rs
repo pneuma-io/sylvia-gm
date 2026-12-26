@@ -282,11 +282,26 @@ pub(super) fn validate_model_decision_boundary(value: &Data) -> EngineResult<Err
         errors.push("Model decision boundary default owner is invalid".into());
     }
     if let Some(out) = value.get_str("out_of_play") {
-        let ok = matches!(out, Data::Dict(pairs) if keys_equal(pairs, &["field", "equals"]))
+        let ok = matches!(out, Data::Dict(pairs) if keys_equal(pairs, &["field", "equals", "says"]))
             && text(out.get_str("field")).is_some_and(is_short_identifier)
             && !matches!(out.get_str("equals"), Some(Data::None | Data::List(_) | Data::Dict(_)));
         if !ok {
-            errors.push("Model decision boundary out_of_play must be {field, equals}: a field of the character's state and the value it has once the character is out of play".into());
+            errors.push("Model decision boundary out_of_play must be {field, equals, says}: a field of the character's state, the value it has once the character is out of play, and the words for it".into());
+        }
+        // The page shows them after the names and ends the sentence itself.
+        let says = out.get_str("says");
+        let words_ok = matches!(says, Some(Data::Dict(pairs)) if keys_equal(pairs, &["one", "several"]))
+            && ["one", "several"].iter().all(|form| {
+                text(says.and_then(|says| says.get_str(form))).is_some_and(|words| {
+                    !words.is_empty()
+                        && strip(words) == words
+                        && words.chars().count() <= 80
+                        && !words.chars().any(char::is_control)
+                        && !words.ends_with(['.', '!', '?'])
+                })
+            });
+        if !words_ok {
+            errors.push("Model decision boundary out_of_play says must be {one, several}: what the page says after one name and after several, such as 'has died' and 'have died', each one line of at most 80 characters with no full stop at its end".into());
         }
     }
     errors.extend(validate_campaign_preparation(value.get_str("preparation")));
