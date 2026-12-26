@@ -97,11 +97,18 @@ pub async fn open_turn(store: &StoreHandle, campaign_id: &str) -> StoreResult<Op
     Ok(open.then_some(OpenTurn { actor_id, is_the_players }))
 }
 
+/// A GM-controlled actor's turn that is up, and the round it is in where the engine keeps the order.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TurnUp {
+    pub actor_id: String,
+    pub round: Option<i64>,
+}
+
 /// The GM-controlled actor whose turn is up in play that goes by turns: the Ruleset declares what
 /// ends one, or the engine keeps whose turn it is. A side that acts as one, in the order the GM
 /// chooses, is no actor's turn. Neither is acting inside another's, as a creature that is made to
 /// flee does: where the engine keeps whose turn it is, nobody else's is up.
-pub async fn gm_turn_up(store: &StoreHandle, campaign_id: &str) -> StoreResult<Option<String>> {
+pub async fn gm_turn_up(store: &StoreHandle, campaign_id: &str) -> StoreResult<Option<TurnUp>> {
     let Some(boundary) = model_decision_boundary(store, campaign_id).await? else { return Ok(None) };
     if boundary.owner != ModelDecisionOwner::Gm
         || boundary.preparation.is_some()
@@ -109,7 +116,7 @@ pub async fn gm_turn_up(store: &StoreHandle, campaign_id: &str) -> StoreResult<O
     {
         return Ok(None);
     }
-    let Some(actor) = boundary.actor_id else { return Ok(None) };
+    let Some(actor_id) = boundary.actor_id else { return Ok(None) };
     let campaign = campaign_id.to_owned();
     store
         .call(move |store| {
@@ -117,14 +124,15 @@ pub async fn gm_turn_up(store: &StoreHandle, campaign_id: &str) -> StoreResult<O
             let mut kept_by_the_engine = state
                 .iter()
                 .filter(|(key, _)| key.ends_with(".combat"))
-                .filter_map(|(_, combat)| combat.get("current_actor").and_then(Json::as_str))
+                .filter_map(|(_, combat)| Some((combat.get("current_actor")?.as_str()?, combat)))
                 .peekable();
-            let by_turns = if kept_by_the_engine.peek().is_some() {
-                kept_by_the_engine.any(|current| current == actor)
-            } else {
-                turn_end_tools(store, &campaign)?.is_some()
-            };
-            Ok(by_turns.then_some(actor))
+            if kept_by_the_engine.peek().is_none() {
+                let by_turns = turn_end_tools(store, &campaign)?.is_some();
+                return Ok(by_turns.then_some(TurnUp { actor_id, round: None }));
+            }
+            let kept = kept_by_the_engine.find(|(current, _)| *current == actor_id);
+            let round = kept.map(|(_, combat)| combat.get("round").and_then(Json::as_i64));
+            Ok(round.map(|round| TurnUp { actor_id, round }))
         })
         .await
 }

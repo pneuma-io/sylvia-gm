@@ -54,8 +54,8 @@ pub struct TurnProgress {
     /// No further turn begins in this reply: the player is owed a say
     /// ([`super::hand_back`]).
     pub story_goes_back: bool,
-    /// The GM-controlled actors whose turns have come up since the player last had a say, in order.
-    pub turns_up: Vec<String>,
+    /// The GM-controlled actors' turns that have come up since the player last had a say, in order.
+    pub turns_up: Vec<super::hand_back::NotedTurn>,
     /// The round whose calls were first answered as not run because the story goes back.
     pub story_goes_back_told: Option<i64>,
 }

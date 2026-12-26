@@ -139,6 +139,67 @@ public_actions:
     SOURCE.replace(turns, in_order).replace("public_actions:\n", called)
 }
 
+/// The watch with a turn end declared and no order of the engine's: the guard's end opens the cook's turn
+/// directly, and Ann's turn passes inside the end of the cook's.
+fn one_end_opens_the_next() -> String {
+    let turns = "    - condition: combat.ann_wakes == true
+      on_true:
+      - set: {field: combat.whose_watch, value: '''ann'''}
+      on_false:
+      - set: {field: combat.breaths, value: combat.breaths + 1}
+";
+    let in_turn = "    - condition: combat.whose_watch == 'guard'
+      on_true:
+      - set: {field: combat.whose_watch, value: '''cook'''}
+      on_false:
+      - set: {field: combat.breaths, value: combat.breaths + 1}
+      - set: {field: combat.whose_watch, value: '''guard'''}
+";
+    assert!(SOURCE.contains(turns));
+    SOURCE.replace(turns, in_turn)
+}
+
+/// The watch in rounds: the guard, the cook, then Ann, whose turn passes inside the end of the cook's. The
+/// guard can hand the turn itself to the cook for a moment, as a rider does to a mount.
+fn guard_hands_over() -> String {
+    let source = cook_is_called();
+    let in_order = "    - condition: combat.current_actor == 'cook'
+      on_true:
+      - set: {field: combat.current_actor, value: '''guard'''}
+      on_false:
+      - set: {field: combat.breaths, value: combat.breaths + 1}
+      - set: {field: combat.current_actor, value: '''cook'''}
+";
+    let in_rounds = "    - condition: combat.current_actor == 'guard'
+      on_true:
+      - set: {field: combat.current_actor, value: '''cook'''}
+      on_false:
+      - set: {field: combat.breaths, value: combat.breaths + 1}
+      - set: {field: combat.current_actor, value: '''guard'''}
+      - set: {field: combat.round, value: combat.round + 1}
+";
+    let called = "    - condition: combat.whose_watch == combat.current_actor
+      on_true:
+      - set: {field: combat.whose_watch, value: '''cook'''}
+      on_false:
+      - set: {field: combat.whose_watch, value: combat.current_actor}
+";
+    let handed = "    - condition: combat.current_actor == 'guard'
+      on_true:
+      - set: {field: combat.current_actor, value: '''cook'''}
+      on_false:
+      - set: {field: combat.current_actor, value: '''guard'''}
+    - set: {field: combat.whose_watch, value: combat.current_actor}
+";
+    assert!(source.contains(in_order) && source.contains(called));
+    source.replace(in_order, in_rounds).replace(called, handed)
+}
+
+/// A call the GM makes.
+fn calls(tool: &str, arguments: J) -> J {
+    json!({"kind": "tool", "tool": tool, "arguments": arguments})
+}
+
 /// The player writes and the GM ends `ends` turns, then tells the scene: the reply is over, with
 /// `breaths` drawn.
 fn night(message: &str, ends: usize, breaths: i64) -> J {
@@ -212,6 +273,42 @@ fn acting_inside_anothers_turn_is_no_turn_of_ones_own() {
         .map(|tool| json!({"kind": "tool", "tool": tool, "arguments": {}}));
     night["replies"].as_array_mut().unwrap().splice(1..1, calls);
     watch("called-watch", &cook_is_called(), &["guard", "cook"], begins, vec![night]);
+}
+
+/// The guard's end opens the cook's turn. Words told before the cook acts end no turn, so the cook still
+/// acts in this reply, which stops when the guard's turn comes round.
+#[test]
+fn telling_something_in_a_new_turn_does_not_end_it() {
+    let begins = json!({"whose_watch": "guard", "ann_wakes": false, "breaths": 0});
+    let mut night = night("I sleep.", 2, 1);
+    let words = calls("narrate", json!({"blocks": [{"kind": "narration", "text": "The cook yawns."}]}));
+    night["replies"].as_array_mut().unwrap().insert(1, words);
+    watch("told-watch", &one_end_opens_the_next(), &["guard", "cook"], begins, vec![night]);
+}
+
+/// The reply fails just after the cook's end opened the guard's turn. A Retry finds that turn still to be
+/// played, and stops when the guard's comes round.
+#[test]
+fn a_retry_plays_the_turn_that_had_just_begun() {
+    let begins = json!({"current_actor": "cook", "whose_watch": "cook", "breaths": 0});
+    let mut failed = night("I sleep.", 1, 0);
+    failed["replies"][1] = json!({"kind": "fail"});
+    failed["fails"] = json!(true);
+    let mut again = night("", 2, 1);
+    again.as_object_mut().unwrap().remove("message");
+    again["retry"] = json!(true);
+    watch("retried-watch", &cook_is_called(), &["guard", "cook"], begins, vec![failed, again]);
+}
+
+/// The guard hands the turn to the cook and takes it back, and the cook's own turn follows in the same
+/// round. Nobody has had a second turn until the next round begins.
+#[test]
+fn a_turn_handed_over_and_taken_back_is_one_turn() {
+    let begins = json!({"current_actor": "guard", "whose_watch": "guard", "round": 1, "breaths": 0});
+    let mut night = night("I sleep.", 2, 1);
+    let there_and_back = [calls("stir_the_fire", json!({})), calls("stir_the_fire", json!({}))];
+    night["replies"].as_array_mut().unwrap().splice(0..0, there_and_back);
+    watch("handed-watch", &guard_hands_over(), &["guard", "cook"], begins, vec![night]);
 }
 
 /// A scratch folder, removed afterwards.
