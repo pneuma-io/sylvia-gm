@@ -110,9 +110,12 @@ struct Ends {
     save_each_turn: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     rounds: Option<i64>,
-    /// Damage, or someone's action beside it, ends it.
+    /// Damage ends it, and so does someone's action beside a sleeper.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     wakes: bool,
+    /// The save that may end it when the target finishes a Long Rest.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    long_rest_save: Option<Save>,
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
@@ -136,9 +139,11 @@ struct Moves {
 struct Outcome {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     damage: Vec<Damage>,
-    /// Dealt in place of `damage` by a swarm that is Bloodied.
+    /// Dealt in place of `damage` when the attacker is Bloodied, or the target with `bloodied_target`.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     bloodied_damage: Vec<Damage>,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    bloodied_target: bool,
     /// Dealt besides `damage` when the attack roll had Advantage.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     advantage_damage: Vec<Damage>,
@@ -244,6 +249,15 @@ struct Effect {
     /// A target that saves can't be affected again for 24 hours.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     immune_after_success: bool,
+}
+
+impl Effect {
+    fn does_something(&self) -> bool {
+        !(self.always.is_empty()
+            && self.failure.is_empty()
+            && self.failure_also.is_empty()
+            && self.second_failure.is_empty())
+    }
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
@@ -371,7 +385,7 @@ fn entries(body: &str) -> Vec<(String, String, String)> {
     });
     static NOT_A_NAME: LazyLock<Regex> = LazyLock::new(|| {
         regex(&format!(
-            r"^(?:Hit|Failure|Success|Trigger|Response|First|Second|Melee|Ranged|DC|{SIZE}|{ABILITY} Saving)\b"
+            r"^(?:Hit|Failure|Success|Trigger|Response|First|Second|Third|Melee|Ranged|DC|{SIZE}|{ABILITY} Saving)\b"
         ))
     });
     let body = format!(". {body} ");
@@ -437,6 +451,7 @@ enum Clause {
     Held,
     Turn,
     Time,
+    UntilHurt,
     RepeatOnce,
     Repeat,
     Instead,
@@ -455,7 +470,7 @@ static CLAUSES: LazyLock<Vec<(Clause, Regex)>> = LazyLock::new(|| {
         (Clause::Damage, format!(r"^(?:the target takes )?(?:an extra )?{AMOUNT} ({DAMAGE}) damage")),
         (Clause::WithAdvantage, format!(r"^,? plus {AMOUNT} ({DAMAGE}) damage if the attack roll had Advantage")),
         (Clause::Plus, format!(r"^ plus {AMOUNT} ({DAMAGE}) damage")),
-        (Clause::Bloodied, format!(r"^, or {AMOUNT} ({DAMAGE}) damage if (?:the )?{IT} is Bloodied")),
+        (Clause::Bloodied, format!(r"^, or {AMOUNT} ({DAMAGE}) damage if (?:the )?({IT}) is Bloodied")),
         (
             Clause::Grapple,
             format!(
@@ -470,6 +485,7 @@ static CLAUSES: LazyLock<Vec<(Clause, Regex)>> = LazyLock::new(|| {
             ),
         ),
         (Clause::Time, format!(r"^{has} ({c})(?: and ({c}))? conditions? for (\d+) (minute|hour)s?")),
+        (Clause::UntilHurt, "^until it takes damage".to_owned()),
         (
             Clause::RepeatOnce,
             format!(
@@ -482,7 +498,7 @@ static CLAUSES: LazyLock<Vec<(Clause, Regex)>> = LazyLock::new(|| {
                 r"^{has} ({c}) condition,? and (?:it )?repeats the save at the end of each of its turns, {ending}"
             ),
         ),
-        (Clause::Instead, format!(r"^the target has the ({c}) condition,? instead of the ({c}) condition")),
+        (Clause::Instead, format!(r"^the target has the ({c}) condition,? instead of the ({c}) condition(?:,? for (\d+) (minute|hour)s?)?")),
         (Clause::Lasting, format!(r"^{has} ({c}) condition")),
         (
             Clause::Pushed,
@@ -546,7 +562,10 @@ fn outcome(text: &str) -> (Outcome, String) {
             |condition: String, ends: Ends| Condition { condition, ends, held_by: None, replaces: None };
         match clause {
             Clause::Damage | Clause::Plus => read.damage.push(damage(&found)),
-            Clause::Bloodied => read.bloodied_damage.push(damage(&found)),
+            Clause::Bloodied => {
+                read.bloodied_damage.push(damage(&found));
+                read.bloodied_target = &found[7] == "target";
+            }
             Clause::WithAdvantage => read.advantage_damage.push(damage(&found)),
             Clause::Grapple => read.conditions.push(Condition {
                 condition: "grappled".into(),
@@ -569,17 +588,20 @@ fn outcome(text: &str) -> (Outcome, String) {
                 read.conditions.extend(named.into_iter().map(|name| plain(name, ends.clone())));
             }
             Clause::Time => {
-                let rounds = number(&found[3]) * if &found[4] == "minute" { 10 } else { 600 };
-                let ends = Ends { rounds: Some(rounds), ..Ends::default() };
+                let ends = Ends { rounds: rounds(&found, 3), ..Ends::default() };
                 read.conditions.extend(named.into_iter().map(|name| plain(name, ends.clone())));
             }
+            Clause::UntilHurt => match read.conditions.last_mut() {
+                Some(last) => last.ends.wakes = true,
+                None => return (read, body.to_owned()),
+            },
             Clause::RepeatOnce => read.conditions.push(plain(named[0].clone(), once_more())),
             Clause::Repeat => read
                 .conditions
                 .push(plain(named[0].clone(), Ends { save_each_turn: true, ..Ends::default() })),
             Clause::Instead => read.conditions.push(Condition {
                 replaces: Some(named[1].clone()),
-                ..plain(named[0].clone(), Ends::default())
+                ..plain(named[0].clone(), Ends { rounds: rounds(&found, 3), ..Ends::default() })
             }),
             Clause::Lasting => read.conditions.push(plain(named[0].clone(), Ends::default())),
             Clause::Pushed => read.moves = Some(Moves { toward: false, feet: number(&found[1]) }),
@@ -593,6 +615,12 @@ fn outcome(text: &str) -> (Outcome, String) {
         rest = after;
     }
     (read, String::new())
+}
+
+/// The rounds in "10 minutes" or "24 hours", whose number is group `at`.
+fn rounds(found: &Captures, at: usize) -> Option<i64> {
+    let count = number(found.get(at)?.as_str());
+    Some(count * if &found[at + 1] == "minute" { 10 } else { 600 })
 }
 
 /// Until the end of the target's next turn, when it repeats the save.
@@ -700,6 +728,8 @@ struct EntryReader {
     /// Whether the current effect's save was read.
     saving: bool,
     latest: Latest,
+    /// Whether the next save is for the end of a Long Rest.
+    resting: bool,
     main_effect_lost: bool,
 }
 
@@ -839,6 +869,15 @@ impl EntryReader {
         static SAVE: LazyLock<Regex> =
             LazyLock::new(|| regex(&format!(r"^({ABILITY}) Saving Throw: DC (\d+)(?:, (.*))?$")));
         let Some(found) = SAVE.captures(body) else { return false };
+        if std::mem::take(&mut self.resting) {
+            let save = Save { ability: found[1].to_lowercase(), dc: number(&found[2]) };
+            self.saving = false;
+            if let Some(last) = self.latest().and_then(|latest| latest.conditions.last_mut()) {
+                last.ends.long_rest_save = Some(save);
+                return true;
+            }
+            return false;
+        }
         let whom = group(&found, 3).map(|words| targets(&words));
         let known = match &whom {
             Some(read) => read.is_some(),
@@ -914,6 +953,11 @@ impl EntryReader {
             "It repeats the save at the end of each of its turns, ending the effect on itself on a success",
             "At the end of each of its turns, the target repeats the save, ending the effect on itself on a success",
         ];
+        const AND_EACH_TURN: &str = ", and it repeats the save at the end of each of its turns, ending the effect on itself on a success";
+        const AND_EACH_DAY: &str =
+            ", and it repeats the save every 24 hours that elapse, ending the effect on itself on a success";
+        const AFTER_REST: &str =
+            "Whenever the Poisoned target finishes a Long Rest, it is subjected to the following effect";
         const ONCE: &str = "The target repeats the save at the end of its next turn if it is still Restrained, ending the effect on itself on a success";
         const WAKES: &str = "This effect ends for the target if it takes damage or a creature within 5 feet of it takes an action to wake it";
         if EXPLODES.is_match(body) {
@@ -924,6 +968,12 @@ impl EntryReader {
             self.entry.returns_to_hand = true;
             return true;
         }
+        // Each of an entry's uses does something else: the rules don't know which one is due.
+        if body.contains(" has a different effect") {
+            self.main_effect_lost = true;
+            return false;
+        }
+        let save = self.entry.effects.last().and_then(|effect| effect.save.clone());
         let Some(latest) = self.latest() else { return false };
         if let Some(words) = body.strip_prefix("The target ").filter(|words| words.starts_with("has the ")) {
             let (read, left) = outcome(words);
@@ -934,7 +984,17 @@ impl EntryReader {
             }
         }
         let Some(last) = latest.conditions.last_mut() else { return false };
-        if EACH_TURN.contains(&body) {
+        if let Some(words) = body.strip_suffix(AND_EACH_TURN) {
+            last.ends = Ends { save_each_turn: true, ..Ends::default() };
+            self.drop_words(words);
+        } else if let Some(words) = body.strip_suffix(AND_EACH_DAY).filter(|_| save.is_some()) {
+            last.ends.long_rest_save = save;
+            self.drop_words(words);
+        } else if body == AFTER_REST && last.condition == "poisoned" {
+            self.resting = true;
+        } else if body == "Success: The Poisoned condition ends" && last.ends.long_rest_save.is_some() {
+            // The save after a Long Rest already ends it.
+        } else if EACH_TURN.contains(&body) {
             last.ends = Ends { save_each_turn: true, ..Ends::default() };
         } else if body == ONCE {
             last.ends = once_more();
@@ -982,6 +1042,7 @@ fn read_entry(section: &str, name: &str, text: &str) -> Option<Entry> {
         needs: Only::default(),
         saving: false,
         latest: Latest::Nothing,
+        resting: false,
         main_effect_lost: false,
     };
     if let Some(note) = note {
@@ -1002,6 +1063,15 @@ fn read_entry(section: &str, name: &str, text: &str) -> Option<Entry> {
         Some(_) => !entry.hit.is_empty(),
         None => !entry.effects.is_empty() && !reader.main_effect_lost,
     };
+    // A save after a hit that would bring nothing the rules carry out isn't rolled.
+    if entry.attack.is_some() {
+        let (kept, lost): (Vec<_>, Vec<_>) = entry.effects.into_iter().partition(Effect::does_something);
+        entry.effects = kept;
+        for save in lost.into_iter().filter_map(|effect| effect.save) {
+            let ability = format!("{}{}", save.ability[..1].to_uppercase(), &save.ability[1..]);
+            entry.not_built.push(format!("{ability} Saving Throw: DC {}.", save.dc));
+        }
+    }
     Some(entry)
 }
 
@@ -1245,6 +1315,63 @@ mod tests {
                 "Success: Half damage."
             ]
         );
+    }
+
+    fn told(entries: &str) -> Creature {
+        read_creature("Beast", &format!("CR 1 (XP 200; PB +2) Actions {entries}")).unwrap()
+    }
+
+    const BITE: &str = "Bite. Melee Attack Roll: +4, reach 5 ft. Hit: ";
+
+    /// Who has to be Bloodied: a swarm that bites less, or the target of a hawk that bites more.
+    #[test]
+    fn the_book_says_who_is_bloodied() {
+        let swarm = told(&format!(
+            "{BITE}5 (2d4) Piercing damage, or 2 (1d4) Piercing damage if the swarm is Bloodied."
+        ));
+        let hawk = told(&format!(
+            "{BITE}4 (1d4 + 2) Piercing damage, or 6 (1d8 + 2) Piercing damage if the target is Bloodied."
+        ));
+        assert!(!swarm.entries["Bite"].hit.bloodied_target);
+        assert!(hawk.entries["Bite"].hit.bloodied_target);
+        assert_eq!(hawk.entries["Bite"].hit.bloodied_damage[0].dice, "d8");
+    }
+
+    /// An effect is never harsher than the book because the words that end it went unread.
+    #[test]
+    fn what_ends_a_condition_is_read() {
+        let poison = "Constitution Saving Throw: DC 12.";
+        let bite = |words: &str| {
+            let text = format!("{BITE}3 (1d6) Piercing damage. If the target is a creature, it is subjected to the following effect. {poison} {words}");
+            told(&text).entries["Bite"].clone()
+        };
+        let turns = bite("Failure: The target has the Poisoned condition. While Poisoned, the target can’t regain Hit Points, and it repeats the save at the end of each of its turns, ending the effect on itself on a success. After 1 minute, it succeeds automatically.");
+        let ends = &turns.effects[0].failure.conditions[0].ends;
+        assert_eq!((ends.save_each_turn, ends.rounds), (true, Some(10)));
+        assert_eq!(turns.not_built, ["While Poisoned, the target can’t regain Hit Points"]);
+        let days = bite("First Failure: The target has the Poisoned condition. While Poisoned, the target glows, and it repeats the save every 24 hours that elapse, ending the effect on itself on a success.");
+        assert_eq!(days.effects[0].failure.conditions[0].ends.long_rest_save.as_ref().unwrap().dc, 12);
+        let stone = bite("First Failure: The target has the Restrained condition. The target repeats the save at the end of its next turn if it is still Restrained, ending the effect on itself on a success. Second Failure: The target has the Petrified condition, instead of the Restrained condition, for 24 hours.");
+        assert_eq!(stone.effects[0].second_failure.conditions[0].ends.rounds, Some(14_400));
+        let rest = told(&format!("{BITE}3 (1d6) Piercing damage, and the target has the Poisoned condition. Whenever the Poisoned target finishes a Long Rest, it is subjected to the following effect. Constitution Saving Throw: DC 15. Failure: The target glows. Success: The Poisoned condition ends."));
+        let rest = &rest.entries["Bite"];
+        assert_eq!(rest.hit.conditions[0].ends.long_rest_save.as_ref().unwrap().dc, 15);
+        assert!(rest.effects.is_empty());
+        assert_eq!(rest.not_built, ["Failure: The target glows."]);
+    }
+
+    /// A save that would bring nothing isn't asked for, and a roar with three effects isn't one roar.
+    #[test]
+    fn what_the_rules_would_get_wrong_is_left_out() {
+        let bite = told(&format!("{BITE}3 (1d6) Piercing damage. If the target is a Humanoid, it is subjected to the following effect. Constitution Saving Throw: DC 11. Failure: The target is cursed."));
+        assert!(bite.entries["Bite"].usable && bite.entries["Bite"].effects.is_empty());
+        assert_eq!(
+            bite.entries["Bite"].not_built,
+            ["Failure: The target is cursed", "Constitution Saving Throw: DC 11."]
+        );
+        let roar = told("Roar (3/Day). The beast roars. Whenever it roars, the roar has a different effect, as detailed below: First Roar. Wisdom Saving Throw: DC 20, each enemy in a 500-foot Emanation originating from the beast. Failure: The target has the Frightened condition for 1 minute. Third Roar. Constitution Saving Throw: DC 20, each enemy in a 500-foot Emanation originating from the beast. Failure: The target has the Prone condition.");
+        assert_eq!(roar.entries.len(), 1);
+        assert_eq!(roar.not_built, ["Roar"]);
     }
 
     #[test]

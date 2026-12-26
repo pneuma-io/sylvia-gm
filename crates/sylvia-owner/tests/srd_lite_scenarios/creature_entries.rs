@@ -39,7 +39,12 @@ impl Fight {
     }
 
     fn play(self, expect: J, saved: impl FnOnce(&Path)) {
-        let (bard, state) = sturdy_bard(40);
+        self.play_with(40, vec![], expect, saved);
+    }
+
+    /// With the bard at `hp` when the fight starts, and `after` it is over.
+    fn play_with(self, hp: i64, after: Vec<J>, expect: J, saved: impl FnOnce(&Path)) {
+        let (bard, state) = sturdy_bard(hp);
         let first = self.prepared[0]["arguments"]["creature_id"].clone();
         let mut replies = self.prepared;
         replies.push(tool(
@@ -49,6 +54,7 @@ impl Fight {
         ));
         replies.extend(self.turn);
         replies.push(ends_the_fight());
+        replies.extend(after);
         let mut rolls = vec![d20(15), d20(5)];
         rolls.extend(self.rolls);
         let result = play_then(
@@ -535,4 +541,112 @@ fn a_traps_name_is_text_and_its_numbers_are_bounded() {
         },
     );
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A Blood Hawk's Beak bites deeper into a target that is Bloodied, not when the hawk is.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_blood_hawk_hurts_a_bloodied_target_more() {
+    for (id, hp, roll, left) in [("hawk-bloodied", 20, d8(5), 13), ("hawk-hurt", 21, d4(1), 18)] {
+        let fight = Fight {
+            id,
+            prepared: vec![creature("wolf-1", "Red Wing", json!({"stat_block": "Blood Hawk"}))],
+            second: "neri",
+            bodies: wolf_and_bard(),
+            turn: vec![wolf_attacks(json!({"attack_name": "Beak", "damage_expression": "d4"}))],
+            rolls: vec![d20(15), roll],
+        };
+        fight.play_with(hp, vec![], json!([committed(2), holds("neri", "hp", json!(left))]), |_| {});
+    }
+}
+
+/// A Death Dog's poison outlasts the fight; each Long Rest ends with a save against it.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_long_rest_brings_a_save_against_a_death_dogs_poison() {
+    for (id, save, conditions, told) in [
+        ("dog-poison-stays", 2, json!(["poisoned"]), "Still Poisoned"),
+        ("dog-poison-ends", 20, json!([]), "No longer Poisoned"),
+    ] {
+        let fight = Fight {
+            id,
+            prepared: vec![creature("wolf-1", "Two-Heads", json!({"stat_block": "Death Dog"}))],
+            second: "neri",
+            bodies: wolf_and_bard(),
+            turn: vec![wolf_attacks(json!({"attack_name": "Bite", "damage_expression": "d4"}))],
+            rolls: vec![d20(15), d4(1), d20(2), d20(save)],
+        };
+        let rest = tool("take_srd_party_rest", json!({"kind": "long", "members": ["neri"]}));
+        fight.play_with(
+            40,
+            vec![rest],
+            json!([committed(2), committed(4), holds("neri", "conditions", conditions)]),
+            |directory| {
+                let cards = serde_json::to_string(&cards(directory)).unwrap();
+                assert!(cards.contains(told), "{cards}");
+            },
+        );
+    }
+}
+
+/// A Chuul's tentacles paralyze only while their poison lasts: the save that ends it frees the target.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_chuuls_target_can_move_once_the_poison_ends() {
+    let pincer = json!({"attack_name": "Pincer", "damage_expression": "d10", "damage_type": "bludgeoning"});
+    let fight = |id, save| Fight {
+        id,
+        prepared: vec![creature(
+            "wolf-1",
+            "Mud Claw",
+            json!({"stat_block": "Chuul", "creature_type": "aberration"}),
+        )],
+        second: "neri",
+        bodies: wolf_and_bard(),
+        turn: vec![
+            wolf_attacks(pincer.clone()),
+            ends_the_turn(),
+            ends_the_turn(),
+            uses("wolf-1", "Paralyzing Tentacles", json!({"targets": ["neri"]})),
+            ends_the_turn(),
+            ends_the_turn(),
+        ],
+        rolls: vec![d20(15), json!({"sides": 10, "value": 1}), d20(2), d20(save)],
+    };
+    let told = |conditions: J| json!([committed(5), committed(7), holds("neri", "conditions", conditions)]);
+    fight("chuul-poison-ends", 20).play(told(json!(["grappled"])), |_| {});
+    fight("chuul-poison-stays", 2)
+        .play(told(json!(["grappled", "poisoned", "paralyzed", "incapacitated"])), |_| {});
+}
+
+/// The fear a Nalfeshnee spreads ends when its target is hurt.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn damage_ends_the_fear_of_a_nalfeshnee() {
+    let d10 = || json!({"sides": 10, "value": 1});
+    let rend = json!({"attack_name": "Rend", "damage_expression": "2d10", "damage_type": "slashing"});
+    let fight = |id, turn, more: Vec<J>| Fight {
+        id,
+        prepared: vec![creature(
+            "wolf-1",
+            "Old Dread",
+            json!({"stat_block": "Nalfeshnee", "creature_type": "fiend"}),
+        )],
+        second: "neri",
+        bodies: wolf_and_bard(),
+        turn,
+        rolls: std::iter::repeat_with(|| d6(1)).take(8).chain([d20(2)]).chain(more).collect(),
+    };
+    let nimbus = || uses("wolf-1", "Horror Nimbus", json!({}));
+    fight("nimbus-frightens", vec![nimbus()], vec![])
+        .play(json!([committed(2), holds("neri", "conditions", json!(["frightened"]))]), |_| {});
+    fight("nimbus-hurt", vec![nimbus(), wolf_attacks(rend)], vec![d20(15), d10(), d10(), d10(), d10()]).play(
+        json!([
+            committed(2),
+            committed(3),
+            holds("neri", "hp", json!(26)),
+            holds("neri", "conditions", json!([]))
+        ]),
+        |_| {},
+    );
 }

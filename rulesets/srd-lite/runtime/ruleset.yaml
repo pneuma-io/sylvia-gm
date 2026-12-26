@@ -59978,6 +59978,21 @@ tools:
           field: target_state.exhaustion_level
           value: target_state.exhaustion_level - 1
         condition: target_state.exhaustion_level > 0
+    - condition: target_state.rest_kind == 'long' and target_state.has_creature_conditions == true
+      on_true:
+      - call: save_srd_creature_conditions_after_rest
+        params:
+          target_state: '{_target_state_id}'
+          lasting_state: state
+        export_context:
+          _rested_rows: _rested_rows
+      - for_each:
+          collection: _rested_rows
+          as: _rested_row
+          do:
+          - list_push:
+              list: _rest_resource_rows
+              value: _rested_row
     - call: wake_srd_rest_sleeper
       params:
         target_state: '{_target_state_id}'
@@ -78876,7 +78891,7 @@ tools:
           field: _creature_condition_text
           value: _imposed_name
       - condition: row.ends.turn == null and row.ends.with == null and row.ends.rounds == null and row.ends.save_each_turn
-          != true
+          != true and row.ends.long_rest_save == null
         on_true:
         - call: apply_srd_condition
           params:
@@ -78959,6 +78974,15 @@ tools:
         field: _held_saves
         value: '''end_of_target_turn'''
       condition: row.ends.save_each_turn == true
+    - set:
+        field: _held_save
+        value:
+          ability: save_ability
+          dc: save_dc
+    - set:
+        field: _held_save
+        value: row.ends.long_rest_save
+      condition: row.ends.long_rest_save != null
     - call: install_srd_timed_condition_source
       params:
         target_state: '{_target_state_id}'
@@ -78966,9 +78990,9 @@ tools:
         spell: creature_entry
         condition: '{row.condition}'
         duration_rounds: '{_held_rounds}'
-        save_dc: '{save_dc}'
+        save_dc: '{_held_save.dc}'
         repeat_save_timing: '{_held_saves}'
-        save_ability: '{save_ability}'
+        save_ability: '{_held_save.ability}'
       export_context:
         _held_source_id: _timed_condition_source_id
     - set:
@@ -79005,13 +79029,31 @@ tools:
         value: second_failure
       condition: row.ends.repeats_save == true
     - set:
+        field: _held_phase
+        value: row.ends.turn
+    - condition: row.ends.long_rest_save != null
+      on_true:
+      - set:
+          field: _held_phase
+          value: '''long_rest'''
+      - set:
+          field: _held_again
+          value: []
+      - list_push:
+          list: _held_again
+          value: row
+      - set:
+          field: _held_second
+          value:
+            conditions: _held_again
+    - set:
         field: _held_stamp
         value:
           creature_entry: entry_name
           creature_source_id: source_state_id
           creature_sequence: lasting_state.timed_condition_sources[_held_source_id].sequence
           ends_owner: _held_owner
-          ends_phase: row.ends.turn
+          ends_phase: _held_phase
           ends_turn: _held_turn
           ends_with: row.ends.with
           second_failure: _held_second
@@ -79088,6 +79130,14 @@ tools:
       condition: row.ends.rounds != null and row.ends.rounds > 10
     - set:
         field: _creature_condition_text
+        value: _held_name + ' for 1 hour'
+      condition: row.ends.rounds != null and row.ends.rounds == 600
+    - set:
+        field: _creature_condition_text
+        value: _held_name + ' for ' + text(row.ends.rounds // 600) + ' hours'
+      condition: row.ends.rounds != null and row.ends.rounds > 600
+    - set:
+        field: _creature_condition_text
         value: _held_name + ' for 1 minute'
       condition: row.ends.rounds != null and row.ends.rounds == 10
     - set:
@@ -79098,6 +79148,14 @@ tools:
         field: _creature_condition_text
         value: _creature_condition_text + ', with a save at the end of each of its turns'
       condition: row.ends.save_each_turn == true
+    - set:
+        field: _creature_condition_text
+        value: _creature_condition_text + ', or until damage ends it'
+      condition: row.ends.wakes == true
+    - set:
+        field: _creature_condition_text
+        value: _creature_condition_text + ', with a save after each Long Rest'
+      condition: row.ends.long_rest_save != null
     metadata:
       category: internal
       visible_to_player: false
@@ -79738,12 +79796,14 @@ tools:
               target_state: '{_held.target_state_id}'
             export_context:
               _held_grappled: _creature_held
+              _held_poisoned: _creature_poisoned
               _held_name: _creature_held_name
               _held_shown: _creature_shown
           - set:
               field: _held_due
               value: true
-            condition: _held.ends_with == 'grappled' and _held_grappled != true
+            condition: (_held.ends_with == 'grappled' and _held_grappled != true) or (_held.ends_with == 'poisoned' and
+              _held_poisoned != true)
           - condition: _held_due == true
             on_true:
             - call: settle_srd_creature_condition
@@ -79808,6 +79868,9 @@ tools:
         field: _creature_held
         value: '''grappled'' in target_state.conditions'
     - set:
+        field: _creature_poisoned
+        value: '''poisoned'' in target_state.conditions'
+    - set:
         field: _creature_held_name
         value: target_state.name
     - call: check_srd_creature_shown
@@ -79834,6 +79897,9 @@ tools:
     - set:
         field: _creature_condition_settled
         value: '''No longer '' + _settled_name'
+    - set:
+        field: _creature_condition_short
+        value: _creature_condition_settled
     - set:
         field: _settled_second
         value: _settled.second_failure
@@ -79870,6 +79936,9 @@ tools:
           export_context:
             _settled_texts: _outcome_texts
         - set:
+            field: _creature_condition_short
+            value: '''Still '' + _settled_name'
+        - set:
             field: _creature_condition_settled
             value: '''Failed with '' + text(_settled_total) + '' against DC '' + text(_settled.save_dc)'
         - for_each:
@@ -79890,6 +79959,48 @@ tools:
     - param_target_state_cb03a83d0b3e524f
     - name: source_id
       type: string
+    - param_lasting_state_7bff8d20c3cf7d0f
+  save_srd_creature_conditions_after_rest:
+    description: A target that finishes a Long Rest saves again against each condition a stat block gave it that asks
+      for such a save.
+    effects:
+    - set:
+        field: _rested_ids
+        value: []
+    - set:
+        field: _rested_ids
+        value: target_state.timed_condition_source_ids
+      condition: target_state.timed_condition_source_ids != null
+    - set:
+        field: _rested_rows
+        value: []
+    - for_each:
+        collection: _rested_ids
+        as: _rested_id
+        do:
+        - set:
+            field: _rested
+            value: lasting_state.timed_condition_sources[_rested_id]
+        - condition: _rested.installed == true and _rested.ends_phase == 'long_rest' and _rested.creature_sequence == _rested.sequence
+          on_true:
+          - call: settle_srd_creature_condition
+            params:
+              target_state: '{_target_state_id}'
+              source_id: '{_rested_id}'
+              lasting_state: '{_lasting_state_id}'
+            export_context:
+              _rested_text: _creature_condition_settled
+              _rested_short: _creature_condition_short
+          - list_push:
+              list: _rested_rows
+              value:
+                label: _rested_short
+                value: _rested_text
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_target_state_cb03a83d0b3e524f
     - param_lasting_state_7bff8d20c3cf7d0f
   project_srd_creature_conditions:
     description: Keep the Frightened, Poisoned and Unconscious conditions a stat block gave on a creature while their
@@ -79954,7 +80065,7 @@ tools:
     - param_target_state_cb03a83d0b3e524f
     - param_lasting_state_7bff8d20c3cf7d0f
   wake_srd_creature_sleeper:
-    description: Damage, or someone shaking it, wakes a creature that a stat block put to sleep.
+    description: Damage ends what a stat block says it ends, such as sleep. Someone shaking a sleeper wakes it.
     effects:
     - set:
         field: _creature_woken
@@ -79974,6 +80085,7 @@ tools:
             field: _woken
             value: lasting_state.timed_condition_sources[_woken_id]
         - condition: _woken.installed == true and _woken.wakes == true and _woken.creature_sequence == _woken.sequence
+            and (shaken != true or _woken.condition == 'unconscious')
           on_true:
           - call: retire_srd_timed_condition_source
             params:
@@ -79993,6 +80105,10 @@ tools:
     parameters:
     - param_target_state_cb03a83d0b3e524f
     - param_lasting_state_7bff8d20c3cf7d0f
+    - name: shaken
+      type: boolean
+      required: false
+      default: false
   check_srd_pack_ally:
     description: Whether one creature is an ally that gives a pack attacker Advantage, awake and within 5 feet of the
       target on the Combat map.
@@ -80158,8 +80274,15 @@ tools:
             field: _creature_attack_advantage
             value: true
           condition: _creature_attack_entry.attack.advantage_if == 'held' and target_state.grappled_by == _actor_state_id
-        - condition: _creature_attack_entry.hit.bloodied_damage != null and actor_state.hp <= actor_state.max_hp // 2 and
-            damage_expression != 'fixed-1' and _creature_attack_entry.hit.bloodied_damage[0].dice != ''
+        - set:
+            field: _creature_bloodied
+            value: actor_state.hp <= actor_state.max_hp // 2
+        - set:
+            field: _creature_bloodied
+            value: target_state.hp <= target_state.max_hp // 2
+          condition: _creature_attack_entry.hit.bloodied_target == true
+        - condition: _creature_attack_entry.hit.bloodied_damage != null and _creature_bloodied == true and damage_expression
+            != 'fixed-1' and _creature_attack_entry.hit.bloodied_damage[0].dice != ''
           on_true:
           - set:
               field: _creature_damage_dice
@@ -85635,6 +85758,10 @@ tools:
             target_state: '{target}'
             lasting_state: state
             condition: poisoned
+        - call: end_srd_creature_conditions
+          params:
+            lasting_state: state
+          condition: lasting_state.has_creature_conditions == true
     - condition: lasting_state.travel_exile_targets != null and len(lasting_state.travel_exile_targets)
         > 0
       on_true:
@@ -118819,6 +118946,7 @@ tools:
         params:
           target_state: '{_target_state_id}'
           lasting_state: state
+          shaken: true
         export_context:
           _creature_woken: _creature_woken
       - set:
