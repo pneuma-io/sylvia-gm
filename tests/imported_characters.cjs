@@ -76,6 +76,10 @@ async function shot(page, name) {
 const pictured = (page, within) =>
   page.waitForFunction((where) => document.querySelector(where)?.querySelector('img')?.naturalWidth > 0, within);
 
+/** Waits for an import row's text, there only once the browser has drawn it: until then `innerText` is empty. @param {import('playwright').Page} page */
+const detailsDrawn = (page) =>
+  page.waitForFunction(() => /** @type {HTMLElement | null} */ (document.querySelector('.world-import-details'))?.innerText);
+
 /** Continue, then the next page of New Campaign. @param {import('playwright').Page} page */
 async function next(page) {
   const before = await page.locator('#construction-progress').innerText();
@@ -168,11 +172,13 @@ test('characters and a persona from other apps are brought in and played with th
 
     // Only a name: what is missing is said, and there is no picture to show.
     await rows.nth(1).getByRole('button').click();
+    await detailsDrawn(page);
     assert.match(await details.innerText(), /No picture in this file\.[\s\S]*Not in this file: /);
     await shot(page, '5-name-only');
 
     // A key in the file is never read in or shown. He stays behind.
     await rows.nth(2).getByRole('button').click();
+    await detailsDrawn(page);
     assert.match(await details.innerText(), /looks like a key or password\. Sylvia left it out/);
     for (const key of [KEY, SECRET]) assert.equal((await page.content()).includes(key), false);
     await shot(page, '6-key-left-out');

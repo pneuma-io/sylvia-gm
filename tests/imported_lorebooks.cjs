@@ -38,6 +38,10 @@ async function shot(page, name) {
   await page.screenshot({ path: path.join(shots, `lorebooks-${name}.png`) });
 }
 
+/** Waits for an import row's text, there only once the browser has drawn it: until then `innerText` is empty. @param {import('playwright').Page} page */
+const detailsDrawn = (page) =>
+  page.waitForFunction(() => /** @type {HTMLElement | null} */ (document.querySelector('.world-import-details'))?.innerText);
+
 /** Continue, then the next page of New Campaign. @param {import('playwright').Page} page */
 async function next(page) {
   const before = await page.locator('#construction-progress').innerText();
@@ -91,6 +95,7 @@ test('lorebooks from other apps are brought in, read, chosen with a party and pl
         buffer: Buffer.from(JSON.stringify(content)),
       });
       await details.waitFor();
+      await detailsDrawn(page);
     };
     const details = page.locator('.world-import-details');
     const save = async (/** @type {string} */ said) => {

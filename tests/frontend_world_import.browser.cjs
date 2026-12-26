@@ -83,6 +83,11 @@ async function app(browser, { items = ITEMS, unread = [], counts = COUNTS, setup
 }
 const calls = (page, kind) => page.evaluate((kind) => window.calls.filter((call) => call[0] === kind), kind);
 const rows = (page) => page.locator('#world-import-rows > li');
+// Waits for the text of every row, or of what `inside` names, there only once the browser has drawn it: until then `innerText` is empty.
+const drawn = (page, inside = '#world-import-rows > li') => page.waitForFunction((inside) => {
+  const found = [...document.querySelectorAll(inside)];
+  return found.length > 0 && found.every((one) => one.innerText);
+}, inside);
 async function choose(page, button = '#world-import-folder') {
   await page.locator('#home-world-import-btn').click();
   await page.locator(button).click();
@@ -103,6 +108,7 @@ test('a folder becomes one list, by kind, with what was left alone below it', as
   assert.deepEqual(await calls(page, 'open'), [['open', true]]);
   assert.equal(await page.locator('#world-import-found').innerText(),
     'Found 3 characters, 2 personas and 1 lorebook. Tick what you want to bring in.');
+  await drawn(page);
   assert.deepEqual(await rows(page).locator('strong').allInnerTexts(),
     ['Tamsin Rook', 'Corin Ashwell', 'No name', 'Wren', 'Captain Hale', 'Saltmarsh']);
   assert.deepEqual(await rows(page).locator('.world-import-row input').evaluateAll((boxes) => boxes.map((box) => box.checked)),
@@ -160,6 +166,7 @@ test('an open row shows what comes over, and its name and note are the player’
   const row = rows(page).first();
   await row.getByRole('button').click();
   const details = row.locator('.world-import-details');
+  await drawn(page, '.world-import-details');
   const text = await details.innerText();
   for (const said of ['Keeps the <i>ferry</i>.', 'looks like a key or password', 'The lorebook inside comes too',
     'Not in this file: Personality.', 'Left out: Tag 4 (too long).', 'No picture in this file.', 'Nothing is downloaded.']) {
@@ -172,6 +179,7 @@ test('an open row shows what comes over, and its name and note are the player’
   await shot(page, '4-character');
   await rows(page).nth(5).getByRole('button').click();
   assert.equal(await details.count(), 0, 'one row is open at a time');
+  await drawn(page, '.world-import-details');
   const book = await rows(page).nth(5).locator('.world-import-details').innerText();
   for (const said of ['2 entries · 20 always on · 1 off', '16 of the 20 entries always on fit', 'Trigger patterns not used: /tide/i.']) {
     assert(book.includes(said), `${said} in ${book}`);
