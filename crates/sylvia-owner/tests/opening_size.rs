@@ -27,6 +27,8 @@ const REPLY_ROOM: i64 = 4096;
 struct Loaded {
     /// The window the model is loaded with, in tokens; 0 when it isn't loaded.
     window: AtomicUsize,
+    /// How many other models are installed on the server.
+    others: AtomicUsize,
     /// It takes connections and never answers.
     silent: AtomicBool,
 }
@@ -129,7 +131,10 @@ fn answer(
             "capabilities": {"trained_for_tool_use": true}});
         ("200 OK", "application/json", json!({"models": [model]}).to_string())
     } else if line == "get /v1/models" {
-        ("200 OK", "application/json", json!({"data": [{"id": "narrator"}]}).to_string())
+        let others =
+            (1..=loaded.others.load(Ordering::SeqCst)).map(|n| json!({"id": format!("narrator-{n}")}));
+        let models: Vec<Json> = std::iter::once(json!({"id": "narrator"})).chain(others).collect();
+        ("200 OK", "application/json", json!({"data": models}).to_string())
     } else if line != "post /v1/chat/completions" && line != "post /api/chat" {
         ("404 Not Found", "application/json", "{}".to_owned())
     } else {
@@ -426,6 +431,48 @@ async fn a_local_models_server_is_asked_only_what_it_has_loaded() {
         })
         .await;
     }
+}
+
+/// Before each reply Ollama is asked about the chosen model, however many others are installed.
+/// The list in Settings still says what every one of them can hold.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_reply_asks_ollama_about_its_own_model_only() {
+    let mut asked_for_one = Vec::new();
+    for others in [0, 6] {
+        let server = ModelServer::start(usize::MAX);
+        let (url, loaded, asked) =
+            (server.url.clone(), Arc::clone(&server.loaded), Arc::clone(&server.asked));
+        loaded.others.store(others, Ordering::SeqCst);
+        let mut before_the_reply = Vec::new();
+        with_campaign(&format!("ollama-{others}"), &server, Some(200_000), |game| {
+            let before_the_reply = &mut before_the_reply;
+            async move {
+                declare_as(&game.context, "ollama", &url, Some(200_000)).await;
+                asked.lock().unwrap().clear();
+                // Only what is asked before the model is sent the opening matters here.
+                let _ = game.open().await;
+                let lines = |asked: &Mutex<Vec<(String, usize)>>| {
+                    asked.lock().unwrap().iter().map(|(line, _)| line.clone()).collect::<Vec<_>>()
+                };
+                let all = lines(&asked);
+                let first = all.iter().position(|line| line.contains("chat")).expect("the opening is sent");
+                before_the_reply.extend_from_slice(&all[..first]);
+                println!("{others} other models: {before_the_reply:?}");
+
+                asked.lock().unwrap().clear();
+                let listed = json!({"preset_id": "ollama", "base_url": url, "provider_id": "", "credential": "",
+                    "headers": {}, "query": ""});
+                let listed = game.call("discover_provider_models", listed).await.unwrap();
+                assert_eq!(listed["total"], others + 1, "{listed}");
+                let about = lines(&asked).iter().filter(|line| *line == "post /api/show").count();
+                assert_eq!(about, others + 1, "Settings asks about every model it lists");
+            }
+        })
+        .await;
+        asked_for_one.push(before_the_reply);
+    }
+    assert!(asked_for_one[0].iter().any(|line| line == "post /api/show"), "{asked_for_one:?}");
+    assert_eq!(asked_for_one[0], asked_for_one[1], "other installed models cost a reply nothing");
 }
 
 /// The card's advice is true while Sylvia runs: a model loaded again with a larger window is

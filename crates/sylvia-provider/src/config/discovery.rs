@@ -658,6 +658,9 @@ pub struct Discover {
     pub offset: Data,
     pub limit: Data,
     pub headers: Data,
+    /// The id of the one model the answer is for, when it is for one: a server that has to be
+    /// asked about each model by name (Ollama) is asked about no other. The others stay in the list.
+    pub only_model: Option<String>,
 }
 
 impl Default for Discover {
@@ -672,6 +675,7 @@ impl Default for Discover {
             offset: Data::Int(0),
             limit: Data::Int(100),
             headers: Data::None,
+            only_model: None,
         }
     }
 }
@@ -788,7 +792,12 @@ pub async fn discover_provider_models(
             let native_models = lm_studio_capacity_models(&native, &endpoint, &request_headers).await;
             merge_lm_studio_capacity(discovered, &native_models, now)
         } else {
-            merge_ollama_capacity(&native, &endpoint, &request_headers, discovered, now).await
+            let (asked, unasked): (Vec<Data>, Vec<Data>) = discovered
+                .into_iter()
+                .partition(|model| request.only_model.as_ref().is_none_or(|only| id_of(model) == *only));
+            let mut answered = merge_ollama_capacity(&native, &endpoint, &request_headers, asked, now).await;
+            answered.extend(unasked);
+            answered
         };
     }
 
