@@ -548,7 +548,7 @@
     ]
   },
   "sorcerer.innate_sorcery/one-minute": {
-    "hero": {"level": 1, "knows": {"sorcerer": ["false_life"]}},
+    "hero": {"level": 1, "knows": {"sorcerer": ["false_life"]}, "pools": {"spell_slot_1": [2, 2]}},
     "rolls": [[4, 1], [4, 1], [4, 1], [4, 1]],
     "steps": [
       {

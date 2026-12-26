@@ -11511,8 +11511,8 @@ fn a_true_strike_has_the_advantage_of_innate_sorcery() {
         vec![tool("use_srd_feature", json!({"actor": "luma", "feature": "innate_sorcery"}))],
         vec![d20(3), d20(14), json!({"sides": 4, "value": 3})],
         json!([committed(2), committed(3), committed(4),
-            {"subject": "tool_results", "path": [4, "result", "result", "context", "_effective_advantage"],
-             "equals": true}]),
+            {"subject": "tool_results", "path": [4, "result", "result", "result_card", "details", 0],
+             "equals": {"label": "D20 results", "value": [3, 14], "emphasis": false}}]),
     );
 }
 
