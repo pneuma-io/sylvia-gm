@@ -13836,6 +13836,7 @@ fn a_round_creature_fights_as_a_square_of_the_same_width() {
     let pool = solid("pool", "passable", water, [30.0, -20.0, -20.0], [50.0, 20.0, 0.0]);
     let plain = json!({"plane": "material"});
     let wall = solid("wall", "blocking", plain, [1.5, 1.5, 0.0], [10.0, 10.0, 10.0]);
+    #[expect(clippy::approx_constant, reason = "the ruleset's factor, just under 1/√2: the square stays inside")]
     let inside = 2.0 * 0.7071;
     let away = [-50.0, 0.0, 0.0];
     // The wolf's place and what else stands there, half of Bram's width and of its own, and where each of them
