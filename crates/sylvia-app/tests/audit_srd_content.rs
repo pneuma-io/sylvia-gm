@@ -26,13 +26,13 @@ fn record() -> Json {
     serde_json::from_str(&std::fs::read_to_string(ruleset().join("package-record.json")).unwrap()).unwrap()
 }
 
-fn runtime() -> Json {
+fn runtime_block(name: &str) -> Json {
     let text = std::fs::read_to_string(ruleset().join("runtime").join("ruleset.yaml")).unwrap();
-    safe_load(&text).unwrap().to_json().unwrap()
+    safe_load(&text).unwrap().to_json().unwrap()[name].clone()
 }
 
 fn runtime_tools() -> Json {
-    runtime()["tools"].clone()
+    runtime_block("tools")
 }
 
 /// The GM operating guide with its whitespace collapsed.
@@ -224,7 +224,7 @@ fn the_map_draws_each_spells_area_as_its_rule_has_it() {
     let sized_by_its_rule = ["web"];
     // It grows with the slot, and the map draws the smallest.
     let grows = ["fog_cloud"];
-    let definitions = runtime()["definitions"].clone();
+    let definitions = runtime_block("definitions");
     let (mut differs, mut unsized_, mut growing, mut drawn) = (vec![], vec![], vec![], 0);
     for (name, choice) in definitions["srd_map_cast_choices"].as_object().unwrap() {
         let (Some(shape), Some(size)) = (choice["shape"].as_str(), choice["size"].as_f64()) else { continue };
@@ -248,4 +248,22 @@ fn the_map_draws_each_spells_area_as_its_rule_has_it() {
     assert_eq!(differs, undecided, "the map draws these spells' areas differently from their rules");
     assert_eq!(unsized_, sized_by_its_rule, "these spells' profiles give no area to compare");
     assert_eq!(growing, grows, "these spells' areas grow with the slot, and the map draws one size");
+}
+
+/// `definitions.srd_ammunition` is every kind of ammunition a weapon shoots and nothing else but the dart, a
+/// weapon that is thrown by the piece. A kind missing here would be bought and never counted as shots.
+#[test]
+fn every_kind_of_ammunition_a_weapon_shoots_is_counted() {
+    let definitions = runtime_block("definitions");
+    let weapons = definitions["weapons"].as_object().unwrap();
+    let mut shot: Vec<&str> =
+        weapons.values().filter_map(|weapon| weapon.get("ammunition_type")?.as_str()).collect();
+    assert!(weapons.contains_key("dart"), "darts are weapons");
+    shot.push("dart");
+    shot.sort_unstable();
+    shot.dedup();
+    let mut counted: Vec<&str> =
+        definitions["srd_ammunition"].as_array().unwrap().iter().map(|kind| kind.as_str().unwrap()).collect();
+    counted.sort_unstable();
+    assert_eq!(counted, shot);
 }
