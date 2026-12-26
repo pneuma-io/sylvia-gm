@@ -124,10 +124,10 @@ mod before {
         "completions",
     ];
 
-    /// 0.4.1's functions, and those the language has gained since: `if` (D229) and `lookup` (D243).
+    /// 0.4.1's functions, and those the language has gained since: `if` (D229), `lookup` (D243) and `value_or`.
     pub fn function_whitelist() -> Vec<&'static str> {
         let mut names: Vec<&'static str> =
-            ["max", "min", "abs", "floor", "ceil", "len", "lookup", "merge", "if"]
+            ["max", "min", "abs", "floor", "ceil", "len", "lookup", "merge", "if", "value_or"]
                 .into_iter()
                 .chain(COLLECTION_FUNCTIONS)
                 .collect();
@@ -196,6 +196,9 @@ proptest! {
                 let unknown = format!("'{name}' is not an available function. Available: {}.", whitelist.join(", "));
                 if !whitelist.contains(&name.as_str()) && error.message.starts_with('\'') {
                     prop_assert_eq!(error.message, unknown);
+                } else if name == "if" {
+                    // The one function that counts its values as it is read.
+                    prop_assert!(error.message.starts_with("if() takes exactly three arguments"), "{}", error.message);
                 } else {
                     // Keywords (`in`, `not`, `true`, ...) and forbidden names fail before the call.
                     prop_assert!(!whitelist.contains(&name.as_str()), "{name}: {}", error.message);

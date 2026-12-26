@@ -11,9 +11,12 @@ const { frontendFile } = require('./frontend_sources.cjs');
 const frontend = path.resolve(__dirname, '../src-tauri/frontend');
 const fixture = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/srd-lite-combat-projection.json'), 'utf8'));
 const MAP = 'srd-coordinate-map';
+const SHEET = 'dnd-character';
 
-// refuse: { [action_id]: reason } for the owner's run; unavailable: { [action_id]: reason } for its checks.
-async function open(browser, { queued = [], refuse = {}, unavailable = {}, projection = fixture } = {}) {
+// refuse: { [action_id]: reason } for the owner's run; unavailable: { [action_id]: reason } for its checks;
+// options: its answers for the hero's controls, the map's unless they name a surface; note: why this host has no Game Master;
+// closed: why its answers say no control can be used at this moment; actor: who the map acts for.
+async function open(browser, { queued = [], refuse = {}, unavailable = {}, options = null, projection = fixture, note = null, closed = null, actor = 'hero' } = {}) {
   const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
   loadTolerant(page);
   const errors = [];
@@ -24,12 +27,12 @@ async function open(browser, { queued = [], refuse = {}, unavailable = {}, proje
     if (!file.startsWith(frontend) || !fs.existsSync(file)) return route.abort();
     const body = frontendFile(name, { init: false, expose: { refusalQA: ['state', 'wireControls', 'initSidebarResize',
       'renderRulesetPanelProjection', 'renderSidebarState', 'showSessionView', 'ensureSessionActivity',
-      'updateTacticalSelection', 'tacticalTargetSelection'] } });
+      'updateTacticalSelection', 'tacticalTargetSelection', 'queueAsked'] } });
     await route.fulfill({ body, contentType: name.endsWith('.js') ? 'text/javascript' : name.endsWith('.css') ? 'text/css'
       : name.endsWith('.png') ? 'image/png' : name.endsWith('.svg') ? 'image/svg+xml' : 'text/html' });
   });
   await page.goto('https://sylvia-refusals.test/app.html');
-  await page.evaluate(({ projection, queued, refuse, unavailable, MAP }) => {
+  await page.evaluate(({ projection, queued, refuse, unavailable, options, note, closed, actor, MAP }) => {
     const api = window.refusalQA;
     const plain = (value) => JSON.parse(JSON.stringify(value));
     const calls = window.refusalCalls = { compose: [], execute: [], submitted: [] };
@@ -74,14 +77,21 @@ async function open(browser, { queued = [], refuse = {}, unavailable = {}, proje
           results: command.requests.map((request) => unavailable[request.source.action_id]
             ? { available: false, reason: unavailable[request.source.action_id] } : { available: true }) }),
       } });
+    if (note) api.state.applicationInfo = { ...api.state.applicationInfo, no_game_master_note: note };
+    const answers = (options || []).map((item) => ({ surface: MAP, granted: true, asks_gm: false, cost_declared: true, available: true, ...item }));
+    // The owner answers a control no character is bound to once, for all of them.
+    const shared = answers.filter((item) => item.shared);
+    if (options) api.state.panelOptions = { campaign_id: projection.campaign_id, revision: projection.revision, closed, shared,
+      characters: [{ id: 'hero', turn: [], options: answers.filter((item) => !shared.includes(item)) }] };
     api.ensureSessionActivity({ sessionId: 'refusal-gm', sessionRole: 'dm', campaignId: projection.campaign_id });
-    api.state.tacticalSelections[MAP] = { actor: 'hero' };
+    api.state.tacticalSelections[MAP] = { actor };
+    if (options) api.state.panelOptions.queue_asked = api.queueAsked();
     api.wireControls(); api.initSidebarResize(); api.showSessionView();
     api.renderRulesetPanelProjection(projection);
-    api.updateTacticalSelection(api.state.panelProjection.surfaces.find((item) => item.id === MAP), { actor: 'hero' });
+    api.updateTacticalSelection(api.state.panelProjection.surfaces.find((item) => item.id === MAP), { actor });
     api.renderRulesetPanelProjection(api.state.panelProjection);
     api.renderSidebarState();
-  }, { projection, queued, refuse, unavailable, MAP });
+  }, { projection, queued, refuse, unavailable, options, note, closed, actor, MAP });
   return { page, errors };
 }
 const launch = () => chromium.launch({ headless: true, args: ['--disable-gpu'],
@@ -247,12 +257,18 @@ test('every map bar action with Queue off says why beside it, and the off Queue 
   } finally { await browser.close(); }
 });
 
-test('an attack after a queued cast says the action is already spoken for, beside its off Queue', { timeout: TEST_TIMEOUT_MS }, async () => {
+const attack = 'attack-melee-strength';
+for (const [whose, options, words] of [
+  ['the owner’s words', [{ action: attack, available: false, reason: 'No Action left after the steps already queued.' }],
+    /^No Action left after the steps already queued\.$/],
+  ['the page’s words where the Ruleset declares no cost', [{ action: attack, cost_declared: false }],
+    /^Your action is already queued \(Cast Fire Bolt\)\.$/],
+]) test(`an attack after a queued cast says in ${whose} that no action is left, beside its off Queue`, { timeout: TEST_TIMEOUT_MS }, async () => {
   const browser = await launch();
   try {
-    const { page, errors } = await open(browser, { queued: [step('cast', 'cast-fire_bolt', { target: 'guard', spell: 'fire_bolt' })] });
+    const { page, errors } = await open(browser, { queued: [step('cast', 'cast-fire_bolt', { target: 'guard', spell: 'fire_bolt' })], options });
     const map = page.locator(`[data-panel-id="${MAP}"]`);
-    await map.locator('[data-tactical-action="attack-melee-strength"]').first().click();
+    await map.locator(`[data-tactical-action="${attack}"]`).first().click();
     await page.evaluate((MAP) => {
       const api = window.refusalQA;
       const surface = api.state.panelProjection.surfaces.find((item) => item.id === MAP);
@@ -261,8 +277,75 @@ test('an attack after a queued cast says the action is already spoken for, besid
     }, MAP);
     const reason = map.locator('.map-commit-strip .map-commit-reason');
     await reason.waitFor();
-    assert.match(await reason.innerText(), /^Your action is already queued \(Cast Fire Bolt\)\.$/);
+    assert.match(await reason.innerText(), words);
     assert.equal(await map.locator('.map-commit-strip .ruleset-panel-action').isDisabled(), true);
+    assert.deepEqual(errors, []);
+  } finally { await browser.close(); }
+});
+
+// Every control SRD Lite declares, drawn for one character that has a use of each: refused, it looks off to the eye
+// (faded, or a dashed edge) and says why; allowed, it looks lit. The look is read from the drawn page, not its markup.
+for (const [name, refused, turn] of [
+  ['the rules refuse looks off and says why', true, null],
+  ['that can be used looks lit', false, null],
+  ['looks off and says why while the Game Master works', true, 'hero'],
+  ['looks off and says why on another creature’s turn', true, 'guard'],
+]) test(`every control ${name}`, { timeout: TEST_TIMEOUT_MS }, async () => {
+  const projection = structuredClone(fixture);
+  const record = JSON.parse(fs.readFileSync(path.join(__dirname, '../rulesets/srd-lite/package-record.json'), 'utf8'));
+  const declared = [MAP, SHEET].flatMap((id) => {
+    const surface = projection.surfaces.find((item) => item.id === id);
+    surface.actions = record.ui_surfaces.find((item) => item.id === id).actions.map((action) => ({ ...action,
+      actor_parameter: Object.keys(action.bindings || {}).find((key) => action.bindings[key] === 'actor'),
+      available: true, checks_required: Boolean(action.intent), response_policy: 'on_request' }));
+    return surface.actions.map((action) => ({ surface: id, action }));
+  });
+  const uses = Object.fromEntries(declared.map(({ action }) => [action.cost?.resource, 1]).filter(([name]) => name));
+  for (const { data } of projection.surfaces) if (data?.entities?.hero) for (const key of ['resources', 'resource_maxima'])
+    data.entities.hero[key] = { ...data.entities.hero[key], ...uses };
+  const spell = { spell: 'pep_talk', label: 'Pep Talk', slots: ['one'], targeting: { action: 'cast-self' } };
+  projection.surfaces.find((item) => item.id === MAP).data.entities.find((body) => body.id === 'hero').castable_spells = [spell];
+  const closed = turn ? 'Waiting for the Game Master' : null;
+  const answer = (label) => ({ available: !refused, reason: refused ? closed || `${label} is refused.` : null });
+  const options = declared.map(({ surface, action }) => ({ surface, action: action.id, asks_gm: !action.intent,
+    shared: Boolean(action.intent) && !action.actor_parameter, ...answer(action.label),
+    casts: action.id === 'cast-self' ? [{ spell: spell.spell, slot: 'one', ...answer(spell.label) }] : [] }));
+  if (turn) {
+    for (const { action } of declared) if (action.intent) action.available = false;
+    projection.surfaces.find((item) => item.renderer === 'encounter').data.combat.active_actor = turn;
+    delete projection.surfaces.find((item) => item.renderer === 'encounter').data.combat.current_actor;
+    if (turn !== 'hero') projection.player_control = { available: false, focused_actor_id: null, actors: [] };
+  }
+  const unavailable = refused ? Object.fromEntries(declared.map(({ action }) => [action.id, `${action.label} is refused.`])) : {};
+  const browser = await launch();
+  try {
+    const { page, errors } = await open(browser, { projection, options, unavailable, note: refused ? 'No Game Master here.' : null, closed, actor: turn || 'hero' });
+    const drawn = () => page.evaluate((panels) => [...document.querySelectorAll(panels.map((id) => `[data-panel-id="${id}"] button`).join())]
+      .map((button) => ({ button, id: ['castSpell', 'grimoireSpell', 'tacticalAction', 'panelActionId', 'sayAction', 'readyMapAction'].map((key) => button.dataset[key]).find(Boolean) }))
+      .filter(({ id }) => id)
+      .map(({ button, id }) => {
+        const style = getComputedStyle(button);
+        return { id, panel: button.closest('[data-panel-id]').dataset.panelId, queue: Boolean(button.closest('.map-commit-strip')), looksOff: Number(style.opacity) < 1 || style.borderTopStyle === 'dashed',
+          why: button.getAttribute('aria-description') || '' };
+      }), [MAP, SHEET]);
+    await page.getByRole('tab', { name: /^\W*Character/ }).first().click();
+    const casts = declared.filter(({ action }) => action.bindings?.spell).map(({ action }) => action.id);
+    const wanted = [...new Set(declared.map(({ action }) => action.id).filter((id) => !casts.includes(id)).concat(spell.spell))];
+    const says = turn ? /^Waiting for the Game Master$|’s turn\. Your actions return on your turn\.$|^No Game Master here\.$/ : / is refused\.$|^No Game Master here\.$/;
+    // The checks of the sheet's own buttons arrive after the first draw.
+    let controls = [];
+    for (let left = 40; left > 0; left -= 1) {
+      controls = (await drawn()).filter((control) => !control.queue);
+      if (wanted.every((id) => controls.some((control) => control.id === id)) && !controls.some((control) => /^Checking/.test(control.why))) break;
+      await page.waitForTimeout(250);
+    }
+    if (process.env.SYLVIA_WEBUI_QA_OUTPUT)
+      await page.screenshot({ path: path.join(process.env.SYLVIA_WEBUI_QA_OUTPUT, `controls-${turn ? `${turn}-turn` : refused ? 'refused' : 'allowed'}.png`) });
+    assert.deepEqual(wanted.filter((id) => !controls.some((control) => control.id === id)), [], 'every declared control is drawn');
+    assert.deepEqual(controls.filter((control) => control.looksOff !== refused), [], refused ? 'each looks off' : 'each looks lit');
+    if (refused) assert.deepEqual(controls.filter((control) => !says.test(control.why)), [], 'each says why');
+    const turned = new Set(declared.filter(({ action }) => action.intent && action.actor_parameter).map(({ action }) => action.id));
+    if (turn === 'guard') assert.deepEqual(controls.filter((control) => control.panel === MAP && !/’s turn\. Your actions return/.test(control.why) && turned.has(control.id)), [], 'the map says whose turn it is');
     assert.deepEqual(errors, []);
   } finally { await browser.close(); }
 });
