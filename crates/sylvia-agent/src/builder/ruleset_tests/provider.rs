@@ -13,6 +13,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use sylvia_base::json::{self, Dump};
 use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
 use sylvia_domain::json_read::python_text;
+use sylvia_provider::sign_in::{SignIn, SignInNeeded};
 use sylvia_provider::types::{ModelInfo, ProviderResponse, ProviderStreamChunk, PyValue};
 use sylvia_provider::{
     BoxFuture, ChunkStream, ErrorKind, Provider, ProviderError, ProviderRequest, ProviderResult,
@@ -362,6 +363,17 @@ impl RulesetTestProvider {
         // interruption the player can Retry.
         if reply.get("kind").and_then(Json::as_str) == Some("fail") {
             return Err(ProviderError::new(ErrorKind::Unavailable, "The model service is unavailable."));
+        }
+        // `refuse` (Sylvia's own scenarios): the model service refuses this request, with this `body` at 403.
+        if reply.get("kind").and_then(Json::as_str) == Some("refuse") {
+            let body = reply.get("body").map(ToString::to_string).unwrap_or_default();
+            let refused = ProviderError::new(ErrorKind::Authentication, "The model service refused.")
+                .refused_with(403, body.as_bytes(), None);
+            // A refused key names its connection, as the owner's watch of a connection's sign-in does.
+            let key = refused.request_refused.is_none().then(|| {
+                Box::new(SignInNeeded { provider_id: "ruleset-test".into(), sign_in: SignIn::KeyRefused })
+            });
+            return Err(ProviderError { sign_in: key, ..refused });
         }
         let aliases_of = |tool: &str| -> Vec<String> {
             exposed
