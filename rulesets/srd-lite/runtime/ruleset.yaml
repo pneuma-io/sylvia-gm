@@ -64815,7 +64815,7 @@ tools:
           value:
             path: context.provoking_state.name
         - label: Outcome
-          value: Awaiting Reaction choice
+          value: Reaction offered
           emphasis: true
     parameters:
     - param_provoking_state_234d6c9f396415f4
@@ -90397,7 +90397,7 @@ tools:
           field: _spell_card_summary
           value:
           - label: '''Attack'''
-            value: '''Awaiting defensive Reaction'''
+            value: '''A hit, unless a Reaction changes it'''
       - set:
           field: _spell_detail_rows
           value:
@@ -96634,9 +96634,9 @@ tools:
         - call: record_srd_spell_target_result
           params:
             target: '{_target_id}'
-            brief: Attack total {_card_d20_total}; awaiting defense
-            detail: Saved D20 {_card_d20_roll.results}; attack total {_card_d20_total}. Resolve the defensive
-              Reaction window before damage or later effects.
+            brief: 'Attack total {_card_d20_total}: a hit, unless a Reaction changes it'
+            detail: Saved D20 {_card_d20_roll.results}; attack total {_card_d20_total}. Its
+              damage and later effects come after any Reaction.
           export_context:
             _spell_target_summary: _spell_target_summary
             _spell_target_detail: _spell_target_detail
@@ -96650,7 +96650,7 @@ tools:
           on_true:
           - call: format_srd_information_projection
             params:
-              message: Attack roll · awaiting defense
+              message: Attack roll · a hit, unless a Reaction changes it
             export_context:
               _visual_target_roll_caption: _info_projection_message
           - list_push:
@@ -96948,9 +96948,9 @@ tools:
           - call: record_srd_spell_target_result
             params:
               target: '{_target_id}'
-              brief: Attack total {_card_d20_total}; awaiting defense
-              detail: Saved D20 {_card_d20_roll.results}; attack total {_card_d20_total}. Resolve the
-                defensive Reaction window before damage or later effects.
+              brief: 'Attack total {_card_d20_total}: a hit, unless a Reaction changes it'
+              detail: Saved D20 {_card_d20_roll.results}; attack total {_card_d20_total}. Its
+                damage and later effects come after any Reaction.
             export_context:
               _spell_target_summary: _spell_target_summary
               _spell_target_detail: _spell_target_detail
@@ -96964,7 +96964,7 @@ tools:
             on_true:
             - call: format_srd_information_projection
               params:
-                message: Attack roll · awaiting defense
+                message: Attack roll · a hit, unless a Reaction changes it
               export_context:
                 _visual_target_roll_caption: _info_projection_message
             - list_push:
@@ -98460,9 +98460,9 @@ tools:
         - call: record_srd_spell_target_result
           params:
             target: '{_target_id}'
-            brief: Attack total {_card_d20_total}; awaiting defense
-            detail: Saved D20 {_card_d20_roll.results}; attack total {_card_d20_total}. Resolve this real
-              ray's Reaction window before its damage or the next ray.
+            brief: 'Attack total {_card_d20_total}: a hit, unless a Reaction changes it'
+            detail: Saved D20 {_card_d20_roll.results}; attack total {_card_d20_total}. Its
+              damage and the next ray come after any Reaction.
           export_context:
             _spell_target_summary: _spell_target_summary
             _spell_target_detail: _spell_target_detail
@@ -116598,12 +116598,12 @@ tools:
       on_true:
       - set:
           field: _pending_card_title
-          value: '''Weapon hit awaiting Smite choice'''
+          value: '''Weapon hit'''
       - set:
           field: _pending_card_summary
           value:
           - label: '''Damage'''
-            value: '''Not resolved yet'''
+            value: '''Settled after the Smite choice'''
       - set:
           field: _pending_card_details
           value: []
@@ -121185,7 +121185,7 @@ tools:
         field: _pending_card_summary
         value:
         - label: '''Casting'''
-          value: '''In progress'''
+          value: '''Begun'''
     - set:
         field: _pending_card_details
         value: []
@@ -140202,9 +140202,9 @@ tools:
         - call: record_srd_spell_target_result
           params:
             target: '{_target_id}'
-            brief: Attack total {_card_d20_total}; awaiting defense
-            detail: Saved D20 {_card_d20_roll.results}; attack total {_card_d20_total}. Resolve the defensive
-              Reaction window before damage or later effects.
+            brief: 'Attack total {_card_d20_total}: a hit, unless a Reaction changes it'
+            detail: Saved D20 {_card_d20_roll.results}; attack total {_card_d20_total}. Its
+              damage and later effects come after any Reaction.
           export_context:
             _spell_target_summary: _spell_target_summary
             _spell_target_detail: _spell_target_detail
@@ -140422,6 +140422,29 @@ tools:
         - list_push:
             list: _spell_detail_rows
             value: _spell_target_detail
+        - condition: _card_d20_roll != null
+          on_true:
+          - list_push:
+              list: _spell_summary_rows
+              value:
+                label: '''Target AC'''
+                value: _spell_target_armor_class
+            condition: _spell_target_armor_class != null
+          - call: format_srd_information_projection
+            params:
+              message: Attack roll · AC {_spell_target_armor_class} · {_card_attack_label}
+            export_context:
+              _visual_target_roll_caption: _info_projection_message
+          - list_push:
+              list: _spell_detail_rows
+              value:
+                label: target.name
+                value: _visual_target_roll_caption
+                equation:
+                  die_sides: 20
+                  roll: _card_d20_roll.total
+                  modifier: _card_d20_modifier
+                  total: _card_d20_total
         - call: resolve_srd_fire_shield_hit
           params:
             defender_state: '{_target_id}'
@@ -141498,6 +141521,18 @@ tools:
           _mirror_dice: _mirror_dice
           _mirror_source_id: _mirror_source_id
           _mirror_remaining: _mirror_remaining
+      - set:
+          field: _spell_card_summary
+          value:
+          - label: '''Caster'''
+            value: caster_state.name
+      - for_each:
+          collection: _spell_summary_rows
+          as: _settled_attack_row
+          do:
+          - list_push:
+              list: _spell_card_summary
+              value: _settled_attack_row
       - condition: (_spell_cast_failed != true and (_spell_definition.turn_effect != null and _spell_attack_outcome
           == 'success')) and _mirror_redirected != true
         on_true:
@@ -311435,8 +311470,8 @@ tools:
         - call: record_srd_spell_target_result
           params:
             target: '{_target_id}'
-            brief: Attack total {_card_d20_total}; awaiting defense
-            detail: Resolve the defensive Reaction window before damage or another leap choice.
+            brief: 'Attack total {_card_d20_total}: a hit, unless a Reaction changes it'
+            detail: Its damage and any further leap come after any Reaction.
           export_context:
             _spell_target_summary: _spell_target_summary
             _spell_target_detail: _spell_target_detail
@@ -370364,7 +370399,7 @@ tools:
     - call: record_srd_spell_target_result
       params:
         target: '{_target_id}'
-        brief: '{_card_attack_label}; damage {_card_damage}'
+        brief: '{_card_attack_label} against AC {_spell_target_armor_class}; damage {_card_damage}'
         detail: '{_card_attack_label}. {_card_check_text} Damage {_card_damage} (HP {_card_hp_lost}; temporary
           HP {_card_temp_lost}). {_card_damage_roll_text}'
       export_context:
