@@ -10608,7 +10608,8 @@ fn a_strength_of_21_from_a_spell_makes_a_check() {
     let polymorph = tool(
         "cast_spell_outside_combat",
         json!({"spell": "polymorph", "caster": "neri", "caster_state": "neri", "target": "bram",
-               "targets": ["bram"], "slot_resource": "spell_slot_4", "verbal_component_available": true,
+               "targets": ["bram"], "target_distance": 10, "slot_resource": "spell_slot_4",
+               "verbal_component_available": true,
                "somatic_component_available": true, "material_component_available": true,
                "material_item_ids": ["lute"], "targets_max_distance": 10, "caster_can_see_all_targets": true,
                "all_targets_have_clear_path": true, "transformation_form": "hippopotamus",
