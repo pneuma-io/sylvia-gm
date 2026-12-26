@@ -1408,13 +1408,17 @@
     };
   }
 
-  // Names under neighbouring bodies would run into each other. A name that would overlap one already
-  // placed moves above its body; with neither side free it is cut to the room it has. World pixels.
+  // Names of bodies close together would run into each other, or into a neighbour's token. Each name takes
+  // the first place clear of the names already placed and of every other token: under its body, over it, or
+  // beside it; failing those it is cut to the room under or over its body. A name with no room to be read is
+  // left out until its body is pointed at or chosen; names left out get the first pick once more, and the way
+  // that leaves out the fewest is kept. World pixels.
   /** @param {JsonRecord[]} entities @param {Dimensions} dimensions @returns {Map<string, { slot: string, width: number | null }>} */
   function tacticalNameSlots(entities, dimensions) {
-    /** @type {{ left: number, right: number, top: number, bottom: number }[]} */
-    const placed = [];
-    const slots = new Map();
+    /** @typedef {{ left: number, right: number, top: number, bottom: number }} Box */
+    const height = 14;
+    const gap = 3;
+    const shortest = 44;
     const bodies = entities
       .filter((item) => Array.isArray(item.position) && item.position.slice(0, 2).every(Number.isFinite))
       .map((item) => ({
@@ -1434,39 +1438,74 @@
       .sort(
         (a, b) => Number(creatureDefeated(a.item.id)) - Number(creatureDefeated(b.item.id)) || a.y - b.y || a.x - b.x,
       );
-    for (const body of bodies) {
-      const full = Math.min(140, tacticalBodyName(body.item).length * 6 + 10);
-      /** @param {string} slot @param {number} width */
-      const box = (slot, width) => {
-        const top = slot === 'below' ? body.y + body.half + 3 : body.y - body.half - 17;
-        return { left: body.x - width / 2, right: body.x + width / 2, top, bottom: top + 14 };
-      };
-      /** @param {{ left: number, right: number, top: number, bottom: number }} candidate */
-      const clashes = (candidate) =>
-        placed.filter(
-          (other) =>
-            other.left < candidate.right &&
-            candidate.left < other.right &&
-            other.top < candidate.bottom &&
-            candidate.top < other.bottom,
-        );
-      let slot = 'below';
-      let width = full;
-      if (clashes(box('below', full)).length) {
-        if (!clashes(box('above', full)).length) slot = 'above';
-        else {
-          const room = Math.min(
-            ...clashes(box('below', full)).map((other) =>
-              other.left >= body.x ? other.left - body.x : other.right <= body.x ? body.x - other.right : 0,
+    // What a name must stay clear of between two heights: a token is as wide there as its circle is.
+    /** @type {{ owner: string | null, across(top: number, bottom: number): Box | null }[]} */
+    const tokens = bodies.map(({ item, x, y, half }) => ({
+      owner: item.id,
+      across(top, bottom) {
+        const away = Math.max(top - y, y - bottom, 0);
+        if (away >= half) return null;
+        const reach = Math.sqrt(half * half - away * away);
+        return { left: x - reach, right: x + reach, top, bottom };
+      },
+    }));
+    /** @param {typeof bodies} queue @returns {Map<string, { slot: string, width: number | null }>} */
+    const placed = (queue) => {
+      const slots = new Map();
+      const taken = [...tokens];
+      for (const { item, x, y, half } of queue) {
+        const full = Math.min(140, tacticalBodyName(item).length * 6 + 10);
+        const beside = half + gap;
+        const tops = { below: y + beside, above: y - beside - height, right: y - height / 2, left: y - height / 2 };
+        /** @param {keyof typeof tops} slot @param {number} width @returns {Box} */
+        const box = (slot, width) => {
+          const left = slot === 'right' ? x + beside : slot === 'left' ? x - beside - width : x - width / 2;
+          return { left, right: left + width, top: tops[slot], bottom: tops[slot] + height };
+        };
+        /** @param {Box} place */
+        const near = (place) =>
+          taken
+            .filter(({ owner }) => owner !== item.id)
+            .map(({ across }) => across(place.top, place.bottom))
+            .filter((other) => other !== null);
+        /** @param {Box} place */
+        const clear = (place) => near(place).every((other) => other.right <= place.left || place.right <= other.left);
+        /** @type {(keyof typeof tops)[]} */
+        const order = ['below', 'above', 'right', 'left'];
+        let slot = order.find((candidate) => clear(box(candidate, full)));
+        let width = full;
+        if (!slot) {
+          // Half the width it has, centred on its body, under it and over it.
+          const [below, above] = [box('below', full), box('above', full)].map((place) =>
+            Math.min(
+              ...near(place).map((other) =>
+                other.left >= x ? other.left - x : other.right <= x ? x - other.right : 0,
+              ),
             ),
           );
-          width = Math.max(24, Math.floor(room * 2 - 4));
+          width = Math.floor(Math.max(below, above) * 2 - 4);
+          if (width >= shortest) slot = below >= above ? 'below' : 'above';
         }
+        if (!slot) {
+          slots.set(item.id, { slot: 'none', width: null });
+          continue;
+        }
+        const place = box(slot, width);
+        taken.push({
+          owner: null,
+          across: (top, bottom) => (place.top < bottom && top < place.bottom ? place : null),
+        });
+        slots.set(item.id, { slot, width: width < full ? width : null });
       }
-      placed.push(box(slot, width));
-      slots.set(body.item.id, { slot, width: width < full ? width : null });
-    }
-    return slots;
+      return slots;
+    };
+    /** @param {Map<string, { slot: string }>} slots @returns {(body: typeof bodies[number]) => boolean} */
+    const without = (slots) => (body) => slots.get(body.item.id)?.slot === 'none';
+    const first = placed(bodies);
+    const left = bodies.filter(without(first));
+    if (!left.length) return first;
+    const again = placed([...left, ...bodies.filter((body) => !left.includes(body))]);
+    return bodies.filter(without(again)).length < left.length ? again : first;
   }
   // The zoom, in the zoom buttons' quarter steps between 0.5 and 2, that frames every placed body
   // with three squares to spare on each side; null when nothing is placed.

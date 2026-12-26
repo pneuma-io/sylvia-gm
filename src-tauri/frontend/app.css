@@ -12074,6 +12074,25 @@ dialog.app-dialog .tutorial-entry {
   top: auto;
   bottom: calc(100% + 3px);
 }
+.ruleset-map-panel
+  .coordinate-world
+  .tactical-entity:is([data-name-slot='right'], [data-name-slot='left'])
+  .map-name-label {
+  top: 50%;
+  left: calc(100% + 3px);
+  transform: translateY(-50%);
+}
+.ruleset-map-panel .coordinate-world .tactical-entity[data-name-slot='left'] .map-name-label {
+  right: calc(100% + 3px);
+  left: auto;
+}
+/* No room for the name: it waits until its body is pointed at or chosen. */
+.ruleset-map-panel
+  .coordinate-world
+  .tactical-entity[data-name-slot='none']:not(.target, .cross-focused, :hover, :focus-visible)
+  .map-name-label {
+  display: none;
+}
 .ruleset-map-panel .tactical-preview {
   margin: 6px 10px 0;
   padding: 6px 10px;
