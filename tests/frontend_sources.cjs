@@ -47,6 +47,7 @@ const APP_PARTS = [
   'lorebooks.js',
   'world-import.js',
   'campaign-index.js',
+  'creature-names.js',
   'game-panels.js',
   'rig-motion.js',
   'panel-cards.js',

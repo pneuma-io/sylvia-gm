@@ -53,6 +53,7 @@
     wordsReason,
   } = window.SylviaGamePanels;
   const { weaponCardMarkup, weaponReloadPlan } = window.SylviaRigMotion;
+  const { creatureName } = window.SylviaCreatureNames;
   // Defined in scripts that load after this one: looked up when called.
   const { mapCastableSpells, tacticalPostureText } = lateBound('SylviaTacticalMap', [
     'mapCastableSpells',
@@ -325,7 +326,7 @@
         .map((/** @type {JsonRecord} */ item) => ({
           id: item.id,
           kind: '',
-          data: { name: data.entities[item.id].name || item.name || item.id },
+          data: { name: creatureName(item.id) || item.name || item.id },
         })),
     ];
     const entities = data && data.entities && typeof data.entities === 'object' ? data.entities : {};
@@ -476,14 +477,7 @@
         (acting === participant.id ? '<span class="panel-tag" data-tone="ally">Acting</span>' : '') +
         `</div>` +
         `<div class="roster-vitals">${hpPanelMarkup(entity)}${personalResourceMarkup(entity)}</div>` +
-        droneStatusMarkup(
-          entity,
-          (/** @type {string} */ id) =>
-            participants.find((/** @type {JsonRecord} */ member) => member.id === id)?.data?.name ||
-            entities[id]?.name ||
-            mapBodyForActor(id)?.display?.label ||
-            displayIdentifier(id),
-        ) +
+        droneStatusMarkup(entity, (/** @type {string} */ id) => creatureName(id) || displayIdentifier(id)) +
         conditionPanelMarkup(entity) +
         `<details class="roster-inspection" data-character-expansion="${escapeHtml(participant.id)}"${inspection.expanded.includes(participant.id) ? ' open' : ''}><summary aria-label="Details for ${escapeHtml(details.name || participant.id)}">Details</summary>` +
         (controlLabels.length
@@ -517,11 +511,11 @@
         return Boolean(display.side) && entityTone(id, display) === 'hostile';
       })
       .map(([id, entity]) => {
-        const name = entity.name || mapBodyForActor(id)?.display?.label || displayIdentifier(id);
+        const name = creatureName(id) || displayIdentifier(id);
         return (
           `<div class="squad-card squad-contact${entity.downed ? ' down' : ''}" data-contact-entity="${escapeHtml(id)}">` +
           `<span class="panel-actor-token" data-tone="hostile" data-portrait-actor="${escapeHtml(id)}" aria-hidden="true">${escapeHtml(actorInitials(name))}</span>` +
-          `<span class="sq-main"><span class="sq-name"><strong>${escapeHtml(name)}</strong>` +
+          `<span class="sq-main"><span class="sq-name"><strong title="${escapeHtml(name)}">${escapeHtml(name)}</strong>` +
           `${entity.class_id ? `<small>${escapeHtml(panelIdentifierLabel(entity.class_id))}</small>` : ''}</span>` +
           `<span class="sq-bars">${
             suiteBar(entity.hp, entity.max_hp, 'hostile', 'HP') ||
@@ -659,10 +653,7 @@
     const participant = participants.find((/** @type {JsonRecord} */ item) => item.id === actorId);
     const entity = entities[actorId];
     const name =
-      participant?.data?.name ||
-      entity?.name ||
-      actors.find((/** @type {JsonRecord} */ item) => item.id === actorId)?.name ||
-      actorId;
+      creatureName(actorId) || actors.find((/** @type {JsonRecord} */ item) => item.id === actorId)?.name || actorId;
     if (!participant && !entity)
       return (
         characterPickerMarkup() +
@@ -677,7 +668,7 @@
   function characterDetailMarkup(surface, actorId, compact = false) {
     const participant = surface.data?.participants?.find((/** @type {JsonRecord} */ item) => item.id === actorId);
     const entity = surface.data?.entities?.[actorId] || {};
-    const name = participant?.data?.name || entity?.name || actorId;
+    const name = creatureName(actorId) || actorId;
     const details = participant?.data || {};
     const level = details.level ?? entity.level;
     const description = [
@@ -1359,11 +1350,8 @@
     const entities = data && data.entities && typeof data.entities === 'object' ? data.entities : {};
     const participants = data && Array.isArray(data.participants) ? data.participants : [];
     const names = Object.fromEntries([
-      ...Object.entries(entities).map(([id, entity]) => [id, entity?.name || id]),
-      ...participants.map((/** @type {JsonRecord} */ entry) => [
-        entry.id,
-        entry.data?.name || entities[entry.id]?.name || entry.id,
-      ]),
+      ...Object.keys(entities).map((id) => [id, creatureName(id) || id]),
+      ...participants.map((/** @type {JsonRecord} */ entry) => [entry.id, creatureName(entry.id) || entry.id]),
     ]);
     const orderedIds = encounterOrder(data);
     const header =
