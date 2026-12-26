@@ -1862,7 +1862,8 @@
           const entityId = button.dataset.tacticalEntity;
           const hasScope = Boolean(projection.player_control);
           const aim = selectedCastAim(surface);
-          const inputs = Object.values(tacticalPreviewState(surface, view).action?.bindings || {});
+          const { action } = tacticalPreviewState(surface, view);
+          const inputs = Object.values(action?.bindings || {});
           const aimsSpell = inputs.includes('target') && inputs.includes('spell') && tacticalCastChoice(surface);
           const own = selection.actor === entityId;
           if (aimsSpell && own && spellTakesItsCaster(surface) === false) {
@@ -1870,10 +1871,12 @@
             panelStatus('This can’t target your own character. Choose another target.');
             return;
           }
+          const aimsHelp = !own && inputs.includes('target') && helping(surface, action);
           if (
             // A readied spell that wants a target takes the creature clicked, one the player controls too; the
-            // rules answer for it.
+            // rules answer for it. So does an action that helps its target, for anyone but the one who acts.
             !aimsSpell &&
+            !aimsHelp &&
             !aim?.limits &&
             !aim?.shape &&
             tacticalControlsActor(surface, entityId) &&

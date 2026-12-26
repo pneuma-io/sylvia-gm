@@ -338,11 +338,23 @@ test('a friend chosen for a help is not drawn like the target of an attack', { t
     await queue('charm');
     assert.equal(await board.locator('.tactical-entity.target').count(), 0, 'gone once the charm went');
     // An action that isn't a charm and always helps: the same mark, gone when it is done.
+    // The click aims it at a companion the player controls too, and the one who acts stays: on the map, and in
+    // what is queued.
+    const acting = () => board.locator('[data-tactical-actor]').inputValue();
     await use('steady');
+    await pick('hero');
+    assert.deepEqual([await acting(), await board.locator('.tactical-entity.target').count()], ['hero', 0]);
     await pick('friend');
+    assert.equal(await acting(), 'hero');
     assert.equal((await drawn('friend')).ring, help.ring);
     await queue('steady');
+    const steadied = (await composed(page)).at(-1).at(-1).selection;
+    assert.deepEqual([steadied.actor, steadied.target], ['hero', 'friend']);
     assert.equal(await board.locator('.tactical-entity.target').count(), 0, 'gone once the help went');
+    // An action that helps nobody leaves the click as it was: it chooses who acts.
+    await use('poke');
+    await pick('friend');
+    assert.equal(await acting(), 'friend');
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();
