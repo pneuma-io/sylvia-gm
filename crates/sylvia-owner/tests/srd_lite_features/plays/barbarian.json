@@ -5,6 +5,7 @@
     "initiative": [19, 19, 1],
     "wolf": {"name": "Bandit", "creature_type": "humanoid", "wisdom_save": 0},
     "at": 25,
+    "before_the_fight": [{"record_srd_creature_relationship": {"actor_state": "hero", "toward_state": "bandit-2", "attitude": "hostile"}}],
     "others": [{"creature_id": "bandit-2", "at": [0, 25], "name": "Bandit", "creature_type": "humanoid", "wisdom_save": 0}],
     "rolls": [[20, 17], [20, 18]],
     "steps": [

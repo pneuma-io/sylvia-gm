@@ -32,6 +32,7 @@
 //! `rolls` lists the dice before the question twice), or `{"press": "tireless", "shows": [...]}`, the player's
 //! own button on the character panel. A feature that asks for picks is given them:
 //! `{"use": {"font_of_magic": {"slot_level": 3}}}`, or `"picks": {"slot_level": 3}` beside `press`.
+//! With `"only_looks": true` nothing is done: `answered.label` is what the button's step is called.
 //!
 //! `{"not_offered": {"use_srd_action_surge": {"actor": "hero"}}}` is an action the game doesn't offer
 //! then. `"feet": true` beside a place is for a distance measured on the map, which is kept with its
@@ -67,7 +68,9 @@
 //! `class` and `situation`. `"field"` there is the map: its size, `min` to `max`, its `walls`, its
 //! still `water` and the `hard` ground a spell leaves, each a box of the same two corners. `"lit": true`
 //! is daylight over all of it, for a spell that looks at the light of an empty space. With
-//! `"not_on_the_map": true` the player's map doesn't show the other creature.
+//! `"not_on_the_map": true` the player's map doesn't show the other creature, nor one of the `others` that
+//! says so; then nothing a feature's own call keeps or sends the page may tell its name or its id.
+//! `{"fights_again": true}` starts the play's fight once more, with its `rolls` for Initiative.
 
 use super::*;
 
@@ -538,7 +541,20 @@ fn played(class: &str, case: &J, play_of_it: &J) -> Result<Option<String>, Strin
     }
     let mut rolls = Vec::new();
     let mut before = Vec::new();
-    if play_of_it["fight"] == json!(true) {
+    let mut starts_the_fight = J::Null;
+    let creature = |block: &J| {
+        let mut creature = sturdy_wolf();
+        let of_the_map = |field: &str| matches!(field, "at" | "not_on_the_map");
+        for (field, value) in block.as_object().into_iter().flatten().filter(|(field, _)| !of_the_map(field))
+        {
+            creature["arguments"][field] = value.clone();
+        }
+        creature
+    };
+    let others = || play_of_it["others"].as_array().into_iter().flatten();
+    if play_of_it["fight"] != json!(true) {
+        before.extend(others().map(creature));
+    } else {
         rolls = [rolled(20, &[19]), rolled(20, &[1])].concat();
         let (other, kind) = if ally.is_some() { (ALLY, "humanoid") } else { ("wolf-1", "beast") };
         let there = [play_of_it["at"].as_f64().unwrap_or(5.0), 0.0, 0.0];
@@ -546,21 +562,17 @@ fn played(class: &str, case: &J, play_of_it: &J) -> Result<Option<String>, Strin
         if play_of_it["not_on_the_map"] == json!(true) {
             bodies[1]["metadata"]["player"] = J::Null;
         }
-        let creature = |block: &J| {
-            let mut creature = sturdy_wolf();
-            for (field, value) in block.as_object().into_iter().flatten().filter(|(field, _)| *field != "at")
-            {
-                creature["arguments"][field] = value.clone();
-            }
-            creature
-        };
         if ally.is_none() {
             before.push(creature(&play_of_it["wolf"]));
         }
-        for one in play_of_it["others"].as_array().into_iter().flatten() {
+        for one in others() {
             before.push(creature(one));
             let stands = [one["at"][0].as_f64().unwrap(), one["at"][1].as_f64().unwrap(), 0.0];
-            bodies.push(body(one["creature_id"].as_str().unwrap(), stands, "beast"));
+            let mut stands_there = body(one["creature_id"].as_str().unwrap(), stands, "beast");
+            if one["not_on_the_map"] == json!(true) {
+                stands_there["metadata"]["player"] = J::Null;
+            }
+            bodies.push(stands_there);
         }
         let mut scene = field(bodies);
         // Wide enough for what is just out of a feature's reach.
@@ -599,9 +611,8 @@ fn played(class: &str, case: &J, play_of_it: &J) -> Result<Option<String>, Strin
         for done in play_of_it["before_the_fight"].as_array().into_iter().flatten() {
             before.extend(calls(done, &character)?);
         }
-        before.push(if play_of_it["others_fight"] == json!(true) {
-            let others =
-                play_of_it["others"].as_array().unwrap().iter().map(|one| one["creature_id"].clone());
+        starts_the_fight = if play_of_it["others_fight"] == json!(true) {
+            let others = others().map(|one| one["creature_id"].clone());
             let combatants: Vec<J> = [json!(HERO), json!(other)].into_iter().chain(others).collect();
             tool("start_group_combat_encounter", json!({"combatants": combatants, "combat_scenes": [scene]}))
         } else {
@@ -610,7 +621,8 @@ fn played(class: &str, case: &J, play_of_it: &J) -> Result<Option<String>, Strin
                 json!({"first_actor": HERO, "second_actor": other, "first_surprised": false,
                        "second_surprised": false, "tie_winner": "first", "combat_scenes": [scene]}),
             )
-        });
+        };
+        before.push(starts_the_fight.clone());
         if play_of_it["initiative"].is_array() {
             rolls =
                 rolled(20, &serde_json::from_value::<Vec<i64>>(play_of_it["initiative"].clone()).unwrap());
@@ -620,11 +632,7 @@ fn played(class: &str, case: &J, play_of_it: &J) -> Result<Option<String>, Strin
         rolls.extend(rolled(roll[0].as_i64().unwrap(), &[roll[1].as_i64().unwrap()]));
     }
     // Whose turn it is: the hero's, then the others' as `initiative` rolls them, high to low.
-    let fighters = 2 + if play_of_it["others_fight"] == json!(true) {
-        play_of_it["others"].as_array().unwrap().len()
-    } else {
-        0
-    };
+    let fighters = 2 + if play_of_it["others_fight"] == json!(true) { others().count() } else { 0 };
     let (mut fighting, mut turn) = (play_of_it["fight"] == json!(true), 0);
     let mut saved = Vec::new();
     let mut steps = Vec::new();
@@ -651,7 +659,12 @@ fn played(class: &str, case: &J, play_of_it: &J) -> Result<Option<String>, Strin
         }
         let mut ends = Vec::new();
         for done in one["do"].as_array().into_iter().flatten() {
-            replies.extend(calls(done, &character)?);
+            if done["fights_again"] == json!(true) {
+                replies.push(starts_the_fight.clone());
+                (fighting, turn) = (true, 0);
+            } else {
+                replies.extend(calls(done, &character)?);
+            }
             ends.push(replies.len() - 1);
             fighting &= done.get("ends_the_fight").is_none();
             turn = (turn + usize::from(done.get("ends_the_turn").is_some())) % fighters;
@@ -696,7 +709,8 @@ fn played(class: &str, case: &J, play_of_it: &J) -> Result<Option<String>, Strin
                 }
                 None => ("dnd-character", "feature"),
             };
-            steps.push(json!({"kind": "player_action", "confirm": true, "expect": expect,
+            let looks = one["only_looks"] == json!(true);
+            steps.push(json!({"kind": "player_action", "confirm": !looks, "preview_only": looks, "expect": expect,
                 "source": {"kind": "panel", "surface_id": surface, "action_id": format!("{control}.{feature}")},
                 "selection": selection}));
             continue;
@@ -725,6 +739,11 @@ fn played(class: &str, case: &J, play_of_it: &J) -> Result<Option<String>, Strin
     if play_of_it["field"]["water"].is_array() {
         initial.push(json!({"key": "state", "value": {"has_srd_water_body": true}}));
     }
+    let mut hidden: Vec<&str> =
+        others().filter(|one| one["not_on_the_map"] == json!(true)).flat_map(called).collect();
+    if play_of_it["not_on_the_map"] == json!(true) {
+        hidden.extend(["wolf-1"].into_iter().chain(play_of_it["wolf"]["name"].as_str()));
+    }
     let mut against = Vec::new();
     let result = play_then(
         json!({
@@ -740,12 +759,41 @@ fn played(class: &str, case: &J, play_of_it: &J) -> Result<Option<String>, Strin
                     .filter(|(_, value, found)| found != *value)
                     .map(|(at, value, found)| format!("saved.{at}: {found}, not {value}")),
             );
+            if !hidden.is_empty() {
+                against.extend(told_of(directory, &hidden));
+            }
         },
     );
     Ok((!passed(&result) || !against.is_empty()).then(|| {
         let played = serde_json::to_string_pretty(&result).unwrap();
         format!("{id}: {}\n{}\n{played}", case["situation"], against.join("\n"))
     }))
+}
+
+/// What a creature of a play is called: its id and its name.
+fn called(creature: &J) -> impl Iterator<Item = &str> {
+    ["creature_id", "name"].into_iter().filter_map(|field| creature[field].as_str())
+}
+
+/// Where the calls that use a feature tell of a creature the player can't see: in the result the campaign
+/// keeps, or in what the page is sent of it.
+fn told_of(directory: &Path, hidden: &[&str]) -> Vec<String> {
+    const USES: &str = "use_srd_feature";
+    let kept: Vec<String> = saved_results(directory, &[USES]).iter().map(ToString::to_string).collect();
+    let sent = the_page_is_sent(directory, USES);
+    let mut told = Vec::new();
+    for (place, texts) in [("the saved result", &kept), ("what the page is sent", &sent)] {
+        if texts.is_empty() {
+            told.push(format!("no feature was used, by {place}"));
+        }
+        for name in hidden {
+            let times = texts.iter().map(|text| text.matches(name).count()).sum::<usize>();
+            if times > 0 {
+                told.push(format!("{place} tells of {name} {times} times"));
+            }
+        }
+    }
+    told
 }
 
 /// `begin_combat_turn.1.card.details.0.value`: a place in what the second such action came to, as the
@@ -874,6 +922,76 @@ fn the_plays_beside_the_book_come_out() {
         wrong.extend(played(one["class"].as_str().unwrap(), &case, one).unwrap());
     }
     assert!(wrong.is_empty(), "{} plays went wrong:\n{}", wrong.len(), wrong.join("\n"));
+}
+
+/// Whether a step of a play uses `feature` and looks that it was used.
+fn uses(play: &J, feature: &str) -> bool {
+    play["steps"].as_array().into_iter().flatten().any(|step| {
+        let shows = |at: &str, status: &str| {
+            step["shows"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .any(|shown| shown["at"] == at && shown["equals"] == status)
+        };
+        if let Some(pressed) = step["press"].as_str() {
+            return pressed == feature && shows("answered.status", "committed");
+        }
+        step["do"].as_array().into_iter().flatten().enumerate().any(|(index, done)| {
+            done.get("use").is_some_and(|with| used(with).0 == feature)
+                && shows(&format!("did.{index}.status"), "action_committed")
+        })
+    })
+}
+
+/// No use of a feature tells the name or the id of a creature the player can't see. A feature that reaches
+/// others has its own play of that beside the book; every other is played once more with an unseen enemy
+/// near, and comes out as before. A new feature is played here without a line of code.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn no_feature_tells_of_a_creature_the_player_cannot_see() {
+    let beside = read_json("crates/sylvia-owner/tests/srd_lite_features/plays/beside_the_book.json");
+    let mut plays: Vec<(&str, String, J)> = Vec::new();
+    for class in CLASSES {
+        plays.extend(plays_of(class).into_iter().map(|(id, play)| (*class, id, play)));
+    }
+    let unseen = |play: &J| {
+        let others = play["others"].as_array().into_iter().flatten();
+        play["not_on_the_map"] == json!(true)
+            || others.clone().any(|one| one["not_on_the_map"] == json!(true))
+    };
+    let of_its_own =
+        |feature: &str| beside.as_object().unwrap().values().any(|play| unseen(play) && uses(play, feature));
+    let mut wrong = Vec::new();
+    for (feature, row) in rows() {
+        if row.get("use").is_none() || of_its_own(&feature) {
+            continue;
+        }
+        let playable = |play: &J| play["told"].is_null() && play["waits"].is_null() && uses(play, &feature);
+        let mut found: Vec<_> = plays.iter().filter(|(_, _, play)| playable(play)).collect();
+        // Beside a fight, where there is one.
+        found.sort_by_key(|(_, _, play)| play["fight"] != json!(true));
+        let Some((class, id, play)) = found.first() else {
+            wrong.push(format!("{feature}: no play uses it and looks that it was used"));
+            continue;
+        };
+        let mut play = play.clone();
+        let mut others = play["others"].as_array().cloned().unwrap_or_default();
+        others.push(json!({"creature_id": "lurker-1", "name": "Lurking Ghoul", "creature_type": "undead",
+                           "at": [0, 15], "not_on_the_map": true}));
+        play["others"] = J::Array(others);
+        let book = read_json(&format!("crates/sylvia-owner/tests/book_numbers/{class}.json"));
+        let cases = book["features"].as_array().unwrap().iter();
+        let mut case = cases
+            .flat_map(|feature| feature["cases"].as_array().unwrap())
+            .find(|case| case["id"] == id.as_str())
+            .expect("the book has the case")
+            .clone();
+        // Which of the scenarios of a sharded run this is.
+        case["id"] = json!(format!("{id}-beside-one-unseen"));
+        wrong.extend(played(class, &case, &play).unwrap().map(|against| format!("{feature}: {against}")));
+    }
+    assert!(wrong.is_empty(), "{} features went wrong:\n{}", wrong.len(), wrong.join("\n"));
 }
 
 /// The book's rules that change what many features do.

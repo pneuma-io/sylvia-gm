@@ -96,7 +96,7 @@
       {"do": [{"use": {"divine_spark": {"spark_as": "radiant", "target_state": "wolf-1"}}}], "shows": [
         {"at": "did.0.status", "equals": "action_committed"},
         {"at": "did.0.card.details.2.value", "book": "save_total"},
-        {"at": "did.0.context._spark_save", "equals": "success", "book": "success"},
+        {"at": "wolf.hp", "equals": 36, "book": "success", "why": "Half of 6 and 3."},
         {"at": "did.0.card.details.3.value", "book": "damage"}
       ]}
     ]
@@ -150,8 +150,7 @@
       {"do": [{"rest": "long"}], "shows": []},
       {"do": [{"use": {"divine_spark": {"spark_as": "heal", "target_state": "ally"}}}], "shows": [
         {"at": "did.0.status", "equals": "action_committed"},
-        {"at": "did.0.context._spark_dice", "equals": 1, "book": "dice"},
-        {"at": "did.0.card.details.0.value", "equals": 4},
+        {"at": "did.0.card.details.0.value", "equals": 4, "book": "dice", "why": "Each die shows 1, and 3."},
         {"at": "hero.resource_maxima.channel_divinity", "book": "uses_total"}
       ]}
     ]
@@ -163,8 +162,7 @@
     "steps": [
       {"do": [{"use": {"divine_spark": {"spark_as": "heal", "target_state": "ally"}}}], "shows": [
         {"at": "did.0.status", "equals": "action_committed"},
-        {"at": "did.0.context._spark_dice", "equals": 2, "book": "dice"},
-        {"at": "did.0.card.details.0.value", "equals": 5}
+        {"at": "did.0.card.details.0.value", "equals": 5, "book": "dice", "why": "Each die shows 1, and 3."}
       ]}
     ]
   },
@@ -175,8 +173,7 @@
     "steps": [
       {"do": [{"use": {"divine_spark": {"spark_as": "heal", "target_state": "ally"}}}], "shows": [
         {"at": "did.0.status", "equals": "action_committed"},
-        {"at": "did.0.context._spark_dice", "equals": 3, "book": "dice"},
-        {"at": "did.0.card.details.0.value", "equals": 6}
+        {"at": "did.0.card.details.0.value", "equals": 6, "book": "dice", "why": "Each die shows 1, and 3."}
       ]}
     ]
   },
@@ -188,8 +185,7 @@
       {"do": [{"rest": "long"}], "shows": []},
       {"do": [{"use": {"divine_spark": {"spark_as": "heal", "target_state": "ally"}}}], "shows": [
         {"at": "did.0.status", "equals": "action_committed"},
-        {"at": "did.0.context._spark_dice", "equals": 4, "book": "dice"},
-        {"at": "did.0.card.details.0.value", "equals": 35, "why": "Supreme Healing, from level 17: 4 times 8, and 3."},
+        {"at": "did.0.card.details.0.value", "equals": 35, "book": "dice", "why": "Supreme Healing, from level 17: 4 times 8, and 3."},
         {"at": "hero.resource_maxima.channel_divinity", "book": "uses_total"}
       ]}
     ]
@@ -199,6 +195,7 @@
     "fight": true,
     "wolf": {"name": "Zombie", "creature_type": "undead", "wisdom_save": 0},
     "at": 20,
+    "before_the_fight": [{"record_srd_creature_relationship": {"actor_state": "hero", "toward_state": "zombie-2", "attitude": "hostile"}}, {"record_srd_creature_relationship": {"actor_state": "hero", "toward_state": "bandit", "attitude": "hostile"}}],
     "others": [{"creature_id": "zombie-2", "at": [0, 20], "name": "Zombie", "creature_type": "undead", "wisdom_save": 0}, {"creature_id": "bandit", "at": [0, -10], "name": "Bandit", "creature_type": "humanoid", "wisdom_save": 0}],
     "rolls": [[20, 9], [20, 13]],
     "steps": [
@@ -208,7 +205,7 @@
         {"at": "wolf.conditions", "equals": ["incapacitated", "frightened"], "book": "turned"},
         {"at": "zombie-2.conditions", "equals": []},
         {"at": "bandit.conditions", "equals": [], "book": "bandit_affected"},
-        {"at": "did.0.context._turn_affected", "equals": 2}
+        {"at": "did.0.card.details", "equals": [{"label": "Save DC", "value": 13, "emphasis": false}, {"label": "Zombie", "value": "9: turned", "emphasis": false}, {"label": "Zombie", "value": "13: not turned", "emphasis": false}]}
       ]}
     ]
   },
@@ -388,6 +385,7 @@
     "ally": {"class": "bard", "level": 15, "knows": {"bard": ["power_word_stun"]}, "pools": {"spell_slot_8": [1, 1]}},
     "at": 20,
     "fight": true,
+    "before_the_fight": [{"record_srd_creature_relationship": {"actor_state": "hero", "toward_state": "wolf-1", "attitude": "hostile"}}],
     "others": [{"creature_id": "wolf-1", "at": [10, 0], "name": "Zombie", "creature_type": "undead", "wisdom_save": 0}],
     "rolls": [[20, 2]],
     "steps": [
@@ -447,12 +445,13 @@
     "hero": {"level": 5, "abilities": {"wisdom": 18}, "pools": {"channel_divinity": [2, 2]}},
     "fight": true,
     "wolf": {"name": "Zombie", "creature_type": "undead", "wisdom_save": 0},
+    "before_the_fight": [{"record_srd_creature_relationship": {"actor_state": "hero", "toward_state": "zombie-2", "attitude": "hostile"}}, {"record_srd_creature_relationship": {"actor_state": "hero", "toward_state": "zombie-3", "attitude": "hostile"}}, {"record_srd_creature_relationship": {"actor_state": "hero", "toward_state": "zombie-4", "attitude": "hostile"}}],
     "others": [{"creature_id": "zombie-2", "at": [0, 20], "name": "Zombie", "creature_type": "undead", "wisdom_save": 0}, {"creature_id": "zombie-3", "at": [0, -20], "name": "Zombie", "creature_type": "undead", "wisdom_save": 0}, {"creature_id": "zombie-4", "at": [-20, 0], "name": "Zombie", "creature_type": "undead", "wisdom_save": 0}],
     "rolls": [[20, 1], [20, 1], [20, 1], [20, 19], [8, 2], [8, 5], [8, 5], [8, 7]],
     "steps": [
       {"do": [{"use": "turn_undead"}], "shows": [
         {"at": "did.0.status", "equals": "action_committed"},
-        {"at": "did.0.context._features.radiant_dice", "equals": 4, "book": "dice"},
+        {"at": "did.0.card.details.5", "equals": {"label": "Radiant damage", "value": 19, "emphasis": false}, "book": "dice"},
         {"at": "wolf.hp", "from": 40, "book": "damage_each_failed"},
         {"at": "zombie-2.hp", "from": 40, "book": "damage_each_failed"},
         {"at": "zombie-3.hp", "from": 40, "book": "damage_each_failed"},
@@ -470,7 +469,7 @@
     "steps": [
       {"do": [{"use": "turn_undead"}], "shows": [
         {"at": "did.0.status", "equals": "action_committed"},
-        {"at": "did.0.context._features.radiant_dice", "equals": 1, "book": "dice"},
+        {"at": "did.0.card.details.2", "equals": {"label": "Radiant damage", "value": 3, "emphasis": false}, "book": "dice"},
         {"at": "wolf.hp", "equals": 37}
       ]}
     ]

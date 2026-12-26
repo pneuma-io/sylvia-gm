@@ -1217,5 +1217,164 @@
         {"at": "wolf.hp", "equals": 40}
       ]}
     ]
+  },
+  "turn_undead/one-unseen": {
+    "situation": "Turn Undead reaches a Zombie the player sees and a Ghoul they can't: both are Turned and take the damage, and only the Zombie is on the card.",
+    "class": "cleric",
+    "hero": {"level": 5, "abilities": {"wisdom": 16}, "pools": {"channel_divinity": [2, 2]}},
+    "fight": true,
+    "before_the_fight": [{"record_srd_creature_relationship": {"actor_state": "hero", "toward_state": "ghoul-1", "attitude": "hostile"}}],
+    "wolf": {"name": "Zombie", "creature_type": "undead", "wisdom_save": 0},
+    "at": 10,
+    "others": [{"creature_id": "ghoul-1", "at": [0, 15], "name": "Ghoul", "creature_type": "undead", "wisdom_save": 0, "not_on_the_map": true}],
+    "rolls": [[20, 2], [20, 3], [8, 1], [8, 1], [8, 1]],
+    "steps": [
+      {"do": [{"use": "turn_undead"}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.card.details", "equals": [{"label": "Save DC", "value": 14, "emphasis": false}, {"label": "Zombie", "value": "2: turned", "emphasis": false}, {"label": "Radiant damage", "value": 3, "emphasis": false}]},
+        {"at": "did.0.result.narrative_directives.0.text", "equals": "The player can't see everything this reached, and isn't shown it. Reached unseen: 1. Which of them are Turned is saved on them."},
+        {"at": "wolf.conditions", "equals": ["incapacitated", "frightened"]},
+        {"at": "ghoul-1.conditions", "equals": ["incapacitated", "frightened"]},
+        {"at": "wolf.hp", "equals": 37},
+        {"at": "ghoul-1.hp", "equals": 37}
+      ]}
+    ]
+  },
+  "turn_undead/only-unseen": {
+    "situation": "Turn Undead reaches only a Ghoul the player can't see: the card says it reached none, and no damage.",
+    "class": "cleric",
+    "hero": {"level": 5, "abilities": {"wisdom": 16}, "pools": {"channel_divinity": [2, 2]}},
+    "fight": true,
+    "before_the_fight": [{"record_srd_creature_relationship": {"actor_state": "hero", "toward_state": "ghoul-1", "attitude": "hostile"}}],
+    "wolf": {"name": "Bandit", "creature_type": "humanoid", "wisdom_save": 0},
+    "at": 10,
+    "others": [{"creature_id": "ghoul-1", "at": [0, 15], "name": "Ghoul", "creature_type": "undead", "wisdom_save": 0, "not_on_the_map": true}],
+    "rolls": [[20, 3], [8, 1], [8, 1], [8, 1]],
+    "steps": [
+      {"press": "turn_undead", "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "answered.card.details", "equals": [{"label": "Save DC", "value": 14, "emphasis": false}, {"label": "Undead within 30 feet", "value": "None", "emphasis": false}]},
+        {"at": "ghoul-1.conditions", "equals": ["incapacitated", "frightened"]},
+        {"at": "ghoul-1.hp", "equals": 37}
+      ]}
+    ]
+  },
+  "turn_undead/invisible": {
+    "situation": "An Invisible Zombie on the player's map is Turned and runs, and no card says so.",
+    "class": "cleric",
+    "hero": {"level": 2, "abilities": {"wisdom": 16}, "pools": {"channel_divinity": [2, 2]}},
+    "fight": true,
+    "before_the_fight": [{"apply_srd_condition": {"target": "wolf-1", "condition": "invisible", "source_state_id": "wolf-1", "source_is_magical": false}}],
+    "wolf": {"name": "Zombie", "creature_type": "undead", "wisdom_save": 0},
+    "at": 10,
+    "rolls": [[20, 2]],
+    "steps": [
+      {"do": [{"use": "turn_undead"}, {"ends_the_turn": true}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.card.details", "equals": [{"label": "Save DC", "value": 13, "emphasis": false}, {"label": "Undead within 30 feet", "value": "None", "emphasis": false}]},
+        {"at": "wolf.conditions", "equals": ["invisible", "incapacitated", "frightened"]},
+        {"at": "saved.begin_combat_turn.1.context._turn_effect_rows", "equals": []},
+        {"at": "map.entities.1.position", "equals": [50.0, 0.0, 0.0]}
+      ]}
+    ]
+  },
+  "turn_undead/bystanders": {
+    "situation": "Turn Undead leaves alone an Undead that is indifferent to the Cleric and one that has nothing to do with the fight.",
+    "class": "cleric",
+    "hero": {"level": 2, "abilities": {"wisdom": 16}, "pools": {"channel_divinity": [2, 2]}},
+    "fight": true,
+    "before_the_fight": [{"record_srd_creature_relationship": {"actor_state": "hero", "toward_state": "servant-1", "attitude": "indifferent"}}],
+    "wolf": {"name": "Zombie", "creature_type": "undead", "wisdom_save": 0},
+    "at": 10,
+    "others": [{"creature_id": "servant-1", "at": [0, 10], "name": "Skeleton Servant", "creature_type": "undead", "wisdom_save": 0}, {"creature_id": "servant-2", "at": [0, -10], "name": "Skeleton Servant", "creature_type": "undead", "wisdom_save": 0}],
+    "rolls": [[20, 2]],
+    "steps": [
+      {"do": [{"use": "turn_undead"}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.card.details", "equals": [{"label": "Save DC", "value": 13, "emphasis": false}, {"label": "Zombie", "value": "2: turned", "emphasis": false}]},
+        {"at": "servant-1.conditions", "equals": []},
+        {"at": "servant-2.conditions", "equals": []}
+      ]}
+    ]
+  },
+  "intimidating_presence/unseen-and-bystander": {
+    "situation": "Intimidating Presence frightens a Bandit and an enemy the player can't see, who isn't on the card, and leaves a villager alone.",
+    "class": "barbarian",
+    "hero": {"level": 14, "abilities": {"strength": 18}, "pools": {"rage": [5, 5]}},
+    "fight": true,
+    "initiative": [19, 19, 1],
+    "before_the_fight": [{"record_srd_creature_relationship": {"actor_state": "hero", "toward_state": "ghoul-1", "attitude": "hostile"}}],
+    "wolf": {"name": "Bandit", "creature_type": "humanoid", "wisdom_save": 0},
+    "at": 10,
+    "others": [{"creature_id": "ghoul-1", "at": [0, 15], "name": "Ghoul", "creature_type": "undead", "wisdom_save": 0, "not_on_the_map": true}, {"creature_id": "villager-1", "at": [0, -10], "name": "Villager", "creature_type": "humanoid", "wisdom_save": 0}],
+    "rolls": [[20, 1], [20, 2]],
+    "steps": [
+      {"do": [{"use": "intimidating_presence"}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.card.details", "equals": [{"label": "Save DC", "value": 17, "emphasis": false}, {"label": "Bandit", "value": "1: Frightened", "emphasis": false}]},
+        {"at": "did.0.result.narrative_directives.0.text", "equals": "The player can't see everything this reached, and isn't shown it. Reached unseen: 1. Which of them are Frightened is saved on them."},
+        {"at": "wolf.conditions", "equals": ["frightened"]},
+        {"at": "ghoul-1.conditions", "equals": ["frightened"]},
+        {"at": "villager-1.conditions", "equals": []}
+      ]}
+    ]
+  },
+  "divine_sense/unseen": {
+    "situation": "Divine Sense tells where a Ghoul the player can't see is, and that it is Undead, but not its name.",
+    "class": "paladin",
+    "hero": {"level": 3, "pools": {"channel_divinity": [2, 2]}},
+    "fight": true,
+    "wolf": {"name": "Zombie", "creature_type": "undead", "wisdom_save": 0},
+    "at": 20,
+    "others": [{"creature_id": "ghoul-1", "at": [0, 35], "name": "Ghoul", "creature_type": "undead", "wisdom_save": 0, "not_on_the_map": true}],
+    "rolls": [],
+    "steps": [
+      {"do": [{"use": "divine_sense"}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.card.details", "equals": [{"label": "Zombie", "value": "Undead, 20 feet", "emphasis": false}, {"label": "An unseen creature", "value": "Undead, 35 feet", "emphasis": false}]}
+      ]},
+      {"press": "divine_sense_again", "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "answered.card.details.1", "equals": {"label": "An unseen creature", "value": "Undead, 35 feet", "emphasis": false}}
+      ]}
+    ]
+  },
+  "natures_veil/next-fight": {
+    "situation": "Nature's Veil ends with the fight it was used in, and isn't back when another fight starts two hours later.",
+    "class": "ranger",
+    "hero": {"level": 14},
+    "fight": true,
+    "rolls": [[20, 19], [20, 1]],
+    "steps": [
+      {"do": [{"use": "natures_veil"}, {"ends_the_turn": true}, {"ends_the_turn": true}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "hero.conditions", "equals": ["invisible"]}
+      ]},
+      {"do": [{"ends_the_fight": true}, {"minutes": 120}], "shows": [
+        {"at": "did.1.status", "equals": "action_committed"},
+        {"at": "hero.conditions", "equals": []},
+        {"at": "hero.features_in_effect", "equals": []}
+      ]},
+      {"do": [{"fights_again": true}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "combat.turn_active", "equals": true},
+        {"at": "hero.conditions", "equals": []},
+        {"at": "hero.features_in_effect", "equals": []}
+      ]}
+    ]
+  },
+  "arcane_recovery/in-words": {
+    "situation": "Arcane Recovery's button says in words which spell slots were picked, in the queue and in the story.",
+    "class": "wizard",
+    "hero": {"level": 6, "pools": {"spell_slot_1": [0, 4], "spell_slot_2": [0, 3], "spell_slot_3": [0, 3]}},
+    "steps": [
+      {"do": [{"rest": "short"}], "shows": [{"at": "did.0.status", "equals": "action_committed"}]},
+      {"press": "arcane_recovery", "only_looks": true, "picks": {"level_1_slots": 2, "level_2_slots": 0, "level_3_slots": 0, "level_4_slots": 0, "level_5_slots": 0}, "shows": [
+        {"at": "answered.label", "equals": "Arcane Recovery: two level 1 slots"}
+      ]},
+      {"press": "arcane_recovery", "only_looks": true, "picks": {"level_1_slots": 1, "level_2_slots": 1, "level_3_slots": 0, "level_4_slots": 0, "level_5_slots": 0}, "shows": [
+        {"at": "answered.label", "equals": "Arcane Recovery: one level 1 slot, one level 2 slot"}
+      ]}
+    ]
   }
 }
