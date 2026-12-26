@@ -25,7 +25,7 @@ use crate::export_writer::fixed_zip_info;
 use crate::json_text::object;
 use crate::private_records;
 use rusqlite::types::ValueRef;
-use rusqlite::{Connection, OptionalExtension};
+use rusqlite::Connection;
 use std::fs::File;
 use std::path::Path;
 use sylvia_base::hash::sha256_hex;
