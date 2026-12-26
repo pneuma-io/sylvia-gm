@@ -4,6 +4,8 @@
 //! sum it couldn't work out, as text, and the spell ends early. The spells come from the package's
 //! own table; `vectors/first_spell_clock.json` holds what a table would know when it casts one
 //! (who is where, what the caster aims at) and the few spells that need a choice of their own.
+//!
+//! The same table casts every spell whose range is Self with nobody named.
 
 use serde_json::{json, Value as J};
 use std::collections::BTreeMap;
@@ -52,6 +54,9 @@ impl sylvia_engine::dice::RollSource for Lowest {
         Ok(a)
     }
 }
+
+/// The tests share the one roll source.
+static ONE_AT_A_TIME: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 /// The saved values a run of actions reaches: the campaign's state, its creatures and its fight.
 type Saved = BTreeMap<String, J>;
@@ -192,19 +197,75 @@ impl Game {
         start.get_mut("entities").expect("creatures")[&caster] = state;
         let mut refusals = Vec::new();
         for opening in rows(&self.table["openings"].clone()) {
-            let mut saved = start.clone();
-            for step in rows(&opening["steps"]) {
-                let action = text(&step["action"]);
-                saved = self
-                    .run(action, &saved, Some(&data), &step["inputs"])
-                    .unwrap_or_else(|refusal| panic!("{spell}, {action}: {refusal}"));
-            }
+            let saved = self.opened(opening, spell, &data, &start);
             self.clock_has_not_started(&saved);
             let casts = &opening["casts"];
             let steps = casts.get(text(&duration["casting_time"])).unwrap_or(&casts["any"]);
             match self.cast_at_anyone(spell, (&data, &slot), &saved, steps) {
                 Ok(after) => return Ok(after),
                 Err(refused) => refusals.extend(refused),
+            }
+        }
+        Err(refusals.join("\n"))
+    }
+
+    /// What the campaign holds once `opening`'s own steps are taken.
+    fn opened(&mut self, opening: &J, spell: &str, data: &J, start: &Saved) -> Saved {
+        let mut saved = start.clone();
+        for step in rows(&opening["steps"]) {
+            let action = text(&step["action"]);
+            saved = self
+                .run(action, &saved, Some(data), &step["inputs"])
+                .unwrap_or_else(|refusal| panic!("{spell}, {action}: {refusal}"));
+        }
+        saved
+    }
+
+    /// The spells a player can cast whose range is Self and that land on their caster, with the
+    /// steps their casting time takes.
+    fn spells_on_yourself(&self) -> Vec<(String, J)> {
+        let (names, own) = (&self.table["spells"], &self.table["on_yourself"]);
+        let definitions = &self.definitions[text(&names["definitions"])];
+        rows(&self.definitions[text(&names["playable"])])
+            .iter()
+            .map(|spell| (text(spell), &definitions[text(spell)]))
+            .filter(|(_, definition)| definition[text(&own["range"])] == own["yourself"])
+            .filter(|(spell, _)| own["aimed_at_others"].get(*spell).is_none())
+            .map(|(spell, definition)| {
+                (spell.to_owned(), own["casts"][text(&definition["casting_time"])].clone())
+            })
+            .collect()
+    }
+
+    /// Cast `spell` in the first opening that allows it, naming nobody and saying nothing of a
+    /// target. `long` is what a casting longer than an action takes.
+    fn cast_on_yourself(&mut self, spell: &str, long: &J, start: &Saved) -> Result<(), String> {
+        let (data, state, slot) = self.caster_of(spell);
+        let caster = text(&self.table["caster"]).to_owned();
+        let mut start = start.clone();
+        start.get_mut("entities").expect("creatures")[&caster] = state;
+        let mut refusals = Vec::new();
+        for opening in rows(&self.table["openings"].clone()) {
+            let mut held = Ok(self.opened(opening, spell, &data, &start));
+            for step in rows(if long.is_null() { &opening["casts"]["any"] } else { long }) {
+                let action = text(&step["action"]);
+                let mut inputs = json!({"caster_state": caster});
+                if step["names_spell"] == true {
+                    extend(&mut inputs, &self.facts(action));
+                    extend(&mut inputs, &self.table["given"]);
+                    inputs.as_object_mut().expect("inputs").retain(|input, _| !input.contains("target"));
+                    extend(&mut inputs, &json!({"caster": caster, "spell": spell, "slot_resource": slot}));
+                    extend(&mut inputs, &self.table["choices"][spell]);
+                    extend(&mut inputs, &self.table["on_yourself"]["choices"][spell]);
+                    self.only_declared(action, &mut inputs);
+                } else {
+                    extend(&mut inputs, &step["inputs"]);
+                }
+                held = held.and_then(|held| self.run(action, &held, Some(&data), &inputs));
+            }
+            match held {
+                Ok(_) => return Ok(()),
+                Err(refusal) => refusals.push(format!("  {refusal}")),
             }
         }
         Err(refusals.join("\n"))
@@ -323,11 +384,8 @@ fn ends(saved: &Saved, suffix: &str) -> Vec<(String, J)> {
     found
 }
 
-/// Each spell with a duration, cast before anything else has happened, ends at a time the clock
-/// can reach.
-#[test]
-fn a_campaigns_first_spell_has_an_end_time() {
-    let guard = sylvia_engine::dice::install_roll_source(Box::new(Lowest)).expect("no other roll source");
+/// The table's game, and what its campaign holds before anybody acts.
+fn first_day() -> (Game, Saved) {
     let mut game = Game::new(read_json("crates/sylvia-app/tests/vectors/first_spell_clock.json"));
     let mut opening: Saved = [("state", json!({})), ("entities", json!({})), ("combat", json!({}))]
         .map(|(key, value)| (key.to_owned(), value))
@@ -341,6 +399,16 @@ fn a_campaigns_first_spell_has_an_end_time() {
             .run(text(&step["action"]), &opening, None, &step["inputs"])
             .unwrap_or_else(|refusal| panic!("setup {}: {refusal}", step["action"]));
     }
+    (game, opening)
+}
+
+/// Each spell with a duration, cast before anything else has happened, ends at a time the clock
+/// can reach.
+#[test]
+fn a_campaigns_first_spell_has_an_end_time() {
+    let _turn = ONE_AT_A_TIME.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let guard = sylvia_engine::dice::install_roll_source(Box::new(Lowest)).expect("no other roll source");
+    let (mut game, opening) = first_day();
     let suffix = text(&game.table["end_field"]).to_owned();
     let left_out = game.table["left_out"].clone();
     let spells = game.lasting_spells();
@@ -373,4 +441,23 @@ fn a_campaigns_first_spell_has_an_end_time() {
     assert!(stale.is_empty(), "the test's table names spells that don't last: {stale:?}");
     assert!(wrong.is_empty(), "{cast} of {} spells are right; wrong:\n{}", spells.len(), wrong.join("\n"));
     println!("{cast} spells cast first, each with an end time");
+}
+
+/// A spell whose range is Self is cast with nobody named: its caster is the only one it can land on.
+#[test]
+fn a_spell_cast_on_yourself_needs_no_target() {
+    let _turn = ONE_AT_A_TIME.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let guard = sylvia_engine::dice::install_roll_source(Box::new(Lowest)).expect("no other roll source");
+    let (mut game, opening) = first_day();
+    let spells = game.spells_on_yourself();
+    let refused: Vec<String> = spells
+        .iter()
+        .filter_map(|(spell, long)| {
+            game.cast_on_yourself(spell, long, &opening).err().map(|refusals| format!("{spell}:\n{refusals}"))
+        })
+        .collect();
+    drop(guard);
+    assert!(spells.len() > 5, "the table finds the Self spells: {spells:?}");
+    assert!(refused.is_empty(), "{} of {} are refused:\n{}", refused.len(), spells.len(), refused.join("\n"));
+    println!("{} spells cast on their caster with nobody named", spells.len());
 }
