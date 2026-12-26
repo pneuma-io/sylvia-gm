@@ -397,6 +397,7 @@ for (const viewport of [{ width: 1920, height: 1080 }, { width: 1366, height: 76
         await page.waitForFunction(() => /wasn’t discarded/.test(document.getElementById('construction-status').textContent));
         assert.equal(await page.locator('#construction-status').innerText(), 'The draft wasn’t discarded and is still '
           + 'saved. If Builder is working on it, wait or stop it, then press Discard draft again.');
+        assert.equal(await page.locator('#construction-status .report-problem').count(), 1);
         await shot(page, `draft-not-discarded-${size}`);
         assert.equal(await page.locator('#construction-panel').isVisible(), true);
         await page.evaluate(() => { window.archiveFails = false; });
@@ -601,6 +602,7 @@ for (const viewport of [{ width: 1920, height: 1080 }, { width: 1366, height: 76
         await keep.click();
         assert.equal(await page.locator('#construction-status').innerText(),
           'What you typed on this page couldn’t be kept, so the page is still open. Press Continue to save it.');
+        assert.equal(await page.locator('#construction-status .report-problem').count(), 1);
         assert.deepEqual(await typed(), words);
         await shot(page, `not-kept-${size}`);
         await page.evaluate(() => { Storage.prototype.setItem = window.keepsNothing; });

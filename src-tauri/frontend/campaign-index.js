@@ -690,7 +690,7 @@
   async function keepConstructionDraft() {
     if (!keepUnsavedConstruction()) {
       setInlineStatus(
-        'What you typed on this page couldn’t be kept, so the page is still open. Press Continue to save it.',
+        problem('What you typed on this page couldn’t be kept, so the page is still open. Press Continue to save it.'),
         'construction',
       );
       return;
@@ -712,8 +712,10 @@
         // Said here, where the player is, and not again on Home later.
         archiveStatus('archive-action-status', '');
         setInlineStatus(
-          'The draft wasn’t discarded and is still saved. If Builder is working on it, wait or stop it, ' +
-            'then press Discard draft again.',
+          problem(
+            'The draft wasn’t discarded and is still saved. If Builder is working on it, wait or stop it, ' +
+              'then press Discard draft again.',
+          ),
           'construction',
         );
       }

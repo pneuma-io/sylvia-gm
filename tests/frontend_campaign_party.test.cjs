@@ -960,6 +960,26 @@ test('an unavailable required character offers Plan completion instead of anothe
   assert.match(html, /id="complete-required-characters-btn"[^>]*data-start-creation-subflow="plan"/);
 });
 
+test('characters that fail to load can be reported, and a choice still to make cannot', async () => {
+  const h = harness();
+  const template = partyOptions('plan-a', ['marek']);
+  template.starting_party.required_companions = [{ id: 'rola', path: 'characters/rola.json' }];
+  template.companions = [];
+  h.state.campaignCreationCatalog[0].starting_party = template.starting_party;
+  h.node('complete-required-characters-btn').hidden = true;
+  h.state.bridge = { campaign_party_options: async () => template };
+  await h.refreshCampaignPartyOptions();
+  h.node('rift-archetype').value = '';
+  assert.equal(typeof h.campaignPartySelectionProblem(), 'string');
+  h.node('rift-archetype').value = 'marek';
+  const missing = h.campaignPartySelectionProblem();
+  assert.match(missing.text, /^A companion who comes with this adventure couldn’t be found\./);
+
+  h.state.bridge = { campaign_party_options: async () => { throw new Error('no answer'); } };
+  await h.refreshCampaignPartyOptions();
+  assert.match(h.campaignPartySelectionProblem().text, /^The characters for this adventure couldn’t be loaded\./);
+});
+
 test('a blocked pending party choice survives restart only for the exact Interview source', async () => {
   const values = new Map();
   const storage = {

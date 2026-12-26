@@ -279,7 +279,7 @@
     if (!campaignPartyOptionsReady()) {
       return state.campaignPartyOptionsStatus === 'loading'
         ? 'The characters are still loading…'
-        : 'The characters for this adventure couldn’t be loaded. Go back and choose it again.';
+        : problem('The characters for this adventure couldn’t be loaded. Go back and choose it again.');
     }
     const options = state.campaignPartyOptions || {};
     const policy = selectedStartingPartyPolicy();
@@ -306,7 +306,7 @@
       // The party step offers Builder for a companion that only needs finishing.
       const finish = $('complete-required-characters-btn');
       return finish.hidden
-        ? 'A companion who comes with this adventure couldn’t be found. Go back and choose another adventure.'
+        ? problem('A companion who comes with this adventure couldn’t be found. Go back and choose another adventure.')
         : 'A companion who comes with this adventure isn’t ready to play. ' +
             `Press “${finish.textContent.trim()}”, or go back and choose another adventure.`;
     }
@@ -319,11 +319,11 @@
     $('construction-party-repair-message').textContent = repair?.message || '';
     updateCharacterProfileControls();
     const step = currentConstructionStepId();
-    const problem = campaignPartySelectionProblem();
-    const ready = !problem;
+    const needed = campaignPartySelectionProblem();
+    const ready = !needed;
     // A grey button says why beside it; the repair notice above already carries its own reason.
-    $('construction-party-needed').textContent =
-      problem && !repair && (step === 'participants' || step === 'review') ? problem : '';
+    const shown = needed && !repair && (step === 'participants' || step === 'review');
+    say($('construction-party-needed'), shown ? needed : '');
     if (step === 'participants') {
       $('construction-next-btn').disabled = !ready;
     }
