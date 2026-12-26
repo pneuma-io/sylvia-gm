@@ -72,8 +72,14 @@ const NO_RULE_NEEDED: &[&str] = &[
 
 /// Entries the Game Master already records when preparing the creature: its attacks per action, its
 /// spells, and the Dash, Disengage or Hide it takes as a Bonus Action.
-const ELSEWHERE: &[&str] =
-    &["Cunning Action", "Deathless Agility", "Multiattack", "Nimble Escape", "Shadow Stealth", "Spellcasting"];
+const ELSEWHERE: &[&str] = &[
+    "Cunning Action",
+    "Deathless Agility",
+    "Multiattack",
+    "Nimble Escape",
+    "Shadow Stealth",
+    "Spellcasting",
+];
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
 struct Damage {
