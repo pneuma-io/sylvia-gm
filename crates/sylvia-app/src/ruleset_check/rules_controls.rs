@@ -1,5 +1,6 @@
 //! The rules about a package's controls, the actions its panels offer a player:
 //! - who has each one at all (`granted_when`);
+//! - which older control on its panel it stands in for (`replaces`);
 //! - where each input the player picks gets its values (`choices`), and that every input the
 //!   control's tool requires is filled;
 //! - the player's words for each precondition of a tool a control runs (`reason`), which tell
@@ -16,7 +17,7 @@ use super::PACKAGE_RECORD_PATH;
 use crate::package_runtime::PACKAGE_RUNTIME_PATH;
 use std::collections::{BTreeMap, BTreeSet};
 use sylvia_base::yaml::Data;
-use sylvia_base::Json;
+use sylvia_base::{Json, JsonMap};
 use sylvia_domain::error::RulesetDiagnostic;
 use sylvia_domain::package_library::{PackageManifest, ToolDeclaration};
 use sylvia_engine::expr::parse_expression;
@@ -27,6 +28,7 @@ const GRANTED_WHEN_MISSING: &str = "control_granted_when_missing";
 const GRANTED_WHEN_INVALID: &str = "control_granted_when_invalid";
 const INPUT_UNFILLED: &str = "control_input_unfilled";
 const CHOICE_INVALID: &str = "control_choice_invalid";
+const REPLACES_INVALID: &str = "control_replaces_invalid";
 const REASON_MISSING: &str = "precondition_reason_missing";
 const REASON_READS: &str = "precondition_reason_reads";
 const ACTOR_KIND: &str = "control_actor_kind";
@@ -48,6 +50,8 @@ struct Declared {
     #[serde(default)]
     bindings: BTreeMap<String, Json>,
     granted_when: Option<Json>,
+    /// The older control on the same panel this one stands in for.
+    replaces: Option<String>,
     /// The panel's old hint of what the control costs and whose it is.
     cost: Option<Json>,
     #[serde(default)]
@@ -59,6 +63,9 @@ struct Declared {
 struct Choice {
     from: Option<String>,
     label: Option<String>,
+    /// Which values of `from` belong in the list.
+    #[serde(rename = "where")]
+    belongs: Option<String>,
     range: Option<Range>,
 }
 
@@ -140,6 +147,7 @@ pub(super) fn controls(
             };
             let control = Control { id, action: &action, path: &path, read, scopes: &scopes };
             found.extend(control.granted_when());
+            found.extend(control.replaces(&surface.actions));
             if let Some(bound) = &bound_kind {
                 found.extend(control.actor_kind(bound, &viewers));
             }
@@ -224,6 +232,44 @@ impl Control<'_> {
         let at = format!("{}.granted_when", self.path);
         let text = granted.as_str().unwrap_or_default();
         self.expression(text, &at, |scopes| &scopes.granted, GRANTED_WHEN_INVALID, "granted_when")
+    }
+
+    /// The older control this one stands in for stands in for none itself, and is used for a character
+    /// when this one is; and this one says who has it. That it is another control on the same `panel`
+    /// is checked on admission.
+    fn replaces(&self, panel: &[JsonMap]) -> Vec<RulesetDiagnostic> {
+        let Some(older) = self.action.replaces.as_deref() else { return Vec::new() };
+        let at = format!("{}.replaces", self.path);
+        let invalid = |message: String, guidance: &str| {
+            vec![self.finding(REPLACES_INVALID, &at, format!("{}: {message}", self.label()), guidance)]
+        };
+        let Some(named) =
+            panel.iter().find(|control| control.get("id").and_then(Json::as_str) == Some(older))
+        else {
+            return Vec::new();
+        };
+        if named.contains_key("replaces") {
+            return invalid(
+                format!("it replaces '{older}', which itself replaces another control"),
+                "Let each newer control name the oldest one, which replaces none.",
+            );
+        }
+        if self.action.granted_when.is_none() {
+            return invalid(
+                format!("it replaces '{older}' and doesn't say who has it, so it never takes that place"),
+                "Add granted_when: the condition on the character under which it has this control.",
+            );
+        }
+        let named: Declared = serde_json::from_value(Json::from(named.clone())).unwrap_or_default();
+        // A control that only gives the player words is listed under each character.
+        let own = |control: &Declared| control.intent.is_none() || !control.acting().is_empty();
+        if own(&named) != own(self.action) {
+            return invalid(
+                format!("it replaces '{older}', and only one of the two is used for a character"),
+                "Bind the character in both or in neither, or remove replaces.",
+            );
+        }
+        Vec::new()
     }
 
     /// The tool input the panel binds the character to has the kind of every character who can
@@ -384,14 +430,16 @@ impl Control<'_> {
             (Some(from), None) => {
                 let values = format!("{at}.from");
                 found.extend(self.expression(from, &values, |s| &s.choice, CHOICE_INVALID, "choice's values"));
-                if let Some(label_text) = choice.label.as_deref() {
-                    found.extend(self.expression(
-                        label_text,
-                        &format!("{at}.label"),
-                        |s| &s.label,
-                        CHOICE_INVALID,
-                        "choice's label",
-                    ));
+                for (key, about_value) in [("label", &choice.label), ("where", &choice.belongs)] {
+                    if let Some(about_value) = about_value.as_deref() {
+                        found.extend(self.expression(
+                            about_value,
+                            &format!("{at}.{key}"),
+                            |s| &s.label,
+                            CHOICE_INVALID,
+                            &format!("choice's {key}"),
+                        ));
+                    }
                 }
             }
             (None, Some(range)) => {
@@ -399,6 +447,12 @@ impl Control<'_> {
                     found.push(invalid(
                         format!("{label}: the choice for '{input}' is a range, which has no label for its values"),
                         "Remove label: a range's values are numbers.",
+                    ));
+                }
+                if choice.belongs.is_some() {
+                    found.push(invalid(
+                        format!("{label}: the choice for '{input}' is a range, and where belongs to a list"),
+                        "Remove where, and put the limits in the range's min and max.",
                     ));
                 }
                 for (limit, limit_text) in [("min", &range.min), ("max", &range.max)] {
