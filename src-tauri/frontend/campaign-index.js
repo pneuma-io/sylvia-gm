@@ -167,7 +167,7 @@
   }
   /** @param {unknown} value @param {JsonRecord[]} surfaces */
   function homeClassLabel(value, surfaces) {
-    const text = declaredName('classes', value, surfaces) || String(panelIdentifierLabel(value));
+    const text = String(declaredName('classes', value, surfaces) || panelIdentifierLabel(value));
     return text === text.toLowerCase() || text === text.toUpperCase()
       ? text.toLowerCase().replace(/(^|\s)(\p{L})/gu, (_match, space, letter) => space + letter.toUpperCase())
       : text;
