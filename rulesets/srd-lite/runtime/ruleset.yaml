@@ -80327,6 +80327,7 @@ tools:
     parameters:
     - param_target_state_cb03a83d0b3e524f
     - name: limits
+      type: object
     - name: moved_feet
       type: number
       required: false
@@ -80495,6 +80496,7 @@ tools:
     parameters:
     - param_target_state_cb03a83d0b3e524f
     - name: row
+      type: object
     - name: source_state_id
       required: false
       default: ''
@@ -80510,6 +80512,7 @@ tools:
       minimum: 1
       maximum: 40
     - name: second_failure
+      type: object
       required: false
       default: null
     - name: entry_name
@@ -80725,6 +80728,7 @@ tools:
     parameters:
     - param_target_state_cb03a83d0b3e524f
     - name: row
+      type: object
     - name: source_state_id
       required: false
       default: ''
@@ -80735,6 +80739,7 @@ tools:
     - param_save_ability_58cce8b0d33cf3ad
     - param_save_dc_8e909d1d20f2b892
     - name: second_failure
+      type: object
       required: false
       default: null
     - name: entry_name
@@ -80846,6 +80851,7 @@ tools:
     parameters:
     - param_target_state_cb03a83d0b3e524f
     - name: outcome
+      type: object
     - name: parts
       type: array
       items:
@@ -80875,6 +80881,7 @@ tools:
       minimum: 1
       maximum: 40
     - name: second_failure
+      type: object
       required: false
       default: null
     - name: entry_name
@@ -80964,6 +80971,7 @@ tools:
       visible_to_player: false
     parameters:
     - name: effect
+      type: object
   save_srd_creature_damage:
     description: What each type of rolled damage comes to for one creature after its save, Evasion included.
     effects:
@@ -81005,6 +81013,7 @@ tools:
     - name: save_outcome
       type: string
     - name: half_on_success
+      type: boolean
       required: false
       default: false
   affect_srd_creature_target:
@@ -81214,7 +81223,9 @@ tools:
     parameters:
     - param_target_state_cb03a83d0b3e524f
     - name: effect
+      type: object
     - name: rolls
+      type: object
     - name: attack_dealt
       type: integer
       required: false
@@ -81314,6 +81325,7 @@ tools:
     - param_save_ability_58cce8b0d33cf3ad
     - param_save_dc_8e909d1d20f2b892
     - name: outcome
+      type: object
       required: false
       default: null
     - name: source_state_id
@@ -81422,6 +81434,7 @@ tools:
       required: false
       default: time
     - name: boundary_turn
+      type: integer
       required: false
       default: 0
     - param_lasting_state_7bff8d20c3cf7d0f
@@ -81993,6 +82006,7 @@ tools:
       visible_to_player: false
     parameters:
     - name: entry
+      type: object
       required: false
       default: null
     - name: extra_damage
@@ -82008,6 +82022,7 @@ tools:
       required: false
       default: false
     - name: had_advantage
+      type: boolean
       required: false
       default: false
   apply_srd_creature_attack_damage:
@@ -82059,6 +82074,7 @@ tools:
     - param_lasting_state_7bff8d20c3cf7d0f
     - param_amount_0133d0cf47126a99
     - name: second
+      type: object
     - name: damage_type
       type: string
     - param_critical_hit_bee1c9e78c2f6e9b
@@ -82119,6 +82135,7 @@ tools:
     - param_lasting_state_7bff8d20c3cf7d0f
     - param_amount_0133d0cf47126a99
     - name: second
+      type: object
     - name: damage_type
       type: string
     - param_critical_hit_bee1c9e78c2f6e9b
@@ -82220,6 +82237,7 @@ tools:
     - param_actor_state_d3c054b169a46c77
     - param_target_state_cb03a83d0b3e524f
     - name: entry
+      type: object
       required: false
       default: null
     - name: entry_name
@@ -82229,9 +82247,11 @@ tools:
       required: false
       default: 0
     - name: second
+      type: object
       required: false
       default: null
     - name: second_dealt
+      type: integer
       required: false
       default: null
     - name: moved_feet
@@ -82345,6 +82365,7 @@ tools:
     parameters:
     - param_actor_state_d3c054b169a46c77
     - name: area
+      type: object
     - param_direction_d5a21cd608cb30dc
     - param_lasting_state_7bff8d20c3cf7d0f
   check_srd_creature_effect_target:
@@ -82388,6 +82409,7 @@ tools:
       required: false
       default: ''
     - name: enemies
+      type: boolean
       required: false
       default: false
     - param_lasting_state_7bff8d20c3cf7d0f
@@ -82438,6 +82460,7 @@ tools:
     parameters:
     - param_actor_state_d3c054b169a46c77
     - name: entry
+      type: object
     - name: entry_name
       type: string
     - param_lasting_state_7bff8d20c3cf7d0f
@@ -82714,6 +82737,7 @@ tools:
       visible_to_player: false
     parameters:
     - name: given
+      type: object
   resolve_srd_creature_effect:
     description: Carry out one entry of a creature's stat block that isn't an attack roll, such as a breath, a roar or a
       gaze, on every creature it touches. The rules know the entry's save, damage, conditions and how they end; give only
