@@ -102,19 +102,25 @@ test('a creature the map does not show, or whose record gives no hit points, sho
   assert.equal(unstated.hero.down, false);
 });
 
-test('a mark that would sit on a living figure goes beneath it, so nobody living seems dead', () => {
-  const place = (/** @type {number[]} */ hero, /** @type {number[]} */ guard, /** @type {any} */ facts) =>
+test('a mark goes beneath a living figure that lies over its own, so nobody living seems dead', () => {
+  const place = (/** @type {number[]} */ hero, /** @type {number[]} */ guard, /** @type {any} */ facts, wide = {}) =>
     figures((entities, projection) => {
       Object.assign(entities.guard, facts);
       const { data } = projection.surfaces.find((/** @type {any} */ item) => item.renderer === 'coordinate_map');
       for (const body of data.entities) {
         if (body.id === 'hero') body.position = hero;
         if (body.id === 'guard') body.position = guard;
+        if (body.id in wide) body.occupied_space.diameter = wide[body.id];
       }
     });
   const dead = { hp: 0 };
-  assert.deepEqual(place([0, 0, 0], [0, 0, 0], dead).guard, { said: 'dead', down: false, dead: true, beneath: true });
-  assert.deepEqual(place([5, 0, 0], [0, 0, 0], dead).guard, { said: 'dead', down: false, dead: true });
+  const seen = { said: 'dead', down: false, dead: true };
+  assert.deepEqual(place([2.25, 0, 0], [0, 0, 0], dead).guard, { ...seen, beneath: true });
+  assert.deepEqual(place([5, 0, 0], [0, 0, 0], dead).guard, seen);
+  // On one spot the two are drawn side by side, or the small one over the large one: the mark stays in view.
+  assert.deepEqual(place([0, 0, 0], [0, 0, 0], dead).guard, seen);
+  assert.deepEqual(place([0, 0, 0], [0, 0, 0], dead, { hero: 15 }).guard, seen);
+  assert.deepEqual(place([0, 0, 0], [0, 0, 0], dead, { guard: 15 }).guard, seen);
   const both = figures(({ hero, guard }, projection) => {
     Object.assign(hero, { hp: 0, is_alive: false });
     Object.assign(guard, dead);

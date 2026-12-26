@@ -25,16 +25,18 @@ const SIX = {
   beaten: ['Beaten', { hp: 0 }],
 };
 
-/** The fight with these people, `[label, facts, position]` by id; every one looks east. */
+/** The fight with these people, `[label, facts, position, width]` by id; every one looks east. */
 function fight(people = SIX) {
   const projection = structuredClone(fixture);
   const find = (renderer) => projection.surfaces.find((item) => item.renderer === renderer).data;
   const map = find('coordinate_map');
   const records = find('encounter').entities;
   const body = map.entities.find(({ id }) => id === 'hero');
-  map.entities = Object.entries(people).map(([id, [label, facts, position]], index) => {
+  map.entities = Object.entries(people).map(([id, [label, facts, position, width]], index) => {
     records[id] = { ...structuredClone(records[id] || records.guard), ...facts };
+    const space = { ...body.occupied_space, ...(width && { diameter: width }) };
     return { ...structuredClone(body), id, actor_ref: id, position: position || [index * 15 - 35, 0, 0], facing: [1, 0],
+      occupied_space: space,
       display: { label, kind: 'unit', side: ['hero', 'standing', 'fallen'].includes(id) ? 'party' : 'enemy' } };
   });
   return projection;
@@ -131,7 +133,7 @@ test('standing, down and dead look and sound different on the map', { timeout: T
   }
 });
 
-test('a dead creature can be told and a living one picked where they stand close', { timeout: TEST_TIMEOUT_MS }, async () => {
+test('a dead creature can be told from its living neighbours', { timeout: TEST_TIMEOUT_MS }, async () => {
   const browser = await chromium.launch({ headless: true, args: ['--disable-gpu'],
     channel: process.env.SYLVIA_TEST_BROWSER_CHANNEL || (process.platform === 'win32' ? 'msedge' : undefined) });
   try {
@@ -144,11 +146,8 @@ test('a dead creature can be told and a living one picked where they stand close
     };
     crowd('hero', { hp: 0, conditions: ['unconscious', 'prone'] }, -20);
     crowd('beaten', { hp: 0 }, 20);
-    // And a living creature on the very spot of a dead one.
-    people.under = ['Under', { hp: 0 }, [0, 20, 0]];
-    people.standing = ['Standing', { creature_kind: 'character' }, [0, 20, 0]];
     const { page, errors, map } = await open(browser, fight(people));
-    await map.locator('[data-tactical-entity="standing"]').scrollIntoViewIfNeeded();
+    await map.locator('[data-tactical-entity="hero"]').scrollIntoViewIfNeeded();
     // What the page draws on top at the middle and near the corners of each mark, once marks can be pointed at,
     // and how wide the mark is on the screen.
     const marks = () => map.evaluate((panel) => {
@@ -171,18 +170,63 @@ test('a dead creature can be told and a living one picked where they stand close
     for (const _ of [1, 2]) await map.locator('[data-tactical-zoom="out"]').click();
     assert.deepEqual(await marks(), { hero: whole, beaten: whole });
     if (shots) await map.screenshot({ path: path.join(shots, 'dead-crowd-far.png') });
-    for (const _ of [1, 2]) await map.locator('[data-tactical-zoom="in"]').click();
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+});
 
-    // The living one is on top, and stays there once the dead one had the pointer or the keyboard.
-    const picked = async () => map.evaluate((panel) => {
-      const box = panel.querySelector('[data-tactical-entity="under"]').getBoundingClientRect();
-      return document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)
-        .closest('[data-tactical-entity]')?.dataset.tacticalEntity;
-    });
-    assert.equal(await picked(), 'standing');
-    await map.locator('[data-tactical-entity="under"]').focus();
-    assert.equal(await picked(), 'standing');
-    assert.match(await map.locator('[data-mark-of="under"]').getAttribute('class'), /\bbeneath\b/);
+test('a dead or downed one keeps its mark on a square shared with the living', { timeout: TEST_TIMEOUT_MS }, async () => {
+  const browser = await chromium.launch({ headless: true, args: ['--disable-gpu'],
+    channel: process.env.SYLVIA_TEST_BROWSER_CHANNEL || (process.platform === 'win32' ? 'msedge' : undefined) });
+  try {
+    const lies = { hp: 0, conditions: ['unconscious', 'prone'] };
+    const friend = { creature_kind: 'character' };
+    // The one that lies there and the living one on the same spot, by the place they share.
+    const pairs = [['body', 'above'], ['hero', 'helper'], ['rat', 'giant'], ['ogre', 'climber']];
+    const { page, errors, map } = await open(browser, fight({
+      body: ['Body', { hp: 0 }, [-20, 0, 0]], above: ['Above', {}, [-20, 0, 0]],
+      hero: ['Hero', { ...friend, ...lies }, [-5, 0, 0]], helper: ['Helper', friend, [-5, 0, 0]],
+      rat: ['Rat', { hp: 0 }, [10, 0, 0]], giant: ['Giant', {}, [10, 0, 0], 15],
+      ogre: ['Ogre', { hp: 0 }, [30, 0, 0], 15], climber: ['Climber', friend, [30, 0, 0]],
+    }));
+    await map.locator('[data-tactical-entity="hero"]').scrollIntoViewIfNeeded();
+    // For each pair: whether the whole mark is in view, whose figure it is nearest to, and who is picked at the
+    // middle of each figure as it is drawn (a giant's own place to pick is beside the small one).
+    const look = () => map.evaluate((panel, pairs) => {
+      const style = document.createElement('style');
+      const box = (selector) => panel.querySelector(selector).getBoundingClientRect();
+      const middle = (rect) => [rect.left + rect.width / 2, rect.top + rect.height / 2];
+      const found = pairs.map(([down, living]) => {
+        const picked = [down, living].map((id) => {
+          const rect = box(`[data-tactical-entity="${id}"]`);
+          const [x, y] = rect.width > 60 ? [rect.left + rect.width / 2, rect.top + rect.height * 0.1] : middle(rect);
+          return document.elementFromPoint(x, y)?.closest('[data-tactical-entity]')?.dataset.tacticalEntity;
+        });
+        style.textContent = '.map-body-mark { pointer-events: auto !important }';
+        document.head.append(style);
+        const mark = panel.querySelector(`[data-mark-of="${down}"]`);
+        const rect = mark.getBoundingClientRect();
+        const clear = [[0.5, 0.5], [0.2, 0.2], [0.8, 0.2], [0.2, 0.8], [0.8, 0.8]].every(([x, y]) =>
+          mark.contains(document.elementFromPoint(rect.left + rect.width * x, rect.top + rect.height * y)));
+        style.remove();
+        // How far the mark's middle is from the middle of a figure, in that figure's half widths.
+        const [x, y] = middle(rect);
+        const away = (id) => {
+          const figure = box(`[data-tactical-entity="${id}"]`);
+          const [left, top] = middle(figure);
+          return Math.hypot(x - left, y - top) / (figure.width / 2);
+        };
+        return { down, picked, clear, own: away(down) < 1.3, offTheLiving: away(living) > 1 || down === 'rat' };
+      });
+      return found;
+    }, pairs);
+    const right = pairs.map((pair) => ({ down: pair[0], picked: pair, clear: true, own: true, offTheLiving: true }));
+    if (shots) await map.screenshot({ path: path.join(shots, 'dead-shared.png') });
+    assert.deepEqual(await look(), right);
+    // Pointing at a figure or reaching it by keyboard changes none of it.
+    await map.locator('[data-tactical-entity="body"]').focus();
+    assert.deepEqual(await look(), right);
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();

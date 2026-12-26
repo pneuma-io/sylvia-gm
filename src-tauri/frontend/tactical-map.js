@@ -1199,7 +1199,7 @@
       geometry +
       objectives +
       entities +
-      (Array.isArray(data.entities) ? tacticalBodyMarks(data.entities, dimensions, continuous) : '') +
+      (Array.isArray(data.entities) ? tacticalBodyMarks(data.entities, dimensions, continuous, spots) : '') +
       (continuous && Array.isArray(selection.aim_point)
         ? `<span class="coordinate-point-marker" ` +
           `style="${tacticalPositionStyle(selection.aim_point, dimensions, 0.35)}" aria-hidden="true">+</span>`
@@ -1226,27 +1226,41 @@
         '</div></details>',
     );
   }
-  // The marks of the dead and the downed lie over every figure's name, so a crowd doesn't hide them. Where
-  // somebody else's living figure stands on the spot, the mark goes beneath it: that one would seem to be dead.
-  /** @param {JsonRecord[]} entities @param {Dimensions} dimensions @param {boolean} continuous */
-  function tacticalBodyMarks(entities, dimensions, continuous) {
-    const bodies = entities.map((item) => ({
-      id: item.id,
-      dead: creatureDefeated(item.id),
-      x: ((item.position[0] - dimensions.lower[0]) / dimensions.cellSize) * 32,
-      y: ((item.position[1] - dimensions.lower[1]) / dimensions.cellSize) * 32,
-      half: continuous ? tacticalBodyHalf(item, dimensions) : 0.36 * 32,
-    }));
+  // The marks of the dead and the downed lie over every figure's name, so a crowd doesn't hide them. A mark goes
+  // with its figure as it is drawn, on the outer side of one drawn beside another. Only where somebody else's
+  // living figure still lies over its own does it go beneath: that one would seem to be dead.
+  /**
+   * @param {JsonRecord[]} entities @param {Dimensions} dimensions @param {boolean} continuous
+   * @param {ReturnType<typeof sharedSpots>} spots
+   */
+  function tacticalBodyMarks(entities, dimensions, continuous, spots) {
+    const bodies = entities.map((item) => {
+      const spot = spots.get(item.id);
+      const [right, below] = spot?.shift || [0, 0];
+      return {
+        id: item.id,
+        dead: creatureDefeated(item.id),
+        over: Boolean(spot?.over),
+        x: ((item.position[0] - dimensions.lower[0]) / dimensions.cellSize) * 32 + right,
+        y: ((item.position[1] - dimensions.lower[1]) / dimensions.cellSize) * 32 + below,
+        side: [right < 0 ? -1 : 1, below < 0 ? -1 : 1],
+        half: (continuous ? tacticalBodyHalf(item, dimensions) : 0.36 * 32) * (spot?.scale || 1),
+      };
+    });
     return bodies
       .filter((body) => body.dead || creatureDownText(body.id))
       .map((body) => {
-        const [x, y] = [body.x + body.half * 0.9, body.y + body.half * 0.66];
-        const beneath = bodies.some(
-          (other) =>
-            other !== body &&
-            !other.dead &&
-            Math.hypot(other.x - body.x, other.y - body.y) < Math.max(other.half, body.half),
-        );
+        const [x, y] = [body.x + body.side[0] * body.half * 0.9, body.y + body.side[1] * body.half * 0.66];
+        const beneath =
+          !body.over &&
+          bodies.some(
+            (other) =>
+              other !== body &&
+              !other.dead &&
+              // A much smaller figure over this one leaves its corner in view.
+              other.half * 1.5 > body.half &&
+              Math.hypot(other.x - body.x, other.y - body.y) < Math.max(other.half, body.half),
+          );
         const kind = body.dead ? 'dead' : 'down';
         return (
           `<svg class="map-body-mark${beneath ? ' beneath' : ''}" data-body-mark="${kind}" ` +
