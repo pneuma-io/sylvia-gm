@@ -1,0 +1,2 @@
+# Four new scenarios of areas that start at their caster name the ruleset's own spells and fields.
+ruleset-names crates/sylvia-owner +37

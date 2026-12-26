@@ -1,0 +1,5 @@
+# Played scenarios of a move that stops because the mover can't move, or that waits and can go on (#1226).
+# They name the SRD Lite tools, fields, buttons and creatures they play.
+ruleset-names crates/sylvia-owner +46
+# The names a creature goes by inside a rule, in the check that every rule asks the same of its Speed.
+ruleset-names crates/sylvia-app +1

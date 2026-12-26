@@ -173,8 +173,8 @@ fn is_enemy_action(text: &str) -> bool {
 
 /// What only a control that may be used now has, or that says whether it may: none may while the
 /// desktop's Game Master answers.
-const OFFERS: [&str; 7] =
-    ["available", "closed", "cost", "direct_actions_available", "map_preview", "preview", "reason"];
+const OFFERS: [&str; 6] =
+    ["available", "closed", "direct_actions_available", "map_preview", "preview", "reason"];
 
 /// The page's reads of what is offered now: the panels, and the answer for every control on them.
 const OFFER_READS: [&str; 3] = ["campaign_panels", "player_action_availability", "player_options"];
@@ -638,7 +638,7 @@ async fn on_the_desktop(play: &Play) -> Vec<String> {
             let whole = whole_story(&context, raw).await;
             history_difference(raw["beforeSequence"].is_null(), expected, &found, &whole)
         } else if ended && OFFER_READS.contains(&name) {
-            let also: &[&str] = if name == "player_action_availability" { &ANSWERED } else { &[] };
+            let also: &[&str] = if name == "campaign_panels" { &[] } else { &ANSWERED };
             json_difference(&unoffered(&comparable(expected), also), &unoffered(&comparable(&found), also))
         } else {
             json_difference(&comparable(expected), &comparable(&found))
