@@ -76,11 +76,11 @@ test('Legacy Stance receipt displays Character without rewriting the native rece
  assert.match(api.rulesetCardMarkup(card,''),/>Character<\/span>/);assert.equal(card.summary[0].label,'Actor');
 });
 // A magic weapon is one copy of its base weapon, named in the creature's saved `magic_items`.
-function armed(entity){
+function armed(entity,weapons){
  const {api,loadout}=setup('vesper');
  Object.assign(loadout.data.entities.vesper,entity);
  loadout.data.equipment={weapon_marks:['+1','+2','+3'],sets:[{id:'melee',label:'Melee',prepare_action:'prepare-melee',switch_action:'activate-melee'}],
-  weapons:[{id:'longsword',label:'Longsword',words:'long sword',hands:1,versatile:true,sets:['melee']},{id:'greatsword',label:'Greatsword',hands:2,sets:['melee']},
+  weapons:weapons||[{id:'longsword',label:'Longsword',words:'long sword',hands:1,versatile:true,sets:['melee']},{id:'greatsword',label:'Greatsword',hands:2,sets:['melee']},
    {id:'longbow',label:'Longbow',hands:2,sets:['ranged']}]};
  loadout.actions=[{id:'prepare-melee',label:'Equip melee',intent:'prepare',bindings:{actor_state:'actor',loadout:'declared_action'},params:{}}];
  const html=api.renderInventoryPanel(loadout.data,loadout);
@@ -111,7 +111,8 @@ test('Of a plain and a magic copy, only the one in hand is marked',()=>{
  assert.deepEqual(inHand(2,2),['+1 Longsword']);assert.deepEqual(inHand(1,2),['Longsword','+1 Longsword']);
  assert.deepEqual(inHand(1,null,[1,2]),['+1 Longsword × 2']);
 });
-// The page offers a name from an older save only if the Ruleset reads it, or Equip would be refused.
+// The page offers a name from an older save only if the Ruleset reads it, or Equip would be refused. The play
+// `an_older_pack_equips_every_name_the_page_offers` puts the same names to the rules.
 test('Equip offers exactly the spellings the Ruleset reads',()=>{
  const lines=fs.readFileSync(path.join(root,'rulesets/srd-lite/runtime/ruleset.yaml'),'utf8').split(/\r?\n/);
  const read=lines.slice(lines.indexOf('  srd_weapon_spellings:')+1);
@@ -132,9 +133,29 @@ test('Equip offers exactly the spellings the Ruleset reads',()=>{
  const {weapons}=policies[0];
  assert.deepEqual(weapons.map(weapon=>weapon.id).sort(),Object.keys(spellings).sort());
  for(const weapon of weapons)assert.deepEqual([...api.itemSpellings(weapon)].sort(),spellings[weapon.id].sort(),weapon.id);
- const offered=name=>armed({inventory:[name],inventory_quantities:{}}).options.length;
- for(const name of ['+1 long-sword','+1 Long-Swords','+1_longsword','Longsword, +1','LONGSWORD (+1)','+1Longsword'])assert.equal(offered(name),1,name);
- for(const name of ['+1  longsword','+1 long  sword','+1 longs word','+1-longsword','+1 lOngsword','+1 longsword.','Longsword,+1'])assert.equal(offered(name),0,name);
+ const names=JSON.parse(fs.readFileSync(path.join(root,'tests/fixtures/magic-weapon-names.json'),'utf8'));
+ const everyWeapon=weapons.map(weapon=>({...weapon,sets:['melee']}));
+ for(const {name,shown} of names.read)assert.deepEqual(armed({inventory:[name],inventory_quantities:{}},everyWeapon).options,[[shown,JSON.stringify([name,null])]],name);
+ for(const name of names.ordinary)assert.deepEqual(armed({inventory:[name],inventory_quantities:{}},everyWeapon).options,[],name);
+});
+// A choice made and not yet equipped is dropped when the item leaves the pack or takes its new name.
+test('A chosen weapon that has left the pack is no longer sent',()=>{
+ const {api,loadout}=setup('vesper'),entity=loadout.data.entities.vesper;
+ const draft=(inventory,chosen)=>{
+  Object.assign(entity,{inventory,inventory_quantities:{},weapon_sets:{active_set:'melee',melee:{main_hand:'club',off_hand:null}}});
+  loadout.data.equipment={weapon_marks:['+1','+2','+3'],sets:[{id:'melee',label:'Melee',prepare_action:'p',switch_action:'a'}],
+   weapons:['club','spear','longsword'].map(id=>({id,label:id,hands:1,sets:['melee']}))};
+  if(chosen)Object.assign([...api.state.equipmentDrafts.values()][0],chosen);
+  api.renderInventoryPanel(loadout.data,loadout);
+  return [...api.state.equipmentDrafts.values()][0].main_hand;
+ };
+ assert.equal(draft(['club','spear','+1 longsword']),'club');
+ assert.equal(draft(['club','spear','+1 longsword'],{main_hand:'+1 longsword',main_copy:null}),'+1 longsword');
+ assert.equal(draft(['club','spear','longsword']),'club');
+ assert.equal(draft(['club','spear'],{main_hand:'spear',main_copy:1}),'spear');
+ assert.equal(draft(['club']),'club');
+ // What the set holds stays chosen, though the pack no longer lists it.
+ assert.equal(draft(['spear']),'club');
 });
 test('A magic weapon an older save holds only as a name can be chosen, in either spelling',()=>{
  const {options}=armed({inventory:['+1 longsword','Greatsword +2','+1 shield','+1 longsword of fire','Longbow +1'],inventory_quantities:{},magic_items:undefined});

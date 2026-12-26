@@ -1389,8 +1389,6 @@
         off_copy: offHandCopy(saved, refs, savedMain),
         off_hand: saved.off_hand || (set.id === policy.shield_set ? entity.worn_shield?.inventory_item || '' : ''),
       };
-      const draft = (priorDraft?.savedSignature === savedSignature ? priorDraft : null) || fresh;
-      state.equipmentDrafts.set(key, draft);
       const options = policy.weapons
         .filter(
           (/** @type {JsonRecord} */ item) =>
@@ -1421,15 +1419,31 @@
             .filter(({ id, weapon }) => carriedCount(entity, id) > 0 && weapon.sets?.includes(set.id))
             .map(({ id, weapon, label }) => ({ ...weapon, id, label })),
         );
+      const shields =
+        set.id === policy.shield_set && entity.worn_shield?.inventory_item
+          ? [{ id: entity.worn_shield.inventory_item, label: policy.shield_label || 'Shield' }]
+          : [];
+      // A choice that has left the pack since it was made is dropped, or Equip would send what the list no longer has.
+      const offered = [...shields, ...options];
+      const stillThere = [
+        ['main_hand', 'main_copy'],
+        ['off_hand', 'off_copy'],
+      ].every(
+        ([slot, copy]) =>
+          !priorDraft?.[slot] ||
+          (priorDraft[slot] === fresh[slot] && priorDraft[copy] === fresh[copy]) ||
+          offered.some(
+            (/** @type {JsonRecord} */ item) =>
+              item.id === priorDraft[slot] && (!item.serial || item.serial === priorDraft[copy]),
+          ),
+      );
+      const draft = priorDraft?.savedSignature === savedSignature && stillThere ? priorDraft : fresh;
+      state.equipmentDrafts.set(key, draft);
       const main =
         options.find(
           (/** @type {JsonRecord} */ item) =>
             item.id === draft.main_hand && (!item.serial || item.serial === draft.main_copy),
         ) || policy.weapons.find((/** @type {JsonRecord} */ item) => item.id === draft.main_hand);
-      const shields =
-        set.id === policy.shield_set && entity.worn_shield?.inventory_item
-          ? [{ id: entity.worn_shield.inventory_item, label: policy.shield_label || 'Shield' }]
-          : [];
       const select = (
         /** @type {string} */ slot,
         /** @type {string} */ label,

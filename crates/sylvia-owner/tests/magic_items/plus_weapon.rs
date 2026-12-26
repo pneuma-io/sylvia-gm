@@ -761,6 +761,45 @@ fn an_older_pack_is_read_once_and_the_player_is_told() {
     );
 }
 
+/// Every name the Inventory panel offers from an older pack is one the rules read, and Equip takes it; the names
+/// the panel leaves out stay as they're written. The page test
+/// `Equip offers exactly the spellings the Ruleset reads` reads the same list.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn an_older_pack_equips_every_name_the_page_offers() {
+    let names: J =
+        serde_json::from_str(include_str!("../../../../tests/fixtures/magic-weapon-names.json")).unwrap();
+    let (read, ordinary) = (names["read"].as_array().unwrap(), names["ordinary"].as_array().unwrap());
+    let (fighter, mut state) = bram();
+    for name in read.iter().map(|row| &row["name"]).chain(ordinary) {
+        state["inventory"].as_array_mut().unwrap().push(name.clone());
+        state["inventory_quantities"][name.as_str().unwrap()] = json!(1);
+    }
+    let steps = read
+        .iter()
+        .enumerate()
+        .map(|(index, row)| {
+            let set = if row["weapon"] == "light_crossbow" { "ranged" } else { "melee" };
+            let mut expect = vec![
+                json!({"subject": "receipt", "path": ["status"], "equals": "committed"}),
+                json!({"subject": "state", "path": [ENTITIES, "bram", "weapon_sets", set, "main_hand"],
+                       "equals": row["weapon"]}),
+                json!({"subject": "state", "path": [ENTITIES, "bram", "magic_items", index, "name"],
+                       "equals": row["shown"]}),
+            ];
+            if index == 0 {
+                expect.extend(ordinary.iter().map(|name| count("bram", name.as_str().unwrap(), 1)));
+            }
+            json!({"kind": "player_action", "confirm": true,
+                   "source": {"kind": "panel", "surface_id": "dnd-inventory", "action_id": format!("prepare-{set}")},
+                   "selection": {"actor": "bram", "declared_action": [
+                       {"set_name": set, "main_hand": row["name"], "off_hand": ""}]},
+                   "expect": expect})
+        })
+        .collect();
+    plays("magic-older-names", (fighter, state), vec![], steps);
+}
+
 /// A count sent under the magic name corrects the magic copies alone, in any spelling. The plain count
 /// is the total. A name that isn't carried is refused, and so is one name twice.
 #[test]
