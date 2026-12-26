@@ -3231,7 +3231,7 @@ impl NeriCast {
             "lightning_bolt" | "fireball" => ("sorcerer", 5, "charisma"),
             "fly" | "vitriolic_sphere" | "ice_storm" => ("sorcerer", 7, "charisma"),
             "freezing_sphere" => ("sorcerer", 11, "charisma"),
-            "sunburst" | "earthquake" => ("sorcerer", 15, "charisma"),
+            "sunburst" => ("sorcerer", 15, "charisma"),
             _ => panic!("no class grants {spell} here"),
         };
         Self {
@@ -3748,42 +3748,50 @@ fn map_fly_grants_flight_to_the_chosen_creatures() {
         .passes("map-cast-fly", json!([card_row(5, "Neri Vale", json!("Fly Speed 60 feet; can hover"))]));
 }
 
-/// The ground an Earthquake shakes is Difficult Terrain: 10 ft over it take 20 of Neri's 30.
+/// The ground a saved Earthquake shakes is Difficult Terrain: 10 ft over it take 20 of Neri's 30.
+/// No spell in SRD Lite lays such ground, so the campaign starts with it.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_move_over_earthquake_ground_costs_double() {
-    let shaken = NeriCast::new("earthquake", "cast-point", "spell_slot_8", json!({}))
-        .dice(rolled(20, &[18, 18]))
-        .stage(|scene| {
-            scene["map"]["bounds"] = json!({"min": [-120, -120, -2], "max": [120, 120, 20]});
-            scene["map"]["grid"]["origin"] = json!([-120, -120]);
-            scene["map"]["layers"][0]["min_elevation"] = json!(-2);
-            scene["geometry"] = json!([{"id": "ground", "map_id": "field", "active": true,
-                "movement": "blocking", "visibility": "opaque", "occupies_cells": false,
-                "volume": {"kind": "box", "min": [-120.0, -120.0, -1.0], "max": [120.0, 120.0, 0.0]},
-                "metadata": {"ground": true, "plane": "material"},
-                "destroyed": {"active": false, "movement": "passable", "visibility": "clear"}}]);
-        });
-    let casts = tool(
-        "cast_spell",
-        json!({"spell": "earthquake", "caster": "neri", "caster_state": "neri", "target": "neri",
-               "slot_resource": "spell_slot_8", "verbal_component_available": true,
-               "somatic_component_available": true, "material_component_available": true,
-               "material_item_ids": [], "earthquake_point": [0, 0, 0]}),
-    );
-    let walks = tool("move_srd_scene_creature", json!({"actor_state": "neri", "destination": [0, 10, 0]}));
-    let result = shaken.play(
-        "earthquake-ground",
-        step(
-            "I shake the ground and step aside.",
-            vec![casts, walks],
-            json!([
-                committed(0),
-                committed(1),
-                {"subject": "state", "path": [ENTITIES, "neri", "movement_remaining"], "equals": 10}
-            ]),
+    let (bard, bard_state) = rift_member(0, "neri", None);
+    let mut scene =
+        field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"), body("wolf-1", [30.0, 0.0, 0.0], "beast")]);
+    scene["map"]["bounds"]["min"][2] = json!(-2);
+    scene["map"]["layers"][0]["min_elevation"] = json!(-2);
+    scene["geometry"] = json!([{"id": "ground", "map_id": "field", "active": true, "movement": "blocking",
+        "visibility": "opaque", "occupies_cells": false,
+        "volume": {"kind": "box", "min": [-60.0, -60.0, -1.0], "max": [60.0, 60.0, 0.0]},
+        "metadata": {"ground": true, "plane": "material"},
+        "destroyed": {"active": false, "movement": "passable", "visibility": "clear"}}]);
+    scene["zones"] = json!([{"id": "environment:quake", "map_id": "field",
+        "shape": {"kind": "box", "min": [-50.0, -50.0, -1.0], "max": [50.0, 50.0, 1.0]},
+        "metadata": {"source_environment_id": "quake", "source_spell": "earthquake", "plane": "material",
+                     "difficult": true, "ground_environment": true, "magical_effect": true}}]);
+    let quake = json!({"id": "quake", "profile": "earthquake", "spell": "earthquake", "active": true,
+        "expires_tick": 100, "plane": "material", "ground_id": "ground",
+        "source_sha256": "17be018e35fb0282e55954f4b5ddb8fb3336e715278c1d31fd854fec8f00cd84"});
+    let replies = vec![
+        wolf(),
+        tool(
+            "start_combat_encounter_entities",
+            json!({"first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+                   "second_surprised": false, "tie_winner": "first", "combat_scenes": [scene]}),
         ),
-    );
+        tool("move_srd_scene_creature", json!({"actor_state": "neri", "destination": [0, 10, 0]})),
+    ];
+    let expect = json!([
+        committed(2),
+        {"subject": "state", "path": [ENTITIES, "neri", "movement_remaining"], "equals": 10}
+    ]);
+    let result = play(json!({
+        "id": "earthquake-ground", "description": "The bard walks over shaken ground.", "covers": [],
+        "initial_state": [
+            {"key": "entities", "value": {"neri": bard_state}},
+            {"key": "state", "value": {"persistent_spell_areas": {"quake": quake}}}
+        ],
+        "participants": [bard], "rolls": rolled(20, &[15, 5]),
+        "steps": [step("I step aside while the ground shakes.", replies, expect)]
+    }));
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
@@ -12571,17 +12579,18 @@ fn a_way_blocked_by_unseen_creatures_gives_nobody_away() {
 }
 
 /// Patches of mud lie on each other over the whole field, so many that a way of eleven or 33 legs
-/// takes more than one move may use. The player and the Game Master are told so in plain words, and
-/// the turn goes on: the player then walks straight over as many, a way that takes 139 of her 140 ft, so
-/// the refusal has spent none of them.
+/// takes more than one move may use: 110, as many as five spellcasters can lay in one fight, and 40.
+/// The player and the Game Master are told so in plain words, and the turn goes on: the player then
+/// walks straight over as many, a way that takes 139 of her 140 ft, so the refusal has spent none of
+/// them.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_move_that_cannot_be_worked_out_is_refused_in_plain_words() {
     let told = "The rules can't find a way there. Choose a nearer spot.";
     let refusal = json!({"subject": "receipt", "path": ["steps", 0, "error"], "equals": told});
     let walks = json!({"subject": "receipt", "path": ["steps", 0, "status"], "equals": "committed"});
-    neri_walks("beyond-working-out", 140, 200, false, &[([-20, 15], refusal), ([50, -30], walks)]);
-    let crowd = Crowd { mud: 100, ..Crowd::new(&OPEN_GROUND) };
+    neri_walks("beyond-working-out", 140, 110, false, &[([-20, 15], refusal), ([50, -30], walks)]);
+    let crowd = Crowd { mud: 40, ..Crowd::new(&OPEN_GROUND) };
     crowd.goes_to("beyond-working-out-crowd", [40.0, 0.0], json!([refused(1, told), committed(2)]), |_| ());
     // The same words where there is no way at all: fifteen of them stand in a ring round the place.
     let ring: [[f64; 2]; 15] = std::array::from_fn(|index| {

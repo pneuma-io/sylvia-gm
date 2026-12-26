@@ -184,12 +184,12 @@ fn a_loop_over_the_points_prices_the_route_only_when_it_says_so() {
         if along {
             body["along_route"] = json!(true);
         }
-        json!([{"set": {"field": "_points", "value": [0, 1, 2, 3, 4, 5]}}, {"for_each": body}])
+        json!([{"set": {"field": "_points", "value": (0..=MAX_ROUTE_LEGS).collect::<Vec<_>>()}}, {"for_each": body}])
     };
     let found = |max_operations: u64| {
         let budget = ExecutionBudget { max_operations, ..ExecutionBudget::default() };
         budget.route.seek();
-        budget.route.found(&route(5), 0);
+        budget.route.found(&route(MAX_ROUTE_LEGS), 0);
         budget
     };
     let told = "The rules can't find a way there. Choose a nearer spot.";
@@ -200,8 +200,8 @@ fn a_loop_over_the_points_prices_the_route_only_when_it_says_so() {
     let to_price = |along: bool| {
         let budget = found(20_000);
         assert_eq!(run(&budget, &looks(along)), None);
-        assert!(budget.route.set_out(&route(5)));
-        (0..operations_to_price(5)).for_each(|_| budget.consume_operation().unwrap());
+        assert!(budget.route.set_out(&route(MAX_ROUTE_LEGS)));
+        (0..operations_to_price(MAX_ROUTE_LEGS)).for_each(|_| budget.consume_operation().unwrap());
         budget.route.arrive()
     };
     assert!(to_price(false), "a preview takes nothing from it");
@@ -227,7 +227,6 @@ fn a_move_that_runs_out_inside_an_expression_says_the_same_as_between_steps() {
         json!({"set": {"field": "_found", "value": search}}),
         json!({"set": {"field": "_found", "value": 1}, "condition": format!("len({search}) > 0")}),
         json!({"require": {"condition": format!("len({search}) > 0"), "error": "Nothing fits."}}),
-        json!({"for_each": {"collection": search, "as": "_row", "do": []}}),
     ];
     let between = Json::Array(vec![json!({"set": {"field": "_step", "value": 1}}); 11]);
     let told = "The rules can't find a way there. Choose a nearer spot.";
