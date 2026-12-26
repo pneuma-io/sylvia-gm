@@ -9,7 +9,9 @@ use crate::campaigns::session_from_row;
 use crate::error::{authority, rejected, value_error, StoreError, StoreResult};
 use crate::json_text::{dump, field, json_string, session_payload};
 use crate::plans::{plan_from_row, read_plan};
-use crate::rows::{first, named_rows, parse, require_active_campaign, value_int, Named};
+use crate::rows::{
+    first, named_rows, parse, require_active_campaign, require_kept_campaign, value_int, Named,
+};
 use rusqlite::types::Value;
 use rusqlite::{params, Connection, OptionalExtension};
 use std::path::{Path, PathBuf};
@@ -18,8 +20,8 @@ use sylvia_base::{text, Json, JsonMap};
 use sylvia_domain::authority::{owned_payload, LifecycleState, WriterRole};
 use sylvia_domain::session::{
     agent_session_payload_sha256, builder_chat_payload_sha256, BuilderChatRecord, BuilderDMHandoff,
-    CampaignPlan, ChildEvidence, SessionActivityBasis, SessionContext, SessionHistoryPage, SessionMessage,
-    SessionMessageKind, SessionRecord, SessionRecordFields, SessionStatus,
+    CampaignPlan, ChildEvidence, ContentKind, SessionActivityBasis, SessionContext, SessionHistoryPage,
+    SessionMessage, SessionMessageKind, SessionRecord, SessionRecordFields, SessionStatus,
 };
 
 pub(crate) fn table_exists(connection: &Connection, name: &str) -> StoreResult<bool> {
@@ -129,8 +131,16 @@ pub(crate) fn append_message(
     canonical_sequence: Option<i64>,
 ) -> StoreResult<SessionMessage> {
     let session = read_session(connection, session_id)?;
+    // A labelled entry is about the saved campaign, not part of a turn, so no turn need be possible:
+    // a stopped session takes one, and so does an archived campaign.
+    let outside_play = kind == SessionMessageKind::Evidence
+        && content.get("kind").and_then(Json::as_str) == Some(ContentKind::LabelledEntry.as_str());
     if let Some(campaign) = session.campaign_id() {
-        require_active_campaign(connection, campaign)?;
+        if outside_play {
+            require_kept_campaign(connection, campaign)?;
+        } else {
+            require_active_campaign(connection, campaign)?;
+        }
     }
     let table = message_table(&session);
     if let Some((columns, values)) = first(
@@ -156,6 +166,7 @@ pub(crate) fn append_message(
             Some("session_attempt_terminal" | "builder_attempt_terminal" | "builder_title_preference")
         );
     if status != SessionStatus::Active
+        && !outside_play
         && !(status == SessionStatus::Stopped
             && (kind == SessionMessageKind::CanonicalReference || stopped_terminal))
     {

@@ -14,7 +14,7 @@ pub fn player_message_guidance() -> &'static str {
 }
 
 /// Labels of records that carry application data.
-pub(crate) const DATA_PREFIXES: [&str; 9] = [
+pub(crate) const DATA_PREFIXES: [&str; 10] = [
     "SYLVIA_GM_CAMPAIGN_PREPARATION ",
     "SYLVIA_GM_FRESH_CAMPAIGN_STATE ",
     "SYLVIA_PLAYER_CONTROL_RESULTS ",
@@ -24,6 +24,7 @@ pub(crate) const DATA_PREFIXES: [&str; 9] = [
     "SYLVIA_GM_LIFECYCLE_EVENT ",
     "SYLVIA_GM_CANONICAL_RETRY_DATA ",
     "SYLVIA_GM_UNRELEASED_GM_BOUNDARY_DRAFT ",
+    "SYLVIA_GM_CHANGES_OUTSIDE_PLAY ",
 ];
 /// Labels of host directives; a data label that is also a directive's is a directive.
 pub(crate) const CONTROL_PREFIXES: [&str; 9] = [
