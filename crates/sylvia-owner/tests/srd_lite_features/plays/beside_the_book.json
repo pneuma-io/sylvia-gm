@@ -1747,7 +1747,7 @@
     "class": "barbarian",
     "hero": {"level": 2, "abilities": {"strength": 16}, "pools": {"rage": [2, 2]}},
     "fight": true,
-    "rolls": [[20, 2], [20, 15], [4, 2]],
+    "rolls": [[20, 15], [4, 2]],
     "steps": [
       {
         "do": [
@@ -1758,8 +1758,8 @@
         "shows": [
           {"at": "did.0.status", "equals": "action_committed"},
           {"at": "did.1.status", "equals": "action_committed"},
-          {"at": "saved.begin_combat_turn.1.card.details.0.label", "equals": "Reckless Attack ended"},
-          {"at": "saved.begin_combat_turn.1.card.details.0.value", "equals": "You made no attack roll"},
+          {"at": "saved.end_combat_turn.0.card.details.0.label", "equals": "Reckless Attack ended"},
+          {"at": "saved.end_combat_turn.0.card.details.0.value", "equals": "You made no attack roll"},
           {"at": "did.2.status", "equals": "action_committed"},
           {"at": "saved.resolve_adjudicated_creature_attack.0.context._effective_advantage", "equals": false}
         ]
