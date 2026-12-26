@@ -12323,6 +12323,13 @@ definitions:
     land_temperate: [lightning]
     land_tropical: [poison]
   srd_mindless_rage: [charmed, frightened]
+  srd_second_chances:
+    tactical_mind:
+      die: 10
+      resource: second_wind
+      question: Roll 1d10 for Tactical Mind and add it? A Second Wind is used only if the check then succeeds.
+      used: ' from Tactical Mind. One Second Wind used.'
+      kept: ' from Tactical Mind. Second Wind kept.'
   srd_die_sides: {d4: 4, d6: 6, d8: 8, d10: 10, d12: 12}
   srd_resilience_types: [acid, bludgeoning, cold, fire, lightning, necrotic, piercing, poison, psychic, radiant, slashing, thunder]
   srd_feature_conditions:
@@ -45835,6 +45842,14 @@ character_features:
         total: number
       changes:
         least_total: highest
+    test_failed:
+      gives:
+        kind: [ability_check, saving_throw, attack_roll]
+        ability: [strength, dexterity, constitution, intelligence, wisdom, charisma]
+        skill: text
+        tool: text
+      changes:
+        second_chances: list
     initiative_roll:
       changes:
         advantage: any
@@ -46221,6 +46236,15 @@ character_features:
         - list_push:
             list: _feature_rows
             value: {label: "'Wild Shape left'", value: actor_state.resources.wild_shape}
+    tactical_mind:
+      label: Tactical Mind
+      text: When you fail an ability check, you can roll 1d10 and add it to the check. It uses a Second Wind, but
+        only if the check then succeeds.
+      held_by: {class: fighter, level: 2}
+      answers:
+        at: test_failed
+        when: kind == 'ability_check' and value_or(actor_state.resources.second_wind, 0) >= 1
+        changes: {second_chances: "'tactical_mind'"}
     heroic_warrior:
       label: Heroic Warrior
       text: In a fight you start each of your turns with Heroic Inspiration.
@@ -59051,6 +59075,9 @@ tools:
         field: _luck_note
         value: null
     - set:
+        field: _chance_note
+        value: null
+    - set:
         field: _heroic_note
         value: null
     - set:
@@ -59948,6 +59975,53 @@ tools:
       - set:
           field: _bardic_natural_one_attack
           value: kind == 'attack_roll' and _d20_test.total == 1
+      # A die a feature adds comes first and is paid for last, once a Bardic Inspiration die has had its say.
+      - set:
+          field: _chance_taken
+          value: null
+      - condition: actor_state != null and _outcome == 'failure' and _bardic_natural_one_attack != true
+        on_true:
+        - moment:
+            name: test_failed
+            holder: actor_state
+            gives:
+              kind: kind
+              ability: ability
+              skill: skill
+              tool: tool
+          store_as: _chance_features
+        - set:
+            field: _chance_shortfall
+            value: target_number - _rolled_total
+        - for_each:
+            collection: _chance_features.second_chances
+            as: _chance_id
+            do:
+            - condition: _chance_taken == null
+              on_true:
+              - call: offer_srd_second_chance
+                params:
+                  chance: '{_chance_id}'
+                  shortfall: '{_chance_shortfall}'
+                export_context:
+                  _chance_taken: _chance_taken
+                  _chance_roll: _chance_roll
+        - condition: _chance_taken != null
+          on_true:
+          - set:
+              field: _rolled_total
+              value: _rolled_total + _chance_roll
+          - set:
+              field: _adjusted_total
+              value: _rolled_total
+          - set:
+              field: _adjusted_total
+              value: _total_features.least_total
+            condition: _total_features.least_total != null and _adjusted_total < _total_features.least_total
+          - set:
+              field: _outcome
+              value: success
+            condition: _adjusted_total >= target_number
       - condition: actor_state != null and actor_state.bardic_inspiration_die != null and _outcome == 'failure'
           and _bardic_natural_one_attack != true
         on_true:
@@ -59972,6 +60046,25 @@ tools:
             field: _outcome
             value: success
           condition: _adjusted_total >= target_number
+      - condition: _chance_taken != null
+        on_true:
+        - set:
+            field: _chance
+            value: definitions.srd_second_chances[_chance_taken]
+        - condition: _outcome == 'success'
+          on_true:
+          - call: spend_srd_resource
+            params:
+              target: '{_actor_state_id}'
+              resource: '{_chance.resource}'
+              amount: 1
+          - set:
+              field: _chance_note
+              value: text(_chance_roll) + _chance.used
+          on_false:
+          - set:
+              field: _chance_note
+              value: text(_chance_roll) + _chance.kept
     - call: clear_srd_help
       params:
         helper_state: '{actor_state.help_source}'
@@ -60189,6 +60282,10 @@ tools:
           value:
             path: context._total_said
           optional: true
+        - label: Extra die
+          value:
+            path: context._chance_note
+          optional: true
         - label: Luck
           value:
             path: context._luck_note
@@ -60337,6 +60434,7 @@ tools:
         _features_said: _features_said
         _die_said: _die_said
         _total_said: _total_said
+        _chance_note: _chance_note
         _luck_note: _luck_note
         _heroic_note: _heroic_note
         _d20_test: _d20_test
@@ -60577,6 +60675,10 @@ tools:
         - label: Total raised by
           value:
             path: context._total_said
+          optional: true
+        - label: Extra die
+          value:
+            path: context._chance_note
           optional: true
         - label: Luck
           value:
@@ -65465,6 +65567,7 @@ tools:
         _features_said: _features_said
         _die_said: _die_said
         _total_said: _total_said
+        _chance_note: _chance_note
         _luck_note: _luck_note
         _heroic_note: _heroic_note
         _d20_total: _adjusted_total
@@ -69285,6 +69388,7 @@ tools:
         _features_said: _features_said
         _die_said: _die_said
         _total_said: _total_said
+        _chance_note: _chance_note
         _luck_note: _luck_note
         _heroic_note: _heroic_note
         _escape_outcome: _outcome
@@ -69379,6 +69483,10 @@ tools:
         - label: Total raised by
           value:
             path: context._total_said
+          optional: true
+        - label: Extra die
+          value:
+            path: context._chance_note
           optional: true
         - label: Luck
           value:
@@ -70363,6 +70471,10 @@ tools:
           value:
             path: context._total_said
           optional: true
+        - label: Extra die
+          value:
+            path: context._chance_note
+          optional: true
         - label: Luck
           value:
             path: context._luck_note
@@ -70538,6 +70650,7 @@ tools:
         _features_said: _features_said
         _die_said: _die_said
         _total_said: _total_said
+        _chance_note: _chance_note
         _luck_note: _luck_note
         _heroic_note: _heroic_note
         _d20_total: _adjusted_total
@@ -70782,6 +70895,10 @@ tools:
           value:
             path: context._total_said
           optional: true
+        - label: Extra die
+          value:
+            path: context._chance_note
+          optional: true
         - label: Luck
           value:
             path: context._luck_note
@@ -70981,6 +71098,7 @@ tools:
         _features_said: _features_said
         _die_said: _die_said
         _total_said: _total_said
+        _chance_note: _chance_note
         _luck_note: _luck_note
         _heroic_note: _heroic_note
         _d20_total: _adjusted_total
@@ -71233,6 +71351,10 @@ tools:
           value:
             path: context._total_said
           optional: true
+        - label: Extra die
+          value:
+            path: context._chance_note
+          optional: true
         - label: Luck
           value:
             path: context._luck_note
@@ -71400,6 +71522,7 @@ tools:
         _features_said: _features_said
         _die_said: _die_said
         _total_said: _total_said
+        _chance_note: _chance_note
         _luck_note: _luck_note
         _heroic_note: _heroic_note
         _d20_total: _adjusted_total
@@ -71643,6 +71766,10 @@ tools:
         - label: Total raised by
           value:
             path: context._total_said
+          optional: true
+        - label: Extra die
+          value:
+            path: context._chance_note
           optional: true
         - label: Luck
           value:
@@ -76599,6 +76726,50 @@ tools:
       resolve: entity
       model_hidden: true
     - param_time_stop_state_ffde41c75687f2dd
+  offer_srd_second_chance:
+    description: A roll failed by `shortfall`, and a feature the character has can add a die to it. Asks the
+      player whether to roll it, when the die could close the gap. Spends nothing; the roll that asked does.
+    effects:
+    - set:
+        field: _chance_taken
+        value: null
+    - set:
+        field: _chance_roll
+        value: 0
+    - set:
+        field: _chance
+        value: definitions.srd_second_chances[chance]
+    - condition: _chance.die >= shortfall
+      on_true:
+      - request_choice:
+          choice_id: srd-second-chance
+          prompt: The roll missed by {shortfall}. {_chance.question}
+          options:
+          - id: use
+            label: Roll it
+          - id: keep
+            label: Let the roll stand
+          decline: keep
+        store_as: _chance_choice
+      - condition: _chance_choice == 'use'
+        on_true:
+        - dice:
+            expression: d{_chance.die}
+          store_as: _chance_die
+        - set:
+            field: _chance_roll
+            value: _chance_die.total
+        - set:
+            field: _chance_taken
+            value: chance
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: chance
+      type: string
+    - name: shortfall
+      type: integer
   resolve_srd_bardic_inspiration_die:
     description: A creature holding a Bardic Inspiration die failed a D20 Test by `shortfall`. An expired
       die is dropped. A player's character is asked whether to roll it; any other creature rolls it when

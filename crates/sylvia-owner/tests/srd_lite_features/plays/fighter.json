@@ -396,5 +396,224 @@
         {"at": "hero.resources.spell_slot_2", "equals": 1}
       ]}
     ]
+  },
+  "fighter.tactical_mind/succeeds": {
+    "hero": {"level": 2, "abilities": {"strength": 16}, "pools": {"second_wind": [2, 2]}},
+    "rolls": [[20, 8], [10, 6]],
+    "steps": [
+      {
+        "do": [
+          {
+            "ability_check": {
+              "actor": "hero",
+              "actor_state": "hero",
+              "ability": "strength",
+              "target_number": 15,
+              "circumstantial_modifier": 0,
+              "advantage": false,
+              "disadvantage": false
+            }
+          }
+        ],
+        "asks": true,
+        "shows": [{"at": "answered.choice.choice_id", "equals": "srd-second-chance"}]
+      },
+      {
+        "answer": "use",
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "answered.context._adjusted_total", "book": "new_total"},
+          {"at": "answered.context._outcome", "equals": "success", "book": "success"},
+          {"at": "hero.resources.second_wind", "book": "second_wind"},
+          {
+            "at": "answered.context._chance_note",
+            "equals": "6 from Tactical Mind. One Second Wind used."
+          }
+        ]
+      }
+    ]
+  },
+  "fighter.tactical_mind/still-fails": {
+    "hero": {"level": 2, "abilities": {"strength": 16}, "pools": {"second_wind": [2, 2]}},
+    "rolls": [[20, 8], [10, 2]],
+    "steps": [
+      {
+        "do": [
+          {
+            "ability_check": {
+              "actor": "hero",
+              "actor_state": "hero",
+              "ability": "strength",
+              "target_number": 15,
+              "circumstantial_modifier": 0,
+              "advantage": false,
+              "disadvantage": false
+            }
+          }
+        ],
+        "asks": true,
+        "shows": [{"at": "answered.choice.choice_id", "equals": "srd-second-chance"}]
+      },
+      {
+        "answer": "use",
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "answered.context._adjusted_total", "book": "new_total"},
+          {"at": "answered.context._outcome", "equals": "failure", "book": "success"},
+          {"at": "hero.resources.second_wind", "book": "second_wind"},
+          {"at": "answered.context._chance_note", "equals": "2 from Tactical Mind. Second Wind kept."}
+        ]
+      }
+    ]
+  },
+  "fighter.tactical_mind/second-try": {
+    "hero": {"level": 2, "abilities": {"strength": 16}, "pools": {"second_wind": [2, 2]}},
+    "rolls": [[20, 8], [10, 2]],
+    "steps": [
+      {
+        "do": [
+          {
+            "ability_check": {
+              "actor": "hero",
+              "actor_state": "hero",
+              "ability": "strength",
+              "target_number": 15,
+              "circumstantial_modifier": 0,
+              "advantage": false,
+              "disadvantage": false
+            }
+          }
+        ],
+        "asks": true,
+        "shows": [{"at": "answered.choice.choice_id", "equals": "srd-second-chance"}]
+      },
+      {
+        "answer": "use",
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "answered.choice", "equals": null, "book": "allowed"},
+          {"at": "answered.context._outcome", "equals": "failure"},
+          {"at": "hero.resources.second_wind", "book": "second_wind"}
+        ]
+      }
+    ]
+  },
+  "fighter.tactical_mind/none-left": {
+    "hero": {"level": 2, "abilities": {"strength": 16}, "pools": {"second_wind": [0, 2]}},
+    "rolls": [[20, 8]],
+    "steps": [
+      {
+        "do": [
+          {
+            "ability_check": {
+              "actor": "hero",
+              "actor_state": "hero",
+              "ability": "strength",
+              "target_number": 15,
+              "circumstantial_modifier": 0,
+              "advantage": false,
+              "disadvantage": false
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.0.context._outcome", "equals": "failure", "book": "can_use"}
+        ]
+      }
+    ]
+  },
+  "fighter.tactical_mind/saving-throw": {
+    "hero": {"level": 2, "abilities": {"strength": 16}, "pools": {"second_wind": [2, 2]}},
+    "rolls": [[20, 2]],
+    "steps": [
+      {
+        "do": [
+          {
+            "resolve_srd_condition_saving_throw": {
+              "target": "hero",
+              "ability": "wisdom",
+              "condition": "blinded",
+              "source_save_dc": 15
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.0.context._outcome", "equals": "failure", "book": "can_use"},
+          {"at": "hero.resources.second_wind", "equals": 2}
+        ]
+      }
+    ]
+  },
+  "fighter.tactical_mind/no-healing": {
+    "hero": {
+      "level": 2,
+      "abilities": {"strength": 16},
+      "pools": {"second_wind": [2, 2]},
+      "state": {"hp": 8}
+    },
+    "rolls": [[20, 8], [10, 6]],
+    "steps": [
+      {
+        "do": [
+          {
+            "ability_check": {
+              "actor": "hero",
+              "actor_state": "hero",
+              "ability": "strength",
+              "target_number": 15,
+              "circumstantial_modifier": 0,
+              "advantage": false,
+              "disadvantage": false
+            }
+          }
+        ],
+        "asks": true,
+        "shows": [{"at": "answered.choice.choice_id", "equals": "srd-second-chance"}]
+      },
+      {
+        "answer": "use",
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "hero.hp", "book": "hp"},
+          {"at": "hero.resources.second_wind", "equals": 1}
+        ]
+      }
+    ]
+  },
+  "fighter.tactical_mind/bonus-action": {
+    "hero": {"level": 2, "abilities": {"strength": 16}, "pools": {"second_wind": [2, 2]}},
+    "fight": true,
+    "rolls": [[10, 1], [20, 8], [10, 6]],
+    "steps": [
+      {
+        "do": [
+          {"use_srd_second_wind": {"actor": "hero", "actor_state": "hero"}},
+          {
+            "ability_check": {
+              "actor": "hero",
+              "actor_state": "hero",
+              "ability": "strength",
+              "target_number": 15,
+              "circumstantial_modifier": 0,
+              "advantage": false,
+              "disadvantage": false
+            }
+          }
+        ],
+        "asks": true,
+        "shows": [{"at": "answered.choice.choice_id", "equals": "srd-second-chance"}]
+      },
+      {
+        "answer": "use",
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "hero.bonus_action", "equals": 0},
+          {"at": "answered.context._outcome", "equals": "success", "book": "can_use"},
+          {"at": "hero.resources.second_wind", "equals": 0}
+        ]
+      }
+    ]
   }
 }
