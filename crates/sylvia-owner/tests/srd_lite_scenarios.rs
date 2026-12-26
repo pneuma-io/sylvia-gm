@@ -3720,7 +3720,7 @@ impl NeriCast {
             "web" | "cloud_of_daggers" | "scorching_ray" | "dragons_breath" | "blur" => {
                 ("sorcerer", 3, "charisma")
             }
-            "lightning_bolt" | "fireball" | "fear" => ("sorcerer", 5, "charisma"),
+            "lightning_bolt" | "fireball" | "fear" | "counterspell" => ("sorcerer", 5, "charisma"),
             "fly" | "vitriolic_sphere" | "ice_storm" | "fire_shield" => ("sorcerer", 7, "charisma"),
             "misty_step" => ("sorcerer", 3, "charisma"),
             "summon_dragon" => ("wizard", 9, "intelligence"),
@@ -5720,6 +5720,87 @@ fn three_quarters_cover_and_shield_both_stop_a_ray() {
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn shield_answers_before_the_mages_first_turn() {
     a_ray_meets_shield_behind("ray-shield-before-a-turn", &[], 10, true);
+}
+
+/// Neri aims three rays at a mage, who answers with Counterspell before the first is loosed. Neri fails the
+/// Constitution save: no ray flies, and only the mage's slot is spent.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_counterspell_stops_a_spell() {
+    let (bard, bard_state) =
+        NeriCast::new("scorching_ray", "cast-spell", "spell_slot_2", json!({})).caster(Some("companion"));
+    let (mut mage, mage_state) =
+        NeriCast::new("counterspell", "cast-self", "spell_slot_3", json!({})).caster(Some("companion"));
+    mage["id"] = json!("mage");
+    let hp = mage_state["hp"].clone();
+    let slots = |who: &str, slot: &str, left: i64| json!({"subject": "state", "path": [ENTITIES, who, "resources", slot], "equals": left});
+    let scene =
+        field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"), body("mage", [30.0, 0.0, 0.0], "humanoid")]);
+    let result = play(json!({
+        "id": "counterspell-stops-rays", "description": "A mage answers a cast with Counterspell.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state, "mage": mage_state}}],
+        "participants": [bard, mage], "rolls": rolled(20, &[15, 5, 1]),
+        "steps": [step("I loose three rays at the mage.", vec![
+            tool("start_combat_encounter_entities", json!({
+                "first_actor": "neri", "second_actor": "mage", "first_surprised": false,
+                "second_surprised": false, "tie_winner": "first", "combat_scenes": [scene]})),
+            tool("begin_srd_spell_action", json!({
+                "spell": "scorching_ray", "caster": "neri", "caster_state": "neri",
+                "slot_resource": "spell_slot_2", "attack_targets": ["mage", "mage", "mage"],
+                "verbal_component_available": true, "somatic_component_available": true})),
+            tool("cast_srd_reaction_spell", json!({
+                "spell": "counterspell", "caster": "mage", "caster_state": "mage",
+                "slot_resource": "spell_slot_3", "reaction_trigger_id": "action-1",
+                "somatic_component_available": true})),
+            tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"})),
+            ends_the_fight(),
+        ], json!([
+            committed(1), committed(2), committed(3), committed(4),
+            {"subject": "state", "path": [LASTING, "pending_srd_actions"], "equals": {}},
+            slots("neri", "spell_slot_2", 2), slots("mage", "spell_slot_3", 1),
+            {"subject": "state", "path": [ENTITIES, "mage", "hp"], "equals": hp}
+        ]))]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Neri's dagger hits the wolf and she smites it: 1 + 2 Dexterity from the dagger, 3 + 4 from the smite.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_divine_smite_adds_its_dice_to_the_hit() {
+    let neri = NeriCast::new("hex", "cast-spell", "spell_slot_1", json!({"target":"wolf-1"}));
+    let (mut bard, mut bard_state) = neri.caster(None);
+    learns(&mut bard, &mut bard_state, DIVINE_SMITE);
+    let slots = bard_state["resources"]["spell_slot_1"].as_i64().unwrap();
+    let mut attack = bard_dagger_attack("begin_srd_character_attack", "melee", false);
+    attack["arguments"]["request_after_hit_smite"] = json!(true);
+    let finish = |action: &str| tool("complete_srd_pending_action", json!({"pending_action_id": action}));
+    let result = play(json!({
+        "id": "divine-smite-on-a-hit", "description": "A hit is answered with Divine Smite.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+        "participants": [bard],
+        "rolls": [rolled(20, &[15, 5, 15]), rolled(8, &[3, 4]), rolled(4, &[1])].concat(),
+        "steps": [step("I stab the wolf and smite it.", vec![
+            wolf(),
+            tool("start_combat_encounter_entities", json!({
+                "first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+                "second_surprised": false, "tie_winner": "first",
+                "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
+                                             body("wolf-1", [5.0, 0.0, 0.0], "beast")])]})),
+            attack,
+            finish("action-1"),
+            tool("begin_srd_after_hit_smite", json!({
+                "spell": "divine_smite", "caster": "neri", "caster_state": "neri", "target": "wolf-1",
+                "slot_resource": "spell_slot_1", "rider_pending_action_id": "action-1",
+                "verbal_component_available": true})),
+            finish("action-2"),
+            finish("action-1"),
+        ], json!([
+            committed(4), committed(6), wolf_hp_is(1),
+            {"subject": "state", "path": [ENTITIES, "neri", "resources", "spell_slot_1"], "equals": slots - 1}
+        ]))]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
 /// Bram strikes the wolf as it leaves him.
