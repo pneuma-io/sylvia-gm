@@ -1,0 +1,1932 @@
+{
+ "about": "The ways to hit a creature in a fight, and the ways to drop one, for the spells that add damage to a hit. The spells come from the package; the party, the field and the choices a cast needs come from the shared table.",
+ "shares": "crates/sylvia-app/tests/vectors/first_spell_clock.json",
+ "target": "bandit",
+ "party": {
+  "caster": {
+   "classes": {
+    "sorcerer": 3,
+    "warlock": 1,
+    "monk": 1
+   },
+   "sheet": {},
+   "state": {
+    "weapon_sets": {
+     "format": 1,
+     "active_set": "melee",
+     "melee": {
+      "main_hand": "dagger",
+      "off_hand": "dagger"
+     },
+     "ranged": {
+      "main_hand": null,
+      "off_hand": null
+     }
+    }
+   },
+   "slots": {
+    "spell_slot_1": 4,
+    "spell_slot_2": 4,
+    "spell_slot_3": 4
+   },
+   "grants": [
+    {
+     "source": "sorcerer",
+     "spells": [
+      "fire_bolt",
+      "true_strike",
+      "scorching_ray",
+      "chromatic_orb",
+      "magic_missile"
+     ]
+    },
+    {
+     "source": "warlock",
+     "spells": [
+      "eldritch_blast"
+     ]
+    }
+   ]
+  },
+  "friend": {
+   "classes": {
+    "cleric": 7
+   },
+   "sheet": {
+    "wizard_spellbook": [
+     "magic_missile",
+     "shield",
+     "sleep",
+     "mage_armor",
+     "burning_hands",
+     "fog_cloud",
+     "fireball",
+     "acid_arrow",
+     "polymorph"
+    ],
+    "abilities": {
+     "strength": 10,
+     "dexterity": 12,
+     "constitution": 14,
+     "intelligence": 17,
+     "wisdom": 20,
+     "charisma": 8
+    }
+   },
+   "state": {
+    "weapon_sets": {
+     "format": 1,
+     "active_set": "melee",
+     "melee": {
+      "main_hand": "dagger",
+      "off_hand": null
+     },
+     "ranged": {
+      "main_hand": null,
+      "off_hand": null
+     }
+    }
+   },
+   "slots": {
+    "spell_slot_2": 4,
+    "spell_slot_3": 4,
+    "spell_slot_4": 4
+   },
+   "grants": [
+    {
+     "source": "wizard",
+     "spells": [
+      "fireball",
+      "acid_arrow",
+      "polymorph"
+     ]
+    },
+    {
+     "source": "cleric",
+     "spells": [
+      "sacred_flame",
+      "aura_of_life"
+     ]
+    }
+   ]
+  }
+ },
+ "opening": [
+  {
+   "action": "prepare_srd_creature",
+   "inputs": {
+    "creature_id": "bandit",
+    "name": "Bandit",
+    "source": "SRD 5.2.1 Bandit stat block.",
+    "armor_class": 12,
+    "hit_points": 200,
+    "speed": 30,
+    "size_rank": 2,
+    "challenge_rating_eighths": 1,
+    "initiative_modifier": 0,
+    "creature_type": "humanoid",
+    "strength_score": 11,
+    "dexterity_score": 12,
+    "constitution_score": 12,
+    "intelligence_score": 10,
+    "wisdom_score": 10,
+    "charisma_score": 10,
+    "strength_save": 0,
+    "dexterity_save": 1,
+    "constitution_save": 1,
+    "intelligence_save": 0,
+    "wisdom_save": 0,
+    "charisma_save": 0
+   }
+  },
+  {
+   "action": "prepare_srd_creature",
+   "inputs": {
+    "creature_id": "thug",
+    "name": "Thug",
+    "source": "SRD 5.2.1 Bandit stat block.",
+    "armor_class": 12,
+    "hit_points": 200,
+    "speed": 30,
+    "size_rank": 2,
+    "challenge_rating_eighths": 1,
+    "initiative_modifier": -1,
+    "creature_type": "humanoid",
+    "strength_score": 11,
+    "dexterity_score": 12,
+    "constitution_score": 12,
+    "intelligence_score": 10,
+    "wisdom_score": 10,
+    "charisma_score": 10,
+    "strength_save": 0,
+    "dexterity_save": 1,
+    "constitution_save": 1,
+    "intelligence_save": 0,
+    "wisdom_save": 0,
+    "charisma_save": 0
+   }
+  },
+  {
+   "action": "start_group_combat_encounter",
+   "inputs": {
+    "combatants": [
+     "caster",
+     "friend",
+     "bandit",
+     "thug"
+    ],
+    "combat_scenes": [
+     {
+      "format": 1,
+      "map": {
+       "id": "field",
+       "revision": 1,
+       "bounds": {
+        "min": [
+         -60,
+         -60,
+         -10
+        ],
+        "max": [
+         60,
+         60,
+         60
+        ]
+       },
+       "grid": {
+        "cell_size": 5,
+        "unit": "ft",
+        "origin": [
+         -60,
+         -60
+        ]
+       },
+       "layers": [
+        {
+         "id": "ground",
+         "min_elevation": -10,
+         "max_elevation": 60
+        }
+       ]
+      },
+      "entities": [
+       {
+        "id": "caster",
+        "map_id": "field",
+        "position": [
+         0,
+         0,
+         0
+        ],
+        "footprint": {
+         "kind": "box",
+         "half_extents": [
+          0.4,
+          0.4
+         ]
+        },
+        "height": 6,
+        "facing": [
+         1,
+         0
+        ],
+        "active": true,
+        "movement": "blocking",
+        "visibility": "opaque",
+        "metadata": {
+         "participant_ref": "caster",
+         "plane": "material",
+         "lighting": "bright",
+         "creature_type": "humanoid",
+         "player": {
+          "label": "caster",
+          "kind": "creature"
+         }
+        }
+       },
+       {
+        "id": "friend",
+        "map_id": "field",
+        "position": [
+         5,
+         5,
+         0
+        ],
+        "footprint": {
+         "kind": "box",
+         "half_extents": [
+          0.4,
+          0.4
+         ]
+        },
+        "height": 6,
+        "facing": [
+         1,
+         0
+        ],
+        "active": true,
+        "movement": "blocking",
+        "visibility": "opaque",
+        "metadata": {
+         "participant_ref": "friend",
+         "plane": "material",
+         "lighting": "bright",
+         "creature_type": "humanoid",
+         "player": {
+          "label": "friend",
+          "kind": "creature"
+         }
+        }
+       },
+       {
+        "id": "bandit",
+        "map_id": "field",
+        "position": [
+         5,
+         0,
+         0
+        ],
+        "footprint": {
+         "kind": "box",
+         "half_extents": [
+          0.4,
+          0.4
+         ]
+        },
+        "height": 6,
+        "facing": [
+         1,
+         0
+        ],
+        "active": true,
+        "movement": "blocking",
+        "visibility": "opaque",
+        "metadata": {
+         "participant_ref": "bandit",
+         "plane": "material",
+         "lighting": "bright",
+         "creature_type": "humanoid",
+         "player": {
+          "label": "bandit",
+          "kind": "creature"
+         }
+        }
+       },
+       {
+        "id": "thug",
+        "map_id": "field",
+        "position": [
+         0,
+         5,
+         0
+        ],
+        "footprint": {
+         "kind": "box",
+         "half_extents": [
+          0.4,
+          0.4
+         ]
+        },
+        "height": 6,
+        "facing": [
+         1,
+         0
+        ],
+        "active": true,
+        "movement": "blocking",
+        "visibility": "opaque",
+        "metadata": {
+         "participant_ref": "thug",
+         "plane": "material",
+         "lighting": "bright",
+         "creature_type": "humanoid",
+         "player": {
+          "label": "thug",
+          "kind": "creature"
+         }
+        }
+       }
+      ],
+      "geometry": [],
+      "zones": [],
+      "terrain": []
+     }
+    ]
+   }
+  },
+  {
+   "action": "record_srd_creature_relationship",
+   "inputs": {
+    "actor_state": "caster",
+    "toward_state": "bandit",
+    "attitude": "hostile"
+   }
+  },
+  {
+   "action": "record_srd_creature_relationship",
+   "inputs": {
+    "actor_state": "bandit",
+    "toward_state": "caster",
+    "attitude": "hostile"
+   }
+  },
+  {
+   "action": "begin_combat_turn",
+   "inputs": {}
+  }
+ ],
+ "settle": {
+  "action": "complete_srd_pending_action",
+  "input": "pending_action_id",
+  "waiting": [
+   "state",
+   "pending_srd_action_stack",
+   "*"
+  ],
+  "held": [
+   "state",
+   "pending_srd_actions"
+  ],
+  "stage": "stage",
+  "stages": {
+   "chromatic_orb_choice": {
+    "action": "choose_srd_chromatic_orb_leap",
+    "inputs": {
+     "caster_state": "caster"
+    }
+   }
+  }
+ },
+ "compared_to": {
+  "weapon": "the Game Master's two steps",
+  "any": "an Unarmed Strike"
+ },
+ "routes": [
+  {
+   "name": "the Game Master's two steps",
+   "weapon": true,
+   "first": [
+    {
+     "action": "end_combat_turn",
+     "inputs": {},
+     "then": [
+      {
+       "action": "advance_group_combat_encounter_turn",
+       "inputs": {}
+      },
+      {
+       "action": "begin_combat_turn",
+       "inputs": {}
+      }
+     ],
+     "times": 4
+    }
+   ],
+   "steps": [
+    {
+     "action": "begin_srd_character_attack",
+     "inputs": {
+      "actor": "caster",
+      "target": "bandit",
+      "attack_sequence": "primary",
+      "use_graze_on_miss": false,
+      "attack_mode": "melee",
+      "attack_ability": "dexterity",
+      "mounted": false,
+      "circumstantial_modifier": 0,
+      "advantage": false,
+      "disadvantage": false,
+      "attack_distance": 5,
+      "weapon": "dagger",
+      "actor_can_see_target": true,
+      "target_can_see_actor": true,
+      "target_is_charmer": false,
+      "fear_source_in_sight": false
+     }
+    }
+   ]
+  },
+  {
+   "name": "the Attack button",
+   "weapon": true,
+   "first": [
+    {
+     "action": "end_combat_turn",
+     "inputs": {},
+     "then": [
+      {
+       "action": "advance_group_combat_encounter_turn",
+       "inputs": {}
+      },
+      {
+       "action": "begin_combat_turn",
+       "inputs": {}
+      }
+     ],
+     "times": 4
+    }
+   ],
+   "steps": [
+    {
+     "action": "resolve_combat_attack",
+     "inputs": {
+      "actor": "caster",
+      "target": "bandit",
+      "attack_sequence": "primary",
+      "use_graze_on_miss": false,
+      "attack_mode": "melee",
+      "attack_ability": "dexterity",
+      "mounted": false,
+      "circumstantial_modifier": 0,
+      "advantage": false,
+      "disadvantage": false,
+      "attack_distance": 5,
+      "weapon": "dagger",
+      "actor_can_see_target": true,
+      "target_can_see_actor": true,
+      "target_is_charmer": false,
+      "fear_source_in_sight": false
+     }
+    }
+   ]
+  },
+  {
+   "name": "the second light weapon",
+   "weapon": true,
+   "first": [
+    {
+     "action": "end_combat_turn",
+     "inputs": {},
+     "then": [
+      {
+       "action": "advance_group_combat_encounter_turn",
+       "inputs": {}
+      },
+      {
+       "action": "begin_combat_turn",
+       "inputs": {}
+      }
+     ],
+     "times": 4
+    },
+    {
+     "action": "resolve_combat_attack",
+     "inputs": {
+      "actor": "caster",
+      "target": "thug",
+      "attack_sequence": "primary",
+      "use_graze_on_miss": false,
+      "attack_mode": "melee",
+      "attack_ability": "dexterity",
+      "mounted": false,
+      "circumstantial_modifier": 0,
+      "advantage": false,
+      "disadvantage": false,
+      "attack_distance": 5,
+      "weapon": "dagger",
+      "actor_can_see_target": true,
+      "target_can_see_actor": true,
+      "target_is_charmer": false,
+      "fear_source_in_sight": false,
+      "weapon_hand": "main"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "action": "resolve_combat_attack_followup",
+     "inputs": {
+      "actor": "caster",
+      "target": "bandit",
+      "attack_sequence": "light_bonus",
+      "use_graze_on_miss": false,
+      "attack_mode": "melee",
+      "attack_ability": "dexterity",
+      "mounted": false,
+      "circumstantial_modifier": 0,
+      "advantage": false,
+      "disadvantage": false,
+      "attack_distance": 5,
+      "weapon": "dagger",
+      "actor_can_see_target": true,
+      "target_can_see_actor": true,
+      "target_is_charmer": false,
+      "fear_source_in_sight": false,
+      "weapon_hand": "off"
+     }
+    }
+   ]
+  },
+  {
+   "name": "an Opportunity Attack",
+   "weapon": true,
+   "first": [
+    {
+     "action": "end_combat_turn",
+     "inputs": {},
+     "then": [
+      {
+       "action": "advance_group_combat_encounter_turn",
+       "inputs": {}
+      },
+      {
+       "action": "begin_combat_turn",
+       "inputs": {}
+      }
+     ]
+    },
+    {
+     "action": "end_combat_turn",
+     "inputs": {},
+     "then": [
+      {
+       "action": "advance_group_combat_encounter_turn",
+       "inputs": {}
+      },
+      {
+       "action": "begin_combat_turn",
+       "inputs": {}
+      }
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "action": "move_srd_scene_creature",
+     "inputs": {
+      "actor_state": "bandit",
+      "destination": [
+       30,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "action": "prepare_srd_coordinate_opportunity",
+     "inputs": {
+      "reactor_state": "caster",
+      "actor_can_see_target": true,
+      "target_can_see_actor": true,
+      "take_reaction": true,
+      "weapon": "dagger"
+     }
+    },
+    {
+     "action": "resolve_opportunity_attack",
+     "inputs": {
+      "target_is_charmer": false,
+      "fear_source_in_sight": false,
+      "advantage": false,
+      "disadvantage": false
+     }
+    }
+   ]
+  },
+  {
+   "name": "an Unarmed Strike",
+   "first": [
+    {
+     "action": "end_combat_turn",
+     "inputs": {},
+     "then": [
+      {
+       "action": "advance_group_combat_encounter_turn",
+       "inputs": {}
+      },
+      {
+       "action": "begin_combat_turn",
+       "inputs": {}
+      }
+     ],
+     "times": 4
+    }
+   ],
+   "steps": [
+    {
+     "action": "resolve_unarmed_strike",
+     "inputs": {
+      "actor": "caster",
+      "actor_state": "caster",
+      "target_state": "bandit",
+      "effect": "damage",
+      "distance": 5,
+      "actor_can_see_target": true,
+      "target_can_see_actor": true,
+      "target_is_charmer": false,
+      "fear_source_in_sight": false
+     }
+    }
+   ]
+  },
+  {
+   "name": "an unarmed Opportunity Attack",
+   "first": [
+    {
+     "action": "end_combat_turn",
+     "inputs": {},
+     "then": [
+      {
+       "action": "advance_group_combat_encounter_turn",
+       "inputs": {}
+      },
+      {
+       "action": "begin_combat_turn",
+       "inputs": {}
+      }
+     ]
+    },
+    {
+     "action": "end_combat_turn",
+     "inputs": {},
+     "then": [
+      {
+       "action": "advance_group_combat_encounter_turn",
+       "inputs": {}
+      },
+      {
+       "action": "begin_combat_turn",
+       "inputs": {}
+      }
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "action": "move_srd_scene_creature",
+     "inputs": {
+      "actor_state": "bandit",
+      "destination": [
+       30,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "action": "prepare_srd_coordinate_opportunity",
+     "inputs": {
+      "reactor_state": "caster",
+      "actor_can_see_target": true,
+      "target_can_see_actor": true,
+      "take_reaction": true,
+      "weapon": "unarmed_strike"
+     }
+    },
+    {
+     "action": "resolve_unarmed_opportunity_attack",
+     "inputs": {
+      "effect": "damage",
+      "target_is_charmer": false,
+      "fear_source_in_sight": false,
+      "advantage": false,
+      "disadvantage": false
+     }
+    }
+   ]
+  },
+  {
+   "name": "the Bonus Action strike of a Monk",
+   "first": [
+    {
+     "action": "end_combat_turn",
+     "inputs": {},
+     "then": [
+      {
+       "action": "advance_group_combat_encounter_turn",
+       "inputs": {}
+      },
+      {
+       "action": "begin_combat_turn",
+       "inputs": {}
+      }
+     ],
+     "times": 4
+    }
+   ],
+   "steps": [
+    {
+     "action": "resolve_monk_bonus_strike",
+     "inputs": {
+      "actor": "caster",
+      "actor_state": "caster",
+      "target_state": "bandit",
+      "effect": "damage",
+      "distance": 5,
+      "actor_can_see_target": true,
+      "target_can_see_actor": true,
+      "target_is_charmer": false,
+      "fear_source_in_sight": false,
+      "sequence": "martial_arts"
+     }
+    }
+   ]
+  },
+  {
+   "name": "a spell attack",
+   "first": [
+    {
+     "action": "end_combat_turn",
+     "inputs": {},
+     "then": [
+      {
+       "action": "advance_group_combat_encounter_turn",
+       "inputs": {}
+      },
+      {
+       "action": "begin_combat_turn",
+       "inputs": {}
+      }
+     ],
+     "times": 4
+    }
+   ],
+   "steps": [
+    {
+     "action": "cast_spell",
+     "casts_as": "caster",
+     "inputs": {
+      "spell": "fire_bolt",
+      "slot_resource": "cantrip",
+      "target": "bandit"
+     }
+    }
+   ]
+  },
+  {
+   "name": "a spell attack in two steps",
+   "first": [
+    {
+     "action": "end_combat_turn",
+     "inputs": {},
+     "then": [
+      {
+       "action": "advance_group_combat_encounter_turn",
+       "inputs": {}
+      },
+      {
+       "action": "begin_combat_turn",
+       "inputs": {}
+      }
+     ],
+     "times": 4
+    }
+   ],
+   "steps": [
+    {
+     "action": "begin_srd_spell_action",
+     "casts_as": "caster",
+     "inputs": {
+      "spell": "fire_bolt",
+      "slot_resource": "cantrip",
+      "target": "bandit"
+     }
+    }
+   ]
+  },
+  {
+   "name": "a leaping spell attack",
+   "first": [
+    {
+     "action": "end_combat_turn",
+     "inputs": {},
+     "then": [
+      {
+       "action": "advance_group_combat_encounter_turn",
+       "inputs": {}
+      },
+      {
+       "action": "begin_combat_turn",
+       "inputs": {}
+      }
+     ],
+     "times": 4
+    }
+   ],
+   "steps": [
+    {
+     "action": "cast_spell",
+     "casts_as": "caster",
+     "inputs": {
+      "spell": "chromatic_orb",
+      "slot_resource": "spell_slot_1",
+      "target": "bandit",
+      "selected_damage_type": "fire"
+     }
+    }
+   ]
+  },
+  {
+   "name": "a spell attack of four beams",
+   "hits": 4,
+   "first": [
+    {
+     "action": "end_combat_turn",
+     "inputs": {},
+     "then": [
+      {
+       "action": "advance_group_combat_encounter_turn",
+       "inputs": {}
+      },
+      {
+       "action": "begin_combat_turn",
+       "inputs": {}
+      }
+     ],
+     "times": 4
+    }
+   ],
+   "steps": [
+    {
+     "action": "cast_spell",
+     "casts_as": "caster",
+     "inputs": {
+      "spell": "eldritch_blast",
+      "slot_resource": "cantrip",
+      "target": "bandit"
+     }
+    }
+   ]
+  },
+  {
+   "name": "a spell attack of three rays",
+   "hits": 3,
+   "first": [
+    {
+     "action": "end_combat_turn",
+     "inputs": {},
+     "then": [
+      {
+       "action": "advance_group_combat_encounter_turn",
+       "inputs": {}
+      },
+      {
+       "action": "begin_combat_turn",
+       "inputs": {}
+      }
+     ],
+     "times": 4
+    }
+   ],
+   "steps": [
+    {
+     "action": "cast_spell",
+     "casts_as": "caster",
+     "inputs": {
+      "spell": "scorching_ray",
+      "slot_resource": "spell_slot_2",
+      "target": "bandit"
+     }
+    }
+   ]
+  },
+  {
+   "name": "a spell attack with the weapon",
+   "first": [
+    {
+     "action": "end_combat_turn",
+     "inputs": {},
+     "then": [
+      {
+       "action": "advance_group_combat_encounter_turn",
+       "inputs": {}
+      },
+      {
+       "action": "begin_combat_turn",
+       "inputs": {}
+      }
+     ],
+     "times": 4
+    }
+   ],
+   "steps": [
+    {
+     "action": "cast_spell",
+     "casts_as": "caster",
+     "inputs": {
+      "spell": "true_strike",
+      "slot_resource": "cantrip",
+      "target": "bandit"
+     }
+    }
+   ]
+  },
+  {
+   "name": "an attack in a changed form",
+   "first": [
+    {
+     "action": "end_combat_turn",
+     "inputs": {},
+     "then": [
+      {
+       "action": "advance_group_combat_encounter_turn",
+       "inputs": {}
+      },
+      {
+       "action": "begin_combat_turn",
+       "inputs": {}
+      }
+     ]
+    },
+    {
+     "action": "cast_spell",
+     "casts_as": "friend",
+     "inputs": {
+      "spell": "polymorph",
+      "slot_resource": "spell_slot_4",
+      "target": "caster",
+      "target_character": "caster",
+      "forego_save_targets": [
+       "caster"
+      ],
+      "transformation_form": "giant_rat"
+     }
+    },
+    {
+     "action": "end_combat_turn",
+     "inputs": {},
+     "then": [
+      {
+       "action": "advance_group_combat_encounter_turn",
+       "inputs": {}
+      },
+      {
+       "action": "begin_combat_turn",
+       "inputs": {}
+      }
+     ],
+     "times": 3
+    }
+   ],
+   "steps": [
+    {
+     "action": "attack_srd_transformed_form",
+     "inputs": {
+      "actor_state": "caster",
+      "target_state": "bandit",
+      "attack_name": "Bite",
+      "attack_distance": 5,
+      "actor_can_see_target": true,
+      "target_can_see_actor": true,
+      "target_is_charmer": false,
+      "fear_source_in_sight": false
+     }
+    }
+   ]
+  }
+ ],
+ "defended_routes": [
+  "the Game Master's two steps",
+  "the Attack button",
+  "an Unarmed Strike",
+  "a spell attack with the weapon"
+ ],
+ "defenses": [
+  {
+   "name": "resistance",
+   "state": {
+    "damage_resistances": [
+     "acid",
+     "bludgeoning",
+     "cold",
+     "fire",
+     "force",
+     "lightning",
+     "necrotic",
+     "piercing",
+     "poison",
+     "psychic",
+     "radiant",
+     "slashing",
+     "thunder"
+    ]
+   },
+   "leaves": 2
+  },
+  {
+   "name": "immunity",
+   "state": {
+    "damage_immunities": [
+     "acid",
+     "bludgeoning",
+     "cold",
+     "fire",
+     "force",
+     "lightning",
+     "necrotic",
+     "piercing",
+     "poison",
+     "psychic",
+     "radiant",
+     "slashing",
+     "thunder"
+    ]
+   },
+   "leaves": 0
+  },
+  {
+   "name": "vulnerability",
+   "state": {
+    "damage_vulnerabilities": [
+     "acid",
+     "bludgeoning",
+     "cold",
+     "fire",
+     "force",
+     "lightning",
+     "necrotic",
+     "piercing",
+     "poison",
+     "psychic",
+     "radiant",
+     "slashing",
+     "thunder"
+    ]
+   },
+   "leaves": 10
+  },
+  {
+   "name": "resistance, then vulnerability",
+   "state": {
+    "damage_resistances": [
+     "acid",
+     "bludgeoning",
+     "cold",
+     "fire",
+     "force",
+     "lightning",
+     "necrotic",
+     "piercing",
+     "poison",
+     "psychic",
+     "radiant",
+     "slashing",
+     "thunder"
+    ],
+    "damage_vulnerabilities": [
+     "acid",
+     "bludgeoning",
+     "cold",
+     "fire",
+     "force",
+     "lightning",
+     "necrotic",
+     "piercing",
+     "poison",
+     "psychic",
+     "radiant",
+     "slashing",
+     "thunder"
+    ]
+   },
+   "leaves": 4
+  },
+  {
+   "name": "a friend's Aura of Life",
+   "only": "necrotic",
+   "leaves": 2,
+   "steps": [
+    {
+     "action": "record_srd_creature_relationship",
+     "inputs": {
+      "actor_state": "friend",
+      "toward_state": "bandit",
+      "attitude": "friendly",
+      "is_ally": true
+     }
+    },
+    {
+     "action": "end_combat_turn",
+     "inputs": {},
+     "then": [
+      {
+       "action": "advance_group_combat_encounter_turn",
+       "inputs": {}
+      },
+      {
+       "action": "begin_combat_turn",
+       "inputs": {}
+      }
+     ]
+    },
+    {
+     "action": "cast_spell",
+     "casts_as": "friend",
+     "inputs": {
+      "spell": "aura_of_life",
+      "slot_resource": "spell_slot_4"
+     }
+    },
+    {
+     "action": "end_combat_turn",
+     "inputs": {},
+     "then": [
+      {
+       "action": "advance_group_combat_encounter_turn",
+       "inputs": {}
+      },
+      {
+       "action": "begin_combat_turn",
+       "inputs": {}
+      }
+     ],
+     "times": 3
+    }
+   ]
+  }
+ ],
+ "takes_hit_points": "apply_damage",
+ "looks_for_a_mark": "observe_srd_attack_mark_zero",
+ "whose_turn": [
+  "combat",
+  "active_actor"
+ ],
+ "next_turn": [
+  {
+   "action": "end_combat_turn",
+   "inputs": {},
+   "then": [
+    {
+     "action": "advance_group_combat_encounter_turn",
+     "inputs": {}
+    },
+    {
+     "action": "begin_combat_turn",
+     "inputs": {}
+    }
+   ]
+  }
+ ],
+ "move": {
+  "action": "transfer_srd_attack_mark",
+  "inputs": {
+   "caster_state": "caster",
+   "target_state": "thug"
+  },
+  "from_saved": {
+   "source_id": [
+    "state",
+    "attack_rider_sources",
+    "*"
+   ]
+  }
+ },
+ "kills": [
+  {
+   "name": "the Game Master's two steps",
+   "hit_points": 1,
+   "first": [
+    {
+     "action": "end_combat_turn",
+     "inputs": {},
+     "then": [
+      {
+       "action": "advance_group_combat_encounter_turn",
+       "inputs": {}
+      },
+      {
+       "action": "begin_combat_turn",
+       "inputs": {}
+      }
+     ],
+     "times": 4
+    }
+   ],
+   "steps": [
+    {
+     "action": "begin_srd_character_attack",
+     "inputs": {
+      "actor": "caster",
+      "target": "bandit",
+      "attack_sequence": "primary",
+      "use_graze_on_miss": false,
+      "attack_mode": "melee",
+      "attack_ability": "dexterity",
+      "mounted": false,
+      "circumstantial_modifier": 0,
+      "advantage": false,
+      "disadvantage": false,
+      "attack_distance": 5,
+      "weapon": "dagger",
+      "actor_can_see_target": true,
+      "target_can_see_actor": true,
+      "target_is_charmer": false,
+      "fear_source_in_sight": false
+     }
+    }
+   ]
+  },
+  {
+   "name": "the Attack button",
+   "hit_points": 1,
+   "first": [
+    {
+     "action": "end_combat_turn",
+     "inputs": {},
+     "then": [
+      {
+       "action": "advance_group_combat_encounter_turn",
+       "inputs": {}
+      },
+      {
+       "action": "begin_combat_turn",
+       "inputs": {}
+      }
+     ],
+     "times": 4
+    }
+   ],
+   "steps": [
+    {
+     "action": "resolve_combat_attack",
+     "inputs": {
+      "actor": "caster",
+      "target": "bandit",
+      "attack_sequence": "primary",
+      "use_graze_on_miss": false,
+      "attack_mode": "melee",
+      "attack_ability": "dexterity",
+      "mounted": false,
+      "circumstantial_modifier": 0,
+      "advantage": false,
+      "disadvantage": false,
+      "attack_distance": 5,
+      "weapon": "dagger",
+      "actor_can_see_target": true,
+      "target_can_see_actor": true,
+      "target_is_charmer": false,
+      "fear_source_in_sight": false
+     }
+    }
+   ]
+  },
+  {
+   "name": "the second light weapon",
+   "hit_points": 1,
+   "first": [
+    {
+     "action": "end_combat_turn",
+     "inputs": {},
+     "then": [
+      {
+       "action": "advance_group_combat_encounter_turn",
+       "inputs": {}
+      },
+      {
+       "action": "begin_combat_turn",
+       "inputs": {}
+      }
+     ],
+     "times": 4
+    },
+    {
+     "action": "resolve_combat_attack",
+     "inputs": {
+      "actor": "caster",
+      "target": "thug",
+      "attack_sequence": "primary",
+      "use_graze_on_miss": false,
+      "attack_mode": "melee",
+      "attack_ability": "dexterity",
+      "mounted": false,
+      "circumstantial_modifier": 0,
+      "advantage": false,
+      "disadvantage": false,
+      "attack_distance": 5,
+      "weapon": "dagger",
+      "actor_can_see_target": true,
+      "target_can_see_actor": true,
+      "target_is_charmer": false,
+      "fear_source_in_sight": false,
+      "weapon_hand": "main"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "action": "resolve_combat_attack_followup",
+     "inputs": {
+      "actor": "caster",
+      "target": "bandit",
+      "attack_sequence": "light_bonus",
+      "use_graze_on_miss": false,
+      "attack_mode": "melee",
+      "attack_ability": "dexterity",
+      "mounted": false,
+      "circumstantial_modifier": 0,
+      "advantage": false,
+      "disadvantage": false,
+      "attack_distance": 5,
+      "weapon": "dagger",
+      "actor_can_see_target": true,
+      "target_can_see_actor": true,
+      "target_is_charmer": false,
+      "fear_source_in_sight": false,
+      "weapon_hand": "off"
+     }
+    }
+   ]
+  },
+  {
+   "name": "an Opportunity Attack",
+   "hit_points": 1,
+   "first": [
+    {
+     "action": "end_combat_turn",
+     "inputs": {},
+     "then": [
+      {
+       "action": "advance_group_combat_encounter_turn",
+       "inputs": {}
+      },
+      {
+       "action": "begin_combat_turn",
+       "inputs": {}
+      }
+     ]
+    },
+    {
+     "action": "end_combat_turn",
+     "inputs": {},
+     "then": [
+      {
+       "action": "advance_group_combat_encounter_turn",
+       "inputs": {}
+      },
+      {
+       "action": "begin_combat_turn",
+       "inputs": {}
+      }
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "action": "move_srd_scene_creature",
+     "inputs": {
+      "actor_state": "bandit",
+      "destination": [
+       30,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "action": "prepare_srd_coordinate_opportunity",
+     "inputs": {
+      "reactor_state": "caster",
+      "actor_can_see_target": true,
+      "target_can_see_actor": true,
+      "take_reaction": true,
+      "weapon": "dagger"
+     }
+    },
+    {
+     "action": "resolve_opportunity_attack",
+     "inputs": {
+      "target_is_charmer": false,
+      "fear_source_in_sight": false,
+      "advantage": false,
+      "disadvantage": false
+     }
+    },
+    {
+     "action": "complete_srd_coordinate_movement",
+     "inputs": {
+      "continue_movement": false
+     }
+    }
+   ]
+  },
+  {
+   "name": "an Unarmed Strike",
+   "hit_points": 1,
+   "first": [
+    {
+     "action": "end_combat_turn",
+     "inputs": {},
+     "then": [
+      {
+       "action": "advance_group_combat_encounter_turn",
+       "inputs": {}
+      },
+      {
+       "action": "begin_combat_turn",
+       "inputs": {}
+      }
+     ],
+     "times": 4
+    }
+   ],
+   "steps": [
+    {
+     "action": "resolve_unarmed_strike",
+     "inputs": {
+      "actor": "caster",
+      "actor_state": "caster",
+      "target_state": "bandit",
+      "effect": "damage",
+      "distance": 5,
+      "actor_can_see_target": true,
+      "target_can_see_actor": true,
+      "target_is_charmer": false,
+      "fear_source_in_sight": false
+     }
+    }
+   ]
+  },
+  {
+   "name": "a spell attack",
+   "hit_points": 1,
+   "first": [
+    {
+     "action": "end_combat_turn",
+     "inputs": {},
+     "then": [
+      {
+       "action": "advance_group_combat_encounter_turn",
+       "inputs": {}
+      },
+      {
+       "action": "begin_combat_turn",
+       "inputs": {}
+      }
+     ],
+     "times": 4
+    }
+   ],
+   "steps": [
+    {
+     "action": "cast_spell",
+     "casts_as": "caster",
+     "inputs": {
+      "spell": "fire_bolt",
+      "slot_resource": "cantrip",
+      "target": "bandit"
+     }
+    }
+   ]
+  },
+  {
+   "name": "a spell attack of four beams",
+   "hit_points": 1,
+   "first": [
+    {
+     "action": "end_combat_turn",
+     "inputs": {},
+     "then": [
+      {
+       "action": "advance_group_combat_encounter_turn",
+       "inputs": {}
+      },
+      {
+       "action": "begin_combat_turn",
+       "inputs": {}
+      }
+     ],
+     "times": 4
+    }
+   ],
+   "steps": [
+    {
+     "action": "cast_spell",
+     "casts_as": "caster",
+     "inputs": {
+      "spell": "eldritch_blast",
+      "slot_resource": "cantrip",
+      "target": "bandit"
+     }
+    }
+   ]
+  },
+  {
+   "name": "a spell attack with the weapon",
+   "hit_points": 1,
+   "first": [
+    {
+     "action": "end_combat_turn",
+     "inputs": {},
+     "then": [
+      {
+       "action": "advance_group_combat_encounter_turn",
+       "inputs": {}
+      },
+      {
+       "action": "begin_combat_turn",
+       "inputs": {}
+      }
+     ],
+     "times": 4
+    }
+   ],
+   "steps": [
+    {
+     "action": "cast_spell",
+     "casts_as": "caster",
+     "inputs": {
+      "spell": "true_strike",
+      "slot_resource": "cantrip",
+      "target": "bandit"
+     }
+    }
+   ]
+  },
+  {
+   "name": "an attack in a changed form",
+   "hit_points": 1,
+   "first": [
+    {
+     "action": "end_combat_turn",
+     "inputs": {},
+     "then": [
+      {
+       "action": "advance_group_combat_encounter_turn",
+       "inputs": {}
+      },
+      {
+       "action": "begin_combat_turn",
+       "inputs": {}
+      }
+     ]
+    },
+    {
+     "action": "cast_spell",
+     "casts_as": "friend",
+     "inputs": {
+      "spell": "polymorph",
+      "slot_resource": "spell_slot_4",
+      "target": "caster",
+      "target_character": "caster",
+      "forego_save_targets": [
+       "caster"
+      ],
+      "transformation_form": "giant_rat"
+     }
+    },
+    {
+     "action": "end_combat_turn",
+     "inputs": {},
+     "then": [
+      {
+       "action": "advance_group_combat_encounter_turn",
+       "inputs": {}
+      },
+      {
+       "action": "begin_combat_turn",
+       "inputs": {}
+      }
+     ],
+     "times": 3
+    }
+   ],
+   "steps": [
+    {
+     "action": "attack_srd_transformed_form",
+     "inputs": {
+      "actor_state": "caster",
+      "target_state": "bandit",
+      "attack_name": "Bite",
+      "attack_distance": 5,
+      "actor_can_see_target": true,
+      "target_can_see_actor": true,
+      "target_is_charmer": false,
+      "fear_source_in_sight": false
+     }
+    }
+   ]
+  },
+  {
+   "name": "the caster's spell that always hits",
+   "hit_points": 1,
+   "first": [
+    {
+     "action": "end_combat_turn",
+     "inputs": {},
+     "then": [
+      {
+       "action": "advance_group_combat_encounter_turn",
+       "inputs": {}
+      },
+      {
+       "action": "begin_combat_turn",
+       "inputs": {}
+      }
+     ],
+     "times": 4
+    }
+   ],
+   "steps": [
+    {
+     "action": "cast_spell",
+     "casts_as": "caster",
+     "inputs": {
+      "spell": "magic_missile",
+      "slot_resource": "spell_slot_1",
+      "target": "bandit"
+     }
+    }
+   ]
+  },
+  {
+   "name": "a friend's weapon",
+   "hit_points": 1,
+   "first": [
+    {
+     "action": "end_combat_turn",
+     "inputs": {},
+     "then": [
+      {
+       "action": "advance_group_combat_encounter_turn",
+       "inputs": {}
+      },
+      {
+       "action": "begin_combat_turn",
+       "inputs": {}
+      }
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "action": "resolve_combat_attack",
+     "inputs": {
+      "actor": "friend",
+      "target": "bandit",
+      "attack_sequence": "primary",
+      "use_graze_on_miss": false,
+      "attack_mode": "melee",
+      "attack_ability": "dexterity",
+      "mounted": false,
+      "circumstantial_modifier": 0,
+      "advantage": false,
+      "disadvantage": false,
+      "attack_distance": 5,
+      "weapon": "dagger",
+      "actor_can_see_target": true,
+      "target_can_see_actor": true,
+      "target_is_charmer": false,
+      "fear_source_in_sight": false
+     }
+    }
+   ]
+  },
+  {
+   "name": "a friend's area spell",
+   "hit_points": 1,
+   "first": [
+    {
+     "action": "end_combat_turn",
+     "inputs": {},
+     "then": [
+      {
+       "action": "advance_group_combat_encounter_turn",
+       "inputs": {}
+      },
+      {
+       "action": "begin_combat_turn",
+       "inputs": {}
+      }
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "action": "cast_spell",
+     "casts_as": "friend",
+     "inputs": {
+      "spell": "fireball",
+      "slot_resource": "spell_slot_3",
+      "aim_point": [
+       20,
+       0,
+       0
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "a friend's spell with a save",
+   "hit_points": 1,
+   "first": [
+    {
+     "action": "end_combat_turn",
+     "inputs": {},
+     "then": [
+      {
+       "action": "advance_group_combat_encounter_turn",
+       "inputs": {}
+      },
+      {
+       "action": "begin_combat_turn",
+       "inputs": {}
+      }
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "action": "cast_spell",
+     "casts_as": "friend",
+     "inputs": {
+      "spell": "sacred_flame",
+      "slot_resource": "cantrip",
+      "target": "bandit"
+     }
+    }
+   ]
+  },
+  {
+   "name": "damage at the end of the creature's turn",
+   "hit_points": 5,
+   "first": [
+    {
+     "action": "end_combat_turn",
+     "inputs": {},
+     "then": [
+      {
+       "action": "advance_group_combat_encounter_turn",
+       "inputs": {}
+      },
+      {
+       "action": "begin_combat_turn",
+       "inputs": {}
+      }
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "action": "cast_spell",
+     "casts_as": "friend",
+     "inputs": {
+      "spell": "acid_arrow",
+      "slot_resource": "spell_slot_2",
+      "target": "bandit"
+     }
+    },
+    {
+     "action": "end_combat_turn",
+     "inputs": {},
+     "then": [
+      {
+       "action": "advance_group_combat_encounter_turn",
+       "inputs": {}
+      },
+      {
+       "action": "begin_combat_turn",
+       "inputs": {}
+      }
+     ],
+     "times": 2
+    }
+   ]
+  },
+  {
+   "name": "another foe",
+   "hit_points": 1,
+   "first": [
+    {
+     "action": "end_combat_turn",
+     "inputs": {},
+     "then": [
+      {
+       "action": "advance_group_combat_encounter_turn",
+       "inputs": {}
+      },
+      {
+       "action": "begin_combat_turn",
+       "inputs": {}
+      }
+     ],
+     "times": 3
+    }
+   ],
+   "steps": [
+    {
+     "action": "resolve_adjudicated_creature_attack",
+     "inputs": {
+      "target": "bandit",
+      "attack_name": "Mace",
+      "attack_modifier": 4,
+      "damage_expression": "d6",
+      "damage_modifier": 2,
+      "damage_type": "bludgeoning",
+      "attack_mode": "melee",
+      "normal_range": 5,
+      "long_range": 5,
+      "attack_distance": 5,
+      "advantage": false,
+      "disadvantage": false,
+      "actor_can_see_target": true,
+      "target_can_see_actor": true,
+      "target_is_charmer": false,
+      "fear_source_in_sight": false
+     }
+    }
+   ]
+  },
+  {
+   "name": "a fall",
+   "hit_points": 1,
+   "first": [],
+   "steps": [
+    {
+     "action": "resolve_srd_fall",
+     "inputs": {
+      "target_state": "bandit",
+      "distance": 10,
+      "landing": "ground",
+      "reaction": "none"
+     }
+    }
+   ]
+  },
+  {
+   "name": "a character who falls and lives",
+   "target": "friend",
+   "hit_points": 1,
+   "first": [
+    {
+     "action": "end_combat_turn",
+     "inputs": {},
+     "then": [
+      {
+       "action": "advance_group_combat_encounter_turn",
+       "inputs": {}
+      },
+      {
+       "action": "begin_combat_turn",
+       "inputs": {}
+      }
+     ],
+     "times": 4
+    }
+   ],
+   "steps": [
+    {
+     "action": "resolve_combat_attack",
+     "inputs": {
+      "actor": "caster",
+      "target": "friend",
+      "attack_sequence": "primary",
+      "use_graze_on_miss": false,
+      "attack_mode": "melee",
+      "attack_ability": "dexterity",
+      "mounted": false,
+      "circumstantial_modifier": 0,
+      "advantage": false,
+      "disadvantage": false,
+      "attack_distance": 5,
+      "weapon": "dagger",
+      "actor_can_see_target": true,
+      "target_can_see_actor": true,
+      "target_is_charmer": false,
+      "fear_source_in_sight": false
+     }
+    }
+   ]
+  }
+ ]
+}
