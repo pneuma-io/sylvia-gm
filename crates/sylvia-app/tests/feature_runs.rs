@@ -704,7 +704,7 @@ fn a_lasting_use_is_in_effect_until_its_time_is_up() {
     assert!(!doused.says("ann", "Lamplight"));
 }
 
-/// Which moth it is counts for as long as the shape lasts, and no longer.
+/// Which moth it is counts only while the shape lasts.
 #[test]
 fn a_lasting_use_remembers_what_was_picked() {
     let night = Night::of(&lampwright(3), &json!([]));

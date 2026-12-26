@@ -73,6 +73,7 @@ fn spatial_query_fields(operation: &str) -> Option<&'static [&'static str]> {
             "metadata_filter",
             "max_tests",
             "edge_costs",
+            "thorough",
         ],
         "circle_overlap" => &[
             "map_id",
@@ -253,8 +254,12 @@ pub(super) fn validate_spatial_query_effect(
             }
         }
     }
-    if operation == "circle_route" && !contains(query_pairs, "edge_costs") {
-        drop(&mut expected, "edge_costs");
+    if operation == "circle_route" {
+        for name in ["edge_costs", "thorough"] {
+            if !contains(query_pairs, name) {
+                drop(&mut expected, name);
+            }
+        }
     }
     if operation == "path" {
         if !contains(query_pairs, "moving_entity_id") {
@@ -364,6 +369,9 @@ pub(super) fn validate_spatial_query_effect(
                 errors.push(format!("{label} edge_costs must be a bounded list or a template"));
             }
             spatial_limit(&mut errors, &label, q("max_tests"), "max_tests", 1, 16384);
+            if contains(query_pairs, "thorough") && !matches!(q("thorough"), Some(Data::Bool(_))) {
+                errors.push(format!("{label} thorough must be true or false"));
+            }
         }
         "body_proximity" | "circle_overlap" => {
             for name in ["origin", "start"] {
