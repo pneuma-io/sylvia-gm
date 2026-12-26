@@ -45939,8 +45939,8 @@ character_features:
         changes: {attacker_advantage: true}
       use:
         needs:
-        - condition: combat.turn_active == true and combat.active_actor == _actor_state_id
-          reason: Use this on your turn in a fight.
+        - condition: combat.encounter_active == true
+          reason: There is no fight.
         - condition: actor_state.attack_roll_turn == null or actor_state.attack_roll_turn != actor_state.turns_started
           reason: You have already made an attack roll this turn.
         lasts: {turns: 1}
