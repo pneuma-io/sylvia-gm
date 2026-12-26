@@ -1,6 +1,6 @@
-# A Ruleset's state declaration may name the path of the level a campaign starts at. The key is a new word of the
-# package format, spelled like that Ruleset's own field, so the lines that read or test it count.
+# A Ruleset's state declaration may name the paths of the levels a campaign runs between. The keys are new words of
+# the package format, spelled like that Ruleset's own fields, so the lines that read or test them count.
 ruleset-names crates/sylvia-domain +13
 ruleset-names crates/sylvia-owner +4
-ruleset-names src-tauri/frontend +1
-ruleset-names tests +3
+ruleset-names src-tauri/frontend +2
+ruleset-names tests +9

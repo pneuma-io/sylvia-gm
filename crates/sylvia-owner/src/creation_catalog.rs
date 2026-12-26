@@ -392,8 +392,8 @@ pub fn campaign_creation_catalog(
 
 /// [`campaign_creation_catalog`] for the player's own page: each saved character also says whether it
 /// has a picture and whether it is the player's persona, each Ruleset names the items it
-/// declares, so the page can name what a character carries, and each Plan says the level it starts
-/// at. No model reads these rows.
+/// declares, so the page can name what a character carries, and each Plan says the levels it runs
+/// between. No model reads these rows.
 pub(crate) fn player_creation_catalog(
     storage_root: &Path,
     store_owner: &AuthorityStore,
@@ -406,8 +406,11 @@ pub(crate) fn player_creation_catalog(
         if !names.is_empty() {
             row["item_names"] = serde_json::json!(names);
         }
-        if let Some(level) = plan_starting_level(row, storage_root, store_owner, bundled)? {
-            row["starting_level"] = level.into();
+        if let Some((starting, maximum)) = plan_levels(row, storage_root, store_owner, bundled)? {
+            row["starting_level"] = starting.into();
+            if let Some(maximum) = maximum {
+                row["maximum_level"] = maximum.into();
+            }
         }
     }
     Ok(rows)
@@ -443,26 +446,27 @@ fn from_manifest<T>(
     Ok(installed.ok().map(|manifest| read(&manifest)))
 }
 
-/// The level a Plan row's adventure starts at, where its Ruleset says that level is kept. A Plan
-/// that sets none, or whose Ruleset doesn't say where it is, has none.
-pub fn plan_starting_level(
+/// The level a Plan row's adventure starts at, and the highest its party can reach when that is above
+/// it, where its Ruleset says they are kept. A Plan that sets none, or whose Ruleset doesn't say where
+/// they are, has none.
+pub fn plan_levels(
     row: &Json,
     storage_root: &Path,
     store_owner: &AuthorityStore,
     bundled: &BundledPackages,
-) -> StoreResult<Option<i64>> {
+) -> StoreResult<Option<(i64, Option<i64>)>> {
     let (Some("campaign_plan"), Some(id)) = (row["kind"].as_str(), row["id"].as_str()) else {
         return Ok(None);
     };
-    let declared = |manifest: &PackageManifest| manifest.starting_level.is_some();
+    let declared = |manifest: &PackageManifest| manifest.plan_levels.is_some();
     if from_manifest(&row["ruleset"], store_owner, bundled, declared)? != Some(true) {
         return Ok(None);
     }
     // The catalog has just read and checked this Plan. One that went away since says no level.
     let Ok(plan) = bundled.selected_campaign_plan(storage_root, id, None) else { return Ok(None) };
     let mechanics = &plan.plan.payload["initial_state"]["mechanics"];
-    let level = |manifest: &PackageManifest| manifest.plan_starting_level(mechanics);
-    Ok(from_manifest(&row["ruleset"], store_owner, bundled, level)?.flatten())
+    let levels = |manifest: &PackageManifest| manifest.plan_levels(mechanics);
+    Ok(from_manifest(&row["ruleset"], store_owner, bundled, levels)?.flatten())
 }
 
 /// `if application_owner.legacy_builder_contexts(): migrate_legacy_builder_chats(owner,

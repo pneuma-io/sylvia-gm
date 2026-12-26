@@ -12,6 +12,7 @@
    * @property {boolean} [reusable]
    * @property {{ format?: string, acts?: number, protagonist?: string, recommended_level?: string }} [browsing]
    * @property {number} [starting_level]  where the owner could read it from the Plan
+   * @property {number} [maximum_level]  the same, when the party can rise above its first level
    * @property {{ player_character?: { mode?: string } }} [starting_party]
    */
   /**
@@ -51,7 +52,7 @@
 
   /**
    * The level an adventure is written for, "level 2", or the levels a longer one spans, "levels 1–12". It
-   * is the Plan's public level, or the starting level the owner read from the Plan; '' when neither says.
+   * is the Plan's public level, or the levels the owner read from the Plan; '' when neither says.
    * It describes the adventure, not the characters, who may have levels still to choose.
    * @param {CampaignPlan | null | undefined} plan
    */
@@ -59,7 +60,9 @@
     const told = plan?.browsing?.recommended_level || '';
     if (told && !Number(told)) return `levels ${told}`;
     const level = Number(plan?.starting_level ?? told);
-    return Number.isInteger(level) && level > 0 ? `level ${level}` : '';
+    if (!Number.isInteger(level) || level <= 0) return '';
+    const highest = Number(plan?.maximum_level);
+    return highest > level ? `levels ${level}–${highest}` : `level ${level}`;
   }
 
   /**

@@ -59,28 +59,42 @@ fn path(value: &Json) -> DomainResult<Vec<String>> {
     Ok(result)
 }
 
-const SCHEMA_FIELDS: &[&str] = &["key", "schema", "references", "required", "visibility", "starting_level"];
+const SCHEMA_FIELDS: &[&str] =
+    &["key", "schema", "references", "required", "visibility", "starting_level", "maximum_level"];
 
-/// Where a Ruleset keeps the level a campaign starts at: one of its declared starting-state keys,
-/// and the path to the number inside that key's value.
+/// Where a Ruleset keeps the levels a campaign runs between: one of its declared starting-state keys,
+/// and the paths to the two numbers inside that key's value. The highest may be left out.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct StartingLevelPath {
+pub struct PlanLevelPaths {
     pub key: String,
-    pub path: Vec<String>,
+    pub starting: Vec<String>,
+    pub maximum: Option<Vec<String>>,
 }
 
-/// The one `starting_level` path among the declarations [`parse_state_schemas`] reads, or `None`
-/// when the Ruleset names none.
-pub fn parse_starting_level(value: &Json) -> DomainResult<Option<StartingLevelPath>> {
+/// The one declaration with `starting_level`, and `maximum_level` beside it, among those
+/// [`parse_state_schemas`] reads, or `None` when the Ruleset names neither.
+pub fn parse_plan_levels(value: &Json) -> DomainResult<Option<PlanLevelPaths>> {
+    let level = |declared: &Json| {
+        let path = path(declared)?;
+        if path.iter().any(|part| part.starts_with('$')) {
+            return Err(DomainError::value("A campaign's level requires a path without bindings"));
+        }
+        Ok(path)
+    };
     let mut found = None;
     for item in value.as_array().into_iter().flatten() {
-        let Some(declared) = item.get("starting_level") else { continue };
-        let path = path(declared)?;
-        if path.iter().any(|part| part.starts_with('$')) || found.is_some() {
-            return Err(DomainError::value("Starting level requires one path without bindings"));
+        let maximum = item.get("maximum_level").map(level).transpose()?;
+        let Some(starting) = item.get("starting_level").map(level).transpose()? else {
+            if maximum.is_some() {
+                return Err(DomainError::value("A campaign's maximum level requires its starting level"));
+            }
+            continue;
+        };
+        if found.is_some() {
+            return Err(DomainError::value("A campaign's levels are kept in one starting-state key"));
         }
         let key = validate_authority_identity_value(&item["key"], "Starting-state key", false)?.to_owned();
-        found = Some(StartingLevelPath { key, path });
+        found = Some(PlanLevelPaths { key, starting, maximum });
     }
     Ok(found)
 }
