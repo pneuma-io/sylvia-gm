@@ -600,7 +600,7 @@ fn collect_narrative(ctx: &ExecutionContext<'_>) -> Dict {
 
 /// The narrative directives variable's items.
 fn collect_directives(ctx: &ExecutionContext<'_>) -> Result<Vec<Value>, ExecError> {
-    match ctx.vars.get("_narrative_directives") {
+    match ctx.vars.get(super::effects::NARRATIVE_DIRECTIVES) {
         None => Ok(Vec::new()),
         Some(Value::List(items) | Value::Tuple(items)) => Ok((**items).clone()),
         Some(Value::Str(text)) => Ok(text.chars().map(|c| Value::str(c.to_string())).collect()),
