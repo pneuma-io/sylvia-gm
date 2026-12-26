@@ -74,9 +74,9 @@
       fill(document);
       return;
     }
-    const request = ++requestNumber;
     const kept = key ? answers.get(key) : undefined;
     if (kept) {
+      requestNumber += 1;
       known = kept;
       fill(document);
       return;
@@ -84,6 +84,13 @@
     // Another campaign's portraits never show while this one's are read.
     known =
       campaignId === known.campaignId ? { ...known, key } : { key, campaignId, actors: {}, speakers: {}, art: {} };
+    await read(campaignId, key);
+  }
+
+  /** Read who has art in a campaign, and keep the answer under `key`. */
+  async function read(/** @type {string | null} */ campaignId, /** @type {string | null} */ key) {
+    const request = ++requestNumber;
+    newSpeakers();
     const bridge = bridgeOf();
     if (!campaignId || typeof bridge?.campaign_portraits !== 'function') {
       known = { key, campaignId, actors: {}, speakers: {}, art: {} };
@@ -114,6 +121,22 @@
       if (answers.size > ANSWERS_KEPT) answers.delete(answers.keys().next().value ?? '');
     }
     fill(document);
+  }
+
+  /** The people the speech boxes on the page name who have no art. @type {Set<string>} */
+  let withoutArt = new Set();
+
+  /** Whether a speech box names somebody without art who wasn't on the page when this was last asked: they may
+   *  have come into the campaign since its cast was read, and no panel need show them. A box has a speaker's id
+   *  only once the campaign has them on record. */
+  function newSpeakers() {
+    const before = withoutArt;
+    withoutArt = new Set();
+    document.querySelectorAll('.npc-dialogue > .speaker-portrait[data-speaker-id]').forEach((node) => {
+      const { speakerId, speakerName } = /** @type {HTMLElement} */ (node).dataset;
+      if (!artForSpeaker(speakerId || '', speakerName || '')) withoutArt.add(JSON.stringify([speakerId, speakerName]));
+    });
+    return Array.from(withoutArt).some((speaker) => !before.has(speaker));
   }
 
   /** The art id for an actor, if it has one. */
@@ -256,6 +279,7 @@
         if (node instanceof HTMLElement && !node.classList.contains('actor-portrait')) fill(node);
       });
     }
+    if (known.campaignId && newSpeakers()) void read(known.campaignId, known.key);
   });
   if (typeof document !== 'undefined' && document.documentElement) {
     observer.observe(document.documentElement, { childList: true, subtree: true });
