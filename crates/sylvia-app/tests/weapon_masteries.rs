@@ -444,6 +444,10 @@ fn a_hit_goes_on_to_a_second_creature_when_the_weapon_lets_it() {
                 if case["asks"] == true && route["turn"] != game.table["hero"] {
                     continue;
                 }
+                // A route that rolls other dice for the case.
+                if case["not_by"] == route["name"] {
+                    continue;
+                }
                 played += 1;
                 if let Err(why) = goes_on(&mut game, &used, route, case) {
                     wrong.push(format!("{}, {}, {}: {why}", used.weapon, route["name"], case["name"]));

@@ -724,7 +724,7 @@
     {
      "d20": [
       15,
-      12
+      13
      ],
      "take": [
       {
@@ -1608,6 +1608,7 @@
    },
    {
     "name": "a negative ability modifier counts on both",
+    "not_by": "an Opportunity Attack",
     "sheet": {
      "abilities": {
       "strength": 8,
