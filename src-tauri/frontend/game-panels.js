@@ -4010,7 +4010,6 @@
     controlOffered,
     currentPanelRenderContext,
     displayIdentifier,
-    encounterRecord,
     entityTone,
     creatureDefeated,
     existingPanelHost,
