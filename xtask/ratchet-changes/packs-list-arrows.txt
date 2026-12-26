@@ -1,0 +1,2 @@
+# The test that holds a pack to the ammunition a character can shoot names the field that counts the pack.
+ruleset-names crates/sylvia-app +1
