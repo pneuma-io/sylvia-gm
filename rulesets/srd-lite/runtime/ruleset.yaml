@@ -46878,7 +46878,8 @@ tools:
             != null and (_space_body.metadata.plane == _space_mover.metadata.plane or ((_space_body.metadata.plane
             == null or _space_body.metadata.plane == 'material') and (_space_mover.metadata.plane == null
             or _space_mover.metadata.plane == 'material'))) and _space_body.metadata.creature_type !=
-            'spell_force'
+            'spell_force' and _space_body.metadata.creature_type != 'object' and _space_body.metadata.is_object
+            != true
           on_true:
           - call: read_srd_space_body_alive
             params:
@@ -61704,7 +61705,7 @@ tools:
       required: false
       default: false
   start_combat_encounter_entities:
-    description: "Roll Initiative and establish an encounter between two canonical creature states. When combat is inactive and the player declares a hostile weapon attack against a known present creature, including a companion, you MUST call this operation before any player-facing prose and before resolving the attack, then follow the freshly exposed combat lifecycle and weapon-attack operations. Do not decide in prose that the attack misses, is deflected, or is de-escalated. Do not restate the scene or ask what the player does instead. Do not substitute an Athletics or other skill check for the attack.\nCoordinate combat requires a saved spatial scene. For the first encounter, supply one scene in combat_scenes using the spatial_scene format 1 content definition: format=1; map with id, revision, bounds.min/max (three coordinates), grid.cell_size/unit='ft'/origin (two coordinates), and layers (id/min_elevation/max_elevation); entities, geometry, zones and terrain arrays. Each combatant needs exactly one active creature body: id, map_id, position (three coordinates), footprint (box.half_extents or circle.radius), height, facing (two coordinates), active, movement, visibility, and metadata with participant_ref equal to its saved actor ID, creature_type, plane and lighting. Choose physical positions and body dimensions from the encounter fiction; do not invent a target-distance substitute. Include known blockers and terrain. A map drawn without ground gets a plain floor at height 0, or lower under a body standing lower; draw the floor yourself, as blocking geometry with metadata ground=true, plane and material, when part of the map has no floor or its material matters. Declare metadata.player.label/kind only on bodies and geometry the player knows. \nCoordinate combat uses the saved spatial scene. Supply one combat_scenes entry when admitting a later roster or an actual new arena. Omit it to reuse the scene. For the same map ID, keep the existing bounds, grid and layers: all saved bodies, objects, blockers, zones and terrain remain authoritative; supplied rows with existing IDs do not edit or relocate them. New IDs add genuinely present scene facts. For a new map ID, explicitly place every accompanying saved body/object by its exact ID. Existing dimensions, activity and mechanic metadata are retained; only actual destination position, facing, plane and ambient lighting are admitted. Include active summons, carried/worn objects, and a live Mage Hand with its cargo and caster. Arena replacement is unavailable while an anchored object, wall panel including permanent Stone, retained coordinate area/terrain or anchored light needs its current scene. Those effects are preserved and the operation clearly rejects before initiative; do not remove them or substitute a different map ID to bypass this limit. Exploration does not require map movement."
+    description: "Roll Initiative and establish an encounter between two canonical creature states. When combat is inactive and the player declares a hostile weapon attack against a known present creature, including a companion, you MUST call this operation before any player-facing prose and before resolving the attack, then follow the freshly exposed combat lifecycle and weapon-attack operations. Do not decide in prose that the attack misses, is deflected, or is de-escalated. Do not restate the scene or ask what the player does instead. Do not substitute an Athletics or other skill check for the attack.\nCoordinate combat requires a saved spatial scene. For the first encounter, supply one scene in combat_scenes using the spatial_scene format 1 content definition: format=1; map with id, revision, bounds.min/max (three coordinates), grid.cell_size/unit='ft'/origin (two coordinates), and layers (id/min_elevation/max_elevation); entities, geometry, zones and terrain arrays. Each combatant needs exactly one active creature body: id, map_id, position (three coordinates), footprint (box.half_extents), height, facing (two coordinates), active, movement, visibility, and metadata with participant_ref equal to its saved actor ID, creature_type, plane and lighting. Choose physical positions and body dimensions from the encounter fiction; do not invent a target-distance substitute. Include known blockers and terrain. A map drawn without ground gets a plain floor at height 0, or lower under a body standing lower; draw the floor yourself, as blocking geometry with metadata ground=true, plane and material, when part of the map has no floor or its material matters. Declare metadata.player.label/kind only on bodies and geometry the player knows. \nCoordinate combat uses the saved spatial scene. Supply one combat_scenes entry when admitting a later roster or an actual new arena. Omit it to reuse the scene. For the same map ID, keep the existing bounds, grid and layers: all saved bodies, objects, blockers, zones and terrain remain authoritative; supplied rows with existing IDs do not edit or relocate them. New IDs add genuinely present scene facts. For a new map ID, explicitly place every accompanying saved body/object by its exact ID. Existing dimensions, activity and mechanic metadata are retained; only actual destination position, facing, plane and ambient lighting are admitted. Include active summons, carried/worn objects, and a live Mage Hand with its cargo and caster. Arena replacement is unavailable while an anchored object, wall panel including permanent Stone, retained coordinate area/terrain or anchored light needs its current scene. Those effects are preserved and the operation clearly rejects before initiative; do not remove them or substitute a different map ID to bypass this limit. Exploration does not require map movement."
     pre_conditions:
     - condition: combat.encounter_active != true
       error: A combat encounter is already active.
@@ -62204,7 +62205,7 @@ tools:
     parameters:
     - param_combatants_85d2d4fa700e5f64
   start_group_combat_encounter:
-    description: "Roll Initiative once for every living creature taking part in a group encounter. Supply all player characters, GM-controlled companions, and hostiles that are present when combat starts. The engine owns the resulting order; never omit a present companion merely to fit the two-creature encounter operation.\nCoordinate combat requires a saved spatial scene. For the first encounter, supply one scene in combat_scenes using the spatial_scene format 1 content definition: format=1; map with id, revision, bounds.min/max (three coordinates), grid.cell_size/unit='ft'/origin (two coordinates), and layers (id/min_elevation/max_elevation); entities, geometry, zones and terrain arrays. Each combatant needs exactly one active creature body: id, map_id, position (three coordinates), footprint (box.half_extents or circle.radius), height, facing (two coordinates), active, movement, visibility, and metadata with participant_ref equal to its saved actor ID, creature_type, plane and lighting. Choose physical positions and body dimensions from the encounter fiction; do not invent a target-distance substitute. Include known blockers and terrain. A map drawn without ground gets a plain floor at height 0, or lower under a body standing lower; draw the floor yourself, as blocking geometry with metadata ground=true, plane and material, when part of the map has no floor or its material matters. Declare metadata.player.label/kind only on bodies and geometry the player knows. \nCoordinate combat uses the saved spatial scene. Supply one combat_scenes entry when admitting a later roster or an actual new arena. Omit it to reuse the scene. For the same map ID, keep the existing bounds, grid and layers: all saved bodies, objects, blockers, zones and terrain remain authoritative; supplied rows with existing IDs do not edit or relocate them. New IDs add genuinely present scene facts. For a new map ID, explicitly place every accompanying saved body/object by its exact ID. Existing dimensions, activity and mechanic metadata are retained; only actual destination position, facing, plane and ambient lighting are admitted. Include active summons, carried/worn objects, and a live Mage Hand with its cargo and caster. Arena replacement is unavailable while an anchored object, wall panel including permanent Stone, retained coordinate area/terrain or anchored light needs its current scene. Those effects are preserved and the operation clearly rejects before initiative; do not remove them or substitute a different map ID to bypass this limit. Exploration does not require map movement."
+    description: "Roll Initiative once for every living creature taking part in a group encounter. Supply all player characters, GM-controlled companions, and hostiles that are present when combat starts. The engine owns the resulting order; never omit a present companion merely to fit the two-creature encounter operation.\nCoordinate combat requires a saved spatial scene. For the first encounter, supply one scene in combat_scenes using the spatial_scene format 1 content definition: format=1; map with id, revision, bounds.min/max (three coordinates), grid.cell_size/unit='ft'/origin (two coordinates), and layers (id/min_elevation/max_elevation); entities, geometry, zones and terrain arrays. Each combatant needs exactly one active creature body: id, map_id, position (three coordinates), footprint (box.half_extents), height, facing (two coordinates), active, movement, visibility, and metadata with participant_ref equal to its saved actor ID, creature_type, plane and lighting. Choose physical positions and body dimensions from the encounter fiction; do not invent a target-distance substitute. Include known blockers and terrain. A map drawn without ground gets a plain floor at height 0, or lower under a body standing lower; draw the floor yourself, as blocking geometry with metadata ground=true, plane and material, when part of the map has no floor or its material matters. Declare metadata.player.label/kind only on bodies and geometry the player knows. \nCoordinate combat uses the saved spatial scene. Supply one combat_scenes entry when admitting a later roster or an actual new arena. Omit it to reuse the scene. For the same map ID, keep the existing bounds, grid and layers: all saved bodies, objects, blockers, zones and terrain remain authoritative; supplied rows with existing IDs do not edit or relocate them. New IDs add genuinely present scene facts. For a new map ID, explicitly place every accompanying saved body/object by its exact ID. Existing dimensions, activity and mechanic metadata are retained; only actual destination position, facing, plane and ambient lighting are admitted. Include active summons, carried/worn objects, and a live Mage Hand with its cargo and caster. Arena replacement is unavailable while an anchored object, wall panel including permanent Stone, retained coordinate area/terrain or anchored light needs its current scene. Those effects are preserved and the operation clearly rejects before initiative; do not remove them or substitute a different map ID to bypass this limit. Exploration does not require map movement."
     pre_conditions:
     - condition: combat.encounter_active != true
       error: A combat encounter is already active.
@@ -62870,6 +62871,9 @@ tools:
     - set:
         field: _encounter_self_restoration
         value: null
+    - set:
+        field: combat.last_end_reason
+        value: end_reason
     - call: end_combat_turn
       params:
         actor: '{combat.active_actor}'
@@ -62925,9 +62929,6 @@ tools:
     - set:
         field: combat.active_actor_kind
         value: null
-    - set:
-        field: combat.last_end_reason
-        value: end_reason
     - log:
         message: Combat encounter ended.
     - set:
@@ -63025,6 +63026,9 @@ tools:
     - condition: actor.created_spell_id != 'simulacrum'
       error: Use the creator's source-owned Simulacrum subphase.
     effects:
+    - call: square_srd_round_creatures
+      params:
+        lasting_state: '{_lasting_state_id}'
     - set:
         field: state.castable_spells
         value:
@@ -80568,20 +80572,6 @@ tools:
       - apply_condition:
           target: target_state
           condition: stunned
-      - condition: target_state.superior_defense_expires_tick != null
-        on_true:
-        - set:
-            field: target_state.superior_defense_expires_tick
-            value: null
-        - call: end_srd_rage
-          params:
-            actor_state: '{_target_state_id}'
-          condition: target_state.rage_active == true
-      - condition: target_state.concentration_spell_id != null
-        on_true:
-        - call: end_srd_concentration_from_incapacitation
-          params:
-            caster_state: '{_target_state_id}'
       on_false:
       - condition: target_state.turn_effect_stunned == true and target_state.turn_effect_unowned_stunned
           != true and target_state.timed_condition_stunned != true
@@ -80659,6 +80649,32 @@ tools:
       params:
         target_state: '{_target_state_id}'
         lasting_state: '{_lasting_state_id}'
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_target_state_cb03a83d0b3e524f
+    - param_lasting_state_a0a632fef1e150e2
+  end_srd_activity_from_stun:
+    effects:
+    - condition: target_state.superior_defense_expires_tick != null
+      on_true:
+      - set:
+          field: target_state.superior_defense_expires_tick
+          value: null
+      - call: end_srd_rage
+        params:
+          actor_state: '{_target_state_id}'
+        condition: target_state.rage_active == true
+    - condition: target_state.concentration_spell_id != null
+      on_true:
+      - call: end_srd_concentration_from_incapacitation
+        params:
+          caster_state: '{_target_state_id}'
+      - call: project_srd_turn_modifiers
+        params:
+          target_state: '{_target_state_id}'
+          lasting_state: '{_lasting_state_id}'
     metadata:
       category: internal
       visible_to_player: false
@@ -81194,6 +81210,11 @@ tools:
       params:
         target_state: '{_target_state_id}'
         lasting_state: '{_lasting_state_id}'
+    - call: end_srd_activity_from_stun
+      params:
+        target_state: '{_target_state_id}'
+        lasting_state: '{_lasting_state_id}'
+      condition: target_state.turn_effect_stunned == true
     metadata:
       category: internal
       visible_to_player: false
@@ -348080,7 +348101,8 @@ tools:
     - set:
         field: _space_end_conditions
         value: null
-    - condition: state.spatial_scene != null
+    - condition: state.spatial_scene != null and (combat.encounter_active != true or combat.last_end_reason
+        == null)
       on_true:
       - call: resolve_srd_occupied_space_turn_end
         params:
@@ -356219,6 +356241,17 @@ tools:
             condition: _step_rider_saved != null and _step_rider_saved.active == true and _step_rider_saved.metadata.participant_ref
               == _step_record.rider and _step_rider_saved.metadata.is_object != true
             error: Explicitly supply this pending Steed or rider's exact active creature body.
+        - condition: _step_rider_incoming.footprint.kind == 'circle' and _step_rider_saved.footprint.kind
+            == 'box'
+          on_true:
+          - set:
+              field: _step_rider_square
+              value:
+                footprint: _step_rider_saved.footprint
+          - set:
+              field: _step_rider_incoming
+              value: merge(_step_rider_incoming, _step_rider_square)
+            condition: _step_rider_incoming.footprint.radius == _step_rider_saved.footprint.half_extents[0]
         - require:
             condition: _step_rider_incoming.footprint.kind == _step_rider_saved.footprint.kind and _step_rider_incoming.height
               == _step_rider_saved.height and _step_rider_incoming.metadata.plane == _step_record.plane
@@ -357741,6 +357774,236 @@ tools:
     - name: subject
       kind: creature
       resolve: entity
+  square_srd_round_creatures:
+    description: A creature drawn round is treated as a square of the same width. Where that would reach into
+      a wall or a neighbour, it is the largest square inside its circle. Each change is a new revision of
+      the map, or the engine would refuse to look at it.
+    effects:
+    - set:
+        field: _round_ids
+        value: []
+    - condition: lasting_state.spatial_scene != null
+      on_true:
+      - set:
+          field: _round_rows
+          value: lasting_state.spatial_scene.entities
+      - for_each:
+          collection: _round_rows
+          as: _round_row
+          do:
+          - condition: _round_row.footprint.kind == 'circle' and _round_row.metadata.participant_ref != null
+              and _round_row.metadata.is_object != true
+            on_true:
+            - list_push:
+                list: _round_ids
+                value: _round_row.id
+    - for_each:
+        collection: _round_ids
+        as: _round_id
+        do:
+        - set:
+            field: _round_shares
+            value:
+            - 1
+            - 0.7071
+        - set:
+            field: _round_radius
+            value: 0
+        - set:
+            field: _round_clear
+            value: false
+        - for_each:
+            collection: _round_shares
+            as: _round_share
+            do:
+            - condition: _round_clear == false
+              on_true:
+              - set:
+                  field: _round_rows
+                  value: lasting_state.spatial_scene.entities
+              - set:
+                  field: _round_next
+                  value: []
+              - for_each:
+                  collection: _round_rows
+                  as: _round_row
+                  do:
+                  - condition: _round_row.id == _round_id
+                    on_true:
+                    - set:
+                        field: _round_radius
+                        value: _round_row.footprint.radius
+                      condition: _round_row.footprint.kind == 'circle'
+                    - set:
+                        field: _round_square
+                        value:
+                          kind: '''box'''
+                          half_extents:
+                          - _round_radius * _round_share
+                          - _round_radius * _round_share
+                    - set:
+                        field: _round_footprint_patch
+                        value:
+                          footprint: _round_square
+                    - set:
+                        field: _round_metadata
+                        value: _round_row.metadata
+                    - condition: _round_metadata.srd_hand_occupancy != null
+                      on_true:
+                      - set:
+                          field: _round_metadata_patch
+                          value:
+                            srd_hand_occupancy: merge(_round_metadata.srd_hand_occupancy, _round_footprint_patch)
+                      - set:
+                          field: _round_metadata
+                          value: merge(_round_metadata, _round_metadata_patch)
+                    - condition: _round_metadata.srd_sight_origin != null
+                      on_true:
+                      - set:
+                          field: _round_metadata_patch
+                          value:
+                            srd_sight_origin: null
+                      - set:
+                          field: _round_metadata_patch
+                          value:
+                            srd_sight_origin: merge(_round_metadata.srd_sight_origin, _round_footprint_patch)
+                        condition: _round_share == 1
+                      - set:
+                          field: _round_metadata
+                          value: merge(_round_metadata, _round_metadata_patch)
+                    - set:
+                        field: _round_patch
+                        value:
+                          footprint: _round_square
+                          metadata: _round_metadata
+                    - set:
+                        field: _round_row
+                        value: merge(_round_row, _round_patch)
+                    - set:
+                        field: _round_active
+                        value: _round_row.active
+                    - set:
+                        field: _round_position
+                        value: _round_row.position
+                    - set:
+                        field: _round_plane
+                        value: '''material'''
+                    - set:
+                        field: _round_plane
+                        value: _round_metadata.plane
+                      condition: _round_metadata.plane != null
+                  - list_push:
+                      list: _round_next
+                      value: _round_row
+              - set:
+                  field: lasting_state.spatial_scene.entities
+                  value: _round_next
+              - set:
+                  field: lasting_state.spatial_scene.map.revision
+                  value: lasting_state.spatial_scene.map.revision + 1
+              - condition: _round_active == true
+                on_true:
+                - set:
+                    field: _round_material
+                    value: _round_plane == 'material'
+                - spatial_query:
+                    scene: state.spatial_scene
+                    operation: sweep
+                    query:
+                      map_id: '{lasting_state.spatial_scene.map.id}'
+                      moving_entity_id: '{_round_id}'
+                      destination: '{_round_position}'
+                      include_entities: true
+                      metadata_filter:
+                        key: plane
+                        value: '{_round_plane}'
+                        missing_matches: '{_round_material}'
+                  store_as: _round_fit
+                - set:
+                    field: _round_clear
+                    value: _round_fit.clear
+                on_false:
+                - set:
+                    field: _round_clear
+                    value: true
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_lasting_state_7bff8d20c3cf7d0f
+  admit_srd_lite_scene_bodies:
+    description: A map's bodies as a fight takes them in. An object stands for no creature, so a creature
+      reference on one is dropped. A creature that is new to the map must be a saved one.
+    effects:
+    - set:
+        field: _admitted_bodies
+        value: []
+    - set:
+        field: _admitted_changed
+        value: false
+    - set:
+        field: _admitted_known
+        value: []
+    - for_each:
+        collection: saved_bodies
+        as: _admitted_saved
+        do:
+        - list_push:
+            list: _admitted_known
+            value: _admitted_saved.id
+    - for_each:
+        collection: bodies
+        as: _admitted_body
+        do:
+        - condition: _admitted_body.metadata.participant_ref != null and _admitted_body.metadata.participant_ref
+            != ''
+          on_true:
+          - condition: _admitted_body.metadata.is_object == true
+            on_true:
+            - set:
+                field: _admitted_no_creature
+                value:
+                  participant_ref: null
+            - set:
+                field: _admitted_patch
+                value:
+                  metadata: merge(_admitted_body.metadata, _admitted_no_creature)
+            - set:
+                field: _admitted_body
+                value: merge(_admitted_body, _admitted_patch)
+            - set:
+                field: _admitted_changed
+                value: true
+            on_false:
+            - call: check_srd_lite_scene_creature
+              params:
+                participant_ref: '{_admitted_body.metadata.participant_ref}'
+              condition: _admitted_body.id not in _admitted_known
+        - list_push:
+            list: _admitted_bodies
+            value: _admitted_body
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: bodies
+      type: array
+      items:
+        type: object
+    - name: saved_bodies
+      type: array
+      items:
+        type: object
+  check_srd_lite_scene_creature:
+    description: Refuse a map whose body stands for a creature nobody has saved, before the fight starts.
+    effects: []
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: participant_ref
+      kind: creature
+      resolve: entity
   admit_srd_lite_combat_scene:
     effects:
     - require:
@@ -357755,6 +358018,23 @@ tools:
     - set:
         field: _reentry_saved
         value: lasting_state.spatial_scene
+    - condition: _reentry_saved != null
+      on_true:
+      - call: admit_srd_lite_scene_bodies
+        params:
+          bodies: '{_reentry_saved.entities}'
+          saved_bodies: '{_reentry_saved.entities}'
+        export_context:
+          _admitted_bodies: _admitted_bodies
+          _admitted_changed: _admitted_changed
+      - condition: _admitted_changed == true
+        on_true:
+        - set:
+            field: lasting_state.spatial_scene.entities
+            value: _admitted_bodies
+        - set:
+            field: _reentry_saved
+            value: lasting_state.spatial_scene
     - set:
         field: _reentry_map_changed
         value: false
@@ -357809,8 +358089,22 @@ tools:
               list: _reentry_shape_zones
               value: _reentry_shape_filled
       - set:
+          field: _reentry_saved_bodies
+          value: []
+      - set:
+          field: _reentry_saved_bodies
+          value: _reentry_saved.entities
+        condition: _reentry_saved != null
+      - call: admit_srd_lite_scene_bodies
+        params:
+          bodies: '{_reentry_shape_scene.entities}'
+          saved_bodies: '{_reentry_saved_bodies}'
+        export_context:
+          _admitted_bodies: _admitted_bodies
+      - set:
           field: _reentry_shape_changes
           value:
+            entities: _admitted_bodies
             geometry: _reentry_shape_geometry
             zones: _reentry_shape_zones
       - set:
@@ -358322,6 +358616,9 @@ tools:
         lasting_state: '{_lasting_state_id}'
         scenes: '{scenes}'
     - call: reconcile_srd_lite_exploration_created_actors
+      params:
+        lasting_state: '{_lasting_state_id}'
+    - call: square_srd_round_creatures
       params:
         lasting_state: '{_lasting_state_id}'
     - spatial_query:
@@ -377185,8 +377482,9 @@ parameter_declarations:
       volume is a box {kind: box, min [x,y,z], max [x,y,z]}; destroyed gives active, movement and
       visibility after destruction. occupies_cells (default true) and metadata (default {}) may be
       left out. Zone shapes are a box (min, max) or an upright cylinder (center [x,y,z], radius, height);
-      zone metadata defaults to {}. A creature footprint is {kind: box, half_extents [x,y]} or {kind:
-      circle, radius}. Terrain entries give a grid cell [x,y], a map layer_id and a movement cost.'
+      zone metadata defaults to {}. A creature footprint is {kind: box, half_extents [x,y]}; an
+      object may instead be {kind: circle, radius}. Terrain entries give a grid cell [x,y], a map layer_id
+      and a movement cost.'
   param_body_a9b6a6723d314fb4:
     name: body
     type: array
