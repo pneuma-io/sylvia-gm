@@ -602,12 +602,11 @@
     if (!selected.action) return 'No Ruleset map preview is available.';
     const guidance = tacticalSelectionGuidance(surface, selected.action);
     if (guidance) return `<div class="tactical-preview-guidance">${escapeHtml(guidance)}</div>`;
-    if (!selected.check || selected.check.pending) {
-      // While Sylvia is busy no check answers, even one already asked; say so rather than look stuck.
-      const gate = panelGateReason();
-      if (gate) return `<div class="tactical-preview-guidance">${escapeHtml(gate)}</div>`;
+    // While Sylvia is busy the line says so, even where the answer to an earlier check comes in late.
+    const gate = panelGateReason();
+    if (gate) return `<div class="tactical-preview-guidance">${escapeHtml(gate)}</div>`;
+    if (!selected.check || selected.check.pending)
       return `Checking ${escapeHtml(selected.action.label || selected.action.id)} preview…`;
-    }
     const preview = selected.check.map_preview;
     // A preview never changes state; the owner rechecks the action when it actually runs. A refused
     // preview shows only its reason: Queue and Commit are off with it.
