@@ -68,11 +68,13 @@ fn batch_instruction(key: &str) -> &'static str {
     texts()["batch_instructions"][key].as_str().unwrap_or_else(|| panic!("no exported instruction {key}"))
 }
 
-/// Whether the Ruleset refused a call for a game reason no argument can fix: a precondition that
-/// names no field to correct, such as a target out of range. `code` and `validation` are the
-/// call result's.
+/// Whether the Ruleset refused a call for a reason no argument can fix: a precondition that names no
+/// field to correct, such as a target out of range, or a rule at fault that is refused whole, whose
+/// result has a refusal's details. `code` and `validation` are the call result's.
 fn refused_by_the_rules(code: Option<&Json>, validation: Option<&Json>) -> bool {
-    code.and_then(Json::as_str) == Some(RULESET_REFUSAL)
+    let refused = code.and_then(Json::as_str) == Some(RULESET_REFUSAL)
+        || (failed_in_the_ruleset(code) && validation.is_some());
+    refused
         && validation
             .and_then(|validation| validation.get("field_paths"))
             .and_then(Json::as_array)
@@ -1343,4 +1345,24 @@ pub async fn reconcile_tool_batch(
         state.locals.pending_narration_facts.extend(round_narration_facts);
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::refused_by_the_rules;
+    use serde_json::json;
+
+    /// The player's action stops holding the turn open after either: nothing the Game Master can
+    /// correct would make it go ahead.
+    #[test]
+    fn a_rule_at_fault_that_is_refused_whole_is_a_refusal_like_any_other() {
+        let refused =
+            |result: serde_json::Value| refused_by_the_rules(result.get("code"), result.get("validation"));
+        for code in ["ruleset_precondition_failed", "tool_execution_failed"] {
+            assert!(refused(json!({"code": code, "validation": {"field_paths": []}})), "{code}");
+            assert!(!refused(json!({"code": code, "validation": {"field_paths": ["target"]}})), "{code}");
+        }
+        // One that ran and failed has no such details.
+        assert!(!refused(json!({"code": "tool_execution_failed"})));
+    }
 }

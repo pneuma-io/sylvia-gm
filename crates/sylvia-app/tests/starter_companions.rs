@@ -152,3 +152,59 @@ fn plans_that_take_companions_offer_the_starters_once_per_party() {
 
     let _ = std::fs::remove_dir_all(&work);
 }
+
+/// Creation rules with a value that can't be worked out for anyone, and that nothing requires: each
+/// character of the party joins, and the campaign's record of them holds the private note.
+#[test]
+fn a_party_made_with_a_value_missing_starts_with_the_note() {
+    let root = repository();
+    let bundled = BundledPackages::new(BundledSources::from_repository_root(&root));
+    let snapshot = bundled.bundled_plan("last-cart-through").unwrap().unwrap().package_snapshot.unwrap();
+    let party_of = |name: &str, archive: Archive| {
+        let archives = HashMap::from([("cart".to_owned(), Rc::new(archive))]);
+        let work = fresh_work(name);
+        let storage = work.join("storage");
+        selection_owner::storage(&bundled, &root, &storage, &archives["cart"]);
+        let owner = Owner::new(&archives, &["cart".to_owned()], &Json::Null);
+        let cart = resolve_campaign_library_selection(
+            &owner,
+            &bundled,
+            &storage,
+            "cand-cart",
+            "pneuma.severed-lands",
+            "last-cart-through",
+        )
+        .unwrap();
+        let options = cart.party_options(&bundled).unwrap();
+        let starter = |key: &str, index: usize| {
+            let mut starters = rows(&options, key).iter().filter(|row| row["builtin_starter"] == json!(true));
+            starters.nth(index).unwrap()["id"].as_str().unwrap().to_owned()
+        };
+        let (player, companion) = (starter("player_archetypes", 0), starter("companions", 1));
+        let (_, _, party) =
+            materialize_library_party(&owner, &cart, "party-operation", &player, &[companion]).unwrap();
+        let _ = std::fs::remove_dir_all(&work);
+        party
+    };
+    let shipped = party_of("starters-as-shipped", Archive::new(&snapshot));
+    assert_eq!(shipped.len(), 2);
+
+    let mut archive = Archive::new(&snapshot);
+    for rules in
+        archive.declarations.values_mut().flatten().filter_map(|one| one.initial_state_validation.as_mut())
+    {
+        rules["definitions"]["harbours"] = json!({"Gull": 3});
+        let steps = rules["effects"].as_array_mut().unwrap();
+        steps.push(json!({"set": {"field": "_berth", "value": "definitions.harbours[participant.name]"}}));
+        steps.push(json!({"require": {"condition": "_berth == null", "error": "No berth is left."}}));
+    }
+    for (member, before) in party_of("starters-with-a-gap", archive).iter().zip(&shipped) {
+        let note = &member["character_file"]["creation_not_worked_out"];
+        let values = note["values"].as_array().expect("a note");
+        assert!(values.iter().any(|one| one["value"] == "definitions.harbours[participant.name]"), "{note}");
+        assert!(note["requirements"].as_array().unwrap().contains(&json!("_berth == null")), "{note}");
+        let mut without = member.clone();
+        without["character_file"] = before["character_file"].clone();
+        assert_eq!(&without, before);
+    }
+}
