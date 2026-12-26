@@ -29,10 +29,13 @@ pub const ENGINE_FEATURE_SHOT_EFFECTS: &str = "shot_effects.v1";
 pub const ENGINE_FEATURE_EFFECTS: &str = "effects.v1";
 pub const ENGINE_FEATURE_PANEL_WORKSPACES: &str = "panel_workspaces.v1";
 pub const ENGINE_FEATURE_TACTICAL_GRID: &str = "tactical_grid.v1";
+/// A loop `along_route`, and what the route queries take and give for pricing a move.
+pub const ENGINE_FEATURE_SPATIAL_ROUTE_PRICING: &str = "spatial_route_pricing.v1";
 
 pub const SUPPORTED_ENGINE_FEATURES: &[&str] = &[
     "spatial_circle_overlap.v1",
     "spatial_circle_route.v1",
+    ENGINE_FEATURE_SPATIAL_ROUTE_PRICING,
     "player_action_preflight.v1",
     "player_action_preflight_path.v1",
     PRIVATE_STATE_FEATURE,

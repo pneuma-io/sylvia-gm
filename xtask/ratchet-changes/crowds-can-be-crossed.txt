@@ -1,0 +1,3 @@
+# Played scenarios of the worst crowds, the player's way round one, and a move past the limit (#1230).
+# They name the SRD Lite tools, fields and creatures they play.
+ruleset-names crates/sylvia-owner +30
