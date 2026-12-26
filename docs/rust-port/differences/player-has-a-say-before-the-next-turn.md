@@ -8,8 +8,9 @@
   `after_the_player_character_dies_a_reply_plays_one_round` and
   `a_fight_without_the_player_character_plays_one_round_a_reply` in
   `crates/sylvia-owner/tests/srd_lite_scenarios.rs`, and
-  `a_turn_the_rules_pass_inside_anothers_end_is_the_replys_last` and
-  `a_turn_order_the_engine_keeps_goes_round_once_a_reply` in `crates/sylvia-owner/tests/player_has_a_say.rs`,
+  `a_turn_the_rules_pass_inside_anothers_end_is_the_replys_last`,
+  `a_turn_order_the_engine_keeps_goes_round_once_a_reply` and
+  `acting_inside_anothers_turn_is_no_turn_of_ones_own` in `crates/sylvia-owner/tests/player_has_a_say.rs`,
   on a Ruleset made up for them.
 
 A reply now tells what happened and stops, and the next turn begins after the player writes:
@@ -26,5 +27,6 @@ The app asks only whose turn it is, who controls each character, and whether a t
 (`action_guarantees.boundaries.turn_end`) is on offer. A Ruleset that declares none keeps the first case as it
 was; one whose sides act together keeps the second. A Ruleset that passes a turn inside the end of another's
 is stopped when a turn comes up again; without declared turn ends that takes a second creature of the Game
-Master's in the order. The reference for authors is `docs/reference/content-formats.md`,
+Master's in the order. A creature that acts inside another's turn, as one that is made to flee does, has no
+turn of its own for that, and the turn it interrupts isn't a second one when it goes on. The reference for authors is `docs/reference/content-formats.md`,
 "Turn ends, and the player's say". The code is `crates/sylvia-agent/src/provider_turn/hand_back.rs`.
