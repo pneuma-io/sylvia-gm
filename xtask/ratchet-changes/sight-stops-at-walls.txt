@@ -1,0 +1,2 @@
+# Two scenarios with walls between Neri and what she looks at.
+ruleset-names crates/sylvia-owner +24
