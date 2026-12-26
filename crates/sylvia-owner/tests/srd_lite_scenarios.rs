@@ -12324,6 +12324,8 @@ fn a_round_creature_fights_as_a_square_of_the_same_width() {
         scene["map"]["bounds"]["min"] = json!([-60, -60, -20]);
         scene["map"]["layers"][0]["min_elevation"] = json!(-20);
         scene["geometry"] = J::Array(geometry);
+        // Newer than the map the campaign already has.
+        scene["map"]["revision"] = json!(100);
         let start = tool(
             "start_combat_encounter_entities",
             json!({"first_actor": "bram", "second_actor": "wolf-1", "first_surprised": false,
@@ -12337,11 +12339,10 @@ fn a_round_creature_fights_as_a_square_of_the_same_width() {
             "initial_state": [{"key": "entities", "value": {"bram": state}}, {"key": "state", "value": lasting}],
             "participants": [fighter], "rolls": [d20(15), d20(5)],
             "steps": [
-                step("I face the wolf.", vec![wolf(), start], json!([
+                step("I face the wolf and walk.", vec![wolf(), start, goes("bram", walk)], json!([
                     committed(1), footprint(0, square(bram)), footprint(1, square(2.0)),
-                    footprint(2, json!({"kind": "circle", "radius": 1.0}))
+                    footprint(2, json!({"kind": "circle", "radius": 1.0})), committed(2), stands(0, json!(walk))
                 ])),
-                step("I walk.", vec![goes("bram", walk)], json!([committed(0), stands(0, json!(walk))])),
                 step("I wait.", vec![ends_the_turn(), goes("wolf-1", prowl)], json!([stands(1, json!(prowl))]))
             ]
         }));
@@ -12379,9 +12380,9 @@ fn a_042_fight_with_round_creatures_goes_on() {
                           {"key": "state", "value": rift_state("shipped-0.4.2")}],
         "participants": [fighter], "rolls": [d20(15), d20(5)],
         "steps": [
-            step("I face the wolf.", vec![wolf(), start], json!([
-                committed(1), footprint(0, round(2.0)), footprint(1, round(2.0))
-            ])),
+            step("I face the wolf, on guard.", vec![
+                wolf(), start, tool("take_dodge_action", json!({"actor": "bram"})),
+            ], json!([committed(2), footprint(0, round(2.0)), footprint(1, round(2.0))])),
             update,
             resume,
             step("I wait.", vec![
