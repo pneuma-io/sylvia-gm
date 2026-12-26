@@ -15285,27 +15285,33 @@ fn bram() -> (J, J) {
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_set_that_holds_no_weapon_cannot_be_used() {
+    let empty = "This set has no main-hand weapon. Choose one and press Equip first.";
+    let uses = |set: &str| queue_step("dnd-inventory", &format!("activate-{set}"), json!({"actor": "bram"}));
     let (fighter, mut state) = bram();
     state["inventory"].as_array_mut().unwrap().push(json!("dart"));
     state["inventory_quantities"]["dart"] = json!(1);
     state["weapon_sets"]["ranged"] = json!({"main_hand": null, "off_hand": null});
     let far = [30.0, 0.0, 0.0];
     in_a_saved_fight("empty-set", (fighter, state), far, vec![], vec![], vec![], |fight| {
-        let uses =
-            |set: &str| queue_step("dnd-inventory", &format!("activate-{set}"), json!({"actor": "bram"}));
         let equips = queue_step(
             "dnd-inventory",
             "prepare-ranged",
             json!({"actor": "bram", "declared_action": [
                 {"set_name": "ranged", "main_hand": "dart", "off_hand": ""}]}),
         );
-        let empty = "Prepare a main-hand weapon before activating this set.";
         assert_eq!(fight.said(&[uses("ranged")]), [Some(empty.to_owned())]);
         assert_eq!(fight.said(&[uses("melee")]), [None]);
         let both = [equips, uses("ranged")];
         assert_eq!(fight.said(&both), [None, None]);
         let ran = fight.ran(&both);
         assert_eq!((ran[0].0.as_str(), ran[1].0.as_str()), ("committed", "committed"), "{ran:?}");
+    });
+    // Saved sets that don't name this one at all.
+    let (fighter, mut state) = bram();
+    state["weapon_sets"].as_object_mut().unwrap().remove("ranged");
+    in_a_saved_fight("no-ranged-set", (fighter, state), far, vec![], vec![], vec![], |fight| {
+        assert_eq!(fight.said(&[uses("ranged")]), [Some(empty.to_owned())]);
+        assert_eq!(fight.said(&[uses("melee")]), [None]);
     });
 }
 

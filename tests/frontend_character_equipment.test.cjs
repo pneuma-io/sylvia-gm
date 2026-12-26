@@ -90,7 +90,7 @@ test('Legacy Stance receipt displays Character without rewriting the native rece
 // The owner turns "Use this set" off for a set with no main-hand weapon. The card says why under the button, not
 // only in its tooltip; while the owner's answer is on its way, and for a set that can be used, it adds no line.
 test("An empty set says beside its button why it can't be used",()=>{
- const reason='Prepare a main-hand weapon before activating this set.';
+ const reason='This set has no main-hand weapon. Choose one and press Equip first.';
  const drawn=(main_hand,answer,revision=4)=>{
   const {api,loadout}=setup('vesper');
   Object.assign(loadout.data.entities.vesper,{inventory:['longbow'],weapon_sets:{active_set:'melee',melee:{main_hand:'mace',off_hand:null},ranged:{main_hand,off_hand:null}}});
