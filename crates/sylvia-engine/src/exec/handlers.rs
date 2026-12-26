@@ -8,7 +8,7 @@ use super::effects::{
     resolve_value, to_int,
 };
 use super::error::ExecError;
-use super::template::resolve_template;
+use super::template::{resolve_template, resolve_wording, without_placeholders};
 use super::tool::ToolHost;
 use crate::dice::RollResult;
 use crate::dice_expr::parse_dice_expr;
@@ -69,7 +69,7 @@ fn target(map: &Dict, ctx: &ExecutionContext<'_>, effect_type: &str) -> Result<S
 }
 
 fn store(ctx: &mut ExecutionContext<'_>, name: &Value, value: Value) {
-    ctx.vars.insert(name.to_str(), value);
+    ctx.give(name.to_str(), value);
 }
 
 pub(crate) fn handle_dice(
@@ -164,7 +164,7 @@ pub(crate) fn handle_save_throw(
     let check = ctx.dice.check(dc, modifier, false, false)?;
     let success = check.success;
     store(ctx, &store_as, Value::from(&check));
-    ctx.vars.insert(format!("{}._save_success", store_as.to_str()), Value::Bool(success));
+    ctx.give(format!("{}._save_success", store_as.to_str()), Value::Bool(success));
     Ok(())
 }
 
@@ -174,7 +174,7 @@ pub(crate) fn handle_apply_damage(body: &Value, ctx: &mut ExecutionContext<'_>) 
     let amount = resolve_int(&get(map, "amount", text("0")), ctx)?;
     if let Some(bridge) = ctx.state_bridge.as_deref_mut() {
         bridge.take_damage(&target_id, amount)?;
-        ctx.vars.insert("_damage_amount".into(), Value::Int(amount));
+        ctx.give("_damage_amount", Value::Int(amount));
         refresh_entity_snapshots(ctx)?;
     }
     Ok(())
@@ -298,6 +298,7 @@ pub(crate) fn handle_reroll(
     let found = if is_path(&source.to_str(), ctx) {
         Some(evaluate(&source, ctx)?)
     } else {
+        ctx.budget.reads(&source.to_str());
         ctx.vars.get(&source.to_str()).cloned()
     };
     let previous = match found.as_ref() {
@@ -549,6 +550,7 @@ pub(crate) fn resolve_collection(
     let value = if is_path(&key, ctx) {
         evaluate(reference, ctx)?
     } else {
+        ctx.budget.reads(&key);
         ctx.params.get(&key).or_else(|| ctx.vars.get(&key)).cloned().unwrap_or(Value::None)
     };
     Ok(match value {
@@ -567,7 +569,8 @@ pub(crate) fn handle_for_each(
     let map = body_dict(body, "for_each", "body must be a dict")?;
     let name = get(map, "as", text("_item")).to_str();
     let effects = iterate(&get(map, "do", Value::list(Vec::new())))?;
-    let Some((mut list, _)) = resolve_collection(&get(map, "collection", text("")), ctx)? else {
+    let collection = get(map, "collection", text(""));
+    let Some((mut list, _)) = resolve_collection(&collection, ctx)? else {
         return Ok(());
     };
     // The list is walked by index, so items the body adds to it are visited too.
@@ -575,8 +578,10 @@ pub(crate) fn handle_for_each(
     loop {
         list = ctx.current_list(&list);
         let Some(item) = list.get(index).cloned() else { break };
-        ctx.vars.insert(name.clone(), item.clone());
-        super::effects::protect_spatial_aggregate(&name, &get(map, "collection", text("")), &item, ctx);
+        // The body may have added one it couldn't work out.
+        ctx.budget.reads(&collection.to_str());
+        ctx.give(name.clone(), item.clone());
+        super::effects::protect_spatial_aggregate(&name, &collection, &item, ctx);
         for effect in &effects {
             execute_effect(effect, ctx, host)?;
         }
@@ -717,6 +722,7 @@ pub(crate) fn handle_list_push(
     if list_ref.is_empty() {
         return Ok(());
     }
+    let failures = ctx.budget.failures.get();
     let value = match map.get("value") {
         None | Some(Value::None) => Value::None,
         Some(expr) => resolve_value(expr, ctx)?,
@@ -726,7 +732,7 @@ pub(crate) fn handle_list_push(
         grown.push(value);
         write_path(&list_ref, "list_push", grown.clone(), ctx)?;
         if let Some(store_as) = effect.get("store_as").map(Value::to_str) {
-            ctx.vars.insert(store_as, Value::list(grown));
+            ctx.give(store_as, Value::list(grown));
         }
         return Ok(());
     }
@@ -735,7 +741,11 @@ pub(crate) fn handle_list_push(
     let mut grown = (*list).clone();
     grown.push(value);
     let list = if live { ctx.replace_list(&list, grown) } else { Arc::new(grown) };
-    ctx.vars.insert(store_as.clone(), Value::List(list.clone()));
+    let empty = ctx.budget.puts_off(failures) || ctx.budget.is_empty_at(&list_ref);
+    ctx.give(store_as.clone(), Value::List(list.clone()));
+    if empty {
+        ctx.mark_list(&list);
+    }
     let source =
         Value::list(vec![Value::str(list_ref.as_str()), map.get("value").cloned().unwrap_or(Value::None)]);
     super::effects::protect_spatial_aggregate(&store_as, &source, &Value::List(list), ctx);
@@ -757,18 +767,23 @@ pub(crate) fn handle_list_pop(
         if value.is_some() {
             write_path(&list_ref, "list_pop", shrunk, ctx)?;
         }
-        ctx.vars.insert(store_as, value.unwrap_or(Value::None));
+        ctx.give(store_as, value.unwrap_or(Value::None));
         return Ok(());
     }
     let (list, live) = context_list(ctx, &list_ref);
     let mut shrunk = (*list).clone();
     let Some(value) = shrunk.pop() else {
-        ctx.vars.insert(store_as, Value::None);
+        ctx.give(store_as, Value::None);
         return Ok(());
     };
     let list = if live { ctx.replace_list(&list, shrunk) } else { Arc::new(shrunk) };
-    ctx.vars.insert(list_ref.clone(), Value::List(list));
-    ctx.vars.insert(store_as.clone(), value.clone());
+    let empty = ctx.budget.is_empty_at(&list_ref);
+    ctx.give(list_ref.clone(), Value::List(list.clone()));
+    ctx.give(store_as.clone(), value.clone());
+    if empty {
+        ctx.mark_list(&list);
+        ctx.mark_empty([store_as.clone()]);
+    }
     super::effects::protect_spatial_aggregate(&store_as, &Value::str(list_ref.as_str()), &value, ctx);
     Ok(())
 }
@@ -835,7 +850,7 @@ pub(crate) fn handle_shuffle(
     if !identity {
         crate::dice_stream::DiceStream::from_entropy().shuffle(&mut values);
     }
-    ctx.vars.insert(destination, Value::list(values));
+    ctx.give(destination, Value::list(values));
     ctx.budget.private_random_sampled.set(true);
     Ok(())
 }
@@ -845,6 +860,30 @@ fn option_identity(text: &str) -> bool {
     let mut chars = text.chars();
     chars.next().is_some_and(|c| c.is_ascii_alphanumeric())
         && chars.all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | ':' | '-'))
+}
+
+/// Whether a saved request is the one the rule asks now. A campaign may hold one whose text still has
+/// a placeholder that had no value (`{actor.name}`), where the rule's own text has nothing.
+fn asks_the_same(saved: &MechanicsChoiceRequest, now: &MechanicsChoiceRequest) -> bool {
+    let mut saved = saved.clone();
+    if saved.prompt != now.prompt {
+        saved.prompt = without_placeholders(&saved.prompt);
+    }
+    for (option, now) in saved.options.iter_mut().zip(&now.options) {
+        if option.label != now.label {
+            option.label = option_label(without_placeholders(&option.label), &option.option_id);
+        }
+    }
+    saved == *now
+}
+
+/// An option whose label has no text left shows its id.
+fn option_label(label: String, id: &str) -> String {
+    if label.is_empty() {
+        id.to_owned()
+    } else {
+        label
+    }
 }
 
 /// Suspends until the owner answers, or replays and consumes the answer.
@@ -877,7 +916,7 @@ pub(crate) fn handle_request_choice(
     if choice_id.is_empty() || prompt.is_empty() || !store_as.starts_with('_') {
         return Err(invalid("request declaration is invalid"));
     }
-    let rendered_prompt = resolve_template(prompt, ctx);
+    let rendered_prompt = resolve_wording(prompt, ctx);
     let mut options: Vec<MechanicsChoiceOption> = Vec::new();
     for raw in raw_options.iter() {
         let Value::Dict(option) = raw else { return Err(invalid("choice option is invalid")) };
@@ -890,10 +929,10 @@ pub(crate) fn handle_request_choice(
         if !option_identity(id) {
             return Err(invalid("choice option is invalid"));
         }
-        let rendered = resolve_template(label, ctx);
-        if options.iter().any(|o| o.option_id == **id) || rendered.is_empty() {
+        if options.iter().any(|o| o.option_id == **id) || label.is_empty() {
             return Err(invalid("choice option is invalid"));
         }
+        let rendered = option_label(resolve_wording(label, ctx), id);
         options.push(MechanicsChoiceOption { option_id: id.to_string(), label: rendered });
     }
     if !(2..=16).contains(&options.len()) {
@@ -902,8 +941,19 @@ pub(crate) fn handle_request_choice(
     if rendered_prompt.len() > 4096 || options.iter().any(|o| o.label.len() > 1024) {
         return Err(invalid("choice text is out of bounds"));
     }
-    let request =
-        MechanicsChoiceRequest { choice_id: choice_id.to_string(), prompt: rendered_prompt, options };
+    // The option an offer goes on without. A list worked out in play that leaves it out has no such
+    // option: the question then belongs to the action that asked.
+    let decline = match get(map, "decline", Value::None) {
+        Value::Str(id) if options.iter().any(|o| o.option_id == *id) => Some(id.to_string()),
+        Value::Str(_) | Value::None => None,
+        _ => return Err(invalid("request declaration is invalid")),
+    };
+    let request = MechanicsChoiceRequest {
+        choice_id: choice_id.to_string(),
+        prompt: rendered_prompt,
+        options,
+        decline,
+    };
     let Some(control) = ctx.choice else {
         return Err(ExecError::Suspended(Box::new(request)));
     };
@@ -913,11 +963,13 @@ pub(crate) fn handle_request_choice(
     let replayed = control.replayed_answers.get();
     if replayed < control.prior_answers.len() {
         let (previous_request, previous_option) = &control.prior_answers[replayed];
-        if *previous_request != request || !request.options.iter().any(|o| o.option_id == *previous_option) {
+        if !asks_the_same(previous_request, &request)
+            || !request.options.iter().any(|o| o.option_id == *previous_option)
+        {
             return Err(invalid("prior choice resolution does not match"));
         }
         control.replayed_answers.set(replayed + 1);
-        ctx.vars.insert(store_as.to_string(), text(previous_option));
+        ctx.give(store_as.to_string(), text(previous_option));
         return Ok(());
     }
     if control.consumed.get() {
@@ -928,11 +980,11 @@ pub(crate) fn handle_request_choice(
     }
     if control.choice_id != **choice_id
         || !request.options.iter().any(|o| o.option_id == control.option_id)
-        || control.expected_request != request
+        || !asks_the_same(&control.expected_request, &request)
     {
         return Err(invalid("choice resolution does not match"));
     }
     control.consumed.set(true);
-    ctx.vars.insert(store_as.to_string(), text(&control.option_id));
+    ctx.give(store_as.to_string(), text(&control.option_id));
     Ok(())
 }

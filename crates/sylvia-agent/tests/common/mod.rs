@@ -649,6 +649,20 @@ impl Recorded {
                 return serde_json::json!({"name": name, "args": args, "result": null});
             }
         }
+        // docs/rust-port/differences/button-goes-on-after-stop.md: a pressed action's response asks
+        // for an unfinished turn before it, as a typed message's does, and the recording doesn't
+        // hold that question. Right after the action's basis it is answered as none, which is the
+        // state the recording goes on from, so the rest of the turn replays unchanged. This stands
+        // in only until the recordings are next made: they will hold the question, and this answer
+        // goes then.
+        if name == "unresolved_session_interruption" {
+            let traced = reads.iter().position(&mine).is_some_and(|at| reads[at]["name"] == name);
+            let after_basis =
+                self.trail.lock().unwrap().last().is_some_and(|last| last == "player_action_response_basis");
+            if !traced && after_basis {
+                return serde_json::json!({"name": name, "args": args, "result": null});
+            }
+        }
         let session_read = |read: &J| read["name"] == "session_context";
         if name == "session_context" {
             let pending =
@@ -2261,6 +2275,7 @@ pub fn recorded_execution(value: &J) -> ActionExecution {
                         label: text(option, "label"),
                     })
                     .collect(),
+                decline: None,
             },
             choice_sequence: value["choice_sequence"].as_i64().unwrap(),
         }),
