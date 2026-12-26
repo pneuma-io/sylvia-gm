@@ -288,8 +288,8 @@ fn the_builder_is_not_told_which_file_or_picture_a_character_came_with() {
 
     // So she does after more edits once Sylvia was closed and opened again.
     *tools.borrow_mut() = turn();
-    let version = edit("draft.json", &version, "Rows the", "Mends the");
-    let (later, told) = publish("draft.json", &version);
+    let mended = edit("draft.json", &version, "Rows the", "Mends the");
+    let (later, told) = publish("draft.json", &mended);
     assert_eq!((later.looks(), told), (wren.looks(), false));
     assert_eq!(later.profile["biography"]["description"], "Mends the Saltmarsh ferry.");
 
@@ -334,7 +334,7 @@ fn the_builder_is_not_told_which_file_or_picture_a_character_came_with() {
     let mut other = wren.profile.clone();
     other["name"] = "Old Bram".into();
     other["biography"]["description"] = "Keeps the Saltmarsh light.".into();
-    let (bram, told) = publish("draft.json", &write("draft.json", Some(&version), &other.to_string()));
+    let (bram, told) = publish("draft.json", &write("draft.json", Some(&mended), &other.to_string()));
     assert_eq!((bram.looks().portrait, told), (None, true));
     let (bram, told) = publish("bram.json", &write("bram.json", None, &other.to_string()));
     assert_eq!((bram.looks().portrait, told), (None, false));
