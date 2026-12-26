@@ -294,7 +294,8 @@ list of values, with `label` giving each value's player words (`value` is the va
 `state`, `combat` and `definitions`. The owner runs the tool's preconditions for each value,
 so each is offered with its own availability and reason. Beside `from`, `where` says which values
 belong in the list at all, such as the carried items that are flags: an expression over the names
-`label` reads. A value for which it is false is left out; one it can't work out stays. It never
+`label` reads. A value for which it is false is left out; one it can't work out stays. Something a
+value doesn't have is null, so `value.size > 3` is false for a value with no size. It never
 says what can be done now: that is a precondition, whose reason the player reads. When the list can
 come out empty, give the tool a precondition that doesn't read the pick ("You carry no flag."), so
 the button says why it is off. A point or direction picked on a

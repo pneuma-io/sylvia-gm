@@ -1059,7 +1059,7 @@ fn a_choice_lists_only_the_values_that_belong() {
     assert_eq!(listed("actor_state.rank == 2 and value == 'black'"), ["black"]);
     assert_eq!(listed("value == 'red'"), Vec::<J>::new());
     // It answers neither yes nor no.
-    assert_eq!(listed("value.size > 3"), ["blue", "black"]);
+    assert_eq!(listed("value > 3"), ["blue", "black"]);
 }
 
 /// An app that ships no Ruleset it can read.
