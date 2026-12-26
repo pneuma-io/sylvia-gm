@@ -38,8 +38,17 @@
    * @typedef {{ display_name?: string, session?: IndexSession }} BuilderChat
    * @typedef {HTMLElement & { dataset: Record<string, string> }} DataButton
    */
-  const { hideConstructionPanel, updateCampaignReturnControl } = lateBound('SylviaCampaignConstruction', [
+  const {
+    forgetUnsavedConstructions,
+    hideConstructionPanel,
+    keepUnsavedConstruction,
+    unsavedConstructions,
+    updateCampaignReturnControl,
+  } = lateBound('SylviaCampaignConstruction', [
+    'forgetUnsavedConstructions',
     'hideConstructionPanel',
+    'keepUnsavedConstruction',
+    'unsavedConstructions',
     'updateCampaignReturnControl',
   ]);
   const { refreshSessionInputAdmission } = lateBound('SylviaCampaignActions', ['refreshSessionInputAdmission']);
@@ -674,6 +683,41 @@
       refreshSessionInputAdmission();
     }
   }
+  // New Campaign's two ways out: keep the draft, or archive it, which the Archived list can undo.
+  async function keepConstructionDraft() {
+    if (!keepUnsavedConstruction()) {
+      setInlineStatus(
+        'What you typed on this page couldn’t be kept, so the page is still open. Press Continue to save it.',
+        'construction',
+      );
+      return;
+    }
+    showHome();
+    // The draft's name may have been given since the list was last read.
+    await refreshCampaignIndex();
+  }
+  async function discardConstructionDraft() {
+    const campaignId = state.activeCampaignId;
+    if (!campaignId || state.archivingItems.has(campaignId)) return;
+    const buttons = [$('discard-construction-btn'), $('cancel-construction-btn')];
+    buttons.forEach((button) => (button.disabled = true));
+    try {
+      // Each finished step moved the draft on, so the list is read again before the draft is archived.
+      await refreshCampaignIndex();
+      await setCampaignArchived(campaignId, true);
+      if (state.activeCampaignId === campaignId) {
+        // Said here, where the player is, and not again on Home later.
+        archiveStatus('archive-action-status', '');
+        setInlineStatus(
+          'The draft wasn’t discarded and is still saved. If Builder is working on it, wait or stop it, ' +
+            'then press Discard draft again.',
+          'construction',
+        );
+      }
+    } finally {
+      buttons.forEach((button) => (button.disabled = false));
+    }
+  }
   /** @param {string} campaignId @param {boolean} archived */
   async function setCampaignArchived(campaignId, archived) {
     const campaign = state.campaigns.find((/** @type {IndexCampaign} */ entry) => entry.campaign_id === campaignId);
@@ -899,10 +943,18 @@
     renderHome();
     let pending = (state.campaignIndexRefresh = (async () => {
       try {
+        // Kept before the list was asked for, so a draft made meanwhile is never taken for a deleted one.
+        const kept = Object.keys(unsavedConstructions());
         const projection = await state.bridge.campaign_index();
         if (requestId !== state.campaignIndexRequestId) return;
         state.campaigns = Array.isArray(projection) ? projection : [];
         state.campaignIndexStatus = 'ready';
+        // A draft deleted for good, or begun, has no form for its words to come back to.
+        const drafts = state.campaigns.filter(
+          (/** @type {IndexCampaign} */ campaign) => campaign.availability !== 'available',
+        );
+        const ids = drafts.map((/** @type {IndexCampaign} */ campaign) => campaign.campaign_id);
+        if (Array.isArray(projection)) forgetUnsavedConstructions(kept.filter((id) => !ids.includes(id)));
       } catch (e) {
         if (requestId !== state.campaignIndexRequestId) return;
         state.campaignIndexStatus = 'error';
@@ -923,6 +975,8 @@
   window.SylviaCampaignIndex = {
     campaignOpenSession,
     concisePackageLabel,
+    discardConstructionDraft,
+    keepConstructionDraft,
     openBuilderChat,
     recentCampaign,
     refreshBuilderChats,
