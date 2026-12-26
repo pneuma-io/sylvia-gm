@@ -15143,6 +15143,73 @@ fn a_fight_starts_with_an_old_prone_gone() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
+/// A fight starts with everybody who can stand on their feet. Neri is asleep, Paralyzed or under a spell
+/// that keeps her down, and stays Prone.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_fight_starts_with_a_helpless_creature_still_prone() {
+    let starts = |id: &str, edit: fn(&mut J), conditions: J| {
+        the_pair_meets_the_wolf(
+            id,
+            edit,
+            &ALL_THREE,
+            vec![step("I look around.", vec![], json!([holds("neri", "conditions", conditions)]))],
+            vec![],
+            |_| {},
+        )
+    };
+    all_pass(vec![
+        starts(
+            "asleep-at-the-start",
+            |entities| entities["neri"]["conditions"] = json!(["unconscious", "prone"]),
+            json!(["unconscious", "prone"]),
+        ),
+        starts(
+            "paralyzed-at-the-start",
+            |entities| entities["neri"]["conditions"] = json!(["paralyzed", "prone"]),
+            json!(["paralyzed", "prone"]),
+        ),
+        starts(
+            "kept-down-at-the-start",
+            |entities| {
+                entities["neri"]["conditions"] = json!(["prone"]);
+                entities["neri"]["timed_control_cannot_stand"] = json!(true);
+            },
+            json!(["prone"]),
+        ),
+    ]);
+}
+
+/// Somebody knocked down once the fight is on stays Prone while the turns go by, until they stand up.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_creature_knocked_prone_in_the_fight_stays_down_until_it_stands() {
+    let result = the_pair_meets_the_wolf(
+        "knocked-down-in-the-fight",
+        |_| {},
+        &ALL_THREE,
+        vec![
+            step(
+                "The ledge gives way under Neri.",
+                vec![
+                    tool("resolve_srd_fall", json!({"target_state": "neri", "distance": 10})),
+                    ends_the_turn(),
+                    ends_the_turn(),
+                ],
+                json!([committed(0), committed(2), holds("neri", "conditions", json!(["prone"]))]),
+            ),
+            step(
+                "Get up, Neri!",
+                vec![takes_a_stance("neri", "standing")],
+                J::Array(on_the_ground("neri", json!([]), json!(15)).to_vec()),
+            ),
+        ],
+        rolled(6, &[2]),
+        |_| {},
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
 /// The same when two creatures start a fight. Somebody who only stands by on the map is up once time
 /// passes.
 #[test]
