@@ -4583,7 +4583,7 @@ fn all_pass(results: Vec<JsonMap>) {
     }
 }
 
-/// Rows 4 and 5 of a cast's card: the damage dice with what is added to them, and their total.
+/// Two rows of a cast's card: the damage dice with what is added to them, and their total.
 fn damage_adds_up(sides: i64, faces: &[i64], added: i64) -> [J; 2] {
     let roll: i64 = faces.iter().sum();
     let dice = json!({"label": "Damage dice", "value": faces, "equation":
@@ -4594,7 +4594,7 @@ fn damage_adds_up(sides: i64, faces: &[i64], added: i64) -> [J; 2] {
     ]
 }
 
-/// Magic Missile's card (#1719): the dice with each dart's 1 are the damage rolled, and a target with fewer Hit
+/// Magic Missile's card: the dice with each dart's 1 are the damage rolled, and a target with fewer Hit
 /// Points than that says so. Three darts, 1 + 2 + 2 and 3.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
