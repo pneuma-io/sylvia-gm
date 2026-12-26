@@ -7,8 +7,10 @@
 use serde_json::{json, Value as J};
 use std::path::PathBuf;
 use sylvia_agent::builder::ruleset_tests::run_scenario;
+use sylvia_app::package_library::validate_admitted_package_runtimes;
 use sylvia_app::package_materialization::materialize_package_archive;
 use sylvia_app::ruleset_source::compile_ruleset_source;
+use sylvia_domain::package_archive::admit_package_archive;
 use sylvia_owner::ruleset_test_worker::scenario_owner;
 
 /// A scratch folder, removed afterwards.
@@ -103,10 +105,15 @@ fn source(mark: &J) -> J {
     })
 }
 
+/// The made-up Ruleset with `mark` on its sails, checked as the Builder and an install check one.
 fn archive(mark: &J) -> Result<Vec<u8>, String> {
     let compiled = compile_ruleset_source(&serde_json::to_vec(&source(mark)).unwrap())
         .map_err(|error| format!("{error:?}"))?;
-    Ok(materialize_package_archive(&[compiled.draft]).map_err(|error| format!("{error:?}"))?.archive)
+    let archive =
+        materialize_package_archive(&[compiled.draft]).map_err(|error| format!("{error:?}"))?.archive;
+    let admitted = admit_package_archive(&archive).map_err(|error| format!("{error:?}"))?;
+    validate_admitted_package_runtimes(&admitted).map_err(|error| format!("{error:?}"))?;
+    Ok(archive)
 }
 
 /// The scripted dice belong to the whole process, so one scenario plays at a time.
