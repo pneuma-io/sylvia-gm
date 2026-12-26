@@ -624,6 +624,10 @@
       {"answer": "use", "shows": [
         {"at": "answered.status", "equals": "committed"},
         {"at": "answered.context._adjusted_total", "book": "total"},
+        {"at": "answered.card.equation.roll", "equals": 8},
+        {"at": "answered.card.equation.modifier", "equals": 10},
+        {"at": "answered.card.equation.total", "equals": 18},
+        {"at": "answered.card.summary.0.value", "equals": "Success"},
         {"at": "answered.context._outcome", "equals": "success", "book": "success"},
         {"at": "answered.context._reroll_note", "equals": "Indomitable, +9. Uses left: 0"},
         {"at": "hero.resources.indomitable", "book": "uses_left"}
@@ -638,6 +642,10 @@
       {"answer": "use", "shows": [
         {"at": "answered.status", "equals": "committed"},
         {"at": "answered.context._adjusted_total", "book": "total"},
+        {"at": "answered.card.equation.roll", "equals": 2},
+        {"at": "answered.card.equation.modifier", "equals": 10},
+        {"at": "answered.card.equation.total", "equals": 12},
+        {"at": "answered.card.summary.0.value", "equals": "Failure"},
         {"at": "answered.context._outcome", "equals": "failure", "book": "success"},
         {"at": "hero.resources.indomitable", "book": "uses_left"}
       ]}

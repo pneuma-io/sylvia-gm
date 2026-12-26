@@ -1570,6 +1570,31 @@
       }
     ]
   },
+  "indomitable/then-inspiration": {
+    "situation": "A saving throw rolled again still fails, so the Bardic Inspiration die is offered for the new roll and is added to it.",
+    "class": "fighter",
+    "hero": {"level": 9, "abilities": {"wisdom": 12}, "pools": {"indomitable": [1, 1]},
+      "state": {"bardic_inspiration_die": {"sides": 8, "source": "hero", "expires_tick": 1200}}},
+    "rolls": [[20, 5], [20, 5], [20, 2], [20, 5], [20, 2], [8, 8]],
+    "steps": [
+      {"do": [{"d20_test": {"actor": "hero", "actor_state": "hero", "kind": "saving_throw", "ability": "wisdom", "target_number": 20, "circumstantial_modifier": 0, "advantage": false, "disadvantage": false}}], "asks": true, "shows": [
+        {"at": "answered.choice.choice_id", "equals": "srd-save-reroll"}
+      ]},
+      {"answer": "use", "asks": true, "shows": [
+        {"at": "answered.choice.choice_id", "equals": "srd-bardic-inspiration"},
+        {"at": "answered.choice.prompt", "equals": "The roll missed by 8. Roll your Bardic Inspiration die (d8) and add it?"}
+      ]},
+      {"answer": "use", "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "answered.context._adjusted_total", "equals": 20},
+        {"at": "answered.context._outcome", "equals": "success"},
+        {"at": "answered.card.equation.roll", "equals": 2},
+        {"at": "answered.card.summary.0.value", "equals": "Success"},
+        {"at": "hero.resources.indomitable", "equals": 0},
+        {"at": "hero.bardic_inspiration_die", "equals": null}
+      ]}
+    ]
+  },
   "indomitable/keeps": {
     "situation": "A Fighter lets a failed saving throw stand: no use of Indomitable goes, and nobody asks again.",
     "class": "fighter",
