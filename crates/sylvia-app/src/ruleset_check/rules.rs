@@ -131,6 +131,7 @@ impl Package<'_> {
             &record,
             declarations.as_ref(),
         ));
+        found.extend(super::rules_map_sides::map_sides(id, self.manifest, &runtime_tools));
         found.extend(super::rules_item_names::placeholders(id, self.manifest));
         found.extend(super::rules_resources::resources(
             id,
