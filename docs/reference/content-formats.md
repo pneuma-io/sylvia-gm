@@ -101,7 +101,8 @@ own to draw, so a panel action's `spatial_preview` line stays.
 Nested state and participant scene reads use the same visible membership as spatial
 queries, including deterministic preflights. Mechanical metadata on visible rows stays
 inside Ruleset evaluation so actor references and visible terrain costs remain usable;
-renderer projections still expose only the closed public display record. Preview and
+renderer projections still expose only the closed public display record, and `difficult: true` on a
+displayed zone whose metadata says so, as they do each square's terrain cost. Preview and
 button-readiness checks use this view. Admission and execution recheck the full scene,
 so an undisclosed obstacle or terrain cost can still change the committed outcome.
 Required panel confirmation binds the known-scene parameters, selected intent, revision,

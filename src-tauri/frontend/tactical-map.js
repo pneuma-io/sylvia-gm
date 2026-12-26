@@ -790,15 +790,69 @@
       `stroke-dasharray="5 4" vector-effect="non-scaling-stroke"></path></svg>`
     );
   }
+  // The map's own squares that cost more than their length to cross. Each patch of them carries its name
+  // once, on its first row; the rules price the route.
+  const DIFFICULT_TERRAIN = 'Difficult terrain';
+  /** @param {unknown} terrain */
+  function tacticalTerrainMarkup(terrain) {
+    /** @type {JsonRecord[]} */
+    const items = Array.isArray(terrain) ? terrain : [];
+    const at = (/** @type {number} */ x, /** @type {number} */ y) => `${x},${y}`;
+    /** @type {Set<string>} */
+    const slow = new Set(items.filter((item) => item.cost > 1).map(({ cell }) => at(cell[0], cell[1])));
+    /** @type {Set<string>} */
+    const named = new Set();
+    const names = items.map(({ cell: [left, top] }) => {
+      if (!slow.has(at(left, top)) || named.has(at(left, top))) return '';
+      let width = 1;
+      while (slow.has(at(left + width, top))) width += 1;
+      const patch = [[left, top]];
+      named.add(at(left, top));
+      for (const [x, y] of patch) {
+        for (const [nextX, nextY] of [
+          [x + 1, y],
+          [x - 1, y],
+          [x, y + 1],
+          [x, y - 1],
+        ]) {
+          const next = at(nextX, nextY);
+          if (!slow.has(next) || named.has(next)) continue;
+          named.add(next);
+          patch.push([nextX, nextY]);
+        }
+      }
+      return (
+        `<span class="tactical-terrain-name" style="left:${left * 32}px;top:${top * 32}px;` +
+        `width:${width * 32}px">${DIFFICULT_TERRAIN}</span>`
+      );
+    });
+    const squares = items.map(
+      ({ cell }) =>
+        `<span class="tactical-terrain" aria-hidden="true" style="left:${cell[0] * 32}px;top:${cell[1] * 32}px"></span>`,
+    );
+    return squares.join('') + names.join('');
+  }
+  /** What each kind of slow ground costs, for the map's key. @param {JsonRecord} data */
+  function tacticalTerrainKeys(data) {
+    /** @type {JsonRecord[]} */
+    const items = Array.isArray(data.terrain) ? data.terrain : [];
+    const unit = data.map.grid.unit === 'ft' ? 'foot' : data.map.grid.unit;
+    return [...new Set(items.map((item) => item.cost).filter((cost) => cost > 1))].map(
+      (cost) =>
+        `<li class="tactical-zone-key tactical-terrain-key"><strong>${DIFFICULT_TERRAIN}</strong>` +
+        `<span>each ${escapeHtml(unit)} costs ${escapeHtml(cost)}</span></li>`,
+    );
+  }
   // Describe public map zones once per presentation, keeping cell overlays pass-through.
-  /** @param {JsonRecord[] | undefined} zones */
-  function tacticalZoneLegend(zones) {
-    const entries = new Map();
+  /** @param {JsonRecord[] | undefined} zones @param {string[]} [keys] the lines that come before the zones' */
+  function tacticalZoneLegend(zones, keys = []) {
+    const entries = new Map(keys.map((key) => [key, key]));
     (Array.isArray(zones) ? zones : []).forEach((zone) => {
       if (!zone.shape || !['box', 'cylinder'].includes(zone.shape.kind)) return;
       const display = zone.display;
       if (!display || typeof display.label !== 'string' || !display.label.trim()) return;
-      const details = [display.state, display.height_label].filter(
+      const difficult = zone.difficult === true ? DIFFICULT_TERRAIN.toLowerCase() : '';
+      const details = [display.state, display.height_label, difficult].filter(
         (value) => typeof value === 'string' && value.trim(),
       );
       const key = JSON.stringify([display.label, ...details]);
@@ -895,17 +949,7 @@
         );
       }
     }
-    const terrain = Array.isArray(data.terrain)
-      ? data.terrain
-          .map((item) => {
-            const cell = item.cell;
-            return (
-              `<span class="tactical-terrain" aria-hidden="true" style="left:${cell[0] * 32}px;` +
-              `top:${cell[1] * 32}px" title="Terrain cost ${escapeHtml(item.cost)}"></span>`
-            );
-          })
-          .join('')
-      : '';
+    const terrain = tacticalTerrainMarkup(data.terrain);
     const geometry = Array.isArray(data.geometry)
       ? data.geometry
           .map((item) => {
@@ -1210,7 +1254,7 @@
       `<details class="map-detail-controls map-choice-fallback"><summary>Map tools</summary><div class="map-detail-body"><span class="map-revision">Saved map revision ${escapeHtml(data.map_revision)}</span>${secondaryChoices}` +
         (continuous ? coordinatePointControls(data, selection) : '') +
         geometryInspection +
-        tacticalZoneLegend(data.zones) +
+        tacticalZoneLegend(data.zones, tacticalTerrainKeys(data)) +
         (networkReturns ? `<div class="network-return-list">${networkReturns}</div>` : '') +
         '</div></details>',
     );
