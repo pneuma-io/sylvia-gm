@@ -25,6 +25,7 @@ This is the owner-selected gridless adaptation of the square combat spaces in
 It does not describe physical body width or claim that circles equal tabletop squares.
 The centre is authoritative XY; elevation remains the saved base Z with a separate height label.
 Physical boxes, radii, facing and heights remain unchanged for walls, range and spell geometry.
+In an SRD Lite fight, a creature's round body is treated as a square of the same width.
 
 The neutral `circle_overlap` query accepts two active scene identities, their explicit
 positive radii and a destination. It returns the open overlap interval, source occupancy

@@ -21396,6 +21396,7 @@
             "x-sylvia-gm-role": "ruling"
           },
           "circumstantial_modifier": {
+            "description": "Leave out the plus of a weapon carried as +1, +2 or +3, like a +1 Longsword: the rules already count it.",
             "type": "integer",
             "x-sylvia-gm-role": "ruling"
           },
@@ -51714,6 +51715,7 @@
             "x-sylvia-gm-role": "ruling"
           },
           "circumstantial_modifier": {
+            "description": "Leave out the plus of a weapon carried as +1, +2 or +3, like a +1 Longsword: the rules already count it.",
             "type": "integer",
             "x-sylvia-gm-role": "ruling"
           },
@@ -51998,6 +52000,7 @@
             "x-sylvia-gm-role": "ruling"
           },
           "circumstantial_modifier": {
+            "description": "Leave out the plus of a weapon carried as +1, +2 or +3, like a +1 Longsword: the rules already count it.",
             "type": "integer",
             "x-sylvia-gm-role": "ruling"
           },
@@ -54427,7 +54430,7 @@
         "additionalProperties": false,
         "properties": {
           "combat_scenes": {
-            "description": "One spatial scene, format 1. Geometry entries are walls, doors and other blockers: volume is a box {kind: box, min [x,y,z], max [x,y,z]}; destroyed gives active, movement and visibility after destruction. occupies_cells (default true) and metadata (default {}) may be left out. Zone shapes are a box (min, max) or an upright cylinder (center [x,y,z], radius, height); zone metadata defaults to {}. A creature footprint is {kind: box, half_extents [x,y]} or {kind: circle, radius}. Terrain entries give a grid cell [x,y], a map layer_id and a movement cost.",
+            "description": "One spatial scene, format 1. Geometry entries are walls, doors and other blockers: volume is a box {kind: box, min [x,y,z], max [x,y,z]}; destroyed gives active, movement and visibility after destruction. occupies_cells (default true) and metadata (default {}) may be left out. Zone shapes are a box (min, max) or an upright cylinder (center [x,y,z], radius, height); zone metadata defaults to {}. A creature footprint is {kind: box, half_extents [x,y]}; an object may instead be {kind: circle, radius}. Terrain entries give a grid cell [x,y], a map layer_id and a movement cost.",
             "items": {
               "additionalProperties": false,
               "properties": {
@@ -54906,7 +54909,7 @@
         "additionalProperties": false,
         "properties": {
           "combat_scenes": {
-            "description": "One spatial scene, format 1. Geometry entries are walls, doors and other blockers: volume is a box {kind: box, min [x,y,z], max [x,y,z]}; destroyed gives active, movement and visibility after destruction. occupies_cells (default true) and metadata (default {}) may be left out. Zone shapes are a box (min, max) or an upright cylinder (center [x,y,z], radius, height); zone metadata defaults to {}. A creature footprint is {kind: box, half_extents [x,y]} or {kind: circle, radius}. Terrain entries give a grid cell [x,y], a map layer_id and a movement cost.",
+            "description": "One spatial scene, format 1. Geometry entries are walls, doors and other blockers: volume is a box {kind: box, min [x,y,z], max [x,y,z]}; destroyed gives active, movement and visibility after destruction. occupies_cells (default true) and metadata (default {}) may be left out. Zone shapes are a box (min, max) or an upright cylinder (center [x,y,z], radius, height); zone metadata defaults to {}. A creature footprint is {kind: box, half_extents [x,y]}; an object may instead be {kind: circle, radius}. Terrain entries give a grid cell [x,y], a map layer_id and a movement cost.",
             "items": {
               "additionalProperties": false,
               "properties": {
@@ -59108,6 +59111,11 @@
               "shield_inventory_item": "shield",
               "shield_label": "Shield",
               "shield_set": "melee",
+              "weapon_marks": [
+                "+1",
+                "+2",
+                "+3"
+              ],
               "weapons": [
                 {
                   "hands": 1,
@@ -59116,7 +59124,8 @@
                   "sets": [
                     "melee"
                   ],
-                  "versatile": true
+                  "versatile": true,
+                  "words": "battle axe"
                 },
                 {
                   "hands": 1,
@@ -59180,7 +59189,8 @@
                   "sets": [
                     "melee"
                   ],
-                  "versatile": false
+                  "versatile": false,
+                  "words": "great axe"
                 },
                 {
                   "hands": 2,
@@ -59189,7 +59199,8 @@
                   "sets": [
                     "melee"
                   ],
-                  "versatile": false
+                  "versatile": false,
+                  "words": "great club"
                 },
                 {
                   "hands": 2,
@@ -59198,7 +59209,8 @@
                   "sets": [
                     "melee"
                   ],
-                  "versatile": false
+                  "versatile": false,
+                  "words": "great sword"
                 },
                 {
                   "hands": 2,
@@ -59226,7 +59238,8 @@
                     "melee",
                     "ranged"
                   ],
-                  "versatile": false
+                  "versatile": false,
+                  "words": "hand axe"
                 },
                 {
                   "hands": 2,
@@ -59282,7 +59295,8 @@
                   "sets": [
                     "ranged"
                   ],
-                  "versatile": false
+                  "versatile": false,
+                  "words": "long bow"
                 },
                 {
                   "hands": 1,
@@ -59291,7 +59305,8 @@
                   "sets": [
                     "melee"
                   ],
-                  "versatile": true
+                  "versatile": true,
+                  "words": "long sword"
                 },
                 {
                   "hands": 1,
@@ -59318,7 +59333,8 @@
                   "sets": [
                     "melee"
                   ],
-                  "versatile": false
+                  "versatile": false,
+                  "words": "morning star"
                 },
                 {
                   "hands": 2,
@@ -59354,7 +59370,8 @@
                   "sets": [
                     "melee"
                   ],
-                  "versatile": true
+                  "versatile": true,
+                  "words": "quarter staff"
                 },
                 {
                   "hands": 1,
@@ -59381,7 +59398,8 @@
                   "sets": [
                     "ranged"
                   ],
-                  "versatile": false
+                  "versatile": false,
+                  "words": "short bow"
                 },
                 {
                   "hands": 1,
@@ -59390,7 +59408,8 @@
                   "sets": [
                     "melee"
                   ],
-                  "versatile": false
+                  "versatile": false,
+                  "words": "short sword"
                 },
                 {
                   "hands": 1,
@@ -59446,7 +59465,8 @@
                   "sets": [
                     "melee"
                   ],
-                  "versatile": true
+                  "versatile": true,
+                  "words": "war hammer"
                 },
                 {
                   "hands": 1,
