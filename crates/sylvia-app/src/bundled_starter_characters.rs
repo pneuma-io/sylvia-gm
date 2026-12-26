@@ -4,7 +4,7 @@
 //! the exact package, schema and Setting identities, and the SHA-256 of the starter source and of
 //! the Setting character schema.
 
-use crate::bundled_packages::BundledPackages;
+use crate::bundled_packages::{BundledPackages, SRD_PACKAGE_ID};
 use crate::reusable_participants::{
     compatible_reusable_participants, save_reusable_participant, InvalidHandler, ReusableParticipant,
 };
@@ -18,7 +18,6 @@ use sylvia_domain::json_read::same_value;
 use sylvia_domain::json_read::{member, python_text};
 use sylvia_domain::package_library::{canonical_json_bytes, ParticipantArtifactDeclaration};
 
-const SRD_PACKAGE_ID: &str = "sylvia.srd-lite.bg3";
 const SEVERED_LANDS_PACKAGE_ID: &str = "pneuma.severed-lands";
 const ROSTER_CACHE_LIMIT: usize = 32;
 
