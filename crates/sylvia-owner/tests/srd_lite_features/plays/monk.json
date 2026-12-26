@@ -34,7 +34,6 @@
     ]
   },
   "monk.martial_arts/longsword": {
-    "waits": "An Unarmed Strike doesn't look at what the Monk holds yet.",
     "hero": {"level": 1, "holds": {"main_hand": "longsword", "off_hand": null}},
     "fight": true,
     "rolls": [],
@@ -83,7 +82,7 @@
     "fight": true,
     "rolls": [],
     "steps": [
-      {"do": [{"resolve_unarmed_strike": {"actor": "hero", "actor_state": "hero", "target_state": "wolf-1", "effect": "damage", "attack_ability": "dexterity", "use_martial_arts_die": true, "advantage": false, "disadvantage": false, "actor_can_see_target": true, "target_can_see_actor": true, "target_is_charmer": false, "fear_source_in_sight": false}}, {"resolve_monk_bonus_strike": {"actor": "hero", "actor_state": "hero", "target_state": "wolf-1", "effect": "damage", "attack_ability": "dexterity", "use_martial_arts_die": false, "advantage": false, "disadvantage": false, "actor_can_see_target": true, "target_can_see_actor": true, "target_is_charmer": false, "fear_source_in_sight": false, "sequence": "martial_arts"}}], "shows": [
+      {"do": [{"resolve_unarmed_strike": {"actor": "hero", "actor_state": "hero", "target_state": "wolf-1", "effect": "damage", "attack_ability": "dexterity", "use_martial_arts_die": true, "advantage": false, "disadvantage": false, "actor_can_see_target": true, "target_can_see_actor": true, "target_is_charmer": false, "fear_source_in_sight": false}}, {"not_offered": {"resolve_monk_bonus_strike": {"actor": "hero", "actor_state": "hero", "target_state": "wolf-1", "effect": "damage", "attack_ability": "dexterity", "use_martial_arts_die": false, "advantage": false, "disadvantage": false, "actor_can_see_target": true, "target_can_see_actor": true, "target_is_charmer": false, "fear_source_in_sight": false, "sequence": "martial_arts"}}}], "shows": [
         {"at": "did.0.status", "equals": "rejected", "book": "benefits"},
         {"at": "did.1.status", "equals": "rejected", "book": "bonus_unarmed_strike"}
       ]}
@@ -176,7 +175,7 @@
     "fight": true,
     "rolls": [],
     "steps": [
-      {"do": [{"resolve_monk_bonus_strike": {"actor": "hero", "actor_state": "hero", "target_state": "wolf-1", "effect": "damage", "attack_ability": "dexterity", "use_martial_arts_die": true, "advantage": false, "disadvantage": false, "actor_can_see_target": true, "target_can_see_actor": true, "target_is_charmer": false, "fear_source_in_sight": false, "sequence": "flurry"}}, {"use_monk_focus_action": {"actor": "hero", "actor_state": "hero", "feature": "patient_defense", "spend_focus": true}}, {"use_monk_focus_action": {"actor": "hero", "actor_state": "hero", "feature": "step_of_the_wind", "spend_focus": false}}], "shows": [
+      {"do": [{"resolve_monk_bonus_strike": {"actor": "hero", "actor_state": "hero", "target_state": "wolf-1", "effect": "damage", "attack_ability": "dexterity", "use_martial_arts_die": true, "advantage": false, "disadvantage": false, "actor_can_see_target": true, "target_can_see_actor": true, "target_is_charmer": false, "fear_source_in_sight": false, "sequence": "flurry"}}, {"not_offered": {"use_monk_focus_action": {"actor": "hero", "actor_state": "hero", "feature": "patient_defense", "spend_focus": true}}}, {"not_offered": {"use_monk_focus_action": {"actor": "hero", "actor_state": "hero", "feature": "step_of_the_wind", "spend_focus": false}}}], "shows": [
         {"at": "did.0.status", "equals": "rejected", "book": "points"},
         {"at": "did.1.status", "equals": "rejected"},
         {"at": "did.2.status", "equals": "rejected"},
@@ -247,7 +246,7 @@
       {"do": [{"move_srd_scene_creature": {"actor_state": "hero", "destination": [-30, 0, 0]}}], "shows": [
         {"at": "did.0.status", "equals": "action_committed"},
         {"at": "wolf.reaction_available", "equals": true},
-        {"at": "hero.movement_remaining", "equals": 10, "book": "disengage"}
+        {"at": "hero.movement_remaining", "equals": 10, "feet": true, "book": "disengage"}
       ]}
     ]
   },
@@ -283,7 +282,7 @@
       {"do": [{"move_srd_scene_creature": {"actor_state": "hero", "destination": [-30, 0, 0]}}], "shows": [
         {"at": "did.0.status", "equals": "action_committed"},
         {"at": "wolf.reaction_available", "equals": true},
-        {"at": "hero.movement_remaining", "equals": 50, "book": "provokes"}
+        {"at": "hero.movement_remaining", "equals": 50, "feet": true, "book": "provokes"}
       ]}
     ]
   },

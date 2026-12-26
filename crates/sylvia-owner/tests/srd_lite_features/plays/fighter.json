@@ -372,7 +372,7 @@
     "fight": true,
     "rolls": [],
     "steps": [
-      {"do": [{"ends_the_turn": true}, {"use_srd_action_surge": {"actor": "hero"}}], "shows": [
+      {"do": [{"ends_the_turn": true}, {"not_offered": {"use_srd_action_surge": {"actor": "hero"}}}], "shows": [
         {"at": "did.0.status", "equals": "action_committed"},
         {"at": "did.1.status", "equals": "rejected", "book": "allowed"},
         {"at": "hero.resources.action_surge", "equals": 1}
@@ -384,14 +384,14 @@
     "fight": true,
     "rolls": [],
     "steps": [
-      {"do": [{"take_dodge_action": {"actor": "hero"}}, {"use_srd_action_surge": {"actor": "hero"}}, {"cast_spell": {"spell": "blur", "caster": "hero", "caster_state": "hero", "spell_grant": "wizard", "slot_resource": "spell_slot_2", "verbal_component_available": true, "somatic_component_available": true}}], "shows": [
+      {"do": [{"take_dodge_action": {"actor": "hero"}}, {"use_srd_action_surge": {"actor": "hero"}}, {"cast_spell": {"spell": "blur", "caster": "hero", "caster_state": "hero", "spell_grant": "wizard", "slot_resource": "spell_slot_2", "target_state": "hero", "verbal_component_available": true, "somatic_component_available": true}}], "shows": [
         {"at": "did.0.status", "equals": "action_committed"},
         {"at": "did.1.status", "equals": "action_committed"},
         {"at": "did.2.status", "equals": "rejected", "book": "allowed"},
         {"at": "hero.surged_action", "equals": 1},
         {"at": "hero.resources.spell_slot_2", "equals": 2}
       ]},
-      {"do": [{"ends_the_turn": true}, {"ends_the_turn": true}, {"cast_spell": {"spell": "blur", "caster": "hero", "caster_state": "hero", "spell_grant": "wizard", "slot_resource": "spell_slot_2", "verbal_component_available": true, "somatic_component_available": true}}], "shows": [
+      {"do": [{"ends_the_turn": true}, {"ends_the_turn": true}, {"cast_spell": {"spell": "blur", "caster": "hero", "caster_state": "hero", "spell_grant": "wizard", "slot_resource": "spell_slot_2", "target_state": "hero", "verbal_component_available": true, "somatic_component_available": true}}], "shows": [
         {"at": "did.2.status", "equals": "action_committed"},
         {"at": "hero.resources.spell_slot_2", "equals": 1}
       ]}
