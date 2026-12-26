@@ -196,10 +196,13 @@ fn refusal() -> Json {
 }
 
 fn steps_away() -> Json {
-    json!({"spatial_mutation": {
-        "scene": "state.scene", "map_id": "field", "expected_revision": "{state.scene.map.revision}",
-        "target": {"kind": "entity", "id": "runner"}, "patch": {"position": [8.5, 2.5, 0.0]},
-    }})
+    json!({
+        "spatial_mutation": {
+            "scene": "state.scene", "map_id": "field", "expected_revision": "{state.scene.map.revision}",
+            "target": {"kind": "entity", "id": "runner"}, "patch": {"position": [8.5, 2.5, 0.0]},
+        },
+        "store_as": "_moved",
+    })
 }
 
 /// The field as it will be when the runner has gone on.
@@ -233,8 +236,8 @@ fn a_creature_is_as_it_was_to_the_rule_that_looked() {
     for ending in [json!({"set": {"field": "_way", "value": "1"}}), refusal()] {
         let (error, bridge) = run(json!([
             {"set": {"field": "_seen", "value": "0"}},
-            {"dry_run": {"do": [{"call": "tires", "params": {"who": "'runner'"}}, ending]}},
-            {"call": "tells", "params": {"who": "'runner'"}},
+            {"dry_run": {"do": [{"call": "tires", "params": {"who": "runner"}}, ending]}},
+            {"call": "tells", "params": {"who": "runner"}},
         ]));
         assert_eq!(error, None);
         assert_eq!(changed(&bridge)["state"]["told"], json!(5));
@@ -247,7 +250,7 @@ fn a_creature_is_as_it_was_to_the_rule_that_looked() {
         {"set": {"field": "state.seen", "value": "_seen"}},
         {"set": {"field": "state.told", "value": "who.stamina"}},
     ]);
-    let (error, bridge) = run_with(json!([{"call": "looks", "params": {"who": "'runner'"}}]), look);
+    let (error, bridge) = run_with(json!([{"call": "looks", "params": {"who": "runner"}}]), look);
     assert_eq!(error, None);
     let changed = changed(&bridge);
     assert_eq!((&changed["state"]["seen"], &changed["state"]["told"]), (&json!(1), &json!(5)));
@@ -417,7 +420,10 @@ fn an_action_asks_the_map_so_many_questions() {
         let sweep = json!({
             "spatial_query": {
                 "scene": "state.scene", "operation": "sweep",
-                "query": {"map_id": "field", "moving_entity_id": "runner", "destination": "{_there}"},
+                "query": {
+                    "map_id": "field", "moving_entity_id": "runner", "destination": "{_there}",
+                    "include_entities": true,
+                },
             },
             "store_as": "_way",
         });
@@ -428,11 +434,11 @@ fn an_action_asks_the_map_so_many_questions() {
                 {"dry_run": {"do": [sweep], "on_refusal": [{"set": {"field": "state.bell", "value": "99"}}]}},
             ]}},
         ]));
-        assert_eq!(bridge.spatial().evidence().len(), 128);
         match error {
             Some(error) => assert!(fails && error.contains("exceeds the action limit"), "{error}"),
             None => assert!(!fails),
         }
+        assert_eq!(bridge.spatial().evidence().len(), 128);
         assert!(changed(&bridge).is_empty(), "no refusal");
     }
 }
