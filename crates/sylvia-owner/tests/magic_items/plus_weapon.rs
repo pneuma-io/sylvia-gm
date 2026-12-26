@@ -74,7 +74,7 @@ fn fight(message: &str, mut replies: Vec<J>, expect: J) -> J {
 
 /// The steps with each pack change sent at the campaign's revision by then: every call and button that goes
 /// through moves it by one, and a refused call doesn't. A fight's start and a turn's end also begin the next turn.
-fn numbered(mut steps: Vec<J>) -> Vec<J> {
+pub(super) fn numbered(mut steps: Vec<J>) -> Vec<J> {
     let mut revision = 0;
     for step in &mut steps {
         if step["kind"] == "player_action" {
@@ -590,7 +590,7 @@ fn a_slip_is_refused_and_any_other_name_is_ordinary() {
         "+1 longsword of the moon",
         "+4 longsword",
         "+10 longsword",
-        "+1 shield",
+        "+1 shield of oak",
         "+1 Bike",
         "+2 Daggerfall map",
         "Longsword oil +1",

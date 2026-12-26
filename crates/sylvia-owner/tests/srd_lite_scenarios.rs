@@ -20,6 +20,8 @@ use sylvia_base::JsonMap;
 use sylvia_domain::package_library::manifest_from_record;
 use sylvia_owner::ruleset_test_worker::scenario_owner;
 
+#[path = "magic_items/plus_armor.rs"]
+mod magic_items_plus_armor;
 #[path = "magic_items/plus_weapon.rs"]
 mod magic_items_plus_weapon;
 #[path = "srd_lite_scenarios/weapon_masteries.rs"]

@@ -39524,6 +39524,12 @@ definitions:
   - {id: weapon_plus_1, kind: weapon, mark: '+1', plus: 1, counted: '+1 to attack and damage rolls'}
   - {id: weapon_plus_2, kind: weapon, mark: '+2', plus: 2, counted: '+2 to attack and damage rolls'}
   - {id: weapon_plus_3, kind: weapon, mark: '+3', plus: 3, counted: '+3 to attack and damage rolls'}
+  - {id: armor_plus_1, kind: armor, mark: '+1', plus: 1, counted: '+1 to Armor Class'}
+  - {id: armor_plus_2, kind: armor, mark: '+2', plus: 2, counted: '+2 to Armor Class'}
+  - {id: armor_plus_3, kind: armor, mark: '+3', plus: 3, counted: '+3 to Armor Class'}
+  - {id: shield_plus_1, kind: shield, mark: '+1', plus: 1, counted: '+1 to Armor Class'}
+  - {id: shield_plus_2, kind: shield, mark: '+2', plus: 2, counted: '+2 to Armor Class'}
+  - {id: shield_plus_3, kind: shield, mark: '+3', plus: 3, counted: '+3 to Armor Class'}
   # How a weapon's name is written in a pack. The formula language compares letters exactly.
   srd_weapon_spellings:
   - {weapon: battleaxe, name: 'battleaxe'}
@@ -39798,6 +39804,126 @@ definitions:
   - {weapon: whip, name: 'whip'}
   - {weapon: whip, name: 'Whip'}
   - {weapon: whip, name: 'WHIP'}
+  # How armor and Shields are written in a pack, by their type.
+  srd_armor_spellings:
+  - {armor: padded_armor, name: 'Padded Armor'}
+  - {armor: padded_armor, name: 'padded armor'}
+  - {armor: padded_armor, name: 'PADDED ARMOR'}
+  - {armor: padded_armor, name: 'Padded armor'}
+  - {armor: padded_armor, name: 'padded_armor'}
+  - {armor: padded_armor, name: 'Padded'}
+  - {armor: padded_armor, name: 'padded'}
+  - {armor: padded_armor, name: 'PADDED'}
+  - {armor: leather_armor, name: 'Leather Armor'}
+  - {armor: leather_armor, name: 'leather armor'}
+  - {armor: leather_armor, name: 'LEATHER ARMOR'}
+  - {armor: leather_armor, name: 'Leather armor'}
+  - {armor: leather_armor, name: 'leather_armor'}
+  - {armor: leather_armor, name: 'Leather'}
+  - {armor: leather_armor, name: 'leather'}
+  - {armor: leather_armor, name: 'LEATHER'}
+  - {armor: studded_leather_armor, name: 'Studded Leather Armor'}
+  - {armor: studded_leather_armor, name: 'studded leather armor'}
+  - {armor: studded_leather_armor, name: 'STUDDED LEATHER ARMOR'}
+  - {armor: studded_leather_armor, name: 'Studded leather armor'}
+  - {armor: studded_leather_armor, name: 'studded_leather_armor'}
+  - {armor: studded_leather_armor, name: 'Studded Leather'}
+  - {armor: studded_leather_armor, name: 'studded leather'}
+  - {armor: studded_leather_armor, name: 'STUDDED LEATHER'}
+  - {armor: studded_leather_armor, name: 'Studded leather'}
+  - {armor: studded_leather_armor, name: 'studded_leather'}
+  - {armor: studded_leather_armor, name: 'studded-leather'}
+  - {armor: studded_leather_armor, name: 'Studded-Leather'}
+  - {armor: studded_leather_armor, name: 'STUDDED-LEATHER'}
+  - {armor: studded_leather_armor, name: 'Studded-leather'}
+  - {armor: studded_leather_armor, name: 'studded-leather armor'}
+  - {armor: studded_leather_armor, name: 'Studded-Leather Armor'}
+  - {armor: studded_leather_armor, name: 'STUDDED-LEATHER ARMOR'}
+  - {armor: studded_leather_armor, name: 'Studded-leather armor'}
+  - {armor: hide_armor, name: 'Hide Armor'}
+  - {armor: hide_armor, name: 'hide armor'}
+  - {armor: hide_armor, name: 'HIDE ARMOR'}
+  - {armor: hide_armor, name: 'Hide armor'}
+  - {armor: hide_armor, name: 'hide_armor'}
+  - {armor: hide_armor, name: 'Hide'}
+  - {armor: hide_armor, name: 'hide'}
+  - {armor: hide_armor, name: 'HIDE'}
+  - {armor: chain_shirt, name: 'Chain Shirt'}
+  - {armor: chain_shirt, name: 'chain shirt'}
+  - {armor: chain_shirt, name: 'CHAIN SHIRT'}
+  - {armor: chain_shirt, name: 'Chain shirt'}
+  - {armor: chain_shirt, name: 'chain_shirt'}
+  - {armor: chain_shirt, name: 'chain-shirt'}
+  - {armor: chain_shirt, name: 'Chain-Shirt'}
+  - {armor: chain_shirt, name: 'CHAIN-SHIRT'}
+  - {armor: chain_shirt, name: 'Chain-shirt'}
+  - {armor: scale_mail, name: 'Scale Mail'}
+  - {armor: scale_mail, name: 'scale mail'}
+  - {armor: scale_mail, name: 'SCALE MAIL'}
+  - {armor: scale_mail, name: 'Scale mail'}
+  - {armor: scale_mail, name: 'scale_mail'}
+  - {armor: scale_mail, name: 'scale-mail'}
+  - {armor: scale_mail, name: 'Scale-Mail'}
+  - {armor: scale_mail, name: 'SCALE-MAIL'}
+  - {armor: scale_mail, name: 'Scale-mail'}
+  - {armor: breastplate, name: 'Breastplate'}
+  - {armor: breastplate, name: 'breastplate'}
+  - {armor: breastplate, name: 'BREASTPLATE'}
+  - {armor: half_plate_armor, name: 'Half Plate Armor'}
+  - {armor: half_plate_armor, name: 'half plate armor'}
+  - {armor: half_plate_armor, name: 'HALF PLATE ARMOR'}
+  - {armor: half_plate_armor, name: 'Half plate armor'}
+  - {armor: half_plate_armor, name: 'half_plate_armor'}
+  - {armor: half_plate_armor, name: 'Half Plate'}
+  - {armor: half_plate_armor, name: 'half plate'}
+  - {armor: half_plate_armor, name: 'HALF PLATE'}
+  - {armor: half_plate_armor, name: 'Half plate'}
+  - {armor: half_plate_armor, name: 'half_plate'}
+  - {armor: half_plate_armor, name: 'half-plate'}
+  - {armor: half_plate_armor, name: 'Half-Plate'}
+  - {armor: half_plate_armor, name: 'HALF-PLATE'}
+  - {armor: half_plate_armor, name: 'Half-plate'}
+  - {armor: half_plate_armor, name: 'half-plate armor'}
+  - {armor: half_plate_armor, name: 'Half-Plate Armor'}
+  - {armor: half_plate_armor, name: 'HALF-PLATE ARMOR'}
+  - {armor: half_plate_armor, name: 'Half-plate armor'}
+  - {armor: ring_mail, name: 'Ring Mail'}
+  - {armor: ring_mail, name: 'ring mail'}
+  - {armor: ring_mail, name: 'RING MAIL'}
+  - {armor: ring_mail, name: 'Ring mail'}
+  - {armor: ring_mail, name: 'ring_mail'}
+  - {armor: ring_mail, name: 'ring-mail'}
+  - {armor: ring_mail, name: 'Ring-Mail'}
+  - {armor: ring_mail, name: 'RING-MAIL'}
+  - {armor: ring_mail, name: 'Ring-mail'}
+  - {armor: chain_mail, name: 'Chain Mail'}
+  - {armor: chain_mail, name: 'chain mail'}
+  - {armor: chain_mail, name: 'CHAIN MAIL'}
+  - {armor: chain_mail, name: 'Chain mail'}
+  - {armor: chain_mail, name: 'chain_mail'}
+  - {armor: chain_mail, name: 'chain-mail'}
+  - {armor: chain_mail, name: 'Chain-Mail'}
+  - {armor: chain_mail, name: 'CHAIN-MAIL'}
+  - {armor: chain_mail, name: 'Chain-mail'}
+  - {armor: splint_armor, name: 'Splint Armor'}
+  - {armor: splint_armor, name: 'splint armor'}
+  - {armor: splint_armor, name: 'SPLINT ARMOR'}
+  - {armor: splint_armor, name: 'Splint armor'}
+  - {armor: splint_armor, name: 'splint_armor'}
+  - {armor: splint_armor, name: 'Splint'}
+  - {armor: splint_armor, name: 'splint'}
+  - {armor: splint_armor, name: 'SPLINT'}
+  - {armor: plate_armor, name: 'Plate Armor'}
+  - {armor: plate_armor, name: 'plate armor'}
+  - {armor: plate_armor, name: 'PLATE ARMOR'}
+  - {armor: plate_armor, name: 'Plate armor'}
+  - {armor: plate_armor, name: 'plate_armor'}
+  - {armor: plate_armor, name: 'Plate'}
+  - {armor: plate_armor, name: 'plate'}
+  - {armor: plate_armor, name: 'PLATE'}
+  - {armor: shield, name: 'Shield'}
+  - {armor: shield, name: 'shield'}
+  - {armor: shield, name: 'SHIELD'}
   # Names long enough that one wrong letter is a slip and not another item.
   srd_weapon_slips:
   - {weapon: battleaxe, letters: 9, starts: 'b', ends: 'ttleaxe', swapped: 'btatleaxe'}
@@ -45078,6 +45204,7 @@ state_kinds:
           position: {}
           target: {}
           tick: {}
+      last_shield: {type: [object, 'null']}
       last_sleet_storm_save:
         type: object
         properties:
@@ -53884,6 +54011,43 @@ tools:
       - set:
           field: _equipment_new
           value: item[0]
+      - call: read_srd_magic_armor_name
+        params:
+          name: '{_equipment_new.inventory_item}'
+        export_context:
+          _equipment_named: _armor_item
+          _equipment_named_type: _armor_type
+          _equipment_named_plus: _armor_plus
+      # What the name says is what the item is.
+      - condition: _equipment_named != null
+        on_true:
+        - call: read_srd_pack_name
+          params:
+            actor_state: '{_actor_state_id}'
+            name: '{_equipment_new.inventory_item}'
+          export_context:
+            _equipment_pack_name: _pack_spelling
+        - set:
+            field: _equipment_new
+            value:
+              inventory_item: _equipment_pack_name
+              armor_type: _equipment_named_type
+              magic_bonus: _equipment_named_plus
+        on_false:
+        - call: keep_srd_armor_plus
+          params:
+            actor_state: '{_actor_state_id}'
+            inventory_item: '{_equipment_new.inventory_item}'
+            armor_type: '{_equipment_new.armor_type}'
+            magic_bonus: '{_equipment_new.magic_bonus}'
+          export_context:
+            _equipment_pack_name: _kept_name
+        - set:
+            field: _equipment_new
+            value:
+              inventory_item: _equipment_pack_name
+              armor_type: _equipment_new.armor_type
+              magic_bonus: _equipment_new.magic_bonus
       - set:
           field: _equipment_changed
           value: _equipment_new
@@ -53894,12 +54058,39 @@ tools:
       - set:
           field: _equipment_changed
           value: _equipment_old
+      - call: keep_srd_armor_plus
+        params:
+          actor_state: '{_actor_state_id}'
+          inventory_item: '{_equipment_old.inventory_item}'
+          armor_type: '{_equipment_old.armor_type}'
+          magic_bonus: '{_equipment_old.magic_bonus}'
+        export_context:
+          _equipment_off_name: _kept_name
+      - condition: slot == 'shield'
+        on_true:
+        - call: read_srd_magic_armor_name
+          params:
+            name: '{_equipment_off_name}'
+          export_context:
+            _equipment_off_item: _armor_item
+        - condition: _equipment_off_item == null and _equipment_off_name != 'shield'
+          on_true:
+          - set:
+              field: actor_state.last_shield
+              value:
+                inventory_item: _equipment_off_name
+                armor_type: _equipment_old.armor_type
+                magic_bonus: _equipment_old.magic_bonus
     - require:
         condition: _equipment_changed.armor_type in definitions.srd_armor
         error: Select a supported SRD armor or shield type.
     - set:
         field: _equipment_record
         value: definitions.srd_armor[_equipment_changed.armor_type]
+    - set:
+        field: _equipment_shown
+        value: if(_equipment_changed.magic_bonus > 0, '+' + text(_equipment_changed.magic_bonus) + ' ' + _equipment_record.name,
+          _equipment_record.name)
     - require:
         condition: len(_equipment_changed.inventory_item) <= 300
         error: The carried item identifier is too long.
@@ -54055,7 +54246,7 @@ tools:
         details:
         - label: Item
           value:
-            path: context._equipment_record.name
+            path: context._equipment_shown
         - label: Untrained armor
           value:
             path: context._equipment_untrained_armor
@@ -57322,9 +57513,15 @@ tools:
                     name: _pack_shown
                     quantity: 1
               on_false:
+              - call: read_srd_pack_name
+                params:
+                  actor_state: '{_actor_state_id}'
+                  name: '{_pack_name}'
+                export_context:
+                  _pack_plain: _pack_spelling
               - set:
                   field: _pack_name
-                  value: if(_pack_item == null, _pack_name, _pack_weapon)
+                  value: if(_pack_item == null, _pack_plain, _pack_weapon)
               - condition: _pack_name not in _pack_list
                 on_true:
                 - list_push:
@@ -57379,9 +57576,22 @@ tools:
                 _quantity_shown: _magic_name
           - condition: _quantity_magic == null
             on_true:
+            - call: read_srd_pack_name
+              params:
+                actor_state: '{_actor_state_id}'
+                name: '{_quantity_item}'
+              export_context:
+                _quantity_shown: _pack_spelling
             - list_push:
                 list: _quantity_plain
                 value: _quantity_entry
+              condition: _quantity_shown == _quantity_item
+            - list_push:
+                list: _quantity_plain
+                value:
+                  inventory_item: _quantity_shown
+                  quantity: _quantity_entry.quantity
+              condition: _quantity_shown != _quantity_item
             on_false:
             - require:
                 condition: _quantity_shown not in _quantity_seen
@@ -57519,6 +57729,44 @@ tools:
       required: false
       items:
         type: object
+  read_srd_marked_name:
+    description: Whether a written name is one plus and one item's name, in either order, singular or plural,
+      with nothing else in it.
+    effects:
+    - set:
+        field: _marked
+        value: false
+    - set:
+        field: _marked_endings
+        value:
+        - ''''''
+        - '''s'''
+        - '''S'''
+    - for_each:
+        collection: _marked_endings
+        as: _marked_ending
+        do:
+        - set:
+            field: _marked_word
+            value: word + _marked_ending
+        - condition: name == mark + ' ' + _marked_word or name == mark + '_' + _marked_word or name == mark +
+            _marked_word or name == _marked_word + ' ' + mark or name == _marked_word + '_' + mark or name
+            == _marked_word + ', ' + mark or name == _marked_word + ' (' + mark + ')' or name == _marked_word
+            + mark
+          on_true:
+          - set:
+              field: _marked
+              value: true
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: name
+      type: string
+    - name: mark
+      type: string
+    - name: word
+      type: string
   read_srd_magic_item_name:
     description: Which magic item an item's written name means, in either order ("+1 longsword" or "Longsword
       +1"), with capitals and plurals. For a plus and a long weapon name with one letter wrong, the name
@@ -57539,12 +57787,6 @@ tools:
     - condition: '''+'' in name'
       on_true:
       - set:
-          field: _magic_endings
-          value:
-          - ''''''
-          - '''s'''
-          - '''S'''
-      - set:
           field: _magic_words
           value: []
       - for_each:
@@ -57560,7 +57802,7 @@ tools:
           collection: definitions.srd_magic_items
           as: _magic_entry
           do:
-          - condition: _magic_item == null and _magic_entry.mark in name
+          - condition: _magic_item == null and _magic_entry.kind == 'weapon' and _magic_entry.mark in name
             on_true:
             - set:
                 field: _magic_mark
@@ -57569,34 +57811,31 @@ tools:
                 collection: _magic_words
                 as: _magic_word
                 do:
-                - for_each:
-                    collection: _magic_endings
-                    as: _magic_ending
-                    do:
-                    - set:
-                        field: _magic_spelled
-                        value: _magic_word.name + _magic_ending
-                    - condition: name == _magic_mark + ' ' + _magic_spelled or name == _magic_mark + '_' + _magic_spelled
-                        or name == _magic_mark + _magic_spelled or name == _magic_spelled + ' ' + _magic_mark
-                        or name == _magic_spelled + '_' + _magic_mark or name == _magic_spelled + ', ' + _magic_mark
-                        or name == _magic_spelled + ' (' + _magic_mark + ')' or name == _magic_spelled + _magic_mark
-                      on_true:
-                      - set:
-                          field: _magic_item
-                          value: _magic_entry.id
-                      - set:
-                          field: _magic_weapon
-                          value: _magic_word.weapon
-                      - set:
-                          field: _magic_name
-                          value: _magic_mark + ' ' + definitions.srd_weapon_names[_magic_word.weapon]
+                - call: read_srd_marked_name
+                  params:
+                    name: '{name}'
+                    mark: '{_magic_mark}'
+                    word: '{_magic_word.name}'
+                  export_context:
+                    _magic_marked: _marked
+                - condition: _magic_marked == true
+                  on_true:
+                  - set:
+                      field: _magic_item
+                      value: _magic_entry.id
+                  - set:
+                      field: _magic_weapon
+                      value: _magic_word.weapon
+                  - set:
+                      field: _magic_name
+                      value: _magic_mark + ' ' + definitions.srd_weapon_names[_magic_word.weapon]
       - condition: _magic_item == null
         on_true:
         - for_each:
             collection: definitions.srd_magic_items
             as: _magic_entry
             do:
-            - condition: _magic_entry.mark in name
+            - condition: _magic_entry.kind == 'weapon' and _magic_entry.mark in name
               on_true:
               - set:
                   field: _magic_mark
@@ -58127,9 +58366,17 @@ tools:
                 name: _split_shown
                 quantity: _split_entry.quantity
           on_false:
+          - call: read_srd_pack_name
+            params:
+              actor_state: '{_actor_state_id}'
+              name: '{_split_name}'
+            export_context:
+              _split_name: _pack_spelling
           - list_push:
               list: _split_plain
-              value: _split_entry
+              value:
+                inventory_item: _split_name
+                quantity: _split_entry.quantity
     metadata:
       category: internal
       visible_to_player: false
@@ -58275,6 +58522,184 @@ tools:
       type: integer
       required: false
       minimum: 1
+  read_srd_magic_armor_name:
+    description: Which magic armor or Shield a written name means ("+1 shield", "Chain Mail +2"), and its
+      plus. Any other name means none.
+    effects:
+    - set:
+        field: _armor_item
+        value: null
+    - set:
+        field: _armor_type
+        value: null
+    - set:
+        field: _armor_plus
+        value: 0
+    - set:
+        field: _armor_name
+        value: null
+    - condition: '''+'' in name'
+      on_true:
+      - for_each:
+          collection: definitions.srd_armor_spellings
+          as: _armor_word
+          do:
+          - condition: _armor_item == null and _armor_word.name in name
+            on_true:
+            - for_each:
+                collection: definitions.srd_magic_items
+                as: _armor_entry
+                do:
+                - condition: _armor_item == null and _armor_entry.mark in name and _armor_entry.kind == if(_armor_word.armor
+                    == 'shield', 'shield', 'armor')
+                  on_true:
+                  - call: read_srd_marked_name
+                    params:
+                      name: '{name}'
+                      mark: '{_armor_entry.mark}'
+                      word: '{_armor_word.name}'
+                    export_context:
+                      _armor_marked: _marked
+                  - condition: _armor_marked == true
+                    on_true:
+                    - set:
+                        field: _armor_item
+                        value: _armor_entry.id
+                    - set:
+                        field: _armor_type
+                        value: _armor_word.armor
+                    - set:
+                        field: _armor_plus
+                        value: _armor_entry.plus
+                    - set:
+                        field: _armor_name
+                        value: _armor_entry.mark + ' ' + definitions.srd_armor[_armor_word.armor].name
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: name
+      type: string
+  read_srd_pack_name:
+    description: The name a pack uses for an item. Magic armor or a Shield goes by the spelling already in
+      the pack, or by its own name when it's new. Every other name stays as written.
+    effects:
+    - set:
+        field: _pack_spelling
+        value: name
+    - condition: '''+'' in name and (actor_state.inventory == null or name not in actor_state.inventory)'
+      on_true:
+      - call: read_srd_magic_armor_name
+        params:
+          name: '{name}'
+        export_context:
+          _spelling_item: _armor_item
+          _spelling_type: _armor_type
+          _spelling_name: _armor_name
+      - condition: _spelling_item != null
+        on_true:
+        - set:
+            field: _pack_spelling
+            value: _spelling_name
+        - condition: actor_state.inventory != null
+          on_true:
+          - set:
+              field: _spelling_pack
+              value: actor_state.inventory
+          - for_each:
+              collection: _spelling_pack
+              as: _spelling_entry
+              do:
+              - condition: '''+'' in _spelling_entry'
+                on_true:
+                - call: read_srd_magic_armor_name
+                  params:
+                    name: '{_spelling_entry}'
+                  export_context:
+                    _spelling_other: _armor_item
+                    _spelling_other_type: _armor_type
+                - condition: _spelling_other == _spelling_item and _spelling_other_type == _spelling_type
+                  on_true:
+                  - set:
+                      field: _pack_spelling
+                      value: _spelling_entry
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - name: name
+      type: string
+  keep_srd_armor_plus:
+    description: Armor or a Shield carried by its plain name and worn with a plus keeps the plus in its name
+      ("shield" becomes "+1 Shield"), so it's still that item after it's taken off.
+    effects:
+    - set:
+        field: _kept_name
+        value: inventory_item
+    - condition: magic_bonus > 0 and actor_state.inventory != null and inventory_item in actor_state.inventory
+      on_true:
+      - set:
+          field: _kept_plain
+          value: false
+      - for_each:
+          collection: definitions.srd_armor_spellings
+          as: _kept_word
+          do:
+          - condition: _kept_word.armor == armor_type and _kept_word.name == inventory_item
+            on_true:
+            - set:
+                field: _kept_plain
+                value: true
+      - condition: _kept_plain == true
+        on_true:
+        - set:
+            field: _kept_name
+            value: '''+'' + text(magic_bonus) + '' '' + definitions.srd_armor[armor_type].name'
+        - set:
+            field: _kept_have
+            value: if(actor_state.inventory_quantities != null and inventory_item in actor_state.inventory_quantities,
+              actor_state.inventory_quantities[inventory_item], 1)
+        - set:
+            field: _kept_held
+            value: 0
+        - condition: _kept_name in actor_state.inventory
+          on_true:
+          - set:
+              field: _kept_held
+              value: if(actor_state.inventory_quantities != null and _kept_name in actor_state.inventory_quantities,
+                actor_state.inventory_quantities[_kept_name], 1)
+          on_false:
+          - set:
+              field: actor_state.inventory
+              value: joined(actor_state.inventory, one(_kept_name))
+        - condition: _kept_have <= 1
+          on_true:
+          - set:
+              field: actor_state.inventory
+              value: without(actor_state.inventory, one(inventory_item))
+        - condition: actor_state.inventory_quantities == null
+          on_true:
+          - set:
+              field: actor_state.inventory_quantities
+              value: {}
+        - set:
+            field: actor_state.inventory_quantities.{inventory_item}
+            value: max(0, _kept_have - 1)
+        - set:
+            field: actor_state.inventory_quantities.{_kept_name}
+            value: _kept_held + 1
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - name: inventory_item
+      type: string
+    - name: armor_type
+      type: string
+    - name: magic_bonus
+      type: integer
   exchange_srd_carried_items:
     description: What one character gave and received. Coins that are not carried are made up from the
       others, largest first; when that cannot be exact, the smallest coin that covers the rest is broken
@@ -370402,12 +370827,82 @@ tools:
       holder: actor_state
       when: actor_state.spell_slow == true and actor_state.control_confusion_active != true
     effects:
+    - set:
+        field: _shield_item
+        value: item
+    - set:
+        field: _shield_magic
+        value: null
+    - condition: len(item) == 1 and actor_state.inventory != null
+      on_true:
+      - set:
+          field: _shield_asked
+          value: item[0]
+      - condition: _shield_asked.inventory_item == 'shield' and _shield_asked.magic_bonus == 0
+        on_true:
+        - set:
+            field: _shield_plus
+            value: 0
+        - set:
+            field: _shield_pack
+            value: actor_state.inventory
+        - for_each:
+            collection: _shield_pack
+            as: _shield_entry
+            do:
+            - condition: '''+'' in _shield_entry'
+              on_true:
+              - call: read_srd_magic_armor_name
+                params:
+                  name: '{_shield_entry}'
+                export_context:
+                  _shield_entry_type: _armor_type
+                  _shield_entry_plus: _armor_plus
+              - condition: _shield_entry_type == 'shield' and _shield_entry_plus > _shield_plus and (actor_state.inventory_quantities
+                  == null or _shield_entry not in actor_state.inventory_quantities or actor_state.inventory_quantities[_shield_entry]
+                  > 0)
+                on_true:
+                - set:
+                    field: _shield_plus
+                    value: _shield_entry_plus
+                - set:
+                    field: _shield_item
+                    value: []
+                - list_push:
+                    list: _shield_item
+                    value:
+                      inventory_item: _shield_entry
+                      armor_type: '''shield'''
+                      magic_bonus: _shield_entry_plus
+        # A Shield with a name of its own goes back on as what it was when it came off.
+        - condition: actor_state.last_shield != null and actor_state.last_shield.inventory_item in actor_state.inventory
+            and actor_state.last_shield.magic_bonus >= _shield_plus and (actor_state.inventory_quantities
+            == null or actor_state.last_shield.inventory_item not in actor_state.inventory_quantities or
+            actor_state.inventory_quantities[actor_state.last_shield.inventory_item] > 0)
+          on_true:
+          - set:
+              field: _shield_item
+              value: []
+          - list_push:
+              list: _shield_item
+              value:
+                inventory_item: actor_state.last_shield.inventory_item
+                armor_type: actor_state.last_shield.armor_type
+                magic_bonus: actor_state.last_shield.magic_bonus
     - call: change_srd_equipment
       params:
         actor: '{_actor_id}'
         actor_state: '{_actor_state_id}'
         slot: shield
-        item: '{item}'
+        item: '{_shield_item}'
+      export_context:
+        _shield_changed: _equipment_changed
+        _shield_shown: _equipment_shown
+    - condition: _shield_changed.magic_bonus > 0
+      on_true:
+      - set:
+          field: _shield_magic
+          value: _shield_shown
     metadata:
       model_behavior: supports_player_intent
       category: equipment
@@ -370424,6 +370919,10 @@ tools:
         - label: Creature
           value:
             path: context.actor_state.name
+        - label: Magic shield
+          value:
+            path: context._shield_magic
+          optional: true
         - label: Active set
           value:
             path: context.actor_state.weapon_sets.active_set
