@@ -9708,13 +9708,13 @@ fn both_companions_asked_for_in_one_message_are_levelled() {
     };
     let ((mara, mara_state), (brand, brand_state)) = (companion("mara"), companion("brand"));
     let asks = "OOC: please take Mara and Brand to level 3, both as Berserkers.";
-    let hit_points =
+    let health =
         |id: &str, value: i64| json!({"subject": "state", "path": [ENTITIES, id, "max_hp"], "equals": value});
     let asked = || json!({"subject": "receipt", "path": ["choice", "choice_id"], "equals": "srd-level-up"});
     let applied = |mara, brand| {
         json!({"kind": "resolve_choice", "option": "apply", "expect": [
             {"subject": "receipt", "path": ["status"], "equals": "committed"},
-            hit_points("mara", mara), hit_points("brand", brand)]})
+            health("mara", mara), health("brand", brand)]})
     };
     let mut second = barbarian_3(&brand);
     second["expect_request"] =
@@ -9727,10 +9727,10 @@ fn both_companions_asked_for_in_one_message_are_levelled() {
         "participants": [mara, brand], "rolls": [],
         "steps": [
             {"kind": "gm_turn", "message": asks, "replies": [barbarian_3(&mara)],
-             "expect": [asked(), hit_points("mara", 23)]},
+             "expect": [asked(), health("mara", 23)]},
             applied(32, 23),
             {"kind": "player_action_response", "automatic": true, "replies": [second],
-             "expect": [asked(), hit_points("brand", 23)]},
+             "expect": [asked(), health("brand", 23)]},
             applied(32, 32),
             {"kind": "player_action_response", "automatic": true, "expect": [],
              "replies": [{"kind": "narration", "text": "Mara and Brand are both level 3 now."}]}

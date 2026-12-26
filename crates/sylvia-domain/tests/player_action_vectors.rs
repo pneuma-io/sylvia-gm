@@ -70,7 +70,7 @@ fn consequences_match_python() {
 fn only_an_answer_carries_the_words_of_its_question() {
     let answer = json!({"kind": "mechanics_choice", "action_id": "bet", "choice_id": "keep-roll",
         "choice_sequence": 0, "option_id": "keep", "resolution_id": "answer-1"});
-    let panel = json!({"kind": "panel", "surface_id": "sheet", "action_id": "attack"});
+    let panel = json!({"kind": "panel", "surface_id": "table", "action_id": "bet"});
     let words = [("question", json!("You rolled 4. Keep it?")), ("answer", json!("Keep it"))];
     let valid = |source: &Json, added: &[(&str, Json)]| {
         let mut origin = player_control_origin(source, 3, &Json::Null, Some("session")).unwrap();

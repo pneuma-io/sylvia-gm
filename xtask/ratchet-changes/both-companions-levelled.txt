@@ -1,0 +1,2 @@
+# The played scenario of two companions levelled from one message, and the starting Barbarian it shares with another.
+ruleset-names crates/sylvia-owner +4
