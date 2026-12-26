@@ -52,7 +52,7 @@ pub(crate) struct Shape {
 }
 
 impl Shape {
-    fn bounds(kind: ShapeKind, lower: V3, upper: V3) -> Self {
+    pub(crate) fn bounds(kind: ShapeKind, lower: V3, upper: V3) -> Self {
         Self {
             kind,
             lower,
@@ -1257,7 +1257,7 @@ fn segment_enters_solid_box(origin: V3, destination: V3, lower: V3, upper: V3) -
     near < far
 }
 
-fn sweep_enters_solid(
+pub(crate) fn sweep_enters_solid(
     mover: &Shape,
     solid: &Shape,
     origin: V3,

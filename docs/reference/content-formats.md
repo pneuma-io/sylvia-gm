@@ -41,6 +41,31 @@ queries and explicitly selected snapshots keep their exact snapshot identity. Th
 Equivalent finite numeric encodings, including signed zero, share overlap proof keys
 after admission. Admitted inputs, recorded queries and returned provenance remain intact.
 
+A `placement` query takes an optional `lattice`, which limits it to points a fixed step apart:
+`{step, offset, width, reach, taken}`. Places are `offset` plus whole steps, no farther than
+`reach` from `origin` on each axis. `width` is the side of the square space about a place that must
+be on the map and overlap no taken space, and `taken` lists up to 64 bodies, each
+`{entity_id, width}`, with the space each fills about where it stands, as high as that body. The nearest free place wins; equally near ones go by how near they
+are to an optional `toward` point, then by the higher first and second coordinate. The
+other blocking objects are tested against the body's own outline, not the whole space, so a wall may
+stand in part of the space. The way straight from `origin` to a place must cross none of them either.
+It is a line without width, so it may pass a gap the body wouldn't, but not a corner where two objects
+touch, nor a way that touches an object on each side; bodies in `taken` don't block it. A point exactly on such a corner is on both sides of it:
+with `toward`, the side of that point is meant, and without it a place on either side may be chosen.
+With an optional `surface` metadata selector, when the point lies on the top of such a geometry the
+middle of its place does too; a wide body may still stand partly over an edge. The
+result adds `blocked_by`: `null` when a place was found and only then, else what keeps the body from
+the nearest one (`bounds`, `geometry`, `entity` or `surface`), `origin` when the point itself is
+inside a blocking object (off the map it is `bounds`), `reach` when no place is that near, or `places` with
+`candidate_limit`, when there are more than `max_candidates`. It names nothing. A lattice takes no `containing_zone_id` and no `reference_face`. Three more optional parts: `from_inside`, `true` when a point
+inside a blocking object is no reason to stop: what the point is inside doesn't block the way out,
+everything else still does, and the place itself is clear of all of them; `height`,
+when what is placed is higher than the body itself (a mount with its rider), and
+`without_geometry`, up to 64 geometries to leave out as if they weren't there, as
+`exclude_entity_ids` does for bodies. An id the map doesn't hold is accepted, since a player's map
+leaves hidden geometry out: a preview and the action it shows can then choose the same
+place without telling what only the action knows.
+
 `spatial_circle_route.v1` adds the neutral `circle_route` query. Packages supply the
 moving entity and radius, destination, metadata selector, and up to 64 active entity
 circles with explicit radii and passage-blocking flags. The engine selects a deterministic
