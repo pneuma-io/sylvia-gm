@@ -10,7 +10,8 @@
  "about_through": "Options that only open a choice whose own list is checked here.",
  "through": ["lessons_of_the_first_ones_magic_initiate", "wizard"],
  "about_played": "Options that change what a character can do. srd_lite_scenarios.rs, every_recommended_option_is_used, plays each.",
- "played": ["defense", "archery", "great_weapon_fighting", "two_weapon_fighting", "protector", "warden", "eldritch_mind", "lessons_of_the_first_ones_skilled"],
+ "played": ["defense", "archery", "great_weapon_fighting", "two_weapon_fighting", "protector", "warden", "eldritch_mind", "lessons_of_the_first_ones_skilled",
+  "lessons_of_the_first_ones_alert"],
  "choices": {},
  "about_removed": "Spells that belong on a list and can't be cast yet, each with its issue. One that can be cast again goes back.",
  "removed": {}

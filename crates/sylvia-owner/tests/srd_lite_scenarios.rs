@@ -8332,7 +8332,7 @@ fn both_lessons_are_used() {
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn every_recommended_option_is_used() {
-    const USED: [(&str, fn()); 8] = [
+    const USED: [(&str, fn()); 9] = [
         ("defense", defense_is_used),
         ("archery", archery_is_used),
         ("great_weapon_fighting", great_weapon_fighting_is_used),
@@ -8341,6 +8341,7 @@ fn every_recommended_option_is_used() {
         ("warden", || an_orders_armor_is_worn("druid", "chain_shirt")),
         ("eldritch_mind", the_ready_made_warlock_keeps_hex_with_eldritch_mind),
         ("lessons_of_the_first_ones_skilled", both_lessons_are_used),
+        ("lessons_of_the_first_ones_alert", a_warlock_companion_learns_two_lessons_with_a_level),
     ];
     let vectors = read_json("crates/sylvia-app/tests/vectors/recommended_spells.json");
     let used: Vec<&str> = USED.iter().map(|(option, _)| *option).collect();
@@ -12970,16 +12971,16 @@ fn the_old_level_up_tool_called_from_memory_changes_nothing() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
-/// A Warlock's invocations are the sheet's: the cantrip Agonizing Blast applies to is chosen with it,
-/// and a later level replaces another one.
+/// A Warlock's invocations are the sheet's, and each Lesson brings its feat: Alert's Initiative and Skilled's
+/// three skills. An invocation no rule carries out isn't one of the options.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
-fn a_warlock_companion_chooses_a_cantrip_for_agonizing_blast_then_replaces_an_invocation() {
+fn a_warlock_companion_learns_two_lessons_with_a_level() {
     let (warlock, mut warlock_state) = starter_with("warlock", "veya", |data, state| {
         state.remove("class_options");
         data.insert("party_role".into(), json!("companion"));
     });
-    warlock_state["advancement_target"] = json!(3);
+    warlock_state["advancement_target"] = json!(2);
     let (fighter, fighter_state) = rift_member(1, "bram", Some("player_character"));
     let levels = |picks: J| {
         tool("level_up_character", json!({"character": "veya", "character_state": "veya", "picks": picks}))
@@ -13002,50 +13003,42 @@ fn a_warlock_companion_chooses_a_cantrip_for_agonizing_blast_then_replaces_an_in
             {"subject": "receipt", "path": ["result", "result_card", "title"], "equals": title}, options(held)]})
     };
     let mind = ("eldritch_mind", "Eldritch Mind");
-    let blast = ("agonizing_blast_eldritch_blast", "Agonizing Blast (Eldritch Blast)");
+    let skilled = ("lessons_of_the_first_ones_skilled", "Lessons of the First Ones (Skilled)");
+    let alert = ("lessons_of_the_first_ones_alert", "Lessons of the First Ones (Alert)");
+    let picks = |learning: [&str; 2], recorded: J| {
+        json!({
+            "class": "warlock", "hit_points": "fixed", "option_recorded": recorded,
+            "option_learning": {"eldritch_invocations": learning},
+            "option_feat_choice": {"skilled": ["athletics", "survival", "stealth"]},
+            "spell_learning": {"warlock_spells": ["bane"]}
+        })
+    };
     let result = play(json!({
-        "id": "level-up-invocations", "description": "A Warlock learns two invocations, then replaces one.",
+        "id": "level-up-invocations", "description": "A Warlock learns two Lessons of the First Ones.",
         "covers": [],
         "initial_state": [{"key": "entities", "value": {"veya": warlock_state, "bram": fighter_state}},
                           {"key": "state", "value": rift_041_state()}],
         "participants": [warlock, fighter], "rolls": [],
         "steps": [
+            {"kind": "gm_turn", "message": "Veya asks for armor made of shadow.",
+             "replies": [levels(picks([skilled.0, "armor_of_shadows"], json!({})))],
+             "expect": [{"subject": "tool_results", "path": [0, "result", "status"], "equals": "rejected"}]},
             // The invocation her sheet lacks is told before the level, as left for its own card.
             offered_as(
-                proposes(
-                    "Veya's patron answers.",
-                    json!({
-                        "class": "warlock", "hit_points": "fixed",
-                        "option_learning": {"eldritch_invocations": [blast.0, "armor_of_shadows"]},
-                        "spell_learning": {"warlock_spells": ["bane"]}
-                    }),
-                ),
+                proposes("Veya's patron answers.", picks([skilled.0, alert.0], json!({}))),
                 "Veya Quill reaches level 2 (Warlock 2): +6 HP (15 total); Magical Cunning; Eldritch Invocations \
                  known already but missing from the sheet: 1 left for the \"Choices to make\" card; Eldritch \
-                 Invocations: Agonizing Blast (Eldritch Blast), Armor of Shadows; New Warlock spells: Bane.",
+                 Invocations: Lessons of the First Ones (Skilled), Lessons of the First Ones (Alert); Skills or \
+                 tools: Athletics, Survival, Stealth; New Warlock spells: Bane.",
             ),
             {"kind": "resolve_choice", "option": "cancel", "expect": [
                 {"subject": "receipt", "path": ["status"], "equals": "committed"}]},
             proposes(
                 "Veya's patron answers her at last.",
-                json!({
-                    "class": "warlock", "hit_points": "fixed",
-                    "option_recorded": {"eldritch_invocations": ["eldritch_mind"]},
-                    "option_learning": {"eldritch_invocations": [blast.0, "armor_of_shadows"]},
-                    "spell_learning": {"warlock_spells": ["bane"]}
-                }),
+                picks([skilled.0, alert.0], json!({"eldritch_invocations": ["eldritch_mind"]})),
             ),
-            applies("Level 2 reached", &[mind, blast, ("armor_of_shadows", "Armor of Shadows")]),
-            proposes(
-                "She bargains away her shadows for vigour.",
-                json!({
-                    "class": "warlock", "hit_points": "fixed", "subclass": "fiend_patron",
-                    "option_replacement": {"eldritch_invocations": ["armor_of_shadows"]},
-                    "option_learning": {"eldritch_invocations": ["fiendish_vigor"]},
-                    "spell_learning": {"warlock_spells": ["misty_step"]}
-                }),
-            ),
-            applies("Level 3 reached", &[mind, blast, ("fiendish_vigor", "Fiendish Vigor")]),
+            applies("Level 2 reached", &[mind, skilled, alert]),
+            step("We walk on.", vec![], json!([holds("veya", "initiative_modifier", json!(4))])),
         ]
     }));
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
@@ -13178,8 +13171,8 @@ fn tells_sylvia(message: &str, character: &str, set: &str, options: &J, most: i6
 const NOTHING_MISSING: &str = "There's nothing to choose for this character now.";
 
 /// A 0.4.2 campaign with the ready-made Warlock takes these rules, and the player picks the invocation on
-/// the card. It is recorded once: two at a time, a second one and one that isn't an invocation are
-/// refused, saying what is allowed. The next Concentration save has Advantage.
+/// the card. It is recorded once: one that no rule carries out and a second one are refused, saying what
+/// is allowed. The next Concentration save has Advantage.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_042_warlocks_invocation_is_recorded_once_and_works() {
@@ -13198,12 +13191,8 @@ fn a_042_warlocks_invocation_is_recorded_once_and_works() {
             resumes(),
             tells_sylvia("(OOC: I have Eldritch Mind. It isn't on my sheet.)", "veya", SET, &mind, 1),
             refuses(
-                json!(["eldritch_mind", "pact_of_the_blade"]),
-                "Eldritch Invocations: Choose 0 to 1 for Eldritch Invocations, not 2.",
-            ),
-            refuses(
-                json!(["iron_mind"]),
-                "Eldritch Invocations: 'iron_mind' isn't one of the options for Eldritch Invocations.",
+                json!(["pact_of_the_blade"]),
+                "Eldritch Invocations: 'pact_of_the_blade' isn't one of the options for Eldritch Invocations.",
             ),
             saves_options("veya", SET, &mind, json!([])),
             refuses(json!(["pact_of_the_blade"]), NOTHING_MISSING),
@@ -13240,7 +13229,9 @@ fn a_042_warlock_puts_the_invocation_from_their_notes_on_the_sheet() {
         let picks = json!({
             "class": "warlock", "hit_points": "fixed",
             "option_recorded": {"eldritch_invocations": recorded},
-            "option_learning": {"eldritch_invocations": ["armor_of_shadows", "devils_sight"]},
+            "option_learning": {"eldritch_invocations": ["lessons_of_the_first_ones_skilled",
+                                                         "lessons_of_the_first_ones_alert"]},
+            "option_feat_choice": {"skilled": ["athletics", "survival", "stealth"]},
             "spell_learning": {"warlock_spells": ["bane"]}
         });
         tool("level_up_character", json!({"character": "veya", "character_state": "veya", "picks": picks}))
@@ -13266,8 +13257,8 @@ fn a_042_warlock_puts_the_invocation_from_their_notes_on_the_sheet() {
                  "expect": [{"subject": "receipt", "path": ["choice", "choice_id"], "equals": "srd-level-up"}]},
                 {"kind": "resolve_choice", "option": "apply", "expect": [held(json!([
                     option("eldritch_mind", "Eldritch Mind"),
-                    option("armor_of_shadows", "Armor of Shadows"),
-                    option("devils_sight", "Devil's Sight")]))]}
+                    option("lessons_of_the_first_ones_skilled", "Lessons of the First Ones (Skilled)"),
+                    option("lessons_of_the_first_ones_alert", "Lessons of the First Ones (Alert)")]))]}
             ]
         }),
         |_| BundledSources::from_repository_root(&repository()),
@@ -13332,114 +13323,82 @@ fn a_042_clerics_missing_divine_order_is_recorded_once() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
-/// The forms a level 2 Druid may know that Sylvia can run.
-const FORMS_AT_LEVEL_2: [&str; 18] = [
-    "baboon",
-    "camel",
-    "crab",
-    "draft_horse",
-    "giant_fire_beetle",
-    "giant_rat",
-    "giant_venomous_snake",
-    "giant_weasel",
-    "hyena",
-    "jackal",
-    "mastiff",
-    "piranha",
-    "pony",
-    "riding_horse",
-    "scorpion",
-    "venomous_snake",
-    "weasel",
-    "wolf",
-];
-
-/// `character`'s card for choices outside a level, on the page: the options of its one choice and how many it takes.
-fn card_offers(index: usize, character: &str, most: i64) -> Vec<J> {
-    [("character", json!(character)), ("stage", json!("between_levels")), ("ready", json!(false))]
-        .into_iter()
-        .map(|(key, equals)| json!({"subject": "level_up_offers", "path": [index, key], "equals": equals}))
-        .chain([json!({"subject": "level_up_offers", "path": [index, "choices", 0, "count"], "equals": [0, most]})])
-        .collect()
-}
-
-/// A Druid saved on 0.4.2, which never asked for Wild Shape forms. Straight after the update a card
-/// offers them the forms of their level, with nothing filled in. The player saves two, plays on, and
-/// saves the other two later; then the card is gone. More than are missing, a form above the level and
-/// one that flies change nothing.
+/// A Fighter saved on 0.4.2 with no weapon mastery on the sheet. Straight after the update a card offers the
+/// three their level gave, with nothing filled in. The player saves two, plays on, and saves the third later;
+/// then the card is gone. More than are missing, and a weapon whose mastery no rule carries out, change nothing.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
-fn a_042_druid_chooses_their_wild_shape_forms_on_the_card() {
-    let (druid, state) = level_two_with("druid", "sela", "wild_shape", 2, 2);
-    let saves = |options: J, expect: J| saves_options("sela", "wild_shape_forms", &options, expect);
-    let refuses = |options: J, reason: &str| refuses_options("sela", "wild_shape_forms", &options, reason);
+fn a_042_fighter_chooses_their_weapon_masteries_on_the_card() {
+    const SET: &str = "weapon_mastery";
+    let (fighter, state) = starter_with("fighter", "bram", |data, _| {
+        data.remove("weapon_masteries");
+    });
+    let saves = |options: J, expect: J| saves_options("bram", SET, &options, expect);
+    let refuses = |options: J, reason: &str| refuses_options("bram", SET, &options, reason);
     let mut asked = vec![
         json!({"subject": "level_up_offers", "path": [0, "picks"], "equals": {}}),
-        json!({"subject": "level_up_offers", "path": [0, "name"], "equals": druid["data"]["name"]}),
+        json!({"subject": "level_up_offers", "path": [0, "name"], "equals": fighter["data"]["name"]}),
+        json!({"subject": "level_up_offers", "path": [0, "choices", 0, "label"], "equals": "Weapon Mastery"}),
     ];
-    asked.extend(card_offers(0, "sela", 4));
-    asked.extend(FORMS_AT_LEVEL_2.iter().enumerate().map(|(index, form)| {
-        json!({"subject": "level_up_offers", "path": [0, "choices", 0, "options", index, "id"], "equals": form})
-    }));
+    asked.extend(card_offers(0, "bram", 3));
     let saved = |options: J| json!({"subject": "receipt", "path": ["result", "context", "options"], "equals": options});
     let result = play_updating(
         "shipped-0.4.2",
         json!({
-            "id": "druid-042-forms-card", "description": "A 0.4.2 Druid chooses their Wild Shape forms on a card.",
+            "id": "fighter-042-masteries-card", "description": "A 0.4.2 Fighter chooses their weapon masteries on a card.",
             "covers": [],
-            "initial_state": [{"key": "entities", "value": {"sela": state}},
+            "initial_state": [{"key": "entities", "value": {"bram": state}},
                               {"key": "state", "value": rift_state("shipped-0.4.2")}],
-            "participants": [druid], "rolls": [],
+            "participants": [fighter], "rolls": [],
             "steps": [
                 step("I walk the hedgerow.", vec![], json!([{"subject": "level_up_offers", "path": [], "equals": []}])),
                 updates_the_rules(),
                 resumes(),
-                step("I listen to the wind.", vec![], json!(asked)),
-                refuses(json!(["riding_horse", "wolf", "mastiff", "giant_weasel", "pony"]),
-                    "Wild Shape forms: Choose 0 to 4 for Wild Shape forms, not 5."),
-                refuses(json!(["dire_wolf"]),
-                    "Wild Shape forms: 'dire_wolf' isn't one of the options for Wild Shape forms."),
-                refuses(json!(["bat"]), "Wild Shape forms: 'bat' isn't one of the options for Wild Shape forms."),
-                refuses(json!([]), "Still to choose: Wild Shape forms."),
-                saves(json!(["riding_horse", "wolf"]), json!([saved(json!("Riding Horse, Wolf"))])),
-                step("I follow the tracks.", vec![], json!(card_offers(0, "sela", 2))),
-                saves(json!(["mastiff", "giant_weasel"]), json!([saved(json!("Mastiff, Giant Weasel"))])),
+                step("I check my edge.", vec![], json!(asked)),
+                refuses(json!(["greatsword", "flail", "spear", "maul"]),
+                    "Weapon Mastery: Choose 0 to 3 for Weapon Mastery, not 4."),
+                refuses(json!(["dagger"]), "Weapon Mastery: 'dagger' isn't one of the options for Weapon Mastery."),
+                refuses(json!([]), "Still to choose: Weapon Mastery."),
+                saves(json!(["greatsword", "flail"]), json!([saved(json!("Greatsword, Flail"))])),
+                step("I follow the tracks.", vec![], json!(card_offers(0, "bram", 1))),
+                saves(json!(["spear"]), json!([saved(json!("Spear"))])),
                 step("I come to the ford.", vec![], json!([{"subject": "level_up_offers", "path": [], "equals": []}]))
             ]
         }),
         |_| BundledSources::from_repository_root(&repository()),
         |directory| {
             passes_startup_check(directory);
-            let state = saved_state(directory, "sela");
-            let forms = state["class_options"].as_array().unwrap().iter();
-            let forms: Vec<_> = forms.map(|form| form["id"].as_str().unwrap()).collect();
-            assert_eq!(forms, ["riding_horse", "wolf", "mastiff", "giant_weasel"]);
+            assert_eq!(
+                saved_sheet(directory, "bram")["weapon_masteries"],
+                json!(["greatsword", "flail", "spear"])
+            );
         },
     );
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
-/// A companion's missing picks have a card too, and a level that is due shows alone, since it asks for the
-/// same forms.
+/// A companion's missing picks have a card too, and a level that is due shows alone.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_042_companions_missing_picks_have_a_card() {
-    let (hero, hero_state) = starter("fighter", "hero");
-    let (mut druid, state) = level_two_with("druid", "sela", "wild_shape", 2, 2);
-    druid["data"]["party_role"] = json!("companion");
+    let (hero, hero_state) = starter("wizard", "hero");
+    let (fighter, state) = starter_with("fighter", "bram", |data, _| {
+        data.remove("weapon_masteries");
+        data.insert("party_role".into(), json!("companion"));
+    });
     let mut due = state.clone();
-    due["advancement_target"] = json!(3);
-    let four = json!(["riding_horse", "wolf", "mastiff", "giant_weasel"]);
+    due["advancement_target"] = json!(2);
+    let three = json!(["greatsword", "flail", "spear"]);
     let play_on = |id: &str, state: J, steps: Vec<J>| {
         let mut all = vec![step("We walk the hedgerow.", vec![], json!([])), updates_the_rules(), resumes()];
         all.extend(steps);
         let result = play_updating(
             "shipped-0.4.2",
             json!({
-                "id": id, "description": "A 0.4.2 Druid travels with the player.", "covers": [],
-                "initial_state": [{"key": "entities", "value": {"hero": hero_state, "sela": state}},
+                "id": id, "description": "A 0.4.2 Fighter travels with the player.", "covers": [],
+                "initial_state": [{"key": "entities", "value": {"hero": hero_state, "bram": state}},
                                   {"key": "state", "value": rift_state("shipped-0.4.2")}],
-                "participants": [hero, druid], "rolls": [], "steps": all
+                "participants": [hero, fighter], "rolls": [], "steps": all
             }),
             |_| BundledSources::from_repository_root(&repository()),
             passes_startup_check,
@@ -13447,33 +13406,33 @@ fn a_042_companions_missing_picks_have_a_card() {
         assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
     };
     let nothing = json!([{"subject": "level_up_offers", "path": [], "equals": []}]);
-    let mut asked = card_offers(0, "sela", 4);
+    let mut asked = card_offers(0, "bram", 3);
     asked.push(json!({"subject": "level_up_offers", "path": [0, "played"], "equals": false}));
     play_on(
-        "companion-042-forms-card",
+        "companion-042-masteries-card",
         state,
         vec![
             step("We rest our feet.", vec![], json!(asked)),
             tells_sylvia(
-                "Sela knows the riding horse, the wolf, the mastiff and the weasel.",
-                "sela",
-                "wild_shape_forms",
-                &four,
-                4,
+                "Bram knows the greatsword, the flail and the spear.",
+                "bram",
+                "weapon_mastery",
+                &three,
+                3,
             ),
-            saves_options("sela", "wild_shape_forms", &four, json!([])),
+            saves_options("bram", "weapon_mastery", &three, json!([])),
             step("We go on.", vec![], nothing),
         ],
     );
     play_on(
-        "companion-042-forms-level-due",
+        "companion-042-masteries-level-due",
         due,
         vec![step(
             "We rest our feet.",
             vec![],
             json!([
                 {"subject": "level_up_offers", "path": [0, "stage"], "equals": "advancement"},
-                {"subject": "level_up_offers", "path": [0, "next_level"], "equals": 3}
+                {"subject": "level_up_offers", "path": [0, "next_level"], "equals": 2}
             ]),
         )],
     );
@@ -13835,7 +13794,9 @@ fn a_levelled_warlock_gets_their_slots_back_on_a_short_rest() {
         starter("warlock", "veya"),
         &[
             json!({"class": "warlock", "hit_points": "fixed",
-                   "option_learning": {"eldritch_invocations": ["armor_of_shadows", "devils_sight"]},
+                   "option_learning": {"eldritch_invocations": ["lessons_of_the_first_ones_skilled",
+                                                                "lessons_of_the_first_ones_alert"]},
+                   "option_feat_choice": {"skilled": ["athletics", "survival", "stealth"]},
                    "spell_learning": {"warlock_spells": ["bane"]}}),
             json!({"class": "warlock", "hit_points": "fixed", "subclass": "fiend_patron",
                    "spell_learning": {"warlock_spells": ["misty_step"]}}),
@@ -13859,7 +13820,7 @@ fn a_levelled_warlock_gets_their_slots_back_on_a_short_rest() {
 /// Neri's first Fighter level: Archery and three masteries, fixed Hit Points.
 fn neri_fighter_1() -> J {
     neri_levels(json!({"class": "fighter", "hit_points": "fixed", "fighting_style": "archery",
-                       "choice": {"weapon_mastery": ["dagger", "rapier", "shortbow"]}}))
+                       "choice": {"weapon_mastery": ["longsword", "rapier", "shortbow"]}}))
 }
 
 /// The same level on 0.4.2's rules, whose tool takes the finished build.

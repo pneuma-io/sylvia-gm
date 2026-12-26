@@ -20317,7 +20317,7 @@ definitions:
     defensive_tactics: []
     elemental_affinity: []
     metamagic: []
-    weapon_mastery: []
+    weapon_mastery: [cleave, graze, push, sap, slow, topple, vex]
     class_option_sets: []
   srd_class_option_sets:
     cleric:
@@ -20653,7 +20653,7 @@ definitions:
         protection_from_evil_and_good]
       spells_left: [speak_with_animals]
       eldritch_invocations: [eldritch_mind, lessons_of_the_first_ones_skilled,
-        lessons_of_the_first_ones_magic_initiate]
+        lessons_of_the_first_ones_magic_initiate, lessons_of_the_first_ones_alert]
       skilled: [perception, athletics, persuasion, stealth, insight, survival, investigation, intimidation,
         deception, acrobatics, history, arcana, medicine, nature, religion, animal_handling, sleight_of_hand,
         performance]
@@ -54713,10 +54713,120 @@ tools:
       items:
         type: object
       max_items: 200
+  survey_srd_missing_masteries:
+    description: The weapon masteries the character's class levels gave and the sheet doesn't have, as one row for
+      survey_srd_open_choices, or none - how many, and the weapons they can still be. It changes nothing. Exports
+      _missing_masteries.
+    effects:
+    - set:
+        field: _missing_masteries
+        value: []
+    - set:
+        field: _mastery_held
+        value: []
+    - set:
+        field: _mastery_held
+        value: character.data.weapon_masteries
+      condition: character.data.weapon_masteries != null
+    - set:
+        field: _mastery_due
+        value: 0
+    - set:
+        field: _mastery_class
+        value: ''''''
+    - set:
+        field: _mastery_ids
+        value: []
+    - set:
+        field: _mastery_options
+        value: []
+    - set:
+        field: _mastery_classes
+        value: character.data.classes
+    - for_each:
+        collection: _mastery_classes
+        as: _mastery_entry
+        do:
+        - condition: _mastery_entry.id in definitions.srd_class_weapon_masteries
+          on_true:
+          - set:
+              field: _mastery_class
+              value: _mastery_entry.id
+            condition: _mastery_class == ''
+          - set:
+              field: _mastery_levels
+              value: definitions.srd_advancement_class_levels[_mastery_entry.id]
+          - for_each:
+              collection: _mastery_levels
+              as: _mastery_level
+              do:
+              - set:
+                  field: _mastery_rows
+                  value: _mastery_level.choices
+              - for_each:
+                  collection: _mastery_rows
+                  as: _mastery_row
+                  do:
+                  - set:
+                      field: _mastery_due
+                      value: _mastery_due + _mastery_row.choose
+                    condition: _mastery_row.kind == 'weapon_mastery'
+                condition: _mastery_level.level <= _mastery_entry.level
+          - set:
+              field: _mastery_set
+              value: definitions.srd_class_weapon_masteries[_mastery_entry.id]
+          - set:
+              field: _mastery_listed
+              value: definitions.srd_advancement_option_sets[_mastery_set]
+          - call: keep_srd_built_options
+            params:
+              option_list: weapon_mastery
+              options: '{_mastery_listed}'
+            export_context:
+              _mastery_listed: _built_options
+          - for_each:
+              collection: _mastery_listed
+              as: _mastery_weapon
+              do:
+              - condition: not (_mastery_weapon.id in _mastery_held) and not (_mastery_weapon.id in _mastery_ids)
+                on_true:
+                - list_push:
+                    list: _mastery_ids
+                    value: _mastery_weapon.id
+                  store_as: _mastery_ids
+                - list_push:
+                    list: _mastery_options
+                    value:
+                      id: _mastery_weapon.id
+                      name: _mastery_weapon.name
+                      need: null
+                      need_held: false
+                  store_as: _mastery_options
+                on_false: []
+          on_false: []
+    - set:
+        field: _mastery_due
+        value: min(_mastery_due - len(_mastery_held), len(_mastery_options))
+    - list_push:
+        list: _missing_masteries
+        value:
+          id: '''weapon_mastery'''
+          class_id: _mastery_class
+          label: '''Weapon Mastery'''
+          missing: _mastery_due
+          options: _mastery_options
+      store_as: _missing_masteries
+      condition: _mastery_due > 0
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: character
+      resolve: participant
   survey_srd_open_choices:
     description: What character_building's between_levels choices read (its facts) - for each set of class
-      options the character's levels gave and the sheet doesn't have, how many are missing and which it could have
-      taken; and the spellcasting lineages of a species whose lineage was never named. It changes nothing.
+      options the character's levels gave and the sheet doesn't have, and for weapon masteries, how many are missing
+      and which it could have taken; and the spellcasting lineages of a species whose lineage was never named. It changes nothing.
     effects:
     - call: survey_srd_missing_lineages
       params:
@@ -54765,13 +54875,18 @@ tools:
                   id: _open_row.id
                   class_id: _open_class.id
                   label: _open_row.label
-                  missing: _open_row.tellable
+                  missing: min(_open_row.tellable, len(_open_row.recordable))
                   options: _open_row.recordable
               store_as: _open_sets
               condition: _open_row.tellable > 0 and len(_open_row.recordable) > 0
+    - call: survey_srd_missing_masteries
+      params:
+        character: '{_character_id}'
+      export_context:
+        _open_masteries: _missing_masteries
     - publish:
         fields:
-          sets: _open_sets
+          sets: joined(_open_sets, _open_masteries)
           lineages: _open_lineages
     metadata:
       category: internal
@@ -54846,6 +54961,34 @@ tools:
                     value: if(_open_names == '', _open_row.name, _open_names + ', ' + _open_row.name)
               condition: _open_rows != null
           condition: _open_sets != null
+    - condition: '''weapon_mastery'' in _open_picked'
+      on_true:
+      - set:
+          field: _open_rows
+          value: _open_picked.weapon_mastery
+      - set:
+          field: _open_masteries
+          value: []
+      - set:
+          field: _open_masteries
+          value: joined(character.data.weapon_masteries, _open_masteries)
+        condition: character.data.weapon_masteries != null
+      - for_each:
+          collection: _open_rows
+          as: _open_row
+          do:
+          - list_push:
+              list: _open_masteries
+              value: _open_row.id
+            store_as: _open_masteries
+          - set:
+              field: _open_names
+              value: if(_open_names == '', _open_row.name, _open_names + ', ' + _open_row.name)
+      - set_participant:
+          participant: _character_id
+          field: weapon_masteries
+          value: _open_masteries
+      on_false: []
     - set:
         field: _open_all
         value: joined(_held_options, _open_added)

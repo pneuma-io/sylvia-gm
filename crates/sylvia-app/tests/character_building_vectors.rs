@@ -215,7 +215,7 @@ fn hand_checked_levels_give_the_printed_rules_character() {
     let vectors = read_json("crates/sylvia-app/tests/vectors/character_building_vectors.json");
     let mut wrong = Vec::new();
     for package in vectors.as_array().expect("a list of packages") {
-        let table = Table::new(package);
+        let table = with_every_option(package);
         for case in package["cases"].as_array().expect("a list of cases") {
             let name = case["name"].as_str().expect("a case has a name");
             let mut character =
@@ -350,6 +350,13 @@ fn srd_lite() -> Table {
 fn srd_lite_with_every_option() -> Table {
     let vectors = read_json("crates/sylvia-app/tests/vectors/character_building_vectors.json");
     with_every_option(&vectors[0])
+}
+
+/// The table of `vectors` with its list of working options changed.
+fn with_built(vectors: &J, change: impl FnOnce(&mut J)) -> Table {
+    let mut runtime = runtime_of(vectors["runtime"].as_str().expect("runtime is text"));
+    change(&mut runtime["definitions"][BUILT]);
+    Table::on(vectors, &serde_json::to_vec(&runtime).expect("the runtime is JSON"))
 }
 
 /// The table of `vectors` with every option of its rules built.
@@ -763,24 +770,14 @@ fn a_level_brings_the_scores_and_saves_its_class_gives() {
     assert_eq!(saves(&raised(&table, &rogue, "rogue")), "charisma dexterity intelligence wisdom");
 }
 
-/// The class levels that ask for something the rules can't carry out yet, so nothing is recommended:
-/// `(class, levels, choices)`. A row goes when the option's own rules are built.
-const NOTHING_RECOMMENDED: [(&str, &[i64], &[&str]); 15] = [
+/// The class levels whose pick nothing is recommended for yet: `(class, levels, choices)`. A row goes when the
+/// class's recommended list names options for it.
+const NOTHING_RECOMMENDED: [(&str, &[i64], &[&str]); 5] = [
     ("barbarian", &[1, 4, 10], &["choice.weapon_mastery"]),
-    ("cleric", &[7], &["choice.blessed_strikes"]),
-    ("druid", &[2, 4, 8], &["option_learning.wild_shape_forms"]),
-    ("druid", &[7], &["choice.elemental_fury"]),
     ("fighter", &[1, 4, 10, 16], &["choice.weapon_mastery"]),
     ("paladin", &[1], &["choice.weapon_mastery"]),
     ("ranger", &[1], &["choice.weapon_mastery"]),
-    ("ranger", &[3], &["subclass_choice.hunters_prey"]),
-    ("ranger", &[7], &["choice.defensive_tactics"]),
     ("rogue", &[1], &["choice.weapon_mastery"]),
-    ("sorcerer", &[2, 10, 17], &["option_learning.metamagic"]),
-    ("sorcerer", &[6], &["choice.elemental_affinity"]),
-    ("warlock", &[5, 7, 9, 12, 15, 18], &["option_learning.eldritch_invocations"]),
-    ("wizard", &[18], &["option_learning.spell_mastery_level_1", "option_learning.spell_mastery_level_2"]),
-    ("wizard", &[20], &["option_learning.signature_spells"]),
 ];
 
 /// The choices level `level` of `class` leaves to the player.
@@ -881,8 +878,8 @@ fn every_class_reaches_level_20_on_the_recommended_choices() {
             character = next;
         }
     }
-    // Each list goes in with the change that makes its options work; the number is 0 in the end. The levels
-    // listed are exactly the ones with an open pick: this test holds 2 to 20 to it, the next one the entries.
+    // The number is 0 in the end. The levels listed are exactly the ones with an open pick: this test holds 2 to
+    // 20 to it, the next one the entries.
     let open: BTreeSet<_> =
         NOTHING_RECOMMENDED.iter().flat_map(|row| row.1.iter().map(|level| (row.0, *level))).collect();
     let entries = open.iter().filter(|(_, level)| *level == 1).count();
@@ -978,8 +975,9 @@ fn the_recommended_lists_name_options_the_rules_have() {
             _ => {}
         }
     }
-    let mut options =
-        BTreeSet::from(["skilled", "magic_initiate"].map(|feat| format!("lessons_of_the_first_ones_{feat}")));
+    let mut options = BTreeSet::from(
+        ["skilled", "magic_initiate", "alert"].map(|feat| format!("lessons_of_the_first_ones_{feat}")),
+    );
     for table in ["option_sets", "class_levels", "multiclass_entry", "subclasses", "feats"] {
         ids(&tables[format!("srd_advancement_{table}")], &mut options);
     }
@@ -1173,6 +1171,37 @@ fn a_pick_no_option_was_there_for_is_asked_once_one_is_built() {
         let asked = offer.choices.iter().find(|choice| choice.key() == format!("class_options.{set}"));
         let asked = asked.map_or(0, |choice| choice.count.expect("a count").1);
         assert_eq!(held + asked, known, "{class}: {held} known and {asked} asked");
+    }
+}
+
+/// So are weapon masteries a level brought before enough of them worked, and the ones picked go on the sheet.
+#[test]
+fn a_weapon_mastery_missed_on_a_level_is_asked_later() {
+    let vectors = read_json("crates/sylvia-app/tests/vectors/character_building_vectors.json");
+    let now = with_built(&vectors[0], |built| built["weapon_mastery"] = json!([]));
+    let later = srd_lite();
+    let listed =
+        |character: &Character| character.data["weapon_masteries"].as_array().map_or(0, Vec::len) as i64;
+    for (class, level, known) in [("fighter", 10, 5), ("barbarian", 4, 3), ("rogue", 2, 2)] {
+        let mut character = starting(&now, class, &json!({"weapon_masteries": []}));
+        for _ in 2..=level {
+            character = raised(&now, &character, class);
+        }
+        assert_eq!(listed(&character), 0, "{class}: a mastery without a rule was taken");
+        let asked = |table: &Table, character: &Character| {
+            let offer = table.rules.offer(Stage::BetweenLevels, character, &json!({}), &table.campaign);
+            offer.choices.into_iter().find(|choice| choice.key() == "class_options.weapon_mastery")
+        };
+        assert!(asked(&now, &character).is_none(), "{class}: asked for a mastery without a rule");
+        let choice = asked(&later, &character).expect("the masteries are asked");
+        assert_eq!(choice.count, Some((0, known)), "{class}");
+        let picks: Vec<&str> = choice.options.iter().map(|option| &*option.id).take(known as usize).collect();
+        let picks = json!({"class_options": {"weapon_mastery": picks}});
+        let applied =
+            later.rules.apply(Stage::BetweenLevels, &character, &picks, &later.campaign, "masteries");
+        let applied = applied.unwrap_or_else(|refusal| panic!("{class}: {:#?}", refusal.findings)).character;
+        assert_eq!(applied.data["weapon_masteries"], picks["class_options"]["weapon_mastery"], "{class}");
+        assert!(asked(&later, &applied).is_none(), "{class}: asked again");
     }
 }
 

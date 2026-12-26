@@ -5,6 +5,11 @@ their SRD subclasses, and the choice of `character_building` that asks it. `char
 reads these tables and holds the rules to them: a level that asks something else, or leaves something
 out, fails.
 
+The tables are the printed rules. A level offers only the options Sylvia carries out: the ones named in
+`definitions.srd_built_options` in `runtime/ruleset.yaml`. A choice with fewer of them than the level gives asks
+for as many as there are, and one with none isn't asked. A change that makes an option work adds its id to that
+list; the "Choices to make" card then asks for every pick an earlier level couldn't offer.
+
 Every level also asks for the class (`class`) and how Hit Points are gained (`hit_points`). Levels are
 levels in that class. A replacement is always optional.
 
