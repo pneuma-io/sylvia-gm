@@ -17,12 +17,14 @@
 //! The rules are listed in [`RULES`]. Each finding's `code` is its rule's code. A rule reads only
 //! what the package declares; nothing here names a ruleset, a tool or a campaign.
 
+mod feature_types;
 mod finding;
 pub mod locate;
 pub mod panel_characters;
 mod rules;
 pub mod rules_character_lines;
 pub mod rules_controls;
+mod rules_features;
 mod rules_item_names;
 mod rules_resources;
 mod shipped_characters;
@@ -234,6 +236,22 @@ pub const RULES: &[Rule] = &[
         requires: "a resource refreshed at turn start holds a field no other kind uses for something else",
     },
     Rule {
+        code: "character_features_invalid",
+        requires: "features are held by a declared entity kind, through sources whose lists, ids and levels read \
+                   the holder, at moments whose names clash with nothing a feature reads",
+    },
+    Rule {
+        code: "feature_invalid",
+        requires: "a feature is held through a declared source by an id that exists, and answers a declared moment \
+                   with changes it takes, reading only what the moment gives and the holder",
+    },
+    Rule {
+        code: "moment_step_invalid",
+        requires: "a moment step raises a declared moment, for an input that can hold features, and gives it exactly \
+                   what it declares",
+    },
+    Rule { code: "moment_never_raised", requires: "a tool raises every declared moment" },
+    Rule {
         code: "player_changes_invalid",
         requires: "ui/player-changes.json lists at most 20 versions, newest first, each with one to five plain lines",
     },
@@ -375,6 +393,8 @@ mod tests;
 mod tests_character_lines;
 #[cfg(test)]
 mod tests_controls;
+#[cfg(test)]
+mod tests_features;
 #[cfg(test)]
 mod tests_resources;
 #[cfg(test)]

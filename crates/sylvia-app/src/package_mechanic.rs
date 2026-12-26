@@ -20,6 +20,7 @@ use sylvia_domain::package_library::{canonical_json_bytes, ToolDeclaration};
 use sylvia_engine::dice::{Dice, RolledDie};
 use sylvia_engine::exec::bridge::{json_safe, mutable_json, nested_get};
 use sylvia_engine::exec::context::{deep_copy, ChoiceControl, NestedMode, ProcedureExecutor};
+use sylvia_engine::exec::moments::Features;
 use sylvia_engine::exec::procedures::ExecProcedure;
 use sylvia_engine::exec::spending::{BridgeCounts, Cost, Ledger, TurnCount};
 use sylvia_engine::exec::tool::{holder_count, prepare_tool_context, reads_open, Prepared, ToolResult};
@@ -103,6 +104,7 @@ pub(crate) struct PackageHost {
     definitions: Value,
     procedures: Vec<ExecProcedure>,
     ledger: Option<Ledger>,
+    features: Option<Features>,
     /// The names each tool and each procedure has, so a value's text is a formula or plain text.
     tool_names: BTreeMap<String, Arc<BTreeSet<String>>>,
     procedure_names: BTreeMap<String, Arc<BTreeSet<String>>>,
@@ -138,6 +140,7 @@ impl PackageHost {
                 })
                 .collect(),
             ledger: Ledger::read(runtime),
+            features: Features::read(runtime),
             tool_names: tool_names(&Data::Dict(runtime.ruleset.clone())),
             procedure_names: runtime
                 .procedures
@@ -187,6 +190,9 @@ impl ToolHost for PackageHost {
     }
     fn ledger(&self) -> Option<&Ledger> {
         self.ledger.as_ref()
+    }
+    fn features(&self) -> Option<&Features> {
+        self.features.as_ref()
     }
     fn tool_names(&self, tool: &str) -> Option<Arc<BTreeSet<String>>> {
         self.tool_names.get(tool).cloned()

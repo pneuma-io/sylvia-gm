@@ -140,6 +140,12 @@ impl Package<'_> {
             &writes,
             &runtime_tools,
         ));
+        found.extend(super::rules_features::features(
+            self.manifest,
+            &raw,
+            declarations.as_ref(),
+            &runtime_tools,
+        ));
         found
     }
 }

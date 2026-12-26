@@ -20,8 +20,8 @@ use sylvia_domain::effects_file::{parse_effects_file, EFFECTS_PATH};
 use sylvia_domain::error::{DomainError, DomainResult, RulesetDiagnostic};
 use sylvia_domain::package_library::canonical_json_bytes;
 use sylvia_domain::package_library::{
-    ENGINE_FEATURE_EFFECTS, ENGINE_FEATURE_PANEL_WORKSPACES, ENGINE_FEATURE_SHOT_EFFECTS,
-    ENGINE_FEATURE_SPATIAL_CLEARANCE, ENGINE_FEATURE_SPATIAL_MUTATION,
+    ENGINE_FEATURE_CHARACTER_FEATURES, ENGINE_FEATURE_EFFECTS, ENGINE_FEATURE_PANEL_WORKSPACES,
+    ENGINE_FEATURE_SHOT_EFFECTS, ENGINE_FEATURE_SPATIAL_CLEARANCE, ENGINE_FEATURE_SPATIAL_MUTATION,
     ENGINE_FEATURE_SPATIAL_PATH_MOVING_ENTITY, ENGINE_FEATURE_TACTICAL_GRID,
 };
 use sylvia_domain::panel_layout::PANEL_LAYOUT_PATH;
@@ -1014,6 +1014,7 @@ pub fn compile_ruleset_source(source_bytes: &[u8]) -> DomainResult<CompiledRules
         "procedures",
         "state_kinds",
         "resources",
+        "character_features",
         "action_guarantees",
     ];
     require_fields(&source, &SOURCE_KEYS, &optional, "$", package)?;
@@ -1166,6 +1167,9 @@ pub fn compile_ruleset_source(source_bytes: &[u8]) -> DomainResult<CompiledRules
     if source.contains("effects") {
         required.insert(ENGINE_FEATURE_EFFECTS.into());
     }
+    if source.contains("character_features") {
+        required.insert(ENGINE_FEATURE_CHARACTER_FEATURES.into());
+    }
     if let Some(schemas) = source.get("state_schemas") {
         required.insert(STARTING_STATE_FEATURE.into());
         if any_member(&schemas, |item| item.get("required").is_some_and(|value| value.is_true()))? {
@@ -1197,6 +1201,9 @@ pub fn compile_ruleset_source(source_bytes: &[u8]) -> DomainResult<CompiledRules
     }
     if let Some(resources) = source.get("resources") {
         runtime.set("resources", resources);
+    }
+    if let Some(features) = source.get("character_features") {
+        runtime.set("character_features", features);
     }
     if let Some(guarantees) = source.get("action_guarantees") {
         runtime.set("action_guarantees", guarantees);
