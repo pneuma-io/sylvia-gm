@@ -83,7 +83,8 @@ async fn whole_histories(name: &str, steps: &[J]) -> Vec<String> {
     let result = run_scenario(&archive, scenario.as_object().unwrap(), &scratch.0, &scenario_owner).await;
     let _ = read_meter::finish();
     let loads = read_meter::whole_histories();
-    assert_eq!(result["status"], "passed", "{name}: {:#}", J::Object(result));
+    let result = J::Object(result);
+    assert_eq!(result["status"], "passed", "{name}: {result:#}");
     loads
 }
 
