@@ -12968,7 +12968,8 @@ fn end_turn_is_off_while_the_players_move_can_go_on() {
         (1, "warning", json!(MOVE_WAITS)),
         (0, "error", json!(MOVE_WAITS)),
     ];
-    let queue = queues(&["dash", "end-turn"], json!({}), &told);
+    // Her first inches out of its reach made the map a new one.
+    let queue = queues(&["dash", "end-turn"], json!({"map_revision": 2}), &told);
     let button = (json!(false), json!(MOVE_WAITS));
     the_player_walks_away_from_the_map(None, rolled(20, &[1]), vec![queue], "map-move-waits", button);
 }
