@@ -578,6 +578,85 @@
           .join('')}</div>`
       : '';
   }
+  // Only a declared or checked refusal folds an action away. One whose answer is still to come stays where it
+  // was before the redraw, or in the open.
+  /** @param {JsonRecord} surface @param {JsonRecord} action @param {string} actorId */
+  function actionFolded(surface, action, actorId) {
+    if (notOffered(surface, action, actorId)) return true;
+    if (!action.checks_required) return false;
+    const answer = checkedAnswer(surface, action, actorId);
+    return answer
+      ? answer.available === false
+      : state.foldedActions.has(foldedActionKey(surface.id, actorId, action.id));
+  }
+  /** The rules' answer for this action, or null until there is one. @param {JsonRecord} surface @param {JsonRecord} action @param {string} actorId */
+  function checkedAnswer(surface, action, actorId) {
+    const check = state.panelActionChecks.get(panelActionCheckKey(surface, action, actorId));
+    return check && !check.pending && !check.failed ? check : null;
+  }
+  /** @param {unknown[]} place the panel, the character and the action */
+  function foldedActionKey(...place) {
+    return JSON.stringify(place);
+  }
+  /** Which actions are folded away in the panels drawn now. @param {PanelElement} container */
+  function foldedActions(container) {
+    return new Set(
+      Array.from(container.querySelectorAll('.character-handling [data-panel-action-id]'), (button) =>
+        foldedActionKey(
+          button.closest('[data-panel-id]')?.dataset.panelId,
+          button.dataset.panelActorId,
+          button.dataset.panelActionId,
+        ),
+      ),
+    );
+  }
+  const foldedCountText = (/** @type {number} */ count) => `${count} unavailable now`;
+  // Both places are always drawn, the empty one hidden, so an answer can move an action without a redraw.
+  /**
+   * @param {JsonRecord} surface @param {string} actorId @param {JsonRecord[]} actions
+   * @param {(actions: JsonRecord[]) => string} buttons @param {{ heading?: string, openClass?: string }} [looks]
+   */
+  function actionPlacesMarkup(surface, actorId, actions, buttons, { heading = 'Actions', openClass = '' } = {}) {
+    if (!actions.length) return '';
+    const folded = actions.filter((action) => actionFolded(surface, action, actorId));
+    const open = actions.filter((action) => !folded.includes(action));
+    return (
+      `<div class="character-ready-actions"${open.length ? '' : ' hidden'}><span>${heading}</span>` +
+      `<div class="ruleset-panel-actions${openClass}">${buttons(open)}</div></div>` +
+      `<details class="character-handling" data-character-stat="${escapeHtml(JSON.stringify([actorId, 'handling']))}"${folded.length ? '' : ' hidden'}>` +
+      `<summary>${foldedCountText(folded.length)}</summary><div class="ruleset-panel-actions">${buttons(folded)}</div></details>`
+    );
+  }
+  // Moves each answered action to where its answer puts it. The buttons themselves move, so what is wired to
+  // them and a fold the player opened are kept. The keyboard leaves a fold only when it empties.
+  /** @param {PanelElement} container @param {JsonRecord} projection */
+  function placeAnsweredActions(container, projection) {
+    container.querySelectorAll('.character-action-groups').forEach((group) => {
+      const open = group.querySelector?.('.character-ready-actions');
+      const fold = group.querySelector?.('.character-handling');
+      const surface = projection.surfaces.find((/** @type {JsonRecord} */ item) => item.id === group.dataset.panelId);
+      if (!open || !fold || !surface) return;
+      const summary = fold.querySelector('summary');
+      const [openList, foldList] = [open, fold].map((place) => place.querySelector('.ruleset-panel-actions'));
+      const order = (/** @type {PanelElement} */ button) =>
+        surface.actions.findIndex((/** @type {JsonRecord} */ item) => item.id === button.dataset.panelActionId);
+      for (const button of [...openList.children, ...foldList.children]) {
+        const action = surface.actions[order(button)];
+        const actorId = button.dataset.panelActorId;
+        if (!action || (action.checks_required && !checkedAnswer(surface, action, actorId))) continue;
+        const list = actionFolded(surface, action, actorId) ? foldList : openList;
+        if (button.parentElement === list) continue;
+        const next = [...list.children].find((/** @type {PanelElement} */ item) => order(item) > order(button));
+        list.insertBefore(button, next || null);
+      }
+      const count = foldList.children.length;
+      const leaving = !count && document.activeElement === summary;
+      summary.textContent = foldedCountText(count);
+      open.hidden = !openList.children.length;
+      fold.hidden = !count;
+      if (leaving) openList.querySelector('button:not(:disabled)')?.focus({ preventScroll: true });
+    });
+  }
   // Use the owning admitted surface so inventory shortcuts retain native bindings and checks.
   /** @param {JsonRecord} surface @param {string} actorId */
   function characterActionMarkup(surface, actorId, equipmentOnly = false) {
@@ -601,13 +680,6 @@
         .join('');
     const posture = actions.filter(postureAction);
     const handling = actions.filter((/** @type {JsonRecord} */ action) => !posture.includes(action));
-    // Only a declared or checked refusal folds an action away; transient busy states stay visible.
-    const refused = (/** @type {JsonRecord} */ action) =>
-      notOffered(surface, action, actorId) ||
-      (action.checks_required &&
-        state.panelActionChecks.get(panelActionCheckKey(surface, action, actorId))?.available === false);
-    const ready = handling.filter((/** @type {JsonRecord} */ action) => !refused(action));
-    const unavailable = handling.filter(refused);
     const plan = weaponReloadPlan(surface.data?.entities?.[actorId]?.weapon, surface.actions);
     // One Reload queues the declared steps this weapon needs; the individual actions stay available below.
     const reload =
@@ -623,12 +695,9 @@
       (posture.length
         ? `<div class="character-posture"><span>Posture</span><div class="ruleset-panel-actions posture-switch" role="group" aria-label="Posture">${buttons(posture)}</div></div>`
         : '') +
-      (ready.length
-        ? `<div class="character-ready-actions"><span>${equipmentOnly ? 'Equipment actions' : 'Actions'}</span><div class="ruleset-panel-actions">${buttons(ready)}</div></div>`
-        : '') +
-      (unavailable.length
-        ? `<details class="character-handling" data-character-stat="${escapeHtml(JSON.stringify([actorId, 'handling']))}"><summary>${unavailable.length} unavailable now</summary><div class="ruleset-panel-actions">${buttons(unavailable)}</div></details>`
-        : '') +
+      actionPlacesMarkup(surface, actorId, handling, buttons, {
+        heading: equipmentOnly ? 'Equipment actions' : 'Actions',
+      }) +
       '</div>'
     );
   }
@@ -1070,10 +1139,6 @@
     const actions = (surface.actions || []).filter(
       (/** @type {JsonRecord} */ action) => actionBindsActor(action) && !shownAsFeature(surface, action, actorId),
     );
-    const refused = (/** @type {JsonRecord} */ action) =>
-      notOffered(surface, action, actorId) ||
-      (action.checks_required &&
-        state.panelActionChecks.get(panelActionCheckKey(surface, action, actorId))?.available === false);
     const button = (/** @type {JsonRecord} */ action, /** @type {string} */ cls, label = action.label || action.id) =>
       `<button type="button" class="${cls} ruleset-panel-action" data-panel-action-id="${escapeHtml(action.id)}" ` +
       `data-panel-actor-id="${escapeHtml(actorId)}" ` +
@@ -1085,8 +1150,6 @@
     const weapon = entity.weapon && typeof entity.weapon === 'object' ? entity.weapon : null;
     const manip = weapon ? handling.filter(weaponStep) : [];
     const other = handling.filter((/** @type {JsonRecord} */ action) => !manip.includes(action));
-    const otherReady = other.filter((/** @type {JsonRecord} */ action) => !refused(action));
-    const otherRefused = other.filter(refused);
     const opSwitch = (() => {
       const choices = inspectableCharacters().filter((/** @type {JsonRecord} */ item) => playerControlsActor(item.id));
       if (choices.length < 2) return '';
@@ -1239,14 +1302,15 @@
       weaponSetMarkup(entity) +
       resources +
       characterFeaturesMarkup(surface, actorId) +
-      (otherReady.length || otherRefused.length
+      (other.length
         ? `<div class="character-action-groups" data-panel-id="${escapeHtml(surface.id)}">` +
-          (otherReady.length
-            ? `<div class="character-ready-actions"><span>Actions</span><div class="ruleset-panel-actions op-actions">${otherReady.map((/** @type {JsonRecord} */ action) => button(action, 'suite-act')).join('')}</div></div>`
-            : '') +
-          (otherRefused.length
-            ? `<details class="character-handling" data-character-stat="${escapeHtml(JSON.stringify([actorId, 'handling']))}"><summary>${otherRefused.length} unavailable now</summary><div class="ruleset-panel-actions">${otherRefused.map((/** @type {JsonRecord} */ action) => button(action, 'suite-act')).join('')}</div></details>`
-            : '') +
+          actionPlacesMarkup(
+            surface,
+            actorId,
+            other,
+            (actions) => actions.map((action) => button(action, 'suite-act')).join(''),
+            { openClass: ' op-actions' },
+          ) +
           '</div>'
         : '') +
       actionReadinessMarkup(entity || {}, actorId) +
@@ -1706,9 +1770,11 @@
   // ---- Public API ----
   window.SylviaPanelCards = {
     carriedItemText,
+    foldedActions,
     inventoryEquipmentSelection,
     inventoryItemLabel,
     personalResourceMarkup,
+    placeAnsweredActions,
     projectedSpellSummaries,
     renderCharacterPanel,
     renderEncounterPanel,
