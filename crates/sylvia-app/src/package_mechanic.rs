@@ -1360,14 +1360,16 @@ impl PlayerActionChecker {
         let tool = host.tool(&inner.tool_name).ok_or(ControlError::Other)?;
         let mut bridge = seen.bridge(&inner.package_id)?;
         let bound = runtime_parameters(tool, &dict_of(parameters), &bridge, false)?;
+        let budget = ExecutionBudget::default();
+        let mut dice = Dice::new();
         let prepared = prepare_tool_context(
             &inner.tool_name,
             &bound,
             &*host,
             Some(&mut bridge),
             Combat::Bridge,
-            &ExecutionBudget::default(),
-            &mut Dice::new(),
+            &budget,
+            &mut dice,
             None,
             None,
             NestedMode::Preflight,
