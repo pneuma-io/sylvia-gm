@@ -1,2 +1,2 @@
 # Five played scenarios: a caster under one of five lasting spells looks at routes on the map and walks.
-ruleset-names crates/sylvia-owner +37
+ruleset-names crates/sylvia-owner +38
