@@ -85,19 +85,22 @@ async fn play(path: &str, replies: Vec<ScriptedReply>) -> Run {
     let notices = Arc::new(Mutex::new(Vec::new()));
     let seen = Arc::clone(&notices);
     let started = tokio::time::Instant::now();
-    let (text, error) = with_retry_notice(Arc::new(move |reason| seen.lock().unwrap().push(reason)), async {
-        let mut request = ProviderRequest::new(vec![json!({"role": "user", "content": "Ready?"})]);
-        request.stream = true;
-        let (mut text, mut error) = (String::new(), None);
-        let mut stream = provider.generate_stream(request);
-        while let Some(item) = stream.next().await {
-            match item {
-                Ok(chunk) => text.push_str(&chunk.content),
-                Err(failure) => error = Some(failure),
+    let (text, error) = with_retry_notice(
+        Arc::new(move |wait| seen.lock().unwrap().push(wait.map(|wait| wait.reason))),
+        async {
+            let mut request = ProviderRequest::new(vec![json!({"role": "user", "content": "Ready?"})]);
+            request.stream = true;
+            let (mut text, mut error) = (String::new(), None);
+            let mut stream = provider.generate_stream(request);
+            while let Some(item) = stream.next().await {
+                match item {
+                    Ok(chunk) => text.push_str(&chunk.content),
+                    Err(failure) => error = Some(failure),
+                }
             }
-        }
-        (text, error)
-    })
+            (text, error)
+        },
+    )
     .await;
     let notices = notices.lock().unwrap().clone();
     Run { text, error, notices, requests: transport.requests().len(), waited: started.elapsed() }
@@ -181,7 +184,7 @@ async fn a_whole_reply_from_gemini_comes_through_after_failures_that_pass() {
     let started = tokio::time::Instant::now();
     let request = ProviderRequest::new(vec![json!({"role": "user", "content": "Ready?"})]);
     let response = with_retry_notice(
-        Arc::new(move |reason| seen.lock().unwrap().push(reason)),
+        Arc::new(move |wait| seen.lock().unwrap().push(wait.map(|wait| wait.reason))),
         provider.generate(request),
     )
     .await

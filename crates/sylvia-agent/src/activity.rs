@@ -3,6 +3,7 @@
 use crate::refusals::value_error;
 use std::sync::{Arc, Mutex};
 use sylvia_base::{CodedResult, Json, JsonMap};
+use sylvia_provider::retry::RetryWait;
 
 /// The tool-name prefix `operation_category` strips: `^tool_[a-f0-9]{12}_`.
 fn strip_tool_prefix(name: &str) -> &str {
@@ -76,6 +77,8 @@ struct Progress {
     revision: i64,
     /// The phase a retry wait interrupted, restored when the request goes on.
     before_retry: Option<String>,
+    /// When a waiting request is tried again, in seconds since the Unix epoch, when the player is told.
+    again_at: Option<i64>,
     /// Whose turn the GM is playing, while a creature's or companion's decision runs: its
     /// name as the player has been shown it, or empty when the player can't see it yet.
     actor: Option<String>,
@@ -111,6 +114,7 @@ impl AttemptProgress {
                 correction: false,
                 revision: 0,
                 before_retry: None,
+                again_at: None,
                 actor: None,
                 closing: false,
             }),
@@ -151,21 +155,23 @@ impl AttemptProgress {
         Ok(())
     }
 
-    /// A request waiting to be tried again (`Some(reason)`: `unreachable`, `rate_limited` or
-    /// `failed`), shown as the phase `waiting_to_retry` with the reason as its operation; `None`
-    /// once it goes on or gives up, which restores the phase the wait interrupted.
-    pub fn waiting_to_retry(&self, reason: Option<&str>) {
+    /// A request waiting to be tried again, shown as the phase `waiting_to_retry` with the reason
+    /// (`unreachable`, `rate_limited` or `failed`) as its operation, and `again_at` when the player is
+    /// told until when; `None` once it goes on or gives up, which restores the phase the wait
+    /// interrupted.
+    pub fn waiting_to_retry(&self, wait: Option<RetryWait>) {
         let mut state = self.lock();
         if state.ended.is_some() || state.phase == "stopping" {
             return;
         }
-        match reason {
-            Some(reason) => {
+        state.again_at = wait.and_then(|wait| wait.again_at);
+        match wait {
+            Some(wait) => {
                 if state.phase != "waiting_to_retry" {
                     state.before_retry = Some(state.phase.clone());
                 }
                 state.phase = "waiting_to_retry".into();
-                state.operation = Some(reason.to_owned());
+                state.operation = Some(wait.reason.as_str().to_owned());
             }
             None => {
                 let Some(phase) = state.before_retry.take() else { return };
@@ -259,6 +265,9 @@ fn snapshot(state: &Progress, now: f64) -> JsonMap {
     map.insert("elapsed_ms".into(), Json::from(milliseconds(now - state.started)));
     map.insert("quiet_ms".into(), Json::from(milliseconds(now - state.last)));
     map.insert("revision".into(), Json::from(state.revision));
+    if let Some(again_at) = state.again_at.filter(|_| state.phase == "waiting_to_retry") {
+        map.insert("again_at".into(), Json::from(again_at));
+    }
     if let Some(actor) = &state.actor {
         map.insert("actor".into(), Json::from(actor.as_str()));
     }
@@ -266,4 +275,29 @@ fn snapshot(state: &Progress, now: f64) -> JsonMap {
         map.insert("closing".into(), Json::from(true));
     }
     map
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use sylvia_provider::retry::RetryReason;
+
+    #[test]
+    fn a_wait_says_until_when_only_while_it_lasts() {
+        let progress = AttemptProgress::new(monotonic());
+        progress.update("provider", None).unwrap();
+        for (seconds, told) in [(59.0, false), (3_660.0, true)] {
+            progress.waiting_to_retry(Some(RetryWait::new(RetryReason::RateLimited, seconds)));
+            let waiting = progress.snapshot();
+            assert_eq!(
+                (&waiting["phase"], &waiting["operation"]),
+                (&"waiting_to_retry".into(), &"rate_limited".into())
+            );
+            assert_eq!(waiting.contains_key("again_at"), told, "{seconds}");
+        }
+        progress.waiting_to_retry(None);
+        let gone_on = progress.snapshot();
+        assert_eq!(gone_on["phase"], "provider");
+        assert!(!gone_on.contains_key("again_at"));
+    }
 }

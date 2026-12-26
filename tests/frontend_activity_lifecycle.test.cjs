@@ -288,9 +288,9 @@ test('a request waiting to be retried names the provider and why, while the atte
   state.modelChoices = [{ provider_id: 'prov-internal-id', provider_name: 'Example Cloud', model_id: 'm' }];
   try {
     const live = { attemptId: 'a', phase: 'working' };
-    const waiting = (operation, session = { provider_id: 'prov-internal-id' }) => app.groupedAgentActivity(
+    const waiting = (operation, session = { provider_id: 'prov-internal-id' }, more = {}) => app.groupedAgentActivity(
       [input], ['USER'],
-      { session, activity_progress: { attempt_id: 'a', phase: 'waiting_to_retry', operation, elapsed_ms: 4000 } },
+      { session, activity_progress: { attempt_id: 'a', phase: 'waiting_to_retry', operation, elapsed_ms: 4000, ...more } },
       'dm', live,
     ).join('');
     for (const reason of ['unreachable', 'failed']) {
@@ -300,6 +300,15 @@ test('a request waiting to be retried names the provider and why, while the atte
       assert.match(html, /aria-live="polite"/);
     }
     assert.match(waiting('rate_limited'), /Example Cloud asked Sylvia to slow down, retrying…/);
+    // A wait worth planning by says until when, in the player's own clock format, until that time comes.
+    const now = Math.floor(Date.now() / 1000);
+    const at = (again_at, reason = 'rate_limited') => waiting(reason, undefined, { again_at });
+    for (const seconds of [60, 3660, 86_400]) {
+      const clock = new Date((now + seconds) * 1000).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+      assert.ok(at(now + seconds).includes(`">Example Cloud asked Sylvia to slow down. Trying again at ${clock}.<`), clock);
+    }
+    assert.match(at(now - 1), /Example Cloud asked Sylvia to slow down, retrying…/);
+    assert.match(at(now + 3660, 'unreachable'), /Can&#39;t reach Example Cloud, retrying…/);
     // A provider not configured here is never named by its internal ID.
     const unknown = waiting('unreachable', { provider_id: 'other-internal-id' });
     assert.match(unknown, /Can&#39;t reach the model provider, retrying…/);

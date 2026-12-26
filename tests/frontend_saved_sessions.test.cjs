@@ -2778,6 +2778,20 @@ test('a limit that may be used-up credits says what else to check, after the usu
   assert.equal(said({ also_check }), `${said({})} ${also_check}`);
 });
 
+test('a turn that a service asked to wait for names the service and how long, not its ID', () => {
+  const h = harness();
+  h.state.modelChoices = [{ provider_id: 'prov-internal-id', provider_name: 'Example Cloud', model_id: 'm' }];
+  const said = (more) => h.retryCardContent(
+    { failure_category: 'rate_limit', asked_to_wait: { provider_id: 'prov-internal-id', ...more } }, 'interruption', null).message;
+  for (const wait of ['about 1 minute', 'about 61 minutes', 'about 24 hours'])
+    assert.ok(said({ wait }).endsWith(
+      ` Example Cloud asked for a wait of ${wait}. Try again later, or choose another model.`), said({ wait }));
+  const gone = said({ wait: 'about 2 hours', provider_id: 'removed-internal-id' });
+  assert.match(gone, / The model provider asked for a wait of about 2 hours\./);
+  assert.doesNotMatch(gone, /internal-id/);
+  assert.match(said({ wait: 'about 2 hours', also_check: 'Check the plan.' }), /another model\. Check the plan\.$/);
+});
+
 test('a used-up allowance says when it resets, on the player’s clock', () => {
   const h = harness();
   const said = (resets_at) => h.retryCardContent(

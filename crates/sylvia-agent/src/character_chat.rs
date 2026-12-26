@@ -5,13 +5,13 @@ use futures_util::StreamExt;
 use std::sync::{Arc, Mutex, PoisonError};
 use sylvia_base::{Json, JsonMap};
 use sylvia_provider::error::{ErrorKind, ProviderError, ProviderResult};
-use sylvia_provider::retry::{with_retry_notice, RetryReason};
+use sylvia_provider::retry::{with_retry_notice, RetryWait};
 use sylvia_provider::{Provider, ProviderRequest};
 
 /// A character reply in progress, as the chat page sees and controls it: the retry wait it is
 /// in, if any, and its Stop.
 pub struct ReplyControl {
-    waiting: Mutex<Option<RetryReason>>,
+    waiting: Mutex<Option<RetryWait>>,
     stopped: tokio::sync::watch::Sender<bool>,
 }
 
@@ -22,8 +22,8 @@ impl Default for ReplyControl {
 }
 
 impl ReplyControl {
-    /// Why the reply is waiting to be tried again, while it is.
-    pub fn waiting(&self) -> Option<RetryReason> {
+    /// The wait before the reply is tried again, while it lasts.
+    pub fn waiting(&self) -> Option<RetryWait> {
         *self.waiting.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
@@ -53,8 +53,7 @@ pub async fn collect_reply(
         options: request_options,
     };
     let shown = Arc::clone(control);
-    let notice =
-        Arc::new(move |reason| *shown.waiting.lock().unwrap_or_else(PoisonError::into_inner) = reason);
+    let notice = Arc::new(move |wait| *shown.waiting.lock().unwrap_or_else(PoisonError::into_inner) = wait);
     let reply = with_retry_notice(notice, async move {
         let mut stream = provider.generate_stream(request);
         let mut reply = String::new();
@@ -237,7 +236,8 @@ mod tests {
         tokio::time::timeout(std::time::Duration::from_secs(1), shown)
             .await
             .expect("the retry wait is shown");
-        assert_eq!(control.waiting(), Some(RetryReason::Unreachable));
+        let unreachable = sylvia_provider::retry::RetryReason::Unreachable;
+        assert_eq!(control.waiting(), Some(RetryWait { reason: unreachable, again_at: None }));
         control.stop();
         // The first wait is 2 s or more, so ending within 1 s is ending at Stop.
         let error = tokio::time::timeout(std::time::Duration::from_secs(1), reply)

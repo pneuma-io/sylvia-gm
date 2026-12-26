@@ -355,15 +355,13 @@
 
     // While a reply runs, show whether it is waiting to be tried again (the provider by its
     // display name only; its ID is internal).
-    /** @param {string | null | undefined} retrying */
-    function typingText(retrying) {
+    /** @param {{ retrying?: string | null, again_at?: number } | null | undefined} [status] */
+    function typingText(status) {
       const current = /** @type {CharacterChatRecord} */ (chat);
-      if (!retrying) return `${current.character.name} is writing…`;
+      if (!status?.retrying) return `${current.character.name} is writing…`;
       const choice = models().find((candidate) => candidate.provider_id === current.provider_id);
       const provider = choice?.provider_name || 'the model provider';
-      return retrying === 'rate_limited'
-        ? `${provider} asked Sylvia to slow down, retrying…`
-        : `Can't reach ${provider}, retrying…`;
+      return window.SylviaDom.retryWaitText(provider, status.retrying, status.again_at);
     }
 
     /** @param {Reply} reply */
@@ -376,8 +374,7 @@
             chat_id: reply.chat_id,
             operation_id: reply.operation_id,
           });
-          if (replying === reply && !reply.stopping)
-            node('character-chat-typing').textContent = typingText(status?.retrying);
+          if (replying === reply && !reply.stopping) node('character-chat-typing').textContent = typingText(status);
         } catch {
           /* The reply's own result still arrives; the next look may succeed. */
         }

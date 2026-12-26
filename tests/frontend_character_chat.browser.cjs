@@ -48,7 +48,7 @@ async function openApp(browser,viewport){
    character_chat:async command=>{
     calls.push(['character_chat',copy(command)]);
     // A held reply reports the retry wait the test sets; Stop ends it as the owner does.
-    if(command.action==='reply_status')return {replying:Boolean(window.releaseReply),retrying:window.retrying||null};
+    if(command.action==='reply_status')return {replying:Boolean(window.releaseReply),retrying:window.retrying||null,again_at:window.againAt};
     if(command.action==='stop_reply'){const stopped=Boolean(window.releaseReply);
      if(stopped){window.stopNext=true;window.releaseReply();}return {stopped};}
     if(command.action==='catalog')return {cards:[vela,hostile].filter(card=>!window.cardsGone.has(card.artifact_id)),
@@ -306,6 +306,13 @@ test('a reply that cannot start shows the retry wait, and Stop keeps the text un
   await page.locator('#character-chat-input').fill('Are you there?');
   await page.locator('#character-chat-input').press('Enter');
   await page.waitForFunction(()=>document.getElementById('character-chat-typing').textContent==="Can't reach Synthetic, retrying…");
+  // A wait the service asked for says until when, in the page's own clock format.
+  const clock=await page.evaluate(()=>{
+   window.againAt=Math.floor(Date.now()/1000)+3660;window.retrying='rate_limited';
+   return new Date(window.againAt*1000).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'});
+  });
+  await page.waitForFunction(said=>document.getElementById('character-chat-typing').textContent===said,
+   `Synthetic asked Sylvia to slow down. Trying again at ${clock}.`);
   assert.equal(await page.locator('#character-chat-send').isVisible(),false);
   await page.locator('#character-chat-stop').click();
   await page.waitForFunction(()=>/Stopped/.test(document.getElementById('character-chat-status').textContent));

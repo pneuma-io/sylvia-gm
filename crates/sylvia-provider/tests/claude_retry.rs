@@ -348,7 +348,7 @@ async fn request_on(provider: &ClaudeProvider, request: ProviderRequest, route: 
     let seen = Arc::clone(&notices);
     let mut allowance = None;
     let (texts, error) = with_retry_notice(
-        Arc::new(move |reason| seen.lock().unwrap().push(reason)),
+        Arc::new(move |wait| seen.lock().unwrap().push(wait.map(|wait| wait.reason))),
         with_native_route(route, async {
             let mut texts = Vec::new();
             let mut error = None;
@@ -629,7 +629,8 @@ async fn stop_and_close_during_a_wait() {
         let chunks = Arc::new(Mutex::new(Vec::<String>::new()));
         let received = Arc::clone(&chunks);
         let task = tokio::spawn(with_retry_notice(
-            Arc::new(move |reason| {
+            Arc::new(move |wait| {
+                let reason = wait.map(|wait| wait.reason);
                 seen.lock().unwrap().push(reason);
                 if reason == Some(Unreachable) {
                     told.notify_one();
