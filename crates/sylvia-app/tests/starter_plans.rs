@@ -124,6 +124,9 @@ async fn the_game_master_neither_finds_nor_reads_the_line() {
     let mut content: Json =
         serde_json::from_str(record["setup_tables"]["campaign_plans"][0][5].as_str().unwrap()).unwrap();
     content["campaign_plan"]["starter"] = json!({"pitch": PITCH});
+    // The recorded Plan holds only what its own runs read; the list of adventures names these two.
+    content["campaign_plan"]["title"] = json!("The Harbour Crossing");
+    content["campaign_plan"]["structure"] = json!([]);
     let bytes = canonical_json_bytes(&content);
     let changed = rusqlite::Connection::open(&database)
         .unwrap()

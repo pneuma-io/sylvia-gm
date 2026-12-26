@@ -990,7 +990,7 @@ test('every New Campaign page opens at its top', { timeout: TEST_TIMEOUT_MS }, a
     };
     await opensAtItsTop();
     await next(page);
-    await page.locator('[data-plan-choice]').first().click();
+    await page.locator(`[data-plan-choice="${CART}"]`).click();
     await next(page);
     await page.waitForFunction(() => document.getElementById('rift-archetype').options.length > 1);
     await opensAtItsTop();

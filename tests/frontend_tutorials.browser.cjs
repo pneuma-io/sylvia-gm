@@ -36,7 +36,8 @@ test('no lesson names an adventure', () => {
   }
 });
 
-async function fixture(browser, { legacy, saved, existing = false, configured = false, brokenStorage = false } = {}) {
+async function fixture(browser, { legacy, saved, existing = false, configured = false, brokenStorage = false,
+  library = [] } = {}) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const page = await context.newPage();
   loadTolerant(page);
@@ -61,7 +62,7 @@ async function fixture(browser, { legacy, saved, existing = false, configured = 
       name.endsWith('.css') ? 'text/css' : name.endsWith('.png') ? 'image/png' : 'text/html' });
   });
   await page.goto('https://sylvia-tutorial.test/');
-  await page.evaluate(({ existing, configured }) => {
+  await page.evaluate(({ existing, configured, library }) => {
     const { state, wireControls, showHome } = window.tutorialTest;
     document.getElementById('connecting-overlay').style.display = 'none';
     document.getElementById('session-frame').style.display = 'flex';
@@ -76,6 +77,7 @@ async function fixture(browser, { legacy, saved, existing = false, configured = 
     window.commandCalls = [];
     state.bridge = {
       chatgpt_connection: async action => { window.commandCalls.push(action); return { signed_in: false }; },
+      campaign_creation_catalog: async () => library,
       ready_campaign_catalog: async () => [{
         id: 'last-cart-through', title: 'Last Cart Through', summary: 'A driver needs help.',
         content_sha256: 'synthetic', party: [{ name: 'Bram', role: 'player_character',
@@ -86,7 +88,7 @@ async function fixture(browser, { legacy, saved, existing = false, configured = 
     };
     wireControls();
     showHome();
-  }, { existing, configured });
+  }, { existing, configured, library });
   return { page, context, errors };
 }
 async function next(page) { await page.locator('#tutorial-next-btn').click(); }
@@ -385,20 +387,20 @@ test('optional tutorial suite in the shipped shell', { timeout: 120000 }, async 
     });
     // The guided start leads to an adventure; the player may take another way into a campaign.
     for (const way of ['the Ready campaigns lesson', 'no lesson']) {
-      await t.test(`after a campaign started through ${way}, the guided start goes on to the first scene`, async () => {
-        const { page, context, errors } = await fixture(browser, { configured: true });
+      await t.test(`after a campaign started through ${way}, the guided start goes on to playing it`, async () => {
+        const { page, context, errors } = await fixture(browser, { configured: true,
+          library: [{ kind: 'campaign_plan', id: 'lantern', title: 'The Lantern Errand',
+            summary: 'A lantern goes up a hill.', starter: { pitch: 'Carry one lantern up one hill.' } }] });
         await page.evaluate(() => {
           const { state } = window.tutorialTest;
           const campaign = { campaign_id: 'copy', display_name: 'My copy', lifecycle: 'active', availability: 'ready',
             sessions: [{ session_id: 'copy-dm', role: 'dm', status: 'active', provider_id: 'fixture', model_id: 'fixture' }] };
           let started = false;
           Object.assign(state.bridge, {
-            campaign_creation_catalog: async () => [{ kind: 'campaign_plan', id: 'lantern', title: 'The Lantern Errand',
-              summary: 'A lantern goes up a hill.', starter: { pitch: 'Carry one lantern up one hill.' } }],
             start_ready_campaign: async () => {
               window.commandCalls.push('start');
               started = true;
-              return { campaign_id: 'copy', dm_session_id: 'copy-dm', dm_turn_id: 'turn', dm_attempt_id: 'attempt' };
+              return { local_ready: true, campaign_id: 'copy', dm_session_id: 'copy-dm', dm_turn_id: 'turn', dm_attempt_id: 'attempt' };
             },
             campaign_index: async () => (started ? [campaign] : []),
             builder_chat_index: async () => [],
@@ -433,7 +435,8 @@ test('optional tutorial suite in the shipped shell', { timeout: 120000 }, async 
         assert.match(await page.locator('#tutorial-finished-copy').innerText(), /Our campaign has its own saved home now/);
         assert.equal(await page.locator('#tutorial-continue-btn').innerText(), 'Play your first scene');
         await page.locator('#tutorial-continue-btn').click();
-        await heading('Read the scene');
+        // From Home the player opens the campaign first.
+        await heading(way === 'no lesson' ? 'Open your adventure' : 'Read the scene');
         assert.deepEqual(errors, []);
         await context.close();
       });
