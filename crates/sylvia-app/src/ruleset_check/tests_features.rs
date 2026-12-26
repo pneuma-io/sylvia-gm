@@ -789,3 +789,22 @@ fn a_control_may_ask_for_an_answer_some_feature_gives() {
     only(&asking("nightfall", "oil"), "control_granted_when_invalid", at, &["'nightfall'"]);
     only(&asking("errand_roll", "luck"), "control_granted_when_invalid", at, &["'luck'"]);
 }
+
+#[test]
+fn a_use_stands_in_for_an_older_control_beside_the_ones_for_each_feature() {
+    let named = |older: &str, source: &str| {
+        let lamp = "      use:\n        limit: {times: 1 + level // 3, per: night}\n";
+        assert_eq!(source.matches(lamp).count(), 1);
+        let naming = lamp.replace("      use:\n", &format!("      use:\n        replaces: {older}\n"));
+        findings(&source.replace(lamp, &naming))
+    };
+    let at = "$.character_features.features.hooded_lamp.use.replaces";
+    assert_eq!(named("climb", SOURCE), []);
+    only(&named("clamber", SOURCE), USE_INVALID, at, &["'clamber'", "no panel has a control"]);
+    // The one for every feature is no older control.
+    only(&named("use", SOURCE), USE_INVALID, at, &["'use'", "stands for others itself"]);
+    let alone = SOURCE.replace("    per_feature: true\n", "    granted_when: 'true'\n");
+    let found = named("climb", &alone);
+    let found: Vec<_> = found.into_iter().filter(|finding| finding.path.as_deref() == Some(at)).collect();
+    only(&found, USE_INVALID, at, &["'climb'", "none for each feature"]);
+}
