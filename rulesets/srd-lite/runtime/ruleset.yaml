@@ -42280,6 +42280,20 @@ character_building:
         label: option.name
         detail: if(item.id == 'weapon_mastery', definitions.srd_weapon_mastery_notes[definitions.weapons[option.id].mastery], option.note)
         needs: if(option.need == null or option.need_held == true, null, one(option.need))
+    - id: option_swaps
+      label: Options to swap
+      label_from: item.label
+      pick: many
+      each:
+        from: facts.swaps
+        id: item.id
+      count:
+        min: '0'
+        max: '1'
+      options:
+        from: item.options
+        label: option.name
+        detail: option.note
     apply: take_srd_open_choices
     action: record_srd_class_options
 state_kinds:
@@ -55581,10 +55595,206 @@ tools:
     parameters:
     - name: character
       resolve: participant
+  survey_srd_option_swaps:
+    description: The class options a character has that the rules don't carry out yet, each with the options it can
+      be swapped for now. An option another one needs stays until that one is swapped, and an option that asks for
+      a feat isn't offered here. It changes nothing. Exports _option_swaps.
+    effects:
+    - set:
+        field: _option_swaps
+        value: []
+    - set:
+        field: _swap_grants
+        value: character.data.spellcasting_grants
+    - set:
+        field: _swap_classes
+        value: character.data.classes
+    - for_each:
+        collection: _swap_classes
+        as: _swap_class
+        do:
+        - set:
+            field: _swap_cantrips
+            value: []
+        - for_each:
+            collection: _swap_grants
+            as: _swap_grant
+            do:
+            - set:
+                field: _swap_cantrips
+                value: _swap_grant.spells
+              condition: _swap_grant.source == _swap_class.id
+          condition: _swap_grants != null
+        - set:
+            field: _swap_sets
+            value: null
+        - set:
+            field: _swap_sets
+            value: definitions.srd_class_option_sets[_swap_class.id]
+          condition: _swap_class.id in definitions.srd_class_option_sets
+        - for_each:
+            collection: _swap_sets
+            as: _swap_set
+            do:
+            - condition: _swap_set.option_set in definitions.srd_built_options and _swap_set.option_set in definitions.srd_advancement_option_sets
+              on_true:
+              - set:
+                  field: _swap_built
+                  value: definitions.srd_built_options[_swap_set.option_set]
+              - set:
+                  field: _swap_listed
+                  value: definitions.srd_advancement_option_sets[_swap_set.option_set]
+              - set:
+                  field: _swap_held
+                  value: []
+              - for_each:
+                  collection: held
+                  as: _swap_row
+                  do:
+                  - list_push:
+                      list: _swap_held
+                      value: _swap_row.id
+                    store_as: _swap_held
+                    condition: _swap_row.set == _swap_set.id and _swap_row.class_id == _swap_class.id
+              - set:
+                  field: _swap_carried
+                  value: []
+              - set:
+                  field: _swap_offered
+                  value: []
+              - for_each:
+                  collection: _swap_listed
+                  as: _swap_option
+                  do:
+                  - condition: _swap_option.id in _swap_built
+                    on_true:
+                    - set:
+                        field: _swap_need
+                        value: null
+                    - set:
+                        field: _swap_need
+                        value: definitions.srd_class_option_needs[_swap_option.id]
+                      condition: _swap_option.id in definitions.srd_class_option_needs
+                    - set:
+                        field: _swap_open
+                        value: _swap_option.min_level <= _swap_class.level and (_swap_need == null or _swap_need in _swap_held)
+                    - list_push:
+                        list: _swap_carried
+                        value: _swap_option.id
+                      store_as: _swap_carried
+                    - set:
+                        field: _swap_forms
+                        value: null
+                    - set:
+                        field: _swap_forms
+                        value: definitions.srd_class_option_cantrips[_swap_option.id]
+                      condition: _swap_option.id in definitions.srd_class_option_cantrips
+                    - for_each:
+                        collection: _swap_forms
+                        as: _swap_cantrip
+                        do:
+                        - set:
+                            field: _swap_id
+                            value: _swap_option.id + '_' + _swap_cantrip
+                        - list_push:
+                            list: _swap_carried
+                            value: _swap_id
+                          store_as: _swap_carried
+                        - list_push:
+                            list: _swap_offered
+                            value:
+                              id: _swap_id
+                              name: _swap_option.name + ' (' + definitions.srd_lite_spell_display_names[_swap_cantrip] + ')'
+                              note: _swap_option.note
+                              need: _swap_need
+                          store_as: _swap_offered
+                          condition: _swap_open == true and _swap_cantrip in _swap_cantrips and not (_swap_id in _swap_held)
+                      condition: _swap_forms != null
+                    - condition: _swap_option.id in definitions.srd_class_option_feats
+                      on_true:
+                      - set:
+                          field: _swap_feats
+                          value: definitions.srd_advancement_feats
+                      - for_each:
+                          collection: _swap_feats
+                          as: _swap_feat
+                          do:
+                          - list_push:
+                              list: _swap_carried
+                              value: _swap_option.id + '_' + _swap_feat.id
+                            store_as: _swap_carried
+                      on_false:
+                      - list_push:
+                          list: _swap_offered
+                          value:
+                            id: _swap_option.id
+                            name: _swap_option.name
+                            note: _swap_option.note
+                            need: _swap_need
+                        store_as: _swap_offered
+                        condition: _swap_forms == null and _swap_open == true and not (_swap_option.id in _swap_held)
+                    on_false: []
+              - for_each:
+                  collection: held
+                  as: _swap_row
+                  do:
+                  - condition: _swap_row.set == _swap_set.id and _swap_row.class_id == _swap_class.id and not (_swap_row.id
+                      in _swap_carried)
+                    on_true:
+                    - set:
+                        field: _swap_needed
+                        value: false
+                    - for_each:
+                        collection: _swap_held
+                        as: _swap_other
+                        do:
+                        - set:
+                            field: _swap_needed
+                            value: true
+                          condition: _swap_other in definitions.srd_class_option_needs and definitions.srd_class_option_needs[_swap_other]
+                            == _swap_row.id
+                    - set:
+                        field: _swap_options
+                        value: []
+                    - for_each:
+                        collection: _swap_offered
+                        as: _swap_option
+                        do:
+                        - list_push:
+                            list: _swap_options
+                            value: _swap_option
+                          store_as: _swap_options
+                          condition: _swap_option.need == null or _swap_option.need != _swap_row.id
+                    - list_push:
+                        list: _option_swaps
+                        value:
+                          id: _swap_set.id + '_' + _swap_row.id
+                          class_id: _swap_class.id
+                          set: _swap_set.id
+                          held: _swap_row.id
+                          label: _swap_row.name + ". Sylvia can't use this option yet. You can choose another"
+                          options: _swap_options
+                      store_as: _option_swaps
+                      condition: _swap_needed == false and len(_swap_options) > 0
+                    on_false: []
+              on_false: []
+          condition: _swap_sets != null
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: character
+      resolve: participant
+    - name: held
+      type: array
+      items:
+        type: object
+      max_items: 200
   survey_srd_open_choices:
     description: What character_building's between_levels choices read (its facts) - for each set of class
       options the character's levels gave and the sheet doesn't have, and for weapon masteries, how many are missing
-      and which it could have taken; and the spellcasting lineages of a species whose lineage was never named. It changes nothing.
+      and which it could have taken; the options it has that the rules don't carry out yet; and the spellcasting
+      lineages of a species whose lineage was never named. It changes nothing.
     effects:
     - call: survey_srd_missing_lineages
       params:
@@ -55642,8 +55852,15 @@ tools:
         character: '{_character_id}'
       export_context:
         _open_masteries: _missing_masteries
+    - call: survey_srd_option_swaps
+      params:
+        character: '{_character_id}'
+        held: '{_held_options}'
+      export_context:
+        _open_swaps: _option_swaps
     - publish:
         fields:
+          swaps: _open_swaps
           sets: joined(_open_sets, _open_masteries)
           lineages: _open_lineages
     metadata:
@@ -55747,9 +55964,79 @@ tools:
           field: weapon_masteries
           value: _open_masteries
       on_false: []
+    - call: survey_srd_option_swaps
+      params:
+        character: '{_character_id}'
+        held: '{_held_options}'
+      export_context:
+        _open_swaps: _option_swaps
+    - set:
+        field: _open_swapped
+        value: []
+    - set:
+        field: _open_swap_picks
+        value: chosen.option_swaps
+    - for_each:
+        collection: _open_swaps
+        as: _open_swap
+        do:
+        - set:
+            field: _open_rows
+            value: null
+        - set:
+            field: _open_rows
+            value: _open_swap_picks[_open_swap.id]
+          condition: _open_swap.id in _open_swap_picks
+        - for_each:
+            collection: _open_rows
+            as: _open_row
+            do:
+            - list_push:
+                list: _open_swapped
+                value: _open_swap.set + '/' + _open_swap.held
+              store_as: _open_swapped
+            - list_push:
+                list: _open_added
+                value:
+                  class_id: _open_swap.class_id
+                  set: _open_swap.set
+                  id: _open_row.id
+                  name: _open_row.name
+              store_as: _open_added
+            - set:
+                field: _open_names
+                value: if(_open_names == '', _open_row.name, _open_names + ', ' + _open_row.name)
+          condition: _open_rows != null
+      condition: _open_swap_picks != null
+    - set:
+        field: _open_ids
+        value: []
+    - for_each:
+        collection: _open_added
+        as: _open_row
+        do:
+        - require:
+            condition: not ((_open_row.set + '/' + _open_row.id) in _open_ids)
+            error: '{_open_row.name} is picked twice. Choose a different option for each.'
+        - list_push:
+            list: _open_ids
+            value: _open_row.set + '/' + _open_row.id
+          store_as: _open_ids
+    - set:
+        field: _open_kept
+        value: []
+    - for_each:
+        collection: _held_options
+        as: _open_row
+        do:
+        - list_push:
+            list: _open_kept
+            value: _open_row
+          store_as: _open_kept
+          condition: not ((_open_row.set + '/' + _open_row.id) in _open_swapped)
     - set:
         field: _open_all
-        value: joined(_held_options, _open_added)
+        value: joined(_open_kept, _open_added)
     - call: split_srd_class_options
       params:
         options: '{_open_all}'
