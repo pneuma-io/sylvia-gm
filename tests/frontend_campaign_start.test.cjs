@@ -41,7 +41,7 @@ for (const [configured, lorebooks] of [[true, null], [true, []], [false, null]])
     for(const id of ['construction-name','construction-package','construction-boundaries','construction-preferences','construction-premise','construction-setting','rift-archetype','construction-template']) nodes[id]={value:''};
     nodes['construction-name'].value='Selected model QA'; nodes['construction-package'].value='sylvia.srd-lite.bg3';nodes['rift-archetype'].value='tavin-bell';
     nodes['construction-no-requests']={checked:true};nodes['rift-companions']={querySelectorAll:()=>[]};
-    for(const id of ['begin-construction-btn','cancel-construction-btn','construction-next-btn','construction-back-btn']) nodes[id]={disabled:false};
+    for(const id of ['begin-construction-btn','cancel-construction-btn','discard-construction-btn','construction-next-btn','construction-back-btn']) nodes[id]={disabled:false};
     const calls=[],feedback=[];
     const context={state:{constructionAnswers:{},constructionDraftId:'draft',activeSessionId:'interview',bridge:{start_guided_campaign:async command=>{calls.push(command);return {campaign_id:'campaign',builder_session_id:'interview'};}}},
       $:id=>nodes[id],selectedModelChoice:()=>configured?{provider_id:'chatgpt_subscription',model_id:'chatgpt-subscription/gpt-6.1-sol'}:null,
