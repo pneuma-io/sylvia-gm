@@ -15233,7 +15233,7 @@ fn a_companion_levels_from_the_refusal_alone() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
-/// A Barbarian learns a third weapon mastery at level 4 (#1761). Neither a companion's card nor Sylvia's proposal
+/// A Barbarian learns a third weapon mastery at level 4. Neither a companion's card nor Sylvia's proposal
 /// takes the level without it: both name it, and the level then puts it on the sheet.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
