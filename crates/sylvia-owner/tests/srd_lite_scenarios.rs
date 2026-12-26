@@ -11800,7 +11800,7 @@ fn an_older_pack_that_runs_dry_stays_dry() {
                  "expect": J::Array([vec![
                     refused(2, "This ranged weapon requires one available piece of its declared ammunition."),
                     committed(3)], out(&empty)].concat())},
-                trade(0, "bram", &[("rope", 1)], &[], J::Array(out(&roped)))
+                trade(1, "bram", &[("rope", 1)], &[], J::Array(out(&roped)))
             ]
         }),
         |_| BundledSources::from_repository_root(&repository()),

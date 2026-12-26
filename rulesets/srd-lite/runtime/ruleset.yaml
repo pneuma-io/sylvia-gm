@@ -57414,11 +57414,11 @@ tools:
       - set:
           field: actor_state.inventory_quantities.{item}
           value: actor_state.ammunition[item]
-      - set:
-          field: _matched_pack
-          value: without(actor_state.inventory, one(item))
       - condition: actor_state.ammunition[item] > 0 and item not in actor_state.inventory
         on_true:
+        - set:
+            field: _matched_pack
+            value: actor_state.inventory
         - list_push:
             list: _matched_pack
             value: item
@@ -57429,7 +57429,7 @@ tools:
         on_true:
         - set:
             field: actor_state.inventory
-            value: _matched_pack
+            value: without(actor_state.inventory, one(item))
     metadata:
       category: internal
       visible_to_player: false
