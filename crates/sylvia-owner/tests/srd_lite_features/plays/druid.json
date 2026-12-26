@@ -216,22 +216,22 @@
           {
             "use": {
               "natural_recovery": {
-                "slots_back_1": 0,
-                "slots_back_2": 2,
-                "slots_back_3": 0,
-                "slots_back_4": 0,
-                "slots_back_5": 0
+                "level_1_slots": 0,
+                "level_2_slots": 2,
+                "level_3_slots": 0,
+                "level_4_slots": 0,
+                "level_5_slots": 0
               }
             }
           },
           {
             "use": {
               "natural_recovery": {
-                "slots_back_1": 1,
-                "slots_back_2": 1,
-                "slots_back_3": 0,
-                "slots_back_4": 0,
-                "slots_back_5": 0
+                "level_1_slots": 1,
+                "level_2_slots": 1,
+                "level_3_slots": 0,
+                "level_4_slots": 0,
+                "level_5_slots": 0
               }
             }
           }
@@ -252,11 +252,11 @@
           {
             "use": {
               "natural_recovery": {
-                "slots_back_1": 0,
-                "slots_back_2": 0,
-                "slots_back_3": 1,
-                "slots_back_4": 0,
-                "slots_back_5": 0
+                "level_1_slots": 0,
+                "level_2_slots": 0,
+                "level_3_slots": 1,
+                "level_4_slots": 0,
+                "level_5_slots": 0
               }
             }
           }
@@ -275,11 +275,11 @@
           {
             "use": {
               "natural_recovery": {
-                "slots_back_1": 3,
-                "slots_back_2": 0,
-                "slots_back_3": 0,
-                "slots_back_4": 0,
-                "slots_back_5": 0
+                "level_1_slots": 3,
+                "level_2_slots": 0,
+                "level_3_slots": 0,
+                "level_4_slots": 0,
+                "level_5_slots": 0
               }
             }
           }
@@ -300,11 +300,11 @@
           {
             "use": {
               "natural_recovery": {
-                "slots_back_1": 2,
-                "slots_back_2": 0,
-                "slots_back_3": 1,
-                "slots_back_4": 0,
-                "slots_back_5": 0
+                "level_1_slots": 2,
+                "level_2_slots": 0,
+                "level_3_slots": 1,
+                "level_4_slots": 0,
+                "level_5_slots": 0
               }
             }
           }
@@ -314,11 +314,11 @@
       {
         "press": "natural_recovery",
         "picks": {
-          "slots_back_1": 1,
-          "slots_back_2": 0,
-          "slots_back_3": 1,
-          "slots_back_4": 0,
-          "slots_back_5": 0
+          "level_1_slots": 1,
+          "level_2_slots": 0,
+          "level_3_slots": 1,
+          "level_4_slots": 0,
+          "level_5_slots": 0
         },
         "shows": [
           {"at": "answered.status", "equals": "committed"},
@@ -345,11 +345,11 @@
           {
             "use": {
               "natural_recovery": {
-                "slots_back_1": 1,
-                "slots_back_2": 0,
-                "slots_back_3": 0,
-                "slots_back_4": 0,
-                "slots_back_5": 1
+                "level_1_slots": 1,
+                "level_2_slots": 0,
+                "level_3_slots": 0,
+                "level_4_slots": 0,
+                "level_5_slots": 1
               }
             }
           }
@@ -376,11 +376,11 @@
           {
             "use": {
               "natural_recovery": {
-                "slots_back_1": 1,
-                "slots_back_2": 0,
-                "slots_back_3": 0,
-                "slots_back_4": 0,
-                "slots_back_5": 0
+                "level_1_slots": 1,
+                "level_2_slots": 0,
+                "level_3_slots": 0,
+                "level_4_slots": 0,
+                "level_5_slots": 0
               }
             }
           }
@@ -393,11 +393,11 @@
           {
             "use": {
               "natural_recovery": {
-                "slots_back_1": 1,
-                "slots_back_2": 0,
-                "slots_back_3": 0,
-                "slots_back_4": 0,
-                "slots_back_5": 0
+                "level_1_slots": 1,
+                "level_2_slots": 0,
+                "level_3_slots": 0,
+                "level_4_slots": 0,
+                "level_5_slots": 0
               }
             }
           }

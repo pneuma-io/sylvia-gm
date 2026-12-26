@@ -1,8 +1,8 @@
 //! What a control asks the player to pick (`choices`), and the picks they send.
 //!
 //! A choice says where one input's values come from: a list (`from`, with a `label` for each
-//! value, and `where` for which of them belong), a number between two (`range`), or words of the player's own (`text`, with the most
-//! characters). One with `per` depends on another input of the same control: its expressions read
+//! value, and `where` for which of them belong), a number between two (`range`, with a `label` for what the
+//! number picked is called), or words of the player's own (`text`, with the most characters). One with `per` depends on another input of the same control: its expressions read
 //! that input by its name, and it is worked out once for each of that input's values. A choice that
 //! gives no list, no bounds or no length for a value asks nothing there.
 //!
@@ -140,7 +140,8 @@ pub(super) fn filled(
             None => Some(names.clone()),
             Some(other) => parameters.get(other).map(|chosen| with_value(names, other, chosen)),
         };
-        let offers = checker.zip(known).map(|(checker, names)| offered(checker, declared, &names));
+        let known = checker.zip(known.as_ref());
+        let offers = known.map(|(checker, names)| offered(checker, declared, names));
         let Some(value) = picks.shift_remove(input) else {
             if offers.is_some_and(|offers| !offers.is_nothing()) {
                 return Err(missing(input));
@@ -148,12 +149,30 @@ pub(super) fn filled(
             continue;
         };
         let name = offers.and_then(|offer| offer.named(&value)).ok_or_else(invalid)?;
+        let name = known
+            .and_then(|(checker, names)| number_called(checker, declared, &value, names))
+            .unwrap_or(name);
         if parameters.insert(input.clone(), value).is_some() {
             return Err(invalid());
         }
-        called.push(name);
+        if !name.is_empty() {
+            called.push(name);
+        }
     }
     Ok(called)
+}
+
+/// What a number picked is called by its choice's `label`; `None` when it has none, or when that can't be
+/// worked out. Empty words name nothing, as for none of something.
+fn number_called(
+    checker: &PlayerActionChecker,
+    declared: &Json,
+    value: &Json,
+    names: &ControlNames,
+) -> Option<String> {
+    let label = declared.get("range").and(declared.get("label"))?.as_str()?;
+    let [_, _, _, value_name] = CHOICE_ROOTS;
+    checker.evaluate(label, &with_value(names, value_name, value)).map(|name| python_text(&name))
 }
 
 /// The key a value has among the values of the input another choice depends on, as the page writes it.

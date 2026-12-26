@@ -280,7 +280,10 @@ ui_surfaces:
     granted_when: 'true'
     choices:
       peal: {from: definitions.rung, label: 'definitions.peals[value].label'}
-      times: {range: {min: '1', max: 'definitions.peals[peal].most'}, per: peal}
+      times:
+        range: {min: '1', max: 'definitions.peals[peal].most'}
+        per: peal
+        label: if(definitions.peals[peal].most == 1, '', text(value) + ' times')
       words: {text: {max: 'definitions.peals[peal].cry'}, per: peal}
   - id: ship-the-oar
     label: Ship the oar
@@ -817,7 +820,7 @@ fn a_queued_step_is_named_with_its_picks() {
         let queue = compose_action_sequence(&owner, &request, false).await.unwrap();
         let labels: Vec<&str> =
             queue["steps"].as_array().unwrap().iter().map(|step| step["label"].as_str().unwrap()).collect();
-        assert_eq!(labels, ["Toll: The Alarm, 2, Fog ahead", "Toll: Vespers, 1", "Pull"]);
+        assert_eq!(labels, ["Toll: The Alarm, 2 times, Fog ahead", "Toll: Vespers", "Pull"]);
         close(store, thread).await;
     });
 }

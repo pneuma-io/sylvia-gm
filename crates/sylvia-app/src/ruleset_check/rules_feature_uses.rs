@@ -226,21 +226,20 @@ impl Check<'_> {
             for (input, pick) in feature.used.iter().flat_map(|used| &used.picks) {
                 let at = format!("$.{SECTION}.features.{name}.use.picks.{input}");
                 found.extend(unfillable(name, input, &at));
+                let label = pick.label.as_deref().map(|label| ("label", label));
                 let texts: Vec<(&str, &str)> = match (&pick.from, &pick.range, &pick.text) {
-                    (Some(from), None, None) => {
-                        let label = pick.label.as_deref().map(|label| ("label", label));
-                        [("from", from.as_str())].into_iter().chain(label).collect()
-                    }
-                    (None, Some(range), None) if pick.label.is_none() => {
-                        vec![("range.min", &range.min), ("range.max", &range.max)]
+                    (Some(from), None, None) => [("from", from.as_str())].into_iter().chain(label).collect(),
+                    (None, Some(range), None) => {
+                        let limits = [("range.min", range.min.as_str()), ("range.max", range.max.as_str())];
+                        limits.into_iter().chain(label).collect()
                     }
                     (None, None, Some(text)) if pick.label.is_none() => vec![("text.max", &text.max)],
                     _ => {
                         found.push(self.wrong(
                             at,
                             format!(
-                                "{name}: the pick '{input}' needs one of from, range and text, and a label only with \
-                                 from"
+                                "{name}: the pick '{input}' needs one of from, range and text, and no label with \
+                                 text"
                             ),
                             "Give from (the list of values, with label for each), range (a number between min and \
                              max) or text (the player's own words, at most max characters).",

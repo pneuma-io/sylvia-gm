@@ -294,6 +294,21 @@ fn a_choice_reads_the_input_it_depends_on_and_no_other() {
 }
 
 #[test]
+fn a_number_picked_may_have_a_label_and_the_players_own_words_none() {
+    let with = |label: &str| {
+        let height = format!("          max: actor_state.rank\n        label: {label}\n");
+        findings_after(replaced("          max: actor_state.rank\n", &height))
+    };
+    assert_eq!(with("text(value) + ' fathoms'"), vec![]);
+    let found = with("crew.breath");
+    let finding = only(&found, "control_choice_invalid");
+    assert_eq!(finding.path.as_deref(), Some("$.ui_surfaces[0].actions[0].choices.height.label"));
+    let words = "        text:\n          max: '40'\n        label: value\n";
+    let found = findings_after(replaced("        from: state.flags\n        label: value\n", words));
+    assert!(only(&found, "control_choice_invalid").message.contains("own words have none"), "{found:?}");
+}
+
+#[test]
 fn a_choice_of_the_players_own_words_says_how_many() {
     let with = |max: &str| {
         let words = format!("        text:\n          max: {max}\n");

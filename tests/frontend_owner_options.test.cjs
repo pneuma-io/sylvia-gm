@@ -510,14 +510,14 @@ function asking(choices, more = {}) {
   };
 }
 const REEF = { value: 'reef', label: 'The Reef', available: true };
-const WRECK = { value: 'wreck', label: 'The Wreck', available: true, cost: 'Costs 1 Air' };
+const WRECK = { value: 'wreck', label: 'The Wreck', available: true, cost: { text: '1 Air', spends: [{ alternatives: [{ amount: 1, label: 'Air' }] }] } };
 const TRENCH = { value: 'trench', label: 'The Trench', available: false, reason: 'Too deep.' };
 
 test('a list asks, shows an off value with its reason, and sends the value picked', () => {
   const { rows, reason, sent, pick } = asking({ site: { values: [REEF, WRECK, TRENCH] } });
   assert.match(rows(), /<span>site<\/span><select/);
   assert.match(rows(), /<option value="2" disabled>The Trench · Too deep\.<\/option>/);
-  assert.match(rows(), /<option value="1">The Wreck · Costs 1 Air<\/option>/);
+  assert.match(rows(), /<option value="1">The Wreck · 1 Air<\/option>/);
   assert.equal(reason(), 'Choose the site first.');
   assert.deepEqual(sent(), { actor: 'hero', choices: {} });
   pick('site', '1');

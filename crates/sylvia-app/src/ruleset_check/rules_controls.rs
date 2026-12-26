@@ -615,10 +615,12 @@ impl Control<'_> {
                 ));
             }
         }
-        if choice.label.is_some() && choice.from.is_none() {
+        if choice.label.is_some() && choice.text.is_some() {
             found.push(invalid(
-                format!("{label}: the choice for '{input}' has a label and no list of values to name"),
-                "Remove label: only the values of a list (from) have one.",
+                format!(
+                    "{label}: the choice for '{input}' has a label, and the player's own words have none"
+                ),
+                "Remove label: only the values of a list (from) and the numbers of a range have one.",
             ));
         }
         if choice.belongs.is_some() && choice.from.is_none() {
@@ -654,6 +656,10 @@ impl Control<'_> {
                         CHOICE_INVALID,
                         "range limit",
                     ));
+                }
+                if let Some(label) = choice.label.as_deref() {
+                    let (at, scope) = (format!("{at}.label"), (Scopes::of_label, per));
+                    found.extend(self.expression(label, &at, scope, CHOICE_INVALID, "choice's label"));
                 }
             }
             (None, None, Some(words)) => {

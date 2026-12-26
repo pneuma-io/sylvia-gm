@@ -6,11 +6,11 @@
       {
         "press": "arcane_recovery",
         "picks": {
-          "slots_back_1": 1,
-          "slots_back_2": 0,
-          "slots_back_3": 0,
-          "slots_back_4": 0,
-          "slots_back_5": 0
+          "level_1_slots": 1,
+          "level_2_slots": 0,
+          "level_3_slots": 0,
+          "level_4_slots": 0,
+          "level_5_slots": 0
         },
         "shows": [
           {"at": "answered.status", "equals": "committed"},
@@ -28,22 +28,22 @@
           {
             "use": {
               "arcane_recovery": {
-                "slots_back_1": 1,
-                "slots_back_2": 1,
-                "slots_back_3": 0,
-                "slots_back_4": 0,
-                "slots_back_5": 0
+                "level_1_slots": 1,
+                "level_2_slots": 1,
+                "level_3_slots": 0,
+                "level_4_slots": 0,
+                "level_5_slots": 0
               }
             }
           },
           {
             "use": {
               "arcane_recovery": {
-                "slots_back_1": 0,
-                "slots_back_2": 1,
-                "slots_back_3": 0,
-                "slots_back_4": 0,
-                "slots_back_5": 0
+                "level_1_slots": 0,
+                "level_2_slots": 1,
+                "level_3_slots": 0,
+                "level_4_slots": 0,
+                "level_5_slots": 0
               }
             }
           }
@@ -63,11 +63,11 @@
           {
             "use": {
               "arcane_recovery": {
-                "slots_back_1": 2,
-                "slots_back_2": 0,
-                "slots_back_3": 0,
-                "slots_back_4": 0,
-                "slots_back_5": 0
+                "level_1_slots": 2,
+                "level_2_slots": 0,
+                "level_3_slots": 0,
+                "level_4_slots": 0,
+                "level_5_slots": 0
               }
             }
           }
@@ -88,11 +88,11 @@
           {
             "use": {
               "arcane_recovery": {
-                "slots_back_1": 0,
-                "slots_back_2": 1,
-                "slots_back_3": 1,
-                "slots_back_4": 0,
-                "slots_back_5": 0
+                "level_1_slots": 0,
+                "level_2_slots": 1,
+                "level_3_slots": 1,
+                "level_4_slots": 0,
+                "level_5_slots": 0
               }
             }
           }
@@ -114,22 +114,22 @@
           {
             "use": {
               "arcane_recovery": {
-                "slots_back_1": 1,
-                "slots_back_2": 0,
-                "slots_back_3": 0,
-                "slots_back_4": 0,
-                "slots_back_5": 1
+                "level_1_slots": 1,
+                "level_2_slots": 0,
+                "level_3_slots": 0,
+                "level_4_slots": 0,
+                "level_5_slots": 1
               }
             }
           },
           {
             "use": {
               "arcane_recovery": {
-                "slots_back_1": 0,
-                "slots_back_2": 0,
-                "slots_back_3": 0,
-                "slots_back_4": 0,
-                "slots_back_5": 1
+                "level_1_slots": 0,
+                "level_2_slots": 0,
+                "level_3_slots": 0,
+                "level_4_slots": 0,
+                "level_5_slots": 1
               }
             }
           }
@@ -157,11 +157,11 @@
           {
             "use": {
               "arcane_recovery": {
-                "slots_back_1": 1,
-                "slots_back_2": 0,
-                "slots_back_3": 0,
-                "slots_back_4": 0,
-                "slots_back_5": 0
+                "level_1_slots": 1,
+                "level_2_slots": 0,
+                "level_3_slots": 0,
+                "level_4_slots": 0,
+                "level_5_slots": 0
               }
             }
           }
@@ -174,11 +174,11 @@
           {
             "use": {
               "arcane_recovery": {
-                "slots_back_1": 1,
-                "slots_back_2": 0,
-                "slots_back_3": 0,
-                "slots_back_4": 0,
-                "slots_back_5": 0
+                "level_1_slots": 1,
+                "level_2_slots": 0,
+                "level_3_slots": 0,
+                "level_4_slots": 0,
+                "level_5_slots": 0
               }
             }
           }
@@ -200,11 +200,11 @@
           {
             "use": {
               "arcane_recovery": {
-                "slots_back_1": 1,
-                "slots_back_2": 0,
-                "slots_back_3": 0,
-                "slots_back_4": 0,
-                "slots_back_5": 0
+                "level_1_slots": 1,
+                "level_2_slots": 0,
+                "level_3_slots": 0,
+                "level_4_slots": 0,
+                "level_5_slots": 0
               }
             }
           }
@@ -226,11 +226,11 @@
           {
             "use": {
               "arcane_recovery": {
-                "slots_back_1": 1,
-                "slots_back_2": 0,
-                "slots_back_3": 0,
-                "slots_back_4": 0,
-                "slots_back_5": 0
+                "level_1_slots": 1,
+                "level_2_slots": 0,
+                "level_3_slots": 0,
+                "level_4_slots": 0,
+                "level_5_slots": 0
               }
             }
           }

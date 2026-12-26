@@ -12328,6 +12328,7 @@ definitions:
   srd_feature_conditions:
     turn_undead: [incapacitated, frightened]
     intimidating_presence: [frightened]
+  srd_counts_in_words: [none, one, two, three, four, five, six, seven, eight, nine, ten]
   srd_slot_choices:
   - []
   - [1]
@@ -46614,27 +46615,32 @@ character_features:
       held_by: {subclass: circle_of_land, level: 6}
       use:
         picks:
-          slots_back_1:
+          level_1_slots:
+            label: "if(value == 0, '', definitions.srd_counts_in_words[value] + if(value == 1, ' level 1 slot', ' level 1 slots'))"
             range:
               min: '0'
               max: max(0, min(value_or(actor_state.resource_maxima.spell_slot_1, 0) - value_or(actor_state.resources.spell_slot_1,
                 0), (actor.data.level + 1) // 2 // 1))
-          slots_back_2:
+          level_2_slots:
+            label: "if(value == 0, '', definitions.srd_counts_in_words[value] + if(value == 1, ' level 2 slot', ' level 2 slots'))"
             range:
               min: '0'
               max: max(0, min(value_or(actor_state.resource_maxima.spell_slot_2, 0) - value_or(actor_state.resources.spell_slot_2,
                 0), (actor.data.level + 1) // 2 // 2))
-          slots_back_3:
+          level_3_slots:
+            label: "if(value == 0, '', definitions.srd_counts_in_words[value] + if(value == 1, ' level 3 slot', ' level 3 slots'))"
             range:
               min: '0'
               max: max(0, min(value_or(actor_state.resource_maxima.spell_slot_3, 0) - value_or(actor_state.resources.spell_slot_3,
                 0), (actor.data.level + 1) // 2 // 3))
-          slots_back_4:
+          level_4_slots:
+            label: "if(value == 0, '', definitions.srd_counts_in_words[value] + if(value == 1, ' level 4 slot', ' level 4 slots'))"
             range:
               min: '0'
               max: max(0, min(value_or(actor_state.resource_maxima.spell_slot_4, 0) - value_or(actor_state.resources.spell_slot_4,
                 0), (actor.data.level + 1) // 2 // 4))
-          slots_back_5:
+          level_5_slots:
+            label: "if(value == 0, '', definitions.srd_counts_in_words[value] + if(value == 1, ' level 5 slot', ' level 5 slots'))"
             range:
               min: '0'
               max: max(0, min(value_or(actor_state.resource_maxima.spell_slot_5, 0) - value_or(actor_state.resources.spell_slot_5,
@@ -46643,78 +46649,78 @@ character_features:
         - condition: combat.encounter_active != true and actor_state.short_rest_hit_dice_available == true and
             actor_state.short_rest_hit_dice_tick == state.lasting_tick
           reason: Use this right after a Short Rest.
-        - condition: slots_back_1 + slots_back_2 * 2 + slots_back_3 * 3 + slots_back_4 * 4 + slots_back_5 * 5 >= 1
+        - condition: level_1_slots + level_2_slots * 2 + level_3_slots * 3 + level_4_slots * 4 + level_5_slots * 5 >= 1
           reason: Choose at least one spell slot.
-        - condition: slots_back_1 + slots_back_2 * 2 + slots_back_3 * 3 + slots_back_4 * 4 + slots_back_5 * 5 <= (_feature.level + 1) // 2
+        - condition: level_1_slots + level_2_slots * 2 + level_3_slots * 3 + level_4_slots * 4 + level_5_slots * 5 <= (_feature.level + 1) // 2
           reason: Together those slots are more than half your level.
-        - condition: slots_back_1 <= max(0, value_or(actor_state.resource_maxima.spell_slot_1, 0) -
+        - condition: level_1_slots <= max(0, value_or(actor_state.resource_maxima.spell_slot_1, 0) -
             value_or(actor_state.resources.spell_slot_1, 0)) and
-            slots_back_2 <= max(0, value_or(actor_state.resource_maxima.spell_slot_2, 0) - value_or(actor_state.resources.spell_slot_2, 0)) and
-            slots_back_3 <= max(0, value_or(actor_state.resource_maxima.spell_slot_3, 0) - value_or(actor_state.resources.spell_slot_3, 0))
+            level_2_slots <= max(0, value_or(actor_state.resource_maxima.spell_slot_2, 0) - value_or(actor_state.resources.spell_slot_2, 0)) and
+            level_3_slots <= max(0, value_or(actor_state.resource_maxima.spell_slot_3, 0) - value_or(actor_state.resources.spell_slot_3, 0))
           reason: You haven't spent that many spell slots.
-        - condition: slots_back_4 <= max(0, value_or(actor_state.resource_maxima.spell_slot_4, 0) - value_or(actor_state.resources.spell_slot_4, 0)) and
-            slots_back_5 <= max(0, value_or(actor_state.resource_maxima.spell_slot_5, 0) - value_or(actor_state.resources.spell_slot_5, 0))
+        - condition: level_4_slots <= max(0, value_or(actor_state.resource_maxima.spell_slot_4, 0) - value_or(actor_state.resources.spell_slot_4, 0)) and
+            level_5_slots <= max(0, value_or(actor_state.resource_maxima.spell_slot_5, 0) - value_or(actor_state.resources.spell_slot_5, 0))
           reason: You haven't spent that many spell slots.
         limit: {times: 1, per: long_rest}
         steps:
         - list_push:
             list: _feature_rows
-            value: {label: "'Slot levels regained'", value: slots_back_1 + slots_back_2 * 2 + slots_back_3 * 3 + slots_back_4 * 4 + slots_back_5 * 5}
-        - condition: slots_back_1 > 0
+            value: {label: "'Slot levels regained'", value: level_1_slots + level_2_slots * 2 + level_3_slots * 3 + level_4_slots * 4 + level_5_slots * 5}
+        - condition: level_1_slots > 0
           on_true:
           - call: restore_srd_resource
             params:
               target: '{_actor_state_id}'
               resource: spell_slot_1
-              amount: '{slots_back_1}'
+              amount: '{level_1_slots}'
               hit_die_class: ''
           - list_push:
               list: _feature_rows
-              value: {label: "'Level 1 spell slots regained'", value: slots_back_1}
-        - condition: slots_back_2 > 0
+              value: {label: "'Level 1 spell slots regained'", value: level_1_slots}
+        - condition: level_2_slots > 0
           on_true:
           - call: restore_srd_resource
             params:
               target: '{_actor_state_id}'
               resource: spell_slot_2
-              amount: '{slots_back_2}'
+              amount: '{level_2_slots}'
               hit_die_class: ''
           - list_push:
               list: _feature_rows
-              value: {label: "'Level 2 spell slots regained'", value: slots_back_2}
-        - condition: slots_back_3 > 0
+              value: {label: "'Level 2 spell slots regained'", value: level_2_slots}
+        - condition: level_3_slots > 0
           on_true:
           - call: restore_srd_resource
             params:
               target: '{_actor_state_id}'
               resource: spell_slot_3
-              amount: '{slots_back_3}'
+              amount: '{level_3_slots}'
               hit_die_class: ''
           - list_push:
               list: _feature_rows
-              value: {label: "'Level 3 spell slots regained'", value: slots_back_3}
-        - condition: slots_back_4 > 0
+              value: {label: "'Level 3 spell slots regained'", value: level_3_slots}
+        - condition: level_4_slots > 0
           on_true:
           - call: restore_srd_resource
             params:
               target: '{_actor_state_id}'
               resource: spell_slot_4
-              amount: '{slots_back_4}'
+              amount: '{level_4_slots}'
               hit_die_class: ''
           - list_push:
               list: _feature_rows
-              value: {label: "'Level 4 spell slots regained'", value: slots_back_4}
-        - condition: slots_back_5 > 0
+              value: {label: "'Level 4 spell slots regained'", value: level_4_slots}
+        - condition: level_5_slots > 0
           on_true:
           - call: restore_srd_resource
             params:
               target: '{_actor_state_id}'
               resource: spell_slot_5
-              amount: '{slots_back_5}'
+              amount: '{level_5_slots}'
               hit_die_class: ''
           - list_push:
               list: _feature_rows
-              value: {label: "'Level 5 spell slots regained'", value: slots_back_5}
+              value: {label: "'Level 5 spell slots regained'", value: level_5_slots}
     archdruid:
       label: Archdruid
       text: When you roll Initiative with no uses of Wild Shape left, you regain one.
@@ -46731,6 +46737,7 @@ character_features:
         picks:
           uses_turned:
             range: {min: '1', max: 'min(4, actor_state.resources.wild_shape)'}
+            label: "definitions.srd_counts_in_words[value] + if(value == 1, ' use', ' uses')"
         needs: {condition: actor_state.resources.wild_shape >= 1, reason: You have no uses of Wild Shape left.}
         limit: {times: 1, per: long_rest}
         steps:
@@ -47025,27 +47032,32 @@ character_features:
       use:
         replaces: arcane-recovery
         picks:
-          slots_back_1:
+          level_1_slots:
+            label: "if(value == 0, '', definitions.srd_counts_in_words[value] + if(value == 1, ' level 1 slot', ' level 1 slots'))"
             range:
               min: '0'
               max: max(0, min(value_or(actor_state.resource_maxima.spell_slot_1, 0) - value_or(actor_state.resources.spell_slot_1,
                 0), (actor.data.level + 1) // 2 // 1))
-          slots_back_2:
+          level_2_slots:
+            label: "if(value == 0, '', definitions.srd_counts_in_words[value] + if(value == 1, ' level 2 slot', ' level 2 slots'))"
             range:
               min: '0'
               max: max(0, min(value_or(actor_state.resource_maxima.spell_slot_2, 0) - value_or(actor_state.resources.spell_slot_2,
                 0), (actor.data.level + 1) // 2 // 2))
-          slots_back_3:
+          level_3_slots:
+            label: "if(value == 0, '', definitions.srd_counts_in_words[value] + if(value == 1, ' level 3 slot', ' level 3 slots'))"
             range:
               min: '0'
               max: max(0, min(value_or(actor_state.resource_maxima.spell_slot_3, 0) - value_or(actor_state.resources.spell_slot_3,
                 0), (actor.data.level + 1) // 2 // 3))
-          slots_back_4:
+          level_4_slots:
+            label: "if(value == 0, '', definitions.srd_counts_in_words[value] + if(value == 1, ' level 4 slot', ' level 4 slots'))"
             range:
               min: '0'
               max: max(0, min(value_or(actor_state.resource_maxima.spell_slot_4, 0) - value_or(actor_state.resources.spell_slot_4,
                 0), (actor.data.level + 1) // 2 // 4))
-          slots_back_5:
+          level_5_slots:
+            label: "if(value == 0, '', definitions.srd_counts_in_words[value] + if(value == 1, ' level 5 slot', ' level 5 slots'))"
             range:
               min: '0'
               max: max(0, min(value_or(actor_state.resource_maxima.spell_slot_5, 0) - value_or(actor_state.resources.spell_slot_5,
@@ -47056,17 +47068,17 @@ character_features:
         - condition: combat.encounter_active != true and actor_state.short_rest_hit_dice_available == true and
             actor_state.short_rest_hit_dice_tick == state.lasting_tick
           reason: Use this right after a Short Rest.
-        - condition: slots_back_1 + slots_back_2 * 2 + slots_back_3 * 3 + slots_back_4 * 4 + slots_back_5 * 5 >= 1
+        - condition: level_1_slots + level_2_slots * 2 + level_3_slots * 3 + level_4_slots * 4 + level_5_slots * 5 >= 1
           reason: Choose at least one spell slot.
-        - condition: slots_back_1 + slots_back_2 * 2 + slots_back_3 * 3 + slots_back_4 * 4 + slots_back_5 * 5 <= (_feature.level + 1) // 2
+        - condition: level_1_slots + level_2_slots * 2 + level_3_slots * 3 + level_4_slots * 4 + level_5_slots * 5 <= (_feature.level + 1) // 2
           reason: Together those slots are more than half your level.
-        - condition: slots_back_1 <= max(0, value_or(actor_state.resource_maxima.spell_slot_1, 0) -
+        - condition: level_1_slots <= max(0, value_or(actor_state.resource_maxima.spell_slot_1, 0) -
             value_or(actor_state.resources.spell_slot_1, 0)) and
-            slots_back_2 <= max(0, value_or(actor_state.resource_maxima.spell_slot_2, 0) - value_or(actor_state.resources.spell_slot_2, 0)) and
-            slots_back_3 <= max(0, value_or(actor_state.resource_maxima.spell_slot_3, 0) - value_or(actor_state.resources.spell_slot_3, 0))
+            level_2_slots <= max(0, value_or(actor_state.resource_maxima.spell_slot_2, 0) - value_or(actor_state.resources.spell_slot_2, 0)) and
+            level_3_slots <= max(0, value_or(actor_state.resource_maxima.spell_slot_3, 0) - value_or(actor_state.resources.spell_slot_3, 0))
           reason: You haven't spent that many spell slots.
-        - condition: slots_back_4 <= max(0, value_or(actor_state.resource_maxima.spell_slot_4, 0) - value_or(actor_state.resources.spell_slot_4, 0)) and
-            slots_back_5 <= max(0, value_or(actor_state.resource_maxima.spell_slot_5, 0) - value_or(actor_state.resources.spell_slot_5, 0))
+        - condition: level_4_slots <= max(0, value_or(actor_state.resource_maxima.spell_slot_4, 0) - value_or(actor_state.resources.spell_slot_4, 0)) and
+            level_5_slots <= max(0, value_or(actor_state.resource_maxima.spell_slot_5, 0) - value_or(actor_state.resources.spell_slot_5, 0))
           reason: You haven't spent that many spell slots.
         steps:
         - call: spend_srd_resource
@@ -47076,62 +47088,62 @@ character_features:
             amount: 1
         - list_push:
             list: _feature_rows
-            value: {label: "'Slot levels regained'", value: slots_back_1 + slots_back_2 * 2 + slots_back_3 * 3 + slots_back_4 * 4 + slots_back_5 * 5}
-        - condition: slots_back_1 > 0
+            value: {label: "'Slot levels regained'", value: level_1_slots + level_2_slots * 2 + level_3_slots * 3 + level_4_slots * 4 + level_5_slots * 5}
+        - condition: level_1_slots > 0
           on_true:
           - call: restore_srd_resource
             params:
               target: '{_actor_state_id}'
               resource: spell_slot_1
-              amount: '{slots_back_1}'
+              amount: '{level_1_slots}'
               hit_die_class: ''
           - list_push:
               list: _feature_rows
-              value: {label: "'Level 1 spell slots regained'", value: slots_back_1}
-        - condition: slots_back_2 > 0
+              value: {label: "'Level 1 spell slots regained'", value: level_1_slots}
+        - condition: level_2_slots > 0
           on_true:
           - call: restore_srd_resource
             params:
               target: '{_actor_state_id}'
               resource: spell_slot_2
-              amount: '{slots_back_2}'
+              amount: '{level_2_slots}'
               hit_die_class: ''
           - list_push:
               list: _feature_rows
-              value: {label: "'Level 2 spell slots regained'", value: slots_back_2}
-        - condition: slots_back_3 > 0
+              value: {label: "'Level 2 spell slots regained'", value: level_2_slots}
+        - condition: level_3_slots > 0
           on_true:
           - call: restore_srd_resource
             params:
               target: '{_actor_state_id}'
               resource: spell_slot_3
-              amount: '{slots_back_3}'
+              amount: '{level_3_slots}'
               hit_die_class: ''
           - list_push:
               list: _feature_rows
-              value: {label: "'Level 3 spell slots regained'", value: slots_back_3}
-        - condition: slots_back_4 > 0
+              value: {label: "'Level 3 spell slots regained'", value: level_3_slots}
+        - condition: level_4_slots > 0
           on_true:
           - call: restore_srd_resource
             params:
               target: '{_actor_state_id}'
               resource: spell_slot_4
-              amount: '{slots_back_4}'
+              amount: '{level_4_slots}'
               hit_die_class: ''
           - list_push:
               list: _feature_rows
-              value: {label: "'Level 4 spell slots regained'", value: slots_back_4}
-        - condition: slots_back_5 > 0
+              value: {label: "'Level 4 spell slots regained'", value: level_4_slots}
+        - condition: level_5_slots > 0
           on_true:
           - call: restore_srd_resource
             params:
               target: '{_actor_state_id}'
               resource: spell_slot_5
-              amount: '{slots_back_5}'
+              amount: '{level_5_slots}'
               hit_die_class: ''
           - list_push:
               list: _feature_rows
-              value: {label: "'Level 5 spell slots regained'", value: slots_back_5}
+              value: {label: "'Level 5 spell slots regained'", value: level_5_slots}
     divine_spark:
       label: Divine Spark
       text: As a Magic action, spend a use of Channel Divinity on another creature you can see within 30
@@ -82087,31 +82099,31 @@ tools:
       required: false
       minimum: 1
       maximum: 5
-    - name: slots_back_1
+    - name: level_1_slots
       type: integer
       description: How many level 1 spell slots the feature brings back.
       required: false
       minimum: 0
       maximum: 10
-    - name: slots_back_2
+    - name: level_2_slots
       type: integer
       description: How many level 2 spell slots the feature brings back.
       required: false
       minimum: 0
       maximum: 10
-    - name: slots_back_3
+    - name: level_3_slots
       type: integer
       description: How many level 3 spell slots the feature brings back.
       required: false
       minimum: 0
       maximum: 10
-    - name: slots_back_4
+    - name: level_4_slots
       type: integer
       description: How many level 4 spell slots the feature brings back.
       required: false
       minimum: 0
       maximum: 10
-    - name: slots_back_5
+    - name: level_5_slots
       type: integer
       description: How many level 5 spell slots the feature brings back.
       required: false

@@ -404,7 +404,9 @@ Each tool input the player picks gets a `choices` entry, one of:
   that is a precondition, whose reason the player reads. When the list can come out empty, give
   the tool a precondition that doesn't read the pick ("You carry no flag."), so the button says why
   it is off.
-- `range`, a whole number between the expressions `min` and `max`.
+- `range`, a whole number between the expressions `min` and `max`. A `label` beside it says what the
+  number picked is called where the step is named: `text(value) + ' times'`. Empty words leave it out,
+  as for none of something; with no label it is the number.
 - `text`, words of the player's own, at most the expression `max` characters.
 
 A choice reads the character, `state`, `combat` and `definitions`. One that depends on another
@@ -418,7 +420,7 @@ The panel asks beside the control's button, in any panel. An input with a single
 without asking, and a control whose inputs aren't all picked is off and says what is missing. The
 owner takes only picks the control declares and offers at that moment, and all of them, whoever
 sends them. In the
-queue a step is named with its picks ("Toll: The Alarm, 2").
+queue a step is named with its picks ("Toll: The Alarm, 2 times").
 
 Before the player picks, a control is decided on what is already known: a precondition, check
 or payment that reads an input still to pick, or a measured fact, is left to the check on the
@@ -741,7 +743,7 @@ A `use` holds any of these:
 
 - `picks`: the tool's inputs that whoever uses this feature picks, each written as a control's
   [`choices` entry](#who-has-a-control-and-where-its-choices-come-from): `{from, label}` or
-  `{range: {min, max}}`. Each is an optional input of the tool (`required: false`), needed by the
+  `{range: {min, max}, label}`. Each is an optional input of the tool (`required: false`), needed by the
   features that pick it. `needs`, `spends` and `steps` read it by its name, and `needs` says which
   values are refused.
 - `chosen`: the tool's inputs that the panel gives from what the player chose on it, such as a
