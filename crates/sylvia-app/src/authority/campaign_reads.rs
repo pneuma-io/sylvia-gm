@@ -93,18 +93,21 @@ impl CampaignReads {
         &self,
         campaign_id: &str,
     ) -> Result<advancement::LevelUpOffers, super::actions::ActionError> {
-        Ok(self
+        let (offers, faults) = self
             .read(campaign_id, |store, id, last| {
+                let mut faults = advancement::Faults::new();
                 if let Some(offers) = &last.offers {
-                    return Ok(offers.clone());
+                    return Ok((offers.clone(), faults));
                 }
-                let (offers, complete) = advancement::offers_on(store, id)?;
+                let (offers, complete) = advancement::offers_on(store, id, &mut faults)?;
                 if complete {
                     last.offers = Some(offers.clone());
                 }
-                Ok(offers)
+                Ok((offers, faults))
             })
-            .await?)
+            .await?;
+        advancement::keep_faults(&self.store, faults);
+        Ok(offers)
     }
 }
 

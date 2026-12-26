@@ -457,7 +457,7 @@
     const held = choicePending
       ? 'Answer the question that is waiting first.'
       : busy
-        ? 'Sylvia is working. You can level up when the turn ends.'
+        ? 'Sylvia is responding. You can level up when the reply ends.'
         : draft.taking
           ? 'Taking the level…'
           : '';

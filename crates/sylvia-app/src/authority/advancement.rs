@@ -45,16 +45,72 @@ const OLD_RULES_EXPORT: &str = "_advancement_options";
 /// The level-up cards of a campaign, in participant order.
 pub type LevelUpOffers = Vec<JsonMap>;
 
+/// What the rules got wrong while a card was read: one private record for each. The player reads only that the
+/// rules have a mistake.
+pub(crate) type Faults = Vec<JsonMap>;
+
+/// The kind of those records.
+const CARD_RULE_FAILED: &str = "level_card_rule_failed";
+
 /// Everyone's next earned level, as the card first shows it, in participant order.
 pub async fn level_up_offers(store: &StoreHandle, campaign_id: &str) -> Result<LevelUpOffers, ActionError> {
     let _operation = store.operation()?;
     let id = campaign_id.to_owned();
-    Ok(store.call(move |store| offers_on(store, &id)).await?.0)
+    let mut faults = Faults::new();
+    let (offers, faults) = store
+        .call(move |store| {
+            let offers = offers_on(store, &id, &mut faults)?.0;
+            Ok((offers, faults))
+        })
+        .await?;
+    keep_faults(store, faults);
+    Ok(offers)
+}
+
+/// Keeps each fault once with the owner's private mechanics records, which a problem report reads. The page asks
+/// for the same card again and again, so one that is kept already isn't added.
+pub(crate) fn keep_faults(store: &StoreHandle, faults: Faults) {
+    for fault in faults {
+        let kept = store.narration().mechanics_diagnostics();
+        if !kept.iter().any(|held| held.as_object() == Some(&fault)) {
+            store.narration().record_mechanics_diagnostic(fault);
+        }
+    }
+}
+
+/// The rule that failed on `tool`'s card: the declaration's path or the tool's own failure, as `rule`.
+fn fault(tool: &CatalogTool, code: &str, rule: &str) -> JsonMap {
+    [
+        ("kind", CARD_RULE_FAILED),
+        ("package_id", &tool.package_id),
+        ("tool_name", &tool.name),
+        ("code", code),
+        ("rule", rule),
+    ]
+    .into_iter()
+    .map(|(key, value)| (key.to_owned(), value.into()))
+    .collect()
+}
+
+/// The faults that close `card`.
+fn faults_of(tool: &CatalogTool, card: &Card) -> Faults {
+    let closing = card.offer.findings.iter().filter(|finding| finding.refuses());
+    closing
+        .map(|finding| {
+            let mut kept = fault(tool, finding.code, &finding.reason);
+            kept.insert("choice".into(), finding.choice.clone().into());
+            kept
+        })
+        .collect()
 }
 
 /// [`level_up_offers`] on an open store, and whether every read succeeded, so that the caller may
 /// keep them.
-pub(crate) fn offers_on(store: &AuthorityStore, campaign_id: &str) -> StoreResult<(LevelUpOffers, bool)> {
+pub(crate) fn offers_on(
+    store: &AuthorityStore,
+    campaign_id: &str,
+    faults: &mut Faults,
+) -> StoreResult<(LevelUpOffers, bool)> {
     let state = store.campaign_head(campaign_id)?.state;
     let declared = super::content_reads::decision_scope_declaration(store, &state)?;
     let players = crate::decision_scope::player_viewer_ids(&state, declared.as_ref());
@@ -67,8 +123,10 @@ pub(crate) fn offers_on(store: &AuthorityStore, campaign_id: &str) -> StoreResul
         if participant.package_id() != tool.package_id {
             continue;
         }
-        if let Some(card) = card_of(&tool, &state, id, &json!({})).filter(due) {
-            offers.push(shown(&tool, &state, id, players.contains(id), &card));
+        let Some(card) = card_of(&tool, &state, id, &json!({})) else { continue };
+        faults.extend(faults_of(&tool, &card));
+        if due(&card) {
+            offers.push(shown(&tool, &state, id, players.contains(id), &card, faults));
         }
     }
     Ok((offers, true))
@@ -83,13 +141,16 @@ pub async fn character_offer(
 ) -> Result<JsonMap, ActionError> {
     let _operation = store.operation()?;
     let (campaign_id, character) = (campaign_id.to_owned(), character.to_owned());
-    store
+    let mut faults = Faults::new();
+    let (offer, faults) = store
         .call(move |store| {
             let state = store.campaign_head(&campaign_id)?.state;
-            Ok(offer_on(store, &state, &character, &picks))
+            let offer = offer_on(store, &state, &character, &picks, &mut faults);
+            Ok((offer, faults))
         })
-        .await?
-        .map_err(ActionError::from)
+        .await?;
+    keep_faults(store, faults);
+    offer.map_err(ActionError::from)
 }
 
 fn offer_on(
@@ -97,10 +158,12 @@ fn offer_on(
     state: &CampaignState,
     character: &str,
     picks: &Json,
+    faults: &mut Faults,
 ) -> Result<JsonMap, Failure> {
     let (tool, played) = readable(store, state, character)?;
     let card = card_of(&tool, state, character, picks).ok_or_else(unavailable)?;
-    Ok(shown(&tool, state, character, played, &card))
+    faults.extend(faults_of(&tool, &card));
+    Ok(shown(&tool, state, character, played, &card, faults))
 }
 
 /// The action that takes `character`'s levels, and whether the player plays them. The player reads
@@ -131,23 +194,33 @@ pub async fn recommended_levels(
 ) -> Result<JsonMap, ActionError> {
     let _operation = store.operation()?;
     let (campaign_id, character) = (campaign_id.to_owned(), character.to_owned());
-    store
+    let mut faults = Faults::new();
+    let (levels, faults) = store
         .call(move |store| {
             let state = store.campaign_head(&campaign_id)?.state;
             let held = readable(store, &state, &character);
-            Ok(held.map(|(tool, _)| recommended_on(&tool, &state, &character, &given)))
+            let levels = held.map(|(tool, _)| recommended_on(&tool, &state, &character, &given, &mut faults));
+            Ok((levels, faults))
         })
-        .await?
-        .map_err(ActionError::from)
+        .await?;
+    keep_faults(store, faults);
+    levels.map_err(ActionError::from)
 }
 
-fn recommended_on(tool: &CatalogTool, state: &CampaignState, character: &str, given: &Json) -> JsonMap {
+fn recommended_on(
+    tool: &CatalogTool,
+    state: &CampaignState,
+    character: &str,
+    given: &Json,
+    faults: &mut Faults,
+) -> JsonMap {
     let mut levels = Vec::new();
     let mut left = Json::Null;
     let mut copy = read_context(state, JsonMap::new(), true);
     let mut reached = None;
     let recommends = tool.execute.level_rules().is_some_and(Rules::recommends);
     while let Some(level) = recommended_level(tool, &copy, character, given).filter(|_| recommends) {
+        faults.extend(faults_of(tool, &level.card));
         // An action that leaves the character on the same level ends the list.
         if !level.card.offer.open || level.card.offer.next_level <= reached {
             break;
@@ -155,7 +228,7 @@ fn recommended_on(tool: &CatalogTool, state: &CampaignState, character: &str, gi
         reached = level.card.offer.next_level;
         let Recommendation { card, choices, yours } = level;
         copy.parameters = action_parameters(character, &card.picks);
-        let taken = if card.ready { Some(gives(tool, &copy)) } else { None };
+        let taken = if card.ready { Some(gives(tool, &copy, faults)) } else { None };
         match taken {
             Some(Ok((gives, outcome))) => {
                 levels.push(json!({
@@ -280,7 +353,14 @@ fn participants(state: &CampaignState) -> JsonMap {
 
 /// The card as the page reads it, with who it is for and whether the player plays them, the campaign
 /// revision it was read at, and the tools whose result told the story about the level.
-fn shown(tool: &CatalogTool, state: &CampaignState, character: &str, played: bool, card: &Card) -> JsonMap {
+fn shown(
+    tool: &CatalogTool,
+    state: &CampaignState,
+    character: &str,
+    played: bool,
+    card: &Card,
+    faults: &mut Faults,
+) -> JsonMap {
     let mut offer = match serde_json::to_value(card) {
         Ok(Json::Object(offer)) => offer,
         _ => JsonMap::new(),
@@ -292,7 +372,7 @@ fn shown(tool: &CatalogTool, state: &CampaignState, character: &str, played: boo
     offer.insert("played".into(), played.into());
     offer.insert("campaign_revision".into(), state.revision.into());
     if card.ready {
-        match gives(tool, &read_context(state, action_parameters(character, &card.picks), true)) {
+        match gives(tool, &read_context(state, action_parameters(character, &card.picks), true), faults) {
             Ok((gives, _)) => {
                 offer.insert("gives".into(), Json::Array(gives));
             }
@@ -313,8 +393,12 @@ fn shown(tool: &CatalogTool, state: &CampaignState, character: &str, played: boo
 
 /// What the level gives: every row of the action's result card, from a run of `context` on a copy,
 /// and that run with every die at its lowest. `Err` is why the action would refuse.
-fn gives(tool: &CatalogTool, context: &MechanicContext) -> Result<(Vec<Json>, MechanicOutcome), String> {
-    let run = |rolls| -> Result<(Vec<Json>, MechanicOutcome), String> {
+fn gives(
+    tool: &CatalogTool,
+    context: &MechanicContext,
+    faults: &mut Faults,
+) -> Result<(Vec<Json>, MechanicOutcome), String> {
+    let mut run = |rolls| -> Result<(Vec<Json>, MechanicOutcome), String> {
         match tool.execute.run(&tool.name, context, Some("level_up_card"), rolls) {
             Ok(outcome) => {
                 let card = outcome.result.get("result_card");
@@ -323,13 +407,29 @@ fn gives(tool: &CatalogTool, context: &MechanicContext) -> Result<(Vec<Json>, Me
                 Ok((rows.cloned().collect(), outcome))
             }
             Err(MechanicFailure::Rejected(error)) => Err(error.message().to_owned()),
-            Err(MechanicFailure::Failed { .. }) => {
+            Err(failure) => {
+                faults.push(failed(tool, &failure));
                 Err("These rules have a mistake, so this level can't be taken.".to_owned())
             }
         }
     };
     let ((low, outcome), (high, _)) = (run(Rolls::Lowest)?, run(Rolls::Highest)?);
     Ok((low.iter().filter_map(|row| either_roll(row, &high)).collect(), outcome))
+}
+
+/// The private record of a run that failed in the rules themselves.
+fn failed(tool: &CatalogTool, failure: &MechanicFailure) -> JsonMap {
+    match failure {
+        MechanicFailure::Failed { class, message, .. } => fault(tool, class, message),
+        MechanicFailure::NotWorkedOut(values) => {
+            let rules: Vec<_> = values
+                .iter()
+                .map(|value| format!("{}: {}: {}", value.rule, value.value, value.reason))
+                .collect();
+            fault(tool, "value_not_worked_out", &rules.join("; "))
+        }
+        MechanicFailure::Rejected(error) => fault(tool, "refused", error.message()),
+    }
 }
 
 /// A row of the lowest rolls as the player reads it before rolling: itself when `high` has it too,

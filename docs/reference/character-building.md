@@ -315,6 +315,9 @@ unless every answer passes.
   the check) and the `ruleset_` codes, such as `ruleset_expression`, `ruleset_facts`,
   `ruleset_level`, `ruleset_award` (an award that couldn't be worked out),
   `ruleset_result_schema`, `ruleset_unwritable` and `ruleset_derive`.
+- **Played by someone else:** when the Ruleset is at fault on a card, the player reads "These rules have a
+  mistake, so this level can't be taken." The rule that failed goes to the owner's private mechanics records as
+  `level_card_rule_failed`: the package, the action, the `ruleset_` code, the choice and the declaration's path.
 - **Reported, never refusing:** a label or reason that can't be written (`ruleset_label`,
   `ruleset_reason_placeholder`), a `default`, `recommended` or `last_resort` that can't be read (`ruleset_default`,
   `ruleset_recommended`), and `choice_unanswerable`. The latter is a choice none of whose

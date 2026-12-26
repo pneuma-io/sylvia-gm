@@ -7414,18 +7414,25 @@ fn copy_tree(from: &Path, to: &Path) {
 /// (style `system`, as the shipped fight start writes). Its package record names the changed
 /// runtime's size and hash, and the record's content root again.
 fn srd_lite_with_lines(folder: &Path) -> BundledSources {
+    srd_lite_with_runtime(folder, |yaml| {
+        let tool = yaml.find("\n  prepare_srd_creature:\n").expect("the shipped tool");
+        let effects = "\n    effects:\n";
+        let at = tool + yaml[tool..].find(effects).expect("its effects") + effects.len();
+        let lines = "    - narrate:\n        text: 'The {name} lifts its head and scents the air.'\n        \
+                     style: player_facing\n    - narrate:\n        text: 'For the GM only: the {name} has not \
+                     eaten in days.'\n        style: system\n";
+        format!("{}{lines}{}", &yaml[..at], &yaml[at..])
+    })
+}
+
+/// SRD Lite as it ships, copied into `folder`, whose rules `edit` changes. The package record takes the file's
+/// new size and hash.
+fn srd_lite_with_runtime(folder: &Path, edit: impl FnOnce(&str) -> String) -> BundledSources {
     use sha2::{Digest, Sha256};
     let root = folder.join("srd-lite");
     copy_tree(&repository().join("rulesets").join("srd-lite"), &root);
     let runtime = root.join("runtime").join("ruleset.yaml");
-    let yaml = String::from_utf8(std::fs::read(&runtime).unwrap()).unwrap().replace("\r\n", "\n");
-    let tool = yaml.find("\n  prepare_srd_creature:\n").expect("the shipped tool");
-    let effects = "\n    effects:\n";
-    let at = tool + yaml[tool..].find(effects).expect("its effects") + effects.len();
-    let lines = "    - narrate:\n        text: 'The {name} lifts its head and scents the air.'\n        \
-                 style: player_facing\n    - narrate:\n        text: 'For the GM only: the {name} has not \
-                 eaten in days.'\n        style: system\n";
-    let yaml = format!("{}{lines}{}", &yaml[..at], &yaml[at..]);
+    let yaml = edit(&String::from_utf8(std::fs::read(&runtime).unwrap()).unwrap().replace("\r\n", "\n"));
     std::fs::write(&runtime, &yaml).unwrap();
     let record_path = root.join("package-record.json");
     let mut record: J = serde_json::from_slice(&std::fs::read(&record_path).unwrap()).unwrap();
@@ -7441,6 +7448,63 @@ fn srd_lite_with_lines(folder: &Path) -> BundledSources {
     record["content_sha256"] = json!(claim);
     std::fs::write(&record_path, serde_json::to_vec_pretty(&record).unwrap()).unwrap();
     BundledSources { srd_root: root, ..BundledSources::from_repository_root(&repository()) }
+}
+
+/// Plays nothing: opens `character`'s saved campaign on SRD Lite as `edit` breaks it, reads the story's cards
+/// twice, and gives them with the private records kept.
+fn cards_on_broken_rules(id: &str, character: (J, J), edit: fn(&str) -> String) -> Option<(J, Vec<J>)> {
+    use sylvia_app::authority::advancement::level_up_offers;
+    use sylvia_store::{AuthorityStore, StoreHandle};
+    let (participant, state) = character;
+    let who = participant["id"].as_str().unwrap().to_owned();
+    let mut read = None;
+    let result = play_package(
+        json!({
+            "id": id, "description": "A card on rules with a mistake in them.", "covers": [],
+            "initial_state": [{"key": "entities", "value": {who: state}},
+                              {"key": "state", "value": rift_041_state()}],
+            "participants": [participant], "rolls": [], "steps": []
+        }),
+        |folder| srd_lite_with_runtime(folder, edit),
+        |directory| {
+            let database = directory.join("campaign.sqlite3");
+            let (store, _thread) =
+                StoreHandle::spawn(move || AuthorityStore::open_for_application_owner(&database, None))
+                    .unwrap();
+            let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+            let cards = || runtime.block_on(level_up_offers(&store, "scenario-campaign")).unwrap();
+            let (first, second) = (cards(), cards());
+            assert_eq!(first, second);
+            read = Some((json!(first), store.narration().mechanics_diagnostics()));
+        },
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+    read
+}
+
+/// A level's card that a mistake in the rules closes tells the player so in plain words. The owner's private
+/// records name the rule that failed, once, so that a problem report can say it.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_level_card_closed_by_a_broken_rule_names_the_rule_privately() {
+    let (fighter, mut state) = starter("fighter", "bram");
+    state["advancement_target"] = json!(2);
+    let read = cards_on_broken_rules("level-card-broken-rule", (fighter, state), |yaml| {
+        let from = "from: definitions.srd_advancement_hit_point_methods";
+        assert_eq!(yaml.matches(from).count(), 1);
+        yaml.replace(from, "from: definitions.no_such_table")
+    });
+    let Some((cards, records)) = read else { return }; // Played in another shard.
+    let card = &cards[0];
+    assert_eq!((&card["ready"], &card["findings"]), (&json!(false), &J::Null), "{card}");
+    assert_eq!(card["reason"], "These rules have a mistake, so this level can't be taken.");
+    assert!(!card.to_string().contains("no_such_table"), "{card}");
+    let [record] = records.as_slice() else { panic!("one record: {records:?}") };
+    assert_eq!(record["kind"], "level_card_rule_failed");
+    assert_eq!(record["tool_name"], "level_up_character");
+    let rule = record["rule"].as_str().unwrap();
+    assert!(rule.contains("character_building.advancement") && rule.contains("options.from"), "{rule}");
+    assert_eq!(record["choice"], "hit_points");
 }
 
 /// `prepare_srd_creature`'s line for the player, chosen by the Ruleset, is shown with its result

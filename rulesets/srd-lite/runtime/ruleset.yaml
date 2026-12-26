@@ -41782,7 +41782,7 @@ character_building:
           - condition: option.needed_by == null or option.needed_by == ''
             reason: '{option.needed_by} needs it.'
           - condition: option.feat == null
-            reason: What {option.name} taught can't be taken back.
+            reason: You keep what {option.name} taught you, so it can't be replaced.
       - id: choice
         label: Choice
         label_from: item.label
