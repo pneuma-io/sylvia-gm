@@ -7666,7 +7666,8 @@ html[data-host-platform='linux']
   color: var(--text-bright);
   font-size: 12.5px;
 }
-.sequence-stale {
+.sequence-stale,
+.sequence-waiting {
   margin: 0 0 6px;
   color: var(--text-bright);
   font-size: 0.78rem;
@@ -10373,14 +10374,16 @@ dialog.app-dialog .tutorial-entry {
 @container queue-panel (min-width: 620px) {
   /* The tray stays one compact row at the top of a tall panel. */
   .action-sequence {
-    flex-direction: row;
+    flex-flow: row wrap;
     align-items: flex-start;
+    justify-content: flex-end;
     gap: 12px;
     height: auto;
   }
   .action-sequence > .sequence-heading {
     display: grid;
     align-content: start;
+    justify-content: start;
     justify-items: start;
     gap: 4px;
     width: 150px;
@@ -10391,9 +10394,10 @@ dialog.app-dialog .tutorial-entry {
   .action-sequence > .sequence-heading .sequence-note {
     white-space: normal;
   }
+  /* The steps keep room for a whole one. Buttons that don't fit beside that go to the row below. */
   .action-sequence > .sequence-cards {
     display: flex;
-    flex: 1;
+    flex: 1 1 300px;
     flex-direction: row;
     align-items: flex-start;
     gap: 8px;
@@ -10405,12 +10409,19 @@ dialog.app-dialog .tutorial-entry {
     min-width: 200px;
     height: auto;
   }
-  .action-sequence > .sequence-controls {
-    display: grid;
-    align-content: start;
-    gap: 6px;
-    padding-left: 12px;
-    border-left: 1px solid var(--border-color);
+  /* Beside the steps a button takes its own width: a full row of it would leave them none. */
+  .action-sequence > .btn {
+    flex: 0 0 auto;
+    align-self: flex-start;
+    width: auto;
+    margin-top: 0;
+  }
+  /* What the queue is waiting for reads across the top, above the steps. */
+  .action-sequence > p:not(.sequence-empty),
+  .action-sequence > .sequence-issue {
+    order: -1;
+    flex: 1 0 100%;
+    margin: 0;
   }
 }
 
