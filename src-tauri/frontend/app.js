@@ -103,8 +103,16 @@ const SylviaGMFrontend = (() => {
     startImportRepair,
     updateRulesetCompareButton,
   } = window.SylviaRulesetBrowser;
+  const { initSavedCharacterControls } = window.SylviaSavedCharacters;
   const { initLorebookControls } = window.SylviaLorebooks;
-  const { openBuilderChat, refreshCampaignIndex, refreshNavigationIndexes, showHome } = window.SylviaCampaignIndex;
+  const {
+    discardConstructionDraft,
+    keepConstructionDraft,
+    openBuilderChat,
+    refreshCampaignIndex,
+    refreshNavigationIndexes,
+    showHome,
+  } = window.SylviaCampaignIndex;
   const { gamePanels, panelWindowBridge } = window.SylviaGamePanels;
   const { followStoryLatest, openCampaign } = window.SylviaSessionView;
   const { toolResultMarkup } = window.SylviaResultCards;
@@ -496,6 +504,7 @@ const SylviaGMFrontend = (() => {
       state.pendingCharacterCard = null;
       $('character-card-preview').hidden = true;
     });
+    initSavedCharacterControls();
     initLorebookControls();
     $('repair-import-btn').addEventListener('click', () => {
       void startImportRepair();
@@ -868,7 +877,12 @@ const SylviaGMFrontend = (() => {
     $('save-reusable-plan-btn').addEventListener('click', () => {
       void saveReusableCampaignPlan();
     });
-    $('cancel-construction-btn').addEventListener('click', showHome);
+    $('cancel-construction-btn').addEventListener('click', () => {
+      void keepConstructionDraft();
+    });
+    $('discard-construction-btn').addEventListener('click', () => {
+      void discardConstructionDraft();
+    });
     $('rename-campaign-btn').addEventListener('click', () => {
       void renameSelectedCampaign();
     });
