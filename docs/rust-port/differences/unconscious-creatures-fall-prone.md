@@ -11,4 +11,5 @@ A character at 0 Hit Points is Unconscious and now also Prone, and shows both. H
 Unconscious only: standing up takes half the Speed. In a fight saved before this, a character already at 0
 Hit Points becomes Prone when healed.
 
-A hit that takes a raging character's last Hit Points is carried out, and ends the Rage.
+A hit that takes a raging character's last Hit Points is carried out, and ends the Rage. A fall, or a spell such as
+Magic Missile, that does so ends it too: before, the Rage went on.

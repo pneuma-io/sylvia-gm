@@ -63298,10 +63298,10 @@ tools:
           - set:
               field: target.superior_defense_expires_tick
               value: null
-          - call: end_srd_rage
-            params:
-              actor_state: '{target}'
-            condition: target.rage_active == true
+        - call: end_srd_rage
+          params:
+            actor_state: '{target}'
+          condition: target.rage_active == true
       - condition: _hp_before == 0 and _effective_damage > 0 and target.creature_kind == 'character' and
           target.is_alive == true
         on_true:
