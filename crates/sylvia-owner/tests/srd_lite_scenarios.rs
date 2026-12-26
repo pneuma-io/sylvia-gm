@@ -12301,9 +12301,9 @@ fn a_042_campaign_takes_its_starting_levels_after_the_rules_update() {
             mara("max_hp", json!(max_hp)), mara("hp", json!(max_hp)), mara("initial_advancement_queue", left)
         ]})
     };
-    let mut first = rest("mara", "long");
-    first.truncate(1);
-    first.push(level_2);
+    // Nothing but the owed level is offered: the rest that ends this scenario isn't yet.
+    let night = rest("mara", "long");
+    let level_2 = offered(level_2, &["level_up_srd_character"], &["begin_srd_rest"]);
     let result = play_updating(
         "shipped-0.4.2",
         json!({
@@ -12320,15 +12320,13 @@ fn a_042_campaign_takes_its_starting_levels_after_the_rules_update() {
                     {"subject": "receipt", "path": ["state_kept"], "equals": true},
                     mara("initial_advancement_queue", json!([owed(1), owed(2)]))]},
                 {"kind": "resume", "expect": []},
-                proposed("(OOC: Barbarian again for level 2, with the fixed Hit Points.)", first, vec![
-                    json!({"subject": "tool_results", "path": [0, "result", "code"],
-                           "equals": "campaign_preparation_pending"}),
-                    mara("max_hp", json!(14))]),
+                proposed("(OOC: Barbarian again for level 2, with the fixed Hit Points.)", vec![level_2],
+                         vec![mara("max_hp", json!(14))]),
                 applied(23, json!([owed(2)])),
                 proposed("(OOC: Path of the Berserker for level 3, fixed Hit Points.)", vec![level_3],
                          vec![mara("max_hp", json!(23))]),
                 applied(32, json!([])),
-                step("I sleep until morning.", rest("mara", "long"), json!([
+                step("I sleep until morning.", night, json!([
                     committed(0), slot_is("mara", "resources", "rage", 3)]))
             ]
         }),
