@@ -436,7 +436,7 @@
         {"at": "did.0.context._attack_adjusted_total", "book": "total"},
         {"at": "did.0.context._attack_outcome", "equals": "miss", "book": "hits"},
         {"at": "did.0.context._attack_outcome", "equals": "miss", "book": "critical"},
-        {"at": "wolf.hp", "equals": 40}
+        {"at": "wolf.hp", "equals": 37, "why": "A miss: Graze does Strength's 3."}
       ]}
     ]
   },
