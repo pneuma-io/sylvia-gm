@@ -2607,6 +2607,10 @@ fn caster(
     if class == "paladin" {
         hero["data"]["fighting_styles"] = json!([{"source": "paladin", "style": "defense"}]);
     }
+    if class == "sorcerer" {
+        // Nobody casts in armor they aren't trained for.
+        state["worn_armor"] = J::Null;
+    }
     state["prepared_spells"] = json!(spells);
     state["resources"] = json!({"hit_die": level});
     for slot in slots {

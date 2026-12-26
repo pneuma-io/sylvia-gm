@@ -1,5 +1,5 @@
 # Five scenarios for actions that failed on a missing row: Guardian of Faith, beams and rays at one enemy,
 # a resource nobody has, and Sunburst where nobody stands.
-ruleset-names crates/sylvia-owner +48
+ruleset-names crates/sylvia-owner +54
 # Every spell cast on yourself, with nobody named: the test's three calls of the rules' own cast.
 ruleset-names crates/sylvia-app +3
