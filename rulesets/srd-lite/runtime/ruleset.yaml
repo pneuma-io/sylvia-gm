@@ -83789,14 +83789,10 @@ tools:
         _creature_damage_dice: _creature_damage_dice
         _creature_modifier_shift: _creature_modifier_shift
         _creature_moved_feet: _creature_moved_feet
-    - condition: _creature_modifier_shift != 0
-      on_true:
-      - set:
-          field: damage_modifier
-          value: damage_modifier + _creature_modifier_shift
-      - set:
-          field: _damage_modifier
-          value: damage_modifier
+    - set:
+        field: _damage_modifier
+        value: damage_modifier + _creature_modifier_shift
+      condition: _creature_modifier_shift != 0
     - set:
         field: _condition_advantage
         value: true
@@ -83983,6 +83979,9 @@ tools:
             _creature_same_type: _creature_same_type
             _creature_second: _creature_second
           condition: _creature_attack_entry != null or len(extra_damage) > 0
+        - set:
+            field: _creature_same_type
+            value: _creature_same_type + _creature_modifier_shift
         - dice:
             expression: '{_creature_damage_dice}'
             critical: _critical_hit
@@ -312098,14 +312097,10 @@ tools:
         _creature_damage_dice: _creature_damage_dice
         _creature_modifier_shift: _creature_modifier_shift
         _creature_moved_feet: _creature_moved_feet
-    - condition: _creature_modifier_shift != 0
-      on_true:
-      - set:
-          field: damage_modifier
-          value: damage_modifier + _creature_modifier_shift
-      - set:
-          field: _damage_modifier
-          value: damage_modifier
+    - set:
+        field: _damage_modifier
+        value: damage_modifier + _creature_modifier_shift
+      condition: _creature_modifier_shift != 0
     - set:
         field: _creature_second
         value: null
@@ -312148,6 +312143,9 @@ tools:
             _creature_same_type: _creature_same_type
             _creature_second: _creature_second
           condition: _creature_attack_entry != null or len(_creature_extra_damage) > 0
+        - set:
+            field: _creature_same_type
+            value: _creature_same_type + _creature_modifier_shift
         - dice:
             expression: '{_creature_damage_dice}'
             critical: _critical_hit

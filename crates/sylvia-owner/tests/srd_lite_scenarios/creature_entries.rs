@@ -218,7 +218,7 @@ fn a_wolfs_bite_leaves_a_large_or_missed_target_standing() {
         second: "ox-1",
         bodies: vec![body("wolf-1", [5.0, 0.0, 0.0], "beast"), body("ox-1", [0.0, 0.0, 0.0], "beast")],
         turn: vec![wolf_attacks(json!({"target": "ox-1"}))],
-        rolls: vec![d20(15), d4(1), d4(1)],
+        rolls: vec![d20(15), d6(2)],
     };
     large.play(
         json!([committed(3), holds("ox-1", "hp", json!(36)), holds("ox-1", "conditions", json!([]))]),
@@ -248,7 +248,7 @@ fn a_creature_without_a_stat_block_adds_nothing_to_its_hit() {
         second: "neri",
         bodies: wolf_and_bard(),
         turn: vec![wolf_attacks(json!({}))],
-        rolls: vec![d20(15), d4(1), d4(1)],
+        rolls: vec![d20(15), d6(2)],
     };
     fight.play(
         json!([committed(2), holds("neri", "hp", json!(36)), holds("neri", "conditions", json!([]))]),
@@ -262,7 +262,7 @@ fn a_creature_without_a_stat_block_adds_nothing_to_its_hit() {
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_pack_attacks_with_advantage() {
     for (id, stunned, rolls) in [
-        ("pack-advantage", false, vec![d20(2), d20(15), d4(1), d4(1)]),
+        ("pack-advantage", false, vec![d20(2), d20(15), d6(2)]),
         ("pack-stunned", true, vec![d20(2), d20(2)]),
     ] {
         let hit = !stunned;
