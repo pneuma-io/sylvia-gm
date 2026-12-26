@@ -779,28 +779,32 @@ fn an_older_pack_equips_every_name_the_page_offers() {
     let mut pack = bram().1["inventory"].as_array().unwrap().clone();
     pack.extend(ordinary.iter().cloned());
     pack.extend(["longsword", "battleaxe", "war_pick", "light_crossbow"].map(J::from));
-    let steps = read
-        .iter()
-        .enumerate()
-        .map(|(index, row)| {
-            let set = if row["weapon"] == "light_crossbow" { "ranged" } else { "melee" };
-            let mut expect = vec![
-                json!({"subject": "receipt", "path": ["status"], "equals": "committed"}),
-                json!({"subject": "state", "path": [ENTITIES, "bram", "weapon_sets", set, "main_hand"],
-                       "equals": row["weapon"]}),
-                json!({"subject": "state", "path": [ENTITIES, "bram", "magic_items", index, "name"],
-                       "equals": row["shown"]}),
-            ];
-            if index == 0 {
-                expect.push(json!({"subject": "state", "path": [ENTITIES, "bram", "inventory"], "equals": pack}));
-            }
-            json!({"kind": "player_action", "confirm": true,
-                   "source": {"kind": "panel", "surface_id": "dnd-inventory", "action_id": format!("prepare-{set}")},
-                   "selection": {"actor": "bram", "declared_action": [
-                       {"set_name": set, "main_hand": row["name"], "off_hand": ""}]},
-                   "expect": expect})
-        })
-        .collect();
+    let equip = |set: &str, name: &J, expect: Vec<J>| {
+        json!({"kind": "player_action", "confirm": true,
+               "source": {"kind": "panel", "surface_id": "dnd-inventory", "action_id": format!("prepare-{set}")},
+               "selection": {"actor": "bram", "declared_action": [
+                   {"set_name": set, "main_hand": name, "off_hand": ""}]},
+               "expect": expect})
+    };
+    let mut steps = vec![];
+    for (index, row) in read.iter().enumerate() {
+        let (set, plain) =
+            if row["weapon"] == "light_crossbow" { ("ranged", "shortbow") } else { ("melee", "spear") };
+        let mut expect = vec![
+            json!({"subject": "receipt", "path": ["status"], "equals": "committed"}),
+            json!({"subject": "state", "path": [ENTITIES, "bram", "weapon_sets", set, "main_hand"],
+                   "equals": row["weapon"]}),
+            json!({"subject": "state", "path": [ENTITIES, "bram", "magic_items", index, "name"],
+                   "equals": row["shown"]}),
+        ];
+        if index == 0 {
+            expect.push(json!({"subject": "state", "path": [ENTITIES, "bram", "inventory"], "equals": pack}));
+        } else {
+            // Two names can mean the same copy, and a set that already holds it isn't equipped again.
+            steps.push(equip(set, &json!(plain), vec![]));
+        }
+        steps.push(equip(set, &row["name"], expect));
+    }
     plays("magic-older-names", (fighter, state), vec![], steps);
 }
 
