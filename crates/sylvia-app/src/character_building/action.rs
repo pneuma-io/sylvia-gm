@@ -6,9 +6,12 @@
 //! checks the picks against the choices on offer ([`Rules::begin_level`]), so a wrong or missing
 //! answer changes nothing. After it, [`Level::finish`] adds what every built character gets: the
 //! text answers, the derived fields and the check against the package's schemas. An action that
-//! leaves the character as it was (the player kept the current level) finishes nothing.
+//! leaves the character as it was (the player kept the current level) finishes nothing. A choice made
+//! outside a level has to be on the character afterwards ([`Level::unsaved`]).
 
-use super::{to_dict, Character, Checked, Disagreement, Refusal, Rules, Stage, FIGHT};
+use super::{
+    picks_something, to_dict, Character, Checked, Disagreement, OfferedChoice, Refusal, Rules, Stage, FIGHT,
+};
 use serde_json::json;
 use sylvia_base::{Json, JsonMap};
 use sylvia_engine::exec::bridge::{json_safe, MemoryStateBridge};
@@ -122,15 +125,7 @@ impl Level<'_> {
     /// Finish the character the action left in `bridge`, and return the saved values the rules
     /// compute differently. `Err` is a Ruleset defect.
     pub(crate) fn finish(&self, bridge: &mut MemoryStateBridge) -> Result<Vec<Disagreement>, String> {
-        let read = |value: Result<Value, _>| {
-            value.and_then(|value| json_safe(&value)).map_err(|error| error.message())
-        };
-        let participant = read(bridge.get_participant(&self.id))?;
-        let next = Character {
-            data: participant.get("data").cloned().unwrap_or_else(|| json!({})),
-            state: read(bridge.get_entity(&self.id))?,
-            ..self.before.clone()
-        };
+        let next = self.held(bridge)?;
         if next == self.before {
             return Ok(Vec::new());
         }
@@ -153,6 +148,39 @@ impl Level<'_> {
             )
             .map_err(|error| error.message())?;
         Ok(disagreements)
+    }
+
+    /// The first choice made outside a level that the character in `bridge` is still asked exactly as before, by
+    /// its key: the action saved nothing of the pick, and the player would believe they chose. `Err` is a
+    /// Ruleset defect.
+    pub(crate) fn unsaved(&self, bridge: &mut MemoryStateBridge) -> Result<Option<String>, String> {
+        if self.stage != Stage::BetweenLevels {
+            return Ok(None);
+        }
+        let after = self.held(bridge)?;
+        let asked = self.rules.offer(self.stage, &after, &json!({}), &self.campaign).choices;
+        let pick = &self.checked.walk.pick;
+        let picked = |id: &str, row: Option<&String>| match (pick.get(id), row) {
+            (Some(Value::Dict(rows)), Some(row)) => rows.get(row).is_some_and(picks_something),
+            (answer, _) => answer.is_some_and(picks_something),
+        };
+        let offered = self.checked.walk.offered.iter();
+        let mut unsaved =
+            offered.filter(|choice| picked(&choice.id, choice.row.as_ref()) && asked.contains(choice));
+        Ok(unsaved.next().map(OfferedChoice::key))
+    }
+
+    /// The character as `bridge` holds them now.
+    fn held(&self, bridge: &mut MemoryStateBridge) -> Result<Character, String> {
+        let read = |value: Result<Value, _>| {
+            value.and_then(|value| json_safe(&value)).map_err(|error| error.message())
+        };
+        let participant = read(bridge.get_participant(&self.id))?;
+        Ok(Character {
+            data: participant.get("data").cloned().unwrap_or_else(|| json!({})),
+            state: read(bridge.get_entity(&self.id))?,
+            ..self.before.clone()
+        })
     }
 }
 

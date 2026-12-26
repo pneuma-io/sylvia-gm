@@ -1612,13 +1612,6 @@ impl Walk {
     /// Every choice on offer as still to make, when no answer picks anything: a level goes ahead on
     /// optional choices left alone, and outside one there would be nothing to record.
     fn undecided(&self) -> Vec<Finding> {
-        fn picks_something(answer: &Value) -> bool {
-            match answer {
-                Value::Dict(rows) => rows.values().any(picks_something),
-                Value::List(items) => !items.is_empty(),
-                _ => true,
-            }
-        }
         if !self.texts.is_empty() || self.pick.values().any(picks_something) {
             return Vec::new();
         }
@@ -1627,6 +1620,15 @@ impl Walk {
             Finding::player("choice_missing", &choice.key(), Json::Null, allowed_of(choice), reason)
         };
         self.offered.iter().map(missing).collect()
+    }
+}
+
+/// Whether `answer`, or a row of it, picks anything: an empty list leaves an optional choice alone.
+fn picks_something(answer: &Value) -> bool {
+    match answer {
+        Value::Dict(rows) => rows.values().any(picks_something),
+        Value::List(items) => !items.is_empty(),
+        _ => true,
     }
 }
 

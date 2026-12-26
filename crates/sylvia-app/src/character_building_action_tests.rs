@@ -419,6 +419,35 @@ fn a_choice_outside_a_level_is_recorded_by_its_own_action() {
     assert_eq!(ash(&level.unwrap())["rank"], json!(2));
 }
 
+/// A pick the rules would save empty, or not at all, is refused with the value at fault, so the player never
+/// believes in a choice that isn't on the character. The same holds for a level.
+#[test]
+fn a_choice_the_rules_would_not_save_is_refused_and_named() {
+    let refused = |runtime: &str, tool: &str, picks: Json| {
+        let ran = public_tool(runtime, tool).run(tool, &in_play(picks), None, Rolls::Campaign);
+        let Err(MechanicFailure::NotWorkedOut(values)) = ran else { panic!("not refused: {ran:?}") };
+        let told = values.into_iter().find(|value| value.felt).expect("a value the player would miss");
+        (told.rule, told.value)
+    };
+    let named = |rule: &str, value: &str| (rule.to_owned(), value.to_owned());
+    let changed = |runtime: String, from: &str, to: &str| {
+        assert_eq!(runtime.matches(from).count(), 1, "{from}");
+        runtime.replace(from, to)
+    };
+    let saved = "joined(_kept, picks.keepsake)";
+    let map = || json!({"keepsake": ["map"]});
+    // The step can't work the value out, so it would save an empty one.
+    let broken = changed(with_keepsakes(), saved, "joined(_kept, picks.keepsakes)");
+    let value = "joined(_kept, picks.keepsakes)";
+    assert_eq!(refused(&broken, "name_keepsakes", map()), named("keep_keepsakes", value));
+    // Every value is worked out, and the pick isn't among what is saved.
+    let forgetful = changed(with_keepsakes(), saved, "_kept");
+    assert_eq!(refused(&forgetful, "name_keepsakes", map()), named("name_keepsakes", "picks.keepsake"));
+    let broken = changed(playable(), "value: _oaths}", "value: 'joined(_oaths, picks.nothing)'}");
+    let value = "joined(_oaths, picks.nothing)";
+    assert_eq!(refused(&broken, "take_rank", json!({"oath": "ward"})), named("advance_wanderer", value));
+}
+
 /// The card for it is ready once something is picked, and closed when nothing is missing.
 #[test]
 fn the_card_for_a_choice_outside_a_level_waits_for_an_answer() {

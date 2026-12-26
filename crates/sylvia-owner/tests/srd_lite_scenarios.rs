@@ -7482,6 +7482,42 @@ fn cards_on_broken_rules(id: &str, character: (J, J), edit: fn(&str) -> String) 
     read
 }
 
+/// A pick on the card that a mistake in the rules wouldn't save is refused when the player presses: their
+/// character stays as it was, the card still asks, and the pick can be made once the rules are mended.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_pick_on_the_card_that_would_not_be_saved_is_refused() {
+    let (fighter, state) = starter_with("fighter", "bram", |data, _| {
+        data.remove("weapon_masteries");
+    });
+    let picks = json!({"class_options": {"weapon_mastery": ["longsword"]}});
+    let result = play_package(
+        json!({
+            "id": "missing-picks-not-saved", "description": "A pick the rules wouldn't save.", "covers": [],
+            "initial_state": [{"key": "entities", "value": {"bram": state}},
+                              {"key": "state", "value": rift_041_state()}],
+            "participants": [fighter], "rolls": [],
+            "steps": [{"kind": "player_action", "source": {"kind": "level_up"}, "refused": true,
+                       "selection": {"character": "bram", "picks": picks}, "expect": [
+                {"subject": "receipt", "path": ["refused"],
+                 "equals": "These rules have a mistake, so this can't be chosen now."},
+                {"subject": "level_up_offers", "path": [0, "stage"], "equals": "between_levels"}
+            ]}]
+        }),
+        |folder| {
+            srd_lite_with_runtime(folder, |yaml| {
+                let from = "field: weapon_masteries\n          value: _open_masteries";
+                assert_eq!(yaml.matches(from).count(), 1);
+                yaml.replace(from, "field: weapon_masteries\n          value: []")
+            })
+        },
+        |directory| {
+            assert_eq!(saved_sheet(directory, "bram").get("weapon_masteries"), None);
+        },
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
 /// The card for choices outside a level says the same of itself, and names its own action.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]

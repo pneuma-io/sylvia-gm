@@ -5,6 +5,7 @@
 //! state, the previewer through the player-known scene boundary.
 
 use crate::character_building::action::{self, NotTaken};
+use crate::character_building::card::mistaken;
 use crate::character_building::{Rules, Stage, Unavailable};
 use crate::package_runtime::{parse_runtime, validate_runtime_declaration, PackageRuntimeFailure};
 use crate::player_actions::{PlayerControls, SpatialOperation};
@@ -57,8 +58,8 @@ const NOT_WORKED_OUT_FOR_THE_GM: &str =
 pub enum MechanicFailure {
     /// The Ruleset refusing, which the owner passes on.
     Rejected(DomainError),
-    /// A tool that declares `failed_values: refuse` met these values it couldn't work out, so the
-    /// run writes nothing.
+    /// A tool that declares `failed_values: refuse`, or one that saves the player's choices, met
+    /// these values it couldn't work out, so the run writes nothing.
     NotWorkedOut(Vec<FailedValue>),
     /// Any other failure: its class, message and cause, which the owner records in its
     /// `ruleset_execution_defect` audit.
@@ -528,6 +529,12 @@ impl PackageMechanic {
         self.0.character_rules.as_ref().filter(|(_, own)| *own == stage).map(|(rules, _)| &**rules)
     }
 
+    /// What the player reads when this tool, which carries out their choices, can't because of a mistake in
+    /// the rules; `None` for every other tool.
+    pub(crate) fn mistaken(&self) -> Option<&'static str> {
+        self.0.character_rules.as_ref().map(|(_, stage)| mistaken(*stage))
+    }
+
     /// Whether only the player's card runs this tool: the action of the choices asked outside a level.
     /// The campaign's catalog leaves it out, so the Game Master is not offered it and can't call it.
     pub(crate) fn runs_from_a_card_only(&self) -> bool {
@@ -751,9 +758,25 @@ impl PackageMechanic {
         let mut published = published;
         let mut disagreements = Vec::new();
         if let Some(level) = &level {
-            disagreements = level.finish(&mut bridge).map_err(|defect| {
-                MechanicFailure::package_runtime("Package mechanic execution failed", Some(defect))
-            })?;
+            // The player has read what their choices give, so they get all of it or keep what they had.
+            let failed = budget.failed_values.borrow();
+            if failed.iter().any(|failed| failed.felt) {
+                return Err(MechanicFailure::NotWorkedOut(failed.clone()));
+            }
+            drop(failed);
+            let defect =
+                |defect| MechanicFailure::package_runtime("Package mechanic execution failed", Some(defect));
+            disagreements = level.finish(&mut bridge).map_err(defect)?;
+            // A player who answered the action's own question may have taken the choice back.
+            let asked = context.choice_resolution.is_some();
+            if let Some(choice) = level.unsaved(&mut bridge).map_err(defect)?.filter(|_| !asked) {
+                return Err(MechanicFailure::NotWorkedOut(vec![FailedValue {
+                    rule: name.to_owned(),
+                    value: format!("picks.{choice}"),
+                    reason: "The action saved nothing of this pick: the choice is asked as before".into(),
+                    felt: true,
+                }]));
+            }
             // The result shows the finished character.
             let [character, character_state, _] = ACTION_PARAMETERS;
             if let Some(Value::Str(id)) = parameters.get(character) {

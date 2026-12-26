@@ -356,6 +356,9 @@ between_levels:
   nothing to what the model is sent.
 - **No `default`, `recommended` or `last_resort`** here: the ruleset check reports them. The player sees that
   nothing was picked for them. If your rules can work the answer out by themselves, don't ask for it.
+- **An answer has to be on the character afterwards.** The engine asks the choices again once the action has
+  run. If one that was answered is asked exactly as before, nothing is saved and the player reads that the
+  rules have a mistake. So `facts` must count what the action saves.
 
 ## What refuses, and whose fault it is
 
@@ -373,6 +376,8 @@ unless every answer passes.
 - **Played by someone else:** when the Ruleset is at fault on a card, the player reads "These rules have a
   mistake, so this level can't be taken.", or "so this can't be chosen now" outside a level. The rule that failed goes to the owner's private mechanics records as
   `level_card_rule_failed`: the package, the action, the `ruleset_` code, the choice and the declaration's path.
+- **The action couldn't work a value out,** or saved nothing of a pick: both flows refuse the whole answer, with
+  the same words, and the private record is `value_not_worked_out`: the rule, the value and the reason.
 - **Reported, never refusing:** a label or reason that can't be written (`ruleset_label`,
   `ruleset_reason_placeholder`), a `default`, `recommended` or `last_resort` that can't be read (`ruleset_default`,
   `ruleset_recommended`), and `choice_unanswerable`. The latter is a choice none of whose

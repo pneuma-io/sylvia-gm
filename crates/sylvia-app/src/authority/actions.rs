@@ -210,7 +210,7 @@ fn safe_tool_failure_outcome() -> MechanicOutcome {
 }
 
 /// Why an action that declares `failed_values: refuse` was refused, for the player and the Game
-/// Master. A kept diagnostic names the value.
+/// Master; one that carries out the player's choices has words of its own. A kept diagnostic names the value.
 const NOTHING_CHANGED: &str = "This rule couldn't be worked out, so nothing has changed.";
 
 fn clipped(text: &str) -> String {
@@ -741,7 +741,8 @@ fn run_mechanic(
             for failed in failed {
                 narration.record_mechanics_diagnostic(not_worked_out(failed, true));
             }
-            return Err(DomainError::ruleset_precondition_rejected(NOTHING_CHANGED, &[])?.into());
+            let reason = tool.execute.mistaken().unwrap_or(NOTHING_CHANGED);
+            return Err(DomainError::ruleset_precondition_rejected(reason, &[])?.into());
         }
         Err(MechanicFailure::Failed { message, cause, .. }) => {
             if let Some(refusal) = input_refusal(&message, cause.as_deref(), command) {
