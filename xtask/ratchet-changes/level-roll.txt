@@ -1,0 +1,2 @@
+# The scenario that declines a rolled level and asks again plays a named class level.
+ruleset-names crates/sylvia-owner +4
