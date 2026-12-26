@@ -203,6 +203,10 @@ pub const RULES: &[Rule] = &[
         requires: "every item a shipped character carries has a count",
     },
     Rule {
+        code: "shipped_shots_unlisted",
+        requires: "a shipped character's pack lists as much of each kind of ammunition as they can shoot",
+    },
+    Rule {
         code: "resource_invalid",
         requires: "a resource is an integer field (or a map of integers) of a declared kind, refreshed at turn start \
                    and refilled from other resources that aren't refilled, each entry one that can be reached, and \

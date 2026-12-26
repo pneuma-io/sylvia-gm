@@ -65,7 +65,6 @@
           "refused after an earlier step committed: No Bonus Action left",
           "refused after an earlier step committed: No Haste action left",
           "refused after an earlier step committed: No attacks left this turn.",
-          "refused after an earlier step committed: Prepare a main-hand weapon before activating this set.",
           "refused after an earlier step committed: That creature already holds a Bardic Inspiration die.",
           "refused after an earlier step committed: The actual combat recipient is beyond range or lacks a clear path on this plane.",
           "refused after an earlier step committed: The combat action for this turn has already been spent.",
@@ -74,14 +73,14 @@
           "refused after an earlier step committed: The selected attack mode is not available for this weapon.",
           "refused after an earlier step committed: The weapon in your hand isn't a melee weapon.",
           "refused after an earlier step committed: There is no item worn in that slot.",
-          "refused after an earlier step committed: This action's prerequisites are not currently met"
+          "refused after an earlier step committed: This action's prerequisites are not currently met",
+          "refused after an earlier step committed: This set has no main-hand weapon. Choose one and press Equip first."
         ],
         "checked_then_refused": [
           "Clear the prepared melee off-hand weapon before equipping a shield.",
           "Only a Rogue of level # or higher (Cunning Action) can take Dash, Disengage or Hide as a Bonus Action. Check input 'bonus_action'.",
           "Parameter validation failed: Missing required parameter 'selected_skill'; Missing required parameter 'target_willing'",
           "Parameter validation failed: Missing required parameter 'targets'",
-          "Prepare a main-hand weapon before activating this set.",
           "Stabilization requires a creature at # Hit Points.",
           "The actual combat recipient is beyond range or lacks a clear path on this plane.",
           "The actual spell-attack target is beyond range or lacks a clear path on this plane.",
@@ -97,6 +96,7 @@
           "The target is beyond this melee weapon's reach. Target # ft away; melee reach # ft; # ft of movement left. In hand: spear (melee or thrown #/# ft). Other prepared set: shortbow (ranged #/# ft). Unarmed Strike: melee reach. Move within reach first if the movement covers it, then attack; otherwise use…",
           "The target is beyond this melee weapon's reach. Target # ft away; melee reach # ft; # ft of movement left. In hand: spear (melee or thrown #/# ft). Unarmed Strike: melee reach. Move within reach first if the movement covers it, then attack; otherwise use a mode that reaches from here.",
           "There is no item worn in that slot.",
+          "This set has no main-hand weapon. Choose one and press Equip first.",
           "Wholeness of Body requires Open Hand Monk level #",
           "Worn equipment must belong to a carried inventory item."
         ],

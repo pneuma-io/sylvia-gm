@@ -127,6 +127,22 @@ fn plan_spatial_and_network_admission_match_python() {
                 names[&item] = original["value"][&item].clone();
             }
         }
+        // The marks of a magic weapon, and a weapon's name in separate words, are newer than the record.
+        if old["source"]["fields"].get("equipment").is_some() {
+            let table = fields["equipment"]["value"].as_object_mut().unwrap();
+            let marks = table.shift_remove("weapon_marks").unwrap();
+            assert_eq!(marks, json!(["+1", "+2", "+3"]));
+            for weapon in table["weapons"].as_array_mut().unwrap() {
+                let weapon = weapon.as_object_mut().unwrap();
+                // A Lance can be held in both hands, which the record didn't let it.
+                if weapon["id"] == "lance" {
+                    assert_eq!(weapon.insert("versatile".into(), json!(false)), Some(json!(true)));
+                }
+                let Some(words) = weapon.shift_remove("words") else { continue };
+                let words = words.as_str().unwrap().split(' ').collect::<Vec<_>>();
+                assert!(words.len() > 1 && words.concat() == weapon["id"], "{words:?}");
+            }
+        }
         if let Some(original) = old["source"]["fields"].get("spell_categories") {
             let times = fields.shift_remove("spell_casting_times").unwrap();
             let summaries = fields.shift_remove("spell_summaries");

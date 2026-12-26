@@ -39518,6 +39518,8 @@ definitions:
   - starry_wisp
   - stoneskin
   - suggestion
+  # What the map calls the side of the characters, for a creature that is on it.
+  srd_party_side_words: [ally, allies, party, friend, friends, friendly, player, players]
   # Panel cast choices that need something other than one creature.
   # Magic items these rules count. `mark` is the part of the name that says which one it is.
   srd_magic_items:
@@ -42123,6 +42125,7 @@ state_kinds:
                 environment_wind_wall_height: {}
                 environment_wind_wall_length: {}
                 environment_wind_wall_thickness: {}
+                extra_attacks: {}
                 eyebite_mode: {}
                 falling_events: {}
                 familiar_form_id: {}
@@ -46180,6 +46183,9 @@ state_kinds:
       ward_source_id: {}
       water_walk_in_liquid: {type: boolean}
       weapon_copy_refs: {type: object}
+      weapon_mastery_choices: {type: object}
+      extra_attacks_used: {type: object}
+      creatures_attacked: {type: object}
       weapon_sets:
         type: [object, 'null']
         properties:
@@ -46776,7 +46782,7 @@ tools:
     - set:
         field: lasting_state.coordinate_fractional_prefix_actor
         value: null
-    - condition: (len(_coordinate_candidates) > 0 or _coordinate_split_resume) and _coordinate_first_exit
+    - condition: (len(_coordinate_candidates) > 0 or _coordinate_split_resume or route_leg == true) and _coordinate_first_exit
         > 0 and _coordinate_requested_distance * _coordinate_first_exit < 0.5
       on_true:
       - set:
@@ -46967,9 +46973,15 @@ tools:
       type: boolean
       required: false
       default: false
+    - name: route_leg
+      type: boolean
+      required: false
+      default: false
+      model_hidden: true
   qualify_srd_creature_space_route:
     description: Select an affordable route using actual movement prices without spending or revealing hidden
-      facts.
+      facts. The first leg is looked at once, inside an along_route loop, because only such a loop may
+      spend the operations the route's legs bring; _detour_settled makes the loop's other rounds do nothing.
     parameters:
     - name: actor_state
       kind: creature
@@ -47031,28 +47043,42 @@ tools:
     - set:
         field: _detour_first
         value: _detour_route.points[1]
-    - call: prepare_srd_creature_space_route
-      params:
-        actor_state: '{_actor_state_id}'
-        destination: '{_detour_first}'
-        mode: '{mode}'
-        difficult_terrain: '{difficult_terrain}'
-        lasting_state: '{_lasting_state_id}'
-        levitate_source_id: '{levitate_source_id}'
-        witness_state_ids: '{witness_state_ids}'
-      export_context: '*'
-      condition: len(_detour_route.points) > 2
-    - call: qualify_srd_celestial_scene_route
-      params:
-        actor_state: '{_actor_state_id}'
-        destination: '{_detour_first}'
-        mode: '{mode}'
-        difficult_terrain: '{difficult_terrain}'
-        lasting_state: '{_lasting_state_id}'
-        levitate_source_id: '{levitate_source_id}'
-        witness_state_ids: '{witness_state_ids}'
-      export_context: '*'
-      condition: len(_detour_route.points) <= 2
+    - set:
+        field: _detour_pricing_points
+        value: _detour_route.points
+    - set:
+        field: _detour_settled
+        value: false
+    - for_each:
+        collection: _detour_pricing_points
+        as: _detour_point
+        along_route: true
+        do:
+        - call: prepare_srd_creature_space_route
+          params:
+            actor_state: '{_actor_state_id}'
+            destination: '{_detour_first}'
+            mode: '{mode}'
+            difficult_terrain: '{difficult_terrain}'
+            lasting_state: '{_lasting_state_id}'
+            levitate_source_id: '{levitate_source_id}'
+            witness_state_ids: '{witness_state_ids}'
+          export_context: '*'
+          condition: _detour_settled != true and len(_detour_route.points) > 2
+        - call: qualify_srd_celestial_scene_route
+          params:
+            actor_state: '{_actor_state_id}'
+            destination: '{_detour_first}'
+            mode: '{mode}'
+            difficult_terrain: '{difficult_terrain}'
+            lasting_state: '{_lasting_state_id}'
+            levitate_source_id: '{levitate_source_id}'
+            witness_state_ids: '{witness_state_ids}'
+          export_context: '*'
+          condition: _detour_settled != true and len(_detour_route.points) <= 2
+        - set:
+            field: _detour_settled
+            value: true
     - condition: len(_detour_route.points) > 2
       on_true:
       - set:
@@ -47062,8 +47088,14 @@ tools:
           field: _detour_edge_costs
           value: []
       - set:
+          field: _detour_priced
+          value: []
+      - set:
           field: _detour_affordable
           value: false
+      - set:
+          field: _detour_settled
+          value: _detour_route.distance > actor_state.movement_remaining + 0.000000001
       - set:
           field: _detour_attempts
           value:
@@ -47079,8 +47111,11 @@ tools:
           collection: _detour_attempts
           as: _detour_attempt
           do:
-          - condition: _detour_affordable != true
+          - condition: _detour_affordable != true and _detour_settled != true
             on_true:
+            - set:
+                field: _detour_settled
+                value: true
             - set:
                 field: _detour_total_cost
                 value: 0
@@ -47096,46 +47131,69 @@ tools:
             - for_each:
                 collection: _detour_pricing_points
                 as: _detour_point
+                along_route: true
                 do:
                 - condition: _detour_point[0] != _detour_previous[0] or _detour_point[1] != _detour_previous[1]
                     or _detour_point[2] != _detour_previous[2]
                   on_true:
-                  - call: srd_information_movement_cost
-                    params:
-                      start: '{_detour_previous}'
-                      end: '{_detour_point}'
-                      actor_subject: '{_actor_state_id}'
-                      movement_mode: '{mode}'
-                      base_difficult: '{difficult_terrain}'
-                      plane: '{_detour_plane}'
-                      ignore_ground_environments: '{_move_ignore_ground_environments}'
-                    export_context:
-                      _route_cost: _route_cost
-                      _route_distance: _route_distance
                   - set:
-                      field: _route_cost
-                      value: _route_distance
-                    condition: actor_state.spell_freedom_of_movement == true
-                  - set:
-                      field: _route_cost
-                      value: _route_cost + _route_distance
-                    condition: '''prone'' in actor_state.conditions'
-                  - set:
-                      field: _route_cost
-                      value: _route_cost + _route_distance
-                    condition: _levitate_grip_walk_budget == true
-                  - set:
-                      field: _route_cost
-                      value: _route_cost + _route_distance
-                    condition: mode == 'swim' and (_ordinary_water_swim == true or _tsunami_ordinary_swim
-                      == true) and (actor_state.swim_speed == null or actor_state.swim_speed <= 0) and actor_state.spell_freedom_of_movement
-                      != true
-                  - list_push:
-                      list: _detour_edge_costs
+                      field: _detour_leg
                       value:
-                        start: _detour_previous
-                        end: _detour_point
-                        cost: _route_cost
+                      - _detour_previous
+                      - _detour_point
+                  - set:
+                      field: _route_cost
+                      value: lookup(_detour_priced, 'leg', _detour_leg, 'cost', -1)
+                  - set:
+                      field: _route_distance
+                      value: lookup(_detour_priced, 'leg', _detour_leg, 'distance', 0)
+                  - condition: _route_cost == -1
+                    on_true:
+                    - set:
+                        field: _detour_settled
+                        value: false
+                    - call: srd_information_movement_cost
+                      params:
+                        start: '{_detour_previous}'
+                        end: '{_detour_point}'
+                        actor_subject: '{_actor_state_id}'
+                        movement_mode: '{mode}'
+                        base_difficult: '{difficult_terrain}'
+                        plane: '{_detour_plane}'
+                        ignore_ground_environments: '{_move_ignore_ground_environments}'
+                      export_context:
+                        _route_cost: _route_cost
+                        _route_distance: _route_distance
+                    - set:
+                        field: _route_cost
+                        value: _route_distance
+                      condition: actor_state.spell_freedom_of_movement == true
+                    - set:
+                        field: _route_cost
+                        value: _route_cost + _route_distance
+                      condition: '''prone'' in actor_state.conditions'
+                    - set:
+                        field: _route_cost
+                        value: _route_cost + _route_distance
+                      condition: _levitate_grip_walk_budget == true
+                    - set:
+                        field: _route_cost
+                        value: _route_cost + _route_distance
+                      condition: mode == 'swim' and (_ordinary_water_swim == true or _tsunami_ordinary_swim
+                        == true) and (actor_state.swim_speed == null or actor_state.swim_speed <= 0) and actor_state.spell_freedom_of_movement
+                        != true
+                    - list_push:
+                        list: _detour_edge_costs
+                        value:
+                          start: _detour_previous
+                          end: _detour_point
+                          cost: _route_cost
+                    - list_push:
+                        list: _detour_priced
+                        value:
+                          leg: _detour_leg
+                          cost: _route_cost
+                          distance: _route_distance
                   - set:
                       field: _detour_total_cost
                       value: _detour_total_cost + _route_cost
@@ -47148,11 +47206,11 @@ tools:
             - set:
                 field: _detour_affordable
                 value: _detour_total_cost <= actor_state.movement_remaining + 0.000000001
-            - condition: _detour_affordable != true and _detour_attempt < 7
+            - condition: _detour_affordable != true and _detour_settled != true and _detour_attempt < 7
               on_true:
               - require:
                   condition: _detour_tests_left > 0
-                  error: Creature-space route search exceeded its bounded search.
+                  error: The rules can't find a way there. Choose a nearer spot.
               - spatial_query:
                   scene: state.spatial_scene
                   operation: circle_route
@@ -47167,6 +47225,7 @@ tools:
                       value: '{_detour_plane}'
                       missing_matches: '{_detour_missing_plane}'
                     max_tests: '{_detour_tests_left}'
+                    thorough: true
                     edge_costs: '{_detour_edge_costs}'
                 store_as: _detour_route
               - set:
@@ -47174,13 +47233,13 @@ tools:
                   value: _detour_tests_left - _detour_route.tests
               - require:
                   condition: _detour_route.truncated != true
-                  error: Creature-space route search exceeded its bounded search.
+                  error: The rules can't find a way there. Choose a nearer spot.
               - require:
                   condition: _detour_route.found == true
-                  error: No legal creature-space route was found for this destination.
+                  error: The rules can't find a way there. Choose a nearer spot.
       - require:
           condition: _detour_affordable == true
-          error: Not enough movement for a route within the bounded priced search.
+          error: Not enough movement for the way there. Choose a nearer spot.
       - call: qualify_srd_coordinate_departure_budget
         params:
           actor: '{_actor_state_id}'
@@ -47223,6 +47282,7 @@ tools:
       params:
         actor_state: '{_actor_state_id}'
         destination: '{destination}'
+        whole_map: true
       export_context:
         _space_route_circles: _space_route_circles
         _space_route_radius: _space_route_radius
@@ -47242,13 +47302,15 @@ tools:
         field: _detour_missing_plane
         value: _detour_plane == 'material'
     - set:
-        field: _detour_route
-        value:
-          points:
-          - _detour_mover.position
-          - destination
-          found: true
-          truncated: false
+        field: _detour_tests_left
+        value: if(_space_route_blocked == true, 16384, 1)
+    - set:
+        field: _detour_circles
+        value: _space_route_circles
+    - set:
+        field: _detour_circles
+        value: []
+      condition: _space_route_blocked != true
     - spatial_query:
         scene: state.spatial_scene
         operation: circle_route
@@ -47257,20 +47319,33 @@ tools:
           moving_entity_id: '{_detour_mover.id}'
           destination: '{destination}'
           moving_radius: '{_space_route_radius}'
-          circles: '{_space_route_circles}'
+          circles: '{_detour_circles}'
           metadata_filter:
             key: plane
             value: '{_detour_plane}'
             missing_matches: '{_detour_missing_plane}'
-          max_tests: 16384
+          max_tests: '{_detour_tests_left}'
+          thorough: true
       store_as: _detour_route
-      condition: _space_route_blocked == true
+      condition: _space_route_blocked == true or (destination[0] >= lasting_state.spatial_scene.map.bounds.min[0]
+        and destination[0] <= lasting_state.spatial_scene.map.bounds.max[0] and destination[1] >= lasting_state.spatial_scene.map.bounds.min[1]
+        and destination[1] <= lasting_state.spatial_scene.map.bounds.max[1] and destination[2] >= lasting_state.spatial_scene.map.bounds.min[2]
+        and destination[2] <= lasting_state.spatial_scene.map.bounds.max[2])
+    - set:
+        field: _detour_route
+        value:
+          points:
+          - _detour_mover.position
+          - destination
+          found: true
+          truncated: false
+      condition: _space_route_blocked != true
     - require:
         condition: _detour_route.truncated != true
-        error: Creature-space route search exceeded its bounded search.
+        error: The rules can't find a way there. Choose a nearer spot.
     - require:
         condition: _detour_route.found == true
-        error: No legal creature-space route was found for this destination.
+        error: The rules can't find a way there. Choose a nearer spot.
     metadata:
       category: internal
       visible_to_player: false
@@ -47325,6 +47400,7 @@ tools:
         destination: '{destination}'
         endpoint: true
         passage: false
+        whole_map: '{whole_map}'
       export_context:
         _space_route_circles: _space_route_circles
         _space_route_radius: _space_route_radius
@@ -47344,8 +47420,13 @@ tools:
         type: number
       min_items: 3
       max_items: 3
+    - name: whole_map
+      type: boolean
+      required: false
+      default: false
   collect_srd_creature_space_intervals:
     description: Collect continuous creature-space intervals from actual scene and relationship records.
+      Only creatures the leg touches count, unless whole_map asks for every one, as a route's plan does.
     parameters:
     - name: actor_state
       kind: creature
@@ -47360,6 +47441,10 @@ tools:
       min_items: 3
       max_items: 3
     - name: endpoint
+      type: boolean
+      required: false
+      default: false
+    - name: whole_map
       type: boolean
       required: false
       default: false
@@ -47390,6 +47475,7 @@ tools:
         rank: '{actor_state.size_rank}'
       export_context:
         _space_width: _space_width
+        _space_widths: _space_widths
     - set:
         field: _space_route_radius
         value: _space_width * 0.5
@@ -47426,12 +47512,21 @@ tools:
     - set:
         field: _space_scene_entities
         value: lasting_state.spatial_scene.entities
+    - set:
+        field: _space_leg_start
+        value: if(len(start) > 0, start, _space_mover.position)
+    - set:
+        field: _space_near
+        value: _space_route_radius + max(_space_widths) * 0.5
     - for_each:
         collection: _space_scene_entities
         as: _space_body
         do:
         - condition: _space_body.active == true and _space_body.id != _space_mover.id and _space_body.metadata.participant_ref
-            != null and (_space_body.metadata.plane == _space_mover.metadata.plane or ((_space_body.metadata.plane
+            != null and (whole_map == true or (abs(_space_body.position[0] - (destination[0] + _space_leg_start[0])
+            * 0.5) <= abs(destination[0] - _space_leg_start[0]) * 0.5 + _space_near and abs(_space_body.position[1]
+            - (destination[1] + _space_leg_start[1]) * 0.5) <= abs(destination[1] - _space_leg_start[1]) *
+            0.5 + _space_near)) and (_space_body.metadata.plane == _space_mover.metadata.plane or ((_space_body.metadata.plane
             == null or _space_body.metadata.plane == 'material') and (_space_mover.metadata.plane == null
             or _space_mover.metadata.plane == 'material'))) and _space_body.metadata.creature_type !=
             'spell_force' and _space_body.metadata.creature_type != 'object' and _space_body.metadata.is_object
@@ -47449,50 +47544,49 @@ tools:
                 nimble: '{_species_traits.nimble}'
                 actor_state: '{_actor_state_id}'
                 other_state: '{_space_body.metadata.participant_ref}'
+                fixed_entity: '{_space_body.id}'
+                fixed_position: '{_space_body.position}'
                 destination: '{destination}'
                 moving_entity: '{_space_mover.id}'
-                moving_position: '{_space_mover.position}'
                 moving_radius: '{_space_route_radius}'
-                start: '{start}'
-              export_context:
-                _space_overlap: _space_overlap
-                _space_allowed: _space_allowed
-                _space_difficult: _space_difficult
-                _space_other_rank: _space_other_rank
-                _space_fixed_radius: _space_fixed_radius
-            - condition: _form_share_creature_space != true
+                start: '{_space_leg_start}'
+                whole_map: '{whole_map}'
+              export_context: '*'
+            - condition: _space_counts == true
               on_true:
-              - set:
-                  field: _space_route_blocked
-                  value: true
-                condition: _space_overlap.hit == true and _space_allowed != true and _space_overlap.starts_inside
-                  != true
-              - list_push:
-                  list: _space_route_circles
-                  value:
-                    entity_id: _space_body.id
-                    radius: _space_fixed_radius
-                    blocking: _space_allowed != true
-              - require:
-                  condition: endpoint != true or _space_overlap.ends_inside != true
-                  error: A willing move cannot end in another creature's occupied space. Check input 'destination'.
-              - require:
-                  condition: passage != true or _space_overlap.hit != true or _space_allowed == true or
-                    _space_overlap.starts_inside == true
-                  error: This creature does not permit passage through its occupied space.
-            - condition: _space_overlap.hit == true and _space_difficult == true
-              on_true:
-              - list_push:
-                  list: _space_intervals
-                  value:
-                    entry: _space_overlap.entry
-                    exit: _space_overlap.exit
-            - condition: _space_overlap.ends_inside == true and actor_state.size_rank != 0 and actor_state.size_rank
-                <= _space_other_rank and _form_share_creature_space != true
-              on_true:
-              - set:
-                  field: _space_turn_prone
-                  value: true
+              - condition: _form_share_creature_space != true
+                on_true:
+                - set:
+                    field: _space_route_blocked
+                    value: true
+                  condition: _space_overlap.hit == true and _space_allowed != true and _space_overlap.starts_inside
+                    != true
+                - list_push:
+                    list: _space_route_circles
+                    value:
+                      entity_id: _space_body.id
+                      radius: _space_fixed_radius
+                      blocking: _space_allowed != true
+                - require:
+                    condition: endpoint != true or _space_overlap.ends_inside != true
+                    error: A willing move cannot end in another creature's occupied space. Check input 'destination'.
+                - require:
+                    condition: passage != true or _space_overlap.hit != true or _space_allowed == true or
+                      _space_overlap.starts_inside == true
+                    error: This creature does not permit passage through its occupied space.
+              - condition: _space_overlap.hit == true and _space_difficult == true
+                on_true:
+                - list_push:
+                    list: _space_intervals
+                    value:
+                      entry: _space_overlap.entry
+                      exit: _space_overlap.exit
+              - condition: _space_overlap.ends_inside == true and actor_state.size_rank != 0 and actor_state.size_rank
+                  <= _space_other_rank and _form_share_creature_space != true
+                on_true:
+                - set:
+                    field: _space_turn_prone
+                    value: true
     metadata:
       category: internal
       visible_to_player: false
@@ -47526,16 +47620,19 @@ tools:
       type: string
       required: true
       resolve: entity
-    - name: moving_entity
+    - name: fixed_entity
       type: string
       required: true
-    - name: moving_position
+    - name: fixed_position
       type: array
       required: true
       items:
         type: number
       min_items: 3
       max_items: 3
+    - name: moving_entity
+      type: string
+      required: true
     - name: moving_radius
       type: number
       required: true
@@ -47548,11 +47645,14 @@ tools:
       max_items: 3
     - name: start
       type: array
-      required: false
+      required: true
       items:
         type: number
-      default: []
+      min_items: 3
       max_items: 3
+    - name: whole_map
+      type: boolean
+      required: true
     - name: lasting_state
       kind: state
       type: string
@@ -47569,57 +47669,62 @@ tools:
         rank: '{other_state.size_rank}'
       export_context:
         _space_width: _space_width
-    - call: srd_information_scene_entity
-      params:
-        subject: '{_other_state_id}'
-      export_context:
-        _info_scene_entity: _info_scene_entity
-    - set:
-        field: _space_fixed_body
-        value: _info_scene_entity
-    - set:
-        field: _space_moving_radius
-        value: moving_radius
     - set:
         field: _space_fixed_radius
         value: _space_width * 0.5
     - set:
-        field: _space_origin
-        value: moving_position
+        field: _space_touches
+        value: min(destination[0], start[0]) < fixed_position[0] + moving_radius + _space_fixed_radius and
+          max(destination[0], start[0]) > fixed_position[0] - moving_radius - _space_fixed_radius and min(destination[1],
+          start[1]) < fixed_position[1] + moving_radius + _space_fixed_radius and max(destination[1], start[1])
+          > fixed_position[1] - moving_radius - _space_fixed_radius and ((destination[0] - start[0]) * (fixed_position[1]
+          - start[1]) - (destination[1] - start[1]) * (fixed_position[0] - start[0])) ** 2 <= (moving_radius
+          + _space_fixed_radius) ** 2 * ((destination[0] - start[0]) ** 2 + (destination[1] - start[1])
+          ** 2)
     - set:
-        field: _space_origin
-        value: start
-      condition: len(start) > 0
-    - spatial_query:
-        scene: state.spatial_scene
-        operation: circle_overlap
-        query:
-          map_id: '{lasting_state.spatial_scene.map.id}'
-          moving_entity_id: '{moving_entity}'
-          fixed_entity_id: '{_space_fixed_body.id}'
-          destination: '{destination}'
-          origin: '{_space_origin}'
-          moving_radius: '{_space_moving_radius}'
-          fixed_radius: '{_space_fixed_radius}'
-      store_as: _space_overlap
-    - set:
-        field: _space_ally
-        value: (actor_state.ally_state_ids != null and _other_state_id in actor_state.ally_state_ids)
-    - set:
-        field: _space_incapacitated
-        value: '''incapacitated'' in other_state.conditions or ''paralyzed'' in other_state.conditions or
-          ''petrified'' in other_state.conditions or ''stunned'' in other_state.conditions or ''unconscious''
-          in other_state.conditions'
-    - set:
-        field: _space_allowed
-        value: _space_ally or _space_incapacitated or other_state.size_rank == 0 or abs(actor_state.size_rank -
-          other_state.size_rank) >= 2 or (nimble == true and other_state.size_rank > actor_state.size_rank)
-    - set:
-        field: _space_difficult
-        value: _space_ally != true and other_state.size_rank != 0
-    - set:
-        field: _space_other_rank
-        value: other_state.size_rank
+        field: _space_counts
+        value: whole_map == true or _space_touches == true
+    - condition: _space_counts == true
+      on_true:
+      - set:
+          field: _space_overlap
+          value:
+            hit: false
+            entry: null
+            exit: null
+            starts_inside: false
+            ends_inside: false
+      - spatial_query:
+          scene: state.spatial_scene
+          operation: circle_overlap
+          query:
+            map_id: '{lasting_state.spatial_scene.map.id}'
+            moving_entity_id: '{moving_entity}'
+            fixed_entity_id: '{fixed_entity}'
+            destination: '{destination}'
+            origin: '{start}'
+            moving_radius: '{moving_radius}'
+            fixed_radius: '{_space_fixed_radius}'
+        store_as: _space_overlap
+        condition: _space_touches == true
+      - set:
+          field: _space_ally
+          value: (actor_state.ally_state_ids != null and _other_state_id in actor_state.ally_state_ids)
+      - set:
+          field: _space_incapacitated
+          value: '''incapacitated'' in other_state.conditions or ''paralyzed'' in other_state.conditions or
+            ''petrified'' in other_state.conditions or ''stunned'' in other_state.conditions or ''unconscious''
+            in other_state.conditions'
+      - set:
+          field: _space_allowed
+          value: _space_ally or _space_incapacitated or other_state.size_rank == 0 or abs(actor_state.size_rank -
+            other_state.size_rank) >= 2 or (nimble == true and other_state.size_rank > actor_state.size_rank)
+      - set:
+          field: _space_difficult
+          value: _space_ally != true and other_state.size_rank != 0
+      - set:
+          field: _space_other_rank
+          value: other_state.size_rank
     metadata:
       category: internal
       visible_to_player: false
@@ -67018,6 +67123,29 @@ tools:
         field: _stunning_weapon
         value: combat.pending_reaction.weapon
     - set:
+        field: _reaction_weapon_name
+        value: null
+    - set:
+        field: _reaction_weapon_name
+        value: definitions.srd_weapon_names[_stunning_weapon]
+      condition: _stunning_weapon != null and _stunning_weapon in definitions.srd_weapon_names
+    - set:
+        field: _extra_attack_text
+        value: null
+    - set:
+        field: _extra_attack_roll_text
+        value: null
+    - call: plan_srd_extra_weapon_attacks
+      params:
+        actor_state: '{_actor_state_id}'
+        target_state: '{_target_state_id}'
+        weapon: '{_stunning_weapon}'
+        attack_mode: melee
+        weapon_mastery_choice: '{weapon_mastery_choice}'
+        lasting_state: '{_lasting_state_id}'
+      export_context:
+        _extra_attacks: _extra_attacks
+    - set:
         field: _weapon_item_name
         value: combat.pending_reaction.weapon_name
     - require:
@@ -67222,6 +67350,51 @@ tools:
     - set:
         field: _critical_hit
         value: _attack_outcome == 'critical_hit'
+    - set:
+        field: _graze_damage
+        value: 0
+    - set:
+        field: _mastery_ability_modifier
+        value: 0
+    - call: derive_srd_attack_mastery
+      params:
+        actor_state: '{_actor_state_id}'
+        weapon: '{_stunning_weapon}'
+        weapon_mastery_choice: '{weapon_mastery_choice}'
+      export_context:
+        _weapon_mastery: _weapon_mastery
+    - condition: _weapon_mastery != null and _reaction_ability != null
+      on_true:
+      - call: read_srd_character_sheet
+        params:
+          sheet: '{_actor_state_id}'
+        export_context:
+          _mastery_sheet: _character_sheet
+      - set:
+          field: _mastery_ability_modifier
+          value: (_mastery_sheet.data.abilities[_reaction_ability] - 10) // 2
+    - condition: _attack_outcome == 'miss' and _weapon_mastery == 'graze' and _mastery_ability_modifier > 0 and target_state.is_alive
+        == true
+      on_true:
+      - set:
+          field: _graze_damage
+          value: _mastery_ability_modifier
+      - call: apply_srd_qualifying_damage
+        params:
+          target: '{_target_state_id}'
+          amount: '{_graze_damage}'
+          adjustment: 0
+          damage_type: '{damage_type}'
+          critical_hit: false
+          source_state_id: '{_actor_state_id}'
+          witness_state_ids: '{witness_state_ids}'
+        export_context:
+          _damage_applied: _effective_damage
+          _damage_hp_lost: _hp_lost
+          _damage_absorbed: _temp_hp_absorbed
+          _damage_incoming: _incoming_damage
+          _affliction_trigger_damage: _effective_damage
+          _affliction_trigger_alive: _is_alive_after
     - condition: _attack_outcome != 'miss'
       on_true:
       - call: resolve_srd_mirror_image_hit
@@ -67354,6 +67527,18 @@ tools:
     - set:
         field: _attack_card_modifier
         value: _attack_adjusted_total - _attack_roll.total
+    - call: resolve_srd_weapon_mastery
+      params:
+        actor_state: '{_actor_state_id}'
+        target_state: '{_target_state_id}'
+        mastery: '{_weapon_mastery}'
+        attack_outcome: '{_attack_outcome}'
+        ability_modifier: '{_mastery_ability_modifier}'
+        damage_applied: '{_damage_applied}'
+        graze_damage: '{_graze_damage}'
+        redirected: '{_mirror_redirected}'
+      export_context:
+        _mastery_text: _mastery_text
     - set:
         field: _attack_exhaustion_modifier
         value: 0 - _exhaustion_penalty
@@ -67425,6 +67610,26 @@ tools:
         export_context:
           _holy_aura_save: _holy_aura_save
           _holy_aura_blinded: _holy_aura_blinded
+    - condition: len(_extra_attacks) > 0
+      on_true:
+      - set:
+          field: _extra_first_hit
+          value: _attack_outcome != null and _attack_outcome != 'miss' and _mirror_redirected != true
+      - call: run_srd_extra_weapon_attacks
+        params:
+          actor_state: '{_actor_state_id}'
+          target_state: '{_target_state_id}'
+          extra_attacks: '{_extra_attacks}'
+          first_attack_hit: '{_extra_first_hit}'
+          weapon: '{_stunning_weapon}'
+          weapon_hand: null
+          attack_mode: melee
+          attack_ability: '{_reaction_ability}'
+          fear_source_in_sight: '{fear_source_in_sight}'
+          lasting_state: '{_lasting_state_id}'
+        export_context:
+          _extra_attack_text: _extra_attack_text
+          _extra_attack_roll_text: _extra_attack_roll_text
     - call: finish_srd_shared_action_settlements
       params:
         lasting_state: '{_lasting_state_id}'
@@ -67480,6 +67685,10 @@ tools:
           value:
             path: context._effective_target_armor_class
           optional: true
+        - label: Weapon
+          value:
+            path: context._reaction_weapon_name
+          optional: true
         - label: Magic weapon
           value:
             path: context._weapon_item_name
@@ -67488,6 +67697,14 @@ tools:
           value:
             path: context._damage_applied
           emphasis: true
+        - label: Weapon Mastery
+          value:
+            path: context._mastery_text
+          optional: true
+        - label: Extra attack
+          value:
+            path: context._extra_attack_text
+          optional: true
         - label: Movement
           value:
             path: context._halted_movement_note
@@ -67503,6 +67720,10 @@ tools:
           optional: true
         details_label: Calculation
         details:
+        - label: Extra attack roll
+          value:
+            path: context._extra_attack_roll_text
+          optional: true
         - label: D20 results
           value:
             path: context._attack_roll.results
@@ -67738,6 +67959,7 @@ tools:
       description: For a Rogue's Sneak Attack without Advantage, an ally of the attacker within 5 feet
         of the target when the fight isn't on the map. On the map leave it out; the engine finds the ally.
     - param_attack_ability_330c0afbf2c03c87
+    - param_weapon_mastery_choice
   reroll_srd_disciplined_save:
     effects:
     - set:
@@ -72270,12 +72492,223 @@ tools:
       type: integer
       minimum: 1
     - param_time_stop_state_ffde41c75687f2dd
+  read_srd_stands_with:
+    description: 'What ties this creature to a character: summoned by them, an ally or friend of theirs, or recorded
+      as indifferent to them. Exports _stands_with and _stands_aside.'
+    effects:
+    - set:
+        field: _stands_attitude
+        value: value_or(subject_state.attitudes[_other_state_id], null)
+    - set:
+        field: _stands_with
+        value: other_state.creature_kind == 'character' and (subject_state.summon_caster_state_id == _other_state_id
+          or subject_state.created_caster_state_id == _other_state_id or _stands_attitude == 'friendly' or _other_state_id
+          in subject_state.ally_state_ids or _subject_state_id in other_state.ally_state_ids)
+    - set:
+        field: _stands_aside
+        value: other_state.creature_kind == 'character' and _stands_attitude == 'indifferent' and not (_other_state_id
+          in subject_state.fighting_actor_ids)
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: subject_state
+      kind: creature
+      resolve: entity
+    - name: other_state
+      kind: creature
+      resolve: entity
+  read_srd_combat_side:
+    description: 'Whose side a creature of this fight is on. Exports _combat_side: ''party'' for a character and whoever
+      stands with one; ''foe'' for any other monster; null for a creature that is no part of the fight or is
+      recorded as indifferent.'
+    effects:
+    - set:
+        field: _combat_side
+        value: if(subject_state.creature_kind == 'character', 'party', null)
+    - condition: _combat_side == null and subject_state.creature_kind == 'monster' and combat.encounter_active == true
+      on_true:
+      - set:
+          field: _side_present
+          value: false
+      - set:
+          field: _side_aside
+          value: false
+      - set:
+          field: _side_ids
+          value: []
+      - condition: combat.group_order == true and combat.order != null
+        on_true:
+        - set:
+            field: _side_order
+            value: combat.order
+        - for_each:
+            collection: _side_order
+            as: _side_row
+            do:
+            - list_push:
+                list: _side_ids
+                value: _side_row.entity_id
+              condition: _side_row.entity_id != null
+        on_false:
+        - list_push:
+            list: _side_ids
+            value: combat.order_first
+          condition: combat.order_first != null
+        - list_push:
+            list: _side_ids
+            value: combat.order_second
+          condition: combat.order_second != null
+      - for_each:
+          collection: _side_ids
+          as: _side_id
+          do:
+          - set:
+              field: _side_present
+              value: true
+            condition: _side_id == _subject_state_id
+          - condition: _side_id != _subject_state_id
+            on_true:
+            - call: read_srd_stands_with
+              params:
+                subject_state: '{_subject_state_id}'
+                other_state: '{_side_id}'
+              export_context:
+                _stands_with: _stands_with
+                _stands_aside: _stands_aside
+            - set:
+                field: _combat_side
+                value: '''party'''
+              condition: _stands_with == true
+            - set:
+                field: _side_aside
+                value: true
+              condition: _stands_aside == true
+      - condition: _combat_side == null and lasting_state.spatial_scene != null
+        on_true:
+        - set:
+            field: _side_bodies
+            value: lasting_state.spatial_scene.entities
+        - for_each:
+            collection: _side_bodies
+            as: _side_body
+            do:
+            - set:
+                field: _combat_side
+                value: '''party'''
+              condition: _side_body.active == true and _side_body.metadata.participant_ref == _subject_state_id and
+                _side_body.metadata.player.side in definitions.srd_party_side_words
+      - set:
+          field: _combat_side
+          value: '''foe'''
+        condition: _combat_side == null and _side_present == true and _side_aside == false
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: subject_state
+      kind: creature
+      resolve: entity
+    - param_lasting_state_f791c68f01bb49c8
+  read_srd_is_enemy:
+    description: 'Whether other_state is an enemy of actor_state. Exports _enemy_recorded: the creature being attacked,
+      one hostile to them, one that has fought them, or one on the side of the creature being attacked. Exports _is_enemy:
+      that, or a creature of the other side of this fight. Someone friendly to them, their ally, or one a spell made
+      indifferent to them is neither.'
+    effects:
+    - set:
+        field: _side_state_id
+        value: null
+      condition: side_state == null
+    - set:
+        field: _enemy_recorded
+        value: false
+    - set:
+        field: _is_enemy
+        value: false
+    - set:
+        field: _enemy_attitude
+        value: value_or(other_state.attitudes[_actor_state_id], null)
+    - set:
+        field: _enemy_attitude
+        value: value_or(actor_state.attitudes[_other_state_id], null)
+      condition: _enemy_attitude == null
+    - set:
+        field: _enemy_two_characters
+        value: actor_state.creature_kind == 'character' and other_state.creature_kind == 'character'
+    - condition: _other_state_id == _side_state_id and _other_state_id != _actor_state_id
+      on_true:
+      - set:
+          field: _enemy_recorded
+          value: true
+      on_false:
+      - condition: _other_state_id != _actor_state_id and _enemy_attitude != 'friendly' and not (_other_state_id in actor_state.ally_state_ids
+          or _actor_state_id in other_state.ally_state_ids or _actor_state_id in other_state.actor_spell_indifferent_toward)
+        on_true:
+        - set:
+            field: _enemy_recorded
+            value: _enemy_attitude == 'hostile' or (_enemy_two_characters == false and (_actor_state_id in other_state.fighting_actor_ids
+              or _other_state_id in actor_state.fighting_actor_ids or (side_state != null and side_state.creature_kind
+              == 'character' and other_state.creature_kind == 'character'))) or (side_state != null and (_other_state_id
+              in side_state.ally_state_ids or _side_state_id in other_state.ally_state_ids))
+        - condition: _enemy_recorded == false and _enemy_two_characters == false
+          on_true:
+          - call: read_srd_combat_side
+            params:
+              subject_state: '{_actor_state_id}'
+              lasting_state: '{_lasting_state_id}'
+            export_context:
+              _enemy_actor_side: _combat_side
+          - call: read_srd_combat_side
+            params:
+              subject_state: '{_other_state_id}'
+              lasting_state: '{_lasting_state_id}'
+            export_context:
+              _enemy_other_side: _combat_side
+          - set:
+              field: _is_enemy
+              value: _enemy_actor_side != null and _enemy_other_side != null and _enemy_actor_side != _enemy_other_side
+    - set:
+        field: _is_enemy
+        value: true
+      condition: _enemy_recorded == true
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - name: other_state
+      kind: creature
+      resolve: entity
+    - name: side_state
+      kind: creature
+      resolve: entity
+      required: false
+    - param_lasting_state_f791c68f01bb49c8
   resolve_srd_attack_conditions:
     effects:
     - call: renew_srd_rage
       params:
         actor_state: '{_actor_state_id}'
       condition: actor_state != null and actor_state.rage_active == true and _actor_state_id != _target_state_id
+    - condition: combat.turn_active == true and combat.turn_sequence != null
+      on_true:
+      - set:
+          field: _attacked_ids
+          value: []
+      - set:
+          field: _attacked_ids
+          value: actor_state.creatures_attacked.ids
+        condition: actor_state.creatures_attacked != null and actor_state.creatures_attacked.turn == combat.turn_sequence
+      - list_push:
+          list: _attacked_ids
+          value: _target_state_id
+        condition: _target_state_id not in _attacked_ids
+      - set:
+          field: actor_state.creatures_attacked
+          value:
+            turn: combat.turn_sequence
+            ids: _attacked_ids
     - set:
         field: _illumination_actor_can_see_target
         value: actor_can_see_target
@@ -72373,6 +72806,16 @@ tools:
           or 'restrained' in actor_state.conditions or ('frightened' in actor_state.conditions and fear_source_in_sight
           == true) or ('prone' in target_state.conditions and attack_distance > 5) or target_state.spell_foresight
           == true) or actor_state.resurrection_tax == true
+    - call: consume_srd_next_attack_disadvantage
+      params:
+        actor_state: '{_actor_state_id}'
+        lasting_state: state
+      export_context:
+        _turn_effect_attack_disadvantage: _turn_effect_attack_disadvantage
+    - set:
+        field: _condition_disadvantage
+        value: true
+      condition: _turn_effect_attack_disadvantage == true
     - set:
         field: _dodge_speed_available
         value: target_state.speed - target_state.exhaustion_level * 5 > 0 and (target_state.spell_speed_reduction
@@ -72524,6 +72967,1039 @@ tools:
       required: false
       default: unknown
     - param_lasting_state_f791c68f01bb49c8
+  derive_srd_attack_mastery:
+    description: 'The one place that says which weapon mastery an attack uses. Exports _weapon_mastery: null
+      when the attacker hasn''t the mastery of this weapon, wears another creature''s form, or has turned off a
+      mastery that is a choice. A choice made with the attack is remembered for the next ones.'
+    effects:
+    - set:
+        field: _weapon_mastery
+        value: null
+    - condition: actor_state.creature_kind == 'character' and actor_state.form_statistics_replaced != true and
+        weapon != null and weapon in definitions.weapons
+      on_true:
+      - call: read_srd_character_sheet
+        params:
+          sheet: '{_actor_state_id}'
+        export_context:
+          _mastery_sheet: _character_sheet
+      - set:
+          field: _weapon_mastery
+          value: definitions.weapons[weapon].mastery
+        condition: _mastery_sheet.data.weapon_masteries != null and weapon in _mastery_sheet.data.weapon_masteries
+    - condition: _weapon_mastery == 'push' or _weapon_mastery == 'topple' or _weapon_mastery == 'cleave'
+      on_true:
+      - condition: weapon_mastery_choice != null and weapon_mastery_choice != 'none_chosen'
+        on_true:
+        - require:
+            condition: weapon_mastery_choice == 'on' or weapon_mastery_choice == 'off' or _weapon_mastery == 'cleave'
+            error: This weapon's mastery is on or off. Check input 'weapon_mastery_choice'.
+        - set:
+            field: actor_state.weapon_mastery_choices
+            value: {}
+          condition: actor_state.weapon_mastery_choices == null
+        - set:
+            field: actor_state.weapon_mastery_choices.{_weapon_mastery}
+            value: if(weapon_mastery_choice == 'off', 'off', 'on')
+      - set:
+          field: _weapon_mastery
+          value: null
+        condition: actor_state.weapon_mastery_choices != null and value_or(actor_state.weapon_mastery_choices[_weapon_mastery],
+          'on') == 'off'
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - name: weapon
+      required: false
+    - param_weapon_mastery_choice
+  install_srd_mastery_effect:
+    description: Put one mastery's lasting effect on the creature hit, in place of the same attacker's earlier
+      one.
+    effects:
+    - set:
+        field: _mastery_effects
+        value: []
+    - set:
+        field: _mastery_effects_kept
+        value: []
+    - set:
+        field: _mastery_effects
+        value: lasting_state.turn_effects
+      condition: lasting_state.turn_effects != null
+    - for_each:
+        collection: _mastery_effects
+        as: _mastery_effect
+        do:
+        - list_push:
+            list: _mastery_effects_kept
+            value: _mastery_effect
+          condition: not (_mastery_effect.spell == mastery and _mastery_effect.caster == _actor_state_id and _mastery_effect.target
+            == _target_state_id)
+    - set:
+        field: lasting_state.turn_effects
+        value: _mastery_effects_kept
+    - call: install_srd_turn_effect
+      params:
+        caster_state: '{_actor_state_id}'
+        target_state: '{_target_state_id}'
+        lasting_state: '{_lasting_state_id}'
+        spell: '{mastery}'
+        effect_label: '{label}'
+        kind: '{kind}'
+        expiry_owner: caster
+        expiry_phase: '{expiry_phase}'
+        magnitude: '{magnitude}'
+        dice_count: 0
+        damage_die: d4
+        damage_type: bludgeoning
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - param_target_state_cb03a83d0b3e524f
+    - param_lasting_state_f791c68f01bb49c8
+    - name: mastery
+      type: string
+    - name: label
+      type: string
+    - name: kind
+      type: string
+    - name: expiry_phase
+      type: string
+    - name: magnitude
+      type: integer
+  read_srd_player_sight:
+    description: Whether the player can see a creature. Every character counts as seen, and so does a creature
+      a character summoned, even when Hidden or Invisible. Another kind of creature the player controls needs
+      its source saved on the creature and read here.
+    effects:
+    - set:
+        field: _player_cannot_see
+        value: false
+    - set:
+        field: _player_sight_summoner
+        value: actor_state.summon_caster_state_id
+    - set:
+        field: _player_sight_summoner
+        value: actor_state.created_caster_state_id
+      condition: actor_state.created_caster_state_id != null
+    - set:
+        field: _player_side
+        value: actor_state.creature_kind == 'character'
+    - call: read_srd_player_side
+      params:
+        actor_state: '{_player_sight_summoner}'
+      export_context:
+        _player_side: _player_side
+      condition: _player_sight_summoner != null
+    - condition: _player_side != true
+      on_true:
+      - set:
+          field: _player_cannot_see
+          value: actor_state.hidden == true or 'invisible' in actor_state.conditions
+      - condition: lasting_state.spatial_scene != null
+        on_true:
+        - set:
+            field: _player_sight_bodies
+            value: lasting_state.spatial_scene.entities
+        - for_each:
+            collection: _player_sight_bodies
+            as: _player_sight_body
+            do:
+            - set:
+                field: _player_cannot_see
+                value: true
+              condition: _player_sight_body.active == true and _player_sight_body.metadata.participant_ref
+                == _actor_state_id and _player_sight_body.metadata.player == null
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - param_lasting_state_7bff8d20c3cf7d0f
+  read_srd_player_side:
+    effects:
+    - set:
+        field: _player_side
+        value: actor_state.creature_kind == 'character'
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+  read_srd_card_name:
+    description: 'What an attack''s card calls a creature. Exports _card_name, its name, or ''an unseen creature''
+      when the player can''t see it; _card_name_first, the same at the start of a line; and _card_unseen, when the
+      card leaves out what is known of the creature.'
+    effects:
+    - call: read_srd_player_sight
+      params:
+        actor_state: '{_subject_state_id}'
+      export_context:
+        _card_unseen: _player_cannot_see
+    - set:
+        field: _card_name
+        value: if(_card_unseen, 'an unseen creature', subject_state.name)
+    - set:
+        field: _card_name_first
+        value: if(_card_unseen, 'An unseen creature', subject_state.name)
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: subject_state
+      kind: creature
+      resolve: entity
+  resolve_srd_weapon_mastery:
+    description: 'What a weapon''s mastery does once its attack is settled, the same for every kind of weapon
+      attack. Exports _mastery_text, one line for the attack''s card, or null. Graze''s damage is dealt where the
+      attack misses; Nick changes the action cost of the extra attack.'
+    effects:
+    - set:
+        field: _mastery_text
+        value: null
+    - condition: mastery == 'graze' and graze_damage > 0
+      on_true:
+      - call: record_srd_result_text
+        params:
+          text: '{graze_damage} damage on a miss (Graze)'
+        export_context:
+          _mastery_text: _recorded_result_text
+    - condition: mastery != null and attack_outcome != 'miss' and redirected != true and target_state.is_alive ==
+        true
+      on_true:
+      - call: read_srd_card_name
+        params:
+          subject_state: '{_target_state_id}'
+        export_context:
+          _card_name: _card_name
+          _card_name_first: _card_name_first
+          _card_unseen: _card_unseen
+      - condition: mastery == 'vex' and damage_applied > 0
+        on_true:
+        - call: install_srd_mastery_effect
+          params:
+            actor_state: '{_actor_state_id}'
+            target_state: '{_target_state_id}'
+            mastery: vex
+            label: Vex
+            kind: own_next_attack_advantage
+            expiry_phase: end
+            magnitude: 0
+        - call: record_srd_result_text
+          params:
+            text: Advantage on {actor_state.name}'s next attack against {_card_name} (Vex)
+          export_context:
+            _mastery_text: _recorded_result_text
+      - condition: mastery == 'sap'
+        on_true:
+        - call: install_srd_mastery_effect
+          params:
+            actor_state: '{_actor_state_id}'
+            target_state: '{_target_state_id}'
+            mastery: sap
+            label: Sap
+            kind: next_attack_disadvantage
+            expiry_phase: start
+            magnitude: 0
+        - call: record_srd_result_text
+          params:
+            text: Disadvantage on {_card_name}'s next attack (Sap)
+          export_context:
+            _mastery_text: _recorded_result_text
+      - condition: mastery == 'slow' and damage_applied > 0
+        on_true:
+        - call: install_srd_mastery_effect
+          params:
+            actor_state: '{_actor_state_id}'
+            target_state: '{_target_state_id}'
+            mastery: slow
+            label: Slow
+            kind: speed_reduction
+            expiry_phase: start
+            magnitude: 10
+        - call: record_srd_result_text
+          params:
+            text: '{_card_name_first}''s Speed is 10 feet lower until {actor_state.name}''s next turn (Slow)'
+          export_context:
+            _mastery_text: _recorded_result_text
+      - condition: mastery == 'push' and target_state.size_rank != null and target_state.size_rank > 3
+        on_true:
+        - call: record_srd_result_text
+          params:
+            text: '{_card_name_first} is too large to push (Push)'
+          export_context:
+            _mastery_text: _recorded_result_text
+        - set:
+            field: _mastery_text
+            value: '"An unseen creature isn''t pushed (Push)"'
+          condition: _card_unseen == true
+      - condition: mastery == 'push' and (target_state.size_rank == null or target_state.size_rank <= 3)
+        on_true:
+        - call: push_srd_creature_away
+          params:
+            target_state: '{_target_state_id}'
+            source: '{_actor_state_id}'
+            feet: 10
+          export_context:
+            _push_text: _push_text
+        - call: record_srd_result_text
+          params:
+            text: '{_push_text} (Push)'
+          export_context:
+            _mastery_text: _recorded_result_text
+      - condition: mastery == 'topple' and 'prone' not in target_state.conditions
+        on_true:
+        - call: check_srd_target_condition_immunity
+          params:
+            target_state: '{_target_state_id}'
+            condition: prone
+            source_state_id: '{_actor_state_id}'
+          export_context:
+            _topple_immune: _source_condition_immune
+        - condition: _topple_immune == true
+          on_true:
+          - call: record_srd_result_text
+            params:
+              text: '{_card_name_first} can''t be knocked Prone (Topple)'
+            export_context:
+              _mastery_text: _recorded_result_text
+          on_false:
+          - call: read_srd_character_sheet
+            params:
+              sheet: '{_actor_state_id}'
+            export_context:
+              _mastery_sheet: _character_sheet
+          - set:
+              field: _topple_dc
+              value: 8 + ability_modifier + 2 + (_mastery_sheet.data.level - 1) // 4
+          - set:
+              field: _topple_modifier
+              value: 0
+          - set:
+              field: _topple_modifier
+              value: target_state.saving_throw_modifiers.constitution
+            condition: target_state.saving_throw_modifiers != null and target_state.saving_throw_modifiers.constitution
+              != null
+          - call: d20_test
+            params:
+              actor_state: '{_target_state_id}'
+              ability: constitution
+              kind: saving_throw
+              proficiency_factor: none
+              circumstantial_modifier: 0
+              target_number: '{_topple_dc}'
+              advantage: false
+              disadvantage: false
+              forego_save: false
+              ability_modifier: '{_topple_modifier}'
+              proficiency_bonus: 0
+            export_context:
+              _topple_total: _adjusted_total
+              _topple_outcome: _outcome
+          - condition: _topple_outcome == 'failure'
+            on_true:
+            - call: apply_srd_condition
+              params:
+                target: '{_target_state_id}'
+                condition: prone
+                source_state_id: '{_actor_state_id}'
+            - call: record_srd_result_text
+              params:
+                text: '{_card_name_first} falls Prone (Topple, Constitution save {_topple_total} against {_topple_dc})'
+              export_context:
+                _mastery_text: _recorded_result_text
+            - set:
+                field: _mastery_text
+                value: '''An unseen creature falls Prone (Topple)'''
+              condition: _card_unseen == true
+            on_false:
+            - call: record_srd_result_text
+              params:
+                text: '{_card_name_first} stays standing (Topple, Constitution save {_topple_total} against {_topple_dc})'
+              export_context:
+                _mastery_text: _recorded_result_text
+            - set:
+                field: _mastery_text
+                value: '''An unseen creature stays standing (Topple)'''
+              condition: _card_unseen == true
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - param_target_state_cb03a83d0b3e524f
+    - name: mastery
+      required: false
+    - name: attack_outcome
+      type: string
+    - name: ability_modifier
+      type: integer
+      required: false
+      default: 0
+    - name: damage_applied
+      type: integer
+      required: false
+      default: 0
+    - name: graze_damage
+      type: integer
+      required: false
+      default: 0
+    - name: redirected
+      type: boolean
+      required: false
+      default: false
+    - param_lasting_state_f791c68f01bb49c8
+  list_srd_attack_weapon_rows:
+    description: The attack card's rows for the weapon used and what its mastery did, for an attack settled in
+      two steps.
+    effects:
+    - set:
+        field: _attack_weapon_rows
+        value: rows
+    - condition: weapon in definitions.srd_weapon_names
+      on_true:
+      - list_push:
+          list: _attack_weapon_rows
+          value:
+            label: '''Weapon'''
+            value: definitions.srd_weapon_names[weapon]
+    - condition: mastery_text != null
+      on_true:
+      - list_push:
+          list: _attack_weapon_rows
+          value:
+            label: '''Weapon Mastery'''
+            value: mastery_text
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: rows
+      type: array
+      items:
+        type: object
+    - name: weapon
+      required: false
+    - name: mastery_text
+      required: false
+  check_srd_extra_attack_target:
+    description: 'Whether an attack that comes from another can be made at this creature now. Exports _extra_attack_problem:
+      null, or in a few words why not; _extra_attack_distance and _extra_attack_seen.'
+    effects:
+    - set:
+        field: _extra_attack_problem
+        value: null
+    - set:
+        field: _extra_attack_distance
+        value: null
+    - set:
+        field: _extra_attack_seen
+        value: false
+    - set:
+        field: _extra_attack_problem
+        value: '''it was already used this turn'''
+      condition: once_a_turn == true and combat.turn_sequence != null and actor_state.extra_attacks_used != null
+        and value_or(actor_state.extra_attacks_used[source], null) == combat.turn_sequence
+    - set:
+        field: _extra_attack_problem
+        value: '''that creature was already attacked this turn'''
+      condition: not_attacked_this_turn == true and combat.turn_sequence != null and actor_state.creatures_attacked
+        != null and actor_state.creatures_attacked.turn == combat.turn_sequence and _target_state_id in actor_state.creatures_attacked.ids
+    - set:
+        field: _extra_attack_problem
+        value: '"the attacker can''t act"'
+      condition: actor_state.is_alive != true or 'incapacitated' in actor_state.conditions or 'paralyzed' in actor_state.conditions
+        or 'petrified' in actor_state.conditions or 'stunned' in actor_state.conditions or 'unconscious' in actor_state.conditions
+    - set:
+        field: _extra_attack_problem
+        value: '"the attacker can''t bring themselves to attack that creature"'
+      condition: (actor_state.timed_charm_caster_ids != null and _target_state_id in actor_state.timed_charm_caster_ids)
+        or (actor_state.actor_spell_indifferent_toward != null and _target_state_id in actor_state.actor_spell_indifferent_toward)
+    - set:
+        field: _extra_attack_problem
+        value: '"the attacker isn''t free to choose who to attack"'
+      condition: actor_state.control_confusion_active == true or actor_state.control_order_source_ids != null and
+        len(actor_state.control_order_source_ids) > 0
+    - condition: target_state.has_actor_spell_modifiers == true
+      on_true:
+      - call: resolve_srd_actor_spell_modifiers
+        params:
+          target_state: '{_target_state_id}'
+          lasting_state: '{_lasting_state_id}'
+        export_context:
+          _extra_attack_sanctuary: _actor_modifier_sanctuary_dc
+      - set:
+          field: _extra_attack_problem
+          value: '''Sanctuary protects that creature'''
+        condition: _extra_attack_sanctuary > 0
+    - set:
+        field: _extra_attack_problem
+        value: '''that creature is already down'''
+      condition: target_state.is_alive != true
+    - set:
+        field: _extra_attack_problem
+        value: '''it needs a different creature'''
+      condition: _target_state_id == _actor_state_id or (near_state != null and _target_state_id == _near_state_id)
+    - set:
+        field: _extra_near_here
+        value: false
+    - set:
+        field: _extra_target_here
+        value: false
+    - condition: _extra_attack_problem == null
+      on_true:
+      - set:
+          field: _extra_scene_bodies
+          value: lasting_state.spatial_scene.entities
+      - for_each:
+          collection: _extra_scene_bodies
+          as: _extra_scene_body
+          do:
+          - set:
+              field: _extra_near_here
+              value: true
+            condition: near_state != null and _extra_scene_body.active == true and (_extra_scene_body.id == _near_state_id
+              or _extra_scene_body.metadata.participant_ref == _near_state_id)
+          - set:
+              field: _extra_target_here
+              value: true
+            condition: _extra_scene_body.active == true and (_extra_scene_body.id == _target_state_id or _extra_scene_body.metadata.participant_ref
+              == _target_state_id)
+      - set:
+          field: _extra_attack_problem
+          value: '''that creature is gone'''
+        condition: _extra_target_here != true
+    - condition: _extra_attack_problem == null and _extra_near_here == true
+      on_true:
+      - call: measure_srd_grid_distance
+        params:
+          actor_state: '{_near_state_id}'
+          target_state: '{_target_state_id}'
+          lasting_state: '{_lasting_state_id}'
+        export_context:
+          _extra_attack_distance: _grid_distance
+      - set:
+          field: _extra_attack_problem
+          value: '"that creature isn''t close enough to the first"'
+        condition: _extra_attack_distance > near_feet
+    - condition: _extra_attack_problem == null
+      on_true:
+      - call: resolve_srd_scene_relation_node
+        params:
+          actor_state: '{_actor_state_id}'
+          target_state: '{_target_state_id}'
+          lasting_state: '{_lasting_state_id}'
+        export_context:
+          _extra_attack_distance: _scene_distance
+          _extra_attack_seen: _scene_can_see
+          _extra_attack_clear: _scene_line_of_sight
+      - set:
+          field: _extra_attack_reach
+          value: definitions.weapons[weapon].long_range
+      - set:
+          field: _extra_attack_reach
+          value: min(definitions.weapons[weapon].normal_range, actor_state.melee_reach + if('reach' in definitions.weapons[weapon].properties,
+            5, 0))
+        condition: attack_mode == 'melee'
+      - set:
+          field: _extra_attack_problem
+          value: '''that creature is out of reach'''
+        condition: _extra_attack_clear != true or _extra_attack_distance > _extra_attack_reach
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - param_target_state_cb03a83d0b3e524f
+    - name: near_state
+      kind: creature
+      resolve: entity
+      required: false
+    - name: near_feet
+      type: integer
+      required: false
+    - name: source
+      type: string
+    - name: weapon
+      type: string
+    - name: attack_mode
+      type: string
+    - name: once_a_turn
+      type: boolean
+      required: false
+    - name: not_attacked_this_turn
+      type: boolean
+      required: false
+    - param_lasting_state_f791c68f01bb49c8
+  plan_srd_extra_weapon_attacks:
+    description: 'The attacks this one leads to, worked out before it rolls, so a wrong choice costs nothing.
+      Exports _extra_attacks: a list of source, target, needs_hit, once_a_turn, not_attacked_this_turn, near_feet
+      and ability_modifier_to_damage, run in order by run_srd_extra_weapon_attacks. With more than one creature to
+      choose from it refuses the attack until one is named; an attack made without choosing one (''none_chosen'')
+      makes no extra attack instead, _extra_attacks_note says so for its card, and _extra_attacks_ids has the ones
+      to choose from. A creature the map doesn''t show the player is never picked, counted or named here; only a
+      call that names it reaches it.'
+    effects:
+    - set:
+        field: _extra_attacks
+        value: []
+    - set:
+        field: _extra_attacks_note
+        value: null
+    - set:
+        field: _extra_attacks_ids
+        value: null
+    - call: derive_srd_attack_mastery
+      params:
+        actor_state: '{_actor_state_id}'
+        weapon: '{weapon}'
+        weapon_mastery_choice: '{weapon_mastery_choice}'
+      export_context:
+        _planned_mastery: _weapon_mastery
+    - condition: _planned_mastery == 'cleave' and attack_mode == 'melee' and lasting_state.spatial_scene != null and
+        combat.order != null
+      on_true:
+      - set:
+          field: _cleave_named
+          value: null
+      - set:
+          field: _cleave_named
+          value: weapon_mastery_choice
+        condition: weapon_mastery_choice != null and weapon_mastery_choice != 'on' and weapon_mastery_choice != 'none_chosen'
+      - set:
+          field: _cleave_bodies
+          value: []
+      - set:
+          field: _cleave_scene
+          value: lasting_state.spatial_scene.entities
+      - for_each:
+          collection: _cleave_scene
+          as: _cleave_body
+          do:
+          - list_push:
+              list: _cleave_bodies
+              value: if(_cleave_body.metadata.participant_ref != null, _cleave_body.metadata.participant_ref, _cleave_body.id)
+            condition: _cleave_body.active == true and (_cleave_named != null or _cleave_body.metadata.player != null)
+      - set:
+          field: _cleave_order
+          value: combat.order
+      - set:
+          field: _cleave_target_id
+          value: null
+      - set:
+          field: _cleave_count
+          value: 0
+      - set:
+          field: _cleave_names
+          value: ''''''
+      - set:
+          field: _cleave_ids
+          value: ''''''
+      - set:
+          field: _cleave_problem
+          value: '''the second creature must be one in this fight, by its id'''
+      - for_each:
+          collection: _cleave_order
+          as: _cleave_candidate
+          do:
+          - condition: _cleave_candidate.entity_id != null and _cleave_candidate.entity_id in _cleave_bodies and (_cleave_named
+              == _cleave_candidate.entity_id or (_cleave_named == null and _cleave_candidate.entity_id != _target_state_id
+              and _cleave_candidate.entity_id != _actor_state_id))
+            on_true:
+            - call: fits_srd_cleave
+              params:
+                actor_state: '{_actor_state_id}'
+                target_state: '{_cleave_candidate.entity_id}'
+                near_state: '{_target_state_id}'
+                weapon: '{weapon}'
+                named: '{_cleave_named}'
+                lasting_state: '{_lasting_state_id}'
+              export_context:
+                _cleave_fits: _cleave_fits
+                _cleave_name: _cleave_name
+                _cleave_problem: _extra_attack_problem
+            - condition: _cleave_fits == true
+              on_true:
+              - set:
+                  field: _cleave_target_id
+                  value: _cleave_candidate.entity_id
+              - set:
+                  field: _cleave_names
+                  value: if(_cleave_count == 0, _cleave_name, _cleave_names + ', ' + _cleave_name)
+              - set:
+                  field: _cleave_ids
+                  value: if(_cleave_count == 0, _cleave_target_id, _cleave_ids + "' or '" + _cleave_target_id)
+              - set:
+                  field: _cleave_count
+                  value: _cleave_count + 1
+      - require:
+          condition: _cleave_named == null or _cleave_target_id != null
+          error: No Cleave with this attack, and nothing was spent. The reason is that {_cleave_problem}. Check input
+            'weapon_mastery_choice'.
+      - condition: weapon_mastery_choice == 'none_chosen' and _cleave_count > 1
+        on_true:
+        - call: record_srd_result_text
+          params:
+            text: 'No Cleave: it can go on to only one of {_cleave_names}, and none was chosen'
+          export_context:
+            _extra_attacks_note: _recorded_result_text
+        - set:
+            field: _extra_attacks_ids
+            value: _cleave_ids
+        - set:
+            field: _cleave_target_id
+            value: null
+      - require:
+          condition: weapon_mastery_choice == 'none_chosen' or _cleave_count < 2
+          error: 'Cleave can go on to only one of these creatures: {_cleave_names}. Choose one, or make this attack without
+            Cleave. Nothing was spent. Check input ''weapon_mastery_choice'': the player''s choice of ''{_cleave_ids}'',
+            or ''none_chosen'' for no Cleave with this one attack.'
+      - condition: _cleave_target_id != null
+        on_true:
+        - list_push:
+            list: _extra_attacks
+            value:
+              source: '''Cleave'''
+              target: _cleave_target_id
+              needs_hit: true
+              once_a_turn: true
+              not_attacked_this_turn: false
+              near_feet: 5
+              ability_modifier_to_damage: false
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - param_target_state_cb03a83d0b3e524f
+    - name: weapon
+      required: false
+    - name: attack_mode
+      type: string
+    - param_weapon_mastery_choice
+    - param_lasting_state_f791c68f01bb49c8
+  fits_srd_cleave:
+    description: 'Whether Cleave can go on to this creature. One the attacker named may be any creature in place
+      for it; otherwise only an enemy the attacker can see. Exports _cleave_fits, _cleave_name and _extra_attack_problem.'
+    effects:
+    - set:
+        field: _cleave_fits
+        value: false
+    - set:
+        field: _cleave_name
+        value: target_state.name
+    - set:
+        field: _extra_attack_problem
+        value: '"that creature isn''t an enemy"'
+    - call: read_srd_is_enemy
+      params:
+        actor_state: '{_actor_state_id}'
+        other_state: '{_target_state_id}'
+        side_state: '{_near_state_id}'
+        lasting_state: '{_lasting_state_id}'
+      export_context:
+        _cleave_enemy: _is_enemy
+    - condition: named != null or _cleave_enemy == true
+      on_true:
+      - call: check_srd_extra_attack_target
+        params:
+          actor_state: '{_actor_state_id}'
+          target_state: '{_target_state_id}'
+          near_state: '{_near_state_id}'
+          near_feet: 5
+          source: Cleave
+          weapon: '{weapon}'
+          attack_mode: melee
+          once_a_turn: true
+          lasting_state: '{_lasting_state_id}'
+        export_context:
+          _extra_attack_problem: _extra_attack_problem
+          _extra_attack_seen: _extra_attack_seen
+      - set:
+          field: _cleave_fits
+          value: _extra_attack_problem == null and (named != null or _extra_attack_seen == true)
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - param_target_state_cb03a83d0b3e524f
+    - name: near_state
+      kind: creature
+      resolve: entity
+    - name: weapon
+      type: string
+    - name: named
+      required: false
+    - param_lasting_state_f791c68f01bb49c8
+  run_srd_extra_weapon_attacks:
+    description: 'Make the planned attacks once the first is settled, in order. One that no longer fits, because
+      the first attack moved or dropped somebody, is skipped and not used up. Exports _extra_attack_text and _extra_attack_roll_text
+      for the first attack''s card, or null.'
+    effects:
+    - set:
+        field: _extra_attack_text
+        value: null
+    - set:
+        field: _extra_attack_roll_text
+        value: null
+    - for_each:
+        collection: extra_attacks
+        as: _extra_attack
+        do:
+        - condition: _extra_attack.needs_hit != true or first_attack_hit == true
+          on_true:
+          - call: resolve_srd_extra_weapon_attack
+            params:
+              actor_state: '{_actor_state_id}'
+              target_state: '{_extra_attack.target}'
+              near_state: '{_target_state_id}'
+              near_feet: '{_extra_attack.near_feet}'
+              source: '{_extra_attack.source}'
+              weapon: '{weapon}'
+              weapon_hand: '{weapon_hand}'
+              attack_mode: '{attack_mode}'
+              attack_ability: '{attack_ability}'
+              wielding_two_handed: '{wielding_two_handed}'
+              mounted: '{mounted}'
+              fear_source_in_sight: '{fear_source_in_sight}'
+              once_a_turn: '{_extra_attack.once_a_turn}'
+              not_attacked_this_turn: '{_extra_attack.not_attacked_this_turn}'
+              ability_modifier_to_damage: '{_extra_attack.ability_modifier_to_damage}'
+              lasting_state: '{_lasting_state_id}'
+            export_context:
+              _extra_line: _extra_line
+              _extra_roll_line: _extra_roll_line
+          - set:
+              field: _extra_attack_text
+              value: if(_extra_attack_text == null, _extra_line, _extra_attack_text + '; ' + _extra_line)
+          - set:
+              field: _extra_attack_roll_text
+              value: if(_extra_attack_roll_text == null, _extra_roll_line, _extra_attack_roll_text + '; ' + _extra_roll_line)
+            condition: _extra_roll_line != null
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - param_target_state_cb03a83d0b3e524f
+    - name: extra_attacks
+      type: array
+      items:
+        type: object
+    - name: first_attack_hit
+      type: boolean
+    - name: weapon
+      required: false
+    - name: weapon_hand
+      required: false
+    - name: attack_mode
+      type: string
+    - name: attack_ability
+      type: string
+    - name: wielding_two_handed
+      type: boolean
+      required: false
+    - name: mounted
+      type: boolean
+      required: false
+    - name: fear_source_in_sight
+      type: boolean
+      required: false
+    - param_lasting_state_f791c68f01bb49c8
+  resolve_srd_extra_weapon_attack:
+    description: 'One weapon attack that comes from another attack or from a Reaction, by the attack button''s own
+      rules. It spends nothing: the feature that gives it pays its cost first. Exports only its own names: _extra_attack_made,
+      _extra_attack_outcome, _extra_attack_damage, _extra_line and _extra_roll_line.'
+    effects:
+    - set:
+        field: _extra_attack_made
+        value: false
+    - set:
+        field: _extra_attack_outcome
+        value: null
+    - set:
+        field: _extra_attack_damage
+        value: 0
+    - set:
+        field: _extra_line
+        value: null
+    - set:
+        field: _extra_roll_line
+        value: null
+    - call: check_srd_extra_attack_target
+      params:
+        actor_state: '{_actor_state_id}'
+        target_state: '{_target_state_id}'
+        near_state: '{_near_state_id}'
+        near_feet: '{near_feet}'
+        source: '{source}'
+        weapon: '{weapon}'
+        attack_mode: '{attack_mode}'
+        once_a_turn: '{once_a_turn}'
+        not_attacked_this_turn: '{not_attacked_this_turn}'
+        lasting_state: '{_lasting_state_id}'
+      export_context:
+        _extra_attack_problem: _extra_attack_problem
+        _extra_attack_distance: _extra_attack_distance
+        _extra_attack_seen: _extra_attack_seen
+    - set:
+        field: _extra_attack_problem
+        value: '''a Reaction to the first attack comes first'''
+      condition: _extra_attack_problem == null and lasting_state.pending_srd_action_stack != null and len(lasting_state.pending_srd_action_stack)
+        > 0 and (len(lasting_state.pending_srd_action_stack) > 1 or lasting_state.srd_resolving_cast_id == null or
+        lasting_state.pending_srd_action_stack[0] != lasting_state.srd_resolving_cast_id)
+    - condition: _extra_attack_problem != null
+      on_true:
+      - call: record_srd_result_text
+        params:
+          text: 'No {source}: {_extra_attack_problem}'
+        export_context:
+          _extra_line: _recorded_result_text
+      on_false:
+      - set:
+          field: _extra_two_handed
+          value: if(wielding_two_handed != null, wielding_two_handed, 'two_handed' in definitions.weapons[weapon].properties)
+      - set:
+          field: _extra_mounted
+          value: mounted == true
+      - set:
+          field: _extra_fear_seen
+          value: fear_source_in_sight == true
+      - set:
+          field: _extra_modifier_counts
+          value: ability_modifier_to_damage != false
+      - call: resolve_srd_settled_weapon_attack
+        params:
+          actor: '{_actor_state_id}'
+          actor_state: '{_actor_state_id}'
+          target: '{_target_state_id}'
+          attack_sequence: extra
+          extra_ability_modifier_to_damage: '{_extra_modifier_counts}'
+          later_attacks: true
+          use_graze_on_miss: false
+          weapon: '{weapon}'
+          weapon_hand: '{weapon_hand}'
+          attack_mode: '{attack_mode}'
+          attack_ability: '{attack_ability}'
+          wielding_two_handed: '{_extra_two_handed}'
+          mounted: '{_extra_mounted}'
+          circumstantial_modifier: 0
+          advantage: false
+          disadvantage: false
+          target_is_charmer: false
+          actor_can_see_target: '{_extra_attack_seen}'
+          target_can_see_actor: true
+          fear_source_in_sight: '{_extra_fear_seen}'
+          attack_distance: '{_extra_attack_distance}'
+          use_martial_arts_die: false
+          use_stunning_strike: false
+          lasting_state: '{_lasting_state_id}'
+          _true_strike_context: null
+        export_context:
+          _extra_attack_outcome: _attack_outcome
+          _extra_attack_damage: _damage_applied
+          _extra_attack_total: _attack_adjusted_total
+          _extra_attack_roll: _attack_roll
+          _extra_attack_modifier: _attack_card_modifier
+          _extra_attack_armor_class: _effective_target_armor_class
+          _extra_attack_mastery: _mastery_text
+      - set:
+          field: _extra_attack_made
+          value: true
+      - condition: once_a_turn == true and combat.turn_sequence != null
+        on_true:
+        - set:
+            field: actor_state.extra_attacks_used
+            value: {}
+          condition: actor_state.extra_attacks_used == null
+        - set:
+            field: actor_state.extra_attacks_used.{source}
+            value: combat.turn_sequence
+      - set:
+          field: _extra_attack_words
+          value: if(_extra_attack_outcome == 'miss', 'misses', if(_extra_attack_outcome == 'critical_hit', 'critically
+            hits', 'hits'))
+      - call: read_srd_card_name
+        params:
+          subject_state: '{_target_state_id}'
+        export_context:
+          _card_name: _card_name
+          _card_unseen: _card_unseen
+      - call: record_srd_result_text
+        params:
+          text: '{source} {_extra_attack_words} {_card_name}, {_extra_attack_damage} damage'
+        export_context:
+          _extra_line: _recorded_result_text
+      - call: record_srd_result_text
+        params:
+          text: '{source} {_extra_attack_words} {_card_name}'
+        export_context:
+          _extra_line: _recorded_result_text
+        condition: _extra_attack_outcome == 'miss' and _extra_attack_damage == 0
+      - condition: _extra_attack_mastery != null
+        on_true:
+        - set:
+            field: _extra_line
+            value: _extra_line + ', ' + _extra_attack_mastery
+      - call: record_srd_result_text
+        params:
+          text: '{source}: {_extra_attack_roll.total} + ({_extra_attack_modifier}) = {_extra_attack_total} against Armor
+            Class {_extra_attack_armor_class}'
+        export_context:
+          _extra_roll_line: _recorded_result_text
+      - call: record_srd_result_text
+        params:
+          text: '{source}: {_extra_attack_roll.total} + ({_extra_attack_modifier}) = {_extra_attack_total}'
+        export_context:
+          _extra_roll_line: _recorded_result_text
+        condition: _card_unseen == true
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - param_target_state_cb03a83d0b3e524f
+    - name: near_state
+      kind: creature
+      resolve: entity
+      required: false
+    - name: near_feet
+      type: integer
+      required: false
+    - name: source
+      type: string
+    - name: weapon
+      type: string
+    - name: weapon_hand
+      required: false
+    - name: attack_mode
+      type: string
+    - name: attack_ability
+      type: string
+    - name: wielding_two_handed
+      type: boolean
+      required: false
+    - name: mounted
+      type: boolean
+      required: false
+    - name: fear_source_in_sight
+      type: boolean
+      required: false
+    - name: once_a_turn
+      type: boolean
+      required: false
+    - name: not_attacked_this_turn
+      type: boolean
+      required: false
+    - name: ability_modifier_to_damage
+      type: boolean
+      required: false
+    - param_lasting_state_f791c68f01bb49c8
   resolve_combat_attack:
     description: Resolve one SRD weapon attack, spending a new Attack action only when no Extra Attack
       remains from the traced weapon catalog.
@@ -72588,6 +74064,30 @@ tools:
     - require:
         condition: actor_state.inventory == null or _equipped_weapon in actor_state.inventory
         error: Select a weapon from the actor's actual carried inventory; an uncarried weapon cannot attack.
+    - set:
+        field: _extra_attack_text
+        value: null
+    - set:
+        field: _extra_attack_roll_text
+        value: null
+    - set:
+        field: _planned_mastery_choice
+        value: if(weapon_mastery_choice == null, 'none_chosen', weapon_mastery_choice)
+    - call: plan_srd_extra_weapon_attacks
+      params:
+        actor_state: '{_actor_state_id}'
+        target_state: '{_target_id}'
+        weapon: '{_equipped_weapon}'
+        attack_mode: '{attack_mode}'
+        weapon_mastery_choice: '{_planned_mastery_choice}'
+        lasting_state: '{_lasting_state_id}'
+      export_context:
+        _extra_attacks: _extra_attacks
+        _extra_attacks_note: _extra_attacks_note
+        _extra_attacks_ids: _extra_attacks_ids
+    - set:
+        field: _extra_attacks_follow
+        value: len(_extra_attacks) > 0
     - call: resolve_srd_settled_weapon_attack
       params:
         actor: '{_actor_id}'
@@ -72595,6 +74095,7 @@ tools:
         target: '{_target_id}'
         attack_sequence: '{attack_sequence}'
         use_graze_on_miss: '{use_graze_on_miss}'
+        weapon_mastery_choice: '{weapon_mastery_choice}'
         weapon: '{_equipped_weapon}'
         attack_mode: '{attack_mode}'
         attack_ability: '{attack_ability}'
@@ -72623,7 +74124,45 @@ tools:
         weapon_hand: '{weapon_hand}'
         sneak_attack_ally: '{_sneak_attack_ally_id}'
         use_haste_action: '{use_haste_action}'
+        later_attacks: '{_extra_attacks_follow}'
       export_context: '*'
+    - condition: len(_extra_attacks) > 0
+      on_true:
+      - set:
+          field: _extra_first_hit
+          value: _attack_outcome != null and _attack_outcome != 'miss' and _mirror_redirected != true
+      - call: run_srd_extra_weapon_attacks
+        params:
+          actor_state: '{_actor_state_id}'
+          target_state: '{_target_id}'
+          extra_attacks: '{_extra_attacks}'
+          first_attack_hit: '{_extra_first_hit}'
+          weapon: '{_equipped_weapon}'
+          weapon_hand: '{weapon_hand}'
+          attack_mode: '{attack_mode}'
+          attack_ability: '{attack_ability}'
+          wielding_two_handed: '{_equipped_two_handed}'
+          mounted: '{mounted}'
+          fear_source_in_sight: '{fear_source_in_sight}'
+          lasting_state: '{_lasting_state_id}'
+        export_context:
+          _extra_attack_text: _extra_attack_text
+          _extra_attack_roll_text: _extra_attack_roll_text
+      - call: open_srd_received_damage_reaction_window
+        export_context:
+          _opened_received_damage_id: _opened_received_damage_id
+        condition: lasting_state.pending_srd_received_damage_ids != null and len(lasting_state.pending_srd_received_damage_ids)
+          > 0
+    - condition: _extra_attacks_note != null and _attack_outcome != null and _attack_outcome != 'miss' and _mirror_redirected
+        != true
+      on_true:
+      - set:
+          field: _extra_attack_text
+          value: _extra_attacks_note
+      - narrate:
+          text: Cleave works with this weapon. This hit could go on to only one creature and the attack named none,
+            so it stopped at the first. To go on with a later hit, give that attack weapon_mastery_choice '{_extra_attacks_ids}'.
+          style: system
     - call: finish_srd_shared_action_settlements
       params:
         lasting_state: '{_lasting_state_id}'
@@ -72689,7 +74228,7 @@ tools:
           optional: true
         - label: Weapon
           value:
-            path: parameters.weapon
+            path: context._equipped_weapon
             labels:
               battleaxe: Battleaxe
               blowgun: Blowgun
@@ -72749,6 +74288,14 @@ tools:
           value:
             path: context._damage_applied
           emphasis: true
+        - label: Weapon Mastery
+          value:
+            path: context._mastery_text
+          optional: true
+        - label: Extra attack
+          value:
+            path: context._extra_attack_text
+          optional: true
         - label: Sneak Attack
           value:
             path: context._sneak_attack_damage
@@ -72760,6 +74307,10 @@ tools:
           optional: true
         details_label: Calculation
         details:
+        - label: Extra attack roll
+          value:
+            path: context._extra_attack_roll_text
+          optional: true
         - label: D20 results
           value:
             path: context._attack_roll.results
@@ -72911,6 +74462,7 @@ tools:
     - param_target_36c2c24d9d69fc48
     - param_attack_sequence_2cbfb64ceec23e4b
     - param_use_graze_on_miss_5ae349031a5239f1
+    - param_weapon_mastery_choice
     - param_weapon_c61fa3c940527756
     - param_attack_mode_492be2171e52c072
     - param_attack_ability_8ad8df8d4806a546
@@ -73057,10 +74609,6 @@ tools:
         condition: attack_sequence != 'light_nick' or (_equipped_weapon_info.mastery == 'nick' and actor.data.weapon_masteries
           != null and _equipped_weapon in actor.data.weapon_masteries)
         error: A Nick extra attack requires the Nick mastery to be unlocked for the extra attack weapon.
-    - require:
-        condition: use_graze_on_miss == false or (_equipped_weapon_info.mastery == 'graze' and actor.data.weapon_masteries
-          != null and _equipped_weapon in actor.data.weapon_masteries)
-        error: Graze requires the Graze mastery to be unlocked for this weapon.
     - require:
         condition: target.is_alive == true
         error: The target must be alive.
@@ -73340,13 +74888,13 @@ tools:
     - set:
         field: _weapon_damage_type
         value: _equipped_weapon_info.damage_type
-    - set:
-        field: _weapon_mastery
-        value: _equipped_weapon_info.mastery
-    - set:
-        field: _weapon_mastery
-        value: null
-      condition: _shapechange_weapon_allowed == true
+    - call: derive_srd_attack_mastery
+      params:
+        actor_state: '{_actor_state_id}'
+        weapon: '{_equipped_weapon}'
+        weapon_mastery_choice: '{weapon_mastery_choice}'
+      export_context:
+        _weapon_mastery: _weapon_mastery
     - set:
         field: _weapon_normal_range
         value: _equipped_weapon_info.normal_range
@@ -73753,7 +75301,8 @@ tools:
     - set:
         field: _graze_damage
         value: 0
-    - condition: _attack_outcome == 'miss' and use_graze_on_miss == true and _ability_modifier > 0
+    - condition: _attack_outcome == 'miss' and _weapon_mastery == 'graze' and _ability_modifier > 0 and target.is_alive ==
+        true
       on_true:
       - set:
           field: _graze_damage
@@ -74113,6 +75662,18 @@ tools:
                 game_damage_roll: true
                 actual_attack_hit: true
                 minor_elementals_damage_type: '{minor_elementals_damage_type}'
+    - call: resolve_srd_weapon_mastery
+      params:
+        actor_state: '{_actor_state_id}'
+        target_state: '{_target_id}'
+        mastery: '{_weapon_mastery}'
+        attack_outcome: '{_attack_outcome}'
+        ability_modifier: '{_ability_modifier}'
+        damage_applied: '{_damage_applied}'
+        graze_damage: '{_graze_damage}'
+        redirected: '{_mirror_redirected}'
+      export_context:
+        _mastery_text: _mastery_text
     - set:
         field: _attack_exhaustion_modifier
         value: 0 - _exhaustion_penalty
@@ -74242,7 +75803,7 @@ tools:
           optional: true
         - label: Weapon
           value:
-            path: parameters.weapon
+            path: context._equipped_weapon
             labels:
               battleaxe: Battleaxe
               blowgun: Blowgun
@@ -74302,6 +75863,10 @@ tools:
           value:
             path: context._damage_applied
           emphasis: true
+        - label: Weapon Mastery
+          value:
+            path: context._mastery_text
+          optional: true
         - label: Sneak Attack
           value:
             path: context._sneak_attack_damage
@@ -74464,6 +76029,7 @@ tools:
     - param_target_36c2c24d9d69fc48
     - param_attack_sequence_2cbfb64ceec23e4b
     - param_use_graze_on_miss_5ae349031a5239f1
+    - param_weapon_mastery_choice
     - param_weapon_c61fa3c940527756
     - param_attack_mode_492be2171e52c072
     - param_attack_ability_8ad8df8d4806a546
@@ -83483,8 +85049,10 @@ tools:
         do:
         - set:
             field: _consumed_attack_effect
-            value: _attack_effect.kind == 'next_attack_advantage' and _attack_effect.target == _target_state_id
-              and not (_attack_effect.spell == 'help' and attacker_id != null and _attack_effect.caster == attacker_id)
+            value: _attack_effect.target == _target_state_id and ((_attack_effect.kind == 'next_attack_advantage'
+              and not (_attack_effect.spell == 'help' and attacker_id != null and _attack_effect.caster == attacker_id))
+              or (_attack_effect.kind == 'own_next_attack_advantage' and attacker_id != null and _attack_effect.caster
+              == attacker_id))
         - set:
             field: _turn_effect_attack_advantage
             value: true
@@ -83505,7 +85073,7 @@ tools:
     - name: attacker_id
       required: false
       description: The attacking creature's entity ID. Help's Advantage serves the helper's allies, not
-        the helper.
+        the helper; an own_next_attack_advantage serves only the creature that earned it.
   consume_srd_next_attack_disadvantage:
     effects:
     - set:
@@ -84785,65 +86353,6 @@ tools:
     - param_spell_cast_id_d28958f249bbf42c
     - param_spell_cast_owner_f05fc35da48cbe1f
     - param_time_stop_state_ffde41c75687f2dd
-  read_srd_player_sight:
-    description: Whether the player can see a creature. Every character counts as seen, and so does a creature
-      a character summoned, even when Hidden or Invisible. Another kind of creature the player controls needs
-      its source saved on the creature and read here.
-    effects:
-    - set:
-        field: _player_cannot_see
-        value: false
-    - set:
-        field: _player_sight_summoner
-        value: actor_state.summon_caster_state_id
-    - set:
-        field: _player_sight_summoner
-        value: actor_state.created_caster_state_id
-      condition: actor_state.created_caster_state_id != null
-    - set:
-        field: _player_side
-        value: actor_state.creature_kind == 'character'
-    - call: read_srd_player_side
-      params:
-        actor_state: '{_player_sight_summoner}'
-      export_context:
-        _player_side: _player_side
-      condition: _player_sight_summoner != null
-    - condition: _player_side != true
-      on_true:
-      - set:
-          field: _player_cannot_see
-          value: actor_state.hidden == true or 'invisible' in actor_state.conditions
-      - condition: lasting_state.spatial_scene != null
-        on_true:
-        - set:
-            field: _player_sight_bodies
-            value: lasting_state.spatial_scene.entities
-        - for_each:
-            collection: _player_sight_bodies
-            as: _player_sight_body
-            do:
-            - set:
-                field: _player_cannot_see
-                value: true
-              condition: _player_sight_body.active == true and _player_sight_body.metadata.participant_ref
-                == _actor_state_id and _player_sight_body.metadata.player == null
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_actor_state_d3c054b169a46c77
-    - param_lasting_state_7bff8d20c3cf7d0f
-  read_srd_player_side:
-    effects:
-    - set:
-        field: _player_side
-        value: actor_state.creature_kind == 'character'
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_actor_state_d3c054b169a46c77
   show_srd_end_turn_save:
     effects:
     - set:
@@ -114055,10 +115564,6 @@ tools:
           != null and _equipped_weapon in actor.data.weapon_masteries)
         error: A Nick extra attack requires the Nick mastery to be unlocked for the extra attack weapon.
     - require:
-        condition: use_graze_on_miss == false or (_equipped_weapon_info.mastery == 'graze' and actor.data.weapon_masteries
-          != null and _equipped_weapon in actor.data.weapon_masteries)
-        error: Graze requires the Graze mastery to be unlocked for this weapon.
-    - require:
         condition: target.is_alive == true
         error: The target must be alive.
     - require:
@@ -114306,13 +115811,23 @@ tools:
     - set:
         field: _weapon_damage_type
         value: _equipped_weapon_info.damage_type
-    - set:
-        field: _weapon_mastery
-        value: _equipped_weapon_info.mastery
-    - set:
-        field: _weapon_mastery
-        value: null
-      condition: _shapechange_weapon_allowed == true
+    - call: plan_srd_extra_weapon_attacks
+      params:
+        actor_state: '{_actor_state_id}'
+        target_state: '{_target_id}'
+        weapon: '{_equipped_weapon}'
+        attack_mode: '{attack_mode}'
+        weapon_mastery_choice: '{weapon_mastery_choice}'
+        lasting_state: '{_lasting_state_id}'
+      export_context:
+        _extra_attacks: _extra_attacks
+    - call: derive_srd_attack_mastery
+      params:
+        actor_state: '{_actor_state_id}'
+        weapon: '{_equipped_weapon}'
+        weapon_mastery_choice: '{weapon_mastery_choice}'
+      export_context:
+        _weapon_mastery: _weapon_mastery
     - set:
         field: _weapon_normal_range
         value: _equipped_weapon_info.normal_range
@@ -114709,6 +116224,9 @@ tools:
         - key: '''sneak_attack_ally'''
           missing: sneak_attack_ally == null
           value: _sneak_attack_ally_id
+        - key: '''extra_attacks'''
+          missing: _extra_attacks == null
+          value: _extra_attacks
         unset_names: empty
     - for_each:
         collection: _retained_nullable_capture_rows
@@ -114876,6 +116394,7 @@ tools:
     - param_target_36c2c24d9d69fc48
     - param_attack_sequence_2cbfb64ceec23e4b
     - param_use_graze_on_miss_5ae349031a5239f1
+    - param_weapon_mastery_choice
     - param_weapon_c61fa3c940527756
     - param_attack_mode_492be2171e52c072
     - param_attack_ability_8ad8df8d4806a546
@@ -115079,9 +116598,19 @@ tools:
         field: _critical_hit
         value: _attack_outcome == 'critical_hit'
     - set:
+        field: _mastery_text
+        value: null
+    - call: derive_srd_attack_mastery
+      params:
+        actor_state: '{_actor_state_id}'
+        weapon: '{weapon}'
+      export_context:
+        _weapon_mastery: _weapon_mastery
+    - set:
         field: _graze_damage
         value: 0
-    - condition: _attack_outcome == 'miss' and use_graze_on_miss == true and _ability_modifier > 0
+    - condition: _attack_outcome == 'miss' and _weapon_mastery == 'graze' and _ability_modifier > 0 and target.is_alive ==
+        true
       on_true:
       - set:
           field: _graze_damage
@@ -115214,6 +116743,12 @@ tools:
         - key: '''_great_weapon_damage_bonus'''
           missing: _great_weapon_damage_bonus == null
           value: _great_weapon_damage_bonus
+        - key: '''_damage_applied'''
+          missing: _damage_applied == null
+          value: _damage_applied
+        - key: '''_graze_damage'''
+          missing: _graze_damage == null
+          value: _graze_damage
         - key: '''_hit_holy_source_ids'''
           missing: _hit_holy_source_ids == null
           value: _hit_holy_source_ids
@@ -117199,6 +118734,8 @@ tools:
           _damage_incoming: _damage_incoming
           _damage_absorbed: _damage_absorbed
           _damage_hp_lost: _damage_hp_lost
+          _mirror_redirected: _mirror_redirected
+          _mastery_text: _mastery_text
           _weapon_damage_type: _weapon_damage_type
           _hit_rider_deferred: _hit_rider_deferred
           _hit_rider_receipts: _hit_rider_receipts
@@ -117230,6 +118767,13 @@ tools:
             value: _pending_attack_outcome
           - label: '''Damage'''
             value: _recorded_result_text
+      - call: list_srd_attack_weapon_rows
+        params:
+          rows: '{_pending_card_summary}'
+          weapon: '{_pending_action.parameters.weapon}'
+          mastery_text: '{_mastery_text}'
+        export_context:
+          _pending_card_summary: _attack_weapon_rows
       - call: record_srd_result_text
         params:
           text: Attack dice {_attack_roll.results}; selected {_attack_roll.total} + ({_attack_card_modifier})
@@ -118748,6 +120292,8 @@ tools:
           _damage_incoming: _damage_incoming
           _damage_absorbed: _damage_absorbed
           _damage_hp_lost: _damage_hp_lost
+          _mirror_redirected: _mirror_redirected
+          _mastery_text: _mastery_text
           _weapon_damage_type: _weapon_damage_type
           _hit_rider_deferred: _hit_rider_deferred
           _hit_rider_receipts: _hit_rider_receipts
@@ -118776,6 +120322,13 @@ tools:
             value: _pending_attack_outcome
           - label: '''Damage'''
             value: _recorded_result_text
+      - call: list_srd_attack_weapon_rows
+        params:
+          rows: '{_pending_card_summary}'
+          weapon: '{_pending_action.parameters.weapon}'
+          mastery_text: '{_mastery_text}'
+        export_context:
+          _pending_card_summary: _attack_weapon_rows
       - call: record_srd_result_text
         params:
           text: Attack dice {_attack_roll.results}; selected {_attack_roll.total} + ({_attack_card_modifier})
@@ -119195,6 +120748,54 @@ tools:
           value: {}
         condition: len(_remaining_pending_stack) == 0 and (lasting_state.pending_srd_received_damage_ids
           == null or len(lasting_state.pending_srd_received_damage_ids) == 0)
+    - set:
+        field: _extra_attack_text
+        value: null
+    - set:
+        field: _extra_attack_roll_text
+        value: null
+    - set:
+        field: _pending_extra_attacks
+        value: []
+    - set:
+        field: _pending_extra_attacks
+        value: _pending_action.parameters.extra_attacks
+      condition: _pending_action.owner_kind == 'character_attack' and _keep_spell_hit_open != true and _pending_action.parameters.extra_attacks
+        != null
+    - condition: len(_pending_extra_attacks) > 0
+      on_true:
+      - set:
+          field: _extra_first_hit
+          value: _attack_outcome != null and _attack_outcome != 'miss' and _mirror_redirected != true
+      - call: run_srd_extra_weapon_attacks
+        params:
+          actor_state: '{_pending_action.parameters.actor_state}'
+          target_state: '{_pending_action.parameters.target}'
+          extra_attacks: '{_pending_extra_attacks}'
+          first_attack_hit: '{_extra_first_hit}'
+          weapon: '{_pending_action.parameters.weapon}'
+          weapon_hand: '{_pending_action.parameters.weapon_hand}'
+          attack_mode: '{_pending_action.parameters.attack_mode}'
+          attack_ability: '{_pending_action.parameters.attack_ability}'
+          wielding_two_handed: '{_pending_action.parameters.wielding_two_handed}'
+          mounted: '{_pending_action.parameters.mounted}'
+          fear_source_in_sight: '{_pending_action.parameters.fear_source_in_sight}'
+          lasting_state: state
+        export_context:
+          _extra_attack_text: _extra_attack_text
+          _extra_attack_roll_text: _extra_attack_roll_text
+      - list_push:
+          list: _pending_card_summary
+          value:
+            label: '''Extra attack'''
+            value: _extra_attack_text
+        condition: _extra_attack_text != null
+      - list_push:
+          list: _pending_card_details
+          value:
+            label: '''Extra attack roll'''
+            value: _extra_attack_roll_text
+        condition: _extra_attack_roll_text != null
     - condition: _pending_action.kind == 'received_damage'
       on_true:
       - set:
@@ -128219,9 +129820,6 @@ tools:
     - condition: attack_sequence != 'light_nick' or (weapon_info.mastery == 'nick' and actor.data.weapon_masteries
         != null and weapon in actor.data.weapon_masteries)
       error: A Nick extra attack requires the Nick mastery to be unlocked for the extra attack weapon.
-    - condition: use_graze_on_miss == false or (weapon_info.mastery == 'graze' and actor.data.weapon_masteries
-        != null and weapon in actor.data.weapon_masteries)
-      error: Graze requires the Graze mastery to be unlocked for this weapon.
     - condition: target.is_alive == true
       error: The target must be alive.
     - condition: attack_distance >= 0
@@ -132941,6 +134539,15 @@ tools:
         field: _route_zones
         value: lasting_state.spatial_scene.zones
     - set:
+        field: _route_quake_zones
+        value: []
+    - set:
+        field: _route_here
+        value:
+          plants: 0
+          growth: 0
+          other: 0
+    - set:
         field: _route_plant_records
         value: []
     - set:
@@ -132984,7 +134591,9 @@ tools:
         collection: _route_zones
         as: _route_zone
         do:
-        - condition: _route_zone.metadata.ground_environment != true or ignore_ground_environments != true
+        - condition: _route_zone.metadata.plane == plane and (_route_zone.metadata.difficult == true or _route_zone.metadata.plants
+            == true or _route_zone.id in _ice_storm_route_zone_ids) and (_route_zone.metadata.ground_environment
+            != true or ignore_ground_environments != true)
           on_true:
           - call: srd_information_segment_interval
             params:
@@ -132998,13 +134607,32 @@ tools:
           - condition: _segment_hit == true
             on_true:
             - list_push:
+                list: _route_quake_zones
+                value: _route_zone
+              condition: _route_zone.metadata.source_spell == 'earthquake'
+            - set:
+                field: _route_zone_slows
+                value: _route_zone.metadata.source_spell != 'earthquake' and (_route_zone.metadata.difficult
+                  == true or _route_zone.id in _ice_storm_route_zone_ids)
+            - set:
+                field: _route_zone_counts
+                value:
+                  plants: if(_route_zone.metadata.source_spell != 'earthquake' and _route_zone.metadata.plants
+                    == true, 1, 0)
+                  growth: if(_route_zone_slows and _route_zone.metadata.plant_growth == true, 1, 0)
+                  other: if(_route_zone_slows and _route_zone.metadata.plant_growth != true, 1, 0)
+            - list_push:
                 list: _route_cuts
                 value:
                   t: _segment_entry
+                  turn: 1
+                  counts: _route_zone_counts
             - list_push:
                 list: _route_cuts
                 value:
                   t: _segment_exit
+                  turn: -1
+                  counts: _route_zone_counts
     - set:
         field: _route_minor_intervals
         value: []
@@ -133252,10 +134880,17 @@ tools:
               - start[1] + (end[1] - start[1]) * _route_mid
               - start[2] + (end[2] - start[2]) * _route_mid
           - set:
+              field: _route_plants
+              value: _route_here.plants > 0
+          - set:
+              field: _route_growth_difficult
+              value: _route_here.growth > 0
+          - set:
+              field: _route_nonplant_difficult
+              value: _route_here.other > 0
+          - set:
               field: _route_piece_difficult
-              value: base_difficult == true
-          - call: initialize_srd_lite_constants_81fd644ea494
-            export_context: '*'
+              value: base_difficult == true or _route_growth_difficult or _route_nonplant_difficult
           - set:
               field: _growth_route_extra
               value: 0
@@ -133291,7 +134926,7 @@ tools:
                 condition: _growth_route_inside == true
             condition: lasting_state.has_plant_growth_terrain == true
           - for_each:
-              collection: _route_zones
+              collection: _route_quake_zones
               as: _route_zone
               do:
               - condition: _route_zone.metadata.ground_environment != true or ignore_ground_environments
@@ -133487,6 +135122,13 @@ tools:
               field: _route_cost
               value: _route_cost + _route_piece_cost
         - set:
+            field: _route_here
+            value:
+              plants: _route_here.plants + _route_cut.turn * _route_cut.counts.plants
+              growth: _route_here.growth + _route_cut.turn * _route_cut.counts.growth
+              other: _route_here.other + _route_cut.turn * _route_cut.counts.other
+          condition: _route_cut.counts != null
+        - set:
             field: _route_previous
             value: _route_cut.t
     metadata:
@@ -133599,6 +135241,9 @@ tools:
         field: _detour_walk_points
         value: _detour_route.points
     - set:
+        field: _detour_has_legs
+        value: len(_detour_walk_points) > 2
+    - set:
         field: _detour_final_destination
         value: destination
     - set:
@@ -133616,6 +135261,7 @@ tools:
     - for_each:
         collection: _detour_walk_points
         as: _detour_waypoint
+        along_route: true
         do:
         - condition: _detour_continue == true and (_detour_waypoint[0] != _detour_walk_origin[0] or _detour_waypoint[1]
             != _detour_walk_origin[1] or _detour_waypoint[2] != _detour_walk_origin[2])
@@ -133632,6 +135278,7 @@ tools:
               time_stop_state: '{_time_stop_state_id}'
               celestial_entry_choices: '{celestial_entry_choices}'
               known_spell_effect: '{known_spell_effect}'
+              route_leg: '{_detour_has_legs}'
             export_context: '*'
           - set:
               field: _detour_spent
@@ -165191,6 +166838,9 @@ tools:
         condition: _info_scene_entity.metadata.plane != null
         error: Point sight needs the observer's actual admitted scene plane.
     - set:
+        field: _sight_tallest
+        value: _info_scene_entity.height
+    - set:
         field: _illumination_point_origin
         value: _info_position
     - set:
@@ -165244,6 +166894,9 @@ tools:
           condition: _info_scene_entity.metadata.is_object == true and _info_scene_entity.metadata.plane
             == _illumination_point_plane and _info_scene_entity.metadata.lighting != null
           error: Body sight needs its actual same-plane object and admitted ambient lighting.
+      - set:
+          field: _sight_tallest
+          value: max(_sight_tallest, _info_scene_entity.height)
       - set:
           field: _illumination_point_ambient
           value: _info_scene_entity.metadata.lighting
@@ -165353,6 +167006,7 @@ tools:
                 field: _lb
                 value:
                   v: _illumination_point_barrier.volume
+                  tallest: _sight_tallest
                   p:
                   - _illumination_point_origin[0] + (point[0] - _illumination_point_origin[0]) * (_segment_entry
                     + _segment_exit) * 0.5
@@ -165361,10 +167015,12 @@ tools:
                   - _illumination_point_origin[2] + (point[2] - _illumination_point_origin[2]) * (_segment_entry
                     + _segment_exit) * 0.5
             - condition: (_lb.v.kind == 'box' and _lb.p[0] > _lb.v.min[0] and _lb.p[0] < _lb.v.max[0]
-                and _lb.p[1] > _lb.v.min[1] and _lb.p[1] < _lb.v.max[1] and _lb.p[2] > _lb.v.min[2] and
-                _lb.p[2] < _lb.v.max[2]) or (_lb.v.kind == 'cylinder' and (_lb.p[0] - _lb.v.center[0])
-                ** 2 + (_lb.p[1] - _lb.v.center[1]) ** 2 < _lb.v.radius ** 2 and _lb.p[2] > _lb.v.center[2]
-                and _lb.p[2] < _lb.v.center[2] + _lb.v.height)
+                and _lb.p[1] > _lb.v.min[1] and _lb.p[1] < _lb.v.max[1] and _lb.p[2] < _lb.v.max[2] and
+                (_lb.p[2] > _lb.v.min[2] or (_lb.p[2] == _lb.v.min[2] and _lb.v.max[2] - _lb.v.min[2]
+                >= _lb.tallest))) or (_lb.v.kind == 'cylinder' and (_lb.p[0] - _lb.v.center[0]) ** 2 +
+                (_lb.p[1] - _lb.v.center[1]) ** 2 < _lb.v.radius ** 2 and _lb.p[2] < _lb.v.center[2] +
+                _lb.v.height and (_lb.p[2] > _lb.v.center[2] or (_lb.p[2] == _lb.v.center[2] and _lb.v.height
+                >= _lb.tallest)))
               on_true:
               - set:
                   field: _illumination_point_opaque
@@ -170261,6 +171917,9 @@ tools:
         condition: _info_scene_entity.metadata.plane != null
         error: Point sight needs the observer's actual admitted scene plane.
     - set:
+        field: _sight_tallest
+        value: max(_info_scene_entity.height, _illumination_target_entity.height)
+    - set:
         field: _illumination_point_origin
         value: _info_position
     - set:
@@ -170433,6 +172092,7 @@ tools:
                 field: _lb
                 value:
                   v: _illumination_point_barrier.volume
+                  tallest: _sight_tallest
                   p:
                   - _illumination_point_origin[0] + (_lit_target_point[0] - _illumination_point_origin[0])
                     * (_segment_entry + _segment_exit) * 0.5
@@ -170441,10 +172101,12 @@ tools:
                   - _illumination_point_origin[2] + (_lit_target_point[2] - _illumination_point_origin[2])
                     * (_segment_entry + _segment_exit) * 0.5
             - condition: (_lb.v.kind == 'box' and _lb.p[0] > _lb.v.min[0] and _lb.p[0] < _lb.v.max[0]
-                and _lb.p[1] > _lb.v.min[1] and _lb.p[1] < _lb.v.max[1] and _lb.p[2] > _lb.v.min[2] and
-                _lb.p[2] < _lb.v.max[2]) or (_lb.v.kind == 'cylinder' and (_lb.p[0] - _lb.v.center[0])
-                ** 2 + (_lb.p[1] - _lb.v.center[1]) ** 2 < _lb.v.radius ** 2 and _lb.p[2] > _lb.v.center[2]
-                and _lb.p[2] < _lb.v.center[2] + _lb.v.height)
+                and _lb.p[1] > _lb.v.min[1] and _lb.p[1] < _lb.v.max[1] and _lb.p[2] < _lb.v.max[2] and
+                (_lb.p[2] > _lb.v.min[2] or (_lb.p[2] == _lb.v.min[2] and _lb.v.max[2] - _lb.v.min[2]
+                >= _lb.tallest))) or (_lb.v.kind == 'cylinder' and (_lb.p[0] - _lb.v.center[0]) ** 2 +
+                (_lb.p[1] - _lb.v.center[1]) ** 2 < _lb.v.radius ** 2 and _lb.p[2] < _lb.v.center[2] +
+                _lb.v.height and (_lb.p[2] > _lb.v.center[2] or (_lb.p[2] == _lb.v.center[2] and _lb.v.height
+                >= _lb.tallest)))
               on_true:
               - set:
                   field: _illumination_point_opaque
@@ -258411,6 +260073,9 @@ tools:
         condition: _info_scene_entity.metadata.plane != null
         error: Point sight needs the observer's actual admitted scene plane.
     - set:
+        field: _sight_tallest
+        value: _info_scene_entity.height
+    - set:
         field: _illumination_point_origin
         value: _info_position
     - set:
@@ -258464,6 +260129,9 @@ tools:
           condition: _info_scene_entity.metadata.is_object == true and _info_scene_entity.metadata.plane
             == _illumination_point_plane and _info_scene_entity.metadata.lighting != null
           error: Body sight needs its actual same-plane object and admitted ambient lighting.
+      - set:
+          field: _sight_tallest
+          value: max(_sight_tallest, _info_scene_entity.height)
       - set:
           field: _illumination_point_ambient
           value: _info_scene_entity.metadata.lighting
@@ -258573,6 +260241,7 @@ tools:
                 field: _lb
                 value:
                   v: _illumination_point_barrier.volume
+                  tallest: _sight_tallest
                   p:
                   - _illumination_point_origin[0] + (point[0] - _illumination_point_origin[0]) * (_segment_entry
                     + _segment_exit) * 0.5
@@ -258581,10 +260250,12 @@ tools:
                   - _illumination_point_origin[2] + (point[2] - _illumination_point_origin[2]) * (_segment_entry
                     + _segment_exit) * 0.5
             - condition: (_lb.v.kind == 'box' and _lb.p[0] > _lb.v.min[0] and _lb.p[0] < _lb.v.max[0]
-                and _lb.p[1] > _lb.v.min[1] and _lb.p[1] < _lb.v.max[1] and _lb.p[2] > _lb.v.min[2] and
-                _lb.p[2] < _lb.v.max[2]) or (_lb.v.kind == 'cylinder' and (_lb.p[0] - _lb.v.center[0])
-                ** 2 + (_lb.p[1] - _lb.v.center[1]) ** 2 < _lb.v.radius ** 2 and _lb.p[2] > _lb.v.center[2]
-                and _lb.p[2] < _lb.v.center[2] + _lb.v.height)
+                and _lb.p[1] > _lb.v.min[1] and _lb.p[1] < _lb.v.max[1] and _lb.p[2] < _lb.v.max[2] and
+                (_lb.p[2] > _lb.v.min[2] or (_lb.p[2] == _lb.v.min[2] and _lb.v.max[2] - _lb.v.min[2]
+                >= _lb.tallest))) or (_lb.v.kind == 'cylinder' and (_lb.p[0] - _lb.v.center[0]) ** 2 +
+                (_lb.p[1] - _lb.v.center[1]) ** 2 < _lb.v.radius ** 2 and _lb.p[2] < _lb.v.center[2] +
+                _lb.v.height and (_lb.p[2] > _lb.v.center[2] or (_lb.p[2] == _lb.v.center[2] and _lb.v.height
+                >= _lb.tallest)))
               on_true:
               - set:
                   field: _illumination_point_opaque
@@ -258718,6 +260389,9 @@ tools:
         condition: _info_scene_entity.metadata.plane != null
         error: Point sight needs the observer's actual admitted scene plane.
     - set:
+        field: _sight_tallest
+        value: max(_info_scene_entity.height, _presence_sight_body.height)
+    - set:
         field: _illumination_point_origin
         value: _info_position
     - set:
@@ -258772,6 +260446,9 @@ tools:
           condition: _info_scene_entity.metadata.is_object == true and _info_scene_entity.metadata.plane
             == _illumination_point_plane and _info_scene_entity.metadata.lighting != null
           error: Body sight needs its actual same-plane object and admitted ambient lighting.
+      - set:
+          field: _sight_tallest
+          value: max(_sight_tallest, _info_scene_entity.height)
       - set:
           field: _illumination_point_ambient
           value: _info_scene_entity.metadata.lighting
@@ -258882,6 +260559,7 @@ tools:
                 field: _lb
                 value:
                   v: _illumination_point_barrier.volume
+                  tallest: _sight_tallest
                   p:
                   - _illumination_point_origin[0] + (_presence_sight_point[0] - _illumination_point_origin[0])
                     * (_segment_entry + _segment_exit) * 0.5
@@ -258890,10 +260568,12 @@ tools:
                   - _illumination_point_origin[2] + (_presence_sight_point[2] - _illumination_point_origin[2])
                     * (_segment_entry + _segment_exit) * 0.5
             - condition: (_lb.v.kind == 'box' and _lb.p[0] > _lb.v.min[0] and _lb.p[0] < _lb.v.max[0]
-                and _lb.p[1] > _lb.v.min[1] and _lb.p[1] < _lb.v.max[1] and _lb.p[2] > _lb.v.min[2] and
-                _lb.p[2] < _lb.v.max[2]) or (_lb.v.kind == 'cylinder' and (_lb.p[0] - _lb.v.center[0])
-                ** 2 + (_lb.p[1] - _lb.v.center[1]) ** 2 < _lb.v.radius ** 2 and _lb.p[2] > _lb.v.center[2]
-                and _lb.p[2] < _lb.v.center[2] + _lb.v.height)
+                and _lb.p[1] > _lb.v.min[1] and _lb.p[1] < _lb.v.max[1] and _lb.p[2] < _lb.v.max[2] and
+                (_lb.p[2] > _lb.v.min[2] or (_lb.p[2] == _lb.v.min[2] and _lb.v.max[2] - _lb.v.min[2]
+                >= _lb.tallest))) or (_lb.v.kind == 'cylinder' and (_lb.p[0] - _lb.v.center[0]) ** 2 +
+                (_lb.p[1] - _lb.v.center[1]) ** 2 < _lb.v.radius ** 2 and _lb.p[2] < _lb.v.center[2] +
+                _lb.v.height and (_lb.p[2] > _lb.v.center[2] or (_lb.p[2] == _lb.v.center[2] and _lb.v.height
+                >= _lb.tallest)))
               on_true:
               - set:
                   field: _illumination_point_opaque
@@ -299657,6 +301337,9 @@ tools:
         condition: _info_scene_entity.metadata.plane != null
         error: Point sight needs the observer's actual admitted scene plane.
     - set:
+        field: _sight_tallest
+        value: max(_info_scene_entity.height, _presence_sight_body.height)
+    - set:
         field: _illumination_point_origin
         value: _info_position
     - set:
@@ -299711,6 +301394,9 @@ tools:
           condition: _info_scene_entity.metadata.is_object == true and _info_scene_entity.metadata.plane
             == _illumination_point_plane and _info_scene_entity.metadata.lighting != null
           error: Body sight needs its actual same-plane object and admitted ambient lighting.
+      - set:
+          field: _sight_tallest
+          value: max(_sight_tallest, _info_scene_entity.height)
       - set:
           field: _illumination_point_ambient
           value: _info_scene_entity.metadata.lighting
@@ -299842,6 +301528,7 @@ tools:
                 field: _lb
                 value:
                   v: _illumination_point_barrier.volume
+                  tallest: _sight_tallest
                   p:
                   - _illumination_point_origin[0] + (_presence_sight_point[0] - _illumination_point_origin[0])
                     * (_segment_entry + _segment_exit) * 0.5
@@ -299850,10 +301537,12 @@ tools:
                   - _illumination_point_origin[2] + (_presence_sight_point[2] - _illumination_point_origin[2])
                     * (_segment_entry + _segment_exit) * 0.5
             - condition: (_lb.v.kind == 'box' and _lb.p[0] > _lb.v.min[0] and _lb.p[0] < _lb.v.max[0]
-                and _lb.p[1] > _lb.v.min[1] and _lb.p[1] < _lb.v.max[1] and _lb.p[2] > _lb.v.min[2] and
-                _lb.p[2] < _lb.v.max[2]) or (_lb.v.kind == 'cylinder' and (_lb.p[0] - _lb.v.center[0])
-                ** 2 + (_lb.p[1] - _lb.v.center[1]) ** 2 < _lb.v.radius ** 2 and _lb.p[2] > _lb.v.center[2]
-                and _lb.p[2] < _lb.v.center[2] + _lb.v.height)
+                and _lb.p[1] > _lb.v.min[1] and _lb.p[1] < _lb.v.max[1] and _lb.p[2] < _lb.v.max[2] and
+                (_lb.p[2] > _lb.v.min[2] or (_lb.p[2] == _lb.v.min[2] and _lb.v.max[2] - _lb.v.min[2]
+                >= _lb.tallest))) or (_lb.v.kind == 'cylinder' and (_lb.p[0] - _lb.v.center[0]) ** 2 +
+                (_lb.p[1] - _lb.v.center[1]) ** 2 < _lb.v.radius ** 2 and _lb.p[2] < _lb.v.center[2] +
+                _lb.v.height and (_lb.p[2] > _lb.v.center[2] or (_lb.p[2] == _lb.v.center[2] and _lb.v.height
+                >= _lb.tallest)))
               on_true:
               - set:
                   field: _illumination_point_opaque
@@ -302130,6 +303819,12 @@ tools:
     effects:
     - call: initialize_srd_lite_constants_f2c093ca7dae
       export_context: '*'
+    - set:
+        field: _graze_damage
+        value: 0
+    - set:
+        field: _damage_applied
+        value: 0
     - for_each:
         collection: _hit_suffix_context
         as: _retained_cast_tail_row
@@ -302488,6 +304183,27 @@ tools:
                   game_damage_roll: true
                   actual_attack_hit: true
                   minor_elementals_damage_type: '{minor_elementals_damage_type}'
+    - call: derive_srd_attack_mastery
+      params:
+        actor_state: '{_actor_state_id}'
+        weapon: '{weapon}'
+      export_context:
+        _weapon_mastery: _weapon_mastery
+    - set:
+        field: _mastery_ability_modifier
+        value: lasting_state.pending_srd_actions[pending_action_id].context._ability_modifier
+    - call: resolve_srd_weapon_mastery
+      params:
+        actor_state: '{_actor_state_id}'
+        target_state: '{_target_id}'
+        mastery: '{_weapon_mastery}'
+        attack_outcome: '{_attack_outcome}'
+        ability_modifier: '{_mastery_ability_modifier}'
+        damage_applied: '{_damage_applied}'
+        graze_damage: '{_graze_damage}'
+        redirected: '{_mirror_redirected}'
+      export_context:
+        _mastery_text: _mastery_text
     - set:
         field: _attack_exhaustion_modifier
         value: 0 - _exhaustion_penalty
@@ -310869,13 +312585,16 @@ tools:
     - set:
         field: _equipped_copy_key
         value: null
+    - set:
+        field: _equipping_sequence
+        value: if(attack_sequence == 'extra', 'primary', attack_sequence)
     - condition: actor_state.weapon_sets != null
       on_true:
       - call: derive_srd_equipped_weapon
         params:
           actor_state: '{_actor_state_id}'
           requested_weapon: '{weapon}'
-          attack_sequence: '{attack_sequence}'
+          attack_sequence: '{_equipping_sequence}'
           requested_hand: '{weapon_hand}'
           attack_distance: '{attack_distance}'
         export_context:
@@ -310894,10 +312613,10 @@ tools:
         condition: actor.validation_status == 'validated'
         error: The attacker must be a validated participant.
     - require:
-        condition: _true_strike_context != null or (combat.turn_active == true)
+        condition: _true_strike_context != null or attack_sequence == 'extra' or (combat.turn_active == true)
         error: No package combat turn is active.
     - require:
-        condition: _true_strike_context != null or (combat.active_actor == actor.participant_id)
+        condition: _true_strike_context != null or attack_sequence == 'extra' or (combat.active_actor == actor.participant_id)
         error: Only the active creature can attack.
     - set:
         field: _light_different_actual_item
@@ -310926,7 +312645,7 @@ tools:
                 field: _light_different_actual_item
                 value: false
     - require:
-        condition: attack_sequence == 'primary' or (actor_state.light_extra_attack_available == true and
+        condition: attack_sequence == 'primary' or attack_sequence == 'extra' or (actor_state.light_extra_attack_available == true and
           actor_state.light_extra_attack_used != true and 'light' in _equipped_weapon_info.properties
           and actor_state.light_attack_source_weapons != null and len(actor_state.light_attack_source_weapons)
           > 0 and _light_different_actual_item == true)
@@ -310935,10 +312654,6 @@ tools:
         condition: attack_sequence != 'light_nick' or (_equipped_weapon_info.mastery == 'nick' and actor.data.weapon_masteries
           != null and _equipped_weapon in actor.data.weapon_masteries)
         error: A Nick extra attack requires the Nick mastery to be unlocked for the extra attack weapon.
-    - require:
-        condition: use_graze_on_miss == false or (_equipped_weapon_info.mastery == 'graze' and actor.data.weapon_masteries
-          != null and _equipped_weapon in actor.data.weapon_masteries)
-        error: Graze requires the Graze mastery to be unlocked for this weapon.
     - require:
         condition: target.is_alive == true
         error: The target must be alive.
@@ -311243,13 +312958,13 @@ tools:
     - set:
         field: _weapon_damage_type
         value: _equipped_weapon_info.damage_type
-    - set:
-        field: _weapon_mastery
-        value: _equipped_weapon_info.mastery
-    - set:
-        field: _weapon_mastery
-        value: null
-      condition: _shapechange_weapon_allowed == true
+    - call: derive_srd_attack_mastery
+      params:
+        actor_state: '{_actor_state_id}'
+        weapon: '{_equipped_weapon}'
+        weapon_mastery_choice: '{weapon_mastery_choice}'
+      export_context:
+        _weapon_mastery: _weapon_mastery
     - set:
         field: _weapon_normal_range
         value: _equipped_weapon_info.normal_range
@@ -311322,8 +313037,12 @@ tools:
     - set:
         field: _damage_modifier
         value: 0
-      condition: attack_sequence != 'primary' and _damage_modifier > 0 and 'two_weapon_fighting' not in
-        _style_selected
+      condition: attack_sequence != 'primary' and attack_sequence != 'extra' and _damage_modifier > 0 and 'two_weapon_fighting'
+        not in _style_selected
+    - set:
+        field: _damage_modifier
+        value: 0
+      condition: attack_sequence == 'extra' and extra_ability_modifier_to_damage == false and _damage_modifier > 0
     - set:
         field: _damage_expression
         value: _equipped_weapon_info.damage
@@ -311461,7 +313180,7 @@ tools:
       - set:
           field: actor_state.light_attack_source_weapon
           value: _equipped_weapon
-    - condition: attack_sequence != 'primary'
+    - condition: attack_sequence != 'primary' and attack_sequence != 'extra'
       on_true:
       - set:
           field: actor_state.light_extra_attack_used
@@ -311698,7 +313417,8 @@ tools:
     - set:
         field: _graze_damage
         value: 0
-    - condition: _attack_outcome == 'miss' and use_graze_on_miss == true and _ability_modifier > 0
+    - condition: _attack_outcome == 'miss' and _weapon_mastery == 'graze' and _ability_modifier > 0 and target.is_alive ==
+        true
       on_true:
       - set:
           field: _graze_damage
@@ -312115,6 +313835,18 @@ tools:
                   game_damage_roll: true
                   actual_attack_hit: true
                   minor_elementals_damage_type: '{minor_elementals_damage_type}'
+    - call: resolve_srd_weapon_mastery
+      params:
+        actor_state: '{_actor_state_id}'
+        target_state: '{_target_id}'
+        mastery: '{_weapon_mastery}'
+        attack_outcome: '{_attack_outcome}'
+        ability_modifier: '{_ability_modifier}'
+        damage_applied: '{_damage_applied}'
+        graze_damage: '{_graze_damage}'
+        redirected: '{_mirror_redirected}'
+      export_context:
+        _mastery_text: _mastery_text
     - set:
         field: _attack_exhaustion_modifier
         value: 0 - _exhaustion_penalty
@@ -312203,7 +313935,7 @@ tools:
       export_context:
         _opened_received_damage_id: _opened_received_damage_id
       condition: lasting_state.pending_srd_received_damage_ids != null and len(lasting_state.pending_srd_received_damage_ids)
-        > 0
+        > 0 and later_attacks != true
     - condition: actor_state.weapon_sets != null and attack_mode == 'thrown'
       on_true:
       - call: release_srd_thrown_prepared_weapon
@@ -312219,8 +313951,21 @@ tools:
     - param_actor_626cffaede114fb6
     - param_actor_state_edaa91a1c5026571
     - param_target_36c2c24d9d69fc48
-    - param_attack_sequence_2cbfb64ceec23e4b
+    - name: attack_sequence
+      type: enum
+      enum_values:
+      - primary
+      - light_bonus
+      - light_nick
+      - extra
+    - name: extra_ability_modifier_to_damage
+      type: boolean
+      required: false
+    - name: later_attacks
+      type: boolean
+      required: false
     - param_use_graze_on_miss_5ae349031a5239f1
+    - param_weapon_mastery_choice
     - param_weapon_d7939724d503fce0
     - param_attack_mode_492be2171e52c072
     - param_attack_ability_8ad8df8d4806a546
@@ -312718,6 +314463,26 @@ tools:
         field: _true_strike_weapon_ability
         value: '''dexterity'''
       condition: weapon_info.kind == 'ranged' or weapon == 'dart'
+    - set:
+        field: _extra_attack_text
+        value: null
+    - set:
+        field: _extra_attack_roll_text
+        value: null
+    - call: plan_srd_extra_weapon_attacks
+      params:
+        actor_state: '{_caster_state_id}'
+        target_state: '{_target_id}'
+        weapon: '{weapon}'
+        attack_mode: '{attack_mode}'
+        weapon_mastery_choice: none_chosen
+        lasting_state: '{_lasting_state_id}'
+      export_context:
+        _extra_attacks: _extra_attacks
+        _extra_attacks_note: _extra_attacks_note
+    - set:
+        field: _extra_attacks_follow
+        value: len(_extra_attacks) > 0
     - call: resolve_srd_settled_weapon_attack
       export_context: '*'
       params:
@@ -312746,6 +314511,37 @@ tools:
         _true_strike_context: '{_true_strike_context}'
         lasting_state: '{_lasting_state_id}'
         known_spell_effect: '{known_spell_effect}'
+        later_attacks: '{_extra_attacks_follow}'
+    - condition: len(_extra_attacks) > 0
+      on_true:
+      - set:
+          field: _extra_first_hit
+          value: _attack_outcome != null and _attack_outcome != 'miss' and _mirror_redirected != true
+      - call: run_srd_extra_weapon_attacks
+        params:
+          actor_state: '{_caster_state_id}'
+          target_state: '{_target_id}'
+          extra_attacks: '{_extra_attacks}'
+          first_attack_hit: '{_extra_first_hit}'
+          weapon: '{weapon}'
+          weapon_hand: null
+          attack_mode: '{attack_mode}'
+          attack_ability: '{_true_strike_weapon_ability}'
+          wielding_two_handed: '{wielding_two_handed}'
+          fear_source_in_sight: '{_true_strike_fear_visible}'
+          lasting_state: '{_lasting_state_id}'
+        export_context:
+          _extra_attack_text: _extra_attack_text
+          _extra_attack_roll_text: _extra_attack_roll_text
+      - call: open_srd_received_damage_reaction_window
+        export_context:
+          _opened_received_damage_id: _opened_received_damage_id
+        condition: lasting_state.pending_srd_received_damage_ids != null and len(lasting_state.pending_srd_received_damage_ids)
+          > 0
+    - set:
+        field: _extra_attack_text
+        value: _extra_attacks_note
+      condition: _extra_attacks_note != null and _attack_outcome != null and _attack_outcome != 'miss'
     - set:
         field: _spell_summary_rows
         value:
@@ -312767,6 +314563,27 @@ tools:
         value:
           label: '''Damage'''
           value: _damage_applied
+    - condition: _mastery_text != null or _extra_attack_text != null
+      on_true:
+      - set:
+          field: _spell_summary_rows
+          value:
+          - label: '''Attack'''
+            value: _attack_outcome
+          - label: '''Damage'''
+            value: _damage_applied
+      - list_push:
+          list: _spell_summary_rows
+          value:
+            label: '''Extra attack'''
+            value: _extra_attack_text
+        condition: _extra_attack_text != null
+      - list_push:
+          list: _spell_summary_rows
+          value:
+            label: '''Weapon Mastery'''
+            value: _mastery_text
+        condition: _mastery_text != null
     - set:
         field: _spell_detail_rows
         value:
@@ -312802,6 +314619,24 @@ tools:
           label: '''Extra Radiant dice'''
           value: _true_strike_extra_faces
       condition: _true_strike_extra_faces != null
+    - list_push:
+        list: _spell_detail_rows
+        value:
+          label: '''Extra attack roll'''
+          value: _extra_attack_roll_text
+      condition: _extra_attack_roll_text != null
+    - list_push:
+        list: _spell_detail_rows
+        value:
+          label: '''Weapon'''
+          value: if(_weapon_item_name != null, _weapon_item_name, weapon)
+      condition: _mastery_text != null or _extra_attack_text != null
+    - list_push:
+        list: _spell_detail_rows
+        value:
+          label: '''Weapon Mastery'''
+          value: _mastery_text
+      condition: _mastery_text != null and _extra_attack_text != null
     metadata:
       category: internal
       visible_to_player: false
@@ -338938,6 +340773,9 @@ tools:
         condition: _info_scene_entity.metadata.plane != null
         error: Point sight needs the observer's actual admitted scene plane.
     - set:
+        field: _sight_tallest
+        value: max(_info_scene_entity.height, _presence_sight_body.height)
+    - set:
         field: _illumination_point_origin
         value: _info_position
     - set:
@@ -338995,6 +340833,9 @@ tools:
           condition: _info_scene_entity.metadata.is_object == true and _info_scene_entity.metadata.plane
             == _illumination_point_plane and _info_scene_entity.metadata.lighting != null
           error: Body sight needs its actual same-plane object and admitted ambient lighting.
+      - set:
+          field: _sight_tallest
+          value: max(_sight_tallest, _info_scene_entity.height)
       - set:
           field: _illumination_point_ambient
           value: _info_scene_entity.metadata.lighting
@@ -339107,6 +340948,7 @@ tools:
                 field: _lb
                 value:
                   v: _illumination_point_barrier.volume
+                  tallest: _sight_tallest
                   p:
                   - _illumination_point_origin[0] + (_presence_sight_point[0] - _illumination_point_origin[0])
                     * (_segment_entry + _segment_exit) * 0.5
@@ -339115,10 +340957,12 @@ tools:
                   - _illumination_point_origin[2] + (_presence_sight_point[2] - _illumination_point_origin[2])
                     * (_segment_entry + _segment_exit) * 0.5
             - condition: (_lb.v.kind == 'box' and _lb.p[0] > _lb.v.min[0] and _lb.p[0] < _lb.v.max[0]
-                and _lb.p[1] > _lb.v.min[1] and _lb.p[1] < _lb.v.max[1] and _lb.p[2] > _lb.v.min[2] and
-                _lb.p[2] < _lb.v.max[2]) or (_lb.v.kind == 'cylinder' and (_lb.p[0] - _lb.v.center[0])
-                ** 2 + (_lb.p[1] - _lb.v.center[1]) ** 2 < _lb.v.radius ** 2 and _lb.p[2] > _lb.v.center[2]
-                and _lb.p[2] < _lb.v.center[2] + _lb.v.height)
+                and _lb.p[1] > _lb.v.min[1] and _lb.p[1] < _lb.v.max[1] and _lb.p[2] < _lb.v.max[2] and
+                (_lb.p[2] > _lb.v.min[2] or (_lb.p[2] == _lb.v.min[2] and _lb.v.max[2] - _lb.v.min[2]
+                >= _lb.tallest))) or (_lb.v.kind == 'cylinder' and (_lb.p[0] - _lb.v.center[0]) ** 2 +
+                (_lb.p[1] - _lb.v.center[1]) ** 2 < _lb.v.radius ** 2 and _lb.p[2] < _lb.v.center[2] +
+                _lb.v.height and (_lb.p[2] > _lb.v.center[2] or (_lb.p[2] == _lb.v.center[2] and _lb.v.height
+                >= _lb.tallest)))
               on_true:
               - set:
                   field: _illumination_point_opaque
@@ -368150,8 +369994,8 @@ tools:
       - set:
           field: _weapon_two_handed
           value: '''two_handed'' in definitions.weapons[main_hand].properties or (off_hand == main_hand
-            and ''versatile'' in definitions.weapons[main_hand].properties and (off_copy == null or off_copy
-            == _weapon_validated_main_copy))'
+            and (''versatile'' in definitions.weapons[main_hand].properties or ''two_handed_unless_mounted''
+            in definitions.weapons[main_hand].properties) and (off_copy == null or off_copy == _weapon_validated_main_copy))'
     - condition: _weapon_two_handed == true
       on_true:
       - require:
@@ -368741,7 +370585,7 @@ tools:
         _weapon_two_handed: _weapon_two_handed
     - require:
         condition: _weapon_pair.main_hand != null
-        error: Prepare a main-hand weapon before activating this set.
+        error: This set has no main-hand weapon. Choose one and press Equip first.
     - set:
         field: actor_state.weapon_sets.active_set
         value: set_name
@@ -368782,6 +370626,12 @@ tools:
     - condition: lasting_state.pending_srd_movement == null
       error: 'A move is waiting: the Game Master settles its Opportunity Attack, then finishes or cancels
         it. If nothing happens, ask the Game Master to finish or cancel it.'
+    # A creature with no saved sets gets them from what it holds, so what it holds is asked instead.
+    - condition: (actor_state.weapon_sets != null and set_name in actor_state.weapon_sets and
+        actor_state.weapon_sets[set_name].main_hand != null) or (actor_state.weapon_sets == null and
+        actor_state.held_items != null and len(actor_state.held_items) > 0)
+      error: This set has no main-hand weapon. Choose one and press Equip first.
+      reason: This set has no main-hand weapon. Choose one and press Equip first.
   describe_srd_attack_routes:
     description: For a refusal, what would reach a target this far away, in a few words. The distance,
       melee reach and movement left, each prepared weapon with its modes, and the Unarmed Strike.
@@ -369716,6 +371566,7 @@ tools:
             on_true:
             - condition: actor_state.weapon_copy_refs == null and ('two_handed' not in definitions.weapons[_weapon_reconcile_pair.main_hand].properties
                 and 'versatile' not in definitions.weapons[_weapon_reconcile_pair.main_hand].properties
+                and 'two_handed_unless_mounted' not in definitions.weapons[_weapon_reconcile_pair.main_hand].properties
                 and (actor_state.inventory_quantities == null or _weapon_reconcile_pair.main_hand not
                 in actor_state.inventory_quantities or actor_state.inventory_quantities[_weapon_reconcile_pair.main_hand]
                 < 2))
@@ -371945,9 +373796,10 @@ tools:
         on_true:
         - set:
             field: _copy_same_two
-            value: '''two_handed'' in definitions.weapons[_copy_pair.main_hand].properties or (''versatile''
-              in definitions.weapons[_copy_pair.main_hand].properties and (_copy_prior_off == null or
-              _copy_prior_off == _copy_main))'
+            value: '''two_handed'' in definitions.weapons[_copy_pair.main_hand].properties or ((''versatile''
+              in definitions.weapons[_copy_pair.main_hand].properties or ''two_handed_unless_mounted'' in
+              definitions.weapons[_copy_pair.main_hand].properties) and (_copy_prior_off == null or _copy_prior_off
+              == _copy_main))'
       - condition: _copy_same_two == true
         on_true:
         - set:
@@ -372634,6 +374486,14 @@ tools:
       resolve: entity
     - param_reactor_state_e1837e15d3b8f483
     - param_destination_897e99fd4c074a9d
+    - name: bodies
+      description: The mover's and the reactor's scene bodies.
+      type: array
+      required: true
+      items:
+        type: object
+      min_items: 2
+      max_items: 2
     - name: ignored
       type: array
       required: false
@@ -372642,93 +374502,87 @@ tools:
       default: []
     - param_lasting_state_7bff8d20c3cf7d0f
     effects:
-    - require:
-        condition: lasting_state.spatial_scene != null
-        error: This operation needs the admitted spatial scene.
-    - require:
-        condition: lasting_state.spatial_scene.map.grid.unit == 'ft'
-        error: SRD scene distances use feet.
-    - spatial_query:
-        scene: state.spatial_scene
-        operation: snapshot
-      store_as: _info_snapshot
     - set:
         field: _coordinate_reactor
         value: null
     - set:
-        field: _coordinate_reactor_ready
-        value: reactor_state.is_alive == true and reactor_state.reaction_available == true and (reactor_state.creature_kind
-          == 'character' or (reactor_state.available_reactions != null and 'opportunity_attack' in reactor_state.available_reactions))
-          and reactor_state.opportunity_attacks_blocked
-          != true and reactor_state.melee_reach != null and reactor_state.melee_reach > 0 and _reactor_state_id
-          != _mover_state_id and _reactor_state_id not in ignored and combat.disengaged_actor != _mover_state_id
+        field: _coordinate_reactor_reach
+        value: reactor_state.melee_reach + if(bodies[0].footprint.kind == 'circle', bodies[0].footprint.radius,
+          bodies[0].footprint.half_extents[0] + bodies[0].footprint.half_extents[1]) + if(bodies[1].footprint.kind
+          == 'circle', bodies[1].footprint.radius, bodies[1].footprint.half_extents[0] + bodies[1].footprint.half_extents[1])
+      condition: reactor_state.melee_reach != null
     - set:
-        field: _coordinate_reactor_capable
-        value: not ('incapacitated' in reactor_state.conditions or 'paralyzed' in reactor_state.conditions
-          or 'petrified' in reactor_state.conditions or 'stunned' in reactor_state.conditions or 'unconscious'
-          in reactor_state.conditions)
-    - set:
-        field: _coordinate_reactor_attitude
-        value: null
-    - set:
-        field: _coordinate_reactor_attitude
-        value: reactor_state.attitudes[_mover_state_id]
-      condition: reactor_state.attitudes != null and _mover_state_id in reactor_state.attitudes
-    - set:
-        field: _coordinate_reactor_hostile
-        value: _coordinate_reactor_attitude == 'hostile' or (_coordinate_reactor_attitude != 'friendly'
-          and reactor_state.fighting_actor_ids != null and _mover_state_id in reactor_state.fighting_actor_ids)
-    - condition: _coordinate_reactor_ready and _coordinate_reactor_capable and _coordinate_reactor_hostile
+        field: _coordinate_reactor_near
+        value: reactor_state.melee_reach != null and min(destination[0], bodies[0].position[0]) <= bodies[1].position[0]
+          + _coordinate_reactor_reach and max(destination[0], bodies[0].position[0]) >= bodies[1].position[0]
+          - _coordinate_reactor_reach and min(destination[1], bodies[0].position[1]) <= bodies[1].position[1]
+          + _coordinate_reactor_reach and max(destination[1], bodies[0].position[1]) >= bodies[1].position[1]
+          - _coordinate_reactor_reach and (destination[2] != bodies[1].position[2] or (destination[0] - bodies[1].position[0])
+          ** 2 + (destination[1] - bodies[1].position[1]) ** 2 >= reactor_state.melee_reach ** 2)
+    - condition: _coordinate_reactor_near == true
       on_true:
-      - call: srd_information_scene_entity
-        params:
-          subject: '{_mover_state_id}'
-        export_context:
-          _info_scene_entity: _info_scene_entity
-          _info_position: _info_position
       - set:
-          field: _coordinate_mover_body
-          value: _info_scene_entity
-      - call: srd_information_scene_entity
-        params:
-          subject: '{_reactor_state_id}'
-        export_context:
-          _info_scene_entity: _info_scene_entity
-          _info_position: _info_position
+          field: _coordinate_reactor_ready
+          value: reactor_state.is_alive == true and reactor_state.reaction_available == true and (reactor_state.creature_kind
+            == 'character' or (reactor_state.available_reactions != null and 'opportunity_attack' in reactor_state.available_reactions))
+            and reactor_state.opportunity_attacks_blocked
+            != true and reactor_state.melee_reach != null and reactor_state.melee_reach > 0 and _reactor_state_id
+            != _mover_state_id and _reactor_state_id not in ignored and combat.disengaged_actor != _mover_state_id
       - set:
-          field: _coordinate_reactor_body
-          value: _info_scene_entity
-      - condition: _coordinate_mover_body.metadata.plane == _coordinate_reactor_body.metadata.plane
+          field: _coordinate_reactor_capable
+          value: not ('incapacitated' in reactor_state.conditions or 'paralyzed' in reactor_state.conditions
+            or 'petrified' in reactor_state.conditions or 'stunned' in reactor_state.conditions or 'unconscious'
+            in reactor_state.conditions)
+      - set:
+          field: _coordinate_reactor_attitude
+          value: null
+      - set:
+          field: _coordinate_reactor_attitude
+          value: reactor_state.attitudes[_mover_state_id]
+        condition: reactor_state.attitudes != null and _mover_state_id in reactor_state.attitudes
+      - set:
+          field: _coordinate_reactor_hostile
+          value: _coordinate_reactor_attitude == 'hostile' or (_coordinate_reactor_attitude != 'friendly'
+            and reactor_state.fighting_actor_ids != null and _mover_state_id in reactor_state.fighting_actor_ids)
+      - condition: _coordinate_reactor_ready and _coordinate_reactor_capable and _coordinate_reactor_hostile
         on_true:
-        - spatial_query:
-            scene: state.spatial_scene
-            operation: body_proximity
-            query:
-              map_id: '{lasting_state.spatial_scene.map.id}'
-              moving_entity_id: '{_coordinate_mover_body.id}'
-              fixed_entity_id: '{_coordinate_reactor_body.id}'
-              destination: '{destination}'
-              radius: '{reactor_state.melee_reach}'
-              points: true
-          store_as: _coordinate_reach
-        - condition: _coordinate_reach.hit == true and _coordinate_reach.exit < 1
+        - condition: bodies[0].metadata.plane == bodies[1].metadata.plane
           on_true:
-          - call: resolve_srd_opportunity_perception
-            params:
-              observer_state: '{_reactor_state_id}'
-              target_state: '{_mover_state_id}'
-              witness_state_ids: null
-            export_context:
-              _observer_can_see_target: _observer_can_see_target
-          - condition: _observer_can_see_target == true
+          - set:
+              field: _coordinate_mover_entity
+              value: bodies[0].id
+          - set:
+              field: _coordinate_reactor_entity
+              value: bodies[1].id
+          - spatial_query:
+              scene: state.spatial_scene
+              operation: body_proximity
+              query:
+                map_id: '{lasting_state.spatial_scene.map.id}'
+                moving_entity_id: '{_coordinate_mover_entity}'
+                fixed_entity_id: '{_coordinate_reactor_entity}'
+                destination: '{destination}'
+                radius: '{reactor_state.melee_reach}'
+                points: true
+            store_as: _coordinate_reach
+          - condition: _coordinate_reach.hit == true and _coordinate_reach.exit < 1
             on_true:
-            - set:
-                field: _coordinate_reactor
-                value:
-                  actor: _reactor_state_id
-                  exit: _coordinate_reach.exit
-                  exit_point: _coordinate_reach.exit_point
-                  reach: reactor_state.melee_reach
+            - call: resolve_srd_opportunity_perception
+              params:
+                observer_state: '{_reactor_state_id}'
+                target_state: '{_mover_state_id}'
+                witness_state_ids: null
+              export_context:
+                _observer_can_see_target: _observer_can_see_target
+            - condition: _observer_can_see_target == true
+              on_true:
+              - set:
+                  field: _coordinate_reactor
+                  value:
+                    actor: _reactor_state_id
+                    exit: _coordinate_reach.exit
+                    exit_point: _coordinate_reach.exit_point
+                    reach: reactor_state.melee_reach
     metadata:
       category: internal
       visible_to_player: false
@@ -372772,6 +374626,15 @@ tools:
       - set:
           field: _coordinate_ignored
           value: lasting_state.pending_srd_movement.ignored
+    - call: srd_information_scene_entity
+      params:
+        subject: '{_actor_state_id}'
+      export_context:
+        _info_scene_entity: _info_scene_entity
+        _info_position: _info_position
+    - set:
+        field: _coordinate_mover_body
+        value: _info_scene_entity
     - set:
         field: _coordinate_frames
         value: lasting_state.spatial_scene.entities
@@ -372779,22 +374642,20 @@ tools:
         collection: _coordinate_frames
         as: _coordinate_frame
         do:
-        - set:
-            field: _coordinate_ref
-            value: _coordinate_frame.id
-        - condition: _coordinate_frame.metadata.participant_ref != null
-          on_true:
-          - set:
-              field: _coordinate_ref
-              value: _coordinate_frame.metadata.participant_ref
         - condition: _coordinate_frame.active == true and _coordinate_frame.metadata.participant_ref !=
             null and _coordinate_frame.metadata.creature_type != null
           on_true:
+          - set:
+              field: _coordinate_bodies
+              value:
+              - _coordinate_mover_body
+              - _coordinate_frame
           - call: qualify_srd_coordinate_opportunity_reactor
             params:
               mover_state: '{_actor_state_id}'
-              reactor_state: '{_coordinate_ref}'
+              reactor_state: '{_coordinate_frame.metadata.participant_ref}'
               destination: '{destination}'
+              bodies: '{_coordinate_bodies}'
               ignored: '{_coordinate_ignored}'
             export_context:
               _coordinate_reactor: _coordinate_reactor
@@ -372816,12 +374677,6 @@ tools:
               - list_push:
                   list: _coordinate_candidates
                   value: _coordinate_reactor
-    - call: srd_information_scene_entity
-      params:
-        subject: '{_actor_state_id}'
-      export_context:
-        _info_scene_entity: _info_scene_entity
-        _info_position: _info_position
     - set:
         field: _coordinate_move_origin
         value: _info_position
@@ -383605,6 +385460,7 @@ parameter_declarations:
     - speed_zero
     - blinded
     - next_attack_advantage
+    - own_next_attack_advantage
     - next_attack_disadvantage
     - delayed_damage
     - healing_block
@@ -386180,6 +388036,14 @@ parameter_declarations:
     name: true_polymorph_object
     required: false
     resolve: entity
+  param_weapon_mastery_choice:
+    name: weapon_mastery_choice
+    type: string
+    required: false
+    description: For a weapon whose mastery is Push, Topple or Cleave, 'on' uses it when the attack hits and
+      'off' doesn't. For Cleave, the id of a second creature within 5 feet of the target attacks that one;
+      'on' is enough when only one enemy is in place. Leave it out unless the player chose for this attack;
+      it then follows their last choice, which starts on.
   param_use_graze_on_miss_5ae349031a5239f1:
     name: use_graze_on_miss
     type: boolean

@@ -1,0 +1,1852 @@
+{
+ "about": "What each weapon mastery does when an attack hits or misses, and the ways to attack with a weapon. The weapons and which mastery each has come from the package.",
+ "shares": "crates/sylvia-app/tests/vectors/first_spell_clock.json",
+ "starter": "fighter",
+ "weapons": "weapons",
+ "mastery": "mastery",
+ "hero": "hero",
+ "friend": "friend",
+ "target": "brute",
+ "sheet": {
+  "level": 5,
+  "classes": [
+   {
+    "id": "fighter",
+    "level": 5
+   }
+  ],
+  "fighting_styles": []
+ },
+ "state": {
+  "fighter_level": 5,
+  "hp": 200,
+  "max_hp": 200,
+  "ammunition": {
+   "arrow": 20,
+   "bolt": 20,
+   "needle": 20,
+   "bullet": 20,
+   "sling_bullet": 20
+  },
+  "ammunition_expended": {
+   "arrow": 0,
+   "bolt": 0,
+   "needle": 0,
+   "bullet": 0,
+   "sling_bullet": 0
+  }
+ },
+ "darts": 10,
+ "opening": [
+  {
+   "action": "prepare_srd_creature",
+   "inputs": {
+    "creature_id": "brute",
+    "name": "Brute",
+    "source": "Test stat block.",
+    "armor_class": 12,
+    "hit_points": 200,
+    "speed": 40,
+    "size_rank": "$size",
+    "challenge_rating_eighths": 8,
+    "initiative_modifier": 0,
+    "creature_type": "humanoid",
+    "strength_score": 14,
+    "dexterity_score": 12,
+    "constitution_score": 12,
+    "intelligence_score": 6,
+    "wisdom_score": 10,
+    "charisma_score": 6,
+    "strength_save": 2,
+    "dexterity_save": 1,
+    "constitution_save": 1,
+    "intelligence_save": -2,
+    "wisdom_save": 0,
+    "charisma_save": -2
+   }
+  },
+  {
+   "action": "start_group_combat_encounter",
+   "inputs": {
+    "combatants": [
+     "hero",
+     "friend",
+     "brute"
+    ],
+    "combat_scenes": [
+     {
+      "format": 1,
+      "map": {
+       "id": "field",
+       "revision": 1,
+       "bounds": {
+        "min": [
+         -60,
+         -60,
+         0
+        ],
+        "max": [
+         60,
+         60,
+         60
+        ]
+       },
+       "grid": {
+        "cell_size": 5,
+        "unit": "ft",
+        "origin": [
+         -60,
+         -60
+        ]
+       },
+       "layers": [
+        {
+         "id": "ground",
+         "min_elevation": 0,
+         "max_elevation": 60
+        }
+       ]
+      },
+      "entities": [
+       {
+        "id": "hero",
+        "map_id": "field",
+        "position": [
+         0,
+         0,
+         0
+        ],
+        "footprint": {
+         "kind": "box",
+         "half_extents": [
+          0.4,
+          0.4
+         ]
+        },
+        "height": 6,
+        "facing": [
+         1,
+         0
+        ],
+        "active": true,
+        "movement": "blocking",
+        "visibility": "opaque",
+        "metadata": {
+         "participant_ref": "hero",
+         "plane": "material",
+         "lighting": "bright",
+         "creature_type": "humanoid",
+         "player": {
+          "label": "hero",
+          "kind": "creature"
+         }
+        }
+       },
+       {
+        "id": "friend",
+        "map_id": "field",
+        "position": [
+         5,
+         5,
+         0
+        ],
+        "footprint": {
+         "kind": "box",
+         "half_extents": [
+          0.4,
+          0.4
+         ]
+        },
+        "height": 6,
+        "facing": [
+         1,
+         0
+        ],
+        "active": true,
+        "movement": "blocking",
+        "visibility": "opaque",
+        "metadata": {
+         "participant_ref": "friend",
+         "plane": "material",
+         "lighting": "bright",
+         "creature_type": "humanoid",
+         "player": {
+          "label": "friend",
+          "kind": "creature"
+         }
+        }
+       },
+       {
+        "id": "brute",
+        "map_id": "field",
+        "position": [
+         "$distance",
+         0,
+         0
+        ],
+        "footprint": {
+         "kind": "box",
+         "half_extents": [
+          0.4,
+          0.4
+         ]
+        },
+        "height": 6,
+        "facing": [
+         1,
+         0
+        ],
+        "active": true,
+        "movement": "blocking",
+        "visibility": "opaque",
+        "metadata": {
+         "participant_ref": "brute",
+         "plane": "material",
+         "lighting": "bright",
+         "creature_type": "humanoid",
+         "player": {
+          "label": "brute",
+          "kind": "creature"
+         }
+        }
+       }
+      ],
+      "geometry": [],
+      "zones": [],
+      "terrain": []
+     }
+    ]
+   }
+  },
+  {
+   "action": "record_srd_creature_relationship",
+   "inputs": {
+    "actor_state": "hero",
+    "toward_state": "brute",
+    "attitude": "hostile"
+   }
+  },
+  {
+   "action": "record_srd_creature_relationship",
+   "inputs": {
+    "actor_state": "brute",
+    "toward_state": "hero",
+    "attitude": "hostile"
+   }
+  },
+  {
+   "action": "begin_combat_turn",
+   "inputs": {}
+  }
+ ],
+ "next_turn": [
+  {
+   "action": "end_combat_turn",
+   "inputs": {},
+   "then": [
+    {
+     "action": "advance_group_combat_encounter_turn",
+     "inputs": {}
+    },
+    {
+     "action": "begin_combat_turn",
+     "inputs": {}
+    }
+   ]
+  }
+ ],
+ "whose_turn": [
+  "combat",
+  "active_actor"
+ ],
+ "settle": {
+  "action": "complete_srd_pending_action",
+  "input": "pending_action_id",
+  "waiting": [
+   "state",
+   "pending_srd_action_stack",
+   "*"
+  ],
+  "held": [
+   "state",
+   "pending_srd_actions"
+  ],
+  "stage": "stage",
+  "stages": {}
+ },
+ "effects": [
+  "state",
+  "turn_effects"
+ ],
+ "bodies": [
+  "state",
+  "spatial_scene",
+  "entities"
+ ],
+ "slower": "spell_speed_reduction",
+ "routes": [
+  {
+   "name": "one attack",
+   "turn": "hero",
+   "modes": [
+    "melee",
+    "ranged",
+    "thrown"
+   ],
+   "steps": [
+    {
+     "action": "resolve_combat_attack",
+     "inputs": {
+      "actor": "hero",
+      "target": "brute",
+      "attack_sequence": "primary",
+      "use_graze_on_miss": false,
+      "attack_mode": "$mode",
+      "attack_ability": "$ability",
+      "mounted": false,
+      "circumstantial_modifier": 0,
+      "advantage": false,
+      "disadvantage": false,
+      "attack_distance": "$distance",
+      "weapon": "$weapon",
+      "actor_can_see_target": true,
+      "target_can_see_actor": true,
+      "target_is_charmer": false,
+      "fear_source_in_sight": false
+     }
+    }
+   ]
+  },
+  {
+   "name": "an attack in two steps",
+   "turn": "hero",
+   "modes": [
+    "melee",
+    "ranged",
+    "thrown"
+   ],
+   "steps": [
+    {
+     "action": "begin_srd_character_attack",
+     "inputs": {
+      "actor": "hero",
+      "target": "brute",
+      "attack_sequence": "primary",
+      "use_graze_on_miss": false,
+      "attack_mode": "$mode",
+      "attack_ability": "$ability",
+      "mounted": false,
+      "circumstantial_modifier": 0,
+      "advantage": false,
+      "disadvantage": false,
+      "attack_distance": "$distance",
+      "weapon": "$weapon",
+      "actor_can_see_target": true,
+      "target_can_see_actor": true,
+      "target_is_charmer": false,
+      "fear_source_in_sight": false
+     }
+    }
+   ]
+  },
+  {
+   "name": "the second light weapon",
+   "turn": "hero",
+   "modes": [
+    "melee"
+   ],
+   "property": "light",
+   "before": [
+    {
+     "action": "resolve_combat_attack",
+     "inputs": {
+      "actor": "hero",
+      "target": "friend",
+      "attack_sequence": "primary",
+      "use_graze_on_miss": false,
+      "attack_mode": "$mode",
+      "attack_ability": "$ability",
+      "mounted": false,
+      "circumstantial_modifier": 0,
+      "advantage": false,
+      "disadvantage": false,
+      "attack_distance": 5,
+      "weapon": "$weapon",
+      "actor_can_see_target": true,
+      "target_can_see_actor": true,
+      "target_is_charmer": false,
+      "fear_source_in_sight": false,
+      "weapon_hand": "main"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "action": "resolve_combat_attack_followup",
+     "inputs": {
+      "actor": "hero",
+      "target": "brute",
+      "attack_sequence": "light_bonus",
+      "use_graze_on_miss": false,
+      "attack_mode": "$mode",
+      "attack_ability": "$ability",
+      "mounted": false,
+      "circumstantial_modifier": 0,
+      "advantage": false,
+      "disadvantage": false,
+      "attack_distance": "$distance",
+      "weapon": "$weapon",
+      "actor_can_see_target": true,
+      "target_can_see_actor": true,
+      "target_is_charmer": false,
+      "fear_source_in_sight": false,
+      "weapon_hand": "off"
+     }
+    }
+   ]
+  },
+  {
+   "name": "an Opportunity Attack",
+   "turn": "brute",
+   "with": {
+    "$distance": 5,
+    "$nearer": 0
+   },
+   "modes": [
+    "melee"
+   ],
+   "steps": [
+    {
+     "action": "move_srd_scene_creature",
+     "inputs": {
+      "actor_state": "brute",
+      "destination": [
+       40,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "action": "prepare_srd_coordinate_opportunity",
+     "inputs": {
+      "reactor_state": "hero",
+      "actor_can_see_target": true,
+      "target_can_see_actor": true,
+      "take_reaction": true,
+      "weapon": "$weapon",
+      "attack_ability": "$ability"
+     }
+    },
+    {
+     "action": "resolve_opportunity_attack",
+     "inputs": {
+      "target_is_charmer": false,
+      "fear_source_in_sight": false,
+      "advantage": false,
+      "disadvantage": false
+     }
+    }
+   ]
+  }
+ ],
+ "dice": {
+  "misses": 2,
+  "hits": 15,
+  "fails_the_save": 1
+ },
+ "does": {
+  "graze": {
+   "miss": 3
+  },
+  "vex": {
+   "hit": {
+    "effects": [
+     [
+      "own_next_attack_advantage",
+      "end",
+      0
+     ]
+    ],
+    "moved": 0,
+    "slower": 0,
+    "conditions": []
+   }
+  },
+  "sap": {
+   "hit": {
+    "effects": [
+     [
+      "next_attack_disadvantage",
+      "start",
+      0
+     ]
+    ],
+    "moved": 0,
+    "slower": 0,
+    "conditions": []
+   }
+  },
+  "slow": {
+   "hit": {
+    "effects": [
+     [
+      "speed_reduction",
+      "start",
+      10
+     ]
+    ],
+    "moved": 0,
+    "slower": 10,
+    "conditions": []
+   }
+  },
+  "push": {
+   "hit": {
+    "effects": [],
+    "moved": 10,
+    "slower": 0,
+    "conditions": []
+   }
+  },
+  "topple": {
+   "hit": {
+    "effects": [],
+    "moved": 0,
+    "slower": 0,
+    "conditions": [
+     "prone"
+    ]
+   }
+  }
+ },
+ "nothing": {
+  "effects": [],
+  "moved": 0,
+  "slower": 0,
+  "conditions": []
+ },
+ "turns_it_down": [
+  {
+   "name": "Topple turned off stays off until it's turned on",
+   "weapon": "maul",
+   "steps": [
+    {
+     "d20": [
+      15
+     ],
+     "take": [
+      {
+       "action": "resolve_combat_attack",
+       "inputs": {
+        "actor": "hero",
+        "target": "brute",
+        "attack_sequence": "primary",
+        "use_graze_on_miss": false,
+        "attack_mode": "melee",
+        "attack_ability": "strength",
+        "mounted": false,
+        "circumstantial_modifier": 0,
+        "advantage": false,
+        "disadvantage": false,
+        "attack_distance": 5,
+        "weapon": "maul",
+        "actor_can_see_target": true,
+        "target_can_see_actor": true,
+        "target_is_charmer": false,
+        "fear_source_in_sight": false,
+        "weapon_mastery_choice": "off"
+       }
+      }
+     ],
+     "then": {
+      "effects": [],
+      "moved": 0,
+      "slower": 0,
+      "conditions": []
+     }
+    },
+    {
+     "d20": [
+      15
+     ],
+     "take": [
+      {
+       "action": "resolve_combat_attack",
+       "inputs": {
+        "actor": "hero",
+        "target": "brute",
+        "attack_sequence": "primary",
+        "use_graze_on_miss": false,
+        "attack_mode": "melee",
+        "attack_ability": "strength",
+        "mounted": false,
+        "circumstantial_modifier": 0,
+        "advantage": false,
+        "disadvantage": false,
+        "attack_distance": 5,
+        "weapon": "maul",
+        "actor_can_see_target": true,
+        "target_can_see_actor": true,
+        "target_is_charmer": false,
+        "fear_source_in_sight": false
+       }
+      }
+     ],
+     "then": {
+      "effects": [],
+      "moved": 0,
+      "slower": 0,
+      "conditions": []
+     }
+    },
+    {
+     "turn": "hero",
+     "d20": [
+      15,
+      1
+     ],
+     "take": [
+      {
+       "action": "resolve_combat_attack",
+       "inputs": {
+        "actor": "hero",
+        "target": "brute",
+        "attack_sequence": "primary",
+        "use_graze_on_miss": false,
+        "attack_mode": "melee",
+        "attack_ability": "strength",
+        "mounted": false,
+        "circumstantial_modifier": 0,
+        "advantage": false,
+        "disadvantage": false,
+        "attack_distance": 5,
+        "weapon": "maul",
+        "actor_can_see_target": true,
+        "target_can_see_actor": true,
+        "target_is_charmer": false,
+        "fear_source_in_sight": false,
+        "weapon_mastery_choice": "on"
+       }
+      }
+     ],
+     "then": {
+      "effects": [],
+      "moved": 0,
+      "slower": 0,
+      "conditions": [
+       "prone"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "a companion's choice is their own",
+   "weapon": "greatclub",
+   "steps": [
+    {
+     "d20": [
+      15
+     ],
+     "take": [
+      {
+       "action": "resolve_combat_attack",
+       "inputs": {
+        "actor": "hero",
+        "target": "brute",
+        "attack_sequence": "primary",
+        "use_graze_on_miss": false,
+        "attack_mode": "melee",
+        "attack_ability": "strength",
+        "mounted": false,
+        "circumstantial_modifier": 0,
+        "advantage": false,
+        "disadvantage": false,
+        "attack_distance": 5,
+        "weapon": "greatclub",
+        "actor_can_see_target": true,
+        "target_can_see_actor": true,
+        "target_is_charmer": false,
+        "fear_source_in_sight": false,
+        "weapon_mastery_choice": "off"
+       }
+      }
+     ],
+     "then": {
+      "effects": [],
+      "moved": 0,
+      "slower": 0,
+      "conditions": []
+     }
+    },
+    {
+     "turn": "friend",
+     "d20": [
+      15
+     ],
+     "take": [
+      {
+       "action": "resolve_combat_attack",
+       "inputs": {
+        "actor": "friend",
+        "target": "brute",
+        "attack_sequence": "primary",
+        "use_graze_on_miss": false,
+        "attack_mode": "melee",
+        "attack_ability": "strength",
+        "mounted": false,
+        "circumstantial_modifier": 0,
+        "advantage": false,
+        "disadvantage": false,
+        "attack_distance": 5,
+        "weapon": "greatclub",
+        "actor_can_see_target": true,
+        "target_can_see_actor": true,
+        "target_is_charmer": false,
+        "fear_source_in_sight": false
+       }
+      }
+     ],
+     "then": {
+      "effects": [],
+      "moved": 10,
+      "slower": 0,
+      "conditions": []
+     }
+    }
+   ]
+  },
+  {
+   "name": "a creature that makes its save stays on its feet",
+   "weapon": "maul",
+   "steps": [
+    {
+     "d20": [
+      15,
+      13
+     ],
+     "take": [
+      {
+       "action": "resolve_combat_attack",
+       "inputs": {
+        "actor": "hero",
+        "target": "brute",
+        "attack_sequence": "primary",
+        "use_graze_on_miss": false,
+        "attack_mode": "melee",
+        "attack_ability": "strength",
+        "mounted": false,
+        "circumstantial_modifier": 0,
+        "advantage": false,
+        "disadvantage": false,
+        "attack_distance": 5,
+        "weapon": "maul",
+        "actor_can_see_target": true,
+        "target_can_see_actor": true,
+        "target_is_charmer": false,
+        "fear_source_in_sight": false
+       }
+      }
+     ],
+     "then": {
+      "effects": [],
+      "moved": 0,
+      "slower": 0,
+      "conditions": []
+     }
+    }
+   ]
+  },
+  {
+   "name": "a creature that can't be Prone isn't",
+   "weapon": "maul",
+   "immune": [
+    "prone"
+   ],
+   "steps": [
+    {
+     "d20": [
+      15
+     ],
+     "take": [
+      {
+       "action": "resolve_combat_attack",
+       "inputs": {
+        "actor": "hero",
+        "target": "brute",
+        "attack_sequence": "primary",
+        "use_graze_on_miss": false,
+        "attack_mode": "melee",
+        "attack_ability": "strength",
+        "mounted": false,
+        "circumstantial_modifier": 0,
+        "advantage": false,
+        "disadvantage": false,
+        "attack_distance": 5,
+        "weapon": "maul",
+        "actor_can_see_target": true,
+        "target_can_see_actor": true,
+        "target_is_charmer": false,
+        "fear_source_in_sight": false
+       }
+      }
+     ],
+     "then": {
+      "effects": [],
+      "moved": 0,
+      "slower": 0,
+      "conditions": []
+     }
+    }
+   ]
+  },
+  {
+   "name": "a Huge creature isn't pushed",
+   "weapon": "greatclub",
+   "size": 4,
+   "steps": [
+    {
+     "d20": [
+      15
+     ],
+     "take": [
+      {
+       "action": "resolve_combat_attack",
+       "inputs": {
+        "actor": "hero",
+        "target": "brute",
+        "attack_sequence": "primary",
+        "use_graze_on_miss": false,
+        "attack_mode": "melee",
+        "attack_ability": "strength",
+        "mounted": false,
+        "circumstantial_modifier": 0,
+        "advantage": false,
+        "disadvantage": false,
+        "attack_distance": 5,
+        "weapon": "greatclub",
+        "actor_can_see_target": true,
+        "target_can_see_actor": true,
+        "target_is_charmer": false,
+        "fear_source_in_sight": false
+       }
+      }
+     ],
+     "then": {
+      "effects": [],
+      "moved": 0,
+      "slower": 0,
+      "conditions": []
+     }
+    }
+   ]
+  },
+  {
+   "name": "Vex is used up by the wielder's next attack, and by nobody else's",
+   "weapon": "rapier",
+   "steps": [
+    {
+     "d20": [
+      15
+     ],
+     "take": [
+      {
+       "action": "resolve_combat_attack",
+       "inputs": {
+        "actor": "hero",
+        "target": "brute",
+        "attack_sequence": "primary",
+        "use_graze_on_miss": false,
+        "attack_mode": "melee",
+        "attack_ability": "strength",
+        "mounted": false,
+        "circumstantial_modifier": 0,
+        "advantage": false,
+        "disadvantage": false,
+        "attack_distance": 5,
+        "weapon": "rapier",
+        "actor_can_see_target": true,
+        "target_can_see_actor": true,
+        "target_is_charmer": false,
+        "fear_source_in_sight": false
+       }
+      }
+     ],
+     "then": {
+      "effects": [
+       [
+        "own_next_attack_advantage",
+        "end",
+        0
+       ]
+      ],
+      "moved": 0,
+      "slower": 0,
+      "conditions": []
+     }
+    },
+    {
+     "turn": "friend",
+     "d20": [
+      2
+     ],
+     "take": [
+      {
+       "action": "resolve_combat_attack",
+       "inputs": {
+        "actor": "friend",
+        "target": "brute",
+        "attack_sequence": "primary",
+        "use_graze_on_miss": false,
+        "attack_mode": "melee",
+        "attack_ability": "strength",
+        "mounted": false,
+        "circumstantial_modifier": 0,
+        "advantage": false,
+        "disadvantage": false,
+        "attack_distance": 5,
+        "weapon": "rapier",
+        "actor_can_see_target": true,
+        "target_can_see_actor": true,
+        "target_is_charmer": false,
+        "fear_source_in_sight": false
+       }
+      }
+     ],
+     "then": {
+      "effects": [
+       [
+        "own_next_attack_advantage",
+        "end",
+        0
+       ]
+      ],
+      "moved": 0,
+      "slower": 0,
+      "conditions": []
+     }
+    },
+    {
+     "turn": "hero",
+     "d20": [
+      2,
+      3
+     ],
+     "take": [
+      {
+       "action": "resolve_combat_attack",
+       "inputs": {
+        "actor": "hero",
+        "target": "brute",
+        "attack_sequence": "primary",
+        "use_graze_on_miss": false,
+        "attack_mode": "melee",
+        "attack_ability": "strength",
+        "mounted": false,
+        "circumstantial_modifier": 0,
+        "advantage": false,
+        "disadvantage": false,
+        "attack_distance": 5,
+        "weapon": "rapier",
+        "actor_can_see_target": true,
+        "target_can_see_actor": true,
+        "target_is_charmer": false,
+        "fear_source_in_sight": false
+       }
+      }
+     ],
+     "then": {
+      "effects": [],
+      "moved": 0,
+      "slower": 0,
+      "conditions": []
+     }
+    }
+   ]
+  },
+  {
+   "name": "Vex ends with the wielder's next turn",
+   "weapon": "rapier",
+   "steps": [
+    {
+     "d20": [
+      15
+     ],
+     "take": [
+      {
+       "action": "resolve_combat_attack",
+       "inputs": {
+        "actor": "hero",
+        "target": "brute",
+        "attack_sequence": "primary",
+        "use_graze_on_miss": false,
+        "attack_mode": "melee",
+        "attack_ability": "strength",
+        "mounted": false,
+        "circumstantial_modifier": 0,
+        "advantage": false,
+        "disadvantage": false,
+        "attack_distance": 5,
+        "weapon": "rapier",
+        "actor_can_see_target": true,
+        "target_can_see_actor": true,
+        "target_is_charmer": false,
+        "fear_source_in_sight": false
+       }
+      }
+     ],
+     "then": {
+      "effects": [
+       [
+        "own_next_attack_advantage",
+        "end",
+        0
+       ]
+      ],
+      "moved": 0,
+      "slower": 0,
+      "conditions": []
+     }
+    },
+    {
+     "turn": "friend",
+     "then": {
+      "effects": [
+       [
+        "own_next_attack_advantage",
+        "end",
+        0
+       ]
+      ],
+      "moved": 0,
+      "slower": 0,
+      "conditions": []
+     }
+    },
+    {
+     "turn": "hero",
+     "then": {
+      "effects": [
+       [
+        "own_next_attack_advantage",
+        "end",
+        0
+       ]
+      ],
+      "moved": 0,
+      "slower": 0,
+      "conditions": []
+     }
+    },
+    {
+     "turn": "friend",
+     "then": {
+      "effects": [],
+      "moved": 0,
+      "slower": 0,
+      "conditions": []
+     }
+    }
+   ]
+  },
+  {
+   "name": "Sap gives the creature's next attack Disadvantage",
+   "weapon": "flail",
+   "steps": [
+    {
+     "d20": [
+      15
+     ],
+     "take": [
+      {
+       "action": "resolve_combat_attack",
+       "inputs": {
+        "actor": "hero",
+        "target": "brute",
+        "attack_sequence": "primary",
+        "use_graze_on_miss": false,
+        "attack_mode": "melee",
+        "attack_ability": "strength",
+        "mounted": false,
+        "circumstantial_modifier": 0,
+        "advantage": false,
+        "disadvantage": false,
+        "attack_distance": 5,
+        "weapon": "flail",
+        "actor_can_see_target": true,
+        "target_can_see_actor": true,
+        "target_is_charmer": false,
+        "fear_source_in_sight": false
+       }
+      }
+     ],
+     "then": {
+      "effects": [
+       [
+        "next_attack_disadvantage",
+        "start",
+        0
+       ]
+      ],
+      "moved": 0,
+      "slower": 0,
+      "conditions": []
+     }
+    },
+    {
+     "turn": "brute",
+     "d20": [
+      19,
+      2
+     ],
+     "take": [
+      {
+       "action": "begin_srd_creature_attack",
+       "inputs": {
+        "actor": "brute",
+        "target": "hero",
+        "actor_can_see_target": true,
+        "target_can_see_actor": true,
+        "attack_distance": 5,
+        "attack_mode": "melee",
+        "normal_range": 5,
+        "long_range": 5,
+        "target_is_charmer": false,
+        "fear_source_in_sight": false,
+        "attack_name": "Bite",
+        "attack_modifier": 4,
+        "damage_expression": "2d4",
+        "damage_modifier": 2,
+        "damage_type": "piercing",
+        "advantage": false,
+        "disadvantage": false
+       }
+      }
+     ],
+     "then": {
+      "effects": [],
+      "moved": 0,
+      "slower": 0,
+      "conditions": []
+     },
+     "unhurt": "hero"
+    }
+   ]
+  },
+  {
+   "name": "Slow doesn't add up and ends at the wielder's next turn",
+   "weapon": "club",
+   "steps": [
+    {
+     "d20": [
+      15
+     ],
+     "take": [
+      {
+       "action": "resolve_combat_attack",
+       "inputs": {
+        "actor": "hero",
+        "target": "brute",
+        "attack_sequence": "primary",
+        "use_graze_on_miss": false,
+        "attack_mode": "melee",
+        "attack_ability": "strength",
+        "mounted": false,
+        "circumstantial_modifier": 0,
+        "advantage": false,
+        "disadvantage": false,
+        "attack_distance": 5,
+        "weapon": "club",
+        "actor_can_see_target": true,
+        "target_can_see_actor": true,
+        "target_is_charmer": false,
+        "fear_source_in_sight": false
+       }
+      }
+     ],
+     "then": {
+      "effects": [
+       [
+        "speed_reduction",
+        "start",
+        10
+       ]
+      ],
+      "moved": 0,
+      "slower": 10,
+      "conditions": []
+     }
+    },
+    {
+     "d20": [
+      15
+     ],
+     "take": [
+      {
+       "action": "resolve_combat_attack",
+       "inputs": {
+        "actor": "hero",
+        "target": "brute",
+        "attack_sequence": "primary",
+        "use_graze_on_miss": false,
+        "attack_mode": "melee",
+        "attack_ability": "strength",
+        "mounted": false,
+        "circumstantial_modifier": 0,
+        "advantage": false,
+        "disadvantage": false,
+        "attack_distance": 5,
+        "weapon": "club",
+        "actor_can_see_target": true,
+        "target_can_see_actor": true,
+        "target_is_charmer": false,
+        "fear_source_in_sight": false
+       }
+      }
+     ],
+     "then": {
+      "effects": [
+       [
+        "speed_reduction",
+        "start",
+        10
+       ]
+      ],
+      "moved": 0,
+      "slower": 10,
+      "conditions": []
+     }
+    },
+    {
+     "turn": "hero",
+     "then": {
+      "effects": [],
+      "moved": 0,
+      "slower": 0,
+      "conditions": []
+     }
+    }
+   ]
+  }
+ ],
+ "refuses": {
+  "weapon": "maul",
+  "step": {
+   "action": "resolve_combat_attack",
+   "inputs": {
+    "actor": "hero",
+    "target": "brute",
+    "attack_sequence": "primary",
+    "use_graze_on_miss": false,
+    "attack_mode": "melee",
+    "attack_ability": "strength",
+    "mounted": false,
+    "circumstantial_modifier": 0,
+    "advantage": false,
+    "disadvantage": false,
+    "attack_distance": 5,
+    "weapon": "maul",
+    "actor_can_see_target": true,
+    "target_can_see_actor": true,
+    "target_is_charmer": false,
+    "fear_source_in_sight": false,
+    "weapon_mastery_choice": "maybe"
+   }
+  },
+  "says": "weapon_mastery_choice"
+ },
+ "goes_on": {
+  "mastery": "cleave",
+  "beside": "second",
+  "beside_at": [
+   "$distance",
+   -5,
+   0
+  ],
+  "lost": {
+   "brute": 4,
+   "second": 1,
+   "third": 1
+  },
+  "cases": [
+   {
+    "name": "a hit goes on to the enemy beside, without the ability modifier",
+    "attacks": [
+     {
+      "d20": [
+       15,
+       15
+      ],
+      "hurt": [
+       "brute",
+       "second"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "a hit whose second attack misses",
+    "attacks": [
+     {
+      "d20": [
+       15,
+       2
+      ],
+      "hurt": [
+       "brute"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "a miss goes nowhere",
+    "attacks": [
+     {
+      "d20": [
+       2
+      ],
+      "hurt": []
+     }
+    ]
+   },
+   {
+    "name": "an enemy nobody has recorded as one is attacked too",
+    "unknown": true,
+    "attacks": [
+     {
+      "d20": [
+       15,
+       15
+      ],
+      "hurt": [
+       "brute",
+       "second"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "a creature recorded as indifferent is left alone",
+    "toward": "indifferent",
+    "attacks": [
+     {
+      "d20": [
+       15
+      ],
+      "hurt": [
+       "brute"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "a creature indifferent to one of the party is left alone by all of it",
+    "toward": "indifferent",
+    "toward_whom": "friend",
+    "attacks": [
+     {
+      "d20": [
+       15
+      ],
+      "hurt": [
+       "brute"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "a friendly creature is left alone",
+    "toward": "friendly",
+    "attacks": [
+     {
+      "d20": [
+       15
+      ],
+      "hurt": [
+       "brute"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "in reach, but more than 5 feet from the first",
+    "beside_at": [
+     -5,
+     0,
+     0
+    ],
+    "attacks": [
+     {
+      "d20": [
+       15
+      ],
+      "hurt": [
+       "brute"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "within 5 feet of the first, but out of reach",
+    "beside_at": [
+     "$farther",
+     0,
+     0
+    ],
+    "attacks": [
+     {
+      "d20": [
+       15
+      ],
+      "hurt": [
+       "brute"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "with two in place none is attacked until one is chosen",
+    "third_at": [
+     "$nearer",
+     -5,
+     0
+    ],
+    "attacks": [
+     {
+      "refuses": [
+       "only one of these creatures: ",
+       "second",
+       "third"
+      ]
+     },
+     {
+      "again": true,
+      "with": {
+       "weapon_mastery_choice": "on"
+      },
+      "refuses": [
+       "'second'",
+       "'third'"
+      ]
+     },
+     {
+      "again": true,
+      "with": {
+       "weapon_mastery_choice": "third"
+      },
+      "d20": [
+       15,
+       15
+      ],
+      "hurt": [
+       "brute",
+       "third"
+      ]
+     }
+    ],
+    "not_by": "one attack"
+   },
+   {
+    "name": "with two in place, an attack can be made without Cleave",
+    "third_at": [
+     "$nearer",
+     -5,
+     0
+    ],
+    "attacks": [
+     {
+      "with": {
+       "weapon_mastery_choice": "none_chosen"
+      },
+      "d20": [
+       15
+      ],
+      "hurt": [
+       "brute"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "an attack made without Cleave is only that one: the next asks again",
+    "asks": true,
+    "third_at": [
+     "$nearer",
+     -5,
+     0
+    ],
+    "attacks": [
+     {
+      "with": {
+       "weapon_mastery_choice": "none_chosen"
+      },
+      "d20": [
+       15
+      ],
+      "hurt": [
+       "brute"
+      ]
+     },
+     {
+      "turn": "hero",
+      "refuses": [
+       "only one of these creatures: ",
+       "'second'",
+       "'third'",
+       "'none_chosen'"
+      ]
+     }
+    ],
+    "not_by": "one attack"
+   },
+   {
+    "name": "with two in place and none chosen, one attack is only itself",
+    "only_by": "one attack",
+    "third_at": [
+     "$nearer",
+     -5,
+     0
+    ],
+    "attacks": [
+     {
+      "d20": [
+       15
+      ],
+      "hurt": [
+       "brute"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "asked to use Cleave with two in place, one attack says which there are",
+    "only_by": "one attack",
+    "third_at": [
+     "$nearer",
+     -5,
+     0
+    ],
+    "attacks": [
+     {
+      "with": {
+       "weapon_mastery_choice": "on"
+      },
+      "refuses": [
+       "only one of these creatures: ",
+       "'second'",
+       "'third'"
+      ]
+     },
+     {
+      "again": true,
+      "with": {
+       "weapon_mastery_choice": "third"
+      },
+      "d20": [
+       15,
+       15
+      ],
+      "hurt": [
+       "brute",
+       "third"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "with two in place and Cleave turned off, the attack is only itself",
+    "third_at": [
+     "$nearer",
+     -5,
+     0
+    ],
+    "attacks": [
+     {
+      "with": {
+       "weapon_mastery_choice": "off"
+      },
+      "d20": [
+       15
+      ],
+      "hurt": [
+       "brute"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "one the attacker can't see is neither attacked nor named",
+    "third_at": [
+     "$nearer",
+     -5,
+     0
+    ],
+    "attacks": [
+     {
+      "d20": [
+       15,
+       15
+      ],
+      "hurt": [
+       "brute",
+       "second"
+      ]
+     }
+    ],
+    "third_is": {
+     "invisible": true
+    }
+   },
+   {
+    "name": "one the map doesn't show the player is neither attacked nor named",
+    "third_at": [
+     "$nearer",
+     -5,
+     0
+    ],
+    "attacks": [
+     {
+      "d20": [
+       15,
+       15
+      ],
+      "hurt": [
+       "brute",
+       "second"
+      ]
+     }
+    ],
+    "third_is": {
+     "player": null
+    }
+   },
+   {
+    "name": "the Game Master can name one the map doesn't show",
+    "third_at": [
+     "$nearer",
+     -5,
+     0
+    ],
+    "attacks": [
+     {
+      "with": {
+       "weapon_mastery_choice": "third"
+      },
+      "d20": [
+       15,
+       15
+      ],
+      "hurt": [
+       "brute",
+       "third"
+      ]
+     }
+    ],
+    "third_is": {
+     "player": null
+    }
+   },
+   {
+    "name": "a negative ability modifier counts on both",
+    "not_by": "an Opportunity Attack",
+    "sheet": {
+     "abilities": {
+      "strength": 8,
+      "dexterity": 14,
+      "constitution": 14,
+      "intelligence": 10,
+      "wisdom": 12,
+      "charisma": 8
+     }
+    },
+    "other_dice": 4,
+    "lost": {
+     "brute": 3,
+     "second": 3
+    },
+    "attacks": [
+     {
+      "d20": [
+       15,
+       15,
+       15,
+       15
+      ],
+      "hurt": [
+       "brute",
+       "second"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "once a turn, and again on the next",
+    "asks": true,
+    "attacks": [
+     {
+      "d20": [
+       15,
+       15
+      ],
+      "hurt": [
+       "brute",
+       "second"
+      ]
+     },
+     {
+      "d20": [
+       15
+      ],
+      "hurt": [
+       "brute"
+      ]
+     },
+     {
+      "turn": "hero",
+      "d20": [
+       15,
+       15
+      ],
+      "hurt": [
+       "brute",
+       "second"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "a second attack that misses still uses it up",
+    "asks": true,
+    "attacks": [
+     {
+      "d20": [
+       15,
+       2
+      ],
+      "hurt": [
+       "brute"
+      ]
+     },
+     {
+      "d20": [
+       15
+      ],
+      "hurt": [
+       "brute"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "turned off, it stays off until it's turned on",
+    "asks": true,
+    "attacks": [
+     {
+      "with": {
+       "weapon_mastery_choice": "off"
+      },
+      "d20": [
+       15
+      ],
+      "hurt": [
+       "brute"
+      ]
+     },
+     {
+      "d20": [
+       15
+      ],
+      "hurt": [
+       "brute"
+      ]
+     },
+     {
+      "turn": "hero",
+      "with": {
+       "weapon_mastery_choice": "on"
+      },
+      "d20": [
+       15,
+       15
+      ],
+      "hurt": [
+       "brute",
+       "second"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "a creature named with the attack is the one attacked",
+    "asks": true,
+    "unknown": true,
+    "attacks": [
+     {
+      "with": {
+       "weapon_mastery_choice": "second"
+      },
+      "d20": [
+       15,
+       15
+      ],
+      "hurt": [
+       "brute",
+       "second"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "naming one out of place is refused, and nothing is spent",
+    "asks": true,
+    "beside_at": [
+     -5,
+     0,
+     0
+    ],
+    "attacks": [
+     {
+      "with": {
+       "weapon_mastery_choice": "second"
+      },
+      "refuses": [
+       "The reason is that that creature isn't close enough to the first."
+      ]
+     },
+     {
+      "d20": [
+       15
+      ],
+      "hurt": [
+       "brute"
+      ]
+     },
+     {
+      "d20": [
+       15
+      ],
+      "hurt": [
+       "brute"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "naming nobody in the fight is refused",
+    "asks": true,
+    "attacks": [
+     {
+      "with": {
+       "weapon_mastery_choice": "nobody"
+      },
+      "refuses": [
+       "one in this fight"
+      ]
+     }
+    ]
+   }
+  ],
+  "third": "third"
+ }
+}

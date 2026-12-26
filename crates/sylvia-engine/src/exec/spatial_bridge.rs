@@ -7,6 +7,7 @@
 
 use super::effect_events::{project_effect, publish_params, EffectEvent, EffectPresentation, EffectRequest};
 use super::error::ExecError;
+use crate::expr::eval::MAX_ROUTE_LEGS;
 use crate::expr::value::Value;
 use crate::spatial::{
     admit_spatial_query, admit_spatial_scene, mutate_spatial_scene, AdmittedSpatialScene, SpatialEngine,
@@ -18,6 +19,9 @@ use sylvia_base::{Json, JsonMap};
 use sylvia_domain::package_library::canonical_json_bytes;
 
 const MAX_SPATIAL_EVIDENCE: usize = 128;
+/// The records each leg of a found route may add, for as many legs as bring operations: the most
+/// one was measured to write, 6, and a third more.
+const EVIDENCE_PER_LEG: usize = 8;
 const MAX_SPATIAL_RESULT_BYTES: usize = 2 * 1024 * 1024;
 
 /// A spatial failure as the bridge raises it: a validation error, or one admission does not
@@ -62,6 +66,8 @@ pub struct SpatialBridge {
     recorded: HashSet<(String, String)>,
     private: HashSet<String>,
     evidence: Vec<JsonMap>,
+    /// The legs of the longest route found, up to `MAX_ROUTE_LEGS`.
+    route_legs: usize,
     query_results: HashMap<(String, String, bool, Vec<u8>), JsonMap>,
     state_parameters: IndexMap<String, String>,
     aggregates: IndexMap<String, Vec<String>>,
@@ -102,8 +108,8 @@ impl SpatialBridge {
     }
 
     fn record_evidence(&mut self, operation: &str, query: &Json, result: &JsonMap) -> Result<(), ExecError> {
-        if self.evidence.len() >= MAX_SPATIAL_EVIDENCE {
-            return Err(ExecError::package_runtime("Spatial query evidence exceeds the action limit"));
+        if self.evidence.len() >= MAX_SPATIAL_EVIDENCE + self.route_legs * EVIDENCE_PER_LEG {
+            return Err(ExecError::too_many_map_records());
         }
         let bytes = canonical_json_bytes(&Json::Object(result.clone()));
         if bytes.len() > MAX_SPATIAL_RESULT_BYTES {
@@ -124,6 +130,13 @@ impl SpatialBridge {
         }
         self.evidence.push(evidence);
         Ok(())
+    }
+
+    /// The zones on the map of the scene last read.
+    pub fn zones(&self, scene_path: &str) -> u64 {
+        self.engines.get(scene_path).map_or(0, |engine| {
+            engine.snapshot().payload()["zones"].as_array().map_or(0, |zones| zones.len() as u64)
+        })
     }
 
     /// The current snapshot's provenance, recorded as evidence once per scene and snapshot.
@@ -232,6 +245,11 @@ impl SpatialBridge {
             .map_err(spatial_error)?
             .as_payload();
         self.record_evidence(operation, &Json::Object(canonical), &result)?;
+        if operation == "circle_route" {
+            let points = result["points"].as_array().map_or(0, Vec::len);
+            let legs = points.saturating_sub(1).min(MAX_ROUTE_LEGS as usize);
+            self.route_legs = self.route_legs.max(legs);
+        }
         self.query_results.insert(key, result.clone());
         Ok(Json::Object(result))
     }

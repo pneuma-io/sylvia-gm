@@ -8,8 +8,12 @@
 #[path = "table_play/mod.rs"]
 mod table_play;
 
+#[path = "table_play/fight.rs"]
+mod fight;
+
+use fight::{take, Fight};
 use serde_json::{json, Value as J};
-use table_play::{extend, read_json, rows, text, Game, People, Saved};
+use table_play::{extend, read_json, rows, text, Game, People};
 
 /// Every d20 shows 15, which hits; every other die shows this number, or its highest.
 struct Hits(i128);
@@ -23,95 +27,12 @@ impl sylvia_engine::dice::RollSource for Hits {
 /// The dice are the process's, so the tests that roll them take turns.
 static DICE: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
-/// A fight as it stands, and the sheets of those in it.
-#[derive(Clone)]
-struct Fight {
-    saved: Saved,
-    people: People,
-}
-
-impl Fight {
-    /// What `path` names in the saved values; `*` stands for the last entry.
-    fn at(&self, path: &J) -> J {
-        let mut names = rows(path).iter().map(text);
-        let mut value = self.saved[names.next().expect("a path")].clone();
-        for name in names {
-            value = match (&value, name) {
-                (J::Array(items), "*") => items.last().cloned().unwrap_or(J::Null),
-                (J::Object(fields), "*") => fields.keys().next_back().map_or(J::Null, |key| json!(key)),
-                _ => value[name].clone(),
-            };
-        }
-        value
-    }
-
-    fn hit_points(&self, creature: &str) -> i64 {
-        let held = &self.saved["entities"][creature];
-        held["hp"].as_i64().expect("Hit Points") + held["temp_hp"].as_i64().unwrap_or(0)
-    }
-}
-
 /// A `Game` with the table both files give: the shared one, and this test's own on top.
 fn game() -> Game {
     let own = read_json("crates/sylvia-app/tests/vectors/on_hit_damage.json");
     let mut table = read_json(text(&own["shares"]));
     extend(&mut table, &own);
     Game::new(table)
-}
-
-/// What `step` tells its action: the facts a cast needs, its own inputs, and the saved values it names.
-fn inputs_of(game: &mut Game, fight: &Fight, step: &J) -> J {
-    let action = text(&step["action"]);
-    let mut inputs = json!({});
-    if let Some(by) = step["casts_as"].as_str() {
-        inputs = game.facts(action);
-        extend(&mut inputs, &json!({"caster": by, "caster_state": by}));
-        extend(&mut inputs, &game.table["given"]);
-    }
-    extend(&mut inputs, &step["inputs"]);
-    for (input, path) in step["from_saved"].as_object().into_iter().flatten() {
-        inputs[input] = fight.at(path);
-    }
-    inputs
-}
-
-/// Take `steps`, each settled before the next.
-fn take(game: &mut Game, fight: &mut Fight, steps: &J) -> Result<(), String> {
-    for step in rows(steps) {
-        let mut inputs = inputs_of(game, fight, step);
-        for _ in 0..step["times"].as_u64().unwrap_or(1) {
-            run(game, fight, text(&step["action"]), &mut inputs)?;
-            settle(game, fight)?;
-            take(game, fight, &step["then"])?;
-        }
-    }
-    Ok(())
-}
-
-fn run(game: &mut Game, fight: &mut Fight, action: &str, inputs: &mut J) -> Result<(), String> {
-    game.only_declared(action, inputs);
-    fight.saved = game
-        .run(action, &fight.saved, &fight.people, inputs)
-        .map_err(|refusal| format!("{action}: {refusal}"))?;
-    Ok(())
-}
-
-/// Finish every action that waits on an answer. A stage the table names has an answer of its own.
-fn settle(game: &mut Game, fight: &mut Fight) -> Result<(), String> {
-    let settle = game.table["settle"].clone();
-    for _ in 0..8 {
-        let waiting = fight.at(&settle["waiting"]);
-        if waiting.is_null() {
-            return Ok(());
-        }
-        let stage = &fight.at(&settle["held"])[text(&waiting)][text(&settle["stage"])];
-        let answer = stage.as_str().map_or(&J::Null, |stage| &settle["stages"][stage]);
-        let step = if answer.is_null() { &settle } else { answer };
-        let mut inputs = inputs_of(game, fight, step);
-        inputs[text(&settle["input"])] = waiting;
-        run(game, fight, text(&step["action"]), &mut inputs)?;
-    }
-    Err("an action never finished".into())
 }
 
 /// The fight begun, with a caster who knows `spell`: the fight, and the caster's slot for the spell.
