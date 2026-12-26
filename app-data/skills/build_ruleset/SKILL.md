@@ -123,6 +123,11 @@ minimum height, no group or actions, and docked placement with both docked and w
 allowed. Override those fields when the Ruleset needs different presentation. Existing renderer
 and source schemas still apply; declaring a panel does not create its data.
 
+A control's `choices` list what the player can pick for an input: `from` gives the values, `label` the
+words for each, and `where` which of them belong in the list. Leave out with `where` only what never
+belongs there; what can't be used now stays in the list and is refused with a `reason` in the
+action's `pre_conditions`.
+
 An optional `panel_layout` selects the Ruleset's starting arrangement. Use exactly `version: 1`,
 `sidebar`, `windows`, and `hidden`. A tree is either a tab group (`kind: tabs`, unique `id`, `panels`,
 `active`) or a split (`kind: split`, unique `id`, `axis: row` or `column`, `ratio` from 0.1 to 0.9,
@@ -145,7 +150,9 @@ campaigns stay behind, give the source a new `version` and follow these rules:
   narrative), descriptions, the values in `definitions`, and the `operating_guide`. You may add
   actions, definitions, procedures and panels.
 - Keep every public action with its `capability`, `writers` and `turn_statuses`, every definition and
-  its fields, every procedure and resource, and every panel with its controls in their order.
+  its fields, every procedure and resource, and every panel with its controls in their order. When a
+  better control does an old one's work, add it to the same panel with `replaces: <the old one's id>`
+  and its own `granted_when`, and leave the old one as it is: the player is shown one of the two.
 - Keep `participant_artifacts` as they are, with two exceptions: a character's state may gain optional
   fields, and `initial_state_validation` may change in any way, because it checks characters being made
   and never those already in a campaign. The new version's actions must still work for a saved
