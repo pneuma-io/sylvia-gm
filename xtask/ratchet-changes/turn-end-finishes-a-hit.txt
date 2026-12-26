@@ -1,0 +1,3 @@
+# Four scenarios on SRD Lite end a turn on an unfinished cantrip, Scorching Ray, smite hit and refused
+# fight end, and one compares an unfinished spell's own rolls after a refusal.
+ruleset-names crates/sylvia-owner +75

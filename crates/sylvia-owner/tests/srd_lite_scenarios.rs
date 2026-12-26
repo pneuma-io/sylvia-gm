@@ -2939,6 +2939,207 @@ fn ending_the_turn_resolves_an_open_cast_from_0_4_1_first() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
+/// Far enough that a ranged spell has no Disadvantage.
+const WOLF_AWAY: f64 = 20.0;
+
+/// `hero`'s fight with the wolf, where the GM begins `begun` and ends the turn without finishing it:
+/// `ends` are the ends the GM tries. The wolf stands `away` ft off. The fight then ends.
+fn ends_the_turn_unfinished(
+    id: &str,
+    hero: (J, J),
+    away: f64,
+    begun: J,
+    ends: Vec<J>,
+    rolls: J,
+    expect: J,
+) -> J {
+    let (participant, state) = hero;
+    let name = participant["id"].as_str().unwrap().to_owned();
+    let mut entities = json!({});
+    entities[name.as_str()] = state;
+    let mut replies = vec![
+        wolf(),
+        tool(
+            "start_combat_encounter_entities",
+            json!({"first_actor": name, "second_actor": "wolf-1", "first_surprised": false,
+                   "second_surprised": false, "tie_winner": "first",
+                   "combat_scenes": [field(vec![body(&name, [0.0, 0.0, 0.0], "humanoid"),
+                                                body("wolf-1", [away, 0.0, 0.0], "beast")])]}),
+        ),
+        begun,
+    ];
+    replies.extend(ends);
+    replies.extend([ends_the_fight(), json!({"kind": "narration", "text": "The wolf backs off."})]);
+    let mut scenario = json!({
+        "id": id, "description": "A turn ends with its action unfinished.", "covers": [],
+        "initial_state": [{"key": "entities", "value": entities}], "participants": [participant],
+        "steps": [{"kind": "gm_turn", "message": "I strike at the wolf.", "replies": replies, "expect": expect}]});
+    if !rolls.is_null() {
+        scenario["rolls"] = rolls;
+    }
+    scenario
+}
+
+/// Neri begins `spell` at the wolf.
+fn neri_begins(spell: &str, slot: &str, targets: J) -> J {
+    let mut cast = json!({"spell": spell, "caster": "neri", "caster_state": "neri", "slot_resource": slot,
+        "verbal_component_available": true, "somatic_component_available": true});
+    cast.as_object_mut().unwrap().extend(targets.as_object().unwrap().clone());
+    tool("begin_srd_spell_action", cast)
+}
+
+/// The turn end, the fourth call, is carried out after `steps` finishing steps, and the wolf is
+/// left with `hp`.
+fn finished_first(steps: usize, hp: i64) -> J {
+    let end = |rest: J| {
+        let mut path = vec![json!(3), json!("result")];
+        path.extend(rest.as_array().unwrap().iter().cloned());
+        path
+    };
+    json!([
+        {"subject": "receipt", "path": ["status"], "equals": "committed"},
+        {"subject": "tool_results", "path": end(json!(["status"])), "equals": "action_committed"},
+        {"subject": "tool_results", "path": end(json!(["result", "resolved_first", steps - 1, "tool"])),
+         "equals": "complete_srd_pending_action"},
+        {"subject": "state", "path": [LASTING, "pending_srd_action_stack"], "equals": []},
+        wolf_hp_is(hp)
+    ])
+}
+
+/// A cantrip that hits is saved, waits for the target's Reaction, and then does its damage. Ending
+/// the turn with it unfinished takes both steps on its one roll.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn ending_the_turn_lands_an_unfinished_cantrip_that_hits() {
+    let neri = NeriCast::new("fire_bolt", "cast-spell", "cantrip", json!({})).caster();
+    let result = play(ends_the_turn_unfinished(
+        "unfinished-fire-bolt",
+        neri,
+        WOLF_AWAY,
+        neri_begins("fire_bolt", "cantrip", json!({"target": "wolf-1"})),
+        vec![tool("end_combat_turn", json!({}))],
+        [rolled(20, &[15, 5, 15]), rolled(10, &[7])].concat().into(),
+        finished_first(2, 4),
+    ));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Every ray of Scorching Ray is rolled once, and the ones that hit do their damage.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn ending_the_turn_finishes_every_ray_of_an_unfinished_spell() {
+    let neri = NeriCast::new("scorching_ray", "cast-spell", "spell_slot_2", json!({})).caster();
+    let result = play(ends_the_turn_unfinished(
+        "unfinished-scorching-ray",
+        neri,
+        WOLF_AWAY,
+        neri_begins(
+            "scorching_ray",
+            "spell_slot_2",
+            json!({"attack_targets": ["wolf-1", "wolf-1", "wolf-1"]}),
+        ),
+        vec![tool("end_combat_turn", json!({}))],
+        [rolled(20, &[15, 5, 15]), rolled(6, &[3, 3]), rolled(20, &[2, 15]), rolled(6, &[2, 2])]
+            .concat()
+            .into(),
+        finished_first(2, 1),
+    ));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// The longest action these rules have: Scorching Ray with a level 9 slot, ten rays, each taking its
+/// roll and its damage. The turn end carries all of it out, whether or not the wolf outlives it.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn ending_the_turn_finishes_the_longest_spell() {
+    let neri = NeriCast {
+        class: ("sorcerer", 17, "charisma"),
+        ..NeriCast::new("scorching_ray", "cast-spell", "spell_slot_9", json!({}))
+    };
+    let mut rolls = rolled(20, &[15, 5]);
+    for _ in 0..10 {
+        rolls.extend([rolled(20, &[15]), rolled(6, &[1, 1])].concat());
+    }
+    let mut scenario = ends_the_turn_unfinished(
+        "unfinished-ten-rays",
+        neri.caster(),
+        WOLF_AWAY,
+        neri_begins("scorching_ray", "spell_slot_9", json!({"attack_targets": vec!["wolf-1"; 10]})),
+        vec![tool("end_combat_turn", json!({}))],
+        rolls.into(),
+        json!([{"subject": "tool_results", "path": [3, "result", "status"], "equals": "action_committed"},
+               {"subject": "state", "path": [LASTING, "pending_srd_action_stack"], "equals": []},
+               wolf_hp_is(180)]),
+    );
+    scenario["steps"][0]["replies"][0]["arguments"]["hit_points"] = json!(200);
+    let result = play_then(scenario, |directory| {
+        let connection = rusqlite::Connection::open(directory.join("campaign.sqlite3")).unwrap();
+        let steps: i64 = connection
+            .query_row(
+                "SELECT json_array_length(result_json, '$.resolved_first') FROM actions \
+                 WHERE status = 'committed' AND tool_name = 'end_combat_turn'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        println!("{steps} steps");
+        assert_eq!(steps, 11, "each ray that hits waits once before its damage");
+    });
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A weapon attack that asked to wait for a smite pauses after its hit too. With no smite cast, the
+/// turn end lets the hit land.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn ending_the_turn_lands_a_hit_that_was_waiting_for_a_smite() {
+    let mut tess = level_two_with("paladin", "tess", "spell_slot_1", 2, 2);
+    tess.1["prepared_spells"].as_array_mut().unwrap().push(json!("divine_smite"));
+    let result = play(ends_the_turn_unfinished(
+        "unfinished-smite-hit",
+        tess,
+        5.0,
+        tool(
+            "begin_srd_character_attack",
+            json!({"actor": "tess", "target": "wolf-1", "weapon": "longsword", "attack_sequence": "primary",
+                   "use_graze_on_miss": false, "attack_mode": "melee", "attack_ability": "strength",
+                   "wielding_two_handed": false, "mounted": false, "circumstantial_modifier": 0,
+                   "advantage": false, "disadvantage": false, "fear_source_in_sight": false,
+                   "request_after_hit_smite": true}),
+        ),
+        vec![tool("end_combat_turn", json!({}))],
+        [rolled(20, &[15, 5, 15]), rolled(8, &[4])].concat().into(),
+        finished_first(2, 4),
+    ));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Ending the fight as won is refused while the wolf stands, and the refusal saves nothing: the
+/// attack it finished included. Ending the turn then carries the attack out.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn ending_the_turn_after_a_refused_end_still_lands_the_attack() {
+    let neri = NeriCast::new("fire_bolt", "cast-spell", "cantrip", json!({})).caster();
+    let hit = [rolled(20, &[15]), rolled(10, &[7])].concat();
+    let result = play(ends_the_turn_unfinished(
+        "unfinished-tried-again",
+        neri,
+        WOLF_AWAY,
+        neri_begins("fire_bolt", "cantrip", json!({"target": "wolf-1"})),
+        vec![
+            tool("end_combat_encounter", json!({"end_reason": "one_side_defeated"})),
+            tool("end_combat_turn", json!({})),
+        ],
+        [rolled(20, &[15, 5]), hit.clone(), hit].concat().into(),
+        json!([
+            {"subject": "tool_results", "path": [3, "result", "status"], "equals": "rejected"},
+            {"subject": "tool_results", "path": [4, "result", "status"], "equals": "action_committed"},
+            wolf_hp_is(4)
+        ]),
+    ));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
 /// A GM turn that opens the companion bard's Vicious Mockery window (`action-1`) at the wolf and
 /// is stopped there (`stopped`: true, or "0.4.1" for owners before Stop Session settled it), then `after`.
 fn stopped_mid_cast(id: &str, stopped: J, after: Vec<J>) -> J {
@@ -3234,7 +3435,7 @@ impl NeriCast {
         let class = match spell {
             "eldritch_blast" | "hex" => ("warlock", 1, "charisma"),
             "hunters_mark" => ("ranger", 1, "wisdom"),
-            "true_strike" | "false_life" => ("sorcerer", 1, "charisma"),
+            "true_strike" | "fire_bolt" | "false_life" => ("sorcerer", 1, "charisma"),
             "guiding_bolt" => ("cleric", 1, "wisdom"),
             "power_word_heal" => ("cleric", 17, "wisdom"),
             "shillelagh" => ("druid", 1, "wisdom"),
@@ -3315,13 +3516,8 @@ impl NeriCast {
                "selection":selection,"expect":expect})
     }
 
-    /// Play `id`: the fight starts, then `cast`.
-    fn play(&self, id: &str, cast: J) -> JsonMap {
-        self.play_steps(id, vec![cast])
-    }
-
-    /// Play `id`: the fight starts, then `then`, in order.
-    fn play_steps(&self, id: &str, then: Vec<J>) -> JsonMap {
+    /// Neri with the spell, as a participant and her saved state.
+    fn caster(&self) -> (J, J) {
         let (mut bard, mut bard_state) = rift_member(0, "neri", None);
         let (class, levels, ability) = self.class;
         bard["data"]["classes"].as_array_mut().unwrap().push(json!({"id": class, "level": levels}));
@@ -3341,6 +3537,17 @@ impl NeriCast {
             bard_state["resource_maxima"][self.slot] = json!(2);
         }
         (self.edit)(&mut bard_state);
+        (bard, bard_state)
+    }
+
+    /// Play `id`: the fight starts, then `cast`.
+    fn play(&self, id: &str, cast: J) -> JsonMap {
+        self.play_steps(id, vec![cast])
+    }
+
+    /// Play `id`: the fight starts, then `then`, in order.
+    fn play_steps(&self, id: &str, then: Vec<J>) -> JsonMap {
+        let (bard, bard_state) = self.caster();
         let mut entities = json!({"neri": bard_state});
         let mut bodies =
             vec![body("neri", [0.0, 0.0, 0.0], "humanoid"), body("wolf-1", self.wolf_at, "beast")];
