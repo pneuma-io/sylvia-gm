@@ -145,3 +145,21 @@ test('A magic item name is shown as text',()=>{
   magic_items:[{item:'x',name:'<img src=x onerror=1>',weapon:'longsword',copy:1,counted:''}]});
  assert.doesNotMatch(html,/<img/);assert.match(html,/&lt;img src=x/);
 });
+// The Shield button names the Shield it puts on or takes off: the best one carried, by any spelling of its plus.
+test('A Shield with a plus can be worn from the pack, and is called by its name',()=>{
+ const shield=(entity)=>{
+  const {api,loadout}=setup('vesper');
+  Object.assign(loadout.data.entities.vesper,{weapon_sets:{active_set:null},worn_shield:null,...entity});
+  loadout.data.equipment={sets:[],weapons:[],weapon_marks:['+1','+2','+3'],shield_inventory_item:'shield',shield_label:'Shield',
+   shield_set:'melee',wear_shield_action:'wear',remove_shield_action:'remove'};
+  loadout.actions=[{id:'wear',label:'Wear'},{id:'remove',label:'Remove'}];
+  const row=/<div class="equipment-shield"><span>([^<]*)<\/span><button[^>]*data-panel-action-id="([^"]*)"/.exec(api.renderInventoryPanel(loadout.data,loadout));
+  return row&&[row[1],row[2]];
+ };
+ assert.deepEqual(shield({inventory:['shield'],inventory_quantities:{shield:1}}),['Shield carried','wear']);
+ assert.deepEqual(shield({inventory:['+1 shield'],inventory_quantities:{}}),['+1 Shield carried','wear']);
+ assert.deepEqual(shield({inventory:['shield','+1 Shield','Shield +2'],inventory_quantities:{}}),['+2 Shield carried','wear']);
+ assert.deepEqual(shield({inventory:['shield','+1 Shield'],inventory_quantities:{'+1 Shield':0,shield:1}}),['Shield carried','wear']);
+ assert.deepEqual(shield({inventory:['+1 Shield'],worn_shield:{inventory_item:'+1 Shield',armor_type:'shield',magic_bonus:1}}),['+1 Shield equipped','remove']);
+ for(const name of ['+4 shield','+1 shield of the moon','Shieldwall +1'])assert.equal(shield({inventory:[name],inventory_quantities:{}}),null);
+});
