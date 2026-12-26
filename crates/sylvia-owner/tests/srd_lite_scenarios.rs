@@ -9549,10 +9549,11 @@ fn styled_fighter(style: &str, active: &str, main_hand: &str, off_hand: &str) ->
 /// That Fighter wins Initiative beside the sturdy wolf, then come `turns` and `rolls`.
 fn a_style_is_used(style: &str, fighter: (J, J), turns: Vec<J>, rolls: Vec<J>, expect: J) {
     let (character, state) = fighter;
+    let rolls = [rolled(20, &[15, 5]), rolls].concat();
     let result = play(json!({
         "id": format!("recommended-style-{style}"), "description": "A recommended Fighting Style, used.",
         "covers": [], "initial_state": [{"key": "entities", "value": {"bram": state}}],
-        "participants": [character], "rolls": [rolled(20, &[15, 5]), rolls].concat(),
+        "participants": [character], "rolls": rolls,
         "steps": [step("I face the wolf.", [bram_meets_the_wolf(), turns].concat(), expect)]
     }));
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
@@ -9635,10 +9636,11 @@ fn an_orders_armor_is_worn(class: &str, armor: &str) {
     state["hp"] = json!(1);
     let mut opening = bram_meets_the_wolf();
     opening.push(json!({"kind": "narration", "text": "The wolf bares its teeth."}));
+    let rolls = [rolled(20, &[15, 5]), rolled(4, &[2, 2])].concat();
     let result = play(json!({
         "id": format!("recommended-order-{class}"), "description": "A recommended Order's armor, worn to cast.",
         "covers": [], "initial_state": [{"key": "entities", "value": {"bram": state}}],
-        "participants": [character], "rolls": [rolled(20, &[15, 5]), rolled(4, &[2, 2])].concat(),
+        "participants": [character], "rolls": rolls,
         "steps": [
             {"kind": "gm_turn", "message": "I face the wolf.", "replies": opening, "expect": [committed(1)]},
             {"kind": "player_action", "confirm": true,
@@ -9690,12 +9692,14 @@ fn both_lessons_are_used() {
     };
     let slots = |left: i64| slot_is("veya", "resources", "spell_slot_1", left);
     let bonus = json!({"label": "Proficiency modifier", "value": 2, "emphasis": false});
+    let rolls =
+        [rolled(20, &[10, 7]), rolled(8, &[5]), rolled(20, &[7]), rolled(8, &[5]), rolled(4, &[2; 6])]
+            .concat();
     let result = play(json!({
         "id": "recommended-warlock-lessons", "description": "A Warlock uses two feats the First Ones taught.",
         "covers": [], "initial_state": [{"key": "entities", "value": {"veya": state}}],
         "participants": [warlock],
-        "rolls": [rolled(20, &[10, 7]), rolled(8, &[5]), rolled(20, &[7]), rolled(8, &[5]), rolled(4, &[2; 6])]
-            .concat(),
+        "rolls": rolls,
         "steps": [
             step("I stare the wolf down.", vec![
                 sturdy_wolf(),
