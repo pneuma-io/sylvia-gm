@@ -6,6 +6,11 @@ use sylvia_engine::spatial::{admit_spatial_query, admit_spatial_scene, resolve_s
 /// The route from `start` to `end` for a 5 ft creature among others of its size: `blocking` ones
 /// it may not pass, `passable` ones it may walk through but not stop in.
 fn route(start: [f64; 2], end: [f64; 2], blocking: &[[f64; 2]], passable: &[[f64; 2]]) -> Json {
+    asked(start, end, blocking, passable, json!({}))
+}
+
+/// The same, asked for with `more` in the query.
+fn asked(start: [f64; 2], end: [f64; 2], blocking: &[[f64; 2]], passable: &[[f64; 2]], more: Json) -> Json {
     let body = |id: &str, at: [f64; 2]| {
         json!({"id": id, "map_id": "field", "position": [at[0], at[1], 0],
                "footprint": {"kind": "circle", "radius": 0.5}, "height": 5.5, "facing": [1, 0],
@@ -28,14 +33,12 @@ fn route(start: [f64; 2], end: [f64; 2], blocking: &[[f64; 2]], passable: &[[f64
         "geometry": [], "entities": entities, "zones": [], "terrain": []
     }))
     .expect("an admissible scene");
-    let query = admit_spatial_query(
-        &scene,
-        &json!({"kind": "circle_route", "map_id": "field", "moving_entity_id": "mover",
-                "destination": [end[0], end[1], 0], "moving_radius": 2.5, "circles": circles,
-                "metadata_filter": {"key": "plane", "value": "material", "missing_matches": true},
-                "max_tests": 16384}),
-    )
-    .expect("an admissible query");
+    let mut query = json!({"kind": "circle_route", "map_id": "field", "moving_entity_id": "mover",
+        "destination": [end[0], end[1], 0], "moving_radius": 2.5, "circles": circles,
+        "metadata_filter": {"key": "plane", "value": "material", "missing_matches": true},
+        "max_tests": 16384});
+    query.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+    let query = admit_spatial_query(&scene, &query).expect("an admissible query");
     Json::Object(resolve_spatial_query(&scene, &query).expect("a resolved query"))
 }
 
@@ -212,4 +215,129 @@ fn shut_in(all_around: &[u32], lying_about: &[u64]) {
             assert_eq!(result["found"], false, "{result}");
         }
     }
+}
+
+#[test]
+fn a_thorough_search_answers_the_same_and_does_not_run_out() {
+    thorough(60, 25);
+}
+
+#[test]
+#[ignore = "the same for 1,500 crowds and 300 round the goal, some minutes"]
+fn a_thorough_search_answers_the_same_for_thousands_of_crowds() {
+    thorough(1500, 300);
+}
+
+/// `count` creatures standing anywhere, not in rows, so that the gaps between them are of every
+/// width.
+fn anywhere(next: &mut impl FnMut(u64) -> u64, count: usize) -> Vec<[f64; 2]> {
+    let mut standing: Vec<[f64; 2]> = Vec::new();
+    while standing.len() < count {
+        let at = [next(500) as f64 / 10.0 - 25.0, next(500) as f64 / 10.0 - 25.0];
+        if standing.iter().chain(&[START, END]).all(|b| (at[0] - b[0]).hypot(at[1] - b[1]) > 5.0) {
+            standing.push(at);
+        }
+    }
+    standing
+}
+
+/// The legs of a route found, after checking that none passes through anybody and that together
+/// they are as long as the route says.
+fn legs(result: &Json, blocking: &[[f64; 2]]) -> Vec<f64> {
+    let points: Vec<[f64; 2]> = result["points"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|at| [at[0].as_f64().unwrap(), at[1].as_f64().unwrap()])
+        .collect();
+    let legs: Vec<f64> = points
+        .windows(2)
+        .map(|leg| {
+            let (from, to) = (leg[0], leg[1]);
+            let (dx, dy) = (to[0] - from[0], to[1] - from[1]);
+            for body in blocking {
+                let along = ((body[0] - from[0]) * dx + (body[1] - from[1]) * dy) / (dx * dx + dy * dy);
+                let along = along.clamp(0.0, 1.0);
+                let near = (from[0] + along * dx - body[0]).hypot(from[1] + along * dy - body[1]);
+                assert!(near > 5.0 - 1e-6, "{near} ft from {body:?}: {result}");
+            }
+            dx.hypot(dy)
+        })
+        .collect();
+    let length: f64 = legs.iter().sum();
+    assert!((length - result["distance"].as_f64().unwrap()).abs() < 1e-6, "{length}: {result}");
+    legs
+}
+
+fn thorough(spread_out: usize, round_the_goal: i64) {
+    let mut next = dice(20_261_225);
+    let (mut plain, mut full) = (Searches::default(), Searches::default());
+    let (mut routes, mut with_a_short_leg, mut most) = (0, 0, 0);
+    let mut ask = |goal: [f64; 2], blocking: &[[f64; 2]]| {
+        let first = route(START, goal, blocking, &[]);
+        let second = asked(START, goal, blocking, &[], json!({"thorough": true}));
+        if first["truncated"] == false {
+            for part in ["found", "points", "distance"] {
+                assert_eq!(first[part], second[part], "{part} for {blocking:?}");
+            }
+        }
+        plain.count(&first);
+        full.count(&second);
+        if second["found"] == true {
+            let legs = legs(&second, blocking);
+            routes += 1;
+            with_a_short_leg += i32::from(legs.iter().any(|leg| *leg < 0.5));
+            most = most.max(legs.len());
+        }
+        second["found"] == false && second["tests"] == 1
+    };
+    for _ in 0..spread_out {
+        let count = 4 + next(12) as usize;
+        let blocking = anywhere(&mut next, count);
+        assert!(!ask(END, &blocking), "someone can always go round: {blocking:?}");
+    }
+    let (goal, mut shut_in) = ([20.0, 0.0], 0_i64);
+    for _ in 0..round_the_goal {
+        // A ring round the goal, uneven enough that one in a few has a gap to step through.
+        let count = 7 + next(5);
+        let blocking: Vec<[f64; 2]> = (0..count)
+            .map(|index| {
+                let angle = (index as f64 + next(30) as f64 / 100.0) * std::f64::consts::TAU / count as f64;
+                let reach = 7.0 + next(50) as f64 / 10.0;
+                [goal[0] + reach * angle.cos(), goal[1] + reach * angle.sin()]
+            })
+            .collect();
+        shut_in += i64::from(ask(goal, &blocking));
+    }
+    println!(
+        "CROWDS plain {plain:?}, thorough {full:?}, {shut_in} of {round_the_goal} goals shut in at once"
+    );
+    println!(
+        "CROWDS {with_a_short_leg} of {routes} routes have a leg under half a foot; at most {most} legs"
+    );
+    assert_eq!(full.cut_off, 0, "{full:?}");
+    assert_eq!(full.no_way, shut_in, "each goal nobody can reach is known at once: {full:?}");
+    assert!((round_the_goal / 5..round_the_goal).contains(&shut_in), "{shut_in}");
+}
+
+#[test]
+fn a_ring_is_closed_only_while_nobody_can_step_between() {
+    // Eight round the goal, the last of them standing further off, step by step.
+    let ring = |last: f64| -> Vec<[f64; 2]> {
+        (0..8)
+            .map(|index| {
+                let angle = f64::from(index) * std::f64::consts::TAU / 8.0;
+                let reach = if index == 7 { last } else { 10.0 };
+                [20.0 + reach * angle.cos(), reach * angle.sin()]
+            })
+            .collect()
+    };
+    for last in [10.0, 12.0, 13.0, 14.0, 15.0, 17.0, 20.0] {
+        let first = route(START, [20.0, 0.0], &ring(last), &[]);
+        let second = asked(START, [20.0, 0.0], &ring(last), &[], json!({"thorough": true}));
+        assert_eq!(first["found"], second["found"], "{last}: {first}, {second}");
+        assert_eq!(second["found"] == false, second["tests"] == 1, "{last}: {second}");
+    }
+    assert_eq!(route(START, [20.0, 0.0], &ring(10.0), &[])["found"], false);
+    assert_eq!(route(START, [20.0, 0.0], &ring(20.0), &[])["found"], true);
 }
