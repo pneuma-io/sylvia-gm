@@ -2529,6 +2529,147 @@ fn a_second_attack_names_the_spent_action() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
+/// A lamp on the floor that the Game Master gave a creature reference, as the creatures have.
+fn lamp() -> J {
+    let mut lamp = body("lamp", [5.0, 5.0, 0.0], "object");
+    lamp["movement"] = json!("passable");
+    lamp["metadata"]["is_object"] = json!(true);
+    lamp["metadata"]["player"] = json!({"label": "Lamp", "kind": "object"});
+    lamp
+}
+
+/// Bram and the wolf, with `more` on the map.
+fn bram_faces_the_wolf_beside(more: Vec<J>) -> J {
+    let mut bodies =
+        vec![body("bram", [0.0, 0.0, 0.0], "humanoid"), body("wolf-1", [30.0, 0.0, 0.0], "beast")];
+    bodies.extend(more);
+    tool(
+        "start_combat_encounter_entities",
+        json!({"first_actor": "bram", "second_actor": "wolf-1", "first_surprised": false,
+               "second_surprised": false, "tie_winner": "first", "combat_scenes": [field(bodies)]}),
+    )
+}
+
+fn the_fight_stops() -> J {
+    tool("end_combat_encounter", json!({"end_reason": "fighting_stopped"}))
+}
+
+/// A lamp is a lamp, whatever reference it came with: turns pass and the fight ends. Both were
+/// refused, because the rules took the lamp for a creature.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_lamp_with_a_creature_reference_is_still_a_lamp() {
+    let (bram, state) = rift_member(1, "bram", Some("player_character"));
+    let result = play(json!({
+        "id": "a-lamp-on-the-map", "description": "Bram and a wolf fight beside a lamp.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"bram": state}}],
+        "participants": [bram], "rolls": rolled(20, &[15, 5]),
+        "steps": [step("I wait.", vec![
+            wolf(),
+            bram_faces_the_wolf_beside(vec![lamp()]),
+            tool("end_combat_turn", json!({})),
+            the_fight_stops()
+        ], json!([
+            committed(1), committed(2), committed(3),
+            {"subject": "state", "path": [LASTING, "spatial_scene", "entities", 2, "id"], "equals": "lamp"},
+            {"subject": "state", "path": [LASTING, "spatial_scene", "entities", 2, "metadata", "participant_ref"], "equals": null}
+        ]))]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A creature on the map that nobody has saved is caught before the fight starts. Prepared, it joins.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_creature_nobody_saved_is_caught_before_the_fight() {
+    let (bram, state) = rift_member(1, "bram", Some("player_character"));
+    let second = || body("wolf-2", [30.0, 10.0, 0.0], "beast");
+    let mut other = wolf();
+    other["arguments"]["creature_id"] = json!("wolf-2");
+    let result = play_then(
+        json!({
+            "id": "a-wolf-nobody-saved", "description": "A second wolf stands on the map.", "covers": [],
+            "initial_state": [{"key": "entities", "value": {"bram": state}}],
+            "participants": [bram], "rolls": rolled(20, &[15, 5]),
+            "steps": [step("I draw my sword.", vec![
+                wolf(),
+                bram_faces_the_wolf_beside(vec![second()]),
+                other,
+                bram_faces_the_wolf_beside(vec![second()]),
+                tool("end_combat_turn", json!({})),
+                the_fight_stops()
+            ], json!([committed(2), committed(3), committed(4), committed(5)]))]
+        }),
+        |directory| {
+            let said = trace(directory).join("\n");
+            assert!(said.contains("'wolf-2'"), "the refusal names the wolf: {said}");
+        },
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A fight that 0.4.2 saved with `more` on its map takes the rules update, and `then` follows.
+fn a_042_fight_goes_on(id: &str, initiative: &[i64], more: Vec<J>, then: Vec<J>) {
+    let (bram, state) = rift_member(1, "bram", Some("player_character"));
+    let all: Vec<J> = (0..then.len()).map(committed).collect();
+    let result = play_updating(
+        "shipped-0.4.2",
+        json!({
+            "id": id, "description": "A saved fight takes the rules update.", "covers": [],
+            "initial_state": [{"key": "entities", "value": {"bram": state}},
+                              {"key": "state", "value": rift_state("shipped-0.4.2")}],
+            "participants": [bram], "rolls": rolled(20, initiative),
+            "steps": [
+                step("I wait.", vec![wolf(), bram_faces_the_wolf_beside(more)], json!([committed(1)])),
+                {"kind": "rules_update", "expect": [
+                    {"subject": "receipt", "path": ["preview", "compatible"], "equals": true},
+                    {"subject": "receipt", "path": ["adoption", "status"], "equals": "committed"},
+                    {"subject": "receipt", "path": ["state_kept"], "equals": true}]},
+                {"kind": "resume", "expect": []},
+                step("I put my sword away.", then, json!(all))
+            ]
+        }),
+        |_| BundledSources::from_repository_root(&repository()),
+        passes_startup_check,
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A fight that 0.4.2 saved beside such a lamp, and a barrel nobody marked as an object, can end
+/// after the rules update.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_042_fight_beside_a_lamp_ends_after_the_rules_update() {
+    a_042_fight_goes_on(
+        "update-042-lamp",
+        &[15, 5],
+        vec![lamp(), body("barrel", [5.0, 10.0, 0.0], "object")],
+        vec![tool("end_combat_turn", json!({})), the_fight_stops()],
+    );
+}
+
+/// 0.4.2 also let a fight start with a wolf on the map that nobody had prepared. No turn could end
+/// and the fight couldn't either. It ends now; prepared, the wolf joins the next one.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_042_fight_with_a_wolf_nobody_prepared_ends_after_the_rules_update() {
+    let second = || body("wolf-2", [30.0, 10.0, 0.0], "beast");
+    let mut other = wolf();
+    other["arguments"]["creature_id"] = json!("wolf-2");
+    a_042_fight_goes_on(
+        "update-042-wolf-nobody-prepared",
+        &[15, 5, 15, 5],
+        vec![second()],
+        vec![
+            the_fight_stops(),
+            other,
+            bram_faces_the_wolf_beside(vec![second()]),
+            tool("end_combat_turn", json!({})),
+            the_fight_stops(),
+        ],
+    );
+}
+
 /// `play`, starting from SRD Lite 0.3.29 as 0.4.1 shipped it (`tests/fixtures/shipped-0.4.1`), with
 /// the live SRD Lite as the update a `rules_update` step takes.
 fn play_from_041(scenario: J) -> JsonMap {
@@ -10489,6 +10630,61 @@ fn leaving_a_failed_response_outside_a_fight_ends_no_turn() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
+/// Neri keeps Fly up by concentration, and has kept it through the blow, when Iri's Stunning Strike
+/// stuns her. The spell ends there and then.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_caster_stunned_by_a_monk_loses_the_spell_at_once() {
+    let (mut monk, mut monk_state) = starter("monk", "iri");
+    monk["data"]["level"] = json!(5);
+    monk["data"]["classes"] = json!([{"id": "monk", "level": 5}]);
+    monk_state["resources"]["focus_point"] = json!(5);
+    monk_state["resource_maxima"]["focus_point"] = json!(5);
+    let (neri, neri_state) =
+        NeriCast::new("fly", "cast-group", "spell_slot_3", json!({})).caster(Some("companion"));
+    let flies = tool(
+        "cast_spell_outside_combat",
+        json!({"spell": "fly", "caster": "neri", "caster_state": "neri", "targets": ["neri"],
+               "slot_resource": "spell_slot_3", "verbal_component_available": true,
+               "somatic_component_available": true, "material_component_available": true,
+               "material_item_ids": ["component_pouch"], "all_targets_willing": true,
+               "targets_max_distance": 0, "caster_can_touch_all_targets": true, "caster_can_see_all_targets": true,
+               "all_targets_have_clear_path": true}),
+    );
+    let meets = tool(
+        "start_combat_encounter_entities",
+        json!({
+        "first_actor": "iri", "second_actor": "neri", "first_surprised": false,
+        "second_surprised": false, "tie_winner": "first",
+        "combat_scenes": [field(vec![body("iri", [0.0, 0.0, 0.0], "humanoid"),
+                                     body("neri", [5.0, 0.0, 0.0], "humanoid")])]}),
+    );
+    let strikes = tool(
+        "resolve_unarmed_strike",
+        json!({"actor": "iri", "target_state": "neri", "effect": "damage", "distance": 5,
+               "attack_ability": "dexterity", "use_martial_arts_die": true, "use_stunning_strike": true,
+               "actor_can_see_target": true, "target_can_see_actor": true, "target_is_charmer": false,
+               "fear_source_in_sight": false}),
+    );
+    // Fly is cast at a touch, which needs a map to measure on: an earlier bout gives them one.
+    // Initiative, twice; the hit and its damage; Neri's concentration holds; her save against the stun fails.
+    let rolls = [rolled(20, &[15, 5, 15, 5, 18]), rolled(8, &[1]), rolled(20, &[19, 2])].concat();
+    let result = play(json!({
+        "id": "stunned-caster", "description": "A monk stuns a caster who is concentrating.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"iri": monk_state, "neri": neri_state}}],
+        "participants": [monk, neri], "rolls": rolls,
+        "steps": [
+            step("Neri lifts off to spar with me.", vec![meets.clone(), ends_the_fight(), flies, meets], json!([
+                committed(0), committed(1), committed(2), committed(3), holds("neri", "concentration_spell_id", json!("fly"))])),
+            step("I strike to stun her.", vec![strikes], json!([
+                committed(0),
+                holds("neri", "conditions", json!(["stunned"])),
+                holds("neri", "concentration_spell_id", J::Null)]))
+        ]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
 /// Whether `actor`'s field holds `equals`.
 fn holds(actor: &str, field: &str, equals: J) -> J {
     json!({"subject": "state", "path": [ENTITIES, actor, field], "equals": equals})
@@ -12866,6 +13062,141 @@ fn movement(directory: &Path) -> (f64, f64) {
     let context = &serde_json::from_str::<J>(&result).unwrap()["context"];
     let feet = |name: &str| context[name].as_f64().unwrap_or_else(|| panic!("no {name} in {context}"));
     (feet("_scene_movement_distance"), feet("_scene_movement_cost"))
+}
+
+/// `body`, round, `radius` feet from its middle to its edge.
+fn round_body(id: &str, at: [f64; 3], creature_type: &str, radius: f64) -> J {
+    let mut round = body(id, at, creature_type);
+    round["footprint"] = json!({"kind": "circle", "radius": radius});
+    round
+}
+
+/// A round barrel: scenery, so it stays round. A move sorts the map's bodies by name, and it is the last.
+fn barrel(at: [f64; 3]) -> J {
+    let mut barrel = round_body("wooden-barrel", at, "object", 1.0);
+    barrel["metadata"] = json!({"plane": "material", "is_object": true,
+                                "player": {"label": "Barrel", "kind": "object"}});
+    barrel
+}
+
+fn footprint(entity: usize, equals: J) -> J {
+    json!({"subject": "state", "path": [LASTING, "spatial_scene", "entities", entity, "footprint"], "equals": equals})
+}
+
+fn square(half: f64) -> J {
+    json!({"kind": "box", "half_extents": [half, half]})
+}
+
+/// A creature drawn round fights as a square of the same width, so it moves on a map with water, where a
+/// round body can't. Where that square would reach into a neighbour or a wall, it's the largest square
+/// inside the circle, so nobody overlaps and everybody can move. A round object stays round.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_round_creature_fights_as_a_square_of_the_same_width() {
+    let solid = |id: &str, movement: &str, metadata: J, min: [f64; 3], max: [f64; 3]| {
+        json!({"id": id, "map_id": "field", "active": true, "movement": movement, "visibility": "clear",
+               "occupies_cells": false, "metadata": metadata,
+               "volume": {"kind": "box", "min": min, "max": max},
+               "destroyed": {"active": false, "movement": "passable", "visibility": "clear"}})
+    };
+    let water = json!({"plane": "material", "srd_water": {"kind": "water_body", "flow": "standing",
+                       "body_category": "unknown", "terrain_flow_direction": [0, 0, 0]}});
+    let pool = solid("pool", "passable", water, [30.0, -20.0, -20.0], [50.0, 20.0, 0.0]);
+    let plain = json!({"plane": "material"});
+    let wall = solid("wall", "blocking", plain, [1.5, 1.5, 0.0], [10.0, 10.0, 10.0]);
+    let inside = 2.0 * 0.7071;
+    let away = [-50.0, 0.0, 0.0];
+    // The wolf's place and what else stands there, half of Bram's width and of its own, and where each of them
+    // walks. Bram is squared first, and beside him it's the wolf that doesn't fit.
+    for (id, wolf_at, geometry, [bram, beast], walk, prowl) in [
+        ("round-apart", away, vec![pool.clone()], [2.0, 2.0], [0, -10, 0], [-50, 10, 0]),
+        ("round-beside", [3.6, 3.6, 0.0], vec![pool.clone()], [2.0, inside], [0, -2, 0], [4, 4, 0]),
+        ("round-by-a-wall", away, vec![pool, wall], [inside, 2.0], [-10, 0, 0], [-50, 10, 0]),
+    ] {
+        let (fighter, state) = fighter_of_level(1);
+        // The campaign knows its map has water.
+        let mut lasting = rift_041_state();
+        lasting["has_srd_water_body"] = json!(true);
+        let mut scene = field(vec![
+            round_body("bram", [0.0, 0.0, 0.0], "humanoid", 2.0),
+            round_body("wolf-1", wolf_at, "beast", 2.0),
+            barrel([0.0, -30.0, 0.0]),
+        ]);
+        scene["map"]["bounds"]["min"] = json!([-60, -60, -20]);
+        scene["map"]["layers"][0]["min_elevation"] = json!(-20);
+        scene["geometry"] = J::Array(geometry);
+        let start = tool(
+            "start_combat_encounter_entities",
+            json!({"first_actor": "bram", "second_actor": "wolf-1", "first_surprised": false,
+                   "second_surprised": false, "tie_winner": "first", "combat_scenes": [scene]}),
+        );
+        let goes = |actor: &str, to: [i64; 3]| {
+            tool("move_srd_scene_creature", json!({"actor_state": actor, "destination": to}))
+        };
+        let result = play(json!({
+            "id": id, "description": "Creatures drawn round, on a map with a pool.", "covers": [],
+            "initial_state": [{"key": "entities", "value": {"bram": state}}, {"key": "state", "value": lasting}],
+            "participants": [fighter], "rolls": [d20(15), d20(5)],
+            "steps": [
+                step("I face the wolf and walk.", vec![wolf(), start, goes("bram", walk)], json!([
+                    committed(1), footprint(0, square(bram)), footprint(1, square(beast)),
+                    footprint(2, json!({"kind": "circle", "radius": 1.0})), committed(2), stands(0, json!(walk))
+                ])),
+                step("I wait.", vec![ends_the_turn(), goes("wolf-1", prowl), ends_the_turn()], json!([stands(1, json!(prowl))]))
+            ]
+        }));
+        assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+    }
+}
+
+fn stands(entity: usize, at: J) -> J {
+    json!({"subject": "state", "path": [LASTING, "spatial_scene", "entities", entity, "position"], "equals": at})
+}
+
+/// A fight 0.4.2 saved with round creatures goes on after the update, and they are square from the next
+/// turn. Nobody is moved.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_042_fight_with_round_creatures_goes_on() {
+    let (fighter, state) = fighter_of_level(1);
+    let scene = field(vec![
+        round_body("bram", [0.0, 0.0, 0.0], "humanoid", 2.0),
+        round_body("wolf-1", [-50.0, 0.0, 0.0], "beast", 2.0),
+        barrel([0.0, -30.0, 0.0]),
+    ]);
+    let round = |radius: f64| json!({"kind": "circle", "radius": radius});
+    let [update, resume] = takes_the_update();
+    let start = tool(
+        "start_combat_encounter_entities",
+        json!({"first_actor": "bram", "second_actor": "wolf-1", "first_surprised": false,
+               "second_surprised": false, "tie_winner": "first", "combat_scenes": [scene]}),
+    );
+    let walk = tool("move_srd_scene_creature", json!({"actor_state": "bram", "destination": [0, 10, 0]}));
+    let scenario = json!({
+        "id": "round-saved-by-0-4-2", "covers": [],
+        "description": "A 0.4.2 campaign takes the rules update in a fight between round creatures.",
+        "initial_state": [{"key": "entities", "value": {"bram": state}},
+                          {"key": "state", "value": rift_state("shipped-0.4.2")}],
+        "participants": [fighter], "rolls": [d20(15), d20(5)],
+        "steps": [
+            step("I face the wolf.", vec![wolf(), start], json!([committed(1), footprint(0, round(2.0)), footprint(1, round(2.0))])),
+            update,
+            resume,
+            step("I wait.", vec![
+                ends_the_turn(), tool("take_dodge_action", json!({"actor": "wolf-1"})), ends_the_turn(),
+            ], json!([
+                committed(0), footprint(0, square(2.0)), footprint(1, square(2.0)), footprint(2, round(1.0)),
+                stands(0, json!([0.0, 0.0, 0.0])), stands(1, json!([-50.0, 0.0, 0.0]))
+            ])),
+            step("I walk on.", vec![walk], json!([
+                committed(0),
+                stands(0, json!([0, 10, 0]))
+            ]))
+        ]
+    });
+    let live = |_: &Path| BundledSources::from_repository_root(&repository());
+    let result = play_updating("shipped-0.4.2", scenario, live, passes_startup_check);
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
 // ---- What the queue answers, and what it then runs ----
