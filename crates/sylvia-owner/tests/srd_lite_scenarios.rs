@@ -9898,13 +9898,15 @@ fn luma_strikes_true(id: &str, first: Vec<J>, rolls: Vec<J>, expect: J) {
         ),
         tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"})),
     ];
+    let calls = [begins, first, strikes].concat();
+    let rolls = [vec![d20(15), d20(5)], rolls].concat();
     let result = play(json!({
         "id": id, "description": "The starter sorcerer casts True Strike with her dagger.",
         "covers": [],
         "initial_state": [{"key": "entities", "value": {"luma": state}}],
         "participants": [sorcerer],
-        "rolls": [vec![d20(15), d20(5)], rolls].concat(),
-        "steps": [step("I guide my dagger into the wolf with True Strike.", [begins, first, strikes].concat(), expect)]
+        "rolls": rolls,
+        "steps": [step("I guide my dagger into the wolf with True Strike.", calls, expect)]
     }));
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
