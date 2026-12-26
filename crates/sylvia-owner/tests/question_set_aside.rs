@@ -292,7 +292,8 @@ async fn an_offer_can_be_declined_by_typing() {
              "replies": [sets_it_aside(),
                 {"kind": "narration", "text": "The blow lands.",
                  "expect_request": {"unavailable_tools": ["set_question_aside"], "contains": [
-                    "\"status\":\"committed\",\"tool\":\"enemy_strikes\"", "\"set_aside\":{\"action\":\"declined\""]}}],
+                    "\"status\":\"committed\",\"tool\":\"enemy_strikes\"", "\"set_aside\":{\"action\":\"declined\""],
+                    "omits": ["SYLVIA_PLAYER_CONTROL_RESULTS"]}}],
              "expect": [state("health", 6), state("guards", 1), state("stones", 1)]},
         ]),
     )
@@ -641,6 +642,35 @@ async fn a_question_can_be_set_aside_after_a_typed_message() {
             a_seat_is_asked_about(),
             typed_beside_the_question("a table", json!([coins(3)])),
             the_crossing_is_dropped()
+        ]),
+    )
+    .await;
+    assert_eq!(result["status"], "passed", "{result:#}");
+}
+
+/// The player asks for two bets in one message. The first bet's question ends the reply, so once it
+/// is answered Sylvia replies by herself, with the player's message and the answer's outcome in front
+/// of her, and the second bet is asked about without another word from the player. The last answer
+/// is replied to as well.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_answer_is_replied_to_and_the_rest_of_the_message_goes_on() {
+    let four = json!({"sides": 6, "value": 4});
+    let asks = "I bet a coin, and when that's settled I bet another.";
+    let answered = |left| json!({"kind": "resolve_choice", "option": "keep", "expect": [coins(left)]});
+    let result = play(
+        "both-bets",
+        json!([four, four, four, four]),
+        json!([
+            {"kind": "gm_turn", "message": asks,
+             "replies": [{"kind": "tool", "tool": "place_bet", "arguments": {}}], "expect": [asked(), coins(3)]},
+            answered(2),
+            {"kind": "player_action_response", "automatic": true,
+             "replies": [{"kind": "tool", "tool": "place_bet", "arguments": {}, "expect_request": {
+                "available_tools": ["place_bet"], "contains": [asks, "SYLVIA_PLAYER_CONTROL_RESULTS"]}}],
+             "expect": [asked(), coins(2)]},
+            answered(1),
+            {"kind": "player_action_response", "automatic": true,
+             "replies": [says("Both bets are settled.")], "expect": [coins(1)]},
         ]),
     )
     .await;

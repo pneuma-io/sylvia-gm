@@ -9607,18 +9607,8 @@ fn leaving_a_failed_response_outside_a_fight_ends_no_turn() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
-/// A Barbarian who has every skill on the class's list reaches level 3, where Primal Knowledge adds
-/// one more. The card asks for none, and the level applies without it.
-#[test]
-#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
-fn a_level_with_nothing_left_to_choose_applies() {
-    let (mut hero, mut state) = starter_with("barbarian", "mara", |data, _| {
-        for skill in data["skill_proficiencies"].as_array_mut().unwrap() {
-            if *skill == "insight" {
-                *skill = json!("animal_handling");
-            }
-        }
-    });
+/// `hero`, a starting Barbarian, has reached level 2 and earned level 3.
+fn earned_barbarian_3(hero: &mut J, state: &mut J) {
     hero["data"]["level"] = json!(2);
     hero["data"]["classes"] = json!([{"id": "barbarian", "level": 2}]);
     state["advancement_target"] = json!(3);
@@ -9628,11 +9618,15 @@ fn a_level_with_nothing_left_to_choose_applies() {
     for pool in ["resources", "resource_maxima"] {
         state[pool]["hit_die"] = json!(2);
     }
+}
+
+/// The Game Master's level 3 for a level 2 Barbarian: the Path of the Berserker, Frenzy, a third Rage.
+fn barbarian_3(hero: &J) -> J {
     let data = &hero["data"];
-    let level = tool(
+    tool(
         "level_up_srd_character",
         json!({
-            "character": "mara", "character_state": "mara", "class_id": "barbarian", "hp_method": "fixed",
+            "character": hero["id"], "character_state": hero["id"], "class_id": "barbarian", "hp_method": "fixed",
             "choices_summary": "Barbarian 3: Path of the Berserker with Frenzy, a third Rage.",
             "build": [{
                 "abilities": data["abilities"], "skill_proficiencies": data["skill_proficiencies"],
@@ -9650,7 +9644,23 @@ fn a_level_with_nothing_left_to_choose_applies() {
                              {"id": "primal_knowledge", "source": "barbarian", "choice": "none left"}]
             }]
         }),
-    );
+    )
+}
+
+/// A Barbarian who has every skill on the class's list reaches level 3, where Primal Knowledge adds
+/// one more. The card asks for none, and the level applies without it.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_level_with_nothing_left_to_choose_applies() {
+    let (mut hero, mut state) = starter_with("barbarian", "mara", |data, _| {
+        for skill in data["skill_proficiencies"].as_array_mut().unwrap() {
+            if *skill == "insight" {
+                *skill = json!("animal_handling");
+            }
+        }
+    });
+    earned_barbarian_3(&mut hero, &mut state);
+    let level = barbarian_3(&hero);
     let mut ooc = None;
     let result = play_then(
         json!({
@@ -9682,6 +9692,50 @@ fn a_level_with_nothing_left_to_choose_applies() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
     let Some(ooc) = ooc else { return };
     assert!(ooc.contains("- Primal Knowledge: nothing left to choose\n"), "{ooc}");
+}
+
+/// The player asks in one message for both companions to be levelled. The first level's question
+/// ends the reply; once it is answered Sylvia replies by herself and proposes the second, so both
+/// companions have their level without the player asking again.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn both_companions_asked_for_in_one_message_are_levelled() {
+    let companion = |id| {
+        let (mut hero, mut state) =
+            starter_with("barbarian", id, |data, _| data["party_role"] = json!("companion"));
+        earned_barbarian_3(&mut hero, &mut state);
+        (hero, state)
+    };
+    let ((mara, mara_state), (brand, brand_state)) = (companion("mara"), companion("brand"));
+    let asks = "OOC: please take Mara and Brand to level 3, both as Berserkers.";
+    let hit_points =
+        |id: &str, value: i64| json!({"subject": "state", "path": [ENTITIES, id, "max_hp"], "equals": value});
+    let asked = || json!({"subject": "receipt", "path": ["choice", "choice_id"], "equals": "srd-level-up"});
+    let applied = |mara, brand| {
+        json!({"kind": "resolve_choice", "option": "apply", "expect": [
+            {"subject": "receipt", "path": ["status"], "equals": "committed"},
+            hit_points("mara", mara), hit_points("brand", brand)]})
+    };
+    let mut second = barbarian_3(&brand);
+    second["expect_request"] = json!({"contains": [asks, "SYLVIA_PLAYER_CONTROL_RESULTS"]});
+    let result = play(json!({
+        "id": "both-companions-levelled", "description": "Two companions are levelled from one message.",
+        "covers": [],
+        "initial_state": [{"key": "entities", "value": {"mara": mara_state, "brand": brand_state}},
+                          {"key": "state", "value": rift_041_state()}],
+        "participants": [mara, brand], "rolls": [],
+        "steps": [
+            {"kind": "gm_turn", "message": asks, "replies": [barbarian_3(&mara)],
+             "expect": [asked(), hit_points("mara", 23)]},
+            applied(32, 23),
+            {"kind": "player_action_response", "automatic": true, "replies": [second],
+             "expect": [asked(), hit_points("brand", 23)]},
+            applied(32, 32),
+            {"kind": "player_action_response", "automatic": true, "expect": [],
+             "replies": [{"kind": "narration", "text": "Mara and Brand are both level 3 now."}]}
+        ]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
 /// The wolf, 5 ft from the player's own bard, and the start of their fight. The bard goes first.
