@@ -6,8 +6,8 @@
   said nothing of it either.
 - Test: `crates/sylvia-owner/tests/player_has_a_say.rs` and `a_fallen_character_alone_makes_one_save_a_reply`
   in `crates/sylvia-owner/tests/srd_lite_scenarios.rs` (what is said), `tests/frontend_whats_next.test.cjs`
-  (the words), and `tests/srd_lite_next_turn_waits.cjs`, which plays a fallen character on the page to stable
-  and to a death.
+  (the words), `tests/frontend_whats_next.browser.cjs` (both ways on after a death), and
+  `tests/srd_lite_next_turn_waits.cjs`, which plays a fallen character on the page to stable and to a death.
 
 The end of the story shows one of two cards, and the message box stays free under it:
 
