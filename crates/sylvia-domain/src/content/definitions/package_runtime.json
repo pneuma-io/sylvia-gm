@@ -1790,6 +1790,12 @@
             }
            }
           },
+          "replaces": {
+           "type": "string",
+           "minLength": 1,
+           "maxLength": 128,
+           "description": "The id of an older control this feature's own stands in for, on a panel that has both a per_feature control and that one."
+          },
           "needs": {
            "anyOf": [
             {

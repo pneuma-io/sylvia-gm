@@ -246,6 +246,8 @@ pub struct Use {
     /// Inputs of the tool that this use needs picked, and where their values come from.
     #[serde(default)]
     pub picks: IndexMap<String, Pick>,
+    /// The older control its own control stands in for, on a panel that has both.
+    pub replaces: Option<String>,
     /// What must hold for it to be used, over the tool's inputs.
     #[serde(default, deserialize_with = "one_or_more")]
     pub needs: Vec<Need>,

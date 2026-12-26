@@ -394,3 +394,31 @@ fn a_control_may_be_for_who_has_a_feature_that_makes_a_change() {
         assert_eq!(climbs, [false, true, true, true, false, true]);
     });
 }
+
+/// A feature's control may stand in for an older one: it names that one on a panel that has it, and no
+/// other feature's control does.
+#[test]
+fn a_features_control_names_the_older_one_it_stands_in_for() {
+    run(async {
+        let older = "  actions:\n  - id: climb\n";
+        let lamp = "      use:\n        limit: {times: 1 + level // 3, per: night}\n";
+        assert_eq!((SOURCE.matches(older).count(), SOURCE.matches(lamp).count()), (1, 1));
+        let words = "  actions:\n  - {id: lamps, label: Lamps, say: I light my lamp.}\n  - id: climb\n";
+        let named = lamp.replace("      use:\n", "      use:\n        replaces: lamps\n");
+        let source = SOURCE.replace(older, words).replace(lamp, &named);
+        let mut post = Post::of("features-replace", &source).await;
+        let naming = async |post: &Post| -> Vec<(J, J)> {
+            let panels = J::from(campaign_panels(&post.store, CAMPAIGN, None).await.unwrap());
+            let panel =
+                panels["surfaces"].as_array().unwrap().iter().find(|item| item["id"] == PANEL).unwrap();
+            let actions = panel["actions"].as_array().unwrap();
+            assert!(actions.iter().any(|action| action["id"] == "lamps"), "the older one is still there");
+            let named = actions.iter().filter(|action| action.get("replaces").is_some());
+            named.map(|action| (action["id"].clone(), action["replaces"].clone())).collect()
+        };
+        assert_eq!(naming(&post).await, [(json!("use.hooded_lamp"), json!("lamps"))]);
+        post.press("ann", "hooded_lamp").await.unwrap();
+        post.reopen().await;
+        assert_eq!(naming(&post).await, [(json!("use.hooded_lamp"), json!("lamps"))]);
+    });
+}
