@@ -335,6 +335,7 @@
   "rogue.steady_aim/second-attack": {
     "hero": {"level": 3, "also": {"class": "fighter", "level": 5}},
     "fight": true,
+    "initiative": [19, 18, 1],
     "at": 30,
     "rolls": [[20, 2], [20, 3], [20, 15], [6, 3]],
     "steps": [
