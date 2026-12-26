@@ -1,6 +1,6 @@
 //! Weapon masteries played: from the attack tile, in words, and by a companion with their own
-//! choice. What each mastery does on every weapon and every way to attack is
-//! `sylvia-app/tests/weapon_masteries.rs`.
+//! choice. `sylvia-app/tests/weapon_masteries.rs` has what each mastery does on every weapon and
+//! every way to attack.
 
 use super::*;
 

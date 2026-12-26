@@ -1,0 +1,5 @@
+# The tests try every weapon's mastery on every way to attack, and Cleave's second creature: the weapons, masteries
+# and attacks are named.
+ruleset-names crates/sylvia-app +23
+# The same masteries played from the attack tile, in words and by a companion; True Strike and a Lance.
+ruleset-names crates/sylvia-owner +47

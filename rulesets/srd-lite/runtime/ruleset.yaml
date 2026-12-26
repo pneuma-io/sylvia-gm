@@ -71276,17 +71276,17 @@ tools:
         != null and actor_state.creatures_attacked.turn == combat.turn_sequence and _target_state_id in actor_state.creatures_attacked.ids
     - set:
         field: _extra_attack_problem
-        value: '''the attacker can''t act'''
+        value: '"the attacker can''t act"'
       condition: actor_state.is_alive != true or 'incapacitated' in actor_state.conditions or 'paralyzed' in actor_state.conditions
         or 'petrified' in actor_state.conditions or 'stunned' in actor_state.conditions or 'unconscious' in actor_state.conditions
     - set:
         field: _extra_attack_problem
-        value: '''the attacker can''t bring themselves to attack that creature'''
+        value: '"the attacker can''t bring themselves to attack that creature"'
       condition: (actor_state.timed_charm_caster_ids != null and _target_state_id in actor_state.timed_charm_caster_ids)
         or (actor_state.actor_spell_indifferent_toward != null and _target_state_id in actor_state.actor_spell_indifferent_toward)
     - set:
         field: _extra_attack_problem
-        value: '''the attacker isn''t free to choose who to attack'''
+        value: '"the attacker isn''t free to choose who to attack"'
       condition: actor_state.control_confusion_active == true or actor_state.control_order_source_ids != null and
         len(actor_state.control_order_source_ids) > 0
     - condition: target_state.has_actor_spell_modifiers == true
@@ -71349,7 +71349,7 @@ tools:
           _extra_attack_distance: _grid_distance
       - set:
           field: _extra_attack_problem
-          value: '''that creature isn''t close enough to the first'''
+          value: '"that creature isn''t close enough to the first"'
         condition: _extra_attack_distance > near_feet
     - condition: _extra_attack_problem == null
       on_true:
@@ -71551,7 +71551,7 @@ tools:
         value: target_state.name
     - set:
         field: _extra_attack_problem
-        value: '''that creature isn''t an enemy'''
+        value: '"that creature isn''t an enemy"'
     - call: read_srd_is_enemy
       params:
         actor_state: '{_actor_state_id}'
