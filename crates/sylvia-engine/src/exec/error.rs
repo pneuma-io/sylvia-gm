@@ -29,10 +29,15 @@ impl ExecError {
         Self::PreCondition { condition: condition.into(), message: message.into() }
     }
 
-    /// A route was found but walking it takes more than one action may run: a refusal in plain
-    /// words, since nothing the caller declared is wrong.
+    /// An action that looked for a route went past what one action may run: a refusal in plain words,
+    /// since nothing the caller declared is wrong. `ExecutionBudget::ran_out_on` keeps which limit.
     pub fn no_way() -> Self {
         Self::precondition("route", "The rules can't find a way there. Choose a nearer spot.")
+    }
+
+    /// The action has stored as many spatial results as it may.
+    pub fn too_many_map_records() -> Self {
+        Self::package_runtime("Spatial query evidence exceeds the action limit")
     }
 
     pub fn effect(effect_type: impl Into<String>, message: impl Into<String>) -> Self {

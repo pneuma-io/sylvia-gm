@@ -5,7 +5,7 @@ const root=process.env.SYLVIA_SOURCE_ROOT || path.join(__dirname,'..');
 const fixture=JSON.parse(fs.readFileSync(path.join(root,'tests/fixtures/td-delivered-character-selection.json')));
 function setup(actor){
  const context={window:{},document:{addEventListener(){}}};
- runFrontend(context,{expose:{panelQA:['state','renderCharacterPanel','renderInventoryPanel','synchronizePanelActor','rulesetCardMarkup']}});
+ runFrontend(context,{expose:{panelQA:['state','renderCharacterPanel','renderInventoryPanel','synchronizePanelActor','rulesetCardMarkup','itemSpellings']}});
  const api=context.window.panelQA,character=JSON.parse(JSON.stringify(fixture.character));
  const loadout={id:'operations.loadout',renderer:'inventory',data:character.data,actions:[]};
  api.state.panelProjection={player_control:fixture.player_control,surfaces:[fixture.map,character,loadout]};
@@ -86,4 +86,120 @@ test('The Character panel names a weapon held in both hands once, and two weapon
 test('Legacy Stance receipt displays Character without rewriting the native receipt',()=>{
  const {api}=setup('hex'),card={version:1,title:'Stance',summary:[{label:'Actor',value:'Hex',emphasis:false}],details:[],actions:[]};
  assert.match(api.rulesetCardMarkup(card,''),/>Character<\/span>/);assert.equal(card.summary[0].label,'Actor');
+});
+// A magic weapon is one copy of its base weapon, named in the creature's saved `magic_items`.
+function armed(entity,weapons){
+ const {api,loadout}=setup('vesper');
+ Object.assign(loadout.data.entities.vesper,entity);
+ loadout.data.equipment={weapon_marks:['+1','+2','+3'],sets:[{id:'melee',label:'Melee',prepare_action:'prepare-melee',switch_action:'activate-melee'}],
+  weapons:weapons||[{id:'longsword',label:'Longsword',words:'long sword',hands:1,versatile:true,sets:['melee']},{id:'greatsword',label:'Greatsword',hands:2,sets:['melee']},
+   {id:'longbow',label:'Longbow',hands:2,sets:['ranged']}]};
+ loadout.actions=[{id:'prepare-melee',label:'Equip melee',intent:'prepare',bindings:{actor_state:'actor',loadout:'declared_action'},params:{}}];
+ const html=api.renderInventoryPanel(loadout.data,loadout);
+ const main=html.slice(html.indexOf('data-equipment-slot="main_hand"'),html.indexOf('data-equipment-slot="off_hand"')>0?html.indexOf('data-equipment-slot="off_hand"'):undefined);
+ return {html,options:[...main.matchAll(/<option value="([^"]*)"[^>]*>([^<]*)<\/option>/g)].map(match=>[match[2],match[1].replaceAll('&quot;','"')]).slice(1),
+  chips:[...html.matchAll(/<span class="panel-inventory-item"[^>]*>([^<]*)<\/span>/g)].map(match=>match[1]),
+  inHand:[...html.matchAll(/<span class="panel-inventory-item" data-inventory-held="hand"[^>]*>([^<]*)<\/span>/g)].map(match=>match[1])};
+}
+test('A magic copy of a weapon is offered and listed by its own name, beside the plain ones',()=>{
+ const {options,chips}=armed({inventory:['longsword','rope'],inventory_quantities:{longsword:3,rope:1},
+  inventory_weapon_copies:{longsword:{minimum:1,maximum:3,removed:[]}},
+  magic_items:[{item:'weapon_plus_1',name:'+1 Longsword',weapon:'longsword',copy:2,counted:''}]});
+ assert.deepEqual(options,[['Longsword','["longsword",1]'],['+1 Longsword','["longsword",2]'],['Longsword (2nd)','["longsword",3]']]);
+ assert.deepEqual(chips,['Longsword × 2','+1 Longsword','Rope']);
+});
+test('A pack that holds only the magic copy lists no plain one',()=>{
+ const {options,chips}=armed({inventory:['longsword'],inventory_quantities:{longsword:1},
+  magic_items:[{item:'weapon_plus_1',name:'+1 Longsword',weapon:'longsword',copy:1,counted:''}]});
+ assert.deepEqual(options,[['+1 Longsword','["longsword",1]']]);assert.deepEqual(chips,['+1 Longsword']);
+});
+// Only the copy in hand says "In hand": the plain chip, the magic one, or both.
+test('Of a plain and a magic copy, only the one in hand is marked',()=>{
+ const inHand=(main_hand,off_hand,magic=[2])=>armed({inventory:['longsword'],inventory_quantities:{longsword:2},
+  magic_items:magic.map(copy=>({item:'weapon_plus_1',name:'+1 Longsword',weapon:'longsword',copy,counted:''})),
+  weapon_sets:{active_set:'melee',melee:{main_hand:'longsword',off_hand:off_hand&&'longsword'}},
+  weapon_copy_refs:{melee:{main_hand,off_hand}}}).inHand;
+ assert.deepEqual(inHand(1,null),['Longsword']);assert.deepEqual(inHand(2,null),['+1 Longsword']);
+ assert.deepEqual(inHand(2,2),['+1 Longsword']);assert.deepEqual(inHand(1,2),['Longsword','+1 Longsword']);
+ assert.deepEqual(inHand(1,null,[1,2]),['+1 Longsword × 2']);
+});
+// The page offers a name from an older save only if the Ruleset reads it, or Equip would be refused. The play
+// `an_older_pack_equips_every_name_the_page_offers` puts the same names to the rules.
+test('Equip offers exactly the spellings the Ruleset reads',()=>{
+ const lines=fs.readFileSync(path.join(root,'rulesets/srd-lite/runtime/ruleset.yaml'),'utf8').split(/\r?\n/);
+ const read=lines.slice(lines.indexOf('  srd_weapon_spellings:')+1);
+ const spellings={};
+ for(const line of read){
+  const row=/^  - \{weapon: (\w+), name: '(.+)'\}$/.exec(line);
+  if(!row)break;
+  (spellings[row[1]]||=[]).push(row[2]);
+ }
+ const {api}=setup('vesper');
+ const inventoryPanel=JSON.parse(fs.readFileSync(path.join(root,'rulesets/srd-lite/package-record.json'),'utf8'));
+ const policies=[];
+ (function find(value){
+  if(!value||typeof value!=='object')return;
+  if(value.weapon_marks)policies.push(value);
+  Object.values(value).forEach(find);
+ })(inventoryPanel);
+ const {weapons}=policies[0];
+ assert.deepEqual(weapons.map(weapon=>weapon.id).sort(),Object.keys(spellings).sort());
+ for(const weapon of weapons)assert.deepEqual([...api.itemSpellings(weapon)].sort(),spellings[weapon.id].sort(),weapon.id);
+ const names=JSON.parse(fs.readFileSync(path.join(root,'tests/fixtures/magic-weapon-names.json'),'utf8'));
+ const everyWeapon=weapons.map(weapon=>({...weapon,sets:['melee']}));
+ for(const {name,shown} of names.read)assert.deepEqual(armed({inventory:[name],inventory_quantities:{}},everyWeapon).options,[[shown,JSON.stringify([name,null])]],name);
+ for(const name of names.ordinary)assert.deepEqual(armed({inventory:[name],inventory_quantities:{}},everyWeapon).options,[],name);
+});
+// A choice made and not yet equipped is dropped when the item leaves the pack or takes its new name.
+test('A chosen weapon that has left the pack is no longer sent',()=>{
+ const {api,loadout}=setup('vesper'),entity=loadout.data.entities.vesper;
+ const draft=(inventory,chosen)=>{
+  Object.assign(entity,{inventory,inventory_quantities:{},weapon_sets:{active_set:'melee',melee:{main_hand:'club',off_hand:null}}});
+  loadout.data.equipment={weapon_marks:['+1','+2','+3'],sets:[{id:'melee',label:'Melee',prepare_action:'p',switch_action:'a'}],
+   weapons:['club','spear','longsword'].map(id=>({id,label:id,hands:1,sets:['melee']}))};
+  if(chosen)Object.assign([...api.state.equipmentDrafts.values()][0],chosen);
+  api.renderInventoryPanel(loadout.data,loadout);
+  return [...api.state.equipmentDrafts.values()][0].main_hand;
+ };
+ assert.equal(draft(['club','spear','+1 longsword']),'club');
+ assert.equal(draft(['club','spear','+1 longsword'],{main_hand:'+1 longsword',main_copy:null}),'+1 longsword');
+ assert.equal(draft(['club','spear','longsword']),'club');
+ assert.equal(draft(['club','spear'],{main_hand:'spear',main_copy:1}),'spear');
+ assert.equal(draft(['club']),'club');
+ // What the set holds stays chosen, though the pack doesn't list it.
+ assert.equal(draft(['spear']),'club');
+});
+test('A magic weapon an older save holds only as a name can be chosen, in either spelling',()=>{
+ const {options}=armed({inventory:['+1 longsword','Greatsword +2','+1 shield','+1 longsword of fire','Longbow +1'],inventory_quantities:{},magic_items:undefined});
+ assert.deepEqual(options,[['+1 Longsword','["+1 longsword",null]'],['+2 Greatsword','["Greatsword +2",null]']]);
+});
+test('A magic item name is shown as text',()=>{
+ const {html}=armed({inventory:['longsword'],inventory_quantities:{longsword:1},
+  magic_items:[{item:'x',name:'<img src=x onerror=1>',weapon:'longsword',copy:1,counted:''}]});
+ assert.doesNotMatch(html,/<img/);assert.match(html,/&lt;img src=x/);
+});
+// The Shield button names the Shield it puts on or takes off: the best one carried, by any spelling of its plus.
+test('A Shield with a plus can be worn from the pack, and is called by its name',()=>{
+ const shield=(entity)=>{
+  const {api,loadout}=setup('vesper');
+  Object.assign(loadout.data.entities.vesper,{weapon_sets:{active_set:null},worn_shield:null,last_shield:null,...entity});
+  loadout.data.equipment={sets:[],weapons:[],weapon_marks:['+1','+2','+3'],shield_inventory_item:'shield',shield_label:'Shield',
+   shield_set:'melee',wear_shield_action:'wear',remove_shield_action:'remove'};
+  loadout.actions=[{id:'wear',label:'Wear'},{id:'remove',label:'Remove'}];
+  const row=/<div class="equipment-shield"><span>([^<]*)<\/span><button[^>]*data-panel-action-id="([^"]*)"/.exec(api.renderInventoryPanel(loadout.data,loadout));
+  return row&&[row[1],row[2]];
+ };
+ assert.deepEqual(shield({inventory:['shield'],inventory_quantities:{shield:1}}),['Shield carried','wear']);
+ assert.deepEqual(shield({inventory:['+1 shield'],inventory_quantities:{}}),['+1 Shield carried','wear']);
+ assert.deepEqual(shield({inventory:['shield','+1 Shield','Shield +2'],inventory_quantities:{}}),['+2 Shield carried','wear']);
+ assert.deepEqual(shield({inventory:['shield','+1 Shield'],inventory_quantities:{'+1 Shield':0,shield:1}}),['Shield carried','wear']);
+ assert.deepEqual(shield({inventory:['+1 Shield'],worn_shield:{inventory_item:'+1 Shield',armor_type:'shield',magic_bonus:1}}),['+1 Shield equipped','remove']);
+ const own={inventory_item:'Sentinel Shield',armor_type:'shield',magic_bonus:1};
+ assert.deepEqual(shield({inventory:['Sentinel Shield'],worn_shield:own}),['Sentinel Shield equipped','remove']);
+ assert.deepEqual(shield({inventory:['Sentinel Shield'],last_shield:own}),['Sentinel Shield carried','wear']);
+ assert.deepEqual(shield({inventory:['Sentinel Shield','shield','+1 Shield'],last_shield:own}),['Sentinel Shield carried','wear']);
+ assert.deepEqual(shield({inventory:['Sentinel Shield','+2 Shield'],last_shield:own}),['+2 Shield carried','wear']);
+ assert.deepEqual(shield({inventory:['shield'],last_shield:own}),['Shield carried','wear']);
+ assert.equal(shield({inventory:['Sentinel Shield']}),null);
+ for(const name of ['+4 shield','+1 shield of the moon','Shieldwall +1','+1  shield'])assert.equal(shield({inventory:[name],inventory_quantities:{}}),null);
 });

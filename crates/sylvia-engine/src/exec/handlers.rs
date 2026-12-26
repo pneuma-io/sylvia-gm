@@ -13,6 +13,7 @@ use super::tool::ToolHost;
 use crate::dice::RollResult;
 use crate::dice_expr::parse_dice_expr;
 use crate::expr::compare::{py_order, Order};
+use crate::expr::eval::Limit;
 use crate::expr::value::{Dict, Value};
 use std::sync::Arc;
 use sylvia_domain::authority::{MechanicsChoiceOption, MechanicsChoiceRequest};
@@ -574,7 +575,7 @@ pub(crate) fn handle_for_each(
     let Some((mut list, _)) = resolve_collection(&collection, ctx)? else {
         return Ok(());
     };
-    let route = get(map, "along_route", Value::Bool(false)).truthy()
+    let route = map.get("along_route") == Some(&Value::Bool(true))
         && ctx.budget.route.set_out(&Value::List(list.clone()));
     // The list is walked by index, so items the body adds to it are visited too.
     let mut index = 0;
@@ -591,8 +592,8 @@ pub(crate) fn handle_for_each(
         index += 1;
     };
     let walked = walk();
-    if route && !ctx.budget.route.arrive() {
-        return walked.and(Err(ExecError::no_way()));
+    if route && !ctx.budget.route.arrive() && walked.is_ok() {
+        ctx.budget.runs_out(Limit::Price);
     }
     walked
 }

@@ -109,10 +109,7 @@ impl SpatialBridge {
 
     fn record_evidence(&mut self, operation: &str, query: &Json, result: &JsonMap) -> Result<(), ExecError> {
         if self.evidence.len() >= MAX_SPATIAL_EVIDENCE + self.route_legs * EVIDENCE_PER_LEG {
-            if self.route_legs > 0 {
-                return Err(ExecError::no_way());
-            }
-            return Err(ExecError::package_runtime("Spatial query evidence exceeds the action limit"));
+            return Err(ExecError::too_many_map_records());
         }
         let bytes = canonical_json_bytes(&Json::Object(result.clone()));
         if bytes.len() > MAX_SPATIAL_RESULT_BYTES {

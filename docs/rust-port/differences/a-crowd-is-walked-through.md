@@ -8,7 +8,9 @@
 - Test: `a_creature_crosses_the_worst_crowd_on_open_ground`, `a_route_with_a_very_short_leg_is_walked_and_paid_for`,
   `the_player_walks_round_a_crowd_or_is_told_it_is_too_far` and
   `a_way_blocked_by_unseen_creatures_gives_nobody_away` in
-  `crates/sylvia-owner/tests/srd_lite_scenarios.rs`.
+  `crates/sylvia-owner/tests/srd_lite_scenarios.rs`, and
+  `a_rule_that_never_ends_is_refused_in_plain_words_and_leaves_a_record` in
+  `crates/sylvia-owner/tests/failed_values.rs`.
 
 The rules price each leg of a way once, and look only at the creatures a leg comes near. A short leg
 costs its own length, like any other. Terrain that overlaps is added up once along a leg, not looked
@@ -23,4 +25,5 @@ the same ones: a way may only be priced if what is left of that ceiling is enoug
 whose way round is only longer than the movement left says "Not enough movement for the way there.
 Choose a nearer spot." Neither sentence says what is in the way, because it may be a creature the
 player's character hasn't seen: the map still draws the straight way, and the move is then refused
-with nothing spent.
+with nothing spent. A move that runs out while it is carried out also leaves a record in Full Audit, so
+that a rule that never ends isn't taken for a spot too far away.
