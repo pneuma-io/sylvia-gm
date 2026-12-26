@@ -615,5 +615,81 @@
         ]
       }
     ]
+  },
+  "fighter.indomitable/reroll": {
+    "hero": {"level": 9, "abilities": {"wisdom": 12}, "pools": {"indomitable": [1, 1]}},
+    "rolls": [[20, 5], [20, 5], [20, 8]],
+    "steps": [
+      {"do": [{"d20_test": {"actor": "hero", "actor_state": "hero", "kind": "saving_throw", "ability": "wisdom", "target_number": 16, "circumstantial_modifier": 0, "advantage": false, "disadvantage": false}}], "asks": true, "shows": [{"at": "answered.choice.choice_id", "equals": "srd-save-reroll"}]},
+      {"answer": "use", "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "answered.context._adjusted_total", "book": "total"},
+        {"at": "answered.context._outcome", "equals": "success", "book": "success"},
+        {"at": "answered.context._reroll_note", "equals": "Indomitable, +9. Uses left: 0"},
+        {"at": "hero.resources.indomitable", "book": "uses_left"}
+      ]}
+    ]
+  },
+  "fighter.indomitable/worse-roll": {
+    "hero": {"level": 9, "abilities": {"wisdom": 12}, "pools": {"indomitable": [1, 1]}},
+    "rolls": [[20, 5], [20, 5], [20, 2]],
+    "steps": [
+      {"do": [{"d20_test": {"actor": "hero", "actor_state": "hero", "kind": "saving_throw", "ability": "wisdom", "target_number": 16, "circumstantial_modifier": 0, "advantage": false, "disadvantage": false}}], "asks": true, "shows": [{"at": "answered.choice.choice_id", "equals": "srd-save-reroll"}]},
+      {"answer": "use", "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "answered.context._adjusted_total", "book": "total"},
+        {"at": "answered.context._outcome", "equals": "failure", "book": "success"},
+        {"at": "hero.resources.indomitable", "book": "uses_left"}
+      ]}
+    ]
+  },
+  "fighter.indomitable/proficient-save": {
+    "hero": {"level": 9, "abilities": {"constitution": 16}, "pools": {"indomitable": [1, 1]}},
+    "rolls": [[20, 2], [20, 2], [20, 5]],
+    "steps": [
+      {"do": [{"d20_test": {"actor": "hero", "actor_state": "hero", "kind": "saving_throw", "ability": "constitution", "target_number": 20, "circumstantial_modifier": 0, "advantage": false, "disadvantage": false}}], "asks": true, "shows": [{"at": "answered.choice.choice_id", "equals": "srd-save-reroll"}]},
+      {"answer": "use", "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "answered.context._adjusted_total", "book": "total"}
+      ]}
+    ]
+  },
+  "fighter.indomitable/short-rest": {"hero": {"level": 9, "pools": {"indomitable": [0, 1]}}, "steps": [{"do": [{"rest": "short"}], "shows": [{"at": "hero.resources.indomitable", "book": "uses_left"}]}]},
+  "fighter.indomitable/level-13": {"hero": {"level": 13}, "steps": [{"do": [{"rest": "long"}], "shows": [{"at": "hero.resource_maxima.indomitable", "book": "uses_total"}]}]},
+  "fighter.indomitable/level-17": {"hero": {"level": 17}, "steps": [{"do": [{"rest": "long"}], "shows": [{"at": "hero.resource_maxima.indomitable", "book": "uses_total"}]}]},
+  "fighter.indomitable/second-use-same-save": {
+    "hero": {"level": 13, "abilities": {"wisdom": 12}, "pools": {"indomitable": [2, 2]}},
+    "rolls": [[20, 1], [20, 1], [20, 2], [20, 1], [20, 2], [20, 9]],
+    "steps": [
+      {"do": [{"d20_test": {"actor": "hero", "actor_state": "hero", "kind": "saving_throw", "ability": "wisdom", "target_number": 20, "circumstantial_modifier": 0, "advantage": false, "disadvantage": false}}], "asks": true, "shows": [{"at": "answered.choice.choice_id", "equals": "srd-save-reroll"}]},
+      {"answer": "use", "asks": true, "shows": [{"at": "answered.choice.choice_id", "equals": "srd-save-reroll", "book": "can_reroll_again"}]},
+      {"answer": "use", "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "answered.context._adjusted_total", "equals": 23},
+        {"at": "hero.resources.indomitable", "book": "uses_left"}
+      ]}
+    ]
+  },
+  "fighter.indomitable/ability-check": {
+    "hero": {"level": 9, "pools": {"indomitable": [1, 1], "second_wind": [0, 3]}},
+    "rolls": [[20, 2]],
+    "steps": [
+      {"do": [{"ability_check": {"actor": "hero", "actor_state": "hero", "ability": "wisdom", "target_number": 15, "circumstantial_modifier": 0, "advantage": false, "disadvantage": false}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.context._outcome", "equals": "failure", "book": "can_use"},
+        {"at": "hero.resources.indomitable", "equals": 1}
+      ]}
+    ]
+  },
+  "fighter.indomitable/two-classes": {
+    "hero": {"level": 9, "also": {"class": "rogue", "level": 3}, "abilities": {"wisdom": 12}, "pools": {"indomitable": [1, 1]}},
+    "rolls": [[20, 5], [20, 5], [20, 8]],
+    "steps": [
+      {"do": [{"d20_test": {"actor": "hero", "actor_state": "hero", "kind": "saving_throw", "ability": "wisdom", "target_number": 16, "circumstantial_modifier": 0, "advantage": false, "disadvantage": false}}], "asks": true, "shows": [{"at": "answered.choice.choice_id", "equals": "srd-save-reroll"}]},
+      {"answer": "use", "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "answered.context._adjusted_total", "book": "total"}
+      ]}
+    ]
   }
 }

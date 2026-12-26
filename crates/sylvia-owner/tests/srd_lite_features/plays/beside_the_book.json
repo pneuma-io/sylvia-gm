@@ -1569,5 +1569,46 @@
         ]
       }
     ]
+  },
+  "indomitable/keeps": {
+    "situation": "A Fighter lets a failed saving throw stand: no use of Indomitable goes, and nobody asks again.",
+    "class": "fighter",
+    "hero": {"level": 13, "abilities": {"wisdom": 12}, "pools": {"indomitable": [2, 2]}},
+    "rolls": [[20, 5], [20, 5]],
+    "steps": [
+      {"do": [{"d20_test": {"actor": "hero", "actor_state": "hero", "kind": "saving_throw", "ability": "wisdom", "target_number": 16, "circumstantial_modifier": 0, "advantage": false, "disadvantage": false}}], "asks": true, "shows": [{"at": "answered.choice.choice_id", "equals": "srd-save-reroll"}]},
+      {"answer": "keep", "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "answered.context._outcome", "equals": "failure"},
+        {"at": "hero.resources.indomitable", "equals": 2}
+      ]}
+    ]
+  },
+  "indomitable/none-left": {
+    "situation": "A Fighter with no uses of Indomitable left isn't asked.",
+    "class": "fighter",
+    "hero": {"level": 9, "abilities": {"wisdom": 12}, "pools": {"indomitable": [0, 1]}},
+    "rolls": [[20, 5]],
+    "steps": [
+      {"do": [{"d20_test": {"actor": "hero", "actor_state": "hero", "kind": "saving_throw", "ability": "wisdom", "target_number": 16, "circumstantial_modifier": 0, "advantage": false, "disadvantage": false}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.context._outcome", "equals": "failure"}
+      ]}
+    ]
+  },
+  "indomitable/death-save": {
+    "situation": "A Death Saving Throw is a saving throw: a 1 is rolled again with the Fighter level, and is a success.",
+    "class": "fighter",
+    "hero": {"level": 9, "pools": {"indomitable": [1, 1]}, "state": {"hp": 0, "bloodied": true, "conditions": ["unconscious", "prone"]}},
+    "rolls": [[20, 1], [20, 1], [20, 4]],
+    "steps": [
+      {"do": [{"death_saving_throw": {"target": "hero"}}], "asks": true, "shows": [{"at": "answered.choice.choice_id", "equals": "srd-save-reroll"}]},
+      {"answer": "use", "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "hero.death_successes", "equals": 1},
+        {"at": "hero.death_failures", "equals": 0},
+        {"at": "hero.resources.indomitable", "equals": 0}
+      ]}
+    ]
   }
 }
