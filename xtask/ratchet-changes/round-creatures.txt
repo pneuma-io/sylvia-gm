@@ -1,0 +1,2 @@
+# The two tests that fight with round creatures start and play SRD Lite's fights by its own tool names (#1628).
+ruleset-names crates/sylvia-owner +17

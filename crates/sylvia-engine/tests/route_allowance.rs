@@ -1,10 +1,14 @@
 //! The operations a found route's legs bring to an action, and what may spend them.
 
+use serde_json::{json, Value as Json};
+use sylvia_engine::exec::context::NestedMode;
+use sylvia_engine::exec::{execute_tool, Combat, ExecTool, ToolHost};
 use sylvia_engine::expr::eval::{
     operations_to_price, ExecutionBudget, MAX_ROUTE_LEGS, MAX_ROUTE_OPERATIONS, OPERATIONS_PER_LEG,
     OPERATIONS_PER_ZONE, OPERATIONS_TO_WALK_A_LEG,
 };
-use sylvia_engine::expr::value::Value;
+use sylvia_engine::expr::value::{Dict, Value};
+use sylvia_engine::Dice;
 
 /// The points of a route with so many legs.
 fn route(legs: u64) -> Value {
@@ -117,4 +121,119 @@ fn a_whole_number_and_the_same_decimal_are_one_place() {
     let budget = ExecutionBudget::default();
     budget.route.found(&Value::list(vec![Value::Float(1.0), Value::Float(2.0)]), 0);
     assert!(budget.route.set_out(&Value::list(vec![Value::Int(1), Value::Int(2)])));
+}
+
+struct OneTool(ExecTool);
+
+impl ToolHost for OneTool {
+    fn tool(&self, _name: &str) -> Option<&ExecTool> {
+        Some(&self.0)
+    }
+    fn ruleset_config(&self) -> &Value {
+        &Value::None
+    }
+    fn definitions(&self) -> &Value {
+        &Value::None
+    }
+}
+
+/// Runs a tool of `effects` on `budget`: the refusal, if it is refused.
+fn run(budget: &ExecutionBudget, effects: &Json) -> Option<String> {
+    let host = OneTool(ExecTool {
+        name: "probe".into(),
+        parameters: Vec::new(),
+        pre_conditions: Value::None,
+        effects: Value::from_json(effects),
+        range: Value::None,
+        spends: None,
+        refuses_failed_values: false,
+    });
+    let result = execute_tool(
+        "probe",
+        &Dict::new(),
+        &host,
+        None,
+        Combat::own(Dict::new()),
+        Some(budget),
+        &mut Dice::new(),
+        None,
+        None,
+        NestedMode::Package,
+    )
+    .unwrap();
+    (!result.success).then(|| result.error.unwrap())
+}
+
+/// What the action says when `effects` take more than the ten operations it has.
+fn refusal(sought: bool, effects: Json) -> String {
+    let budget = ExecutionBudget { max_operations: 10, ..ExecutionBudget::default() };
+    if sought {
+        budget.route.seek();
+    }
+    let said = run(&budget, &effects).expect("ten operations aren't enough");
+    assert!(budget.ran_out.get());
+    said
+}
+
+/// A preview may go over the route's points too. Only a loop marked as going along the route spends
+/// what its legs bring, and only such a loop counts as pricing it.
+#[test]
+fn a_loop_over_the_points_prices_the_route_only_when_it_says_so() {
+    let looks = |along: bool| {
+        let mut body = json!({"collection": "_points", "as": "_point",
+                              "do": vec![json!({"set": {"field": "_seen", "value": "_point"}}); 10]});
+        if along {
+            body["along_route"] = json!(true);
+        }
+        json!([{"set": {"field": "_points", "value": (0..=MAX_ROUTE_LEGS).collect::<Vec<_>>()}}, {"for_each": body}])
+    };
+    let found = |max_operations: u64| {
+        let budget = ExecutionBudget { max_operations, ..ExecutionBudget::default() };
+        budget.route.seek();
+        budget.route.found(&route(MAX_ROUTE_LEGS), 0);
+        budget
+    };
+    let told = "The rules can't find a way there. Choose a nearer spot.";
+    assert_eq!(run(&found(40), &looks(true)), None);
+    assert_eq!(run(&found(40), &looks(false)).as_deref(), Some(told));
+
+    // What is left for the price after a look at the points.
+    let to_price = |along: bool| {
+        let budget = found(20_000);
+        assert_eq!(run(&budget, &looks(along)), None);
+        assert!(budget.route.set_out(&route(MAX_ROUTE_LEGS)));
+        (0..operations_to_price(MAX_ROUTE_LEGS)).for_each(|_| budget.consume_operation().unwrap());
+        budget.route.arrive()
+    };
+    assert!(to_price(false), "a preview takes nothing from it");
+    assert!(!to_price(true));
+}
+
+/// The search for patterns takes an operation for each try, inside one expression. Whether the last
+/// operation goes there or on a step, a move says the same plain words, and any other action what it
+/// always said.
+#[test]
+fn a_move_that_runs_out_inside_an_expression_says_the_same_as_between_steps() {
+    let pieces = json!([1, 1, 2, 2, 3, 3, 4, 4]);
+    let search = "partitions(_pieces, _patterns, _sizes)";
+    let prepared = |last: Json| {
+        json!([
+            {"set": {"field": "_pieces", "value": pieces}},
+            {"set": {"field": "_patterns", "value": [[1], [2], [3], [4]]}},
+            {"set": {"field": "_sizes", "value": [1, 1, 1, 1, 1, 1, 1, 1]}},
+            last
+        ])
+    };
+    let inside = [
+        json!({"set": {"field": "_found", "value": search}}),
+        json!({"set": {"field": "_found", "value": 1}, "condition": format!("len({search}) > 0")}),
+        json!({"require": {"condition": format!("len({search}) > 0"), "error": "Nothing fits."}}),
+    ];
+    let between = Json::Array(vec![json!({"set": {"field": "_step", "value": 1}}); 11]);
+    let told = "The rules can't find a way there. Choose a nearer spot.";
+    for effects in inside.into_iter().map(prepared).chain([between]) {
+        assert_eq!(refusal(true, effects.clone()), told, "{effects}");
+        let other = refusal(false, effects.clone());
+        assert!(other.contains("operation budget exceeded"), "{other}: {effects}");
+    }
 }

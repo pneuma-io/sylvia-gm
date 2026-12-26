@@ -1,0 +1,2 @@
+# Four scenarios: a creature nobody prepared and a lamp on the map, in a new fight and in one saved by 0.4.2.
+ruleset-names crates/sylvia-owner +17

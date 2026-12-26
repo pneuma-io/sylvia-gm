@@ -29,7 +29,8 @@
       "spatial_circle_overlap.v1",
       "player_action_preflight.v1",
       "spatial_circle_route.v1",
-      "player_action_preflight_path.v1"
+      "player_action_preflight_path.v1",
+      "spatial_route_pricing.v1"
     ],
     "runtime_format": 1
   },
@@ -54288,7 +54289,7 @@
         "additionalProperties": false,
         "properties": {
           "combat_scenes": {
-            "description": "One spatial scene, format 1. Geometry entries are walls, doors and other blockers: volume is a box {kind: box, min [x,y,z], max [x,y,z]}; destroyed gives active, movement and visibility after destruction. occupies_cells (default true) and metadata (default {}) may be left out. Zone shapes are a box (min, max) or an upright cylinder (center [x,y,z], radius, height); zone metadata defaults to {}. A creature footprint is {kind: box, half_extents [x,y]} or {kind: circle, radius}. Terrain entries give a grid cell [x,y], a map layer_id and a movement cost.",
+            "description": "One spatial scene, format 1. Geometry entries are walls, doors and other blockers: volume is a box {kind: box, min [x,y,z], max [x,y,z]}; destroyed gives active, movement and visibility after destruction. occupies_cells (default true) and metadata (default {}) may be left out. Zone shapes are a box (min, max) or an upright cylinder (center [x,y,z], radius, height); zone metadata defaults to {}. A creature footprint is {kind: box, half_extents [x,y]}; an object may instead be {kind: circle, radius}. Terrain entries give a grid cell [x,y], a map layer_id and a movement cost.",
             "items": {
               "additionalProperties": false,
               "properties": {
@@ -54767,7 +54768,7 @@
         "additionalProperties": false,
         "properties": {
           "combat_scenes": {
-            "description": "One spatial scene, format 1. Geometry entries are walls, doors and other blockers: volume is a box {kind: box, min [x,y,z], max [x,y,z]}; destroyed gives active, movement and visibility after destruction. occupies_cells (default true) and metadata (default {}) may be left out. Zone shapes are a box (min, max) or an upright cylinder (center [x,y,z], radius, height); zone metadata defaults to {}. A creature footprint is {kind: box, half_extents [x,y]} or {kind: circle, radius}. Terrain entries give a grid cell [x,y], a map layer_id and a movement cost.",
+            "description": "One spatial scene, format 1. Geometry entries are walls, doors and other blockers: volume is a box {kind: box, min [x,y,z], max [x,y,z]}; destroyed gives active, movement and visibility after destruction. occupies_cells (default true) and metadata (default {}) may be left out. Zone shapes are a box (min, max) or an upright cylinder (center [x,y,z], radius, height); zone metadata defaults to {}. A creature footprint is {kind: box, half_extents [x,y]}; an object may instead be {kind: circle, radius}. Terrain entries give a grid cell [x,y], a map layer_id and a movement cost.",
             "items": {
               "additionalProperties": false,
               "properties": {
