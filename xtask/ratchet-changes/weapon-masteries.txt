@@ -2,4 +2,4 @@
 # and attacks are named.
 ruleset-names crates/sylvia-app +25
 # The same masteries played from the attack tile, in words and by a companion; True Strike and a Lance.
-ruleset-names crates/sylvia-owner +47
+ruleset-names crates/sylvia-owner +54

@@ -452,19 +452,16 @@ fn a_second_attack_says_nothing_of_a_wolf_the_player_cannot_see() {
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_mastery_says_nothing_of_a_wolf_the_player_cannot_see() {
     let (bram, state) = wields("bram", "Bram Alder", "maul", [true, true]);
-    let mut lurks = body("wolf-1", [5.0, 0.0, 0.0], "beast");
-    lurks["metadata"].as_object_mut().unwrap().remove("player");
-    let start = tool(
-        "start_group_combat_encounter",
-        json!({"combatants": ["bram", "wolf-1"],
-               "combat_scenes": [field(vec![body("bram", [0.0, 0.0, 0.0], "humanoid"), lurks])]}),
-    );
+    let mut turn = bram_meets_the_wolf();
+    let bodies = &mut turn[1]["arguments"]["combat_scenes"][0]["entities"];
+    bodies[1]["metadata"].as_object_mut().unwrap().remove("player");
+    turn.push(bram_swings_at_wolf());
     let result = play(json!({
         "id": "mastery-topple-unseen", "description": "Something falls in the dark.", "covers": [],
         "initial_state": [{"key": "entities", "value": {"bram": state}}],
         "participants": [bram],
         "rolls": [d20(18), d20(2), d20(15), d6(1), d6(1), d20(2)],
-        "steps": [step("I swing at the noise.", vec![sturdy_wolf(), start, bram_swings_at_wolf()], json!([
+        "steps": [step("I swing at the noise.", turn, json!([
             committed(2),
             {"subject": "tool_results",
              "path": [2, "result", "result", "result_card", "summary", 7],
