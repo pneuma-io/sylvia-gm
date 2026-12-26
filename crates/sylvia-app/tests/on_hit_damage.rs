@@ -323,8 +323,10 @@ fn a_marks_die_meets_the_creatures_defenses() {
         .cloned()
         .collect();
     assert_eq!(routes.len(), rows(&names).len(), "every route is one of the ways to hit");
+    let marks: Vec<&OnHit> = on_hit.iter().filter(|on_hit| on_hit.any != 0).collect();
+    assert!(!marks.is_empty(), "no spell adds damage to every hit");
     let mut wrong = Vec::new();
-    for mark in on_hit.iter().filter(|on_hit| on_hit.any != 0) {
+    for mark in marks {
         for defense in rows(&game.table["defenses"].clone()) {
             for route in &routes {
                 let found = defended(&mut game, mark, defense, route);
