@@ -990,8 +990,8 @@ fn with_a_name_from(value: &str) -> String {
     }
     let family = format!(
         "    metadata: {{player_controls: {{named_by: name_the_pull}}}}\n  oar_name:\n    parameters:\n\
-         {rower}{more}    effects:\n    - set:\n        field: _control_name\n        value: \"{value}\"\n    \
-         narrative: {{}}\n"
+         {rower}{more}    pre_conditions: []\n    effects:\n    - set:\n        field: _control_name\n        \
+         value: \"{value}\"\n    narrative: {{}}\n"
     );
     let rule = "private_mechanics:
 - {name: name_the_pull, family: oar_name, description: Name the pull., configure: {}}
