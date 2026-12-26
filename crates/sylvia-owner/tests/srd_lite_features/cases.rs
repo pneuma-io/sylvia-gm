@@ -32,6 +32,8 @@
 //! `rolls` lists the dice before the question twice), or `{"press": "tireless", "shows": [...]}`, the player's
 //! own button on the character panel. A feature that asks for picks is given them:
 //! `{"use": {"font_of_magic": {"slot_level": 3}}}`, or `"picks": {"slot_level": 3}` beside `press`.
+//! `{"on_the_map": "cast-spell", "with": {"spell": "fire_bolt", "slot": "cantrip", "target": "wolf-1"}}` is any
+//! other button of the map, with what the player picks for it.
 //!
 //! A hero holds what the class's starter does, unless `"holds": {"main_hand": "rapier", "off_hand": null}`
 //! says otherwise, and wears what it does, unless `wears` names other armor.
@@ -559,7 +561,7 @@ fn played(class: &str, case: &J, play_of_it: &J) -> Result<Option<String>, Strin
             steps.push(json!({"kind": "resume", "expect": []}));
         }
         let mut replies = std::mem::take(&mut before);
-        if one["press"].is_string() && !replies.is_empty() {
+        if (one["press"].is_string() || one["on_the_map"].is_string()) && !replies.is_empty() {
             steps.push(step("I'm ready.", std::mem::take(&mut replies), json!([])));
         }
         let mut ends = Vec::new();
@@ -603,6 +605,14 @@ fn played(class: &str, case: &J, play_of_it: &J) -> Result<Option<String>, Strin
             };
             steps.push(json!({"kind": "player_action", "confirm": true, "expect": expect,
                 "source": {"kind": "panel", "surface_id": surface, "action_id": format!("{control}.{feature}")},
+                "selection": selection}));
+            continue;
+        }
+        if let Some(control) = one["on_the_map"].as_str() {
+            let mut selection = json!({"map_revision": 1, "actor": HERO});
+            selection.as_object_mut().unwrap().extend(one["with"].as_object().unwrap().clone());
+            steps.push(json!({"kind": "player_action", "confirm": true, "expect": expect,
+                "source": {"kind": "panel", "surface_id": "srd-coordinate-map", "action_id": control},
                 "selection": selection}));
             continue;
         }

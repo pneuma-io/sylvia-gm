@@ -12351,6 +12351,9 @@ definitions:
   srd_font_of_magic:
     levels: [2, 3, 5, 7, 9]
     points: [2, 3, 5, 6, 7]
+  # What a caster can make ready for the next spell of the turn, and what it costs when the spell is cast.
+  srd_spell_options:
+    quickened_spell: {name: Quickened Spell, points: 2}
   srd_level_save_proficiencies:
     rogue:
     - level: 15
@@ -43928,6 +43931,17 @@ state_kinds:
         type: object
         properties:
           interrupted: {type: boolean}
+      # The options a character chose for its classes, by class and set.
+      class_options:
+        type: array
+        items:
+          type: object
+          properties:
+            class_id: {type: string}
+            set: {type: string}
+            id: {type: string}
+            name: {type: string}
+          required: [class_id, set, id, name]
       climb_speed: {type: [integer, 'null'], minimum: 0}
       clone_body_vessels: {type: array}
       clone_serial: {}
@@ -45430,6 +45444,13 @@ state_kinds:
       spell_ray_of_enfeeblement: {}
       spell_regenerate: {}
       spell_shillelagh: {}
+      # The turn of the fight a caster with Sorcery Points last cast a spell of level 1 or higher on, and last quickened
+      # one on.
+      level_spell_turn: {type: [integer, 'null']}
+      quickened_spell_turn: {type: [integer, 'null']}
+      # The option ready for the next spell, and the caster's own turn it was made ready on: it lapses with that turn.
+      spell_option_ready: {type: [string, 'null']}
+      spell_option_turn: {type: [integer, 'null']}
       spell_slot_cast_this_turn: {type: boolean}
       spell_slot_turn_sequence: {}
       spell_slow: {}
@@ -45817,6 +45838,9 @@ character_features:
       from: actor.data.classes
       id: actor.data.subclasses[row.id]
       level: row.level
+    option:
+      from: actor_state.class_options
+      id: row.id
   moments:
     test:
       gives:
@@ -46516,6 +46540,35 @@ character_features:
         - list_push:
             list: _feature_rows
             value: {label: "'Sorcery Points left'", value: actor_state.resources.sorcery_point}
+    quickened_spell:
+      label: Quickened Spell
+      text: For 2 Sorcery Points, cast your next spell this turn as a Bonus Action instead of an action. You can't cast
+        another spell of level 1 or higher that turn. Press it again to take it back.
+      held_by: {option: quickened_spell}
+      use:
+        # Nothing is spent until the spell is cast. Taking it back is always open.
+        needs:
+        - condition: combat.encounter_active == true
+          reason: There is no fight.
+        - condition: (actor_state.spell_option_ready == 'quickened_spell' and actor_state.spell_option_turn == actor_state.turns_started)
+            or actor_state.resources.sorcery_point >= definitions.srd_spell_options.quickened_spell.points
+          reason: This takes 2 Sorcery Points.
+        - condition: (actor_state.spell_option_ready == 'quickened_spell' and actor_state.spell_option_turn == actor_state.turns_started)
+            or actor_state.level_spell_turn == null or actor_state.level_spell_turn != combat.turn_sequence
+          reason: You have already cast a spell of level 1 or higher this turn.
+        - condition: (actor_state.spell_option_ready == 'quickened_spell' and actor_state.spell_option_turn == actor_state.turns_started)
+            or actor_state.bonus_action >= 1
+          reason: No Bonus Action left.
+        steps:
+        - call: ready_srd_spell_option
+          params:
+            caster_state: '{_actor_state_id}'
+            option: quickened_spell
+          export_context:
+            _spell_option_said: _spell_option_said
+        - list_push:
+            list: _feature_rows
+            value: {label: "'Now'", value: _spell_option_said}
     sorcerous_restoration:
       label: Sorcerous Restoration
       text: As you finish a Short Rest, regain Sorcery Points, up to half your Sorcerer level.
@@ -64470,6 +64523,20 @@ tools:
     - set:
         field: creature.spell_slot_cast_this_turn
         value: false
+    - condition: creature.spell_option_turn != null or creature.level_spell_turn != null
+      on_true:
+      - set:
+          field: creature.spell_option_ready
+          value: null
+      - set:
+          field: creature.spell_option_turn
+          value: null
+      - set:
+          field: creature.level_spell_turn
+          value: null
+      - set:
+          field: creature.quickened_spell_turn
+          value: null
     - set:
         field: creature.light_extra_attack_available
         value: false
@@ -78080,6 +78147,7 @@ tools:
       - reckless_attack
       - font_of_magic
       - font_of_magic_slot
+      - quickened_spell
       - sorcerous_restoration
       - dragon_wings
       - dismiss_dragon_wings
@@ -78164,6 +78232,119 @@ tools:
       required: false
       minimum: 1
       maximum: 4
+  ready_srd_spell_option:
+    description: Makes one spell option of caster_state's ready for the next spell of this turn, in place of any
+      other. An option that is ready already is taken back. Nothing is spent. Exports _spell_option_said.
+    effects:
+    - condition: caster_state.spell_option_ready == option and caster_state.spell_option_turn == caster_state.turns_started
+      on_true:
+      - set:
+          field: caster_state.spell_option_ready
+          value: null
+      - set:
+          field: caster_state.spell_option_turn
+          value: null
+      - set:
+          field: _spell_option_said
+          value: definitions.srd_spell_options[option].name + ' is no longer ready.'
+      on_false:
+      - set:
+          field: caster_state.spell_option_ready
+          value: option
+      - set:
+          field: caster_state.spell_option_turn
+          value: caster_state.turns_started
+      - set:
+          field: _spell_option_said
+          value: definitions.srd_spell_options[option].name + ' is ready for your next spell.'
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_caster_state_5310b8b23a525eea
+    - name: option
+      type: enum
+      enum_values:
+      - quickened_spell
+  count_srd_level_spell:
+    description: Remembers the turn caster_state casts a spell of level 1 or higher on, for one who can quicken spells,
+      and refuses it on a turn they quickened another.
+    effects:
+    - condition: combat.turn_active == true and combat.turn_sequence != null and spell_level >= 1
+      on_true:
+      - require:
+          condition: caster_state.quickened_spell_turn == null or caster_state.quickened_spell_turn != combat.turn_sequence
+          error: Quickened Spell was used this turn, so no other spell of level 1 or higher can be cast on it.
+      - set:
+          field: caster_state.level_spell_turn
+          value: combat.turn_sequence
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_caster_state_5310b8b23a525eea
+    - name: spell_level
+      type: integer
+  apply_srd_spell_option:
+    description: Uses the option caster_state made ready this turn on the spell being cast, and pays its Sorcery Points.
+      A spell cast as a Reaction or over a longer time leaves it ready. Exports _spell_option and what it changes in
+      the spell's record, _spell_option_patch; both are null for a spell without one.
+    effects:
+    - set:
+        field: _spell_option
+        value: null
+    - set:
+        field: _spell_option_patch
+        value: null
+    - set:
+        field: _spell_option
+        value: caster_state.spell_option_ready
+      condition: combat.turn_active == true and combat.active_actor == _caster_state_id and caster_state.spell_option_ready
+        != null and caster_state.spell_option_turn == caster_state.turns_started and (casting_time == 'action' or casting_time
+        == 'bonus_action')
+    - condition: _spell_option == 'quickened_spell'
+      on_true:
+      - require:
+          condition: casting_time == 'action'
+          error: Quickened Spell is ready, but this spell isn't cast with an action. Use the feature again to take it
+            back.
+      - require:
+          condition: caster_state.level_spell_turn == null or caster_state.level_spell_turn != combat.turn_sequence
+          error: Quickened Spell can't be used on a turn a spell of level 1 or higher was already cast on.
+      - set:
+          field: _spell_option_patch
+          value:
+            casting_time: "'bonus_action'"
+    - call: count_srd_level_spell
+      params:
+        caster_state: '{_caster_state_id}'
+        spell_level: '{spell_level}'
+    - condition: _spell_option != null
+      on_true:
+      - set:
+          field: caster_state.quickened_spell_turn
+          value: combat.turn_sequence
+        condition: _spell_option == 'quickened_spell'
+      - call: spend_srd_resource
+        params:
+          target: '{_caster_state_id}'
+          resource: sorcery_point
+          amount: '{definitions.srd_spell_options[_spell_option].points}'
+      - set:
+          field: caster_state.spell_option_ready
+          value: null
+      - set:
+          field: caster_state.spell_option_turn
+          value: null
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_caster_state_5310b8b23a525eea
+    - name: casting_time
+      type: string
+    - name: spell_level
+      type: integer
   end_srd_feature_condition:
     description: Ends one condition a class feature ends, whatever put it on the creature.
     effects:
@@ -87784,26 +87965,31 @@ tools:
       amount: 1
       holder: caster_state
       when: definitions.spells[if(spell in definitions.srd_lite_aliases, definitions.srd_lite_aliases[spell],
-        spell)].casting_time == 'action' and caster_state.pending_srd_completion_id == null and casting_mode
-        != 'ritual'
+        spell)].casting_time == if(caster_state.spell_option_ready == 'quickened_spell' and
+        caster_state.spell_option_turn == caster_state.turns_started, 'none', 'action') and
+        caster_state.pending_srd_completion_id == null and casting_mode != 'ritual'
     - resource: bonus_action
       amount: 1
       holder: caster_state
-      when: caster_state.spell_slow == true and caster_state.control_confusion_active != true and definitions.spells[if(spell
-        in definitions.srd_lite_aliases, definitions.srd_lite_aliases[spell], spell)].casting_time ==
-        'action' and caster_state.pending_srd_completion_id == null and casting_mode != 'ritual'
+      when: caster_state.spell_slow == true and caster_state.control_confusion_active != true and
+        definitions.spells[if(spell in definitions.srd_lite_aliases, definitions.srd_lite_aliases[spell],
+        spell)].casting_time == if(caster_state.spell_option_ready == 'quickened_spell' and
+        caster_state.spell_option_turn == caster_state.turns_started, 'none', 'action') and
+        caster_state.pending_srd_completion_id == null and casting_mode != 'ritual'
     - resource: bonus_action
       amount: 1
       holder: caster_state
       when: definitions.spells[if(spell in definitions.srd_lite_aliases, definitions.srd_lite_aliases[spell],
-        spell)].casting_time == 'bonus_action' and caster_state.pending_srd_completion_id == null and
-        casting_mode != 'ritual'
+        spell)].casting_time == if(caster_state.spell_option_ready == 'quickened_spell' and
+        caster_state.spell_option_turn == caster_state.turns_started, 'action', 'bonus_action') and
+        caster_state.pending_srd_completion_id == null and casting_mode != 'ritual'
     - resource: action
       amount: 1
       holder: caster_state
       when: caster_state.spell_slow == true and definitions.spells[if(spell in definitions.srd_lite_aliases,
-        definitions.srd_lite_aliases[spell], spell)].casting_time == 'bonus_action' and caster_state.pending_srd_completion_id
-        == null and casting_mode != 'ritual'
+        definitions.srd_lite_aliases[spell], spell)].casting_time == if(caster_state.spell_option_ready ==
+        'quickened_spell' and caster_state.spell_option_turn == caster_state.turns_started, 'action',
+        'bonus_action') and caster_state.pending_srd_completion_id == null and casting_mode != 'ritual'
     effects:
     - set:
         field: lasting_state.lasting_tick
@@ -89392,6 +89578,25 @@ tools:
         required: true
         exact_selector: false
       store_as: _spell_definition
+    - condition: caster_state.resource_maxima != null and caster_state.resource_maxima.sorcery_point != null
+      on_true:
+      - set:
+          field: _spell_option
+          value: null
+      - condition: caster_state.pending_srd_completion_id == null and casting_mode != 'ritual'
+        on_true:
+        - call: apply_srd_spell_option
+          params:
+            caster_state: '{_caster_state_id}'
+            casting_time: '{_spell_definition.casting_time}'
+            spell_level: '{_spell_definition.base_level}'
+          export_context:
+            _spell_option: _spell_option
+            _spell_option_patch: _spell_option_patch
+        - set:
+            field: _spell_definition
+            value: merge(_spell_definition, _spell_option_patch)
+          condition: _spell_option_patch != null
     - condition: _ms == 'misty_step'
       on_true:
       - require:
@@ -94459,6 +94664,16 @@ tools:
                 value:
                   label: _ignition_object
                   value: '''Ordinary flame ignited.'''
+    - condition: caster_state.resource_maxima != null and caster_state.resource_maxima.sorcery_point != null
+      on_true:
+      - condition: _spell_option != null
+        on_true:
+        - list_push:
+            list: _spell_detail_rows
+            value:
+              label: definitions.srd_spell_options[_spell_option].name
+              value: text(definitions.srd_spell_options[_spell_option].points) + ' Sorcery Points spent, ' + text(caster_state.resources.sorcery_point)
+                + ' left'
     metadata:
       model_behavior: resolves_player_intent
       player_controls:
@@ -94474,6 +94689,13 @@ tools:
             field: _alias_cast_time
             value: definitions.spells[definitions.srd_lite_aliases[spell]].casting_time
           condition: spell in definitions.srd_lite_aliases and definitions.srd_lite_aliases[spell] in definitions.spells
+        - set:
+            field: _cast_quickly
+            value: caster_state.spell_option_ready == 'quickened_spell' and caster_state.spell_option_turn == caster_state.turns_started
+        - set:
+            field: _cast_level
+            value: definitions.spells[if(spell in definitions.srd_lite_aliases, definitions.srd_lite_aliases[spell], spell)].base_level
+          condition: _cast_time != null or _alias_cast_time != null
         checks:
         - condition: combat.phase == "turn_active"
           reason: Only on your turn in combat.
@@ -94489,6 +94711,17 @@ tools:
             == 'bonus_action' or _cast_time == 'reaction' or _alias_cast_time == 'action' or _alias_cast_time
             == 'bonus_action' or _alias_cast_time == 'reaction'
           reason: That spell takes too long to cast in combat.
+        - condition: _cast_quickly != true or (_cast_time != 'bonus_action' and _alias_cast_time != 'bonus_action')
+          reason: Quickened Spell is ready, but this spell isn't cast with an action.
+        - condition: _cast_quickly != true or _cast_time == 'reaction' or _alias_cast_time == 'reaction' or caster_state.resources.sorcery_point
+            >= definitions.srd_spell_options.quickened_spell.points
+          reason: This takes 2 Sorcery Points.
+        - condition: _cast_quickly != true or _cast_time == 'reaction' or _alias_cast_time == 'reaction' or caster_state.level_spell_turn
+            == null or caster_state.level_spell_turn != combat.turn_sequence
+          reason: You have already cast a spell of level 1 or higher this turn.
+        - condition: _cast_level == null or _cast_level == 0 or caster_state.quickened_spell_turn == null or caster_state.quickened_spell_turn
+            != combat.turn_sequence
+          reason: You used Quickened Spell this turn, so you can't cast another spell of level 1 or higher.
         - condition: not (_cast_time == 'reaction' or _alias_cast_time == 'reaction') or caster_state.reaction_available
             == true
           reason: Reaction already used.
@@ -120600,23 +120833,28 @@ tools:
       amount: 1
       holder: caster_state
       when: definitions.spells[if(spell in definitions.srd_lite_aliases, definitions.srd_lite_aliases[spell],
-        spell)].casting_time == 'action'
+        spell)].casting_time == if(caster_state.spell_option_ready == 'quickened_spell' and
+        caster_state.spell_option_turn == caster_state.turns_started, 'none', 'action')
     - resource: bonus_action
       amount: 1
       holder: caster_state
-      when: caster_state.spell_slow == true and caster_state.control_confusion_active != true and definitions.spells[if(spell
-        in definitions.srd_lite_aliases, definitions.srd_lite_aliases[spell], spell)].casting_time ==
-        'action'
+      when: caster_state.spell_slow == true and caster_state.control_confusion_active != true and
+        definitions.spells[if(spell in definitions.srd_lite_aliases, definitions.srd_lite_aliases[spell],
+        spell)].casting_time == if(caster_state.spell_option_ready == 'quickened_spell' and
+        caster_state.spell_option_turn == caster_state.turns_started, 'none', 'action')
     - resource: bonus_action
       amount: 1
       holder: caster_state
       when: definitions.spells[if(spell in definitions.srd_lite_aliases, definitions.srd_lite_aliases[spell],
-        spell)].casting_time == 'bonus_action'
+        spell)].casting_time == if(caster_state.spell_option_ready == 'quickened_spell' and
+        caster_state.spell_option_turn == caster_state.turns_started, 'action', 'bonus_action')
     - resource: action
       amount: 1
       holder: caster_state
       when: caster_state.spell_slow == true and definitions.spells[if(spell in definitions.srd_lite_aliases,
-        definitions.srd_lite_aliases[spell], spell)].casting_time == 'bonus_action'
+        definitions.srd_lite_aliases[spell], spell)].casting_time == if(caster_state.spell_option_ready ==
+        'quickened_spell' and caster_state.spell_option_turn == caster_state.turns_started, 'action',
+        'bonus_action')
     effects:
     - call: initialize_srd_lite_constants_67df34cdeb2e
       export_context: '*'
@@ -121987,6 +122225,25 @@ tools:
         required: true
         exact_selector: false
       store_as: _spell_definition
+    - condition: caster_state.resource_maxima != null and caster_state.resource_maxima.sorcery_point != null
+      on_true:
+      - set:
+          field: _spell_option
+          value: null
+      - condition: caster_state.pending_srd_completion_id == null and casting_mode != 'ritual'
+        on_true:
+        - call: apply_srd_spell_option
+          params:
+            caster_state: '{_caster_state_id}'
+            casting_time: '{_spell_definition.casting_time}'
+            spell_level: '{_spell_definition.base_level}'
+          export_context:
+            _spell_option: _spell_option
+            _spell_option_patch: _spell_option_patch
+        - set:
+            field: _spell_definition
+            value: merge(_spell_definition, _spell_option_patch)
+          condition: _spell_option_patch != null
     - condition: _ms == 'misty_step'
       on_true:
       - require:
@@ -305977,6 +306234,11 @@ tools:
         required: true
         exact_selector: false
       store_as: _spell_definition
+    - call: count_srd_level_spell
+      params:
+        caster_state: '{_caster_state_id}'
+        spell_level: '{_spell_definition.base_level}'
+      condition: caster_state.resource_maxima != null and caster_state.resource_maxima.sorcery_point != null
     - condition: caster_state.meld_stone_source_id != null
       on_true:
       - call: initialize_srd_lite_constants_99a5be8906b0
