@@ -54369,6 +54369,7 @@ tools:
               character: '{_character_id}'
               offered: '{_survey_offer}'
               held: '{_survey_options_held}'
+              full_feats: '{_survey_full_feats}'
             export_context:
               _survey_class_options: _class_options
           - set:
@@ -55116,7 +55117,7 @@ tools:
                         field: _pickable
                         value: _pickable + 1
                       condition: _built == true and not (_variant.id in _held_ids) and (_variant.cantrip == null or _variant.cantrip_known
-                        == true) and (_variant.feat == null or not (_variant.feat in _feats_held))
+                        == true) and (_variant.feat == null or (_variant.feat_held != true and not (_variant.feat in full_feats)))
                     - list_push:
                         list: _recordable
                         value: _variant
@@ -55390,6 +55391,12 @@ tools:
       items:
         type: object
       max_items: 200
+    - name: full_feats
+      type: array
+      items:
+        type: string
+      required: false
+      default: []
   survey_srd_missing_masteries:
     description: The weapon masteries the character's class levels gave and the sheet doesn't have, as one row for
       survey_srd_open_choices, or none - how many, and the weapons they can still be. It changes nothing. Exports

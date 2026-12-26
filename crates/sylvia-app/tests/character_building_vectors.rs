@@ -1130,7 +1130,8 @@ fn a_level_offers_only_options_the_rules_carry_out() {
     let hidden = unbuilt(&runtime_of(SRD_LITE)["definitions"]);
     let mut wrong = BTreeSet::new();
     let mut look = |class: &str, offer: &Offer| {
-        for choice in &offer.choices {
+        // What may be replaced is what the character has.
+        for choice in offer.choices.iter().filter(|choice| choice.id != "option_replacement") {
             let set = choice.row.as_ref().unwrap_or(&choice.id);
             let Some(hidden) = hidden.get(set) else { continue };
             // An option taken with a cantrip or a feat is offered as `<option>_<cantrip>`.

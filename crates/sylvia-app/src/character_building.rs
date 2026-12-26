@@ -1488,9 +1488,12 @@ impl Rules {
 /// Why choices outside a level aren't open.
 const NOTHING_TO_CHOOSE: &str = "There's nothing to choose for this character now.";
 
-/// Closes `offer` when it is for choices outside a level and `walk` found none to make.
+/// Closes `offer` when it is for choices outside a level and `walk` found none to make. A mistake in the
+/// rules can hide a choice, so then the offer stays and says so.
 fn closes(stage: Stage, walk: &Walk, offer: &mut Offer) -> bool {
-    let nothing = stage == Stage::BetweenLevels && walk.offered.is_empty();
+    let nothing = stage == Stage::BetweenLevels
+        && walk.offered.is_empty()
+        && !offer.findings.iter().any(Finding::refuses);
     if nothing {
         offer.open = false;
         offer.reason = Some(NOTHING_TO_CHOOSE.into());

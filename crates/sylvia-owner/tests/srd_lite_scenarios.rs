@@ -7580,7 +7580,7 @@ fn a_pick_on_the_card_that_would_not_be_saved_is_refused() {
                               {"key": "state", "value": rift_041_state()}],
             "participants": [fighter], "rolls": [],
             "steps": [{"kind": "player_action", "source": {"kind": "level_up"}, "refused": true,
-                       "selection": {"character": "bram", "picks": picks}, "expect": [
+                       "selection": {"character": "bram", "picks": picks, "between_levels": true}, "expect": [
                 {"subject": "receipt", "path": ["refused"],
                  "equals": "These rules have a mistake, so this can't be chosen now."},
                 {"subject": "level_up_offers", "path": [0, "stage"], "equals": "between_levels"}
