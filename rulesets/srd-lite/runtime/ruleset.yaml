@@ -160889,13 +160889,15 @@ tools:
         field: _illumination_initiative_advantage
         value: true
       condition: _features.advantage == true
-    - condition: _features.bardic_inspiration != null and actor_state.resources.bardic_inspiration < min(_features.bardic_inspiration,
-        actor_state.resource_maxima.bardic_inspiration)
+    # A sheet that has the class but none of its uses has nothing to give back.
+    - condition: _features.bardic_inspiration != null and actor_state.resource_maxima.bardic_inspiration != null and
+        actor_state.resources.bardic_inspiration < min(_features.bardic_inspiration, actor_state.resource_maxima.bardic_inspiration)
       on_true:
       - set:
           field: actor_state.resources.bardic_inspiration
           value: min(_features.bardic_inspiration, actor_state.resource_maxima.bardic_inspiration)
-    - condition: _features.wild_shape != null and actor_state.resources.wild_shape < _features.wild_shape
+    - condition: _features.wild_shape != null and actor_state.resources.wild_shape != null and actor_state.resources.wild_shape
+        < _features.wild_shape
       on_true:
       - set:
           field: actor_state.resources.wild_shape
