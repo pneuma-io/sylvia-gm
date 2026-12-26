@@ -211,6 +211,16 @@ async function assertBothWaysOn(page) {
   assert.equal(await card(page).getByRole('button', { name: 'Start anyway' }).isEnabled(), true);
   assert.equal(await card(page).getByRole('button', { name: 'Choose another model' }).isEnabled(), true);
   assert.equal(await card(page).getByRole('button', { name: 'Check again' }).isEnabled(), true);
+  const outside = await card(page).evaluate((element) => {
+    const edge = element.getBoundingClientRect();
+    return Array.from(element.querySelectorAll('button'), (button) => ({
+      name: button.textContent,
+      box: button.getBoundingClientRect(),
+    }))
+      .filter(({ box }) => box.left < edge.left || box.right > edge.right || box.bottom > edge.bottom)
+      .map(({ name }) => name);
+  });
+  assert.deepEqual(outside, [], 'every button is inside the card');
 }
 
 test(

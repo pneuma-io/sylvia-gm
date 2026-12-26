@@ -2115,6 +2115,14 @@ html[data-host-platform='linux']
 .level-up-card .lu-footer .btn {
   flex: none;
 }
+/* Three buttons beside the note are wider than the story, so the note has a line of its own. */
+.level-up-card[data-small-window-card] .lu-footer {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.level-up-card[data-small-window-card] .lu-footer p {
+  width: 100%;
+}
 .level-up-marker {
   display: flex;
   align-items: center;
