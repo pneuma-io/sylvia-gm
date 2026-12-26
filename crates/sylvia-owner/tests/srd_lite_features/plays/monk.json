@@ -34,7 +34,6 @@
     ]
   },
   "monk.martial_arts/longsword": {
-    "waits": "An Unarmed Strike doesn't look at what the Monk holds yet.",
     "hero": {"level": 1, "holds": {"main_hand": "longsword", "off_hand": null}},
     "fight": true,
     "rolls": [],

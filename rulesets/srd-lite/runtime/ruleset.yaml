@@ -68308,6 +68308,35 @@ tools:
     - param_time_stop_state_ffde41c75687f2dd
     - param_request_after_hit_smite_8a7c3adfedcb4bd7
     - param_known_spell_effect_c456f907323fe8b9
+  read_srd_held_weapons:
+    description: Internal. The weapons in a character's hands, those of the active weapon set and any others the
+      call names. A call that leaves one out doesn't empty the hand. Exports _strike_held.
+    effects:
+    - set:
+        field: _strike_held
+        value: other_wielded_weapons
+    - condition: actor_state.inventory != null and actor_state.weapon_sets != null and actor_state.weapon_sets.active_set
+        != null and actor_state.weapon_sets[actor_state.weapon_sets.active_set] != null
+      on_true:
+      - set:
+          field: _strike_set
+          value: actor_state.weapon_sets[actor_state.weapon_sets.active_set]
+      - list_push:
+          list: _strike_held
+          value: _strike_set.main_hand
+        condition: _strike_set.main_hand != null and _strike_set.main_hand in definitions.weapons and _strike_set.main_hand
+          in actor_state.inventory and _strike_set.main_hand not in _strike_held
+      - list_push:
+          list: _strike_held
+          value: _strike_set.off_hand
+        condition: _strike_set.off_hand != null and _strike_set.off_hand in definitions.weapons and _strike_set.off_hand
+          in actor_state.inventory and _strike_set.off_hand not in _strike_held
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - param_other_wielded_weapons_40f67353a62a11f3
   resolve_unarmed_strike:
     description: Resolve one Unarmed Strike against a creature entity within five feet. Choose Damage,
       Grapple, or Shove. Uses the character's Strength (or eligible Martial Arts Dexterity) and Proficiency
@@ -68387,6 +68416,12 @@ tools:
     - set:
         field: combat.action_taken
         value: '''unarmed_strike'''
+    - call: read_srd_held_weapons
+      params:
+        actor_state: '{_actor_state_id}'
+        other_wielded_weapons: '{other_wielded_weapons}'
+      export_context:
+        _strike_held: _strike_held
     - call: resolve_srd_unarmed_effect
       params:
         actor: '{_actor_id}'
@@ -68405,7 +68440,7 @@ tools:
         fear_source_in_sight: '{fear_source_in_sight}'
         attack_ability: '{attack_ability}'
         use_martial_arts_die: '{use_martial_arts_die}'
-        other_wielded_weapons: '{other_wielded_weapons}'
+        other_wielded_weapons: '{_strike_held}'
         unarmed_damage_type: '{unarmed_damage_type}'
         use_stunning_strike: '{use_stunning_strike}'
         stunning_forego_save: '{stunning_forego_save}'
@@ -106300,11 +106335,17 @@ tools:
       holder: actor_state
       when: actor_state.spell_slow == true and sequence != 'flurry_followup'
     effects:
+    - call: read_srd_held_weapons
+      params:
+        actor_state: '{_actor_state_id}'
+        other_wielded_weapons: '{other_wielded_weapons}'
+      export_context:
+        _strike_held: _strike_held
     - call: derive_srd_martial_arts
       params:
         actor: '{_actor_id}'
         actor_state: '{_actor_state_id}'
-        other_wielded_weapons: '{other_wielded_weapons}'
+        other_wielded_weapons: '{_strike_held}'
       export_context:
         _martial_arts_available: _martial_arts_available
         _martial_arts_level: _martial_arts_level
@@ -106364,7 +106405,7 @@ tools:
         fear_source_in_sight: '{fear_source_in_sight}'
         attack_ability: '{attack_ability}'
         use_martial_arts_die: '{use_martial_arts_die}'
-        other_wielded_weapons: '{other_wielded_weapons}'
+        other_wielded_weapons: '{_strike_held}'
         unarmed_damage_type: '{unarmed_damage_type}'
         use_stunning_strike: '{use_stunning_strike}'
         stunning_forego_save: '{stunning_forego_save}'
