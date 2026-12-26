@@ -1,0 +1,2 @@
+# One played scenario: a caster stunned by a monk loses the spell it was concentrating on.
+ruleset-names crates/sylvia-owner +20
