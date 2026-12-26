@@ -368402,6 +368402,7 @@ tools:
         or (actor_state.weapon_sets == null and actor_state.held_items != null and len(actor_state.held_items)
         > 0)
       error: Prepare a main-hand weapon before activating this set.
+      reason: Prepare a main-hand weapon before activating this set.
   describe_srd_attack_routes:
     description: For a refusal, what would reach a target this far away, in a few words. The distance,
       melee reach and movement left, each prepared weapon with its modes, and the Unarmed Strike.
