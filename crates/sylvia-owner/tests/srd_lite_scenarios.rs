@@ -12453,7 +12453,7 @@ fn the_player_walks_away_from_the_map(
         json!({
             "id": id, "description": "The player walks out of a wolf's reach from the map.", "covers": [],
             "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
-            "participants": [bard], "rolls": [rolled(20, &[15, 5]), rolls].concat(), "steps": steps
+            "participants": [bard], "rolls": ([rolled(20, &[15, 5]), rolls].concat()), "steps": steps
         }),
         |directory| assert_eq!(end_turn_button(directory), button),
     );
