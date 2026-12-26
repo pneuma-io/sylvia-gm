@@ -234,7 +234,9 @@ async function falls(play) {
   await play.say('I stand my ground.', strike);
   for (let round = 0; round < 40 && (await hp()) > 0; round += 1) await play.say('I hold on.', strike);
   assert.equal(await hp(), 0, `${play.name} has fallen`);
-  let seen = (await play.saves()).length;
+  // A campaign opened again shows its latest messages only, so saves are counted from the last one seen.
+  // No two of a fight read alike: each adds to its successes or its failures.
+  let last = (await play.saves()).at(-1) ?? '';
   for (let round = 0; round < 30; round += 1) {
     const [end] = (await play.saves()).at(-1)?.match(/\b(stable|died)\b/i) || [];
     if (end) return end.toLowerCase();
@@ -244,7 +246,7 @@ async function falls(play) {
       await play.shot('waits');
       await play.open();
       await play.waits();
-      assert.equal((await play.saves()).length, seen, 'opening the campaign again rolls nothing');
+      assert.equal((await play.saves()).at(-1) ?? '', last, 'opening the campaign again rolls nothing');
       const desk = play.page.viewportSize();
       await play.page.setViewportSize({ width: 390, height: 844 });
       await play.waits();
@@ -252,9 +254,10 @@ async function falls(play) {
       await play.page.setViewportSize(desk);
     }
     await play.goOn([endTurn]);
-    const now = (await play.saves()).length;
-    assert.ok(now - seen <= 1, `one reply made ${now - seen} Death Saving Throws`);
-    seen = now;
+    const saves = await play.saves();
+    const made = saves.length - 1 - saves.lastIndexOf(last);
+    assert.ok(made <= 1, `one reply made ${made} Death Saving Throws`);
+    last = saves.at(-1) ?? '';
   }
   return assert.fail('the fight never came to an end');
 }
