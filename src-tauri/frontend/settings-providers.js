@@ -23,6 +23,9 @@
 
   /** @type {Element | null} */
   let settingsReturnFocus = null;
+  // The accounts' own answers for the marks in Models, asked for when it was last opened.
+  /** @type {Promise<void>} */
+  let signInMarks = Promise.resolve();
   /** @param {string} tab */
   function showSettingsTab(tab) {
     if (!VALID_SETTINGS_TABS.has(tab)) return;
@@ -78,7 +81,22 @@
     $('close-settings-btn').focus();
     if (selectedTab === 'packages') void refreshRulesetBrowser();
     // Models is where a default speed is chosen, so saved ChatGPT models learn their tiers here.
-    if (selectedTab === 'models') void refreshSavedSubscriptionCapabilities();
+    if (selectedTab === 'models') {
+      signInMarks = refreshSignInMarks();
+      void refreshSavedSubscriptionCapabilities();
+    }
+  }
+  // Settings at the sign-in or the key of the connection a failed reply came from. Models stays open
+  // when that connection isn't saved, or when the player has gone on to something else meanwhile.
+  /** @param {string} providerId */
+  async function openConnectionSettings(providerId) {
+    openSettings('models');
+    await refreshProviderSettings();
+    const account = ['chatgpt_subscription', CLAUDE_RUNTIME_PRESET].includes(savedConnection(providerId)?.preset_id);
+    if (account) await signInMarks;
+    const overview = $('models-overview');
+    if ($('settings-overlay').hidden || overview.hidden || overview.closest('[data-settings-panel]')?.hidden) return;
+    editConfiguredProvider(providerId);
   }
   function closeSettings() {
     if ($('settings-overlay').hidden) return;
@@ -323,6 +341,66 @@
       : 'Context sized by Sylvia for each campaign';
   }
 
+  // A saved connection that can't answer until the player signs in or gives a new key: its service
+  // refused the last request (the owner keeps that), or its account says nobody is signed in.
+  /** @param {JsonRecord} provider @returns {{ says: string, button: string } | null} */
+  function signInNeeded(provider) {
+    /** @type {Record<string, string>} */
+    const accounts = { chatgpt_subscription: 'ChatGPT', [CLAUDE_RUNTIME_PRESET]: 'Claude' };
+    const account = accounts[provider.preset_id];
+    if (account && state.signedOutAccounts.has(provider.provider_id))
+      return { says: provider.signed_out_mark, button: `Sign in to ${account}` };
+    if (!provider.sign_in_refused) return null;
+    const key = provider.credential_configured ? 'Enter a new key' : 'Enter a key';
+    return { says: provider.sign_in_refused.mark, button: account ? 'Sign in again' : key };
+  }
+  /** @param {string} providerId @returns {JsonRecord | undefined} */
+  function savedConnection(providerId) {
+    return state.providerSettings?.configured?.find(
+      (/** @type {JsonRecord} */ item) => item.provider_id === providerId,
+    );
+  }
+  // What an account just said about being signed in, for its saved connection's mark in Models. The
+  // owner drops a refusal once the account is signed out, so the saved marks are read again then.
+  /** @param {string} providerId @param {JsonRecord} status */
+  async function noteAccountStatus(providerId, status) {
+    if (typeof status.signed_in !== 'boolean') return;
+    if (status.signed_in) state.signedOutAccounts.delete(providerId);
+    else state.signedOutAccounts.add(providerId);
+    const saved = savedConnection(providerId);
+    if (saved?.sign_in_refused && !status.signed_in) await refreshProviderSettings();
+    else if (saved) renderConfiguredProviders();
+  }
+  // Whether an account that says it is signed in had that sign-in refused.
+  /** @param {string} providerId @param {JsonRecord | null} status */
+  function accountRefused(providerId, status) {
+    return Boolean(status?.signed_in && savedConnection(providerId)?.sign_in_refused);
+  }
+  // Opening Models reads the marks again and asks each saved subscription whether anyone is signed
+  // in. The question goes to the account's own program on this computer; it never calls a model.
+  async function refreshSignInMarks() {
+    await refreshProviderSettings();
+    const saved = new Set((state.providerSettings?.configured || []).map((/** @type {JsonRecord} */ p) => p.preset_id));
+    const ask = async (
+      /** @type {string} */ id,
+      /** @type {((action: string) => Promise<JsonRecord>) | undefined} */ read,
+    ) => {
+      if (!saved.has(id) || !read) return;
+      try {
+        const status = await read('status');
+        // The Claude page shows the last answer, so the way there from the mark leads to its sign-in.
+        if (id === CLAUDE_RUNTIME_PRESET && !claudeRequestBusy) claudeAccountStatus = status;
+        await noteAccountStatus(id, status);
+      } catch {
+        /* An account that can't be asked keeps the mark it has; its own page says what is wrong. */
+      }
+    };
+    await Promise.all([
+      ask('chatgpt_subscription', state.bridge?.chatgpt_connection),
+      ask(CLAUDE_RUNTIME_PRESET, state.bridge?.claude_connection),
+    ]);
+  }
+
   function renderConfiguredProviders() {
     const list = $('configured-provider-list');
     const configured = (state.providerSettings && state.providerSettings.configured) || [];
@@ -332,6 +410,7 @@
     }
     list.innerHTML = configured
       .map((/** @type {JsonRecord} */ provider) => {
+        const needsSignIn = signInNeeded(provider);
         const models = (provider.models || [])
           .map((/** @type {JsonRecord} */ model) => {
             const name = model.name || model.id;
@@ -347,7 +426,7 @@
             return (
               `<div class="saved-model-row"><div><strong>${escapeHtml(name)}</strong>` +
               `${isDefault ? '<span class="model-default-label">Default for new chats</span>' : ''}` +
-              `<div class="configured-provider-meta">Saved · ${escapeHtml(detail)}</div></div>` +
+              `<div class="configured-provider-meta">${needsSignIn ? 'Can’t be used yet' : 'Saved'} · ${escapeHtml(detail)}</div></div>` +
               `<button class="btn btn-secondary btn-sm" type="button" data-edit-model="${escapeHtml(model.id)}" ` +
               `data-model-provider="${escapeHtml(provider.provider_id)}" aria-label="Settings for ${escapeHtml(name)}">Model settings</button></div>`
             );
@@ -362,6 +441,11 @@
           `<button class="btn btn-secondary btn-sm" type="button" data-edit-provider="${escapeHtml(provider.provider_id)}">Connection settings</button>` +
           `<button class="btn btn-danger btn-sm" type="button" data-remove-provider="${escapeHtml(provider.provider_id)}">Remove connection and its models</button>` +
           `</div></details></div>` +
+          (needsSignIn
+            ? `<p class="settings-note settings-note-warn" role="status">${escapeHtml(needsSignIn.says)}</p>` +
+              `<div class="provider-actions connection-sign-in"><button class="btn btn-primary btn-sm" type="button" ` +
+              `data-edit-provider="${escapeHtml(provider.provider_id)}">${escapeHtml(needsSignIn.button)}</button></div>`
+            : '') +
           (provider.credential_error
             ? `<p class="settings-note settings-note-warn" role="status">${escapeHtml(provider.credential_error)}</p>`
             : '') +
@@ -802,12 +886,16 @@
         await refreshModelChoices();
       }
       chatgptAccountStatus = result;
+      await noteAccountStatus('chatgpt_subscription', result);
+      const refused = accountRefused('chatgpt_subscription', result);
       $('chatgpt-model-card').hidden = !result.signed_in;
-      $('chatgpt-signin-step').textContent = result.signed_in
-        ? '1. ChatGPT connected'
-        : result.login_pending
-          ? '1. Finish sign-in in your browser'
-          : '1. Connect ChatGPT';
+      $('chatgpt-signin-step').textContent = refused
+        ? '1. Sign in to ChatGPT again'
+        : result.signed_in
+          ? '1. ChatGPT connected'
+          : result.login_pending
+            ? '1. Finish sign-in in your browser'
+            : '1. Connect ChatGPT';
       if (Array.isArray(result.models)) {
         const pendingModel = state.pendingChatGPTModelId;
         const previous = pendingModel !== null ? pendingModel : $('chatgpt-model-choice').value;
@@ -844,6 +932,9 @@
         status.textContent = 'Model saved.';
       } else if (result.login_pending) {
         status.textContent = 'Finish sign-in in your browser. This page will update automatically.';
+      } else if (refused) {
+        const { says } = savedConnection('chatgpt_subscription')?.sign_in_refused || {};
+        status.textContent = `${says} Sign in again.${result.email ? ` You were signed in as ${result.email}.` : ''}`;
       } else if (result.signed_in) {
         status.textContent = `Signed in${result.email ? ` as ${result.email}` : ''}.`;
       } else {
@@ -860,8 +951,11 @@
         const kind = button.dataset.chatgptAction;
         if (kind === 'cancel') button.hidden = !chatgptAccountStatus.login_pending;
         if (kind === 'logout') button.hidden = !chatgptAccountStatus.signed_in;
-        if (kind === 'login')
-          button.hidden = Boolean(chatgptAccountStatus.signed_in || chatgptAccountStatus.login_pending);
+        if (kind === 'login') {
+          const refused = accountRefused('chatgpt_subscription', chatgptAccountStatus);
+          button.hidden = Boolean(chatgptAccountStatus.login_pending || (chatgptAccountStatus.signed_in && !refused));
+          button.textContent = refused ? 'Sign in again with ChatGPT' : 'Sign in with ChatGPT';
+        }
       });
       chatgptRequestBusy = false;
       if (chatgptPageVisible && refreshPendingLogin) {
@@ -983,6 +1077,7 @@
     const supported = installed && result.supported === true;
     const pending = supported && result.login_pending === true;
     const signedIn = supported && result.signed_in === true && !pending;
+    const refused = signedIn && accountRefused(CLAUDE_RUNTIME_PRESET, result);
     $('claude-signin-step').textContent = !checked
       ? '1. Set up Claude Code'
       : installing
@@ -991,11 +1086,13 @@
           ? '1. Install Claude Code'
           : !supported
             ? '1. Update Claude Code'
-            : signedIn
-              ? '1. Claude connected'
-              : pending
-                ? '1. Finish sign-in in your browser'
-                : '1. Sign in to Claude';
+            : refused
+              ? '1. Sign in to Claude again'
+              : signedIn
+                ? '1. Claude connected'
+                : pending
+                  ? '1. Finish sign-in in your browser'
+                  : '1. Sign in to Claude';
     if (checked) {
       $('claude-connection-status').textContent = installing
         ? claudeInstallLine(install)
@@ -1003,11 +1100,13 @@
           ? 'Sylvia doesn’t have its copy of Claude Code yet.'
           : !supported
             ? `Sylvia’s copy of Claude Code${result.version ? ` (${result.version})` : ''} needs updating.`
-            : signedIn
-              ? 'Claude Code is signed in.'
-              : pending
-                ? 'Finish sign-in in your browser. This page will update automatically.'
-                : 'Claude Code is ready. Sign in to use your account.';
+            : refused
+              ? `${savedConnection(CLAUDE_RUNTIME_PRESET)?.sign_in_refused.says} Sign in again.`
+              : signedIn
+                ? 'Claude Code is signed in.'
+                : pending
+                  ? 'Finish sign-in in your browser. This page will update automatically.'
+                  : 'Claude Code is ready. Sign in to use your account.';
     }
     const progress = $('claude-install-progress');
     progress.hidden = !installing;
@@ -1022,7 +1121,7 @@
     // While sign-in waits, the status line is the one instruction; the owner's own detail
     // would repeat it in other words.
     const detail = String(
-      outcome || (checked && !pending && typeof result.message === 'string' ? result.message : ''),
+      outcome || (checked && !pending && !refused && typeof result.message === 'string' ? result.message : ''),
     ).trim();
     $('claude-connection-detail').textContent = installing ? '' : detail;
     $('claude-connection-detail').hidden =
@@ -1139,6 +1238,7 @@
         throw new Error('Claude Code connection isn’t available in this copy of Sylvia.');
       const result = await state.bridge.claude_connection(action, Object.keys(options).length ? options : null);
       claudeAccountStatus = result;
+      await noteAccountStatus(CLAUDE_RUNTIME_PRESET, result);
       pollAgain = Boolean(result.login_pending) || claudeInstalling(result);
       renderClaudeStatus(result);
       if (result.saved_model) {
@@ -1803,6 +1903,7 @@
     initTheme,
     openAdminAuditWindow,
     openClaudeTerms,
+    openConnectionSettings,
     openProviderSetup,
     openSettings,
     refreshAdminAudit,

@@ -1152,6 +1152,31 @@ mod tests {
         let _ = std::fs::remove_dir_all(root);
     }
 
+    /// Every coded warning is in the log under its own name, and in the report a player saves.
+    #[test]
+    fn a_coded_warning_keeps_its_name() {
+        let codes = [
+            sylvia_provider::log::ANSWER_NOT_GIVEN,
+            sylvia_provider::log::HISTORY_REPAIRED,
+            sylvia_provider::log::REPLY_NOT_ENDED,
+            sylvia_provider::claude::RESULT_OVER_LIMIT,
+        ];
+        let root = folder("warnings");
+        let diagnostics = LocalDiagnostics::with_clock(&root, fixed_clock(1_800_000_000.0));
+        for code in codes {
+            diagnostics.record("provider_warning", Fields { error_code: Some(code), ..Fields::default() });
+        }
+        let report =
+            diagnostics.preview(Some(&json!("app_problem")), Some(&json!("")), Some(&json!(""))).unwrap();
+        diagnostics.close();
+        let log = written(&root, "owner_stopped");
+        for code in codes {
+            assert!(log.contains(&format!("\"{code}\"")), "{code} is not in the log: {log}");
+            assert!(report["content"].as_str().unwrap().contains(&format!("\"{code}\"")), "{code}: {report}");
+        }
+        let _ = std::fs::remove_dir_all(root);
+    }
+
     #[test]
     fn splits_lines_like_python_bytes() {
         assert_eq!(bytes_splitlines(b"a\nb\r\nc\rd"), [&b"a"[..], b"b", b"c", b"d"]);
