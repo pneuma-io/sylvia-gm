@@ -4197,7 +4197,7 @@ fn a_move_over_earthquake_ground_costs_double() {
     ];
     let expect = json!([
         committed(2),
-        {"subject": "state", "path": [ENTITIES, "neri", "movement_remaining"], "equals": 10}
+        {"subject": "state", "path": [ENTITIES, "neri", "movement_remaining"], "equals": 10.0}
     ]);
     let result = play(json!({
         "id": "earthquake-ground", "description": "The bard walks over shaken ground.", "covers": [],
