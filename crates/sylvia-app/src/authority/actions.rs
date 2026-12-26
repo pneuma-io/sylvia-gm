@@ -707,6 +707,35 @@ fn holder(command: &ActionCommand, path: &str) -> Option<(String, String)> {
     }
 }
 
+/// Keeps the private record of a run that failed in the rules themselves: a diagnostic for each value they
+/// couldn't work out, or the failure in the admin audit. A refusal is no mistake.
+fn keep_mistake(
+    narration: &sylvia_store::narration::NarrationState,
+    package_id: &str,
+    tool_name: &str,
+    failure: crate::package_mechanic::MechanicFailure,
+) -> sylvia_store::StoreResult<()> {
+    use crate::package_mechanic::{not_worked_out, MechanicFailure};
+    match failure {
+        MechanicFailure::NotWorkedOut(values) => {
+            for failed in values {
+                narration.record_mechanics_diagnostic(not_worked_out(failed, true));
+            }
+            Ok(())
+        }
+        MechanicFailure::Failed { message, cause, .. } => {
+            let mut audit = JsonMap::new();
+            audit.insert("kind".into(), "ruleset_execution_defect".into());
+            audit.insert("package_id".into(), package_id.into());
+            audit.insert("tool_name".into(), tool_name.into());
+            audit.insert("error".into(), clipped(&message).into());
+            audit.insert("cause".into(), cause.map_or(Json::Null, |cause| clipped(&cause).into()));
+            narration.record_admin_full_audit(Json::Object(audit))
+        }
+        MechanicFailure::Rejected(_) => Ok(()),
+    }
+}
+
 /// The mechanic run: a `RulesetPreconditionRejected` is raised, and so is a refusal for a value that
 /// couldn't be worked out, with a kept diagnostic for each; any other failure, an unsafe
 /// outcome or one that writes outside the package's state is a Ruleset defect, recorded in the
@@ -721,16 +750,11 @@ fn run_mechanic(
     context: &MechanicContext,
     notes: &mut RunNotes,
 ) -> Result<(MechanicOutcome, ActionStatus), ExecuteFailure> {
-    use crate::package_mechanic::{not_worked_out, MechanicFailure};
+    use crate::package_mechanic::MechanicFailure;
     let defect =
         |error: String, cause: Option<String>| -> Result<(MechanicOutcome, ActionStatus), ExecuteFailure> {
-            let mut audit = JsonMap::new();
-            audit.insert("kind".into(), "ruleset_execution_defect".into());
-            audit.insert("package_id".into(), command.package_id.as_str().into());
-            audit.insert("tool_name".into(), command.tool_name.as_str().into());
-            audit.insert("error".into(), clipped(&error).into());
-            audit.insert("cause".into(), cause.map_or(Json::Null, |cause| clipped(&cause).into()));
-            narration.record_admin_full_audit(Json::Object(audit))?;
+            let mistake = MechanicFailure::package_runtime(&error, cause);
+            keep_mistake(narration, &command.package_id, &command.tool_name, mistake)?;
             Ok((safe_tool_failure_outcome(), ActionStatus::Failed))
         };
     let ran = tool.execute.execute_noting(context, notes);
@@ -739,9 +763,8 @@ fn run_mechanic(
         Ok(outcome) => outcome,
         Err(MechanicFailure::Rejected(error)) => return Err(error.into()),
         Err(MechanicFailure::NotWorkedOut(failed)) => {
-            for failed in failed {
-                narration.record_mechanics_diagnostic(not_worked_out(failed, true));
-            }
+            let mistake = MechanicFailure::NotWorkedOut(failed);
+            keep_mistake(narration, &command.package_id, &command.tool_name, mistake)?;
             let reason = tool.execute.mistaken().unwrap_or(NOTHING_CHANGED);
             return Err(DomainError::ruleset_precondition_rejected(reason, &[])?.into());
         }
@@ -889,6 +912,9 @@ pub async fn resolve_mechanics_choice(
                     store, &pending, &command, &synthetic, &basis, &package, resolution, None, &mut notes,
                 );
                 notes.keep_ran_out(handle.narration(), &pending.package_id, &pending.tool_name);
+                if let Some(mistake) = notes.mistake {
+                    keep_mistake(handle.narration(), &pending.package_id, &pending.tool_name, mistake)?;
+                }
                 Ok(decided)
             })
             .await?
@@ -1074,7 +1100,8 @@ fn answered_on(
             let reason = error.mechanics().and_then(|details| details.refusal_reasons.first());
             return Err(reason.map_or_else(failed, |reason| refused_as(reason.trim_end_matches('.'))));
         }
-        Err(MechanicFailure::NotWorkedOut(_) | MechanicFailure::Failed { .. }) => {
+        Err(failure @ (MechanicFailure::NotWorkedOut(_) | MechanicFailure::Failed { .. })) => {
+            notes.mistake = Some(failure);
             let before = MechanicContext { choice_resolution: earlier_answers(pending), ..context };
             let asked_again = tool.execute.dice_before(&before, &pending.choice).is_some();
             return Err(if asked_again { failed() } else { refused_as(QUESTION_CHANGED) });

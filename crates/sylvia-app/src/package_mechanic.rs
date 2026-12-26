@@ -100,6 +100,8 @@ pub(crate) struct RunNotes {
     pub(crate) rolled: Vec<RolledDie>,
     /// Each time it looked for a way and ran out.
     ran_out: Vec<RanOut>,
+    /// Why an answered question's run failed in the rules themselves.
+    pub(crate) mistake: Option<MechanicFailure>,
 }
 
 impl RunNotes {
