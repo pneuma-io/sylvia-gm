@@ -1607,13 +1607,15 @@
     const item = policy.shield_inventory_item;
     if (!item) return null;
     const label = policy.shield_label || 'Shield';
-    const worn = entity.worn_shield;
-    if (worn) return Number(worn.magic_bonus) > 0 ? `+${Number(worn.magic_bonus)} ${label}` : label;
     const marks = policy.weapon_marks || [];
     const named = namedItems(policy, [{ id: item, label }], inventory)
       .filter(({ id }) => carriedCount(entity, id) > 0)
       .sort((a, b) => marks.indexOf(b.mark) - marks.indexOf(a.mark));
-    return named[0]?.label || (inventory.includes(item) ? label : null);
+    const carried = named[0]?.label || (inventory.includes(item) ? label : null);
+    const worn = entity.worn_shield;
+    // A Shield with a name of its own isn't one the button can put back on, so it isn't offered to take off.
+    if (!worn || !carried) return carried;
+    return Number(worn.magic_bonus) > 0 ? `+${Number(worn.magic_bonus)} ${label}` : label;
   }
   /**
    * The carried names that say one of `items` and one of the policy's marks, in either order.
