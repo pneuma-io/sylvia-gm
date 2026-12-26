@@ -1444,6 +1444,61 @@
        "third"
       ]
      }
+    ],
+    "not_by": "one attack"
+   },
+   {
+    "name": "with two in place and none chosen, one attack is only itself",
+    "only_by": "one attack",
+    "third_at": [
+     "$nearer",
+     -5,
+     0
+    ],
+    "attacks": [
+     {
+      "d20": [
+       15
+      ],
+      "hurt": [
+       "brute"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "asked to use Cleave with two in place, one attack says which there are",
+    "only_by": "one attack",
+    "third_at": [
+     "$nearer",
+     -5,
+     0
+    ],
+    "attacks": [
+     {
+      "with": {
+       "weapon_mastery_choice": "on"
+      },
+      "refuses": [
+       "only one of these creatures: ",
+       "'second'",
+       "'third'"
+      ]
+     },
+     {
+      "again": true,
+      "with": {
+       "weapon_mastery_choice": "third"
+      },
+      "d20": [
+       15,
+       15
+      ],
+      "hurt": [
+       "brute",
+       "third"
+      ]
+     }
     ]
    },
    {
@@ -1457,73 +1512,6 @@
      {
       "with": {
        "weapon_mastery_choice": "off"
-      },
-      "d20": [
-       15
-      ],
-      "hurt": [
-       "brute"
-      ]
-     }
-    ]
-   },
-   {
-    "name": "a button that offers no choice attacks only the first of three",
-    "third_at": [
-     "$nearer",
-     -5,
-     0
-    ],
-    "attacks": [
-     {
-      "with": {
-       "weapon_mastery_choice": "not_offered"
-      },
-      "d20": [
-       15
-      ],
-      "hurt": [
-       "brute"
-      ]
-     }
-    ]
-   },
-   {
-    "name": "a button that offers no choice goes on to the one in place",
-    "attacks": [
-     {
-      "with": {
-       "weapon_mastery_choice": "not_offered"
-      },
-      "d20": [
-       15,
-       15
-      ],
-      "hurt": [
-       "brute",
-       "second"
-      ]
-     }
-    ]
-   },
-   {
-    "name": "a button that offers no choice keeps the last one",
-    "asks": true,
-    "attacks": [
-     {
-      "with": {
-       "weapon_mastery_choice": "off"
-      },
-      "d20": [
-       15
-      ],
-      "hurt": [
-       "brute"
-      ]
-     },
-     {
-      "with": {
-       "weapon_mastery_choice": "not_offered"
       },
       "d20": [
        15

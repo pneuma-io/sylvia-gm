@@ -11,15 +11,17 @@ weapon attack.
 
 Nobody is asked in the middle of the attack. With one enemy in place the attack goes on to it. Any creature of
 the other side in the fight counts, if the attacker can see it, unless it is friendly, an ally, summoned by one
-of the characters or recorded as indifferent to any one of the characters in the fight. With two or more, an attack made in words is refused before anything is rolled or
-spent, and the refusal names them: the attack is made again with the one chosen, or with Cleave turned off
-(`weapon_mastery_choice`). The Game Master's call names it for a companion, and an Opportunity Attack takes the
-same choice. A creature that isn't an enemy, or one the map doesn't show the player, is left alone and never
-mentioned unless it's named. Naming one that can't be attacked refuses the attack too.
+of the characters or recorded as indifferent to any one of the characters in the fight.
 
-The Attack button and True Strike have nowhere to make that choice. With one enemy in place the hit goes on to
-it (True Strike's as a plain weapon attack, without the spell's extra damage); with two or more the attack is
-made without a second one, and the card says so.
+With two or more, the choice is made with the attack (`weapon_mastery_choice`: the creature, or `off`). The
+Attack button and True Strike have nowhere to make it, so an attack that makes no choice is made without a
+second one, and the card says why. An attack settled in two steps, and an Opportunity Attack, are refused
+instead before anything is rolled or spent, and the refusal names the creatures to choose from; so is an attack
+that asks for Cleave without naming one. The Game Master's call names it for a companion. A creature that isn't
+an enemy, or one the map doesn't show the player, is left alone and never mentioned unless it's named. Naming
+one that can't be attacked refuses the attack too.
+
+True Strike goes on as a plain weapon attack, without the spell's extra damage.
 
 The second attack has its own roll. The card gets an "Extra attack" row, such as "Cleave hits Grey Wolf, 4
 damage" or "Cleave misses Grey Wolf", and the roll is under Calculation. If the first hit moved or removed

@@ -59542,8 +59542,7 @@
             "fear_source_in_sight": false,
             "mounted": false,
             "target_is_charmer": false,
-            "use_graze_on_miss": false,
-            "weapon_mastery_choice": "not_offered"
+            "use_graze_on_miss": false
           },
           "spatial_preview": "segment",
           "target_reference": "participant_ref"
@@ -59567,8 +59566,7 @@
             "fear_source_in_sight": false,
             "mounted": false,
             "target_is_charmer": false,
-            "use_graze_on_miss": false,
-            "weapon_mastery_choice": "not_offered"
+            "use_graze_on_miss": false
           },
           "spatial_preview": "segment",
           "target_reference": "participant_ref"
