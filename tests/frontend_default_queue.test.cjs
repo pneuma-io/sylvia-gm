@@ -99,6 +99,76 @@ function refusing(h,refused,reason){
     h.setSaved(result);return plain(result);
   };
 }
+// A step its Ruleset marks, as the owner composes it: the mark is on the step, true or false.
+function marking(h,marks){
+  const compose=h.api.state.bridge.compose_action_sequence;
+  h.api.state.bridge.compose_action_sequence=async command=>{
+    const queue=await compose(command);
+    queue.steps=queue.steps.map(step=>step.source.action_id in marks&&step.status!=='committed'
+      ?{...step,runs_at_once:marks[step.source.action_id]}:step);
+    h.setSaved(queue);return plain(queue);
+  };
+}
+test('a marked action on its own runs as it is pressed, asks nobody for a story and leaves the queue empty',async()=>{
+  const h=harness();marking(h,{sails:true});
+  await h.api.appendQueuedAction(h.action('sails'));
+  assert.equal(h.executions.length,1);
+  assert.equal(h.executions[0].at_once_step_id,'sails','the owner is asked for that one step');
+  assert.equal(h.responses.length,0,'no reply is asked for');
+  h.api.state.actionSequence=h.api.state.actionSequence&&{...h.api.state.actionSequence,session_id:'gm'};
+  const html=h.api.sequenceMarkup();
+  assert.match(html,/Nothing queued/);assert.doesNotMatch(html,/sequence-step /);
+  assert.doesNotMatch(html,/data-sequence-run/,'Execute has nothing to run');
+  // The reply the owner still offers for that action isn't one the player has to press for.
+  Object.assign(h.api.state.panelProjection,{campaign_id:'campaign',response_action:{action_id:'saved-sails',available:true}});
+  assert.doesNotMatch(h.api.sequenceMarkup(),/data-sequence-run/);
+});
+// The reply to a change that ran at once stays on offer. Taking the next action out again leaves nothing to press for.
+test('after an action that ran at once, queueing another and taking it out again leaves Execute off',async()=>{
+  const h=harness();marking(h,{sails:true});
+  const shown=()=>{h.api.state.actionSequence={...h.saved(),session_id:'gm'};return h.api.sequenceMarkup();};
+  await h.api.appendQueuedAction(h.action('sails'));
+  Object.assign(h.api.state.panelProjection,{campaign_id:'campaign',response_action:{action_id:'saved-sails',available:true}});
+  assert.doesNotMatch(shown(),/data-sequence-run/);
+  await h.api.appendQueuedAction(h.action('attack'));
+  assert.match(shown(),/data-sequence-run/,'Execute can run the queued action');
+  await h.api.editQueuedActions(steps=>steps.filter(step=>step.step_id!=='attack'));
+  assert.deepEqual(h.saved().steps,[]);
+  assert.match(shown(),/Nothing queued/);assert.doesNotMatch(shown(),/data-sequence-run/);
+  assert.equal(h.responses.length,0);
+});
+test('Execute still asks for a story that never came while its actions are listed',async()=>{
+  const h=harness();
+  await h.api.appendQueuedAction(h.action('attack'),{flush:true});
+  h.api.state.actionSequence={...h.saved(),session_id:'gm'};
+  Object.assign(h.api.state.panelProjection,{campaign_id:'campaign',response_action:{action_id:'saved-attack',available:true}});
+  assert.match(h.api.sequenceMarkup(),/data-sequence-run/);
+});
+test('an action marked false, or not marked, waits in the queue as before',async()=>{
+  for(const marks of [{sails:false},{}]){
+    const h=harness();marking(h,marks);
+    await h.api.appendQueuedAction(h.action('sails'));
+    assert.equal(h.executions.length,0);assert.equal(h.saved().steps[0].status,'pending');
+  }
+});
+test('a marked action waits behind one already queued, and Execute runs both with one story',async()=>{
+  const h=harness();marking(h,{sails:true});
+  await h.api.appendQueuedAction(h.action('move'));await h.api.appendQueuedAction(h.action('sails'));
+  assert.equal(h.executions.length,0);
+  assert.deepEqual(h.saved().steps.map(step=>step.status),['pending','pending']);
+  await h.api.flushQueuedActions();
+  assert.equal(h.executions.length,1);assert.equal('at_once_step_id' in h.executions[0],false);
+  assert.equal(h.responses.length,1);
+});
+test('when the owner finds that a marked action no longer runs at once, it stays queued',async()=>{
+  const h=harness();marking(h,{sails:true});
+  h.api.state.bridge.execute_action_sequence=async command=>{h.executions.push(plain(command));return plain(h.saved());};
+  await h.api.appendQueuedAction(h.action('sails'));
+  assert.equal(h.executions.length,1);assert.equal(h.responses.length,0);
+  assert.equal(h.saved().steps[0].status,'pending');
+  h.api.state.actionSequence={...h.api.state.actionSequence,session_id:'gm'};
+  assert.match(h.api.sequenceMarkup(),/data-sequence-run/,'Execute can run it');
+});
 test('a refused first step is dropped with what follows, and a queued End turn still ends the turn',async()=>{
   const h=harness();refusing(h,step=>step.source.action_id==='cast',"Casting needs this creature's available combat action.");
   await h.api.appendQueuedAction({...h.action('cast'),selection:{spell:'dissonant_whispers'}});

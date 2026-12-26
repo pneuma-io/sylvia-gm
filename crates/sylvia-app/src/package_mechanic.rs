@@ -5,7 +5,7 @@
 //! state, the previewer through the player-known scene boundary.
 
 use crate::package_runtime::{parse_runtime, validate_runtime_declaration, PackageRuntimeFailure};
-use crate::player_actions::{PlayerControls, SpatialOperation};
+use crate::player_actions::{Confirmation, PlayerControls, SpatialOperation};
 use crate::result_cards::{project_activity_label, project_result_card};
 use crate::shipped_rules;
 use serde_json::json;
@@ -1111,6 +1111,8 @@ struct ControlInner {
     tool_name: String,
     runtime: Arc<RuntimeTables>,
     policy: PlayerControls,
+    /// When the action runs as it is pressed, if its metadata says.
+    runs_at_once: Option<String>,
     host: OnceLock<Arc<PackageHost>>,
 }
 
@@ -1123,11 +1125,13 @@ impl ControlInner {
         let runtime = parse_runtime(package_id, runtime_bytes)?;
         let metadata = crate::package_runtime::tool_metadata_of(&runtime, &declaration.name)?;
         let policy = crate::player_actions::parse_player_controls(metadata.get("player_controls"));
+        let runs_at_once = metadata.get("runs_at_once").and_then(Json::as_str).map(str::to_owned);
         Ok(Self {
             package_id: package_id.to_owned(),
             tool_name: declaration.name.clone(),
             runtime,
             policy,
+            runs_at_once,
             host: OnceLock::new(),
         })
     }
@@ -1333,6 +1337,52 @@ impl PlayerActionChecker {
         };
         let counts = BridgeCounts { bridge: &bridge, evaluate: holder_count(&*host) };
         sylvia_engine::exec::spending::turn_counts(&ledger.resources, entity, &counts)
+    }
+
+    /// Whether this action's Ruleset says when it runs as it is pressed.
+    pub fn declares_at_once(&self) -> bool {
+        self.0.runs_at_once.is_some()
+    }
+
+    /// Whether this action runs as it is pressed now, without waiting for the Game Master: what its
+    /// `runs_at_once` says for these inputs. `None` when it declares none. One that needs confirming,
+    /// that its rules refuse now, or whose condition can't be read waits its turn.
+    pub fn runs_at_once(&self, parameters: &JsonMap, seen: &Seen) -> Option<bool> {
+        let condition = self.0.runs_at_once.as_deref()?;
+        let policy = &self.0.policy;
+        let direct = policy.available && policy.confirmation == Confirmation::None;
+        Some(
+            direct
+                && self.condition_met(condition, parameters, seen).unwrap_or(false)
+                && self.decide(parameters, seen, &BTreeSet::new()).reason.is_none(),
+        )
+    }
+
+    /// `condition` over the action's inputs and the fight.
+    fn condition_met(&self, condition: &str, parameters: &JsonMap, seen: &Seen) -> Control<bool> {
+        let inner = &*self.0;
+        let host = inner.host();
+        let tool = host.tool(&inner.tool_name).ok_or(ControlError::Other)?;
+        let mut bridge = seen.bridge(&inner.package_id)?;
+        let bound = runtime_parameters(tool, &dict_of(parameters), &bridge, false)?;
+        let budget = ExecutionBudget::default();
+        let mut dice = Dice::new();
+        let prepared = prepare_tool_context(
+            &inner.tool_name,
+            &bound,
+            &*host,
+            Some(&mut bridge),
+            Combat::Bridge,
+            &budget,
+            &mut dice,
+            None,
+            None,
+            NestedMode::Preflight,
+        )?;
+        match prepared {
+            Prepared::Context(ctx) => condition_holds(condition, &ctx),
+            Prepared::Result(_) => Ok(false),
+        }
     }
 
     /// Whether the tool takes its creature along a route.

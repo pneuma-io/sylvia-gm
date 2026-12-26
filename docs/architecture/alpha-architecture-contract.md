@@ -373,6 +373,9 @@ response request. Its optional `preview` uses the shared card declaration with s
 without executing mechanics. A required confirmation binds the operation identity, selected values,
 campaign revision, tool and package bytes. Execution rechecks that basis. Invalid control policy
 disables direct controls while leaving the underlying chat mechanic subject to normal admission.
+`metadata.runs_at_once` is a condition the owner works out when the action is composed, as a mark on its
+queued step, and again when the page asks to run that step (`at_once_step_id`). Only a queue's one waiting
+step runs so; for any other the owner returns the queue unchanged, and the page never decides it.
 
 Optional `checks` contain bounded `{condition, reason}` entries for direct-action prerequisites.
 They use the runtime's pure expression evaluator and the same parameter defaults, state bindings,

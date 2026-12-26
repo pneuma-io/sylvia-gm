@@ -26,8 +26,8 @@ use serde_json::json;
 use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
 use sylvia_app::action_sequences::{
-    action_sequence, compose_action_sequence, execute_action_sequence, ComposeRequest, ExecuteRequest,
-    PlayerActionAnswer, PlayerActionRequest,
+    action_sequence, compose_action_sequence, execute_action_sequence, execute_step_at_once, ComposeRequest,
+    ExecuteRequest, PlayerActionAnswer, PlayerActionRequest,
 };
 use sylvia_app::authority::actions::ActionError;
 use sylvia_app::authority::campaign_creation::{create_campaign, CampaignCreate};
@@ -1053,7 +1053,8 @@ async fn read_saved_queue(store: &StoreHandle, played: &mut Played) -> Result<()
 /// through the owner's sequence commands at the campaign's current revision, as the player
 /// confirms it. The receipt is the queue as the run leaves it. Sylvia's own scenarios use it
 /// (`crates/sylvia-owner/tests`); it isn't in the Ruleset test format, so a package's tests,
-/// which are checked against that format when admitted, can't.
+/// which are checked against that format when admitted, can't. With `compose_only` the queue is
+/// left waiting; a `run_at_once` step then runs it as the page runs an action at the press.
 async fn play_sequence(
     store: &StoreHandle,
     index: usize,
@@ -1077,6 +1078,10 @@ async fn play_sequence(
         false,
     )
     .await?;
+    if step.get("compose_only") == Some(&Json::Bool(true)) {
+        played.receipt = Some(composed);
+        return Ok(());
+    }
     let ran = execute_action_sequence(
         &owner,
         &ExecuteRequest {
@@ -1090,6 +1095,27 @@ async fn play_sequence(
     )
     .await?;
     played.receipt = Some(ran);
+    Ok(())
+}
+
+/// One `run_at_once` step (Sylvia's own scenarios): the page asks the owner to run the step `step_id`
+/// of the latest queue as it is pressed. The receipt is the queue as the owner answers.
+async fn run_at_once(store: &StoreHandle, step: &JsonMap, played: &mut Played) -> Result<(), ScenarioError> {
+    played.tool_results = Vec::new();
+    let owner = AuthoritySequences::new(store, OWNER_ID);
+    let queue = action_sequence(&owner, SESSION_ID, None)
+        .await?
+        .ok_or_else(|| ScenarioError::Script("There is no queue.".into()))?;
+    let text = |key: &str| queue.get(key).and_then(Json::as_str).map(str::to_owned);
+    let request = ExecuteRequest {
+        campaign_id: CAMPAIGN_ID.into(),
+        session_id: SESSION_ID.into(),
+        sequence_id: text("sequence_id").unwrap_or_default(),
+        expected_version: queue.get("version").cloned().unwrap_or(Json::Null),
+        confirmation: text("confirmation"),
+    };
+    let step_id = required(step, "step_id")?.as_str().unwrap_or_default();
+    played.receipt = Some(execute_step_at_once(&owner, &request, step_id).await?);
     Ok(())
 }
 
@@ -1197,6 +1223,7 @@ async fn play_step(
         Some("player_action_response") => play_turn(context, index, step, true, provider, played).await,
         Some("player_action") => play_action(store, index, step, played).await,
         Some("action_sequence") => play_sequence(store, index, step, played).await,
+        Some("run_at_once") => run_at_once(store, step, played).await,
         Some("saved_queue") => read_saved_queue(store, played).await,
         Some("rules_update") => play_rules_update(context, index, played).await,
         Some("resume") => play_resume(context, played).await,

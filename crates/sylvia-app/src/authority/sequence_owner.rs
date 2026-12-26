@@ -286,6 +286,17 @@ impl SequenceOwner for AuthoritySequences<'_> {
         })
     }
 
+    fn runs_at_once<'a>(
+        &'a self,
+        tool: &'a CatalogTool,
+        parameters: &'a JsonMap,
+        snapshot: &'a CampaignSnapshot,
+    ) -> SequenceFuture<'a, Option<bool>> {
+        Box::pin(
+            async move { direct_actions::runs_at_once(tool, parameters, &snapshot.state).map_err(failure) },
+        )
+    }
+
     fn player_action_preview<'a>(
         &'a self,
         tool: &'a CatalogTool,

@@ -81,6 +81,15 @@ The runtime admission and Lite builder limits are 501,000 structural nodes. The 
 1,000 nodes accommodate route declarations above the retained 499,980-node package; depth,
 member, byte and per-action execution limits are unchanged.
 
+`runs_at_once: <condition>` in an action's `metadata` makes it happen as the player presses it, with nothing
+queued, while the condition holds, such as `combat.encounter_active != true` for changing weapons outside a
+fight. Give it only to an action that rolls no dice, spends no limited use and leaves the Game Master nothing
+to choose. The condition reads the fight (`combat`) and the action's own inputs; one that can't be read is
+refused when the Ruleset is checked, naming the action. The owner works it out when the action is chosen and
+again before it runs. Without the line, or while the condition is false, beside another queued action, or when
+the rules refuse the action now, it waits in the queue. The result card is the same either way, and the next
+request to the Game Master says what happened.
+
 `player_controls.preflight` may name up to four deterministic private tools, in order,
 under `player_action_preflight.v1`. They receive the action's matching parameters and
 run on disposable owner memory with the existing shared operation/depth budget. Context

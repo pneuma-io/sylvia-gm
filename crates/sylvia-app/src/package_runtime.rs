@@ -23,6 +23,7 @@ use sylvia_engine::ruleset::authoring_shape::{
     runtime_authoring_shape_errors, runtime_dot_less_writes, runtime_unparsed_expressions,
 };
 use sylvia_engine::ruleset::data_ops::{declared, str_is_alnum};
+use sylvia_engine::ruleset::expression_names::roots_read;
 use sylvia_engine::ruleset::model::{check_ruleset_file, ModelRefusal};
 use sylvia_engine::ruleset::parameter_declarations::{resolve_parameter_declarations_with, ResolveError};
 use sylvia_engine::ruleset::runtime_tables::{load_runtime_tables, RuntimeTables, ToolDef};
@@ -776,6 +777,10 @@ pub fn validate_package_runtime(
         if policy.preflight.iter().any(|name| runtime.tool(name).is_none()) {
             return reject("Player preflight names an unavailable runtime tool");
         }
+        if let Some(when) = metadata.get("runs_at_once") {
+            readable_at_the_press(tool, when)
+                .map_err(|why| rejection(&format!("Action '{}': runs_at_once {why}", declaration.name)))?;
+        }
         if let Some(label) = metadata.get("activity_label") {
             let path = format!("$.tools.{}.metadata.activity_label", declaration.name);
             validate_activity_label(label, &path)
@@ -788,6 +793,22 @@ pub fn validate_package_runtime(
         }
     }
     Ok(())
+}
+
+/// Whether an action's `runs_at_once` can be worked out when it is pressed: an expression over the
+/// fight and the action's own inputs. Otherwise, why not.
+fn readable_at_the_press(tool: &ToolDef, when: &Json) -> Result<(), String> {
+    let Json::String(when) = when else { return Err("must be a condition written as text".into()) };
+    let Some(roots) = roots_read(when) else { return Err(format!("isn't a condition: {when:?}")) };
+    let is_input = |root: &str| {
+        tool.parameters.iter().any(|input| matches!(&input.name, Data::Str(name) if name == root))
+    };
+    match roots.iter().find(|root| *root != "combat" && !is_input(root)) {
+        Some(root) => {
+            Err(format!("reads '{root}', and can only read the fight (combat) and the action's own inputs"))
+        }
+        None => Ok(()),
+    }
 }
 
 /// A package runtime's bytes as a caller holds them: a slice, a `Vec`, or a shared
@@ -1331,6 +1352,8 @@ pub use crate::package_mechanic::{
 mod trust_tests {
     use super::*;
     use crate::bundled_packages::{BundledPackages, BundledSources};
+    use crate::package_mechanic::Seen;
+    use std::sync::Arc;
 
     const SRD: &str = "sylvia.srd-lite.bg3";
 
@@ -1466,6 +1489,34 @@ tools:
             refusal(load_runtime("test.trust.other", &bundled_srd_runtime(), false)),
             "Package runtime contract does not match its manifest"
         );
+    }
+
+    /// SRD Lite's actions that need no reply by their policy alone, and one that rolls dice, don't say
+    /// that they run at once: each waits in the queue.
+    #[test]
+    fn an_srd_action_without_the_line_does_not_run_at_once() {
+        let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..").join("..");
+        let archive = BundledPackages::new(BundledSources::from_repository_root(&root)).bundled_srd_archive();
+        let admitted = sylvia_domain::package_archive::admit_package_archive(&archive.unwrap()).unwrap();
+        let manifest = admitted.manifests.iter().find(|manifest| manifest.package_id == SRD).unwrap();
+        let bytes = Arc::new(bundled_srd_runtime());
+        let nobody = Seen { state: JsonMap::new(), participants: JsonMap::new() };
+        for name in [
+            "take_dodge_action",
+            "take_disengage_action",
+            "help_srd_attack_action",
+            "use_srd_bardic_inspiration",
+            "use_srd_healers_kit",
+            "use_srd_second_wind",
+            "use_srd_action_surge",
+            "take_srd_short_rest_hit_die",
+            "use_monk_wholeness_of_body",
+            "resolve_combat_attack",
+        ] {
+            let declared = manifest.tools.iter().find(|tool| tool.name == name).expect(name);
+            let checker = materialize_player_action_checker(SRD, declared, &bytes).unwrap();
+            assert_eq!(checker.runs_at_once(&JsonMap::new(), &nobody), None, "{name}");
+        }
     }
 }
 

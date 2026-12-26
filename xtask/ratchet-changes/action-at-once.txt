@@ -1,0 +1,6 @@
+# An action's inputs and a queue are the untyped maps their neighbours pass; the check reads both.
+json-maps crates/sylvia-app +7
+# One test takes ten of SRD Lite's own actions and shows that none of them runs at the press.
+ruleset-names crates/sylvia-app +7
+# The made-up Ruleset's test names a word SRD Lite uses too.
+ruleset-names crates/sylvia-owner +1
