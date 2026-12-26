@@ -12756,11 +12756,12 @@ fn a_round_creature_fights_as_a_square_of_the_same_width() {
     let wall = solid("wall", "blocking", plain, [1.5, 1.5, 0.0], [10.0, 10.0, 10.0]);
     let inside = 2.0 * 0.7071;
     let away = [-50.0, 0.0, 0.0];
-    // The wolf's place and what else stands there, half of Bram's width, and where each of them walks.
-    for (id, wolf_at, geometry, bram, walk, prowl) in [
-        ("round-apart", away, vec![pool.clone()], 2.0, [0, -10, 0], [-50, 10, 0]),
-        ("round-beside", [3.6, 3.6, 0.0], vec![pool.clone()], inside, [0, -2, 0], [4, 4, 0]),
-        ("round-by-a-wall", away, vec![pool, wall], inside, [-10, 0, 0], [-50, 10, 0]),
+    // The wolf's place and what else stands there, half of Bram's width and of its own, and where each of them
+    // walks. Bram is squared first, and beside him it's the wolf that no longer fits.
+    for (id, wolf_at, geometry, [bram, beast], walk, prowl) in [
+        ("round-apart", away, vec![pool.clone()], [2.0, 2.0], [0, -10, 0], [-50, 10, 0]),
+        ("round-beside", [3.6, 3.6, 0.0], vec![pool.clone()], [2.0, inside], [0, -2, 0], [4, 4, 0]),
+        ("round-by-a-wall", away, vec![pool, wall], [inside, 2.0], [-10, 0, 0], [-50, 10, 0]),
     ] {
         let (fighter, state) = fighter_of_level(1);
         // The campaign knows its map has water.
@@ -12788,7 +12789,7 @@ fn a_round_creature_fights_as_a_square_of_the_same_width() {
             "participants": [fighter], "rolls": [d20(15), d20(5)],
             "steps": [
                 step("I face the wolf and walk.", vec![wolf(), start, goes("bram", walk)], json!([
-                    committed(1), footprint(0, square(bram)), footprint(1, square(2.0)),
+                    committed(1), footprint(0, square(bram)), footprint(1, square(beast)),
                     footprint(2, json!({"kind": "circle", "radius": 1.0})), committed(2), stands(0, json!(walk))
                 ])),
                 step("I wait.", vec![ends_the_turn(), goes("wolf-1", prowl), ends_the_turn()], json!([stands(1, json!(prowl))]))
