@@ -44,11 +44,7 @@ ui_surfaces:
 - id: deck
   capability: example.ferry-bell.play
   renderer: unit_list
-  source:
-    kind: object
-    fields:
-      participants: {kind: participants, kinds: []}
-      entities: {kind: state, namespace: example.ferry-bell, key: state}
+  source: {kind: literal, value: {}}
   actions:
   - id: ring-bell
     label: Ring the bell
