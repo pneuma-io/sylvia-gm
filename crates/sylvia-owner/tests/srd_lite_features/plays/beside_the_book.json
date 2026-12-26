@@ -1420,7 +1420,7 @@
           }
         ],
         "asks": true,
-        "shows": [{"at": "answered.choice.choice_id", "equals": "srd-second-chance"}, {"at": "answered.choice.prompt", "equals": "The roll missed by 4. Roll 1d10 for Tactical Mind and add it? A Second Wind is used only if the check then succeeds."}]
+        "shows": [{"at": "answered.choice.choice_id", "equals": "srd-second-chance"}, {"at": "answered.choice.prompt", "equals": "The check failed. Roll 1d10 for Tactical Mind and add it? A Second Wind is used only if the check then succeeds."}]
       },
       {
         "answer": "keep",
@@ -1433,36 +1433,8 @@
       }
     ]
   },
-  "tactical_mind/out-of-reach": {
-    "situation": "A check that missed by 11 can't be saved by a d10, so nothing is asked.",
-    "class": "fighter",
-    "hero": {"level": 2, "abilities": {"strength": 16}, "pools": {"second_wind": [2, 2]}},
-    "rolls": [[20, 8]],
-    "steps": [
-      {
-        "do": [
-          {
-            "ability_check": {
-              "actor": "hero",
-              "actor_state": "hero",
-              "ability": "strength",
-              "target_number": 22,
-              "circumstantial_modifier": 0,
-              "advantage": false,
-              "disadvantage": false
-            }
-          }
-        ],
-        "shows": [
-          {"at": "did.0.status", "equals": "action_committed"},
-          {"at": "did.0.context._outcome", "equals": "failure"},
-          {"at": "hero.resources.second_wind", "equals": 2}
-        ]
-      }
-    ]
-  },
-  "tactical_mind/a-look-says-no-number": {
-    "situation": "A failed Perception check asks without saying what it missed by.",
+  "tactical_mind/a-look": {
+    "situation": "A failed Perception check asks in the same words as any other.",
     "class": "fighter",
     "hero": {"level": 2, "abilities": {"wisdom": 10}, "pools": {"second_wind": [2, 2]}},
     "rolls": [[20, 8], [20, 8], [10, 9]],
@@ -1477,8 +1449,8 @@
                  {"at": "hero.resources.second_wind", "equals": 1}]}
     ]
   },
-  "tactical_mind/a-look-out-of-reach-asks-too": {
-    "situation": "A Perception check that a d10 can't save asks in the same words, so the question tells nothing. Rolling costs nothing.",
+  "tactical_mind/out-of-reach-asks-too": {
+    "situation": "A check that a d10 can't save asks in the same words, so neither the question nor its absence tells how much it missed by. Rolling costs nothing.",
     "class": "fighter",
     "hero": {"level": 2, "abilities": {"wisdom": 10}, "pools": {"second_wind": [2, 2]}},
     "rolls": [[20, 8], [20, 8], [10, 9]],
