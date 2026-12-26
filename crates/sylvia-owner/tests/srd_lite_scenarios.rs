@@ -5739,7 +5739,7 @@ fn a_counterspell_stops_a_spell() {
     let result = play(json!({
         "id": "counterspell-stops-rays", "description": "A mage answers a cast with Counterspell.", "covers": [],
         "initial_state": [{"key": "entities", "value": {"neri": bard_state, "mage": mage_state}}],
-        "participants": [bard, mage], "rolls": rolled(20, &[15, 5, 1]),
+        "participants": [bard, mage], "rolls": rolled(20, &[15, 5, 2]),
         "steps": [step("I loose three rays at the mage.", vec![
             tool("start_combat_encounter_entities", json!({
                 "first_actor": "neri", "second_actor": "mage", "first_surprised": false,
@@ -9469,16 +9469,17 @@ fn a_party_levels_on_the_recommended_choices() {
     use sylvia_app::authority::advancement;
     use sylvia_store::{AuthorityStore, StoreHandle};
 
-    const COMPANIONS: [&str; 3] = ["cleric", "ranger", "wizard"];
+    // Each companion's class and id. An input whose text is an entity's id is read as that entity.
+    const COMPANIONS: [(&str, &str); 3] = [("cleric", "ada"), ("ranger", "wren"), ("wizard", "odo")];
     let party = |id: &str, steps: Vec<J>| {
         let (hero, hero_state) = starter("fighter", "hero");
         let (mut participants, mut entities) = (vec![hero], json!({"hero": hero_state}));
-        for class in COMPANIONS {
-            let (mut participant, mut state) = starter(class, class);
+        for (class, id) in COMPANIONS {
+            let (mut participant, mut state) = starter(class, id);
             participant["data"]["party_role"] = json!("companion");
             state["advancement_target"] = json!(5);
             participants.push(participant);
-            entities[class] = state;
+            entities[id] = state;
         }
         let mut campaign = rift_041_state();
         campaign["advancement"]["maximum_level"] = json!(20);
@@ -9494,13 +9495,13 @@ fn a_party_levels_on_the_recommended_choices() {
         let (store, _thread) =
             StoreHandle::spawn(move || AuthorityStore::open_for_application_owner(&database, None)).unwrap();
         let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
-        for companion in COMPANIONS {
+        for (class, companion) in COMPANIONS {
             let read = |given: J| {
                 let read = advancement::recommended_levels(&store, "scenario-campaign", companion, given);
                 runtime.block_on(read).unwrap()
             };
             let mut plan = read(json!({}));
-            if companion == "ranger" {
+            if class == "ranger" {
                 let left = &plan["left"];
                 assert_eq!((&left["next_level"], &left["refused"]), (&json!(3), &J::Null), "{left}");
                 assert_eq!(plan["levels"].as_array().unwrap().len(), 1);
@@ -9546,16 +9547,16 @@ fn a_party_levels_on_the_recommended_choices() {
         for ((companion, level), card) in listed.iter().zip(&cards) {
             assert_eq!(json!(rows(card)), level["gives"], "{companion} {}", level["next_level"]);
         }
-        for companion in COMPANIONS {
+        for (class, companion) in COMPANIONS {
             assert_eq!(saved_sheet(directory, companion)["level"], 5, "{companion}");
             // The levels add to what the companion had: no spell is given up for a recommended one.
-            let had = starter(companion, companion).1["prepared_spells"].as_array().cloned();
+            let had = starter(class, companion).1["prepared_spells"].as_array().cloned();
             let has = saved_state(directory, companion)["prepared_spells"].clone();
             let lost: Vec<_> =
                 had.iter().flatten().filter(|spell| !has.as_array().unwrap().contains(spell)).collect();
             assert!(lost.is_empty(), "{companion} gave up {lost:?}");
         }
-        let cleric = saved_state(directory, "cleric")["prepared_spells"].clone();
+        let cleric = saved_state(directory, "ada")["prepared_spells"].clone();
         for spell in ["bless", "cure_wounds", "healing_word"] {
             assert!(cleric.as_array().unwrap().contains(&json!(spell)), "{spell}: {cleric}");
         }
@@ -9606,7 +9607,7 @@ fn bram_attacks(extra: J) -> J {
 /// shot has Disadvantage, so the 6 counts.
 fn archery_is_used() {
     let shot = json!({"weapon": "shortbow", "attack_mode": "ranged", "attack_ability": "dexterity",
-                      "wielding_two_handed": true});
+                      "disadvantage": true, "wielding_two_handed": true});
     a_style_is_used(
         "archery",
         styled_fighter("archery", "ranged", "shortbow", "shortbow"),
@@ -15885,18 +15886,24 @@ fn second_wind_as_a_second_class(id: &str, level: J, turn_starts_with: &[&str], 
         ],
         json!(begins),
     ));
+    // The Bonus Actions of a turn that began on 0.4.2's rules aren't counted: the next turn's are.
+    let counted = mid_fight.is_empty();
     steps.extend(mid_fight);
     let mut second_wind = sheet_action("second-wind", "neri");
-    second_wind["expect"] = json!([
-        {"subject": "receipt", "path": ["status"], "equals": "committed"},
-        hp(16), uses(1),
-        {"subject": "state", "path": [ENTITIES, "neri", "bonus_action"], "equals": 0}]);
+    let mut healed =
+        vec![json!({"subject": "receipt", "path": ["status"], "equals": "committed"}), hp(16), uses(1)];
+    if counted {
+        healed.push(holds("neri", "bonus_action", json!(0)));
+    }
+    second_wind["expect"] = json!(healed);
     steps.push(second_wind);
-    steps.push(step(
-        "(OOC: Second Wind again.)",
-        vec![tool("use_srd_second_wind", json!({"actor": "neri"}))],
-        json!([refused(0, "No Bonus Action left"), hp(16), uses(1)]),
-    ));
+    if counted {
+        steps.push(step(
+            "(OOC: Second Wind again.)",
+            vec![tool("use_srd_second_wind", json!({"actor": "neri"}))],
+            json!([refused(0, "No Bonus Action left"), hp(16), uses(1)]),
+        ));
+    }
     json!({
         "id": id, "description": "A bard with a Fighter level uses Second Wind in a fight.", "covers": [],
         "initial_state": [{"key": "entities", "value": {"neri": bard_state}},
@@ -15953,7 +15960,7 @@ fn a_bard_without_a_fighter_level_has_no_second_wind() {
             "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
                                          body("wolf-1", [30.0, 0.0, 0.0], "beast")])]}),
     );
-    let result = play(json!({
+    let scenario = json!({
         "id": "second-wind-no-fighter", "description": "A bard with no Fighter level asks for Second Wind.",
         "covers": [],
         "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
@@ -15974,11 +15981,15 @@ fn a_bard_without_a_fighter_level_has_no_second_wind() {
             json!([
                 committed(1),
                 refused(2, "Only a Fighter has Second Wind. Check input 'bonus_action'."),
-                refused(3, "The character has no authoritative Fighter level."),
-                holds("neri", "bonus_action", json!(1)),
+                {"subject": "tool_results", "path": [3, "result", "code"], "equals": "unavailable_catalog_tool"},
             ]),
         )]
-    }));
+    });
+    let result = play_then(scenario, |directory| {
+        // A turn's Bonus Action is written down once it is spent.
+        assert_eq!(saved_state(directory, "neri")["bonus_action"], J::Null);
+        passes_startup_check(directory);
+    });
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 

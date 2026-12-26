@@ -888,7 +888,8 @@ fn the_recommended_lists_name_options_the_rules_have() {
     }
     let abilities = tables["srd_advancement_ability_names"].as_object().expect("the abilities");
     let mut wrong = Vec::new();
-    for (class, lists) in tables["srd_recommended_choices"].as_object().expect("the lists") {
+    for (class, row) in tables["srd_recommended_choices"].as_object().expect("the lists") {
+        let lists = &row["choices"];
         let on = |list: &str| sorted_spells(&tables["srd_advancement_spell_lists"][list]);
         // At level 10 a Bard learns from three other classes too.
         let taught = &tables["srd_advancement_extra_spell_lists"][class]["lists"];
@@ -900,9 +901,7 @@ fn the_recommended_lists_name_options_the_rules_have() {
             .flatten()
             .flat_map(|list| on(list.as_str().unwrap()))
             .collect();
-        for (choice, listed) in
-            lists.as_object().expect("lists by choice").iter().filter(|(key, _)| *key != "id")
-        {
+        for (choice, listed) in lists.as_object().expect("lists by choice") {
             let listed: Vec<&str> = listed.as_array().unwrap().iter().filter_map(J::as_str).collect();
             let known = |id: &&&str| match choice.as_str() {
                 "spells" | "spells_left" => spells.contains(**id),

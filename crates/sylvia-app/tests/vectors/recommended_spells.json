@@ -27,7 +27,7 @@
   "thunderwave": {"origin_distance": 0}
  },
  "about_before": "What must be so of a creature before the spell can be cast on it.",
- "before": {"spare_the_dying": {"friend": {"hp": 0, "death_successes": 0, "death_failures": 0, "stable": false}}},
+ "before": {"greater_restoration": {"friend": {"exhaustion_level": 1, "conditions": ["exhaustion"]}}, "spare_the_dying": {"friend": {"hp": 0, "death_successes": 0, "death_failures": 0, "stable": false}}},
  "about_answers": "Spells that answer something in a fight. srd_lite_scenarios.rs plays each, in the test named.",
  "answers": {
   "counterspell": "a_counterspell_stops_a_spell",
