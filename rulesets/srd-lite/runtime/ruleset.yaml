@@ -338044,6 +338044,11 @@ tools:
         params:
           target_state: '{_target_state_id}'
           lasting_state: '{_lasting_state_id}'
+    - call: project_srd_creature_conditions
+      params:
+        target_state: '{_target_state_id}'
+        lasting_state: '{_lasting_state_id}'
+      condition: target_state.has_creature_conditions == true
     narrative:
       on_success: Active timed conditions are refreshed from their bounded durable sources.
       on_failure: Timed conditions cannot be refreshed.
