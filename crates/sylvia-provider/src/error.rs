@@ -263,6 +263,9 @@ pub struct ProviderError {
     pub waited_on: Option<Box<WaitedOn>>,
 }
 
+/// A wait that a player is told the end of: one a service asked for, of this many seconds or more.
+pub const TOLD_WAIT_SECONDS: f64 = 60.0;
+
 /// The connection whose service asked for a wait.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WaitedOn {
@@ -342,9 +345,8 @@ impl ProviderError {
     pub fn asked_wait(&self) -> Option<f64> {
         let paced = self.busy || self.is(ErrorKind::RateLimit);
         let otherwise = self.allowance.is_some() || self.request_refused.is_some();
-        self.retry_after.filter(|seconds| {
-            paced && !otherwise && (crate::retry::TOLD_WAIT_SECONDS..604_800.0).contains(seconds)
-        })
+        self.retry_after
+            .filter(|seconds| paced && !otherwise && (TOLD_WAIT_SECONDS..604_800.0).contains(seconds))
     }
 
     /// `isinstance(error, kind)`.
