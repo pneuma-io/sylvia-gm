@@ -21647,6 +21647,9 @@
             "type": "boolean",
             "x-sylvia-gm-role": "ruling"
           },
+          "extra_damage": {
+            "x-sylvia-gm-role": "ruling"
+          },
           "fear_source_in_sight": {
             "type": "boolean",
             "x-sylvia-gm-role": "ruling"
@@ -21684,6 +21687,9 @@
           },
           "request_after_hit_smite": {
             "type": "boolean",
+            "x-sylvia-gm-role": "choice"
+          },
+          "stat_block": {
             "x-sylvia-gm-role": "choice"
           },
           "target": {
@@ -48084,6 +48090,9 @@
             "type": "array",
             "x-sylvia-gm-role": "choice"
           },
+          "stat_block": {
+            "x-sylvia-gm-role": "choice"
+          },
           "strength_save": {
             "description": "Optional signed strength saving-throw modifier. Supply the source value or explicitly adjudicate it; omission does not establish a zero modifier.",
             "maximum": 30,
@@ -51372,6 +51381,9 @@
             "type": "boolean",
             "x-sylvia-gm-role": "ruling"
           },
+          "extra_damage": {
+            "x-sylvia-gm-role": "ruling"
+          },
           "fear_source_in_sight": {
             "type": "boolean",
             "x-sylvia-gm-role": "ruling"
@@ -51420,6 +51432,9 @@
           "on_miss": {
             "description": "Optional. The words the player reads if this attack misses, in the scene's voice. Sylvia shows only the line that matches the roll.",
             "type": "string",
+            "x-sylvia-gm-role": "choice"
+          },
+          "stat_block": {
             "x-sylvia-gm-role": "choice"
           },
           "target": {
@@ -51508,6 +51523,44 @@
           "namespace": "sylvia.srd-lite.bg3"
         }
       ],
+      "turn_statuses": [
+        "open"
+      ],
+      "writers": [
+        "dm"
+      ]
+    },
+    {
+      "capability": "dnd.srd.5.2.1.damage-healing-core",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "actor_state": {
+            "x-sylvia-gm-role": "choice"
+          },
+          "direction": {
+            "x-sylvia-gm-role": "choice"
+          },
+          "effect": {
+            "x-sylvia-gm-role": "ruling"
+          },
+          "entry": {
+            "x-sylvia-gm-role": "choice"
+          },
+          "stat_block": {
+            "x-sylvia-gm-role": "choice"
+          },
+          "targets": {
+            "x-sylvia-gm-role": "choice"
+          }
+        },
+        "required": [
+          "entry"
+        ],
+        "type": "object"
+      },
+      "name": "resolve_srd_creature_effect",
+      "state_predicates": [],
       "turn_statuses": [
         "open"
       ],
