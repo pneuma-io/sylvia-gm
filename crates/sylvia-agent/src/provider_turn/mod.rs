@@ -16,6 +16,7 @@
 //! handles the event before the phase goes on.
 
 pub mod actor;
+mod batch_texts;
 pub mod beats;
 pub mod decisions;
 pub mod hand_back;

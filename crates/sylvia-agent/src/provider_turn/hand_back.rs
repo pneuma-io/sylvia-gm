@@ -18,7 +18,7 @@
 //! whose turn it was, and the reply records that the story goes back. So a Retry, or a reply that
 //! carries on from another, stops where the first one did.
 
-use super::state::ProviderTurnState;
+use super::state::{NotedTurn, ProviderTurnState};
 use super::{TurnEvents, TurnResult};
 use crate::json_map::object;
 use crate::owner_port::TurnOwner;
@@ -34,16 +34,6 @@ const PLAYER_TURN_STEP: &str = "provider_player_turn_step";
 
 /// The record that this reply hands the story back.
 const STORY_GOES_BACK: &str = "provider_story_goes_back";
-
-/// A GM-controlled actor's turn that has come up since the player last had a say.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct NotedTurn {
-    actor: String,
-    /// The round it is in, where the engine keeps the order and it was seen live.
-    round: Option<i64>,
-    /// How many results the reply had when it came up: what ends it comes after them.
-    results: usize,
-}
 
 /// Before an engine step: whose open turn it runs in, when that is a character the player controls.
 pub async fn before_step(

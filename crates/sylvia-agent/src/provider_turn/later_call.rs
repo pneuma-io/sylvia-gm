@@ -58,7 +58,7 @@ impl NotRun {
         let mut result = object(vec![
             ("status", json!("superseded_by_catalog_refresh")),
             ("state_changed", json!(false)),
-            ("instruction", json!(super::tool_batch::batch_instruction(self.instruction_key()))),
+            ("instruction", json!(super::batch_texts::batch_instruction(self.instruction_key()))),
         ]);
         if let Some(reason) = self.reason() {
             result.insert("reason".into(), json!(reason));
