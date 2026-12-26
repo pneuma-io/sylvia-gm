@@ -71,7 +71,7 @@ fn a_charm_aimed_by_a_formula_is_named() {
         let text = format!(
             "
 definitions:
-  aims: {{glow: {{action: charm}}, sting: {{action: if(late, 'wait', 'charm')}}}}
+  aims: {{glow: {{action: charm}}, sting: {{action: \"if(late, 'wait', 'charm')\"}}}}
   others: {{hush: {{action: charm}}}}
 tools:
   list_charms:
@@ -82,12 +82,12 @@ tools:
         );
         unseen(&record, &data(&text))
     };
-    assert_eq!(list("definitions.others[_charm]", "_aim"), Vec::<String>::new());
+    assert_eq!(list("'definitions.others[_charm]'", "_aim"), Vec::<String>::new());
     assert_eq!(list("{action: \"'charm'\"}", "_aim"), Vec::<String>::new());
-    assert_eq!(list("definitions.aims[_charm]", "_aim"), ["sting"]);
+    assert_eq!(list("'definitions.aims[_charm]'", "_aim"), ["sting"]);
     assert_eq!(list("aim_for(_charm)", "_aim"), ["aim_for(_charm)"]);
     assert_eq!(list("{action: _how}", "_aim"), ["_how"]);
-    assert_eq!(list("definitions.others[_charm]", "aim_for(_charm)"), ["aim_for(_charm)"]);
+    assert_eq!(list("'definitions.others[_charm]'", "aim_for(_charm)"), ["aim_for(_charm)"]);
 }
 
 fn data(text: &str) -> Data {
