@@ -43,6 +43,23 @@ fn tool_properties(record: &Json, name: &str) -> Json {
 }
 
 #[test]
+fn the_story_keeps_to_the_weapon_the_panels_show_in_hand() {
+    let guide = guide();
+    for phrase in [
+        "The active set is what the character holds, and the player's panels show it.",
+        "Narrate that weapon, from the opening scene on.",
+        "change the set in the same turn with `activate_srd_weapon_set` or `prepare_srd_weapon_set`",
+        "say the weapon still has to be drawn",
+    ] {
+        assert!(guide.contains(phrase), "the GM guide lost: {phrase}");
+    }
+    let tools = runtime_tools();
+    for tool in ["activate_srd_weapon_set", "prepare_srd_weapon_set"] {
+        assert!(tools[tool].is_object(), "the GM guide names {tool}, which the rules don't have");
+    }
+}
+
+#[test]
 fn d20_tests_are_only_for_uncertain_outcomes_and_never_invent_competence() {
     let description = runtime_tools()["d20_test"]["description"].as_str().unwrap().to_owned();
     assert!(description.contains("only when success or failure is genuinely uncertain"));
