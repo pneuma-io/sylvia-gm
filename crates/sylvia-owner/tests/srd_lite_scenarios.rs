@@ -15030,7 +15030,7 @@ fn a_042_elf_without_a_lineage_is_asked_for_it_at_their_next_level() {
 /// An Elf saved by 0.4.2 with no spellcasting lineage: straight after the update her card offers the three
 /// lineages with nothing filled in. A lineage without its cantrip and ability is refused; the whole answer
 /// is saved, its cantrip is ready beside her own spells and can be changed after a Long Rest, and her next
-/// level no longer asks.
+/// level doesn't ask for it.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_042_elf_chooses_their_lineage_on_the_card() {
@@ -15415,7 +15415,7 @@ fn the_question_before_a_rangers_level_names_every_pick() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
-/// A Barbarian learns a third weapon mastery at level 4 (#1761). Neither a companion's card nor Sylvia's proposal
+/// A Barbarian learns a third weapon mastery at level 4. Neither a companion's card nor Sylvia's proposal
 /// takes the level without it: both name it, and the level then puts it on the sheet.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
@@ -15901,7 +15901,7 @@ fn a_042_fighter_chooses_their_weapon_masteries_on_the_card() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
-/// A Barbarian who reached level 4 on 0.4.2 was never asked for their third weapon mastery (#1761). After the
+/// A Barbarian who reached level 4 on 0.4.2 was never asked for their third weapon mastery. After the
 /// update a card offers the one that is missing, and the sheet keeps the two they had.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
