@@ -308,6 +308,8 @@ test('while a reply runs, the panels say whose turn is being played, not that th
   const encounter = projection.surfaces.find((/** @type {any} */ item) => item.renderer === 'encounter').data;
   Object.assign(encounter.combat, { encounter_active: true, current_actor: 'stoker', active_actor: 'stoker' });
   encounter.participants = [{ id: 'stoker', data: { name: 'The Stoker' } }];
+  // A changed scene reaches the page as a whole new view.
+  api.state.panelProjection = { ...api.state.panelProjection };
   assert.equal(reason(), 'It’s The Stoker’s turn. Your actions return on your turn.');
 });
 
