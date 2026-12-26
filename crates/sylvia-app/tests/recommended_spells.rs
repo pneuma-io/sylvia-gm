@@ -78,7 +78,7 @@ fn recommended(lists: &J, vectors: &J, definitions: &J) -> (BTreeSet<String>, BT
     let is = |part: &str, key: &str| rows(&vectors[part]).iter().any(|listed| listed == key);
     let (mut spells, mut options) = (BTreeSet::new(), BTreeSet::new());
     let classes = lists.as_object().expect("a list for each class").values();
-    for (key, list) in classes.filter_map(J::as_object).flatten().filter(|(key, _)| *key != "id") {
+    for (key, list) in classes.filter_map(|class| class["choices"].as_object()).flatten() {
         if is("spells", key) {
             spells.extend(named(list));
         } else if lands["list"] == *key {
