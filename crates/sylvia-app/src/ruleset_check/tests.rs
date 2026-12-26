@@ -517,13 +517,20 @@ fn a_finding_admission_names_no_package_for_is_listed_once_under_its_package() {
 
 /// The coin ruleset with `file` as its lines for the player.
 fn with_player_changes(file: &[u8]) -> Vec<RulesetDiagnostic> {
-    let mut draft = compile_ruleset_source(SOURCE.as_bytes()).expect("the coin ruleset compiles").draft;
+    with_files(SOURCE, &[(PLAYER_CHANGES_PATH, file)])
+}
+
+/// The ruleset `source` makes, with more `files`, in path order.
+fn with_files(source: &str, files: &[(&str, &[u8])]) -> Vec<RulesetDiagnostic> {
+    let mut draft = compile_ruleset_source(source.as_bytes()).expect("the ruleset compiles").draft;
     let declarations = "content/content-declarations.json";
     let (_, declared) = draft.payloads.iter_mut().find(|(path, _)| path == declarations).unwrap();
     let mut value: Json = serde_json::from_slice(declared).unwrap();
-    value["inclusions"][0]["links"]["artifacts"].as_array_mut().unwrap().push(PLAYER_CHANGES_PATH.into());
+    let linked = value["inclusions"][0]["links"]["artifacts"].as_array_mut().unwrap();
+    linked.extend(files.iter().map(|(path, _)| Json::from(*path)));
+    linked.sort_by_key(|item| item.as_str().unwrap().to_owned());
     *declared = sylvia_domain::package_library::canonical_json_bytes(&value);
-    draft.payloads.push((PLAYER_CHANGES_PATH.into(), file.to_vec()));
+    draft.payloads.extend(files.iter().map(|(path, bytes)| ((*path).to_owned(), bytes.to_vec())));
     let archive = materialize_package_archive(&[draft]).expect("the edited ruleset archives");
     check_package(&admit_package_archive(&archive.archive).expect("the archive admits"))
 }
@@ -544,4 +551,79 @@ fn lines_for_the_player_past_their_limits_are_found() {
     let finding = only(&with_player_changes(late), "player_changes_invalid");
     assert_eq!(finding.path.as_deref(), Some("$[1].version"));
     only(&with_player_changes(b"Heads wins."), "player_changes_invalid");
+}
+
+/// Corrections name a Plan's heroes and fields they have, with values they can hold, in versions the
+/// player is told about. A finished package's file is held to that whether or not a source made it.
+#[test]
+fn corrections_a_hero_cant_take_are_found() {
+    let heroes = "participant_artifacts:
+- kind: hero
+  schema_id: example.coin-rules.hero.v1
+  schema:
+    $id: example.coin-rules.hero.v1
+    type: object
+    properties:
+      coins: {type: integer, minimum: 0}
+    additionalProperties: false
+  entity_kind: hero
+  entity_state_schema:
+    type: object
+    properties:
+      luck: {type: integer, minimum: 0}
+    required: [luck]
+    additionalProperties: false
+  initial_state_calculations: []
+state_kinds:
+  hero:
+    type: object
+    properties:
+      luck: {type: integer, minimum: 0}
+      cursed: {type: boolean}
+";
+    let source = SOURCE.replace("participant_artifacts: []\n", heroes);
+    let found_on = |character: &str, values: Json, told: &str| {
+        let lines = format!(r#"[{{"version": "{told}", "lines": ["Heroes have more luck."]}}]"#);
+        let corrections = serde_json::json!([{"version": "1.0.0", "corrections": [
+            {"characters": [character], "reason": "The gambler starts with two coins.", "values": values}]}]);
+        let file = serde_json::to_vec(&corrections).unwrap();
+        let files = [(CHARACTER_CORRECTIONS_PATH, &file[..]), (PLAYER_CHANGES_PATH, lines.as_bytes())];
+        let mut found = with_files(&source, &files);
+        found.retain(|finding| finding.code == "character_corrections_invalid");
+        found
+    };
+    let found = |values, told| found_on("first-night/gambler", values, told);
+    let value = |place: &str, field: &str, now: Json| serde_json::json!({"in": place, "field": field, "was": 1, "now": now});
+    let mut while_cursed = value("state", "luck", 2.into());
+    while_cursed["while"] = serde_json::json!({"cursed": null});
+    let mut kept =
+        serde_json::json!({"in": "state", "field": "luck", "keep": true, "while": {"cursed": true}});
+    let good = serde_json::json!([value("sheet", "coins", 2.into()), while_cursed, kept]);
+    assert_eq!(found(good.clone(), "1.0.0"), Vec::new());
+    let unnamed = found_on("gambler", good.clone(), "1.0.0");
+    assert_eq!(unnamed.len(), 1, "{unnamed:#?}");
+    assert_eq!(unnamed[0].path.as_deref(), Some("$[0].corrections[0].characters[0]"));
+    kept["field"] = "fate".into();
+    while_cursed["while"] = serde_json::json!({"blessed": true});
+    for (values, told, path) in [
+        (good, "0.9.0", "version"),
+        (serde_json::json!([value("sheet", "luck", 2.into())]), "1.0.0", "corrections[0].values[0].field"),
+        (serde_json::json!([value("state", "luck", (-1).into())]), "1.0.0", "corrections[0].values[0].now"),
+        (serde_json::json!([value("sheet", "coins", "two".into())]), "1.0.0", "corrections[0].values[0].now"),
+        (
+            serde_json::json!([value("sheet", "coins", 2.into()), kept]),
+            "1.0.0",
+            "corrections[0].values[1].field",
+        ),
+        (
+            serde_json::json!([value("sheet", "coins", 2.into()), while_cursed]),
+            "1.0.0",
+            "corrections[0].values[1].while.blessed",
+        ),
+    ] {
+        let found = found(values, told);
+        let paths: Vec<_> = found.iter().filter_map(|finding| finding.path.as_deref()).collect();
+        assert_eq!(paths, [format!("$[0].{path}")], "{found:#?}");
+        assert_eq!(found[0].file.as_deref(), Some(CHARACTER_CORRECTIONS_PATH));
+    }
 }

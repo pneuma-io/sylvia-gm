@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 /// The releases before this one whose rules a campaign may still be on: it keeps them until the
 /// player takes the update. The build reads each one's copy in `tests/fixtures/shipped-<release>`,
 /// and fails when a copy is missing, says nothing, or isn't named here.
-pub(super) const OLDER_RELEASES: [&str; 1] = ["0.4.1"];
+pub(super) const OLDER_RELEASES: [&str; 2] = ["0.4.1", "0.4.2"];
 
 /// The rules file of a ruleset Sylvia ships or shipped.
 #[derive(Debug)]
