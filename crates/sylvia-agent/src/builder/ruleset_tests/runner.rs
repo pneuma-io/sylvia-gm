@@ -894,7 +894,7 @@ async fn retry_offer(store: &StoreHandle, failed: Option<&SessionFailure>) -> Re
 async fn play_stop_session(context: &StepContext<'_>, played: &mut Played) -> Result<(), ScenarioError> {
     played.tool_results = Vec::new();
     stop_session(context, false).await?;
-    played.receipt = Some(retry_offer(context.store).await?);
+    played.receipt = Some(retry_offer(context.store, None).await?);
     Ok(())
 }
 
