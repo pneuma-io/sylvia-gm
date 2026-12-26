@@ -45779,6 +45779,9 @@ character_features:
       from: actor.data.classes
       id: actor.data.subclasses[row.id]
       level: row.level
+    feat:
+      from: actor.data.origin_feats
+      id: row
   moments:
     test:
       gives:
@@ -45812,6 +45815,9 @@ character_features:
         advantage: any
         bardic_inspiration: highest
         wild_shape: highest
+    initiative_rolled:
+      changes:
+        swap: any
     turn_begins:
       changes:
         healing: sum
@@ -47031,6 +47037,18 @@ character_features:
         - list_push:
             list: _feature_rows
             value: {label: "'Resistance to'", value: resistance_to}
+    initiative_swap:
+      label: Alert
+      text: As you roll Initiative, you can swap your result with that of a willing ally in the fight, unless one of
+        you is Incapacitated.
+      held_by: {feat: alert}
+      answers:
+        # The Game Master plays a companion, so the player isn't asked about a companion's own feat.
+        at: initiative_rolled
+        when: actor.data.party_role != 'companion' and not ('incapacitated' in actor_state.conditions or 'paralyzed'
+          in actor_state.conditions or 'petrified' in actor_state.conditions or 'stunned' in actor_state.conditions
+          or 'unconscious' in actor_state.conditions)
+        changes: {swap: true}
 tools:
   prepare_srd_creature_space_route:
     pre_conditions:
@@ -63674,6 +63692,7 @@ tools:
                   roll: _initiative_entry.roll
                   modifier: _initiative_entry.modifier
                   label: _initiative_summon_name
+                  initiative_rolled: _initiative_entry.initiative_rolled
               store_as: _initiative_order_with_summons
           - condition: _initiative_linked_steed != ''
             on_true:
@@ -63694,6 +63713,7 @@ tools:
                   modifier: _initiative_entry.modifier
                   label: _initiative_summon_name
                   initiative_source_label: _initiative_entry.label
+                  initiative_rolled: _initiative_entry.initiative_rolled
     - set:
         field: combat.order
         value: _initiative_order_with_summons
@@ -63791,6 +63811,19 @@ tools:
         - list_push:
             list: _initiative_order
             value: _actor_initiative_entry
+    - set:
+        field: _initiative_as_rolled
+        value: _initiative_order
+    - for_each:
+        collection: _initiative_as_rolled
+        as: _swap_asked
+        do:
+        - call: offer_srd_initiative_swap
+          params:
+            actor_state: '{_swap_asked.entity_id}'
+            entries: '{_initiative_order}'
+          export_context:
+            _initiative_order: _swapped_entries
     - sort:
         collection: _initiative_order
         by: initiative_result
@@ -63909,13 +63942,20 @@ tools:
               list: _initiative_details
               value:
                 label: '''Total'''
-                value: _entry.initiative_result
+                value: if(_entry.initiative_rolled == null, _entry.initiative_result, _entry.initiative_rolled)
                 equation:
                   die_sides: 20
                   roll: _entry.roll.total
                   modifier: _entry.modifier
-                  total: _entry.initiative_result
+                  total: if(_entry.initiative_rolled == null, _entry.initiative_result, _entry.initiative_rolled)
             store_as: _initiative_details
+          - condition: _entry.initiative_swapped_with != null
+            on_true:
+            - list_push:
+                list: _initiative_details
+                value:
+                  label: '''Swapped with '' + _entry.initiative_swapped_with'
+                  value: _entry.initiative_result
           - condition: len(_steed_initiative_equations) < 4
             on_true:
             - list_push:
@@ -63927,7 +63967,7 @@ tools:
                     die_sides: 20
                     roll: _entry.roll.total
                     modifier: _entry.modifier
-                    total: _entry.initiative_result
+                    total: if(_entry.initiative_rolled == null, _entry.initiative_result, _entry.initiative_rolled)
     - for_each:
         collection: combatants
         as: _rest_combatant
@@ -137812,6 +137852,124 @@ tools:
       visible_to_player: false
     parameters:
     - param_actor_state_d3c054b169a46c77
+  read_srd_initiative_ally:
+    description: Whether a creature in Initiative is one a party member can swap with. Exports _initiative_ally.
+    effects:
+    - set:
+        field: _initiative_ally
+        value: creature_state.creature_kind == 'character' and creature_state.is_alive == true and (creature_state.conditions
+          == null or not ('incapacitated' in creature_state.conditions or 'paralyzed' in creature_state.conditions
+          or 'petrified' in creature_state.conditions or 'stunned' in creature_state.conditions or 'unconscious'
+          in creature_state.conditions))
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: creature_state
+      kind: creature
+      resolve: entity
+  offer_srd_initiative_swap:
+    description: Asks the player, for a character whose feature lets them, whether to swap the Initiative just rolled
+      with an ally's. Exports the rolled entries as they then stand, _swapped_entries.
+    effects:
+    - set:
+        field: _swapped_entries
+        value: entries
+    - moment:
+        name: initiative_rolled
+        holder: actor_state
+      store_as: _features
+    - condition: _features.swap == true
+      on_true:
+      - set:
+          field: _swap_own
+          value: null
+      - for_each:
+          collection: entries
+          as: _swap_entry
+          do:
+          - set:
+              field: _swap_own
+              value: _swap_entry
+            condition: _swap_entry.entity_id == _actor_state_id
+      - set:
+          field: _swap_options
+          value: []
+      - list_push:
+          list: _swap_options
+          value:
+            id: '''keep'''
+            label: '''Keep '' + text(_swap_own.initiative_result)'
+      - for_each:
+          collection: entries
+          as: _swap_entry
+          do:
+          - call: read_srd_initiative_ally
+            params:
+              creature_state: '{_swap_entry.entity_id}'
+            export_context:
+              _initiative_ally: _initiative_ally
+          - condition: _initiative_ally == true and _swap_entry.initiative_result != _swap_own.initiative_result
+            on_true:
+            - list_push:
+                list: _swap_options
+                value:
+                  id: _swap_entry.entity_id
+                  label: _swap_entry.label + ', ' + text(_swap_entry.initiative_result)
+      - condition: len(_swap_options) > 1
+        on_true:
+        - request_choice:
+            choice_id: srd-initiative-swap
+            prompt: '{actor_state.name} rolled {_swap_own.initiative_result} for Initiative. Swap with an ally?'
+            options: _swap_options
+            decline: keep
+          store_as: _swap_with
+        - condition: _swap_with != 'keep'
+          on_true:
+          - set:
+              field: _swap_other
+              value: null
+          - for_each:
+              collection: entries
+              as: _swap_entry
+              do:
+              - set:
+                  field: _swap_other
+                  value: _swap_entry
+                condition: _swap_entry.entity_id == _swap_with
+          - set:
+              field: _swapped_entries
+              value: []
+          - for_each:
+              collection: entries
+              as: _swap_entry
+              do:
+              - set:
+                  field: _swap_patch
+                  value: {}
+              - set:
+                  field: _swap_from
+                  value: if(_swap_entry.entity_id == _actor_state_id, _swap_other, _swap_own)
+              - condition: _swap_entry.entity_id == _actor_state_id or _swap_entry.entity_id == _swap_with
+                on_true:
+                - set:
+                    field: _swap_patch
+                    value:
+                      initiative_result: _swap_from.initiative_result
+                      initiative_rolled: if(_swap_entry.initiative_rolled == null, _swap_entry.initiative_result, _swap_entry.initiative_rolled)
+                      initiative_swapped_with: _swap_from.label
+              - list_push:
+                  list: _swapped_entries
+                  value: merge(_swap_entry, _swap_patch)
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - name: entries
+      type: array
+      items:
+        type: object
   resolve_srd_fire_shield_hit:
     effects:
     - set:

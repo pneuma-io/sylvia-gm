@@ -1143,5 +1143,105 @@
         {"at": "wolf.movement_remaining", "equals": 0}
       ]}
     ]
+  },
+  "alert/swaps": {
+    "situation": "A character with Alert who rolls low takes an ally's place in Initiative, and the ally takes theirs.",
+    "class": "rogue",
+    "hero": {"level": 1, "data": {"origin_feats": ["alert"]}},
+    "ally": {"class": "fighter", "level": 1},
+    "others": [{"creature_id": "wolf-2", "at": [40, 0]}],
+    "others_fight": true,
+    "at": 20,
+    "fight": true,
+    "initiative": [1, 20, 10],
+    "rolls": [[20, 1], [20, 20], [20, 10]],
+    "steps": [
+      {"do": [], "asks": true, "shows": [{"at": "answered.choice.choice_id", "equals": "srd-initiative-swap"}]},
+      {"answer": "ally", "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "combat.order.0.entity_id", "equals": "hero"},
+        {"at": "combat.order.1.entity_id", "equals": "wolf-2"},
+        {"at": "combat.order.2.entity_id", "equals": "ally"},
+        {"at": "combat.order.0.roll.total", "equals": 1},
+        {"at": "combat.order.2.roll.total", "equals": 20}
+      ]}
+    ]
+  },
+  "alert/keeps": {
+    "situation": "A character with Alert may keep their own Initiative.",
+    "class": "rogue",
+    "hero": {"level": 1, "data": {"origin_feats": ["alert"]}},
+    "ally": {"class": "fighter", "level": 1},
+    "others": [{"creature_id": "wolf-2", "at": [40, 0]}],
+    "others_fight": true,
+    "at": 20,
+    "fight": true,
+    "initiative": [1, 20, 10],
+    "rolls": [[20, 1], [20, 20], [20, 10]],
+    "steps": [
+      {"do": [], "asks": true, "shows": [{"at": "answered.choice.choice_id", "equals": "srd-initiative-swap"}]},
+      {"answer": "keep", "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "combat.order.0.entity_id", "equals": "ally"},
+        {"at": "combat.order.1.entity_id", "equals": "wolf-2"},
+        {"at": "combat.order.2.entity_id", "equals": "hero"}
+      ]}
+    ]
+  },
+  "alert/ally-stunned": {
+    "situation": "An ally who is Stunned is Incapacitated, so nobody is asked to swap with them.",
+    "class": "rogue",
+    "hero": {"level": 1, "data": {"origin_feats": ["alert"]}},
+    "ally": {"class": "fighter", "level": 1},
+    "before_the_fight": [{"apply_srd_condition": {"target": "ally", "condition": "stunned"}}],
+    "others": [{"creature_id": "wolf-2", "at": [40, 0]}],
+    "others_fight": true,
+    "at": 20,
+    "fight": true,
+    "initiative": [1, 20, 10],
+    "steps": [
+      {"do": [], "shows": [
+        {"at": "combat.order.0.entity_id", "equals": "ally"},
+        {"at": "combat.order.1.entity_id", "equals": "wolf-2"},
+        {"at": "combat.order.2.entity_id", "equals": "hero"}
+      ]}
+    ]
+  },
+  "alert/stunned": {
+    "situation": "A character with Alert who is Stunned is Incapacitated, so they can't swap.",
+    "class": "rogue",
+    "hero": {"level": 1, "data": {"origin_feats": ["alert"]}},
+    "ally": {"class": "fighter", "level": 1},
+    "before_the_fight": [{"apply_srd_condition": {"target": "hero", "condition": "stunned"}}],
+    "others": [{"creature_id": "wolf-2", "at": [40, 0]}],
+    "others_fight": true,
+    "at": 20,
+    "fight": true,
+    "initiative": [1, 20, 10],
+    "steps": [
+      {"do": [], "shows": [
+        {"at": "combat.order.0.entity_id", "equals": "ally"},
+        {"at": "combat.order.1.entity_id", "equals": "wolf-2"},
+        {"at": "combat.order.2.entity_id", "equals": "hero"}
+      ]}
+    ]
+  },
+  "alert/without": {
+    "situation": "A character without Alert isn't asked about Initiative.",
+    "class": "rogue",
+    "hero": {"level": 1, "data": {"origin_feats": ["skilled"]}},
+    "ally": {"class": "fighter", "level": 1},
+    "others": [{"creature_id": "wolf-2", "at": [40, 0]}],
+    "others_fight": true,
+    "at": 20,
+    "fight": true,
+    "initiative": [1, 20, 10],
+    "steps": [
+      {"do": [], "shows": [
+        {"at": "combat.order.0.entity_id", "equals": "ally"},
+        {"at": "combat.order.1.entity_id", "equals": "wolf-2"},
+        {"at": "combat.order.2.entity_id", "equals": "hero"}
+      ]}
+    ]
   }
 }

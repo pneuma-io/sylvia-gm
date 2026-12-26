@@ -44,6 +44,7 @@
 //! where it stands (`"at": [0, 20]`), and with `"others_fight": true` they have turns too, in the order
 //! `initiative` rolls. `"ally": {"class": "fighter", "level": 1, ...}`, said as the
 //! hero is, is a second character, `ally`, who then stands where the wolf would.
+//! What is done `before_the_fight` is written as a step's `do` is.
 //!
 //! What every caster's class has alike is in `plays/every_class.json`: a play for each case by the
 //! last part of its id, for the classes it names, with what differs (`"$cast"`) filled in from the
@@ -530,6 +531,9 @@ fn played(class: &str, case: &J, play_of_it: &J) -> Result<Option<String>, Strin
                    "destroyed": {"active": false, "movement": "passable", "visibility": "clear"}})
         });
         scene["geometry"] = walls.chain(water).collect();
+        for done in play_of_it["before_the_fight"].as_array().into_iter().flatten() {
+            before.extend(calls(done, &character));
+        }
         before.push(if play_of_it["others_fight"] == json!(true) {
             let others =
                 play_of_it["others"].as_array().unwrap().iter().map(|one| one["creature_id"].clone());
