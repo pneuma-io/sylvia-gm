@@ -125594,7 +125594,6 @@ tools:
     - name: damage_expression
       type: enum
       enum_values:
-      - fixed-1
       - d4
       - d6
       - d8
@@ -125605,9 +125604,28 @@ tools:
       - 2d8
       - 2d10
       - 2d12
-      - 3d10
+      - 3d4
       - 3d6
+      - 3d8
+      - 3d10
+      - 3d12
+      - 4d4
+      - 4d6
+      - 4d8
+      - 4d10
+      - 4d12
       - 5d6
+      - 5d8
+      - 5d10
+      - 6d6
+      - 6d8
+      - 6d10
+      - 7d6
+      - 7d8
+      - 8d6
+      - 8d8
+      - 10d6
+      - 12d6
       description: Damage dice only; select one exact enum value and do not include a modifier.
     - name: damage_modifier
       type: integer
@@ -313605,7 +313623,6 @@ tools:
     - name: damage_expression
       type: enum
       enum_values:
-      - fixed-1
       - d4
       - d6
       - d8
@@ -313616,9 +313633,28 @@ tools:
       - 2d8
       - 2d10
       - 2d12
-      - 3d10
+      - 3d4
       - 3d6
+      - 3d8
+      - 3d10
+      - 3d12
+      - 4d4
+      - 4d6
+      - 4d8
+      - 4d10
+      - 4d12
       - 5d6
+      - 5d8
+      - 5d10
+      - 6d6
+      - 6d8
+      - 6d10
+      - 7d6
+      - 7d8
+      - 8d6
+      - 8d8
+      - 10d6
+      - 12d6
       description: Damage dice only; select one exact enum value and do not include a modifier.
     - name: damage_modifier
       type: integer

@@ -172,6 +172,40 @@ fn a_wolfs_bite_in_two_steps_knocks_its_target_down() {
     );
 }
 
+/// A Hill Giant's club rolls the three dice the book gives it, in one call and in two steps.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_hill_giants_club_rolls_three_dice_and_knocks_its_target_down() {
+    let club = json!({
+        "attack_name": "Tree Club", "attack_modifier": 8,
+        "damage_expression": "3d8", "damage_modifier": 5, "damage_type": "bludgeoning"
+    });
+    let two_steps = vec![
+        wolf_bites(club.clone()),
+        tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"})),
+    ];
+    for (id, turn) in [("giant-club", vec![wolf_attacks(club)]), ("giant-club-two-steps", two_steps)] {
+        let giant = json!({"stat_block": "Hill Giant", "creature_type": "giant"});
+        let steps = turn.len();
+        Fight {
+            id: id.into(),
+            prepared: vec![creature("wolf-1", "The Tall One", giant)],
+            second: "neri",
+            bodies: wolf_and_bard(),
+            turn,
+            rolls: vec![d20(12), d8(2), d8(3), d8(4)],
+        }
+        .play(
+            json!([
+                committed(1 + steps),
+                holds("neri", "hp", json!(26)),
+                holds("neri", "conditions", json!(["prone"]))
+            ]),
+            |directory| assert_eq!(all_beside(directory, WHAT_IT_DOES), [json!(["Prone"])]),
+        );
+    }
+}
+
 /// The Bite takes the legs from a Medium or smaller creature only, and a miss from none.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
