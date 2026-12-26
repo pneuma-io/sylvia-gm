@@ -58985,7 +58985,8 @@
                   "sets": [
                     "melee"
                   ],
-                  "versatile": true
+                  "versatile": true,
+                  "words": "battle axe"
                 },
                 {
                   "hands": 1,
@@ -59049,7 +59050,8 @@
                   "sets": [
                     "melee"
                   ],
-                  "versatile": false
+                  "versatile": false,
+                  "words": "great axe"
                 },
                 {
                   "hands": 2,
@@ -59058,7 +59060,8 @@
                   "sets": [
                     "melee"
                   ],
-                  "versatile": false
+                  "versatile": false,
+                  "words": "great club"
                 },
                 {
                   "hands": 2,
@@ -59067,7 +59070,8 @@
                   "sets": [
                     "melee"
                   ],
-                  "versatile": false
+                  "versatile": false,
+                  "words": "great sword"
                 },
                 {
                   "hands": 2,
@@ -59095,7 +59099,8 @@
                     "melee",
                     "ranged"
                   ],
-                  "versatile": false
+                  "versatile": false,
+                  "words": "hand axe"
                 },
                 {
                   "hands": 2,
@@ -59151,7 +59156,8 @@
                   "sets": [
                     "ranged"
                   ],
-                  "versatile": false
+                  "versatile": false,
+                  "words": "long bow"
                 },
                 {
                   "hands": 1,
@@ -59160,7 +59166,8 @@
                   "sets": [
                     "melee"
                   ],
-                  "versatile": true
+                  "versatile": true,
+                  "words": "long sword"
                 },
                 {
                   "hands": 1,
@@ -59187,7 +59194,8 @@
                   "sets": [
                     "melee"
                   ],
-                  "versatile": false
+                  "versatile": false,
+                  "words": "morning star"
                 },
                 {
                   "hands": 2,
@@ -59223,7 +59231,8 @@
                   "sets": [
                     "melee"
                   ],
-                  "versatile": true
+                  "versatile": true,
+                  "words": "quarter staff"
                 },
                 {
                   "hands": 1,
@@ -59250,7 +59259,8 @@
                   "sets": [
                     "ranged"
                   ],
-                  "versatile": false
+                  "versatile": false,
+                  "words": "short bow"
                 },
                 {
                   "hands": 1,
@@ -59259,7 +59269,8 @@
                   "sets": [
                     "melee"
                   ],
-                  "versatile": false
+                  "versatile": false,
+                  "words": "short sword"
                 },
                 {
                   "hands": 1,
@@ -59315,7 +59326,8 @@
                   "sets": [
                     "melee"
                   ],
-                  "versatile": true
+                  "versatile": true,
+                  "words": "war hammer"
                 },
                 {
                   "hands": 1,

@@ -39534,6 +39534,10 @@ definitions:
   - {weapon: battleaxe, name: 'BATTLE AXE'}
   - {weapon: battleaxe, name: 'Battle axe'}
   - {weapon: battleaxe, name: 'BattleAxe'}
+  - {weapon: battleaxe, name: 'battle-axe'}
+  - {weapon: battleaxe, name: 'Battle-Axe'}
+  - {weapon: battleaxe, name: 'BATTLE-AXE'}
+  - {weapon: battleaxe, name: 'Battle-axe'}
   - {weapon: blowgun, name: 'blowgun'}
   - {weapon: blowgun, name: 'Blowgun'}
   - {weapon: blowgun, name: 'BLOWGUN'}
@@ -39560,6 +39564,10 @@ definitions:
   - {weapon: greataxe, name: 'GREAT AXE'}
   - {weapon: greataxe, name: 'Great axe'}
   - {weapon: greataxe, name: 'GreatAxe'}
+  - {weapon: greataxe, name: 'great-axe'}
+  - {weapon: greataxe, name: 'Great-Axe'}
+  - {weapon: greataxe, name: 'GREAT-AXE'}
+  - {weapon: greataxe, name: 'Great-axe'}
   - {weapon: greatclub, name: 'greatclub'}
   - {weapon: greatclub, name: 'Greatclub'}
   - {weapon: greatclub, name: 'GREATCLUB'}
@@ -39568,6 +39576,10 @@ definitions:
   - {weapon: greatclub, name: 'GREAT CLUB'}
   - {weapon: greatclub, name: 'Great club'}
   - {weapon: greatclub, name: 'GreatClub'}
+  - {weapon: greatclub, name: 'great-club'}
+  - {weapon: greatclub, name: 'Great-Club'}
+  - {weapon: greatclub, name: 'GREAT-CLUB'}
+  - {weapon: greatclub, name: 'Great-club'}
   - {weapon: greatsword, name: 'greatsword'}
   - {weapon: greatsword, name: 'Greatsword'}
   - {weapon: greatsword, name: 'GREATSWORD'}
@@ -39576,6 +39588,10 @@ definitions:
   - {weapon: greatsword, name: 'GREAT SWORD'}
   - {weapon: greatsword, name: 'Great sword'}
   - {weapon: greatsword, name: 'GreatSword'}
+  - {weapon: greatsword, name: 'great-sword'}
+  - {weapon: greatsword, name: 'Great-Sword'}
+  - {weapon: greatsword, name: 'GREAT-SWORD'}
+  - {weapon: greatsword, name: 'Great-sword'}
   - {weapon: halberd, name: 'halberd'}
   - {weapon: halberd, name: 'Halberd'}
   - {weapon: halberd, name: 'HALBERD'}
@@ -39588,6 +39604,10 @@ definitions:
   - {weapon: hand_crossbow, name: 'crossbow, hand'}
   - {weapon: hand_crossbow, name: 'HandCrossbow'}
   - {weapon: hand_crossbow, name: 'handcrossbow'}
+  - {weapon: hand_crossbow, name: 'hand-crossbow'}
+  - {weapon: hand_crossbow, name: 'Hand-Crossbow'}
+  - {weapon: hand_crossbow, name: 'HAND-CROSSBOW'}
+  - {weapon: hand_crossbow, name: 'Hand-crossbow'}
   - {weapon: handaxe, name: 'handaxe'}
   - {weapon: handaxe, name: 'Handaxe'}
   - {weapon: handaxe, name: 'HANDAXE'}
@@ -39596,6 +39616,10 @@ definitions:
   - {weapon: handaxe, name: 'HAND AXE'}
   - {weapon: handaxe, name: 'Hand axe'}
   - {weapon: handaxe, name: 'HandAxe'}
+  - {weapon: handaxe, name: 'hand-axe'}
+  - {weapon: handaxe, name: 'Hand-Axe'}
+  - {weapon: handaxe, name: 'HAND-AXE'}
+  - {weapon: handaxe, name: 'Hand-axe'}
   - {weapon: heavy_crossbow, name: 'heavy_crossbow'}
   - {weapon: heavy_crossbow, name: 'Heavy Crossbow'}
   - {weapon: heavy_crossbow, name: 'heavy crossbow'}
@@ -39605,6 +39629,10 @@ definitions:
   - {weapon: heavy_crossbow, name: 'crossbow, heavy'}
   - {weapon: heavy_crossbow, name: 'HeavyCrossbow'}
   - {weapon: heavy_crossbow, name: 'heavycrossbow'}
+  - {weapon: heavy_crossbow, name: 'heavy-crossbow'}
+  - {weapon: heavy_crossbow, name: 'Heavy-Crossbow'}
+  - {weapon: heavy_crossbow, name: 'HEAVY-CROSSBOW'}
+  - {weapon: heavy_crossbow, name: 'Heavy-crossbow'}
   - {weapon: javelin, name: 'javelin'}
   - {weapon: javelin, name: 'Javelin'}
   - {weapon: javelin, name: 'JAVELIN'}
@@ -39620,6 +39648,10 @@ definitions:
   - {weapon: light_crossbow, name: 'crossbow, light'}
   - {weapon: light_crossbow, name: 'LightCrossbow'}
   - {weapon: light_crossbow, name: 'lightcrossbow'}
+  - {weapon: light_crossbow, name: 'light-crossbow'}
+  - {weapon: light_crossbow, name: 'Light-Crossbow'}
+  - {weapon: light_crossbow, name: 'LIGHT-CROSSBOW'}
+  - {weapon: light_crossbow, name: 'Light-crossbow'}
   - {weapon: light_hammer, name: 'light_hammer'}
   - {weapon: light_hammer, name: 'Light Hammer'}
   - {weapon: light_hammer, name: 'light hammer'}
@@ -39629,6 +39661,10 @@ definitions:
   - {weapon: light_hammer, name: 'hammer, light'}
   - {weapon: light_hammer, name: 'LightHammer'}
   - {weapon: light_hammer, name: 'lighthammer'}
+  - {weapon: light_hammer, name: 'light-hammer'}
+  - {weapon: light_hammer, name: 'Light-Hammer'}
+  - {weapon: light_hammer, name: 'LIGHT-HAMMER'}
+  - {weapon: light_hammer, name: 'Light-hammer'}
   - {weapon: longbow, name: 'longbow'}
   - {weapon: longbow, name: 'Longbow'}
   - {weapon: longbow, name: 'LONGBOW'}
@@ -39637,6 +39673,10 @@ definitions:
   - {weapon: longbow, name: 'LONG BOW'}
   - {weapon: longbow, name: 'Long bow'}
   - {weapon: longbow, name: 'LongBow'}
+  - {weapon: longbow, name: 'long-bow'}
+  - {weapon: longbow, name: 'Long-Bow'}
+  - {weapon: longbow, name: 'LONG-BOW'}
+  - {weapon: longbow, name: 'Long-bow'}
   - {weapon: longsword, name: 'longsword'}
   - {weapon: longsword, name: 'Longsword'}
   - {weapon: longsword, name: 'LONGSWORD'}
@@ -39645,6 +39685,10 @@ definitions:
   - {weapon: longsword, name: 'LONG SWORD'}
   - {weapon: longsword, name: 'Long sword'}
   - {weapon: longsword, name: 'LongSword'}
+  - {weapon: longsword, name: 'long-sword'}
+  - {weapon: longsword, name: 'Long-Sword'}
+  - {weapon: longsword, name: 'LONG-SWORD'}
+  - {weapon: longsword, name: 'Long-sword'}
   - {weapon: mace, name: 'mace'}
   - {weapon: mace, name: 'Mace'}
   - {weapon: mace, name: 'MACE'}
@@ -39659,6 +39703,10 @@ definitions:
   - {weapon: morningstar, name: 'MORNING STAR'}
   - {weapon: morningstar, name: 'Morning star'}
   - {weapon: morningstar, name: 'MorningStar'}
+  - {weapon: morningstar, name: 'morning-star'}
+  - {weapon: morningstar, name: 'Morning-Star'}
+  - {weapon: morningstar, name: 'MORNING-STAR'}
+  - {weapon: morningstar, name: 'Morning-star'}
   - {weapon: musket, name: 'musket'}
   - {weapon: musket, name: 'Musket'}
   - {weapon: musket, name: 'MUSKET'}
@@ -39676,6 +39724,10 @@ definitions:
   - {weapon: quarterstaff, name: 'QUARTER STAFF'}
   - {weapon: quarterstaff, name: 'Quarter staff'}
   - {weapon: quarterstaff, name: 'QuarterStaff'}
+  - {weapon: quarterstaff, name: 'quarter-staff'}
+  - {weapon: quarterstaff, name: 'Quarter-Staff'}
+  - {weapon: quarterstaff, name: 'QUARTER-STAFF'}
+  - {weapon: quarterstaff, name: 'Quarter-staff'}
   - {weapon: rapier, name: 'rapier'}
   - {weapon: rapier, name: 'Rapier'}
   - {weapon: rapier, name: 'RAPIER'}
@@ -39690,6 +39742,10 @@ definitions:
   - {weapon: shortbow, name: 'SHORT BOW'}
   - {weapon: shortbow, name: 'Short bow'}
   - {weapon: shortbow, name: 'ShortBow'}
+  - {weapon: shortbow, name: 'short-bow'}
+  - {weapon: shortbow, name: 'Short-Bow'}
+  - {weapon: shortbow, name: 'SHORT-BOW'}
+  - {weapon: shortbow, name: 'Short-bow'}
   - {weapon: shortsword, name: 'shortsword'}
   - {weapon: shortsword, name: 'Shortsword'}
   - {weapon: shortsword, name: 'SHORTSWORD'}
@@ -39698,6 +39754,10 @@ definitions:
   - {weapon: shortsword, name: 'SHORT SWORD'}
   - {weapon: shortsword, name: 'Short sword'}
   - {weapon: shortsword, name: 'ShortSword'}
+  - {weapon: shortsword, name: 'short-sword'}
+  - {weapon: shortsword, name: 'Short-Sword'}
+  - {weapon: shortsword, name: 'SHORT-SWORD'}
+  - {weapon: shortsword, name: 'Short-sword'}
   - {weapon: sickle, name: 'sickle'}
   - {weapon: sickle, name: 'Sickle'}
   - {weapon: sickle, name: 'SICKLE'}
@@ -39719,6 +39779,10 @@ definitions:
   - {weapon: war_pick, name: 'pick, war'}
   - {weapon: war_pick, name: 'WarPick'}
   - {weapon: war_pick, name: 'warpick'}
+  - {weapon: war_pick, name: 'war-pick'}
+  - {weapon: war_pick, name: 'War-Pick'}
+  - {weapon: war_pick, name: 'WAR-PICK'}
+  - {weapon: war_pick, name: 'War-pick'}
   - {weapon: warhammer, name: 'warhammer'}
   - {weapon: warhammer, name: 'Warhammer'}
   - {weapon: warhammer, name: 'WARHAMMER'}
@@ -39727,6 +39791,10 @@ definitions:
   - {weapon: warhammer, name: 'WAR HAMMER'}
   - {weapon: warhammer, name: 'War hammer'}
   - {weapon: warhammer, name: 'WarHammer'}
+  - {weapon: warhammer, name: 'war-hammer'}
+  - {weapon: warhammer, name: 'War-Hammer'}
+  - {weapon: warhammer, name: 'WAR-HAMMER'}
+  - {weapon: warhammer, name: 'War-hammer'}
   - {weapon: whip, name: 'whip'}
   - {weapon: whip, name: 'Whip'}
   - {weapon: whip, name: 'WHIP'}

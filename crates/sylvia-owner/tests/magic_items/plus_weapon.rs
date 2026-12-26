@@ -716,7 +716,7 @@ fn a_plain_weapon_is_traded_for_a_magic_one() {
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn an_older_pack_is_read_once_and_the_player_is_told() {
     let (fighter, mut state) = bram();
-    for name in ["+1 longsword", "Dagger +2", "+1 shield"] {
+    for name in ["+1 longsword", "Dagger +2", "+1 Battle-axe", "+1 shield"] {
         state["inventory"].as_array_mut().unwrap().push(json!(name));
         state["inventory_quantities"][name] = json!(1);
     }
@@ -729,18 +729,18 @@ fn an_older_pack_is_read_once_and_the_player_is_told() {
                           {"subject": "receipt", "path": ["result", "context", "_magic_told"], "equals": told}]})
     };
     let mut kept: Vec<J> = state["inventory"].as_array().unwrap().clone();
-    kept.retain(|name| name != "+1 longsword" && name != "Dagger +2");
-    kept.extend([json!("longsword"), json!("dagger")]);
+    kept.retain(|name| name != "+1 longsword" && name != "Dagger +2" && name != "+1 Battle-axe");
+    kept.extend([json!("longsword"), json!("dagger"), json!("battleaxe")]);
     let mut first = equip(
-        "+1 longsword",
-        json!("+1 Longsword, +2 Dagger. The plus now counts on attack and damage rolls."),
+        "+1 Battle-axe",
+        json!("+1 Longsword, +2 Dagger, +1 Battleaxe. The plus now counts on attack and damage rolls."),
     );
     first["expect"].as_array_mut().unwrap().extend([
         json!({"subject": "state", "path": [ENTITIES, "bram", "inventory"], "equals": kept}),
         json!({"subject": "state", "path": [ENTITIES, "bram", "magic_items", 0, "name"], "equals": "+1 Longsword"}),
         json!({"subject": "state", "path": [ENTITIES, "bram", "magic_items", 1, "name"], "equals": "+2 Dagger"}),
         json!({"subject": "state", "path": [ENTITIES, "bram", "weapon_sets", "melee"],
-               "equals": {"main_hand": "longsword", "off_hand": null}}),
+               "equals": {"main_hand": "battleaxe", "off_hand": null}}),
         json!({"subject": "state", "path": [ENTITIES, "bram", "magic_items_to_tell"], "equals": []}),
         count("bram", "+1 shield", 1),
     ]);

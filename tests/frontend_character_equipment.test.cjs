@@ -5,7 +5,7 @@ const root=process.env.SYLVIA_SOURCE_ROOT || path.join(__dirname,'..');
 const fixture=JSON.parse(fs.readFileSync(path.join(root,'tests/fixtures/td-delivered-character-selection.json')));
 function setup(actor){
  const context={window:{},document:{addEventListener(){}}};
- runFrontend(context,{expose:{panelQA:['state','renderCharacterPanel','renderInventoryPanel','synchronizePanelActor','rulesetCardMarkup']}});
+ runFrontend(context,{expose:{panelQA:['state','renderCharacterPanel','renderInventoryPanel','synchronizePanelActor','rulesetCardMarkup','itemSpellings']}});
  const api=context.window.panelQA,character=JSON.parse(JSON.stringify(fixture.character));
  const loadout={id:'operations.loadout',renderer:'inventory',data:character.data,actions:[]};
  api.state.panelProjection={player_control:fixture.player_control,surfaces:[fixture.map,character,loadout]};
@@ -80,13 +80,14 @@ function armed(entity){
  const {api,loadout}=setup('vesper');
  Object.assign(loadout.data.entities.vesper,entity);
  loadout.data.equipment={weapon_marks:['+1','+2','+3'],sets:[{id:'melee',label:'Melee',prepare_action:'prepare-melee',switch_action:'activate-melee'}],
-  weapons:[{id:'longsword',label:'Longsword',hands:1,versatile:true,sets:['melee']},{id:'greatsword',label:'Greatsword',hands:2,sets:['melee']},
+  weapons:[{id:'longsword',label:'Longsword',words:'long sword',hands:1,versatile:true,sets:['melee']},{id:'greatsword',label:'Greatsword',hands:2,sets:['melee']},
    {id:'longbow',label:'Longbow',hands:2,sets:['ranged']}]};
  loadout.actions=[{id:'prepare-melee',label:'Equip melee',intent:'prepare',bindings:{actor_state:'actor',loadout:'declared_action'},params:{}}];
  const html=api.renderInventoryPanel(loadout.data,loadout);
  const main=html.slice(html.indexOf('data-equipment-slot="main_hand"'),html.indexOf('data-equipment-slot="off_hand"')>0?html.indexOf('data-equipment-slot="off_hand"'):undefined);
  return {html,options:[...main.matchAll(/<option value="([^"]*)"[^>]*>([^<]*)<\/option>/g)].map(match=>[match[2],match[1].replaceAll('&quot;','"')]).slice(1),
-  chips:[...html.matchAll(/<span class="panel-inventory-item"[^>]*>([^<]*)<\/span>/g)].map(match=>match[1])};
+  chips:[...html.matchAll(/<span class="panel-inventory-item"[^>]*>([^<]*)<\/span>/g)].map(match=>match[1]),
+  inHand:[...html.matchAll(/<span class="panel-inventory-item" data-inventory-held="hand"[^>]*>([^<]*)<\/span>/g)].map(match=>match[1])};
 }
 test('A magic copy of a weapon is offered and listed by its own name, beside the plain ones',()=>{
  const {options,chips}=armed({inventory:['longsword','rope'],inventory_quantities:{longsword:3,rope:1},
@@ -99,6 +100,41 @@ test('A pack that holds only the magic copy lists no plain one',()=>{
  const {options,chips}=armed({inventory:['longsword'],inventory_quantities:{longsword:1},
   magic_items:[{item:'weapon_plus_1',name:'+1 Longsword',weapon:'longsword',copy:1,counted:''}]});
  assert.deepEqual(options,[['+1 Longsword','["longsword",1]']]);assert.deepEqual(chips,['+1 Longsword']);
+});
+// Only the copy in hand says "In hand": the plain chip, the magic one, or both.
+test('Of a plain and a magic copy, only the one in hand is marked',()=>{
+ const inHand=(main_hand,off_hand,magic=[2])=>armed({inventory:['longsword'],inventory_quantities:{longsword:2},
+  magic_items:magic.map(copy=>({item:'weapon_plus_1',name:'+1 Longsword',weapon:'longsword',copy,counted:''})),
+  weapon_sets:{active_set:'melee',melee:{main_hand:'longsword',off_hand:off_hand&&'longsword'}},
+  weapon_copy_refs:{melee:{main_hand,off_hand}}}).inHand;
+ assert.deepEqual(inHand(1,null),['Longsword']);assert.deepEqual(inHand(2,null),['+1 Longsword']);
+ assert.deepEqual(inHand(2,2),['+1 Longsword']);assert.deepEqual(inHand(1,2),['Longsword','+1 Longsword']);
+ assert.deepEqual(inHand(1,null,[1,2]),['+1 Longsword × 2']);
+});
+// The page offers a name from an older save only if the Ruleset reads it, or Equip would be refused.
+test('Equip offers exactly the spellings the Ruleset reads',()=>{
+ const lines=fs.readFileSync(path.join(root,'rulesets/srd-lite/runtime/ruleset.yaml'),'utf8').split(/\r?\n/);
+ const read=lines.slice(lines.indexOf('  srd_weapon_spellings:')+1);
+ const spellings={};
+ for(const line of read){
+  const row=/^  - \{weapon: (\w+), name: '(.+)'\}$/.exec(line);
+  if(!row)break;
+  (spellings[row[1]]||=[]).push(row[2]);
+ }
+ const {api}=setup('vesper');
+ const inventoryPanel=JSON.parse(fs.readFileSync(path.join(root,'rulesets/srd-lite/package-record.json'),'utf8'));
+ const policies=[];
+ (function find(value){
+  if(!value||typeof value!=='object')return;
+  if(value.weapon_marks)policies.push(value);
+  Object.values(value).forEach(find);
+ })(inventoryPanel);
+ const {weapons}=policies[0];
+ assert.deepEqual(weapons.map(weapon=>weapon.id).sort(),Object.keys(spellings).sort());
+ for(const weapon of weapons)assert.deepEqual([...api.itemSpellings(weapon)].sort(),spellings[weapon.id].sort(),weapon.id);
+ const offered=name=>armed({inventory:[name],inventory_quantities:{}}).options.length;
+ for(const name of ['+1 long-sword','+1 Long-Swords','+1_longsword','Longsword, +1','LONGSWORD (+1)','+1Longsword'])assert.equal(offered(name),1,name);
+ for(const name of ['+1  longsword','+1 long  sword','+1 longs word','+1-longsword','+1 lOngsword','+1 longsword.','Longsword,+1'])assert.equal(offered(name),0,name);
 });
 test('A magic weapon an older save holds only as a name can be chosen, in either spelling',()=>{
  const {options}=armed({inventory:['+1 longsword','Greatsword +2','+1 shield','+1 longsword of fire','Longbow +1'],inventory_quantities:{},magic_items:undefined});
