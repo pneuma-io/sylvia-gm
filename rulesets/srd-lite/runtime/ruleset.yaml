@@ -65767,6 +65767,26 @@ tools:
       - set:
           field: _posture_name
           value: '''Prone'''
+    - call: read_srd_player_sight
+      params:
+        actor_state: '{_actor_state_id}'
+        lasting_state: '{_lasting_state_id}'
+      export_context:
+        _player_cannot_see: _player_cannot_see
+    - condition: _player_cannot_see == true
+      on_true:
+      - narrate:
+          text: 'The player can''t see this creature and isn''t shown this. Now: {_posture_name}. Movement: {_posture_cost_text}'
+          style: system
+      - publish:
+          fields: {}
+      on_false:
+      - publish:
+          fields:
+            title: '''Posture'''
+            creature: actor_state.name
+            now: _posture_name
+            movement: _posture_cost_text
     narrative:
       on_success: The creature changes its posture.
       on_failure: The creature stays as it is.
@@ -65795,18 +65815,18 @@ tools:
       result_card:
         version: 1
         footprint: inline
-        title: Posture
+        title:
+          path: context.title
         summary:
         - label: Creature
           value:
-            path: context.actor_state.name
-          optional: true
+            path: context.creature
         - label: Now
           value:
-            path: context._posture_name
+            path: context.now
         - label: Movement
           value:
-            path: context._posture_cost_text
+            path: context.movement
     parameters:
     - param_actor_b9101c0b733d24e3
     - param_actor_state_2caa955d2fa500f3
@@ -66076,6 +66096,18 @@ tools:
       - set:
           field: _crawl_text
           value: '''Prone: each foot costs 1 extra foot'''
+    - condition: _crawl_text != null
+      on_true:
+      - call: read_srd_player_sight
+        params:
+          actor_state: '{_actor_state_id}'
+          lasting_state: '{_lasting_state_id}'
+        export_context:
+          _player_cannot_see: _player_cannot_see
+      - set:
+          field: _crawl_text
+          value: null
+        condition: _player_cannot_see == true
     - set:
         field: actor_state.movement_remaining
         value: actor_state.movement_remaining - _movement_cost
@@ -135594,6 +135626,18 @@ tools:
         field: _crawl_text
         value: '''Prone: each foot costs 1 extra foot'''
       condition: '''prone'' in actor_state.conditions'
+    - condition: _crawl_text != null
+      on_true:
+      - call: read_srd_player_sight
+        params:
+          actor_state: '{_actor_state_id}'
+          lasting_state: '{_lasting_state_id}'
+        export_context:
+          _player_cannot_see: _player_cannot_see
+      - set:
+          field: _crawl_text
+          value: null
+        condition: _player_cannot_see == true
     - set:
         field: _detour_walk_points
         value: _detour_route.points
