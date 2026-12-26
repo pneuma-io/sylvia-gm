@@ -277,6 +277,8 @@
       }
       return {
         projection: { ...state.panelProjection, shot_effects: [] },
+        options: state.panelOptions,
+        application_info: state.applicationInfo,
         layout,
         effects: effects.snapshot(),
         busy: busy(),
@@ -877,6 +879,8 @@
           state.view = 'session';
           state.activeSnapshot = value.projection.loading ? null : { revision: value.projection.revision };
           state.panelWindowBusy = value.busy;
+          state.panelOptions = value.options || null;
+          state.applicationInfo = value.application_info || null;
           state.tacticalSelections = value.tacticalSelections || {};
           state.networkSelections = value.networkSelections || {};
           state.crossSurfaceFocus = value.crossSurfaceFocus;

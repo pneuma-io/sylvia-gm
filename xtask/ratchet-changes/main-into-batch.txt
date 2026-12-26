@@ -1,0 +1,6 @@
+# The scenario of a wolf caught in Web is new here: the ruleset's name on its first line, the cast, the two saved places it
+# checks and the turns it ends. The batch's one line for the time a Hex ends no longer names a rule's value.
+ruleset-names crates/sylvia-owner +4
+# Five page test lines from main name what only the batch's rules declare: the movement left on the creature (four lines) and
+# Tactical Mind (one). One line main adds names a place the batch's rules no longer have, so it doesn't count.
+ruleset-names tests +4
