@@ -153,21 +153,44 @@ const choices = (page) =>
         .filter((choice) => !choice.off),
     );
 
-/** Aim the chosen action: at each creature, then at a few places. The commit button once it is on. */
-async function aimed(page, choice, pick) {
+/** The living enemies' places among the tokens `aimed` clicks, the nearest to whoever's turn it is first. */
+const nearestEnemies = (creatures) =>
+  creatures.evaluateAll((tokens) => {
+    const middle = (token) => {
+      const box = token.getBoundingClientRect();
+      return [box.x + box.width / 2, box.y + box.height / 2];
+    };
+    const actor = document.querySelector('.ruleset-map-panel [data-tactical-entity].actor');
+    const [x, y] = actor ? middle(actor) : [0, 0];
+    return tokens
+      .map((token, index) => ({ index, tone: token.dataset.tone, at: middle(token) }))
+      .filter(({ tone }) => tone === 'hostile')
+      .sort((a, b) => Math.hypot(a.at[0] - x, a.at[1] - y) - Math.hypot(b.at[0] - x, b.at[1] - y))
+      .map(({ index }) => index);
+  });
+
+/**
+ * Aim the chosen action: at each creature, then at a few places. Playing to win, only at the
+ * enemies. The commit button once it is on.
+ */
+async function aimed(page, choice, pick, toWin) {
   const strip = map(page).locator('.map-commit-strip .ruleset-panel-action:enabled:not(.map-end-turn)').first();
   // Not at the dead: the map marks them, and a visitor has no reason to. Someone who is only down isn't marked.
   const creatures = map(page).locator('[data-tactical-entity]:not([data-defeated])');
   const board = map(page).locator('svg, canvas').first();
-  const count = choice.group === 'move' ? 0 : await creatures.count();
-  const first = pick(count || 1);
+  const all = choice.group === 'move' ? 0 : await creatures.count();
+  const first = pick(all || 1);
+  const order = toWin
+    ? await nearestEnemies(creatures)
+    : Array.from({ length: all }, (_, index) => (first + index) % all);
+  const count = order.length;
   // What the character does to itself needs no aim.
   const tries = choice.group === 'self' ? 0 : count + 4;
   for (let at = 0; at < tries; at += 1) {
     if (await strip.count()) return strip;
     if (at < count) {
       await creatures
-        .nth((first + at) % count)
+        .nth(order[at])
         .click({ timeout: 5000 })
         .catch(() => {});
     } else {
@@ -267,8 +290,8 @@ async function play(browser, origin, dice, recorded) {
       let open = (await choices(page)).filter(
         ({ key }) => ![refusedKeys, tooFar, unaimed].some((keys) => keys.has(key)),
       );
-      // Every other fight only attacks, first with what has hurt a creature before, and otherwise ends
-      // the turn, so some are won.
+      // Every other fight only attacks, at the nearest enemy and first with what has hurt one before,
+      // and otherwise ends the turn, so some are won.
       const eager = dice % 2 === 0;
       if (eager) {
         const attacks = open.filter((choice) => choice.name.startsWith('attack-'));
@@ -287,7 +310,7 @@ async function play(browser, origin, dice, recorded) {
         const choice = open[pick(open.length)];
         await map(page).locator('[data-tactical-action]').nth(choice.index).click();
         await answered(page);
-        const button = await aimed(page, choice, pick);
+        const button = await aimed(page, choice, pick, eager);
         if (!button) {
           unaimed.add(choice.key);
           continue;
