@@ -24,6 +24,7 @@
     'execute_player_action',
     'panel_action_receipt',
     'player_action_availability',
+    'player_options',
     'player_projection',
     'player_projection_page',
     'player_projection_update',
@@ -33,6 +34,7 @@
     'resolve_mechanics_choice',
     'retryable_interruption',
     'session_history_page',
+    'set_mechanics_choice_aside',
     'snapshot',
     'submit_session_input',
   ];
