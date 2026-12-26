@@ -924,7 +924,7 @@
         state.activeSessionId,
       );
       await refreshSelectedCampaign();
-      setInlineStatus('Campaign moved to Trash', 'campaign-management');
+      setInlineStatus('Campaign moved to Trash. You can find it under Trash on Home.', 'campaign-management');
     } catch {
       setInlineStatus('Trash rejected', 'campaign-management');
     }
@@ -986,9 +986,15 @@
     setInlineStatus('Campaign Draft · narrative play', 'construction');
   }
   // Keep archive results visible in the Settings panel where the operation began.
-  /** @param {string} message */
-  function setCampaignDataStatus(message) {
-    $('campaign-data-status').textContent = message;
+  // `running` keeps the line while its file is written or read, whichever campaign is opened meanwhile.
+  /**
+   * @param {string} message
+   * @param {boolean} [running]
+   */
+  function setCampaignDataStatus(message, running = false) {
+    const status = $('campaign-data-status');
+    status.textContent = message;
+    status.dataset.running = running ? 'true' : '';
   }
   function sequelSelectionIsCurrent(dialog = state.sequelDialog) {
     return (
@@ -1235,7 +1241,7 @@
     const nonce = Date.now();
     const exportId = `export-file-${nonce}`;
     const name = selectedIndexEntry()?.display_name;
-    setCampaignDataStatus('Choose export destination…');
+    setCampaignDataStatus('Choose export destination…', true);
     // The desktop host says when the destination is chosen and the archive is being written,
     // which can take minutes on a slow disk. Without that event the status stays as is.
     let unlisten = null;
@@ -1249,6 +1255,7 @@
           setCampaignDataStatus(
             `Exporting ${name ? `“${name}”` : 'the campaign'}… This can take a few ` +
               'minutes on a slow disk. Keep Sylvia open until it finishes.',
+            true,
           );
         });
       }
@@ -1276,9 +1283,35 @@
   }
   async function recoverCampaignFile() {
     if (!state.bridge || !state.bridge.recover_campaign_file) return;
-    setCampaignDataStatus('Choose campaign archive…');
+    const recoveryId = `recover-file-${Date.now()}`;
+    setCampaignDataStatus('Choose campaign archive…', true);
+    // The desktop host, or the browser's own file picker, says when a file is chosen and being read.
+    /** @typedef {{ recovery_id?: string, file_name?: string | null }} RecoveryReading */
+    let finished = false;
+    const reading = (/** @type {RecoveryReading | null | undefined} */ chosen) => {
+      if (finished || chosen?.recovery_id !== recoveryId) return;
+      setCampaignDataStatus(
+        `Reading ${chosen.file_name || 'the chosen file'}… A large campaign can take a few minutes. ` +
+          'Keep Sylvia open until it finishes.',
+        true,
+      );
+    };
+    const chosenInBrowser = (/** @type {Event} */ event) =>
+      reading(/** @type {CustomEvent<RecoveryReading>} */ (event).detail);
+    window.addEventListener?.('campaign-recovery-reading', chosenInBrowser);
+    let unlisten = null;
     try {
-      const result = await state.bridge.recover_campaign_file(`recover-file-${Date.now()}`);
+      const listen = window.__TAURI__?.event?.listen;
+      if (listen)
+        unlisten = await listen('campaign-recovery-reading', (/** @type {{ payload?: RecoveryReading }} */ event) =>
+          reading(event.payload),
+        );
+    } catch {
+      /* The recovery still runs; only the in-progress line is unavailable. */
+    }
+    try {
+      const result = await state.bridge.recover_campaign_file(recoveryId);
+      finished = true;
       if (result.status === 'cancelled') {
         setCampaignDataStatus('Recovery cancelled');
         return;
@@ -1288,6 +1321,7 @@
       if (campaignId) await openCampaign(campaignId);
       setCampaignDataStatus(`Recovered ${result.file_name || 'campaign archive'}`);
     } catch (e) {
+      finished = true;
       // Read the owner's code from the raw rejection; the shown text drops it.
       const error = /** @type {{ message?: string } | null | undefined} */ (e);
       const collision = String(error?.message ?? e).includes('portable_recovery_campaign_collision');
@@ -1296,6 +1330,9 @@
           ? 'This campaign already exists here. Your current campaign is unchanged.'
           : uploadCommandError('Recovery', e),
       );
+    } finally {
+      window.removeEventListener?.('campaign-recovery-reading', chosenInBrowser);
+      if (typeof unlisten === 'function') unlisten();
     }
   }
   async function attachBuilderSources() {

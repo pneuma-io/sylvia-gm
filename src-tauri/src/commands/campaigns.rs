@@ -613,6 +613,14 @@ pub async fn recover_campaign_file(window: WebviewWindow, recovery_id: String) -
         return Ok(json!({"status": "cancelled"}));
     };
     let source = source.path().to_path_buf();
+    // The page shows "Reading…" from here until the command returns.
+    let _ = window.emit(
+        "campaign-recovery-reading",
+        json!({
+            "recovery_id": &recovery_id,
+            "file_name": source.file_name().and_then(|value| value.to_str()),
+        }),
+    );
     let recovery = owner_call_async(
         window,
         "recover_campaign_file",

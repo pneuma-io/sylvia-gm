@@ -258,6 +258,11 @@
           <p>Restore an item to continue where you left off.</p>
           <div id="archived-items-list"></div>
         </details>
+        <details class="archived-items" id="trash-items">
+          <summary>Trash <span id="trash-items-count"></span></summary>
+          <p>Campaigns you moved to the Trash stay here until you restore them or delete them permanently.</p>
+          <div id="trash-items-list"></div>
+        </details>
         <p class="list-action-status" id="archive-action-status" role="status" hidden></p>
       </main>
 
@@ -2293,7 +2298,10 @@
                       <strong>Archive</strong> moves a campaign off your active list; <strong>Restore</strong> brings it
                       back.
                     </li>
-                    <li><strong>Move to Trash</strong> keeps it recoverable until you delete it permanently.</li>
+                    <li>
+                      <strong>Move to Trash</strong> moves it to the Trash at the bottom of Home. You can restore it
+                      there, or delete it permanently.
+                    </li>
                   </ul>
                 </div>
               </section>
