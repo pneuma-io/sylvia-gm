@@ -3,7 +3,8 @@
 //! - d20 tests only when the outcome is uncertain and never invented competence; declared
 //!   hostility starts combat, with no prose de-escalation; the engine, not the model, binds the
 //!   acting creature;
-//! - the shipped spell catalogue names the Lite version that ships it.
+//! - the shipped spell catalogue names the Lite version that ships it;
+//! - every rule that asks whether a creature's Speed is held at 0 asks the same.
 
 use std::path::{Path, PathBuf};
 use sylvia_app::bundled_packages::{BundledPackages, BundledSources};
@@ -193,4 +194,50 @@ fn every_tool_a_player_uses_on_their_turn_is_offered_on_it() {
     }
     let missing: Vec<&String> = players.iter().filter(|name| !offered(name)).collect();
     assert!(missing.is_empty(), "no player-intent model_behavior: {missing:?}");
+}
+
+/// Every condition and value in `rule`, with its whitespace collapsed.
+fn expressions(rule: &Json, into: &mut Vec<String>) {
+    match rule {
+        Json::Object(fields) => fields.values().for_each(|field| expressions(field, into)),
+        Json::Array(items) => items.iter().for_each(|item| expressions(item, into)),
+        Json::String(text) => into.push(text.split_whitespace().collect::<Vec<_>>().join(" ")),
+        _ => (),
+    }
+}
+
+/// What holds a creature's Speed at 0 is one list: `read_srd_creature_can_move` says it, and each
+/// rule that moves a creature asks it again in its own condition, where a rule can't be called. One
+/// that asks less lets a creature walk that another has stopped.
+#[test]
+fn every_rule_that_moves_a_creature_asks_the_same_of_its_speed() {
+    let tools = runtime_tools();
+    let asks = |rule: &Json| {
+        let mut found = Vec::new();
+        expressions(rule, &mut found);
+        found.retain(|text| {
+            text.contains("timed_control_speed_zero != true") && text.contains("'restrained' in")
+        });
+        for text in &mut found {
+            for creature in ["actor_state.", "target_state.", "creature_state."] {
+                *text = text.replace(creature, "");
+            }
+            // A courier's freedom and conditions are read before its pace is.
+            *text = text
+                .replace("_courier_source_freedom", "spell_freedom_of_movement")
+                .replace("_body_conditions", "conditions");
+        }
+        found
+    };
+    let said = asks(&tools["read_srd_creature_can_move"]);
+    let [said] = said.as_slice() else { panic!("one statement, not {said:?}") };
+    let held = &said[said.find("(timed_control_speed_zero").unwrap()..];
+    let mut rules = Vec::new();
+    for (name, rule) in tools.as_object().unwrap() {
+        for asked in asks(rule) {
+            assert!(asked.contains(held), "{name} asks {asked}\nand not {held}");
+            rules.push(name.as_str());
+        }
+    }
+    assert!(rules.len() > 8, "the rules that ask it: {rules:?}");
 }

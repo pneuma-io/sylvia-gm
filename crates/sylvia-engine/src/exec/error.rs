@@ -56,9 +56,8 @@ impl ExecError {
         Self::Python { class: "ValueError", message: message.into() }
     }
 
-    /// An expression that failed at run time under
-    /// [`super::context::ExpressionFailure::Refuse`]: a ruleset mistake, so the call fails and
-    /// commits nothing.
+    /// An expression that can't be left empty (a cost's condition): a ruleset mistake, so the call
+    /// fails and commits nothing.
     pub fn ruleset_expression(message: impl Into<String>) -> Self {
         Self::Python { class: RULESET_EXPRESSION_ERROR, message: message.into() }
     }
