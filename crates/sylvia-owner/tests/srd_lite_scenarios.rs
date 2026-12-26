@@ -3414,13 +3414,14 @@ impl NeriCast {
             "find_steed" => ("paladin", 5, "charisma"),
             "revivify" => ("cleric", 5, "wisdom"),
             "mass_cure_wounds" | "flame_strike" => ("cleric", 9, "wisdom"),
-            "fog_cloud" | "fire_bolt" | "ray_of_frost" | "chromatic_orb" | "shield" => {
+            "fog_cloud" | "fire_bolt" | "ray_of_frost" | "chromatic_orb" | "shield" | "magic_missile" => {
                 ("sorcerer", 1, "charisma")
             }
             "web" | "cloud_of_daggers" | "scorching_ray" => ("sorcerer", 3, "charisma"),
             "lightning_bolt" | "fireball" => ("sorcerer", 5, "charisma"),
             "fly" | "vitriolic_sphere" | "ice_storm" => ("sorcerer", 7, "charisma"),
             "freezing_sphere" => ("sorcerer", 11, "charisma"),
+            "finger_of_death" => ("sorcerer", 13, "charisma"),
             "sunburst" => ("sorcerer", 15, "charisma"),
             _ => panic!("no class grants {spell} here"),
         };
@@ -3997,6 +3998,8 @@ fn a_first_hunters_mark_lasts_its_hour() {
 type Known = (&'static str, i64, &'static str, &'static str);
 
 const ELDRITCH_BLAST: Known = ("eldritch_blast", 1, "charisma", "warlock");
+const MAGIC_MISSILE: Known = ("magic_missile", 1, "charisma", "sorcerer");
+const SCORCHING_RAY: Known = ("scorching_ray", 3, "charisma", "sorcerer");
 const FIREBALL: Known = ("fireball", 5, "charisma", "sorcerer");
 const DIVINE_SMITE: Known = ("divine_smite", 1, "charisma", "paladin");
 
@@ -4123,6 +4126,131 @@ fn all_pass(results: Vec<JsonMap>) {
     for result in results {
         assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
     }
+}
+
+/// Rows 4 and 5 of a cast's card: the damage dice with what is added to them, and their total.
+fn damage_adds_up(sides: i64, faces: &[i64], added: i64) -> [J; 2] {
+    let roll: i64 = faces.iter().sum();
+    let dice = json!({"label": "Damage dice", "value": faces, "equation":
+        {"die_sides": sides, "rolls": faces, "roll": roll, "modifier": added, "total": roll + added}});
+    [
+        json!({"subject": "receipt", "path": ["result", "context", "_spell_card_summary", 4], "equals": dice}),
+        card_row(5, "Damage rolled", json!(roll + added)),
+    ]
+}
+
+/// Magic Missile's card (#1719): the dice with each dart's 1 are the damage rolled, and a target with fewer Hit
+/// Points than that says so. Three darts, 1 + 2 + 2 and 3.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn magic_missiles_card_adds_up() {
+    all_pass(
+        [
+            (11, 3, "Automatic hit; damage 8", "Damage 8 (HP 8; temporary HP 0)"),
+            (
+                7,
+                0,
+                "Automatic hit; damage 7; there were no more Hit Points to take",
+                "Damage 7 (HP 7; temporary HP 0)",
+            ),
+        ]
+        .into_iter()
+        .map(|(hit_points, left, says, lost)| {
+            let fight = MarkFight { hit_points, ..MarkFight::new("hex", &[MAGIC_MISSILE]) };
+            let details =
+                format!("Automatic hit. {lost}. Damage dice 1, 2, 2; rolled 5 + 3 for the darts = 8.");
+            let mut expect = damage_adds_up(4, &[1, 2, 2], 3).to_vec();
+            expect.extend([
+                wolf_hp_is(left),
+                card_row(6, "Wolf", json!(says)),
+                card_detail(0, json!(details)),
+            ]);
+            let aim = json!({"target": "wolf-1"});
+            let cast = fight.blasts("magic_missile", "spell_slot_1", "cast-spell", aim, J::Array(expect));
+            fight.play(&format!("missile-card-{hit_points}"), rolled(4, &[1, 2, 2]), vec![cast])
+        })
+        .collect(),
+    );
+}
+
+/// Finger of Death adds 30 to its dice, and its card's damage does too.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn finger_of_deaths_card_counts_its_flat_damage() {
+    let mut expect = damage_adds_up(8, &[4; 7], 30).to_vec();
+    expect.push(wolf_hp_is(0));
+    NeriCast::new("finger_of_death", "cast-spell", "spell_slot_7", json!({"target": "wolf-1"}))
+        .dice(a_killing_finger())
+        .passes("finger-card", J::Array(expect));
+}
+
+/// The Game Master shares a spell's darts, rays or beams between two wolves when the player asks in words: each
+/// wolf takes its own. The first has 4 Hit Points, and of its two darts, 2 and 3, the second finds only 2 left.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn darts_rays_and_beams_are_shared_when_the_player_asks() {
+    let other_wolf = |hit_points: i64| json!({"subject": "state", "path": [ENTITIES, "wolf-2", "hp"], "equals": hit_points});
+    let hit = |sides: i64, faces: &[i64]| [rolled(20, &[15]), rolled(sides, faces)].concat();
+    let shares = |id: &str,
+                  fight: MarkFight,
+                  spell: &str,
+                  slot: &str,
+                  targets: J,
+                  dice: Vec<J>,
+                  expect: J| {
+        let mut call = json!({"spell": spell, "caster": "neri", "caster_state": "neri", "slot_resource": slot,
+            "verbal_component_available": true, "somatic_component_available": true});
+        call.as_object_mut().unwrap().extend(targets.as_object().unwrap().clone());
+        let asks = step("Some at each wolf.", vec![tool("cast_spell", call)], expect);
+        fight.play(id, dice, vec![asks])
+    };
+    let row = |index: usize, value: &str| {
+        json!({"subject": "tool_results", "path": [0, "result", "result", "context", "_spell_summary_rows", index],
+               "equals": {"label": "Wolf", "value": value}})
+    };
+    all_pass(vec![
+        shares(
+            "shared-darts",
+            MarkFight { hit_points: 4, ..MarkFight::new("hex", &[MAGIC_MISSILE]) },
+            "magic_missile",
+            "spell_slot_1",
+            json!({"target": "wolf-1", "projectile_targets": ["wolf-1", "wolf-1", "wolf-2"]}),
+            rolled(4, &[1, 2, 4]),
+            json!([
+                committed(0),
+                wolf_hp_is(0),
+                other_wolf(6),
+                row(0, "Dart 1: damage 2"),
+                row(1, "Dart 2: damage 2; there were no more Hit Points to take"),
+                row(2, "Dart 3: damage 5")
+            ]),
+        ),
+        shares(
+            "shared-rays",
+            MarkFight {
+                hit_points: 11,
+                carries: |neri| {
+                    neri["resources"]["spell_slot_2"] = json!(2);
+                    neri["resource_maxima"]["spell_slot_2"] = json!(2);
+                },
+                ..MarkFight::new("hex", &[SCORCHING_RAY])
+            },
+            "scorching_ray",
+            "spell_slot_2",
+            json!({"attack_targets": ["wolf-1", "wolf-2", "wolf-2"]}),
+            [hit(6, &[1, 2]), hit(6, &[1, 1]), hit(6, &[1, 1])].concat(),
+            json!([committed(0), wolf_hp_is(8), other_wolf(7)]),
+        ),
+        shares(
+            "shared-beams",
+            MarkFight { hit_points: 11, levels: 4, ..MarkFight::new("hex", &[ELDRITCH_BLAST]) },
+            "eldritch_blast",
+            "cantrip",
+            json!({"attack_targets": ["wolf-1", "wolf-2"]}),
+            [hit(10, &[3]), hit(10, &[5])].concat(),
+            json!([committed(0), wolf_hp_is(8), other_wolf(6)]),
+        ),
+    ]);
 }
 
 /// Neri's Chromatic Orb hits the first wolf with `first` on its dice, then the Game Master makes

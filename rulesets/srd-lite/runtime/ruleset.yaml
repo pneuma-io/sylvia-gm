@@ -95682,6 +95682,17 @@ tools:
     - set:
         field: _spell_flat_damage
         value: _spell_projectiles * flat_damage_per_projectile
+    - set:
+        field: _spell_damage
+        value:
+          count: _spell_damage.count
+          sides: _spell_damage.sides
+          results: _spell_damage.results
+          modifier: _spell_damage.modifier + _spell_flat_damage
+          total: _spell_damage.total
+    - set:
+        field: _projectile_total
+        value: _spell_damage.total + _spell_damage.modifier
     - condition: projectile_targets == null
       on_true:
       - set:
@@ -95740,16 +95751,24 @@ tools:
           value: ''''''
       - call: record_srd_result_text
         params:
-          text: Damage dice {_spell_damage.results}; rolled {_spell_damage.total}.
+          text: Damage dice {_spell_damage.results}; rolled {_spell_damage.total} + {_spell_damage.modifier}
+            for the darts = {_projectile_total}.
         export_context:
           _card_damage_roll_text: _recorded_result_text
         condition: _spell_damage != null
+      - set:
+          field: _projectile_end
+          value: ''''''
+      - set:
+          field: _projectile_end
+          value: '''; there were no more Hit Points to take'''
+        condition: target.hp == 0 and _card_damage < _projectile_total
       - call: record_srd_spell_target_result
         params:
           target: '{_target_id}'
-          brief: Automatic hit; damage {_card_damage}
+          brief: Automatic hit; damage {_card_damage}{_projectile_end}
           detail: Automatic hit. Damage {_card_damage} (HP {_card_hp_lost}; temporary HP {_card_temp_lost}).
-            Flat projectile bonus {_spell_flat_damage}. {_card_damage_roll_text}
+            {_card_damage_roll_text}
         export_context:
           _spell_target_summary: _spell_target_summary
           _spell_target_detail: _spell_target_detail
@@ -100186,6 +100205,15 @@ tools:
         - set:
             field: _spell_damage_amount
             value: _spell_damage.total + flat_damage
+        - set:
+            field: _spell_damage
+            value:
+              count: _spell_damage.count
+              sides: _spell_damage.sides
+              results: _spell_damage.results
+              modifier: _spell_damage.modifier + flat_damage
+              total: _spell_damage.total
+          condition: flat_damage > 0
         - call: modify_srd_actor_damage_roll
           params:
             actor_state: '{_caster_state_id}'
@@ -100338,6 +100366,12 @@ tools:
         export_context:
           _card_damage_roll_text: _recorded_result_text
         condition: _spell_damage != null
+      - call: record_srd_result_text
+        params:
+          text: Damage dice {_spell_damage.results}; rolled {_spell_damage.total} + {flat_damage}.
+        export_context:
+          _card_damage_roll_text: _recorded_result_text
+        condition: _spell_damage != null and flat_damage > 0
       - call: record_srd_spell_target_result
         params:
           target: '{_target_id}'
@@ -316962,7 +316996,7 @@ tools:
           list: _spell_card_summary
           value:
             label: '''Damage rolled'''
-            value: _spell_damage.total
+            value: _spell_damage.total + _spell_damage.modifier
     - condition: _spell_component_1_damage != null
       on_true:
       - list_push:
@@ -370726,10 +370760,17 @@ tools:
       - set:
           field: _dart_alive_text
           value: '''true'''
+    - set:
+        field: _dart_end
+        value: ''''''
+    - set:
+        field: _dart_end
+        value: '''; there were no more Hit Points to take'''
+      condition: target.hp == 0 and _dart_damage < _dart_amount + _dart_flat
     - call: record_srd_spell_target_result
       params:
         target: '{_target_id}'
-        brief: 'Dart {index}: damage {_dart_damage}'
+        brief: 'Dart {index}: damage {_dart_damage}{_dart_end}'
         detail: 'Dart {index}. d4: {face}; {_dart_amount} + {_dart_flat} force before mitigation. Damage
           {_dart_damage}. HP lost {_dart_hp_lost}; temporary HP lost {_dart_temp_lost}. Target alive before
           dart: {_dart_alive_text}.'
