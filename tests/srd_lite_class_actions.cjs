@@ -136,6 +136,16 @@ async function untilPanels(
   assert.fail(`never: ${what}`);
 }
 
+/** The Game Master's next reply, once it is complete. @param {import('playwright').Page} page */
+function replied(page) {
+  return page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname === '/api/command' &&
+      response.request().postDataJSON()?.method === 'submit_session_input',
+    { timeout: 120000 },
+  );
+}
+
 /**
  * Sends the player's words; the stand-in GM acts on their call markers. Starting a fight or ending
  * the player's turn may hand the turn to the wolf, whose move the markers can't know: `wolfMayAct`
@@ -148,12 +158,7 @@ async function say(page, text, wolfMayAct = false) {
   if (await stop.count()) await stop.first().click();
   await page.waitForFunction(() => !document.getElementById('player-input').disabled);
   await page.locator('#player-input').fill(text);
-  const done = page.waitForResponse(
-    (response) =>
-      new URL(response.url()).pathname === '/api/command' &&
-      response.request().postDataJSON()?.method === 'submit_session_input',
-    { timeout: 120000 },
-  );
+  const done = replied(page);
   await page.locator('#send-btn').click();
   const answer = await (await done).json();
   if (wolfMayAct && answer.error?.code === 'provider_turn_needs_player') {
@@ -209,13 +214,19 @@ async function confirmAndRun(page) {
   if (reopen) await page.locator('.ruleset-panel-tab[data-workspace-panel="dnd-character"]').first().click();
 }
 
-/** Answers the question a rest asks before it runs. @param {import('playwright').Page} page @param {string} name */
+/**
+ * Answers the question a rest asks before it runs, and waits for the reply the rest brings: words sent before
+ * its end would wait behind it.
+ * @param {import('playwright').Page} page @param {string} name
+ */
 async function takeRest(page, name) {
   const dialog = page.locator('dialog.ask-dialog');
   await dialog.waitFor({ state: 'visible' });
   assert.equal(await dialog.locator('h2').innerText(), name);
   assert.match(await dialog.locator('.ask-dialog-message').innerText(), /can’t be undone\.$/);
+  const done = replied(page);
   await dialog.locator('button[value="confirm"]').click();
+  await done;
 }
 
 /** Opens a ready campaign in the Balanced view. @param {import('playwright').Page} page @param {string} campaignId */
