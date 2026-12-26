@@ -103,6 +103,7 @@ fn spatial_query_fields(operation: &str) -> Option<&'static [&'static str]> {
             "max_candidates",
             "containing_zone_id",
             "reference_face",
+            "lattice",
         ],
         "ray" => &["map_id", "origin", "destination", "include", "max_intersections"],
         "exposure" => &["map_id", "observer", "target", "samples", "include", "metadata_filter"],
@@ -159,6 +160,34 @@ fn spatial_limit(
     if !matches!(value, Some(Data::Int(n)) if (minimum..=maximum).contains(n)) {
         errors.push(format!("{label} {field} is outside bounds"));
     }
+}
+
+/// A placement's `lattice`: a template, or the closed object its admission reads.
+fn lattice_ok(lattice: &Data) -> bool {
+    if template(Some(lattice)) {
+        return true;
+    }
+    let Data::Dict(pairs) = lattice else { return false };
+    let mut expected = vec!["step", "offset", "width", "reach", "taken"];
+    expected.extend(
+        ["toward", "surface", "height", "without_geometry", "from_inside"]
+            .iter()
+            .filter(|name| contains(pairs, name)),
+    );
+    let part = |name: &str| lattice.get_str(name);
+    keys_equal(pairs, &expected)
+        && ["step", "width"].iter().all(|name| positive_number_or_template(part(name)))
+        && (positive_number_or_template(part("reach")) || part("reach").and_then(finite_number) == Some(0.0))
+        && coordinate(part("offset"), 2, false)
+        && (part("toward").is_none() || coordinate(part("toward"), 2, false))
+        && part("surface").is_none_or(metadata_filter_ok)
+        && (part("from_inside").is_none() || bool_or_template(part("from_inside")))
+        && (part("height").is_none() || positive_number_or_template(part("height")))
+        && part("without_geometry")
+            .is_none_or(|ids| template(Some(ids)) || matches!(ids, Data::List(ids) if ids.len() <= 64))
+        && (template(part("taken"))
+            || matches!(part("taken"), Some(Data::List(rows)) if rows.len() <= 64
+                && rows.iter().all(|row| matches!(row, Data::Dict(pairs) if keys_equal(pairs, &["entity_id", "width"])))))
 }
 
 fn text_nonempty(value: Option<&Data>) -> bool {
@@ -246,7 +275,7 @@ pub(super) fn validate_spatial_query_effect(
         }
     }
     if operation == "placement" {
-        for name in ["containing_zone_id", "reference_face"] {
+        for name in ["containing_zone_id", "reference_face", "lattice"] {
             if !contains(query_pairs, name) {
                 drop(&mut expected, name);
             }
@@ -416,6 +445,9 @@ pub(super) fn validate_spatial_query_effect(
                     }
                     _ => errors.push(format!("{label} reference_face is invalid")),
                 }
+            }
+            if q("lattice").is_some_and(|lattice| !lattice_ok(lattice)) {
+                errors.push(format!("{label} lattice is invalid"));
             }
             if contains(query_pairs, "containing_zone_id") && !text_nonempty(q("containing_zone_id")) {
                 errors.push(format!("{label} containing_zone_id must be text or a template"));
