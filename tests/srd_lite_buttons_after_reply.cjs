@@ -79,9 +79,17 @@ async function press(page) {
   const tab = page.locator('.ruleset-panel-tab[data-workspace-panel="sylvia.action-queue"]:visible').first();
   await execute.or(tab).first().waitFor();
   const behind = !(await execute.isVisible());
+  if (behind && shots) {
+    fs.mkdirSync(shots, { recursive: true });
+    await page.screenshot({ path: path.join(shots, 'queue-behind-a-tab.png') });
+  }
   const front = page.locator('.ruleset-panel-tab[aria-selected="true"]:visible');
   const others = behind ? await front.evaluateAll((tabs) => tabs.map((tab) => tab.dataset.workspacePanel)) : [];
   if (behind) await tab.click();
+  const off = (await execute.isVisible()) && (await execute.isDisabled());
+  console.log(
+    `${name}: queued, ${behind ? 'its tab was behind another' : 'in sight'}, Execute ${off ? 'still off' : 'on'}`,
+  );
   const ran = answerTo(page, ['execute_action_sequence']);
   await page.locator('[data-sequence-execute]:enabled:visible').first().click();
   await ran;
