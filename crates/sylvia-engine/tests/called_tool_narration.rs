@@ -72,6 +72,7 @@ fn what_a_called_tool_narrates_reaches_its_caller() {
         json!({"call": "burn"}),
         json!({"call": "burn", "export_context": {"_burned": "_burned"}}),
         json!({"call": "burn", "export_context": "*"}),
+        json!({"call": "burn", "export_context": {"_narrative_directives": "_narrative_directives"}}),
         json!({"call": "burn", "store_as": "_what_burned"}),
     ] {
         assert_eq!(said(&call), all, "{call}");

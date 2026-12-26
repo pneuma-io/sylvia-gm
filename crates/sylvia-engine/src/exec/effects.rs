@@ -867,6 +867,10 @@ fn handle_nested_call(
                         "Nested context exports require private context-variable names",
                     ));
                 }
+                // The called tool's words are added below: the caller keeps its own.
+                if destination == NARRATIVE_DIRECTIVES {
+                    continue;
+                }
                 let Some(value) = result.context.get(&**source) else {
                     return Err(ExecError::effect(
                         "call",
