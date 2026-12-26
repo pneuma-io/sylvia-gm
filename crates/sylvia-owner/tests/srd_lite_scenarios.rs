@@ -4292,7 +4292,7 @@ fn a_pushed_creature_pays_nothing_for_difficult_squares() {
         "id": "rubble-pushed-over", "description": "The wolf crosses rubble and is pushed back.", "covers": [],
         "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
         "participants": [bard],
-        "rolls": [rolled(20, &[5, 15]), rolled(8, &[1, 2]), rolled(20, &[2])].concat(),
+        "rolls": ([rolled(20, &[5, 15]), rolled(8, &[1, 2]), rolled(20, &[2])].concat()),
         "steps": [
             step("I let it come.", replies, json!([committed(2), committed(3), left])),
             {"kind": "player_action", "confirm": true,
