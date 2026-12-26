@@ -765,9 +765,14 @@ impl Space {
     }
 }
 
-/// The spaces of a path query's `circles` at the mover's height.
-fn path_spaces(scene: &CompiledScene, query: &JsonMap, moving: Option<&SpatialObject>) -> Vec<Space> {
-    let (Some(circles), Some(moving)) = (query.get("circles").and_then(Json::as_array), moving) else {
+/// The spaces of a path query's `circles` at the mover's height, each widened by the mover's `radius`.
+fn path_spaces(
+    scene: &CompiledScene,
+    circles: Option<&Json>,
+    radius: f64,
+    moving: Option<&SpatialObject>,
+) -> Vec<Space> {
+    let (Some(circles), Some(moving)) = (circles.and_then(Json::as_array), moving) else {
         return Vec::new();
     };
     circles
@@ -777,7 +782,7 @@ fn path_spaces(scene: &CompiledScene, query: &JsonMap, moving: Option<&SpatialOb
             let level = moving.shape.upper[2] > other.shape.lower[2] + EPSILON
                 && moving.shape.lower[2] < other.shape.upper[2] - EPSILON;
             let center = [0, 1].map(|axis| (other.shape.upper[axis] + other.shape.lower[axis]) / 2.0);
-            let reach = num(&query["moving_radius"]) + num(&circle["radius"]);
+            let reach = radius + num(&circle["radius"]);
             level.then(|| Space { center, reach, blocking: circle["blocking"] == json!(true) })
         })
         .collect()
@@ -1005,7 +1010,8 @@ fn resolve_path(scene: &CompiledScene, query: &JsonMap) -> Resolved {
     let blocked = blocked_cells(scene, include_entities, moving_id, &excluded, selector);
     let flees = matches!(end, PathEnd::AwayFrom { .. });
     let clearance = Clearance::new(scene, &blocked, moving, start, flees, selector);
-    let spaces = path_spaces(scene, query, moving);
+    let radius = query.get("moving_radius").map_or(0.0, num);
+    let spaces = path_spaces(scene, query.get("circles"), radius, moving);
     let stands = |cell: Cell| !blocked.contains(&cell) && clearance.clear(cell, cell);
     if !stands(start) || matches!(end, PathEnd::At(goal) if !stands(goal)) {
         return Ok(path_not_found(scene, 0, false));
