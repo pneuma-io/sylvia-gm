@@ -185,7 +185,7 @@ pub fn undisplayed_records(state: &JsonMap) -> HashSet<String> {
         .values()
         .filter_map(Json::as_object)
         .flatten()
-        .filter(|(_, record)| record.is_object())
+        .filter(|(_, record)| record.as_object().is_some())
         .map(|(id, _)| id.as_str())
         .collect();
     let (mut shown, mut unseen) = (HashSet::new(), HashSet::new());

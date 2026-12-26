@@ -14,7 +14,7 @@ const words = (html) =>
     .replace(/<[^>]*>/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
-const entities = { ann: { name: 'Ann', hp: 9, max_hp: 9 }, crab: { name: 'Crab', hp: 4, max_hp: 4 } };
+const entities = { ann: { name: 'Ann', hp: 9 }, crab: { name: 'Crab', hp: 4 } };
 /** The page with this fight, as the owner sends it. */
 function fight(combat, more = {}) {
   const data = { combat: { encounter_active: true, round: 2, order: ['ann', 'crab'], ...combat }, entities, ...more };
