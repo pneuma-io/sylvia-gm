@@ -78797,8 +78797,10 @@ tools:
     - param_target_state_cb03a83d0b3e524f
     - name: body
       type: object
+      from_state: state.spatial_scene
     - name: threat
       type: object
+      from_state: state.spatial_scene
     - name: creatures
       type: array
       items:
@@ -78866,8 +78868,10 @@ tools:
     - param_target_state_cb03a83d0b3e524f
     - name: body
       type: object
+      from_state: state.spatial_scene
     - name: threat
       type: object
+      from_state: state.spatial_scene
     - name: creatures
       type: array
       items:
@@ -78880,6 +78884,10 @@ tools:
         type: number
     - name: places
       type: array
+      items:
+        type: array
+        items:
+          type: number
     - name: after
       type: integer
     - name: limit
@@ -78947,6 +78955,7 @@ tools:
     - param_target_state_cb03a83d0b3e524f
     - name: threat
       type: object
+      from_state: state.spatial_scene
     - name: destination
       type: array
       items:
