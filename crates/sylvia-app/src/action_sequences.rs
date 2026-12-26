@@ -231,7 +231,7 @@ pub fn response_reservations(
 
 // ── The owner a sequence works through ─────────────────────────────────────────────────────
 
-use crate::authority::actions::ActionError;
+use crate::authority::actions::{is_rule_fault, ActionError, RULE_FAULT_FOR_PLAYER};
 use crate::authority::content_reads::CatalogTool;
 use std::future::Future;
 use std::pin::Pin;
@@ -468,6 +468,7 @@ fn is_authority_error(error: &ActionError) -> bool {
 
 fn error_text(error: &ActionError) -> String {
     match error {
+        ActionError::Domain(error) if is_rule_fault(error) => RULE_FAULT_FOR_PLAYER.to_owned(),
         ActionError::Domain(error) => error.message().to_owned(),
         ActionError::Store(error) => {
             error.rejection().map_or_else(|| error.to_string(), |coded| coded.message)
@@ -674,7 +675,7 @@ fn not_committed(receipt: &ActionReceipt) -> &'static str {
     if question_set_aside(receipt) {
         "You set its question aside, so this action did not happen"
     } else {
-        "Native action did not commit"
+        RULE_FAULT_FOR_PLAYER
     }
 }
 

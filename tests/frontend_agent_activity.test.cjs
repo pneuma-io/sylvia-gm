@@ -78,6 +78,31 @@ test('saved failed operations render a terminal failure instead of pending or su
   }
 });
 
+test('a rule at fault has words for the player, not the Game Master’s', () => {
+  const sandbox = { window: {}, document: { addEventListener() {} } };
+  runFrontend(sandbox);
+  const card = sandbox.window.SylviaGMFrontend.toolResultMarkup;
+  const code = 'tool_execution_failed';
+  // It ran and failed; or it says it must be right, and is refused whole.
+  for (const result of [
+    { status: 'failed', code, reason: 'FOR THE GAME MASTER' },
+    { status: 'rejected', code, validation: { refusal_reasons: ['FOR THE GAME MASTER'] } },
+  ]) {
+    const html = card({ tool_name: 'fpv_fragmentation_strike', result }, '');
+    assert.match(html, /This rule couldn’t be worked out, so nothing has changed\. Try it another way/);
+    assert.doesNotMatch(html, /GAME MASTER|Try again/);
+  }
+  const { friendlyCommandError, ownerErrorText } = sandbox.window.SylviaDom;
+  const words = "This rule couldn't be worked out, so nothing has changed.";
+  // As the desktop app throws it, and as the browser version does.
+  for (const error of [`${code}: ${words}`, new Error(`${code}: ${words}`), Object.assign(new Error(words), { code })]) {
+    assert.match(friendlyCommandError('Panel action could not be completed', error), /^This rule couldn’t be .* tell the Game Master/);
+    assert.match(ownerErrorText(error), /^This rule couldn’t be .* tell the Game Master/);
+  }
+  assert.equal(friendlyCommandError('Panel action could not be completed', 'ruleset_precondition_failed: Too far.'),
+    'Panel action could not be completed: Too far.');
+});
+
 test('participant correction stays visible and later success creates no generic receipt', () => {
   const sandbox = { window: {}, document: { addEventListener() {} } };
   runFrontend(sandbox);

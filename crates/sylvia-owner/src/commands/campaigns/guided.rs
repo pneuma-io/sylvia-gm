@@ -8,6 +8,7 @@ use crate::commands::params::{
     field, params, protocol, refused, rejected, store_error, DefaultTrue, Later, Param,
 };
 use crate::dispatch_types::DispatchContext;
+use sylvia_app::initial_character_state::CREATION_NOTE;
 use sylvia_app::lorebook::LoreRecord;
 use sylvia_app::lorebook_library::{campaign_lore, started_with_lore, ChosenLorebook, LOREBOOKS_INPUT_KEY};
 use sylvia_base::{CodedResult, Json, JsonMap};
@@ -665,9 +666,11 @@ fn guided_start_selection_input(payload: &JsonMap) -> Json {
             .map(|member| match member {
                 Json::Object(mut member) => {
                     member.remove("participant_id");
-                    // A start interrupted before pictures were recorded resumes too.
+                    // A start interrupted before pictures were recorded, or before the character's
+                    // file kept a note of its creation, resumes too.
                     if let Some(file) = member.get_mut("character_file").and_then(Json::as_object_mut) {
                         file.shift_remove(sylvia_app::portraits::PICTURE_INPUT_KEY);
+                        file.shift_remove(CREATION_NOTE);
                     }
                     Json::Object(member)
                 }

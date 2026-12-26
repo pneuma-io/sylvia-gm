@@ -73,6 +73,17 @@ impl ExecutionContext<'_> {
         self.vars.insert(name, value);
     }
 
+    /// The action's own `name` asks for `source`, which the called `rule` never set: it is empty and
+    /// recorded, and counts once something reads it.
+    pub(crate) fn give_unset(&mut self, name: &str, source: &str, rule: &str) {
+        let (failures, recorded) = (self.budget.failures.get(), self.budget.failed_values.borrow().len());
+        self.record_failed_value(source, format!("'{rule}' never set it"));
+        self.budget.puts_off(failures);
+        self.budget.failed_values.borrow_mut()[recorded..].iter_mut().for_each(|failed| failed.felt = false);
+        self.give(name, Value::None);
+        self.mark_empty([name.to_owned()]);
+    }
+
     /// `parts` of the action's own names couldn't be worked out: each counts once something reads it.
     pub(crate) fn mark_empty(&self, parts: impl IntoIterator<Item = String>) {
         self.budget.empty_names.borrow_mut().extend(parts);
