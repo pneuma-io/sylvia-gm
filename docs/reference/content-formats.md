@@ -382,6 +382,38 @@ expression that doesn't parse, one that reads another name and one that reads a 
 character's kind doesn't declare, each with its line. A group whose id is the name of a list in
 the character's record stands in for that list on the character sheet.
 
+## What a control, a condition or an item does
+
+A panel shows a control, a condition and a carried item by its name. `explanations`, a field of a
+panel's data (a source of kind `object`), says what each does, in the player's words: a literal
+with a text under the id of each control, each condition and each item.
+
+```json
+{"kind": "object", "fields": {
+  "crew": {"kind": "participants", "kinds": ["sailor"]},
+  "explanations": {"kind": "literal", "value": {
+    "controls": {"raise-flag": "Everyone aboard who sees the flag can row again this turn."},
+    "conditions": {"seasick": "Rowing takes twice the effort."},
+    "items": {"rope": "Holds the weight of two sailors."}}}}}
+```
+
+The player reads the text by pointing at the thing, moving to it with the keyboard or, for a condition or
+an item, pressing it. It is written once: a panel without a text for a thing reads
+it from the others. A map, a graph and a piece table get only what they draw, so the texts go in
+a panel that lists characters, a fight or what is carried.
+
+A text is shown as it is written, without markup, and nothing in it is filled in. It is for the
+player alone: the Game Master's model gets none of it. A thing without a text is shown by its name,
+as before. The ruleset check reports each control, each named item and each condition a creature's
+`conditions` list allows that has no text, and each text no panel can show, with its line; neither keeps
+a package from installing.
+
+Two more fields of a panel say what a spell is before it is chosen, each a literal with a text under
+the spell's id, as a text here is shown: `spell_facts`, how it is cast ("Bonus Action · 60 feet ·
+Concentration, up to 1 minute"), and `spell_summaries`, what it does, in one line. The facts are on
+the spell's card in every panel, the Combat map's small one too. A test in the package's own checks
+should hold them to the table its rules cast by.
+
 ## What a tool costs: resources and spends
 
 A runtime's `resources` names each counted resource a tool can spend. A resource is a field

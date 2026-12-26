@@ -198,7 +198,7 @@ async function page(browser, width) {
     };
     window.sent = [];
     const submitInput = async (text, options) => { window.sent.push(JSON.parse(JSON.stringify({ text, options }))); };
-    const projectedSpellSummaries = () => (${JSON.stringify(SPELL_SUMMARIES)});
+    const projectedSpellWords = () => (spell) => ({ facts: '', summary: (${JSON.stringify(SPELL_SUMMARIES)})[spell] || '' });
     // An in-play card: no campaign is waiting to start.
     const pendingCampaignStart = () => null;
     const startPendingCampaign = async () => {};

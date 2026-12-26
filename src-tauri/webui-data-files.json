@@ -214,6 +214,7 @@
     "dictation-controls.js",
     "dictation.js",
     "dom.js",
+    "explanations.js",
     "game-panels.js",
     "host-commands.js",
     "loading-messages.js",

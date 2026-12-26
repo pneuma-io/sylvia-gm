@@ -5,6 +5,7 @@
   // ---- Imports ----
   const { PANEL_LAYOUT_KEY, controllers, lateBound, state } = window.SylviaState;
   const { $, escapeHtml, friendlyCommandError, ownerErrorText } = window.SylviaDom;
+  const { aboutMarkup, describeElement, explained, explainedName } = window.SylviaExplanations;
   const {
     ensureSessionActivity,
     selectedActivity,
@@ -22,6 +23,7 @@
   const {
     inventoryEquipmentSelection,
     personalResourceMarkup,
+    projectedSpellWords,
     renderCharacterPanel,
     renderEncounterPanel,
     renderGenericInventoryPanel,
@@ -32,6 +34,7 @@
   } = lateBound('SylviaPanelCards', [
     'inventoryEquipmentSelection',
     'personalResourceMarkup',
+    'projectedSpellWords',
     'renderCharacterPanel',
     'renderEncounterPanel',
     'renderGenericInventoryPanel',
@@ -811,11 +814,12 @@
     if (!conditions.length) return '';
     // Unconscious because the character lay down to sleep reads as asleep, not as a wound.
     const asleep = entity.rest_added_unconscious === true;
+    const meaning = (/** @type {unknown} */ condition) => explained(null, 'conditions', condition);
     return `<div class="panel-condition-list">${conditions
       .map((condition) =>
         asleep && condition === 'unconscious'
-          ? '<span class="panel-condition" data-condition-rest>asleep</span>'
-          : `<span class="panel-condition">${escapeHtml(condition)}</span>`,
+          ? explainedName('asleep', meaning(condition), 'class="panel-condition" data-condition-rest')
+          : explainedName(String(condition), meaning(condition), 'class="panel-condition"'),
       )
       .join('')}</div>`;
   }
@@ -1499,7 +1503,17 @@
    */
   function panelActionState(surface, action, partyActorId = null, pieceId = null) {
     const reason = panelActionBlockedReason(surface, action, partyActorId, pieceId);
-    return reason ? `disabled title="${escapeHtml(reason)}" aria-description="${escapeHtml(reason)}"` : '';
+    return controlState(surface, action, reason);
+  }
+  // A control's button: off with its reason, and what the Ruleset says it does.
+  /** @param {JsonRecord} surface @param {JsonRecord} action @param {string} reason */
+  function controlAbout(surface, action, reason) {
+    const text = explained(surface, 'controls', action.id);
+    return { name: String(action.label || action.id), text, reason, disabled: Boolean(reason) };
+  }
+  /** @param {JsonRecord} surface @param {JsonRecord} action @param {string} reason */
+  function controlState(surface, action, reason) {
+    return (reason ? 'disabled' : '') + aboutMarkup(controlAbout(surface, action, reason));
   }
   function panelIntentPending() {
     return (
@@ -1728,13 +1742,15 @@
   }
   /**
    * One spell card, the same in the Character panel and on the Combat map: the spell's full name
-   * (never cut short), its level and school, and how many of the slots it spends are left. A card
+   * (never cut short), its level and school, how it is cast, and how many of the slots it spends are left. A card
    * that can't be readied now is marked off and says why, unless the list says it once.
    * @param {{ attributes: string, icon: string, label: string, level: string, school: string,
-   *   left: number | null, reason: string, summary?: string, sharedReason?: string, compact?: boolean, active?: boolean }} card
+   *   left: number | null, reason: string, facts?: string, summary?: string, sharedReason?: string, compact?: boolean, active?: boolean }} card
+   * A compact card has no room for the summary, so it is shown beside the card when it is pointed at.
    */
   function spellCardMarkup(card) {
     const subline = [card.level, card.school].filter(Boolean).join(' · ');
+    const beside = (card.compact && [card.facts, card.summary].filter(Boolean).join('. ')) || '';
     const left = Number.isInteger(card.left)
       ? `<span class="grim-spell-cost" aria-label="${escapeHtml(`${card.left} left`)}">` +
         (card.compact
@@ -1745,12 +1761,14 @@
     return (
       `<button type="button" class="grim-spell${card.compact ? ' grim-spell-compact' : ''}${card.active ? ' active' : ''}${card.reason ? ' is-off' : ''}" ` +
       `${card.attributes} ` +
-      (card.reason
-        ? `aria-disabled="true" title="${escapeHtml(card.reason)}" aria-description="${escapeHtml(card.reason)}" `
+      (card.reason ? 'aria-disabled="true"' : '') +
+      (beside
+        ? ` data-explain-tap data-about="${escapeHtml(beside)}" data-about-name="${escapeHtml(card.label)}"`
         : '') +
-      `>${card.icon}` +
+      `${aboutMarkup({ name: card.label, text: beside, reason: card.reason })}>${card.icon}` +
       `<span class="grim-spell-main"><b>${escapeHtml(card.label)}</b>${subline ? `<small>${escapeHtml(subline)}</small>` : ''}` +
-      (card.summary ? `<small class="grim-spell-summary">${escapeHtml(card.summary)}</small>` : '') +
+      (card.facts ? `<small class="grim-spell-facts">${escapeHtml(card.facts)}</small>` : '') +
+      (card.summary && !card.compact ? `<small class="grim-spell-summary">${escapeHtml(card.summary)}</small>` : '') +
       `<small class="grim-spell-why" data-grimoire-why ${card.reason && card.reason !== card.sharedReason ? '' : 'hidden'}>${escapeHtml(card.reason)}</small></span>` +
       `${left}</button>`
     );
@@ -1763,8 +1781,8 @@
     card.classList.toggle('is-off', Boolean(reason));
     if (reason) card.setAttribute('aria-disabled', 'true');
     else card.removeAttribute('aria-disabled');
-    card.title = reason;
-    card.setAttribute('aria-description', reason);
+    const { about = '', aboutName = '' } = card.dataset;
+    describeElement(card, { name: aboutName, text: about, reason });
     const why = card.querySelector('[data-grimoire-why]');
     if (why) {
       why.textContent = reason;
@@ -1830,8 +1848,7 @@
       currentButtons().forEach(({ button, surface, action, actor, piece, key }) => {
         const reason = panelActionBlockedReason(surface, action, actor, piece);
         button.disabled = Boolean(reason);
-        button.title = reason;
-        button.setAttribute('aria-description', reason);
+        describeElement(button, controlAbout(surface, action, reason));
         // A feature button says why in words on the button itself.
         const why = button.querySelector?.('[data-action-why]');
         if (why) {
@@ -2201,12 +2218,15 @@
       const mine = !actionBindsActor(action) || !actor || tacticalControlsActor(surface, actor);
       const off = means ? '' : (mine ? '' : otherTurnReason()) || ownerReason(answer) || momentReason();
       const label = mapActionLabel(surface, action);
+      const text = explained(surface, 'controls', action.id);
       return (
         `<button type="button" class="map-action-choice${action.id === selected.action?.id ? ' active' : ''}${off ? ' is-off' : ''}" ` +
         `data-tactical-action="${escapeHtml(action.id)}" aria-pressed="${action.id === selected.action?.id}" ` +
-        `title="${escapeHtml(means || off ? `${label}: ${means || off}` : label)}"` +
-        (means ? ' disabled' : '') +
-        (means || off ? ` aria-description="${escapeHtml(means || off)}"` : '') +
+        (text
+          ? `data-explain-tap${means ? ' disabled' : ''}${aboutMarkup({ name: label, text, reason: means || off, disabled: Boolean(means) })}`
+          : `title="${escapeHtml(means || off ? `${label}: ${means || off}` : label)}"` +
+            (means ? ' disabled' : '') +
+            (means || off ? ` aria-description="${escapeHtml(means || off)}"` : '')) +
         `>${suiteIcon(suiteActionIcon(action))}<span class="map-action-name" aria-hidden="true">${escapeHtml(label)}</span>` +
         `<span class="visually-hidden">${escapeHtml(label)}</span></button>`
       );
@@ -2215,10 +2235,14 @@
     const sayButton = (/** @type {JsonRecord} */ action) => {
       const reason = panelActionBlockedReason(surface, action);
       const label = `${action.label || action.id}: tell the GM`;
+      const text = explained(surface, 'controls', action.id);
       return (
         `<button type="button" class="map-action-choice map-action-say" data-say-action="${escapeHtml(action.id)}" ` +
-        `data-say-surface="${escapeHtml(surface.id)}" title="${escapeHtml(reason || label)}" ` +
-        (reason ? `disabled aria-description="${escapeHtml(reason)}" ` : '') +
+        `data-say-surface="${escapeHtml(surface.id)}" ` +
+        (reason ? 'disabled ' : '') +
+        (text
+          ? aboutMarkup({ name: label, text, reason, disabled: Boolean(reason) })
+          : `title="${escapeHtml(reason || label)}" ` + (reason ? `aria-description="${escapeHtml(reason)}" ` : '')) +
         `>${suiteIcon(suiteActionIcon(action))}<span class="map-action-name" aria-hidden="true">${escapeHtml(action.label || action.id)}</span>` +
         `<span class="visually-hidden">${escapeHtml(label)}</span></button>`
       );
@@ -2272,6 +2296,7 @@
           typeof item.data.spell_categories === 'object' &&
           !Array.isArray(item.data.spell_categories),
       )?.data.spell_categories || {};
+    const words = projectedSpellWords(surface);
     /** @type {Parameters<typeof spellCardMarkup>[0][]} */
     const spellChoices = selected.actions.filter(castTemplate).flatMap((/** @type {JsonRecord} */ action) =>
       tacticalCastChoices(surface, actor, action).map((/** @type {JsonRecord} */ choice) => {
@@ -2289,6 +2314,7 @@
           school: school ? panelIdentifierLabel(school).replace(/\b\w/g, (letter) => letter.toUpperCase()) : '',
           left: Number.isInteger(count) ? count : null,
           reason: spellCardBlockedReason(surface, action, actor, { spell: choice.spell, slot }),
+          ...words(choice.spell),
           compact: true,
           active,
         };
@@ -4007,6 +4033,7 @@
     characterPickerMarkup,
     conditionPanelMarkup,
     confirmPlayerAction,
+    controlState,
     controlOffered,
     currentPanelRenderContext,
     displayIdentifier,

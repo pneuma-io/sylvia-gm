@@ -23,6 +23,7 @@ pub mod panel_characters;
 mod rules;
 pub mod rules_character_lines;
 pub mod rules_controls;
+mod rules_explanations;
 mod rules_item_names;
 mod rules_resources;
 mod shipped_characters;
@@ -189,6 +190,14 @@ pub const RULES: &[Rule] = &[
     Rule {
         code: "character_lines_invalid",
         requires: "a panel's character lines are well formed and read only the character, the definitions and the row",
+    },
+    Rule {
+        code: "explanation_invalid",
+        requires: "a panel's explanations are plain texts under the ids of the package's controls, conditions and items",
+    },
+    Rule {
+        code: "explanation_missing",
+        requires: "every control, condition and named item says what it does, in the player's words",
     },
     Rule {
         code: "shipped_item_unnamed",
@@ -375,6 +384,8 @@ mod tests;
 mod tests_character_lines;
 #[cfg(test)]
 mod tests_controls;
+#[cfg(test)]
+mod tests_explanations;
 #[cfg(test)]
 mod tests_resources;
 #[cfg(test)]

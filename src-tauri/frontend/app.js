@@ -425,6 +425,7 @@ const SylviaGMFrontend = (() => {
     if (state.controlsWired) return;
     state.controlsWired = true;
     initComposerResize();
+    window.SylviaExplanations.installExplanations();
     wirePlayFocus();
     $('story-jump-btn')?.addEventListener('click', () => followStoryLatest());
 

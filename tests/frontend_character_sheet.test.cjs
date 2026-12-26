@@ -85,6 +85,11 @@ test('a prepared spell says what it does when the Ruleset projects a summary', (
     /data-grimoire-ask="Command".*<small class="grim-spell-summary">Speak a one-word command; the creature obeys on a failed save\.<\/small>/,
   );
   assert.equal((html.match(/grim-spell-summary/g) || []).length, 1, 'a spell without a summary shows none');
+  sheet.data.spell_facts = { command: 'Action · 60 feet' };
+  assert.match(
+    api.panelMarkup(sheet),
+    /data-grimoire-ask="Command".*<small class="grim-spell-facts">Action · 60 feet<\/small><small class="grim-spell-summary">Speak/,
+  );
 });
 
 test('in a fight, the map’s spells stay cards and only the others are asked of the GM', () => {

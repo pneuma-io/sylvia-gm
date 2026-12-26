@@ -1,0 +1,6 @@
+# The check now asks for a text for every control, condition and named item. SRD Lite has none yet;
+# its texts come with the rules-data branch. Riichi's one control is its own next version's.
+ruleset-check pneuma.riichi-mahjong:explanation_missing +1
+ruleset-check sylvia.srd-lite.bg3:explanation_missing +146
+# The format's own words for a creature's conditions and the character, in the rule and its test.
+ruleset-names crates/sylvia-app +5

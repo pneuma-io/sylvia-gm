@@ -38,6 +38,7 @@ const APP_PARTS = [
   'host-commands.js',
   'app-state.js',
   'dom.js',
+  'explanations.js',
   'session-activity.js',
   'dictation-controls.js',
   'settings-providers.js',
