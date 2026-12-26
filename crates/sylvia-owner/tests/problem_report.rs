@@ -268,6 +268,12 @@ fn telling_words(text: &str) -> Vec<&'static str> {
     TELLING.into_iter().filter(|word| text.contains(word)).collect()
 }
 
+/// A file and line of the repository.
+const PLACE: &str = r"((crates|src-tauri)/[\w./-]+\.rs:\d+|(tests/fixtures/shipped-[\d.]+/)?rulesets/[\w./-]+\.yaml:\d+ \(rules [\d.]+\))";
+const LEFT_OUT: &str = "left out, because it isn't a sentence this version of Sylvia ships";
+const RULE_LEFT_OUT: &str =
+    "A rule refused this. Its wording isn't one this version of Sylvia ships, so it is left out.";
+
 /// Each line is one the report is made of, with a value from its own list. A new kind of line or a
 /// value from anywhere else fails here.
 fn assert_every_line_is_allowed(report: &str) {
@@ -285,19 +291,19 @@ fn assert_every_line_is_allowed(report: &str) {
         r"   While: \w+( \w+)?",
         r"   Error: \w+ \w+",
         r"   Message: (?P<message>.+)",
-        r"   Source: (crates|src-tauri)/[\w./-]+\.rs:\d+( (or|and) (crates|src-tauri)/[\w./-]+\.rs:\d+)*",
+        &format!("   Source: {PLACE}( (or|and) {PLACE})*"),
     ]
     .map(|line| regex::Regex::new(&format!("^{line}$")).unwrap());
     for line in report.lines() {
         let allowed = lines.iter().find_map(|allowed| allowed.captures(line));
         let allowed = allowed.unwrap_or_else(|| panic!("not a line of the report: {line:?}\n{report}"));
         if let Some(message) = allowed.name("message") {
-            let left_out = message.as_str() == "left out, because it isn't one of Sylvia's own sentences";
+            let left_out = [LEFT_OUT, RULE_LEFT_OUT].contains(&message.as_str());
             assert!(
                 left_out
                     || sylvia_owner::sentences::of_message(message.as_str())
                         .is_some_and(|said| said.text() == message.as_str()),
-                "not Sylvia's own sentence: {line:?}"
+                "not a sentence Sylvia ships: {line:?}"
             );
         }
     }
@@ -383,6 +389,7 @@ fn a_report_names_the_errors_and_nothing_of_the_story() {
         "Message: Unsupported owner method: [...]",
         "Message: Your message was saved. The provider rejected the request. Check this connection's model",
         "(the report was opened from this one)",
+        RULE_LEFT_OUT,
         "submit_session_input",
         "execute_action",
     ] {
@@ -393,6 +400,16 @@ fn a_report_names_the_errors_and_nothing_of_the_story() {
     assert!(unknown.contains("1. (the report was opened from this one)\n   Message: left out"), "{unknown}");
     assert_eq!(telling_words(&unknown), [""; 0], "{unknown}");
     assert_every_line_is_allowed(&unknown);
+    // A shipped ruleset's refusal is shown as its rules write it, without the name in it.
+    let refusal = sylvia_owner::sentences::SENTENCES
+        .iter()
+        .find(|sentence| sentence.source.starts_with("rulesets/") && sentence.text.contains("[...]"))
+        .unwrap();
+    let refused = owner.report(json!({"message": refusal.text.replace("[...]", CHARACTER)}));
+    let shown = format!("   Message: {}\n   Source: {}\n", refusal.text, refusal.source);
+    assert!(refused.contains(&shown), "{refused}");
+    assert_eq!(telling_words(&refused), [""; 0], "{refused}");
+    assert_every_line_is_allowed(&refused);
 
     owner.close();
     let log = std::fs::read_to_string(folder.0.join("diagnostics/runtime.jsonl")).unwrap();
