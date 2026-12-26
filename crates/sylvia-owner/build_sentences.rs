@@ -3,8 +3,28 @@
 //!
 //! Every string literal outside comments and tests is read. One with a few words becomes a
 //! sentence: its fixed pieces around the blanks a `{...}` leaves, and where the source says it.
+//!
+//! The rulesets Sylvia ships refuse in sentences of their own, the `error:` lines of their rules.
+//! Each of those becomes a sentence too, so a ruleset the player added or edited has none here.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::path::{Path, PathBuf};
+
+/// The releases before this one whose rules a campaign may still be on: it keeps them until the
+/// player takes the update. The build reads each one's copy in `tests/fixtures/shipped-<release>`,
+/// and fails when a copy is missing, says nothing, or isn't named here.
+pub(super) const OLDER_RELEASES: [&str; 2] = ["0.4.1", "0.4.2"];
+
+/// The rules file of a ruleset Sylvia ships or shipped.
+#[derive(Debug)]
+pub(super) struct Rules {
+    /// The file's path from the repository's root.
+    pub(super) name: String,
+    /// The ruleset's version.
+    pub(super) version: String,
+    /// The release it shipped with, when that isn't this one.
+    pub(super) release: Option<&'static str>,
+}
 
 /// What one or more source files say.
 #[derive(Debug, Default)]
@@ -41,6 +61,30 @@ impl Collected {
         }
     }
 
+    /// Adds a ruleset's refusals and returns how many lines of the file hold one. Read this
+    /// release's rules before the older ones: an older line is added only when no newer one says
+    /// the same.
+    pub(super) fn read_rules(&mut self, rules: &Rules, source: &str) -> usize {
+        let errors = errors(&rules.name, source);
+        assert!(!errors.is_empty(), "{} says no refusal", rules.name);
+        let mut found: BTreeMap<Vec<String>, Vec<String>> = BTreeMap::new();
+        for (line, text) in &errors {
+            let place = format!("{}:{line}", rules.name);
+            let pieces = sentence(text).filter(|_| !text.contains("{{")).unwrap_or_else(|| {
+                panic!("{place}: a problem report can't name a refusal written like this: {text:?}")
+            });
+            found.entry(pieces).or_default().push(format!("{place} (rules {})", rules.version));
+        }
+        for (pieces, lines) in found {
+            if rules.release.is_none() || !self.sentences.contains_key(&pieces) {
+                let places = self.sentences.entry(pieces).or_default();
+                places.extend(lines);
+                places.truncate(MOST_PLACES);
+            }
+        }
+        errors.len()
+    }
+
     /// The tables `src/sentences.rs` includes.
     pub(super) fn to_rust(&self) -> String {
         let mut out = String::from("pub static SENTENCES: &[Sentence] = &[\n");
@@ -61,6 +105,103 @@ impl Collected {
         }
         out
     }
+}
+
+/// The rules files to read, this release's first. A file that should be there and isn't fails.
+pub(super) fn rules_files(root: &Path) -> Vec<Rules> {
+    let mut files = Vec::new();
+    let mut of_release = |release: Option<&'static str>| {
+        let shipped = release.map_or_else(String::new, |release| format!("{SHIPPED}{release}/"));
+        let before = files.len();
+        for folder in folders(&root.join(&shipped).join("rulesets")) {
+            let name = format!("{shipped}rulesets/{folder}");
+            match RULES.iter().map(|file| format!("{name}/{file}")).find(|name| root.join(name).is_file()) {
+                Some(file) => {
+                    files.push(Rules { version: version(root, &name, &file), name: file, release });
+                }
+                // An older copy may hold only the package. It says nothing new while this
+                // release ships the same version.
+                None => {
+                    let now: &Rules = files
+                        .iter()
+                        .find(|rules| rules.name.starts_with(&format!("rulesets/{folder}/")))
+                        .unwrap_or_else(|| panic!("{name} has no rules file"));
+                    let same = root.join(format!("{name}/{folder}-{}.sylvia-gm-package", now.version));
+                    assert!(
+                        same.is_file(),
+                        "{name} is another version than this release's: add its rules file"
+                    );
+                }
+            }
+        }
+        assert!(files.len() > before, "{shipped}rulesets has no rules file");
+    };
+    of_release(None);
+    OLDER_RELEASES.iter().for_each(|release| of_release(Some(release)));
+    let (copies, start) = SHIPPED.rsplit_once('/').expect("a folder and the start of a name");
+    for release in folders(&root.join(copies)).iter().filter_map(|folder| folder.strip_prefix(start)) {
+        assert!(OLDER_RELEASES.contains(&release), "name {release} in OLDER_RELEASES (build_sentences.rs)");
+    }
+    files
+}
+
+/// Where the copies of what older releases shipped are.
+const SHIPPED: &str = "tests/fixtures/shipped-";
+/// A ruleset's rules: the file its package holds, or the source its package was built from.
+const RULES: [&str; 2] = ["runtime/ruleset.yaml", "ruleset-source.yaml"];
+
+fn folders(folder: &Path) -> Vec<String> {
+    let entries = std::fs::read_dir(folder).unwrap_or_else(|error| panic!("{}: {error}", folder.display()));
+    let paths = entries.map(|entry| entry.expect("a folder's entry").path());
+    let mut names: Vec<String> = paths
+        .filter(|path: &PathBuf| path.is_dir())
+        .map(|path| path.file_name().expect("a name").to_string_lossy().into_owned())
+        .collect();
+    names.sort();
+    names
+}
+
+/// A ruleset's version, from its package's record or, without one, from its source.
+fn version(root: &Path, folder: &str, rules: &str) -> String {
+    let record = root.join(folder).join("package-record.json");
+    let (path, before) =
+        if record.is_file() { (record, "  \"version\": \"") } else { (root.join(rules), "version: ") };
+    let text = std::fs::read_to_string(&path).expect("a readable file");
+    let versions: Vec<&str> = text.lines().filter_map(|line| line.strip_prefix(before)).collect();
+    let [version] = versions[..] else { panic!("{folder} states its version {} times", versions.len()) };
+    let version = version.trim_end_matches(['"', ',']);
+    assert!(version.chars().all(|c| c.is_ascii_digit() || c == '.'), "{folder}: version {version:?}");
+    version.to_owned()
+}
+
+/// Each `error:` of a rules file with its 1-based line. The rules are written by one tool: a value
+/// is plain or in single quotes, and goes on in deeper lines. Any other form fails the build.
+fn errors(name: &str, source: &str) -> Vec<(usize, String)> {
+    let lines: Vec<&str> = source.lines().collect();
+    let depth = |line: &str| line.len() - line.trim_start().len();
+    let mut found = Vec::new();
+    for (at, line) in lines.iter().enumerate() {
+        let written = line.trim_start_matches([' ', '-']);
+        let Some(first) = written.strip_prefix("error:") else { continue };
+        let indent = line.len() - written.len();
+        let goes_on = |line: &&&str| !line.trim().is_empty() && depth(line) > indent;
+        let more = lines[at + 1..].iter().take_while(goes_on);
+        let value: Vec<&str> = std::iter::once(first)
+            .chain(more.copied())
+            .map(str::trim)
+            .filter(|part| !part.is_empty())
+            .collect();
+        let value = value.join(" ");
+        let text = match value.strip_prefix('\'').and_then(|rest| rest.strip_suffix('\'')) {
+            Some(quoted) => quoted.replace("''", "'"),
+            None => value,
+        };
+        let plain = !text.starts_with(['"', '|', '>', '&', '*', '!', '[', '{', '%', '@', '`', '\'', '#']);
+        // A text may start with a blank, but only in quotes.
+        assert!(plain || first.trim_start().starts_with('\''), "{name}:{}: can't read {text:?}", at + 1);
+        found.push((at + 1, text));
+    }
+    found
 }
 
 /// What a report shows where an error named something.
