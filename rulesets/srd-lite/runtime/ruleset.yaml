@@ -63331,6 +63331,10 @@ tools:
       - set:
           field: _is_alive_after
           value: target.is_alive
+    - call: observe_srd_attack_mark_zero
+      params:
+        target_state: '{target}'
+      condition: target.hp == 0 and target.has_attack_rider_sources == true
     - set:
         field: _conditions_after
         value: target.conditions
@@ -67334,6 +67338,7 @@ tools:
               _conjure_minor_amount: _conjure_minor_amount
               _conjure_minor_type: _conjure_minor_type
               _conjure_minor_roll: _conjure_minor_roll
+              _mark_damage_text: _mark_damage_text
     - log:
         message: The Reaction attack resolves immediately before the provoking creature leaves reach.
     - set:
@@ -67531,6 +67536,10 @@ tools:
         - label: Sneak Attack ally
           value:
             path: context._sneak_attack_ally_name
+          optional: true
+        - label: Added damage
+          value:
+            path: context._mark_damage_text
           optional: true
         - label: Damage modifier
           value:
@@ -68042,6 +68051,9 @@ tools:
     - require:
         condition: use_martial_arts_die == false or _martial_arts_available == true
         error: The Martial Arts die requires a Monk without armor or a shield, wielding only Monk weapons.
+    - set:
+        field: _mark_damage_text
+        value: null
     - set:
         field: _unarmed_damage_roll
         value: null
@@ -69044,6 +69056,7 @@ tools:
         _unarmed_success: _unarmed_success
         _unarmed_target_armor_class: _unarmed_target_armor_class
         _unarmed_damage_roll: _unarmed_damage_roll
+        _mark_damage_text: _mark_damage_text
         _martial_arts_die: _martial_arts_die
         _unarmed_damage_type: _unarmed_damage_type
         _stunning_outcome: _stunning_outcome
@@ -69175,6 +69188,10 @@ tools:
         - label: Damage dice
           value:
             path: context._unarmed_damage_roll.results
+          optional: true
+        - label: Added damage
+          value:
+            path: context._mark_damage_text
           optional: true
         - label: Damage type
           value:
@@ -69366,6 +69383,7 @@ tools:
         _unarmed_success: _unarmed_success
         _unarmed_target_armor_class: _unarmed_target_armor_class
         _unarmed_damage_roll: _unarmed_damage_roll
+        _mark_damage_text: _mark_damage_text
         _martial_arts_die: _martial_arts_die
         _unarmed_damage_type: _unarmed_damage_type
         _stunning_outcome: _stunning_outcome
@@ -69504,6 +69522,10 @@ tools:
         - label: Damage dice
           value:
             path: context._unarmed_damage_roll.results
+          optional: true
+        - label: Added damage
+          value:
+            path: context._mark_damage_text
           optional: true
         - label: Damage type
           value:
@@ -72801,6 +72823,10 @@ tools:
           value:
             path: context._sneak_attack_ally_name
           optional: true
+        - label: Added damage
+          value:
+            path: context._mark_damage_text
+          optional: true
         - label: Damage modifier
           value:
             path: context._damage_modifier
@@ -73781,6 +73807,7 @@ tools:
             _conjure_minor_amount: _conjure_minor_amount
             _conjure_minor_type: _conjure_minor_type
             _conjure_minor_roll: _conjure_minor_roll
+            _mark_damage_text: _mark_damage_text
           params:
             target: '{_target_id}'
             amount: '{_size_final_hit_damage}'
@@ -73954,6 +73981,7 @@ tools:
                 _conjure_minor_amount: _conjure_minor_amount
                 _conjure_minor_type: _conjure_minor_type
                 _conjure_minor_roll: _conjure_minor_roll
+                _mark_damage_text: _mark_damage_text
               params:
                 target: '{_target_id}'
                 amount: '{_size_final_hit_damage}'
@@ -74043,6 +74071,7 @@ tools:
                 _conjure_minor_amount: _conjure_minor_amount
                 _conjure_minor_type: _conjure_minor_type
                 _conjure_minor_roll: _conjure_minor_roll
+                _mark_damage_text: _mark_damage_text
               params:
                 target: '{_target_id}'
                 amount: '{_size_final_hit_damage}'
@@ -74346,6 +74375,10 @@ tools:
           value:
             path: context._sneak_attack_ally_name
           optional: true
+        - label: Added damage
+          value:
+            path: context._mark_damage_text
+          optional: true
         - label: Damage modifier
           value:
             path: context._damage_modifier
@@ -74583,6 +74616,9 @@ tools:
     - set:
         field: _lite_weapon_target_sees
         value: _scene_can_see
+    - set:
+        field: _mark_damage_text
+        value: null
     - set:
         field: _visual_original_form_damage_roll
         value: null
@@ -75130,6 +75166,7 @@ tools:
                   _conjure_minor_amount: _conjure_minor_amount
                   _conjure_minor_type: _conjure_minor_type
                   _conjure_minor_roll: _conjure_minor_roll
+                  _mark_damage_text: _mark_damage_text
                   _form_extra_damage_roll: _form_extra_damage_roll
                   _form_extra_damage_amount: _form_extra_damage_amount
                   _form_primary_damage_amount: _form_primary_damage_amount
@@ -75278,6 +75315,7 @@ tools:
                               _conjure_minor_amount: _conjure_minor_amount
                               _conjure_minor_type: _conjure_minor_type
                               _conjure_minor_roll: _conjure_minor_roll
+                              _mark_damage_text: _mark_damage_text
                             params:
                               target: '{_target_id}'
                               amount: '{_actor_call_expression_1}'
@@ -75376,6 +75414,7 @@ tools:
                               _conjure_minor_amount: _conjure_minor_amount
                               _conjure_minor_type: _conjure_minor_type
                               _conjure_minor_roll: _conjure_minor_roll
+                              _mark_damage_text: _mark_damage_text
                             params:
                               target: '{_target_id}'
                               amount: '{_actor_call_expression_1}'
@@ -75477,6 +75516,7 @@ tools:
                               _conjure_minor_amount: _conjure_minor_amount
                               _conjure_minor_type: _conjure_minor_type
                               _conjure_minor_roll: _conjure_minor_roll
+                              _mark_damage_text: _mark_damage_text
                             params:
                               target: '{_target_id}'
                               amount: '{_actor_call_expression_1}'
@@ -75575,6 +75615,7 @@ tools:
                               _conjure_minor_amount: _conjure_minor_amount
                               _conjure_minor_type: _conjure_minor_type
                               _conjure_minor_roll: _conjure_minor_roll
+                              _mark_damage_text: _mark_damage_text
                             params:
                               target: '{_target_id}'
                               amount: '{_actor_call_expression_1}'
@@ -75640,6 +75681,7 @@ tools:
                   _conjure_minor_amount: _conjure_minor_amount
                   _conjure_minor_type: _conjure_minor_type
                   _conjure_minor_roll: _conjure_minor_roll
+                  _mark_damage_text: _mark_damage_text
                   _form_extra_damage_roll: _form_extra_damage_roll
                   _form_extra_damage_amount: _form_extra_damage_amount
                   _form_primary_damage_amount: _form_primary_damage_amount
@@ -75788,6 +75830,7 @@ tools:
                               _conjure_minor_amount: _conjure_minor_amount
                               _conjure_minor_type: _conjure_minor_type
                               _conjure_minor_roll: _conjure_minor_roll
+                              _mark_damage_text: _mark_damage_text
                             params:
                               target: '{_target_id}'
                               amount: 1
@@ -75886,6 +75929,7 @@ tools:
                               _conjure_minor_amount: _conjure_minor_amount
                               _conjure_minor_type: _conjure_minor_type
                               _conjure_minor_roll: _conjure_minor_roll
+                              _mark_damage_text: _mark_damage_text
                             params:
                               target: '{_target_id}'
                               amount: 1
@@ -75987,6 +76031,7 @@ tools:
                               _conjure_minor_amount: _conjure_minor_amount
                               _conjure_minor_type: _conjure_minor_type
                               _conjure_minor_roll: _conjure_minor_roll
+                              _mark_damage_text: _mark_damage_text
                             params:
                               target: '{_target_id}'
                               amount: 1
@@ -76085,6 +76130,7 @@ tools:
                               _conjure_minor_amount: _conjure_minor_amount
                               _conjure_minor_type: _conjure_minor_type
                               _conjure_minor_roll: _conjure_minor_roll
+                              _mark_damage_text: _mark_damage_text
                             params:
                               target: '{_target_id}'
                               amount: 1
@@ -76361,6 +76407,10 @@ tools:
         - label: Damage dice
           value:
             path: context._damage_roll.results
+          optional: true
+        - label: Added damage
+          value:
+            path: context._mark_damage_text
           optional: true
         - label: Damage modifier
           value:
@@ -85100,6 +85150,43 @@ tools:
       visible_to_player: false
     parameters:
     - name: text
+  record_srd_added_damage_text:
+    effects:
+    - set:
+        field: _added_damage_name
+        value: spell
+    - set:
+        field: _added_damage_name
+        value: definitions.srd_lite_spell_display_names[spell]
+      condition: spell in definitions.srd_lite_spell_display_names
+    - call: record_srd_result_text
+      params:
+        text: '{_added_damage_name} dice {dice}; {amount} {damage_type}.'
+      export_context:
+        _recorded_result_text: _recorded_result_text
+      condition: received == null or received == amount
+    - call: record_srd_result_text
+      params:
+        text: '{_added_damage_name} dice {dice}; {amount} {damage_type}, {received} after defenses.'
+      export_context:
+        _recorded_result_text: _recorded_result_text
+      condition: received != null and received != amount
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: spell
+    - name: dice
+      type: array
+      items:
+        type: integer
+    - name: amount
+      type: integer
+    - name: damage_type
+    - name: received
+      type: integer
+      required: false
+      default: null
   record_srd_spell_target_result:
     effects:
     - set:
@@ -90100,10 +90187,19 @@ tools:
           targets: '{_memory_cast_targets}'
           attack_targets: '{_memory_cast_attacks}'
           projectile_targets: '{_memory_cast_projectiles}'
+    - condition: _spell_cast_failed != true and _spell_definition.family == 'memory_dialogue_spell'
+      on_true:
+      - set:
+          field: _dialogue_target_id
+          value: _scalar_target_id
+      - set:
+          field: _dialogue_target_id
+          value: _caster_state_id
+        condition: _scalar_target_supplied == false and _spell_definition.dialogue_mode == 'truth_zone'
     - call: cast_spell_memory_dialogue_spell
       params:
         caster_state: '{_caster_state_id}'
-        target_state: '{_instant_cast__target_id}'
+        target_state: '{_dialogue_target_id}'
         spell: '{_ms}'
         slot_level: '{_slot_level}'
         save_dc: '{_casting_profile.save_dc}'
@@ -98231,6 +98327,9 @@ tools:
       - call: initialize_srd_lite_constants_edf6727b634f
         export_context: '*'
       - set:
+          field: _mark_damage_text
+          value: null
+      - set:
           field: _card_hp_before
           value: target.hp
       - set:
@@ -99280,6 +99379,7 @@ tools:
                   _conjure_minor_amount: _conjure_minor_amount
                   _conjure_minor_type: _conjure_minor_type
                   _conjure_minor_roll: _conjure_minor_roll
+                  _mark_damage_text: _mark_damage_text
               - call: install_srd_starry_wisp_light
                 params:
                   caster_state: '{_caster_state_id}'
@@ -99332,6 +99432,12 @@ tools:
             export_context:
               _card_damage_roll_text: _recorded_result_text
             condition: _spell_damage != null
+          - call: record_srd_result_text
+            params:
+              text: '{_card_damage_roll_text} {_mark_damage_text}'
+            export_context:
+              _card_damage_roll_text: _recorded_result_text
+            condition: _mark_damage_text != null
           - call: record_srd_spell_target_result
             params:
               target: '{_target_id}'
@@ -99666,8 +99772,8 @@ tools:
               missing: actual_spell_level == null
               value: actual_spell_level
             - key: '''spell_cast_owner'''
-              missing: spell_cast_owner == null
-              value: spell_cast_owner
+              missing: _spell_cast_owner_id == null
+              value: _spell_cast_owner_id
             unset_names: empty
         - for_each:
             collection: _retained_nullable_capture_rows
@@ -99882,6 +99988,7 @@ tools:
         _conjure_minor_amount: _conjure_minor_amount
         _conjure_minor_type: _conjure_minor_type
         _conjure_minor_roll: _conjure_minor_roll
+        _mark_damage_text: _mark_damage_text
     narrative:
       on_success: One ray's damage is applied in official defense order.
       on_failure: The ray damage cannot be applied.
@@ -99900,6 +100007,9 @@ tools:
     - param_minor_elementals_damage_type_9c99a3aafb5abaaa
   resolve_spell_multi_attack_target:
     effects:
+    - set:
+        field: _mark_damage_text
+        value: null
     - set:
         field: _spell_target_armor_class
         value: null
@@ -100694,6 +100804,7 @@ tools:
                 _spell_concentration_save_dc: _concentration_save_dc
                 _spell_concentration_save_outcome: _concentration_save_outcome
                 _spell_concentration_save_roll: _concentration_save_roll
+                _mark_damage_text: _mark_damage_text
       on_false:
       - set:
           field: _spell_target_armor_class
@@ -100769,6 +100880,12 @@ tools:
         export_context:
           _card_damage_roll_text: _recorded_result_text
         condition: _spell_damage != null
+      - call: record_srd_result_text
+        params:
+          text: '{_card_damage_roll_text} {_mark_damage_text}'
+        export_context:
+          _card_damage_roll_text: _recorded_result_text
+        condition: _mark_damage_text != null
       - call: record_srd_spell_target_result
         params:
           target: '{_target_id}'
@@ -104520,8 +104637,6 @@ tools:
         != null and target.death_failures != null and target.stable != null and target.stable_recovery_hours_remaining
         != null)
       error: Healing restoration needs authoritative Hit Point, death, and stability state.
-    - condition: offers_prone_reaction_stand == false or target.reaction_available != null
-      error: A restoration Reaction offer needs authoritative target Reaction state.
     - condition: (range_kind == 'touch' and range_feet == 0 and (caster_can_touch_target == true or _caster_state_id
         == _target_id)) or (range_kind == 'distance' and target_distance <= range_feet)
       error: The selected target is outside this spell's range. For Touch, caster_can_touch_target must
@@ -104675,10 +104790,11 @@ tools:
     - set:
         field: _spell_prone_reaction_used
         value: false
-    - condition: offers_prone_reaction_stand == true and target.reaction_available == true and 'prone'
-        in target.conditions and (not ('incapacitated' in target.conditions or 'paralyzed' in target.conditions
-        or 'petrified' in target.conditions or 'stunned' in target.conditions or 'unconscious' in target.conditions))
-        and (target.control_confusion_active != true) and (target.spell_slow != true)
+    - condition: offers_prone_reaction_stand == true and (target.reaction_available == true or target.reaction_available
+        == null) and 'prone' in target.conditions and (not ('incapacitated' in target.conditions or 'paralyzed'
+        in target.conditions or 'petrified' in target.conditions or 'stunned' in target.conditions or
+        'unconscious' in target.conditions)) and (target.control_confusion_active != true) and (target.spell_slow
+        != true)
       on_true:
       - request_choice:
           choice_id: power-word-heal-stand
@@ -105501,6 +105617,7 @@ tools:
         _unarmed_success: _unarmed_success
         _unarmed_target_armor_class: _unarmed_target_armor_class
         _unarmed_damage_roll: _unarmed_damage_roll
+        _mark_damage_text: _mark_damage_text
         _martial_arts_die: _martial_arts_die
         _unarmed_damage_type: _unarmed_damage_type
         _stunning_outcome: _stunning_outcome
@@ -105667,6 +105784,10 @@ tools:
         - label: Damage dice
           value:
             path: context._unarmed_damage_roll.results
+          optional: true
+        - label: Added damage
+          value:
+            path: context._mark_damage_text
           optional: true
         - label: Focus spent
           value:
@@ -113151,7 +113272,7 @@ tools:
         error: Every touched creature must be willing.
     - require:
         condition: _modifier_cast_profile.profile != 'calm' or (all_targets_in_area == true and origin_distance
-          <= _modifier_cast_profile.range_feet)
+          != null and origin_distance <= _modifier_cast_profile.range_feet)
         error: Calm Emotions needs the Humanoids in its chosen 20-foot-radius Sphere and an origin within
           60 feet.
     - set:
@@ -113281,11 +113402,12 @@ tools:
     - param_targets_bc6600dfab88d47c
     - param_targets_max_distance_f1c42c5cb603e670
     - param_all_targets_willing_3495067d2910a866
-    - param_caster_can_touch_all_targets_b2c86617d27acb6f
+    - param_caster_can_touch_all_targets_9001cd080b33f9ff
     - name: all_targets_in_area
       type: boolean
     - name: origin_distance
       type: integer
+      required: false
     - name: calm_indifference_targets
       type: array
       items:
@@ -118771,10 +118893,13 @@ tools:
         collection: _hit_rider_receipts
         as: _hit_card_component
         do:
-        - call: record_srd_result_text
+        - call: record_srd_added_damage_text
           params:
-            text: Dice {_hit_card_component.roll.results}; incoming {_hit_card_component.amount} {_hit_card_component.damage_type};
-              received for this damage type {_hit_card_component.effective_type_amount}.
+            spell: '{_hit_card_component.spell}'
+            dice: '{_hit_card_component.roll.results}'
+            amount: '{_hit_card_component.amount}'
+            damage_type: '{_hit_card_component.damage_type}'
+            received: '{_hit_card_component.effective}'
           export_context:
             _recorded_result_text: _recorded_result_text
         - list_push:
@@ -137208,6 +137333,7 @@ tools:
         _conjure_minor_amount: _conjure_minor_amount
         _conjure_minor_type: _conjure_minor_type
         _conjure_minor_roll: _conjure_minor_roll
+        _mark_damage_text: _mark_damage_text
     - set:
         field: _hp_lost
         value: max(0, _hp_before - _hp_after)
@@ -141944,6 +142070,9 @@ tools:
   complete_srd_spell_attack_hit:
     effects:
     - set:
+        field: _mark_damage_text
+        value: null
+    - set:
         field: _visual_original_spell_damage
         value: null
     - set:
@@ -142582,6 +142711,7 @@ tools:
                 _conjure_minor_amount: _conjure_minor_amount
                 _conjure_minor_type: _conjure_minor_type
                 _conjure_minor_roll: _conjure_minor_roll
+                _mark_damage_text: _mark_damage_text
             - call: install_srd_starry_wisp_light
               params:
                 caster_state: '{_caster_state_id}'
@@ -142634,6 +142764,12 @@ tools:
           export_context:
             _card_damage_roll_text: _recorded_result_text
           condition: _spell_damage != null
+        - call: record_srd_result_text
+          params:
+            text: '{_card_damage_roll_text} {_mark_damage_text}'
+          export_context:
+            _card_damage_roll_text: _recorded_result_text
+          condition: _mark_damage_text != null
         - call: record_srd_spell_target_result
           params:
             target: '{_target_id}'
@@ -142956,8 +143092,8 @@ tools:
               missing: actual_spell_level == null
               value: actual_spell_level
             - key: '''spell_cast_owner'''
-              missing: spell_cast_owner == null
-              value: spell_cast_owner
+              missing: _spell_cast_owner_id == null
+              value: _spell_cast_owner_id
             - key: '''pending_action_id'''
               missing: pending_action_id == null
               value: pending_action_id
@@ -146745,6 +146881,7 @@ tools:
         _steed_slam_original_roll: _steed_slam_original_roll
         _steed_slam_display_modifier: _steed_slam_display_modifier
         _visual_original_form_damage_roll: _visual_original_form_damage_roll
+        _mark_damage_text: _mark_damage_text
     - set:
         field: _lite_form_attack_modifier
         value: null
@@ -146849,6 +146986,10 @@ tools:
         - label: Damage dice
           value:
             path: context._damage_roll.results
+          optional: true
+        - label: Added damage
+          value:
+            path: context._mark_damage_text
           optional: true
         - label: Hit Points lost
           value:
@@ -159029,6 +159170,7 @@ tools:
         _conjure_minor_amount: _conjure_minor_amount
         _conjure_minor_type: _conjure_minor_type
         _conjure_minor_roll: _conjure_minor_roll
+        _mark_damage_text: _mark_damage_text
     - set:
         field: _hp_lost
         value: max(0, _hp_before - _hp_after)
@@ -159148,6 +159290,7 @@ tools:
         _steed_slam_original_roll: _steed_slam_original_roll
         _steed_slam_display_modifier: _steed_slam_display_modifier
         _visual_original_form_damage_roll: _visual_original_form_damage_roll
+        _mark_damage_text: _mark_damage_text
     - set:
         field: _lite_form_attack_modifier
         value: null
@@ -159226,6 +159369,10 @@ tools:
         - label: Damage dice
           value:
             path: context._damage_roll.results
+          optional: true
+        - label: Added damage
+          value:
+            path: context._mark_damage_text
           optional: true
         - label: Hit Points lost
           value:
@@ -244063,6 +244210,195 @@ tools:
     - param_attacker_state_2bddc090a7763f44
     - param_target_state_cb03a83d0b3e524f
     - param_critical_hit_c66e922090478bac
+  resolve_srd_damage_after_defenses:
+    description: Gives what a creature's defenses leave of one damage type. Pass everything of that type in the hit,
+      added together, so that it is halved and rounded once.
+    effects:
+    - call: resolve_srd_superior_defense
+      params:
+        target_state: '{_target_state_id}'
+      export_context:
+        _superior_defense_active: _superior_defense_active
+    - set:
+        field: _actor_defense_damage_immunities
+        value: []
+    - call: resolve_srd_timed_actor_defenses
+      params:
+        target_state: '{_target_state_id}'
+        lasting_state: state
+      export_context:
+        _actor_defense_damage_immunities: _actor_defense_damage_immunities
+      condition: target_state.has_timed_actor_defenses == true
+    - set:
+        field: _ward_bond_effective
+        value: false
+    - set:
+        field: _ward_life_effective
+        value: false
+    - call: resolve_srd_spell_ward_benefits
+      params:
+        target_state: '{_target_state_id}'
+      export_context:
+        _ward_bond_effective: _ward_bond_effective
+        _ward_life_effective: _ward_life_effective
+      condition: lasting_state.has_spell_wards == true
+    - set:
+        field: _hallow_resistances
+        value: []
+    - set:
+        field: _hallow_vulnerabilities
+        value: []
+    - call: resolve_srd_hallow_benefits
+      params:
+        target_state: '{_target_state_id}'
+      export_context:
+        _hallow_resistances: _hallow_resistances
+        _hallow_vulnerabilities: _hallow_vulnerabilities
+      condition: lasting_state.has_hallow_sources == true
+    - set:
+        field: _damage_after_defenses
+        value: amount
+    - set:
+        field: _damage_after_defenses
+        value: 0
+      condition: damage_type in target_state.damage_immunities or damage_type in _actor_defense_damage_immunities
+    - set:
+        field: _defense_resisted
+        value: false
+    - condition: _damage_after_defenses > 0 and target_state.concentration_resistance_source_ids != null
+      on_true:
+      - call: resolve_srd_concentration_damage_resistance
+        params:
+          target_state: '{_target_state_id}'
+          lasting_state: state
+          damage_type: '{damage_type}'
+        export_context:
+          _defense_resisted: _lasting_damage_resistance
+          _defense_reduction_source_id: _lasting_damage_reduction_source_id
+          _defense_reduction_die: _lasting_damage_reduction_die
+      - call: apply_srd_once_per_turn_damage_reduction
+        params:
+          target_state: '{_target_state_id}'
+          lasting_state: state
+          damage_amount: '{_damage_after_defenses}'
+          reduction_die: '{_defense_reduction_die}'
+        export_context:
+          _damage_after_defenses: _damage_after_reduction
+        condition: _defense_reduction_source_id != null
+    - set:
+        field: _damage_after_defenses
+        value: _damage_after_defenses // 2
+      condition: _defense_resisted == true or damage_type in target_state.damage_resistances or (_superior_defense_active
+        == true and damage_type != 'force') or (target_state.timed_damage_resistances != null and damage_type
+        in target_state.timed_damage_resistances) or 'petrified' in target_state.conditions or _ward_bond_effective
+        == true or (_ward_life_effective == true and damage_type == 'necrotic') or damage_type in _hallow_resistances
+        or (target_state.spell_fire_shield == 'warm' and damage_type == 'cold') or (target_state.spell_fire_shield
+        == 'chill' and damage_type == 'fire')
+    - set:
+        field: _damage_after_defenses
+        value: _damage_after_defenses * 2
+      condition: damage_type in target_state.damage_vulnerabilities or damage_type in _hallow_vulnerabilities
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_target_state_cb03a83d0b3e524f
+    - param_lasting_state_f791c68f01bb49c8
+    - name: damage_type
+    - name: amount
+      type: integer
+      minimum: 0
+  resolve_srd_attack_mark_damage:
+    effects:
+    - set:
+        field: _mark_incoming_damage
+        value: 0
+    - set:
+        field: _mark_effective_damage
+        value: 0
+    - set:
+        field: _mark_effective_components
+        value: []
+    - set:
+        field: _mark_remaining_penalty
+        value: roll_penalty
+    - set:
+        field: _mark_damage_text
+        value: null
+    - set:
+        field: _rider_components
+        value: []
+    - call: roll_srd_attack_mark_components
+      params:
+        attacker_state: '{_attacker_state_id}'
+        target_state: '{_target_state_id}'
+        critical_hit: '{critical_hit}'
+      export_context:
+        _rider_components: _rider_components
+      condition: attacker_state.has_attack_rider_owned_sources == true
+    - condition: len(_rider_components) > 0
+      on_true:
+      - for_each:
+          collection: _rider_components
+          as: _mark_component
+          do:
+          - set:
+              field: _mark_type
+              value: _mark_component.damage_type
+          - set:
+              field: _mark_amount
+              value: max(0, _mark_component.amount - _mark_remaining_penalty)
+          - set:
+              field: _mark_remaining_penalty
+              value: max(0, _mark_remaining_penalty - _mark_component.amount)
+          - call: resolve_srd_damage_after_defenses
+            params:
+              target_state: '{_target_state_id}'
+              damage_type: '{_mark_type}'
+              amount: '{_mark_amount}'
+            export_context:
+              _mark_received: _damage_after_defenses
+          - set:
+              field: _mark_incoming_damage
+              value: _mark_incoming_damage + _mark_amount
+          - set:
+              field: _mark_effective_damage
+              value: _mark_effective_damage + _mark_received
+          - list_push:
+              list: _mark_effective_components
+              value:
+                damage_type: _mark_type
+                amount: _mark_received
+          - call: record_srd_added_damage_text
+            params:
+              spell: '{_mark_component.spell}'
+              dice: '{_mark_component.roll.results}'
+              amount: '{_mark_amount}'
+              damage_type: '{_mark_type}'
+              received: '{_mark_received}'
+            export_context:
+              _mark_component_text: _recorded_result_text
+          - call: record_srd_result_text
+            params:
+              text: '{_mark_damage_text} {_mark_component_text}'
+            export_context:
+              _mark_component_text: _recorded_result_text
+            condition: _mark_damage_text != null
+          - set:
+              field: _mark_damage_text
+              value: _mark_component_text
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_attacker_state_2bddc090a7763f44
+    - param_target_state_cb03a83d0b3e524f
+    - param_critical_hit_c66e922090478bac
+    - param_lasting_state_f791c68f01bb49c8
+    - name: roll_penalty
+      type: integer
+      minimum: 0
+      default: 0
   check_srd_attack_rider_d20:
     effects:
     - call: initialize_srd_lite_constants_73ddd7ad409a
@@ -268926,6 +269262,10 @@ tools:
         field: _is_alive_after
         value: target.is_alive
       condition: _tp_received_object != true
+    - call: observe_srd_attack_mark_zero
+      params:
+        target_state: '{_target_id}'
+      condition: target.hp == 0 and target.has_attack_rider_sources == true
     - set:
         field: _conditions_after
         value: target.conditions
@@ -277801,6 +278141,10 @@ tools:
         field: _is_alive_after
         value: target.is_alive
       condition: _tp_received_object != true
+    - call: observe_srd_attack_mark_zero
+      params:
+        target_state: '{target}'
+      condition: target.hp == 0 and target.has_attack_rider_sources == true
     - set:
         field: _conditions_after
         value: target.conditions
@@ -282748,6 +283092,12 @@ tools:
   execute_srd_qualified_scalar_packet:
     effects:
     - set:
+        field: _mark_damage_text
+        value: null
+    - set:
+        field: _mark_effective_components
+        value: []
+    - set:
         field: _concentration_save_total
         value: null
     - set:
@@ -283028,6 +283378,34 @@ tools:
               field: _source_observed_type_damage
               value: _source_observed_type_damage + _minor_effective_damage
             condition: _conjure_minor_type == observe_damage_type
+      - condition: actual_attack_hit == true and source_state_id != null and len(source_state_id) > 0
+        on_true:
+        - call: resolve_srd_attack_mark_damage
+          params:
+            attacker_state: '{source_state_id}'
+            target_state: '{target}'
+            critical_hit: '{critical_hit}'
+            roll_penalty: '{_attack_component_remaining_penalty}'
+          export_context:
+            _mark_incoming_damage: _mark_incoming_damage
+            _mark_effective_damage: _mark_effective_damage
+            _mark_effective_components: _mark_effective_components
+            _mark_damage_text: _mark_damage_text
+            _attack_component_remaining_penalty: _mark_remaining_penalty
+        - set:
+            field: _incoming_damage
+            value: _incoming_damage + _mark_incoming_damage
+        - set:
+            field: _effective_damage
+            value: _effective_damage + _mark_effective_damage
+        - for_each:
+            collection: _mark_effective_components
+            as: _mark_effective_component
+            do:
+            - set:
+                field: _source_observed_type_damage
+                value: _source_observed_type_damage + _mark_effective_component.amount
+              condition: _mark_effective_component.damage_type == observe_damage_type
       - condition: (_incoming_damage > 0 or unallocated_roll_penalty > 0 or game_damage_roll == true)
           and lasting_state.has_affliction_damage_curses == true and source_state_id != null and len(source_state_id)
           > 0
@@ -283199,6 +283577,16 @@ tools:
                   value:
                     damage_type: _conjure_minor_type
                     amount: _minor_effective_damage
+          - for_each:
+              collection: _mark_effective_components
+              as: _mark_effective_component
+              do:
+              - set:
+                  field: _bond_base_damage
+                  value: _bond_base_damage - _mark_effective_component.amount
+              - list_push:
+                  list: _bond_damage_components
+                  value: _mark_effective_component
           - condition: (_incoming_damage > 0 or unallocated_roll_penalty > 0 or game_damage_roll == true)
               and lasting_state.has_affliction_damage_curses == true and source_state_id != null and len(source_state_id)
               > 0
@@ -283586,6 +283974,10 @@ tools:
         field: _is_alive_after
         value: target.is_alive
       condition: _tp_received_object != true
+    - call: observe_srd_attack_mark_zero
+      params:
+        target_state: '{target}'
+      condition: target.hp == 0 and target.has_attack_rider_sources == true
     - condition: render_damage_snapshot == true
       on_true:
       - set:
@@ -283672,6 +284064,12 @@ tools:
     - param_disintegrate_spell_packet_548915a4e98fc654
   execute_srd_qualified_composite_packet:
     effects:
+    - set:
+        field: _mark_damage_text
+        value: null
+    - set:
+        field: _mark_effective_components
+        value: []
     - set:
         field: _source_observed_type_damage
         value: 0
@@ -284049,6 +284447,34 @@ tools:
               field: _source_observed_type_damage
               value: _source_observed_type_damage + _minor_effective_damage
             condition: _conjure_minor_type == observe_damage_type
+      - condition: actual_attack_hit == true and source_state_id != null and len(source_state_id) > 0
+        on_true:
+        - call: resolve_srd_attack_mark_damage
+          params:
+            attacker_state: '{source_state_id}'
+            target_state: '{target}'
+            critical_hit: '{critical_hit}'
+            roll_penalty: '{_attack_component_remaining_penalty}'
+          export_context:
+            _mark_incoming_damage: _mark_incoming_damage
+            _mark_effective_damage: _mark_effective_damage
+            _mark_effective_components: _mark_effective_components
+            _mark_damage_text: _mark_damage_text
+            _attack_component_remaining_penalty: _mark_remaining_penalty
+        - set:
+            field: _incoming_damage
+            value: _incoming_damage + _mark_incoming_damage
+        - set:
+            field: _effective_damage
+            value: _effective_damage + _mark_effective_damage
+        - for_each:
+            collection: _mark_effective_components
+            as: _mark_effective_component
+            do:
+            - set:
+                field: _source_observed_type_damage
+                value: _source_observed_type_damage + _mark_effective_component.amount
+              condition: _mark_effective_component.damage_type == observe_damage_type
       - condition: (_incoming_damage > 0 or unallocated_roll_penalty > 0 or game_damage_roll == true)
           and lasting_state.has_affliction_damage_curses == true and source_state_id != null and len(source_state_id)
           > 0
@@ -284223,6 +284649,13 @@ tools:
                   damage_type: _conjure_minor_type
                   amount: _minor_effective_damage
               condition: _conjure_minor_qualifies == true
+          - for_each:
+              collection: _mark_effective_components
+              as: _mark_effective_component
+              do:
+              - list_push:
+                  list: _bond_damage_components
+                  value: _mark_effective_component
           - condition: (_incoming_damage > 0 or unallocated_roll_penalty > 0 or game_damage_roll == true)
               and lasting_state.has_affliction_damage_curses == true and source_state_id != null and len(source_state_id)
               > 0
@@ -284539,6 +284972,10 @@ tools:
         field: _is_alive_after
         value: target.is_alive
       condition: _tp_received_object != true
+    - call: observe_srd_attack_mark_zero
+      params:
+        target_state: '{target}'
+      condition: target.hp == 0 and target.has_attack_rider_sources == true
     - condition: render_damage_snapshot == true
       on_true:
       - set:
@@ -287660,6 +288097,10 @@ tools:
         field: _is_alive_after
         value: target.is_alive
       condition: _tp_received_object != true
+    - call: observe_srd_attack_mark_zero
+      params:
+        target_state: '{target}'
+      condition: target.hp == 0 and target.has_attack_rider_sources == true
     - set:
         field: _conditions_after
         value: target.conditions
@@ -290061,6 +290502,10 @@ tools:
         field: _is_alive_after
         value: target.is_alive
       condition: _tp_received_object != true
+    - call: observe_srd_attack_mark_zero
+      params:
+        target_state: '{target}'
+      condition: target.hp == 0 and target.has_attack_rider_sources == true
     - set:
         field: _conditions_after
         value: target.conditions
@@ -300025,10 +300470,6 @@ tools:
           - call: finish_srd_summoned_creature_at_zero
             params:
               summon_state: '{_target_id}'
-          - call: observe_srd_attack_mark_zero
-            params:
-              target_state: '{_target_id}'
-            condition: target.hp == 0 and target.has_attack_rider_sources == true
           - condition: lasting_state.has_clone_bodies == true
             on_true:
             - call: observe_srd_contingency_damage
@@ -300055,10 +300496,6 @@ tools:
         - call: record_srd_actual_death
           params:
             target_state: '{_target_id}'
-        - call: observe_srd_attack_mark_zero
-          params:
-            target_state: '{_target_id}'
-          condition: target.hp == 0 and target.has_attack_rider_sources == true
         - condition: lasting_state.has_clone_bodies == true
           on_true:
           - call: observe_srd_contingency_damage
@@ -300081,10 +300518,6 @@ tools:
         - call: record_srd_actual_death
           params:
             target_state: '{_target_id}'
-        - call: observe_srd_attack_mark_zero
-          params:
-            target_state: '{_target_id}'
-          condition: target.hp == 0 and target.has_attack_rider_sources == true
         - condition: lasting_state.has_clone_bodies == true
           on_true:
           - call: observe_srd_contingency_damage
@@ -300137,10 +300570,6 @@ tools:
           - call: record_srd_actual_death
             params:
               target_state: '{_target_id}'
-          - call: observe_srd_attack_mark_zero
-            params:
-              target_state: '{_target_id}'
-            condition: target.hp == 0 and target.has_attack_rider_sources == true
           - condition: lasting_state.has_clone_bodies == true
             on_true:
             - call: observe_srd_contingency_damage
@@ -300234,6 +300663,10 @@ tools:
         field: _is_alive_after
         value: target.is_alive
       condition: _tp_received_object != true
+    - call: observe_srd_attack_mark_zero
+      params:
+        target_state: '{_target_id}'
+      condition: target.hp == 0 and target.has_attack_rider_sources == true
     - set:
         field: _conditions_after
         value: target.conditions
@@ -300891,10 +301324,6 @@ tools:
           - call: finish_srd_summoned_creature_at_zero
             params:
               summon_state: '{_target_id}'
-          - call: observe_srd_attack_mark_zero
-            params:
-              target_state: '{_target_id}'
-            condition: target.hp == 0 and target.has_attack_rider_sources == true
           - condition: lasting_state.has_clone_bodies == true
             on_true:
             - call: observe_srd_contingency_damage
@@ -300927,10 +301356,6 @@ tools:
         - call: record_srd_actual_death
           params:
             target_state: '{_target_id}'
-        - call: observe_srd_attack_mark_zero
-          params:
-            target_state: '{_target_id}'
-          condition: target.hp == 0 and target.has_attack_rider_sources == true
         - condition: lasting_state.has_clone_bodies == true
           on_true:
           - call: observe_srd_contingency_damage
@@ -300958,10 +301383,6 @@ tools:
         - call: record_srd_actual_death
           params:
             target_state: '{_target_id}'
-        - call: observe_srd_attack_mark_zero
-          params:
-            target_state: '{_target_id}'
-          condition: target.hp == 0 and target.has_attack_rider_sources == true
         - condition: lasting_state.has_clone_bodies == true
           on_true:
           - call: observe_srd_contingency_damage
@@ -301019,10 +301440,6 @@ tools:
           - call: record_srd_actual_death
             params:
               target_state: '{_target_id}'
-          - call: observe_srd_attack_mark_zero
-            params:
-              target_state: '{_target_id}'
-            condition: target.hp == 0 and target.has_attack_rider_sources == true
           - condition: lasting_state.has_clone_bodies == true
             on_true:
             - call: observe_srd_contingency_damage
@@ -301124,6 +301541,10 @@ tools:
         field: _is_alive_after
         value: target.is_alive
       condition: _tp_received_object != true
+    - call: observe_srd_attack_mark_zero
+      params:
+        target_state: '{_target_id}'
+      condition: target.hp == 0 and target.has_attack_rider_sources == true
     - set:
         field: _conditions_after
         value: target.conditions
@@ -311496,6 +311917,7 @@ tools:
                   _conjure_minor_amount: _conjure_minor_amount
                   _conjure_minor_type: _conjure_minor_type
                   _conjure_minor_roll: _conjure_minor_roll
+                  _mark_damage_text: _mark_damage_text
                   _true_strike_extra_faces: _true_strike_extra_faces
                   _true_strike_extra_raw: _true_strike_extra_raw
                   _true_strike_radiant_amount: _true_strike_radiant_amount
@@ -311514,6 +311936,7 @@ tools:
                   _conjure_minor_amount: _conjure_minor_amount
                   _conjure_minor_type: _conjure_minor_type
                   _conjure_minor_roll: _conjure_minor_roll
+                  _mark_damage_text: _mark_damage_text
                 params:
                   target: '{_target_id}'
                   amount: '{_size_final_hit_damage}'
@@ -311651,6 +312074,7 @@ tools:
                   _conjure_minor_amount: _conjure_minor_amount
                   _conjure_minor_type: _conjure_minor_type
                   _conjure_minor_roll: _conjure_minor_roll
+                  _mark_damage_text: _mark_damage_text
                   _true_strike_extra_faces: _true_strike_extra_faces
                   _true_strike_extra_raw: _true_strike_extra_raw
                   _true_strike_radiant_amount: _true_strike_radiant_amount
@@ -311669,6 +312093,7 @@ tools:
                   _conjure_minor_amount: _conjure_minor_amount
                   _conjure_minor_type: _conjure_minor_type
                   _conjure_minor_roll: _conjure_minor_roll
+                  _mark_damage_text: _mark_damage_text
                 params:
                   target: '{_target_id}'
                   amount: '{_size_final_hit_damage}'
@@ -319116,7 +319541,8 @@ tools:
         - set:
             field: _information_self_target_id
             value: _caster_state_id
-          condition: _spell_definition.range_kind == 'self'
+          condition: _spell_definition.range_kind == 'self' or _information_self_target_id == null or _information_self_target_id
+            == ''
         - call: cast_spell_information_spell
           params:
             information_position: '{_retained_cast_tail_choices.information_position}'
@@ -347685,6 +348111,9 @@ tools:
               field: '{_unarmed_saved_row.key}'
               value: _unarmed_saved_row.value
     - set:
+        field: _mark_damage_text
+        value: null
+    - set:
         field: _hit_rider_receipts
         value: []
     - set:
@@ -347750,6 +348179,7 @@ tools:
             _conjure_minor_amount: _conjure_minor_amount
             _conjure_minor_type: _conjure_minor_type
             _conjure_minor_roll: _conjure_minor_roll
+            _mark_damage_text: _mark_damage_text
       - call: clear_srd_help
         params:
           helper_state: '{actor_state.help_source}'
@@ -373123,6 +373553,9 @@ tools:
     pre_conditions: []
     effects:
     - set:
+        field: _mark_damage_text
+        value: null
+    - set:
         field: _lite_ray_event
         value: lasting_state.pending_srd_actions[pending_action_id]
     - set:
@@ -373436,6 +373869,7 @@ tools:
               _spell_concentration_save_dc: _concentration_save_dc
               _spell_concentration_save_outcome: _concentration_save_outcome
               _spell_concentration_save_roll: _concentration_save_roll
+              _mark_damage_text: _mark_damage_text
     - set:
         field: _card_hp_lost
         value: max(0, _card_hp_before - target.hp)
@@ -373483,6 +373917,12 @@ tools:
       export_context:
         _card_damage_roll_text: _recorded_result_text
       condition: _spell_damage != null
+    - call: record_srd_result_text
+      params:
+        text: '{_card_damage_roll_text} {_mark_damage_text}'
+      export_context:
+        _card_damage_roll_text: _recorded_result_text
+      condition: _mark_damage_text != null
     - call: record_srd_spell_target_result
       params:
         target: '{_target_id}'

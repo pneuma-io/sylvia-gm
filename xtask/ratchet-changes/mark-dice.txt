@@ -1,0 +1,9 @@
+# The tests find every spell that adds dice to a hit in the rules' own data; the attacks, kills and party members
+# that try them are named.
+ruleset-names crates/sylvia-app +28
+# Hex and Hunter's Mark played on each kind of hit and moved after each kind of kill, the level-up question the
+# Game Master can't answer, and Chromatic Orb's leap.
+# A mark on a creature that resists it, is immune or is vulnerable, by one press and in two steps.
+ruleset-names crates/sylvia-owner +72
+# A scenario step that expects the player's answer to be refused keeps the refusal's message as its receipt.
+json-maps crates/sylvia-agent +1
