@@ -45,6 +45,7 @@ use crate::provider_session::texts::gm_text;
 use crate::session_loop::{ProviderEvent, SessionProviderInput};
 use serde_json::json;
 use std::collections::BTreeSet;
+use sylvia_app::authority::out_of_sight::out_of_sight;
 use sylvia_base::Json;
 use sylvia_domain::authority::{
     response_blocks_text, CampaignSnapshot, CampaignState, CanonicalEvent, CanonicalEventType,
@@ -61,14 +62,15 @@ fn take_outcome_text(state: &mut ProviderTurnState) -> Option<String> {
     (!lines.is_empty()).then(|| lines.join("\n\n"))
 }
 
-/// The point a campaign is at: its latest canonical sequence and the combat's active actor.
+/// The point a campaign is at: its latest canonical sequence and the combat's active actor, when the
+/// player is shown it.
 fn point_of(state: &CampaignState, sequence: i64) -> PresentedPoint {
     let combat = current_combat_state(&state.state);
     let actor = combat
         .get("active_actor")
         .or_else(|| combat.get("current_actor"))
         .and_then(Json::as_str)
-        .filter(|actor| !actor.is_empty())
+        .filter(|actor| !actor.is_empty() && !out_of_sight(state).contains(*actor))
         .map(str::to_owned);
     PresentedPoint { sequence, actor }
 }
@@ -311,7 +313,7 @@ pub async fn show_transition(
 }
 
 /// What the activity line names while an actor's decision runs: the actor's name once the fight
-/// has been shown, else nothing (the line then says the GM is deciding what happens next).
+/// has been shown and the player can see them, else nothing (the line then says the GM is deciding what happens next).
 pub fn actor_label(state: &ProviderTurnState) -> Option<String> {
     let presented = state.locals.presented.as_ref()?;
     let request = state.locals.actor_request.as_ref()?;

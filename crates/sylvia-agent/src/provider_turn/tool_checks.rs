@@ -103,6 +103,14 @@ pub fn reject_unavailable_tool(
     input: &SessionProviderInput,
     turn_id: &str,
 ) -> CodedResult<()> {
+    // A GM that goes on acting once the story goes back is told to close, without counting a mistake;
+    // one that still goes on in a later round is refused as for any other call.
+    let round = state.locals.provider_round;
+    if super::decisions::story_goes_back(state)
+        && *state.progress.story_goes_back_told.get_or_insert(round) == round
+    {
+        return leave_result(state, super::later_call::NotRun::StoryGoesBack.result(), false);
+    }
     if let Some(names) = super::loader::loader_mechanic_names(adapter, input) {
         super::loader::reject_loader_call(&names, state)?;
         let call_id = state.locals.assembly.call_id.clone();

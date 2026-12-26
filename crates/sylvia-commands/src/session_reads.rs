@@ -124,6 +124,13 @@ pub async fn history_page(
         None => Vec::new(),
     };
     fields.insert("level_up_offers".into(), records(&offers)?);
+    // What the player can do now, only when the story leaves them no turn of their own.
+    if let Some(campaign_id) = page.session.campaign_id() {
+        let next = sylvia_app::authority::whats_next::whats_next(&ctx.store, session_id, campaign_id);
+        if let Some(next) = next.await.map_err(store_error)? {
+            fields.insert("whats_next".into(), Json::Object(next));
+        }
+    }
     Ok(HistoryPage {
         session: page.session,
         messages: page.messages,

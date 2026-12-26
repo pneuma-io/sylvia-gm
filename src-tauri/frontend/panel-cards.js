@@ -1284,15 +1284,18 @@
         ),
       ),
     ];
+    // A creature the player can't see has the turn: nobody is named, and the order starts at the next one.
+    const unseenTurn = data?.unseen_turn || null;
     const header =
       `<div class="ladder-head"><div class="ladder-seal" aria-hidden="true"><small>Round</small><b>${escapeHtml(combat.round || 1)}</b></div>` +
-      `<div class="panel-unit-meta">Round ${escapeHtml(combat.round || 1)} · ` +
-      `Current: ${escapeHtml(names[combat.current_actor] || combat.current_actor || '—')}</div></div>`;
+      `<div class="panel-unit-meta">Round ${escapeHtml(combat.round || 1)}` +
+      (unseenTurn ? '' : ` · Current: ${escapeHtml(names[combat.current_actor] || combat.current_actor || '—')}`) +
+      '</div></div>';
     const place = (/** @type {string} */ id) => orderedIds.indexOf(id) + 1;
     // A package-declared map of each actor's recorded turn-order value; an actor without one shows only its place.
     const orderValues = data && data.order_values && typeof data.order_values === 'object' ? data.order_values : {};
     const orderValue = (/** @type {string} */ id) => (Number.isFinite(orderValues[id]) ? orderValues[id] : null);
-    const current = orderedIds.indexOf(combat.current_actor);
+    const current = orderedIds.indexOf(unseenTurn ? unseenTurn.next : combat.current_actor);
     const rotated = current < 0 ? orderedIds : [...orderedIds.slice(current), ...orderedIds.slice(0, current)];
     const units = rotated.map((id, index) => {
       const entity = entities[id] || {};
@@ -1340,12 +1343,14 @@
           ]
             .filter(Boolean)
             .join(' · ') || panelIdentifierLabel(entity.creature_kind || 'creature'),
-        )}</small></span><span class="ladder-in">in ${index}</span>` +
+        )}</small></span><span class="ladder-in">in ${unseenTurn ? index + 1 : index}</span>` +
         conditionPanelMarkup(entity) +
         '</div>'
       );
     });
-    return `<div class="ladder">${header}${units[0] || ''}${units.length > 1 ? `<span class="ladder-sec">Up next</span><div class="ladder-list">${units.slice(1).join('')}</div>` : ''}</div>`;
+    const acting = unseenTurn ? '' : units[0] || '';
+    const waiting = unseenTurn ? units : units.slice(1);
+    return `<div class="ladder">${header}${acting}${waiting.length ? `<span class="ladder-sec">Up next</span><div class="ladder-list">${waiting.join('')}</div>` : ''}</div>`;
   }
   /** @param {unknown} data */
   function renderObjectivesPanel(data) {

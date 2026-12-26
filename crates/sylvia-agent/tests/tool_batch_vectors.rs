@@ -237,6 +237,49 @@ async fn helpers_match_python() {
     }
 }
 
+/// Once the story goes back to the player, the GM's first round of further calls is answered without
+/// counting against it; a GM that goes on is refused as for any call the round doesn't offer.
+#[test]
+fn a_call_after_the_story_goes_back_is_not_run_and_at_first_no_mistake() {
+    let vectors = vectors();
+    let cases = vectors["helpers"].as_array().expect("cases");
+    let case = cases.iter().find(|case| case["helper"] == "reject_unavailable_tool").expect("a refused call");
+    let owner = Arc::new(Recorded::new(case["calls"].as_array().expect("calls")));
+    let adapter = ProviderSessionAdapter::new(
+        Arc::clone(&owner) as Arc<dyn OpeningReads>,
+        Arc::new(Unused),
+        "owner",
+        None,
+        120.0,
+        None,
+        None,
+        None,
+        &common::traced_environment(Vec::new(), None),
+    )
+    .expect("an adapter")
+    .with_turn_owner(owner as Arc<dyn TurnOwner>, Arc::new(|_, _| Ok(Vec::new())));
+    let input = provider_input();
+    let mut state = turn_state::load(&case["state"]);
+    state.progress.story_goes_back = true;
+    let mut refuse = |round: i64, call: &str| {
+        state.locals.provider_round = round;
+        state.locals.assembly.call_id = call.to_owned();
+        reject_unavailable_tool(&adapter, &mut state, &input, "turn-1").expect("an answer");
+        (state.locals.local_tool_results[call].clone(), state.locals.local_tool_failures.contains(call))
+    };
+    for call in ["first", "second"] {
+        let (result, counted) = refuse(3, call);
+        assert_eq!(
+            (&result["reason"], &result["state_changed"]),
+            (&J::from("story_goes_back"), &J::from(false))
+        );
+        assert!(!counted, "the GM has not been told before");
+    }
+    let (result, counted) = refuse(4, "third");
+    assert_eq!(result["code"], "unavailable_catalog_tool");
+    assert!(counted);
+}
+
 fn ordered(value: &J) -> String {
     serde_json::to_string(value).expect("serialisable")
 }

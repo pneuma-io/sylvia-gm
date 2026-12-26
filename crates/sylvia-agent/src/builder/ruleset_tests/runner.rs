@@ -1227,6 +1227,11 @@ async fn play_step(
         observations
             .insert("level_up_offers".into(), Json::Array(offers.into_iter().map(Json::Object).collect()));
     }
+    // `whats_next` (Sylvia's own scenarios): what the page tells the player they can do now.
+    if expect.iter().any(|item| item.get("subject").and_then(Json::as_str) == Some("whats_next")) {
+        let next = sylvia_app::authority::whats_next::whats_next(store, SESSION_ID, CAMPAIGN_ID).await?;
+        observations.insert("whats_next".into(), next.map_or(Json::Null, Json::Object));
+    }
     let failures = assertions(expect, &observations)?;
     let mut coverage = checked_outcomes(expect, played.receipt.as_ref(), &played.tool_results);
     let phases = match provider {

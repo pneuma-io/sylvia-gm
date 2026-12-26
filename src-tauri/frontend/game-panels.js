@@ -1645,7 +1645,7 @@
       'this character';
     if (combat?.encounter_active) {
       const current = combat.current_actor || combat.active_actor;
-      if (current && current !== actorRef) return `Waiting for ${nameOf(actorRef)}’s turn.`;
+      if (unseenCreatureTurn() || (current && current !== actorRef)) return `Waiting for ${nameOf(actorRef)}’s turn.`;
       if (
         combat.turn_active &&
         combat.active_actor === actorRef &&
@@ -2057,7 +2057,7 @@
     return (
       `<div class="map-turn-strip" data-selected-actor="${escapeHtml(actorId)}">${actorTokenMarkup(actorId, actingName)}` +
       // Only the creature whose turn it is acts; on anyone else's turn the selection is just a selection.
-      `<strong>${mapTurnHolder() && mapTurnHolder()?.id !== actorId ? 'Selected' : 'Acting'}: ${escapeHtml(actingName)}</strong>` +
+      `<strong>${unseenCreatureTurn() || (mapTurnHolder() && mapTurnHolder()?.id !== actorId) ? 'Selected' : 'Acting'}: ${escapeHtml(actingName)}</strong>` +
       personalResourceMarkup(entity) +
       actionReadinessMarkup(entity, actorId) +
       mapTurnLabelMarkup() +
@@ -2381,6 +2381,13 @@
           .join('')}</span>`
       : '';
   }
+  /** Whether a creature the player can't see has the turn in a fight. Nothing on the page names it. */
+  function unseenCreatureTurn() {
+    const encounter = state.panelProjection?.surfaces.find(
+      (/** @type {JsonRecord} */ item) => item.renderer === 'encounter',
+    )?.data;
+    return Boolean(encounter?.combat?.encounter_active && encounter.unseen_turn);
+  }
   // Whose turn the fight is on, from the encounter panel, or null outside a fight.
   /** @returns {{ id: string, name: string | null } | null} */
   function mapTurnHolder() {
@@ -2420,6 +2427,7 @@
   }
   // What the player reads while a creature they don't control has its turn in a fight, or ''.
   function otherTurnReason() {
+    if (unseenCreatureTurn()) return 'It isn’t your turn. Your actions return on your turn.';
     const holder = mapTurnHolder();
     return holder && !playerControlsActor(holder.id)
       ? `It’s ${holder.name || 'another creature'}’s turn. Your actions return on your turn.`
@@ -2442,7 +2450,7 @@
       .reduce((/** @type {JsonRecord} */ all, /** @type {JsonRecord} */ item) => Object.assign(all, item.data), {});
     const combat = projection?.surfaces.find((/** @type {JsonRecord} */ item) => item.renderer === 'encounter')?.data
       ?.combat;
-    const side = typeof status['Active side'] === 'string' ? status['Active side'] : '';
+    const side = !unseenCreatureTurn() && typeof status['Active side'] === 'string' ? status['Active side'] : '';
     const currentName = mapTurnHolder()?.name || null;
     const label = currentName
       ? `${currentName}’s turn`
