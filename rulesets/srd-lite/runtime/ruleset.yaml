@@ -240052,15 +240052,18 @@ tools:
     - require:
         condition: _disk_path_min[0] >= lasting_state.spatial_scene.map.bounds.min[0] and _disk_path_max[0]
           <= lasting_state.spatial_scene.map.bounds.max[0]
-        error: The actual whole disk must stay inside the admitted map.
+        error: This disk would reach past the edge of the map or its ceiling. Choose a spot farther
+          from the edge.
     - require:
         condition: _disk_path_min[1] >= lasting_state.spatial_scene.map.bounds.min[1] and _disk_path_max[1]
           <= lasting_state.spatial_scene.map.bounds.max[1]
-        error: The actual whole disk must stay inside the admitted map.
+        error: This disk would reach past the edge of the map or its ceiling. Choose a spot farther
+          from the edge.
     - require:
         condition: _disk_path_min[2] >= lasting_state.spatial_scene.map.bounds.min[2] and _disk_path_max[2]
           <= lasting_state.spatial_scene.map.bounds.max[2]
-        error: The actual whole disk must stay inside the admitted map.
+        error: This disk would reach past the edge of the map or its ceiling. Choose a spot farther
+          from the edge.
     - condition: _disk_floor.volume.kind == 'box'
       on_true:
       - require:

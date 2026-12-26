@@ -2,7 +2,7 @@
 
 use serde_json::{json, Value as Json};
 use sylvia_engine::spatial::{
-    admit_spatial_query, admit_spatial_scene, resolve_spatial_query, AdmittedSpatialScene,
+    admit_effect_area, admit_spatial_query, admit_spatial_scene, resolve_spatial_query, AdmittedSpatialScene,
 };
 
 /// Two bodies, `near` 3 ft and `far` 15 ft from the east edge of a 100 by 100 ft map.
@@ -51,4 +51,18 @@ fn a_saved_zone_still_has_to_fit_the_map() {
         "shape": {"kind": "cylinder", "center": [99, 50, 0], "radius": 5, "height": 10}}]);
     let error = scene(zone).err().expect("a zone past the edge is refused");
     assert!(error.contains("Cylinder is outside map bounds"), "{error}");
+}
+
+/// What the map draws for a spell is held to the same edge as what the spell finds.
+#[test]
+fn the_area_drawn_for_a_spell_may_reach_past_the_edge() {
+    let scene = scene(json!([])).unwrap();
+    let storm = json!({"kind": "cylinder", "center": [99, 50, 0], "radius": 5, "height": 40});
+    assert_eq!(admit_effect_area(&scene, &storm), Some(storm));
+    for undrawn in [
+        json!({"kind": "cylinder", "center": [101, 50, 0], "radius": 5, "height": 5}),
+        json!({"kind": "box", "min": [95, 45, 0], "max": [105, 55, 10]}),
+    ] {
+        assert_eq!(admit_effect_area(&scene, &undrawn), None, "{undrawn}");
+    }
 }
