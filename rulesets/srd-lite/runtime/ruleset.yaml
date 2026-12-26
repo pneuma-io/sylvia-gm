@@ -12327,11 +12327,9 @@ definitions:
     tactical_mind:
       die: 10
       resource: second_wind
-      question: Roll 1d10 for Tactical Mind and add it? A Second Wind is used only if the check then succeeds.
+      question: The check failed. Roll 1d10 for Tactical Mind and add it? A Second Wind is used only if the check then succeeds.
       used: ' from Tactical Mind. One Second Wind used.'
       kept: ' from Tactical Mind. Second Wind kept.'
-  # What a failed one of these missed by would tell the player that something hidden is there.
-  srd_checks_without_a_number: [insight, investigation, medicine, perception, survival]
   srd_die_sides: {d4: 4, d6: 6, d8: 8, d10: 10, d12: 12}
   srd_resilience_types: [acid, bludgeoning, cold, fire, lightning, necrotic, piercing, poison, psychic, radiant, slashing, thunder]
   srd_feature_conditions:
@@ -60087,12 +60085,6 @@ tools:
               skill: skill
               tool: tool
           store_as: _chance_features
-        - set:
-            field: _chance_shortfall
-            value: target_number - _rolled_total
-        - set:
-            field: _chance_hides_number
-            value: finding_target != null or (skill != null and skill in definitions.srd_checks_without_a_number)
         - for_each:
             collection: _chance_features.second_chances
             as: _chance_id
@@ -60102,8 +60094,6 @@ tools:
               - call: offer_srd_second_chance
                 params:
                   chance: '{_chance_id}'
-                  shortfall: '{_chance_shortfall}'
-                  hides_number: '{_chance_hides_number}'
                 export_context:
                   _chance_taken: _chance_taken
                   _chance_roll: _chance_roll
@@ -76867,10 +76857,9 @@ tools:
       model_hidden: true
     - param_time_stop_state_ffde41c75687f2dd
   offer_srd_second_chance:
-    description: A roll failed by `shortfall`, and a feature the character has can add a die to it. Asks the
-      player whether to roll it, when the die could close the gap. With `hides_number` it asks after every
-      failure and says no number, so neither tells what the check was against. Spends nothing; the roll that
-      asked does.
+    description: A roll failed, and a feature the character has can add a die to it. Asks the player whether to
+      roll it, after every failure and without a number, so neither tells how much it missed by. Spends nothing;
+      the roll that asked does.
     effects:
     - set:
         field: _chance_taken
@@ -76881,42 +76870,33 @@ tools:
     - set:
         field: _chance
         value: definitions.srd_second_chances[chance]
-    - set:
-        field: _chance_missed
-        value: if(hides_number == true, 'The check failed.', 'The roll missed by ' + text(shortfall) + '.')
-    - condition: hides_number == true or _chance.die >= shortfall
+    - request_choice:
+        choice_id: srd-second-chance
+        prompt: '{_chance.question}'
+        options:
+        - id: use
+          label: Roll it
+        - id: keep
+          label: Let the roll stand
+        decline: keep
+      store_as: _chance_choice
+    - condition: _chance_choice == 'use'
       on_true:
-      - request_choice:
-          choice_id: srd-second-chance
-          prompt: '{_chance_missed} {_chance.question}'
-          options:
-          - id: use
-            label: Roll it
-          - id: keep
-            label: Let the roll stand
-          decline: keep
-        store_as: _chance_choice
-      - condition: _chance_choice == 'use'
-        on_true:
-        - dice:
-            expression: d{_chance.die}
-          store_as: _chance_die
-        - set:
-            field: _chance_roll
-            value: _chance_die.total
-        - set:
-            field: _chance_taken
-            value: chance
+      - dice:
+          expression: d{_chance.die}
+        store_as: _chance_die
+      - set:
+          field: _chance_roll
+          value: _chance_die.total
+      - set:
+          field: _chance_taken
+          value: chance
     metadata:
       category: internal
       visible_to_player: false
     parameters:
     - name: chance
       type: string
-    - name: shortfall
-      type: integer
-    - name: hides_number
-      type: boolean
   resolve_srd_bardic_inspiration_die:
     description: A creature holding a Bardic Inspiration die failed a D20 Test by `shortfall`. An expired
       die is dropped. A player's character is asked whether to roll it; any other creature rolls it when
