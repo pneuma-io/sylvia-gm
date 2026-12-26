@@ -64797,6 +64797,22 @@ tools:
           unarmed: reactor_state.creature_kind == 'character' and weapon == 'unarmed_strike'
           weapon: _reaction_selected_weapon
           attack_ability: _reaction_ability
+    - set:
+        field: _opportunity_card_title
+        value: ''''''
+    - set:
+        field: _player_decides
+        value: false
+    - call: read_srd_player_decides
+      params:
+        actor: '{_reactor_state_id}'
+      export_context:
+        _player_decides: _player_decides
+      condition: reactor_state.creature_kind == 'character' and reactor_state.created_spell_id == null
+    - set:
+        field: _opportunity_card_title
+        value: '''Opportunity Attack available'''
+      condition: _player_decides == true
     - call: finish_srd_shared_action_settlements
       params:
         lasting_state: '{_lasting_state_id}'
@@ -64807,6 +64823,21 @@ tools:
       on_failure: The movement does not create an available Opportunity Attack trigger.
     metadata:
       category: combat
+      result_card:
+        version: 1
+        footprint: inline
+        title:
+          path: context._opportunity_card_title
+        summary:
+        - label: Actor
+          value:
+            path: context.reactor_state.name
+        - label: Target
+          value:
+            path: context.provoking_state.name
+        - label: Outcome
+          value: Reaction offered
+          emphasis: true
     parameters:
     - param_provoking_state_234d6c9f396415f4
     - param_reactor_state_e1837e15d3b8f483
@@ -114530,6 +114561,23 @@ tools:
       type: boolean
       required: false
       default: false
+  read_srd_player_decides:
+    description: Whether the player decides for this character. A companion the Game Master plays is never
+      asked. The participant's saved role says which it is.
+    effects:
+    - set:
+        field: _player_decides
+        value: false
+    - set:
+        field: _player_decides
+        value: true
+      condition: actor.data.party_role == 'player_character'
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: actor
+      resolve: participant
   complete_srd_pending_action:
     description: 'Complete the saved action after its reaction window without another roll or cost.
 
@@ -116603,6 +116651,30 @@ tools:
       - set:
           field: _pending_card_details
           value: []
+      - set:
+          field: _player_decides
+          value: false
+      - call: read_srd_player_decides
+        params:
+          actor: '{_pending_action.parameters.actor}'
+        export_context:
+          _player_decides: _player_decides
+      - condition: _player_decides == true
+        on_true:
+        - set:
+            field: _pending_card_title
+            value: '''Smite choice'''
+        - list_push:
+            list: _pending_card_summary
+            value:
+              label: '''Damage'''
+              value: '''Settled after the Smite choice'''
+      - narrate:
+          text: 'This hit stands, and its damage waits for a Smite. If the attacker is the player''s own character
+            and the player has not chosen yet, ask which Smite to add, or none. Add one with begin_srd_after_hit_smite,
+            rider_pending_action_id {pending_action_id}. With or without one, finish the hit with complete_srd_pending_action.'
+          style: system
+          priority: high
     - set:
         field: _pending_completion_kind
         value: lasting_state.pending_srd_actions[pending_action_id].kind
@@ -116615,10 +116687,32 @@ tools:
           or _pending_completion_kind == 'teleport_resolution') or lasting_state.pending_srd_actions[pending_action_id].stage
           == 'attack_hit_riders') or (lasting_state.pending_srd_actions[pending_action_id].owner_kind
           == 'chromatic_orb' and lasting_state.pending_srd_actions[pending_action_id].stage == 'chromatic_orb_choice')
-    - set:
-        field: _pending_card_title
-        value: ''''''
-      condition: _pending_completion_kind == 'spell_attack' and _pending_completion_stage == 'spell_attack_reaction'
+    - condition: _pending_completion_kind == 'spell_attack' and _pending_completion_stage == 'spell_attack_reaction'
+      on_true:
+      - set:
+          field: _pending_card_title
+          value: ''''''
+      - set:
+          field: _open_attack_total
+          value: lasting_state.pending_srd_actions[pending_action_id].spell_attack_context._card_d20_total
+      - set:
+          field: _open_attack_armor_class
+          value: lasting_state.pending_srd_actions[pending_action_id].spell_attack_context._spell_target_armor_class
+      - narrate:
+          text: 'This spell attack is still open, and the player has seen nothing of it yet: a total of {_open_attack_total}
+            against Armor Class {_open_attack_armor_class}. A Reaction may still change it. If it is aimed at the
+            player''s own character and they have a Reaction that could matter, ask the player before you go on.
+            Never tell the player that another creature could react. Then finish it with complete_srd_pending_action,
+            pending_action_id {pending_action_id}.'
+          style: system
+          priority: high
+    - condition: _pending_completion_stage == 'chromatic_orb_choice' and _pending_card_summary != null
+      on_true:
+      - list_push:
+          list: _pending_card_summary
+          value:
+            label: '''Leap'''
+            value: '''Two dice match: the orb can leap'''
     - condition: _keep_spell_hit_open != true
       on_true:
       - set:
@@ -311231,6 +311325,9 @@ tools:
     description: Choose or decline Chromatic Orb's earned leap in its original paid casting.
     effects:
     - set:
+        field: _orb_card_title
+        value: '''Chromatic Orb'''
+    - set:
         field: _launch_orb_jump_distance
         value: jump_distance
     - set:
@@ -311455,14 +311552,25 @@ tools:
           _spell_attack_outcome: _spell_attack_outcome
           _spell_hit_window_deferred: _spell_hit_window_deferred
           _card_d20_total: _card_d20_total
-      - set:
-          field: _orb_card_title
-          value: '''Chromatic Orb'''
       - condition: _spell_hit_window_deferred == true
         on_true:
         - set:
             field: _orb_card_title
             value: ''''''
+        - set:
+            field: _open_attack_total
+            value: lasting_state.pending_srd_actions[pending_action_id].spell_attack_context._card_d20_total
+        - set:
+            field: _open_attack_armor_class
+            value: lasting_state.pending_srd_actions[pending_action_id].spell_attack_context._spell_target_armor_class
+        - narrate:
+            text: 'This spell attack is still open, and the player has seen nothing of it yet: a total of {_open_attack_total}
+              against Armor Class {_open_attack_armor_class}. A Reaction may still change it. If it is aimed at the
+              player''s own character and they have a Reaction that could matter, ask the player before you go on.
+              Never tell the player that another creature could react. Then finish it with complete_srd_pending_action,
+              pending_action_id {pending_action_id}.'
+            style: system
+            priority: high
         - call: record_srd_spell_target_result
           params:
             target: '{_target_id}'
