@@ -510,7 +510,12 @@ function asking(choices, more = {}) {
   };
 }
 const REEF = { value: 'reef', label: 'The Reef', available: true };
-const WRECK = { value: 'wreck', label: 'The Wreck', available: true, cost: { text: '1 Air', spends: [{ alternatives: [{ amount: 1, label: 'Air' }] }] } };
+const WRECK = {
+  value: 'wreck',
+  label: 'The Wreck',
+  available: true,
+  cost: { text: '1 Air', spends: [{ alternatives: [{ amount: 1, label: 'Air' }] }] },
+};
 const TRENCH = { value: 'trench', label: 'The Trench', available: false, reason: 'Too deep.' };
 
 test('a list asks, shows an off value with its reason, and sends the value picked', () => {
