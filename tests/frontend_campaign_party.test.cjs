@@ -1153,7 +1153,7 @@ test('a changed party and an unsaved adventure are kept from every step, and cha
     assert.equal(h.form().warned, true);
     assert.deepEqual(h.keep().filter((step) => step !== 'boundaries_preferences'), []);
   }
-  // Negative: a saved Ruleset or Setting that is no longer installed leaves the form empty. That is no choice either,
+  // Negative: a saved Ruleset or Setting that is not installed any more leaves the form empty. That is no choice either,
   // from any step, so the draft opens again on its own step, and whole once the package is back.
   for (const without of ['ruleset', 'campaign_setting']) {
     for (const step of ['ruleset', 'plan', 'participants', 'boundaries_preferences']) {
