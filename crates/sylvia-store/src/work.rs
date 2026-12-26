@@ -203,4 +203,11 @@ impl CampaignWork {
             .copied()
             .unwrap_or(0)
     }
+
+    /// Whether anything holds a campaign's work, which turns the player's buttons off: work
+    /// registered on it, or a reserved transition.
+    pub fn busy(&self, campaign_id: &str) -> bool {
+        let state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
+        state.counts.contains_key(campaign_id) || state.transitions.contains(campaign_id)
+    }
 }

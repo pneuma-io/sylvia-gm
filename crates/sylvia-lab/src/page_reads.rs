@@ -41,6 +41,8 @@ pub(crate) fn display_changes(
     response: Option<&Response>,
     campaign_id: &str,
 ) -> CodedResult<Json> {
+    // Before the counters, as the owner reads it.
+    let busy = host.store.lanes().work.busy(campaign_id);
     let changes = sylvia_store::display_changes::display_changes();
     Ok(json!({
         "epoch": changes.epoch,
@@ -48,6 +50,7 @@ pub(crate) fn display_changes(
         "campaign": changes.campaign,
         "gated": changes.gated,
         "held": host.store.narration().presentation(campaign_id).is_some(),
+        "busy": busy,
         "live": {
             "run": response.map_or(json!("idle"), |response| json!({"active": response.attempt_id()})),
             "activity_progress": null,

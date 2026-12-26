@@ -440,6 +440,47 @@ struct History<'a> {
 /// reason, as the card's projection gives them.
 pub type KeptCard = (String, Vec<(bool, Json)>);
 
+/// The player's words for what a reply told and the game couldn't save, by the Campaign File's
+/// collection; `action` is a game action the rules refused.
+fn unsaved_name(kind: &str) -> &'static str {
+    match kind {
+        "entities" => "people and places",
+        "facts" => "what was learned",
+        "scenes" => "where the scene stands",
+        "reveals" => "what came to light",
+        "plan_progress" => "how far the story has come",
+        "character_updates" => "changes to the characters",
+        "inventory_updates" => "what the characters carry",
+        "action" => "an action the rules refused",
+        _ => "part of the story",
+    }
+}
+
+/// The note after a finished reply whose records were refused. It is computed, never saved as
+/// story: once a later reply has recorded everything, it is gone.
+fn unsaved_records_card(unsaved: &[String]) -> PlayerProjection {
+    let mut names: Vec<&str> = Vec::new();
+    for name in unsaved.iter().map(|kind| unsaved_name(kind)) {
+        if !names.contains(&name) {
+            names.push(name);
+        }
+    }
+    PlayerProjection {
+        kind: PlayerProjectionKind::UnsavedRecords,
+        sequence: None,
+        text: Some(format!(
+            "This reply is finished, but the game couldn't save all of it. Not saved yet: {}. The Game \
+             Master will be asked to put this right in its next reply, and you can go on playing.",
+            names.join(", ")
+        )),
+        safe_payload: JsonMap::new(),
+        collapsed_by_default: false,
+        provisional: false,
+        action_id: None,
+        attempt_id: None,
+    }
+}
+
 /// The player's projection of a snapshot, after its private tool inputs are projected. `full` is
 /// the snapshot itself when it is a complete one (a display snapshot reads one only for a
 /// Retry's saved changes). `kept_cards` are the actions of tool cards a page already shows: their
@@ -628,6 +669,10 @@ fn project(
         });
     }
     projected.extend(live.provisional);
+    let unsaved = store.unsaved_records(campaign_id)?;
+    if !unsaved.is_empty() {
+        projected.push(unsaved_records_card(&unsaved));
+    }
     let mut recovery = full;
     for interruption in store.interruptions(campaign_id)? {
         let answered =
