@@ -9734,13 +9734,13 @@ fn a_fire_bolt_stopped_by_shield_shows_a_miss() {
 }
 
 /// Neri, in this `role`, hits and waits for a Smite that never comes: `waiting` reads the step that waits,
-/// tool result 3. Settled, its card has the outcome and the damage. Dagger: 15 + 5, then 3 + 2.
+/// tool result 3. Settled, its card has the outcome and the damage. Dagger: 15 + 4, then 3 + 2.
 fn a_hit_waits_for_a_smite(id: &str, role: Option<&str>, waiting: Vec<J>) {
     let settled = vec![
         plain("Outcome", json!("Hit")),
         plain("Damage", json!("Damage 5.")),
         plain("Weapon", json!("Dagger")),
-        hit_with_20(),
+        hit_with_19(),
         plain("Target AC", json!(12)),
     ];
     a_smite_never_comes(
@@ -9751,10 +9751,10 @@ fn a_hit_waits_for_a_smite(id: &str, role: Option<&str>, waiting: Vec<J>) {
     );
 }
 
-/// The row of a hit on a 15, 20 with the bonus of 5.
-fn hit_with_20() -> J {
+/// The row of a hit on a 15, 19 with the bonus of 4.
+fn hit_with_19() -> J {
     json!({"label": "Attack roll", "value": "hit", "emphasis": false,
-           "equation": {"die_sides": 20, "roll": 15, "modifier": 5, "total": 20}})
+           "equation": {"die_sides": 20, "roll": 15, "modifier": 4, "total": 19}})
 }
 
 /// [`a_hit_waits_for_a_smite`] on a wolf that stands as `target`; `cards` reads both cards.
@@ -9793,12 +9793,12 @@ fn a_smite_never_comes(target: J, id: &str, role: Option<&str>, cards: Vec<J>) {
 fn a_hits_cards_leave_out_the_armor_class_of_a_wolf_the_player_cannot_see() {
     for seen in [true, false] {
         let armor_class = if seen { vec![plain("Target AC", json!(12))] } else { vec![] };
-        let waits = vec![plain("Damage", json!("Settled after the Smite choice")), hit_with_20()];
+        let waits = vec![plain("Damage", json!("Settled after the Smite choice")), hit_with_19()];
         let settled = vec![
             plain("Outcome", json!("Hit")),
             plain("Damage", json!("Damage 5.")),
             plain("Weapon", json!("Dagger")),
-            hit_with_20(),
+            hit_with_19(),
         ];
         let saved = |index: usize| {
             json!({"subject": "tool_results",
