@@ -1,0 +1,6 @@
+# A tool's notes for the player are read from the package's untyped rules, for one set of inputs.
+json-maps crates/sylvia-app +2
+# Tests of the lines and warnings, with the format's own words (actor_state, castable_spells) in rules made for them.
+ruleset-names crates/sylvia-app +6
+ruleset-names crates/sylvia-owner +2
+ruleset-names tests +4

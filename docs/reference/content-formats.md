@@ -327,6 +327,67 @@ params, binding or choice fills, a malformed choice, a missing `reason`, and a c
 input of the wrong kind, each with its file, line and what to change. A package without
 these declarations still installs and plays as before, with the findings listed.
 
+### A line a character keeps, and what to read first
+
+A control on a `party`, `unit_list` or `inventory` panel can keep a line on its character for as long
+as the character has it. `status.text` gives the words and `status.confirm` what is asked before the
+control runs; both are expressions that read what a choice reads. The control is drawn as that line
+with its button, on every card that shows the character, and not among the ordinary buttons. Without
+`confirm` nothing is asked. A `text` that can't be worked out leaves an ordinary button.
+
+```json
+{"id": "douse", "label": "Put out", "intent": "put_out_lamp", "bindings": {"bearer": "actor"},
+ "granted_when": "actor_state.lamp != none",
+ "status": {"text": "'Carrying a lit ' + actor_state.lamp",
+            "confirm": "'Put out the ' + actor_state.lamp + '? It goes dark now.'"}}
+```
+
+What the player reads or sees about a tool, beyond using it, goes in the tool's `metadata` under
+`player_notes`, beside `player_controls`. A Sylvia that doesn't know a note passes over it; inside
+`player_controls` it would take the tool's buttons off the panels, so the ruleset check reports it there
+(`control_note_misplaced`).
+
+A tool can name up to 8 things to read before it is used, in `player_notes.cautions`. A caution
+never turns a control off. Each has a condition (`when`) and its words (`text`, written like a
+precondition's `reason`). With `per` it is worked out for each value of that input and shown only
+while that value is picked; without it, it is about the control as a whole.
+
+```yaml
+player_notes:
+  cautions:
+  - per: charm
+    when: bearer_state.lamp != none and definitions.charms[charm].needs_dark == true
+    text: This puts out your lamp.
+```
+
+A caution is worked out on the campaign as the queued steps leave it. One that reads another input
+still to pick, or can't be worked out, isn't shown.
+
+A tool can say that using it helps its target, in `player_notes.helps`: a condition (`when`), and with
+`per` the input it is worked out for each value of. It reads the ruleset's definitions and that input,
+nothing else. The map then marks the chosen creature, and the line to it, as one to help and lets it go
+once the action is done. A tool that says nothing has its target marked like the target of an attack.
+
+```yaml
+player_notes:
+  helps: {per: charm, when: definitions.charms[charm].effect == 'mends'}
+```
+
+A spell in `castable_spells` says that its caster can be its target with `targeting.self: true`.
+While it is readied, a click on the caster's own token aims it there, and the
+map offers "Cast on yourself". `self: false`, or no `self` on a spell while another of the same
+character's spells has one, says that it can't: that click changes nothing and answers "This can't target
+your own character. Choose another target." When none of the character's spells has a `self`, the page
+doesn't know: the click aims the spell there and the rules answer, as for any other target. So say it of
+every spell that takes one target, or of none.
+
+The ruleset check reports a status that doesn't parse or reads what it may not
+(`control_status_invalid`), and a caution without a condition or words, with a `per` that isn't an
+input, or that reads an input still to pick (`control_caution_invalid`), and a `helps` without a condition
+or that reads anything but the definitions and the input in `per` (`control_helps_invalid`). Once one spell has a `self`, it
+reports every one-target `targeting` the runtime writes without one (`cast_self_mark_missing`); Builder's
+`check_ruleset_draft` lists those under `warnings` and accepts the draft.
+
 ## What a carried item is called
 
 A panel with `renderer: inventory` names the items a character carries from the `item_names`

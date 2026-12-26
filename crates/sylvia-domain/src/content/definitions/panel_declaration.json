@@ -377,6 +377,26 @@
       "maxLength": 2000,
       "description": "Who has this control at all: an expression over the character (actor, the participant's record, and actor_state, its entity). A character for whom it is false isn't shown the control."
      },
+     "status": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "text"
+      ],
+      "description": "A line on the character for as long as it has this control, with the control as its button: the line's words (text) and what is asked before it runs (confirm), each an expression that gives words.",
+      "properties": {
+       "text": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 2000
+       },
+       "confirm": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 2000
+       }
+      }
+     },
      "choices": {
       "type": "object",
       "minProperties": 1,

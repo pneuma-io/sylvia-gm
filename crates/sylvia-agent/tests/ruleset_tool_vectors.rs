@@ -112,6 +112,49 @@ fn check_ruleset_draft_corrects_a_dot_less_write() {
     assert!(errors[0]["path"].as_str().unwrap().ends_with("[1].set.field"), "{result}");
 }
 
+/// A draft that says of one spell and not of another whether it can go to its caster is valid, and its author
+/// is told where. One that says it of neither gets the reply it always got.
+#[test]
+fn check_ruleset_draft_warns_of_an_unmarked_spell_and_accepts_the_draft() {
+    let valid = vectors()["check_ruleset_draft"].as_array().unwrap();
+    let valid = valid.iter().find(|case| case["name"] == "valid").unwrap();
+    let checked = |name: &str, glow: &str| {
+        let mut case = valid.clone();
+        case["name"] = json!(name);
+        let source = case["files"]["ruleset-draft/ruleset-source.yaml"].as_str().unwrap();
+        let input = |name: &str| format!("    - {{name: {name}, type: string, source: choice}}\n");
+        let inputs = ["user", "at", "charm", "cost"].map(input).concat();
+        let aims = format!("definitions:\n  aims:\n    glow: {{action: work-charm{glow}}}\n    sting: {{action: work-charm}}\n");
+        let panel = "ui_surfaces:
+- id: hall
+  capability: example.coin-rules.flip
+  renderer: coordinate_map
+  source: {kind: literal, value: {}}
+  actions:
+  - id: work-charm
+    label: Work a charm
+    intent: flip_coin
+    params: {}
+    actor_reference: holder
+    bindings: {user: actor, at: target, charm: spell, cost: slot}
+";
+        let changed = source
+            .replacen("    parameters: []\n", &format!("    parameters:\n{inputs}"), 1)
+            .replacen("definitions: {}\n", &format!("{aims}{panel}"), 1);
+        case["files"]["ruleset-draft/ruleset-source.yaml"] = json!(changed);
+        let workspace = Workspace::new("check", &case);
+        call(&ruleset_draft_check_tool(&workspace.0).unwrap(), &json!({}))
+    };
+    let result = checked("one_marked", ", self: true");
+    assert_eq!(result["status"], "valid_draft", "{result}");
+    let warnings = result["warnings"].as_array().unwrap();
+    assert_eq!(warnings.len(), 1, "{result}");
+    assert_eq!(warnings[0]["code"], "cast_self_mark_missing", "{result}");
+    assert!(warnings[0]["path"].as_str().unwrap().ends_with(".aims.sting"), "{result}");
+    let result = checked("none_marked", "");
+    assert_eq!((&result["status"], result.get("warnings")), (&json!("valid_draft"), None), "{result}");
+}
+
 /// The value after `flag` in this process's arguments.
 fn argument(args: &[String], flag: &str) -> Option<String> {
     args.iter().position(|arg| arg == flag).and_then(|index| args.get(index + 1)).cloned()
