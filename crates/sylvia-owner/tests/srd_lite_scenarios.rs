@@ -15851,6 +15851,118 @@ fn a_042_clerics_missing_divine_order_is_recorded_once() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
+/// SRD Lite as it ships, in `folder`, with a rule for two Metamagic options, Careful Spell and Extended Spell.
+fn srd_lite_with_two_metamagic_options(folder: &Path) -> BundledSources {
+    srd_lite_with_runtime(folder, |yaml| {
+        let list = "\n  srd_built_options:\n";
+        let at = yaml.find(list).expect("the options that work") + list.len();
+        let set = "\n    metamagic: [";
+        let from = at + yaml[at..].find(set).expect("the Metamagic options that work") + set.len();
+        let to = from + yaml[from..].find(']').expect("the list's end");
+        format!("{}careful_spell, extended_spell{}", &yaml[..from], &yaml[to..])
+    })
+}
+
+/// A Sorcerer of level 3, which gave two Metamagic options.
+fn sorcerer_of_level_three() -> (J, J) {
+    let (mut sorcerer, state) = level_two_with("sorcerer", "luma", "sorcery_point", 3, 3);
+    sorcerer["data"]["level"] = json!(3);
+    sorcerer["data"]["classes"] = json!([{"id": "sorcerer", "level": 3}]);
+    (sorcerer, state)
+}
+
+/// A Sorcerer of level 3 without Metamagic takes an update that brings a rule for two options. The card
+/// asks for both at once, saves one, asks for the other, and is gone.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_sorcerer_past_level_two_is_given_the_metamagic_an_update_brings() {
+    let (sorcerer, state) = sorcerer_of_level_three();
+    let mut asked = card_offers(0, "luma", 2);
+    asked.push(
+        json!({"subject": "level_up_offers", "path": [0, "choices", 0, "label"], "equals": "Metamagic"}),
+    );
+    let saves = |option: &str| saves_options("luma", "metamagic", &json!([option]), json!([]));
+    let result = play_updating(
+        "shipped-0.4.2",
+        json!({
+            "id": "sorcerer-042-metamagic", "description": "An update brings a Sorcerer the Metamagic they are owed.",
+            "covers": [],
+            "initial_state": [{"key": "entities", "value": {"luma": state}},
+                              {"key": "state", "value": rift_state("shipped-0.4.2")}],
+            "participants": [sorcerer], "rolls": [],
+            "steps": [
+                step("I light the lamp.", vec![], json!([{"subject": "level_up_offers", "path": [], "equals": []}])),
+                updates_the_rules(),
+                resumes(),
+                step("I open my notes.", vec![], json!(asked)),
+                refuses_options("luma", "metamagic", &json!(["quickened_spell"]),
+                    "Metamagic: 'quickened_spell' isn't one of the options for Metamagic."),
+                saves("careful_spell"),
+                step("I read on.", vec![], json!(card_offers(0, "luma", 1))),
+                saves("extended_spell"),
+                step("I close the book.", vec![], json!([
+                    {"subject": "level_up_offers", "path": [], "equals": []},
+                    {"subject": "state", "path": [ENTITIES, "luma", "class_options"], "equals": [
+                        {"class_id": "sorcerer", "set": "metamagic", "id": "careful_spell", "name": "Careful Spell"},
+                        {"class_id": "sorcerer", "set": "metamagic", "id": "extended_spell", "name": "Extended Spell"}]}]))
+            ]
+        }),
+        srd_lite_with_two_metamagic_options,
+        passes_startup_check,
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A Sorcerer chose two Metamagic options that no rule carries out. The card says so of each and offers the ones
+/// that work. Both can't become the same one; one is swapped, then the other, and the card is gone.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn an_option_without_a_rule_is_swapped_for_one_that_works() {
+    let (sorcerer, mut state) = sorcerer_of_level_three();
+    let option =
+        |id: &str, name: &str| json!({"class_id": "sorcerer", "set": "metamagic", "id": id, "name": name});
+    state["class_options"] =
+        json!([option("quickened_spell", "Quickened Spell"), option("twinned_spell", "Twinned Spell")]);
+    let swaps = |picks: J, expect: J| {
+        json!({"kind": "player_action", "source": {"kind": "level_up"}, "expect": expect,
+               "selection": {"character": "luma", "picks": {"option_swaps": picks}, "between_levels": true}})
+    };
+    let mut twice = swaps(
+        json!({"metamagic_quickened_spell": ["careful_spell"], "metamagic_twinned_spell": ["careful_spell"]}),
+        json!([{"subject": "receipt", "path": ["refused"],
+                "equals": "Careful Spell is picked twice. Choose a different option for each."}]),
+    );
+    twice["refused"] = json!(true);
+    let mut asked = card_offers(0, "luma", 1);
+    for (at, name) in ["Quickened Spell", "Twinned Spell"].iter().enumerate() {
+        let label = format!("{name}. Sylvia can't use this option yet. You can choose another");
+        asked.push(
+            json!({"subject": "level_up_offers", "path": [0, "choices", at, "label"], "equals": label}),
+        );
+    }
+    let held = |options: J| json!({"subject": "state", "path": [ENTITIES, "luma", "class_options"], "equals": options});
+    let result = play_package(
+        json!({
+            "id": "sorcerer-option-swap", "description": "A Sorcerer swaps Metamagic options that no rule carries out.",
+            "covers": [], "initial_state": [{"key": "entities", "value": {"luma": state}}],
+            "participants": [sorcerer], "rolls": [],
+            "steps": [
+                step("I light the lamp.", vec![], json!(asked)),
+                twice,
+                swaps(json!({"metamagic_quickened_spell": ["careful_spell"]}), json!([held(json!([
+                    option("twinned_spell", "Twinned Spell"), option("careful_spell", "Careful Spell")]))])),
+                step("I read on.", vec![], json!(card_offers(0, "luma", 1))),
+                swaps(json!({"metamagic_twinned_spell": ["extended_spell"]}), json!([held(json!([
+                    option("careful_spell", "Careful Spell"), option("extended_spell", "Extended Spell")]))])),
+                step("I close the book.", vec![], json!([{"subject": "level_up_offers", "path": [], "equals": []}]))
+            ]
+        }),
+        srd_lite_with_two_metamagic_options,
+        passes_startup_check,
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
 /// A Fighter saved on 0.4.2 with no weapon mastery on the sheet. Straight after the update a card offers the
 /// three their level gave, with nothing filled in. The player saves two, plays on, and saves the third later;
 /// then the card is gone. More than are missing, and a weapon whose mastery no rule carries out, change nothing.
