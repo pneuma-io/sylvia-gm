@@ -14,6 +14,7 @@ use sylvia_app::character_building::{Character, Rules, Stage};
 use sylvia_app::initial_character_state::{
     materialize_initial_character_state, verify_initial_character_state,
 };
+use sylvia_app::result_cards::project_result_card;
 use sylvia_base::JsonMap;
 use sylvia_domain::package_library::manifest_from_record;
 use sylvia_owner::ruleset_test_worker::scenario_owner;
@@ -8786,6 +8787,124 @@ fn the_party_rests_together() {
                 {"subject": "state", "path": [ENTITIES, "ilsa", "hp"], "equals": 0}
             ]
         }]
+    });
+    let result = play(scenario);
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// How SRD Lite says a press on this tool's control runs.
+fn declared_control(tool: &str) -> J {
+    let text = std::fs::read_to_string(repository().join("rulesets/srd-lite/runtime/ruleset.yaml")).unwrap();
+    let runtime = sylvia_base::yaml::safe_load(&text).unwrap().to_json().unwrap();
+    runtime["tools"][tool]["metadata"]["player_controls"].clone()
+}
+
+/// What the page shows before a rest runs: the `player_controls.preview` card SRD Lite declares for
+/// the party's rest, for a press on this `kind`.
+fn rest_question(kind: &str) -> JsonMap {
+    let card = &declared_control("take_srd_party_rest")["preview"];
+    let parameters = JsonMap::from_iter([("kind".to_owned(), json!(kind))]);
+    project_result_card(Some(card), &parameters, &JsonMap::new()).expect("the rest declares its card")
+}
+
+/// The rules' clock in the saved campaign: two ticks to a round, ten rounds to a minute.
+fn hours_on_the_clock(directory: &Path) -> i64 {
+    let connection = rusqlite::Connection::open(directory.join("campaign.sqlite3")).unwrap();
+    let saved: String = connection
+        .query_row("SELECT value_json FROM campaign_state WHERE state_key = 'state'", [], |row| row.get(0))
+        .unwrap();
+    let state: J = serde_json::from_str(&saved).unwrap();
+    let ticks = state["lasting_tick"].as_i64().expect("the rest moved the clock");
+    assert_eq!(ticks % (2 * 10 * 60), 0, "a rest takes whole hours");
+    ticks / (2 * 10 * 60)
+}
+
+/// The question before a rest names the hours that rest really takes: each kind is played from a
+/// fresh clock, and the clock is read against the first number of its sentence.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_rest_takes_the_hours_its_question_names() {
+    for (kind, title) in [("short", "Short Rest"), ("long", "Long Rest")] {
+        let question = rest_question(kind);
+        assert_eq!(question["title"], json!(title));
+        let sentence = question["subtitle"].as_str().unwrap();
+        let named: i64 =
+            sentence.split(' ').next().unwrap().parse().expect("the sentence starts with its hours");
+        let (bard, bard_state) = rift_member(0, "neri", None);
+        let (fighter, fighter_state) = rift_member(1, "bram", None);
+        let scenario = json!({
+            "id": format!("party-{kind}-rest-hours"),
+            "description": format!("Neri and Bram take a {title}."),
+            "covers": [],
+            "initial_state": [{"key": "entities", "value": {"neri": bard_state, "bram": fighter_state}}],
+            "participants": [bard, fighter],
+            "rolls": [],
+            "steps": [{
+                "kind": "gm_turn",
+                "message": "We rest here.",
+                "replies": [
+                    tool("take_srd_party_rest", json!({"kind": kind, "members": ["neri", "bram"]})),
+                    {"kind": "narration", "text": "The party rests."}
+                ],
+                "expect": [
+                    {"subject": "tool_results", "path": [0, "result", "status"], "equals": "action_committed"}
+                ]
+            }]
+        });
+        let result = play_then(scenario, |directory| {
+            passes_startup_check(directory);
+            assert_eq!(hours_on_the_clock(directory), named, "{sentence}");
+        });
+        assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+    }
+}
+
+/// After a Short Rest, each press on Spend a Hit Die runs by itself, with no question: one die
+/// rolled, one die gone, and the healing in place before the player decides on the next.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn each_press_on_spend_a_hit_die_spends_one() {
+    let control = declared_control("take_srd_short_rest_hit_die");
+    assert_eq!(control, json!({"confirmation": "none", "response": "automatic"}));
+    let (fighter, mut state) = ready_member("last-cart-through", 0, "bram", None);
+    let dice = state["resources"]["hit_die"].as_i64().unwrap();
+    let bonus = state["constitution_modifier"].as_i64().unwrap();
+    assert_eq!(dice, 2);
+    state["hp"] = json!(1);
+    let press = |left: i64, hp: i64| {
+        let mut press = sheet_action("spend-hit-die", "bram");
+        press["expect"] = json!([
+            {"subject": "receipt", "path": ["status"], "equals": "committed"},
+            {"subject": "state", "path": [ENTITIES, "bram", "resources", "hit_die"], "equals": left},
+            {"subject": "state", "path": [ENTITIES, "bram", "hp"], "equals": hp}]);
+        press
+    };
+    // The page asks for this answer by itself, because the control runs on its press.
+    let answer = |words: &str, left: i64| {
+        json!({"kind": "player_action_response", "automatic": true,
+               "replies": [{"kind": "narration", "text": words}],
+               "expect": [{"subject": "state", "path": [ENTITIES, "bram", "resources", "hit_die"],
+                           "equals": left}]})
+    };
+    let scenario = json!({
+        "id": "hit-dice-one-by-one",
+        "description": "Bram takes a Short Rest and spends his Hit Dice one press at a time.",
+        "covers": [],
+        "initial_state": [{"key": "entities", "value": {"bram": state}}],
+        "participants": [fighter],
+        "rolls": [{"sides": 10, "value": 4}, {"sides": 10, "value": 3}],
+        "steps": [{
+            "kind": "gm_turn",
+            "message": "We take an hour.",
+            "replies": [
+                tool("take_srd_party_rest", json!({"kind": "short", "members": ["bram"]})),
+                {"kind": "narration", "text": "An hour passes."}
+            ],
+            "expect": [
+                {"subject": "tool_results", "path": [0, "result", "status"], "equals": "action_committed"}
+            ]
+        }, press(1, 5 + bonus), answer("The ache eases.", 1),
+           press(0, 8 + 2 * bonus), answer("He laces his boots.", 0)]
     });
     let result = play(scenario);
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());

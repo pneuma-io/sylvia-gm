@@ -1,0 +1,2 @@
+# The new scenario takes a rest with the ruleset's own tool and reads its card.
+ruleset-names crates/sylvia-owner +3
