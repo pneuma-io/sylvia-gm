@@ -226,6 +226,12 @@ pub fn with_direct_calls(environment: Environment) -> Environment {
     environment.with(&[(TOOL_LIST_ENV, ToolList::Stable.as_str())])
 }
 
+/// `environment` with the deferred list, also where the whole catalog has room: scripted Game Master
+/// replies that make their calls through the loader.
+pub fn with_loader_calls(environment: Environment) -> Environment {
+    environment.with(&[(TOOL_LIST_ENV, ToolList::Deferred.as_str())])
+}
+
 /// Whether the full catalog is opted in.
 pub fn fixed_tool_list(environment: &Environment) -> bool {
     tool_list_setting(environment) == ToolList::Fixed
