@@ -2218,6 +2218,46 @@ fn skill_check(actor: &str, ability: &str, skill: &str) -> J {
     )
 }
 
+/// A Thaumaturge adds their Wisdom modifier to an Arcana check and the card says why. History isn't one of the
+/// skills the Order names. A Magician whose Wisdom gives nothing still adds 1 to Nature.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn an_order_adds_wisdom_to_the_checks_it_names() {
+    let (cleric, cleric_state) = starter_with("cleric", "ada", |data, _| {
+        data.insert("cleric_order".into(), json!("thaumaturge"));
+    });
+    let (druid, druid_state) = starter_with("druid", "wren", |data, _| {
+        data.insert("druid_order".into(), json!("magician"));
+        data["abilities"]["wisdom"] = json!(8);
+        data.insert("party_role".into(), json!("companion"));
+    });
+    let checks = |said: &str, who: &str, skill: &str, rows: &[(&str, J)]| {
+        let shown = [&[("D20 results", json!([10]))], rows].concat();
+        let shown: Vec<J> = shown
+            .iter()
+            .map(|(label, value)| json!({"label": label, "value": value, "emphasis": false}))
+            .collect();
+        step(
+            said,
+            vec![skill_check(who, "intelligence", skill)],
+            json!([committed(0), {"subject": "tool_results",
+                   "path": [0, "result", "result", "result_card", "details"], "equals": shown}]),
+        )
+    };
+    let (order, trained) = ("Divine or Primal Order", "Proficiency modifier");
+    let result = play(json!({
+        "id": "order-checks", "description": "A Thaumaturge and a Magician make checks their Order helps.",
+        "covers": [], "initial_state": [{"key": "entities", "value": {"ada": cleric_state, "wren": druid_state}}],
+        "participants": [cleric, druid], "rolls": [d20(10), d20(10), d20(10)],
+        "steps": [
+            checks("I read the glowing runes.", "ada", "arcana", &[(order, json!(3))]),
+            checks("I recall the old king's name.", "ada", "history", &[(trained, json!(2))]),
+            checks("Wren studies the odd toadstools.", "wren", "nature", &[(trained, json!(2)), (order, json!(1))])
+        ]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
 fn record_expertise(character: &str, skills: J) -> J {
     tool(
         "record_srd_expertise",
@@ -7731,7 +7771,8 @@ fn a_card_of_missing_picks_closed_by_a_broken_rule_names_the_rule_privately() {
         data.remove("weapon_masteries");
     });
     let read = cards_on_broken_rules("missing-picks-broken-rule", fighter, |yaml| {
-        let from = "from: item.options\n        label: option.name\n        needs: if(option.need == null or option.need_held";
+        let from =
+            "from: item.options\n        label: option.name\n        detail: if(item.id == 'weapon_mastery'";
         assert_eq!(yaml.matches(from).count(), 1);
         yaml.replace(from, &from.replace("item.options", "definitions.no_such_table['options']"))
     });
@@ -15851,16 +15892,19 @@ fn a_042_clerics_missing_divine_order_is_recorded_once() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
-/// SRD Lite as it ships, in `folder`, with a rule for two Metamagic options, Careful Spell and Extended Spell.
+/// SRD Lite's rules `yaml` with two Metamagic options that work, Careful Spell and Extended Spell.
+fn two_metamagic_options(yaml: &str) -> String {
+    let list = "\n  srd_built_options:\n";
+    let at = yaml.find(list).expect("the options that work") + list.len();
+    let set = "\n    metamagic: [";
+    let from = at + yaml[at..].find(set).expect("the Metamagic options that work") + set.len();
+    let to = from + yaml[from..].find(']').expect("the list's end");
+    format!("{}careful_spell, extended_spell{}", &yaml[..from], &yaml[to..])
+}
+
+/// SRD Lite as it ships, in `folder`, with [`two_metamagic_options`].
 fn srd_lite_with_two_metamagic_options(folder: &Path) -> BundledSources {
-    srd_lite_with_runtime(folder, |yaml| {
-        let list = "\n  srd_built_options:\n";
-        let at = yaml.find(list).expect("the options that work") + list.len();
-        let set = "\n    metamagic: [";
-        let from = at + yaml[at..].find(set).expect("the Metamagic options that work") + set.len();
-        let to = from + yaml[from..].find(']').expect("the list's end");
-        format!("{}careful_spell, extended_spell{}", &yaml[..from], &yaml[to..])
-    })
+    srd_lite_with_runtime(folder, two_metamagic_options)
 }
 
 /// A Sorcerer of level 3, which gave two Metamagic options.
@@ -16100,6 +16144,106 @@ fn a_sorcerers_level_2_is_taken_while_no_metamagic_option_works() {
             let chosen = options.as_array().into_iter().flatten();
             assert_eq!(chosen.filter(|option| option["set"] == "metamagic").count(), 0, "{options}");
         },
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// SRD Lite with two Metamagic options that work, whose level doesn't save the options picked.
+fn srd_lite_that_forgets_a_levels_options(folder: &Path) -> BundledSources {
+    srd_lite_with_runtime(folder, |yaml| {
+        let saved = "value: _build.class_options\n";
+        assert_eq!(yaml.matches(saved).count(), 1);
+        two_metamagic_options(&yaml.replace(saved, "value: []\n"))
+    })
+}
+
+/// A Sorcerer of level 2 to be, and the picks for that level with two Metamagic options.
+fn sorcerer_with_two_metamagic_picks() -> (J, J, J) {
+    let (luma, mut state) = starter("sorcerer", "luma");
+    state["advancement_target"] = json!(2);
+    let picks = json!({
+        "class": "sorcerer", "hit_points": "fixed",
+        "spell_learning": {"sorcerer_spells": ["burning_hands", "sleep"]},
+        "option_learning": {"metamagic": ["careful_spell", "extended_spell"]}
+    });
+    (luma, state, picks)
+}
+
+/// A mistake in the rules would take a Sorcerer's level and leave out the Metamagic picked with it. The level is
+/// refused, from the card and after a yes to Sylvia's proposal alike. The level is still there to take, and the
+/// player can turn the proposal down.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_level_that_would_not_save_a_pick_is_refused() {
+    let (luma, state, picks) = sorcerer_with_two_metamagic_picks();
+    let level_one =
+        |receipt: J| json!([receipt, {"subject": "level_up_offers", "path": [0, "next_level"], "equals": 2}]);
+    let proposed = || {
+        json!({"kind": "gm_turn", "message": "(OOC: Careful and Extended Spell, please.)",
+               "replies": [tool("level_up_character", json!({"character": "luma", "character_state": "luma", "picks": picks}))],
+               "expect": [{"subject": "receipt", "path": ["choice", "choice_id"], "equals": "srd-level-up"}]})
+    };
+    let result = play_package(
+        json!({
+            "id": "level-pick-not-saved", "description": "A level whose rules lose a pick.", "covers": [],
+            "initial_state": [{"key": "entities", "value": {"luma": state}},
+                              {"key": "state", "value": rift_041_state()}],
+            "participants": [luma], "rolls": [],
+            "steps": [
+                {"kind": "player_action", "source": {"kind": "level_up"}, "refused": true,
+                 "selection": {"character": "luma", "picks": picks},
+                 "expect": level_one(json!({"subject": "receipt", "path": ["refused"],
+                    "equals": "These rules have a mistake, so this can't be chosen now."}))},
+                proposed(),
+                {"kind": "resolve_choice", "option": "apply", "refused": true,
+                 "expect": [{"subject": "receipt", "path": ["refused"],
+                    "equals": "Sylvia could not carry it out, so nothing changed and the choice is still open"}]},
+                {"kind": "resolve_choice", "option": "cancel",
+                 "expect": level_one(json!({"subject": "receipt", "path": ["status"], "equals": "committed"}))}
+            ]
+        }),
+        srd_lite_that_forgets_a_levels_options,
+        |directory| {
+            assert_eq!(saved_sheet(directory, "luma")["level"], 1);
+        },
+    );
+    let Some(steps) = result.get("steps") else { return }; // Played in another shard.
+    let steps = steps.as_array().unwrap();
+    assert_eq!(steps.len(), 4, "{}", serde_json::to_string_pretty(&result).unwrap());
+    assert!(
+        steps.iter().all(|step| step["status"] == "passed"),
+        "{}",
+        serde_json::to_string_pretty(&result).unwrap()
+    );
+    let faults = result["failures"].as_array().unwrap();
+    assert!(!faults.is_empty());
+    assert!(faults.iter().all(|fault| fault["value"] == "picks.option_learning.metamagic"), "{faults:?}");
+}
+
+/// The same level on rules that save the picks: both options are on the character, and no card asks for more.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_sorcerers_level_2_gives_the_metamagic_picked() {
+    let (luma, state, picks) = sorcerer_with_two_metamagic_picks();
+    let result = play_package(
+        json!({
+            "id": "sorcerer-2-metamagic", "description": "A Sorcerer's level 2 with two Metamagic options.",
+            "covers": [],
+            "initial_state": [{"key": "entities", "value": {"luma": state}},
+                              {"key": "state", "value": rift_041_state()}],
+            "participants": [luma], "rolls": [],
+            "steps": [
+                {"kind": "player_action", "source": {"kind": "level_up"},
+                 "selection": {"character": "luma", "picks": picks}, "expect": [
+                    {"subject": "receipt", "path": ["status"], "equals": "committed"},
+                    {"subject": "state", "path": [ENTITIES, "luma", "class_options"], "equals": [
+                        {"class_id": "sorcerer", "set": "metamagic", "id": "careful_spell", "name": "Careful Spell"},
+                        {"class_id": "sorcerer", "set": "metamagic", "id": "extended_spell", "name": "Extended Spell"}]}]},
+                step("I warm my hands.", vec![], json!([{"subject": "level_up_offers", "path": [], "equals": []}]))
+            ]
+        }),
+        srd_lite_with_two_metamagic_options,
+        passes_startup_check,
     );
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }

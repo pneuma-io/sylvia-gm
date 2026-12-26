@@ -767,13 +767,12 @@ impl PackageMechanic {
             let defect =
                 |defect| MechanicFailure::package_runtime("Package mechanic execution failed", Some(defect));
             disagreements = level.finish(&mut bridge).map_err(defect)?;
-            // A player who answered the action's own question may have taken the choice back.
-            let asked = context.choice_resolution.is_some();
-            if let Some(choice) = level.unsaved(&mut bridge).map_err(defect)?.filter(|_| !asked) {
+            let answered = context.choice_resolution.is_some();
+            if let Some(choice) = level.unsaved(&mut bridge, answered).map_err(defect)? {
                 return Err(MechanicFailure::NotWorkedOut(vec![FailedValue {
                     rule: name.to_owned(),
                     value: format!("picks.{choice}"),
-                    reason: "The action saved nothing of this pick: the choice is asked as before".into(),
+                    reason: "The action didn't save this pick: the character is still asked for it".into(),
                     felt: true,
                 }]));
             }

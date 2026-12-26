@@ -359,6 +359,10 @@ between_levels:
 - **An answer has to be on the character afterwards.** The engine asks the choices again once the action has
   run. If one that was answered is asked exactly as before, nothing is saved and the player reads that the
   rules have a mistake. So `facts` must count what the action saves.
+- **A level's picks are checked the same way.** After a level the engine asks `between_levels` what is still open. If
+  a choice there is new, or takes more than before the level, and still offers something the player picked for that
+  level, the level isn't taken and the player reads that the rules have a mistake. The two choices are matched by
+  their row's id, or by the choice's own id when neither has rows, so name them alike in both flows.
 
 ## What refuses, and whose fault it is
 
@@ -390,7 +394,7 @@ unless every answer passes.
 
 ## What the ruleset check holds you to
 
-`cargo xtask ruleset-check` and Builder read the section and report each mistake with its path
+`cargo xtask ruleset check` and Builder read the section and report each mistake with its path
 and what to change:
 
 | Code | The mistake |

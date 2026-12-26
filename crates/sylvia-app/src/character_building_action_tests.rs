@@ -448,6 +448,83 @@ fn a_choice_the_rules_would_not_save_is_refused_and_named() {
     assert_eq!(refused(&broken, "take_rank", json!({"oath": "ward"})), named("advance_wanderer", value));
 }
 
+/// The playable practice Ruleset, whose wanderers are asked outside a level for the oaths `most` counts.
+fn with_owed_oaths(most: &str) -> String {
+    let declared = format!(
+        "  between_levels:
+    facts: survey_oaths
+    choices:
+    - id: oath
+      label: Oaths
+      pick: many
+      when: facts.most > 0
+      count: {{min: '0', max: facts.most}}
+      options: {{from: definitions.oaths, label: option.name}}
+    apply: swear_oaths
+  derive:
+"
+    );
+    let tools = format!(
+        "
+  survey_oaths:
+    parameters: [{{name: character, resolve: participant}}, {{name: character_state, resolve: entity}}]
+    effects:
+    - publish: {{fields: {{most: '{most}'}}}}
+  swear_oaths:
+    parameters: [{{name: character, resolve: participant}}, {{name: character_state, resolve: entity}}]
+    effects:
+    - set: {{field: character_state.oaths, value: picks.oath}}
+"
+    );
+    format!("{}{tools}", playable().replacen("  derive:\n", &declared, 1))
+}
+
+/// A level whose rules don't save one of its picks is refused and names it, however it was taken: by the player,
+/// or by their yes to what the Game Master proposed. Not yet gives nothing, so nothing is missing.
+#[test]
+fn a_level_that_would_not_save_a_pick_is_refused_and_named() {
+    let saves = with_owed_oaths("character_state.rank - 1 - len(character_state.oaths)");
+    let forgets = saves.replacen("value: _oaths}", "value: []}", 1);
+    assert_ne!(forgets, saves);
+    let unsaved = |ran: Result<MechanicOutcome, MechanicFailure>| {
+        let Err(MechanicFailure::NotWorkedOut(values)) = ran else { panic!("not refused: {ran:?}") };
+        values.into_iter().map(|value| (value.rule, value.value)).collect::<Vec<_>>()
+    };
+    let named = [("take_rank".to_owned(), "picks.oath".to_owned())];
+    for by_player in [true, false] {
+        let mut context = in_play(json!({"oath": "ward"}));
+        context.by_player = by_player;
+        let run = |runtime: &str, option: &str| {
+            let action = action(runtime);
+            let mut context = context.clone();
+            if !by_player {
+                let asked = action.run("take_rank", &context, None, Rolls::Campaign).unwrap();
+                context.choice_resolution = Some(MechanicsChoiceResolution {
+                    choice_id: "take-rank".into(),
+                    option_id: option.into(),
+                    expected_request: asked.choice.expect("the player is asked"),
+                    prior_answers: Vec::new(),
+                });
+            }
+            action.run("take_rank", &context, None, Rolls::Campaign)
+        };
+        assert_eq!(unsaved(run(&forgets, "take")), named);
+        assert_eq!(ash(&run(&saves, "take").unwrap())["oaths"], json!(["ward"]));
+        if !by_player {
+            assert!(run(&forgets, "keep").unwrap().mutations.is_empty());
+        }
+    }
+}
+
+/// A choice outside a level that may be made again and again still offers what the level gave. That is no reason to
+/// refuse the level.
+#[test]
+fn a_level_is_not_refused_for_a_choice_that_may_be_made_again() {
+    let runtime = with_owed_oaths("1");
+    let taken = action(&runtime).run("take_rank", &in_play(json!({"oath": "ward"})), None, Rolls::Campaign);
+    assert_eq!(ash(&taken.unwrap())["oaths"], json!(["ward"]));
+}
+
 /// The card for it is ready once something is picked, and closed when nothing is missing.
 #[test]
 fn the_card_for_a_choice_outside_a_level_waits_for_an_answer() {
