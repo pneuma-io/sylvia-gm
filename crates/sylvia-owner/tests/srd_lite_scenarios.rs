@@ -5792,14 +5792,44 @@ fn counterspell_answers_rays(id: &str, neri_counters: bool, face: i64, saved: bo
         replies.push(completes());
         rolls.extend([rolled(20, &[15]), rolled(6, &[3, 3]), rolled(20, &[2, 2])].concat());
     }
-    replies.push(ends_the_fight());
+    if neri_counters {
+        // The Cult Mage's turn can't be left open for the player.
+        replies.push(ends_the_fight());
+    }
     let hurt = if saved { 6 } else { 0 };
     let slot_left = if neri_counters || saved { 1 } else { 2 };
+    let save = format!(
+        "Constitution save {}; roll {face}; total {}; DC 14.",
+        if saved { "success" } else { "failure" },
+        face + 1
+    );
+    let paid = if neri_counters {
+        vec![
+            ("Caster", json!("Neri Vale")),
+            ("Spell slots spent", json!(1)),
+            ("Slot level", json!(3)),
+            ("Slots remaining", json!(1)),
+            ("Cult Mage", json!(save)),
+        ]
+    } else {
+        vec![
+            ("Caster", json!("Cult Mage")),
+            ("Spell level", json!(3)),
+            ("Uses spent", json!(1)),
+            ("Uses remaining", json!(2)),
+            ("Neri Vale", json!(save)),
+        ]
+    };
+    let rows: Vec<J> = paid
+        .into_iter()
+        .map(|(label, value)| json!({"label": label, "value": value, "emphasis": false}))
+        .collect();
     let mut expect: Vec<J> = (1..replies.len()).map(committed).collect();
     expect.extend([
         json!({"subject": "state", "path": [LASTING, "pending_srd_actions"], "equals": {}}),
         json!({"subject": "state", "path": [ENTITIES, "neri", "resources", slot], "equals": slot_left}),
-        holds(second, "reaction_available", json!(false)),
+        json!({"subject": "tool_results",
+               "path": [3, "result", "current_entities", second, "reaction_available"], "equals": false}),
         holds("neri", "hp", json!(if neri_counters { neri_hp - hurt } else { neri_hp })),
         holds("mage-1", "hp", json!(if neri_counters { 40 } else { 40 - hurt })),
         // A daily use isn't a slot: the Cult Mage's is spent on the lost rays too.
@@ -5807,10 +5837,14 @@ fn counterspell_answers_rays(id: &str, neri_counters: bool, face: i64, saved: bo
                "equals": if neri_counters { json!({"scorching_ray": 2, "counterspell": 3}) }
                          else { json!({"scorching_ray": 3, "counterspell": 2}) }}),
         json!({"subject": "tool_results", "path": [3, "result", "result", "result_card", "summary"],
-               "equals": []}),
+               "equals": rows}),
         json!({"subject": "tool_results", "path": [3, "result", "result", "result_card", "details"],
                "equals": []}),
     ]);
+    if !neri_counters {
+        // Neri's action is gone, whether the rays fly or not.
+        expect.push(holds("neri", "action", json!(0)));
+    }
     let result = play(json!({
         "id": id, "description": "A cast is answered with Counterspell.", "covers": [],
         "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],

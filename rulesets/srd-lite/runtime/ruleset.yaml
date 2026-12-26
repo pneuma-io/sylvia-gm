@@ -93780,7 +93780,6 @@ tools:
           spell_cast_id: '{_spell_source_cast_id}'
         export_context:
           _spell_summary_rows: _spell_summary_rows
-          _spell_detail_rows: _spell_detail_rows
       - set:
           field: _spell_card_summary
           value: _spell_summary_rows
