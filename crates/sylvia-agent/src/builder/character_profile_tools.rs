@@ -315,7 +315,7 @@ fn open_profile(owner: &Owner, params: &JsonMap) -> Result<Json, Stop> {
     Ok(answer)
 }
 
-/// The saved character that this version of the draft is, unless it is no longer in the library.
+/// The saved character that this version of the draft is, unless the library has lost it.
 fn edited_character(owner: &Owner, path: &str, version: &str) -> Result<Option<CharacterProfile>, Stop> {
     let Some((artifact_id, content_sha256)) = owner.opened.character(path, version) else { return Ok(None) };
     match (owner.read)(&artifact_id, &content_sha256) {

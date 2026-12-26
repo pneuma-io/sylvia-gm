@@ -452,9 +452,9 @@ impl Scripted {
             .collect();
         assert_eq!(
             super::text(&controls_reads(
-                &without_mistake_counts(&without_pending_intent_campaign_file(
+                &super::without_address(&without_mistake_counts(&without_pending_intent_campaign_file(
                     self.requests.lock().unwrap().clone()
-                )),
+                ))),
                 false
             )),
             super::text(&controls_reads(
