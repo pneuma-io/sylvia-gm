@@ -22060,6 +22060,88 @@ fn an_unseen_creatures_turn_end_shows_the_player_nothing() {
     );
 }
 
+/// The player's character walks on the map in a fight. The saved action keeps what its rules asked the
+/// map, and none of these replies holds that record: the queue's, the queue read again, the chat's history,
+/// the story's cards, and the actions and events of the campaign's snapshot. This covers the map record
+/// only, not a result's other working values.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_walks_map_record_stays_out_of_every_reply_to_the_page() {
+    use sylvia_commands::{answer, session_reads, CommandHost, PlayerCommand};
+    let bodies = vec![body("bram", [0.0; 3], "humanoid"), body("wolf-1", [40.0, 0.0, 0.0], "beast")];
+    let (character, state) = bram();
+    let starts = tool(
+        "start_combat_encounter_entities",
+        json!({"first_actor": "bram", "second_actor": "wolf-1", "first_surprised": false,
+               "second_surprised": false, "tie_winner": "first", "combat_scenes": [field(bodies)]}),
+    );
+    let goes_on = json!({"kind": "narration", "text": "The wolf comes on fast."});
+    let scenario = json!({
+        "id": "walk-map-record", "description": "A walk on the map in a fight.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"bram": state}}], "participants": [character],
+        "rolls": rolled(20, &[15, 5]),
+        "steps": [{"kind": "gm_turn", "message": "A wolf charges.", "expect": [],
+                   "replies": [sturdy_wolf(), starts, goes_on]}]
+    });
+    let result = play_then(scenario, |directory| {
+        let fight = SavedFight::of(directory);
+        let open = fight.copy(|_| {});
+        let store = open.store().clone();
+        let bundled = BundledPackages::new(BundledSources::from_repository_root(&repository()));
+        let host = CommandHost {
+            owner_id: "scenario-owner".into(),
+            store: store.clone(),
+            saved_characters: None,
+            bundled: std::sync::Arc::new(bundled),
+        };
+        let asks = |command: PlayerCommand, params: J| {
+            let replied = fight.runtime.block_on(answer(&host, command, params.as_object().unwrap()));
+            replied.unwrap_or_else(|error| panic!("{}: {error:?}", command.name()))
+        };
+        let mut step = walk("bram", 0.0, 25.0);
+        step["step_id"] = json!("past-it");
+        let queue = json!({"campaign_id": FIGHT, "session_id": "scenario-session", "sequence_id": "walk",
+                           "expected_version": 0, "expected_revision": open.revision, "steps": [step]});
+        let composed = asks(PlayerCommand::ComposeActionSequence, queue);
+        let ran = asks(
+            PlayerCommand::ExecuteActionSequence,
+            json!({"campaign_id": FIGHT, "session_id": "scenario-session", "sequence_id": "walk",
+                   "expected_version": composed["version"], "confirmation": composed["confirmation"]}),
+        );
+        assert_eq!(ran["steps"][0]["status"], "committed", "{ran:#}");
+        let campaign = asks(PlayerCommand::Snapshot, json!({"campaign_id": FIGHT}));
+        let history = fight.runtime.block_on(async {
+            let reads = sylvia_app::authority::campaign_reads::CampaignReads::new(store.clone());
+            session_reads::history_page(&host, &reads, "scenario-session", None, 50).await.unwrap()
+        });
+        let replies = [
+            ("the queue's reply", ran),
+            ("the queue", asks(PlayerCommand::ActionSequence, json!({"session_id": "scenario-session"}))),
+            ("the history", session_reads::shown_messages(&history.messages).unwrap()),
+            (
+                "the cards",
+                asks(PlayerCommand::PlayerProjectionPage, json!({"campaign_id": FIGHT, "after_sequence": 0})),
+            ),
+            ("the actions", campaign["actions"].clone()),
+            ("the events", campaign["events"].clone()),
+        ];
+        for (what, reply) in replies {
+            let reply = reply.to_string();
+            assert!(reply.contains("move"), "{what} tells of the walk: {reply}");
+            assert!(!reply.contains("spatial_evidence"), "{what}: {reply}");
+        }
+        let saved = rusqlite::Connection::open(&open.path).unwrap();
+        let read = "SELECT result_json FROM actions WHERE tool_name = 'move_srd_scene_creature'";
+        let kept: J =
+            serde_json::from_str(&saved.query_row(read, [], |row| row.get::<_, String>(0)).unwrap()).unwrap();
+        assert!(
+            kept["spatial_evidence"].as_array().is_some_and(|asked| !asked.is_empty()),
+            "the audit keeps it"
+        );
+    });
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
 // ── a reply hands the story back before the next turn ───────────────────────────────────────
 
 /// Neri as the player's character, at 0 hit points, with `edit` changing her saved state first.
@@ -22809,4 +22891,38 @@ fn a_bolt_out_of_a_crowd_that_cannot_see_her_has_advantage() {
 fn rays_out_of_a_crowd_that_cannot_see_her_have_advantage() {
     let ray = || [rolled(20, &[2, 18]), rolled(6, &[1, 1])].concat();
     out_of_a_crowd("rays-out-of-a-blind-crowd", "scorching_ray", true, [ray(), ray(), ray()].concat(), 5);
+}
+
+/// The rules refuse to begin Oren's turn, a step Sylvia takes by itself. Neri's player is answered on every
+/// message, also after the campaign is closed and opened again, and the Game Master can stop the fight.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_turn_the_rules_refuse_to_begin_leaves_every_message_answered() {
+    let (oren, mut slowed) = rift_member(2, "oren", Some("companion"));
+    slowed["speed"] = json!(-5);
+    let told = |mut reply: J| {
+        reply["expect_request"] = json!({
+            "available_tools": ["end_combat_encounter", "begin_combat_turn"],
+            "contains": ["SYLVIA_GM_AUTOMATIC_STEP_REFUSED", "Combat Speed cannot be negative."]});
+        reply
+    };
+    let answers = |text: &str| told(json!({"kind": "narration", "text": text}));
+    let fights = json!([{"subject": "state", "path": [COMBAT, "encounter_active"], "equals": true}]);
+    let mut opening = fight_in_order(&["oren", "neri"]).split_off(1);
+    opening.push(answers("Oren stands still."));
+    falls(
+        "turn-refused",
+        vec![rift_member(0, "neri", None), (oren, slowed)],
+        falling_order(2),
+        vec![
+            json!({"kind": "gm_turn", "message": "I square up to Oren.", "replies": opening, "expect": fights}),
+            json!({"kind": "gm_turn", "message": "What is he waiting for?",
+                   "replies": [answers("He can't move.")], "expect": fights}),
+            json!({"kind": "reopen"}),
+            json!({"kind": "gm_turn", "message": "Then we stop here.",
+                   "replies": [told(ends_the_fight()), {"kind": "narration", "text": "You both step back."}],
+                   "expect": [{"subject": "state", "path": [COMBAT, "encounter_active"], "equals": false}]}),
+        ],
+        0,
+    );
 }
