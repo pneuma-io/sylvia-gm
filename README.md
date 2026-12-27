@@ -1,22 +1,52 @@
 # Sylvia GM
 
-Sylvia GM is a free, open source AI Game Master for Tabletop RPGs.
+**Play tabletop RPGs on your PC, with an AI as your Game Master.**
 
-[Download the Alpha](https://github.com/pneuma-io/sylvia-gm/releases) | [Report a Bug](https://github.com/pneuma-io/sylvia-gm/issues)
+![A fight in Sylvia GM. The battle map is in the middle, with the hero Bram Alder and his ally facing two hounds. The story on the right shows a critical hit for 10 damage.](docs/images/sylvia-fight.png)
 
-Play through adventures with an AI GM, create your own worlds and campaigns, and choose the model
-that runs them. Sylvia combines conversational storytelling with a game engine that handles
-supported rules and keeps track of your campaign.
-Rather than being another online platform, this is an Agent Harness for any compatible inference 
-provider, with tools tailored to running TTRPGs, and an expandable framework to customize those
-TTRPGs to your individual tastes.
+*Round 5 of a fight in Last Cart Through, one of the included adventures.*
 
-## Play your way
+Move your hero on the map and use buttons for attacks and spells, or just type what you want to do.
+Sylvia tells the story and plays everyone else. The app rolls the dice and keeps track of hit
+points, spells and gear. Play the included adventures, or make your own rules, worlds and stories.
 
-- Describe what your character does and let Sylvia guide the story, play the supporting cast and resolve actions.
-- Use the included SRD Lite rules and Severed Lands adventures, or build a different roleplaying experience.
-- Create and refine rulesets, settings, campaign plans and characters in Builder.
-- Save your campaign and return to its characters, history and progress.
+Sylvia is free and open source, for Windows and Linux. You connect the AI: a Claude or ChatGPT
+account, an API key, or a model on your own PC. Online AI services may charge.
+
+**[Download Sylvia](https://github.com/pneuma-io/sylvia-gm/releases)** | [Website](https://pneuma-io.dev/sylvia-gm/) | [Report a bug](https://github.com/pneuma-io/sylvia-gm/issues)
+
+## What you can do
+
+- **Jump straight in.** Pick one of four ready campaigns, each with a party already made.
+- **Play by real rules.** The included fantasy rules are 5E-compatible, with 117 spells and fights on a battle map.
+- **Pick up where you left off.** Your characters, story and progress are saved.
+- **Skip the rules.** Play a story with no stats or dice.
+
+## Make your own game
+
+Sylvia isn't tied to one game. Every campaign is made of three parts, and you can make your own of
+each:
+
+- **Rules:** how the game works, from dice and stats to the panels on screen.
+- **World:** the places, people and history.
+- **Adventure:** the story, its secrets and where it might go.
+
+Tell the Builder what you want, and it helps you write it and checks that it works. You can export
+your rules as a file to share. Or give it one sentence, and it writes a whole story campaign with no
+rules to learn.
+
+<img src="docs/images/sylvia-mahjong.png" width="480" alt="A Riichi Mahjong table in Sylvia GM: your hand along the bottom, three opponents, and the discarded tiles in the middle.">
+
+*This is Sylvia too. Riichi Mahjong comes included, and it's just another ruleset: no classes, no hit
+points, no d20.*
+
+[Technical reference for custom content](docs/reference/content-formats.md)
+
+## Start playing
+
+1. Download Sylvia and open it. Windows may warn you, because the downloads aren't signed yet.
+2. Connect your AI in Settings.
+3. On Home, pick a ready campaign and press **Start**.
 
 ## Install
 
