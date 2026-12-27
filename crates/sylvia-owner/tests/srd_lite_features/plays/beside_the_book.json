@@ -1414,7 +1414,7 @@
     "hero": {"level": 14},
     "fight": true,
     "at": 30,
-    "rolls": [[20, 19], [20, 2], [20, 3], [20, 4]],
+    "rolls": [[20, 19], [20, 2], [20, 3], [20, 2]],
     "steps": [
       {"do": [{"use": "natures_veil"}, {"hide_srd_action": {"actor": "hero", "heavily_obscured": true, "cover": "none", "outside_enemy_line_of_sight": true, "enemy_within_5_feet": false, "circumstantial_modifier": 0, "advantage": false, "disadvantage": false}}, {"ends_the_turn": true}, {"ends_the_turn": true}, {"ends_the_turn": true}], "shows": [
         {"at": "did.1.status", "equals": "action_committed"},
