@@ -11,7 +11,7 @@ use sylvia_domain::authority::{
     PackageLock,
 };
 use sylvia_store::snapshots::DisplayQuery;
-use sylvia_store::{AuthorityStore, StoreError, StoreHandle, StoreResult};
+use sylvia_store::{AuthorityStore, StoreHandle, StoreResult};
 
 pub async fn snapshot(store: &StoreHandle, campaign_id: &str) -> StoreResult<CampaignSnapshot> {
     let _operation = store.operation()?;
@@ -77,7 +77,7 @@ pub(super) fn model_context_on(
     let mut boundary = None;
     if !private_keys.is_empty() {
         if let Some(declared) = super::content_reads::decision_scope_declaration(store, &snapshot.state)? {
-            let state = super::advancement::in_play(store, &snapshot.state, &declared)?;
+            let state = super::level_trial::in_play(store, &snapshot.state, &declared)?;
             boundary = project_boundary(&state, &declared)?;
         }
     }
@@ -85,15 +85,6 @@ pub(super) fn model_context_on(
     let mut visible = snapshot;
     visible.state.state.retain(|key, _| !private_keys.contains(key));
     Ok((visible, boundary))
-}
-
-pub(super) fn projection_rejected(error: sylvia_domain::DomainError) -> StoreError {
-    match &error {
-        sylvia_domain::DomainError::Diagnosed {
-            error_type: "DecisionScopeProjectionError", message, ..
-        } => sylvia_domain::DomainError::command_rejected(message.clone()).into(),
-        _ => error.into(),
-    }
 }
 
 /// The projection `model_context_snapshot` makes of a declared decision scope: the current
@@ -104,7 +95,7 @@ fn project_boundary(
     state: &sylvia_domain::authority::CampaignState,
     declared: &sylvia_base::JsonMap,
 ) -> StoreResult<Option<ModelDecisionBoundary>> {
-    let rejected = projection_rejected;
+    let rejected = super::common::projection_rejected;
     let Some(mut boundary) =
         crate::decision_scope::project_model_decision_scope(state, declared).map_err(rejected)?
     else {

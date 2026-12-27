@@ -10,6 +10,7 @@
 //! `RulesetPreconditionRejected` its safe reason), and what the store raises as
 //! [`ActionError::Store`], whose coded refusals carry their class.
 
+use super::common::participant_context;
 use crate::common::rejected_with;
 use crate::package_mechanic::{ControlNames, RunNotes};
 use crate::ruleset_check::panel_characters::{CHARACTER_ROOTS, CHOICE_ROOTS};
@@ -18,7 +19,7 @@ use sylvia_domain::authority::{
     canonical_payload_is_safe, mechanic_outcome_is_safe, validate_authority_identity, ActionCommand,
     ActionReceipt, ActionStatus, AwaitingChoiceReceipt, CampaignRecord, CampaignState, LifecycleState,
     MechanicContext, MechanicOutcome, MechanicsChoiceAnswer, MechanicsChoiceResolution, PackageLock,
-    PackageLockEntry, Participant, PendingMechanicsAction, PlayerProjection, PlayerProjectionKind,
+    PackageLockEntry, PendingMechanicsAction, PlayerProjection, PlayerProjectionKind,
     ResolveMechanicsChoiceCommand, TurnStatus,
 };
 use sylvia_domain::json_read::same_value;
@@ -139,23 +140,6 @@ fn admit(
         return Err(rejected_with("TURN does not admit actions", "command_rejected"));
     }
     Ok(())
-}
-
-pub(super) fn participant_context(participant: &Participant) -> Json {
-    let fields = participant.fields();
-    let text = |value: &Option<String>| value.as_deref().map_or(Json::Null, Json::from);
-    let mut payload = JsonMap::new();
-    payload.insert("participant_id".into(), fields.participant_id.as_str().into());
-    payload.insert("kind".into(), fields.kind.as_str().into());
-    payload.insert("package_id".into(), fields.package_id.as_str().into());
-    payload.insert("package_version".into(), fields.package_version.as_str().into());
-    payload.insert("package_sha256".into(), text(&fields.package_sha256));
-    payload.insert("schema_id".into(), text(&fields.schema_id));
-    payload.insert("schema_sha256".into(), text(&fields.schema_sha256));
-    payload.insert("validation_status".into(), fields.validation_status.as_str().into());
-    payload.insert("adaptation_id".into(), text(&fields.adaptation_id));
-    payload.insert("data".into(), Json::Object(fields.data.clone()));
-    Json::Object(payload)
 }
 
 /// The names a control's own declarations read for a character, as the ruleset check reads them
