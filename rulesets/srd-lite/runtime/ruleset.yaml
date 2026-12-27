@@ -166018,7 +166018,16 @@ tools:
             field: _body_row
             value: _body_scan
           condition: _body_scan.active == true and _body_scan.metadata.participant_ref == _target_state_id
-    - condition: _body_row != null and value_or(_body_row.metadata.srd_form_rank, own_rank) != size_rank
+    - call: read_srd_creature_space_width
+      params:
+        rank: '{size_rank}'
+      export_context:
+        _room_width: _space_width
+        _room_widths: _space_widths
+    - set:
+        field: _body_native
+        value: _room_width == _room_widths[own_rank]
+    - condition: _body_row != null and _room_widths[value_or(_body_row.metadata.srd_form_rank, own_rank)] != _room_width
       on_true:
       - set:
           field: _body_own
@@ -166026,22 +166035,16 @@ tools:
       - set:
           field: _body_round
           value: _body_own.kind == 'circle'
-      - call: read_srd_creature_space_width
-        params:
-          rank: '{size_rank}'
-        export_context:
-          _room_width: _space_width
-          _room_widths: _space_widths
       - set:
           field: _body_half
-          value: if(size_rank != own_rank, _room_width * 0.5, if(_body_round == true, _body_own.radius, max(_body_own.half_extents[0],
+          value: if(_body_native != true, _room_width * 0.5, if(_body_round == true, _body_own.radius, max(_body_own.half_extents[0],
             _body_own.half_extents[1])))
       - set:
           field: _body_radius
           value: max(_room_width * 0.5, _body_half)
       - set:
           field: _room_limit
-          value: if(size_rank == own_rank, 20, _body_radius)
+          value: if(_body_native == true, 20, _body_radius)
       - set:
           field: _body_x
           value: _body_row.position[0]
@@ -166400,7 +166403,7 @@ tools:
         - set:
             field: _body_print
             value: _body_own
-        - condition: size_rank != own_rank
+        - condition: _body_native != true
           on_true:
           - set:
               field: _body_print
@@ -166446,7 +166449,7 @@ tools:
             value: lasting_state.spatial_scene.map.revision + 1
         - set:
             field: target_state.form_body_resized
-            value: size_rank != own_rank
+            value: _body_native != true
     metadata:
       category: internal
       visible_to_player: false
@@ -385984,6 +385987,11 @@ tools:
           - set:
               field: target_state.languages
               value: target_state.form_base_statistics.languages
+          - set:
+              field: target_state.initiative_modifier
+              value: _projected_beast.initiative_modifier + target_state.form_base_statistics.initiative_modifier - (target_state.form_base_abilities.dexterity
+                - 10) // 2
+            condition: target_state.form_base_statistics.initiative_modifier != null
         - set:
             field: target_state.concentration_save_modifier
             value: target_state.saving_throw_modifiers.constitution
