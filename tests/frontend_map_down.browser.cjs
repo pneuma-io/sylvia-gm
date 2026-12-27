@@ -119,7 +119,8 @@ test('standing, down and dead look and sound different on the map', { timeout: T
     assert.match(await sleeper.getAttribute('class'), /\btarget\b/);
     assert.notEqual(await sleeper.evaluate((body) => getComputedStyle(body, '::after').content), 'none');
     assert.equal(await map.getByRole('button', { name: /^Sleeper, unconscious/ }).count(), 1);
-    assert.equal(await map.getByRole('button', { name: /^Hero, down at 0 HP/ }).count(), 1);
+    // The hero goes by the name on the character sheet, as everywhere else on the page.
+    assert.equal(await map.getByRole('button', { name: /^Lite caster, down at 0 HP/ }).count(), 1);
     if (shots) {
       await map.screenshot({ path: path.join(shots, 'down-map.png') });
       await map.locator('[data-tactical-zoom="out"]').click();
