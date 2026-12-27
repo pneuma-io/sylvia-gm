@@ -494,5 +494,219 @@
         {"at": "did.1.status", "equals": "rejected", "book": "can_use"}
       ]}
     ]
+  },
+  "rogue.cunning_strike/trip": {
+    "hero": {"level": 5, "abilities": {"dexterity": 18}, "holds": {"main_hand": "rapier", "off_hand": null}},
+    "fight": true,
+    "wolf": {"size_rank": 3, "dexterity_save": 2},
+    "rolls": [[20, 15], [20, 2], [6, 4], [6, 6], [8, 5], [20, 12]],
+    "steps": [
+      {"press": "cunning_strike_trip", "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "answered.card.details.0", "equals": {"label": "Now", "value": "Trip is ready for your next Sneak Attack this turn.", "emphasis": false}},
+        {"at": "hero.sneak_effects_ready", "equals": ["trip"]},
+        {"at": "hero.action", "equals": null},
+        {"at": "hero.bonus_action", "equals": null}
+      ]},
+      {"do": [{"resolve_combat_attack": {"actor": "hero", "target": "wolf-1", "weapon": "rapier", "attack_sequence": "primary", "use_graze_on_miss": false, "attack_mode": "melee", "attack_ability": "dexterity", "circumstantial_modifier": 0, "advantage": true, "disadvantage": false, "target_is_charmer": false, "fear_source_in_sight": false, "wielding_two_handed": false}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.context._sneak_attack_roll.count", "equals": 2, "book": "sneak_dice"},
+        {"at": "wolf.hp", "from": 40, "book": "damage"},
+        {"at": "did.0.context._sneak_attack_note", "equals": "Wolf falls Prone (Trip, Dexterity save 14 against 15)", "book": "dc"},
+        {"at": "did.0.context._sneak_attack_note", "equals": "Wolf falls Prone (Trip, Dexterity save 14 against 15)", "book": "save"},
+        {"at": "wolf.conditions", "equals": ["prone"], "book": "target_prone"},
+        {"at": "hero.sneak_effects_ready", "equals": []}
+      ]}
+    ]
+  },
+  "rogue.cunning_strike/trip-saved": {
+    "hero": {"level": 5, "abilities": {"dexterity": 18}, "holds": {"main_hand": "rapier", "off_hand": null}},
+    "fight": true,
+    "wolf": {"size_rank": 3, "dexterity_save": 2},
+    "rolls": [[20, 15], [20, 2], [6, 4], [6, 6], [8, 5], [20, 13]],
+    "steps": [
+      {"press": "cunning_strike_trip", "shows": [
+        {"at": "answered.status", "equals": "committed"}
+      ]},
+      {"do": [{"resolve_combat_attack": {"actor": "hero", "target": "wolf-1", "weapon": "rapier", "attack_sequence": "primary", "use_graze_on_miss": false, "attack_mode": "melee", "attack_ability": "dexterity", "circumstantial_modifier": 0, "advantage": true, "disadvantage": false, "target_is_charmer": false, "fear_source_in_sight": false, "wielding_two_handed": false}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.context._sneak_attack_roll.count", "equals": 2, "book": "sneak_dice"},
+        {"at": "did.0.context._sneak_attack_note", "equals": "Wolf stays standing (Trip, Dexterity save 15 against 15)"},
+        {"at": "wolf.conditions", "equals": [], "book": "target_prone"}
+      ]}
+    ]
+  },
+  "rogue.cunning_strike/trip-huge": {
+    "hero": {"level": 5, "abilities": {"dexterity": 18}, "holds": {"main_hand": "rapier", "off_hand": null}},
+    "fight": true,
+    "wolf": {"size_rank": 4},
+    "rolls": [[20, 15], [20, 2], [6, 4], [6, 6], [6, 1], [8, 5]],
+    "steps": [
+      {"press": "cunning_strike_trip", "shows": [
+        {"at": "answered.status", "equals": "committed"}
+      ]},
+      {"do": [{"resolve_combat_attack": {"actor": "hero", "target": "wolf-1", "weapon": "rapier", "attack_sequence": "primary", "use_graze_on_miss": false, "attack_mode": "melee", "attack_ability": "dexterity", "circumstantial_modifier": 0, "advantage": true, "disadvantage": false, "target_is_charmer": false, "fear_source_in_sight": false, "wielding_two_handed": false}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.context._sneak_attack_roll.count", "equals": 3},
+        {"at": "did.0.context._sneak_attack_note", "equals": "Too big to trip, so all the dice were rolled", "book": "save_made"},
+        {"at": "wolf.conditions", "equals": [], "book": "target_prone"}
+      ]}
+    ]
+  },
+  "rogue.cunning_strike/poison": {
+    "hero": {"level": 5, "abilities": {"dexterity": 18}, "holds": {"main_hand": "rapier", "off_hand": null}, "state": {"inventory": ["leather", "rapier", "shortbow", "arrow", "quiver", "thieves_tools", "gp", "travelers_clothes", "poisoners_kit"], "inventory_quantities": {"leather": 1, "rapier": 1, "shortbow": 1, "arrow": 20, "quiver": 1, "thieves_tools": 1, "gp": 1, "travelers_clothes": 1, "poisoners_kit": 1}}},
+    "fight": true,
+    "wolf": {"constitution_save": 1},
+    "rolls": [[20, 15], [20, 2], [6, 4], [6, 6], [8, 5], [20, 5], [20, 3], [20, 18]],
+    "steps": [
+      {"press": "cunning_strike_poison", "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "hero.sneak_effects_ready", "equals": ["poison"]}
+      ]},
+      {"do": [{"resolve_combat_attack": {"actor": "hero", "target": "wolf-1", "weapon": "rapier", "attack_sequence": "primary", "use_graze_on_miss": false, "attack_mode": "melee", "attack_ability": "dexterity", "circumstantial_modifier": 0, "advantage": true, "disadvantage": false, "target_is_charmer": false, "fear_source_in_sight": false, "wielding_two_handed": false}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.context._sneak_attack_roll.count", "equals": 2, "book": "sneak_dice"},
+        {"at": "did.0.context._sneak_attack_note", "equals": "Wolf is Poisoned (Poison, Constitution save 6 against 15)", "book": "dc"},
+        {"at": "did.0.context._sneak_attack_note", "equals": "Wolf is Poisoned (Poison, Constitution save 6 against 15)", "book": "save"},
+        {"at": "wolf.conditions", "equals": ["poisoned"], "book": "condition"}
+      ]},
+      {"do": [{"ends_the_turn": true}, {"ends_the_turn": true}], "shows": [
+        {"at": "did.1.status", "equals": "action_committed"},
+        {"at": "wolf.conditions", "equals": ["poisoned"]}
+      ]},
+      {"do": [{"ends_the_turn": true}, {"ends_the_turn": true}], "shows": [
+        {"at": "did.1.status", "equals": "action_committed"},
+        {"at": "wolf.conditions", "equals": [], "book": "ends"}
+      ]}
+    ]
+  },
+  "rogue.cunning_strike/poison-no-kit": {
+    "hero": {"level": 5, "abilities": {"dexterity": 18}, "holds": {"main_hand": "rapier", "off_hand": null}},
+    "fight": true,
+    "steps": [
+      {"press": "cunning_strike_poison", "refused": true, "shows": [
+        {"at": "answered.refused", "equals": "You need a Poisoner's Kit in your pack.", "book": "can_use"}
+      ]}
+    ]
+  },
+  "rogue.cunning_strike/no-sneak-attack": {
+    "hero": {"level": 5, "abilities": {"dexterity": 18}, "holds": {"main_hand": "rapier", "off_hand": null}},
+    "fight": true,
+    "wolf": {"size_rank": 3, "dexterity_save": 2},
+    "rolls": [[20, 15], [8, 5]],
+    "steps": [
+      {"press": "cunning_strike_trip", "shows": [
+        {"at": "answered.status", "equals": "committed"}
+      ]},
+      {"do": [{"resolve_combat_attack": {"actor": "hero", "target": "wolf-1", "weapon": "rapier", "attack_sequence": "primary", "use_graze_on_miss": false, "attack_mode": "melee", "attack_ability": "dexterity", "circumstantial_modifier": 0, "advantage": false, "disadvantage": false, "target_is_charmer": false, "fear_source_in_sight": false, "wielding_two_handed": false}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.context._sneak_attack_roll", "equals": null},
+        {"at": "wolf.conditions", "equals": [], "book": "can_use"},
+        {"at": "hero.sneak_effects_ready", "equals": ["trip"]}
+      ]}
+    ]
+  },
+  "rogue.cunning_strike/critical-hit": {
+    "hero": {"level": 5, "abilities": {"dexterity": 18}, "holds": {"main_hand": "rapier", "off_hand": null}},
+    "fight": true,
+    "wolf": {"size_rank": 3, "dexterity_save": 2},
+    "rolls": [[20, 20], [20, 2], [6, 1], [6, 1], [6, 1], [6, 1], [8, 1], [8, 1], [20, 18]],
+    "steps": [
+      {"press": "cunning_strike_trip", "shows": [
+        {"at": "answered.status", "equals": "committed"}
+      ]},
+      {"do": [{"resolve_combat_attack": {"actor": "hero", "target": "wolf-1", "weapon": "rapier", "attack_sequence": "primary", "use_graze_on_miss": false, "attack_mode": "melee", "attack_ability": "dexterity", "circumstantial_modifier": 0, "advantage": true, "disadvantage": false, "target_is_charmer": false, "fear_source_in_sight": false, "wielding_two_handed": false}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.context._sneak_attack_roll.count", "equals": 4, "book": "sneak_dice"},
+        {"at": "wolf.conditions", "equals": []}
+      ]}
+    ]
+  },
+  "rogue.cunning_strike/poison-one-minute": {
+    "hero": {"level": 5, "abilities": {"dexterity": 18}, "holds": {"main_hand": "rapier", "off_hand": null}, "state": {"inventory": ["leather", "rapier", "shortbow", "arrow", "quiver", "thieves_tools", "gp", "travelers_clothes", "poisoners_kit"], "inventory_quantities": {"leather": 1, "rapier": 1, "shortbow": 1, "arrow": 20, "quiver": 1, "thieves_tools": 1, "gp": 1, "travelers_clothes": 1, "poisoners_kit": 1}}},
+    "fight": true,
+    "rolls": [[20, 15], [20, 2], [6, 1], [6, 1], [8, 1], [20, 1]],
+    "steps": [
+      {"press": "cunning_strike_poison", "shows": [
+        {"at": "answered.status", "equals": "committed"}
+      ]},
+      {"do": [{"resolve_combat_attack": {"actor": "hero", "target": "wolf-1", "weapon": "rapier", "attack_sequence": "primary", "use_graze_on_miss": false, "attack_mode": "melee", "attack_ability": "dexterity", "circumstantial_modifier": 0, "advantage": true, "disadvantage": false, "target_is_charmer": false, "fear_source_in_sight": false, "wielding_two_handed": false}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "wolf.conditions", "equals": ["poisoned"]}
+      ]},
+      {"do": [{"ends_the_fight": true}, {"rounds": 9}], "shows": [
+        {"at": "wolf.conditions", "equals": ["poisoned"]}
+      ]},
+      {"do": [{"rounds": 1}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "wolf.conditions", "equals": [], "book": "poisoned"}
+      ]}
+    ]
+  },
+  "rogue.cunning_strike/poison-save": {
+    "hero": {"level": 5, "abilities": {"dexterity": 18}, "holds": {"main_hand": "rapier", "off_hand": null}, "state": {"inventory": ["leather", "rapier", "shortbow", "arrow", "quiver", "thieves_tools", "gp", "travelers_clothes", "poisoners_kit"], "inventory_quantities": {"leather": 1, "rapier": 1, "shortbow": 1, "arrow": 20, "quiver": 1, "thieves_tools": 1, "gp": 1, "travelers_clothes": 1, "poisoners_kit": 1}}},
+    "fight": true,
+    "wolf": {"constitution_save": 4, "dexterity_save": 0},
+    "rolls": [[20, 15], [20, 2], [6, 1], [6, 1], [8, 1], [20, 11]],
+    "steps": [
+      {"press": "cunning_strike_poison", "shows": [
+        {"at": "answered.status", "equals": "committed"}
+      ]},
+      {"do": [{"resolve_combat_attack": {"actor": "hero", "target": "wolf-1", "weapon": "rapier", "attack_sequence": "primary", "use_graze_on_miss": false, "attack_mode": "melee", "attack_ability": "dexterity", "circumstantial_modifier": 0, "advantage": true, "disadvantage": false, "target_is_charmer": false, "fear_source_in_sight": false, "wielding_two_handed": false}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.context._sneak_attack_note", "equals": "Wolf is not Poisoned (Poison, Constitution save 15 against 15)", "book": "dc"},
+        {"at": "did.0.context._sneak_attack_note", "equals": "Wolf is not Poisoned (Poison, Constitution save 15 against 15)", "book": "save_total"},
+        {"at": "wolf.conditions", "equals": [], "book": "poisoned"}
+      ]}
+    ]
+  },
+  "rogue.improved_cunning_strike/two-effects": {
+    "hero": {"level": 11, "abilities": {"dexterity": 20}, "holds": {"main_hand": "rapier", "off_hand": null}, "state": {"inventory": ["leather", "rapier", "shortbow", "arrow", "quiver", "thieves_tools", "gp", "travelers_clothes", "poisoners_kit"], "inventory_quantities": {"leather": 1, "rapier": 1, "shortbow": 1, "arrow": 20, "quiver": 1, "thieves_tools": 1, "gp": 1, "travelers_clothes": 1, "poisoners_kit": 1}}},
+    "fight": true,
+    "wolf": {"constitution_save": 1, "dexterity_save": 2},
+    "rolls": [[20, 15], [20, 2], [6, 1], [6, 1], [6, 1], [6, 1], [8, 1], [20, 2], [20, 3]],
+    "steps": [
+      {"press": "cunning_strike_poison", "shows": [
+        {"at": "answered.status", "equals": "committed"}
+      ]},
+      {"press": "cunning_strike_trip", "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "hero.sneak_effects_ready", "equals": ["poison", "trip"]}
+      ]},
+      {"do": [{"resolve_combat_attack": {"actor": "hero", "target": "wolf-1", "weapon": "rapier", "attack_sequence": "primary", "use_graze_on_miss": false, "attack_mode": "melee", "attack_ability": "dexterity", "circumstantial_modifier": 0, "advantage": true, "disadvantage": false, "target_is_charmer": false, "fear_source_in_sight": false, "wielding_two_handed": false}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.context._sneak_attack_roll.count", "equals": 4, "book": "sneak_dice"},
+        {"at": "did.0.context._sneak_attack_note", "equals": "Wolf is Poisoned (Poison, Constitution save 3 against 17); Wolf falls Prone (Trip, Dexterity save 5 against 17)", "book": "dc"},
+        {"at": "did.0.context._sneak_attack_note", "equals": "Wolf is Poisoned (Poison, Constitution save 3 against 17); Wolf falls Prone (Trip, Dexterity save 5 against 17)", "book": "saves"},
+        {"at": "wolf.conditions", "equals": ["poisoned", "prone"]}
+      ]}
+    ]
+  },
+  "rogue.improved_cunning_strike/level-10": {
+    "hero": {"level": 10, "abilities": {"dexterity": 18}, "holds": {"main_hand": "rapier", "off_hand": null}, "state": {"inventory": ["leather", "rapier", "shortbow", "arrow", "quiver", "thieves_tools", "gp", "travelers_clothes", "poisoners_kit"], "inventory_quantities": {"leather": 1, "rapier": 1, "shortbow": 1, "arrow": 20, "quiver": 1, "thieves_tools": 1, "gp": 1, "travelers_clothes": 1, "poisoners_kit": 1}}},
+    "fight": true,
+    "steps": [
+      {"press": "cunning_strike_trip", "shows": [
+        {"at": "answered.status", "equals": "committed"}
+      ]},
+      {"press": "cunning_strike_poison", "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "hero.sneak_effects_ready", "equals": ["poison"], "book": "allowed"}
+      ]}
+    ]
+  },
+  "rogue.improved_cunning_strike/same-effect-twice": {
+    "hero": {"level": 11, "abilities": {"dexterity": 18}, "holds": {"main_hand": "rapier", "off_hand": null}},
+    "fight": true,
+    "steps": [
+      {"press": "cunning_strike_trip", "shows": [
+        {"at": "answered.status", "equals": "committed"}
+      ]},
+      {"press": "cunning_strike_trip", "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "answered.card.details.0", "equals": {"label": "Now", "value": "Trip is no longer ready.", "emphasis": false}},
+        {"at": "hero.sneak_effects_ready", "equals": [], "book": "allowed"}
+      ]}
+    ]
   }
 }

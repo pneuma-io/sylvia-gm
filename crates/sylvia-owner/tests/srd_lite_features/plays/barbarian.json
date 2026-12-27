@@ -914,5 +914,225 @@
         ]
       }
     ]
+  },
+  "barbarian.berserker.frenzy/hit": {
+    "hero": {"level": 5, "abilities": {"strength": 18}, "pools": {"rage": [2, 2]}},
+    "fight": true,
+    "rolls": [[20, 15], [20, 2], [6, 3], [6, 5], [12, 6]],
+    "steps": [
+      {"do": [{"use_srd_rage": {"actor": "hero"}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "hero.rage_active", "equals": true}
+      ]},
+      {"press": "reckless_attack", "shows": [
+        {"at": "answered.status", "equals": "committed"}
+      ]},
+      {"on_the_map": "attack-melee-strength", "with": {"target": "wolf-1"}, "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "answered.context._hit_extra_text", "equals": "Frenzy dice [3, 5]; 8 slashing.", "book": "frenzy_dice"},
+        {"at": "wolf.hp", "from": 40, "book": "damage"}
+      ]}
+    ]
+  },
+  "barbarian.berserker.frenzy/second-hit": {
+    "hero": {"level": 5, "abilities": {"strength": 18}, "pools": {"rage": [2, 2]}},
+    "fight": true,
+    "wolf": {"hit_points": 100},
+    "rolls": [[20, 15], [20, 2], [6, 3], [6, 5], [12, 6], [20, 15], [20, 2], [12, 6]],
+    "steps": [
+      {"do": [{"use_srd_rage": {"actor": "hero"}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "hero.rage_active", "equals": true}
+      ]},
+      {"press": "reckless_attack", "shows": [
+        {"at": "answered.status", "equals": "committed"}
+      ]},
+      {"on_the_map": "attack-melee-strength", "with": {"target": "wolf-1"}, "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "wolf.hp", "equals": 80}
+      ]},
+      {"on_the_map": "attack-melee-strength", "with": {"target": "wolf-1"}, "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "answered.context._hit_extra_text", "equals": null, "book": "frenzy_dice"},
+        {"at": "wolf.hp", "equals": 68}
+      ]}
+    ]
+  },
+  "barbarian.berserker.frenzy/first-missed": {
+    "hero": {"level": 5, "abilities": {"strength": 18}, "pools": {"rage": [2, 2]}},
+    "fight": true,
+    "rolls": [[20, 1], [20, 2], [20, 15], [20, 2], [6, 3], [6, 5], [12, 6]],
+    "steps": [
+      {"do": [{"use_srd_rage": {"actor": "hero"}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "hero.rage_active", "equals": true}
+      ]},
+      {"press": "reckless_attack", "shows": [
+        {"at": "answered.status", "equals": "committed"}
+      ]},
+      {"on_the_map": "attack-melee-strength", "with": {"target": "wolf-1"}, "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "wolf.hp", "equals": 40}
+      ]},
+      {"on_the_map": "attack-melee-strength", "with": {"target": "wolf-1"}, "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "answered.context._hit_extra_text", "equals": "Frenzy dice [3, 5]; 8 slashing.", "book": "frenzy_dice"},
+        {"at": "wolf.hp", "equals": 20}
+      ]}
+    ]
+  },
+  "barbarian.berserker.frenzy/not-reckless": {
+    "hero": {"level": 3, "abilities": {"strength": 18}, "pools": {"rage": [2, 2]}},
+    "fight": true,
+    "rolls": [[20, 15], [12, 6]],
+    "steps": [
+      {"do": [{"use_srd_rage": {"actor": "hero"}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "hero.rage_active", "equals": true}
+      ]},
+      {"on_the_map": "attack-melee-strength", "with": {"target": "wolf-1"}, "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "answered.context._hit_extra_text", "equals": null, "book": "frenzy_dice"},
+        {"at": "wolf.hp", "equals": 28}
+      ]}
+    ]
+  },
+  "barbarian.berserker.frenzy/opportunity-attack": {
+    "hero": {"level": 3, "abilities": {"strength": 18}, "pools": {"rage": [2, 2]}},
+    "fight": true,
+    "before_the_fight": [{"record_srd_creature_relationship": {"actor_state": "hero", "toward_state": "wolf-1", "attitude": "hostile"}}],
+    "rolls": [[20, 1], [20, 2], [20, 15], [20, 2], [12, 5]],
+    "steps": [
+      {"do": [{"use_srd_rage": {"actor": "hero"}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "hero.rage_active", "equals": true}
+      ]},
+      {"press": "reckless_attack", "shows": [
+        {"at": "answered.status", "equals": "committed"}
+      ]},
+      {"on_the_map": "attack-melee-strength", "with": {"target": "wolf-1"}, "shows": [
+        {"at": "answered.status", "equals": "committed"}
+      ]},
+      {"do": [{"ends_the_turn": true}, {"move_srd_scene_creature": {"actor_state": "wolf-1", "destination": [30, 0, 0]}}], "shows": [
+        {"at": "did.1.status", "equals": "action_committed"},
+        {"at": "combat.opportunity_attack_pending", "equals": true}
+      ]},
+      {"do": [{"prepare_srd_coordinate_opportunity": {"reactor_state": "hero", "actor_can_see_target": true, "target_can_see_actor": true, "take_reaction": true, "weapon": "greataxe", "attack_ability": "strength"}}, {"resolve_opportunity_attack": {"target_is_charmer": false, "fear_source_in_sight": false, "advantage": false, "disadvantage": false}}], "shows": [
+        {"at": "did.1.status", "equals": "action_committed"},
+        {"at": "saved.resolve_opportunity_attack.0.context._hit_extra_text", "equals": null, "book": "frenzy_dice"},
+        {"at": "wolf.hp", "equals": 29}
+      ]}
+    ]
+  },
+  "barbarian.berserker.frenzy/level-9": {
+    "hero": {"level": 9, "abilities": {"strength": 18}, "pools": {"rage": [2, 2]}},
+    "fight": true,
+    "rolls": [[20, 15], [20, 2], [6, 1], [6, 2], [6, 3], [12, 6]],
+    "steps": [
+      {"do": [{"use_srd_rage": {"actor": "hero"}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "hero.rage_active", "equals": true}
+      ]},
+      {"press": "reckless_attack", "shows": [
+        {"at": "answered.status", "equals": "committed"}
+      ]},
+      {"on_the_map": "attack-melee-strength", "with": {"target": "wolf-1"}, "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "answered.context._hit_extra_text", "equals": "Frenzy dice [1, 2, 3]; 6 slashing.", "book": "frenzy_dice"},
+        {"at": "wolf.hp", "equals": 21}
+      ]}
+    ]
+  },
+  "barbarian.berserker.frenzy/level-16": {
+    "hero": {"level": 16, "abilities": {"strength": 18}, "pools": {"rage": [2, 2]}},
+    "fight": true,
+    "rolls": [[20, 15], [20, 2], [6, 1], [6, 2], [6, 3], [6, 4], [12, 6]],
+    "steps": [
+      {"do": [{"use_srd_rage": {"actor": "hero"}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "hero.rage_active", "equals": true}
+      ]},
+      {"press": "reckless_attack", "shows": [
+        {"at": "answered.status", "equals": "committed"}
+      ]},
+      {"on_the_map": "attack-melee-strength", "with": {"target": "wolf-1"}, "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "answered.context._hit_extra_text", "equals": "Frenzy dice [1, 2, 3, 4]; 10 slashing.", "book": "frenzy_dice"},
+        {"at": "wolf.hp", "equals": 16}
+      ]}
+    ]
+  },
+  "barbarian.berserker.frenzy/critical-hit": {
+    "hero": {"level": 5, "abilities": {"strength": 18}, "pools": {"rage": [2, 2]}},
+    "fight": true,
+    "rolls": [[20, 20], [20, 2], [6, 1], [6, 2], [6, 3], [6, 4], [12, 6], [12, 1]],
+    "steps": [
+      {"do": [{"use_srd_rage": {"actor": "hero"}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "hero.rage_active", "equals": true}
+      ]},
+      {"press": "reckless_attack", "shows": [
+        {"at": "answered.status", "equals": "committed"}
+      ]},
+      {"on_the_map": "attack-melee-strength", "with": {"target": "wolf-1"}, "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "answered.context._hit_extra_text", "equals": "Frenzy dice [1, 2, 3, 4]; 10 slashing.", "book": "frenzy_dice"},
+        {"at": "wolf.hp", "equals": 17}
+      ]}
+    ]
+  },
+  "barbarian.berserker.frenzy/same-type": {
+    "hero": {"level": 5, "abilities": {"strength": 18}, "pools": {"rage": [2, 2]}},
+    "fight": true,
+    "wolf": {"damage_resistances": ["slashing"]},
+    "rolls": [[20, 15], [20, 2], [6, 3], [6, 5], [12, 6]],
+    "steps": [
+      {"do": [{"use_srd_rage": {"actor": "hero"}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "hero.rage_active", "equals": true}
+      ]},
+      {"press": "reckless_attack", "shows": [
+        {"at": "answered.status", "equals": "committed"}
+      ]},
+      {"on_the_map": "attack-melee-strength", "with": {"target": "wolf-1"}, "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "answered.context._hit_extra_text", "equals": "Frenzy dice [3, 5]; 8 slashing.", "book": "extra_damage_type"},
+        {"at": "wolf.hp", "from": 40, "book": "damage_taken"}
+      ]}
+    ]
+  },
+  "barbarian.berserker.frenzy/not-raging": {
+    "hero": {"level": 3, "abilities": {"strength": 18}, "pools": {"rage": [2, 2]}},
+    "fight": true,
+    "rolls": [[20, 15], [20, 2], [12, 6]],
+    "steps": [
+      {"press": "reckless_attack", "shows": [
+        {"at": "answered.status", "equals": "committed"}
+      ]},
+      {"on_the_map": "attack-melee-strength", "with": {"target": "wolf-1"}, "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "answered.context._hit_extra_text", "equals": null, "book": "frenzy_dice"},
+        {"at": "wolf.hp", "equals": 30}
+      ]}
+    ]
+  },
+  "barbarian.berserker.frenzy/dexterity": {
+    "hero": {"level": 3, "abilities": {"strength": 18, "dexterity": 14}, "pools": {"rage": [2, 2]}, "holds": {"main_hand": "dagger", "off_hand": null}},
+    "fight": true,
+    "rolls": [[20, 15], [4, 3]],
+    "steps": [
+      {"do": [{"use_srd_rage": {"actor": "hero"}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "hero.rage_active", "equals": true}
+      ]},
+      {"press": "reckless_attack", "shows": [
+        {"at": "answered.status", "equals": "committed"}
+      ]},
+      {"on_the_map": "attack-melee-dexterity", "with": {"target": "wolf-1"}, "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "answered.context._hit_extra_text", "equals": null, "book": "frenzy_dice"},
+        {"at": "wolf.hp", "equals": 35}
+      ]}
+    ]
   }
 }

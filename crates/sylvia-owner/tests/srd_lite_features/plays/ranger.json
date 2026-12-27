@@ -342,5 +342,178 @@
         {"at": "did.6.status", "equals": "rejected"}
       ]}
     ]
+  },
+  "ranger.hunter.hunters_prey/colossus": {
+    "hero": {"level": 5, "abilities": {"dexterity": 16}, "state": {"class_options": [{"class_id": "ranger", "set": "hunters_prey", "id": "colossus_slayer", "name": "Colossus Slayer"}]}, "holds": {"main_hand": "shortsword", "off_hand": null}},
+    "fight": true,
+    "rolls": [[20, 15], [6, 1], [20, 15], [8, 6], [6, 1], [20, 15], [6, 1]],
+    "steps": [
+      {"on_the_map": "attack-melee-dexterity", "with": {"target": "wolf-1"}, "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "answered.context._hit_extra_text", "equals": null},
+        {"at": "wolf.hp", "equals": 36}
+      ]},
+      {"do": [{"ends_the_turn": true}, {"ends_the_turn": true}], "shows": [
+        {"at": "did.1.status", "equals": "action_committed"}
+      ]},
+      {"on_the_map": "attack-melee-dexterity", "with": {"target": "wolf-1"}, "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "answered.context._hit_extra_text", "equals": "Colossus Slayer dice [6]; 6 piercing.", "book": "extra_first"},
+        {"at": "wolf.hp", "equals": 26}
+      ]},
+      {"on_the_map": "attack-melee-dexterity", "with": {"target": "wolf-1"}, "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "answered.context._hit_extra_text", "equals": null, "book": "extra_second"},
+        {"at": "wolf.hp", "equals": 22}
+      ]}
+    ]
+  },
+  "ranger.hunter.hunters_prey/colossus-unhurt": {
+    "hero": {"level": 3, "abilities": {"dexterity": 16}, "state": {"class_options": [{"class_id": "ranger", "set": "hunters_prey", "id": "colossus_slayer", "name": "Colossus Slayer"}]}, "holds": {"main_hand": "shortsword", "off_hand": null}},
+    "fight": true,
+    "rolls": [[20, 15], [6, 1]],
+    "steps": [
+      {"on_the_map": "attack-melee-dexterity", "with": {"target": "wolf-1"}, "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "answered.context._hit_extra_text", "equals": null, "book": "extra"},
+        {"at": "wolf.hp", "equals": 36}
+      ]}
+    ]
+  },
+  "ranger.hunter.hunters_prey/colossus-second-hit": {
+    "hero": {"level": 5, "abilities": {"dexterity": 16}, "state": {"class_options": [{"class_id": "ranger", "set": "hunters_prey", "id": "colossus_slayer", "name": "Colossus Slayer"}]}, "holds": {"main_hand": "shortsword", "off_hand": null}},
+    "fight": true,
+    "rolls": [[20, 15], [6, 1], [20, 15], [8, 6], [6, 1]],
+    "steps": [
+      {"on_the_map": "attack-melee-dexterity", "with": {"target": "wolf-1"}, "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "answered.context._hit_extra_text", "equals": null, "book": "extra_first"},
+        {"at": "wolf.hp", "equals": 36}
+      ]},
+      {"on_the_map": "attack-melee-dexterity", "with": {"target": "wolf-1"}, "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "answered.context._hit_extra_text", "equals": "Colossus Slayer dice [6]; 6 piercing.", "book": "extra_second"},
+        {"at": "wolf.hp", "equals": 26}
+      ]}
+    ]
+  },
+  "ranger.hunter.hunters_prey/colossus-spell": {
+    "hero": {"level": 3, "abilities": {"dexterity": 16}, "state": {"class_options": [{"class_id": "ranger", "set": "hunters_prey", "id": "colossus_slayer", "name": "Colossus Slayer"}]}, "holds": {"main_hand": "shortsword", "off_hand": null}, "also": {"class": "wizard", "level": 1, "why": "A Ranger has no spell attack of their own.", "knows": {"wizard": ["fire_bolt"]}}},
+    "fight": true,
+    "rolls": [[20, 15], [6, 1], [20, 15], [10, 4]],
+    "steps": [
+      {"on_the_map": "attack-melee-dexterity", "with": {"target": "wolf-1"}, "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "wolf.hp", "equals": 36}
+      ]},
+      {"do": [{"ends_the_turn": true}, {"ends_the_turn": true}], "shows": [
+        {"at": "did.1.status", "equals": "action_committed"}
+      ]},
+      {"on_the_map": "cast-spell", "with": {"spell": "fire_bolt", "slot": "cantrip", "target": "wolf-1"}, "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "wolf.hp", "equals": 32, "book": "extra", "why": "The die shows 4, and nothing is added."}
+      ]}
+    ]
+  },
+  "ranger.hunter.hunters_prey/horde": {
+    "hero": {"level": 5, "abilities": {"dexterity": 16}, "state": {"class_options": [{"class_id": "ranger", "set": "hunters_prey", "id": "horde_breaker", "name": "Horde Breaker"}]}, "holds": {"main_hand": "longbow", "off_hand": "longbow"}},
+    "fight": true,
+    "at": 30,
+    "others": [{"creature_id": "wolf-2", "name": "Wolf 2", "at": [30, 5]}],
+    "before_the_fight": [{"record_srd_creature_relationship": {"actor_state": "hero", "toward_state": "wolf-2", "attitude": "hostile"}}],
+    "rolls": [[20, 15], [8, 1], [20, 15], [8, 2], [20, 15], [8, 3]],
+    "steps": [
+      {"on_the_map": "attack-ranged-dexterity", "with": {"target": "wolf-1"}, "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "wolf.hp", "equals": 36, "counts": "attacks"},
+        {"at": "wolf-2.hp", "equals": 35, "counts": "attacks"}
+      ]},
+      {"on_the_map": "attack-ranged-dexterity", "with": {"target": "wolf-1"}, "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "wolf.hp", "equals": 30, "counts": "attacks"},
+        {"at": "wolf-2.hp", "equals": 35},
+        {"at": "hero.bonus_action", "equals": null, "book": "bonus_action_left"},
+        {"at": "hero.ammunition.arrow", "equals": 37}
+      ]}
+    ]
+  },
+  "ranger.hunter.hunters_prey/horde-far": {
+    "hero": {"level": 3, "abilities": {"dexterity": 16}, "state": {"class_options": [{"class_id": "ranger", "set": "hunters_prey", "id": "horde_breaker", "name": "Horde Breaker"}]}, "holds": {"main_hand": "longbow", "off_hand": "longbow"}},
+    "fight": true,
+    "at": 30,
+    "others": [{"creature_id": "wolf-2", "name": "Wolf 2", "at": [30, 10]}],
+    "before_the_fight": [{"record_srd_creature_relationship": {"actor_state": "hero", "toward_state": "wolf-2", "attitude": "hostile"}}],
+    "rolls": [[20, 15], [8, 1]],
+    "steps": [
+      {"on_the_map": "attack-ranged-dexterity", "with": {"target": "wolf-1"}, "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "wolf.hp", "equals": 36},
+        {"at": "wolf-2.hp", "equals": 40, "book": "allowed"}
+      ]}
+    ]
+  },
+  "ranger.hunter.hunters_prey/horde-same": {
+    "hero": {"level": 5, "abilities": {"dexterity": 16}, "state": {"class_options": [{"class_id": "ranger", "set": "hunters_prey", "id": "horde_breaker", "name": "Horde Breaker"}]}, "holds": {"main_hand": "longbow", "off_hand": "longbow"}},
+    "fight": true,
+    "at": 30,
+    "others": [{"creature_id": "wolf-2", "name": "Wolf 2", "at": [30, 5]}, {"creature_id": "wolf-3", "name": "Wolf 3", "at": [30, -5]}],
+    "before_the_fight": [{"record_srd_creature_relationship": {"actor_state": "hero", "toward_state": "wolf-2", "attitude": "hostile"}}, {"record_srd_creature_relationship": {"actor_state": "hero", "toward_state": "wolf-3", "attitude": "hostile"}}],
+    "rolls": [[20, 15], [8, 1], [20, 15], [8, 2], [20, 15], [8, 3]],
+    "steps": [
+      {"on_the_map": "attack-ranged-dexterity", "with": {"target": "wolf-1"}, "asks": true, "shows": [
+        {"at": "answered.choice.choice_id", "equals": "srd-neighbor-attack"}
+      ]},
+      {"answer": "nobody", "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "wolf.hp", "equals": 36},
+        {"at": "wolf-2.hp", "equals": 40},
+        {"at": "wolf-3.hp", "equals": 40}
+      ]},
+      {"on_the_map": "attack-ranged-dexterity", "with": {"target": "wolf-2"}, "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "wolf-2.hp", "equals": 35},
+        {"at": "wolf.hp", "equals": 36, "book": "allowed", "why": "It was attacked this turn, and it is the only one beside the second Wolf."}
+      ]}
+    ]
+  },
+  "ranger.hunter.hunters_prey/horde-other-weapon": {
+    "hero": {"level": 3, "abilities": {"dexterity": 16}, "state": {"class_options": [{"class_id": "ranger", "set": "hunters_prey", "id": "horde_breaker", "name": "Horde Breaker"}]}, "holds": {"main_hand": "shortsword", "off_hand": "dagger"}},
+    "fight": true,
+    "others": [{"creature_id": "wolf-2", "name": "Wolf 2", "at": [5, 5]}],
+    "before_the_fight": [{"record_srd_creature_relationship": {"actor_state": "hero", "toward_state": "wolf-2", "attitude": "hostile"}}],
+    "rolls": [[20, 15], [6, 1], [20, 15], [6, 2]],
+    "steps": [
+      {"on_the_map": "attack-melee-dexterity", "with": {"target": "wolf-1"}, "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "wolf.hp", "equals": 36},
+        {"at": "wolf-2.hp", "equals": 35, "book": "allowed", "why": "The extra attack is made with the Shortsword again: a d6, never the Dagger's d4."}
+      ]}
+    ]
+  },
+  "ranger.hunter.hunters_prey/horde-out-of-range": {
+    "hero": {"level": 3, "abilities": {"dexterity": 16}, "state": {"class_options": [{"class_id": "ranger", "set": "hunters_prey", "id": "horde_breaker", "name": "Horde Breaker"}]}, "holds": {"main_hand": "shortsword", "off_hand": null}},
+    "fight": true,
+    "others": [{"creature_id": "wolf-2", "name": "Wolf 2", "at": [10, 0]}],
+    "before_the_fight": [{"record_srd_creature_relationship": {"actor_state": "hero", "toward_state": "wolf-2", "attitude": "hostile"}}],
+    "rolls": [[20, 15], [6, 1]],
+    "steps": [
+      {"on_the_map": "attack-melee-dexterity", "with": {"target": "wolf-1"}, "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "wolf.hp", "equals": 36},
+        {"at": "wolf-2.hp", "equals": 40, "book": "allowed"}
+      ]}
+    ]
+  },
+  "ranger.hunter.hunters_prey/both": {
+    "hero": {"level": 3},
+    "steps": [
+      {"chooses": {"hunters_prey": ["colossus_slayer", "horde_breaker"]}, "refused": true, "shows": [
+        {"at": "hero.class_options", "equals": null, "book": "allowed"}
+      ]},
+      {"chooses": {"hunters_prey": ["horde_breaker"]}, "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "hero.class_options.0.id", "equals": "horde_breaker"}
+      ]}
+    ]
   }
 }

@@ -12349,6 +12349,11 @@ definitions:
   srd_feature_conditions:
     turn_undead: [incapacitated, frightened]
     intimidating_presence: [frightened]
+    cunning_strike_poison: [poisoned]
+  # What a Sneak Attack can add for some of its dice, and what each costs.
+  srd_sneak_effects:
+    trip: {name: Trip, dice: 1}
+    poison: {name: Poison, dice: 1}
   srd_counts_in_words: [none, one, two, three, four, five, six, seven, eight, nine, ten]
   srd_slot_choices:
   - []
@@ -20438,7 +20443,7 @@ definitions:
     eldritch_invocations: [eldritch_mind, lessons_of_the_first_ones]
     blessed_strikes: []
     elemental_fury: []
-    hunters_prey: []
+    hunters_prey: [colossus_slayer, horde_breaker]
     defensive_tactics: []
     elemental_affinity: []
     metamagic: [quickened_spell]
@@ -46864,6 +46869,8 @@ state_kinds:
       has_extradimensional_sources: {type: boolean}
       has_find_path_sources: {type: boolean}
       has_feature_light: {type: boolean}
+      # Rows for the card of the turn that is ending, of what a feature gave somebody during it.
+      feature_notes: {type: array, items: {type: object}}
       has_flaming_sphere: {type: boolean}
       has_floating_disk_sources: {type: boolean}
       has_foresight: {type: boolean}
@@ -51816,6 +51823,11 @@ state_kinds:
       weapon_copy_refs: {type: object}
       weapon_mastery_choices: {type: object}
       extra_attacks_used: {type: object}
+      hit_turns: {type: object}
+      # What the next Sneak Attack of the turn it was made ready on gives dice up for, and what a hit still has to do.
+      sneak_effects_ready: {type: array, items: {type: string}}
+      sneak_effects_turn: {type: [integer, 'null']}
+      sneak_effects_due: {type: array, items: {type: string}}
       creatures_attacked: {type: object}
       weapon_sets:
         type: [object, 'null']
@@ -51990,6 +52002,11 @@ character_features:
     turn_ends:
       changes:
         ends_unused: list
+    # An attack with a weapon on the attacker's own turn. `neighbor` names another attack with it at a creature beside
+    # the first, one not attacked this turn.
+    attack_follows:
+      changes:
+        neighbor: list
     # An attack with a weapon, before its roll. A copy of 0 is a weapon carried only once.
     wielding:
       gives:
@@ -51998,6 +52015,18 @@ character_features:
       changes:
         attack_bonus: sum
         hit_type: list
+    # A hit with a weapon or an Unarmed Strike (then the weapon is ''), before its damage. The dice are of the hit's
+    # own type. `once` names what counts as used for this turn.
+    hit:
+      gives:
+        weapon: text
+        ability: [strength, dexterity, constitution, intelligence, wisdom, charisma]
+        own_turn: boolean
+        hurt: boolean
+      changes:
+        name: list
+        dice: list
+        once: list
     initiative_roll:
       changes:
         advantage: any
@@ -52037,6 +52066,17 @@ character_features:
       changes:
         save_dc: sum
         attack_advantage: any
+    # A spell that misses, or whose target succeeds on its save. A cantrip's level is 0.
+    spell_spares:
+      gives:
+        spell_level: number
+      changes:
+        half_damage: any
+    # An enemy falls to 0 Hit Points, by the holder's doing or anybody's. `within` is how near another's must be, in feet.
+    enemy_falls:
+      changes:
+        temporary_hit_points: highest
+        within: highest
     turning:
       changes:
         radiant_dice: highest
@@ -52134,6 +52174,19 @@ character_features:
               _feature: _feature
               _feature_rows: _feature_rows
               actor: {data: {name: actor.data.name}}
+    frenzy:
+      label: Frenzy
+      text: While you rage, the first creature you hit using Strength on a turn you attack recklessly takes extra d6s of
+        damage, as many as your Rage Damage bonus.
+      held_by: {subclass: berserker, level: 3, while: reckless_attack}
+      answers:
+      - at: hit
+        when: own_turn and ability == 'strength' and actor_state.rage_active == true and value_or(actor_state.hit_turns.frenzy, -1) != value_or(combat.turn_sequence, -2)
+        changes: {name: "'Frenzy'", dice: "text(value_or(actor_state.rage_damage_bonus, 2)) + 'd6'"}
+      # Only the first one counts, so a hit before the Rage uses it up.
+      - at: hit
+        when: own_turn and ability == 'strength'
+        changes: {once: "'frenzy'"}
     feral_instinct:
       label: Feral Instinct
       text: You have Advantage on Initiative rolls.
@@ -52178,6 +52231,100 @@ character_features:
       answers:
         at: strike
         changes: {critical_from: 18}
+    colossus_slayer:
+      label: Colossus Slayer
+      text: Once a turn, your hit with a weapon deals an extra 1d8 damage to a creature that is missing any of its Hit
+        Points.
+      held_by: {option: colossus_slayer}
+      answers:
+        at: hit
+        when: weapon != '' and hurt and value_or(actor_state.hit_turns.colossus_slayer, -1) != value_or(combat.turn_sequence, -2)
+        changes: {name: "'Colossus Slayer'", dice: "'1d8'", once: "'colossus_slayer'"}
+    horde_breaker:
+      label: Horde Breaker
+      text: Once on each of your turns, when you attack with a weapon you also attack another enemy within 5 feet of
+        the first with it, one in range that you haven't attacked this turn.
+      held_by: {option: horde_breaker}
+      answers:
+        at: attack_follows
+        changes: {neighbor: "'Horde Breaker'"}
+    potent_cantrip:
+      label: Potent Cantrip
+      text: A creature your cantrip misses, or that saves against it, still takes half its damage and nothing else.
+      held_by: {subclass: evoker, level: 3}
+      answers:
+        at: spell_spares
+        when: spell_level == 0
+        changes: {half_damage: true}
+    dark_ones_blessing:
+      label: Dark One's Blessing
+      text: When you drop an enemy to 0 Hit Points, or anyone does within 10 feet of you, you gain Temporary Hit Points
+        equal to your Charisma modifier plus your Warlock level.
+      held_by: {subclass: fiend_patron, level: 3}
+      answers:
+        at: enemy_falls
+        changes:
+          temporary_hit_points: max(1, level + (if(actor_state.has_recovery_ability_reductions == true, actor_state.ability_scores.charisma,
+            actor.data.abilities.charisma) - 10) // 2)
+          within: 10
+    cunning_strike_trip:
+      label: 'Cunning Strike: Trip'
+      text: Give up one die of your next Sneak Attack this turn to trip a creature that is Large or smaller. It
+        makes a Dexterity save or falls Prone. Press it again to take it back.
+      held_by: {class: rogue, level: 5}
+      use:
+        # Nothing is given up until a Sneak Attack hits. Taking it back is always open.
+        needs:
+        - condition: combat.encounter_active == true and combat.turn_active == true
+          reason: There is no fight.
+        - condition: actor_state.sneak_attack_turn == null or actor_state.sneak_attack_turn != combat.turn_sequence
+          reason: You have already used Sneak Attack this turn.
+        steps:
+        - call: ready_srd_sneak_effect
+          params:
+            actor_state: '{_actor_state_id}'
+            effect: trip
+            level: '{_feature.level}'
+          export_context:
+            _sneak_effect_said: _sneak_effect_said
+        - list_push:
+            list: _feature_rows
+            value: {label: "'Now'", value: _sneak_effect_said}
+        - publish:
+            fields:
+              _feature: _feature
+              _feature_rows: _feature_rows
+              actor: {data: {name: actor.data.name}}
+    cunning_strike_poison:
+      label: 'Cunning Strike: Poison'
+      text: Give up one die of your next Sneak Attack this turn to poison the creature. It makes a Constitution
+        save or is Poisoned for 1 minute, and saves again at the end of each of its turns. Press it again to take it back.
+      held_by: {class: rogue, level: 5}
+      use:
+        # Nothing is given up until a Sneak Attack hits. Taking it back is always open.
+        needs:
+        - condition: combat.encounter_active == true and combat.turn_active == true
+          reason: There is no fight.
+        - condition: actor_state.sneak_attack_turn == null or actor_state.sneak_attack_turn != combat.turn_sequence
+          reason: You have already used Sneak Attack this turn.
+        - condition: "'poisoners_kit' in actor_state.inventory or \"Poisoner's Kit\" in actor_state.inventory or \"poisoner's kit\" in actor_state.inventory"
+          reason: You need a Poisoner's Kit in your pack.
+        steps:
+        - call: ready_srd_sneak_effect
+          params:
+            actor_state: '{_actor_state_id}'
+            effect: poison
+            level: '{_feature.level}'
+          export_context:
+            _sneak_effect_said: _sneak_effect_said
+        - list_push:
+            list: _feature_rows
+            value: {label: "'Now'", value: _sneak_effect_said}
+        - publish:
+            fields:
+              _feature: _feature
+              _feature_rows: _feature_rows
+              actor: {data: {name: actor.data.name}}
     reliable_talent:
       label: Reliable Talent
       text: On a check you are proficient in, a roll of 9 or lower counts as a 10.
@@ -76191,6 +76338,11 @@ tools:
       params:
         target_state: '{target}'
       condition: target.hp == 0 and target.has_attack_rider_sources == true
+    - call: tell_srd_fallen_creature
+      params:
+        target_state: '{target}'
+        killer: '{source_state_id}'
+      condition: target.hp == 0 and _hp_before > 0 and target.creature_kind == 'monster'
     - set:
         field: _conditions_after
         value: target.conditions
@@ -77799,6 +77951,10 @@ tools:
     - condition: self_restoration == null or self_restoration == 'none' or combat.turn_active == true
       error: Self-Restoration can be selected only when this operation ends an active turn.
     effects:
+    - set:
+        field: state.feature_notes
+        value: []
+      condition: state.feature_notes != null and len(state.feature_notes) > 0
     - condition: lasting_state.pending_srd_movement != null
       on_true:
       - call: check_srd_saved_movement_is_over
@@ -80397,6 +80553,12 @@ tools:
         field: _sneak_attack_damage
         value: 0
     - set:
+        field: _hit_extra_damage
+        value: 0
+    - set:
+        field: _hit_extra_text
+        value: null
+    - set:
         field: _sneak_attack_note
         value: null
     - set:
@@ -80701,6 +80863,17 @@ tools:
             _sneak_attack_roll: _sneak_attack_roll
             _sneak_attack_ally_name: _sneak_attack_ally_name
             _sneak_attack_note: _sneak_attack_note
+        - call: roll_srd_hit_features
+          params:
+            actor_state: '{_actor_state_id}'
+            target_state: '{_target_state_id}'
+            weapon: '{_sneak_attack_weapon}'
+            attack_ability: '{_reaction_ability}'
+            damage_type: '{damage_type}'
+            critical_hit: '{_critical_hit}'
+          export_context:
+            _hit_extra_damage: _hit_extra_damage
+            _hit_extra_text: _hit_extra_text
         - set:
             field: _creature_had_advantage
             value: _effective_advantage == true and _effective_disadvantage != true
@@ -80764,7 +80937,7 @@ tools:
                   value: _great_weapon_damage_bonus + max(0, 3 - _reaction_die)
         - set:
             field: _reaction_damage_total
-            value: _damage_roll.total + _great_weapon_damage_bonus + _sneak_attack_damage + _creature_same_type
+            value: _damage_roll.total + _great_weapon_damage_bonus + _sneak_attack_damage + _hit_extra_damage + _creature_same_type
         - set:
             field: _actor_call_expression_1
             value: max(0, _reaction_damage_total + _damage_modifier)
@@ -80894,6 +81067,15 @@ tools:
         redirected: '{_mirror_redirected}'
       export_context:
         _mastery_text: _mastery_text
+    - call: settle_srd_sneak_effects
+      params:
+        actor_state: '{_actor_state_id}'
+        note: '{_sneak_attack_note}'
+        target_state: '{_target_state_id}'
+        lasting_state: '{_lasting_state_id}'
+      export_context:
+        _sneak_attack_note: _sneak_attack_note
+      condition: actor_state.sneak_effects_due != null and len(actor_state.sneak_effects_due) > 0
     - set:
         field: _attack_exhaustion_modifier
         value: 0 - _exhaustion_penalty
@@ -81135,6 +81317,10 @@ tools:
         - label: Sneak Attack ally
           value:
             path: context._sneak_attack_ally_name
+          optional: true
+        - label: Added damage
+          value:
+            path: context._hit_extra_text
           optional: true
         - label: Added damage
           value:
@@ -81591,6 +81777,12 @@ tools:
       error: Use the actual transformed form's source-defined attacks and anatomy.
     effects:
     - set:
+        field: _hit_extra_damage
+        value: 0
+    - set:
+        field: _hit_extra_text
+        value: null
+    - set:
         field: _unarmed_smite_deferred
         value: false
     - set:
@@ -81980,8 +82172,22 @@ tools:
           export_context:
             _rage_damage: _rage_damage
         - set:
+            field: _hit_no_weapon
+            value: "''"
+        - call: roll_srd_hit_features
+          params:
+            actor_state: '{_actor_state_id}'
+            target_state: '{_target_state_id}'
+            weapon: '{_hit_no_weapon}'
+            attack_ability: '{_natural_attack_ability}'
+            damage_type: '{_unarmed_damage_type}'
+            critical_hit: '{_unarmed_critical_hit}'
+          export_context:
+            _hit_extra_damage: _hit_extra_damage
+            _hit_extra_text: _hit_extra_text
+        - set:
             field: _actor_call_expression_1
-            value: max(0, _unarmed_base_damage + _unarmed_ability_modifier + _rage_damage)
+            value: max(0, _unarmed_base_damage + _unarmed_ability_modifier + _rage_damage + _hit_extra_damage)
       - condition: (_unarmed_success == true) and _mirror_redirected != true
         on_true:
         - set:
@@ -82698,6 +82904,7 @@ tools:
         _unarmed_target_armor_class: _unarmed_target_armor_class
         _unarmed_damage_roll: _unarmed_damage_roll
         _mark_damage_text: _mark_damage_text
+        _hit_extra_text: _hit_extra_text
         _martial_arts_die: _martial_arts_die
         _unarmed_damage_type: _unarmed_damage_type
         _stunning_outcome: _stunning_outcome
@@ -82829,6 +83036,10 @@ tools:
         - label: Damage dice
           value:
             path: context._unarmed_damage_roll.results
+          optional: true
+        - label: Added damage
+          value:
+            path: context._hit_extra_text
           optional: true
         - label: Added damage
           value:
@@ -83025,6 +83236,7 @@ tools:
         _unarmed_target_armor_class: _unarmed_target_armor_class
         _unarmed_damage_roll: _unarmed_damage_roll
         _mark_damage_text: _mark_damage_text
+        _hit_extra_text: _hit_extra_text
         _martial_arts_die: _martial_arts_die
         _unarmed_damage_type: _unarmed_damage_type
         _stunning_outcome: _stunning_outcome
@@ -83172,6 +83384,10 @@ tools:
         - label: Damage dice
           value:
             path: context._unarmed_damage_roll.results
+          optional: true
+        - label: Added damage
+          value:
+            path: context._hit_extra_text
           optional: true
         - label: Added damage
           value:
@@ -87253,6 +87469,22 @@ tools:
               not_attacked_this_turn: false
               near_feet: 5
               ability_modifier_to_damage: false
+    - condition: combat.turn_active == true and combat.active_actor == _actor_state_id and weapon in definitions.weapons
+        and lasting_state.spatial_scene != null and combat.order != null and attack_mode != 'thrown'
+      on_true:
+      - call: plan_srd_neighbor_attack
+        params:
+          actor_state: '{_actor_state_id}'
+          target_state: '{_target_state_id}'
+          weapon: '{weapon}'
+          attack_mode: '{attack_mode}'
+          lasting_state: '{_lasting_state_id}'
+        export_context:
+          _neighbor_attack: _neighbor_attack
+      - list_push:
+          list: _extra_attacks
+          value: _neighbor_attack
+        condition: _neighbor_attack != null
     metadata:
       category: internal
       visible_to_player: false
@@ -87264,6 +87496,118 @@ tools:
     - name: attack_mode
       type: string
     - param_weapon_mastery_choice
+    - param_lasting_state_f791c68f01bb49c8
+  plan_srd_neighbor_attack:
+    description: 'The attack a feature adds to one with a weapon on the attacker''s own turn: with the same weapon, at
+      another enemy they see within 5 feet of the first, in its range and not attacked this turn. With several to
+      choose from the player is asked, before any dice. Exports _neighbor_attack, a row of _extra_attacks or null.'
+    effects:
+    - set:
+        field: _neighbor_attack
+        value: null
+    - moment:
+        name: attack_follows
+        holder: actor_state
+      store_as: _attack_follows
+    - set:
+        field: _neighbor_info
+        value: definitions.weapons[weapon]
+    # A weapon with Loading shoots once with each action, and a bow needs an arrow for each attack.
+    - condition: len(_attack_follows.neighbor) > 0 and 'loading' not in _neighbor_info.properties and ('ammunition' not
+        in _neighbor_info.properties or value_or(actor_state.ammunition[_neighbor_info.ammunition_type], 0) >= 2)
+      on_true:
+      - set:
+          field: _neighbor_source
+          value: _attack_follows.neighbor[0]
+      - set:
+          field: _neighbor_target
+          value: null
+      - set:
+          field: _neighbor_options
+          value: []
+      - set:
+          field: _neighbor_bodies
+          value: lasting_state.spatial_scene.entities
+      - for_each:
+          collection: _neighbor_bodies
+          as: _neighbor_body
+          do:
+          - condition: _neighbor_body.active == true and _neighbor_body.metadata.participant_ref != null and _neighbor_body.metadata.is_object
+              != true and _neighbor_body.metadata.player != null and _neighbor_body.metadata.participant_ref != _actor_state_id
+              and _neighbor_body.metadata.participant_ref != _target_state_id
+            on_true:
+            - set:
+                field: _neighbor_id
+                value: _neighbor_body.metadata.participant_ref
+            - call: read_srd_is_enemy
+              params:
+                actor_state: '{_actor_state_id}'
+                other_state: '{_neighbor_id}'
+                side_state: '{_target_state_id}'
+                lasting_state: '{_lasting_state_id}'
+              export_context:
+                _neighbor_enemy: _is_enemy
+            - condition: _neighbor_enemy == true
+              on_true:
+              - call: check_srd_extra_attack_target
+                params:
+                  actor_state: '{_actor_state_id}'
+                  target_state: '{_neighbor_id}'
+                  near_state: '{_target_state_id}'
+                  near_feet: 5
+                  source: '{_neighbor_source}'
+                  weapon: '{weapon}'
+                  attack_mode: '{attack_mode}'
+                  once_a_turn: true
+                  not_attacked_this_turn: true
+                  lasting_state: '{_lasting_state_id}'
+                export_context:
+                  _neighbor_problem: _extra_attack_problem
+                  _neighbor_seen: _extra_attack_seen
+              - condition: _neighbor_problem == null and _neighbor_seen == true
+                on_true:
+                - call: read_srd_card_name
+                  params:
+                    subject_state: '{_neighbor_id}'
+                  export_context:
+                    _neighbor_name: _card_name_first
+                - set:
+                    field: _neighbor_target
+                    value: _neighbor_id
+                - list_push:
+                    list: _neighbor_options
+                    value: {id: _neighbor_id, label: _neighbor_name}
+      - condition: len(_neighbor_options) > 1
+        on_true:
+        - list_push:
+            list: _neighbor_options
+            value: {id: "'nobody'", label: "'Nobody else'"}
+        - request_choice:
+            choice_id: srd-neighbor-attack
+            prompt: '{_neighbor_source}: who else do you attack with this weapon?'
+            options: _neighbor_options
+          store_as: _neighbor_target
+      - set:
+          field: _neighbor_attack
+          value:
+            source: _neighbor_source
+            target: _neighbor_target
+            needs_hit: false
+            once_a_turn: true
+            not_attacked_this_turn: true
+            near_feet: 5
+            ability_modifier_to_damage: true
+        condition: _neighbor_target != null and _neighbor_target != 'nobody'
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - param_target_state_cb03a83d0b3e524f
+    - name: weapon
+      type: string
+    - name: attack_mode
+      type: string
     - param_lasting_state_f791c68f01bb49c8
   fits_srd_cleave:
     description: 'Whether Cleave can go on to this creature. One the attacker named may be any creature in place
@@ -87987,6 +88331,10 @@ tools:
         - label: Sneak Attack ally
           value:
             path: context._sneak_attack_ally_name
+          optional: true
+        - label: Added damage
+          value:
+            path: context._hit_extra_text
           optional: true
         - label: Added damage
           value:
@@ -89010,6 +89358,12 @@ tools:
         field: _sneak_attack_damage
         value: 0
     - set:
+        field: _hit_extra_damage
+        value: 0
+    - set:
+        field: _hit_extra_text
+        value: null
+    - set:
         field: _sneak_attack_note
         value: null
     - condition: _attack_outcome != 'miss'
@@ -89040,6 +89394,17 @@ tools:
             _sneak_attack_roll: _sneak_attack_roll
             _sneak_attack_ally_name: _sneak_attack_ally_name
             _sneak_attack_note: _sneak_attack_note
+        - call: roll_srd_hit_features
+          params:
+            actor_state: '{_actor_state_id}'
+            target_state: '{_target_id}'
+            weapon: '{_equipped_weapon}'
+            attack_ability: '{_actual_weapon_attack_ability}'
+            damage_type: '{_weapon_damage_type}'
+            critical_hit: '{_critical_hit}'
+          export_context:
+            _hit_extra_damage: _hit_extra_damage
+            _hit_extra_text: _hit_extra_text
         - dice:
             expression: '{_damage_expression}'
             critical: _attack_outcome == 'critical_hit'
@@ -89081,7 +89446,7 @@ tools:
                   value: _great_weapon_damage_bonus + max(0, 3 - _great_weapon_die)
         - set:
             field: _styled_weapon_damage
-            value: _damage_roll.total + _great_weapon_damage_bonus + _sneak_attack_damage
+            value: _damage_roll.total + _great_weapon_damage_bonus + _sneak_attack_damage + _hit_extra_damage
           condition: _damage_expression != 'fixed-1'
         - set:
             field: _actor_call_expression_2
@@ -89184,7 +89549,7 @@ tools:
             on_true:
             - set:
                 field: _size_final_hit_damage
-                value: 1 + _damage_modifier + _sneak_attack_damage
+                value: 1 + _damage_modifier + _sneak_attack_damage + _hit_extra_damage
             - set:
                 field: _size_great_weapon_fighting
                 value: '''great_weapon_fighting'' in _style_selected and _equipped_weapon_info.kind ==
@@ -89225,7 +89590,7 @@ tools:
             on_false:
             - set:
                 field: _size_final_hit_damage
-                value: 1 + _damage_modifier + _sneak_attack_damage
+                value: 1 + _damage_modifier + _sneak_attack_damage + _hit_extra_damage
             - set:
                 field: _size_great_weapon_fighting
                 value: '''great_weapon_fighting'' in _style_selected and _equipped_weapon_info.kind ==
@@ -89279,6 +89644,15 @@ tools:
         redirected: '{_mirror_redirected}'
       export_context:
         _mastery_text: _mastery_text
+    - call: settle_srd_sneak_effects
+      params:
+        actor_state: '{_actor_state_id}'
+        note: '{_sneak_attack_note}'
+        target_state: '{_target_id}'
+        lasting_state: '{_lasting_state_id}'
+      export_context:
+        _sneak_attack_note: _sneak_attack_note
+      condition: actor_state.sneak_effects_due != null and len(actor_state.sneak_effects_due) > 0
     - set:
         field: _attack_exhaustion_modifier
         value: 0 - _exhaustion_penalty
@@ -89573,6 +89947,10 @@ tools:
         - label: Sneak Attack ally
           value:
             path: context._sneak_attack_ally_name
+          optional: true
+        - label: Added damage
+          value:
+            path: context._hit_extra_text
           optional: true
         - label: Added damage
           value:
@@ -96691,6 +97069,92 @@ tools:
     - param_actor_state_d3c054b169a46c77
     - name: attack_ability
       required: false
+  roll_srd_hit_features:
+    description: 'The dice a character''s features add to one hit with a weapon or an Unarmed Strike. They are of the
+      hit''s own type and part of its damage, so Resistance halves them with the rest, and they double on a Critical Hit.
+      Exports _hit_extra_damage (0 when there are none) and _hit_extra_text, a line for the card.'
+    effects:
+    - set:
+        field: _hit_extra_damage
+        value: 0
+    - set:
+        field: _hit_extra_text
+        value: null
+    - condition: actor_state.creature_kind == 'character' and attack_ability != null
+      on_true:
+      - moment:
+          name: hit
+          holder: actor_state
+          gives:
+            weapon: value_or(weapon, '')
+            ability: attack_ability
+            own_turn: combat.turn_active == true and combat.active_actor == _actor_state_id
+            hurt: target_state.hp != null and target_state.max_hp != null and target_state.hp < target_state.max_hp
+        store_as: _hit_features
+      - set:
+          field: _hit_names
+          value: _hit_features.name
+      - set:
+          field: _hit_die_number
+          value: 0
+      - for_each:
+          collection: _hit_names
+          as: _hit_name
+          do:
+          - set:
+              field: _hit_dice
+              value: _hit_features.dice[_hit_die_number]
+          - set:
+              field: _hit_die_number
+              value: _hit_die_number + 1
+          - dice:
+              expression: '{_hit_dice}'
+              critical: critical_hit == true
+            store_as: _hit_dice_roll
+          - set:
+              field: _hit_extra_damage
+              value: _hit_extra_damage + _hit_dice_roll.total
+          - call: record_srd_added_damage_text
+            params:
+              spell: '{_hit_name}'
+              dice: '{_hit_dice_roll.results}'
+              amount: '{_hit_dice_roll.total}'
+              damage_type: '{damage_type}'
+            export_context:
+              _hit_line: _recorded_result_text
+          - set:
+              field: _hit_extra_text
+              value: if(_hit_extra_text == null, _hit_line, _hit_extra_text + ' ' + _hit_line)
+      - set:
+          field: _hit_once
+          value: _hit_features.once
+      - condition: len(_hit_once) > 0 and combat.turn_sequence != null
+        on_true:
+        - set:
+            field: actor_state.hit_turns
+            value: {}
+          condition: actor_state.hit_turns == null
+        - for_each:
+            collection: _hit_once
+            as: _hit_key
+            do:
+            - set:
+                field: actor_state.hit_turns.{_hit_key}
+                value: combat.turn_sequence
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - param_target_state_cb03a83d0b3e524f
+    - name: weapon
+      required: false
+    - name: attack_ability
+      required: false
+    - name: damage_type
+      type: string
+    - name: critical_hit
+      type: boolean
   roll_srd_sneak_attack:
     description: 'Sneak Attack on one hit (SRD 5.2.1 Rogue level 1). Once per turn, a Rogue''s hit with
       a Finesse or Ranged weapon deals extra d6s, one per two Rogue levels rounded up, when the roll had
@@ -96809,6 +97273,42 @@ tools:
         - set:
             field: _sneak_dice_count
             value: (_sneak_rogue_level + 1) // 2
+        - condition: actor_state.sneak_effects_ready != null and len(actor_state.sneak_effects_ready) > 0
+          on_true:
+          - set:
+              field: _sneak_effects_ready
+              value: actor_state.sneak_effects_ready
+          - set:
+              field: _sneak_effects
+              value: []
+          - for_each:
+              collection: _sneak_effects_ready
+              as: _sneak_effect
+              do:
+              # One that can't work on this creature costs nothing.
+              - condition: actor_state.sneak_effects_turn == combat.turn_sequence and not (_sneak_effect == 'trip' and target_state.size_rank
+                  != null and target_state.size_rank > 3)
+                on_true:
+                - list_push:
+                    list: _sneak_effects
+                    value: _sneak_effect
+                - set:
+                    field: _sneak_dice_count
+                    value: max(1, _sneak_dice_count - definitions.srd_sneak_effects[_sneak_effect].dice)
+              - set:
+                  field: _sneak_attack_note
+                  value: '''Too big to trip, so all the dice were rolled'''
+                condition: _sneak_effect == 'trip' and actor_state.sneak_effects_turn == combat.turn_sequence and target_state.size_rank
+                  != null and target_state.size_rank > 3
+          - set:
+              field: actor_state.sneak_effects_ready
+              value: []
+          - set:
+              field: actor_state.sneak_effects_turn
+              value: null
+          - set:
+              field: actor_state.sneak_effects_due
+              value: _sneak_effects
         - dice:
             expression: '{_sneak_dice_count}d6'
             critical: critical_hit == true
@@ -96851,6 +97351,179 @@ tools:
       type: boolean
     - name: sneak_attack_ally
       resolve: entity
+      required: false
+    - param_lasting_state_f791c68f01bb49c8
+  ready_srd_sneak_effect:
+    description: Makes one effect ready for actor_state's next Sneak Attack of this turn, or takes it back if it is
+      ready. From Rogue level 11 two can be ready; otherwise it takes the place of the one that was. Nothing is spent.
+      Exports _sneak_effect_said.
+    effects:
+    - set:
+        field: _sneak_ready_now
+        value: []
+    - set:
+        field: _sneak_ready_now
+        value: actor_state.sneak_effects_ready
+      condition: actor_state.sneak_effects_ready != null and actor_state.sneak_effects_turn == combat.turn_sequence
+    - set:
+        field: _sneak_ready_next
+        value: []
+    - set:
+        field: _sneak_ready_kept
+        value: 0
+    - for_each:
+        collection: _sneak_ready_now
+        as: _sneak_ready_one
+        do:
+        - condition: _sneak_ready_one != effect and level >= 11 and _sneak_ready_kept < 1
+          on_true:
+          - list_push:
+              list: _sneak_ready_next
+              value: _sneak_ready_one
+          - set:
+              field: _sneak_ready_kept
+              value: _sneak_ready_kept + 1
+    - condition: effect in _sneak_ready_now
+      on_true:
+      - set:
+          field: _sneak_effect_said
+          value: definitions.srd_sneak_effects[effect].name + ' is no longer ready.'
+      on_false:
+      - list_push:
+          list: _sneak_ready_next
+          value: effect
+      - set:
+          field: _sneak_effect_said
+          value: definitions.srd_sneak_effects[effect].name + ' is ready for your next Sneak Attack this turn.'
+    - set:
+        field: actor_state.sneak_effects_ready
+        value: _sneak_ready_next
+    - set:
+        field: actor_state.sneak_effects_turn
+        value: combat.turn_sequence
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - name: effect
+      type: enum
+      enum_values: [trip, poison]
+    - name: level
+      type: integer
+  settle_srd_sneak_effects:
+    description: What a Sneak Attack does for the dice it gave up, once its damage is dealt. Exports _sneak_attack_note,
+      a line for the attack's card, after what `note` said already.
+    effects:
+    - set:
+        field: _sneak_attack_note
+        value: note
+    - set:
+        field: _sneak_due
+        value: actor_state.sneak_effects_due
+    - set:
+        field: actor_state.sneak_effects_due
+        value: []
+    - condition: target_state.is_alive == true and target_state.hp > 0
+      on_true:
+      - call: read_srd_character_sheet
+        params:
+          sheet: '{_actor_state_id}'
+        export_context:
+          _sneak_sheet: _character_sheet
+      - set:
+          field: _sneak_dc
+          value: 8 + (if(actor_state.has_recovery_ability_reductions == true, actor_state.ability_scores.dexterity, _sneak_sheet.data.abilities.dexterity)
+            - 10) // 2 + 2 + (_sneak_sheet.data.level - 1) // 4
+      - call: read_srd_card_name
+        params:
+          subject_state: '{_target_state_id}'
+        export_context:
+          _card_name_first: _card_name_first
+          _card_unseen: _card_unseen
+      - for_each:
+          collection: _sneak_due
+          as: _sneak_effect
+          do:
+          - set:
+              field: _sneak_condition
+              value: if(_sneak_effect == 'trip', 'prone', 'poisoned')
+          - set:
+              field: _sneak_ability
+              value: if(_sneak_effect == 'trip', 'dexterity', 'constitution')
+          - call: check_srd_target_condition_immunity
+            params:
+              target_state: '{_target_state_id}'
+              condition: '{_sneak_condition}'
+              source_state_id: '{_actor_state_id}'
+              source_is_magical: false
+            export_context:
+              _sneak_immune: _source_condition_immune
+          - set:
+              field: _sneak_line
+              value: _card_name_first + if(_sneak_effect == 'trip', " can't be knocked Prone", " can't be Poisoned")
+          - condition: _sneak_immune != true
+            on_true:
+            - set:
+                field: _sneak_save_modifier
+                value: 0
+            - set:
+                field: _sneak_save_modifier
+                value: target_state.saving_throw_modifiers[_sneak_ability]
+              condition: target_state.saving_throw_modifiers != null and target_state.saving_throw_modifiers[_sneak_ability] != null
+            - call: d20_test
+              params:
+                actor_state: '{_target_state_id}'
+                ability: '{_sneak_ability}'
+                kind: saving_throw
+                proficiency_factor: none
+                circumstantial_modifier: 0
+                target_number: '{_sneak_dc}'
+                advantage: false
+                disadvantage: false
+                forego_save: false
+                ability_modifier: '{_sneak_save_modifier}'
+                proficiency_bonus: 0
+              export_context:
+                _sneak_save_total: _adjusted_total
+                _sneak_save_outcome: _outcome
+            - call: apply_srd_condition
+              params:
+                target: '{_target_state_id}'
+                condition: prone
+                source_state_id: '{_actor_state_id}'
+              condition: _sneak_save_outcome == 'failure' and _sneak_effect == 'trip'
+            - set:
+                field: _sneak_conditions
+                value: definitions.srd_feature_conditions.cunning_strike_poison
+            - call: afflict_srd_feature_target
+              params:
+                actor_state: '{_actor_state_id}'
+                target_state: '{_target_state_id}'
+                save_dc: '{_sneak_dc}'
+                save_ability: constitution
+                feature: cunning_strike_poison
+                conditions: '{_sneak_conditions}'
+                duration_rounds: 10
+                repeat_save_timing: end_of_target_turn
+                control_profile: none
+                magical: false
+              condition: _sneak_save_outcome == 'failure' and _sneak_effect == 'poison'
+            - set:
+                field: _sneak_line
+                value: _card_name_first + if(_sneak_effect == 'trip', if(_sneak_save_outcome == 'failure', ' falls Prone', ' stays standing'), if(_sneak_save_outcome
+                  == 'failure', ' is Poisoned', ' is not Poisoned')) + if(_card_unseen == true, '', ' (' + if(_sneak_effect == 'trip', 'Trip, Dexterity', 'Poison, Constitution')
+                  + ' save ' + text(_sneak_save_total) + ' against ' + text(_sneak_dc) + ')')
+          - set:
+              field: _sneak_attack_note
+              value: if(_sneak_attack_note == null, _sneak_line, _sneak_attack_note + '; ' + _sneak_line)
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - param_target_state_cb03a83d0b3e524f
+    - name: note
       required: false
     - param_lasting_state_f791c68f01bb49c8
   qualify_srd_sneak_attack_ally:
@@ -97232,6 +97905,8 @@ tools:
       - sacred_weapon_radiant
       - sacred_weapon_normal
       - end_sacred_weapon
+      - cunning_strike_trip
+      - cunning_strike_poison
       - intimidating_presence
       - restore_intimidating_presence
       - divine_sense
@@ -98215,7 +98890,7 @@ tools:
               target_state: '{_target_state_id}'
               condition: '{_afflicted_condition}'
               source_state_id: '{_actor_state_id}'
-              source_is_magical: true
+              source_is_magical: '{magical}'
             export_context:
               _source_condition_immune: _source_condition_immune
           - condition: _source_condition_immune != true
@@ -98226,7 +98901,7 @@ tools:
                 lasting_state: state
                 spell: '{feature}'
                 condition: '{_afflicted_condition}'
-                save_ability: wisdom
+                save_ability: '{save_ability}'
                 save_dc: '{save_dc}'
                 duration_rounds: '{duration_rounds}'
                 repeat_save_timing: '{repeat_save_timing}'
@@ -98253,7 +98928,15 @@ tools:
         type: string
     - name: control_profile
       type: enum
-      enum_values: [turned, presence]
+      enum_values: [none, turned, presence]
+    - name: save_ability
+      type: string
+      required: false
+      default: wisdom
+    - name: magical
+      type: boolean
+      required: false
+      default: true
   list_srd_sensed_creatures:
     description: What Divine Sense finds, a row for each Celestial, Fiend and Undead within 60 feet. One the
       player can't see is a row without its name. Exports _sensed_rows.
@@ -110647,6 +111330,35 @@ tools:
             value: _casting_features.said
         condition: _casting_features.save_dc > 0 and _spell_definition.save_ability != null and _spell_definition.save_ability != 'none'
     - set:
+        field: _spell_miss_damage
+        value: value_or(_spell_definition.miss_damage, 'none')
+    - set:
+        field: _spell_success_damage
+        value: value_or(_spell_definition.success_damage, 'none')
+    - condition: caster_state.creature_kind == 'character' and (_spell_miss_damage == 'none' or _spell_success_damage
+        == 'none') and (_spell_definition.family == 'spell_attack_damage' or _spell_definition.family == 'multi_spell_attack_damage'
+        or _spell_definition.family == 'single_target_save_damage' or _spell_definition.family == 'instantaneous_area_save_damage')
+      on_true:
+      - moment:
+          name: spell_spares
+          holder: caster_state
+          gives:
+            spell_level: _spell_definition.base_level
+        store_as: _spares_features
+      - condition: _spares_features.half_damage == true
+        on_true:
+        - set:
+            field: _spell_miss_damage
+            value: '''half'''
+        - set:
+            field: _spell_success_damage
+            value: '''half'''
+        - list_push:
+            list: _spell_detail_rows
+            value:
+              label: '''Half damage on a miss or a save'''
+              value: _spares_features.said
+    - set:
         field: _spell_disadvantage
         value: false
     - set:
@@ -111852,7 +112564,7 @@ tools:
               allows_radiant: '{_spell_definition.allows_radiant}'
               allows_slashing: '{_spell_definition.allows_slashing}'
               allows_thunder: '{_spell_definition.allows_thunder}'
-              miss_damage: '{_spell_definition.miss_damage}'
+              miss_damage: '{_spell_miss_damage}'
               attack_kind: '{_spell_definition.attack_kind}'
               range_kind: '{_spell_definition.range_kind}'
               range_feet: '{_spell_definition.range_feet}'
@@ -111925,6 +112637,7 @@ tools:
         - call: cast_spell_multi_attack_damage
           params:
             spell: '{_ms}'
+            miss_damage: '{_spell_miss_damage}'
             family: '{_spell_definition.family}'
             caster_state: '{_caster_state_id}'
             attack_targets: '{attack_targets}'
@@ -112089,7 +112802,7 @@ tools:
               flat_damage: '{_spell_definition.flat_damage}'
               damage_type: '{_spell_definition.damage_type}'
               save_ability: '{_spell_definition.save_ability}'
-              success_damage: '{_spell_definition.success_damage}'
+              success_damage: '{_spell_success_damage}'
               range_kind: '{_spell_definition.range_kind}'
               range_feet: '{_spell_definition.range_feet}'
               targeting_sense: '{_spell_definition.targeting_sense}'
@@ -112191,7 +112904,7 @@ tools:
               damage_die: '{_spell_definition.damage_die}'
               damage_type: '{_spell_definition.damage_type}'
               save_ability: '{_spell_definition.save_ability}'
-              success_damage: '{_spell_definition.success_damage}'
+              success_damage: '{_spell_success_damage}'
               targeting_profile: '{_spell_definition.targeting_profile}'
               origin_kind: '{_spell_definition.origin_kind}'
               range_feet: '{_spell_definition.range_feet}'
@@ -112260,7 +112973,7 @@ tools:
                 damage_die: '{_spell_definition.damage_die}'
                 damage_type: '{_spell_definition.damage_type}'
                 save_ability: '{_spell_definition.save_ability}'
-                success_damage: '{_spell_definition.success_damage}'
+                success_damage: '{_spell_success_damage}'
                 targeting_profile: '{_spell_definition.targeting_profile}'
                 origin_kind: '{_spell_definition.origin_kind}'
                 range_feet: '{_spell_definition.range_feet}'
@@ -112328,7 +113041,7 @@ tools:
                 damage_die: '{_spell_definition.damage_die}'
                 damage_type: '{_spell_definition.damage_type}'
                 save_ability: '{_spell_definition.save_ability}'
-                success_damage: '{_spell_definition.success_damage}'
+                success_damage: '{_spell_success_damage}'
                 targeting_profile: '{_spell_definition.targeting_profile}'
                 origin_kind: '{_spell_definition.origin_kind}'
                 range_feet: '{_spell_definition.range_feet}'
@@ -112415,7 +113128,7 @@ tools:
             component_2_damage_die: '{_spell_definition.component_2_damage_die}'
             component_2_damage_type: '{_spell_definition.component_2_damage_type}'
             save_ability: '{_spell_definition.save_ability}'
-            success_damage: '{_spell_definition.success_damage}'
+            success_damage: '{_spell_success_damage}'
             origin_kind: '{_spell_definition.origin_kind}'
             range_feet: '{_spell_definition.range_feet}'
             area_shape: '{_spell_definition.area_shape}'
@@ -113666,7 +114379,7 @@ tools:
           area_damage_die: '{_spell_definition.area_damage_die}'
           area_damage_type: '{_spell_definition.area_damage_type}'
           save_ability: '{_spell_definition.save_ability}'
-          success_damage: '{_spell_definition.success_damage}'
+          success_damage: '{_spell_success_damage}'
           attack_kind: '{_spell_definition.attack_kind}'
           range_feet: '{_spell_definition.range_feet}'
           requires_sight: '{_spell_definition.requires_sight}'
@@ -122166,6 +122879,31 @@ tools:
                 _spell_concentration_save_outcome: _concentration_save_outcome
                 _spell_concentration_save_roll: _concentration_save_roll
                 _mark_damage_text: _mark_damage_text
+        - condition: _spell_attack_outcome == 'failure' and miss_damage == 'half'
+          on_true:
+          - dice:
+              expression: '{dice_per_attack}{damage_die}'
+            store_as: _spell_damage
+          - set:
+              field: _visual_original_spell_damage
+              value: _spell_damage
+          - set:
+              field: _miss_half_damage
+              value: _spell_damage.total // 2
+          - call: apply_srd_qualifying_damage
+            params:
+              target: '{_target_id}'
+              amount: '{_miss_half_damage}'
+              adjustment: 0
+              damage_type: '{damage_type}'
+              critical_hit: false
+              source_state_id: '{_caster_state_id}'
+              witness_state_ids: '{witness_state_ids}'
+            export_context:
+              _spell_damage_amount: _effective_damage
+              _spell_concentration_save_dc: _concentration_save_dc
+              _spell_concentration_save_outcome: _concentration_save_outcome
+              _spell_concentration_save_roll: _concentration_save_roll
       on_false:
       - set:
           field: _spell_target_armor_class
@@ -122306,6 +123044,11 @@ tools:
       category: internal
       visible_to_player: false
     parameters:
+    - name: miss_damage
+      type: enum
+      enum_values: [none, half]
+      required: false
+      default: none
     - param_spell_9eaf3c9176dc7d28
     - param_casting_ability_a10fcbd850e30ef6
     - param_casting_modifier_9a9a4e2b442ebd3e
@@ -123129,6 +123872,7 @@ tools:
               condition: _multi_ray_target in three_quarters_cover_targets
             - call: resolve_spell_multi_attack_target
               params:
+                miss_damage: '{miss_damage}'
                 spell: '{spell}'
                 caster_state: '{_caster_state_id}'
                 target: '{_multi_ray_target}'
@@ -123234,6 +123978,11 @@ tools:
       category: internal
       visible_to_player: false
     parameters:
+    - name: miss_damage
+      type: enum
+      enum_values: [none, half]
+      required: false
+      default: none
     - param_spell_9eaf3c9176dc7d28
     - name: family
       type: enum
@@ -127112,6 +127861,7 @@ tools:
         _unarmed_target_armor_class: _unarmed_target_armor_class
         _unarmed_damage_roll: _unarmed_damage_roll
         _mark_damage_text: _mark_damage_text
+        _hit_extra_text: _hit_extra_text
         _martial_arts_die: _martial_arts_die
         _unarmed_damage_type: _unarmed_damage_type
         _stunning_outcome: _stunning_outcome
@@ -127278,6 +128028,10 @@ tools:
         - label: Damage dice
           value:
             path: context._unarmed_damage_roll.results
+          optional: true
+        - label: Added damage
+          value:
+            path: context._hit_extra_text
           optional: true
         - label: Added damage
           value:
@@ -136575,6 +137329,12 @@ tools:
         field: _sneak_attack_damage
         value: 0
     - set:
+        field: _hit_extra_damage
+        value: 0
+    - set:
+        field: _hit_extra_text
+        value: null
+    - set:
         field: _sneak_attack_note
         value: null
     - condition: _attack_outcome != 'miss'
@@ -136605,6 +137365,20 @@ tools:
             _sneak_attack_roll: _sneak_attack_roll
             _sneak_attack_ally_name: _sneak_attack_ally_name
             _sneak_attack_note: _sneak_attack_note
+        - set:
+            field: _hit_ability
+            value: value_or(_pending_action.context._actual_weapon_attack_ability, null)
+        - call: roll_srd_hit_features
+          params:
+            actor_state: '{_actor_state_id}'
+            target_state: '{_target_id}'
+            weapon: '{weapon}'
+            attack_ability: '{_hit_ability}'
+            damage_type: '{_weapon_damage_type}'
+            critical_hit: '{_critical_hit}'
+          export_context:
+            _hit_extra_damage: _hit_extra_damage
+            _hit_extra_text: _hit_extra_text
         - set:
             field: _hit_saved_components
             value: true
@@ -136716,6 +137490,12 @@ tools:
         - key: '''_sneak_attack_note'''
           missing: _sneak_attack_note == null
           value: _sneak_attack_note
+        - key: '''_hit_extra_damage'''
+          missing: _hit_extra_damage == null
+          value: _hit_extra_damage
+        - key: '''_hit_extra_text'''
+          missing: _hit_extra_text == null
+          value: _hit_extra_text
         unset_names: empty
     - set:
         field: _hit_weapon_rows
@@ -136979,6 +137759,10 @@ tools:
         - label: Sneak Attack ally
           value:
             path: context._sneak_attack_ally_name
+          optional: true
+        - label: Added damage
+          value:
+            path: context._hit_extra_text
           optional: true
         - label: Damage modifier
           value:
@@ -267742,6 +268526,155 @@ tools:
     - param_target_state_cb03a83d0b3e524f
     - param_source_id_da8b650d256d2fc5
     - param_lasting_state_7bff8d20c3cf7d0f
+  tell_srd_fallen_creature:
+    description: Tells the characters of the fight, and whoever did it, that a creature has fallen to 0 Hit Points, for
+      a feature that gives them something then.
+    effects:
+    - set:
+        field: _fall_ids
+        value: []
+    - list_push:
+        list: _fall_ids
+        value: killer
+      condition: killer != null and killer != ''
+    - condition: combat.encounter_active == true and combat.group_order == true and combat.order != null
+      on_true:
+      - set:
+          field: _fall_order
+          value: combat.order
+      - for_each:
+          collection: _fall_order
+          as: _fall_row
+          do:
+          - list_push:
+              list: _fall_ids
+              value: _fall_row.entity_id
+            condition: _fall_row.entity_id != null and _fall_row.entity_id not in _fall_ids
+    - condition: combat.encounter_active == true and combat.group_order != true
+      on_true:
+      - list_push:
+          list: _fall_ids
+          value: combat.order_first
+        condition: combat.order_first != null and combat.order_first not in _fall_ids
+      - list_push:
+          list: _fall_ids
+          value: combat.order_second
+        condition: combat.order_second != null and combat.order_second not in _fall_ids
+    - for_each:
+        collection: _fall_ids
+        as: _fall_id
+        do:
+        - call: reward_srd_fallen_enemy
+          params:
+            actor_state: '{_fall_id}'
+            target_state: '{_target_state_id}'
+            killer: '{killer}'
+          condition: _fall_id != _target_state_id
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_target_state_cb03a83d0b3e524f
+    - name: killer
+      required: false
+  reward_srd_fallen_enemy:
+    description: What one character's features give them for an enemy that has just fallen to 0 Hit Points.
+    effects:
+    - condition: actor_state.creature_kind == 'character' and actor_state.is_alive == true
+      on_true:
+      - moment:
+          name: enemy_falls
+          holder: actor_state
+        store_as: _fall_features
+      - condition: _fall_features.temporary_hit_points != null
+        on_true:
+        - call: read_srd_is_enemy
+          params:
+            actor_state: '{_actor_state_id}'
+            other_state: '{_target_state_id}'
+            lasting_state: state
+          export_context:
+            _is_enemy: _is_enemy
+        - set:
+            field: _fall_counts
+            value: _is_enemy == true and killer == _actor_state_id
+        - condition: _is_enemy == true and _fall_counts != true and _fall_features.within != null and state.spatial_scene
+            != null and state.spatial_scene.entities != null
+          on_true:
+          # Somebody who isn't on the map is near nobody; the attack goes on all the same.
+          - set:
+              field: _fall_near
+              value: null
+          - set:
+              field: _fall_far
+              value: null
+          - set:
+              field: _fall_scene
+              value: state.spatial_scene.entities
+          - for_each:
+              collection: _fall_scene
+              as: _fall_body
+              do:
+              - set:
+                  field: _fall_near
+                  value: _fall_body
+                condition: _fall_body.active == true and (_fall_body.id == _actor_state_id or _fall_body.metadata.participant_ref
+                  == _actor_state_id)
+              - set:
+                  field: _fall_far
+                  value: _fall_body
+                condition: _fall_body.active == true and (_fall_body.id == _target_state_id or _fall_body.metadata.participant_ref
+                  == _target_state_id)
+          - condition: _fall_near != null and _fall_far != null
+            on_true:
+            - set:
+                field: _fall_bodies
+                value:
+                - _fall_near
+                - _fall_far
+            - call: measure_srd_body_grid_distance
+              params:
+                bodies: '{_fall_bodies}'
+                lasting_state: state
+              export_context:
+                _grid_distance: _grid_distance
+            - set:
+                field: _fall_counts
+                value: _grid_distance <= _fall_features.within and _fall_near.metadata.plane == _fall_far.metadata.plane
+        # Temporary Hit Points don't add up, and nobody trades more of them for fewer.
+        - condition: _fall_counts == true and _fall_features.temporary_hit_points > value_or(actor_state.temp_hp, 0)
+          on_true:
+          - set:
+              field: _fall_given
+              value: _fall_features.temporary_hit_points
+          - set:
+              field: _fall_label
+              value: _fall_features.said[0]
+          - call: grant_temporary_hit_points
+            params:
+              target: '{_actor_state_id}'
+              amount: '{_fall_given}'
+              accept_new: true
+          - narrate:
+              text: '{_fall_label} gives {actor_state.name} {_fall_given} Temporary Hit Points.'
+              style: system
+          - condition: combat.encounter_active == true
+            on_true:
+            - set:
+                field: state.feature_notes
+                value: []
+              condition: state.feature_notes == null
+            - list_push:
+                list: state.feature_notes
+                value: {label: _fall_label, value: "actor_state.name + ' has ' + text(_fall_given) + ' Temporary Hit Points'"}
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - param_target_state_cb03a83d0b3e524f
+    - name: killer
+      required: false
   observe_srd_attack_mark_zero:
     effects:
     - condition: target_state.hp == 0 and target_state.attack_rider_source_ids != null
@@ -292055,6 +292988,10 @@ tools:
       params:
         target_state: '{_target_id}'
       condition: target.hp == 0 and target.has_attack_rider_sources == true
+    - call: tell_srd_fallen_creature
+      params:
+        target_state: '{_target_id}'
+      condition: target.hp == 0 and _hp_before > 0 and target.creature_kind == 'monster'
     - set:
         field: _conditions_after
         value: target.conditions
@@ -300937,6 +301874,11 @@ tools:
       params:
         target_state: '{target}'
       condition: target.hp == 0 and target.has_attack_rider_sources == true
+    - call: tell_srd_fallen_creature
+      params:
+        target_state: '{target}'
+        killer: '{source_state_id}'
+      condition: target.hp == 0 and _hp_before > 0 and target.creature_kind == 'monster'
     - set:
         field: _conditions_after
         value: target.conditions
@@ -306789,6 +307731,11 @@ tools:
       params:
         target_state: '{target}'
       condition: target.hp == 0 and target.has_attack_rider_sources == true
+    - call: tell_srd_fallen_creature
+      params:
+        target_state: '{target}'
+        killer: '{source_state_id}'
+      condition: target.hp == 0 and _hp_before > 0 and target.creature_kind == 'monster'
     - condition: render_damage_snapshot == true
       on_true:
       - set:
@@ -307795,6 +308742,11 @@ tools:
       params:
         target_state: '{target}'
       condition: target.hp == 0 and target.has_attack_rider_sources == true
+    - call: tell_srd_fallen_creature
+      params:
+        target_state: '{target}'
+        killer: '{source_state_id}'
+      condition: target.hp == 0 and _hp_before > 0 and target.creature_kind == 'monster'
     - condition: render_damage_snapshot == true
       on_true:
       - set:
@@ -310923,6 +311875,11 @@ tools:
       params:
         target_state: '{target}'
       condition: target.hp == 0 and target.has_attack_rider_sources == true
+    - call: tell_srd_fallen_creature
+      params:
+        target_state: '{target}'
+        killer: '{source_state_id}'
+      condition: target.hp == 0 and _hp_before > 0 and target.creature_kind == 'monster'
     - set:
         field: _conditions_after
         value: target.conditions
@@ -313331,6 +314288,11 @@ tools:
       params:
         target_state: '{target}'
       condition: target.hp == 0 and target.has_attack_rider_sources == true
+    - call: tell_srd_fallen_creature
+      params:
+        target_state: '{target}'
+        killer: '{source_state_id}'
+      condition: target.hp == 0 and _hp_before > 0 and target.creature_kind == 'monster'
     - set:
         field: _conditions_after
         value: target.conditions
@@ -323526,6 +324488,11 @@ tools:
       params:
         target_state: '{_target_id}'
       condition: target.hp == 0 and target.has_attack_rider_sources == true
+    - call: tell_srd_fallen_creature
+      params:
+        target_state: '{_target_id}'
+        killer: '{source_state_id}'
+      condition: target.hp == 0 and _hp_before > 0 and target.creature_kind == 'monster'
     - set:
         field: _conditions_after
         value: target.conditions
@@ -324407,6 +325374,11 @@ tools:
       params:
         target_state: '{_target_id}'
       condition: target.hp == 0 and target.has_attack_rider_sources == true
+    - call: tell_srd_fallen_creature
+      params:
+        target_state: '{_target_id}'
+        killer: '{source_state_id}'
+      condition: target.hp == 0 and _hp_before > 0 and target.creature_kind == 'monster'
     - set:
         field: _conditions_after
         value: target.conditions
@@ -324989,6 +325961,9 @@ tools:
     - set:
         field: _damage_applied
         value: 0
+    - set:
+        field: _hit_extra_damage
+        value: 0
     - for_each:
         collection: _hit_suffix_context
         as: _retained_cast_tail_row
@@ -325027,7 +326002,7 @@ tools:
                   value: _great_weapon_damage_bonus + max(0, 3 - _great_weapon_die)
         - set:
             field: _styled_weapon_damage
-            value: _damage_roll.total + _great_weapon_damage_bonus + _sneak_attack_damage
+            value: _damage_roll.total + _great_weapon_damage_bonus + _sneak_attack_damage + _hit_extra_damage
           condition: _damage_expression != 'fixed-1'
         - condition: _damage_expression != 'fixed-1'
           on_true:
@@ -325206,7 +326181,7 @@ tools:
             on_true:
             - set:
                 field: _size_final_hit_damage
-                value: 1 + _damage_modifier + _sneak_attack_damage
+                value: 1 + _damage_modifier + _sneak_attack_damage + _hit_extra_damage
             - set:
                 field: _size_great_weapon_fighting
                 value: '''great_weapon_fighting'' in _style_selected and weapon_info.kind == ''melee''
@@ -325275,7 +326250,7 @@ tools:
             on_false:
             - set:
                 field: _size_final_hit_damage
-                value: 1 + _damage_modifier + _sneak_attack_damage
+                value: 1 + _damage_modifier + _sneak_attack_damage + _hit_extra_damage
             - set:
                 field: _size_great_weapon_fighting
                 value: '''great_weapon_fighting'' in _style_selected and weapon_info.kind == ''melee''
@@ -325368,6 +326343,15 @@ tools:
         redirected: '{_mirror_redirected}'
       export_context:
         _mastery_text: _mastery_text
+    - call: settle_srd_sneak_effects
+      params:
+        actor_state: '{_actor_state_id}'
+        note: '{_sneak_attack_note}'
+        target_state: '{_target_id}'
+        lasting_state: '{_lasting_state_id}'
+      export_context:
+        _sneak_attack_note: _sneak_attack_note
+      condition: actor_state.sneak_effects_due != null and len(actor_state.sneak_effects_due) > 0
     - set:
         field: _attack_exhaustion_modifier
         value: 0 - _exhaustion_penalty
@@ -325760,6 +326744,10 @@ tools:
         - label: Sneak Attack ally
           value:
             path: context._sneak_attack_ally_name
+          optional: true
+        - label: Added damage
+          value:
+            path: context._hit_extra_text
           optional: true
         - label: Damage modifier
           value:
@@ -334894,6 +335882,12 @@ tools:
         field: _sneak_attack_damage
         value: 0
     - set:
+        field: _hit_extra_damage
+        value: 0
+    - set:
+        field: _hit_extra_text
+        value: null
+    - set:
         field: _sneak_attack_note
         value: null
     - condition: _attack_outcome != 'miss'
@@ -334924,6 +335918,17 @@ tools:
             _sneak_attack_roll: _sneak_attack_roll
             _sneak_attack_ally_name: _sneak_attack_ally_name
             _sneak_attack_note: _sneak_attack_note
+        - call: roll_srd_hit_features
+          params:
+            actor_state: '{_actor_state_id}'
+            target_state: '{_target_id}'
+            weapon: '{_equipped_weapon}'
+            attack_ability: '{_actual_weapon_attack_ability}'
+            damage_type: '{_weapon_damage_type}'
+            critical_hit: '{_critical_hit}'
+          export_context:
+            _hit_extra_damage: _hit_extra_damage
+            _hit_extra_text: _hit_extra_text
         - dice:
             expression: '{_damage_expression}'
             critical: _attack_outcome == 'critical_hit'
@@ -334945,7 +335950,7 @@ tools:
                   value: _great_weapon_damage_bonus + max(0, 3 - _great_weapon_die)
         - set:
             field: _styled_weapon_damage
-            value: _damage_roll.total + _great_weapon_damage_bonus + _sneak_attack_damage
+            value: _damage_roll.total + _great_weapon_damage_bonus + _sneak_attack_damage + _hit_extra_damage
           condition: _damage_expression != 'fixed-1'
         - condition: _damage_expression != 'fixed-1'
           on_true:
@@ -335133,7 +336138,7 @@ tools:
             on_true:
             - set:
                 field: _size_final_hit_damage
-                value: 1 + _damage_modifier + _sneak_attack_damage
+                value: 1 + _damage_modifier + _sneak_attack_damage + _hit_extra_damage
             - set:
                 field: _size_great_weapon_fighting
                 value: '''great_weapon_fighting'' in _style_selected and _equipped_weapon_info.kind ==
@@ -335206,7 +336211,7 @@ tools:
             on_false:
             - set:
                 field: _size_final_hit_damage
-                value: 1 + _damage_modifier + _sneak_attack_damage
+                value: 1 + _damage_modifier + _sneak_attack_damage + _hit_extra_damage
             - set:
                 field: _size_great_weapon_fighting
                 value: '''great_weapon_fighting'' in _style_selected and _equipped_weapon_info.kind ==
@@ -335295,6 +336300,15 @@ tools:
         redirected: '{_mirror_redirected}'
       export_context:
         _mastery_text: _mastery_text
+    - call: settle_srd_sneak_effects
+      params:
+        actor_state: '{_actor_state_id}'
+        note: '{_sneak_attack_note}'
+        target_state: '{_target_id}'
+        lasting_state: '{_lasting_state_id}'
+      export_context:
+        _sneak_attack_note: _sneak_attack_note
+      condition: actor_state.sneak_effects_due != null and len(actor_state.sneak_effects_due) > 0
     - set:
         field: _attack_exhaustion_modifier
         value: 0 - _exhaustion_penalty
@@ -336067,6 +337081,18 @@ tools:
           label: '''Extra Radiant dice'''
           value: _true_strike_extra_faces
       condition: _true_strike_extra_faces != null
+    - list_push:
+        list: _spell_detail_rows
+        value:
+          label: '''Added damage'''
+          value: _hit_extra_text
+      condition: _hit_extra_text != null
+    - list_push:
+        list: _spell_detail_rows
+        value:
+          label: '''Sneak Attack'''
+          value: _sneak_attack_note
+      condition: _sneak_attack_note != null and _attack_outcome != 'miss'
     - list_push:
         list: _spell_detail_rows
         value:
@@ -374042,6 +375068,21 @@ tools:
         name: turn_ends
         holder: actor
       store_as: _turn_end_features
+    - condition: state.feature_notes != null and len(state.feature_notes) > 0
+      on_true:
+      - set:
+          field: _feature_notes
+          value: state.feature_notes
+      - for_each:
+          collection: _feature_notes
+          as: _feature_note
+          do:
+          - list_push:
+              list: _end_turn_rows
+              value: _feature_note
+      - set:
+          field: state.feature_notes
+          value: []
     - condition: "'sacred_weapon' in _turn_end_features.ends_unused"
       on_true:
       - feature: {action: end, holder: actor, feature: sacred_weapon}

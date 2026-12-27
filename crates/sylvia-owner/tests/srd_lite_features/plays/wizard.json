@@ -267,5 +267,70 @@
     ]
   },
   "wizard.spellcasting/focus": {"waits": "The game takes no spellbook as a Spellcasting Focus yet.", "steps": []},
-  "wizard.spellcasting/always-prepared": {"waits": "Spell Mastery and Signature Spells aren't in the game yet.", "steps": []}
+  "wizard.spellcasting/always-prepared": {"waits": "Spell Mastery and Signature Spells aren't in the game yet.", "steps": []},
+  "wizard.evoker.potent_cantrip/miss": {
+    "hero": {"level": 3, "abilities": {"intelligence": 16}},
+    "fight": true,
+    "at": 30,
+    "rolls": [[20, 2], [10, 7]],
+    "steps": [
+      {"on_the_map": "cast-spell", "with": {"spell": "fire_bolt", "slot": "cantrip", "target": "wolf-1"}, "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "wolf.hp", "from": 40, "book": "damage"}
+      ]}
+    ]
+  },
+  "wizard.evoker.potent_cantrip/ray-of-frost": {
+    "hero": {"level": 3, "abilities": {"intelligence": 16}, "knows": {"wizard": ["ray_of_frost"]}},
+    "fight": true,
+    "at": 30,
+    "rolls": [[20, 2], [8, 8]],
+    "steps": [
+      {"on_the_map": "cast-spell", "with": {"spell": "ray_of_frost", "slot": "cantrip", "target": "wolf-1"}, "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "wolf.hp", "from": 40, "book": "damage"}
+      ]},
+      {"do": [{"ends_the_turn": true}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "wolf.movement_remaining", "equals": 40, "book": "speed_reduced"}
+      ]}
+    ]
+  },
+  "wizard.evoker.potent_cantrip/level-1-spell": {
+    "hero": {"level": 3, "abilities": {"intelligence": 16}, "knows": {"wizard": ["chromatic_orb"]}, "pools": {"spell_slot_1": [4, 4]}},
+    "fight": true,
+    "at": 30,
+    "rolls": [[20, 2]],
+    "steps": [
+      {"do": [{"cast_spell": {"spell": "chromatic_orb", "caster": "hero", "caster_state": "hero", "spell_grant": "wizard", "slot_resource": "spell_slot_1", "verbal_component_available": true, "somatic_component_available": true, "material_component_available": true, "material_item_ids": ["diamond_50gp"], "target": "wolf-1", "damage_type": "acid"}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "wolf.hp", "equals": 40, "book": "damage"}
+      ]}
+    ]
+  },
+  "wizard.evoker.potent_cantrip/level-5": {
+    "hero": {"level": 5, "abilities": {"intelligence": 16}},
+    "fight": true,
+    "at": 30,
+    "rolls": [[20, 2], [10, 7], [10, 4]],
+    "steps": [
+      {"on_the_map": "cast-spell", "with": {"spell": "fire_bolt", "slot": "cantrip", "target": "wolf-1"}, "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "wolf.hp", "from": 40, "book": "damage"}
+      ]}
+    ]
+  },
+  "wizard.evoker.potent_cantrip/saved": {
+    "hero": {"level": 3, "abilities": {"intelligence": 16}, "also": {"class": "cleric", "level": 1, "why": "No cantrip of the Wizard's calls for a save against one creature.", "knows": {"cleric": ["sacred_flame"]}}},
+    "fight": true,
+    "at": 30,
+    "rolls": [[20, 19], [8, 8]],
+    "steps": [
+      {"on_the_map": "cast-spell", "with": {"spell": "sacred_flame", "slot": "cantrip", "target": "wolf-1"}, "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "wolf.hp", "equals": 36, "book": "damage_taken", "why": "At this level one die is the most it has: an 8, and half of it is the 4 that half of 9 is."},
+        {"at": "wolf.conditions", "equals": [], "book": "other_effects"}
+      ]}
+    ]
+  }
 }

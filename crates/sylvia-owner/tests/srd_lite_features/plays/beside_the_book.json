@@ -3861,5 +3861,351 @@
         {"at": "wolf.hp", "equals": 32}
       ]}
     ]
+  },
+  "frenzy/unarmed": {
+    "feature": "frenzy",
+    "situation": "An Unarmed Strike is an attack using Strength, so it has the extra dice, of its own type.",
+    "class": "barbarian",
+    "hero": {"level": 5, "abilities": {"strength": 18}, "pools": {"rage": [2, 2]}, "holds": {"main_hand": null, "off_hand": null}},
+    "fight": true,
+    "rolls": [[20, 15], [20, 2], [6, 3], [6, 5]],
+    "steps": [
+      {"do": [{"use_srd_rage": {"actor": "hero"}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "hero.rage_active", "equals": true}
+      ]},
+      {"press": "reckless_attack", "shows": [
+        {"at": "answered.status", "equals": "committed"}
+      ]},
+      {"do": [{"resolve_unarmed_strike": {"actor": "hero", "actor_state": "hero", "target_state": "wolf-1", "effect": "damage", "attack_ability": "strength", "use_martial_arts_die": false, "advantage": false, "disadvantage": false, "actor_can_see_target": true, "target_can_see_actor": true, "target_is_charmer": false, "fear_source_in_sight": false}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.context._hit_extra_text", "equals": "Frenzy dice [3, 5]; 8 bludgeoning."},
+        {"at": "wolf.hp", "equals": 25}
+      ]}
+    ]
+  },
+  "frenzy/an-attack-in-two-steps": {
+    "feature": "frenzy",
+    "situation": "An attack the Game Master begins and then completes has them too.",
+    "class": "barbarian",
+    "hero": {"level": 5, "abilities": {"strength": 18}, "pools": {"rage": [2, 2]}},
+    "fight": true,
+    "rolls": [[20, 15], [20, 2], [6, 3], [6, 5], [12, 6]],
+    "steps": [
+      {"do": [{"use_srd_rage": {"actor": "hero"}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "hero.rage_active", "equals": true}
+      ]},
+      {"press": "reckless_attack", "shows": [
+        {"at": "answered.status", "equals": "committed"}
+      ]},
+      {"do": [{"begin_srd_character_attack": {"actor": "hero", "target": "wolf-1", "weapon": "greataxe", "attack_sequence": "primary", "use_graze_on_miss": false, "attack_mode": "melee", "attack_ability": "strength", "circumstantial_modifier": 0, "advantage": false, "disadvantage": false, "target_is_charmer": false, "fear_source_in_sight": false, "wielding_two_handed": true, "mounted": false}}, {"complete_srd_pending_action": {"pending_action_id": "action-1"}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.1.status", "equals": "action_committed"},
+        {"at": "did.1.context._hit_extra_text", "equals": "Frenzy dice [3, 5]; 8 slashing."},
+        {"at": "wolf.hp", "equals": 20}
+      ]}
+    ]
+  },
+  "frenzy/next-turn": {
+    "feature": "frenzy",
+    "situation": "On the next turn they come again.",
+    "class": "barbarian",
+    "hero": {"level": 5, "abilities": {"strength": 18}, "pools": {"rage": [2, 2]}},
+    "fight": true,
+    "wolf": {"hit_points": 100},
+    "rolls": [[20, 15], [20, 2], [6, 3], [6, 5], [12, 6], [20, 15], [20, 2], [6, 1], [6, 1], [12, 6]],
+    "steps": [
+      {"do": [{"use_srd_rage": {"actor": "hero"}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "hero.rage_active", "equals": true}
+      ]},
+      {"press": "reckless_attack", "shows": [
+        {"at": "answered.status", "equals": "committed"}
+      ]},
+      {"on_the_map": "attack-melee-strength", "with": {"target": "wolf-1"}, "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "wolf.hp", "equals": 80}
+      ]},
+      {"do": [{"ends_the_turn": true}, {"ends_the_turn": true}], "shows": [
+        {"at": "did.1.status", "equals": "action_committed"}
+      ]},
+      {"press": "reckless_attack", "shows": [
+        {"at": "answered.status", "equals": "committed"}
+      ]},
+      {"on_the_map": "attack-melee-strength", "with": {"target": "wolf-1"}, "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "answered.context._hit_extra_text", "equals": "Frenzy dice [1, 1]; 2 slashing."},
+        {"at": "wolf.hp", "equals": 66}
+      ]}
+    ]
+  },
+  "horde_breaker/who-else": {
+    "feature": "horde_breaker",
+    "situation": "With two enemies beside the first the player is asked who else, before any dice.",
+    "class": "ranger",
+    "hero": {"level": 3, "abilities": {"dexterity": 16}, "state": {"class_options": [{"class_id": "ranger", "set": "hunters_prey", "id": "horde_breaker", "name": "Horde Breaker"}]}, "holds": {"main_hand": "longbow", "off_hand": "longbow"}},
+    "fight": true,
+    "at": 30,
+    "others": [{"creature_id": "wolf-2", "name": "Wolf 2", "at": [30, 5]}, {"creature_id": "wolf-3", "name": "Wolf 3", "at": [30, -5]}],
+    "before_the_fight": [{"record_srd_creature_relationship": {"actor_state": "hero", "toward_state": "wolf-2", "attitude": "hostile"}}, {"record_srd_creature_relationship": {"actor_state": "hero", "toward_state": "wolf-3", "attitude": "hostile"}}],
+    "rolls": [[20, 15], [8, 1], [20, 15], [8, 2]],
+    "steps": [
+      {"on_the_map": "attack-ranged-dexterity", "with": {"target": "wolf-1"}, "asks": true, "shows": [
+        {"at": "answered.choice.prompt", "equals": "Horde Breaker: who else do you attack with this weapon?"},
+        {"at": "answered.choice.options.0.label", "equals": "Wolf 2"},
+        {"at": "answered.choice.options.1.label", "equals": "Wolf 3"},
+        {"at": "answered.choice.options.2.label", "equals": "Nobody else"}
+      ]},
+      {"answer": "wolf-3", "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "wolf.hp", "equals": 36},
+        {"at": "wolf-2.hp", "equals": 40},
+        {"at": "wolf-3.hp", "equals": 35}
+      ]}
+    ]
+  },
+  "horde_breaker/unseen": {
+    "feature": "horde_breaker",
+    "situation": "An enemy beside the first that the player can't see is neither attacked nor asked about.",
+    "class": "ranger",
+    "hero": {"level": 3, "abilities": {"dexterity": 16}, "state": {"class_options": [{"class_id": "ranger", "set": "hunters_prey", "id": "horde_breaker", "name": "Horde Breaker"}]}, "holds": {"main_hand": "longbow", "off_hand": "longbow"}},
+    "fight": true,
+    "at": 30,
+    "others": [{"creature_id": "wolf-2", "name": "Lurker", "at": [30, 5], "not_on_the_map": true}],
+    "before_the_fight": [{"record_srd_creature_relationship": {"actor_state": "hero", "toward_state": "wolf-2", "attitude": "hostile"}}],
+    "rolls": [[20, 15], [8, 1]],
+    "steps": [
+      {"on_the_map": "attack-ranged-dexterity", "with": {"target": "wolf-1"}, "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "wolf.hp", "equals": 36},
+        {"at": "wolf-2.hp", "equals": 40}
+      ]}
+    ]
+  },
+  "horde_breaker/last-arrow": {
+    "feature": "horde_breaker",
+    "situation": "With one arrow left there is none for the other attack, and the first goes on as always.",
+    "class": "ranger",
+    "hero": {"level": 3, "abilities": {"dexterity": 16}, "state": {"class_options": [{"class_id": "ranger", "set": "hunters_prey", "id": "horde_breaker", "name": "Horde Breaker"}], "ammunition": {"arrow": 1}}, "holds": {"main_hand": "longbow", "off_hand": "longbow"}},
+    "fight": true,
+    "at": 30,
+    "others": [{"creature_id": "wolf-2", "name": "Wolf 2", "at": [30, 5]}],
+    "before_the_fight": [{"record_srd_creature_relationship": {"actor_state": "hero", "toward_state": "wolf-2", "attitude": "hostile"}}],
+    "rolls": [[20, 15], [8, 1]],
+    "steps": [
+      {"on_the_map": "attack-ranged-dexterity", "with": {"target": "wolf-1"}, "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "wolf.hp", "equals": 36},
+        {"at": "wolf-2.hp", "equals": 40},
+        {"at": "hero.ammunition.arrow", "equals": 0}
+      ]}
+    ]
+  },
+  "horde_breaker/a-friend": {
+    "feature": "horde_breaker",
+    "situation": "Somebody who isn't an enemy is never the other one.",
+    "class": "ranger",
+    "hero": {"level": 3, "abilities": {"dexterity": 16}, "state": {"class_options": [{"class_id": "ranger", "set": "hunters_prey", "id": "horde_breaker", "name": "Horde Breaker"}]}, "holds": {"main_hand": "longbow", "off_hand": "longbow"}},
+    "fight": true,
+    "at": 30,
+    "others": [{"creature_id": "friend", "name": "Friend", "at": [30, 5]}],
+    "before_the_fight": [{"record_srd_creature_relationship": {"actor_state": "hero", "toward_state": "friend", "attitude": "friendly"}}],
+    "rolls": [[20, 15], [8, 1]],
+    "steps": [
+      {"on_the_map": "attack-ranged-dexterity", "with": {"target": "wolf-1"}, "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "wolf.hp", "equals": 36},
+        {"at": "friend.hp", "equals": 40}
+      ]}
+    ]
+  },
+  "cunning_strike_trip/one-at-a-time": {
+    "feature": "cunning_strike_trip",
+    "situation": "Before level 11 the second one pressed takes the place of the first.",
+    "class": "rogue",
+    "hero": {"level": 5, "abilities": {"dexterity": 18}, "holds": {"main_hand": "rapier", "off_hand": null}, "state": {"inventory": ["leather", "rapier", "shortbow", "arrow", "quiver", "thieves_tools", "gp", "travelers_clothes", "poisoners_kit"], "inventory_quantities": {"leather": 1, "rapier": 1, "shortbow": 1, "arrow": 20, "quiver": 1, "thieves_tools": 1, "gp": 1, "travelers_clothes": 1, "poisoners_kit": 1}}},
+    "fight": true,
+    "steps": [
+      {"press": "cunning_strike_trip", "shows": [
+        {"at": "answered.status", "equals": "committed"}
+      ]},
+      {"press": "cunning_strike_poison", "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "hero.sneak_effects_ready", "equals": ["poison"]}
+      ]}
+    ]
+  },
+  "cunning_strike_trip/used-already": {
+    "feature": "cunning_strike_trip",
+    "situation": "Once Sneak Attack is used this turn, there is nothing left to give a die up for.",
+    "class": "rogue",
+    "hero": {"level": 5, "abilities": {"dexterity": 18}, "holds": {"main_hand": "rapier", "off_hand": null}},
+    "fight": true,
+    "rolls": [[20, 15], [20, 2], [6, 1], [6, 1], [6, 1], [8, 1]],
+    "steps": [
+      {"do": [{"resolve_combat_attack": {"actor": "hero", "target": "wolf-1", "weapon": "rapier", "attack_sequence": "primary", "use_graze_on_miss": false, "attack_mode": "melee", "attack_ability": "dexterity", "circumstantial_modifier": 0, "advantage": true, "disadvantage": false, "target_is_charmer": false, "fear_source_in_sight": false, "wielding_two_handed": false}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.context._sneak_attack_roll.count", "equals": 3}
+      ]},
+      {"press": "cunning_strike_trip", "refused": true, "shows": [
+        {"at": "answered.refused", "equals": "You have already used Sneak Attack this turn."}
+      ]}
+    ]
+  },
+  "cunning_strike_trip/outside-a-fight": {
+    "feature": "cunning_strike_trip",
+    "situation": "Outside a fight there is no Sneak Attack to make it ready for.",
+    "class": "rogue",
+    "hero": {"level": 5, "abilities": {"dexterity": 18}, "holds": {"main_hand": "rapier", "off_hand": null}},
+    "steps": [
+      {"press": "cunning_strike_trip", "refused": true, "shows": [
+        {"at": "answered.refused", "equals": "There is no fight."}
+      ]}
+    ]
+  },
+  "cunning_strike_trip/not-this-turn": {
+    "feature": "cunning_strike_trip",
+    "situation": "Made ready on one turn, it is gone on the next.",
+    "class": "rogue",
+    "hero": {"level": 5, "abilities": {"dexterity": 18}, "holds": {"main_hand": "rapier", "off_hand": null}},
+    "fight": true,
+    "wolf": {"size_rank": 3, "dexterity_save": 2},
+    "rolls": [[20, 15], [20, 2], [6, 1], [6, 1], [6, 1], [8, 1]],
+    "steps": [
+      {"press": "cunning_strike_trip", "shows": [
+        {"at": "answered.status", "equals": "committed"}
+      ]},
+      {"do": [{"ends_the_turn": true}, {"ends_the_turn": true}], "shows": [
+        {"at": "did.1.status", "equals": "action_committed"}
+      ]},
+      {"do": [{"resolve_combat_attack": {"actor": "hero", "target": "wolf-1", "weapon": "rapier", "attack_sequence": "primary", "use_graze_on_miss": false, "attack_mode": "melee", "attack_ability": "dexterity", "circumstantial_modifier": 0, "advantage": true, "disadvantage": false, "target_is_charmer": false, "fear_source_in_sight": false, "wielding_two_handed": false}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.context._sneak_attack_roll.count", "equals": 3},
+        {"at": "wolf.conditions", "equals": []}
+      ]}
+    ]
+  },
+  "cunning_strike_trip/it-falls": {
+    "feature": "cunning_strike_trip",
+    "situation": "A creature the hit brings to 0 Hit Points makes no save.",
+    "class": "rogue",
+    "hero": {"level": 5, "abilities": {"dexterity": 18}, "holds": {"main_hand": "rapier", "off_hand": null}},
+    "fight": true,
+    "wolf": {"hit_points": 5},
+    "rolls": [[20, 15], [20, 2], [6, 4], [6, 6], [8, 5]],
+    "steps": [
+      {"press": "cunning_strike_trip", "shows": [
+        {"at": "answered.status", "equals": "committed"}
+      ]},
+      {"do": [{"resolve_combat_attack": {"actor": "hero", "target": "wolf-1", "weapon": "rapier", "attack_sequence": "primary", "use_graze_on_miss": false, "attack_mode": "melee", "attack_ability": "dexterity", "circumstantial_modifier": 0, "advantage": true, "disadvantage": false, "target_is_charmer": false, "fear_source_in_sight": false, "wielding_two_handed": false}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "wolf.hp", "equals": 0},
+        {"at": "did.0.context._sneak_attack_note", "equals": null}
+      ]}
+    ]
+  },
+  "cunning_strike_poison/an-attack-in-two-steps": {
+    "feature": "cunning_strike_poison",
+    "situation": "An attack the Game Master begins and then completes does what was made ready.",
+    "class": "rogue",
+    "hero": {"level": 5, "abilities": {"dexterity": 18}, "holds": {"main_hand": "rapier", "off_hand": null}, "state": {"inventory": ["leather", "rapier", "shortbow", "arrow", "quiver", "thieves_tools", "gp", "travelers_clothes", "poisoners_kit"], "inventory_quantities": {"leather": 1, "rapier": 1, "shortbow": 1, "arrow": 20, "quiver": 1, "thieves_tools": 1, "gp": 1, "travelers_clothes": 1, "poisoners_kit": 1}}},
+    "fight": true,
+    "wolf": {"constitution_save": 1},
+    "rolls": [[20, 15], [20, 2], [6, 1], [6, 1], [8, 1], [20, 5]],
+    "steps": [
+      {"press": "cunning_strike_poison", "shows": [
+        {"at": "answered.status", "equals": "committed"}
+      ]},
+      {"do": [{"begin_srd_character_attack": {"actor": "hero", "target": "wolf-1", "weapon": "rapier", "attack_sequence": "primary", "use_graze_on_miss": false, "attack_mode": "melee", "attack_ability": "dexterity", "circumstantial_modifier": 0, "advantage": true, "disadvantage": false, "target_is_charmer": false, "fear_source_in_sight": false, "wielding_two_handed": false, "mounted": false}}, {"complete_srd_pending_action": {"pending_action_id": "action-1"}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.1.status", "equals": "action_committed"},
+        {"at": "did.1.context._sneak_attack_note", "equals": "Wolf is Poisoned (Poison, Constitution save 6 against 15)"},
+        {"at": "wolf.conditions", "equals": ["poisoned"]}
+      ]}
+    ]
+  },
+  "potent_cantrip/eldritch-blast": {
+    "feature": "potent_cantrip",
+    "situation": "A beam of Eldritch Blast that misses still deals half.",
+    "class": "wizard",
+    "hero": {"level": 3, "abilities": {"intelligence": 16}, "also": {"class": "warlock", "level": 1, "knows": {"warlock": ["eldritch_blast"]}}},
+    "fight": true,
+    "at": 30,
+    "rolls": [[20, 2], [10, 7]],
+    "steps": [
+      {"on_the_map": "cast-spell", "with": {"spell": "eldritch_blast", "slot": "cantrip", "target": "wolf-1"}, "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "wolf.hp", "equals": 37}
+      ]}
+    ]
+  },
+  "potent_cantrip/before-level-3": {
+    "feature": "potent_cantrip",
+    "situation": "A Wizard of level 2 has no such feature: a miss deals nothing.",
+    "class": "wizard",
+    "hero": {"level": 2, "abilities": {"intelligence": 16}},
+    "fight": true,
+    "at": 30,
+    "rolls": [[20, 2]],
+    "steps": [
+      {"on_the_map": "cast-spell", "with": {"spell": "fire_bolt", "slot": "cantrip", "target": "wolf-1"}, "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "wolf.hp", "equals": 40}
+      ]}
+    ]
+  },
+  "dark_ones_blessing/more-already": {
+    "feature": "dark_ones_blessing",
+    "situation": "More Temporary Hit Points than it gives are kept.",
+    "class": "warlock",
+    "hero": {"level": 3, "abilities": {"charisma": 16}, "state": {"temp_hp": 9}},
+    "fight": true,
+    "at": 30,
+    "wolf": {"hit_points": 5},
+    "rolls": [[20, 15], [10, 8]],
+    "steps": [
+      {"on_the_map": "cast-spell", "with": {"spell": "eldritch_blast", "slot": "cantrip", "target": "wolf-1"}, "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "wolf.hp", "equals": 0},
+        {"at": "hero.temp_hp", "equals": 9}
+      ]}
+    ]
+  },
+  "dark_ones_blessing/outside-the-map": {
+    "feature": "dark_ones_blessing",
+    "situation": "A Warlock who isn't in the fight gets nothing, and the attack goes on.",
+    "class": "barbarian",
+    "hero": {"level": 5, "abilities": {"strength": 18}, "pools": {"rage": [2, 2]}},
+    "elsewhere": {"class": "warlock", "level": 3},
+    "fight": true,
+    "wolf": {"hit_points": 5},
+    "rolls": [[20, 15], [12, 6]],
+    "steps": [
+      {"on_the_map": "attack-melee-strength", "with": {"target": "wolf-1"}, "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "wolf.hp", "equals": 0}
+      ]}
+    ]
+  },
+  "dark_ones_blessing/told-as-the-turn-ends": {
+    "feature": "dark_ones_blessing",
+    "situation": "The card of the turn that ends says who has them, when somebody else's blow did it.",
+    "class": "warlock",
+    "hero": {"level": 3, "abilities": {"charisma": 16}},
+    "ally": {"class": "fighter", "level": 1, "abilities": {"strength": 16}, "holds": {"main_hand": "longsword", "off_hand": null}},
+    "fight": true,
+    "at": 5,
+    "others_fight": true,
+    "initiative": [19, 10, 1],
+    "others": [{"creature_id": "wolf-2", "name": "Wolf 2", "at": [10, 0], "hit_points": 3}],
+    "rolls": [[20, 15], [8, 5]],
+    "steps": [
+      {"do": [{"ends_the_turn": true}, {"resolve_combat_attack": {"actor": "ally", "target": "wolf-2", "weapon": "longsword", "attack_sequence": "primary", "use_graze_on_miss": false, "attack_mode": "melee", "attack_ability": "strength", "circumstantial_modifier": 0, "advantage": false, "disadvantage": false, "target_is_charmer": false, "fear_source_in_sight": false, "wielding_two_handed": false}}, {"ends_the_turn": true}], "shows": [
+        {"at": "did.2.status", "equals": "action_committed"},
+        {"at": "saved.end_combat_turn.1.card.details.0.label", "equals": "Dark One's Blessing"},
+        {"at": "state.feature_notes", "equals": []}
+      ]}
+    ]
   }
 }
