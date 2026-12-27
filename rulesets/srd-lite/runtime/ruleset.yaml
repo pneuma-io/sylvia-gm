@@ -55379,7 +55379,7 @@ tools:
           value: false
       - set:
           field: _detour_settled
-          value: _detour_route.distance > actor_state.movement_remaining + 0.000000001
+          value: _detour_route.distance > actor_state.movement_remaining + 0.5
       - set:
           field: _detour_attempts
           value:
@@ -55489,7 +55489,7 @@ tools:
                       value: _detour_point
             - set:
                 field: _detour_affordable
-                value: _detour_total_cost <= actor_state.movement_remaining + 0.000000001
+                value: _detour_total_cost <= actor_state.movement_remaining + if(actor_state.movement_remaining > 0, 0.5, 0.000000001)
             - condition: _detour_affordable != true and _detour_settled != true and _detour_attempt < 7
               on_true:
               - require:
@@ -83415,7 +83415,7 @@ tools:
       required: false
       default: false
     - name: distance
-      type: integer
+      type: number
       minimum: 0
       maximum: 5
       from_state: combat.pending_reaction.attack_distance
@@ -98105,7 +98105,7 @@ tools:
   qualify_srd_sneak_attack_ally:
     description: 'Whether ally_state counts for actor_state''s Sneak Attack on target_state: an ally (named
       by the GM, a fellow party character, or a recorded ally), alive and not Incapacitated, within 5 feet
-      of the target. With both on the map the grid decides the distance; off the map a named ally is taken
+      of the target. With both on the map the map decides the distance; off the map a named ally is taken
       at the GM''s word. Exports _sneak_ally_ok and _sneak_ally_label.'
     effects:
     - set:
@@ -147407,7 +147407,8 @@ tools:
     - param_target_state_cb03a83d0b3e524f
     - param_lasting_state_f791c68f01bb49c8
   measure_srd_grid_distance:
-    description: The distance between two creatures' spaces by the SRD's grid rule (SRD 5.2.1; issue 736).
+    description: The distance in feet from the edge of one creature's circle to the edge of the other's,
+      0 when they touch.
     effects:
     - call: srd_information_scene_entity
       params:
@@ -147439,67 +147440,146 @@ tools:
     - param_actor_state_d3c054b169a46c77
     - param_target_state_cb03a83d0b3e524f
     - param_lasting_state_f791c68f01bb49c8
-  measure_srd_body_grid_distance:
-    description: The distance between two scene bodies' spaces by the SRD's grid rule (SRD 5.2.1; issue
-      736). A diagonal square counts as 5 ft, so it is the largest per-axis gap between the two spaces, in
-      whole grid squares. A box footprint's half-extents and a circle footprint's radius bound each space.
+  read_srd_creature_circle_size:
+    description: A creature's saved size, for the circle it controls. Exports _circle_rank, or null.
     effects:
     - set:
-        field: _grid_first
+        field: _circle_rank
+        value: subject.size_rank
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: subject
+      kind: creature
+      resolve: entity
+  measure_srd_body_circle:
+    description: The radius of the circle a scene body's creature controls, by its size, or half its drawn
+      width when that is more. A thing, or a creature with no saved size, controls what is drawn, and
+      _circle_radius is null.
+    effects:
+    - set:
+        field: _circle_body
+        value: bodies[which]
+    - set:
+        field: _circle_rank
+        value: null
+    - call: read_srd_creature_circle_size
+      params:
+        subject: '{_circle_body.metadata.participant_ref}'
+      export_context:
+        _circle_rank: _circle_rank
+      condition: _circle_body.metadata.participant_ref != null and _circle_body.metadata.is_object != true and _circle_body.metadata.spell_force
+        != true and _circle_body.metadata.creature_type != 'object' and _circle_body.metadata.creature_type != 'spell_force'
+    - set:
+        field: _circle_radius
+        value: null
+    - condition: _circle_rank != null
+      on_true:
+      - call: read_srd_creature_space_width
+        params:
+          rank: '{_circle_rank}'
+        export_context:
+          _circle_width: _space_width
+      - set:
+          field: _circle_radius
+          value: max(_circle_width * 0.5, if(_circle_body.footprint.kind == 'circle', _circle_body.footprint.radius, max(_circle_body.footprint.half_extents[0],
+            _circle_body.footprint.half_extents[1])))
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: bodies
+      type: array
+      min_items: 1
+      max_items: 2
+      items:
+        type: object
+      description: One or two scene bodies.
+    - name: which
+      type: integer
+      minimum: 0
+      maximum: 1
+      description: The place in bodies of the one to measure.
+  measure_srd_body_grid_distance:
+    description: The distance between two scene bodies in feet, the one number every rule and text uses. It
+      runs straight from the edge of one creature's circle to the edge of the other's, 0 when they touch,
+      with a height gap as part of the line, to a tenth of a foot. A thing counts as it is drawn. Exports
+      _grid_distance.
+    effects:
+    - set:
+        field: _gap_first
         value: bodies[0]
     - set:
-        field: _grid_second
+        field: _gap_second
         value: bodies[1]
+    - call: measure_srd_body_circle
+      params:
+        bodies: '{bodies}'
+        which: 0
+      export_context:
+        _gap_radius_first: _circle_radius
+    - call: measure_srd_body_circle
+      params:
+        bodies: '{bodies}'
+        which: 1
+      export_context:
+        _gap_radius_second: _circle_radius
     - set:
-        field: _grid_cell
-        value: lasting_state.spatial_scene.map.grid.cell_size
-    - set:
-        field: _grid_cell
-        value: 5
-      condition: _grid_cell == null or _grid_cell <= 0
-    - set:
-        field: _grid_half_first
+        field: _gap_half_first
         value:
         - 0
         - 0
     - set:
-        field: _grid_half_first
-        value: _grid_first.footprint.half_extents
-      condition: _grid_first.footprint.kind == 'box'
+        field: _gap_half_first
+        value: _gap_first.footprint.half_extents
+      condition: _gap_radius_first == null and _gap_first.footprint.kind == 'box'
     - set:
-        field: _grid_half_first
-        value:
-        - _grid_first.footprint.radius
-        - _grid_first.footprint.radius
-      condition: _grid_first.footprint.kind == 'circle'
+        field: _gap_radius_first
+        value: if(_gap_first.footprint.kind == 'circle', _gap_first.footprint.radius, 0)
+      condition: _gap_radius_first == null
     - set:
-        field: _grid_half_second
+        field: _gap_half_second
         value:
         - 0
         - 0
     - set:
-        field: _grid_half_second
-        value: _grid_second.footprint.half_extents
-      condition: _grid_second.footprint.kind == 'box'
+        field: _gap_half_second
+        value: _gap_second.footprint.half_extents
+      condition: _gap_radius_second == null and _gap_second.footprint.kind == 'box'
     - set:
-        field: _grid_half_second
+        field: _gap_radius_second
+        value: if(_gap_second.footprint.kind == 'circle', _gap_second.footprint.radius, 0)
+      condition: _gap_radius_second == null
+    - set:
+        field: _gap_ground
+        value: max(0, (max(0, abs(_gap_first.position[0] - _gap_second.position[0]) - _gap_half_first[0] - _gap_half_second[0])
+          ** 2 + max(0, abs(_gap_first.position[1] - _gap_second.position[1]) - _gap_half_first[1] - _gap_half_second[1])
+          ** 2) ** 0.5 - _gap_radius_first - _gap_radius_second)
+    - set:
+        field: _gap_height
+        value: max(0, _gap_first.position[2] - (_gap_second.position[2] + _gap_second.height), _gap_second.position[2]
+          - (_gap_first.position[2] + _gap_first.height))
+    - set:
+        field: _gap_tenths
+        value: floor((_gap_ground ** 2 + _gap_height ** 2) ** 0.5 * 10 + 0.5)
+    - set:
+        field: _gap_parts
         value:
-        - _grid_second.footprint.radius
-        - _grid_second.footprint.radius
-      condition: _grid_second.footprint.kind == 'circle'
-    - set:
-        field: _grid_gap_0
-        value: max(0, abs(_grid_first.position[0] - _grid_second.position[0]) - _grid_half_first[0] - _grid_half_second[0])
-    - set:
-        field: _grid_gap_1
-        value: max(0, abs(_grid_first.position[1] - _grid_second.position[1]) - _grid_half_first[1] - _grid_half_second[1])
-    - set:
-        field: _grid_gap_2
-        value: max(0, _grid_first.position[2] - (_grid_second.position[2] + _grid_second.height), _grid_second.position[2]
-          - (_grid_first.position[2] + _grid_first.height))
+        - 0
+        - 0.1
+        - 0.2
+        - 0.3
+        - 0.4
+        - 0.5
+        - 0.6
+        - 0.7
+        - 0.8
+        - 0.9
     - set:
         field: _grid_distance
-        value: _grid_cell * max(0, ceil(max(_grid_gap_0, _grid_gap_1, _grid_gap_2) * _grid_cell ** -1 - 0.000001))
+        value: if(_gap_tenths % 10 == 0, _gap_tenths // 10, _gap_tenths // 10 + _gap_parts[_gap_tenths %
+          10])
     metadata:
       category: internal
       visible_to_player: false
@@ -147513,9 +147593,8 @@ tools:
       description: The two scene bodies, each with a position, a height and a footprint.
     - param_lasting_state_f791c68f01bb49c8
   measure_srd_point_grid_distance:
-    description: The distance from a scene body, or the point `start`, to the point `point` by the
-      SRD's grid rule (SRD 5.2.1; issue 736). A point is a body with no size, so a body's space
-      counts and a point counts as its own square.
+    description: The distance in feet from the edge of a creature's circle, or from the point `start`, to
+      the point `point`. A point has no size.
     effects:
     - set:
         field: _grid_ends
@@ -390413,7 +390492,7 @@ tools:
       type: boolean
     - param_construct_save_disadvantage_d2cc124cbe2eea21
     - name: target_distance
-      type: integer
+      type: number
       minimum: 0
       maximum: 1000
       description: Current target distance in feet when not supplied by saved combat geometry. Supply
@@ -392601,7 +392680,7 @@ tools:
           value: ''' Other prepared set: '' + _routes_spare + ''.'''
     - set:
         field: _attack_routes
-        value: '''Target '' + text(floor(distance + 0.5)) + '' ft away; melee reach '' + text(_routes_reach)
+        value: '''Target '' + text(distance) + '' ft away; melee reach '' + text(_routes_reach)
           + '' ft; '' + text(_routes_movement) + '' ft of movement left. In hand: '' + _routes_in_hand
           + ''.'' + _routes_switch + '' Unarmed Strike: melee reach. Move within reach first if the movement
           covers it, then attack; otherwise use a mode that reaches from here.'''
@@ -397137,7 +397216,7 @@ tools:
         known_spell_effect: '{known_spell_effect}'
       export_context: '*'
     - require:
-        condition: _movement_cost <= actor_state.movement_remaining + 0.000000001
+        condition: _movement_cost <= actor_state.movement_remaining + if(actor_state.movement_remaining > 0, 0.5, 0.000000001)
         error: The creature does not have enough movement remaining.
     - set:
         field: _movement_cost
@@ -401522,7 +401601,7 @@ parameter_declarations:
     default: 0
   param_flee_distance_89625c29da69fbfc:
     name: flee_distance
-    type: integer
+    type: number
     required: false
     default: 0
     minimum: 0
@@ -406049,7 +406128,7 @@ parameter_declarations:
     description: Damage dice only; select one exact enum value and do not include a modifier.
   param_summon_distance_eebcbd1d4a1b3754:
     name: summon_distance
-    type: integer
+    type: number
     minimum: 0
     required: false
     description: Distance from the caster to the creature's unoccupied space in feet.
@@ -408547,7 +408626,7 @@ parameter_declarations:
     maximum: 10000
   param_distance_2ab79b09121c4554:
     name: distance
-    type: integer
+    type: number
     minimum: 0
     maximum: 100000
   param_max_range_feet_f205ad4da6d1954d:
@@ -408721,7 +408800,7 @@ parameter_declarations:
     maximum: 40
   param_distance_243f41c5ac27a1e7:
     name: distance
-    type: integer
+    type: number
     minimum: 0
     maximum: 5
   param_index_70855caaaa67d893:
