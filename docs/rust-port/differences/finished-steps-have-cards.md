@@ -10,8 +10,9 @@
   `tests/frontend_finished_steps.test.cjs`.
 
 Each step shows the card it would have had on its own, in the order it happened: before the turn's own card, or
-after it for a step the end of the turn began, such as a fall. A step that can't be finished yet says that
-something is still to be finished, and not what. This holds for every Ruleset.
+after it for a step the end of the turn began, such as a fall. A step that waits for the player's choice
+says that something is still to be finished, and not what. One the rules refuse to finish shows nothing; the
+Game Master is told. This holds for every Ruleset.
 
 In SRD Lite, a fall and the end of a forced retreat show nothing of a creature the player can't see. The Game
 Master is told.

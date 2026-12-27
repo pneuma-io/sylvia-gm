@@ -23,7 +23,9 @@
 //!   drops a creature into a fall) resolves it in the same call, by the same exit, so the next
 //!   turn starts clean; the result lists each one (`resolved_after`). One that needs a player's
 //!   choice, or whose exit refuses, can't refuse the boundary (it didn't exist before the call),
-//!   so it stays open and the result names it (`left_open`, with its id and the reason).
+//!   so it stays open and the result names it (`left_open`, with its id, the reason, and whether it
+//!   waits for the player's choice: only then is the player told, since a refused one may be a
+//!   creature's that the player can't see).
 //!
 //! Every run goes through `PackageMechanic::run`: the same mechanic, state copies and dice as an
 //! ordinary call. Its seed adds a salt naming the run, so the ordinary call's dice are unchanged.
@@ -132,21 +134,21 @@ fn resolve_after(
             continue;
         }
         let exit = kind.boundary_exit();
-        let reason = loop {
+        let (reason, waits_for_choice) = loop {
             let context = exit_context(after, exit, &id);
             let salt = step_salt("after", kind, &id, steps.taken(kind, &id));
             match mechanic.run(&exit.tool, &context, Some(&salt), Rolls::Campaign) {
                 Ok(outcome) if outcome.choice.is_some() => {
-                    break Some("It needs a player's choice; complete it next.".to_owned());
+                    break (Some("It needs a player's choice; complete it next.".to_owned()), true);
                 }
                 Ok(outcome) => {
                     steps.take(kind, &id)?;
                     let open = take_step(namespace, kind, &id, exit, outcome, after, resolved)?;
                     if !open {
-                        break None;
+                        break (None, false);
                     }
                 }
-                Err(MechanicFailure::Rejected(error)) => break Some(error.message().to_owned()),
+                Err(MechanicFailure::Rejected(error)) => break (Some(error.message().to_owned()), false),
                 Err(other) => return Err(other),
             }
         };
@@ -156,6 +158,7 @@ fn resolve_after(
         entry.insert("id".into(), id.clone());
         entry.insert("exit".into(), exit.tool.as_str().into());
         entry.insert("reason".into(), reason.into());
+        entry.insert("waits_for_choice".into(), waits_for_choice.into());
         left_open.push(Json::Object(entry));
     }
     Ok(())

@@ -594,13 +594,13 @@
       .join('');
   }
   /**
-   * The steps an action began and could not finish. What they are is the Game Master's: it may be about a
-   * creature the player can't see.
+   * The steps an action began that wait for the player's choice. What they are is the Game Master's to say.
+   * One the rules refused is not told at all: it may be a creature's that the player can't see.
    * @param {unknown} steps
    * @param {string} key
    */
   function stepsLeftOpenMarkup(steps, key) {
-    const count = Array.isArray(steps) ? steps.length : 0;
+    const count = waitingForChoice(steps).length;
     if (!count) return '';
     const summary =
       count === 1
@@ -609,8 +609,14 @@
     return applicationResultMarkup({ feedback: true, summary }, key);
   }
   /**
+   * The steps left open that wait for the player's choice.
+   * @param {unknown} steps
+   */
+  const waitingForChoice = (steps) =>
+    (Array.isArray(steps) ? steps : []).filter((/** @type {JsonRecord} */ step) => step?.waits_for_choice === true);
+  /**
    * Whether a saved result has something of its own to show in the Story: a card, a step the rules
-   * finished around it, or one they left open.
+   * finished around it, or one that waits for the player's choice.
    * @param {JsonRecord | null | undefined} result
    */
   const showsResult = (result) => result?.result_card != null || showsSteps(result);
@@ -618,8 +624,7 @@
   const showsSteps = (result) =>
     [result?.resolved_first, result?.resolved_after].some(
       (steps) => Array.isArray(steps) && steps.some((/** @type {JsonRecord} */ step) => step?.result_card != null),
-    ) ||
-    (Array.isArray(result?.left_open) && result.left_open.length > 0);
+    ) || waitingForChoice(result?.left_open).length > 0;
   /**
    * The Story's own entry for each question of an action the player set aside, never worded as an
    * answer. The saved result keeps the question, what became of the action and any dice that no
