@@ -130,11 +130,19 @@ impl Rules {
     }
 
     /// `card`'s answers with each one changed in turn: the choice's key, and the answers with another of its own.
+    /// A long list gives its first, middle and last other answer.
     pub(crate) fn changed(card: &Card) -> impl Iterator<Item = (String, Json)> + '_ {
         card.offer.choices.iter().flat_map(move |choice| {
-            let answers = choice.answers().into_iter();
-            let others = answers.filter(move |answer| choice.answer(&card.picks) != Some(answer));
-            others.map(move |answer| (choice.key(), with_answer(&card.picks, choice, answer)))
+            let mut others = choice.answers();
+            others.retain(|answer| choice.answer(&card.picks) != Some(answer));
+            if others.len() > 3 {
+                others = vec![
+                    others[0].clone(),
+                    others[others.len() / 2].clone(),
+                    others.pop().unwrap_or_default(),
+                ];
+            }
+            others.into_iter().map(move |answer| (choice.key(), with_answer(&card.picks, choice, answer)))
         })
     }
 }

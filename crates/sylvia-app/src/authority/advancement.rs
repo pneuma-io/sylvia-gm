@@ -362,7 +362,7 @@ enum Tried {
 
 /// How many other answers are tried once a mistake refuses the first ones. A level with more is left open, and
 /// nobody waits for it.
-const ANSWERS_TRIED: usize = 200;
+const ANSWERS_TRIED: usize = 40;
 
 thread_local! {
     /// The campaign whose levels were tried last on this store's thread, and what each trial said. Opening a story
@@ -383,8 +383,8 @@ fn trial(tool: &CatalogTool, state: &CampaignState, character: &str) -> Tried {
 }
 
 /// Whether `character`'s next level can be taken now. Its action runs once with every choice answered. When a
-/// mistake in the rules refuses that, each choice's other answers are tried, one choice at a time, until one
-/// goes through.
+/// mistake in the rules refuses that, other answers are tried, one choice at a time ([`Rules::changed`]), until
+/// one goes through.
 fn tried(tool: &CatalogTool, state: &CampaignState, character: &str) -> Tried {
     let mut copy = read_context(state, JsonMap::new(), true);
     let Some(rules) = tool.execute.level_rules() else { return Tried::NotNow };
@@ -398,22 +398,21 @@ fn tried(tool: &CatalogTool, state: &CampaignState, character: &str) -> Tried {
     }
     let recommended = rules.recommend(Stage::Advancement, &held, &json!({}), &campaign).card;
     // `Err(None)` is the rules' own refusal, or answers that don't fit each other.
-    let mut run = |card: &Card| -> Result<(), Option<JsonMap>> {
-        if let Some(mistake) = faults_of(tool, card).pop() {
-            return Err(Some(mistake));
-        }
-        if !card.ready {
-            return Err(None);
-        }
-        copy.parameters = action_parameters(character, &card.picks);
+    let mut run = |picks: &Json| -> Result<(), Option<JsonMap>> {
+        copy.parameters = action_parameters(character, picks);
         match tool.execute.run(&tool.name, &copy, Some("level_up_card"), Rolls::Lowest) {
             Ok(_) => Ok(()),
             Err(MechanicFailure::Rejected(_)) => Err(None),
             Err(failure) => Err(Some(failed(tool, &failure))),
         }
     };
+    let answers = |card: Card| match faults_of(tool, &card).pop() {
+        Some(mistake) => Err(Some(mistake)),
+        None if !card.ready => Err(None),
+        None => Ok(card.picks),
+    };
     let first = rules.answered(Stage::Advancement, &held, &json!({}), &campaign);
-    let mut mistake = match run(&first) {
+    let mut mistake = match answers(first.clone()).and_then(|picks| run(&picks)) {
         Ok(()) => return Tried::Taken,
         // Another answer of the player's may do, so the open card is enough.
         Err(None) if !recommended.ready => return Tried::Taken,
@@ -427,7 +426,13 @@ fn tried(tool: &CatalogTool, state: &CampaignState, character: &str) -> Tried {
         if count == ANSWERS_TRIED {
             return Tried::NotNow;
         }
-        match run(&rules.answered(Stage::Advancement, &held, &picks, &campaign)) {
+        // One changed answer usually leaves the others good. Only when it doesn't are they worked out again.
+        let mut ran = run(&picks);
+        if ran.as_ref().is_err_and(|other| other.as_ref() != Some(&mistake)) {
+            let again = rules.answered(Stage::Advancement, &held, &picks, &campaign);
+            ran = answers(again).and_then(|picks| run(&picks));
+        }
+        match ran {
             Ok(()) => return Tried::Taken,
             Err(Some(other)) if other != mistake => about.insert(choice),
             Err(_) => refused.insert(choice),
