@@ -7855,11 +7855,11 @@ fn a_level_whose_every_answer_meets_a_mistake_says_so() {
         state["advancement_target"] = json!(2);
         (fighter, state)
     };
-    let broken = |yaml: &str, condition: &str| {
+    fn broken(yaml: &str, condition: &str) -> String {
         assert_eq!(yaml.matches(THE_LEVEL_BEGINS).count(), 1);
         let rule = format!("    - require:\n        condition: {condition}\n");
         yaml.replace(THE_LEVEL_BEGINS, &format!("{rule}{THE_LEVEL_BEGINS}"))
-    };
+    }
     let read = cards_on_broken_rules("level-card-every-answer", fighter(), |yaml| {
         broken(yaml, "definitions.no_such_table[picks.hit_points] == 1")
     });
