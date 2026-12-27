@@ -3,10 +3,11 @@
 // a refusal stays on the card, and a pill jumps back to a card scrolled past.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
 const { loadTolerant, TEST_TIMEOUT_MS } = require('./browser_timeouts.cjs');
-const { frontendFile } = require('./frontend_sources.cjs');
+const { FRONTEND, frontendFile } = require('./frontend_sources.cjs');
 const {
   missingCard,
   cardFor,
@@ -498,3 +499,85 @@ test(
     }
   },
 );
+
+// The Story as the app draws it, with its own redraw: a card that is already there is kept and changed in place.
+async function storyPage(browser) {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  loadTolerant(page);
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.route('https://sylvia-story.test/**', async (route) => {
+    const name = new URL(route.request().url()).pathname.slice(1) || 'app.html';
+    const file = path.join(FRONTEND, name);
+    if (!file.startsWith(FRONTEND) || !fs.existsSync(file)) return route.abort();
+    const body = frontendFile(name, { init: false, expose: { story: ['state', 'updateChronology'] } });
+    const types = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.png': 'image/png' };
+    await route.fulfill({ body, contentType: types[path.extname(name)] || 'application/octet-stream' });
+  });
+  await page.goto('https://sylvia-story.test/app.html');
+  await page.exposeFunction('ownerCard', (picks, extra) => cardFor(picks, extra));
+  await page.evaluate(() => {
+    document.getElementById('connecting-overlay').classList.add('hidden');
+    document.getElementById('session-frame').style.display = 'flex';
+    const { state, updateChronology } = window.story;
+    Object.assign(state, { view: 'session', activeCampaignId: 'campaign-1', activeSessionId: 'gm-1' });
+    state.bridge = {
+      character_offer: (campaign, character, picks, recommended) =>
+        recommended ? structuredClone(window.plan) : window.ownerCard(JSON.parse(JSON.stringify(picks)), window.extra),
+    };
+    window.draw = (offer, held) => {
+      window.extra = offer.character === 'bram' ? { character: 'bram', name: 'Bram', played: false } : {};
+      state.displayHistory = { context: { level_up_offers: [offer] } };
+      const { levelUpJumpMarkup, withLevelUpCards, wireLevelUpCards } = window.SylviaLevelUpCard;
+      const story = document.getElementById('chronology');
+      const cards = withLevelUpCards([], [], [offer], { sessionId: 'gm-1', ...held });
+      updateChronology(story, levelUpJumpMarkup() + cards.join(''), () => wireLevelUpCards(story));
+    };
+  });
+  return { page, errors };
+}
+
+test('a card drawn during a reply or a question opens when that ends', { timeout: TEST_TIMEOUT_MS }, async () => {
+  const browser = await chromium.launch({
+    headless: true,
+    channel: process.env.SYLVIA_TEST_BROWSER_CHANNEL || (process.platform === 'win32' ? 'msedge' : undefined),
+  });
+  try {
+    const { page: desktop, errors } = await storyPage(browser);
+    const waits = [
+      [{ busy: true }, 'Sylvia is responding. You can level up when the reply ends.'],
+      [{ choicePending: true }, 'Answer the question that is waiting first.'],
+    ];
+    const bram = { character: 'bram', name: 'Bram', played: false };
+    await desktop.evaluate((plan) => (window.plan = plan), recommendedFor([2], bram));
+    for (const [held, reason] of waits) {
+      // The player's own card: every pick after the wait counts, and the last one opens the button.
+      await desktop.evaluate(() => window.story.state.levelUpDrafts.clear());
+      await desktop.evaluate(({ offer, held }) => window.draw(offer, held), { offer: cardFor(), held });
+      const card = desktop.locator('[data-level-up-card="neri"]');
+      await card.getByText(reason).waitFor();
+      await desktop.evaluate((offer) => window.draw(offer, {}), cardFor());
+      for (const name of ['Performance', 'Persuasion', /^Healing Word/]) {
+        await card.getByRole('button', { name }).click();
+        await card.locator('button[aria-pressed="true"]', { hasText: name }).waitFor();
+        assert.equal(await card.getByText(reason).count(), 0);
+      }
+      const take = card.getByRole('button', { name: 'Level up to 2', exact: true });
+      await card.getByText('This applies at once.').waitFor();
+      assert.equal(await take.isEnabled(), true);
+
+      // A companion's, opened after the wait.
+      await desktop.evaluate(({ offer, held }) => window.draw(offer, held), { offer: cardFor({}, bram), held });
+      await desktop.evaluate((offer) => window.draw(offer, {}), cardFor({}, bram));
+      const theirs = desktop.locator('[data-level-up-card="bram"]');
+      await theirs.locator('.lu-companion > summary').click();
+      const takeTheirs = theirs.getByRole('button', { name: 'Level up to 2', exact: true });
+      await takeTheirs.waitFor();
+      assert.equal(await takeTheirs.isEnabled(), true);
+      assert.equal(await theirs.getByText(reason).count(), 0);
+    }
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+});
