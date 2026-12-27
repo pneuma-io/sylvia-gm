@@ -15813,8 +15813,8 @@ fn a_creature_the_player_cannot_see_moves_in_private() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
-/// Command and Fear make the wolf run on its own turn. The card of that names it, unless it isn't on the
-/// player's map.
+/// Command and Fear make the wolf run on its own turn; fleeing from Command ends that turn. The card of the
+/// run names it, unless it isn't on the player's map.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_spell_makes_a_creature_the_player_cannot_see_move_in_private() {
@@ -15827,7 +15827,7 @@ fn a_spell_makes_a_creature_the_player_cannot_see_move_in_private() {
         let casts = neri.commits(json!([]));
         let runs = json!({"actor_state": "wolf-1", "can_flee": true, "safe_route": true,
                           "route_blocked": true, "destination": [30, 0, 0]});
-        (neri, casts, tool("resolve_srd_fear_turn", runs))
+        (neri, casts, vec![tool("resolve_srd_fear_turn", runs), ends_the_turn()])
     };
     let command = || {
         let says = json!({"spell": "command", "caster": "neri", "caster_state": "neri", "targets": ["wolf-1"],
@@ -15841,7 +15841,11 @@ fn a_spell_makes_a_creature_the_player_cannot_see_move_in_private() {
                           "safe_route": true, "shortest_route": true, "blocked_route": true,
                           "destination": [30, 0, 0]});
         let casts = step("I tell it to flee.", calls, json!([committed(1)]));
-        (cast("command", "guiding_bolt", "spell_slot_1"), casts, tool("resolve_srd_control_order", runs))
+        (
+            cast("command", "guiding_bolt", "spell_slot_1"),
+            casts,
+            vec![tool("resolve_srd_control_order", runs)],
+        )
     };
     let result = |path: &[&str], equals: J| {
         let path: Vec<J> = [json!(1), json!("result"), json!("result")]
@@ -15850,17 +15854,17 @@ fn a_spell_makes_a_creature_the_player_cannot_see_move_in_private() {
             .collect();
         json!({"subject": "tool_results", "path": path, "equals": equals})
     };
-    for (id, spell) in [("fear", &fear as &dyn Fn() -> (NeriCast, J, J)), ("command", &command)] {
+    for (id, spell) in [("fear", &fear as &dyn Fn() -> (NeriCast, J, Vec<J>)), ("command", &command)] {
         for seen in [true, false] {
             let (mut neri, casts, runs) = spell();
-            let mut expect = vec![committed(1), committed(2)];
+            let mut expect = vec![committed(1)];
             if seen {
                 expect.push(result_row(1, 0, "Actor", "Wolf"));
             } else {
                 neri = neri.stage(|scene| scene["entities"][1]["metadata"]["player"] = J::Null);
                 expect.extend([result(&["result_card"], J::Null), result(&["context"], json!({}))]);
             }
-            let turn = step("Run!", vec![ends_the_turn(), runs, ends_the_turn()], J::Array(expect));
+            let turn = step("Run!", [vec![ends_the_turn()], runs].concat(), J::Array(expect));
             let played = neri.play_steps(&format!("runs-from-{id}-seen-{seen}"), vec![casts, turn]);
             assert!(passed(&played), "{}", serde_json::to_string_pretty(&played).unwrap());
         }
