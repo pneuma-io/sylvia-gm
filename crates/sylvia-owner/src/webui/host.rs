@@ -7,8 +7,8 @@
 use super::owner::OwnerProcess;
 use super::{
     browser_command, host_platform, is_identity, is_valid_upload_name, is_webui_command, token_urlsafe,
-    RemoteAccess, WebUIError, COOKIE, EXPORTS, MAX_BYTES, MAX_UPLOAD_BYTES, MAX_UPLOAD_PARAMS_BYTES,
-    REMOTE_COOKIE, REMOTE_SESSION_SECONDS,
+    unusable_name, RemoteAccess, WebUIError, COOKIE, EXPORTS, MAX_BYTES, MAX_UPLOAD_BYTES,
+    MAX_UPLOAD_PARAMS_BYTES, REMOTE_COOKIE, REMOTE_SESSION_SECONDS,
 };
 use crate::diagnostics::VERSION;
 use bytes::Bytes;
@@ -937,6 +937,8 @@ impl LocalWebUI {
         let mut received_params = false;
         let mut total = 0usize;
         let mut paths: Vec<PathBuf> = Vec::new();
+        // An import goes on without a file whose name can't be used, and lists it with the reason.
+        let mut left_out: Vec<Json> = Vec::new();
         let limit = match kind {
             "builder" => 8,
             "import" => sylvia_app::import_review::MAX_FILES,
@@ -981,21 +983,25 @@ impl LocalWebUI {
             } else if name.as_deref() == Some("file")
                 && filename.as_deref().is_some_and(|name| !name.is_empty())
             {
-                if paths.len() >= limit {
+                let place = paths.len() + left_out.len();
+                if place >= limit {
                     return Err(invalid("Too many selected files."));
                 }
                 let filename = filename.unwrap_or_default();
-                if !is_valid_upload_name(&filename) {
-                    return Err(invalid("Invalid selected filename."));
-                }
-                let folder = directory.path.join(paths.len().to_string());
+                let folder = directory.path.join(place.to_string());
                 std::fs::create_dir(&folder).map_err(|_| invalid("Invalid selected filename."))?;
                 let target = folder.join(&filename);
-                let mut output = std::fs::OpenOptions::new()
-                    .write(true)
-                    .create_new(true)
-                    .open(&target)
-                    .map_err(|_| invalid("Invalid selected filename."))?;
+                let mut output = if is_valid_upload_name(&filename) {
+                    std::fs::OpenOptions::new().write(true).create_new(true).open(&target).ok()
+                } else {
+                    None
+                };
+                if output.is_none() {
+                    if kind != "import" {
+                        return Err(invalid("Invalid selected filename."));
+                    }
+                    left_out.push(serde_json::json!({"file": filename, "reason": unusable_name(&filename)}));
+                }
                 while let Some(chunk) =
                     part.chunk().await.map_err(|_| invalid("Unsupported upload field."))?
                 {
@@ -1003,16 +1009,19 @@ impl LocalWebUI {
                     if total > MAX_UPLOAD_BYTES {
                         return Err(HttpError::too_large(MAX_UPLOAD_BYTES).into());
                     }
-                    std::io::Write::write_all(&mut output, &chunk).map_err(|_| {
+                    let Some(output) = &mut output else { continue };
+                    std::io::Write::write_all(output, &chunk).map_err(|_| {
                         HttpError::new(StatusCode::INTERNAL_SERVER_ERROR, "500 Internal Server Error")
                     })?;
                 }
-                paths.push(target);
+                if output.is_some() {
+                    paths.push(target);
+                }
             } else {
                 return Err(invalid("Unsupported upload field."));
             }
         }
-        if paths.is_empty() {
+        if paths.is_empty() && left_out.is_empty() {
             return Err(invalid("Select a file first."));
         }
         let path_text = |path: &PathBuf| Json::String(path.to_string_lossy().into_owned());
@@ -1029,7 +1038,11 @@ impl LocalWebUI {
                 }
                 "ingest_builder_sources"
             };
-            self.file_command(method, owner_params).await?
+            let mut result = self.file_command(method, owner_params).await?;
+            if let Some(unread) = result.get_mut("unread").and_then(Json::as_array_mut) {
+                unread.append(&mut left_out);
+            }
+            result
         } else {
             let method = match kind {
                 "package" => "install_package_file",
