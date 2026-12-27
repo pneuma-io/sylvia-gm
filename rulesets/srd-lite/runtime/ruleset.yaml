@@ -390403,9 +390403,10 @@ tools:
       error: The caster does not have the selected spell prepared.
     - condition: caster_state.is_alive == true
       error: A dead caster cannot gain Temporary Hit Points from this spell.
+    # Casting the spell has looked for the slot and spent it by now, so none being left is no fault.
     - condition: slot_resource == 'no_slot' or (slot_level >= base_level and caster_state.resources[slot_resource]
-        != null and caster_state.resources[slot_resource] > 0)
-      error: The selected spell requires an available slot at or above its base level.
+        != null)
+      error: The selected spell requires a slot at or above its base level.
     - condition: family == 'self_temporary_hit_points' and base_level == 1 and base_dice == 2 and temporary_hit_point_die
         == 'd4' and flat_bonus == 4 and temporary_hit_points_per_slot_level == 5 and range_kind == 'self'
         and range_feet == 0
