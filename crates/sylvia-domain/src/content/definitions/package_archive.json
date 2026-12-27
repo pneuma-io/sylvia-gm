@@ -386,7 +386,7 @@
          },
          "actions": {
           "type": "array",
-          "maxItems": 24,
+          "maxItems": 32,
           "items": {
            "$ref": "#/$defs/action"
           },
@@ -688,17 +688,58 @@
              }
             }
            },
+           "per_feature": {
+            "enum": [
+             true
+            ],
+            "description": "One control for each feature the ruleset lets a character use (character_features), named by the feature and shown to who has it. Its tool is the one that uses features."
+           },
            "granted_when": {
+            "oneOf": [
+             {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+             },
+             {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+               "answers"
+              ],
+              "properties": {
+               "answers": {
+                "type": "object",
+                "minProperties": 1,
+                "maxProperties": 1,
+                "propertyNames": {
+                 "type": "string",
+                 "maxLength": 64,
+                 "pattern": "^[a-z][a-z0-9_]*$"
+                },
+                "additionalProperties": {
+                 "type": "string",
+                 "maxLength": 64,
+                 "pattern": "^[a-z][a-z0-9_]*$"
+                },
+                "description": "A moment and a change it takes: whoever has a feature (character_features) that answers there with that change has the control."
+               }
+              }
+             }
+            ],
+            "description": "Who has this control at all: an expression over the character (actor, the participant's record, and actor_state, its entity). A character for whom it is false isn't shown the control."
+           },
+           "replaces": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 2000,
-            "description": "Who has this control at all: an expression over the character (actor, the participant's record, and actor_state, its entity). A character for whom it is false isn't shown the control."
+            "pattern": "^\\S(?:[\\s\\S]*\\S)?$(?![\\s\\S])",
+            "description": "The id of the older control on the same panel this one stands in for. A character is shown one of the two: this one when it has it and its tool is on offer, otherwise the older one."
            },
            "choices": {
             "type": "object",
             "minProperties": 1,
             "maxProperties": 16,
-            "description": "Where each tool input the player picks gets its values: from a list (from, with each value's label) or a bounded number (range). The owner runs the tool's preconditions for each value.",
+            "description": "Where each tool input the player picks gets its values: from a list (from, with each value's label), a bounded number (range) or the player's own words (text). The owner runs the tool's preconditions for each value.",
             "propertyNames": {
              "type": "string",
              "minLength": 1,
@@ -718,6 +759,35 @@
                "type": "string",
                "minLength": 1,
                "maxLength": 2000
+              },
+              "per": {
+               "type": "string",
+               "minLength": 1,
+               "maxLength": 64,
+               "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+               "description": "Another input of the same control. The expressions here may read it by its name, and are worked out for each of its values; one that gives nothing for a value asks nothing there."
+              },
+              "text": {
+               "type": "object",
+               "additionalProperties": false,
+               "required": [
+                "max"
+               ],
+               "description": "Words the player writes, given to the tool as they are.",
+               "properties": {
+                "max": {
+                 "type": "string",
+                 "minLength": 1,
+                 "maxLength": 2000,
+                 "description": "The most characters."
+                }
+               }
+              },
+              "where": {
+               "type": "string",
+               "minLength": 1,
+               "maxLength": 2000,
+               "description": "Which values of from belong in the list: an expression over the names label reads. A value for which it is false is left out."
               },
               "range": {
                "type": "object",

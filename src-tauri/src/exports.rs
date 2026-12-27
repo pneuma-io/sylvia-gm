@@ -10,6 +10,8 @@ use std::sync::Mutex;
 use tauri::{AppHandle, Manager};
 
 pub(crate) const MAIN_TITLE: &str = "Sylvia GM";
+/// While Sylvia saves the last of its work after the player closed it.
+pub(crate) const FINISHING_TITLE: &str = "Sylvia GM: finishing up";
 pub(crate) const WAITING_TITLE: &str = "Sylvia GM - closing when the export is saved";
 
 #[derive(Default)]

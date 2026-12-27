@@ -5,7 +5,8 @@
 use super::context::{Combat, ExecutionContext, NestedMode};
 use super::error::{float_to_int, ExecError};
 use super::handlers;
-use super::template::{resolve_params, resolve_template, resolve_wording};
+use super::snapshots::{refresh_entity_snapshots, refresh_participant_snapshots};
+use super::template::{resolve_params, resolve_saying, resolve_template, resolve_value, resolve_wording};
 use super::time;
 use super::tool::{execute_tool, ToolHost};
 use crate::expr::eval::Limit;
@@ -13,24 +14,6 @@ use crate::expr::value::{Dict, Value};
 use crate::expr::{EvalError, ExecutionBudget};
 use crate::ruleset::authoring_shape::UNSET_NAMES;
 use crate::ruleset::schema_validator::EffectKind;
-
-/// Whether a deterministic preflight may run the effect.
-fn runs_in_preflight(kind: EffectKind) -> bool {
-    use EffectKind as E;
-    matches!(
-        kind,
-        E::Set
-            | E::Require
-            | E::Call
-            | E::Condition
-            | E::ForEach
-            | E::Sort
-            | E::ListPush
-            | E::ListPop
-            | E::TableLookup
-            | E::SpatialQuery
-    )
-}
 
 /// Runs each effect in turn.
 pub fn execute_effects(
@@ -115,8 +98,16 @@ fn run_effect(effect: &Value, ctx: &mut ExecutionContext<'_>, host: &dyn ToolHos
             Err(error) => return Err(ExecError::from(error).in_effect(name)),
         }
     }
-    if ctx.budget.preflight_only && !runs_in_preflight(effect_type) {
-        return Err(ExecError::effect(name, "This effect is unavailable during a deterministic preflight"));
+    if !effect_type.only_looks() {
+        if ctx.budget.preflight_only {
+            return Err(ExecError::effect(
+                name,
+                "This effect is unavailable during a deterministic preflight",
+            ));
+        }
+        if ctx.budget.dry_run.get() {
+            return Err(ExecError::effect(name, "This effect is unavailable inside a dry run"));
+        }
     }
     let failed_before = ctx.budget.failed_values.borrow().len();
     use EffectKind as E;
@@ -126,7 +117,11 @@ fn run_effect(effect: &Value, ctx: &mut ExecutionContext<'_>, host: &dyn ToolHos
         E::Decrement => handle_modify_field(&body, ctx, -1),
         E::Require => handle_require(&body, ctx),
         E::Condition => handle_conditional(&body, ctx, host),
+        E::DryRun => handle_dry_run(&body, ctx, host),
         E::Log => handle_log(&body, ctx),
+        E::Moment => super::moments::handle_moment(&body, effect_map, ctx, host.features()),
+        E::Feature => super::feature_use::handle_feature(&body, ctx, host.features()),
+        E::Period => super::feature_use::handle_period(&body, ctx, host.features()),
         E::Narrate => handle_narrate(&body, effect_map, ctx),
         E::Publish => handle_publish(&body, ctx),
         E::CreateEntity => handle_create_entity(&body, ctx),
@@ -186,60 +181,6 @@ fn writes_own_name(kind: EffectKind, body: &Value) -> bool {
     matches!(map.get(target), Some(Value::Str(name)) if name.starts_with('_'))
 }
 
-// ── Value resolution ──────────────────────────────────────────────────────────────────────
-
-/// Mappings and lists recursively, `"true"`/`"false"`/`"null"`, other text evaluated, and typed
-/// YAML literals as they are. Text that isn't a formula ([`ExecutionContext::is_plain_text`])
-/// is its own text. A formula that fails, or that names something never set, is `None` and is recorded.
-pub fn resolve_value(expr: &Value, ctx: &ExecutionContext<'_>) -> Result<Value, ExecError> {
-    resolve_saying(expr, ctx, false)
-}
-
-/// [`resolve_value`]; with `may_be_unset`, a name that was never set is empty on purpose.
-fn resolve_saying(expr: &Value, ctx: &ExecutionContext<'_>, may_be_unset: bool) -> Result<Value, ExecError> {
-    match expr {
-        Value::Dict(map) => {
-            let mut out = Dict::new();
-            for (key, item) in map.iter() {
-                out.insert(key.clone(), resolve_saying(item, ctx, may_be_unset)?);
-            }
-            Ok(Value::dict(out))
-        }
-        Value::List(items) => {
-            let items = items.iter().map(|item| resolve_saying(item, ctx, may_be_unset));
-            Ok(Value::list(items.collect::<Result<_, _>>()?))
-        }
-        Value::Str(text) => {
-            match &**text {
-                "true" => return Ok(Value::Bool(true)),
-                "false" => return Ok(Value::Bool(false)),
-                "null" => return Ok(Value::None),
-                _ => {}
-            }
-            // Text that is no expression is text too.
-            let Ok(node) = crate::expr::eval::parsed(text) else { return Ok(expr.clone()) };
-            if ctx.is_plain_text(text, &node) {
-                return Ok(expr.clone());
-            }
-            match ctx.with_eval(|eval| crate::expr::evaluate(&node, eval)) {
-                Err(EvalError::Expression(error)) => {
-                    ctx.record_failed_value(text, error.message);
-                    Ok(ctx.stands_as(text))
-                }
-                Err(error) => Err(error.into()),
-                Ok(value) => {
-                    // A formula may give null; a name by itself that was never set is a mistake.
-                    if let (false, Value::None, Some(name)) = (may_be_unset, &value, ctx.unset_name(&node)) {
-                        ctx.record_failed_value(text, format!("'{name}' was never set"));
-                    }
-                    Ok(value)
-                }
-            }
-        }
-        other => Ok(super::context::deep_copy(other)),
-    }
-}
-
 /// A resolved amount truncated to an integer.
 pub(crate) fn to_int(value: &Value) -> Result<i64, ExecError> {
     match value {
@@ -292,59 +233,6 @@ pub(crate) fn resolve_entity_ref(reference: &str, ctx: &ExecutionContext<'_>) ->
         return Some(id.to_string());
     }
     Some(reference.to_owned())
-}
-
-pub(crate) fn refresh_entity_snapshots(ctx: &mut ExecutionContext<'_>) -> Result<(), ExecError> {
-    let Some(bridge) = ctx.state_bridge.as_deref() else {
-        return Ok(());
-    };
-    let ids: Vec<String> = ctx.entities.keys().cloned().collect();
-    for id in ids {
-        if !bridge.entity_exists(&id) {
-            continue;
-        }
-        let snapshot = bridge.get_entity(&id)?;
-        ctx.budget.given(&id);
-        ctx.entities.insert(id.clone(), snapshot.clone());
-        let names: Vec<String> = ctx
-            .params
-            .iter()
-            .filter(|(name, value)| {
-                ctx.extras.entity_parameter_names.contains(*name)
-                    && matches!(value, Value::Str(v) if **v == *id)
-                    && ctx.vars.contains_key(*name)
-            })
-            .map(|(name, _)| name.clone())
-            .collect();
-        for name in names {
-            ctx.budget.given(&name);
-            ctx.vars.insert(name, snapshot.clone());
-        }
-    }
-    refresh_participant_snapshots(ctx)
-}
-
-fn refresh_participant_snapshots(ctx: &mut ExecutionContext<'_>) -> Result<(), ExecError> {
-    let Some(bridge) = ctx.state_bridge.as_deref() else {
-        return Ok(());
-    };
-    let names: Vec<String> = ctx.extras.participant_parameter_names.iter().cloned().collect();
-    for name in names {
-        let id = match ctx.params.get(&name) {
-            None | Some(Value::None) => continue,
-            Some(Value::Str(id)) => id.to_string(),
-            Some(other) => {
-                return Err(ExecError::type_error(format!("unhashable type: '{}'", other.type_name())))
-            }
-        };
-        let snapshot = bridge.get_participant(&id)?;
-        ctx.budget.given(&name);
-        ctx.vars.insert(name, snapshot.clone());
-        if !bridge.entity_exists(&id) {
-            ctx.entities.insert(id, snapshot);
-        }
-    }
-    Ok(())
 }
 
 // ── Handlers ──────────────────────────────────────────────────────────────────────────────
@@ -494,6 +382,34 @@ fn handle_conditional(
         execute_effect(&effect, ctx, host)?;
     }
     Ok(())
+}
+
+/// A look partway through an action: runs `do`, which may use only what a look may. Nothing saved
+/// that they change stays changed; the rule's own names they set do, unless a rule refuses one of them:
+/// then `on_refusal` runs instead. A mistake in the ruleset passes through.
+fn handle_dry_run(
+    body: &Value,
+    ctx: &mut ExecutionContext<'_>,
+    host: &dyn ToolHost,
+) -> Result<(), ExecError> {
+    let map = body_dict(body, "dry_run", "body must be a dict")?;
+    let steps = |name: &str| map.get(name).cloned().unwrap_or_else(|| Value::list(Vec::new()));
+    let held = ctx.hold();
+    let around = ctx.budget.dry_run.replace(true);
+    let done = execute_effects(&steps("do"), ctx, host);
+    ctx.budget.dry_run.set(around);
+    match done {
+        Err(ExecError::PreCondition { .. }) => {
+            ctx.put_back(held);
+            execute_effects(&steps("on_refusal"), ctx, host)
+        }
+        Ok(()) => {
+            let looked = ctx.hold();
+            ctx.put_back(held.with_names_of(looked));
+            refresh_entity_snapshots(ctx)
+        }
+        other => other,
+    }
 }
 
 /// Appends to a context list variable in place, creating it when absent: every alias of
@@ -855,9 +771,10 @@ fn handle_nested_call(
     let result = result?;
     if !result.success {
         let kind = result.failure_kind.as_deref();
-        if matches!(kind, Some("precondition" | "parameter_validation"))
-            && result.error.as_deref().is_some_and(|e| !e.is_empty())
-        {
+        // Inside a dry run only a rule's own refusal is one: a wrong input is the ruleset's mistake.
+        let refused =
+            kind == Some("precondition") || kind == Some("parameter_validation") && !ctx.budget.dry_run.get();
+        if refused && result.error.as_deref().is_some_and(|e| !e.is_empty()) {
             return Err(ExecError::precondition(tool_name, result.error.unwrap()));
         }
         let message = result

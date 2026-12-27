@@ -30,7 +30,8 @@
 
 use super::actions::{participant_context, ActionError};
 use super::content_reads::CatalogTool;
-use super::direct_actions::{Failure, ResolvedControl};
+use super::direct_actions::ResolvedControl;
+use super::failure::Failure;
 use crate::action_guarantees::applied;
 use crate::character_building::action::campaign_of;
 use crate::character_building::card::{mistaken, Card};

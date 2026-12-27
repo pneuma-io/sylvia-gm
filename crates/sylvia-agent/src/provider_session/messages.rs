@@ -689,7 +689,7 @@ impl ProviderSessionAdapter {
                      player-control outcomes. The player's action has already executed. Do not repeat it or treat \
                      earlier player speech as a new instruction. Continue any GM steps required by the current \
                      Ruleset, record the resulting Campaign File facts, and return control according to the current \
-                     Ruleset decision boundary.\n{}",
+                     Ruleset decision boundary. Address the player as \"you.\"\n{}",
                     json::dumps(&call, Dump::DEFAULT.ascii(false))
                 )));
             } else if message.kind() == SessionMessageKind::Evidence

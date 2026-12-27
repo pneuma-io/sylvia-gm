@@ -1,0 +1,320 @@
+{
+  "monk.martial_arts/unarmed": {
+    "hero": {"level": 1, "abilities": {"dexterity": 17, "strength": 10}, "holds": {"main_hand": null, "off_hand": null}},
+    "fight": true,
+    "rolls": [[20, 15], [6, 4]],
+    "steps": [
+      {"do": [{"resolve_unarmed_strike": {"actor": "hero", "actor_state": "hero", "target_state": "wolf-1", "effect": "damage", "attack_ability": "dexterity", "use_martial_arts_die": true, "advantage": false, "disadvantage": false, "actor_can_see_target": true, "target_can_see_actor": true, "target_is_charmer": false, "fear_source_in_sight": false}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "wolf.hp", "from": 40, "book": "damage"},
+        {"at": "did.0.context._adjusted_total", "above": 15, "book": "attack_bonus"}
+      ]}
+    ]
+  },
+  "monk.martial_arts/dagger": {
+    "hero": {"level": 1, "holds": {"main_hand": "dagger", "off_hand": null}},
+    "fight": true,
+    "rolls": [[20, 15], [6, 3]],
+    "steps": [
+      {"do": [{"resolve_combat_attack": {"actor": "hero", "target": "wolf-1", "weapon": "dagger", "attack_sequence": "primary", "use_graze_on_miss": false, "attack_mode": "melee", "attack_ability": "dexterity", "circumstantial_modifier": 0, "advantage": false, "disadvantage": false, "target_is_charmer": false, "fear_source_in_sight": false, "wielding_two_handed": false, "use_martial_arts_die": true}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.context._damage_roll.sides", "equals": 6, "book": "die"}
+      ]}
+    ]
+  },
+  "monk.martial_arts/quarterstaff": {
+    "hero": {"level": 1, "holds": {"main_hand": "quarterstaff", "off_hand": "quarterstaff"}},
+    "fight": true,
+    "rolls": [[20, 15], [8, 3]],
+    "steps": [
+      {"do": [{"resolve_combat_attack": {"actor": "hero", "target": "wolf-1", "weapon": "quarterstaff", "attack_sequence": "primary", "use_graze_on_miss": false, "attack_mode": "melee", "attack_ability": "dexterity", "circumstantial_modifier": 0, "advantage": false, "disadvantage": false, "target_is_charmer": false, "fear_source_in_sight": false, "wielding_two_handed": true}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.context._damage_roll.sides", "equals": 8, "book": "die"}
+      ]}
+    ]
+  },
+  "monk.martial_arts/longsword": {
+    "hero": {"level": 1, "holds": {"main_hand": "longsword", "off_hand": null}},
+    "fight": true,
+    "rolls": [],
+    "steps": [
+      {"do": [{"resolve_unarmed_strike": {"actor": "hero", "actor_state": "hero", "target_state": "wolf-1", "effect": "damage", "attack_ability": "dexterity", "use_martial_arts_die": true, "advantage": false, "disadvantage": false, "actor_can_see_target": true, "target_can_see_actor": true, "target_is_charmer": false, "fear_source_in_sight": false}}, {"resolve_monk_bonus_strike": {"actor": "hero", "actor_state": "hero", "target_state": "wolf-1", "effect": "damage", "attack_ability": "dexterity", "use_martial_arts_die": false, "advantage": false, "disadvantage": false, "actor_can_see_target": true, "target_can_see_actor": true, "target_is_charmer": false, "fear_source_in_sight": false, "sequence": "martial_arts"}}], "shows": [
+        {"at": "did.0.status", "equals": "rejected", "book": "benefits"},
+        {"at": "did.1.status", "equals": "rejected", "book": "bonus_unarmed_strike"}
+      ]}
+    ]
+  },
+  "monk.martial_arts/bonus-without-attack": {
+    "hero": {"level": 1, "holds": {"main_hand": null, "off_hand": null}},
+    "fight": true,
+    "rolls": [[20, 15], [6, 4]],
+    "steps": [
+      {"do": [{"take_dodge_action": {"actor": "hero"}}, {"resolve_monk_bonus_strike": {"actor": "hero", "actor_state": "hero", "target_state": "wolf-1", "effect": "damage", "attack_ability": "dexterity", "use_martial_arts_die": true, "advantage": false, "disadvantage": false, "actor_can_see_target": true, "target_can_see_actor": true, "target_is_charmer": false, "fear_source_in_sight": false, "sequence": "martial_arts"}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.1.status", "equals": "action_committed", "book": "allowed"},
+        {"at": "hero.bonus_action", "equals": 0}
+      ]}
+    ]
+  },
+  "monk.martial_arts/grapple-dc": {
+    "hero": {"level": 1, "abilities": {"dexterity": 17}, "holds": {"main_hand": null, "off_hand": null}},
+    "fight": true,
+    "rolls": [[20, 2]],
+    "steps": [
+      {"do": [{"resolve_unarmed_strike": {"actor": "hero", "actor_state": "hero", "target_state": "wolf-1", "effect": "grapple", "attack_ability": "dexterity", "use_martial_arts_die": false, "advantage": false, "disadvantage": false, "actor_can_see_target": true, "target_can_see_actor": true, "target_is_charmer": false, "fear_source_in_sight": false, "target_save_ability": "strength", "hand_free": true}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.context._save_dc", "book": "dc"}
+      ]}
+    ]
+  },
+  "monk.martial_arts/shield": {
+    "hero": {"level": 1, "holds": {"main_hand": null, "off_hand": "shield"}},
+    "fight": true,
+    "rolls": [],
+    "steps": [
+      {"do": [{"resolve_unarmed_strike": {"actor": "hero", "actor_state": "hero", "target_state": "wolf-1", "effect": "damage", "attack_ability": "dexterity", "use_martial_arts_die": true, "advantage": false, "disadvantage": false, "actor_can_see_target": true, "target_can_see_actor": true, "target_is_charmer": false, "fear_source_in_sight": false}}], "shows": [
+        {"at": "did.0.status", "equals": "rejected", "book": "benefits"}
+      ]}
+    ]
+  },
+  "monk.martial_arts/armor": {
+    "hero": {"level": 1, "holds": {"main_hand": null, "off_hand": null}, "wears": {"armor_type": "leather_armor", "inventory_item": "leather", "magic_bonus": 0}},
+    "fight": true,
+    "rolls": [],
+    "steps": [
+      {"do": [{"resolve_unarmed_strike": {"actor": "hero", "actor_state": "hero", "target_state": "wolf-1", "effect": "damage", "attack_ability": "dexterity", "use_martial_arts_die": true, "advantage": false, "disadvantage": false, "actor_can_see_target": true, "target_can_see_actor": true, "target_is_charmer": false, "fear_source_in_sight": false}}, {"not_offered": {"resolve_monk_bonus_strike": {"actor": "hero", "actor_state": "hero", "target_state": "wolf-1", "effect": "damage", "attack_ability": "dexterity", "use_martial_arts_die": false, "advantage": false, "disadvantage": false, "actor_can_see_target": true, "target_can_see_actor": true, "target_is_charmer": false, "fear_source_in_sight": false, "sequence": "martial_arts"}}}], "shows": [
+        {"at": "did.0.status", "equals": "rejected", "book": "benefits"},
+        {"at": "did.1.status", "equals": "rejected", "book": "bonus_unarmed_strike"}
+      ]}
+    ]
+  },
+  "monk.martial_arts/die-4": {
+    "hero": {"level": 4, "holds": {"main_hand": null, "off_hand": null}},
+    "fight": true,
+    "rolls": [[20, 15], [6, 3]],
+    "steps": [
+      {"do": [{"resolve_unarmed_strike": {"actor": "hero", "actor_state": "hero", "target_state": "wolf-1", "effect": "damage", "attack_ability": "dexterity", "use_martial_arts_die": true, "advantage": false, "disadvantage": false, "actor_can_see_target": true, "target_can_see_actor": true, "target_is_charmer": false, "fear_source_in_sight": false}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.context._martial_arts_die", "book": "die"},
+        {"at": "did.0.context._unarmed_damage_roll.sides", "equals": 6}
+      ]}
+    ]
+  },
+  "monk.martial_arts/die-5": {
+    "hero": {"level": 5, "holds": {"main_hand": null, "off_hand": null}},
+    "fight": true,
+    "rolls": [[20, 15], [8, 3]],
+    "steps": [
+      {"do": [{"resolve_unarmed_strike": {"actor": "hero", "actor_state": "hero", "target_state": "wolf-1", "effect": "damage", "attack_ability": "dexterity", "use_martial_arts_die": true, "advantage": false, "disadvantage": false, "actor_can_see_target": true, "target_can_see_actor": true, "target_is_charmer": false, "fear_source_in_sight": false}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.context._martial_arts_die", "book": "die"},
+        {"at": "did.0.context._unarmed_damage_roll.sides", "equals": 8}
+      ]}
+    ]
+  },
+  "monk.martial_arts/die-10": {
+    "hero": {"level": 10, "holds": {"main_hand": null, "off_hand": null}},
+    "fight": true,
+    "rolls": [[20, 15], [8, 3]],
+    "steps": [
+      {"do": [{"resolve_unarmed_strike": {"actor": "hero", "actor_state": "hero", "target_state": "wolf-1", "effect": "damage", "attack_ability": "dexterity", "use_martial_arts_die": true, "advantage": false, "disadvantage": false, "actor_can_see_target": true, "target_can_see_actor": true, "target_is_charmer": false, "fear_source_in_sight": false}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.context._martial_arts_die", "book": "die"},
+        {"at": "did.0.context._unarmed_damage_roll.sides", "equals": 8}
+      ]}
+    ]
+  },
+  "monk.martial_arts/die-11": {
+    "hero": {"level": 11, "holds": {"main_hand": null, "off_hand": null}},
+    "fight": true,
+    "rolls": [[20, 15], [10, 3]],
+    "steps": [
+      {"do": [{"resolve_unarmed_strike": {"actor": "hero", "actor_state": "hero", "target_state": "wolf-1", "effect": "damage", "attack_ability": "dexterity", "use_martial_arts_die": true, "advantage": false, "disadvantage": false, "actor_can_see_target": true, "target_can_see_actor": true, "target_is_charmer": false, "fear_source_in_sight": false}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.context._martial_arts_die", "book": "die"},
+        {"at": "did.0.context._unarmed_damage_roll.sides", "equals": 10}
+      ]}
+    ]
+  },
+  "monk.martial_arts/die-16": {
+    "hero": {"level": 16, "holds": {"main_hand": null, "off_hand": null}},
+    "fight": true,
+    "rolls": [[20, 15], [10, 3]],
+    "steps": [
+      {"do": [{"resolve_unarmed_strike": {"actor": "hero", "actor_state": "hero", "target_state": "wolf-1", "effect": "damage", "attack_ability": "dexterity", "use_martial_arts_die": true, "advantage": false, "disadvantage": false, "actor_can_see_target": true, "target_can_see_actor": true, "target_is_charmer": false, "fear_source_in_sight": false}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.context._martial_arts_die", "book": "die"},
+        {"at": "did.0.context._unarmed_damage_roll.sides", "equals": 10}
+      ]}
+    ]
+  },
+  "monk.martial_arts/die-17": {
+    "hero": {"level": 17, "holds": {"main_hand": null, "off_hand": null}},
+    "fight": true,
+    "rolls": [[20, 15], [12, 3]],
+    "steps": [
+      {"do": [{"resolve_unarmed_strike": {"actor": "hero", "actor_state": "hero", "target_state": "wolf-1", "effect": "damage", "attack_ability": "dexterity", "use_martial_arts_die": true, "advantage": false, "disadvantage": false, "actor_can_see_target": true, "target_can_see_actor": true, "target_is_charmer": false, "fear_source_in_sight": false}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.context._martial_arts_die", "book": "die"},
+        {"at": "did.0.context._unarmed_damage_roll.sides", "equals": 12}
+      ]}
+    ]
+  },
+  "monk.monks_focus/points-2": {
+    "hero": {"level": 2},
+    "steps": [
+      {"do": [{"rest": "long"}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "hero.resource_maxima.focus_point", "book": "points"},
+        {"at": "hero.resources.focus_point", "book": "points"}
+      ]}
+    ]
+  },
+  "monk.monks_focus/level-1": {
+    "hero": {"level": 1, "holds": {"main_hand": null, "off_hand": null}},
+    "fight": true,
+    "rolls": [],
+    "steps": [
+      {"do": [{"resolve_monk_bonus_strike": {"actor": "hero", "actor_state": "hero", "target_state": "wolf-1", "effect": "damage", "attack_ability": "dexterity", "use_martial_arts_die": true, "advantage": false, "disadvantage": false, "actor_can_see_target": true, "target_can_see_actor": true, "target_is_charmer": false, "fear_source_in_sight": false, "sequence": "flurry"}}, {"not_offered": {"use_monk_focus_action": {"actor": "hero", "actor_state": "hero", "feature": "patient_defense", "spend_focus": true}}}], "shows": [
+        {"at": "did.0.status", "equals": "rejected", "book": "points"},
+        {"at": "did.1.status", "equals": "rejected"},
+        {"at": "hero.bonus_action", "equals": null}
+      ]},
+      {"do": [{"not_offered": {"use_monk_focus_action": {"actor": "hero", "actor_state": "hero", "feature": "step_of_the_wind", "spend_focus": false}}}], "shows": [
+        {"at": "did.0.status", "equals": "rejected"},
+        {"at": "hero.bonus_action", "equals": null}
+      ]}
+    ]
+  },
+  "monk.monks_focus/dc": {
+    "hero": {"level": 5, "abilities": {"wisdom": 16}, "holds": {"main_hand": null, "off_hand": null}, "pools": {"focus_point": [5, 5]}},
+    "fight": true,
+    "rolls": [[20, 15], [8, 1], [20, 2]],
+    "steps": [
+      {"do": [{"resolve_unarmed_strike": {"actor": "hero", "actor_state": "hero", "target_state": "wolf-1", "effect": "damage", "attack_ability": "dexterity", "use_martial_arts_die": true, "advantage": false, "disadvantage": false, "actor_can_see_target": true, "target_can_see_actor": true, "target_is_charmer": false, "fear_source_in_sight": false, "use_stunning_strike": true}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.context._stunning_save_dc", "book": "dc"},
+        {"at": "hero.resources.focus_point", "equals": 4}
+      ]}
+    ]
+  },
+  "monk.monks_focus/flurry": {
+    "hero": {"level": 5, "holds": {"main_hand": null, "off_hand": null}, "pools": {"focus_point": [5, 5]}},
+    "fight": true,
+    "rolls": [[20, 15], [8, 1], [20, 15], [8, 1], [20, 15], [8, 1], [20, 15], [8, 1]],
+    "steps": [
+      {"do": [{"resolve_unarmed_strike": {"actor": "hero", "actor_state": "hero", "target_state": "wolf-1", "effect": "damage", "attack_ability": "dexterity", "use_martial_arts_die": true, "advantage": false, "disadvantage": false, "actor_can_see_target": true, "target_can_see_actor": true, "target_is_charmer": false, "fear_source_in_sight": false}}, {"resolve_unarmed_strike": {"actor": "hero", "actor_state": "hero", "target_state": "wolf-1", "effect": "damage", "attack_ability": "dexterity", "use_martial_arts_die": true, "advantage": false, "disadvantage": false, "actor_can_see_target": true, "target_can_see_actor": true, "target_is_charmer": false, "fear_source_in_sight": false}}, {"resolve_monk_bonus_strike": {"actor": "hero", "actor_state": "hero", "target_state": "wolf-1", "effect": "damage", "attack_ability": "dexterity", "use_martial_arts_die": true, "advantage": false, "disadvantage": false, "actor_can_see_target": true, "target_can_see_actor": true, "target_is_charmer": false, "fear_source_in_sight": false, "sequence": "flurry"}}, {"resolve_monk_bonus_strike": {"actor": "hero", "actor_state": "hero", "target_state": "wolf-1", "effect": "damage", "attack_ability": "dexterity", "use_martial_arts_die": true, "advantage": false, "disadvantage": false, "actor_can_see_target": true, "target_can_see_actor": true, "target_is_charmer": false, "fear_source_in_sight": false, "sequence": "flurry_followup"}}, {"resolve_monk_bonus_strike": {"actor": "hero", "actor_state": "hero", "target_state": "wolf-1", "effect": "damage", "attack_ability": "dexterity", "use_martial_arts_die": true, "advantage": false, "disadvantage": false, "actor_can_see_target": true, "target_can_see_actor": true, "target_is_charmer": false, "fear_source_in_sight": false, "sequence": "flurry_followup"}}, {"resolve_unarmed_strike": {"actor": "hero", "actor_state": "hero", "target_state": "wolf-1", "effect": "damage", "attack_ability": "dexterity", "use_martial_arts_die": true, "advantage": false, "disadvantage": false, "actor_can_see_target": true, "target_can_see_actor": true, "target_is_charmer": false, "fear_source_in_sight": false}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed", "counts": "attacks"},
+        {"at": "did.1.status", "equals": "action_committed", "counts": "attacks"},
+        {"at": "did.2.status", "equals": "action_committed", "counts": "attacks"},
+        {"at": "did.3.status", "equals": "action_committed", "counts": "attacks"},
+        {"at": "did.4.status", "equals": "rejected"},
+        {"at": "did.5.status", "equals": "rejected"},
+        {"at": "hero.resources.focus_point", "book": "points"},
+        {"at": "hero.bonus_action", "equals": 0, "book": "bonus_action_left"}
+      ]}
+    ]
+  },
+  "monk.monks_focus/patient-free": {
+    "hero": {"level": 3, "pools": {"focus_point": [0, 3]}},
+    "fight": true,
+    "before_the_fight": [{"record_srd_creature_relationship": {"actor_state": "wolf-1", "toward_state": "hero", "attitude": "hostile"}}],
+    "rolls": [],
+    "steps": [
+      {"do": [{"use_monk_focus_action": {"actor": "hero", "actor_state": "hero", "feature": "patient_defense", "spend_focus": true}}, {"use_monk_focus_action": {"actor": "hero", "actor_state": "hero", "feature": "patient_defense", "spend_focus": false}}], "shows": [
+        {"at": "did.0.status", "equals": "rejected"},
+        {"at": "did.1.status", "equals": "action_committed"},
+        {"at": "hero.dodging", "equals": false, "book": "dodge"},
+        {"at": "hero.action", "equals": null},
+        {"at": "hero.bonus_action", "equals": 0}
+      ]},
+      {"do": [{"move_srd_scene_creature": {"actor_state": "hero", "destination": [-30, 0, 0]}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "wolf.reaction_available", "equals": true},
+        {"at": "hero.movement_remaining", "equals": 10, "feet": true, "book": "disengage"}
+      ]}
+    ]
+  },
+  "monk.monks_focus/patient-paid": {
+    "hero": {"level": 3, "pools": {"focus_point": [3, 3]}},
+    "fight": true,
+    "before_the_fight": [{"record_srd_creature_relationship": {"actor_state": "wolf-1", "toward_state": "hero", "attitude": "hostile"}}],
+    "rolls": [],
+    "steps": [
+      {"do": [{"use_monk_focus_action": {"actor": "hero", "actor_state": "hero", "feature": "patient_defense", "spend_focus": true}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "hero.dodging", "equals": true, "book": "dodge"},
+        {"at": "hero.resources.focus_point", "book": "points"}
+      ]},
+      {"do": [{"move_srd_scene_creature": {"actor_state": "hero", "destination": [-30, 0, 0]}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "wolf.reaction_available", "equals": true},
+        {"at": "hero.movement_remaining", "equals": 10, "feet": true, "book": "disengage"}
+      ]}
+    ]
+  },
+  "monk.monks_focus/step-free": {
+    "hero": {"level": 3, "pools": {"focus_point": [0, 3]}},
+    "fight": true,
+    "before_the_fight": [{"record_srd_creature_relationship": {"actor_state": "wolf-1", "toward_state": "hero", "attitude": "hostile"}}],
+    "rolls": [],
+    "steps": [
+      {"do": [{"use_monk_focus_action": {"actor": "hero", "actor_state": "hero", "feature": "step_of_the_wind", "spend_focus": false}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "hero.movement_remaining", "equals": 80, "book": "dash"},
+        {"at": "hero.action", "equals": null}
+      ]},
+      {"do": [{"move_srd_scene_creature": {"actor_state": "hero", "destination": [-30, 0, 0]}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "combat.opportunity_attack_pending", "equals": true, "book": "disengage"}
+      ]}
+    ]
+  },
+  "monk.monks_focus/step-paid": {
+    "hero": {"level": 3, "pools": {"focus_point": [3, 3]}},
+    "fight": true,
+    "before_the_fight": [{"record_srd_creature_relationship": {"actor_state": "wolf-1", "toward_state": "hero", "attitude": "hostile"}}],
+    "rolls": [],
+    "steps": [
+      {"do": [{"use_monk_focus_action": {"actor": "hero", "actor_state": "hero", "feature": "step_of_the_wind", "spend_focus": true}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "hero.movement_remaining", "book": "movement"},
+        {"at": "hero.jump_distance_multiplier", "book": "jump_multiplier"},
+        {"at": "hero.resources.focus_point", "equals": 2}
+      ]},
+      {"do": [{"move_srd_scene_creature": {"actor_state": "hero", "destination": [-30, 0, 0]}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "wolf.reaction_available", "equals": true},
+        {"at": "hero.movement_remaining", "equals": 50, "feet": true, "book": "provokes"}
+      ]}
+    ]
+  },
+  "monk.monks_focus/short-rest": {
+    "hero": {"level": 6, "pools": {"focus_point": [0, 6]}},
+    "steps": [
+      {"do": [{"rest": "short"}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "hero.resources.focus_point", "book": "points"}
+      ]}
+    ]
+  },
+  "monk.monks_focus/long-rest": {
+    "hero": {"level": 6, "pools": {"focus_point": [0, 6]}},
+    "steps": [
+      {"do": [{"rest": "long"}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "hero.resources.focus_point", "book": "points"}
+      ]}
+    ]
+  },
+  "monk.monks_focus/two-classes": {
+    "hero": {"level": 4, "also": {"class": "rogue", "level": 3}},
+    "steps": [
+      {"do": [{"rest": "long"}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "hero.resource_maxima.focus_point", "book": "points"},
+        {"at": "hero.resources.focus_point", "book": "points"}
+      ]}
+    ]
+  }
+}

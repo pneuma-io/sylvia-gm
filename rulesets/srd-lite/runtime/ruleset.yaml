@@ -12314,6 +12314,37 @@ definition_row_schemas:
     - creature_type
     additionalProperties: false
 definitions:
+  srd_divine_spark:
+    ways: [heal, radiant, necrotic]
+    labels: {heal: Restore Hit Points, radiant: Radiant damage, necrotic: Necrotic damage}
+  srd_sensed_types: {celestial: Celestial, fiend: Fiend, undead: Undead}
+  srd_natures_ward:
+    none: []
+    land_arid: [fire]
+    land_polar: [cold]
+    land_temperate: [lightning]
+    land_tropical: [poison]
+  srd_mindless_rage: [charmed, frightened]
+  srd_die_sides: {d4: 4, d6: 6, d8: 8, d10: 10, d12: 12}
+  srd_resilience_types: [acid, bludgeoning, cold, fire, lightning, necrotic, piercing, poison, psychic, radiant, slashing, thunder]
+  srd_feature_conditions:
+    turn_undead: [incapacitated, frightened]
+    intimidating_presence: [frightened]
+  srd_counts_in_words: [none, one, two, three, four, five, six, seven, eight, nine, ten]
+  srd_slot_choices:
+  - []
+  - [1]
+  - [2]
+  - [3]
+  - [4]
+  - [5]
+  - [6]
+  - [7]
+  - [8]
+  - [9]
+  srd_font_of_magic:
+    levels: [2, 3, 5, 7, 9]
+    points: [2, 3, 5, 6, 7]
   srd_advancement_subclass_features:
     berserker:
     - level: 3
@@ -46655,6 +46686,7 @@ state_kinds:
       has_delayed_blast_fireball_sources: {type: boolean}
       has_detection_masks: {type: boolean}
       has_divination_spells: {type: boolean}
+      has_divine_sense: {type: boolean}
       has_dragon_breath: {type: boolean}
       has_earthquake_fissure_falls: {type: boolean}
       has_earthquakes: {type: boolean}
@@ -46724,6 +46756,7 @@ state_kinds:
       has_truth_zones: {type: boolean}
       has_tsunami_pending_exits: {type: boolean}
       has_tsunami_sources: {type: boolean}
+      has_turned_undead: {type: boolean}
       has_wall_of_fire: {type: boolean}
       has_wall_of_ice: {type: boolean}
       has_web: {type: boolean}
@@ -49025,6 +49058,9 @@ state_kinds:
                 inventory_item: {}
                 material_id: {}
             target_state_id: {}
+      srd_ended_rages:
+        type: object
+        additionalProperties: {type: [string, 'null']}
       srd_last_minor_earth_shroud:
         type: object
         properties:
@@ -50123,6 +50159,21 @@ state_kinds:
       exhaustion_level: {type: integer, minimum: 0, maximum: 6}
       experience_points: {}
       expertise_skills: {type: array, maxItems: 18, uniqueItems: true}
+      feature_condition_immunities: {type: array, items: {type: string}}
+      feature_climbs: {type: boolean}
+      feature_resistances: {type: array, items: {type: string}}
+      feature_uses: {type: object, additionalProperties: {type: integer}}
+      features_in_effect:
+        type: array
+        items:
+          type: object
+          properties:
+            feature: {type: string}
+            from: {type: string}
+            through: {type: boolean}
+            turn_of: {type: string}
+            until: {type: integer}
+            until_turn: {type: integer}
       extended_casting:
         type: [object, 'null']
         properties:
@@ -50191,6 +50242,7 @@ state_kinds:
           cast_id: {}
           concentration_sequence: {}
           created_time_stop_id: {}
+      fiendish_resilience: {type: string}
       fighter_level: {type: integer, minimum: 0, maximum: 20}
       fighting_actor_ids:
         type: array
@@ -51664,6 +51716,1431 @@ resources:
     - start_srd_control_behavior_turn
     - start_srd_control_order_turn
     - take_srd_turn_start_action
+character_features:
+  kind: creature
+  sources:
+    class:
+      from: actor.data.classes
+      id: row.id
+      level: row.level
+      names: srd_advancement_class_names
+    subclass:
+      from: actor.data.classes
+      id: actor.data.subclasses[row.id]
+      level: row.level
+  moments:
+    test:
+      gives:
+        kind: [ability_check, saving_throw, attack_roll]
+        ability: [strength, dexterity, constitution, intelligence, wisdom, charisma]
+        skill: text
+        tool: text
+      changes:
+        advantage: any
+    test_die:
+      gives:
+        kind: [ability_check, saving_throw, attack_roll]
+        ability: [strength, dexterity, constitution, intelligence, wisdom, charisma]
+        skill: text
+        tool: text
+        proficient: boolean
+        die: number
+      changes:
+        least_die: highest
+    test_total:
+      gives:
+        kind: [ability_check, saving_throw, attack_roll]
+        ability: [strength, dexterity, constitution, intelligence, wisdom, charisma]
+        skill: text
+        tool: text
+        total: number
+      changes:
+        least_total: highest
+    initiative_roll:
+      changes:
+        advantage: any
+        bardic_inspiration: highest
+        wild_shape: highest
+    turn_begins:
+      changes:
+        healing: sum
+        heroic_inspiration: any
+    death_save:
+      changes:
+        advantage: any
+        counts_as_20: lowest
+    short_rest:
+      changes:
+        exhaustion_off: sum
+    body:
+      changes:
+        divine_sense: any
+        invisible: any
+        fly_speed: highest
+        climbs: any
+        jump_score: highest
+    pact_rite:
+      changes:
+        slots_back: highest
+    turning:
+      changes:
+        radiant_dice: highest
+    guard:
+      changes:
+        resistances: list
+        condition_immunities: list
+    rage_begins:
+      changes:
+        conditions_ended: list
+    heals:
+      gives:
+        by: [spell, class_feature]
+        slot_level: number
+      changes:
+        bonus: sum
+        highest_dice: any
+        healer_regains: sum
+  uses: {tool: use_srd_feature, holder: actor_state, feature: feature}
+  clock:
+    now: if(state.lasting_tick == null, 0, floor(state.lasting_tick))
+    minute: 20
+    round: 2
+    turns: turns_started
+    turn_of: if(combat.turn_active == true, combat.active_actor, null)
+  periods:
+    long_rest: {back: after a Long Rest}
+    turn: {back: on your next turn}
+  features:
+    danger_sense:
+      label: Danger Sense
+      text: You have Advantage on Dexterity saving throws unless you are Incapacitated.
+      held_by: {class: barbarian, level: 2}
+      answers:
+        at: test
+        when: kind == 'saving_throw' and ability == 'dexterity' and not ('incapacitated' in actor_state.conditions
+          or 'paralyzed' in actor_state.conditions or 'petrified' in actor_state.conditions or 'stunned'
+          in actor_state.conditions or 'unconscious' in actor_state.conditions)
+        changes: {advantage: true}
+    feral_instinct:
+      label: Feral Instinct
+      text: You have Advantage on Initiative rolls.
+      held_by: {class: barbarian, level: 7}
+      answers:
+        at: initiative_roll
+        changes: {advantage: true}
+    indomitable_might:
+      label: Indomitable Might
+      text: A Strength check or saving throw of yours is never lower than your Strength score.
+      held_by: {class: barbarian, level: 18}
+      answers:
+        at: test_total
+        when: ability == 'strength' and kind != 'attack_roll' and total < if(actor_state.form_statistics_replaced
+          == true, actor_state.form_ability_scores.strength, if(actor_state.has_recovery_ability_reductions
+          == true, actor_state.ability_scores.strength, actor.data.abilities.strength))
+        changes:
+          least_total: if(actor_state.form_statistics_replaced == true, actor_state.form_ability_scores.strength,
+            if(actor_state.has_recovery_ability_reductions == true, actor_state.ability_scores.strength,
+            actor.data.abilities.strength))
+    remarkable_athlete:
+      label: Remarkable Athlete
+      text: You have Advantage on Initiative rolls and Strength (Athletics) checks.
+      held_by: {subclass: champion, level: 3}
+      answers:
+      - at: test
+        when: kind == 'ability_check' and ability == 'strength' and skill == 'athletics'
+        changes: {advantage: true}
+      - at: initiative_roll
+        changes: {advantage: true}
+    reliable_talent:
+      label: Reliable Talent
+      text: On a check you are proficient in, a roll of 9 or lower counts as a 10.
+      held_by: {class: rogue, level: 7}
+      answers:
+        at: test_die
+        when: kind == 'ability_check' and proficient and die < 10
+        changes: {least_die: 10}
+    font_of_inspiration:
+      label: Font of Inspiration
+      text: Expend a spell slot to regain a use of Bardic Inspiration. All of its uses also come back on
+        a Short Rest.
+      held_by: {class: bard, level: 5}
+      use:
+        picks:
+          slot_level:
+            from: definitions.srd_slot_choices[if(value_or(actor_state.resources.spell_slot_1, 0) > 0, 1, 0)] +
+              definitions.srd_slot_choices[if(value_or(actor_state.resources.spell_slot_2, 0) > 0, 2, 0)] +
+              definitions.srd_slot_choices[if(value_or(actor_state.resources.spell_slot_3, 0) > 0, 3, 0)] +
+              definitions.srd_slot_choices[if(value_or(actor_state.resources.spell_slot_4, 0) > 0, 4, 0)] +
+              definitions.srd_slot_choices[if(value_or(actor_state.resources.spell_slot_5, 0) > 0, 5, 0)] +
+              definitions.srd_slot_choices[if(value_or(actor_state.resources.spell_slot_6, 0) > 0, 6, 0)] +
+              definitions.srd_slot_choices[if(value_or(actor_state.resources.spell_slot_7, 0) > 0, 7, 0)] +
+              definitions.srd_slot_choices[if(value_or(actor_state.resources.spell_slot_8, 0) > 0, 8, 0)] +
+              definitions.srd_slot_choices[if(value_or(actor_state.resources.spell_slot_9, 0) > 0, 9, 0)]
+            label: "'Level ' + text(value) + ' spell slot'"
+        needs:
+        - condition: actor_state.resources.bardic_inspiration < actor_state.resource_maxima.bardic_inspiration
+          reason: You have all of your Bardic Inspiration.
+        - condition: value_or(actor_state.resources.spell_slot_1, 0) > 0 or
+            value_or(actor_state.resources.spell_slot_2, 0) > 0 or
+            value_or(actor_state.resources.spell_slot_3, 0) > 0 or
+            value_or(actor_state.resources.spell_slot_4, 0) > 0 or
+            value_or(actor_state.resources.spell_slot_5, 0) > 0 or
+            value_or(actor_state.resources.spell_slot_6, 0) > 0 or
+            value_or(actor_state.resources.spell_slot_7, 0) > 0 or
+            value_or(actor_state.resources.spell_slot_8, 0) > 0 or
+            value_or(actor_state.resources.spell_slot_9, 0) > 0
+          reason: You have no spell slots left.
+        - condition: slot_level == null or value_or(actor_state.resources['spell_slot_' + text(slot_level)], 0) > 0
+          reason: You have no spell slot of that level left.
+        steps:
+        - set:
+            field: _slot_spent
+            value: "'spell_slot_' + text(slot_level)"
+        - call: spend_srd_resource
+          params:
+            target: '{_actor_state_id}'
+            resource: '{_slot_spent}'
+            amount: 1
+        - call: restore_srd_resource
+          params:
+            target: '{_actor_state_id}'
+            resource: bardic_inspiration
+            amount: 1
+            hit_die_class: ''
+        - list_push:
+            list: _feature_rows
+            value: {label: "'Bardic Inspiration left'", value: actor_state.resources.bardic_inspiration}
+        - publish:
+            fields:
+              _feature: _feature
+              _feature_rows: _feature_rows
+              actor: {data: {name: actor.data.name}}
+    superior_inspiration:
+      label: Superior Inspiration
+      text: When you roll Initiative with fewer than two uses of Bardic Inspiration left, you have two again.
+      held_by: {class: bard, level: 18}
+      answers:
+        at: initiative_roll
+        changes: {bardic_inspiration: 2}
+    wild_resurgence:
+      label: Wild Resurgence
+      text: Once on each of your turns, when you have no uses of Wild Shape left, expend a spell slot to give
+        yourself one.
+      held_by: {class: druid, level: 5}
+      use:
+        picks:
+          slot_level:
+            from: definitions.srd_slot_choices[if(value_or(actor_state.resources.spell_slot_1, 0) > 0, 1, 0)] +
+              definitions.srd_slot_choices[if(value_or(actor_state.resources.spell_slot_2, 0) > 0, 2, 0)] +
+              definitions.srd_slot_choices[if(value_or(actor_state.resources.spell_slot_3, 0) > 0, 3, 0)] +
+              definitions.srd_slot_choices[if(value_or(actor_state.resources.spell_slot_4, 0) > 0, 4, 0)] +
+              definitions.srd_slot_choices[if(value_or(actor_state.resources.spell_slot_5, 0) > 0, 5, 0)] +
+              definitions.srd_slot_choices[if(value_or(actor_state.resources.spell_slot_6, 0) > 0, 6, 0)] +
+              definitions.srd_slot_choices[if(value_or(actor_state.resources.spell_slot_7, 0) > 0, 7, 0)] +
+              definitions.srd_slot_choices[if(value_or(actor_state.resources.spell_slot_8, 0) > 0, 8, 0)] +
+              definitions.srd_slot_choices[if(value_or(actor_state.resources.spell_slot_9, 0) > 0, 9, 0)]
+            label: "'Level ' + text(value) + ' spell slot'"
+        needs:
+        # Once on each turn of a fight. Outside one nobody takes turns, and it can be done again.
+        - condition: combat.encounter_active != true or value_or(actor_state.feature_uses.wild_resurgence, 0) == 0
+          reason: Wild Resurgence is spent. It comes back on your next turn.
+        - condition: actor_state.resources.wild_shape == 0
+          reason: You still have a use of Wild Shape.
+        - condition: value_or(actor_state.resources.spell_slot_1, 0) > 0 or
+            value_or(actor_state.resources.spell_slot_2, 0) > 0 or
+            value_or(actor_state.resources.spell_slot_3, 0) > 0 or
+            value_or(actor_state.resources.spell_slot_4, 0) > 0 or
+            value_or(actor_state.resources.spell_slot_5, 0) > 0 or
+            value_or(actor_state.resources.spell_slot_6, 0) > 0 or
+            value_or(actor_state.resources.spell_slot_7, 0) > 0 or
+            value_or(actor_state.resources.spell_slot_8, 0) > 0 or
+            value_or(actor_state.resources.spell_slot_9, 0) > 0
+          reason: You have no spell slots left.
+        - condition: slot_level == null or value_or(actor_state.resources['spell_slot_' + text(slot_level)], 0) > 0
+          reason: You have no spell slot of that level left.
+        limit: {times: 99, per: turn}
+        steps:
+        - set:
+            field: _slot_spent
+            value: "'spell_slot_' + text(slot_level)"
+        - call: spend_srd_resource
+          params:
+            target: '{_actor_state_id}'
+            resource: '{_slot_spent}'
+            amount: 1
+        - call: restore_srd_resource
+          params:
+            target: '{_actor_state_id}'
+            resource: wild_shape
+            amount: 1
+            hit_die_class: ''
+        - list_push:
+            list: _feature_rows
+            value: {label: "'Wild Shape left'", value: actor_state.resources.wild_shape}
+        - publish:
+            fields:
+              _feature: _feature
+              _feature_rows: _feature_rows
+              actor: {data: {name: actor.data.name}}
+    wild_resurgence_slot:
+      label: "Wild Resurgence: Spell Slot"
+      text: Expend a use of Wild Shape to give yourself a level 1 spell slot, once before each Long Rest.
+      held_by: {class: druid, level: 5}
+      use:
+        needs: {condition: actor_state.resources.wild_shape >= 1, reason: You have no uses of Wild Shape left.}
+        limit: {times: 1, per: long_rest}
+        steps:
+        - call: spend_srd_resource
+          params:
+            target: '{_actor_state_id}'
+            resource: wild_shape
+            amount: 1
+        - set:
+            field: actor_state.resources.spell_slot_1
+            value: actor_state.resources.spell_slot_1 + 1
+        - list_push:
+            list: _feature_rows
+            value: {label: "'Wild Shape left'", value: actor_state.resources.wild_shape}
+        - list_push:
+            list: _feature_rows
+            value: {label: "'Level 1 spell slots'", value: actor_state.resources.spell_slot_1}
+        - publish:
+            fields:
+              _feature: _feature
+              _feature_rows: _feature_rows
+              actor: {data: {name: actor.data.name}}
+    natural_recovery:
+      label: Natural Recovery
+      text: As you finish a Short Rest, regain spell slots with a combined level of up to half your Druid level,
+        none above level 5, once before each Long Rest.
+      held_by: {subclass: circle_of_land, level: 6}
+      use:
+        picks:
+          level_1_slots:
+            label: "if(value == 0, '', definitions.srd_counts_in_words[value] + if(value == 1, ' level 1 slot', ' level 1 slots'))"
+            range:
+              min: '0'
+              max: max(0, min(value_or(actor_state.resource_maxima.spell_slot_1, 0) - value_or(actor_state.resources.spell_slot_1,
+                0), (actor.data.level + 1) // 2 // 1))
+          level_2_slots:
+            label: "if(value == 0, '', definitions.srd_counts_in_words[value] + if(value == 1, ' level 2 slot', ' level 2 slots'))"
+            range:
+              min: '0'
+              max: max(0, min(value_or(actor_state.resource_maxima.spell_slot_2, 0) - value_or(actor_state.resources.spell_slot_2,
+                0), (actor.data.level + 1) // 2 // 2))
+          level_3_slots:
+            label: "if(value == 0, '', definitions.srd_counts_in_words[value] + if(value == 1, ' level 3 slot', ' level 3 slots'))"
+            range:
+              min: '0'
+              max: max(0, min(value_or(actor_state.resource_maxima.spell_slot_3, 0) - value_or(actor_state.resources.spell_slot_3,
+                0), (actor.data.level + 1) // 2 // 3))
+          level_4_slots:
+            label: "if(value == 0, '', definitions.srd_counts_in_words[value] + if(value == 1, ' level 4 slot', ' level 4 slots'))"
+            range:
+              min: '0'
+              max: max(0, min(value_or(actor_state.resource_maxima.spell_slot_4, 0) - value_or(actor_state.resources.spell_slot_4,
+                0), (actor.data.level + 1) // 2 // 4))
+          level_5_slots:
+            label: "if(value == 0, '', definitions.srd_counts_in_words[value] + if(value == 1, ' level 5 slot', ' level 5 slots'))"
+            range:
+              min: '0'
+              max: max(0, min(value_or(actor_state.resource_maxima.spell_slot_5, 0) - value_or(actor_state.resources.spell_slot_5,
+                0), (actor.data.level + 1) // 2 // 5))
+        needs:
+        - condition: combat.encounter_active != true and actor_state.short_rest_hit_dice_available == true and
+            actor_state.short_rest_hit_dice_tick == state.lasting_tick
+          reason: Use this right after a Short Rest.
+        - condition: level_1_slots + level_2_slots * 2 + level_3_slots * 3 + level_4_slots * 4 + level_5_slots * 5 >= 1
+          reason: Choose at least one spell slot.
+        - condition: level_1_slots + level_2_slots * 2 + level_3_slots * 3 + level_4_slots * 4 + level_5_slots * 5 <= (_feature.level + 1) // 2
+          reason: Together those slots are more than half your level.
+        - condition: level_1_slots <= max(0, value_or(actor_state.resource_maxima.spell_slot_1, 0) -
+            value_or(actor_state.resources.spell_slot_1, 0)) and
+            level_2_slots <= max(0, value_or(actor_state.resource_maxima.spell_slot_2, 0) - value_or(actor_state.resources.spell_slot_2, 0)) and
+            level_3_slots <= max(0, value_or(actor_state.resource_maxima.spell_slot_3, 0) - value_or(actor_state.resources.spell_slot_3, 0))
+          reason: You haven't spent that many spell slots.
+        - condition: level_4_slots <= max(0, value_or(actor_state.resource_maxima.spell_slot_4, 0) - value_or(actor_state.resources.spell_slot_4, 0)) and
+            level_5_slots <= max(0, value_or(actor_state.resource_maxima.spell_slot_5, 0) - value_or(actor_state.resources.spell_slot_5, 0))
+          reason: You haven't spent that many spell slots.
+        limit: {times: 1, per: long_rest}
+        steps:
+        - list_push:
+            list: _feature_rows
+            value: {label: "'Slot levels regained'", value: level_1_slots + level_2_slots * 2 + level_3_slots * 3 + level_4_slots * 4 + level_5_slots * 5}
+        - condition: level_1_slots > 0
+          on_true:
+          - call: restore_srd_resource
+            params:
+              target: '{_actor_state_id}'
+              resource: spell_slot_1
+              amount: '{level_1_slots}'
+              hit_die_class: ''
+          - list_push:
+              list: _feature_rows
+              value: {label: "'Level 1 spell slots regained'", value: level_1_slots}
+        - condition: level_2_slots > 0
+          on_true:
+          - call: restore_srd_resource
+            params:
+              target: '{_actor_state_id}'
+              resource: spell_slot_2
+              amount: '{level_2_slots}'
+              hit_die_class: ''
+          - list_push:
+              list: _feature_rows
+              value: {label: "'Level 2 spell slots regained'", value: level_2_slots}
+        - condition: level_3_slots > 0
+          on_true:
+          - call: restore_srd_resource
+            params:
+              target: '{_actor_state_id}'
+              resource: spell_slot_3
+              amount: '{level_3_slots}'
+              hit_die_class: ''
+          - list_push:
+              list: _feature_rows
+              value: {label: "'Level 3 spell slots regained'", value: level_3_slots}
+        - condition: level_4_slots > 0
+          on_true:
+          - call: restore_srd_resource
+            params:
+              target: '{_actor_state_id}'
+              resource: spell_slot_4
+              amount: '{level_4_slots}'
+              hit_die_class: ''
+          - list_push:
+              list: _feature_rows
+              value: {label: "'Level 4 spell slots regained'", value: level_4_slots}
+        - condition: level_5_slots > 0
+          on_true:
+          - call: restore_srd_resource
+            params:
+              target: '{_actor_state_id}'
+              resource: spell_slot_5
+              amount: '{level_5_slots}'
+              hit_die_class: ''
+          - list_push:
+              list: _feature_rows
+              value: {label: "'Level 5 spell slots regained'", value: level_5_slots}
+        - publish:
+            fields:
+              _feature: _feature
+              _feature_rows: _feature_rows
+              actor: {data: {name: actor.data.name}}
+    archdruid:
+      label: Archdruid
+      text: When you roll Initiative with no uses of Wild Shape left, you regain one.
+      held_by: {class: druid, level: 20}
+      answers:
+        at: initiative_roll
+        changes: {wild_shape: 1}
+    nature_magician:
+      label: Nature Magician
+      text: Turn uses of Wild Shape into one spell slot, two slot levels for each use, once before each Long
+        Rest.
+      held_by: {class: druid, level: 20}
+      use:
+        picks:
+          uses_turned:
+            range: {min: '1', max: 'min(4, actor_state.resources.wild_shape)'}
+            label: "definitions.srd_counts_in_words[value] + if(value == 1, ' use', ' uses')"
+        needs: {condition: actor_state.resources.wild_shape >= 1, reason: You have no uses of Wild Shape left.}
+        limit: {times: 1, per: long_rest}
+        steps:
+        - call: spend_srd_resource
+          params:
+            target: '{_actor_state_id}'
+            resource: wild_shape
+            amount: '{uses_turned}'
+        - set:
+            field: _slot_gained
+            value: "'spell_slot_' + text(uses_turned * 2)"
+        - set:
+            field: actor_state.resources.{_slot_gained}
+            value: actor_state.resources[_slot_gained] + 1
+        - list_push:
+            list: _feature_rows
+            value: {label: "'Spell slot level'", value: uses_turned * 2}
+        - list_push:
+            list: _feature_rows
+            value: {label: "'Wild Shape left'", value: actor_state.resources.wild_shape}
+        - publish:
+            fields:
+              _feature: _feature
+              _feature_rows: _feature_rows
+              actor: {data: {name: actor.data.name}}
+    heroic_warrior:
+      label: Heroic Warrior
+      text: In a fight you start each of your turns with Heroic Inspiration.
+      held_by: {subclass: champion, level: 10}
+      answers:
+        at: turn_begins
+        when: actor_state.heroic_inspiration != true
+        changes: {heroic_inspiration: true}
+    survivor:
+      label: Survivor
+      text: You have Advantage on Death Saving Throws, where an 18 or 19 counts as a 20. While Bloodied, you
+        regain Hit Points at the start of each of your turns.
+      held_by: {subclass: champion, level: 18}
+      answers:
+      - at: death_save
+        changes: {advantage: true, counts_as_20: 18}
+      - at: turn_begins
+        when: actor_state.hp >= 1 and actor_state.hp * 2 <= actor_state.max_hp
+        changes: {healing: "max(0, 5 + actor_state.constitution_modifier)"}
+    tireless:
+      label: Tireless
+      text: As a Magic action, give yourself 1d8 plus your Wisdom modifier Temporary Hit Points. Each Short
+        Rest also takes one level of Exhaustion off you.
+      held_by: {class: ranger, level: 10}
+      answers:
+        at: short_rest
+        changes: {exhaustion_off: 1}
+      use:
+        spends:
+        - {resource: action, amount: 1}
+        limit: {times: "max(1, (actor.data.abilities.wisdom - 10) // 2)", per: long_rest}
+        steps:
+        - dice:
+            expression: 1d8
+            modifier: (actor.data.abilities.wisdom - 10) // 2
+          store_as: _tireless_roll
+        - set:
+            field: _temporary_hit_points
+            value: max(1, _tireless_roll.total + _tireless_roll.modifier)
+        - set:
+            field: _more_temporary_hit_points
+            value: _temporary_hit_points > actor_state.temp_hp
+        - call: grant_temporary_hit_points
+          params:
+            target: '{_actor_state_id}'
+            amount: '{_temporary_hit_points}'
+            accept_new: '{_more_temporary_hit_points}'
+        - list_push:
+            list: _feature_rows
+            value: {label: "'Rolled'", value: _temporary_hit_points}
+        - list_push:
+            list: _feature_rows
+            value: {label: "'Temporary Hit Points'", value: actor_state.temp_hp}
+        - publish:
+            fields:
+              _feature: _feature
+              _feature_rows: _feature_rows
+              actor: {data: {name: actor.data.name}}
+    natures_veil:
+      label: Nature's Veil
+      text: As a Bonus Action, turn Invisible until the end of your next turn.
+      held_by: {class: ranger, level: 14}
+      answers:
+        at: body
+        changes: {invisible: true}
+      use:
+        spends:
+        - {resource: bonus_action, amount: 1}
+        - {resource: action, amount: 1, when: actor_state.spell_slow == true}
+        limit: {times: "max(1, (actor.data.abilities.wisdom - 10) // 2)", per: long_rest}
+        lasts: {turn_ends: 1}
+        steps:
+        - publish:
+            fields:
+              _feature: _feature
+              _feature_rows: _feature_rows
+              actor: {data: {name: actor.data.name}}
+    magical_cunning:
+      label: Magical Cunning
+      text: Spend a minute on a rite to regain up to half of your Pact Magic spell slots.
+      held_by: {class: warlock, level: 2}
+      use:
+        needs:
+        - condition: combat.encounter_active != true
+          reason: The rite takes a minute. Do it when the fight is over.
+        - condition: actor_state.resources['spell_slot_' + text(min(5, (_feature.level + 1) // 2))] < actor_state.resource_maxima['spell_slot_' + text(min(5, (_feature.level + 1) // 2))]
+          reason: You have all of your Pact Magic spell slots.
+        limit: {times: 1, per: long_rest}
+        steps:
+        - set:
+            field: _pact_slots
+            value: "'spell_slot_' + text(min(5, (_feature.level + 1) // 2))"
+        - moment:
+            name: pact_rite
+            holder: actor_state
+          store_as: _features
+        - set:
+            field: _pact_slots_back
+            value: min(actor_state.resource_maxima[_pact_slots] - actor_state.resources[_pact_slots], if(_features.slots_back
+              != null, _features.slots_back, (actor_state.resource_maxima[_pact_slots] + 1) // 2))
+        - call: advance_srd_lasting_time
+          params:
+            lasting_state: state
+            elapsed_rounds: 10
+        - call: restore_srd_resource
+          params:
+            target: '{_actor_state_id}'
+            resource: '{_pact_slots}'
+            amount: '{_pact_slots_back}'
+            hit_die_class: ''
+        - list_push:
+            list: _feature_rows
+            value: {label: "'Spell slots regained'", value: _pact_slots_back}
+        - publish:
+            fields:
+              _feature: _feature
+              _feature_rows: _feature_rows
+              actor: {data: {name: actor.data.name}}
+    eldritch_master:
+      label: Eldritch Master
+      text: Magical Cunning brings back all of your Pact Magic spell slots.
+      held_by: {class: warlock, level: 20}
+      answers:
+        at: pact_rite
+        changes: {slots_back: 4}
+    font_of_magic:
+      label: "Font of Magic: Sorcery Points"
+      text: Expend a spell slot to gain Sorcery Points equal to its level.
+      held_by: {class: sorcerer, level: 2}
+      use:
+        replaces: sorcery-point
+        picks:
+          slot_level:
+            from: definitions.srd_slot_choices[if(value_or(actor_state.resources.spell_slot_1, 0) > 0, 1, 0)] +
+              definitions.srd_slot_choices[if(value_or(actor_state.resources.spell_slot_2, 0) > 0, 2, 0)] +
+              definitions.srd_slot_choices[if(value_or(actor_state.resources.spell_slot_3, 0) > 0, 3, 0)] +
+              definitions.srd_slot_choices[if(value_or(actor_state.resources.spell_slot_4, 0) > 0, 4, 0)] +
+              definitions.srd_slot_choices[if(value_or(actor_state.resources.spell_slot_5, 0) > 0, 5, 0)] +
+              definitions.srd_slot_choices[if(value_or(actor_state.resources.spell_slot_6, 0) > 0, 6, 0)] +
+              definitions.srd_slot_choices[if(value_or(actor_state.resources.spell_slot_7, 0) > 0, 7, 0)] +
+              definitions.srd_slot_choices[if(value_or(actor_state.resources.spell_slot_8, 0) > 0, 8, 0)] +
+              definitions.srd_slot_choices[if(value_or(actor_state.resources.spell_slot_9, 0) > 0, 9, 0)]
+            label: "'Level ' + text(value) + ' spell slot'"
+        needs:
+        - condition: actor_state.resources.sorcery_point < actor_state.resource_maxima.sorcery_point
+          reason: You have all of your Sorcery Points.
+        - condition: value_or(actor_state.resources.spell_slot_1, 0) > 0 or
+            value_or(actor_state.resources.spell_slot_2, 0) > 0 or
+            value_or(actor_state.resources.spell_slot_3, 0) > 0 or
+            value_or(actor_state.resources.spell_slot_4, 0) > 0 or
+            value_or(actor_state.resources.spell_slot_5, 0) > 0 or
+            value_or(actor_state.resources.spell_slot_6, 0) > 0 or
+            value_or(actor_state.resources.spell_slot_7, 0) > 0 or
+            value_or(actor_state.resources.spell_slot_8, 0) > 0 or
+            value_or(actor_state.resources.spell_slot_9, 0) > 0
+          reason: You have no spell slots left.
+        - condition: slot_level == null or value_or(actor_state.resources['spell_slot_' + text(slot_level)], 0) > 0
+          reason: You have no spell slot of that level left.
+        steps:
+        - set:
+            field: _slot_spent
+            value: "'spell_slot_' + text(slot_level)"
+        - call: spend_srd_resource
+          params:
+            target: '{_actor_state_id}'
+            resource: '{_slot_spent}'
+            amount: 1
+        - call: restore_srd_resource
+          params:
+            target: '{_actor_state_id}'
+            resource: sorcery_point
+            amount: '{slot_level}'
+            hit_die_class: ''
+        - list_push:
+            list: _feature_rows
+            value: {label: "'Sorcery Points left'", value: actor_state.resources.sorcery_point}
+        - publish:
+            fields:
+              _feature: _feature
+              _feature_rows: _feature_rows
+              actor: {data: {name: actor.data.name}}
+    font_of_magic_slot:
+      label: "Font of Magic: Spell Slot"
+      text: As a Bonus Action, turn Sorcery Points into a spell slot of level 5 or lower. It is gone after a
+        Long Rest.
+      held_by: {class: sorcerer, level: 2}
+      use:
+        replaces: sorcery-point
+        picks:
+          created_slot:
+            from: "definitions.srd_slot_choices[if(actor_state.resource_maxima.sorcery_point >= definitions.srd_font_of_magic.levels[0], 1, 0)] + definitions.srd_slot_choices[if(actor_state.resource_maxima.sorcery_point >= definitions.srd_font_of_magic.levels[1], 2, 0)] + definitions.srd_slot_choices[if(actor_state.resource_maxima.sorcery_point >= definitions.srd_font_of_magic.levels[2], 3, 0)] + definitions.srd_slot_choices[if(actor_state.resource_maxima.sorcery_point >= definitions.srd_font_of_magic.levels[3], 4, 0)] + definitions.srd_slot_choices[if(actor_state.resource_maxima.sorcery_point >= definitions.srd_font_of_magic.levels[4], 5, 0)]"
+            label: "'Level ' + text(value) + ' for ' + text(definitions.srd_font_of_magic.points[value - 1]) + ' points'"
+        spends:
+        - {resource: bonus_action, amount: 1}
+        - {resource: action, amount: 1, when: actor_state.spell_slow == true}
+        needs:
+        - condition: _feature.level >= definitions.srd_font_of_magic.levels[created_slot - 1]
+          reason: You can't make a slot of that level yet.
+        - condition: actor_state.resources.sorcery_point >= definitions.srd_font_of_magic.points[created_slot - 1]
+          reason: That takes more Sorcery Points than you have.
+        steps:
+        - set:
+            field: _points_spent
+            value: 'definitions.srd_font_of_magic.points[created_slot - 1]'
+        - call: spend_srd_resource
+          params:
+            target: '{_actor_state_id}'
+            resource: sorcery_point
+            amount: '{_points_spent}'
+        - set:
+            field: _slot_gained
+            value: "'spell_slot_' + text(created_slot)"
+        - set:
+            field: actor_state.resources.{_slot_gained}
+            value: actor_state.resources[_slot_gained] + 1
+        - list_push:
+            list: _feature_rows
+            value: {label: "'Sorcery Points left'", value: actor_state.resources.sorcery_point}
+        - publish:
+            fields:
+              _feature: _feature
+              _feature_rows: _feature_rows
+              actor: {data: {name: actor.data.name}}
+    sorcerous_restoration:
+      label: Sorcerous Restoration
+      text: As you finish a Short Rest, regain Sorcery Points, up to half your Sorcerer level.
+      held_by: {class: sorcerer, level: 5}
+      use:
+        needs:
+        - condition: combat.encounter_active != true and actor_state.short_rest_hit_dice_available == true and
+            actor_state.short_rest_hit_dice_tick == state.lasting_tick
+          reason: Use this right after a Short Rest.
+        - condition: actor_state.resources.sorcery_point < actor_state.resource_maxima.sorcery_point
+          reason: You have all of your Sorcery Points.
+        limit: {times: 1, per: long_rest}
+        steps:
+        - set:
+            field: _sorcery_points_back
+            value: min(actor_state.resource_maxima.sorcery_point - actor_state.resources.sorcery_point, _feature.level
+              // 2)
+        - call: restore_srd_resource
+          params:
+            target: '{_actor_state_id}'
+            resource: sorcery_point
+            amount: '{_sorcery_points_back}'
+            hit_die_class: ''
+        - list_push:
+            list: _feature_rows
+            value: {label: "'Sorcery Points regained'", value: _sorcery_points_back}
+        - publish:
+            fields:
+              _feature: _feature
+              _feature_rows: _feature_rows
+              actor: {data: {name: actor.data.name}}
+    dragon_wings:
+      label: Dragon Wings
+      text: As a Bonus Action, grow wings for an hour. You have a Fly Speed of 60 feet.
+      held_by: {subclass: draconic_sorcery, level: 14}
+      answers:
+        at: body
+        changes: {fly_speed: 60}
+      use:
+        spends:
+        - {resource: bonus_action, amount: 1}
+        - {resource: action, amount: 1, when: actor_state.spell_slow == true}
+        limit: {times: 1, per: long_rest}
+        lasts: {minutes: 60}
+        steps:
+        - publish:
+            fields:
+              _feature: _feature
+              _feature_rows: _feature_rows
+              actor: {data: {name: actor.data.name}}
+    dismiss_dragon_wings:
+      label: Dismiss Dragon Wings
+      text: Let your wings vanish.
+      held_by: {while: dragon_wings}
+      use:
+        steps:
+        - feature: {action: end, holder: actor_state, feature: dragon_wings}
+        - call: refresh_srd_feature_effects
+          params:
+            target_state: '{_actor_state_id}'
+        - publish:
+            fields:
+              _feature: _feature
+              _feature_rows: _feature_rows
+              actor: {data: {name: actor.data.name}}
+    restore_dragon_wings:
+      label: Restore Dragon Wings
+      text: Spend 3 Sorcery Points to use Dragon Wings again before a Long Rest.
+      held_by: {subclass: draconic_sorcery, level: 14}
+      use:
+        needs:
+        - condition: actor_state.feature_uses != null and 'dragon_wings' in actor_state.feature_uses
+          reason: You can still use Dragon Wings.
+        - condition: actor_state.resources.sorcery_point >= 3
+          reason: This takes 3 Sorcery Points.
+        steps:
+        - call: spend_srd_resource
+          params:
+            target: '{_actor_state_id}'
+            resource: sorcery_point
+            amount: 3
+        - feature: {action: give_back, holder: actor_state, feature: dragon_wings}
+        - list_push:
+            list: _feature_rows
+            value: {label: "'Sorcery Points left'", value: actor_state.resources.sorcery_point}
+        - publish:
+            fields:
+              _feature: _feature
+              _feature_rows: _feature_rows
+              actor: {data: {name: actor.data.name}}
+    arcane_recovery:
+      label: Arcane Recovery
+      text: As you finish a Short Rest, regain spell slots with a combined level of up to half your Wizard level,
+        none above level 5, once before each Long Rest.
+      held_by: {class: wizard, level: 1}
+      use:
+        replaces: arcane-recovery
+        picks:
+          level_1_slots:
+            label: "if(value == 0, '', definitions.srd_counts_in_words[value] + if(value == 1, ' level 1 slot', ' level 1 slots'))"
+            range:
+              min: '0'
+              max: max(0, min(value_or(actor_state.resource_maxima.spell_slot_1, 0) - value_or(actor_state.resources.spell_slot_1,
+                0), (actor.data.level + 1) // 2 // 1))
+          level_2_slots:
+            label: "if(value == 0, '', definitions.srd_counts_in_words[value] + if(value == 1, ' level 2 slot', ' level 2 slots'))"
+            range:
+              min: '0'
+              max: max(0, min(value_or(actor_state.resource_maxima.spell_slot_2, 0) - value_or(actor_state.resources.spell_slot_2,
+                0), (actor.data.level + 1) // 2 // 2))
+          level_3_slots:
+            label: "if(value == 0, '', definitions.srd_counts_in_words[value] + if(value == 1, ' level 3 slot', ' level 3 slots'))"
+            range:
+              min: '0'
+              max: max(0, min(value_or(actor_state.resource_maxima.spell_slot_3, 0) - value_or(actor_state.resources.spell_slot_3,
+                0), (actor.data.level + 1) // 2 // 3))
+          level_4_slots:
+            label: "if(value == 0, '', definitions.srd_counts_in_words[value] + if(value == 1, ' level 4 slot', ' level 4 slots'))"
+            range:
+              min: '0'
+              max: max(0, min(value_or(actor_state.resource_maxima.spell_slot_4, 0) - value_or(actor_state.resources.spell_slot_4,
+                0), (actor.data.level + 1) // 2 // 4))
+          level_5_slots:
+            label: "if(value == 0, '', definitions.srd_counts_in_words[value] + if(value == 1, ' level 5 slot', ' level 5 slots'))"
+            range:
+              min: '0'
+              max: max(0, min(value_or(actor_state.resource_maxima.spell_slot_5, 0) - value_or(actor_state.resources.spell_slot_5,
+                0), (actor.data.level + 1) // 2 // 5))
+        needs:
+        - condition: actor_state.resources.arcane_recovery >= 1
+          reason: Arcane Recovery is spent. It comes back after a Long Rest.
+        - condition: combat.encounter_active != true and actor_state.short_rest_hit_dice_available == true and
+            actor_state.short_rest_hit_dice_tick == state.lasting_tick
+          reason: Use this right after a Short Rest.
+        - condition: level_1_slots + level_2_slots * 2 + level_3_slots * 3 + level_4_slots * 4 + level_5_slots * 5 >= 1
+          reason: Choose at least one spell slot.
+        - condition: level_1_slots + level_2_slots * 2 + level_3_slots * 3 + level_4_slots * 4 + level_5_slots * 5 <= (_feature.level + 1) // 2
+          reason: Together those slots are more than half your level.
+        - condition: level_1_slots <= max(0, value_or(actor_state.resource_maxima.spell_slot_1, 0) -
+            value_or(actor_state.resources.spell_slot_1, 0)) and
+            level_2_slots <= max(0, value_or(actor_state.resource_maxima.spell_slot_2, 0) - value_or(actor_state.resources.spell_slot_2, 0)) and
+            level_3_slots <= max(0, value_or(actor_state.resource_maxima.spell_slot_3, 0) - value_or(actor_state.resources.spell_slot_3, 0))
+          reason: You haven't spent that many spell slots.
+        - condition: level_4_slots <= max(0, value_or(actor_state.resource_maxima.spell_slot_4, 0) - value_or(actor_state.resources.spell_slot_4, 0)) and
+            level_5_slots <= max(0, value_or(actor_state.resource_maxima.spell_slot_5, 0) - value_or(actor_state.resources.spell_slot_5, 0))
+          reason: You haven't spent that many spell slots.
+        steps:
+        - call: spend_srd_resource
+          params:
+            target: '{_actor_state_id}'
+            resource: arcane_recovery
+            amount: 1
+        - list_push:
+            list: _feature_rows
+            value: {label: "'Slot levels regained'", value: level_1_slots + level_2_slots * 2 + level_3_slots * 3 + level_4_slots * 4 + level_5_slots * 5}
+        - condition: level_1_slots > 0
+          on_true:
+          - call: restore_srd_resource
+            params:
+              target: '{_actor_state_id}'
+              resource: spell_slot_1
+              amount: '{level_1_slots}'
+              hit_die_class: ''
+          - list_push:
+              list: _feature_rows
+              value: {label: "'Level 1 spell slots regained'", value: level_1_slots}
+        - condition: level_2_slots > 0
+          on_true:
+          - call: restore_srd_resource
+            params:
+              target: '{_actor_state_id}'
+              resource: spell_slot_2
+              amount: '{level_2_slots}'
+              hit_die_class: ''
+          - list_push:
+              list: _feature_rows
+              value: {label: "'Level 2 spell slots regained'", value: level_2_slots}
+        - condition: level_3_slots > 0
+          on_true:
+          - call: restore_srd_resource
+            params:
+              target: '{_actor_state_id}'
+              resource: spell_slot_3
+              amount: '{level_3_slots}'
+              hit_die_class: ''
+          - list_push:
+              list: _feature_rows
+              value: {label: "'Level 3 spell slots regained'", value: level_3_slots}
+        - condition: level_4_slots > 0
+          on_true:
+          - call: restore_srd_resource
+            params:
+              target: '{_actor_state_id}'
+              resource: spell_slot_4
+              amount: '{level_4_slots}'
+              hit_die_class: ''
+          - list_push:
+              list: _feature_rows
+              value: {label: "'Level 4 spell slots regained'", value: level_4_slots}
+        - condition: level_5_slots > 0
+          on_true:
+          - call: restore_srd_resource
+            params:
+              target: '{_actor_state_id}'
+              resource: spell_slot_5
+              amount: '{level_5_slots}'
+              hit_die_class: ''
+          - list_push:
+              list: _feature_rows
+              value: {label: "'Level 5 spell slots regained'", value: level_5_slots}
+        - publish:
+            fields:
+              _feature: _feature
+              _feature_rows: _feature_rows
+              actor: {data: {name: actor.data.name}}
+    divine_spark:
+      label: Divine Spark
+      text: As a Magic action, spend a use of Channel Divinity on another creature you can see within 30
+        feet. Restore Hit Points to it, or deal Radiant or Necrotic damage, half on a Constitution save.
+      held_by: {class: cleric, level: 2}
+      use:
+        chosen: {target_state: Choose a creature within 30 feet first.}
+        picks:
+          spark_as: {from: definitions.srd_divine_spark.ways, label: 'definitions.srd_divine_spark.labels[value]'}
+        needs:
+        - condition: actor_state.resources.channel_divinity >= 1
+          reason: Channel Divinity is spent. One use comes back after a Short Rest, all after a Long Rest.
+        - {condition: _target_state_id != _actor_state_id, reason: Choose another creature.}
+        - {condition: target_state.is_alive == true, reason: That creature is dead.}
+        - {condition: target_distance == null or target_distance <= 30, reason: It is more than 30 feet away.}
+        - {condition: target_seen != false, reason: You can't see it.}
+        - condition: spark_as != 'heal' or target_state.max_hp == null or target_state.hp < target_state.max_hp
+          reason: It has all of its Hit Points.
+        spends:
+        - {resource: action, amount: 1}
+        - {resource: bonus_action, amount: 1, when: actor_state.spell_slow == true}
+        steps:
+        - call: spend_srd_resource
+          params:
+            target: '{_actor_state_id}'
+            resource: channel_divinity
+            amount: 1
+        - set:
+            field: _spark_dice
+            value: 1 + if(_feature.level >= 7, 1, 0) + if(_feature.level >= 13, 1, 0) + if(_feature.level >= 18, 1, 0)
+        - moment:
+            name: heals
+            holder: actor_state
+            gives:
+              by: "'class_feature'"
+              slot_level: 0
+          store_as: _heals
+        - set:
+            field: _spark_most
+            value: max(0, _spark_dice * 8 + (actor.data.abilities.wisdom - 10) // 2)
+        - dice:
+            expression: '{_spark_dice}d8'
+          store_as: _spark_roll
+          condition: spark_as != 'heal' or _heals.highest_dice != true
+        - set:
+            field: _spark_roll
+            value: {total: _spark_dice * 8}
+          condition: spark_as == 'heal' and _heals.highest_dice == true
+        - set:
+            field: _spark_total
+            value: max(0, _spark_roll.total + (actor.data.abilities.wisdom - 10) // 2)
+        - list_push:
+            list: _feature_rows
+            value: {label: "'Rolled'", value: _spark_total}
+        - condition: spark_as == 'heal'
+          on_true:
+          - set:
+              field: _spark_hp_before
+              value: target_state.hp
+          - call: restore_hit_points
+            params:
+              target: '{_target_state_id}'
+              amount: '{_spark_total}'
+              maximum_amount: '{_spark_most}'
+            condition: _spark_total >= 1
+          - list_push:
+              list: _feature_rows
+              value: {label: "'Hit Points restored'", value: target_state.hp - _spark_hp_before}
+          on_false:
+          - set:
+              field: _spark_dc
+              value: 8 + (actor.data.abilities.wisdom - 10) // 2 + 2 + (actor.data.level - 1) // 4
+          - call: d20_test
+            params:
+              actor_state: '{_target_state_id}'
+              ability: constitution
+              kind: saving_throw
+              ability_modifier: '{target_state.saving_throw_modifiers.constitution}'
+              proficiency_bonus: 0
+              proficiency_factor: none
+              circumstantial_modifier: 0
+              target_number: '{_spark_dc}'
+              advantage: false
+              disadvantage: false
+              forego_save: false
+            export_context:
+              _spark_save_total: _adjusted_total
+              _spark_save: _outcome
+          - set:
+              field: _spark_damage
+              value: if(_spark_save == 'failure', _spark_total, _spark_total // 2)
+          - call: apply_srd_qualifying_damage
+            params:
+              target: '{_target_state_id}'
+              amount: '{_spark_damage}'
+              adjustment: 0
+              damage_type: '{spark_as}'
+              critical_hit: false
+              source_state_id: '{_actor_state_id}'
+            export_context:
+              _spark_dealt: _effective_damage
+          - list_push:
+              list: _feature_rows
+              value: {label: "'Save DC'", value: _spark_dc}
+          - list_push:
+              list: _feature_rows
+              value: {label: "'Constitution save'", value: _spark_save_total}
+          - list_push:
+              list: _feature_rows
+              value: {label: 'definitions.srd_divine_spark.labels[spark_as]', value: _spark_dealt}
+          - call: finish_srd_shared_action_settlements
+            params:
+              lasting_state: '{_lasting_state_id}'
+              known_spell_effect: false
+            export_context: '*'
+        - publish:
+            fields:
+              _feature: _feature
+              _feature_rows: _feature_rows
+              actor: {data: {name: actor.data.name}}
+    turn_undead:
+      label: Turn Undead
+      text: As a Magic action, spend a use of Channel Divinity. Each enemy that is Undead within 30 feet
+        makes a Wisdom save. One that fails is Frightened and Incapacitated for 1 minute, and runs from
+        you on its turns. It ends early if the creature takes damage, or if you are Incapacitated or die.
+      held_by: {class: cleric, level: 2}
+      use:
+        replaces: channel-divinity
+        needs:
+        - condition: actor_state.resources.channel_divinity >= 1
+          reason: Channel Divinity is spent. One use comes back after a Short Rest, all after a Long Rest.
+        - condition: combat.encounter_active == true and state.spatial_scene != null
+          reason: There is no fight with Undead to turn.
+        spends:
+        - {resource: action, amount: 1}
+        - {resource: bonus_action, amount: 1, when: actor_state.spell_slow == true}
+        steps:
+        - call: spend_srd_resource
+          params:
+            target: '{_actor_state_id}'
+            resource: channel_divinity
+            amount: 1
+        - set:
+            field: _turn_dc
+            value: 8 + (actor.data.abilities.wisdom - 10) // 2 + 2 + (actor.data.level - 1) // 4
+        - set:
+            field: _turn_failed
+            value: []
+        - set:
+            field: _turn_shown
+            value: 0
+        - set:
+            field: _turn_shown_failed
+            value: 0
+        - set:
+            field: _turn_unseen
+            value: 0
+        - list_push:
+            list: _feature_rows
+            value: {label: "'Save DC'", value: _turn_dc}
+        - for_each:
+            collection: state.spatial_scene.entities
+            as: _turn_body
+            do:
+            - condition: _turn_body.active == true and _turn_body.metadata.participant_ref != null and _turn_body.metadata.participant_ref
+                != _actor_state_id
+              on_true:
+              - call: save_srd_feature_area
+                params:
+                  actor_state: '{_actor_state_id}'
+                  target_state: '{_turn_body.metadata.participant_ref}'
+                  save_dc: '{_turn_dc}'
+                  ability: wisdom
+                  reach: 30
+                  creature_type: undead
+                export_context:
+                  _area_reached: _area_reached
+                  _area_unseen: _area_unseen
+                  _area_name: _area_name
+                  _area_save: _area_save
+                  _area_total: _area_total
+              - condition: _area_reached == true
+                on_true:
+                - condition: _area_unseen == true
+                  on_true:
+                  - set:
+                      field: _turn_unseen
+                      value: _turn_unseen + 1
+                  on_false:
+                  - set:
+                      field: _turn_shown
+                      value: _turn_shown + 1
+                  - set:
+                      field: _turn_shown_failed
+                      value: _turn_shown_failed + if(_area_save == 'failure', 1, 0)
+                  - list_push:
+                      list: _feature_rows
+                      value: {label: _area_name, value: "text(_area_total) + if(_area_save == 'failure', ': turned', ': not turned')"}
+                - list_push:
+                    list: _turn_failed
+                    value: _turn_body.metadata.participant_ref
+                  condition: _area_save == 'failure'
+        - list_push:
+            list: _feature_rows
+            value: {label: "'Undead within 30 feet'", value: "'None'"}
+          condition: _turn_shown == 0
+        - moment:
+            name: turning
+            holder: actor_state
+          store_as: _features
+        - condition: _features.radiant_dice != null and len(_turn_failed) > 0
+          on_true:
+          - dice:
+              expression: '{_features.radiant_dice}d8'
+            store_as: _sear_roll
+          - list_push:
+              list: _feature_rows
+              value: {label: "'Radiant damage'", value: _sear_roll.total}
+            condition: _turn_shown_failed > 0
+          - for_each:
+              collection: _turn_failed
+              as: _turned_id
+              do:
+              - call: apply_srd_qualifying_damage
+                params:
+                  target: '{_turned_id}'
+                  amount: '{_sear_roll.total}'
+                  adjustment: 0
+                  damage_type: radiant
+                  critical_hit: false
+                  source_state_id: '{_actor_state_id}'
+        - set:
+            field: _turn_conditions
+            value: definitions.srd_feature_conditions.turn_undead
+        - for_each:
+            collection: _turn_failed
+            as: _turned_id
+            do:
+            - call: afflict_srd_feature_target
+              params:
+                actor_state: '{_actor_state_id}'
+                target_state: '{_turned_id}'
+                save_dc: '{_turn_dc}'
+                feature: turn_undead
+                conditions: '{_turn_conditions}'
+                duration_rounds: 10
+                repeat_save_timing: none
+                control_profile: turned
+        - call: finish_srd_shared_action_settlements
+          params:
+            lasting_state: '{_lasting_state_id}'
+            known_spell_effect: false
+          export_context: '*'
+        - narrate:
+            text: 'The player can''t see everything this reached, and isn''t shown it. Reached unseen: {_turn_unseen}. Which of them are Turned is saved on them.'
+            style: system
+          condition: _turn_unseen > 0
+        - publish:
+            fields:
+              _feature: _feature
+              _feature_rows: _feature_rows
+              actor: {data: {name: actor.data.name}}
+    sear_undead:
+      label: Sear Undead
+      text: Undead that fail their save against your Turn Undead also take Radiant damage, a number of d8s
+        equal to your Wisdom modifier (at least one).
+      held_by: {class: cleric, level: 5}
+      answers:
+        at: turning
+        changes: {radiant_dice: 'max(1, (actor.data.abilities.wisdom - 10) // 2)'}
+    intimidating_presence:
+      label: Intimidating Presence
+      text: As a Bonus Action, frighten your enemies within 30 feet. Each makes a Wisdom save. One that fails
+        is Frightened for 1 minute, and saves again at the end of each of its turns.
+      held_by: {subclass: berserker, level: 14}
+      use:
+        needs:
+          condition: combat.encounter_active == true and state.spatial_scene != null
+          reason: There is no fight.
+        spends:
+        - {resource: bonus_action, amount: 1}
+        - {resource: action, amount: 1, when: actor_state.spell_slow == true}
+        limit: {times: 1, per: long_rest}
+        steps:
+        - set:
+            field: _presence_dc
+            value: 8 + (actor.data.abilities.strength - 10) // 2 + 2 + (actor.data.level - 1) // 4
+        - set:
+            field: _presence_conditions
+            value: definitions.srd_feature_conditions.intimidating_presence
+        - set:
+            field: _presence_shown
+            value: 0
+        - set:
+            field: _presence_unseen
+            value: 0
+        - list_push:
+            list: _feature_rows
+            value: {label: "'Save DC'", value: _presence_dc}
+        - for_each:
+            collection: state.spatial_scene.entities
+            as: _presence_body
+            do:
+            - condition: _presence_body.active == true and _presence_body.metadata.participant_ref != null and
+                _presence_body.metadata.participant_ref != _actor_state_id
+              on_true:
+              - call: save_srd_feature_area
+                params:
+                  actor_state: '{_actor_state_id}'
+                  target_state: '{_presence_body.metadata.participant_ref}'
+                  save_dc: '{_presence_dc}'
+                  ability: wisdom
+                  reach: 30
+                export_context:
+                  _area_reached: _area_reached
+                  _area_unseen: _area_unseen
+                  _area_name: _area_name
+                  _area_save: _area_save
+                  _area_total: _area_total
+              - condition: _area_reached == true
+                on_true:
+                - condition: _area_unseen == true
+                  on_true:
+                  - set:
+                      field: _presence_unseen
+                      value: _presence_unseen + 1
+                  on_false:
+                  - set:
+                      field: _presence_shown
+                      value: _presence_shown + 1
+                  - list_push:
+                      list: _feature_rows
+                      value: {label: _area_name, value: "text(_area_total) + if(_area_save == 'failure', ': Frightened', ': not Frightened')"}
+                - call: afflict_srd_feature_target
+                  params:
+                    actor_state: '{_actor_state_id}'
+                    target_state: '{_presence_body.metadata.participant_ref}'
+                    save_dc: '{_presence_dc}'
+                    feature: intimidating_presence
+                    conditions: '{_presence_conditions}'
+                    duration_rounds: 10
+                    repeat_save_timing: end_of_target_turn
+                    control_profile: presence
+                  condition: _area_save == 'failure'
+        - list_push:
+            list: _feature_rows
+            value: {label: "'Enemies within 30 feet'", value: "'None'"}
+          condition: _presence_shown == 0
+        - call: finish_srd_shared_action_settlements
+          params:
+            lasting_state: '{_lasting_state_id}'
+            known_spell_effect: false
+          export_context: '*'
+        - narrate:
+            text: 'The player can''t see everything this reached, and isn''t shown it. Reached unseen: {_presence_unseen}. Which of them are Frightened is saved on them.'
+            style: system
+          condition: _presence_unseen > 0
+        - publish:
+            fields:
+              _feature: _feature
+              _feature_rows: _feature_rows
+              actor: {data: {name: actor.data.name}}
+    restore_intimidating_presence:
+      label: Restore Intimidating Presence
+      text: Expend a use of Rage to use Intimidating Presence again before a Long Rest.
+      held_by: {subclass: berserker, level: 14}
+      use:
+        needs:
+        - condition: actor_state.feature_uses != null and 'intimidating_presence' in actor_state.feature_uses
+          reason: You can still use Intimidating Presence.
+        - condition: actor_state.resources.rage >= 1
+          reason: This takes a use of Rage.
+        steps:
+        - call: spend_srd_resource
+          params:
+            target: '{_actor_state_id}'
+            resource: rage
+            amount: 1
+        - feature: {action: give_back, holder: actor_state, feature: intimidating_presence}
+        - list_push:
+            list: _feature_rows
+            value: {label: "'Uses of Rage left'", value: actor_state.resources.rage}
+        - publish:
+            fields:
+              _feature: _feature
+              _feature_rows: _feature_rows
+              actor: {data: {name: actor.data.name}}
+    divine_sense:
+      label: Divine Sense
+      text: As a Bonus Action, spend a use of Channel Divinity. For 10 minutes, or until you are Incapacitated,
+        you know where each Celestial, Fiend and Undead within 60 feet is, and which it is.
+      held_by: {class: paladin, level: 3}
+      answers:
+        at: body
+        changes: {divine_sense: true}
+      use:
+        replaces: channel-divinity
+        needs:
+        - condition: actor_state.resources.channel_divinity >= 1
+          reason: Channel Divinity is spent. One use comes back after a Short Rest, all after a Long Rest.
+        - condition: combat.encounter_active == true and state.spatial_scene != null
+          reason: Outside a fight, ask the Game Master what you sense.
+        spends:
+        - {resource: bonus_action, amount: 1}
+        - {resource: action, amount: 1, when: actor_state.spell_slow == true}
+        lasts: {minutes: 10}
+        steps:
+        - call: spend_srd_resource
+          params:
+            target: '{_actor_state_id}'
+            resource: channel_divinity
+            amount: 1
+        - set:
+            field: state.has_divine_sense
+            value: true
+        - call: list_srd_sensed_creatures
+          params:
+            actor_state: '{_actor_state_id}'
+          export_context:
+            _sensed_rows: _sensed_rows
+        - set:
+            field: _feature_rows
+            value: _sensed_rows
+        - publish:
+            fields:
+              _feature: _feature
+              _feature_rows: _feature_rows
+              actor: {data: {name: actor.data.name}}
+    divine_sense_again:
+      label: "Divine Sense: What Is Near"
+      text: While Divine Sense lasts, look again for Celestials, Fiends and Undead within 60 feet.
+      held_by: {while: divine_sense}
+      use:
+        needs:
+          condition: combat.encounter_active == true and state.spatial_scene != null
+          reason: Outside a fight, ask the Game Master what you sense.
+        steps:
+        - call: list_srd_sensed_creatures
+          params:
+            actor_state: '{_actor_state_id}'
+          export_context:
+            _sensed_rows: _sensed_rows
+        - set:
+            field: _feature_rows
+            value: _sensed_rows
+        - publish:
+            fields:
+              _feature: _feature
+              _feature_rows: _feature_rows
+              actor: {data: {name: actor.data.name}}
+    disciple_of_life:
+      label: Disciple of Life
+      text: A healing spell you cast with a spell slot restores 2 more Hit Points plus the slot's level, to each
+        creature it heals as you cast it.
+      held_by: {subclass: life_domain, level: 3}
+      answers:
+        at: heals
+        when: by == 'spell' and slot_level >= 1
+        changes: {bonus: 2 + slot_level}
+    blessed_healer:
+      label: Blessed Healer
+      text: When a spell you cast with a spell slot restores Hit Points to somebody else, you regain 2 plus the
+        slot's level.
+      held_by: {subclass: life_domain, level: 6}
+      answers:
+        at: heals
+        when: by == 'spell' and slot_level >= 1
+        changes: {healer_regains: 2 + slot_level}
+    supreme_healing:
+      label: Supreme Healing
+      text: When you restore Hit Points with a spell or Channel Divinity, every die counts as its highest number.
+      held_by: {subclass: life_domain, level: 17}
+      answers:
+        at: heals
+        changes: {highest_dice: true}
+    natures_ward:
+      label: Nature's Ward
+      text: You are immune to the Poisoned condition and have Resistance to the damage type of your land.
+      held_by: {subclass: circle_of_land, level: 10}
+      answers:
+        at: guard
+        changes:
+          condition_immunities: "'poisoned'"
+          resistances: definitions.srd_natures_ward[if(lookup(actor.data.spellcasting_grants, 'source', 'land_arid', 'source', '') != '', 'land_arid', if(lookup(actor.data.spellcasting_grants, 'source', 'land_polar', 'source', '') != '',
+            'land_polar', if(lookup(actor.data.spellcasting_grants, 'source', 'land_temperate', 'source', '') != '', 'land_temperate', if(lookup(actor.data.spellcasting_grants, 'source', 'land_tropical', 'source', '') != '',
+            'land_tropical', 'none'))))]
+    second_story_work:
+      label: Second-Story Work
+      text: You have a Climb Speed equal to your Speed, and your jumps go by your Dexterity where that is better.
+      held_by: {subclass: thief, level: 3}
+      answers:
+        at: body
+        changes: {climbs: true, jump_score: actor.data.abilities.dexterity}
+    mindless_rage:
+      label: Mindless Rage
+      text: While your Rage is active you are immune to the Charmed and Frightened conditions, and entering it
+        ends either on you.
+      held_by: {subclass: berserker, level: 6}
+      answers:
+      - at: guard
+        when: actor_state.rage_active == true
+        changes: {condition_immunities: definitions.srd_mindless_rage}
+      - at: rage_begins
+        changes: {conditions_ended: definitions.srd_mindless_rage}
+    fiendish_resilience:
+      label: Fiendish Resilience
+      text: As you finish a Short or Long Rest, choose a damage type other than Force. You have Resistance to it
+        until you choose another.
+      held_by: {subclass: fiend_patron, level: 10}
+      answers:
+        at: guard
+        when: actor_state.fiendish_resilience != null
+        changes: {resistances: actor_state.fiendish_resilience}
+      use:
+        picks:
+          resistance_to: {from: definitions.srd_resilience_types, label: value}
+        needs:
+          condition: actor_state.spell_preparation_open == true and actor_state.spell_preparation_tick == state.lasting_tick
+          reason: You choose this as you finish a Short or Long Rest.
+        steps:
+        - set:
+            field: actor_state.fiendish_resilience
+            value: resistance_to
+        - call: refresh_srd_feature_guards
+          params:
+            target_state: '{_actor_state_id}'
+        - list_push:
+            list: _feature_rows
+            value: {label: "'Resistance to'", value: resistance_to}
+        - publish:
+            fields:
+              _feature: _feature
+              _feature_rows: _feature_rows
+              actor: {data: {name: actor.data.name}}
 tools:
   prepare_srd_creature_space_route:
     pre_conditions:
@@ -51989,8 +53466,8 @@ tools:
         error: Ceiling movement requires Spider Climb.
       condition: movement_kind == 'ceiling'
     - require:
-        condition: actor_state.spell_spider_climb == true or (actor_state.climb_speed != null and actor_state.climb_speed
-          > 0)
+        condition: actor_state.spell_spider_climb == true or actor_state.feature_climbs == true or (actor_state.climb_speed
+          != null and actor_state.climb_speed > 0)
         error: This mode requires a Climb Speed; ordinary climbing requires separately accounting for its
           extra movement cost.
       condition: movement_kind == 'climb'
@@ -52043,7 +53520,7 @@ tools:
         field: _movement_cost
         value: distance * 2
       condition: difficult_terrain == true and (movement_kind != 'long_jump' and movement_kind != 'high_jump')
-        and actor_state.spell_freedom_of_movement != true
+        and actor_state.spell_freedom_of_movement != true and movement_kind != 'climb'
     - set:
         field: _movement_cost
         value: actor_state.spell_jump_cost
@@ -64369,6 +65846,10 @@ tools:
         - set:
             field: _movement_speed
             value: max(_movement_speed, actor_state.speed)
+          condition: actor_state.feature_climbs == true and combat.movement_mode == 'climb'
+        - set:
+            field: _movement_speed
+            value: max(_movement_speed, actor_state.speed)
           condition: actor_state.spell_spider_climb == true
       - set:
           field: _movement_speed
@@ -65047,6 +66528,10 @@ tools:
             in target_state.resource_maxima and _resource in target_state.resources
           on_true:
           - set:
+              field: target_state.resources.{_resource}
+              value: min(target_state.resources[_resource], target_state.resource_maxima[_resource])
+            condition: kind == 'long'
+          - set:
               field: _restore_amount
               value: max(0, target_state.resource_maxima[_resource] - target_state.resources[_resource])
             condition: kind == 'long' or _resource == 'action_surge' or _resource == 'focus_point' or
@@ -65070,8 +66555,20 @@ tools:
                 value:
                   label: _rest_resource_label
                   value: _restore_amount
+    - period:
+        name: long_rest
+        holder: target_state
+      condition: kind == 'long'
     - condition: kind == 'short'
       on_true:
+      - moment:
+          name: short_rest
+          holder: target_state
+        store_as: _features
+      - set:
+          field: target_state.exhaustion_level
+          value: max(0, target_state.exhaustion_level - _features.exhaustion_off)
+        condition: _features.exhaustion_off > 0 and target_state.exhaustion_level > 0
       - call: read_srd_rest_clock
         params:
           lasting_state: state
@@ -66200,6 +67697,9 @@ tools:
     - param_actor_state_d3c054b169a46c77
   resolve_srd_superior_defense:
     effects:
+    - call: refresh_srd_feature_guards
+      params:
+        target_state: '{_target_state_id}'
     - set:
         field: _superior_defense_active
         value: false
@@ -69876,6 +71376,32 @@ tools:
           and save_avoids_condition in actor_state.timed_condition_save_advantages) or actor_state.spell_foresight
           == true or (actor_state.spell_d20_advantages != null and actor_state.spell_d20_advantages[ability].kinds[kind]
           == true)
+    - moment:
+        name: test
+        holder: actor_state
+        gives:
+          kind: kind
+          ability: ability
+          skill: skill
+          tool: tool
+      store_as: _features
+    - set:
+        field: _effective_advantage
+        value: true
+      condition: _features.advantage == true
+    - set:
+        field: _features_said
+        value: null
+    - set:
+        field: _die_said
+        value: null
+    - set:
+        field: _total_said
+        value: null
+    - set:
+        field: _features_said
+        value: _features.said
+      condition: len(_features.said) > 0
     - condition: actor_state != null and actor_state.rage_active == true and ability == 'strength' and (kind
         == 'ability_check' or kind == 'saving_throw')
       on_true:
@@ -70021,6 +71547,30 @@ tools:
           _d20_test: _lucky_roll
           _luck_note: _luck_note
         condition: actor_state != null
+      - moment:
+          name: test_die
+          holder: actor_state
+          gives:
+            kind: kind
+            ability: ability
+            skill: skill
+            tool: tool
+            proficient: _d20_proficiency_factor == 'normal' or _d20_proficiency_factor == 'double'
+            die: _d20_test.total
+        store_as: _die_features
+      - condition: _die_features.least_die != null and _d20_test.total < _die_features.least_die
+        on_true:
+        - set:
+            field: _d20_test
+            value:
+              count: _d20_test.count
+              sides: _d20_test.sides
+              results: _d20_test.results
+              modifier: _d20_test.modifier
+              total: _die_features.least_die
+        - set:
+            field: _die_said
+            value: _die_features.said
       - condition: actor_state != null and actor_state.spell_glibness == true and kind == 'ability_check'
           and ability == 'charisma' and use_glibness == true and _d20_test.total < 15
         on_true:
@@ -70070,7 +71620,18 @@ tools:
       - set:
           field: _combined_modifier
           value: _adjusted_total - _d20_test.total
-      - condition: actor_state.heroic_inspiration == true
+      - moment:
+          name: test_total
+          holder: actor_state
+          gives:
+            kind: kind
+            ability: ability
+            skill: skill
+            tool: tool
+            total: _adjusted_total
+        store_as: _total_features
+      - condition: actor_state.heroic_inspiration == true and (_total_features.least_total == null or
+          _total_features.least_total < target_number)
         on_true:
         - set:
             field: _heroic_modifier
@@ -70090,6 +71651,33 @@ tools:
           export_context:
             _d20_test: _heroic_roll
             _heroic_note: _heroic_note
+        - set:
+            field: _die_said
+            value: null
+        - moment:
+            name: test_die
+            holder: actor_state
+            gives:
+              kind: kind
+              ability: ability
+              skill: skill
+              tool: tool
+              proficient: _d20_proficiency_factor == 'normal' or _d20_proficiency_factor == 'double'
+              die: _d20_test.total
+          store_as: _die_features
+        - condition: _die_features.least_die != null and _d20_test.total < _die_features.least_die
+          on_true:
+          - set:
+              field: _d20_test
+              value:
+                count: _d20_test.count
+                sides: _d20_test.sides
+                results: _d20_test.results
+                modifier: _d20_test.modifier
+                total: _die_features.least_die
+          - set:
+              field: _die_said
+              value: _die_features.said
         - set:
             field: _d20_test
             value:
@@ -70141,6 +71729,27 @@ tools:
           - set:
               field: _adjusted_total
               value: _d20_test.total + _combined_modifier
+      - set:
+          field: _rolled_total
+          value: _adjusted_total
+      - moment:
+          name: test_total
+          holder: actor_state
+          gives:
+            kind: kind
+            ability: ability
+            skill: skill
+            tool: tool
+            total: _adjusted_total
+        store_as: _total_features
+      - condition: _total_features.least_total != null and _adjusted_total < _total_features.least_total
+        on_true:
+        - set:
+            field: _adjusted_total
+            value: _total_features.least_total
+        - set:
+            field: _total_said
+            value: _total_features.said
       - condition: _adjusted_total >= target_number
         on_true:
         - set:
@@ -70188,7 +71797,7 @@ tools:
         on_true:
         - set:
             field: _bardic_shortfall
-            value: target_number - _adjusted_total
+            value: target_number - _rolled_total
         - call: resolve_srd_bardic_inspiration_die
           params:
             holder_state: '{_actor_state_id}'
@@ -70198,7 +71807,11 @@ tools:
             _bardic_inspiration_roll: _bardic_inspiration_roll
         - set:
             field: _adjusted_total
-            value: _adjusted_total + _bardic_inspiration_roll
+            value: _rolled_total + _bardic_inspiration_roll
+        - set:
+            field: _adjusted_total
+            value: _total_features.least_total
+          condition: _total_features.least_total != null and _adjusted_total < _total_features.least_total
         - set:
             field: _outcome
             value: success
@@ -70408,6 +72021,18 @@ tools:
           value:
             path: context._d20_test.results
           optional: true
+        - label: Advantage from
+          value:
+            path: context._features_said
+          optional: true
+        - label: Die raised by
+          value:
+            path: context._die_said
+          optional: true
+        - label: Total raised by
+          value:
+            path: context._total_said
+          optional: true
         - label: Luck
           value:
             path: context._luck_note
@@ -70553,6 +72178,9 @@ tools:
         use_glibness: '{use_glibness}'
         finding_target: '{_rider_native_finding_id}'
       export_context:
+        _features_said: _features_said
+        _die_said: _die_said
+        _total_said: _total_said
         _luck_note: _luck_note
         _heroic_note: _heroic_note
         _d20_test: _d20_test
@@ -70782,6 +72410,18 @@ tools:
           value:
             path: context._d20_test.results
           optional: true
+        - label: Advantage from
+          value:
+            path: context._features_said
+          optional: true
+        - label: Die raised by
+          value:
+            path: context._die_said
+          optional: true
+        - label: Total raised by
+          value:
+            path: context._total_said
+          optional: true
         - label: Luck
           value:
             path: context._luck_note
@@ -70886,6 +72526,9 @@ tools:
         forego_save: false
         save_avoids_condition: '{condition}'
       export_context:
+        _features_said: _features_said
+        _die_said: _die_said
+        _total_said: _total_said
         _luck_note: _luck_note
         _heroic_note: _heroic_note
         _d20_test: _d20_test
@@ -71106,6 +72749,18 @@ tools:
         - label: D20 results
           value:
             path: context._d20_test.results
+          optional: true
+        - label: Advantage from
+          value:
+            path: context._features_said
+          optional: true
+        - label: Die raised by
+          value:
+            path: context._die_said
+          optional: true
+        - label: Total raised by
+          value:
+            path: context._total_said
           optional: true
         - label: Luck
           value:
@@ -71483,6 +73138,21 @@ tools:
           lasting_state: state
         export_context:
           _actor_modifier_death_advantage: _actor_modifier_death_advantage
+    - moment:
+        name: death_save
+        holder: target
+      store_as: _features
+    - set:
+        field: _actor_modifier_death_advantage
+        value: true
+      condition: _features.advantage == true
+    - set:
+        field: _death_save_twenty
+        value: 20
+    - set:
+        field: _death_save_twenty
+        value: _features.counts_as_20
+      condition: _features.counts_as_20 != null
     - set:
         field: _death_save_disadvantage
         value: target.resurrection_tax == true
@@ -71566,7 +73236,7 @@ tools:
           field: _death_save_adjusted_total
           value: _death_save.total + _death_save_modifier
     - condition: _disciplined_save_bonus > 0 and target.resources.focus_point >= 1 and (_death_save.total
-        == 1 or (_death_save.total != 20 and _death_save_adjusted_total < 10))
+        == 1 or (_death_save.total < _death_save_twenty and _death_save_adjusted_total < 10))
       on_true:
       - set:
           field: _reroll_dice
@@ -71608,22 +73278,29 @@ tools:
       - set:
           field: target.death_failures
           value: min(3, target.death_failures + (2))
-    - condition: _death_save.total != 1 and _death_save.total != 20 and _death_save_adjusted_total < 10
+    - condition: _death_save.total != 1 and _death_save.total < _death_save_twenty and _death_save_adjusted_total < 10
       on_true:
       - set:
           field: target.death_failures
           value: min(3, target.death_failures + (1))
-    - condition: _death_save.total != 1 and _death_save.total != 20 and _death_save_adjusted_total >= 10
+    - condition: _death_save.total != 1 and _death_save.total < _death_save_twenty and _death_save_adjusted_total >= 10
       on_true:
       - set:
           field: target.death_successes
           value: min(3, target.death_successes + (1))
-    - condition: _death_save.total == 20
+    - condition: _death_save.total >= _death_save_twenty
       on_true:
       - call: restore_hit_points
         params:
           target: '{_target_id}'
           amount: 1
+      - call: take_srd_turn_start_features
+        params:
+          actor_state: '{_target_id}'
+        export_context:
+          _feature_turn_rows: _feature_turn_rows
+        condition: target.hp >= 1 and combat.encounter_active == true and combat.turn_active == true and combat.active_actor
+          == _target_id
     - condition: target.death_failures >= 3 and target.is_alive == true
       on_true:
       - set:
@@ -71759,7 +73436,7 @@ tools:
       - set:
           field: _death_save_outcome
           value: '''Two failures'''
-    - condition: _death_save.total == 20 and _hp_after == 0
+    - condition: _death_save.total >= _death_save_twenty and _hp_after == 0
       on_true:
       - set:
           field: _death_save_outcome
@@ -73102,6 +74779,8 @@ tools:
       - call: observe_srd_phantom_steed_damage
         params:
           target_state: '{target}'
+    - call: settle_srd_fallen_feature_holders
+      condition: state.has_turned_undead == true or state.has_divine_sense == true
     narrative:
       on_success: Damage is applied in official SRD order.
       on_failure: The damage action is rejected.
@@ -74546,6 +76225,9 @@ tools:
     - set:
         field: creature.reaction_available
         value: true
+    - call: refresh_srd_feature_effects
+      params:
+        target_state: '{_creature_id}'
     - set:
         field: creature.jump_distance_multiplier
         value: 1
@@ -74904,6 +76586,9 @@ tools:
           hound_bite_choices: '{hound_bite_choices}'
           known_spell_effect: '{known_spell_effect}'
         export_context: '*'
+      - log:
+          message: '{_flee_log}'
+        condition: _flee_log != null
     - set:
         field: _otherworldly_start_rows
         value: []
@@ -76026,6 +77711,9 @@ tools:
         disadvantage: '{disadvantage}'
         forego_save: false
       export_context:
+        _features_said: _features_said
+        _die_said: _die_said
+        _total_said: _total_said
         _luck_note: _luck_note
         _heroic_note: _heroic_note
         _d20_total: _adjusted_total
@@ -79213,6 +80901,35 @@ tools:
     - param_time_stop_state_ffde41c75687f2dd
     - param_request_after_hit_smite_8a7c3adfedcb4bd7
     - param_known_spell_effect_c456f907323fe8b9
+  read_srd_held_weapons:
+    description: Internal. The weapons in a character's hands, those of the active weapon set and any others the
+      call names. A call that leaves one out doesn't empty the hand. Exports _strike_held.
+    effects:
+    - set:
+        field: _strike_held
+        value: other_wielded_weapons
+    - condition: actor_state.inventory != null and actor_state.weapon_sets != null and actor_state.weapon_sets.active_set
+        != null and actor_state.weapon_sets[actor_state.weapon_sets.active_set] != null
+      on_true:
+      - set:
+          field: _strike_set
+          value: actor_state.weapon_sets[actor_state.weapon_sets.active_set]
+      - list_push:
+          list: _strike_held
+          value: _strike_set.main_hand
+        condition: _strike_set.main_hand != null and _strike_set.main_hand in definitions.weapons and _strike_set.main_hand
+          in actor_state.inventory and _strike_set.main_hand not in _strike_held
+      - list_push:
+          list: _strike_held
+          value: _strike_set.off_hand
+        condition: _strike_set.off_hand != null and _strike_set.off_hand in definitions.weapons and _strike_set.off_hand
+          in actor_state.inventory and _strike_set.off_hand not in _strike_held
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - param_other_wielded_weapons_40f67353a62a11f3
   resolve_unarmed_strike:
     description: Resolve one Unarmed Strike against a creature entity within five feet. Choose Damage,
       Grapple, or Shove. Uses the character's Strength (or eligible Martial Arts Dexterity) and Proficiency
@@ -79292,6 +81009,12 @@ tools:
     - set:
         field: combat.action_taken
         value: '''unarmed_strike'''
+    - call: read_srd_held_weapons
+      params:
+        actor_state: '{_actor_state_id}'
+        other_wielded_weapons: '{other_wielded_weapons}'
+      export_context:
+        _strike_held: _strike_held
     - call: resolve_srd_unarmed_effect
       params:
         actor: '{_actor_id}'
@@ -79310,7 +81033,7 @@ tools:
         fear_source_in_sight: '{fear_source_in_sight}'
         attack_ability: '{attack_ability}'
         use_martial_arts_die: '{use_martial_arts_die}'
-        other_wielded_weapons: '{other_wielded_weapons}'
+        other_wielded_weapons: '{_strike_held}'
         unarmed_damage_type: '{unarmed_damage_type}'
         use_stunning_strike: '{use_stunning_strike}'
         stunning_forego_save: '{stunning_forego_save}'
@@ -80136,6 +81859,9 @@ tools:
         disadvantage: '{disadvantage}'
         forego_save: false
       export_context:
+        _features_said: _features_said
+        _die_said: _die_said
+        _total_said: _total_said
         _luck_note: _luck_note
         _heroic_note: _heroic_note
         _escape_outcome: _outcome
@@ -80223,6 +81949,18 @@ tools:
         - label: D20 results
           value:
             path: context._d20_test.results
+        - label: Advantage from
+          value:
+            path: context._features_said
+          optional: true
+        - label: Die raised by
+          value:
+            path: context._die_said
+          optional: true
+        - label: Total raised by
+          value:
+            path: context._total_said
+          optional: true
         - label: Luck
           value:
             path: context._luck_note
@@ -80899,6 +82637,11 @@ tools:
     - set:
         field: actor_state.invisible_before_hiding
         value: false
+    # What else makes it Invisible still does, and hiding is no longer a reason for it.
+    - call: sync_srd_illumination_invisible
+      params:
+        actor_state: '{_actor_state_id}'
+      condition: actor_state.illumination_invisible_managed == true
     - set:
         field: _reveal_reason
         value: reason
@@ -81197,6 +82940,18 @@ tools:
           value:
             path: context._d20_test.results
           optional: true
+        - label: Advantage from
+          value:
+            path: context._features_said
+          optional: true
+        - label: Die raised by
+          value:
+            path: context._die_said
+          optional: true
+        - label: Total raised by
+          value:
+            path: context._total_said
+          optional: true
         - label: Luck
           value:
             path: context._luck_note
@@ -81369,6 +83124,9 @@ tools:
         disadvantage: '{disadvantage}'
         forego_save: false
       export_context:
+        _features_said: _features_said
+        _die_said: _die_said
+        _total_said: _total_said
         _luck_note: _luck_note
         _heroic_note: _heroic_note
         _d20_total: _adjusted_total
@@ -81601,6 +83359,18 @@ tools:
           value:
             path: context._d20_test.results
           optional: true
+        - label: Advantage from
+          value:
+            path: context._features_said
+          optional: true
+        - label: Die raised by
+          value:
+            path: context._die_said
+          optional: true
+        - label: Total raised by
+          value:
+            path: context._total_said
+          optional: true
         - label: Luck
           value:
             path: context._luck_note
@@ -81797,6 +83567,9 @@ tools:
         forego_save: false
         finding_target: '{_rider_native_finding_id}'
       export_context:
+        _features_said: _features_said
+        _die_said: _die_said
+        _total_said: _total_said
         _luck_note: _luck_note
         _heroic_note: _heroic_note
         _d20_total: _adjusted_total
@@ -82064,6 +83837,18 @@ tools:
           value:
             path: context._d20_test.results
           optional: true
+        - label: Advantage from
+          value:
+            path: context._features_said
+          optional: true
+        - label: Die raised by
+          value:
+            path: context._die_said
+          optional: true
+        - label: Total raised by
+          value:
+            path: context._total_said
+          optional: true
         - label: Luck
           value:
             path: context._luck_note
@@ -82228,6 +84013,9 @@ tools:
         disadvantage: '{disadvantage}'
         forego_save: false
       export_context:
+        _features_said: _features_said
+        _die_said: _die_said
+        _total_said: _total_said
         _luck_note: _luck_note
         _heroic_note: _heroic_note
         _d20_total: _adjusted_total
@@ -82459,6 +84247,18 @@ tools:
         - label: D20 results
           value:
             path: context._d20_test.results
+          optional: true
+        - label: Advantage from
+          value:
+            path: context._features_said
+          optional: true
+        - label: Die raised by
+          value:
+            path: context._die_said
+          optional: true
+        - label: Total raised by
+          value:
+            path: context._total_said
           optional: true
         - label: Luck
           value:
@@ -92185,7 +93985,7 @@ tools:
         value:
           sides: _bi_sides
           source: _actor_state_id
-          expires_tick: _rest_now + 600
+          expires_tick: _rest_now + 1200
     - set:
         field: _bi_die_label
         value: '''d'' + text(_bi_sides)'
@@ -92708,6 +94508,19 @@ tools:
         - set:
             field: state.srd_raging_creature_ids
             value: _rage_registered
+      - moment:
+          name: rage_begins
+          holder: actor_state
+        store_as: _features
+      - for_each:
+          collection: _features.conditions_ended
+          as: _rage_condition
+          do:
+          - call: end_srd_feature_condition
+            params:
+              target_state: '{_actor_state_id}'
+              condition: '{_rage_condition}'
+            condition: _rage_condition in actor_state.conditions
       - set:
           field: _rage_concentration_ended
           value: null
@@ -92776,7 +94589,8 @@ tools:
     - param_time_stop_state_ffde41c75687f2dd
   end_srd_rage:
     description: 'End actor_state''s Rage: drop the damage resistances the Rage added and its markers, and
-      take it off the register of raging creatures. Exports _rage_ended.'
+      take it off the register of raging creatures. A condition that ended it in a fight is kept, in the player''s
+      words, for the card of actor_state''s next turn. Exports _rage_ended.'
     effects:
     - set:
         field: _rage_ended
@@ -92831,6 +94645,25 @@ tools:
       - set:
           field: _rage_ended
           value: true
+      - set:
+          field: _rage_ended_by
+          value: null
+      - set:
+          field: _rage_ended_by
+          value: if('unconscious' in actor_state.conditions, 'Falling Unconscious ended it', if('petrified' in actor_state.conditions,
+            'Being Petrified ended it', if('paralyzed' in actor_state.conditions, 'Being Paralyzed ended it',
+            if('stunned' in actor_state.conditions, 'Being Stunned ended it', if('incapacitated' in actor_state.conditions,
+            'Being Incapacitated ended it', null)))))
+        condition: combat.encounter_active == true and actor_state.conditions != null
+      - condition: _rage_ended_by != null
+        on_true:
+        - set:
+            field: state.srd_ended_rages
+            value: {}
+          condition: state.srd_ended_rages == null
+        - set:
+            field: state.srd_ended_rages.{_actor_state_id}
+            value: _rage_ended_by
     - condition: state.srd_raging_creature_ids != null and _actor_state_id in state.srd_raging_creature_ids
       on_true:
       - set:
@@ -92877,6 +94710,10 @@ tools:
         field: lasting_state.srd_raging_creature_ids
         value: []
       condition: lasting_state.srd_raging_creature_ids != null
+    - set:
+        field: lasting_state.srd_ended_rages
+        value: {}
+      condition: lasting_state.srd_ended_rages != null
     metadata:
       category: internal
       visible_to_player: false
@@ -93364,6 +95201,1360 @@ tools:
     - param_actor_5e96106fc5a7ed88
     - param_actor_state_b3140a3f561ff573
     - param_time_stop_state_ffde41c75687f2dd
+  use_srd_feature:
+    description: Use a class feature of the character's own, named by its id. Its cost is taken, its uses are
+      counted, and what it does is applied for as long as it lasts. On the character's own turn in a fight, at
+      any time outside one.
+    pre_conditions:
+    - condition: actor.validation_status == 'validated'
+      error: A quarantined Player Character cannot use a class feature.
+    - condition: actor_state.is_alive == true and actor_state.hp >= 1
+      error: A dead or dying character cannot use a class feature.
+      reason: You can't do that at 0 Hit Points.
+    - condition: not ('incapacitated' in actor_state.conditions or 'paralyzed' in actor_state.conditions
+        or 'petrified' in actor_state.conditions or 'stunned' in actor_state.conditions or 'unconscious'
+        in actor_state.conditions)
+      error: An Incapacitated creature cannot use a class feature.
+      reason: You can't act now.
+    - condition: actor_state.form_statistics_replaced != true
+      error: The replaced form's statistics do not retain this class feature.
+      reason: You can't do that in this form.
+    - condition: combat.encounter_active != true or (combat.turn_active == true and combat.active_actor ==
+        _actor_state_id)
+      error: In a fight a class feature is used on the character's own turn.
+      reason: Use this on your turn.
+    - condition: actor_state.control_confusion_active != true and actor_state.control_order_blocks_bonus !=
+        true
+      error: A spell keeps this character from choosing what to do this turn.
+      reason: A spell keeps you from choosing what to do this turn.
+    effects:
+    - set:
+        field: _feature_rows
+        value: []
+    - call: refresh_srd_feature_effects
+      params:
+        target_state: '{_actor_state_id}'
+    narrative:
+      on_success: The class feature is used.
+      on_failure: The class feature cannot be used now.
+    metadata:
+      category: combat
+      model_behavior: resolves_player_intent
+      result_card:
+        version: 1
+        footprint: compact
+        title:
+          path: context._feature.label
+        summary:
+        - label: Character
+          value:
+            path: context.actor.data.name
+        details:
+          path: context._feature_rows
+    parameters:
+    - param_actor_5e96106fc5a7ed88
+    - param_actor_state_b3140a3f561ff573
+    - param_lasting_state_f791c68f01bb49c8
+    - param_time_stop_state_ffde41c75687f2dd
+    - name: feature
+      type: enum
+      enum_values:
+      - font_of_inspiration
+      - wild_resurgence
+      - wild_resurgence_slot
+      - natural_recovery
+      - nature_magician
+      - tireless
+      - natures_veil
+      - magical_cunning
+      - font_of_magic
+      - font_of_magic_slot
+      - sorcerous_restoration
+      - dragon_wings
+      - dismiss_dragon_wings
+      - restore_dragon_wings
+      - arcane_recovery
+      - divine_spark
+      - turn_undead
+      - intimidating_presence
+      - restore_intimidating_presence
+      - divine_sense
+      - divine_sense_again
+      - fiendish_resilience
+    - name: target_state
+      kind: creature
+      resolve: entity
+      description: The creature the feature is used on, for one that is used on somebody.
+      required: false
+    - name: target_distance
+      type: number
+      minimum: 0
+      description: The distance in feet between the character and that creature.
+      required: false
+    - name: target_seen
+      type: boolean
+      description: Whether the character can see that creature.
+      required: false
+    - name: spark_as
+      type: enum
+      enum_values: [heal, radiant, necrotic]
+      description: What Divine Spark does to the creature.
+      required: false
+    - name: resistance_to
+      type: enum
+      enum_values: [acid, bludgeoning, cold, fire, lightning, necrotic, piercing, poison, psychic, radiant, slashing, thunder]
+      description: The damage type Fiendish Resilience guards against.
+      required: false
+    - name: slot_level
+      type: integer
+      description: The level of the spell slot the feature expends.
+      required: false
+      minimum: 1
+      maximum: 9
+    - name: created_slot
+      type: integer
+      description: The level of the spell slot Font of Magic makes.
+      required: false
+      minimum: 1
+      maximum: 5
+    - name: level_1_slots
+      type: integer
+      description: How many level 1 spell slots the feature brings back.
+      required: false
+      minimum: 0
+      maximum: 10
+    - name: level_2_slots
+      type: integer
+      description: How many level 2 spell slots the feature brings back.
+      required: false
+      minimum: 0
+      maximum: 10
+    - name: level_3_slots
+      type: integer
+      description: How many level 3 spell slots the feature brings back.
+      required: false
+      minimum: 0
+      maximum: 10
+    - name: level_4_slots
+      type: integer
+      description: How many level 4 spell slots the feature brings back.
+      required: false
+      minimum: 0
+      maximum: 10
+    - name: level_5_slots
+      type: integer
+      description: How many level 5 spell slots the feature brings back.
+      required: false
+      minimum: 0
+      maximum: 10
+    - name: uses_turned
+      type: integer
+      description: How many uses of Wild Shape Nature Magician turns into a spell slot.
+      required: false
+      minimum: 1
+      maximum: 4
+  end_srd_feature_condition:
+    description: Ends one condition a class feature ends, whatever put it on the creature.
+    effects:
+    - set:
+        field: target_state.timed_condition_unowned_frightened
+        value: false
+      condition: condition == 'frightened'
+    - call: remove_srd_timed_condition_effect
+      params:
+        target_state: '{_target_state_id}'
+        lasting_state: state
+        condition: '{condition}'
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_target_state_cb03a83d0b3e524f
+    - param_condition_73ee8cf60214b543
+  refresh_srd_feature_guards:
+    description: Keeps the Resistances and condition immunities a character's class features give among its own,
+      and takes them away when the feature no longer gives them. What a feature added is remembered, so nothing
+      the character has from elsewhere is lost.
+    effects:
+    - moment:
+        name: guard
+        holder: target_state
+      store_as: _guard
+    - condition: len(_guard.resistances) > 0 or (target_state.feature_resistances != null and len(target_state.feature_resistances) > 0)
+      on_true:
+      - set:
+          field: _guard_own
+          value: []
+      - set:
+          field: _guard_own
+          value: target_state.feature_resistances
+        condition: target_state.feature_resistances != null
+      - set:
+          field: _guard_before
+          value: []
+      - set:
+          field: _guard_before
+          value: target_state.damage_resistances
+        condition: target_state.damage_resistances != null
+      - set:
+          field: _guard_now
+          value: []
+      - set:
+          field: _guard_added
+          value: []
+      - for_each:
+          collection: _guard_before
+          as: _guarded
+          do:
+          - list_push:
+              list: _guard_now
+              value: _guarded
+            condition: _guarded not in _guard_own
+      - for_each:
+          collection: _guard.resistances
+          as: _guarded
+          do:
+          - condition: _guarded not in _guard_now
+            on_true:
+            - list_push:
+                list: _guard_now
+                value: _guarded
+            - list_push:
+                list: _guard_added
+                value: _guarded
+      - set:
+          field: target_state.damage_resistances
+          value: _guard_now
+      - set:
+          field: target_state.feature_resistances
+          value: _guard_added
+    - condition: len(_guard.condition_immunities) > 0 or (target_state.feature_condition_immunities != null and len(target_state.feature_condition_immunities) > 0)
+      on_true:
+      - set:
+          field: _guard_own
+          value: []
+      - set:
+          field: _guard_own
+          value: target_state.feature_condition_immunities
+        condition: target_state.feature_condition_immunities != null
+      - set:
+          field: _guard_before
+          value: []
+      - set:
+          field: _guard_before
+          value: target_state.condition_immunities
+        condition: target_state.condition_immunities != null
+      - set:
+          field: _guard_now
+          value: []
+      - set:
+          field: _guard_added
+          value: []
+      - for_each:
+          collection: _guard_before
+          as: _guarded
+          do:
+          - list_push:
+              list: _guard_now
+              value: _guarded
+            condition: _guarded not in _guard_own
+      - for_each:
+          collection: _guard.condition_immunities
+          as: _guarded
+          do:
+          - condition: _guarded not in _guard_now
+            on_true:
+            - list_push:
+                list: _guard_now
+                value: _guarded
+            - list_push:
+                list: _guard_added
+                value: _guarded
+      - set:
+          field: target_state.condition_immunities
+          value: _guard_now
+      - set:
+          field: target_state.feature_condition_immunities
+          value: _guard_added
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_target_state_cb03a83d0b3e524f
+  save_srd_feature_area:
+    description: 'The save of one creature against a class feature that reaches the holder''s enemies in an
+      area. Reached are living enemies within reach feet, of the one type asked for if any; a bystander is no
+      enemy. Where the scene says whose enemy a creature is, that decides. Exports _area_reached, _area_unseen
+      (the player can''t see it, so no card may tell of it), _area_name, _area_save and _area_total.'
+    effects:
+    - set:
+        field: _area_reached
+        value: target_state.is_alive == true and (creature_type == '' or target_state.creature_type == creature_type)
+    - set:
+        field: _area_unseen
+        value: false
+    - set:
+        field: _area_name
+        value: null
+    - set:
+        field: _area_save
+        value: null
+    - set:
+        field: _area_total
+        value: null
+    - condition: _area_reached == true
+      on_true:
+      - call: srd_information_scene_entity
+        params:
+          subject: '{_target_state_id}'
+        export_context:
+          _info_scene_entity: _info_scene_entity
+      - call: read_srd_is_enemy
+        params:
+          actor_state: '{_actor_state_id}'
+          other_state: '{_target_state_id}'
+          lasting_state: state
+        export_context:
+          _is_enemy: _is_enemy
+      - set:
+          field: _is_enemy
+          value: _actor_state_id in _info_scene_entity.metadata.enemy_of
+        condition: _info_scene_entity.metadata.enemy_of != null
+      - call: measure_srd_grid_distance
+        params:
+          actor_state: '{_actor_state_id}'
+          target_state: '{_target_state_id}'
+          lasting_state: state
+        export_context:
+          _grid_distance: _grid_distance
+      - set:
+          field: _area_reached
+          value: _is_enemy == true and _grid_distance <= reach
+    - condition: _area_reached == true
+      on_true:
+      - call: read_srd_card_name
+        params:
+          subject_state: '{_target_state_id}'
+        export_context:
+          _area_unseen: _card_unseen
+          _area_name: _card_name_first
+      - set:
+          field: _area_modifier
+          value: target_state.saving_throw_modifiers[ability]
+      - call: d20_test
+        params:
+          actor_state: '{_target_state_id}'
+          ability: '{ability}'
+          kind: saving_throw
+          ability_modifier: '{_area_modifier}'
+          proficiency_bonus: 0
+          proficiency_factor: none
+          circumstantial_modifier: 0
+          target_number: '{save_dc}'
+          advantage: false
+          disadvantage: false
+          forego_save: false
+        export_context:
+          _area_save: _outcome
+          _area_total: _adjusted_total
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - param_target_state_cb03a83d0b3e524f
+    - param_save_dc_8e909d1d20f2b892
+    - name: ability
+      type: enum
+      enum_values: [strength, dexterity, constitution, intelligence, wisdom, charisma]
+    - name: reach
+      type: number
+      minimum: 0
+    - name: creature_type
+      type: string
+      required: false
+      default: ''
+  afflict_srd_feature_target:
+    description: Puts a class feature's conditions on a living creature for some rounds, each it isn't immune
+      to. One held by control_profile 'turned' ends when the creature takes damage or its holder is down.
+    effects:
+    - condition: target_state.is_alive == true
+      on_true:
+      - for_each:
+          collection: conditions
+          as: _afflicted_condition
+          do:
+          - call: check_srd_target_condition_immunity
+            params:
+              target_state: '{_target_state_id}'
+              condition: '{_afflicted_condition}'
+              source_state_id: '{_actor_state_id}'
+              source_is_magical: true
+            export_context:
+              _source_condition_immune: _source_condition_immune
+          - condition: _source_condition_immune != true
+            on_true:
+            - call: install_srd_timed_condition_source
+              params:
+                target_state: '{_target_state_id}'
+                lasting_state: state
+                spell: '{feature}'
+                condition: '{_afflicted_condition}'
+                save_ability: wisdom
+                save_dc: '{save_dc}'
+                duration_rounds: '{duration_rounds}'
+                repeat_save_timing: '{repeat_save_timing}'
+                caster_state: '{_actor_state_id}'
+                control_profile: '{control_profile}'
+            - set:
+                field: state.has_turned_undead
+                value: true
+              condition: control_profile == 'turned'
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - param_target_state_cb03a83d0b3e524f
+    - param_save_dc_8e909d1d20f2b892
+    - param_duration_rounds_86606f2d79d2181b
+    - param_repeat_save_timing_90df903d9b16f818
+    - name: feature
+      type: string
+    - name: conditions
+      type: array
+      items:
+        type: string
+    - name: control_profile
+      type: enum
+      enum_values: [turned, presence]
+  list_srd_sensed_creatures:
+    description: What Divine Sense finds, a row for each Celestial, Fiend and Undead within 60 feet. One the
+      player can't see is a row without its name. Exports _sensed_rows.
+    effects:
+    - set:
+        field: _sensed_rows
+        value: []
+    - for_each:
+        collection: state.spatial_scene.entities
+        as: _sensed_body
+        do:
+        - condition: _sensed_body.active == true and _sensed_body.metadata.participant_ref != null and _sensed_body.metadata.participant_ref
+            != _actor_state_id
+          on_true:
+          - call: sense_srd_creature
+            params:
+              actor_state: '{_actor_state_id}'
+              target_state: '{_sensed_body.metadata.participant_ref}'
+            export_context:
+              _sensed: _sensed
+              _sensed_row: _sensed_row
+          - list_push:
+              list: _sensed_rows
+              value: _sensed_row
+            condition: _sensed == true
+    - list_push:
+        list: _sensed_rows
+        value: {label: "'Within 60 feet'", value: "'No Celestial, Fiend or Undead'"}
+      condition: len(_sensed_rows) == 0
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+  sense_srd_creature:
+    effects:
+    - set:
+        field: _sensed
+        value: target_state.is_alive == true and (target_state.creature_type == 'celestial' or target_state.creature_type
+          == 'fiend' or target_state.creature_type == 'undead')
+    - set:
+        field: _sensed_row
+        value: null
+    - condition: _sensed == true
+      on_true:
+      - call: measure_srd_grid_distance
+        params:
+          actor_state: '{_actor_state_id}'
+          target_state: '{_target_state_id}'
+          lasting_state: state
+        export_context:
+          _grid_distance: _grid_distance
+      - set:
+          field: _sensed
+          value: _grid_distance <= 60
+      - call: read_srd_card_name
+        params:
+          subject_state: '{_target_state_id}'
+        export_context:
+          _sensed_name: _card_name_first
+      - set:
+          field: _sensed_row
+          value:
+            label: _sensed_name
+            value: definitions.srd_sensed_types[target_state.creature_type] + ', ' + text(_grid_distance) + ' feet'
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - param_target_state_cb03a83d0b3e524f
+  settle_srd_divine_sense:
+    description: Ends Divine Sense for each character on the map who is Incapacitated or dead.
+    effects:
+    - set:
+        field: state.has_divine_sense
+        value: false
+    - for_each:
+        collection: state.spatial_scene.entities
+        as: _sensing_body
+        do:
+        - call: settle_srd_sensing_character
+          params:
+            actor_state: '{_sensing_body.metadata.participant_ref}'
+          condition: _sensing_body.active == true and _sensing_body.metadata.participant_ref != null
+    metadata:
+      category: internal
+      visible_to_player: false
+  settle_srd_sensing_character:
+    effects:
+    - moment:
+        name: body
+        holder: actor_state
+      store_as: _features
+    - condition: _features.divine_sense == true
+      on_true:
+      - call: check_srd_feature_holder_stands
+        params:
+          actor_state: '{_actor_state_id}'
+        export_context:
+          _holder_stands: _holder_stands
+      - set:
+          field: state.has_divine_sense
+          value: true
+        condition: _holder_stands == true
+      - feature: {action: end, holder: actor_state, feature: divine_sense}
+        condition: _holder_stands != true
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+  settle_srd_fallen_feature_holders:
+    description: Ends what lasts only while a class feature's holder stands, where one of them falls. An action
+      settles it at its end too, but a fall, a spell or damage given by itself doesn't end that way.
+    effects:
+    - call: settle_srd_turned_undead
+      condition: state.has_turned_undead == true
+    - call: settle_srd_divine_sense
+      condition: state.has_divine_sense == true and state.spatial_scene != null
+    metadata:
+      category: internal
+      visible_to_player: false
+  settle_srd_turned_undead:
+    description: Ends the turning of every Undead whose Cleric is Incapacitated or dead.
+    effects:
+    - set:
+        field: _turned_targets
+        value: state.timed_condition_active_target_ids
+    - set:
+        field: state.has_turned_undead
+        value: false
+    - for_each:
+        collection: _turned_targets
+        as: _turned_id
+        do:
+        - call: settle_srd_turned_creature
+          params:
+            target_state: '{_turned_id}'
+    metadata:
+      category: internal
+      visible_to_player: false
+  settle_srd_turned_creature:
+    effects:
+    - set:
+        field: _turned_ended
+        value: false
+    - for_each:
+        collection: target_state.timed_condition_source_ids
+        as: _turned_source_id
+        do:
+        - set:
+            field: _turned_source
+            value: state.timed_condition_sources[_turned_source_id]
+        - condition: _turned_source.installed == true and _turned_source.control_profile == 'turned'
+          on_true:
+          - call: check_srd_feature_holder_stands
+            params:
+              actor_state: '{_turned_source.caster_state_id}'
+            export_context:
+              _holder_stands: _holder_stands
+          - set:
+              field: state.has_turned_undead
+              value: true
+            condition: _holder_stands == true
+          - condition: _holder_stands != true
+            on_true:
+            - call: retire_srd_timed_condition_source
+              params:
+                lasting_state: state
+                source_id: '{_turned_source_id}'
+            - set:
+                field: _turned_ended
+                value: true
+    - call: refresh_srd_timed_condition_target
+      params:
+        target_state: '{_target_state_id}'
+        lasting_state: state
+      condition: _turned_ended == true
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_target_state_cb03a83d0b3e524f
+  read_srd_turner:
+    description: Who turned this creature. Exports _turner, null when nobody's Turn Undead holds it.
+    effects:
+    - set:
+        field: _turner
+        value: null
+    - condition: target_state.is_alive == true and target_state.timed_condition_source_ids != null
+      on_true:
+      - for_each:
+          collection: target_state.timed_condition_source_ids
+          as: _turner_source_id
+          do:
+          - set:
+              field: _turner_source
+              value: state.timed_condition_sources[_turner_source_id]
+          - set:
+              field: _turner
+              value: _turner_source.caster_state_id
+            condition: _turner == null and _turner_source.installed == true and _turner_source.suppressed
+              != true and _turner_source.control_profile == 'turned'
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_target_state_cb03a83d0b3e524f
+  flee_srd_turned_creature:
+    description: Runs a turned creature as far from the character who turned it as its movement allows,
+      at the start of its turn and again when a Reaction that paused it is settled. Exports _flee_row,
+      the turn card's row for it, or null when it isn't turned or the player can't see it, and
+      _flee_log, the line for the action that calls this to log. It tells the Game Master the whole run
+      either way; the player never sees it.
+    effects:
+    - set:
+        field: _flee_row
+        value: null
+    - set:
+        field: _flee_log
+        value: null
+    - call: read_srd_turner
+      params:
+        target_state: '{_target_state_id}'
+      export_context:
+        _turner: _turner
+    - condition: _turner != null and combat.turn_active == true and combat.active_actor == _target_state_id
+        and combat.opportunity_attack_pending != true and state.pending_srd_movement == null and state.reaction_retreat
+        == null and (state.pending_srd_action_stack == null or len(state.pending_srd_action_stack) ==
+        0)
+      on_true:
+      - set:
+          field: _away_free
+          value: false
+      - set:
+          field: _away_distance
+          value: 0
+      - set:
+          field: _away_from
+          value: null
+      - call: run_srd_creature_away
+        params:
+          target_state: '{_target_state_id}'
+          source_state: '{_turner}'
+        export_context:
+          _away_free: _away_free
+          _away_distance: _away_distance
+          _away_from: _away_from
+        condition: target_state.control_dancing != true and target_state.control_fear_active != true and
+          (target_state.control_confusion_active != true or target_state.control_confusion_mode == 'free')
+          and target_state.control_order_movement_pending != true and target_state.affliction_movement_pending
+          != true
+      - call: read_srd_turner
+        params:
+          target_state: '{_target_state_id}'
+        export_context:
+          _turner: _turner
+      - condition: _turner != null and state.pending_srd_movement == null and target_state.movement_remaining
+          != null and target_state.movement_remaining > 0
+        on_true:
+        - set:
+            field: target_state.movement_spent
+            value: if(target_state.movement_spent == null, 0, target_state.movement_spent) + target_state.movement_remaining
+        - set:
+            field: target_state.movement_remaining
+            value: 0
+      - call: read_srd_player_sight
+        params:
+          actor_state: '{_target_state_id}'
+        export_context:
+          _flee_unseen: _player_cannot_see
+      - set:
+          field: _flee_told
+          value: if(state.pending_srd_movement != null, 'It starts to run.', if(run_before + _away_distance
+            >= 1.5, 'It runs ' + text(floor(run_before + _away_distance + 0.5)) + ' feet away.', if(run_before
+            + _away_distance > 0, 'It runs 1 foot away.', if(_away_free != true, 'It tries to run, but can’t
+            move.', 'It has nowhere farther to run.'))))
+      - set:
+          field: _flee_row
+          value:
+            label: "'Turned'"
+            value: _flee_told
+        condition: _flee_unseen != true
+      - set:
+          field: _flee_log
+          value: target_state.name + if(_away_from == null, ' is Turned. ', ' is Turned by ' + _away_from + '. ') + _flee_told
+            + if(state.pending_srd_movement != null, ' An Opportunity Attack holds it up; it runs on afterwards.', '')
+            + ' Its turn isn’t over.' + if(_flee_unseen == true, ' The player can’t see it.', '')
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_target_state_cb03a83d0b3e524f
+    - name: run_before
+      type: number
+      required: false
+      default: 0
+  run_srd_creature_away:
+    description: Moves a creature as far from another as the movement it has left allows, by a way the rules
+      pick. It is never nearer on the way while the creature is Frightened, and goes on foot or flying, whichever
+      is faster, or swimming when it is in water. It takes no Dash; a rule that gives one calls apply_srd_dash
+      first. Exports _away_free (false when it can't move at all), _away_distance in feet and _away_from,
+      the other creature's name.
+    effects:
+    - set:
+        field: _away_from
+        value: source_state.name
+    - set:
+        field: _flee_body
+        value: null
+    - set:
+        field: _flee_threat
+        value: null
+    - set:
+        field: _flee_creatures
+        value: []
+    - for_each:
+        collection: state.spatial_scene.entities
+        as: _flee_entity
+        do:
+        - condition: _flee_entity.active == true and _flee_entity.metadata.participant_ref != null
+          on_true:
+          - list_push:
+              list: _flee_creatures
+              value: _flee_entity.id
+          - set:
+              field: _flee_body
+              value: _flee_entity
+            condition: _flee_entity.metadata.participant_ref == _target_state_id
+          - set:
+              field: _flee_threat
+              value: _flee_entity
+            condition: _flee_entity.metadata.participant_ref == _source_state_id
+    - set:
+        field: _flee_free
+        value: _flee_body != null and _flee_threat != null and target_state.size_rank != null and _flee_body.metadata.levitate_source_id
+          == null and _flee_body.metadata.telekinesis_source_id == null and target_state.meld_stone_source_id
+          == null and target_state.binding_waiting_at_origin != true and target_state.earthquake_buried
+          != true and target_state.form_cloud != true and target_state.spell_flight_fall_pending != true
+          and (target_state.timed_control_speed_zero
+          != true or target_state.spell_freedom_of_movement == true) and not ('grappled' in target_state.conditions
+          or 'paralyzed' in target_state.conditions or 'petrified' in target_state.conditions or 'restrained'
+          in target_state.conditions or 'stunned' in target_state.conditions or 'unconscious' in target_state.conditions)
+    - condition: _flee_free == true
+      on_true:
+      - set:
+          field: _flee_plane
+          value: if(_flee_body.metadata.plane == null, 'material', _flee_body.metadata.plane)
+      - set:
+          field: _flee_free
+          value: _flee_plane == if(_flee_threat.metadata.plane == null, 'material', _flee_threat.metadata.plane)
+      - for_each:
+          collection: state.spatial_scene.zones
+          as: _flee_zone
+          do:
+          - set:
+              field: _flee_free
+              value: false
+            condition: _flee_zone.metadata.plane == _flee_plane and (_flee_zone.metadata.kind == 'srd_demiplane_room'
+              or _flee_zone.metadata.kind == 'srd_dwelling_room')
+    - set:
+        field: _flee_distance
+        value: 0
+    - set:
+        field: _flee_refused_at
+        value: null
+    - condition: _flee_free == true
+      on_true:
+      - set:
+          field: _flee_wings
+          value: max(if(target_state.flying_speed == null, 0, target_state.flying_speed), if(target_state.spell_flying_speed
+            == null, 0, target_state.spell_flying_speed))
+      - set:
+          field: _flee_mode
+          value: if('prone' not in target_state.conditions and _flee_wings > 0 and (_flee_wings > target_state.speed
+            or target_state.flying_aloft == true), 'fly', 'walk')
+      - dry_run:
+          do:
+          - call: resolve_srd_water_point
+            params:
+              point: '{_flee_body.position}'
+              plane: '{_flee_plane}'
+            export_context:
+              _water_present: _water_present
+          - set:
+              field: _flee_mode
+              value: '''swim'''
+            condition: _water_present == true
+        condition: _flee_mode == 'walk' and state.has_srd_water_body == true
+      - set:
+          field: combat.movement_mode
+          value: if(_flee_mode == 'swim' and (target_state.swim_speed == null or target_state.swim_speed <= 0)
+            and target_state.spell_freedom_of_movement != true, 'walk', _flee_mode)
+      - call: refresh_srd_movement_budget
+        params:
+          actor_state: '{_target_state_id}'
+      - set:
+          field: _flee_grid
+          value: state.spatial_scene.map.grid
+      - set:
+          field: _flee_reach
+          value: target_state.movement_remaining * if('prone' in target_state.conditions, 0.5, 1) * _flee_grid.cell_size
+            ** -1
+      - call: find_srd_flight_places
+        params:
+          target_state: '{_target_state_id}'
+          body: '{_flee_body}'
+          threat: '{_flee_threat}'
+          creatures: '{_flee_creatures}'
+          plane: '{_flee_plane}'
+          mode: '{_flee_mode}'
+          reach: '{_flee_reach}'
+        export_context:
+          _flight_places: _flight_places
+        condition: _flee_reach >= 1
+      - condition: _flee_reach >= 1
+        on_true:
+        - set:
+            field: _flee_running
+            value: true
+        - set:
+            field: _flee_here
+            value: _flee_body.position
+        - set:
+            field: _flee_at
+            value: 0
+        - set:
+            field: _flee_tries
+            value:
+            - 1
+            - 2
+            - 3
+            - 4
+        - for_each:
+            collection: _flee_tries
+            as: _flee_try
+            do:
+            - set:
+                field: _flee_limit
+                value: if(_flee_refused_at == null, len(_flight_places), floor((_flee_at + _flee_refused_at)
+                  * 0.5))
+            - condition: _flee_running == true and _flee_limit > _flee_at
+              on_true:
+              - call: pick_srd_flight_leg
+                params:
+                  target_state: '{_target_state_id}'
+                  body: '{_flee_body}'
+                  threat: '{_flee_threat}'
+                  creatures: '{_flee_creatures}'
+                  plane: '{_flee_plane}'
+                  here: '{_flee_here}'
+                  places: '{_flight_places}'
+                  after: '{_flee_at}'
+                  limit: '{_flee_limit}'
+                export_context:
+                  _flight_leg: _flight_leg
+                  _flight_leg_at: _flight_leg_at
+              - set:
+                  field: _flee_running
+                  value: _flight_leg != null
+              - set:
+                  field: _flee_clear
+                  value: false
+              - dry_run:
+                  do:
+                  - call: check_srd_flight_leg
+                    params:
+                      target_state: '{_target_state_id}'
+                      threat: '{_flee_threat}'
+                      destination: '{_flight_leg}'
+                      mode: '{_flee_mode}'
+                  - set:
+                      field: _flee_clear
+                      value: true
+                  on_refusal:
+                  - set:
+                      field: _flee_refused_at
+                      value: _flight_leg_at
+                condition: _flee_running == true
+              - condition: _flee_clear == true
+                on_true:
+                - call: walk_srd_flight_leg
+                  params:
+                    target_state: '{_target_state_id}'
+                    destination: '{_flight_leg}'
+                    mode: '{_flee_mode}'
+                  export_context:
+                    _flight_walked: _flight_walked
+                    _flight_here: _flight_here
+                    _flight_arrived: _flight_arrived
+                - set:
+                    field: _flee_distance
+                    value: _flee_distance + _flight_walked
+                - set:
+                    field: _flee_here
+                    value: _flight_here
+                - set:
+                    field: _flee_at
+                    value: _flight_leg_at
+                - set:
+                    field: _flee_running
+                    value: _flight_arrived
+    - set:
+        field: _away_free
+        value: _flee_free
+    - set:
+        field: _away_distance
+        value: _flee_distance
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_target_state_cb03a83d0b3e524f
+    - param_source_state_cbad7fcd1a5c7410
+  find_srd_flight_places:
+    description: The way from a body to the farthest place its movement reaches from a threat, as the places
+      it passes in order. Every step is priced as the creature will pay for it, and the way ends where its
+      movement does. Exports _flight_places, empty when it is best off where it stands.
+    effects:
+    - set:
+        field: _flight_places
+        value: []
+    - set:
+        field: _flight_at
+        value: body.position
+    - call: collect_srd_creature_space_intervals
+      params:
+        actor_state: '{_target_state_id}'
+        destination: '{_flight_at}'
+        endpoint: false
+        passage: false
+        whole_map: true
+      export_context:
+        _space_route_circles: _space_route_circles
+        _space_route_radius: _space_route_radius
+    - set:
+        field: _flight_grid
+        value: state.spatial_scene.map.grid
+    - set:
+        field: _flight_start
+        value:
+        - floor((_flight_at[0] - _flight_grid.origin[0]) * _flight_grid.cell_size ** -1)
+        - floor((_flight_at[1] - _flight_grid.origin[1]) * _flight_grid.cell_size ** -1)
+    - set:
+        field: _flight_from
+        value:
+        - threat.position[0]
+        - threat.position[1]
+    - set:
+        field: _flight_afraid
+        value: '''frightened'' in target_state.conditions'
+    - set:
+        field: _flight_missing_plane
+        value: plane == 'material'
+    - spatial_query:
+        scene: state.spatial_scene
+        operation: path
+        query:
+          map_id: '{state.spatial_scene.map.id}'
+          start: '{_flight_start}'
+          away_from: '{_flight_from}'
+          max_cost: '{reach}'
+          never_nearer: '{_flight_afraid}'
+          moving_radius: '{_space_route_radius}'
+          circles: '{_space_route_circles}'
+          exclude_entity_ids: '{creatures}'
+          allow_diagonal: true
+          corner_policy: forbid_cutting
+          include_entities: true
+          moving_entity_id: '{body.id}'
+          metadata_filter:
+            key: plane
+            value: '{plane}'
+            missing_matches: '{_flight_missing_plane}'
+          max_steps: 200000
+      store_as: _flight_way
+    - set:
+        field: _flight_spent
+        value: 0
+    - set:
+        field: _flight_going
+        value: _flight_way.found == true
+    - for_each:
+        collection: _flight_way.cells
+        as: _flight_cell
+        do:
+        - set:
+            field: _flight_place
+            value:
+            - body.position[0] + (_flight_cell[0] - _flight_start[0]) * _flight_grid.cell_size
+            - body.position[1] + (_flight_cell[1] - _flight_start[1]) * _flight_grid.cell_size
+            - body.position[2]
+        - set:
+            field: _flight_step
+            value:
+            - _flight_place[0] - _flight_at[0]
+            - _flight_place[1] - _flight_at[1]
+        - condition: _flight_going == true and (_flight_step[0] != 0 or _flight_step[1] != 0)
+          on_true:
+          - call: srd_information_movement_cost
+            params:
+              start: '{_flight_at}'
+              end: '{_flight_place}'
+              base_difficult: false
+              plane: '{plane}'
+              actor_subject: '{_target_state_id}'
+              movement_mode: '{mode}'
+            export_context:
+              _route_cost: _route_cost
+              _route_distance: _route_distance
+          - set:
+              field: _route_cost
+              value: _route_distance
+            condition: target_state.spell_freedom_of_movement == true
+          - set:
+              field: _flight_spent
+              value: _flight_spent + _route_cost + if('prone' in target_state.conditions, _route_distance,
+                0) + if(mode == 'swim' and (target_state.swim_speed == null or target_state.swim_speed <= 0)
+                and target_state.spell_freedom_of_movement != true, _route_distance, 0)
+          - set:
+              field: _flight_going
+              value: _flight_spent <= target_state.movement_remaining + 0.000000001
+          - condition: _flight_going == true
+            on_true:
+            - list_push:
+                list: _flight_places
+                value: _flight_place
+            - set:
+                field: _flight_at
+                value: _flight_place
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_target_state_cb03a83d0b3e524f
+    - name: body
+      type: object
+      from_state: state.spatial_scene
+    - name: threat
+      type: object
+      from_state: state.spatial_scene
+    - name: creatures
+      type: array
+      items:
+        type: string
+    - name: plane
+      type: string
+    - name: mode
+      type: string
+    - name: reach
+      type: number
+  pick_srd_flight_leg:
+    description: The farthest of a runner's places it can go to in a straight line from where it is, past
+      nothing solid and, while it is Frightened, never nearer to the threat. Exports _flight_leg and its
+      count along the way, _flight_leg_at; both null when there is none.
+    effects:
+    - set:
+        field: _flight_leg
+        value: null
+    - set:
+        field: _flight_leg_at
+        value: null
+    - set:
+        field: _flight_count
+        value: 0
+    - set:
+        field: _flight_missing_plane
+        value: plane == 'material'
+    - for_each:
+        collection: places
+        as: _flight_option
+        do:
+        - set:
+            field: _flight_count
+            value: _flight_count + 1
+        - condition: _flight_count > after and _flight_count <= limit and ('frightened' not in target_state.conditions
+            or (_flight_option[0] - here[0]) * (here[0] - threat.position[0]) + (_flight_option[1] - here[1])
+            * (here[1] - threat.position[1]) >= -0.000001)
+          on_true:
+          - spatial_query:
+              scene: state.spatial_scene
+              operation: sweep
+              query:
+                map_id: '{state.spatial_scene.map.id}'
+                moving_entity_id: '{body.id}'
+                destination: '{_flight_option}'
+                include_entities: true
+                exclude_entity_ids: '{creatures}'
+                metadata_filter:
+                  key: plane
+                  value: '{plane}'
+                  missing_matches: '{_flight_missing_plane}'
+            store_as: _flight_sweep
+          - condition: _flight_sweep.clear == true
+            on_true:
+            - set:
+                field: _flight_leg
+                value: _flight_option
+            - set:
+                field: _flight_leg_at
+                value: _flight_count
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_target_state_cb03a83d0b3e524f
+    - name: body
+      type: object
+      from_state: state.spatial_scene
+    - name: threat
+      type: object
+      from_state: state.spatial_scene
+    - name: creatures
+      type: array
+      items:
+        type: string
+    - name: plane
+      type: string
+    - name: here
+      type: array
+      items:
+        type: number
+    - name: places
+      type: array
+      items:
+        type: array
+        items:
+          type: number
+    - name: after
+      type: integer
+    - name: limit
+      type: integer
+  check_srd_flight_leg:
+    description: Whether the rules let a runner go to a place by itself. It asks everything the move asks
+      before it sets out, and refuses a way round others that brings a Frightened creature nearer to the
+      threat. It changes nothing.
+    effects:
+    - require:
+        condition: target_state.otherworldly_steed_mount == null and target_state.phantom_steed_mount == null
+        error: A rider doesn't run by itself.
+    - require:
+        condition: state.has_rope_trick_pending_drops != true
+        error: A creature is still to drop from its hiding place.
+    - call: require_srd_pending_window_closed
+    - call: check_srd_tsunami_swim
+      params:
+        actor_state: '{_target_state_id}'
+        destination: '{destination}'
+        mode: '{mode}'
+    - call: qualify_srd_creature_space_route
+      params:
+        actor_state: '{_target_state_id}'
+        destination: '{destination}'
+        mode: '{mode}'
+      export_context:
+        _flight_route: _detour_route
+    - set:
+        field: _flight_points
+        value: _flight_route.points
+    - set:
+        field: _flight_from
+        value: _flight_points[0]
+    - set:
+        field: _flight_turn
+        value: _flight_points[1]
+    - call: check_srd_control_scene_move
+      params:
+        actor_state: '{_target_state_id}'
+        destination: '{_flight_turn}'
+      condition: target_state.has_control_behavior_sources == true
+    - condition: len(_flight_points) > 2
+      on_true:
+      - require:
+          condition: target_state.has_control_behavior_sources != true or len(target_state.control_behavior_source_ids)
+            <= 1
+          error: Its way round others would have to be judged for each creature that sways it.
+      - for_each:
+          collection: _flight_points
+          as: _flight_point
+          do:
+          - require:
+              condition: '''frightened'' not in target_state.conditions or (_flight_point[0] - _flight_from[0])
+                * (_flight_from[0] - threat.position[0]) + (_flight_point[1] - _flight_from[1]) * (_flight_from[1]
+                - threat.position[1]) >= -0.000001'
+              error: A Frightened creature can't come nearer to what it fears.
+          - set:
+              field: _flight_from
+              value: _flight_point
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_target_state_cb03a83d0b3e524f
+    - name: threat
+      type: object
+      from_state: state.spatial_scene
+    - name: destination
+      type: array
+      items:
+        type: number
+      min_items: 3
+      max_items: 3
+    - name: mode
+      type: string
+  walk_srd_flight_leg:
+    description: One leg of a runner's way, by the ordinary rules of movement. Exports _flight_walked, the
+      feet it went, _flight_here, where it is, and _flight_arrived, whether it may go on from there.
+    effects:
+    - call: move_srd_scene_creature
+      params:
+        actor_state: '{_target_state_id}'
+        destination: '{destination}'
+        mode: '{mode}'
+      export_context:
+        _flight_walked: _scene_movement_distance
+        _flight_here: _scene_actor_position
+    - call: read_srd_turner
+      params:
+        target_state: '{_target_state_id}'
+      export_context:
+        _turner: _turner
+    - set:
+        field: _flight_arrived
+        value: _turner != null and state.pending_srd_movement == null and combat.opportunity_attack_pending
+          != true and (state.pending_srd_action_stack == null or len(state.pending_srd_action_stack) == 0)
+          and abs(_flight_here[0] - destination[0]) <= 0.000001 and abs(_flight_here[1] - destination[1])
+          <= 0.000001
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_target_state_cb03a83d0b3e524f
+    - name: destination
+      type: array
+      items:
+        type: number
+      min_items: 3
+      max_items: 3
+    - name: mode
+      type: string
+  check_srd_feature_holder_stands:
+    effects:
+    - set:
+        field: _holder_stands
+        value: actor_state.is_alive == true and not ('incapacitated' in actor_state.conditions or 'paralyzed'
+          in actor_state.conditions or 'petrified' in actor_state.conditions or 'stunned' in actor_state.conditions
+          or 'unconscious' in actor_state.conditions)
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+  refresh_srd_feature_effects:
+    effects:
+    - condition: target_state.features_in_effect != null
+      on_true:
+      - call: register_srd_actor_spell_projection_target
+        params:
+          target_state: '{_target_state_id}'
+          lasting_state: state
+      - call: project_srd_timed_actor_mobility
+        params:
+          target_state: '{_target_state_id}'
+          lasting_state: state
+      - moment:
+          name: body
+          holder: target_state
+        store_as: _features
+      - condition: _features.invisible == true and target_state.illumination_invisible_managed != true
+        on_true:
+        - set:
+            field: target_state.illumination_invisible_native
+            value: '''invisible'' in target_state.conditions and (target_state.hidden != true or target_state.invisible_before_hiding == true)'
+        - set:
+            field: target_state.illumination_invisible_managed
+            value: true
+      - call: sync_srd_illumination_invisible
+        params:
+          actor_state: '{_target_state_id}'
+        condition: target_state.illumination_invisible_managed == true
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_target_state_cb03a83d0b3e524f
+  take_srd_turn_start_features:
+    effects:
+    - set:
+        field: _feature_turn_rows
+        value: []
+    - moment:
+        name: turn_begins
+        holder: actor_state
+      store_as: _features
+    - condition: _features.healing > 0
+      on_true:
+      - set:
+          field: _feature_healing
+          value: _features.healing
+      - set:
+          field: _feature_hp_before
+          value: actor_state.hp
+      - call: restore_hit_points
+        params:
+          target: '{_actor_state_id}'
+          amount: '{_feature_healing}'
+      - list_push:
+          list: _feature_turn_rows
+          value:
+            label: '''Hit Points regained'''
+            value: actor_state.hp - _feature_hp_before
+    - condition: _features.heroic_inspiration == true
+      on_true:
+      - set:
+          field: actor_state.heroic_inspiration
+          value: true
+      - list_push:
+          list: _feature_turn_rows
+          value:
+            label: '''Heroic Inspiration'''
+            value: '''Gained'''
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
   apply_srd_condition:
     description: Apply one official SRD condition to a mutable campaign creature.
     pre_conditions:
@@ -93448,10 +96639,13 @@ tools:
       - set:
           field: target.superior_defense_expires_tick
           value: null
-      - call: end_srd_rage
-        params:
-          actor_state: '{target}'
-        condition: target.rage_active == true
+    - call: end_srd_rage
+      params:
+        actor_state: '{target}'
+      condition: target.rage_active == true and (condition == 'incapacitated' or condition == 'paralyzed'
+        or condition == 'petrified' or condition == 'stunned' or condition == 'unconscious')
+    - call: settle_srd_fallen_feature_holders
+      condition: state.has_turned_undead == true or state.has_divine_sense == true
     - call: remember_srd_prone_creature
       params:
         target_state: '{target}'
@@ -97981,10 +101175,12 @@ tools:
       - set:
           field: target_state.superior_defense_expires_tick
           value: null
-      - call: end_srd_rage
-        params:
-          actor_state: '{_target_state_id}'
-        condition: target_state.rage_active == true
+    - call: end_srd_rage
+      params:
+        actor_state: '{_target_state_id}'
+      condition: target_state.rage_active == true
+    - call: settle_srd_fallen_feature_holders
+      condition: state.has_turned_undead == true or state.has_divine_sense == true
     - condition: target_state.concentration_spell_id != null
       on_true:
       - call: end_srd_concentration_from_incapacitation
@@ -99294,15 +102490,6 @@ tools:
       - apply_condition:
           target: target_state
           condition: incapacitated
-      - condition: target_state.superior_defense_expires_tick != null
-        on_true:
-        - set:
-            field: target_state.superior_defense_expires_tick
-            value: null
-        - call: end_srd_rage
-          params:
-            actor_state: '{_target_state_id}'
-          condition: target_state.rage_active == true
     - set:
         field: target_state.timed_condition_incapacitated
         value: _timed_incapacitated
@@ -99380,15 +102567,6 @@ tools:
       - apply_condition:
           target: target_state
           condition: paralyzed
-      - condition: target_state.superior_defense_expires_tick != null
-        on_true:
-        - set:
-            field: target_state.superior_defense_expires_tick
-            value: null
-        - call: end_srd_rage
-          params:
-            actor_state: '{_target_state_id}'
-          condition: target_state.rage_active == true
     - remove_condition:
         target: target_state
         condition: stunned
@@ -99398,15 +102576,6 @@ tools:
       - apply_condition:
           target: target_state
           condition: stunned
-      - condition: target_state.superior_defense_expires_tick != null
-        on_true:
-        - set:
-            field: target_state.superior_defense_expires_tick
-            value: null
-        - call: end_srd_rage
-          params:
-            actor_state: '{_target_state_id}'
-          condition: target_state.rage_active == true
     - set:
         field: target_state.timed_condition_stunned
         value: _timed_stunned
@@ -99494,15 +102663,6 @@ tools:
       - apply_condition:
           target: target_state
           condition: petrified
-      - condition: target_state.superior_defense_expires_tick != null
-        on_true:
-        - set:
-            field: target_state.superior_defense_expires_tick
-            value: null
-        - call: end_srd_rage
-          params:
-            actor_state: '{_target_state_id}'
-          condition: target_state.rage_active == true
     - set:
         field: target_state.timed_condition_petrified
         value: _timed_petrified
@@ -99566,6 +102726,16 @@ tools:
         target_state: '{_target_state_id}'
         lasting_state: '{_lasting_state_id}'
       condition: target_state.has_creature_conditions == true
+    - condition: (target_state.superior_defense_expires_tick != null or target_state.rage_active == true)
+        and ('incapacitated' in target_state.conditions or 'paralyzed' in target_state.conditions or 'petrified'
+        in target_state.conditions or 'stunned' in target_state.conditions or 'unconscious' in target_state.conditions)
+      on_true:
+      - set:
+          field: target_state.superior_defense_expires_tick
+          value: null
+      - call: end_srd_rage
+        params:
+          actor_state: '{_target_state_id}'
     - condition: _mount_balance_was_prone != true and 'prone' in target_state.conditions
       on_true:
       - call: queue_srd_otherworldly_prone_actor
@@ -99899,6 +103069,8 @@ tools:
       - imprisonment
       - planar_binding
       - steed_fell_glare
+      - turned
+      - presence
       default: none
     - param_caster_allies_092c3fba15895aa2
     - param_actual_spell_level_93943fcd145370dd
@@ -108791,6 +111963,8 @@ tools:
                 value:
                   label: _ignition_object
                   value: '''Ordinary flame ignited.'''
+    - call: settle_srd_fallen_feature_holders
+      condition: state.has_turned_undead == true or state.has_divine_sense == true
     metadata:
       model_behavior: resolves_player_intent
       player_controls:
@@ -110368,6 +113542,8 @@ tools:
           value:
             label: '''Mount'''
             value: _mount_balance_pending_steed_name
+    - call: settle_srd_fallen_feature_holders
+      condition: state.has_turned_undead == true or state.has_divine_sense == true
     metadata:
       category: spells
       costs_action: true
@@ -112209,6 +115385,13 @@ tools:
           - apply_condition:
               target: target_state
               condition: unconscious
+          - call: lay_srd_creature_prone
+            params:
+              target: '{_target_state_id}'
+          - call: end_srd_rage
+            params:
+              actor_state: '{_target_state_id}'
+            condition: target_state.rage_active == true
           - set:
               field: target_state.death_successes
               value: 0
@@ -112454,6 +115637,31 @@ tools:
               - set:
                   field: _mobility_jump_cost
                   value: _mobility_effect.jump_cost
+    - set:
+        field: _mobility_hovers
+        value: _mobility_fly > 0
+    - moment:
+        name: body
+        holder: target_state
+      store_as: _features
+    - condition: _features.climbs == true and target_state.feature_climbs != true
+      on_true:
+      - set:
+          field: target_state.feature_climbs
+          value: true
+    - condition: _features.climbs != true and target_state.feature_climbs == true
+      on_true:
+      - set:
+          field: target_state.feature_climbs
+          value: false
+    - condition: _features.fly_speed != null
+      on_true:
+      - set:
+          field: _mobility_tracked
+          value: true
+      - set:
+          field: _mobility_fly
+          value: max(_mobility_fly, _features.fly_speed)
     - condition: _mobility_tracked == true
       on_true:
       - set:
@@ -112496,7 +115704,7 @@ tools:
           value: _mobility_fly
       - set:
           field: target_state.spell_can_hover
-          value: _mobility_fly > 0
+          value: _mobility_hovers
       - set:
           field: target_state.spell_spider_climb
           value: _mobility_spider
@@ -117398,9 +120606,25 @@ tools:
     - set:
         field: _spell_healing_dice
         value: base_dice + (slot_level - base_level) * dice_per_slot_level
+    - moment:
+        name: heals
+        holder: caster_state
+        gives:
+          by: "'spell'"
+          slot_level: if(slot_resource == 'no_slot', 0, slot_level)
+      store_as: _heals
     - dice:
         expression: '{_spell_healing_dice}{healing_die}'
       store_as: _spell_healing
+      condition: _heals.highest_dice != true
+    - set:
+        field: _spell_healing
+        value:
+          count: _spell_healing_dice
+          sides: definitions.srd_die_sides[healing_die]
+          total: _spell_healing_dice * definitions.srd_die_sides[healing_die]
+          results: '''at their highest'''
+      condition: _heals.highest_dice == true
     - set:
         field: _spell_healing_amount
         value: max(0, _spell_healing.total + _spell_healing_modifier)
@@ -117436,6 +120660,17 @@ tools:
         - set:
             field: _spell_healing_amount
             value: max(0, _spell_healing_dice * _spell_healing_die_max + _spell_healing_modifier)
+    - set:
+        field: _spell_healing_note
+        value: ''''''
+    - condition: _heals.bonus != null
+      on_true:
+      - set:
+          field: _spell_healing_amount
+          value: _spell_healing_amount + _heals.bonus
+      - set:
+          field: _spell_healing_note
+          value: "' + ' + text(_heals.bonus)"
     - condition: _spell_healing_amount > 0
       on_true:
       - set:
@@ -117489,7 +120724,7 @@ tools:
         target: '{_target_id}'
         brief: HP restored {_card_restored}
         detail: HP restored {_card_restored}. Healing dice {_spell_healing.results}; {_spell_healing.total}
-          + ({_spell_healing_modifier}) = {_spell_healing_amount} before the HP cap.
+          + ({_spell_healing_modifier}){_spell_healing_note} = {_spell_healing_amount} before the HP cap.
       export_context:
         _spell_target_summary: _spell_target_summary
         _spell_target_detail: _spell_target_detail
@@ -117499,6 +120734,26 @@ tools:
     - list_push:
         list: _spell_detail_rows
         value: _spell_target_detail
+    - condition: _heals.healer_regains != null and caster_state.is_alive == true and _target_id != _caster_state_id
+      on_true:
+      - call: restore_shared_spell_healing_target
+        params:
+          target: '{_caster_state_id}'
+          amount: '{_heals.healer_regains}'
+          maximum_amount: '{_heals.healer_regains}'
+        export_context:
+          _healer_summary_rows: _spell_summary_rows
+          _healer_detail_rows: _spell_detail_rows
+      - condition: _spell_summary_rows != null
+        on_true:
+        - list_push:
+            list: _spell_summary_rows
+            value: _healer_summary_rows[0]
+      - condition: _spell_detail_rows != null
+        on_true:
+        - list_push:
+            list: _spell_detail_rows
+            value: _healer_detail_rows[0]
     narrative:
       on_success: The package-defined spell restores the selected creature's Hit Points.
       on_failure: The spell-healing family cannot be resolved.
@@ -119806,23 +123061,52 @@ tools:
     - set:
         field: _spell_healing_dice
         value: base_dice + (slot_level - base_level) * dice_per_slot_level
+    - moment:
+        name: heals
+        holder: caster_state
+        gives:
+          by: "'spell'"
+          slot_level: if(slot_resource == 'no_slot', 0, slot_level)
+      store_as: _heals
     - dice:
         expression: '{_spell_healing_dice}{healing_die}'
       store_as: _spell_healing
+      condition: _heals.highest_dice != true
+    - set:
+        field: _spell_healing
+        value:
+          count: _spell_healing_dice
+          sides: definitions.srd_die_sides[healing_die]
+          total: _spell_healing_dice * definitions.srd_die_sides[healing_die]
+          results: '''at their highest'''
+      condition: _heals.highest_dice == true
     - set:
         field: _spell_healing_amount
         value: max(0, _spell_healing.total + _spell_healing_modifier)
+    - set:
+        field: _healing_bonus
+        value: if(_heals.bonus == null, 0, _heals.bonus)
+    - set:
+        field: _spell_healing_each
+        value: _spell_healing_amount + _healing_bonus
+    - set:
+        field: _healed_others
+        value: false
     - for_each:
         collection: targets
         as: _healing_target
         do:
         - set:
             field: _actor_call_expression_1
-            value: max(0, (_spell_healing.count * _spell_healing.sides) + _spell_healing_modifier)
+            value: max(0, (_spell_healing.count * _spell_healing.sides) + _spell_healing_modifier) + _healing_bonus
+        - set:
+            field: _healed_others
+            value: true
+          condition: _healing_target != _caster_state_id
         - call: restore_shared_spell_healing_target
           params:
             target: '{_healing_target}'
-            amount: '{_spell_healing_amount}'
+            amount: '{_spell_healing_each}'
             maximum_amount: '{_actor_call_expression_1}'
             life_bond_spell_level: '{slot_level}'
           export_context:
@@ -119842,6 +123126,26 @@ tools:
             - list_push:
                 list: _spell_detail_rows
                 value: _nested_spell_row
+    - condition: _heals.healer_regains != null and caster_state.is_alive == true and _healed_others == true
+      on_true:
+      - call: restore_shared_spell_healing_target
+        params:
+          target: '{_caster_state_id}'
+          amount: '{_heals.healer_regains}'
+          maximum_amount: '{_heals.healer_regains}'
+        export_context:
+          _healer_summary_rows: _spell_summary_rows
+          _healer_detail_rows: _spell_detail_rows
+      - condition: _spell_summary_rows != null
+        on_true:
+        - list_push:
+            list: _spell_summary_rows
+            value: _healer_summary_rows[0]
+      - condition: _spell_detail_rows != null
+        on_true:
+        - list_push:
+            list: _spell_detail_rows
+            value: _healer_detail_rows[0]
     narrative:
       on_success: One shared healing roll restores every creature in the authoritative target list.
       on_failure: The instantaneous multi-target healing family cannot be resolved.
@@ -120077,6 +123381,13 @@ tools:
     - set:
         field: _card_conditions_before
         value: target.conditions
+    - moment:
+        name: heals
+        holder: caster_state
+        gives:
+          by: "'spell'"
+          slot_level: if(slot_resource == 'no_slot', 0, slot_level)
+      store_as: _heals
     - set:
         field: _spell_restoration_healing_amount
         value: 0
@@ -120084,6 +123395,10 @@ tools:
         field: _spell_restoration_healing_amount
         value: base_healing + (slot_level - base_level) * healing_per_slot_level
       condition: healing_mode == 'fixed_scaled'
+    - set:
+        field: _spell_restoration_healing_amount
+        value: _spell_restoration_healing_amount + _heals.bonus
+      condition: healing_mode == 'fixed_scaled' and _heals.bonus != null
     - set:
         field: _spell_restoration_healing_amount
         value: max(0, target.max_hp - target.hp)
@@ -120241,6 +123556,26 @@ tools:
     - list_push:
         list: _spell_detail_rows
         value: _spell_target_detail
+    - condition: _heals.healer_regains != null and caster_state.is_alive == true and _target_id != _caster_state_id and healing_mode != 'none'
+      on_true:
+      - call: restore_shared_spell_healing_target
+        params:
+          target: '{_caster_state_id}'
+          amount: '{_heals.healer_regains}'
+          maximum_amount: '{_heals.healer_regains}'
+        export_context:
+          _healer_summary_rows: _spell_summary_rows
+          _healer_detail_rows: _spell_detail_rows
+      - condition: _spell_summary_rows != null
+        on_true:
+        - list_push:
+            list: _spell_summary_rows
+            value: _healer_summary_rows[0]
+      - condition: _spell_detail_rows != null
+        on_true:
+        - list_push:
+            list: _spell_detail_rows
+            value: _healer_detail_rows[0]
     - call: clear_srd_befuddlement
       params:
         target_state: '{_target_id}'
@@ -120899,11 +124234,17 @@ tools:
       holder: actor_state
       when: actor_state.spell_slow == true and sequence != 'flurry_followup'
     effects:
+    - call: read_srd_held_weapons
+      params:
+        actor_state: '{_actor_state_id}'
+        other_wielded_weapons: '{other_wielded_weapons}'
+      export_context:
+        _strike_held: _strike_held
     - call: derive_srd_martial_arts
       params:
         actor: '{_actor_id}'
         actor_state: '{_actor_state_id}'
-        other_wielded_weapons: '{other_wielded_weapons}'
+        other_wielded_weapons: '{_strike_held}'
       export_context:
         _martial_arts_available: _martial_arts_available
         _martial_arts_level: _martial_arts_level
@@ -120963,7 +124304,7 @@ tools:
         fear_source_in_sight: '{fear_source_in_sight}'
         attack_ability: '{attack_ability}'
         use_martial_arts_die: '{use_martial_arts_die}'
-        other_wielded_weapons: '{other_wielded_weapons}'
+        other_wielded_weapons: '{_strike_held}'
         unarmed_damage_type: '{unarmed_damage_type}'
         use_stunning_strike: '{use_stunning_strike}'
         stunning_forego_save: '{stunning_forego_save}'
@@ -121623,12 +124964,23 @@ tools:
     - param_distance_77a7d4d0c3782f76
   derive_srd_jump_distance:
     effects:
+    - moment:
+        name: body
+        holder: actor_state
+      store_as: _jumper
     - set:
-        field: _jump_maximum
+        field: _jump_score
         value: actor.data.abilities.strength
     - set:
+        field: _jump_score
+        value: max(_jump_score, _jumper.jump_score)
+      condition: _jumper.jump_score != null
+    - set:
         field: _jump_maximum
-        value: max(0, 3 + (actor.data.abilities.strength - 10) // 2)
+        value: _jump_score
+    - set:
+        field: _jump_maximum
+        value: max(0, 3 + (_jump_score - 10) // 2)
       condition: movement_kind == 'high_jump'
     - set:
         field: _jump_maximum
@@ -122338,6 +125690,9 @@ tools:
     - param_spell_cast_owner_f05fc35da48cbe1f
   check_srd_target_condition_immunity:
     effects:
+    - call: refresh_srd_feature_guards
+      params:
+        target_state: '{_target_state_id}'
     - call: resolve_srd_timed_actor_defenses
       params:
         target_state: '{_target_state_id}'
@@ -122532,8 +125887,8 @@ tools:
           params:
             lasting_state: state
             source_id: '{_control_damage_source_id}'
-          condition: _control_damage_source.installed == true and _control_damage_source.control_profile
-            == 'hypnotic'
+          condition: _control_damage_source.installed == true and (_control_damage_source.control_profile
+            == 'hypnotic' or _control_damage_source.control_profile == 'turned')
         - condition: _control_damage_source.installed == true and _control_damage_source.control_profile
             == 'laughter'
           on_true:
@@ -128022,6 +131377,9 @@ tools:
           params:
             target_state: '{_actor_projection_target}'
             lasting_state: '{_lasting_state_id}'
+        - call: refresh_srd_feature_effects
+          params:
+            target_state: '{_actor_projection_target}'
     metadata:
       category: internal
       visible_to_player: false
@@ -128351,17 +131709,55 @@ tools:
         lasting_state: '{_lasting_state_id}'
     - condition: mode == 'regenerate'
       on_true:
+      - moment:
+          name: heals
+          holder: caster_state
+          gives:
+            by: "'spell'"
+            slot_level: actual_spell_level
+        store_as: _heals
       - dice:
           expression: 4d8
         store_as: _regenerate_initial_healing_roll
+        condition: _heals.highest_dice != true
+      - set:
+          field: _regenerate_initial_healing_roll
+          value: {total: 32}
+        condition: _heals.highest_dice == true
+      - set:
+          field: _regenerate_bonus
+          value: 15 + if(_heals.bonus == null, 0, _heals.bonus)
       - set:
           field: _regenerate_initial_healing
-          value: _regenerate_initial_healing_roll.total + 15
+          value: _regenerate_initial_healing_roll.total + _regenerate_bonus
+      - set:
+          field: _regenerate_initial_most
+          value: 32 + _regenerate_bonus
       - call: restore_hit_points
         params:
           target: '{_target_state_id}'
           amount: '{_regenerate_initial_healing}'
-          maximum_amount: 47
+          maximum_amount: '{_regenerate_initial_most}'
+      - condition: _heals.healer_regains != null and caster_state.is_alive == true and _target_state_id != _caster_state_id
+        on_true:
+        - call: restore_shared_spell_healing_target
+          params:
+            target: '{_caster_state_id}'
+            amount: '{_heals.healer_regains}'
+            maximum_amount: '{_heals.healer_regains}'
+          export_context:
+            _healer_summary_rows: _spell_summary_rows
+            _healer_detail_rows: _spell_detail_rows
+        - condition: _spell_summary_rows != null
+          on_true:
+          - list_push:
+              list: _spell_summary_rows
+              value: _healer_summary_rows[0]
+        - condition: _spell_detail_rows != null
+          on_true:
+          - list_push:
+              list: _spell_detail_rows
+              value: _healer_detail_rows[0]
       - set:
           field: lasting_state.has_regenerate
           value: true
@@ -149361,6 +152757,10 @@ tools:
       - set:
           field: _movement_speed
           value: max(_movement_speed, actor_state.speed)
+        condition: actor_state.feature_climbs == true and mode == 'climb'
+      - set:
+          field: _movement_speed
+          value: max(_movement_speed, actor_state.speed)
         condition: actor_state.spell_spider_climb == true
     - set:
         field: _movement_speed
@@ -165765,13 +169165,28 @@ tools:
       - set:
           field: target_state.short_rest_hit_dice_tick
           value: lasting_state.lasting_tick
+      - moment:
+          name: heals
+          holder: caster_state
+          gives:
+            by: "'spell'"
+            slot_level: slot_level
+        store_as: _heals
       - dice:
           expression: '{slot_level}d8'
         store_as: _prayer_healing
+        condition: _heals.highest_dice != true
+      - set:
+          field: _prayer_healing
+          value: {total: slot_level * 8}
+        condition: _heals.highest_dice == true
+      - set:
+          field: _prayer_healed
+          value: _prayer_healing.total + if(_heals.bonus == null, 0, _heals.bonus)
       - call: restore_hit_points
         params:
           target: '{_target_state_id}'
-          amount: '{_prayer_healing.total}'
+          amount: '{_prayer_healed}'
       - set:
           field: target_state.prayer_of_healing_used
           value: true
@@ -165780,6 +169195,7 @@ tools:
       visible_to_player: false
     parameters:
     - param_target_state_cb03a83d0b3e524f
+    - param_caster_state_5310b8b23a525eea
     - param_lasting_state_7bff8d20c3cf7d0f
     - param_slot_level_27369e66d1ea5889
   resolve_srd_prayer_recovery:
@@ -165793,6 +169209,9 @@ tools:
     - set:
         field: _prayer_rows
         value: caster_state.prayer_cast_targets
+    - set:
+        field: _healed_others
+        value: false
     - for_each:
         collection: _prayer_rows
         as: _prayer_row
@@ -165800,9 +169219,41 @@ tools:
         - call: grant_srd_prayer_recovery
           params:
             target_state: '{_prayer_row.target}'
+            caster_state: '{_caster_state_id}'
             slot_level: '{slot_level}'
             lasting_state: '{_lasting_state_id}'
           condition: _prayer_row.eligible == true
+        - set:
+            field: _healed_others
+            value: true
+          condition: _prayer_row.eligible == true and _prayer_row.target != _caster_state_id
+    - moment:
+        name: heals
+        holder: caster_state
+        gives:
+          by: "'spell'"
+          slot_level: slot_level
+      store_as: _heals
+    - condition: _heals.healer_regains != null and caster_state.is_alive == true and _healed_others == true
+      on_true:
+      - call: restore_shared_spell_healing_target
+        params:
+          target: '{_caster_state_id}'
+          amount: '{_heals.healer_regains}'
+          maximum_amount: '{_heals.healer_regains}'
+        export_context:
+          _healer_summary_rows: _spell_summary_rows
+          _healer_detail_rows: _spell_detail_rows
+      - condition: _spell_summary_rows != null
+        on_true:
+        - list_push:
+            list: _spell_summary_rows
+            value: _healer_summary_rows[0]
+      - condition: _spell_detail_rows != null
+        on_true:
+        - list_push:
+            list: _spell_detail_rows
+            value: _healer_detail_rows[0]
     - set:
         field: caster_state.prayer_cast_targets
         value: null
@@ -172702,6 +176153,24 @@ tools:
     - param_record_6f8a25da8bc52225
     - param_caster_state_5310b8b23a525eea
     - param_lasting_state_f791c68f01bb49c8
+  read_srd_unseen_feature:
+    description: Whether a class feature makes a creature Invisible. An object has no features, so nothing asks
+      this of one. Exports _feature_invisible.
+    effects:
+    - moment:
+        name: body
+        holder: subject_state
+      store_as: _features
+    - set:
+        field: _feature_invisible
+        value: _features.invisible == true
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: subject_state
+      kind: creature
+      resolve: entity
   check_srd_illumination_subject:
     effects:
     - call: initialize_srd_lite_constants_cbfb5a0e14c5
@@ -172763,10 +176232,26 @@ tools:
       - set:
           field: _illumination_invisible
           value: _illumination_invisible == true or _mask_sequestered == true
+    - set:
+        field: _feature_invisible
+        value: false
+    - call: read_srd_unseen_feature
+      params:
+        subject_state: '{subject}'
+      export_context:
+        _feature_invisible: _feature_invisible
+      condition: subject_is_object != true and subject != null
+    - set:
+        field: _illumination_invisible
+        value: true
+      condition: _feature_invisible == true
     metadata:
       category: internal
       visible_to_player: false
     parameters:
+    - name: subject_is_object
+      type: boolean
+      required: false
     - param_subject_3f9e3ffc3bfe8ffd
     - param_lasting_state_7bff8d20c3cf7d0f
   sync_srd_illumination_invisible:
@@ -172784,6 +176269,7 @@ tools:
     - condition: actor_state.illumination_invisible_managed == true
       on_true:
       - condition: _illumination_invisible == true or actor_state.illumination_invisible_native == true
+          or actor_state.hidden == true
         on_true:
         - apply_condition:
             target: actor_state
@@ -173042,6 +176528,27 @@ tools:
           field: _illumination_initiative_advantage
           value: false
         condition: _illumination_suppressed == true
+    - moment:
+        name: initiative_roll
+        holder: actor_state
+      store_as: _features
+    - set:
+        field: _illumination_initiative_advantage
+        value: true
+      condition: _features.advantage == true
+    # A sheet that has the class but none of its uses has nothing to give back.
+    - condition: _features.bardic_inspiration != null and actor_state.resource_maxima.bardic_inspiration != null and
+        actor_state.resources.bardic_inspiration < min(_features.bardic_inspiration, actor_state.resource_maxima.bardic_inspiration)
+      on_true:
+      - set:
+          field: actor_state.resources.bardic_inspiration
+          value: min(_features.bardic_inspiration, actor_state.resource_maxima.bardic_inspiration)
+    - condition: _features.wild_shape != null and actor_state.resources.wild_shape != null and actor_state.resources.wild_shape
+        < _features.wild_shape
+      on_true:
+      - set:
+          field: actor_state.resources.wild_shape
+          value: _features.wild_shape
     metadata:
       category: internal
       visible_to_player: false
@@ -173238,6 +176745,7 @@ tools:
     - call: check_srd_illumination_subject
       params:
         subject: '{object_id}'
+        subject_is_object: true
       export_context:
         _illumination_invisible: _illumination_invisible
         _illumination_suppressed: _illumination_suppressed
@@ -337400,6 +340908,10 @@ tools:
     - param_pending_action_id_fbe040be57330615
   finish_srd_shared_action_settlements:
     effects:
+    - call: settle_srd_turned_undead
+      condition: lasting_state.has_turned_undead == true
+    - call: settle_srd_divine_sense
+      condition: lasting_state.has_divine_sense == true and lasting_state.spatial_scene != null
     - call: settle_srd_travel_exile_returns
       condition: lasting_state.travel_exile_targets != null and len(lasting_state.travel_exile_targets)
         > 0
@@ -344123,6 +347635,7 @@ tools:
     - call: retained_spell_query_check_srd_illumination_subject
       params:
         subject: '{object_id}'
+        subject_is_object: true
         lasting_state: '{_lasting_state_id}'
       export_context:
         _illumination_invisible: _illumination_invisible
@@ -344416,10 +347929,26 @@ tools:
       - set:
           field: _illumination_invisible
           value: _illumination_invisible == true or _mask_sequestered == true
+    - set:
+        field: _feature_invisible
+        value: false
+    - call: read_srd_unseen_feature
+      params:
+        subject_state: '{subject}'
+      export_context:
+        _feature_invisible: _feature_invisible
+      condition: subject_is_object != true and subject != null
+    - set:
+        field: _illumination_invisible
+        value: true
+      condition: _feature_invisible == true
     metadata:
       category: internal
       visible_to_player: false
     parameters:
+    - name: subject_is_object
+      type: boolean
+      required: false
     - param_subject_3f9e3ffc3bfe8ffd
     - param_lasting_state_7bff8d20c3cf7d0f
   retained_spell_query_check_srd_illusion_record:
@@ -346654,6 +350183,19 @@ tools:
           and save_avoids_condition in actor_state.timed_condition_save_advantages) or actor_state.spell_foresight
           == true or (actor_state.spell_d20_advantages != null and actor_state.spell_d20_advantages[ability].kinds[kind]
           == true)
+    - moment:
+        name: test
+        holder: actor_state
+        gives:
+          kind: kind
+          ability: ability
+          skill: skill
+          tool: tool
+      store_as: _features
+    - set:
+        field: _effective_advantage
+        value: true
+      condition: _features.advantage == true
     - condition: actor_state != null and actor_state.rage_active == true and ability == 'strength' and (kind
         == 'ability_check' or kind == 'saving_throw')
       on_true:
@@ -346805,6 +350347,27 @@ tools:
           _d20_test: _lucky_roll
           _luck_note: _luck_note
         condition: actor_state != null
+      - moment:
+          name: test_die
+          holder: actor_state
+          gives:
+            kind: kind
+            ability: ability
+            skill: skill
+            tool: tool
+            proficient: _d20_proficiency_factor == 'normal' or _d20_proficiency_factor == 'double'
+            die: _d20_test.total
+        store_as: _die_features
+      - condition: _die_features.least_die != null and _d20_test.total < _die_features.least_die
+        on_true:
+        - set:
+            field: _d20_test
+            value:
+              count: _d20_test.count
+              sides: _d20_test.sides
+              results: _d20_test.results
+              modifier: _d20_test.modifier
+              total: _die_features.least_die
       - condition: actor_state != null and actor_state.spell_glibness == true and kind == 'ability_check'
           and ability == 'charisma' and use_glibness == true and _d20_test.total < 15
         on_true:
@@ -346897,6 +350460,21 @@ tools:
             - set:
                 field: _adjusted_total
                 value: _adjusted_total + actor_state.revival_penalty
+      - moment:
+          name: test_total
+          holder: actor_state
+          gives:
+            kind: kind
+            ability: ability
+            skill: skill
+            tool: tool
+            total: _adjusted_total
+        store_as: _total_features
+      - condition: _total_features.least_total != null and _adjusted_total < _total_features.least_total
+        on_true:
+        - set:
+            field: _adjusted_total
+            value: _total_features.least_total
       - condition: _adjusted_total >= target_number
         on_true:
         - set:
@@ -352757,6 +356335,10 @@ tools:
             field: _movement_speed
             value: actor_state.climb_speed
           condition: actor_state.climb_speed != null
+        - set:
+            field: _movement_speed
+            value: max(_movement_speed, actor_state.speed)
+          condition: actor_state.feature_climbs == true and combat.movement_mode == 'climb'
         - set:
             field: _movement_speed
             value: max(_movement_speed, actor_state.speed)
@@ -365876,6 +369458,46 @@ tools:
         _life_bond_restored: _life_bond_restored
         _life_bond_steed_name: _life_bond_steed_name
         _aura_life_healed: _aura_life_healed
+    - call: take_srd_turn_start_features
+      params:
+        actor_state: '{_actor_id}'
+      export_context:
+        _feature_turn_rows: _feature_turn_rows
+    - set:
+        field: _turn_effect_rows
+        value: _turn_effect_rows + _feature_turn_rows
+      condition: len(_feature_turn_rows) > 0
+    - condition: actor.rage_active == true
+      on_true:
+      - set:
+          field: actor.rage_started_turn
+          value: actor.turns_started - 1
+        condition: actor.rage_started_turn == null or actor.rage_started_turn < 0
+      - condition: actor.turns_started >= actor.rage_started_turn + 100
+        on_true:
+        - call: end_srd_rage
+          params:
+            actor_state: '{_actor_id}'
+        - list_push:
+            list: _turn_effect_rows
+            value:
+              label: '''Rage ended'''
+              value: '''It has lasted 10 minutes'''
+    - condition: state.srd_ended_rages != null and _actor_id in state.srd_ended_rages
+      on_true:
+      - set:
+          field: _rage_ended_by
+          value: state.srd_ended_rages[_actor_id]
+      - condition: _rage_ended_by != null
+        on_true:
+        - list_push:
+            list: _turn_effect_rows
+            value:
+              label: '''Rage ended'''
+              value: _rage_ended_by
+        - set:
+            field: state.srd_ended_rages.{_actor_id}
+            value: null
     - condition: actor.form_has_recharge == true
       on_true:
       - call: start_srd_form_recharge_turn
@@ -366006,6 +369628,13 @@ tools:
     - set:
         field: combat.turn_active
         value: true
+    - period:
+        name: turn
+        holder: actor
+      condition: actor.feature_uses != null
+    - call: refresh_srd_feature_effects
+      params:
+        target_state: '{_actor_id}'
     - condition: actor.has_attack_rider_sources == true
       on_true:
       - call: start_srd_damage_rider_turn
@@ -366273,6 +369902,25 @@ tools:
       - set:
           field: _aura_life_hp_after
           value: actor.hp
+    - set:
+        field: _flee_log
+        value: null
+    - condition: state.has_turned_undead == true
+      on_true:
+      - call: flee_srd_turned_creature
+        params:
+          target_state: '{_actor_id}'
+        export_context:
+          _flee_row: _flee_row
+          _flee_log: _flee_log
+      - set:
+          field: _turn_effect_rows
+          value: []
+        condition: _turn_effect_rows == null
+      - list_push:
+          list: _turn_effect_rows
+          value: _flee_row
+        condition: _flee_row != null
     - set:
         field: _lite_daggers_event_count
         value: len(_lite_daggers_summary_rows)
@@ -366582,6 +370230,9 @@ tools:
     - set:
         field: combat.turn_active
         value: false
+    - call: refresh_srd_feature_effects
+      params:
+        target_state: '{_actor_id}'
     - set:
         field: actor.routine_attacks
         value: 0
@@ -370689,6 +374340,7 @@ tools:
       - call: check_srd_illumination_subject
         params:
           subject: '{object_id}'
+          subject_is_object: true
         export_context:
           _illumination_faerie: _illumination_faerie
           _illumination_invisible: _illumination_invisible
@@ -371771,6 +375423,10 @@ tools:
           field: _movement_speed
           value: actor_state.climb_speed
         condition: actor_state.climb_speed != null
+      - set:
+          field: _movement_speed
+          value: max(_movement_speed, actor_state.speed)
+        condition: actor_state.feature_climbs == true and mode == 'climb'
       - set:
           field: _movement_speed
           value: max(_movement_speed, actor_state.speed)
@@ -383748,6 +387404,8 @@ tools:
         - '''curse'''
         - '''planar_binding'''
         - '''steed_fell_glare'''
+        - '''turned'''
+        - '''presence'''
     - set:
         field: _control_index
         value: []
@@ -389178,6 +392836,19 @@ tools:
         condition: lasting_state.pending_srd_movement.actor == combat.active_actor and lasting_state.pending_srd_movement.turn_sequence
           == combat.turn_sequence
         error: The saved movement belongs to a different actor or turn.
+    - condition: state.has_turned_undead == true
+      on_true:
+      - call: read_srd_turner
+        params:
+          target_state: '{combat.active_actor}'
+        export_context:
+          _turner: _turner
+      - require:
+          condition: continue_movement == true or _turner == null
+          error: A turned creature keeps running. Continue its movement. Check input 'continue_movement'.
+    - set:
+        field: _coordinate_resumed_feet
+        value: 0
     - call: end_srd_halted_saved_movement
       params:
         lasting_state: '{_lasting_state_id}'
@@ -389254,6 +392925,9 @@ tools:
             known_spell_effect: '{lasting_state.pending_srd_movement.parameters.known_spell_effect}'
           export_context: '*'
         - set:
+            field: _coordinate_resumed_feet
+            value: _scene_movement_distance
+        - set:
             field: _opportunity_status
             value: '''Saved movement continued through the native movement owner'''
       - condition: continue_movement != true
@@ -389264,6 +392938,18 @@ tools:
         - set:
             field: _opportunity_status
             value: '''Remaining movement cancelled; committed movement retained'''
+    - condition: state.has_turned_undead == true and state.pending_srd_movement == null
+      on_true:
+      - call: flee_srd_turned_creature
+        params:
+          target_state: '{combat.active_actor}'
+          run_before: '{_coordinate_resumed_feet}'
+        export_context:
+          _flee_row: _flee_row
+          _flee_log: _flee_log
+      - log:
+          message: '{_flee_log}'
+        condition: _flee_log != null
     metadata:
       category: combat
       model_behavior: required_ruleset_decision
@@ -389277,6 +392963,10 @@ tools:
         - label: Status
           value:
             path: context._opportunity_status
+        - label: Turned
+          value:
+            path: context._flee_row.value
+          optional: true
     parameters:
     - name: continue_movement
       type: boolean

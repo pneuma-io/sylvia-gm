@@ -1,0 +1,407 @@
+{
+  "rogue.thief.second_story_work/climb": {
+    "hero": {"level": 3},
+    "fight": true,
+    "steps": [
+      {"do": [{"spend_combat_movement": {"distance": 30, "difficult_terrain": false, "movement_kind": "climb"}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "hero.movement_spent", "book": "climbed"},
+        {"at": "hero.movement_remaining", "equals": 0}
+      ]}
+    ]
+  },
+  "rogue.thief.second_story_work/climb-difficult": {
+    "hero": {"level": 3},
+    "fight": true,
+    "steps": [
+      {"do": [{"spend_combat_movement": {"distance": 30, "difficult_terrain": true, "movement_kind": "climb"}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "hero.movement_spent", "book": "climbed"}
+      ]}
+    ]
+  },
+  "rogue.thief.second_story_work/long-jump": {
+    "hero": {"level": 3, "abilities": {"strength": 8, "dexterity": 17}},
+    "fight": true,
+    "steps": [
+      {"do": [{"spend_combat_movement": {"distance": 10, "difficult_terrain": false, "movement_kind": "walk"}}, {"spend_combat_movement": {"distance": 18, "difficult_terrain": false, "movement_kind": "long_jump", "running_start": true}}, {"spend_combat_movement": {"distance": 17, "difficult_terrain": false, "movement_kind": "long_jump", "running_start": true}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.1.status", "equals": "rejected"},
+        {"at": "did.2.status", "equals": "action_committed"},
+        {"at": "hero.movement_spent", "above": 10, "book": "feet"}
+      ]}
+    ]
+  },
+  "rogue.thief.second_story_work/standing-long-jump": {
+    "hero": {"level": 3, "abilities": {"strength": 8, "dexterity": 17}},
+    "fight": true,
+    "steps": [
+      {"do": [{"spend_combat_movement": {"distance": 9, "difficult_terrain": false, "movement_kind": "long_jump"}}, {"spend_combat_movement": {"distance": 8, "difficult_terrain": false, "movement_kind": "long_jump"}}], "shows": [
+        {"at": "did.0.status", "equals": "rejected"},
+        {"at": "did.1.status", "equals": "action_committed"},
+        {"at": "hero.movement_spent", "book": "feet"}
+      ]}
+    ]
+  },
+  "rogue.thief.second_story_work/high-jump": {
+    "hero": {"level": 3, "abilities": {"strength": 8, "dexterity": 17}},
+    "fight": true,
+    "steps": [
+      {"do": [{"spend_combat_movement": {"distance": 10, "difficult_terrain": false, "movement_kind": "walk"}}, {"spend_combat_movement": {"distance": 7, "difficult_terrain": false, "movement_kind": "high_jump", "running_start": true}}, {"spend_combat_movement": {"distance": 6, "difficult_terrain": false, "movement_kind": "high_jump", "running_start": true}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.1.status", "equals": "rejected"},
+        {"at": "did.2.status", "equals": "action_committed"},
+        {"at": "hero.movement_spent", "above": 10, "book": "feet"}
+      ]}
+    ]
+  },
+  "rogue.thief.second_story_work/stronger-than-quick": {
+    "hero": {"level": 3, "abilities": {"strength": 18, "dexterity": 14}},
+    "fight": true,
+    "steps": [
+      {"do": [{"spend_combat_movement": {"distance": 10, "difficult_terrain": false, "movement_kind": "walk"}}, {"spend_combat_movement": {"distance": 19, "difficult_terrain": false, "movement_kind": "long_jump", "running_start": true}}, {"spend_combat_movement": {"distance": 18, "difficult_terrain": false, "movement_kind": "long_jump", "running_start": true}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.1.status", "equals": "rejected"},
+        {"at": "did.2.status", "equals": "action_committed"},
+        {"at": "hero.movement_spent", "above": 10, "book": "feet"}
+      ]}
+    ]
+  },
+  "rogue.sneak_attack/ally-near": {
+    "hero": {"level": 5, "abilities": {"dexterity": 18}, "holds": {"main_hand": "rapier", "off_hand": null}},
+    "fight": true,
+    "others": [{"creature_id": "friend", "name": "Friend", "at": [5, 5]}],
+    "rolls": [[20, 15], [6, 3], [6, 4], [6, 6], [8, 5]],
+    "steps": [
+      {"do": [{"resolve_combat_attack": {"actor": "hero", "target": "wolf-1", "weapon": "rapier", "attack_sequence": "primary", "use_graze_on_miss": false, "attack_mode": "melee", "attack_ability": "dexterity", "circumstantial_modifier": 0, "advantage": false, "disadvantage": false, "target_is_charmer": false, "fear_source_in_sight": false, "wielding_two_handed": false, "sneak_attack_ally": "friend"}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.context._sneak_attack_roll.count", "equals": 3, "book": "sneak_dice"},
+        {"at": "wolf.hp", "from": 40, "book": "damage"},
+        {"at": "did.0.context._weapon_damage_type", "equals": "piercing", "book": "type"},
+        {"at": "did.0.context._attack_adjusted_total", "above": 15, "book": "attack_bonus"}
+      ]}
+    ]
+  },
+  "rogue.sneak_attack/second-hit-same-turn": {
+    "hero": {"level": 5, "abilities": {"dexterity": 18}, "holds": {"main_hand": "scimitar", "off_hand": "dagger"}},
+    "fight": true,
+    "rolls": [[20, 3], [20, 15], [6, 4], [6, 1], [6, 1], [6, 1], [20, 3], [20, 15], [4, 2]],
+    "steps": [
+      {"do": [{"resolve_combat_attack": {"actor": "hero", "target": "wolf-1", "weapon": "scimitar", "attack_sequence": "primary", "use_graze_on_miss": false, "attack_mode": "melee", "attack_ability": "dexterity", "circumstantial_modifier": 0, "advantage": true, "disadvantage": false, "target_is_charmer": false, "fear_source_in_sight": false, "wielding_two_handed": false, "weapon_hand": "main"}}, {"resolve_combat_attack_followup": {"actor": "hero", "target": "wolf-1", "weapon": "dagger", "attack_sequence": "light_bonus", "use_graze_on_miss": false, "attack_mode": "melee", "attack_ability": "dexterity", "circumstantial_modifier": 0, "advantage": true, "disadvantage": false, "target_is_charmer": false, "fear_source_in_sight": false, "wielding_two_handed": false, "weapon_hand": "off"}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.context._sneak_attack_roll.count", "equals": 3},
+        {"at": "did.1.status", "equals": "action_committed"},
+        {"at": "did.1.context._sneak_attack_roll", "equals": null, "book": "sneak_dice"},
+        {"at": "did.1.context._sneak_attack_note", "equals": "Already used this turn"}
+      ]}
+    ]
+  },
+  "rogue.sneak_attack/no-ally-no-advantage": {
+    "hero": {"level": 5, "abilities": {"dexterity": 18}, "holds": {"main_hand": "rapier", "off_hand": null}},
+    "fight": true,
+    "rolls": [[20, 15], [8, 5]],
+    "steps": [
+      {"do": [{"resolve_combat_attack": {"actor": "hero", "target": "wolf-1", "weapon": "rapier", "attack_sequence": "primary", "use_graze_on_miss": false, "attack_mode": "melee", "attack_ability": "dexterity", "circumstantial_modifier": 0, "advantage": false, "disadvantage": false, "target_is_charmer": false, "fear_source_in_sight": false, "wielding_two_handed": false}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.context._sneak_attack_roll", "equals": null, "book": "sneak_dice"},
+        {"at": "did.0.context._sneak_attack_note", "equals": "Needs Advantage, or an ally within 5 feet of the target"}
+      ]}
+    ]
+  },
+  "rogue.sneak_attack/advantage-no-ally": {
+    "hero": {"level": 5, "abilities": {"dexterity": 18}},
+    "fight": true,
+    "at": 30,
+    "rolls": [[20, 3], [20, 15], [6, 4], [6, 1], [6, 1], [6, 1]],
+    "steps": [
+      {"do": [{"resolve_combat_attack": {"actor": "hero", "target": "wolf-1", "weapon": "shortbow", "attack_sequence": "primary", "use_graze_on_miss": false, "attack_mode": "ranged", "attack_ability": "dexterity", "circumstantial_modifier": 0, "advantage": true, "disadvantage": false, "target_is_charmer": false, "fear_source_in_sight": false, "wielding_two_handed": true}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.context._sneak_attack_roll.count", "equals": 3, "book": "sneak_dice"},
+        {"at": "did.0.context._weapon_damage_type", "equals": "piercing", "book": "type"}
+      ]}
+    ]
+  },
+  "rogue.sneak_attack/ally-but-disadvantage": {
+    "hero": {"level": 5, "abilities": {"dexterity": 18}, "holds": {"main_hand": "rapier", "off_hand": null}},
+    "fight": true,
+    "others": [{"creature_id": "friend", "name": "Friend", "at": [5, 5]}],
+    "rolls": [[20, 15], [20, 16], [8, 5]],
+    "steps": [
+      {"do": [{"resolve_combat_attack": {"actor": "hero", "target": "wolf-1", "weapon": "rapier", "attack_sequence": "primary", "use_graze_on_miss": false, "attack_mode": "melee", "attack_ability": "dexterity", "circumstantial_modifier": 0, "advantage": false, "disadvantage": true, "target_is_charmer": false, "fear_source_in_sight": false, "wielding_two_handed": false, "sneak_attack_ally": "friend"}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.context._sneak_attack_roll", "equals": null, "book": "sneak_dice"},
+        {"at": "did.0.context._sneak_attack_note", "equals": "Not with Disadvantage"}
+      ]}
+    ]
+  },
+  "rogue.sneak_attack/cancelled-with-ally": {
+    "hero": {"level": 5, "abilities": {"dexterity": 18}, "holds": {"main_hand": "rapier", "off_hand": null}},
+    "fight": true,
+    "others": [{"creature_id": "friend", "name": "Friend", "at": [5, 5]}],
+    "rolls": [[20, 15], [6, 1], [6, 1], [6, 1], [8, 5]],
+    "steps": [
+      {"do": [{"resolve_combat_attack": {"actor": "hero", "target": "wolf-1", "weapon": "rapier", "attack_sequence": "primary", "use_graze_on_miss": false, "attack_mode": "melee", "attack_ability": "dexterity", "circumstantial_modifier": 0, "advantage": true, "disadvantage": true, "target_is_charmer": false, "fear_source_in_sight": false, "wielding_two_handed": false, "sneak_attack_ally": "friend"}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.context._attack_roll.results", "equals": [15], "book": "d20s_rolled"},
+        {"at": "did.0.context._sneak_attack_roll.count", "equals": 3, "book": "sneak_dice"}
+      ]}
+    ]
+  },
+  "rogue.sneak_attack/cancelled-no-ally": {
+    "hero": {"level": 5, "abilities": {"dexterity": 18}, "holds": {"main_hand": "rapier", "off_hand": null}},
+    "fight": true,
+    "rolls": [[20, 15], [8, 5]],
+    "steps": [
+      {"do": [{"resolve_combat_attack": {"actor": "hero", "target": "wolf-1", "weapon": "rapier", "attack_sequence": "primary", "use_graze_on_miss": false, "attack_mode": "melee", "attack_ability": "dexterity", "circumstantial_modifier": 0, "advantage": true, "disadvantage": true, "target_is_charmer": false, "fear_source_in_sight": false, "wielding_two_handed": false}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.context._attack_roll.results", "equals": [15], "book": "d20s_rolled"},
+        {"at": "did.0.context._sneak_attack_roll", "equals": null, "book": "sneak_dice"}
+      ]}
+    ]
+  },
+  "rogue.sneak_attack/ally-incapacitated": {
+    "hero": {"level": 5, "abilities": {"dexterity": 18}, "holds": {"main_hand": "rapier", "off_hand": null}},
+    "fight": true,
+    "ally": {"class": "fighter", "level": 1, "state": {"conditions": ["stunned"]}},
+    "others": [{"creature_id": "wolf-1", "at": [5, 5]}],
+    "rolls": [[20, 15], [8, 5]],
+    "steps": [
+      {"do": [{"resolve_combat_attack": {"actor": "hero", "target": "wolf-1", "weapon": "rapier", "attack_sequence": "primary", "use_graze_on_miss": false, "attack_mode": "melee", "attack_ability": "dexterity", "circumstantial_modifier": 0, "advantage": false, "disadvantage": false, "target_is_charmer": false, "fear_source_in_sight": false, "wielding_two_handed": false, "sneak_attack_ally": "ally"}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.context._sneak_attack_roll", "equals": null, "book": "sneak_dice"}
+      ]}
+    ]
+  },
+  "rogue.sneak_attack/wrong-weapon": {
+    "hero": {"level": 5, "abilities": {"dexterity": 18}, "holds": {"main_hand": "mace", "off_hand": null}},
+    "fight": true,
+    "rolls": [[20, 3], [20, 18], [6, 4]],
+    "steps": [
+      {"do": [{"resolve_combat_attack": {"actor": "hero", "target": "wolf-1", "weapon": "mace", "attack_sequence": "primary", "use_graze_on_miss": false, "attack_mode": "melee", "attack_ability": "strength", "circumstantial_modifier": 0, "advantage": true, "disadvantage": false, "target_is_charmer": false, "fear_source_in_sight": false, "wielding_two_handed": false}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.context._sneak_attack_roll", "equals": null, "book": "sneak_dice"},
+        {"at": "did.0.context._sneak_attack_note", "equals": "Needs a Finesse or Ranged weapon"}
+      ]}
+    ]
+  },
+  "rogue.sneak_attack/strength-with-finesse": {
+    "hero": {"level": 5, "abilities": {"strength": 16, "dexterity": 14}, "holds": {"main_hand": "rapier", "off_hand": null}},
+    "fight": true,
+    "rolls": [[20, 3], [20, 15], [6, 1], [6, 1], [6, 1], [8, 5]],
+    "steps": [
+      {"do": [{"resolve_combat_attack": {"actor": "hero", "target": "wolf-1", "weapon": "rapier", "attack_sequence": "primary", "use_graze_on_miss": false, "attack_mode": "melee", "attack_ability": "strength", "circumstantial_modifier": 0, "advantage": true, "disadvantage": false, "target_is_charmer": false, "fear_source_in_sight": false, "wielding_two_handed": false}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.context._attack_adjusted_total", "above": 15, "book": "attack_bonus"},
+        {"at": "did.0.context._sneak_attack_roll.count", "equals": 3, "book": "sneak_dice"}
+      ]}
+    ]
+  },
+  "rogue.sneak_attack/critical-hit": {
+    "hero": {"level": 5, "abilities": {"dexterity": 18}, "holds": {"main_hand": "rapier", "off_hand": null}},
+    "fight": true,
+    "others": [{"creature_id": "friend", "name": "Friend", "at": [5, 5]}],
+    "wolf": {"hit_points": 100},
+    "rolls": [[20, 20], [6, 1], [6, 1], [6, 1], [6, 1], [6, 1], [6, 1], [8, 1], [8, 1], [20, 20], [6, 6], [6, 6], [6, 6], [6, 6], [6, 6], [6, 6], [8, 8], [8, 8]],
+    "steps": [
+      {"do": [{"resolve_combat_attack": {"actor": "hero", "target": "wolf-1", "weapon": "rapier", "attack_sequence": "primary", "use_graze_on_miss": false, "attack_mode": "melee", "attack_ability": "dexterity", "circumstantial_modifier": 0, "advantage": false, "disadvantage": false, "target_is_charmer": false, "fear_source_in_sight": false, "wielding_two_handed": false, "sneak_attack_ally": "friend"}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.context._damage_roll.results", "equals": [1, 1], "book": "weapon_dice"},
+        {"at": "did.0.context._sneak_attack_roll.results", "equals": [1, 1, 1, 1, 1, 1], "book": "sneak_dice"},
+        {"at": "did.0.context._damage_modifier", "book": "flat"},
+        {"at": "wolf.hp", "from": 100, "book": "lowest"}
+      ]},
+      {"do": [{"ends_the_turn": true}, {"ends_the_turn": true}, {"resolve_combat_attack": {"actor": "hero", "target": "wolf-1", "weapon": "rapier", "attack_sequence": "primary", "use_graze_on_miss": false, "attack_mode": "melee", "attack_ability": "dexterity", "circumstantial_modifier": 0, "advantage": false, "disadvantage": false, "target_is_charmer": false, "fear_source_in_sight": false, "wielding_two_handed": false, "sneak_attack_ally": "friend"}}], "shows": [
+        {"at": "did.2.status", "equals": "action_committed"},
+        {"at": "wolf.hp", "from": 88, "book": "highest"}
+      ]}
+    ]
+  },
+  "rogue.sneak_attack/missed": {
+    "hero": {"level": 5, "abilities": {"dexterity": 18}, "holds": {"main_hand": "scimitar", "off_hand": "dagger"}},
+    "fight": true,
+    "rolls": [[20, 2], [20, 3], [20, 3], [20, 15], [6, 1], [6, 1], [6, 1], [4, 2]],
+    "steps": [
+      {"do": [{"resolve_combat_attack": {"actor": "hero", "target": "wolf-1", "weapon": "scimitar", "attack_sequence": "primary", "use_graze_on_miss": false, "attack_mode": "melee", "attack_ability": "dexterity", "circumstantial_modifier": 0, "advantage": true, "disadvantage": false, "target_is_charmer": false, "fear_source_in_sight": false, "wielding_two_handed": false, "weapon_hand": "main"}}, {"resolve_combat_attack_followup": {"actor": "hero", "target": "wolf-1", "weapon": "dagger", "attack_sequence": "light_bonus", "use_graze_on_miss": false, "attack_mode": "melee", "attack_ability": "dexterity", "circumstantial_modifier": 0, "advantage": true, "disadvantage": false, "target_is_charmer": false, "fear_source_in_sight": false, "wielding_two_handed": false, "weapon_hand": "off"}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.context._sneak_attack_damage", "equals": 0, "book": "sneak_dice"},
+        {"at": "did.1.status", "equals": "action_committed"},
+        {"at": "did.1.context._sneak_attack_roll.count", "equals": 3, "book": "sneak_used_this_turn", "why": "The miss used nothing up: the next hit this turn has the dice."}
+      ]}
+    ]
+  },
+  "rogue.sneak_attack/level-2": {
+    "hero": {"level": 2},
+    "fight": true,
+    "at": 30,
+    "rolls": [[20, 3], [20, 15], [6, 4], [6, 1]],
+    "steps": [
+      {"do": [{"resolve_combat_attack": {"actor": "hero", "target": "wolf-1", "weapon": "shortbow", "attack_sequence": "primary", "use_graze_on_miss": false, "attack_mode": "ranged", "attack_ability": "dexterity", "circumstantial_modifier": 0, "advantage": true, "disadvantage": false, "target_is_charmer": false, "fear_source_in_sight": false, "wielding_two_handed": true}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.context._sneak_attack_roll.count", "equals": 1, "book": "sneak_dice"}
+      ]}
+    ]
+  },
+  "rogue.sneak_attack/level-3": {
+    "hero": {"level": 3},
+    "fight": true,
+    "at": 30,
+    "rolls": [[20, 3], [20, 15], [6, 4], [6, 1], [6, 1]],
+    "steps": [
+      {"do": [{"resolve_combat_attack": {"actor": "hero", "target": "wolf-1", "weapon": "shortbow", "attack_sequence": "primary", "use_graze_on_miss": false, "attack_mode": "ranged", "attack_ability": "dexterity", "circumstantial_modifier": 0, "advantage": true, "disadvantage": false, "target_is_charmer": false, "fear_source_in_sight": false, "wielding_two_handed": true}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.context._sneak_attack_roll.count", "equals": 2, "book": "sneak_dice"}
+      ]}
+    ]
+  },
+  "rogue.sneak_attack/level-20": {
+    "hero": {"level": 20},
+    "fight": true,
+    "at": 30,
+    "rolls": [[20, 3], [20, 15], [6, 4], [6, 1], [6, 1], [6, 1], [6, 1], [6, 1], [6, 1], [6, 1], [6, 1], [6, 1], [6, 1]],
+    "steps": [
+      {"do": [{"resolve_combat_attack": {"actor": "hero", "target": "wolf-1", "weapon": "shortbow", "attack_sequence": "primary", "use_graze_on_miss": false, "attack_mode": "ranged", "attack_ability": "dexterity", "circumstantial_modifier": 0, "advantage": true, "disadvantage": false, "target_is_charmer": false, "fear_source_in_sight": false, "wielding_two_handed": true}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.context._sneak_attack_roll.count", "equals": 10, "book": "sneak_dice"}
+      ]}
+    ]
+  },
+  "rogue.sneak_attack/two-classes": {
+    "hero": {"level": 3, "also": {"class": "fighter", "level": 5}, "holds": {"main_hand": "rapier", "off_hand": null}},
+    "fight": true,
+    "others": [{"creature_id": "friend", "name": "Friend", "at": [5, 5]}],
+    "initiative": [19, 18, 1],
+    "rolls": [[20, 15], [6, 3], [6, 4], [8, 5]],
+    "steps": [
+      {"do": [{"resolve_combat_attack": {"actor": "hero", "target": "wolf-1", "weapon": "rapier", "attack_sequence": "primary", "use_graze_on_miss": false, "attack_mode": "melee", "attack_ability": "dexterity", "circumstantial_modifier": 0, "advantage": false, "disadvantage": false, "target_is_charmer": false, "fear_source_in_sight": false, "wielding_two_handed": false, "sneak_attack_ally": "friend"}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.context._sneak_attack_roll.count", "equals": 2, "book": "sneak_dice"}
+      ]}
+    ]
+  },
+  "rogue.sneak_attack/other-turn": {
+    "hero": {"level": 5, "abilities": {"dexterity": 18}, "holds": {"main_hand": "rapier", "off_hand": null}},
+    "fight": true,
+    "before_the_fight": [{"record_srd_creature_relationship": {"actor_state": "hero", "toward_state": "wolf-1", "attitude": "hostile"}}],
+    "wolf": {"hit_points": 200},
+    "others": [{"creature_id": "friend", "name": "Friend", "at": [5, 5]}],
+    "rolls": [[20, 15], [6, 3], [6, 4], [6, 6], [8, 5], [20, 15], [6, 3], [6, 4], [6, 6], [8, 5]],
+    "steps": [
+      {"do": [{"resolve_combat_attack": {"actor": "hero", "target": "wolf-1", "weapon": "rapier", "attack_sequence": "primary", "use_graze_on_miss": false, "attack_mode": "melee", "attack_ability": "dexterity", "circumstantial_modifier": 0, "advantage": false, "disadvantage": false, "target_is_charmer": false, "fear_source_in_sight": false, "wielding_two_handed": false, "sneak_attack_ally": "friend"}}, {"ends_the_turn": true}, {"move_srd_scene_creature": {"actor_state": "wolf-1", "destination": [30, 0, 0]}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "saved.resolve_combat_attack.0.context._sneak_attack_roll.count", "equals": 3},
+        {"at": "did.2.status", "equals": "action_committed"},
+        {"at": "combat.opportunity_attack_pending", "equals": true}
+      ]},
+      {"do": [{"prepare_srd_coordinate_opportunity": {"reactor_state": "hero", "actor_can_see_target": true, "target_can_see_actor": true, "take_reaction": true, "weapon": "rapier", "attack_ability": "dexterity"}}, {"resolve_opportunity_attack": {"target_is_charmer": false, "fear_source_in_sight": false, "advantage": false, "disadvantage": false, "sneak_attack_ally": "friend"}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.1.status", "equals": "action_committed"},
+        {"at": "saved.resolve_opportunity_attack.0.context._sneak_attack_roll.count", "equals": 3, "book": "sneak_dice"},
+        {"at": "wolf.hp", "equals": 156}
+      ]}
+    ]
+  },
+  "rogue.cunning_action/dash": {
+    "hero": {"level": 2},
+    "fight": true,
+    "at": 30,
+    "rolls": [[20, 2]],
+    "steps": [
+      {"do": [{"resolve_combat_attack": {"actor": "hero", "target": "wolf-1", "weapon": "shortbow", "attack_sequence": "primary", "use_graze_on_miss": false, "attack_mode": "ranged", "attack_ability": "dexterity", "circumstantial_modifier": 0, "advantage": false, "disadvantage": false, "target_is_charmer": false, "fear_source_in_sight": false, "wielding_two_handed": true}}, {"spend_srd_bonus_action": {"actor": "hero", "bonus_action": "dash"}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.1.status", "equals": "action_committed"},
+        {"at": "hero.movement_remaining", "book": "movement_this_turn"},
+        {"at": "hero.action", "equals": 0, "book": "action_left"},
+        {"at": "hero.bonus_action", "equals": 0, "book": "bonus_action_left"}
+      ]}
+    ]
+  },
+  "rogue.cunning_action/dash-twice": {
+    "hero": {"level": 2},
+    "fight": true,
+    "at": 30,
+    "rolls": [],
+    "steps": [
+      {"do": [{"dash_combat_action": {"actor": "hero"}}, {"spend_srd_bonus_action": {"actor": "hero", "bonus_action": "dash"}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.1.status", "equals": "action_committed"},
+        {"at": "hero.movement_remaining", "book": "movement_this_turn"}
+      ]}
+    ]
+  },
+  "rogue.cunning_action/disengage": {
+    "hero": {"level": 2, "holds": {"main_hand": "shortsword", "off_hand": null}},
+    "fight": true,
+    "before_the_fight": [{"record_srd_creature_relationship": {"actor_state": "wolf-1", "toward_state": "hero", "attitude": "hostile"}}],
+    "rolls": [[20, 2]],
+    "steps": [
+      {"do": [{"resolve_combat_attack": {"actor": "hero", "target": "wolf-1", "weapon": "shortsword", "attack_sequence": "primary", "use_graze_on_miss": false, "attack_mode": "melee", "attack_ability": "dexterity", "circumstantial_modifier": 0, "advantage": false, "disadvantage": false, "target_is_charmer": false, "fear_source_in_sight": false, "wielding_two_handed": false}}, {"spend_srd_bonus_action": {"actor": "hero", "bonus_action": "disengage"}}, {"move_srd_scene_creature": {"actor_state": "hero", "destination": [-30, 0, 0]}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.1.status", "equals": "action_committed"},
+        {"at": "did.2.status", "equals": "action_committed"},
+        {"at": "wolf.reaction_available", "equals": true, "book": "opportunity_attacks_provoked"},
+        {"at": "hero.movement_remaining", "feet": true, "from": 30, "book": "movement_this_turn"}
+      ]}
+    ]
+  },
+  "rogue.cunning_action/hide": {
+    "hero": {"level": 2, "abilities": {"dexterity": 17}},
+    "fight": true,
+    "at": 30,
+    "rolls": [[20, 8]],
+    "steps": [
+      {"do": [{"spend_srd_bonus_action": {"actor": "hero", "bonus_action": "hide", "heavily_obscured": false, "cover": "total", "outside_enemy_line_of_sight": true, "enemy_within_5_feet": false}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed", "book": "success"},
+        {"at": "hero.hidden_check_total", "book": "total"},
+        {"at": "hero.hidden_check_total", "book": "find_dc"},
+        {"at": "did.0.context._target_number", "book": "dc"},
+        {"at": "hero.conditions", "equals": ["invisible"], "book": "condition"}
+      ]}
+    ]
+  },
+  "rogue.cunning_action/hide-in-the-open": {
+    "hero": {"level": 2},
+    "fight": true,
+    "at": 30,
+    "rolls": [],
+    "steps": [
+      {"do": [{"spend_srd_bonus_action": {"actor": "hero", "bonus_action": "hide", "heavily_obscured": false, "cover": "none", "outside_enemy_line_of_sight": false, "enemy_within_5_feet": false}}], "shows": [
+        {"at": "did.0.status", "equals": "rejected", "book": "can_hide"},
+        {"at": "hero.bonus_action", "equals": null}
+      ]}
+    ]
+  },
+  "rogue.cunning_action/second-bonus-action": {
+    "hero": {"level": 2, "holds": {"main_hand": "scimitar", "off_hand": "dagger"}},
+    "fight": true,
+    "rolls": [[20, 2], [20, 2]],
+    "steps": [
+      {"do": [{"resolve_combat_attack": {"actor": "hero", "target": "wolf-1", "weapon": "scimitar", "attack_sequence": "primary", "use_graze_on_miss": false, "attack_mode": "melee", "attack_ability": "dexterity", "circumstantial_modifier": 0, "advantage": false, "disadvantage": false, "target_is_charmer": false, "fear_source_in_sight": false, "wielding_two_handed": false, "weapon_hand": "main"}}, {"resolve_combat_attack_followup": {"actor": "hero", "target": "wolf-1", "weapon": "dagger", "attack_sequence": "light_bonus", "use_graze_on_miss": false, "attack_mode": "melee", "attack_ability": "dexterity", "circumstantial_modifier": 0, "advantage": false, "disadvantage": false, "target_is_charmer": false, "fear_source_in_sight": false, "wielding_two_handed": false, "weapon_hand": "off"}}, {"spend_srd_bonus_action": {"actor": "hero", "bonus_action": "dash"}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.1.status", "equals": "action_committed"},
+        {"at": "did.2.status", "equals": "rejected", "book": "can_use"}
+      ]}
+    ]
+  },
+  "rogue.cunning_action/level-1": {
+    "hero": {"level": 1},
+    "fight": true,
+    "at": 30,
+    "rolls": [],
+    "steps": [
+      {"do": [{"spend_srd_bonus_action": {"actor": "hero", "bonus_action": "dash"}}], "shows": [
+        {"at": "did.0.status", "equals": "rejected", "book": "can_use"}
+      ]}
+    ]
+  },
+  "rogue.cunning_action/dodge": {
+    "hero": {"level": 2},
+    "fight": true,
+    "at": 30,
+    "rolls": [],
+    "steps": [
+      {"do": [{"spend_srd_bonus_action": {"actor": "hero", "bonus_action": "dodge"}}], "shows": [
+        {"at": "did.0.status", "equals": "rejected", "book": "allowed"}
+      ]}
+    ]
+  }
+}

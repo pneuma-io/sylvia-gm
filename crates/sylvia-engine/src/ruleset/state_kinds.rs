@@ -238,6 +238,14 @@ enum Found<'a> {
 }
 
 impl Shape {
+    /// The declaration of the field at `field`; `None` when it has none, or its shape is left open.
+    pub fn at(&self, field: &[String]) -> Option<&Self> {
+        match self.find(field) {
+            Found::Declared(shape) => Some(shape),
+            Found::Open | Found::Missing => None,
+        }
+    }
+
     fn find(&self, field: &[String]) -> Found<'_> {
         let Some((first, rest)) = field.split_first() else { return Found::Declared(self) };
         let next = if first == ELEMENT {
@@ -781,7 +789,8 @@ pub fn check_with_writes(
         }
     }
     // A resource's field is the engine's to write: spending, refilling and refreshing it.
-    let engine_written = super::resources::engine_written(raw);
+    let mut engine_written = super::resources::engine_written(raw);
+    engine_written.extend(super::character_features::engine_written(raw));
     for (name, shape) in &kinds {
         let mut fields = Vec::new();
         shape.named(Vec::new(), &format!("$.{STATE_KINDS}.{name}"), &mut fields);
@@ -1062,6 +1071,8 @@ pub enum Root {
     Kind(String),
     /// A participant's record: the host's fields and the sheet.
     ParticipantRecord,
+    /// A value with these fields and no others.
+    Of(Vec<String>),
     /// A value whose fields this check doesn't declare (`definitions`, a bound value).
     Unchecked,
 }
@@ -1143,6 +1154,18 @@ impl Declarations {
         }
     }
 
+    /// The declaration of the field a name of `root` reads, when one describes it.
+    pub fn shape_at(&self, root: &Root, field: &[String]) -> Option<&Shape> {
+        match root {
+            Root::Unchecked | Root::Of(_) => None,
+            Root::Kind(kind) => self.kinds.get(kind)?.at(field),
+            Root::ParticipantRecord => match field.split_first()? {
+                (top, rest) if top == "data" => self.participant_data.as_ref()?.at(rest),
+                _ => None,
+            },
+        }
+    }
+
     /// The fields `text` reads through a root in `scope` that the root's kind doesn't declare,
     /// found at `path`, and the roots it reads that `scope` doesn't name (in order, once each).
     pub fn reads(
@@ -1166,6 +1189,12 @@ impl Declarations {
                     continue;
                 }
                 Some(Root::Unchecked) => continue,
+                Some(Root::Of(fields)) => {
+                    if field.is_empty() || fields.iter().any(|known| known == top) {
+                        continue;
+                    }
+                    (format!("'{root}', which has {},", fields.join(", ")), Found::Missing)
+                }
                 Some(Root::Kind(kind)) => {
                     if field.is_empty() || kept(kind).contains(&top) {
                         continue;

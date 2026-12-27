@@ -17,12 +17,15 @@
 //! The rules are listed in [`RULES`]. Each finding's `code` is its rule's code. A rule reads only
 //! what the package declares; nothing here names a ruleset, a tool or a campaign.
 
+mod feature_types;
 mod finding;
 pub mod locate;
 pub mod panel_characters;
 mod rules;
 pub mod rules_character_lines;
 pub mod rules_controls;
+mod rules_feature_uses;
+mod rules_features;
 mod rules_item_names;
 mod rules_resources;
 mod shipped_characters;
@@ -176,7 +179,11 @@ pub const RULES: &[Rule] = &[
     Rule { code: "control_granted_when_missing", requires: "every control says who has it (granted_when)" },
     Rule {
         code: "control_granted_when_invalid",
-        requires: "a control's granted_when parses and reads only the character",
+        requires: "a control's granted_when parses and reads only the character, or names an answer some feature gives",
+    },
+    Rule {
+        code: "control_replaces_invalid",
+        requires: "a control that replaces an older one says who has it, and the older one replaces none and is used like it",
     },
     Rule {
         code: "control_input_unfilled",
@@ -185,6 +192,12 @@ pub const RULES: &[Rule] = &[
     Rule {
         code: "control_choice_invalid",
         requires: "each choice names an input of the tool filled no other way, and gives a list (from) or a range",
+    },
+    Rule {
+        code: "control_per_feature_invalid",
+        requires: "a control for every feature runs the tool that uses features, binds its holder to the \
+                   character, and leaves which feature and who has it to the features; every feature that is \
+                   used has a control that stands for it",
     },
     Rule {
         code: "precondition_reason_missing",
@@ -257,6 +270,28 @@ pub const RULES: &[Rule] = &[
         code: "resource_field_shared",
         requires: "a resource refreshed at turn start holds a field no other kind uses for something else",
     },
+    Rule {
+        code: "character_features_invalid",
+        requires: "features are held by a declared entity kind, through sources whose lists, ids and levels read \
+                   the holder, at moments whose names clash with nothing a feature reads",
+    },
+    Rule {
+        code: "feature_invalid",
+        requires: "a feature is held through a declared source by an id that exists, and answers a declared moment \
+                   with changes it takes, reading only what the moment gives and the holder",
+    },
+    Rule {
+        code: "moment_step_invalid",
+        requires: "a moment step raises a declared moment, for an input that can hold features, and gives it exactly \
+                   what it declares",
+    },
+    Rule {
+        code: "feature_use_invalid",
+        requires: "a feature that can be used names its use tool's input, a period some step begins and a time the \
+                   clock tells, does something, and is counted in fields its holder's kind declares",
+    },
+    Rule { code: "feature_text_missing", requires: "every feature says what it does, in the player's words" },
+    Rule { code: "moment_never_raised", requires: "a tool raises every declared moment" },
     Rule {
         code: "player_changes_invalid",
         requires: "ui/player-changes.json lists at most 20 versions, newest first, each with one to five plain lines",
@@ -399,6 +434,8 @@ mod tests;
 mod tests_character_lines;
 #[cfg(test)]
 mod tests_controls;
+#[cfg(test)]
+mod tests_features;
 #[cfg(test)]
 mod tests_resources;
 #[cfg(test)]

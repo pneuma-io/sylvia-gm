@@ -31,7 +31,10 @@
       "player_action_preflight.v1",
       "spatial_circle_route.v1",
       "player_action_preflight_path.v1",
-      "spatial_route_pricing.v1"
+      "spatial_route_pricing.v1",
+      "character_features.v1",
+      "dry_run.v1",
+      "spatial_path_away.v1"
     ],
     "runtime_format": 1
   },
@@ -56955,6 +56958,188 @@
       ]
     },
     {
+      "capability": "dnd.srd.5.2.1.resources",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "actor": {
+            "type": "string",
+            "x-sylvia-gm-model-required": true,
+            "x-sylvia-gm-reference": "participant",
+            "x-sylvia-gm-role": "choice"
+          },
+          "actor_state": {
+            "type": "string",
+            "x-sylvia-gm-derived": {
+              "kind": "copy",
+              "source": "actor"
+            },
+            "x-sylvia-gm-reference": "entity"
+          },
+          "created_slot": {
+            "description": "The level of the spell slot Font of Magic makes.",
+            "maximum": 5,
+            "minimum": 1,
+            "type": "integer",
+            "x-sylvia-gm-role": "choice"
+          },
+          "feature": {
+            "enum": [
+              "font_of_inspiration",
+              "wild_resurgence",
+              "wild_resurgence_slot",
+              "natural_recovery",
+              "nature_magician",
+              "tireless",
+              "natures_veil",
+              "magical_cunning",
+              "font_of_magic",
+              "font_of_magic_slot",
+              "sorcerous_restoration",
+              "dragon_wings",
+              "dismiss_dragon_wings",
+              "restore_dragon_wings",
+              "arcane_recovery",
+              "divine_spark",
+              "turn_undead",
+              "intimidating_presence",
+              "restore_intimidating_presence",
+              "divine_sense",
+              "divine_sense_again",
+              "fiendish_resilience"
+            ],
+            "type": "string",
+            "x-sylvia-gm-role": "choice"
+          },
+          "lasting_state": {
+            "type": "string",
+            "x-sylvia-gm-model-hidden": true,
+            "x-sylvia-gm-reference": "entity"
+          },
+          "resistance_to": {
+            "description": "The damage type Fiendish Resilience guards against.",
+            "enum": [
+              "acid",
+              "bludgeoning",
+              "cold",
+              "fire",
+              "lightning",
+              "necrotic",
+              "piercing",
+              "poison",
+              "psychic",
+              "radiant",
+              "slashing",
+              "thunder"
+            ],
+            "type": "string",
+            "x-sylvia-gm-role": "choice"
+          },
+          "slot_level": {
+            "description": "The level of the spell slot the feature expends.",
+            "maximum": 9,
+            "minimum": 1,
+            "type": "integer",
+            "x-sylvia-gm-role": "choice"
+          },
+          "level_1_slots": {
+            "description": "How many level 1 spell slots the feature brings back.",
+            "maximum": 10,
+            "minimum": 0,
+            "type": "integer",
+            "x-sylvia-gm-role": "choice"
+          },
+          "level_2_slots": {
+            "description": "How many level 2 spell slots the feature brings back.",
+            "maximum": 10,
+            "minimum": 0,
+            "type": "integer",
+            "x-sylvia-gm-role": "choice"
+          },
+          "level_3_slots": {
+            "description": "How many level 3 spell slots the feature brings back.",
+            "maximum": 10,
+            "minimum": 0,
+            "type": "integer",
+            "x-sylvia-gm-role": "choice"
+          },
+          "level_4_slots": {
+            "description": "How many level 4 spell slots the feature brings back.",
+            "maximum": 10,
+            "minimum": 0,
+            "type": "integer",
+            "x-sylvia-gm-role": "choice"
+          },
+          "level_5_slots": {
+            "description": "How many level 5 spell slots the feature brings back.",
+            "maximum": 10,
+            "minimum": 0,
+            "type": "integer",
+            "x-sylvia-gm-role": "choice"
+          },
+          "spark_as": {
+            "description": "What Divine Spark does to the creature.",
+            "enum": [
+              "heal",
+              "radiant",
+              "necrotic"
+            ],
+            "type": "string",
+            "x-sylvia-gm-role": "choice"
+          },
+          "target_distance": {
+            "description": "The distance in feet between the character and that creature.",
+            "minimum": 0,
+            "type": "number",
+            "x-sylvia-gm-fact": {
+              "fact": "space_distance",
+              "from": "actor",
+              "to": "target_state"
+            }
+          },
+          "target_seen": {
+            "description": "Whether the character can see that creature.",
+            "type": "boolean",
+            "x-sylvia-gm-fact": {
+              "fact": "sight",
+              "from": "actor",
+              "to": "target_state"
+            }
+          },
+          "target_state": {
+            "description": "The creature the feature is used on, for one that is used on somebody.",
+            "type": "string",
+            "x-sylvia-gm-reference": "entity",
+            "x-sylvia-gm-role": "choice"
+          },
+          "time_stop_state": {
+            "type": "string",
+            "x-sylvia-gm-model-hidden": true,
+            "x-sylvia-gm-reference": "entity"
+          },
+          "uses_turned": {
+            "description": "How many uses of Wild Shape Nature Magician turns into a spell slot.",
+            "maximum": 4,
+            "minimum": 1,
+            "type": "integer",
+            "x-sylvia-gm-role": "choice"
+          }
+        },
+        "required": [
+          "feature"
+        ],
+        "type": "object"
+      },
+      "name": "use_srd_feature",
+      "state_predicates": [],
+      "turn_statuses": [
+        "open"
+      ],
+      "writers": [
+        "dm"
+      ]
+    },
+    {
       "capability": "dnd.srd.5.2.1.spells",
       "input_schema": {
         "additionalProperties": false,
@@ -60534,6 +60719,20 @@
           "intent": "end_combat_turn",
           "label": "End combat turn",
           "params": {}
+        },
+        {
+          "actor_reference": "participant_ref",
+          "bindings": {
+            "actor": "actor",
+            "actor_state": "actor",
+            "target_state": "target"
+          },
+          "id": "feature-on",
+          "intent": "use_srd_feature",
+          "label": "Use a class feature on a creature",
+          "params": {},
+          "per_feature": true,
+          "target_reference": "participant_ref"
         }
       ],
       "allowed_placements": [
@@ -60802,6 +61001,17 @@
           "id": "cunning-hide",
           "label": "Cunning Hide",
           "say": "I use Cunning Action to Hide."
+        },
+        {
+          "bindings": {
+            "actor": "actor",
+            "actor_state": "actor"
+          },
+          "id": "feature",
+          "intent": "use_srd_feature",
+          "label": "Use a feature",
+          "params": {},
+          "per_feature": true
         }
       ],
       "allowed_placements": [
