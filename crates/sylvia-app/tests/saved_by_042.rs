@@ -401,18 +401,23 @@ async fn shoot_under_0_4_2(store: &StoreHandle, campaign: &str, shots: i64) {
         let lock = store.current_package_lock(&campaign_id)?;
         let (package_id, version, sha256) = lock.package_lock.primary().expect("the rules").identity();
         let write = StateMutation { namespace: RULES.into(), key: "entities".into(), value: entities };
+        let tool = "resolve_combat_attack";
+        let hashed = json!({"campaign_id": campaign_id, "action_id": turn, "writer": WriterRole::Dm.as_str(),
+            "expected_revision": state.revision, "turn_id": turn, "package_id": package_id,
+            "package_version": version, "package_sha256": sha256, "tool_name": tool, "parameters": {}});
+        let hashed = sylvia_base::json::dumps(&hashed, sylvia_base::json::Dump::CANONICAL);
         store.commit_action(&CommitAction {
             campaign_id,
             action_id: turn.into(),
             idempotency_key: turn.into(),
-            payload_hash: sha256_hex(turn.as_bytes()),
+            payload_hash: sha256_hex(hashed.as_bytes()),
             expected_revision: state.revision,
             writer: WriterRole::Dm,
             turn_id: turn.into(),
             package_id: package_id.into(),
             package_version: version.into(),
             package_sha256: sha256.into(),
-            tool_name: "resolve_combat_attack".into(),
+            tool_name: tool.into(),
             parameters: JsonMap::new(),
             outcome: MechanicOutcome { mutations: vec![write], ..MechanicOutcome::default() },
             status: ActionStatus::Committed,

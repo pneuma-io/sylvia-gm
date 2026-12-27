@@ -1763,7 +1763,12 @@ fn no_shipped_character_is_left_behind_by_an_update() {
     let left: Vec<String> = shipped
         .iter()
         .filter_map(|file| {
-            let character = table.joined(file["participant"].clone(), &file["entity_state"]);
+            let (sheet, state) = (file["participant"].clone(), file["entity_state"].clone());
+            // A file that names the character in its state holds everything a campaign does.
+            let character = match state.get("name") {
+                Some(_) => Character { data: sheet, state, ..table.rules.blank_character() },
+                None => table.joined(sheet, &state),
+            };
             let fault = table.rules.after_update(&character, &table.campaign).err()?;
             Some(format!("{}: {fault}", file["participant"]["name"]))
         })

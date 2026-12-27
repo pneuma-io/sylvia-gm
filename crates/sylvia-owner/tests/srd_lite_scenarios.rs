@@ -17767,7 +17767,7 @@ fn metamagic_chosen_in_042_is_saved_by_the_update() {
     steps.extend([
         json!({"kind": "rules_update", "expect": [
             {"subject": "receipt", "path": ["preview", "conflicts"], "equals": []},
-            {"subject": "receipt", "path": ["preview", "saved_values", "updated"], "equals": ["Luma Ash", "Ash Vell"]},
+            {"subject": "receipt", "path": ["preview", "saved_values", "updated"], "equals": ["Ash Vell", "Luma Ash"]},
             {"subject": "receipt", "path": ["adoption", "status"], "equals": "committed"}]}),
         resumes(),
         step("We rest our feet.", vec![], json!([{"subject": "level_up_offers", "path": [], "equals": []}])),
