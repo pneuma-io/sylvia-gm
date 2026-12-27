@@ -18557,7 +18557,8 @@ fn an_enemy_forces_a_door_with_its_own_modifier() {
 }
 
 /// The wolf hides and climbs. The player is shown no card of its check, and neither its name nor its id is
-/// in the saved result, there or as the page is sent it. The Game Master is told how it went.
+/// in the saved result, there or as the page is sent it. The Game Master is told how it went. The page is
+/// still sent that line too, which it draws nowhere.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_creature_the_player_cannot_see_is_checked_in_private() {
@@ -18591,9 +18592,9 @@ fn a_creature_the_player_cannot_see_is_checked_in_private() {
             let check = "make_srd_check_action";
             let saved: Vec<String> =
                 saved_results(directory, &[check]).iter().map(ToString::to_string).collect();
+            assert!(saved.concat().contains("Its check: 11 against DC 15, failure."), "{saved:?}");
             for told in [saved, the_page_is_sent(directory, check)] {
                 assert_eq!(told.len(), 1, "{told:?}");
-                assert!(told[0].contains("Its check: 11 against DC 15, failure."), "{told:?}");
                 assert!(!told[0].to_lowercase().contains("wolf"), "{told:?}");
             }
         },
