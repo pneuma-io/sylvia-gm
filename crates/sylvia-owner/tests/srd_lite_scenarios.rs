@@ -16216,7 +16216,7 @@ fn a_level_that_would_not_save_a_pick_is_refused() {
                 {"kind": "player_action", "source": {"kind": "level_up"}, "refused": true,
                  "selection": {"character": "luma", "picks": picks},
                  "expect": level_one(json!({"subject": "receipt", "path": ["refused"],
-                    "equals": "These rules have a mistake, so this can't be chosen now."}))},
+                    "equals": "These rules have a mistake, so this level can't be taken."}))},
                 proposed(),
                 {"kind": "resolve_choice", "option": "apply", "refused": true,
                  "expect": [{"subject": "receipt", "path": ["refused"],
