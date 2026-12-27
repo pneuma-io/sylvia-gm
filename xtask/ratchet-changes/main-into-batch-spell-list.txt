@@ -1,0 +1,3 @@
+# Two lines of main's test for spells a creature can cast name the ruleset's own list of them. main had room for them,
+# the batch has none.
+ruleset-names crates/sylvia-app +2

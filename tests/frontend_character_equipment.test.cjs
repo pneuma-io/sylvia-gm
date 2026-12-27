@@ -5,7 +5,7 @@ const root=process.env.SYLVIA_SOURCE_ROOT || path.join(__dirname,'..');
 const fixture=JSON.parse(fs.readFileSync(path.join(root,'tests/fixtures/td-delivered-character-selection.json')));
 function setup(actor){
  const context={window:{},document:{addEventListener(){}}};
- runFrontend(context,{expose:{panelQA:['state','renderCharacterPanel','renderInventoryPanel','synchronizePanelActor','rulesetCardMarkup','itemSpellings','queueAsked']}});
+ runFrontend(context,{expose:{panelQA:['state','renderCharacterPanel','renderInventoryPanel','synchronizePanelActor','rulesetCardMarkup','itemSpellings','queueAsked','renderPreparedEquipment','panelActionCheckKey']}});
  const api=context.window.panelQA,character=JSON.parse(JSON.stringify(fixture.character));
  const loadout={id:'operations.loadout',renderer:'inventory',data:character.data,actions:[]};
  api.state.panelProjection={player_control:fixture.player_control,surfaces:[fixture.map,character,loadout]};
@@ -104,7 +104,7 @@ test("An empty set says beside its button why it can't be used",()=>{
   api.state.panelOptions={campaign_id:'c',revision,closed:null,queue_asked:api.queueAsked(),queue_counted:true,shared:[],
    characters:[{id:'vesper',turn:[],options:loadout.actions.map(action=>option(action.id))}]};
   const html=api.renderInventoryPanel(loadout.data,loadout);
-  const button=/<button[^>]*data-panel-action-id="activate-ranged"[^>]*>[^<]*<\/button>(?:<small class="equipment-why">([^<]*)<\/small>)?/.exec(html);
+  const button=/<button[^>]*data-panel-action-id="activate-ranged"[^>]*>[^<]*<small class="equipment-paid-change"[^>]*><\/small><\/button>(?:<small class="equipment-why">([^<]*)<\/small>)?/.exec(html);
   assert.ok(button,'the button is drawn');
   return {off:/\sdisabled/.test(button[0]),why:button[1]};
  };
@@ -228,4 +228,33 @@ test('A Shield with a plus can be worn from the pack, and is called by its name'
  assert.deepEqual(shield({inventory:['shield'],last_shield:own}),['Shield carried','wear']);
  assert.equal(shield({inventory:['Sentinel Shield']}),null);
  for(const name of ['+4 shield','+1 shield of the moon','Shieldwall +1','+1  shield'])assert.equal(shield({inventory:[name],inventory_quantities:{}}),null);
+});
+// The price comes from the rules' check of this exact change and the words from the policy. A name or a note is
+// shown as text, whatever it holds.
+test('An equipment button says when its change is past the free ones',()=>{
+ const {api,loadout}=setup('vesper');
+ const note='Again costs <b>the Action</b>.',use=set=>({id:'use-'+set,intent:'use_set',available:true,checks_required:true,params:{set_name:set},bindings:{actor_state:'actor'}});
+ loadout.data.equipment={weapons:[{id:'long_pole',hands:2,sets:['melee']},{id:'sling',hands:1,sets:['ranged']}],
+  sets:[{id:'melee',label:'Melee',switch_action:'use-melee'},{id:'ranged',label:'Ranged',switch_action:'use-ranged'}],
+  changes_resource:'weapon_change',paid_change_note:note};
+ loadout.actions=[use('melee'),use('ranged')];
+ const entity=Object.assign(loadout.data.entities.vesper,{inventory:['long_pole','sling'],
+  weapon_sets:{active_set:'melee',melee:{main_hand:'long_pole',off_hand:'long_pole'},ranged:{main_hand:'sling',off_hand:null}}});
+ const price=(resource,amount=1)=>({resource,label:resource,amount});
+ const says=check=>{
+  api.state.panelActionChecks=new Map(check?[[api.panelActionCheckKey(loadout,loadout.actions[1],'vesper'),check]]:[]);
+  const html=api.renderPreparedEquipment({id:'vesper',data:{name:'Vesper'}},entity,loadout);
+  return /data-panel-action-id="use-ranged"[^]*?data-paid-change>([^]*?)<\/small>/.exec(html)[1];
+ };
+ // Every price the change could be paid with, and what paying it now takes.
+ const costs=(alternatives,takes=alternatives.slice(0,1))=>({available:true,cost:{text:'',spends:[{alternatives,takes}]}});
+ const either=[price('weapon_change'),price('action')],shown='Again costs &lt;b&gt;the Action&lt;/b&gt;.';
+ for(const [why,check] of [['paid by the first of two',costs([price('surge'),price('action')])],['the free change is spent',costs(either,[price('action')])],
+  ['the free change comes back for the Action',costs([price('weapon_change')],[price('action'),price('weapon_change')])],
+  ['one entry is free and another is not',{available:true,cost:{text:'',spends:[{alternatives:either,takes:either.slice(0,1)},{alternatives:[price('bonus')],takes:[price('bonus')]}]}}]])
+  assert.equal(says(check),shown,why);
+ for(const [why,check] of [['not checked yet',null],['still checking',{available:false,pending:true}],['refused',{...costs([price('action')]),available:false}],
+  ['free change',costs([price('weapon_change',2)])],['free change, or else the Action',costs(either)],['nothing is taken outside a fight',costs([price('action')],[])],['no change to pay for',{available:true,cost:null}]])assert.equal(says(check),'',why);
+ delete loadout.data.equipment.paid_change_note;
+ assert.equal(says(costs([price('action')])),'','a Ruleset without the words');
 });

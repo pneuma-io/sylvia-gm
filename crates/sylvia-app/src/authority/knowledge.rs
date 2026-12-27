@@ -23,6 +23,7 @@ use sylvia_base::hash::sha256_hex;
 use sylvia_base::text;
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{validate_authority_identity, PackageLockEntry};
+use sylvia_domain::campaign_plan::game_master_plan;
 use sylvia_domain::json_read::python_text;
 use sylvia_domain::package_archive::{PACKAGE_MEMBER_BYTE_LIMIT, PACKAGE_MEMBER_COUNT_LIMIT};
 use sylvia_domain::package_library::canonical_json_bytes;
@@ -571,8 +572,9 @@ fn search_on(
         }
     }
     let accepted = store.accepted_campaign_plan(campaign_id)?;
-    let plan: JsonMap = match accepted.as_ref().and_then(|plan| plan.content().get("campaign_plan")) {
-        Some(Json::Object(plan)) => plan.clone(),
+    let written = accepted.as_ref().and_then(|plan| plan.content().get("campaign_plan"));
+    let plan: JsonMap = match written.map(game_master_plan) {
+        Some(Json::Object(plan)) => plan,
         _ => JsonMap::new(),
     };
     if let (Some(accepted), true) = (&accepted, !plan.is_empty() && requested("campaign_plan")) {
@@ -1113,7 +1115,7 @@ fn read_on(
         accepted = adventures[index - 1].clone();
         path_value = Json::from(if tail == "markdown" { "readable" } else { tail });
     }
-    let structured = accepted.content().get("campaign_plan").cloned();
+    let structured = accepted.content().get("campaign_plan").map(game_master_plan);
     if source_text == Some("campaign_plan") {
         return read_plan(&accepted, structured.as_ref(), campaign_id, source, &path_value, maximum);
     }

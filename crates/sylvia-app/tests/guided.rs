@@ -675,3 +675,28 @@ async fn a_structured_no_ruleset_interview_asks_for_a_plan_and_a_party() {
     drop(handle);
     tokio::task::spawn_blocking(move || thread.join()).await.unwrap();
 }
+
+/// A campaign still in its Interview has no rules saved with it yet. Its saved chat still loads, so nobody has
+/// a level-up card and nothing fails.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_campaign_still_in_its_interview_has_no_level_up_cards() {
+    use sylvia_app::authority::advancement::level_up_offers;
+    let folder = work_folder("guided-interview-level-up-cards");
+    let database = folder.join("authority.sqlite3");
+    std::fs::write(&database, gunzip("seed")).unwrap();
+    let (handle, thread) =
+        StoreHandle::spawn(move || AuthorityStore::open_for_application_owner(&database, None)).unwrap();
+    let draft = guided::create_guided_campaign_draft(
+        &handle,
+        "interview-cards",
+        "Lantern Road",
+        "session-cards",
+        "standin",
+        "standin-model",
+    )
+    .await
+    .unwrap();
+    assert_eq!(level_up_offers(&handle, &draft.campaign_id).await.unwrap(), Vec::new());
+    drop(handle);
+    tokio::task::spawn_blocking(move || thread.join()).await.unwrap();
+}

@@ -52,6 +52,7 @@
     savedModelNotice: null,
     pendingChatGPTModelId: null,
     pendingClaudeModel: null,
+    signedOutAccounts: new Set(), // provider ids of the accounts that last said nobody is signed in
     adminAuditEnabled: false,
     adminAuditTraces: [],
     adminAuditRawTraceCount: 0,
@@ -69,10 +70,10 @@
     rulesetInspection: null,
     rulesetPackageIndex: 0,
     reusableCampaignPlans: [],
+    // The adventures that offer themselves to a new player, and whether the guide asked Home to show them.
+    starterPlans: [],
+    startersRequested: false,
     pendingImportRepair: null,
-    pendingCharacterCard: null,
-    pendingLorebook: null,
-    characterCardBusy: false,
     hasDerivedCampaignPlan: false,
     activeCreationSubflow: null,
     builderCampaignReturn: null, // the Interview an open Builder chat was started from, and what it saved
@@ -86,6 +87,7 @@
     panelProjection: null,
     panelOptions: null, // the owner's answer for every control the panels offer, read with them
     panelActionChecks: new Map(),
+    foldedActions: new Set(), // the actions folded under "unavailable now" when the panels were last drawn
     // How often the buttons of unchanged panels were checked again; a panel window draws again when it moves.
     panelChecksAgain: 0,
     panelCommitPending: false,

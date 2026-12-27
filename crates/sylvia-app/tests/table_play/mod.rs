@@ -97,6 +97,7 @@ impl Game {
         }
         let context = MechanicContext {
             campaign_id: "campaign".into(),
+            campaign_revision: 1,
             turn_id: "turn".into(),
             action_id: "action".into(),
             state: saved.iter().map(|(key, value)| (format!("{package}.{key}"), value.clone())).collect(),

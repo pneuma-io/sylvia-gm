@@ -1,0 +1,4 @@
+# The character sheet's page tests build the skills and features a Ruleset gives, by their field names.
+ruleset-names tests +12
+# The sheet names the skills field once, to draw the Ruleset's skill lines in the list's place.
+ruleset-names src-tauri/frontend +1
