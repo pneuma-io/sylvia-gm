@@ -1,2 +1,2 @@
-# Three scenarios of moves the player isn't shown. Each line names one of the ruleset's own tools or one of its inputs.
+# Three scenarios of moves the player isn't shown. Each line names a tool or an input of the ruleset, or marks one of the scenarios as long.
 ruleset-names crates/sylvia-owner +22

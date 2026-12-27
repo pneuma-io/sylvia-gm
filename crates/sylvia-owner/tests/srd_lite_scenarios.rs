@@ -15830,7 +15830,7 @@ fn a_spell_makes_a_creature_the_player_cannot_see_move_in_private() {
         (neri, casts, tool("resolve_srd_fear_turn", runs))
     };
     let command = || {
-        let says = json!({"spell": "command", "caster": "neri", "caster_state": "neri", "target": "wolf-1",
+        let says = json!({"spell": "command", "caster": "neri", "caster_state": "neri", "targets": ["wolf-1"],
                           "slot_resource": "spell_slot_1", "command": "flee",
                           "verbal_component_available": true});
         let calls = vec![
