@@ -15,6 +15,7 @@ use sylvia_base::json::{self, Dump};
 use sylvia_provider::claude::process;
 use sylvia_provider::claude::transcript::{with_native_route, NativeRoute};
 use sylvia_provider::claude::{AttemptTime, ClaudeProvider};
+use sylvia_provider::error::UsedAllowance;
 use sylvia_provider::hooks::{HookContext, ProviderHook};
 use sylvia_provider::provider::BoxFuture;
 use sylvia_provider::retry::{with_retry_notice, RetryReason, RetrySleep, UNREACHABLE_GAP_SECONDS};
@@ -281,6 +282,8 @@ struct Run {
     texts: Vec<String>,
     /// The final error as `[class, message, local_runtime]`.
     error: Option<(String, String, bool)>,
+    /// The allowance the error says is used up.
+    allowance: Option<UsedAllowance>,
     waits: Vec<f64>,
     notices: Vec<Option<RetryReason>>,
     audits: Vec<Value>,
@@ -343,6 +346,7 @@ fn request(more: bool) -> ProviderRequest {
 async fn request_on(provider: &ClaudeProvider, request: ProviderRequest, route: Option<NativeRoute>) -> Run {
     let notices = Arc::new(Mutex::new(Vec::new()));
     let seen = Arc::clone(&notices);
+    let mut allowance = None;
     let (texts, error) = with_retry_notice(
         Arc::new(move |reason| seen.lock().unwrap().push(reason)),
         with_native_route(route, async {
@@ -354,6 +358,7 @@ async fn request_on(provider: &ClaudeProvider, request: ProviderRequest, route: 
                     Ok(chunk) if !chunk.content.is_empty() => texts.push(chunk.content),
                     Ok(_) => {}
                     Err(failure) => {
+                        allowance = failure.allowance;
                         error = Some((
                             failure.kind.class_name().to_owned(),
                             failure.message.clone(),
@@ -367,7 +372,7 @@ async fn request_on(provider: &ClaudeProvider, request: ProviderRequest, route: 
     )
     .await;
     let notices = notices.lock().unwrap().clone();
-    Run { texts, error, notices, ..Run::default() }
+    Run { texts, error, allowance, notices, ..Run::default() }
 }
 
 /// One request against `home`'s script.
@@ -559,6 +564,20 @@ async fn what_waiting_cannot_fix_is_not_retried() {
         assert_eq!((home.launches(), run.waits.len()), (1, 0), "{name}");
         assert_eq!(run.notices, [Some(Failed), None], "{name}");
         assert!(run.runtime_errors().is_empty(), "{name}");
+    }
+    // The account's used-up allowance, with the reset Claude Code gives when it gives one.
+    for resets_at in [Some(1_800_000_000), None] {
+        let mut info = json!({"status": "rejected"});
+        if let Some(at) = resets_at {
+            info["resetsAt"] = json!(at);
+        }
+        let mut launch = start();
+        launch.push(json!({"emit": {"type": "rate_limit_event", "rate_limit_info": info}}));
+        let home = Home::new("used-up", vec![launch, answers(ANSWER)]);
+        let run = play(&home, None).await;
+        assert_eq!(run.error.as_ref().map(|error| error.0.as_str()), Some("RateLimitError"));
+        assert_eq!(run.allowance, Some(UsedAllowance { resets_at }));
+        assert_eq!((home.launches(), run.waits.len()), (1, 0));
     }
     // A process that exits without a result is not a reported failure.
     let mut launch = start();

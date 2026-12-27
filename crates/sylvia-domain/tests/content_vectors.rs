@@ -124,7 +124,12 @@ fn catalogue_matches_python_bytes() {
     let hashes = catalogue["definition_sha256"].as_object().unwrap();
     assert_eq!(hashes.len(), 24);
     // Definitions changed on purpose since Python recorded them (docs/rust-port/differences.md).
-    const CHANGED: [(&str, &str, &str); 6] = [
+    const CHANGED: [(&str, &str, &str); 7] = [
+        (
+            "campaign_plan",
+            "594231a2eae8d3d2f16242c2eebb48ae9117775d845d7d0aa316b1b4c287d89f",
+            "a Plan may offer itself to a new player (docs/rust-port/differences/adventures-for-new-players.md)",
+        ),
         (
             "character_profile_v2",
             "3f6a516b24eefc1f312a24008d53cb1a73ab208175ea9085753bcde73cf20c93",
@@ -162,7 +167,7 @@ fn catalogue_matches_python_bytes() {
         ),
         (
             "ruleset_source",
-            "1a6730b894b07f9c339204fbbd9a0eeba9a6e006a6ef97fb23e2f31b9d6c9284",
+            "eb05a8563eaa31bc9f336a9caa491e12bc981bc1365b943f07a0c5385e0e3c26",
             "VD12, VD13, VD14: spell, slot, recipients and direction on a coordinate map (#607, #1089); a panel action may carry a cost or a message; \
              VD16: the play_effect step (#917); VD17: the effects section (#917); VD19: state kinds and a parameter's kind (#1152); \
              VD20: who has a control, where its choices come from, a participant's entity kind (#1152); \
@@ -171,7 +176,8 @@ fn catalogue_matches_python_bytes() {
              VD24: a tool may say it costs nothing (#1152); \
              what a version changes for the player (docs/rust-port/differences/update-says-what-changes.md); \
              what characters have (docs/rust-port/differences/features-are-declared-as-data.md); \
-             a tool may be refused whole (docs/rust-port/differences/action-refused-whole.md)",
+             a tool may be refused whole (docs/rust-port/differences/action-refused-whole.md); \
+             values a version corrects on shipped characters (docs/rust-port/differences/update-corrects-shipped-characters.md)",
         ),
     ];
     for (name, expected) in hashes {

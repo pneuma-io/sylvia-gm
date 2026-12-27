@@ -117,7 +117,7 @@ pub(crate) fn unattached_value(ended: Option<&str>) -> Json {
 
 /// The DM session's admitted Plan text and structured Plan, from the latest adventure descended from its
 /// handoff.
-async fn admitted_dm_campaign_plan(
+pub(super) async fn admitted_dm_campaign_plan(
     ctx: &DispatchContext,
     campaign_id: &str,
     session_id: &str,
@@ -623,7 +623,7 @@ fn session_run_reply(
 /// The GM turn's provider for a session, as `submit_session_input` and `start_dm_session`
 /// build it: the resolved provider, wrapped for Full Audit when it is on, bound to the session's
 /// reasoning and saved speed, and context-fitted.
-async fn session_provider(
+pub(super) async fn session_provider(
     ctx: &DispatchContext,
     session: &sylvia_domain::session::SessionRecord,
     selection_mode: &str,
@@ -676,7 +676,7 @@ fn session_provider_from(
 
 /// The provider session adapter for a DM turn, with the campaign's admitted Plan and the
 /// diagnostics warning recorder.
-fn dm_adapter(
+pub(super) fn dm_adapter(
     ctx: &DispatchContext,
     provider: Arc<dyn sylvia_provider::provider::Provider>,
     plan_text: String,

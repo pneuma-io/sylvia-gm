@@ -4,6 +4,7 @@
 //! File disposition, or a mechanic, which is handed to the session loop as an action
 //! (`submit_mechanics_call`); then the batch's results reconciled (`reconcile_tool_batch`).
 
+use super::batch_texts::{batch_instruction, texts};
 use super::loader::{
     loader_mechanic_names, read_loader_mechanic, refuse_unread_mechanic, unwrap_loader_call,
 };
@@ -51,22 +52,9 @@ use crate::tool_args::{self, NonBlank};
 use serde::Deserialize;
 use serde_json::{json, Value as Json};
 use std::collections::HashSet;
-use std::sync::OnceLock;
 use sylvia_app::authority::actions::ActionExecution;
 use sylvia_base::{text, CodedError, CodedResult, JsonMap};
 use sylvia_domain::authority::{ActionCommand, ActionStatus, CanonicalEventType, ModelToolBehavior};
-
-fn texts() -> &'static Json {
-    static TEXTS: OnceLock<Json> = OnceLock::new();
-    TEXTS.get_or_init(|| {
-        serde_json::from_str(include_str!("tool_batch_texts.json")).expect("exported texts are JSON")
-    })
-}
-
-/// One exported `execute_tool_batch` instruction, by its result's code.
-fn batch_instruction(key: &str) -> &'static str {
-    texts()["batch_instructions"][key].as_str().unwrap_or_else(|| panic!("no exported instruction {key}"))
-}
 
 /// Whether the Ruleset refused a call for a game reason no argument can fix: a precondition that
 /// names no field to correct, such as a target out of range. `code` and `validation` are the
@@ -601,6 +589,7 @@ async fn stage_narration(
         };
     if state.locals.presented.is_some() {
         state.locals.beat_blocks.extend(blocks);
+        state.locals.narrated_calls.insert(state.locals.assembly.call_id.clone());
     }
     Ok(true)
 }
@@ -622,8 +611,6 @@ async fn run_narrate(adapter: &ProviderSessionAdapter, state: &mut ProviderTurnS
         "narrate_not_shown_here"
     } else if !state.locals.round_has_non_narrative_call && round_closes_the_response(state) {
         "narrate_shown_closing"
-    } else if state.locals.ordered.len() > 1 {
-        "narrate_shown_with_batch"
     } else {
         "narrate_shown"
     };
@@ -694,15 +681,7 @@ pub async fn execute_tool_batch(
                     state.locals.catalog_tool = Some(tool.clone());
                 }
                 Err(not_run) => {
-                    let mut result = object(vec![
-                        ("status", json!("superseded_by_catalog_refresh")),
-                        ("state_changed", json!(false)),
-                        ("instruction", json!(batch_instruction(not_run.instruction_key()))),
-                    ]);
-                    if let Some(reason) = not_run.reason() {
-                        result.insert("reason".into(), json!(reason));
-                    }
-                    leave(state, result, false)?;
+                    leave(state, not_run.result(), false)?;
                     continue;
                 }
             }
@@ -1087,6 +1066,30 @@ fn tool_message(assembly: &ToolCallAssembly, content: &Json) -> Tagged {
     ]))
 }
 
+/// What the results of a reply's narrated calls say of their words, now that it is known whether every call
+/// was carried out: they were shown to the player, or they were not and are to be sent again.
+fn tell_what_was_shown(state: &mut ProviderTurnState, results: usize) -> CodedResult<()> {
+    let shown = !state.progress.round_failed;
+    let narrated = state.locals.narrated_calls.clone();
+    for message in &mut state.locals.messages[results..] {
+        let call = message.message.get("tool_call_id").and_then(Json::as_str);
+        if !call.is_some_and(|call| narrated.contains(call)) {
+            continue;
+        }
+        let content = message.message.get("content").and_then(Json::as_str).unwrap_or_default();
+        let Ok(Json::Object(mut result)) = serde_json::from_str::<Json>(content) else { continue };
+        // Words sent with a mechanic share its result; `narrate` has one of its own.
+        if result.get("status") != Some(&json!("accepted")) {
+            result.insert("narrate".into(), json!(if shown { "shown to the player" } else { "not shown" }));
+        } else if !shown {
+            result.insert("status".into(), json!("not_shown"));
+            result.insert("instruction".into(), json!(batch_instruction("narrate_not_shown")));
+        }
+        message.message.insert("content".into(), json!(canonical_text(&Json::Object(result))));
+    }
+    Ok(())
+}
+
 /// The round's results back into the exchange, in call order. A failed optional reference read is
 /// marked correctable; each mechanic's canonical result is read back from the owner (its terminal
 /// event and tool result), with its narration facts and what it settles about the player's intent;
@@ -1266,6 +1269,7 @@ pub async fn reconcile_tool_batch(
         }
         state.locals.messages.push(tool_message(assembly, &Json::Object(round_result)));
     }
+    tell_what_was_shown(state, tool_messages_start)?;
     let tool_messages: Vec<Json> = state.locals.messages[tool_messages_start..]
         .iter()
         .map(|message| Json::Object(message.message.clone()))

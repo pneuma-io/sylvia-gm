@@ -37,6 +37,11 @@ character_building:
   - set: {field: max_vigor, value: '4 + character.data.attributes.grit * 2 + state.rank'}
 ```
 
+A package with this section lists `character_building.v1` in its `compatibility.requires`. A
+Sylvia too old to read the section then refuses the package when it is imported and names the
+feature. Without it that Sylvia plays the Ruleset as if the section weren't there. The ruleset
+check reports a package that leaves it out.
+
 A Ruleset may declare creation, advancement or both. Each one is a **flow**: optional `facts`,
 then `choices`, then `apply`.
 
@@ -185,6 +190,7 @@ and what to change:
 
 | Code | The mistake |
 |---|---|
+| `character_building_feature` | the package has the section and doesn't require `character_building.v1` |
 | `character_building_unknown_key` | a key the format doesn't know |
 | `character_building_field` | a required key missing or of the wrong type |
 | `character_building_shape` | a key that doesn't fit the pick |

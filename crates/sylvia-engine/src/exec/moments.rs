@@ -111,7 +111,7 @@ pub(crate) fn handle_moment(
             ctx.current_tool.clone(),
         );
         let budget = ctx.budget;
-        let (answered, _) = budget.with_own_names(|| {
+        let (answered, _) = budget.with_own_names(BTreeMap::new(), || {
             ctx.mark_empty(empty);
             answer(features, answers, ctx, &mut result)
         });
