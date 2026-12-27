@@ -54264,9 +54264,6 @@ tools:
         field: _jump_plane
         value: '''material'''
       condition: _jump_plane == null
-    - set:
-        field: _jump_missing_plane
-        value: _jump_plane == 'material'
     - call: price_srd_jump_leg
       params:
         start: '{_jump_origin}'
@@ -54375,84 +54372,42 @@ tools:
           - set:
               field: _jump_clear
               value: true
-          - spatial_query:
-              scene: state.spatial_scene
-              operation: sweep
-              query:
-                map_id: '{lasting_state.spatial_scene.map.id}'
-                moving_entity_id: '{_jump_body.id}'
-                destination: '{_jump_above}'
-                include_entities: false
-                metadata_filter:
-                  key: plane
-                  value: '{_jump_plane}'
-                  missing_matches: '{_jump_missing_plane}'
-            store_as: _jump_sweep
-          - set:
-              field: _jump_clear
-              value: _jump_clear == true and _jump_sweep.supported == true and _jump_sweep.clear == true
-          - spatial_mutation:
-              scene: state.spatial_scene
-              map_id: '{lasting_state.spatial_scene.map.id}'
-              expected_revision: '{lasting_state.spatial_scene.map.revision}'
-              target:
-                kind: entity
-                id: '{_jump_body.id}'
-              patch:
-                position: '{_jump_above}'
-            store_as: _jump_trial
-          - spatial_query:
-              scene: state.spatial_scene
-              operation: sweep
-              query:
-                map_id: '{lasting_state.spatial_scene.map.id}'
-                moving_entity_id: '{_jump_body.id}'
-                destination: '{_jump_over}'
-                include_entities: false
-                metadata_filter:
-                  key: plane
-                  value: '{_jump_plane}'
-                  missing_matches: '{_jump_missing_plane}'
-            store_as: _jump_sweep
-          - set:
-              field: _jump_clear
-              value: _jump_clear == true and _jump_sweep.supported == true and _jump_sweep.clear == true
-          - spatial_mutation:
-              scene: state.spatial_scene
-              map_id: '{lasting_state.spatial_scene.map.id}'
-              expected_revision: '{lasting_state.spatial_scene.map.revision}'
-              target:
-                kind: entity
-                id: '{_jump_body.id}'
-              patch:
-                position: '{_jump_over}'
-            store_as: _jump_trial
-          - spatial_query:
-              scene: state.spatial_scene
-              operation: sweep
-              query:
-                map_id: '{lasting_state.spatial_scene.map.id}'
-                moving_entity_id: '{_jump_body.id}'
-                destination: '{destination}'
-                include_entities: false
-                metadata_filter:
-                  key: plane
-                  value: '{_jump_plane}'
-                  missing_matches: '{_jump_missing_plane}'
-            store_as: _jump_sweep
-          - set:
-              field: _jump_clear
-              value: _jump_clear == true and _jump_sweep.supported == true and _jump_sweep.clear == true
-          - spatial_mutation:
-              scene: state.spatial_scene
-              map_id: '{lasting_state.spatial_scene.map.id}'
-              expected_revision: '{lasting_state.spatial_scene.map.revision}'
-              target:
-                kind: entity
-                id: '{_jump_body.id}'
-              patch:
-                position: '{_jump_origin}'
-            store_as: _jump_trial
+          - call: try_srd_jump_step
+            params:
+              body_id: '{_jump_body.id}'
+              destination: '{_jump_above}'
+              plane: '{_jump_plane}'
+              look: true
+              clear: '{_jump_clear}'
+            export_context:
+              _jump_clear: _jump_clear
+          - call: try_srd_jump_step
+            params:
+              body_id: '{_jump_body.id}'
+              destination: '{_jump_over}'
+              plane: '{_jump_plane}'
+              look: true
+              clear: '{_jump_clear}'
+            export_context:
+              _jump_clear: _jump_clear
+          - call: try_srd_jump_step
+            params:
+              body_id: '{_jump_body.id}'
+              destination: '{destination}'
+              plane: '{_jump_plane}'
+              look: true
+              clear: '{_jump_clear}'
+            export_context:
+              _jump_clear: _jump_clear
+          - call: try_srd_jump_step
+            params:
+              body_id: '{_jump_body.id}'
+              destination: '{_jump_origin}'
+              plane: '{_jump_plane}'
+              look: false
+              clear: '{_jump_clear}'
+            export_context:
+              _jump_clear: _jump_clear
     - require:
         condition: _jump_clear == true
         error: Something is in the way of this jump. A jump clears what is no taller than a quarter of its length.
@@ -54514,6 +54469,67 @@ tools:
       type: boolean
       required: false
       default: false
+    - name: lasting_state
+      kind: state
+      required: false
+      default: state
+      resolve: entity
+      model_hidden: true
+  try_srd_jump_step:
+    description: Internal. One step of looking along a jump. The figure is put at the step's end, so the next step
+      starts there; the last step puts it back without looking. A step after a blocked one does nothing. Each is a
+      call of its own, so that it reads the map as the step before left it.
+    effects:
+    - set:
+        field: _jump_clear
+        value: clear
+    - set:
+        field: _jump_missing_plane
+        value: plane == 'material'
+    - condition: look == true and clear == true
+      on_true:
+      - spatial_query:
+          scene: state.spatial_scene
+          operation: sweep
+          query:
+            map_id: '{lasting_state.spatial_scene.map.id}'
+            moving_entity_id: '{body_id}'
+            destination: '{destination}'
+            include_entities: false
+            metadata_filter:
+              key: plane
+              value: '{plane}'
+              missing_matches: '{_jump_missing_plane}'
+        store_as: _jump_sweep
+      - set:
+          field: _jump_clear
+          value: _jump_sweep.supported == true and _jump_sweep.clear == true
+    - condition: look != true or _jump_clear == true
+      on_true:
+      - spatial_mutation:
+          scene: state.spatial_scene
+          map_id: '{lasting_state.spatial_scene.map.id}'
+          expected_revision: '{lasting_state.spatial_scene.map.revision}'
+          target:
+            kind: entity
+            id: '{body_id}'
+          patch:
+            position: '{destination}'
+        store_as: _jump_trial
+    metadata:
+      category: internal
+      visible_to_player: false
+      costs_action: false
+    parameters:
+    - name: body_id
+      type: string
+    - param_destination_897e99fd4c074a9d
+    - name: plane
+      type: string
+    - name: look
+      type: boolean
+    - name: clear
+      type: boolean
     - name: lasting_state
       kind: state
       required: false
