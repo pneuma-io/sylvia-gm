@@ -1324,9 +1324,12 @@ fn resolve_body_proximity(scene: &CompiledScene, query: &JsonMap) -> JsonMap {
     let (destination, center) = (vec3(&query["destination"]), vec3(&fixed["position"]));
     let mut half = [0.0, 0.0];
     let mut rounding = 0.0;
-    for row in [moving, fixed] {
+    for (row, space) in [(moving, "moving_radius"), (fixed, "fixed_radius")] {
         let footprint = &row["footprint"];
-        if kind_of(footprint) == "circle" {
+        // A radius the query gives is the space the creature controls; without one, the drawn body.
+        if let Some(radius) = query.get(space) {
+            rounding += num(radius);
+        } else if kind_of(footprint) == "circle" {
             rounding += num(&footprint["radius"]);
         } else {
             half = [0, 1].map(|i| half[i] + num(&footprint["half_extents"][i]));

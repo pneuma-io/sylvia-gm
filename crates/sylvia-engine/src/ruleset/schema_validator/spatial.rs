@@ -83,9 +83,17 @@ fn spatial_query_fields(operation: &str) -> Option<&'static [&'static str]> {
             "fixed_radius",
             "origin",
         ],
-        "body_proximity" => {
-            &["map_id", "moving_entity_id", "fixed_entity_id", "destination", "radius", "points", "start"]
-        }
+        "body_proximity" => &[
+            "map_id",
+            "moving_entity_id",
+            "fixed_entity_id",
+            "destination",
+            "radius",
+            "points",
+            "start",
+            "moving_radius",
+            "fixed_radius",
+        ],
         "sweep" => &[
             "map_id",
             "moving_entity_id",
@@ -252,7 +260,7 @@ pub(super) fn validate_spatial_query_effect(
         drop(&mut expected, "origin");
     }
     if operation == "body_proximity" {
-        for name in ["points", "start"] {
+        for name in ["points", "start", "moving_radius", "fixed_radius"] {
             if !contains(query_pairs, name) {
                 drop(&mut expected, name);
             }
@@ -380,13 +388,14 @@ pub(super) fn validate_spatial_query_effect(
             if contains(query_pairs, "points") && !matches!(q("points"), Some(Data::Bool(_))) {
                 errors.push(format!("{label} points must be true or false"));
             }
-            let names: &[&str] =
-                if operation == "body_proximity" { &["radius"] } else { &["moving_radius", "fixed_radius"] };
-            for name in names {
+            for name in ["radius", "moving_radius", "fixed_radius"] {
+                if !expected.contains(&name) {
+                    continue;
+                }
                 let radius = q(name);
                 let ok = template(radius)
                     || radius.and_then(finite_number).is_some_and(|r| {
-                        if *name == "radius" {
+                        if name == "radius" {
                             r >= 0.0
                         } else {
                             r > 0.0
