@@ -27,23 +27,17 @@ Character casting uses saved `spellcasting_grants`. Each record names one `sourc
 uses source `wizard` and Intelligence; Magic Initiate uses `magic_initiate_cleric`,
 `magic_initiate_druid` or `magic_initiate_wizard` and the ability chosen for that feat. Keep
 the current `prepared_spells` in mutable character state consistent with these grants.
-Record Wizard leveled spells in `wizard_spellbook`, and a subclass in `subclasses` when its
-grant requires one. Level-up accepts the same grant records and validates their prerequisites.
-Complete every cantrip and leveled-spell choice for each source, including automatically granted
-class/subclass spells, the selected lineage and every Magic Initiate feat. New caster classes
-also require their full starting repertoire. Record the selected subclass in `subclasses` for
-every class of level 3 or higher; feature prose alone does not save that selection. Existing
-subclasses remain fixed during level-up.
-Supply the full resulting list for every retained source and the matching union in
-`prepared_spells`. The engine checks the proposed casting profile before asking the player to
-confirm: replacements must be permitted by the class or feature that grants them, and added
-spells must be earned by that source's level increase. A level in another class does not refresh
-class replacement choices. Magic Initiate permits one same-level replacement on any level-up;
-Mystic Arcanum shares one replacement across its ranks. Saved casting ability choices remain
-fixed. Retain the existing Wizard spellbook; a new Wizard level grants six entries when first
-acquiring the class and two on later Wizard levels. Evocation Savant adds two Evocation spells
-when acquiring the Evoker subclass, then one when reaching a new spell-slot level. These extra
-entries must be eligible Evocation spells. Additional copying needs its own rules.
+Record Wizard leveled spells in `wizard_spellbook`, and the selected subclass in `subclasses` for
+every class of level 3 or higher; feature prose alone does not save that selection. Complete every
+cantrip and leveled-spell choice for each source, including automatically granted class/subclass
+spells, the selected lineage and every Magic Initiate feat, with the matching union in
+`prepared_spells`.
+
+A level-up writes these records itself from the choices it asks for: new and replaced spells, a new
+Wizard's or a later level's spellbook entries, and the subclass. Replacements the rules allow are
+offered with the level, and a level in another class does not refresh them. Existing subclasses and
+saved casting ability choices remain fixed. Copying further spells into a spellbook needs its own
+rules.
 
 The engine checks the granting class's own level, spell list, ability, cantrip and preparation
 limits; total multiclass level does not unlock higher-level spells for a low-level class.
@@ -226,25 +220,24 @@ their XP allocations differ. Reuse its event ID on a retry, never invent another
 for the same award. Combat does not grant levelling XP in a milestone or fixed-level campaign.
 
 An earned award is not an applied level. When it fits, let the growth show in the fiction;
-the player makes the level's choices in the level-up card or tells you them. Don't list the
-options or ask for them out of character. When the player gives their choices, read the
-retained class, subclass, feat and spell references for the next class level and apply
-exactly those choices with `level_up_srd_character`. If a choice the level needs is still
-missing, ask for only that choice, in one line. Include every new feature, its source and its resolved choice; at
-class level 3 include the selected subclass with feature ID `subclass`. Supply complete
-proficiency lists, saving throw proficiencies, spellcasting abilities and prepared spells,
-preserving existing grants. Supply the resulting AC and speed, plus any feature HP gain (zero
-when none), with `mechanical_sources` explaining the retained rules used. Include retroactive
-feature grants where applicable. The engine calculates class Hit Points and Constitution changes. The saved participant Speed is its base species Speed; class and equipment movement modifiers are derived once. Do not replace that base with the resulting Speed. The confirmation reports the computed AC and walking Speed.
-List changed class resource maxima with their source; existing resources require their previous
-maxima so spent uses can be preserved. Summarize all gains and choices within 1,000 characters
-for the player's confirmation. Apply one level at a time until the earned target is reached.
-When the level grants Expertise, give its skills as `expertise`. A character whose class levels
-grant Expertise but who has none recorded gets it recorded once with `record_srd_expertise`, from
-their notes or the player.
+the player makes the level's choices on the level-up card, which every party member with a level
+waiting has, or tells you them. Don't list the options or ask for them out of character. When the
+player gives their choices, call `level_up_character` with exactly those as `picks`. The engine
+works out what the level brings:
+features, proficiencies, spell slots and uses, Hit Points, Armor Class and Speed. If a choice is
+missing or not allowed, nothing changes and the refusal lists every choice still open, its options
+and the names `picks` takes: use what the player already said, and ask for only what is left, in one
+line. Never say you will level a companion later: their card has recommended choices the player can
+take at once. If the player asks you to choose, propose the level now with choices in character for
+them; call with empty `picks` to see what is open. The player confirms every level you propose. Apply
+one level at a time until the earned target is reached.
+A character whose class levels grant Expertise but who has none recorded gets it recorded once with
+`record_srd_expertise`, from their notes or the player.
+A class option the sheet lacks, such as an Eldritch Invocation or a Druid's Wild Shape forms, is the
+player's to pick on their "Choices to make" card.
 
 The engine commits the level, class, ability/proficiency choices, HP maximum and resource
-changes together after confirmation. It does not heal the character or restore spent uses;
+changes together. It does not heal the character or restore spent uses;
 newly gained resource capacity becomes available.
 Feature records preserve the chosen grants; use the existing declared mechanics for their effects
 and adjudicate unsupported features from the retained rules. Do not claim a stored feature record

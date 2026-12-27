@@ -133,6 +133,11 @@
        "default": false,
        "description": "Require this key before a Plan can be published or played. Descendants retain this obligation."
       },
+      "example": {
+       "type": "object",
+       "additionalProperties": true,
+       "description": "A made-up starting state of this shape. The checks play it; nobody else reads it, and an update may change it."
+      },
       "schema": {
        "type": "object",
        "additionalProperties": true
@@ -230,6 +235,11 @@
     "type": "object",
     "additionalProperties": true,
     "description": "Copied to the runtime as is: the host's action guarantees (docs/design/engine-actions.md), among them the boundaries that begin a turn, end one and end a fight. The Ruleset check validates its contents."
+   },
+   "character_building": {
+    "type": "object",
+    "additionalProperties": true,
+    "description": "Copied to the runtime as is: how the Ruleset turns a player's choices into a character (docs/reference/character-building.md). Its apply and facts tools are private mechanics; advancement.action is a public action. The Ruleset check validates its contents."
    },
    "tests": {
     "$ref": "urn:sylvia-gm:content:ruleset-tests:1"

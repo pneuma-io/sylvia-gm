@@ -18,6 +18,7 @@
     "host_contract": 1,
     "requires": [
       "campaign_starting_events.v1",
+      "character_building.v1",
       "character_rule_results.v1",
       "entity_creation.v1",
       "participant_mutation.v1",
@@ -284,6 +285,44 @@
           },
           "bloodied": {
             "type": "boolean"
+          },
+          "class_options": {
+            "description": "Class options this character has, such as a warlock's Eldritch Invocation at level 1. Each names the class, the set it comes from (eldritch_invocations), its option id and its name. Give the picks the starting levels grant here; a later level that brings one adds it through level-up. Leave it out when the character has none.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "class_id": {
+                  "maxLength": 80,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "id": {
+                  "maxLength": 80,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "name": {
+                  "maxLength": 80,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "set": {
+                  "maxLength": 80,
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "class_id",
+                "set",
+                "id",
+                "name"
+              ],
+              "type": "object"
+            },
+            "maxItems": 60,
+            "type": "array",
+            "uniqueItems": true
           },
           "climb_speed": {
             "minimum": 0,
@@ -14346,7 +14385,7 @@
         "type": "object"
       },
       "schema_id": "sylvia.srd-lite.bg3.player-character",
-      "schema_sha256": "ab53ccc8801f39ee1ec00bb440bf30f94d906c3895903369360f0950d042d746"
+      "schema_sha256": "940358544146628ece2ba1c1cd3d192a5d9d3205c85b595974443f76bfebdd3c"
     }
   ],
   "prompt_fragments": [
@@ -14362,6 +14401,24 @@
   "role": "primary",
   "state_schemas": [
     {
+      "example": {
+        "advancement": {
+          "allocation": "Each character earns their own levels.",
+          "maximum_level": 20,
+          "method": "milestone",
+          "milestones": [
+            {
+              "alternative_outcomes": "No level is earned.",
+              "id": "example",
+              "target_level": 20,
+              "trigger": "The characters finish an adventure."
+            }
+          ],
+          "recipients": "per_character",
+          "starting_level": 1,
+          "timing": "At the next Long Rest."
+        }
+      },
       "key": "state",
       "references": [],
       "required": true,
@@ -46222,6 +46279,44 @@
       "input_schema": {
         "additionalProperties": false,
         "properties": {
+          "character": {
+            "type": "string",
+            "x-sylvia-gm-reference": "participant",
+            "x-sylvia-gm-role": "choice"
+          },
+          "character_state": {
+            "description": "The same character ID, selecting its live mechanical state.",
+            "type": "string",
+            "x-sylvia-gm-reference": "entity",
+            "x-sylvia-gm-role": "choice"
+          },
+          "picks": {
+            "description": "The answer to each choice, by choice id: an option id, a list of option ids, or a mapping where the refusal says so. Leave it empty ({}) to be told every choice and what it allows.",
+            "type": "object",
+            "x-sylvia-gm-role": "choice"
+          }
+        },
+        "required": [
+          "character",
+          "character_state",
+          "picks"
+        ],
+        "type": "object"
+      },
+      "name": "level_up_character",
+      "state_predicates": [],
+      "turn_statuses": [
+        "open"
+      ],
+      "writers": [
+        "dm"
+      ]
+    },
+    {
+      "capability": "dnd.srd.5.2.1.advancement",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
           "build": {
             "description": "Complete resulting build. Resulting walking Speed after the new class features and worn equipment. The engine derives it from the retained base species Speed; do not change that base.",
             "items": {
@@ -49073,6 +49168,44 @@
         "type": "object"
       },
       "name": "record_srd_creature_skill_checks",
+      "state_predicates": [],
+      "turn_statuses": [
+        "open"
+      ],
+      "writers": [
+        "dm"
+      ]
+    },
+    {
+      "capability": "dnd.srd.5.2.1.advancement",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "character": {
+            "type": "string",
+            "x-sylvia-gm-reference": "participant",
+            "x-sylvia-gm-role": "choice"
+          },
+          "character_state": {
+            "description": "The same character ID, selecting its live mechanical state.",
+            "type": "string",
+            "x-sylvia-gm-reference": "entity",
+            "x-sylvia-gm-role": "choice"
+          },
+          "picks": {
+            "description": "The answer to each choice, by choice id: an option id, a list of option ids, or a mapping where the refusal says so. Leave it empty ({}) to be told every choice and what it allows.",
+            "type": "object",
+            "x-sylvia-gm-role": "choice"
+          }
+        },
+        "required": [
+          "character",
+          "character_state",
+          "picks"
+        ],
+        "type": "object"
+      },
+      "name": "record_srd_class_options",
       "state_predicates": [],
       "turn_statuses": [
         "open"

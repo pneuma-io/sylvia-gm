@@ -121,6 +121,7 @@
   const { refreshSelectedCampaign } = lateBound('SylviaCampaignActions', ['refreshSelectedCampaign']);
   const { respondToPlayerAction, submitInput } = lateBound('SylviaPlayLoop', ['respondToPlayerAction', 'submitInput']);
   const { applySidebarWidth } = lateBound('SylviaShell', ['applySidebarWidth']);
+  const { openChoicesCard } = lateBound('SylviaLevelUpCard', ['openChoicesCard']);
   // ---- End of imports ----
   /**
    * An element of the rendered panels: a section, details, select, input or button the markup below writes, with the
@@ -1492,14 +1493,27 @@
   function panelActionAvailable(surface, action, partyActorId = null, pieceId = null) {
     return !panelActionBlockedReason(surface, action, partyActorId, pieceId);
   }
-  // A panel action button's state: disabled with its reason, or nothing.
+  /**
+   * Whether `reason` waits for choices on the character's own card, which this window's story can show.
+   * @param {JsonRecord} surface @param {JsonRecord} action @param {string | null | undefined} actorId
+   * @param {string | null | undefined} pieceId @param {string} reason
+   */
+  function waitsForChoices(surface, action, actorId, pieceId, reason) {
+    if (!reason || !actorId || window.__sylviaPanelContext) return false;
+    const check = state.panelActionChecks.get(panelActionCheckKey(surface, action, actorId, pieceId));
+    return check?.opens === 'between_levels' && reason === panelPlayerReason(check.reason);
+  }
+  // A panel action button's state: off with its reason, or nothing. One off for want of a choice can
+  // be pressed: it opens the card.
   /**
    * @param {JsonRecord} surface @param {JsonRecord} action
    * @param {string | null} [partyActorId] @param {string | null} [pieceId]
    */
   function panelActionState(surface, action, partyActorId = null, pieceId = null) {
     const reason = panelActionBlockedReason(surface, action, partyActorId, pieceId);
-    return reason ? `disabled title="${escapeHtml(reason)}" aria-description="${escapeHtml(reason)}"` : '';
+    if (!reason) return '';
+    const off = waitsForChoices(surface, action, partyActorId, pieceId, reason) ? 'data-opens-choices' : 'disabled';
+    return `${off} title="${escapeHtml(reason)}" aria-description="${escapeHtml(reason)}"`;
   }
   function panelIntentPending() {
     return (
@@ -1829,7 +1843,10 @@
     const apply = () =>
       currentButtons().forEach(({ button, surface, action, actor, piece, key }) => {
         const reason = panelActionBlockedReason(surface, action, actor, piece);
-        button.disabled = Boolean(reason);
+        const opens = waitsForChoices(surface, action, actor, piece, reason);
+        button.disabled = Boolean(reason) && !opens;
+        if (opens) button.dataset.opensChoices = '';
+        else delete button.dataset.opensChoices;
         button.title = reason;
         button.setAttribute('aria-description', reason);
         // A feature button says why in words on the button itself.
@@ -1957,6 +1974,7 @@
         state.panelActionChecks.set(key, {
           available: response.results[index].available === true,
           reason: typeof response.results[index].reason === 'string' ? response.results[index].reason : '',
+          opens: response.results[index].opens || null,
           preview: response.results[index].preview || null,
           map_preview: response.results[index].map_preview || null,
         });
@@ -3647,6 +3665,10 @@
       ...container.querySelectorAll('[data-table-discard]'),
     ]).forEach((button) => {
       button.addEventListener('click', async () => {
+        if ('opensChoices' in button.dataset) {
+          if (!openChoicesCard(button.dataset.panelActorId)) setInlineStatus(button.title, 'panels');
+          return;
+        }
         if (
           button.disabled ||
           !state.activeCampaignId ||

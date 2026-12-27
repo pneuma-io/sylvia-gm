@@ -2,6 +2,24 @@
   "key": "state",
   "required": true,
   "references": [],
+  "example": {
+    "advancement": {
+      "method": "milestone",
+      "starting_level": 1,
+      "maximum_level": 20,
+      "recipients": "per_character",
+      "timing": "At the next Long Rest.",
+      "allocation": "Each character earns their own levels.",
+      "milestones": [
+        {
+          "id": "example",
+          "trigger": "The characters finish an adventure.",
+          "target_level": 20,
+          "alternative_outcomes": "No level is earned."
+        }
+      ]
+    }
+  },
   "schema": {
     "type": "object",
     "properties": {

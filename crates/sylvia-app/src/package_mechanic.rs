@@ -4,6 +4,9 @@
 //! [`materialize_player_action_previewer`] check and preview a player's direct action on copied
 //! state, the previewer through the player-known scene boundary.
 
+use crate::character_building::action::{self, NotTaken};
+use crate::character_building::card::mistaken;
+use crate::character_building::{Rules, Stage, Unavailable};
 use crate::package_runtime::{parse_runtime, validate_runtime_declaration, PackageRuntimeFailure};
 use crate::player_actions::{PlayerControls, SpatialOperation};
 use crate::result_cards::{project_activity_label, project_result_card};
@@ -16,7 +19,7 @@ use sylvia_base::yaml::Data;
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{MechanicContext, MechanicOutcome, MechanicsChoiceRequest};
 use sylvia_domain::error::DomainError;
-use sylvia_domain::package_library::{canonical_json_bytes, ToolDeclaration};
+use sylvia_domain::package_library::{canonical_json_bytes, ParticipantArtifactDeclaration, ToolDeclaration};
 use sylvia_engine::dice::{Dice, RolledDie};
 use sylvia_engine::exec::bridge::{json_safe, mutable_json, nested_get};
 use sylvia_engine::exec::context::{deep_copy, ChoiceControl, NestedMode, ProcedureExecutor};
@@ -31,6 +34,7 @@ use sylvia_engine::expr::eval::{Limit, RanOut, RanOutAt};
 use sylvia_engine::expr::value::{Dict, Value};
 use sylvia_engine::expr::ExecutionBudget;
 use sylvia_engine::ruleset::action_guarantees::ActionGuarantees;
+use sylvia_engine::ruleset::character_building::ACTION_PARAMETERS;
 use sylvia_engine::ruleset::expression_names::{roots_read, step_names, tool_names};
 use sylvia_engine::ruleset::runtime_tables::RuntimeTables;
 use sylvia_store::narration::NarrationState;
@@ -54,8 +58,8 @@ const NOT_WORKED_OUT_FOR_THE_GM: &str =
 pub enum MechanicFailure {
     /// The Ruleset refusing, which the owner passes on.
     Rejected(DomainError),
-    /// A tool that declares `failed_values: refuse` met these values it couldn't work out, so the
-    /// run writes nothing.
+    /// A tool that declares `failed_values: refuse`, or one that saves the player's choices, met
+    /// these values it couldn't work out, so the run writes nothing.
     NotWorkedOut(Vec<FailedValue>),
     /// Any other failure: its class, message and cause, which the owner records in its
     /// `ruleset_execution_defect` audit.
@@ -397,6 +401,8 @@ struct Inner {
     host: OnceLock<Arc<PackageHost>>,
     /// The runtime's `action_guarantees`, read on first use.
     guarantees: OnceLock<Option<Arc<ActionGuarantees>>>,
+    /// The character rules, when this tool is the one that takes a level by them.
+    character_rules: Option<(Arc<Rules>, Stage)>,
 }
 
 /// One exact package declaration compiled into a data-only closure. Cloning shares it; two
@@ -421,12 +427,15 @@ impl PartialEq for PackageMechanic {
     }
 }
 
+/// `participants` are the package's character declarations: a level is held to the schema and the
+/// state kind of the one it builds.
 pub fn materialize_package_mechanic(
     package_id: &str,
     package_version: &str,
     package_sha256: &str,
     declaration: &ToolDeclaration,
     runtime_bytes: &(impl crate::package_runtime::RuntimeBytes + ?Sized),
+    participants: &[ParticipantArtifactDeclaration],
 ) -> Result<PackageMechanic, PackageRuntimeFailure> {
     if package_id == "wotc.srd.5.2.1" {
         return Err(crate::package_runtime::rejection(
@@ -435,6 +444,16 @@ pub fn materialize_package_mechanic(
     }
     let runtime = parse_runtime(package_id, runtime_bytes)?;
     validate_runtime_declaration(&runtime, declaration)?;
+    let character_rules = match carries_out(&runtime, &declaration.name) {
+        Some(stage) => match Rules::of_package(package_id, runtime_bytes, participants) {
+            Ok(rules) => Some((Arc::new(rules), stage)),
+            Err(Unavailable::NoCharacterBuilding) => None,
+            Err(Unavailable::Invalid(errors)) => {
+                return Err(crate::package_runtime::rejection(&errors.join("; ")))
+            }
+        },
+        None => None,
+    };
     Ok(PackageMechanic(Arc::new(Inner {
         package_id: package_id.to_owned(),
         package_version: package_version.to_owned(),
@@ -444,7 +463,16 @@ pub fn materialize_package_mechanic(
         runtime,
         host: OnceLock::new(),
         guarantees: OnceLock::new(),
+        character_rules,
     })))
+}
+
+/// The flow of the runtime's `character_building` that names `tool` as its `action`.
+fn carries_out(runtime: &RuntimeTables, tool: &str) -> Option<Stage> {
+    use sylvia_engine::ruleset::character_building::{flow_actions, SECTION};
+    let actions = flow_actions(runtime.section(SECTION)?);
+    let (flow, _) = actions.iter().find(|(_, action)| action == tool)?;
+    [Stage::Advancement, Stage::BetweenLevels].into_iter().find(|stage| stage.name() == *flow)
 }
 
 /// A runtime's `action_guarantees`, if it declares any. Package admission validated the section,
@@ -491,6 +519,28 @@ impl PackageMechanic {
         &self.0.package_id
     }
 
+    /// The package's character rules, when this tool is the action that takes a level by them.
+    pub(crate) fn level_rules(&self) -> Option<&Rules> {
+        self.rules_of(Stage::Advancement)
+    }
+
+    /// The package's character rules, when this tool is the action that carries out `stage`.
+    pub(crate) fn rules_of(&self, stage: Stage) -> Option<&Rules> {
+        self.0.character_rules.as_ref().filter(|(_, own)| *own == stage).map(|(rules, _)| &**rules)
+    }
+
+    /// What the player reads when this tool, which carries out their choices, can't because of a mistake in
+    /// the rules; `None` for every other tool.
+    pub(crate) fn mistaken(&self) -> Option<&'static str> {
+        self.0.character_rules.as_ref().map(|(_, stage)| mistaken(*stage))
+    }
+
+    /// Whether only the player's card runs this tool: the action of the choices asked outside a level.
+    /// The campaign's catalog leaves it out, so the Game Master is not offered it and can't call it.
+    pub(crate) fn runs_from_a_card_only(&self) -> bool {
+        self.rules_of(Stage::BetweenLevels).is_some()
+    }
+
     /// Whether the runtime declares this tool as an end of the turn.
     pub(crate) fn ends_turn(&self) -> bool {
         self.guarantees().is_some_and(|declared| declared.boundaries.turn_end.contains(&self.0.tool_name))
@@ -505,18 +555,16 @@ impl PackageMechanic {
 
     /// Run one tool of this runtime once against `context`. `name` is the declared tool for an
     /// ordinary call; the host's guarantees run others (a completion's dry run, a boundary's
-    /// resolution), each with `salt` added to the seed's basis so its dice are its own. An
-    /// `isolated` run (a dry run, a measurement) draws every roll from its own seeded stream, even
-    /// when a scripted or recorded source is installed for the process, so the rolls that stream
-    /// gives the real calls don't move; its result is thrown away.
+    /// resolution), each with `salt` added to the seed's basis so its dice are its own. A
+    /// run that isn't [`Rolls::Campaign`] (a dry run, a measurement, a preview) is thrown away.
     pub(crate) fn run(
         &self,
         name: &str,
         context: &MechanicContext,
         salt: Option<&str>,
-        isolated: bool,
+        rolls: Rolls,
     ) -> Result<MechanicOutcome, MechanicFailure> {
-        self.run_noting(name, context, salt, isolated, &mut RunNotes::default())
+        self.run_noting(name, context, salt, rolls, &mut RunNotes::default())
     }
 
     /// [`Self::run`], adding to `notes`.
@@ -525,7 +573,7 @@ impl PackageMechanic {
         name: &str,
         context: &MechanicContext,
         salt: Option<&str>,
-        isolated: bool,
+        rolls: Rolls,
         notes: &mut RunNotes,
     ) -> Result<MechanicOutcome, MechanicFailure> {
         let inner = &*self.0;
@@ -568,6 +616,30 @@ impl PackageMechanic {
         basis.insert("parameters".into(), parameters_json.clone());
         let digest = sylvia_base::hash::sha256(canonical_json_bytes(&Json::Object(basis)));
         let seed = u64::from_be_bytes(digest[..8].try_into().expect("eight bytes"));
+        // The picks are checked before the action runs, and the character is finished after.
+        let level = match inner.character_rules.as_ref().filter(|_| name == inner.tool_name) {
+            None => None,
+            Some((rules, stage)) => {
+                let given = object(parameters_json.clone());
+                match rules.begin_level(*stage, &given, &context.state, &context.participants) {
+                    Ok(level) => Some(level),
+                    Err(NotTaken::Refused(lines)) => {
+                        let first = lines.first().map_or("", String::as_str);
+                        return Err(rejected(first, &lines));
+                    }
+                    Err(NotTaken::Defect(defect)) => {
+                        return Err(MechanicFailure::package_runtime(
+                            "Package mechanic execution failed",
+                            Some(defect),
+                        ))
+                    }
+                }
+            }
+        };
+        let parameters = match &level {
+            Some(level) => level.inputs(&parameters, !context.by_player),
+            None => parameters,
+        };
         let mut dice = Dice::new();
         let shipped =
             shipped_rules::is_shipped(&inner.package_id, &inner.package_version, &inner.package_sha256);
@@ -589,11 +661,18 @@ impl PackageMechanic {
                 )
             })
         };
-        let executed = if isolated {
-            // A source of the run's own takes precedence over an installed one.
-            dice.use_roll_source(Box::new(sylvia_engine::dice_stream::DiceStream::from_u64(seed)), execute).0
-        } else {
-            execute(&mut dice)
+        // A source of the run's own takes precedence over an installed one.
+        let executed = match rolls {
+            Rolls::Campaign => execute(&mut dice),
+            Rolls::Isolated => {
+                dice.use_roll_source(
+                    Box::new(sylvia_engine::dice_stream::DiceStream::from_u64(seed)),
+                    execute,
+                )
+                .0
+            }
+            Rolls::Lowest => dice.use_roll_source(Box::new(Edge { highest: false }), execute).0,
+            Rolls::Highest => dice.use_roll_source(Box::new(Edge { highest: true }), execute).0,
         };
         notes.rolled.extend_from_slice(dice.rolled());
         notes.ran_out.extend(budget.ran_out_on.take());
@@ -676,6 +755,39 @@ impl PackageMechanic {
                 })
             }
         };
+        let mut published = published;
+        let mut disagreements = Vec::new();
+        if let Some(level) = &level {
+            // The player has read what their choices give, so they get all of it or keep what they had.
+            let failed = budget.failed_values.borrow();
+            if failed.iter().any(|failed| failed.felt) {
+                return Err(MechanicFailure::NotWorkedOut(failed.clone()));
+            }
+            drop(failed);
+            let defect =
+                |defect| MechanicFailure::package_runtime("Package mechanic execution failed", Some(defect));
+            disagreements = level.finish(&mut bridge).map_err(defect)?;
+            // A player who answered the action's own question may have taken the choice back.
+            let asked = context.choice_resolution.is_some();
+            if let Some(choice) = level.unsaved(&mut bridge).map_err(defect)?.filter(|_| !asked) {
+                return Err(MechanicFailure::NotWorkedOut(vec![FailedValue {
+                    rule: name.to_owned(),
+                    value: format!("picks.{choice}"),
+                    reason: "The action saved nothing of this pick: the choice is asked as before".into(),
+                    felt: true,
+                }]));
+            }
+            // The result shows the finished character.
+            let [character, character_state, _] = ACTION_PARAMETERS;
+            if let Some(Value::Str(id)) = parameters.get(character) {
+                if published.contains_key(character) {
+                    published.insert(character.into(), bridge.get_participant(id)?);
+                }
+                if published.contains_key(character_state) {
+                    published.insert(character_state.into(), bridge.get_entity(id)?);
+                }
+            }
+        }
         // Spatial results, and what was copied from them, stay private.
         let private = bridge.spatial().private_variables();
         let visible_context: Dict = published.into_iter().filter(|(key, _)| !private.contains(key)).collect();
@@ -783,6 +895,8 @@ impl PackageMechanic {
             consequence.insert("evidence".into(), Json::Object(item));
             consequences.push(consequence);
         }
+        let character = parameters_json.get(ACTION_PARAMETERS[0]).cloned().unwrap_or(Json::Null);
+        consequences.extend(disagreements.iter().map(|found| action::consequence(&character, found)));
         Ok(MechanicOutcome {
             result: safe_result,
             mutations: bridge.mutations()?,
@@ -790,6 +904,31 @@ impl PackageMechanic {
             consequences,
             choice: None,
         })
+    }
+}
+
+/// Where a run's rolls come from ([`PackageMechanic::run`]). All but the first leave the campaign's
+/// dice, and a scripted or recorded source installed for the process, where they were.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Rolls {
+    /// The action's own dice.
+    Campaign,
+    /// The run's own seeded stream.
+    Isolated,
+    /// Every die at its lowest face.
+    Lowest,
+    /// Every die at its highest face.
+    Highest,
+}
+
+/// Every roll at one end of its range.
+struct Edge {
+    highest: bool,
+}
+
+impl sylvia_engine::dice::RollSource for Edge {
+    fn randint(&mut self, a: i128, b: i128) -> sylvia_engine::error::EngineResult<i128> {
+        Ok(if self.highest { b } else { a })
     }
 }
 
@@ -1248,6 +1387,8 @@ pub fn materialize_player_action_previewer(
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct PlayerDecision {
     pub reason: Option<String>,
+    /// What the refusing precondition says answers it (its `opens`).
+    pub opens: Option<String>,
     /// Whether the reason is a cost the holder can't pay.
     pub unpaid: bool,
     pub cost: Vec<Cost>,
@@ -1315,8 +1456,8 @@ impl PlayerActionChecker {
                 ..PlayerDecision::default()
             };
         }
-        let (mut cost, mut unpaid) = (Vec::new(), false);
-        let reason = match self.run(parameters, seen, open, placed, &mut cost, &mut unpaid) {
+        let mut told = PlayerDecision::default();
+        let reason = match self.run(parameters, seen, open, placed, &mut told) {
             Ok(reason) => reason,
             Err(ControlError::Rejected(reason)) => Some(reason),
             // An invalid expression or missing state cannot enable a control or expose its inputs.
@@ -1328,7 +1469,7 @@ impl PlayerActionChecker {
             }
             reason => reason,
         };
-        PlayerDecision { reason, unpaid, cost }
+        PlayerDecision { reason, ..told }
     }
 
     /// The Ruleset's words for the first condition it declares that the fight alone already fails.
@@ -1461,14 +1602,14 @@ impl PlayerActionChecker {
         Some(after)
     }
 
+    /// Why it can't be done, if it can't; `told` gets the cost, and what answers a refusal.
     fn run(
         &self,
         parameters: &JsonMap,
         seen: &Seen,
         open: &BTreeSet<String>,
         placed: bool,
-        cost: &mut Vec<Cost>,
-        unpaid: &mut bool,
+        told: &mut PlayerDecision,
     ) -> Control<Option<String>> {
         let inner = &*self.0;
         let host = inner.host();
@@ -1492,13 +1633,14 @@ impl PlayerActionChecker {
             )?;
             let mut ctx = match prepared {
                 Prepared::Result(result) => {
-                    cost.clone_from(&result.cost);
-                    *unpaid = !result.cost.is_empty();
+                    told.cost.clone_from(&result.cost);
+                    told.opens.clone_from(&result.player_opens);
+                    told.unpaid = !result.cost.is_empty();
                     return Ok(Some(unmet_reason(&result, &tool.pre_conditions)));
                 }
                 Prepared::Context(ctx) => ctx,
             };
-            cost.clone_from(&ctx.extras.cost);
+            told.cost.clone_from(&ctx.extras.cost);
             prepare_player_control_values(&inner.policy, &mut ctx)?;
             for check in &inner.policy.checks {
                 if reads_open(&check.condition, open) {

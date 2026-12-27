@@ -8,7 +8,7 @@
 //! version answers is not known, which is never taken as a no; nor is an answer that reads a field
 //! the campaign's own rules don't declare and its character doesn't record.
 
-use super::content_reads::{package_tool, CatalogTool};
+use super::content_reads::{package_tool_of, CatalogTool};
 use super::direct_actions::Failure;
 use super::options::character_names;
 use crate::bundled_packages::BundledPackages;
@@ -83,7 +83,7 @@ fn newer_than(
     let (id, version, sha256) = manifest.identity();
     let entry = PackageLockEntry::new(id, version, sha256, PackageRole::Primary, 0, Vec::new(), Vec::new())?;
     for declaration in &manifest.tools {
-        if let Some(tool) = package_tool(store, &entry, declaration)? {
+        if let Some(tool) = package_tool_of(store, &entry, declaration, Some(&manifest))? {
             return Ok(Some(Newer { manifest, tool }));
         }
     }

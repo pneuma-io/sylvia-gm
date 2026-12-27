@@ -13,7 +13,7 @@ use sylvia_base::yaml::Data;
 use sylvia_base::Json;
 use sylvia_domain::error::{named_inputs, RulesetDiagnostic};
 use sylvia_domain::package_archive::AdmittedPackageArchive;
-use sylvia_domain::package_library::{PackageManifest, ToolDeclaration};
+use sylvia_domain::package_library::{PackageManifest, ToolDeclaration, ENGINE_FEATURE_CHARACTER_BUILDING};
 use sylvia_engine::ruleset::authoring_shape::runtime_effect_field_errors;
 use sylvia_engine::ruleset::expression_names::{exports, missing_inputs, unknown_names};
 use sylvia_engine::ruleset::model::{check_ruleset_file, ModelRefusal};
@@ -95,7 +95,13 @@ impl Package<'_> {
         found.extend(resolved.as_ref().map(|resolved| names(id, resolved)).unwrap_or_default());
         found.extend(resolved.as_ref().map(|resolved| export_names(id, resolved)).unwrap_or_default());
         found.extend(resolved.as_ref().map(|resolved| call_inputs(id, resolved)).unwrap_or_default());
+        found.extend(
+            resolved.as_ref().and_then(|resolved| character_building_feature(self.manifest, resolved)),
+        );
         found.extend(resolved.as_ref().map(|resolved| character_building(id, resolved)).unwrap_or_default());
+        found
+            .extend(resolved.iter().flat_map(|resolved| private_actions(id, &self.manifest.tools, resolved)));
+        found.extend(resolved.iter().flat_map(|resolved| opens_nothing(id, resolved)));
         found.extend(guarantees_missing(id, &raw));
         found.extend(package_problems_at(id, &self.manifest.tools, bytes).into_iter().map(|problem| {
             finding(
@@ -267,6 +273,30 @@ pub(super) fn undecided_exports(bytes: &[u8]) -> usize {
     }
 }
 
+/// A `character_building` section in a package that doesn't require the feature: a Sylvia without
+/// it would install the package and play on as if the section weren't there.
+fn character_building_feature(manifest: &PackageManifest, resolved: &Data) -> Option<RulesetDiagnostic> {
+    use sylvia_engine::ruleset::character_building::SECTION;
+    let feature = Json::from(ENGINE_FEATURE_CHARACTER_BUILDING);
+    let required =
+        manifest.compatibility["requires"].as_array().is_some_and(|requires| requires.contains(&feature));
+    let declared = resolved.get_str(SECTION).is_some_and(|section| !matches!(section, Data::None));
+    (declared && !required).then(|| {
+        finding(
+            "character_building_feature",
+            &manifest.package_id,
+            PACKAGE_RUNTIME_PATH,
+            Some(format!("$.{SECTION}")),
+            format!(
+                "The Ruleset builds characters by its rules, but the package doesn't require \
+                 '{ENGINE_FEATURE_CHARACTER_BUILDING}'. A Sylvia too old to read this section would \
+                 play the Ruleset without it and say nothing."
+            ),
+            "Add \"character_building.v1\" to the package's compatibility.requires.",
+        )
+    })
+}
+
 /// The `character_building` section and its apply tools.
 fn character_building(id: &str, resolved: &Data) -> Vec<RulesetDiagnostic> {
     sylvia_engine::ruleset::character_building::check(resolved)
@@ -282,6 +312,64 @@ fn character_building(id: &str, resolved: &Data) -> Vec<RulesetDiagnostic> {
             )
         })
         .collect()
+}
+
+/// Each flow's `action` that the package doesn't declare as a public tool: a card runs only public
+/// tools, and so does the Game Master, who may take a level too.
+fn private_actions(id: &str, tools: &[ToolDeclaration], resolved: &Data) -> Vec<RulesetDiagnostic> {
+    let private = |(flow, action): (&str, String)| {
+        if tools.iter().any(|tool| tool.name == action) {
+            return None;
+        }
+        Some(finding(
+            "character_building_action",
+            id,
+            PACKAGE_RUNTIME_PATH,
+            Some(format!("$.character_building.{flow}.action")),
+            format!("The tool '{action}' isn't one of the package's public tools, so the player's card can't use it."),
+            "Declare it among the package record's tools, or name a tool that is.",
+        ))
+    };
+    let actions = sylvia_engine::ruleset::character_building::action_tools(resolved);
+    actions.into_iter().filter_map(private).collect()
+}
+
+/// Each precondition whose `opens` can't work: the Ruleset has no choices outside a level, or the
+/// control would have nothing to say when it is off.
+fn opens_nothing(id: &str, resolved: &Data) -> Vec<RulesetDiagnostic> {
+    let building = resolved.get_str("character_building");
+    let offered = building.is_some_and(|building| building.get_str("between_levels").is_some());
+    let Some(Data::Dict(tools)) = resolved.get_str("tools") else { return Vec::new() };
+    let mut found = Vec::new();
+    for (name, tool) in tools {
+        let (Data::Str(name), Some(Data::List(conditions))) = (name, tool.get_str("pre_conditions")) else {
+            continue;
+        };
+        for (index, condition) in conditions.iter().enumerate() {
+            let said =
+                matches!(condition.get_str("reason"), Some(Data::Str(reason)) if !reason.trim().is_empty());
+            let (message, guidance) = match condition.get_str("opens") {
+                Some(_) if !offered => (
+                    "the Ruleset has no character_building.between_levels, so there is no card to open",
+                    "Declare the choices in character_building.between_levels, or take opens out.",
+                ),
+                Some(_) if !said => (
+                    "it has no reason, so the player isn't told what to choose",
+                    "Add reason: what the player has to choose first, in the game's own terms.",
+                ),
+                _ => continue,
+            };
+            found.push(finding(
+                "precondition_opens",
+                id,
+                PACKAGE_RUNTIME_PATH,
+                Some(format!("$.tools.{name}.pre_conditions[{index}].opens")),
+                format!("tool '{name}': {message}"),
+                guidance,
+            ));
+        }
+    }
+    found
 }
 
 fn effect_fields(id: &str, raw: &Data) -> Vec<RulesetDiagnostic> {

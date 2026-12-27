@@ -210,7 +210,7 @@ fn safe_tool_failure_outcome() -> MechanicOutcome {
 }
 
 /// Why an action that declares `failed_values: refuse` was refused, for the player and the Game
-/// Master. A kept diagnostic names the value.
+/// Master; one that carries out the player's choices has words of its own. A kept diagnostic names the value.
 const NOTHING_CHANGED: &str = "This rule couldn't be worked out, so nothing has changed.";
 
 fn clipped(text: &str) -> String {
@@ -368,10 +368,11 @@ pub(crate) async fn execute_action_in_work(
         if let Some(preparation) = &boundary.preparation {
             let text = |key: &str| preparation.get(key).cloned().unwrap_or(Json::Null);
             let actor_parameter = sylvia_domain::json_read::python_text(&text("actor_parameter"));
-            let actor = parameters.get(&actor_parameter).cloned().unwrap_or(Json::Null);
+            let actor = parameters.get(&actor_parameter).and_then(Json::as_str);
+            // Each character's events are in order; whose come first is the player's to say.
             let normal_event = same_value(&Json::from(command.package_id.as_str()), &text("package_id"))
                 && same_value(&Json::from(command.tool_name.as_str()), &text("intent"))
-                && same_value(&actor, &boundary.actor_id.clone().map_or(Json::Null, Json::from));
+                && boundary.eligible_actors.iter().any(|waiting| Some(&*waiting.actor_id) == actor);
             // A Campaign File review that changes nothing is not play.
             let unchanged_review = options.campaign_file_update && options.campaign_file_commands.is_empty();
             if !normal_event && !unchanged_review {
@@ -503,6 +504,7 @@ fn measured_inputs(
         parameters: parameters.clone(),
         participants,
         choice_resolution: None,
+        by_player: false,
     };
     match crate::action_guarantees::measure_facts(&tool.execute, &tool.input_schema, &measuring) {
         Ok(measured) => Ok(measured),
@@ -555,6 +557,7 @@ fn execute_on(
         parameters: parameters.clone(),
         participants,
         choice_resolution: None,
+        by_player: player_action_origin.is_some(),
     };
     let key = (command.campaign_id.clone(), command.action_id.clone());
     let mut pending_payload = JsonMap::new();
@@ -739,7 +742,8 @@ fn run_mechanic(
             for failed in failed {
                 narration.record_mechanics_diagnostic(not_worked_out(failed, true));
             }
-            return Err(DomainError::ruleset_precondition_rejected(NOTHING_CHANGED, &[])?.into());
+            let reason = tool.execute.mistaken().unwrap_or(NOTHING_CHANGED);
+            return Err(DomainError::ruleset_precondition_rejected(reason, &[])?.into());
         }
         Err(MechanicFailure::Failed { message, cause, .. }) => {
             if let Some(refusal) = input_refusal(&message, cause.as_deref(), command) {
@@ -994,6 +998,7 @@ fn resumed_on(
             })
             .collect(),
         choice_resolution: resolution,
+        by_player: pending.player_action_origin.is_some(),
     };
     Ok(Resumed { tool, context, derived_facts })
 }

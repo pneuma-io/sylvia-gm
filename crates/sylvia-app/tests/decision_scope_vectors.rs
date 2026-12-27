@@ -155,3 +155,36 @@ fn decision_scopes_project_as_python() {
     );
     intended::assert_all_met("decision_scope", 0);
 }
+
+/// An event saved under an action the rules have since replaced is shown with the declared action,
+/// the only one the scope admits. What the campaign saved stays as it is.
+#[test]
+fn a_queued_event_names_the_action_the_declaration_admits() {
+    let mut snapshot = campaign(&json!({
+        "campaign_id": "campaign-1",
+        "participants": [{"participant_id": "ash", "kind": "wanderer", "package_id": "test.rules", "data": {"name": "Ash"}}],
+        "package_lock": [{"package_id": "test.rules", "version": "1.0.0", "sha256": "0".repeat(64)}],
+        "state": {},
+        "revision": 1,
+    }));
+    let saved = json!({"ash": {"queue": [
+        {"from_level": 1, "target_level": 2, "intent": "take_level_by_hand"},
+        {"from_level": 2, "target_level": 3},
+    ]}});
+    snapshot.state.insert("test.rules.entities".into(), saved.clone());
+    let declared = json!({
+        "actor_entities": {"namespace": "test.rules", "key": "entities"},
+        "preparation": {"queue_field": "queue", "intent": "take_level", "actor_parameter": "character"},
+    });
+    let scope =
+        project_campaign_preparation_scope(&snapshot, declared.as_object().unwrap()).unwrap().unwrap();
+    let preparation = scope.preparation.unwrap();
+    assert_eq!(
+        preparation["events"][0]["events"],
+        json!([
+            {"from_level": 1, "target_level": 2, "intent": "take_level"},
+            {"from_level": 2, "target_level": 3},
+        ])
+    );
+    assert_eq!(snapshot.state["test.rules.entities"], saved);
+}

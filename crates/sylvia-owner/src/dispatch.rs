@@ -30,12 +30,7 @@ pub async fn dispatch(context: &DispatchContext, method: Method, params: &JsonMa
             return character_chat::handle_send_character_chat_message(context, parse(params)?).await
         }
         M::StartDmSession => {
-            return sessions::run_control::handle_start_dm_session(
-                context,
-                parse(params)?,
-                sessions::run_control::level_up_choice(params)?.map(Json::from),
-            )
-            .await
+            return sessions::run_control::handle_start_dm_session(context, parse(params)?).await
         }
         M::ManualRetrySession => {
             return sessions::run_control::handle_manual_retry_session(context, parse(params)?).await
@@ -47,6 +42,7 @@ pub async fn dispatch(context: &DispatchContext, method: Method, params: &JsonMa
         M::Catalog => campaigns::opening::handle_catalog(context, parse(params)?).await,
         M::ExecuteAction => answer(context, C::ExecuteAction, params).await,
         M::ResolveMechanicsChoice => answer(context, C::ResolveMechanicsChoice, params).await,
+        M::CharacterOffer => answer(context, C::CharacterOffer, params).await,
         M::SetMechanicsChoiceAside => answer(context, C::SetMechanicsChoiceAside, params).await,
         M::ExecutePlayerAction => answer(context, C::ExecutePlayerAction, params).await,
         M::PreviewPlayerAction => answer(context, C::PreviewPlayerAction, params).await,

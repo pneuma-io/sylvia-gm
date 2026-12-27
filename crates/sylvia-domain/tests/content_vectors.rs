@@ -132,7 +132,7 @@ fn catalogue_matches_python_bytes() {
         ),
         (
             "package_runtime",
-            "c45e0b4d1eede5a0371449bc731254fa8bd1dad35e76c9ad510589a3efe80877",
+            "14a70394caf76c2c3ca0a26c1fc80667c9493b642617be2b46a4426267eae770",
             "VD11: a runtime may declare action_guarantees (#291); VD16: the play_effect step (#917); \
              VD18: a runtime may declare character_building (#1158); VD19: state kinds and a parameter's kind (#1152); \
              VD20: a precondition's reason (#1152); \
@@ -144,15 +144,17 @@ fn catalogue_matches_python_bytes() {
         ),
         (
             "package_archive",
-            "9cde47a6aa6736a25ad57d2c741bcf221c65921a1065ceff8de7170a140afdf5",
+            "96375eb75819227cd993b82eabe1e277a74f2bea8c652671b590afd616abe7b1",
             "VD12, VD13, VD14: spell, slot, recipients and direction on a coordinate map (#607, #1089); a panel action may carry a cost or a message; \
-             VD20: who has a control, where its choices come from, a participant's entity kind (#1152)",
+             VD20: who has a control, where its choices come from, a participant's entity kind (#1152); \
+             ruleset-says-what-an-award-leaves: a starting state may carry an example (#1158)",
         ),
         (
             "package_draft_record",
-            "a4ea7c5e72e34c8e64a15023276ca87958aca863b4e1c8d69060985a1acdc59f",
+            "f5bd77720f03bfaf6ca22ee70a779d689726b9b58289a2c0874bf0986a0c4fbb",
             "VD12, VD13, VD14: spell, slot, recipients and direction on a coordinate map (#607, #1089); a panel action may carry a cost or a message; \
-             VD20: who has a control, where its choices come from, a participant's entity kind (#1152)",
+             VD20: who has a control, where its choices come from, a participant's entity kind (#1152); \
+             ruleset-says-what-an-award-leaves: a starting state may carry an example (#1158)",
         ),
         (
             "panel_declaration",
@@ -162,7 +164,7 @@ fn catalogue_matches_python_bytes() {
         ),
         (
             "ruleset_source",
-            "22bacad31385ec40f3723bdd64ebe4721be12726e70faa0c91b7b4fea80af59f",
+            "b95fe795c8f6afd607e93f222a04f24e14345d1ea88c095d5a626424ba2091e6",
             "VD12, VD13, VD14: spell, slot, recipients and direction on a coordinate map (#607, #1089); a panel action may carry a cost or a message; \
              VD16: the play_effect step (#917); VD17: the effects section (#917); VD19: state kinds and a parameter's kind (#1152); \
              VD20: who has a control, where its choices come from, a participant's entity kind (#1152); \
@@ -170,7 +172,9 @@ fn catalogue_matches_python_bytes() {
              VD23: a source may declare the action guarantees, among them the turn starts (#1152); \
              VD24: a tool may say it costs nothing (#1152); \
              what a version changes for the player (docs/rust-port/differences/update-says-what-changes.md); \
-             a tool may be refused whole (docs/rust-port/differences/action-refused-whole.md)",
+             a tool may be refused whole (docs/rust-port/differences/action-refused-whole.md); \
+             ruleset-says-what-an-award-leaves: a starting state may carry an example (#1158); \
+             ruleset-source-makes-characters: the section on how characters are made (#1158)",
         ),
     ];
     for (name, expected) in hashes {

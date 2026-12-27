@@ -2,6 +2,7 @@
 //! the model decision boundary and scope, parameter declarations and preconditions.
 
 use crate::error::{EngineResult, ErrorKind};
+use crate::ruleset::character_building::PICKS;
 use crate::ruleset::data_ops::{
     self, contains, declared, has_keys, in_str_set, keys_equal, keys_except, to_str,
 };
@@ -14,16 +15,26 @@ use super::effects::validate_effects;
 
 // ── Tools ──────────────────────────────────────────────────────────────────────
 
-pub(super) fn validate_tools(tools: &[(Data, Data)]) -> EngineResult<Vec<RulesetProblem>> {
+/// `checked_actions` are the tools whose `picks` the engine checks (a `character_building` flow's `action`).
+pub(super) fn validate_tools(
+    tools: &[(Data, Data)],
+    checked_actions: &[&str],
+) -> EngineResult<Vec<RulesetProblem>> {
     let mut problems = Vec::new();
     for (tool_name, tool_def) in tools {
-        problems.extend(at(format!("$.tools.{}", to_str(tool_name)), validate_tool(tool_name, tool_def)?));
+        // Its answers are checked against the choices on offer, so they may be an open object.
+        let is_action = matches!(tool_name, Data::Str(name) if checked_actions.contains(&name.as_str()));
+        let checked_input = is_action.then_some(PICKS);
+        problems.extend(at(
+            format!("$.tools.{}", to_str(tool_name)),
+            validate_tool(tool_name, tool_def, checked_input)?,
+        ));
     }
     Ok(problems)
 }
 
 /// One tool's problems.
-fn validate_tool(tool_name: &Data, tool_def: &Data) -> EngineResult<Errors> {
+fn validate_tool(tool_name: &Data, tool_def: &Data, checked_input: Option<&str>) -> EngineResult<Errors> {
     let mut errors = Errors::new();
     {
         let name = to_str(tool_name);
@@ -36,7 +47,7 @@ fn validate_tool(tool_name: &Data, tool_def: &Data) -> EngineResult<Errors> {
             errors.push(format!("Tool '{name}': invalid name (must be snake_case)"));
         }
         match tool_def.get_str("parameters").cloned().unwrap_or(Data::List(Vec::new())) {
-            Data::List(params) => errors.extend(validate_tool_params(&name, &params)?),
+            Data::List(params) => errors.extend(validate_tool_params(&name, &params, checked_input)?),
             Data::None => {}
             _ => errors.push(format!("Tool '{name}': 'parameters' must be a list")),
         }
@@ -391,6 +402,7 @@ pub fn validate_parameter_declarations(data: &[(Data, Data)]) -> EngineResult<Er
         match validate_tool_params(
             &format!("parameter_declarations.{}", to_str(name)),
             std::slice::from_ref(descriptor),
+            None,
         ) {
             Ok(found) => errors.extend(found),
             Err(error) if matches!(error.kind, ErrorKind::TypeError | ErrorKind::ValueError) => {
@@ -402,7 +414,13 @@ pub fn validate_parameter_declarations(data: &[(Data, Data)]) -> EngineResult<Er
     Ok(errors)
 }
 
-fn validate_tool_params(tool_name: &str, params: &[Data]) -> EngineResult<Errors> {
+/// `checked_input` names the one input whose fields the engine checks itself, so its object may
+/// leave `from_state` out.
+fn validate_tool_params(
+    tool_name: &str,
+    params: &[Data],
+    checked_input: Option<&str>,
+) -> EngineResult<Errors> {
     let mut errors = Errors::new();
     for (i, param) in params.iter().enumerate() {
         let Data::Dict(pairs) = param else {
@@ -447,7 +465,7 @@ fn validate_tool_params(tool_name: &str, params: &[Data]) -> EngineResult<Errors
             errors.push(format!("Tool '{tool_name}': parameter '{name}' items are only valid for array"));
         }
         let from_state = param.get_str("from_state").filter(|v| !matches!(v, Data::None));
-        if ptype_is("object") && from_state.is_none() {
+        if ptype_is("object") && from_state.is_none() && checked_input != Some(name.as_str()) {
             errors.push(format!("Tool '{tool_name}': object parameter '{name}' requires from_state"));
         }
         if let Some(from_state) = from_state {

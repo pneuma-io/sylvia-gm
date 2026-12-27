@@ -91,6 +91,10 @@ pub const RULES: &[Rule] = &[
         requires: "a call passes every input the called tool requires, unless that input has a default or comes from state",
     },
     Rule { code: "action_guarantees_missing", requires: "the runtime declares its action guarantees" },
+    Rule {
+        code: "character_building_feature",
+        requires: "a package with a character_building section requires the engine feature that reads it",
+    },
     Rule { code: "character_building_shape", requires: "each part of character_building is a mapping" },
     Rule { code: "character_building_unknown_key", requires: "character_building uses only the fields its format defines" },
     Rule { code: "character_building_field", requires: "each text field of character_building is non-empty text" },
@@ -105,6 +109,18 @@ pub const RULES: &[Rule] = &[
     Rule {
         code: "character_building_apply_tool",
         requires: "each apply tool declares the two parameters the engine passes it the character by",
+    },
+    Rule {
+        code: "character_building_action",
+        requires: "the action that takes a level is a public tool whose inputs are the character, its state and the picks, and it calls the apply tool with the checked answers",
+    },
+    Rule {
+        code: "character_building_award_tool",
+        requires: "each tool character_building.advancement.awarded_by names is declared",
+    },
+    Rule {
+        code: "award_unread",
+        requires: "each field character_building.advancement.earned sets is read by a condition of its requires",
     },
     Rule {
         code: "character_building_literal_id",
@@ -177,6 +193,10 @@ pub const RULES: &[Rule] = &[
     Rule {
         code: "precondition_reason_reads",
         requires: "a reason tells the player only of the tool's plain inputs, the character that acts and definitions",
+    },
+    Rule {
+        code: "precondition_opens",
+        requires: "a precondition that opens the card of choices outside a level has a reason, and the ruleset has such choices",
     },
     Rule {
         code: "control_actor_kind",

@@ -674,6 +674,13 @@
           if (syncActivityRow(currentCard, nextCard)) return;
         }
         if (currentCard.className !== nextCard.className) currentCard.className = nextCard.className;
+        // What a card says about itself, such as whether a reply is running, is on its root.
+        for (const { name, value } of nextCard.attributes) {
+          if (name !== 'class' && currentCard.getAttribute(name) !== value) currentCard.setAttribute(name, value);
+        }
+        for (const name of currentCard.getAttributeNames()) {
+          if (!nextCard.hasAttribute(name)) currentCard.removeAttribute(name);
+        }
         if ((drawnFrom.get(currentCard) ?? currentCard.innerHTML) !== nextCard.innerHTML) {
           currentCard.innerHTML = nextCard.innerHTML;
         }

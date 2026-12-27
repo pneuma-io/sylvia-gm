@@ -1,0 +1,3 @@
+# The plays and tests of the "Choices to make" card name each class's picks and the options that work.
+ruleset-names crates/sylvia-app +30
+ruleset-names crates/sylvia-owner +21

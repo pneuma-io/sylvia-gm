@@ -20,8 +20,8 @@ use sylvia_domain::effects_file::{parse_effects_file, EFFECTS_PATH};
 use sylvia_domain::error::{DomainError, DomainResult, RulesetDiagnostic};
 use sylvia_domain::package_library::canonical_json_bytes;
 use sylvia_domain::package_library::{
-    ENGINE_FEATURE_EFFECTS, ENGINE_FEATURE_PANEL_WORKSPACES, ENGINE_FEATURE_SHOT_EFFECTS,
-    ENGINE_FEATURE_SPATIAL_CLEARANCE, ENGINE_FEATURE_SPATIAL_MUTATION,
+    ENGINE_FEATURE_CHARACTER_BUILDING, ENGINE_FEATURE_EFFECTS, ENGINE_FEATURE_PANEL_WORKSPACES,
+    ENGINE_FEATURE_SHOT_EFFECTS, ENGINE_FEATURE_SPATIAL_CLEARANCE, ENGINE_FEATURE_SPATIAL_MUTATION,
     ENGINE_FEATURE_SPATIAL_PATH_MOVING_ENTITY, ENGINE_FEATURE_SPATIAL_ROUTE_PRICING,
     ENGINE_FEATURE_TACTICAL_GRID,
 };
@@ -1022,6 +1022,7 @@ pub fn compile_ruleset_source(source_bytes: &[u8]) -> DomainResult<CompiledRules
         "state_kinds",
         "resources",
         "action_guarantees",
+        "character_building",
     ];
     require_fields(&source, &SOURCE_KEYS, &optional, "$", package)?;
     if !matches!(source.get("format"), Some(Py::Int(1))) {
@@ -1170,6 +1171,9 @@ pub fn compile_ruleset_source(source_bytes: &[u8]) -> DomainResult<CompiledRules
     if source.contains("panel_layout") {
         required.insert(ENGINE_FEATURE_PANEL_WORKSPACES.into());
     }
+    if source.contains("character_building") {
+        required.insert(ENGINE_FEATURE_CHARACTER_BUILDING.into());
+    }
     if source.contains("effects") {
         required.insert(ENGINE_FEATURE_EFFECTS.into());
     }
@@ -1207,6 +1211,9 @@ pub fn compile_ruleset_source(source_bytes: &[u8]) -> DomainResult<CompiledRules
     }
     if let Some(guarantees) = source.get("action_guarantees") {
         runtime.set("action_guarantees", guarantees);
+    }
+    if let Some(building) = source.get("character_building") {
+        runtime.set("character_building", building);
     }
     let mut support_records = state.support_records.clone();
     support_records.sort_by_key(|record| record.item("id").as_str().unwrap_or_default().to_owned());

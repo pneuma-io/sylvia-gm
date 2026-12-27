@@ -1088,6 +1088,11 @@
        "default": false,
        "description": "Require this key before a Plan can be published or played. Descendants retain this obligation."
       },
+      "example": {
+       "type": "object",
+       "additionalProperties": true,
+       "description": "A made-up starting state of this shape. The checks play it; nobody else reads it, and an update may change it."
+      },
       "schema": {
        "type": "object",
        "additionalProperties": true
