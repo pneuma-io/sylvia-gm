@@ -5041,5 +5041,89 @@
         ]
       }
     ]
+  },
+  "horde_breaker/a-companion-nearest": {
+    "feature": "horde_breaker",
+    "situation": "A companion's second attack goes at the nearer of two enemies beside the first, and the player isn't asked.",
+    "class": "ranger",
+    "hero": {
+      "level": 5,
+      "abilities": {"dexterity": 16},
+      "state": {
+        "class_options": [{"class_id": "ranger", "set": "hunters_prey", "id": "horde_breaker", "name": "Horde Breaker"}]
+      },
+      "holds": {"main_hand": "longbow", "off_hand": "longbow"},
+      "data": {"party_role": "companion"}
+    },
+    "fight": true,
+    "at": 30,
+    "others": [
+      {"creature_id": "wolf-2", "name": "Wolf 2", "at": [35, 5]},
+      {"creature_id": "wolf-3", "name": "Wolf 3", "at": [25, 5]}
+    ],
+    "before_the_fight": [
+      {
+        "record_srd_creature_relationship": {"actor_state": "hero", "toward_state": "wolf-2", "attitude": "hostile"}
+      },
+      {
+        "record_srd_creature_relationship": {"actor_state": "hero", "toward_state": "wolf-3", "attitude": "hostile"}
+      }
+    ],
+    "rolls": [[20, 15], [8, 1], [20, 15], [8, 2]],
+    "steps": [
+      {
+        "do": [{"attacks": {"weapon": "longbow", "ability": "dexterity", "mode": "ranged"}}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "wolf.hp", "equals": 36},
+          {"at": "wolf-2.hp", "equals": 40},
+          {"at": "wolf-3.hp", "equals": 35}
+        ]
+      }
+    ],
+    "others_fight": true,
+    "initiative": [20, 3, 10, 5]
+  },
+  "horde_breaker/a-companion-as-near": {
+    "feature": "horde_breaker",
+    "situation": "Of two enemies as near, a companion takes the one who comes first in Initiative.",
+    "class": "ranger",
+    "hero": {
+      "level": 5,
+      "abilities": {"dexterity": 16},
+      "state": {
+        "class_options": [{"class_id": "ranger", "set": "hunters_prey", "id": "horde_breaker", "name": "Horde Breaker"}]
+      },
+      "holds": {"main_hand": "longbow", "off_hand": "longbow"},
+      "data": {"party_role": "companion"}
+    },
+    "fight": true,
+    "at": 30,
+    "others": [
+      {"creature_id": "wolf-2", "name": "Wolf 2", "at": [30, 5]},
+      {"creature_id": "wolf-3", "name": "Wolf 3", "at": [30, -5]}
+    ],
+    "before_the_fight": [
+      {
+        "record_srd_creature_relationship": {"actor_state": "hero", "toward_state": "wolf-2", "attitude": "hostile"}
+      },
+      {
+        "record_srd_creature_relationship": {"actor_state": "hero", "toward_state": "wolf-3", "attitude": "hostile"}
+      }
+    ],
+    "rolls": [[20, 15], [8, 1], [20, 15], [8, 2]],
+    "steps": [
+      {
+        "do": [{"attacks": {"weapon": "longbow", "ability": "dexterity", "mode": "ranged"}}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "wolf.hp", "equals": 36},
+          {"at": "wolf-2.hp", "equals": 40},
+          {"at": "wolf-3.hp", "equals": 35}
+        ]
+      }
+    ],
+    "others_fight": true,
+    "initiative": [20, 3, 5, 10]
   }
 }

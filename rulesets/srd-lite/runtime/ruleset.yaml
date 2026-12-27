@@ -87592,7 +87592,8 @@ tools:
   plan_srd_neighbor_attack:
     description: 'The attack a feature adds to one with a weapon on the attacker''s own turn: with the same weapon, at
       another enemy they see within 5 feet of the first, in its range and not attacked this turn. With several to
-      choose from the player is asked, before any dice. Exports _neighbor_attack, a row of _extra_attacks or null.'
+      choose from the player is asked, before any dice; a character the player doesn''t play takes the nearest, and of
+      two as near the first in Initiative. Exports _neighbor_attack, a row of _extra_attacks or null.'
     effects:
     - set:
         field: _neighbor_attack
@@ -87616,6 +87617,9 @@ tools:
           value: null
       - set:
           field: _neighbor_options
+          value: []
+      - set:
+          field: _neighbor_rows
           value: []
       - set:
           field: _neighbor_bodies
@@ -87656,6 +87660,7 @@ tools:
                 export_context:
                   _neighbor_problem: _extra_attack_problem
                   _neighbor_seen: _extra_attack_seen
+                  _neighbor_feet: _extra_attack_distance
               - condition: _neighbor_problem == null and _neighbor_seen == true
                 on_true:
                 - call: read_srd_card_name
@@ -87669,16 +87674,54 @@ tools:
                 - list_push:
                     list: _neighbor_options
                     value: {id: _neighbor_id, label: _neighbor_name}
+                - list_push:
+                    list: _neighbor_rows
+                    value: {id: _neighbor_id, feet: _neighbor_feet}
       - condition: len(_neighbor_options) > 1
         on_true:
-        - list_push:
-            list: _neighbor_options
-            value: {id: "'nobody'", label: "'Nobody else'"}
-        - request_choice:
-            choice_id: srd-neighbor-attack
-            prompt: '{_neighbor_source}: who else do you attack with this weapon?'
-            options: _neighbor_options
-          store_as: _neighbor_target
+        - set:
+            field: _player_decides
+            value: false
+        - call: read_srd_player_decides
+          params:
+            actor: '{_actor_state_id}'
+          export_context:
+            _player_decides: _player_decides
+          condition: actor_state.creature_kind == 'character' and actor_state.created_spell_id == null
+        - condition: _player_decides == true
+          on_true:
+          - list_push:
+              list: _neighbor_options
+              value: {id: "'nobody'", label: "'Nobody else'"}
+          - request_choice:
+              choice_id: srd-neighbor-attack
+              prompt: '{_neighbor_source}: who else do you attack with this weapon?'
+              options: _neighbor_options
+            store_as: _neighbor_target
+          on_false:
+          - set:
+              field: _neighbor_nearest
+              value: null
+          - set:
+              field: _neighbor_turns
+              value: combat.order
+          - for_each:
+              collection: _neighbor_turns
+              as: _neighbor_turn
+              do:
+              - for_each:
+                  collection: _neighbor_rows
+                  as: _neighbor_row
+                  do:
+                  - condition: _neighbor_row.id == _neighbor_turn.entity_id and (_neighbor_nearest == null or _neighbor_row.feet
+                      < _neighbor_nearest)
+                    on_true:
+                    - set:
+                        field: _neighbor_nearest
+                        value: _neighbor_row.feet
+                    - set:
+                        field: _neighbor_target
+                        value: _neighbor_row.id
       - set:
           field: _neighbor_attack
           value:

@@ -13,6 +13,7 @@ attacks recklessly.
 At Ranger level 3 the player picks Colossus Slayer or Horde Breaker. Colossus Slayer adds 1d8 once a turn to a hit
 on a creature that has lost Hit Points. Horde Breaker makes one more attack with the same weapon at another enemy
 within 5 feet of the first. Where several are, the player is asked which one, before any dice.
+A companion the Game Master plays takes the nearest, without a question.
 
 "Cunning Strike: Trip" and "Cunning Strike: Poison" are buttons on the character sheet. One pressed is ready for the
 next Sneak Attack of that turn, and pressed again it is taken back. The Sneak Attack rolls one die fewer and its
