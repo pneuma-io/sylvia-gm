@@ -40787,7 +40787,9 @@ definitions:
     vex: "Vex: a hit that deals damage gives the attacker Advantage on their next attack roll against that creature before their next turn ends."
   srd_fighting_style_notes:
     archery: +2 to attack rolls with Ranged weapons.
+    blessed_warrior: Two Cleric cantrips, cast with Charisma.
     defense: +1 to Armor Class while wearing armor.
+    druidic_warrior: Two Druid cantrips, cast with Wisdom.
     great_weapon_fighting: For damage with a Two-Handed or Versatile Melee weapon held in two hands, a 1 or 2 on a damage die counts as a 3.
     two_weapon_fighting: The extra attack of a Light weapon adds the ability modifier to its damage.
   # Panel cast choices that need something other than one creature.
