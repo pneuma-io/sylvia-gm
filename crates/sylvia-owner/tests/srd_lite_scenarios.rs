@@ -17869,8 +17869,9 @@ fn the_wolf_drops_bram() -> Vec<J> {
     ]
 }
 
+/// A Wolf's Bite that hits: 1d6 of its stat block's damage.
 fn the_bites_dice() -> Vec<J> {
-    [rolled(20, &[18]), rolled(4, &[3, 2])].concat()
+    [rolled(20, &[18]), rolled(6, &[5])].concat()
 }
 
 fn neri_cures_bram_in_the_fight() -> J {

@@ -308,11 +308,11 @@
     "fight": true,
     "rolls": [[20, 15], [4, 1], [20, 15], [4, 1]],
     "steps": [
-      {"do": [{"use_srd_rage": {"actor": "hero"}}, {"ends_the_turn": true}, {"resolve_adjudicated_creature_attack": {"target": "hero", "attack_mode": "melee", "normal_range": 5, "long_range": 5, "target_is_charmer": false, "fear_source_in_sight": false, "attack_name": "Bite", "attack_modifier": 20, "damage_expression": "d4", "damage_modifier": 12, "damage_type": "bludgeoning", "advantage": false, "disadvantage": false}}], "shows": [
+      {"do": [{"use_srd_rage": {"actor": "hero"}}, {"ends_the_turn": true}, {"resolve_adjudicated_creature_attack": {"target": "hero", "attack_mode": "melee", "normal_range": 5, "long_range": 5, "target_is_charmer": false, "fear_source_in_sight": false, "attack_name": "Ram", "attack_modifier": 20, "damage_expression": "d4", "damage_modifier": 12, "damage_type": "bludgeoning", "advantage": false, "disadvantage": false}}], "shows": [
         {"at": "did.2.status", "equals": "action_committed"},
         {"at": "hero.hp", "from": 14, "book": "bludgeoning_taken"}
       ]},
-      {"do": [{"ends_the_turn": true}, {"use_srd_rage": {"actor": "hero"}}, {"ends_the_turn": true}, {"resolve_adjudicated_creature_attack": {"target": "hero", "attack_mode": "melee", "normal_range": 5, "long_range": 5, "target_is_charmer": false, "fear_source_in_sight": false, "attack_name": "Bite", "attack_modifier": 20, "damage_expression": "d4", "damage_modifier": 12, "damage_type": "piercing", "advantage": false, "disadvantage": false}}], "shows": [
+      {"do": [{"ends_the_turn": true}, {"use_srd_rage": {"actor": "hero"}}, {"ends_the_turn": true}, {"resolve_adjudicated_creature_attack": {"target": "hero", "attack_mode": "melee", "normal_range": 5, "long_range": 5, "target_is_charmer": false, "fear_source_in_sight": false, "attack_name": "Gore", "attack_modifier": 20, "damage_expression": "d4", "damage_modifier": 12, "damage_type": "piercing", "advantage": false, "disadvantage": false}}], "shows": [
         {"at": "did.3.status", "equals": "action_committed"},
         {"at": "hero.hp", "from": 8, "book": "piercing_taken"}
       ]}
