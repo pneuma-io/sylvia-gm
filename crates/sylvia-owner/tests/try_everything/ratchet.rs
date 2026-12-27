@@ -217,15 +217,35 @@ pub fn compare_sample(
     (problems, reported)
 }
 
+/// The issue whose fix a recorded cause waits for, by cause (`waits_for`, written by hand). An entry leaves
+/// the record with its cause.
+fn still_waiting(before: &J, now: &J) -> serde_json::Map<String, J> {
+    let causes: BTreeSet<&str> = now["causes"]
+        .as_object()
+        .into_iter()
+        .flat_map(|kinds| kinds.values())
+        .flat_map(|list| list.as_array().into_iter().flatten().filter_map(J::as_str))
+        .collect();
+    let mut waiting = before["waits_for"].as_object().cloned().unwrap_or_default();
+    waiting.retain(|cause, _| causes.contains(cause.as_str()));
+    waiting
+}
+
 /// The whole file, for the packages run.
 pub fn file(reports: &[PackageReport], previous: Option<&J>) -> J {
     let mut packages = previous.and_then(|file| file["packages"].as_object().cloned()).unwrap_or_default();
     for report in reports {
-        packages.insert(report.package.clone(), record(report));
+        let mut now = record(report);
+        let waiting =
+            packages.get(&report.package).map(|before| still_waiting(before, &now)).unwrap_or_default();
+        if !waiting.is_empty() {
+            now["waits_for"] = J::Object(waiting);
+        }
+        packages.insert(report.package.clone(), now);
     }
     json!({
         "format": 1,
-        "about": "The try-everything check's ratchet (crates/sylvia-owner/tests/try_everything/ratchet.rs). Coverage can't fall (a control may go from lit to dark, but not untried), possible character-levels can't fall (owed levels close only by being played), a skip the record doesn't list fails, failure counts can't rise, and a sample may only find causes recorded here at the character-levels this record covers (played, and for a level-up built_to); one found only elsewhere is reported. Only the complete run with TRY_EVERYTHING_UPDATE=1 moves it, and only when it passes; raising a failure count is a hand edit a reviewer sees.",
+        "about": "The try-everything check's ratchet (crates/sylvia-owner/tests/try_everything/ratchet.rs). Coverage can't fall (a control may go from lit to dark, but not untried), possible character-levels can't fall (owed levels close only by being played), a skip the record doesn't list fails, failure counts can't rise, and a sample may only find causes recorded here at the character-levels this record covers (played, and for a level-up built_to); one found only elsewhere is reported. Only the complete run with TRY_EVERYTHING_UPDATE=1 moves it, and only when it passes; raising a failure count is a hand edit a reviewer sees. waits_for names the issue a recorded cause waits for and leaves with the cause.",
         "failure_names": Kind::ALL.iter().map(|kind| kind.name()).collect::<Vec<_>>(),
         "packages": packages,
     })
@@ -280,6 +300,16 @@ mod tests {
             (1, 1),
             "a record from before levels covers the starting levels"
         );
+    }
+
+    #[test]
+    fn the_issue_a_cause_waits_for_leaves_with_the_cause() {
+        let mut run = PackageReport { package: "practice".into(), ..PackageReport::default() };
+        found(&mut run, "hero", 1, "own_turn_near", "a cause");
+        let previous =
+            json!({"packages": {"practice": {"waits_for": {"a cause": "#1", "a fixed cause": "#2"}}}});
+        let file = file(&[run], Some(&previous));
+        assert_eq!(file["packages"]["practice"]["waits_for"], json!({"a cause": "#1"}));
     }
 
     fn report(lit: usize, dark: usize) -> PackageReport {
