@@ -15,9 +15,11 @@
     currentPanelRenderContext,
     entityTone,
     gamePanels,
+    mapActionGroup,
     mapLegendMarkup,
     mapStatusMarkup,
     mapTokenDecorations,
+    movementLeft,
     noActorReason,
     panelActionBlockedReason,
     panelActionCheckKey,
@@ -378,6 +380,16 @@
     const length = Math.hypot(x, y);
     return length > 0 && Number.isFinite(length) ? [x / length, y / length] : null;
   }
+  // How wide the aimed area is when the chosen point is its middle, in the map's unit. An area aimed in a
+  // direction from the caster has no such width.
+  /** @param {JsonRecord} surface */
+  function castAreaWidth(surface) {
+    const aim = selectedCastAim(surface);
+    if (!aim?.shape || !(aim.size > 0)) return 0;
+    if (['sphere', 'cylinder'].includes(aim.shape)) return aim.size * 2;
+    const action = surface.actions.find((/** @type {JsonRecord} */ item) => item.id === aim.action);
+    return Object.values(action?.bindings || {}).includes('orientation') ? 0 : aim.size;
+  }
   // The overlay describes the intended footprint. Only the saved scene can establish hits and cover.
   /** @param {JsonRecord} surface @param {JsonRecord} selection @param {Dimensions} dimensions */
   function castAreaOverlay(surface, selection, dimensions) {
@@ -387,11 +399,14 @@
     const size = aim.size * scale;
     const style =
       'fill="rgba(90, 205, 239, .21)" stroke="#83e4ff" stroke-width="2" stroke-dasharray="6 3" pointer-events="none"';
-    // Seen from above, a cylinder's footprint is its circle.
-    if (aim.shape === 'sphere' || aim.shape === 'cylinder') {
+    // Seen from above, a cylinder's footprint is its circle, and a cube's is its square.
+    const width = castAreaWidth(surface) * scale;
+    if (width) {
       const x = (selection.aim_point[0] - dimensions.lower[0]) * scale;
       const y = (selection.aim_point[1] - dimensions.lower[1]) * scale;
-      return `<circle data-cast-area="${aim.shape}" cx="${x}" cy="${y}" r="${size}" ${style}/>`;
+      return aim.shape === 'sphere' || aim.shape === 'cylinder'
+        ? `<circle data-cast-area="${aim.shape}" cx="${x}" cy="${y}" r="${size}" ${style}/>`
+        : `<rect data-cast-area="${aim.shape}" x="${x - width / 2}" y="${y - width / 2}" width="${width}" height="${width}" ${style}/>`;
     }
     const dir = castDirection(surface, selection);
     if (!dir || !['cube', 'cone', 'line'].includes(aim.shape)) return '';
@@ -1159,7 +1174,7 @@
       (limit
         ? `<div class="tactical-selection-summary" aria-live="polite">Targets · ${chosenTargets.length} of ${limit} · ${escapeHtml(chosenTargets.map(entityLabel).join(', ') || 'Choose creatures on the map')}. Select again to remove.</div>`
         : aim?.shape
-          ? `<div class="tactical-selection-summary" aria-live="polite">${escapeHtml(aim.shape === 'sphere' || aim.shape === 'cylinder' ? 'Choose a center' : 'Choose a direction')} · ${escapeHtml(aim.size)} ${escapeHtml(data.map.grid.unit)} ${escapeHtml(aim.shape)} preview</div>`
+          ? `<div class="tactical-selection-summary" aria-live="polite">${escapeHtml(castAreaWidth(surface) ? 'Choose a center' : 'Choose a direction')} · ${escapeHtml(aim.size)} ${escapeHtml(data.map.grid.unit)} ${escapeHtml(aim.shape)} preview</div>`
           : selectedText
             ? `<div class="tactical-selection-summary" aria-live="polite">${escapeHtml('Target: ' + entityLabel(selection.target))}</div>`
             : '') +
@@ -1319,6 +1334,42 @@
       });
     }
     return spots;
+  }
+  /**
+   * The point a click on open ground chooses: the place clicked, to a tenth of a foot, which is finer than
+   * the mouse. For a move, the creature stays whole on the map, and a place that reads as the last foot it
+   * has left is that foot: "30 ft" is never refused with 30 ft to move.
+   * @param {JsonRecord} surface @param {JsonRecord} view @param {Dimensions} dimensions @param {number[]} clicked
+   */
+  function tacticalGroundPoint(surface, view, dimensions, clicked) {
+    const { actor: chosen } = tacticalSelection(surface);
+    const actor = surface.data.entities.find((/** @type {JsonRecord} */ item) => item.id === chosen);
+    const moving = mapActionGroup(tacticalPreviewState(surface, view).action || {}) === 'move';
+    const body = moving && actor?.footprint;
+    const half = body?.half_extents || (body?.radius ? [body.radius, body.radius] : [0, 0]);
+    const tenths = dimensions.cellSize / 50;
+    /** @param {number[]} point @param {(value: number, axis: number) => number} round */
+    const placed = (point, round) =>
+      point.map((value, axis) => {
+        if (axis === 2) return value;
+        const [least, most] = [dimensions.lower[axis] + half[axis], dimensions.upper[axis] - half[axis]];
+        const near = Number((round(value / tenths, axis) * tenths).toFixed(4)) + 0;
+        return least > most ? near : Math.max(least, Math.min(most, near));
+      });
+    const point = placed(clicked, Math.round);
+    const fight = state.panelProjection?.surfaces?.find(
+      (/** @type {JsonRecord} */ item) => item.renderer === 'encounter',
+    );
+    const left = moving ? movementLeft(fight?.data?.combat) : undefined;
+    if (left === undefined || !actor?.position) return point;
+    const way = [point[0] - actor.position[0], point[1] - actor.position[1]];
+    const far = Math.hypot(way[0], way[1]);
+    if (far <= left || far - left >= 0.5) return point;
+    // Rounded towards the creature, so that rounding never adds a tenth to the way.
+    return placed(
+      [actor.position[0] + (way[0] * left) / far, actor.position[1] + (way[1] * left) / far, point[2]],
+      (value, axis) => (way[axis] > 0 ? Math.floor(value + 1e-6) : Math.ceil(value - 1e-6)),
+    );
   }
   // Coordinate fields provide precise and keyboard-accessible 3D intent without grid snapping.
   /** @param {JsonRecord} data @param {JsonRecord} selection */
@@ -1960,34 +2011,16 @@
           const actor = surface.data.entities.find(
             (/** @type {JsonRecord} */ item) => item.id === tacticalSelection(surface).actor,
           );
-          // A ground click lands on the nearest grid point at the acting character's own height, so a
-          // move covers whole squares and never inherits a target's aim height.
-          const gridOrigin = surface.data.map.grid?.origin;
-          const origin =
-            Array.isArray(gridOrigin) && gridOrigin.length >= 2 && gridOrigin.slice(0, 2).every(Number.isFinite)
-              ? gridOrigin
-              : dimensions.lower;
-          const snap = (/** @type {number} */ value, /** @type {number} */ axis) =>
-            Math.min(
-              dimensions.upper[axis],
-              Math.max(
-                dimensions.lower[axis],
-                origin[axis] + Math.round((value - origin[axis]) / dimensions.cellSize) * dimensions.cellSize,
-              ),
-            );
-          selectPoint([
-            snap(
+          selectPoint(
+            tacticalGroundPoint(surface, view, dimensions, [
               dimensions.lower[0] +
                 ((event.clientX - rect.left) / rect.width) * (dimensions.upper[0] - dimensions.lower[0]),
-              0,
-            ),
-            snap(
               dimensions.lower[1] +
                 ((event.clientY - rect.top) / rect.height) * (dimensions.upper[1] - dimensions.lower[1]),
-              1,
-            ),
-            actor?.position[2] ?? dimensions.lower[2],
-          ]);
+              // At the acting character's own height, never a target's aim height.
+              actor?.position[2] ?? dimensions.lower[2],
+            ]),
+          );
         });
       }
       panel.querySelectorAll('[data-tactical-cell]').forEach((button) => {
