@@ -15653,6 +15653,28 @@ fn a_warlock_with_eldritch_mind_keeps_hex() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
+/// The ready-made Warlock starts with the invocation their notes name, so no card asks for one.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn the_ready_made_warlock_starts_with_eldritch_mind() {
+    let (warlock, state) = starter("warlock", "veya");
+    let result = play_then(
+        json!({
+            "id": "ready-made-warlock", "description": "The ready-made Warlock sets out.", "covers": [],
+            "initial_state": [{"key": "entities", "value": {"veya": state}},
+                              {"key": "state", "value": rift_041_state()}],
+            "participants": [warlock], "rolls": [],
+            "steps": [step("I light the lamp.", vec![], json!([
+                {"subject": "level_up_offers", "path": [], "equals": []},
+                holds("veya", "class_options", json!([{"class_id": "warlock", "set": "eldritch_invocations",
+                                                      "id": "eldritch_mind", "name": "Eldritch Mind"}]))
+            ]))]
+        }),
+        passes_startup_check,
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
 /// A Warlock without it rolls once, and a 3 ends Hex.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
