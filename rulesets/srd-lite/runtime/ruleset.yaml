@@ -51899,26 +51899,30 @@ resources:
     - take_srd_turn_start_action
 character_features:
   kind: creature
+  # A form that replaces the statistics of whoever is in it leaves them none of their own features
+  # (Polymorph), so no source has a row then, unless the form says they keep them (Wild Shape).
   sources:
     class:
       from: actor.data.classes
-      id: row.id
+      id: if(actor_state.form_statistics_replaced == true and actor_state.form_keeps_features != true, null, row.id)
       level: row.level
       names: srd_advancement_class_names
     subclass:
       from: actor.data.classes
-      id: actor.data.subclasses[row.id]
+      id: if(actor_state.form_statistics_replaced == true and actor_state.form_keeps_features != true, null,
+        actor.data.subclasses[row.id])
       level: row.level
     order:
       from: actor.data.classes
-      id: if(row.id == 'cleric', actor.data.cleric_order, if(row.id == 'druid', actor.data.druid_order, null))
+      id: if(actor_state.form_statistics_replaced == true and actor_state.form_keeps_features != true, null,
+        if(row.id == 'cleric', actor.data.cleric_order, if(row.id == 'druid', actor.data.druid_order, null)))
       level: row.level
     option:
       from: actor_state.class_options
-      id: row.id
+      id: if(actor_state.form_statistics_replaced == true and actor_state.form_keeps_features != true, null, row.id)
     feat:
       from: actor.data.origin_feats
-      id: row
+      id: if(actor_state.form_statistics_replaced == true and actor_state.form_keeps_features != true, null, row)
   moments:
     test:
       gives:

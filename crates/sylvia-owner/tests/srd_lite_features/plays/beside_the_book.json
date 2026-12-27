@@ -3147,6 +3147,31 @@
       }
     ]
   },
+  "magician/in-wild-shape": {
+    "feature": "wild_shape",
+    "situation": "A Druid keeps their class features as a Wolf: the Magician's Wisdom bonus still joins an Intelligence (Arcana) check.",
+    "class": "druid",
+    "hero": {"level": 2, "abilities": {"intelligence": 12, "wisdom": 16}, "pools": {"wild_shape": [2, 2]},
+      "data": {"druid_order": "magician", "skill_proficiencies": ["insight", "history", "nature", "survival", "perception", "animal_handling", "medicine", "stealth"]},
+      "state": {
+        "class_options": [
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "wolf", "name": "Wolf"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "riding_horse", "name": "Riding Horse"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "weasel", "name": "Weasel"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "giant_rat", "name": "Giant Rat"}
+        ]
+      }},
+    "rolls": [[20, 10]],
+    "steps": [
+      {"do": [{"use": {"wild_shape": {"beast_form": "wolf"}}}, {"checks": ["intelligence", "arcana"]}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "hero.form_appearance", "equals": "Wolf"},
+        {"at": "did.1.context._adjusted_total", "equals": 14},
+        {"at": "did.1.card.details.1.label", "equals": "Bonus from"},
+        {"at": "did.1.card.details.1.value", "equals": ["Magician"]}
+      ]}
+    ]
+  },
   "wild_shape/not-in-a-form": {
     "feature": "wild_shape",
     "situation": "Outside a form there is nothing to leave.",
@@ -3314,6 +3339,78 @@
           {"at": "hero.armor_class", "equals": 15}
         ]
       }
+    ]
+  },
+  "thaumaturge/lowered-wisdom": {
+    "situation": "While something has lowered a Thaumaturge's Wisdom from 16 to 12, the bonus is that of 12.",
+    "class": "cleric",
+    "hero": {"level": 1, "abilities": {"intelligence": 10, "wisdom": 16}, "data": {"cleric_order": "thaumaturge"},
+      "state": {
+        "ability_scores": {"strength": 10, "dexterity": 10, "constitution": 10, "intelligence": 10, "wisdom": 12, "charisma": 10},
+        "has_recovery_ability_reductions": true,
+        "recovery_ability_sources": [{"ability": "wisdom", "amount": 4}]
+      }},
+    "rolls": [[20, 10]],
+    "steps": [
+      {"do": [{"checks": ["intelligence", "arcana"]}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.context._adjusted_total", "equals": 11},
+        {"at": "did.0.card.details.1.label", "equals": "Bonus from"},
+        {"at": "did.0.card.details.1.value", "equals": ["Thaumaturge"]}
+      ]}
+    ]
+  },
+  "thaumaturge/no-skill": {
+    "situation": "An Intelligence check that uses no skill gets nothing from the Order.",
+    "class": "cleric",
+    "hero": {"level": 1, "abilities": {"intelligence": 10, "wisdom": 16}, "data": {"cleric_order": "thaumaturge"}},
+    "rolls": [[20, 10]],
+    "steps": [
+      {"do": [{"ability_check": {"actor": "hero", "actor_state": "hero", "ability": "intelligence", "target_number": 10,
+        "circumstantial_modifier": 0, "advantage": false, "disadvantage": false}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.context._adjusted_total", "equals": 10}
+      ]}
+    ]
+  },
+  "thaumaturge/as-a-beast": {
+    "situation": "Polymorph puts a Riding Horse's statistics in place of the Cleric's: the Order adds nothing, and the card names no feature.",
+    "class": "cleric",
+    "hero": {"level": 1, "abilities": {"intelligence": 10, "wisdom": 16}, "data": {"cleric_order": "thaumaturge"}},
+    "ally": {"class": "bard", "level": 7, "knows": {"bard": ["polymorph"]}, "pools": {"spell_slot_4": [1, 1]}},
+    "rolls": [[20, 10]],
+    "steps": [
+      {"do": [{"cast_spell_outside_combat": {"spell": "polymorph", "caster": "ally", "caster_state": "ally", "target": "hero",
+        "target_character": "hero", "targets": ["hero"], "target_distance": 10, "slot_resource": "spell_slot_4",
+        "verbal_component_available": true, "somatic_component_available": true, "material_component_available": true,
+        "material_item_ids": ["lute"], "targets_max_distance": 10, "caster_can_see_all_targets": true,
+        "all_targets_have_clear_path": true, "transformation_form": "riding_horse", "forego_save_targets": ["hero"]}}, {"checks": ["intelligence", "arcana"]}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "hero.form_ability_scores.wisdom", "equals": 11},
+        {"at": "did.1.status", "equals": "action_committed"},
+        {"at": "did.1.context._adjusted_total", "equals": 6},
+        {"at": "did.1.card.details", "equals": [{"label": "D20 results", "value": [10], "emphasis": false}]}
+      ]}
+    ]
+  },
+  "tactical_mind/as-a-beast": {
+    "situation": "A Fighter whom Polymorph turned into a Riding Horse has no Tactical Mind: a failed check asks nothing.",
+    "class": "fighter",
+    "hero": {"level": 2, "pools": {"second_wind": [2, 2]}},
+    "ally": {"class": "bard", "level": 7, "knows": {"bard": ["polymorph"]}, "pools": {"spell_slot_4": [1, 1]}},
+    "rolls": [[20, 2]],
+    "steps": [
+      {"do": [{"cast_spell_outside_combat": {"spell": "polymorph", "caster": "ally", "caster_state": "ally", "target": "hero",
+        "target_character": "hero", "targets": ["hero"], "target_distance": 10, "slot_resource": "spell_slot_4",
+        "verbal_component_available": true, "somatic_component_available": true, "material_component_available": true,
+        "material_item_ids": ["lute"], "targets_max_distance": 10, "caster_can_see_all_targets": true,
+        "all_targets_have_clear_path": true, "transformation_form": "riding_horse", "forego_save_targets": ["hero"]}}, {"ability_check": {"actor": "hero", "actor_state": "hero", "ability": "wisdom",
+        "target_number": 15, "circumstantial_modifier": 0, "advantage": false, "disadvantage": false}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.1.status", "equals": "action_committed"},
+        {"at": "did.1.context._outcome", "equals": "failure"},
+        {"at": "hero.resources.second_wind", "equals": 2}
+      ]}
     ]
   }
 }
