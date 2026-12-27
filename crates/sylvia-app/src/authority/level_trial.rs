@@ -6,7 +6,7 @@ use super::common::participant_context;
 use super::content_reads::CatalogTool;
 use crate::character_building::action::campaign_of;
 use crate::character_building::card::Card;
-use crate::character_building::{OfferedChoice, Rules, Stage};
+use crate::character_building::{OfferedChoice, Stage};
 use crate::decision_scope;
 use crate::package_mechanic::{MechanicFailure, Rolls};
 use serde_json::json;
@@ -115,7 +115,7 @@ pub(super) fn trial(tool: &CatalogTool, state: &CampaignState, character: &str) 
 }
 
 /// Whether `character`'s next level can be taken now. Its action runs once with every choice answered. When a
-/// mistake in the rules refuses that, the level is answered in other ways ([`Rules::answered_otherwise`]), until
+/// mistake in the rules refuses that, the level is answered in other ways (`Rules::answered_otherwise`), until
 /// one goes through.
 fn tried(tool: &CatalogTool, state: &CampaignState, character: &str) -> Tried {
     let mut copy = read_context(state, JsonMap::new(), true);
