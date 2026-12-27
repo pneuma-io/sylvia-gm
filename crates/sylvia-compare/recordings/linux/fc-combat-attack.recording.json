@@ -12556,32 +12556,6 @@
           "title": "Initiative",
           "version": 1
          },
-         "spatial_evidence": [
-          {
-           "algorithm_version": "sylvia.spatial.supercover.v2",
-           "geometry_revision": 1,
-           "map_id": "practice",
-           "operation": "snapshot",
-           "ordered_result_sha256": "babd753bc9741bc349442cf1471036962bb2df7ac49a450b910c174944bd9fda",
-           "query": {
-            "kind": "snapshot",
-            "map_id": "practice"
-           },
-           "snapshot_id": "89dddab9b7253a0d92b7ac12bb6cd0e6b539b6d69be5239ab99ec8a3840429f1"
-          },
-          {
-           "algorithm_version": "sylvia.spatial.supercover.v2",
-           "geometry_revision": 1,
-           "map_id": "practice",
-           "operation": "snapshot",
-           "ordered_result_sha256": "babd753bc9741bc349442cf1471036962bb2df7ac49a450b910c174944bd9fda",
-           "query": {
-            "kind": "snapshot",
-            "map_id": "practice"
-           },
-           "snapshot_id": "89dddab9b7253a0d92b7ac12bb6cd0e6b539b6d69be5239ab99ec8a3840429f1"
-          }
-         ],
          "status": "committed",
          "tool": "start_combat_encounter_entities"
         },
@@ -13787,78 +13761,6 @@
           "title": "Attack",
           "version": 1
          },
-         "spatial_evidence": [
-          {
-           "algorithm_version": "sylvia.spatial.supercover.v2",
-           "geometry_revision": 1,
-           "map_id": "practice",
-           "operation": "snapshot",
-           "ordered_result_sha256": "babd753bc9741bc349442cf1471036962bb2df7ac49a450b910c174944bd9fda",
-           "query": {
-            "kind": "snapshot",
-            "map_id": "practice"
-           },
-           "snapshot_id": "89dddab9b7253a0d92b7ac12bb6cd0e6b539b6d69be5239ab99ec8a3840429f1"
-          },
-          {
-           "algorithm_version": "sylvia.spatial.supercover.v2",
-           "geometry_revision": 1,
-           "map_id": "practice",
-           "operation": "exposure",
-           "ordered_result_sha256": "90e884c80131e56c661f5797360b8ffe0f4c0f1dcfee94f4e492883693624dd6",
-           "query": {
-            "include": [
-             "geometry"
-            ],
-            "kind": "exposure",
-            "map_id": "practice",
-            "observer": {
-             "point": [
-              5,
-              0,
-              0
-             ]
-            },
-            "samples": {
-             "horizontal": 3,
-             "vertical": 3
-            },
-            "target": {
-             "entity_id": "participant-d559c24815635d75fc942d9d"
-            }
-           },
-           "snapshot_id": "89dddab9b7253a0d92b7ac12bb6cd0e6b539b6d69be5239ab99ec8a3840429f1"
-          },
-          {
-           "algorithm_version": "sylvia.spatial.supercover.v2",
-           "geometry_revision": 1,
-           "map_id": "practice",
-           "operation": "exposure",
-           "ordered_result_sha256": "e367e93e3edab5953d4c97e984526dcb297fe80b89f252af72caa3591ca5b5e8",
-           "query": {
-            "include": [
-             "geometry"
-            ],
-            "kind": "exposure",
-            "map_id": "practice",
-            "observer": {
-             "point": [
-              0,
-              0,
-              0
-             ]
-            },
-            "samples": {
-             "horizontal": 3,
-             "vertical": 3
-            },
-            "target": {
-             "entity_id": "dera-flint"
-            }
-           },
-           "snapshot_id": "89dddab9b7253a0d92b7ac12bb6cd0e6b539b6d69be5239ab99ec8a3840429f1"
-          }
-         ],
          "status": "committed",
          "tool": "resolve_adjudicated_creature_attack"
         },
@@ -14410,46 +14312,6 @@
          "narrative_directives": [],
          "narrative_hooks": {},
          "result_card": null,
-         "spatial_evidence": [
-          {
-           "algorithm_version": "sylvia.spatial.supercover.v2",
-           "geometry_revision": 1,
-           "map_id": "practice",
-           "operation": "snapshot",
-           "ordered_result_sha256": "babd753bc9741bc349442cf1471036962bb2df7ac49a450b910c174944bd9fda",
-           "query": {
-            "kind": "snapshot",
-            "map_id": "practice"
-           },
-           "snapshot_id": "89dddab9b7253a0d92b7ac12bb6cd0e6b539b6d69be5239ab99ec8a3840429f1"
-          },
-          {
-           "algorithm_version": "sylvia.spatial.supercover.v2",
-           "geometry_revision": 1,
-           "map_id": "practice",
-           "operation": "circle_overlap",
-           "ordered_result_sha256": "296e3126e05096036cda7d760b70ba15312b215e45705d753eb5f617aca844b2",
-           "query": {
-            "destination": [
-             5,
-             0,
-             0
-            ],
-            "fixed_entity_id": "participant-d559c24815635d75fc942d9d",
-            "fixed_radius": 2.5,
-            "kind": "circle_overlap",
-            "map_id": "practice",
-            "moving_entity_id": "dera-flint",
-            "moving_radius": 2.5,
-            "origin": [
-             5,
-             0,
-             0
-            ]
-           },
-           "snapshot_id": "89dddab9b7253a0d92b7ac12bb6cd0e6b539b6d69be5239ab99ec8a3840429f1"
-          }
-         ],
          "status": "committed",
          "tool": "end_combat_turn"
         },
@@ -16973,32 +16835,6 @@
           "level": "combat"
          }
         ],
-        "spatial_evidence": [
-         {
-          "operation": "snapshot",
-          "map_id": "practice",
-          "geometry_revision": 1,
-          "snapshot_id": "89dddab9b7253a0d92b7ac12bb6cd0e6b539b6d69be5239ab99ec8a3840429f1",
-          "algorithm_version": "sylvia.spatial.supercover.v2",
-          "query": {
-           "kind": "snapshot",
-           "map_id": "practice"
-          },
-          "ordered_result_sha256": "babd753bc9741bc349442cf1471036962bb2df7ac49a450b910c174944bd9fda"
-         },
-         {
-          "operation": "snapshot",
-          "map_id": "practice",
-          "geometry_revision": 1,
-          "snapshot_id": "89dddab9b7253a0d92b7ac12bb6cd0e6b539b6d69be5239ab99ec8a3840429f1",
-          "algorithm_version": "sylvia.spatial.supercover.v2",
-          "query": {
-           "kind": "snapshot",
-           "map_id": "practice"
-          },
-          "ordered_result_sha256": "babd753bc9741bc349442cf1471036962bb2df7ac49a450b910c174944bd9fda"
-         }
-        ],
         "result_card": {
          "version": 1,
          "summary": [
@@ -17951,78 +17787,6 @@
         "narrative_hooks": {},
         "narrative_directives": [],
         "logs": [],
-        "spatial_evidence": [
-         {
-          "operation": "snapshot",
-          "map_id": "practice",
-          "geometry_revision": 1,
-          "snapshot_id": "89dddab9b7253a0d92b7ac12bb6cd0e6b539b6d69be5239ab99ec8a3840429f1",
-          "algorithm_version": "sylvia.spatial.supercover.v2",
-          "query": {
-           "kind": "snapshot",
-           "map_id": "practice"
-          },
-          "ordered_result_sha256": "babd753bc9741bc349442cf1471036962bb2df7ac49a450b910c174944bd9fda"
-         },
-         {
-          "operation": "exposure",
-          "map_id": "practice",
-          "geometry_revision": 1,
-          "snapshot_id": "89dddab9b7253a0d92b7ac12bb6cd0e6b539b6d69be5239ab99ec8a3840429f1",
-          "algorithm_version": "sylvia.spatial.supercover.v2",
-          "query": {
-           "kind": "exposure",
-           "map_id": "practice",
-           "observer": {
-            "point": [
-             5,
-             0,
-             0
-            ]
-           },
-           "target": {
-            "entity_id": "participant-d559c24815635d75fc942d9d"
-           },
-           "samples": {
-            "horizontal": 3,
-            "vertical": 3
-           },
-           "include": [
-            "geometry"
-           ]
-          },
-          "ordered_result_sha256": "90e884c80131e56c661f5797360b8ffe0f4c0f1dcfee94f4e492883693624dd6"
-         },
-         {
-          "operation": "exposure",
-          "map_id": "practice",
-          "geometry_revision": 1,
-          "snapshot_id": "89dddab9b7253a0d92b7ac12bb6cd0e6b539b6d69be5239ab99ec8a3840429f1",
-          "algorithm_version": "sylvia.spatial.supercover.v2",
-          "query": {
-           "kind": "exposure",
-           "map_id": "practice",
-           "observer": {
-            "point": [
-             0,
-             0,
-             0
-            ]
-           },
-           "target": {
-            "entity_id": "dera-flint"
-           },
-           "samples": {
-            "horizontal": 3,
-            "vertical": 3
-           },
-           "include": [
-            "geometry"
-           ]
-          },
-          "ordered_result_sha256": "e367e93e3edab5953d4c97e984526dcb297fe80b89f252af72caa3591ca5b5e8"
-         }
-        ],
         "result_card": {
          "version": 1,
          "summary": [
@@ -18501,46 +18265,6 @@
         "narrative_hooks": {},
         "narrative_directives": [],
         "logs": [],
-        "spatial_evidence": [
-         {
-          "operation": "snapshot",
-          "map_id": "practice",
-          "geometry_revision": 1,
-          "snapshot_id": "89dddab9b7253a0d92b7ac12bb6cd0e6b539b6d69be5239ab99ec8a3840429f1",
-          "algorithm_version": "sylvia.spatial.supercover.v2",
-          "query": {
-           "kind": "snapshot",
-           "map_id": "practice"
-          },
-          "ordered_result_sha256": "babd753bc9741bc349442cf1471036962bb2df7ac49a450b910c174944bd9fda"
-         },
-         {
-          "operation": "circle_overlap",
-          "map_id": "practice",
-          "geometry_revision": 1,
-          "snapshot_id": "89dddab9b7253a0d92b7ac12bb6cd0e6b539b6d69be5239ab99ec8a3840429f1",
-          "algorithm_version": "sylvia.spatial.supercover.v2",
-          "query": {
-           "kind": "circle_overlap",
-           "map_id": "practice",
-           "moving_entity_id": "dera-flint",
-           "fixed_entity_id": "participant-d559c24815635d75fc942d9d",
-           "destination": [
-            5,
-            0,
-            0
-           ],
-           "origin": [
-            5,
-            0,
-            0
-           ],
-           "moving_radius": 2.5,
-           "fixed_radius": 2.5
-          },
-          "ordered_result_sha256": "296e3126e05096036cda7d760b70ba15312b215e45705d753eb5f617aca844b2"
-         }
-        ],
         "activity_label": "End combat turn",
         "result_card": null
        },
@@ -21461,32 +21185,6 @@
          "title": "Initiative",
          "version": 1
         },
-        "spatial_evidence": [
-         {
-          "algorithm_version": "sylvia.spatial.supercover.v2",
-          "geometry_revision": 1,
-          "map_id": "practice",
-          "operation": "snapshot",
-          "ordered_result_sha256": "babd753bc9741bc349442cf1471036962bb2df7ac49a450b910c174944bd9fda",
-          "query": {
-           "kind": "snapshot",
-           "map_id": "practice"
-          },
-          "snapshot_id": "89dddab9b7253a0d92b7ac12bb6cd0e6b539b6d69be5239ab99ec8a3840429f1"
-         },
-         {
-          "algorithm_version": "sylvia.spatial.supercover.v2",
-          "geometry_revision": 1,
-          "map_id": "practice",
-          "operation": "snapshot",
-          "ordered_result_sha256": "babd753bc9741bc349442cf1471036962bb2df7ac49a450b910c174944bd9fda",
-          "query": {
-           "kind": "snapshot",
-           "map_id": "practice"
-          },
-          "snapshot_id": "89dddab9b7253a0d92b7ac12bb6cd0e6b539b6d69be5239ab99ec8a3840429f1"
-         }
-        ],
         "status": "committed",
         "tool": "start_combat_encounter_entities"
        }
@@ -22483,78 +22181,6 @@
          "title": "Attack",
          "version": 1
         },
-        "spatial_evidence": [
-         {
-          "algorithm_version": "sylvia.spatial.supercover.v2",
-          "geometry_revision": 1,
-          "map_id": "practice",
-          "operation": "snapshot",
-          "ordered_result_sha256": "babd753bc9741bc349442cf1471036962bb2df7ac49a450b910c174944bd9fda",
-          "query": {
-           "kind": "snapshot",
-           "map_id": "practice"
-          },
-          "snapshot_id": "89dddab9b7253a0d92b7ac12bb6cd0e6b539b6d69be5239ab99ec8a3840429f1"
-         },
-         {
-          "algorithm_version": "sylvia.spatial.supercover.v2",
-          "geometry_revision": 1,
-          "map_id": "practice",
-          "operation": "exposure",
-          "ordered_result_sha256": "90e884c80131e56c661f5797360b8ffe0f4c0f1dcfee94f4e492883693624dd6",
-          "query": {
-           "include": [
-            "geometry"
-           ],
-           "kind": "exposure",
-           "map_id": "practice",
-           "observer": {
-            "point": [
-             5,
-             0,
-             0
-            ]
-           },
-           "samples": {
-            "horizontal": 3,
-            "vertical": 3
-           },
-           "target": {
-            "entity_id": "participant-d559c24815635d75fc942d9d"
-           }
-          },
-          "snapshot_id": "89dddab9b7253a0d92b7ac12bb6cd0e6b539b6d69be5239ab99ec8a3840429f1"
-         },
-         {
-          "algorithm_version": "sylvia.spatial.supercover.v2",
-          "geometry_revision": 1,
-          "map_id": "practice",
-          "operation": "exposure",
-          "ordered_result_sha256": "e367e93e3edab5953d4c97e984526dcb297fe80b89f252af72caa3591ca5b5e8",
-          "query": {
-           "include": [
-            "geometry"
-           ],
-           "kind": "exposure",
-           "map_id": "practice",
-           "observer": {
-            "point": [
-             0,
-             0,
-             0
-            ]
-           },
-           "samples": {
-            "horizontal": 3,
-            "vertical": 3
-           },
-           "target": {
-            "entity_id": "dera-flint"
-           }
-          },
-          "snapshot_id": "89dddab9b7253a0d92b7ac12bb6cd0e6b539b6d69be5239ab99ec8a3840429f1"
-         }
-        ],
         "status": "committed",
         "tool": "resolve_adjudicated_creature_attack"
        }
@@ -22933,46 +22559,6 @@
         "narrative_directives": [],
         "narrative_hooks": {},
         "result_card": null,
-        "spatial_evidence": [
-         {
-          "algorithm_version": "sylvia.spatial.supercover.v2",
-          "geometry_revision": 1,
-          "map_id": "practice",
-          "operation": "snapshot",
-          "ordered_result_sha256": "babd753bc9741bc349442cf1471036962bb2df7ac49a450b910c174944bd9fda",
-          "query": {
-           "kind": "snapshot",
-           "map_id": "practice"
-          },
-          "snapshot_id": "89dddab9b7253a0d92b7ac12bb6cd0e6b539b6d69be5239ab99ec8a3840429f1"
-         },
-         {
-          "algorithm_version": "sylvia.spatial.supercover.v2",
-          "geometry_revision": 1,
-          "map_id": "practice",
-          "operation": "circle_overlap",
-          "ordered_result_sha256": "296e3126e05096036cda7d760b70ba15312b215e45705d753eb5f617aca844b2",
-          "query": {
-           "destination": [
-            5,
-            0,
-            0
-           ],
-           "fixed_entity_id": "participant-d559c24815635d75fc942d9d",
-           "fixed_radius": 2.5,
-           "kind": "circle_overlap",
-           "map_id": "practice",
-           "moving_entity_id": "dera-flint",
-           "moving_radius": 2.5,
-           "origin": [
-            5,
-            0,
-            0
-           ]
-          },
-          "snapshot_id": "89dddab9b7253a0d92b7ac12bb6cd0e6b539b6d69be5239ab99ec8a3840429f1"
-         }
-        ],
         "status": "committed",
         "tool": "end_combat_turn"
        }
@@ -25459,32 +25045,6 @@
           "title": "Initiative",
           "version": 1
          },
-         "spatial_evidence": [
-          {
-           "algorithm_version": "sylvia.spatial.supercover.v2",
-           "geometry_revision": 1,
-           "map_id": "practice",
-           "operation": "snapshot",
-           "ordered_result_sha256": "babd753bc9741bc349442cf1471036962bb2df7ac49a450b910c174944bd9fda",
-           "query": {
-            "kind": "snapshot",
-            "map_id": "practice"
-           },
-           "snapshot_id": "89dddab9b7253a0d92b7ac12bb6cd0e6b539b6d69be5239ab99ec8a3840429f1"
-          },
-          {
-           "algorithm_version": "sylvia.spatial.supercover.v2",
-           "geometry_revision": 1,
-           "map_id": "practice",
-           "operation": "snapshot",
-           "ordered_result_sha256": "babd753bc9741bc349442cf1471036962bb2df7ac49a450b910c174944bd9fda",
-           "query": {
-            "kind": "snapshot",
-            "map_id": "practice"
-           },
-           "snapshot_id": "89dddab9b7253a0d92b7ac12bb6cd0e6b539b6d69be5239ab99ec8a3840429f1"
-          }
-         ],
          "status": "committed",
          "tool": "start_combat_encounter_entities"
         },
@@ -26690,78 +26250,6 @@
           "title": "Attack",
           "version": 1
          },
-         "spatial_evidence": [
-          {
-           "algorithm_version": "sylvia.spatial.supercover.v2",
-           "geometry_revision": 1,
-           "map_id": "practice",
-           "operation": "snapshot",
-           "ordered_result_sha256": "babd753bc9741bc349442cf1471036962bb2df7ac49a450b910c174944bd9fda",
-           "query": {
-            "kind": "snapshot",
-            "map_id": "practice"
-           },
-           "snapshot_id": "89dddab9b7253a0d92b7ac12bb6cd0e6b539b6d69be5239ab99ec8a3840429f1"
-          },
-          {
-           "algorithm_version": "sylvia.spatial.supercover.v2",
-           "geometry_revision": 1,
-           "map_id": "practice",
-           "operation": "exposure",
-           "ordered_result_sha256": "90e884c80131e56c661f5797360b8ffe0f4c0f1dcfee94f4e492883693624dd6",
-           "query": {
-            "include": [
-             "geometry"
-            ],
-            "kind": "exposure",
-            "map_id": "practice",
-            "observer": {
-             "point": [
-              5,
-              0,
-              0
-             ]
-            },
-            "samples": {
-             "horizontal": 3,
-             "vertical": 3
-            },
-            "target": {
-             "entity_id": "participant-d559c24815635d75fc942d9d"
-            }
-           },
-           "snapshot_id": "89dddab9b7253a0d92b7ac12bb6cd0e6b539b6d69be5239ab99ec8a3840429f1"
-          },
-          {
-           "algorithm_version": "sylvia.spatial.supercover.v2",
-           "geometry_revision": 1,
-           "map_id": "practice",
-           "operation": "exposure",
-           "ordered_result_sha256": "e367e93e3edab5953d4c97e984526dcb297fe80b89f252af72caa3591ca5b5e8",
-           "query": {
-            "include": [
-             "geometry"
-            ],
-            "kind": "exposure",
-            "map_id": "practice",
-            "observer": {
-             "point": [
-              0,
-              0,
-              0
-             ]
-            },
-            "samples": {
-             "horizontal": 3,
-             "vertical": 3
-            },
-            "target": {
-             "entity_id": "dera-flint"
-            }
-           },
-           "snapshot_id": "89dddab9b7253a0d92b7ac12bb6cd0e6b539b6d69be5239ab99ec8a3840429f1"
-          }
-         ],
          "status": "committed",
          "tool": "resolve_adjudicated_creature_attack"
         },
@@ -27313,46 +26801,6 @@
          "narrative_directives": [],
          "narrative_hooks": {},
          "result_card": null,
-         "spatial_evidence": [
-          {
-           "algorithm_version": "sylvia.spatial.supercover.v2",
-           "geometry_revision": 1,
-           "map_id": "practice",
-           "operation": "snapshot",
-           "ordered_result_sha256": "babd753bc9741bc349442cf1471036962bb2df7ac49a450b910c174944bd9fda",
-           "query": {
-            "kind": "snapshot",
-            "map_id": "practice"
-           },
-           "snapshot_id": "89dddab9b7253a0d92b7ac12bb6cd0e6b539b6d69be5239ab99ec8a3840429f1"
-          },
-          {
-           "algorithm_version": "sylvia.spatial.supercover.v2",
-           "geometry_revision": 1,
-           "map_id": "practice",
-           "operation": "circle_overlap",
-           "ordered_result_sha256": "296e3126e05096036cda7d760b70ba15312b215e45705d753eb5f617aca844b2",
-           "query": {
-            "destination": [
-             5,
-             0,
-             0
-            ],
-            "fixed_entity_id": "participant-d559c24815635d75fc942d9d",
-            "fixed_radius": 2.5,
-            "kind": "circle_overlap",
-            "map_id": "practice",
-            "moving_entity_id": "dera-flint",
-            "moving_radius": 2.5,
-            "origin": [
-             5,
-             0,
-             0
-            ]
-           },
-           "snapshot_id": "89dddab9b7253a0d92b7ac12bb6cd0e6b539b6d69be5239ab99ec8a3840429f1"
-          }
-         ],
          "status": "committed",
          "tool": "end_combat_turn"
         },
@@ -33551,32 +32999,6 @@
          "title": "Initiative",
          "version": 1
         },
-        "spatial_evidence": [
-         {
-          "algorithm_version": "sylvia.spatial.supercover.v2",
-          "geometry_revision": 1,
-          "map_id": "practice",
-          "operation": "snapshot",
-          "ordered_result_sha256": "babd753bc9741bc349442cf1471036962bb2df7ac49a450b910c174944bd9fda",
-          "query": {
-           "kind": "snapshot",
-           "map_id": "practice"
-          },
-          "snapshot_id": "89dddab9b7253a0d92b7ac12bb6cd0e6b539b6d69be5239ab99ec8a3840429f1"
-         },
-         {
-          "algorithm_version": "sylvia.spatial.supercover.v2",
-          "geometry_revision": 1,
-          "map_id": "practice",
-          "operation": "snapshot",
-          "ordered_result_sha256": "babd753bc9741bc349442cf1471036962bb2df7ac49a450b910c174944bd9fda",
-          "query": {
-           "kind": "snapshot",
-           "map_id": "practice"
-          },
-          "snapshot_id": "89dddab9b7253a0d92b7ac12bb6cd0e6b539b6d69be5239ab99ec8a3840429f1"
-         }
-        ],
         "status": "committed",
         "tool": "start_combat_encounter_entities"
        },
@@ -34679,78 +34101,6 @@
          "title": "Attack",
          "version": 1
         },
-        "spatial_evidence": [
-         {
-          "algorithm_version": "sylvia.spatial.supercover.v2",
-          "geometry_revision": 1,
-          "map_id": "practice",
-          "operation": "snapshot",
-          "ordered_result_sha256": "babd753bc9741bc349442cf1471036962bb2df7ac49a450b910c174944bd9fda",
-          "query": {
-           "kind": "snapshot",
-           "map_id": "practice"
-          },
-          "snapshot_id": "89dddab9b7253a0d92b7ac12bb6cd0e6b539b6d69be5239ab99ec8a3840429f1"
-         },
-         {
-          "algorithm_version": "sylvia.spatial.supercover.v2",
-          "geometry_revision": 1,
-          "map_id": "practice",
-          "operation": "exposure",
-          "ordered_result_sha256": "90e884c80131e56c661f5797360b8ffe0f4c0f1dcfee94f4e492883693624dd6",
-          "query": {
-           "include": [
-            "geometry"
-           ],
-           "kind": "exposure",
-           "map_id": "practice",
-           "observer": {
-            "point": [
-             5,
-             0,
-             0
-            ]
-           },
-           "samples": {
-            "horizontal": 3,
-            "vertical": 3
-           },
-           "target": {
-            "entity_id": "participant-d559c24815635d75fc942d9d"
-           }
-          },
-          "snapshot_id": "89dddab9b7253a0d92b7ac12bb6cd0e6b539b6d69be5239ab99ec8a3840429f1"
-         },
-         {
-          "algorithm_version": "sylvia.spatial.supercover.v2",
-          "geometry_revision": 1,
-          "map_id": "practice",
-          "operation": "exposure",
-          "ordered_result_sha256": "e367e93e3edab5953d4c97e984526dcb297fe80b89f252af72caa3591ca5b5e8",
-          "query": {
-           "include": [
-            "geometry"
-           ],
-           "kind": "exposure",
-           "map_id": "practice",
-           "observer": {
-            "point": [
-             0,
-             0,
-             0
-            ]
-           },
-           "samples": {
-            "horizontal": 3,
-            "vertical": 3
-           },
-           "target": {
-            "entity_id": "dera-flint"
-           }
-          },
-          "snapshot_id": "89dddab9b7253a0d92b7ac12bb6cd0e6b539b6d69be5239ab99ec8a3840429f1"
-         }
-        ],
         "status": "committed",
         "tool": "resolve_adjudicated_creature_attack"
        },
@@ -35150,46 +34500,6 @@
         "narrative_directives": [],
         "narrative_hooks": {},
         "result_card": null,
-        "spatial_evidence": [
-         {
-          "algorithm_version": "sylvia.spatial.supercover.v2",
-          "geometry_revision": 1,
-          "map_id": "practice",
-          "operation": "snapshot",
-          "ordered_result_sha256": "babd753bc9741bc349442cf1471036962bb2df7ac49a450b910c174944bd9fda",
-          "query": {
-           "kind": "snapshot",
-           "map_id": "practice"
-          },
-          "snapshot_id": "89dddab9b7253a0d92b7ac12bb6cd0e6b539b6d69be5239ab99ec8a3840429f1"
-         },
-         {
-          "algorithm_version": "sylvia.spatial.supercover.v2",
-          "geometry_revision": 1,
-          "map_id": "practice",
-          "operation": "circle_overlap",
-          "ordered_result_sha256": "296e3126e05096036cda7d760b70ba15312b215e45705d753eb5f617aca844b2",
-          "query": {
-           "destination": [
-            5,
-            0,
-            0
-           ],
-           "fixed_entity_id": "participant-d559c24815635d75fc942d9d",
-           "fixed_radius": 2.5,
-           "kind": "circle_overlap",
-           "map_id": "practice",
-           "moving_entity_id": "dera-flint",
-           "moving_radius": 2.5,
-           "origin": [
-            5,
-            0,
-            0
-           ]
-          },
-          "snapshot_id": "89dddab9b7253a0d92b7ac12bb6cd0e6b539b6d69be5239ab99ec8a3840429f1"
-         }
-        ],
         "status": "committed",
         "tool": "end_combat_turn"
        },
@@ -37513,46 +36823,6 @@
           "narrative_directives": [],
           "narrative_hooks": {},
           "result_card": null,
-          "spatial_evidence": [
-           {
-            "algorithm_version": "sylvia.spatial.supercover.v2",
-            "geometry_revision": 1,
-            "map_id": "practice",
-            "operation": "snapshot",
-            "ordered_result_sha256": "babd753bc9741bc349442cf1471036962bb2df7ac49a450b910c174944bd9fda",
-            "query": {
-             "kind": "snapshot",
-             "map_id": "practice"
-            },
-            "snapshot_id": "89dddab9b7253a0d92b7ac12bb6cd0e6b539b6d69be5239ab99ec8a3840429f1"
-           },
-           {
-            "algorithm_version": "sylvia.spatial.supercover.v2",
-            "geometry_revision": 1,
-            "map_id": "practice",
-            "operation": "circle_overlap",
-            "ordered_result_sha256": "296e3126e05096036cda7d760b70ba15312b215e45705d753eb5f617aca844b2",
-            "query": {
-             "destination": [
-              5,
-              0,
-              0
-             ],
-             "fixed_entity_id": "participant-d559c24815635d75fc942d9d",
-             "fixed_radius": 2.5,
-             "kind": "circle_overlap",
-             "map_id": "practice",
-             "moving_entity_id": "dera-flint",
-             "moving_radius": 2.5,
-             "origin": [
-              5,
-              0,
-              0
-             ]
-            },
-            "snapshot_id": "89dddab9b7253a0d92b7ac12bb6cd0e6b539b6d69be5239ab99ec8a3840429f1"
-           }
-          ],
           "status": "committed",
           "tool": "end_combat_turn"
          },
