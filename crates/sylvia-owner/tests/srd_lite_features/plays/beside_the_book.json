@@ -1388,7 +1388,6 @@
         {"at": "hero.conditions", "equals": ["invisible"]}
       ]},
       {"do": [{"ends_the_turn": true}], "shows": [
-        {"at": "hero.features_in_effect", "equals": []},
         {"at": "hero.conditions", "equals": []}
       ]}
     ]
@@ -1403,7 +1402,7 @@
     "steps": [
       {"do": [{"use": "natures_veil"}, {"hide_srd_action": {"actor": "hero", "heavily_obscured": true, "cover": "none", "outside_enemy_line_of_sight": true, "enemy_within_5_feet": false, "circumstantial_modifier": 0, "advantage": false, "disadvantage": false}}, {"ends_the_turn": true}, {"ends_the_turn": true}, {"ends_the_turn": true}], "shows": [
         {"at": "did.1.status", "equals": "action_committed"},
-        {"at": "hero.features_in_effect", "equals": []},
+        {"at": "hero.illumination_has_invisibility", "equals": false},
         {"at": "hero.hidden", "equals": true},
         {"at": "hero.conditions", "equals": ["invisible"]}
       ]}
@@ -1419,7 +1418,7 @@
     "steps": [
       {"do": [{"use": "natures_veil"}, {"hide_srd_action": {"actor": "hero", "heavily_obscured": true, "cover": "none", "outside_enemy_line_of_sight": true, "enemy_within_5_feet": false, "circumstantial_modifier": 0, "advantage": false, "disadvantage": false}}, {"ends_the_turn": true}, {"ends_the_turn": true}, {"ends_the_turn": true}], "shows": [
         {"at": "did.1.status", "equals": "action_committed"},
-        {"at": "hero.features_in_effect", "equals": []},
+        {"at": "hero.illumination_has_invisibility", "equals": false},
         {"at": "hero.hidden", "equals": true}
       ]},
       {"do": [{"ends_the_turn": true}, {"attacks": {"weapon": "longbow", "ability": "dexterity", "mode": "ranged"}}], "shows": [
