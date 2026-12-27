@@ -1307,6 +1307,15 @@ to the second rank, where a sailor's training is a list of `{id, rank}`:
 granted_when: lookup(actor_state.training, 'id', 'pilot', 'rank', 0) >= 2
 ```
 
+`lookup_all(list, key, value, field)` gives a list of `field` from every record whose `key` equals
+`value`, in the list's order. A matching record without the field gives nothing, and the list is empty
+when nothing matches or the list is null. For example, the songs a sailor knows, from a list of
+`{kind, id}` that holds their knots too:
+
+```yaml
+songs: lookup_all(actor_state.learned, 'kind', 'song', 'id')
+```
+
 A value a tool, a procedure or a character's creation rules writes is a formula or plain text.
 **Text is a formula when it reads a name its rule has**; anything else is the text itself. A rule
 has the inputs it declares or is passed, the names its steps set, the names it compares with

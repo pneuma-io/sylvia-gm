@@ -20,6 +20,7 @@ pub enum Function {
     Joined,
     Len,
     Lookup,
+    LookupAll,
     Max,
     Merge,
     Min,
@@ -38,7 +39,7 @@ pub enum Function {
 
 impl Function {
     /// Every function, sorted by name as the unknown-function message lists them.
-    pub const ALL: [Self; 22] = [
+    pub const ALL: [Self; 23] = [
         Self::Abs,
         Self::Ceil,
         Self::Completions,
@@ -48,6 +49,7 @@ impl Function {
         Self::Joined,
         Self::Len,
         Self::Lookup,
+        Self::LookupAll,
         Self::Max,
         Self::Merge,
         Self::Min,
@@ -74,6 +76,7 @@ impl Function {
             Self::Joined => "joined",
             Self::Len => "len",
             Self::Lookup => "lookup",
+            Self::LookupAll => "lookup_all",
             Self::Max => "max",
             Self::Merge => "merge",
             Self::Min => "min",

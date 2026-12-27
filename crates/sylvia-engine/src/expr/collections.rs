@@ -2,10 +2,11 @@
 
 use super::compare::sorted;
 use super::eval::ExecutionBudget;
-use super::value::{py_eq, Value};
+use super::value::{py_eq, Dict, Value};
 use crate::error::{int_range_error, EngineError};
 use crate::json_sum::{sum_numbers, JsonNumber};
 use indexmap::IndexMap;
+use std::sync::Arc;
 
 pub const LIMIT: usize = 1024;
 
@@ -119,6 +120,26 @@ pub fn total(value: &Value) -> Result<Value, EngineError> {
     }
 }
 
+/// The records of `list` whose `key` equals `value`, in the list's order. A null `list` has none,
+/// and an item that isn't a record is passed over.
+fn records_with(list: &Value, key: &str, value: &Value) -> Result<Vec<Arc<Dict>>, EngineError> {
+    if matches!(list, Value::None) {
+        return Ok(Vec::new());
+    }
+    let matching = collection(list)?.into_iter().filter_map(|item| match item {
+        Value::Dict(record) if record.get(key).is_some_and(|held| py_eq(held, value)) => Some(record),
+        _ => None,
+    });
+    Ok(matching.collect())
+}
+
+fn named_by_text<'a>(key: &'a Value, field: &'a Value) -> Result<(&'a str, &'a str), EngineError> {
+    match (key, field) {
+        (Value::Str(key), Value::Str(field)) => Ok((key, field)),
+        _ => Err(value_error("A record's key and field are named by text")),
+    }
+}
+
 /// `field` of the first record in `list` whose `key` equals `value`. `default` when `list` is null,
 /// no record matches or the matching one has no such field.
 pub fn lookup(
@@ -128,20 +149,17 @@ pub fn lookup(
     field: &Value,
     default: &Value,
 ) -> Result<Value, EngineError> {
-    let (Value::Str(key), Value::Str(field)) = (key, field) else {
-        return Err(value_error("A record's key and field are named by text"));
-    };
-    if matches!(list, Value::None) {
-        return Ok(default.clone());
-    }
-    let items = collection(list)?;
-    let found = items.iter().find_map(|item| match item {
-        Value::Dict(record) if record.get(key.as_ref()).is_some_and(|held| py_eq(held, value)) => {
-            Some(record)
-        }
-        _ => None,
-    });
-    Ok(found.and_then(|record| record.get(field.as_ref())).unwrap_or(default).clone())
+    let (key, field) = named_by_text(key, field)?;
+    let found = records_with(list, key, value)?;
+    Ok(found.first().and_then(|record| record.get(field)).unwrap_or(default).clone())
+}
+
+/// `field` of every record in `list` whose `key` equals `value`, in the list's order. A matching
+/// record without the field gives nothing, and a null `list` gives an empty list.
+pub fn lookup_all(list: &Value, key: &Value, value: &Value, field: &Value) -> Result<Value, EngineError> {
+    let (key, field) = named_by_text(key, field)?;
+    let found = records_with(list, key, value)?;
+    Ok(Value::list(found.iter().filter_map(|record| record.get(field).cloned()).collect()))
 }
 
 pub fn one(value: &Value) -> Value {

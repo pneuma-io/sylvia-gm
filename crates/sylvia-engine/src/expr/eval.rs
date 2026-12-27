@@ -872,6 +872,7 @@ fn signature(function: Function) -> Signature {
         F::Len => ("_collection_length", &["value"], false),
         F::If => ("if", &["condition", "a", "b"], false),
         F::Lookup => ("lookup", &["list", "key", "value", "field", "default"], false),
+        F::LookupAll => ("lookup_all", &["list", "key", "value", "field"], false),
         F::Merge => ("_merge_objects", &["original", "changes"], false),
         F::Indices => ("indices", &["stop"], false),
         F::Portion => ("portion", &["value", "start", "stop"], false),
@@ -1034,6 +1035,7 @@ fn apply(function: Function, args: &[Value], budget: Option<&ExecutionBudget>) -
                 (F::Lookup, [list, key, value, field, default]) => {
                     coll::lookup(list, key, value, field, default)
                 }
+                (F::LookupAll, [list, key, value, field]) => coll::lookup_all(list, key, value, field),
                 (F::Merge, [Value::Dict(original), Value::Dict(changes)]) => {
                     let mut merged = (**original).clone();
                     for (key, value) in changes.iter() {
