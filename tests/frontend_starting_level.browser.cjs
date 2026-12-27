@@ -1,7 +1,7 @@
 // The level-up card before a ready campaign's opening, played through the shipped frontend with a
 // scripted owner standing in for the desktop host (tests/stop_resume/). A Plan that starts the
-// party above its level offers the card in the empty story. Its button takes the level at once, and
-// the opening runs when no starting level is left. Browser journeys only: not the owner's own check
+// party above its level offers the cards in the empty story. A card's button takes the level at once,
+// and the opening runs when nobody in the party has a starting level left. Browser journeys only: not the owner's own check
 // of the picks, nor a real model's opening.
 //
 // SYLVIA_STARTING_LEVEL_SHOTS names a folder for review screenshots; the checks never depend on it.
@@ -40,6 +40,8 @@ const CATALOG = JSON.parse(
   ),
 ).cases.find((item) => item.name === 'shipped').outcome.ok;
 
+const ONE_LEFT = 'still has a starting level to take on the card in the story. The adventure starts after that.';
+const WREN_LEFT = 'Wren still has starting levels to take on the card in the story. The adventure starts after that.';
 const OPENING = 'Rain beads on the ferry rail as the far bank comes out of the fog.';
 
 // The scripted owner, with a ready campaign whose Plan starts the party above its level.
@@ -271,10 +273,7 @@ test(
       assert.equal(await take(setup).isDisabled(), true, 'the level waits for each needed pick');
       assert.equal(starts(owner).length, 0, 'the opening waits for the card');
       assert.equal(await ui.composer.isDisabled(), true, 'the message box is closed while the card waits');
-      assert.equal(
-        await page.locator('#player-input').getAttribute('placeholder'),
-        'Choose the starting level on the card in the story. The adventure starts after that.',
-      );
+      assert.equal(await page.locator('#player-input').getAttribute('placeholder'), `Neri Vale ${ONE_LEFT}`);
       await shot(page, 'setup-card-1920');
       await pickAll(setup);
       assert.equal(await take(setup).isEnabled(), true);
@@ -367,11 +366,15 @@ test('every starting level is taken before the opening, one card at a time', { t
 });
 
 test(
-  "the opening waits for the player's own level, and a companion's can be taken before or after it",
+  "the opening waits for a companion's levels too, and the message box says whose are left",
   { timeout: TEST_TIMEOUT_MS },
   async () => {
-    const owner = new StartingLevelOwner({ levels: { wren: [2, 3], neri: [2] }, companions: ['wren'] });
+    const owner = new StartingLevelOwner({ levels: { neri: [2], wren: [2, 3] }, companions: ['wren'] });
     await journey(owner, { width: 1920, height: 1032 }, async (page, ui) => {
+      const says = async (text) => {
+        await page.locator(`#player-input[placeholder="${text}"]`).waitFor();
+        assert.equal(starts(owner).length, 0, 'nothing starts');
+      };
       await startReadyCampaign(page);
       const [mine, companion] = [card(page), card(page, 'wren')];
       const open = companion.getByText(/^Choose what levels? \d.* gives? Wren$/);
@@ -382,31 +385,40 @@ test(
         "the player's own card comes first",
       );
       assert.equal(await take(companion).isVisible(), false, "a companion's card is folded");
+      await says(
+        'Neri Vale and Wren still have starting levels to take on the cards in the story. The adventure starts after that.',
+      );
+      await shot(page, 'starting-party');
+
+      // The player's own last level starts nothing while Wren's are left, also after leaving.
+      await pickAll(mine);
+      await take(mine).click();
+      await mine.waitFor({ state: 'detached' });
+      await says(WREN_LEFT);
+      await reopen(page, ui);
+      await open.waitFor();
+      await says(WREN_LEFT);
+      await shot(page, 'starting-companion-left');
+
+      // One level by the player's own picks, the last with the recommended ones.
       await open.click();
       await companion.getByRole('button', { name: 'Level up to 3', exact: true }).waitFor();
       await shot(page, 'starting-companion-recommended');
       await companion.getByRole('button', { name: 'Choose myself' }).click();
       await pickAll(companion);
-      await shot(page, 'starting-companion');
       await take(companion).click();
       await companion.getByRole('heading', { name: 'Wren: level 2 → 3' }).waitFor();
-      assert.equal(starts(owner).length, 0, "the opening still waits for the player's level");
-
-      await pickAll(mine);
-      await take(mine).click();
-      await ui.story.getByText(OPENING).waitFor();
-      assert.equal(starts(owner).length, 1);
-      // The last level takes one press, with the choices the card lists.
-      await open.click();
+      await says(`Wren ${ONE_LEFT}`);
+      if (!(await take(companion).isVisible())) await open.click();
       await companion.getByText('Performance, Persuasion').waitFor();
-      await shot(page, 'companion-after-the-opening');
       await take(companion).click();
-      await companion.waitFor({ state: 'detached' });
+      await ui.story.getByText(OPENING).waitFor();
       assert.deepEqual(
         presses(owner).map((call) => call.args.selection.character),
-        ['wren', 'neri', 'wren'],
+        ['neri', 'wren', 'wren'],
       );
-      assert.equal(starts(owner).length, 1);
+      assert.equal(starts(owner).length, 1, 'the opening ran once, after the last level');
+      assert.equal(await ui.composer.isDisabled(), false, 'the message box is open');
     });
   },
 );

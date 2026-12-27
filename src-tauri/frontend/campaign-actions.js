@@ -459,17 +459,20 @@
     const start = sessionId ? pendingCampaignStarts()[sessionId] : null;
     return start && start.campaignId && start.turnId && start.attemptId ? start : null;
   }
-  /** The offers a start waits for: the levels of the characters the player plays. @param {unknown} offers @returns {JsonRecord[]} */
+  /**
+   * The offers a start waits for: every level the party can take now, a companion's as much as the
+   * player's own. The rules open no story while a starting level is left.
+   * @param {unknown} offers @returns {JsonRecord[]}
+   */
   function startingOffers(offers) {
     const starts = (/** @type {JsonRecord | null} */ offer) =>
-      offer?.open === true && offer.played !== false && offer.stage !== 'between_levels';
+      offer?.open === true && offer.stage !== 'between_levels';
     return Array.isArray(offers) ? offers.filter(starts) : [];
   }
   /**
-   * The level-up offer this start waits for, saving the start, or null: the rules offer a level for
-   * a player character now, as at a Plan's starting level. The card then shows in the empty story.
-   * A companion's level waits on its own card, before or after the opening.
-   * @param {PendingStart} start @returns {Promise<JsonRecord | null>}
+   * The level-up offers this start waits for, saving the start, or null: the rules offer the party
+   * levels now, as at a Plan's starting level. Their cards then show in the empty story.
+   * @param {PendingStart} start @returns {Promise<JsonRecord[] | null>}
    */
   async function startWaitsForLevelUp(start) {
     if (!state.bridge.session_history_page) return null;
@@ -484,13 +487,33 @@
     savePendingCampaignStarts({ ...pendingCampaignStarts(), [start.sessionId]: start });
     if (state.activeSessionId === start.sessionId) {
       await refreshSelectedCampaign();
-      setInlineStatus(startingLevelStatus(offers[0]));
+      setInlineStatus(startingLevelStatus(offers));
     }
-    return offers[0];
+    return offers;
   }
-  /** What the waiting start asks of the player. @param {JsonRecord} offer */
-  function startingLevelStatus(offer) {
-    return `${offer.name} starts this adventure at a higher level. Choose what level ${offer.next_level} gives on the card in the story.`;
+  /** What the waiting start asks of the player. @param {JsonRecord[]} offers */
+  function startingLevelStatus(offers) {
+    const [{ name, next_level: level }] = offers;
+    return offers.length === 1
+      ? `${name} starts this adventure at a higher level. Choose what level ${level} gives on the card in the story.`
+      : `${namesOf(offers)} start this adventure at a higher level. Choose what their levels give on the cards in the story.`;
+  }
+  /** @param {JsonRecord[]} offers @returns {string} */
+  function namesOf(offers) {
+    return new Intl.ListFormat('en', { type: 'conjunction' }).format(offers.map((offer) => String(offer.name)));
+  }
+  /**
+   * What the waiting start still needs, naming whose levels are left, for the message box.
+   * @param {string | null} sessionId @returns {string} '' when no start waits
+   */
+  function startingLevelsLeft(sessionId) {
+    if (!pendingCampaignStart(sessionId)) return '';
+    const left = startingOffers(state.displayHistory?.context?.level_up_offers);
+    if (!left.length) return 'Choose the starting level on the card in the story. The adventure starts after that.';
+    const [has, cards] = left.length === 1 ? ['has', 'card'] : ['have', 'cards'];
+    const one = left.length === 1 && !(Number(left[0].earned_level) > Number(left[0].next_level));
+    const levels = one ? 'a starting level' : 'starting levels';
+    return `${namesOf(left)} still ${has} ${levels} to take on the ${cards} in the story. The adventure starts after that.`;
   }
   /** @param {string} sessionId */
   function dropPendingCampaignStart(sessionId) {
@@ -639,8 +662,8 @@
     if (session && !configured && (!session.provider_id || !session.model_id))
       return 'Choose a model for this chat before sending.';
     if (campaignDisplayPending()) return dm ? 'Loading the campaign…' : 'Loading the chat…';
-    if (dm && pendingCampaignStart(state.activeSessionId))
-      return 'Choose the starting level on the card in the story. The adventure starts after that.';
+    const levelsLeft = dm ? startingLevelsLeft(state.activeSessionId) : '';
+    if (levelsLeft) return levelsLeft;
     return 'Sending is unavailable right now.';
   }
   // Keep input admission derived from the authoritative session and turn lifecycle.

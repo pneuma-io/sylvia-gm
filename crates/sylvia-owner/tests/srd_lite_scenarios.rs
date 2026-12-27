@@ -8716,9 +8716,12 @@ fn neris_card(picks: J, expect: J) -> J {
     json!({"kind": "level_up_card", "character": "neri", "picks": picks, "expect": expect})
 }
 
-/// The player takes Neri's bard level 2 with one press on her card.
+/// The player takes Neri's bard level 2 with one press on her card. Nothing is left for Execute to
+/// have answered.
 fn neri_takes_bard_2(bard: &[&str]) -> J {
-    on_neris_card(neri_bard_2_picks(bard), neri_is_a_level_2_bard(bard))
+    let mut expect = neri_is_a_level_2_bard(bard);
+    expect.as_array_mut().unwrap().push(json!({"subject": "response_action", "path": [], "equals": null}));
+    on_neris_card(neri_bard_2_picks(bard), expect)
 }
 
 /// The player's choices for Neri's next level, as Sylvia passes them on.
@@ -9919,7 +9922,7 @@ fn an_orders_armor_is_worn(class: &str, armor: &str) {
 /// then with a slot.
 fn both_lessons_are_used() {
     let rules = character_rules();
-    let member = starter("warlock", "veya");
+    let member = veya_with_eldritch_mind();
     let mut waiting =
         Character { data: member.0["data"].clone(), state: member.1.clone(), ..rules.blank_character() };
     waiting.state["advancement_target"] = json!(2);
@@ -9992,7 +9995,7 @@ fn every_recommended_option_is_used() {
         ("two_weapon_fighting", two_weapon_fighting_is_used),
         ("protector", || an_orders_armor_is_worn("cleric", "chain_mail")),
         ("warden", || an_orders_armor_is_worn("druid", "chain_shirt")),
-        ("eldritch_mind", the_ready_made_warlock_keeps_hex_with_eldritch_mind),
+        ("eldritch_mind", a_warlock_with_eldritch_mind_keeps_hex),
         ("lessons_of_the_first_ones_skilled", both_lessons_are_used),
         ("lessons_of_the_first_ones_alert", a_warlock_companion_learns_two_lessons_with_a_level),
     ];
@@ -12066,7 +12069,9 @@ fn the_players_fighter_uses_features_from_the_character_panel() {
         {"subject": "receipt", "path": ["status"], "equals": "committed"},
         {"subject": "state", "path": [ENTITIES, "bram", "resources", "second_wind"], "equals": wind - 1},
         {"subject": "state", "path": [ENTITIES, "bram", "hp"], "equals": 16},
-        {"subject": "state", "path": [ENTITIES, "bram", "bonus_action"], "equals": 0}]);
+        {"subject": "state", "path": [ENTITIES, "bram", "bonus_action"], "equals": 0},
+        // Execute has this one answered, as any action from a panel.
+        {"subject": "response_action", "path": ["automatic"], "equals": false}]);
     let mut action_surge = sheet_action("action-surge", "bram");
     action_surge["expect"] = json!([
         {"subject": "receipt", "path": ["status"], "equals": "committed"},
@@ -15600,6 +15605,21 @@ fn a_warlock_companion_learns_two_lessons_with_a_level() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
+/// Veya, the ready-made Warlock, with Eldritch Mind on the sheet.
+fn veya_with_eldritch_mind() -> (J, J) {
+    veya_after(|_| {})
+}
+
+/// The same, once `before` has changed the saved state.
+fn veya_after(before: impl FnOnce(&mut JsonMap)) -> (J, J) {
+    starter_with("warlock", "veya", |_, state| {
+        let mind = json!([{"class_id": "warlock", "set": "eldritch_invocations", "id": "eldritch_mind",
+                           "name": "Eldritch Mind"}]);
+        state.insert("class_options".into(), mind);
+        before(state);
+    })
+}
+
 /// Veya keeps Hex up with a dagger's reach between them and a wolf, whose bite hits for 6: the save
 /// to keep Concentration (Difficulty Class 10) is Constitution +1. `before` changes Veya's saved state.
 /// `updated` starts the campaign on 0.4.2's rules, with the steps up to the fight on these.
@@ -15610,7 +15630,7 @@ fn veya_is_bitten(
     updated: Option<Vec<J>>,
     expect: J,
 ) -> JsonMap {
-    let (warlock, state) = starter_with("warlock", "veya", |_, state| before(state));
+    let (warlock, state) = veya_after(before);
     let opening = [
         wolf(),
         tool(
@@ -15665,10 +15685,10 @@ fn veya_has_3_hit_points() -> J {
     json!({"subject": "state", "path": [ENTITIES, "veya", "hp"], "equals": 3})
 }
 
-/// The ready-made Warlock's Eldritch Mind: Advantage on the save, so 3 and 18 keep Hex up.
+/// Eldritch Mind gives Advantage on the save, so 3 and 18 keep Hex up.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
-fn the_ready_made_warlock_keeps_hex_with_eldritch_mind() {
+fn a_warlock_with_eldritch_mind_keeps_hex() {
     let result = veya_is_bitten(
         "warlock-eldritch-mind",
         |_| {},
@@ -15695,8 +15715,11 @@ fn a_warlock_without_eldritch_mind_loses_hex() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
-/// The player saves `options` of `set` on `character`'s card for choices outside a level.
-fn saves_options(character: &str, set: &str, options: &J, expect: J) -> J {
+/// The player saves `options` of `set` on `character`'s card for choices outside a level. Nothing is
+/// left for Execute to have answered.
+fn saves_options(character: &str, set: &str, options: &J, mut expect: J) -> J {
+    let nothing = json!({"subject": "response_action", "path": [], "equals": null});
+    expect.as_array_mut().unwrap().push(nothing);
     let picks = json!({"class_options": {set: options}});
     let selection = json!({"character": character, "picks": picks, "between_levels": true});
     json!({"kind": "player_action", "source": {"kind": "level_up"}, "selection": selection, "expect": expect})
@@ -16546,8 +16569,9 @@ fn a_character_levelled_on_042_rules_takes_the_next_level_on_these() {
         },
     );
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+    let Some(skills) = skills.as_array() else { return }; // Played in another shard.
     for skill in ["arcana", "history", "nature", "insight"] {
-        assert!(skills.as_array().unwrap().contains(&json!(skill)), "{skill}: {skills}");
+        assert!(skills.contains(&json!(skill)), "{skill}: {skills:?}");
     }
 }
 
@@ -16705,7 +16729,7 @@ fn a_levelled_bard_casts_with_the_slot_the_level_gave() {
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_levelled_warlock_gets_their_slots_back_on_a_short_rest() {
     let (warlock, state) = levelled(
-        starter("warlock", "veya"),
+        veya_with_eldritch_mind(),
         &[
             json!({"class": "warlock", "hit_points": "fixed",
                    "option_learning": {"eldritch_invocations": ["lessons_of_the_first_ones_skilled",
@@ -17010,6 +17034,55 @@ fn a_level_with_nothing_left_to_choose_applies() {
                 {"subject": "receipt", "path": ["status"], "equals": "committed"},
                 {"subject": "state", "path": [ENTITIES, "mara", "max_hp"], "equals": 32},
                 {"subject": "level_up_offers", "path": [], "equals": []}]))
+        ]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// The Game Master levels a companion Cleric who has Bless and Cure Wounds prepared to 3, with the Life
+/// Domain, which always gives both, so the level asks for three spells and not one. Too few of them, or one
+/// the domain gives, are sent back; with three of the Cleric's own it is asked about and applies.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_companions_subclass_spells_use_no_place() {
+    let (ada, ada_state) = levelled(
+        starter_with("cleric", "ada", |data, _| {
+            data.insert("party_role".into(), json!("companion"));
+        }),
+        &[json!({"class": "cleric", "hit_points": "fixed",
+                 "spell_learning": {"cleric_spells": ["shield_of_faith"]}})],
+    );
+    let mut state = ada_state.clone();
+    state["advancement_target"] = json!(3);
+    let picks = |spells: &[&str]| {
+        json!({"class": "cleric", "hit_points": "fixed", "subclass": "life_domain",
+               "spell_learning": {"cleric_spells": spells}})
+    };
+    let own = ["hold_person", "blindness_deafness", "inflict_wounds"];
+    let (_, healed) = levelled((ada.clone(), ada_state), &[picks(&own)]);
+    let level = |spells: &[&str]| {
+        tool(
+            "level_up_character",
+            json!({"character": "ada", "character_state": "ada", "picks": picks(spells)}),
+        )
+    };
+    let result = play(json!({
+        "id": "companion-subclass-spells", "description": "A companion's subclass spells use no place.",
+        "covers": [],
+        "initial_state": [{"key": "entities", "value": {"ada": state}}, {"key": "state", "value": rift_041_state()}],
+        "participants": [ada], "rolls": [],
+        "steps": [
+            {"kind": "gm_turn", "message": "OOC: please take Ada to level 3 in the Life Domain.",
+             // One spell for the level, as before the domain gave two back; then one the domain gives.
+             "replies": [level(&own[..1]), level(&["hold_person", "blindness_deafness", "aid"]), level(&own)],
+             "expect": [
+                {"subject": "tool_results", "path": [0, "result", "status"], "equals": "rejected"},
+                {"subject": "tool_results", "path": [1, "result", "status"], "equals": "rejected"},
+                {"subject": "receipt", "path": ["choice", "choice_id"], "equals": "srd-level-up"}]},
+            {"kind": "resolve_choice", "option": "apply", "expect": [
+                {"subject": "receipt", "path": ["status"], "equals": "committed"},
+                {"subject": "state", "path": [ENTITIES, "ada", "prepared_spells"],
+                 "equals": healed["prepared_spells"]}]}
         ]
     }));
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());

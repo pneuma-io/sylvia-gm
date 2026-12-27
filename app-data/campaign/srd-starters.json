@@ -1601,14 +1601,6 @@
       ]
     },
     "entity_state": {
-      "class_options": [
-        {
-          "class_id": "warlock",
-          "set": "eldritch_invocations",
-          "id": "eldritch_mind",
-          "name": "Eldritch Mind"
-        }
-      ],
       "max_hp": 9,
       "hit_die_size": 8,
       "inventory": [
