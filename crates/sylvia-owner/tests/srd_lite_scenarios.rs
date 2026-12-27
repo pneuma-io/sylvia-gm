@@ -8391,7 +8391,7 @@ fn bard_position(directory: &Path) -> [f64; 3] {
 
 /// The bard steps diagonally out of the wolf's reach; the wolf's Opportunity Attack misses, and
 /// she stops where she left its reach. The move is cut at the reach query's own exit point, so
-/// she stands on the boundary (5 ft between the two 0.8 ft boxes) to within a trillionth of a
+/// she stands on the boundary (a gap that still rounds to 5 ft) to within a trillionth of a
 /// foot. Start + move × the 12-decimal exit fraction could miss it by over ten times that.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
@@ -8437,9 +8437,9 @@ fn an_opportunity_move_stops_on_the_reach_boundary() {
     );
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
     let Some([x, y, z]) = stop else { return };
-    // The gap between the two boxes (half-extents 0.4 each) is the wolf's 5 ft reach.
-    let gap = (((x - 5.0).abs() - 0.8).max(0.0)).hypot((y.abs() - 0.8).max(0.0));
-    assert!((gap - 5.0).abs() <= 1e-12, "the bard stopped {gap} ft from the wolf, at {x}, {y}, {z}");
+    // The gap between the two circles (2.5 ft each) is the last one that rounds to the wolf's 5 ft reach.
+    let gap = (x - 5.0).hypot(y) - 5.0;
+    assert!((gap - 5.0499).abs() <= 1e-12, "the bard stopped {gap} ft from the wolf, at {x}, {y}, {z}");
     // On the move's own line, short of its end.
     assert!((x * destination[1] - y * destination[0]).abs() <= 1e-9 && z == 0.0 && x > destination[0]);
 }
@@ -21740,4 +21740,198 @@ fn a_frightened_creature_that_flees_three_feet_to_a_wall_has_retreated() {
     );
     let result = fear.play_steps("fear-flight-to-a-wall", vec![cast, turn]);
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A step back of 4 ft leaves the wolf in reach: it gets no Opportunity Attack and the dagger still
+/// reaches it. The sword and the Opportunity Attack agree on where the reach ends.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_step_back_inside_the_reach_draws_no_attack() {
+    neri_and_a_wolf(
+        "step-back-inside-reach",
+        2,
+        [5.0, 0.0, 0.0],
+        json!([]),
+        vec![bard_moves_to(-4.0), bard_dagger_attack("resolve_combat_attack", "melee", false)],
+        [rolled(20, &[15]), rolled(4, &[3])].concat(),
+        json!([committed(3), committed(4), measured_feet(4, json!(4)),
+               {"subject": "state", "path": [LASTING, "pending_srd_movement"], "equals": null}]),
+    );
+}
+
+/// A wolf hangs in the air close over the bard, 3 ft above her head. She walks out from under it, and
+/// it strikes as she leaves its reach: the height is part of the distance.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_creature_close_overhead_strikes_as_you_leave() {
+    let mut then = vec![bard_moves_to(-20.0)];
+    then.extend(the_wolf_snaps(true));
+    neri_and_a_wolf(
+        "overhead-strikes",
+        2,
+        [0.0, 0.0, 9.0],
+        json!([]),
+        then,
+        rolled(20, &[1]),
+        json!([
+            committed(3),
+            committed(5),
+            committed(6),
+            holds("wolf-1", "last_reaction", json!("opportunity_attack"))
+        ]),
+    );
+}
+
+/// Neri casts `spell` at the first wolf of `wolves`, the first Initiative roll hers. The wolves are her
+/// enemies on the map, and stand in the light; she stands in the dark when `unseen`. `between` is what
+/// happens once she has begun, before she rolls.
+struct AmongWolves<'a> {
+    id: &'a str,
+    spell: &'static str,
+    wolves: &'a [([f64; 3], i64)],
+    unseen: bool,
+    between: Vec<J>,
+    /// What the attack rolls, after Initiative.
+    dice: Vec<J>,
+    /// The Hit Points the first wolf has left, of 11.
+    left: i64,
+}
+
+impl AmongWolves<'_> {
+    fn passes(self) {
+        let rays = self.spell == "scorching_ray";
+        let slot = if rays { "spell_slot_2" } else { "cantrip" };
+        let (bard, bard_state) = NeriCast::new(self.spell, "cast-spell", slot, json!({})).caster(None);
+        let mut neri = body("neri", [0.0, 0.0, 0.0], "humanoid");
+        if self.unseen {
+            neri["metadata"]["lighting"] = json!("darkness");
+        }
+        let (mut gather, mut foes) = (Vec::new(), Vec::new());
+        let (mut names, mut bodies) = (vec!["neri".to_owned()], vec![neri]);
+        for (index, (at, size_rank)) in self.wolves.iter().enumerate() {
+            let name = format!("wolf-{}", index + 1);
+            let mut prepared = wolf();
+            prepared["arguments"]["creature_id"] = json!(name);
+            prepared["arguments"]["size_rank"] = json!(size_rank);
+            gather.push(prepared);
+            foes.push(hostile(&name, "neri"));
+            let mut beast = body(&name, *at, "beast");
+            beast["metadata"]["enemy_of"] = json!(["neri"]);
+            bodies.push(beast);
+            names.push(name);
+        }
+        // A fight holds 16; any more stand by.
+        names.truncate(16);
+        let mut initiative = vec![20];
+        initiative.resize(names.len(), 2);
+        let mut cast = json!({"spell": self.spell, "caster": "neri", "caster_state": "neri", "slot_resource": slot,
+            "verbal_component_available": true, "somatic_component_available": true});
+        if rays {
+            cast["attack_targets"] = json!(["wolf-1", "wolf-1", "wolf-1"]);
+        } else {
+            cast["target"] = json!("wolf-1");
+        }
+        let mut turn = vec![
+            tool(
+                "start_group_combat_encounter",
+                json!({"combatants": names, "combat_scenes": [field(bodies)]}),
+            ),
+            tool("begin_srd_spell_action", cast),
+        ];
+        turn.extend(self.between);
+        // Each ray is a roll, then its damage and the next ray's roll.
+        let completes = tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"}));
+        turn.extend(vec![completes; if rays { 4 } else { 1 }]);
+        let mut expect: Vec<J> = (0..turn.len()).map(committed).collect();
+        expect.push(wolf_hp_is(self.left));
+        turn.push(ends_the_fight());
+        let rolls = [rolled(20, &initiative), self.dice].concat();
+        let result = play(json!({
+            "id": self.id, "description": "A spell attack with enemies beside the caster.", "covers": [],
+            "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+            "participants": [bard],
+            "rolls": rolls,
+            "steps": [
+                step("They gather.", gather, json!([])),
+                step("They mean her harm.", foes, json!([])),
+                step("I send fire at the first of them.", turn, J::Array(expect))
+            ]
+        }));
+        assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+    }
+}
+
+/// A Large wolf stands against Neri, 7.5 ft between their middles; another wolf stands 40 ft away.
+const BESIDE_A_LARGE_WOLF: [([f64; 3], i64); 2] = [([-40.0, 0.0, 0.0], 2), ([7.5, 0.0, 0.0], 3)];
+
+/// The Large wolf spoils her bolt at the other one: of two d20s the lower misses. Measured from middle to
+/// middle it was too far off to.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_bolt_beside_a_large_enemy_has_disadvantage() {
+    AmongWolves {
+        id: "bolt-beside-large",
+        spell: "fire_bolt",
+        wolves: &BESIDE_A_LARGE_WOLF,
+        unseen: false,
+        between: vec![],
+        dice: rolled(20, &[18, 2]),
+        left: 11,
+    }
+    .passes();
+}
+
+/// What counts is the moment of the roll: the Large wolf is Stunned, or Blinded, after she has begun and
+/// before she rolls, so she rolls one d20 and hits.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn an_enemy_beside_that_can_no_longer_act_or_see_spoils_nothing() {
+    for condition in ["stunned", "blinded"] {
+        AmongWolves {
+            id: &format!("bolt-beside-{condition}"),
+            spell: "fire_bolt",
+            wolves: &BESIDE_A_LARGE_WOLF,
+            unseen: false,
+            between: vec![tool(
+                "resolve_srd_creature_effect",
+                json!({"entry": "Falling Rock", "targets": ["wolf-2"], "effect": [{
+                    "cost": "none", "save_ability": "constitution", "save_dc": 30, "condition": condition,
+                    "condition_ends": "one_minute"}]}),
+            )],
+            // The wolf's save fails, then her bolt.
+            dice: [rolled(20, &[2, 18]), rolled(10, &[3])].concat(),
+            left: 8,
+        }
+        .passes();
+    }
+}
+
+/// A spell out of the middle of eighteen wolves, all of them within 5 ft of her.
+fn out_of_a_crowd(id: &str, spell: &'static str, unseen: bool, dice: Vec<J>, left: i64) {
+    let wolves: Vec<([f64; 3], i64)> = two_rings().into_iter().map(|at| (at, 2)).collect();
+    AmongWolves { id, spell, wolves: &wolves, unseen, between: vec![], dice, left }.passes();
+}
+
+/// They see her: Disadvantage, and the lower d20 misses.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_bolt_out_of_a_crowd_has_disadvantage() {
+    out_of_a_crowd("bolt-out-of-a-crowd", "fire_bolt", false, rolled(20, &[18, 2]), 11);
+}
+
+/// None of them sees her, so none spoils the bolt, and the one she aims at gives her Advantage. Every one of
+/// the eighteen has to be asked.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_bolt_out_of_a_crowd_that_cannot_see_her_has_advantage() {
+    let dice = [rolled(20, &[2, 18]), rolled(10, &[3])].concat();
+    out_of_a_crowd("bolt-out-of-a-blind-crowd", "fire_bolt", true, dice, 8);
+}
+
+/// The same with three rays, each its own attack roll.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn rays_out_of_a_crowd_that_cannot_see_her_have_advantage() {
+    let ray = || [rolled(20, &[2, 18]), rolled(6, &[1, 1])].concat();
+    out_of_a_crowd("rays-out-of-a-blind-crowd", "scorching_ray", true, [ray(), ray(), ray()].concat(), 5);
 }
