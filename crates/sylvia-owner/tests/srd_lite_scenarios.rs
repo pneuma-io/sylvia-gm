@@ -18991,33 +18991,37 @@ fn a_refused_jump_gives_no_hidden_creature_away() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
-/// A jump that comes down in a spell's area is caught by it as a walk is, once.
+/// A caster who walks or jumps into her own spell's area is caught by it, once. The area is kept under her
+/// name, which the rules once read as herself: every way into it failed.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
-fn a_jump_into_a_spells_area_is_caught_by_it_once() {
+fn a_walk_or_jump_into_ones_own_spell_area_is_caught_by_it_once() {
     let neri_goes = |x: f64, mode: &str| {
         tool(
             "move_srd_scene_creature",
             json!({"actor_state": "neri", "destination": [x, 0, 0], "mode": mode}),
         )
     };
-    let mut dice = rolled(4, &[1, 2, 3, 4]);
-    dice.push(d20(20));
-    let cast =
-        NeriCast::new("cloud_of_daggers", "cast-point", "spell_slot_2", json!({"aim_point": [15, 0, 0]}))
-            .edit(|neri| {
-                neri["hp"] = json!(30);
-                neri["max_hp"] = json!(30);
-            })
-            .wolf_at(50.0)
-            .dice(dice);
-    let leaps = step(
-        "I run and leap into them.",
-        vec![neri_goes(10.0, "walk"), neri_goes(15.0, "long_jump")],
-        json!([committed(0), committed(1), neri_hp_is(20)]),
-    );
-    let result = cast.play_steps("jump-into-daggers", vec![cast.commits(json!([])), leaps]);
-    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+    for mode in ["walk", "long_jump"] {
+        let mut dice = rolled(4, &[1, 2, 3, 4]);
+        dice.push(d20(20));
+        let cast =
+            NeriCast::new("cloud_of_daggers", "cast-point", "spell_slot_2", json!({"aim_point": [15, 0, 0]}))
+                .edit(|neri| {
+                    neri["hp"] = json!(30);
+                    neri["max_hp"] = json!(30);
+                })
+                .wolf_at(50.0)
+                .dice(dice);
+        let goes_in = step(
+            "I run, and on into them.",
+            vec![neri_goes(10.0, "walk"), neri_goes(15.0, mode)],
+            json!([committed(0), committed(1), neri_hp_is(20)]),
+        );
+        let result =
+            cast.play_steps(&format!("into-ones-own-daggers-{mode}"), vec![cast.commits(json!([])), goes_in]);
+        assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+    }
 }
 
 /// Mud and a table a foot and a half high lie on the way of an 8-foot jump: it crosses both for 8 feet, with

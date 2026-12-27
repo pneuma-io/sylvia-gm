@@ -204374,7 +204374,12 @@ tools:
     effects:
     - call: initialize_srd_lite_constants_1126da3478c2
       export_context: '*'
-    - condition: lasting_state.persistent_spell_areas[area_id].mode == 'lite_daggers'
+    - call: format_srd_information_projection
+      params:
+        message: '{area_id}'
+      export_context:
+        _environment_area_key: _info_projection_message
+    - condition: lasting_state.persistent_spell_areas[_environment_area_key].mode == 'lite_daggers'
       on_true:
       - require:
           condition: lite_event_sequence > 0
@@ -204401,18 +204406,14 @@ tools:
           field: _lite_daggers_applied
           value: _lite_daggers_applied + _lite_daggers_child_applied
       on_false:
-      - condition: lasting_state.spell_guarded_web_sections != null and area_id in lasting_state.spell_guarded_web_sections
+      - condition: lasting_state.spell_guarded_web_sections != null and _environment_area_key in
+          lasting_state.spell_guarded_web_sections
         on_true:
         - call: resolve_srd_guards_wards_web_event
           params:
             target_state: '{_target_state_id}'
             area_id: '{area_id}'
         on_false:
-        - call: format_srd_information_projection
-          params:
-            message: '{area_id}'
-          export_context:
-            _environment_area_key: _info_projection_message
         - set:
             field: _hazard_dispatch_source
             value: lasting_state.persistent_spell_areas[_environment_area_key]
