@@ -150,6 +150,7 @@ tools:
       - {name: fall, type: object, from_state: state.fall}
     effects:
       - require: {condition: fall.lands == true, error: The fall has nowhere to land.}
+      - require: {condition: fall.clear_ground != true or state.shots == null, error: Arrows lie where it would land.}
       - condition: fall.feather == true
         on_true:
           - request_choice:
@@ -177,7 +178,7 @@ tools:
     parameters:
       - {name: drop, type: string, required: false, default: ''}
       - {name: feather, type: boolean, required: false, default: false}
-      - {name: lands, type: boolean, required: false, default: true}
+      - {name: clear_ground, type: boolean, required: false, default: false}
       - {name: volley, type: integer, required: false, default: 0}
     effects:
       - set: {field: state.turn_ended, value: true}
@@ -188,7 +189,8 @@ tools:
               value: {kind: '''volley''', status: '''open''', arrows: volley, waits_for: '''''', stuck: false}
       - condition: drop != ''
         on_true:
-          - set: {field: state.fall, value: {kind: '''fall''', who: drop, lands: lands, feather: feather}}
+          - set: {field: state.fall, value: {kind: '''fall''', who: drop, lands: true, feather: feather,
+                                          clear_ground: clear_ground}}
   end_fight:
     parameters: []
     effects:
@@ -226,7 +228,7 @@ fn mechanic(name: &str) -> PackageMechanic {
         "end_turn" => &[
             ("drop", "string", false),
             ("feather", "boolean", false),
-            ("lands", "boolean", false),
+            ("clear_ground", "boolean", false),
             ("volley", "integer", false),
         ],
         "end_fight" => &[],
@@ -517,19 +519,20 @@ fn a_fall_the_turn_end_opens_that_needs_a_choice_is_left_open() {
     assert_eq!(left["waits_for_choice"], true);
 }
 
-/// A fall the turn end opens whose landing is refused stays open too. It waits for nothing of the
-/// player's, and the result says so.
+/// A fall that could land when the turn end opened it, and can't after the arrow the same call looses,
+/// stays open too. It waits for nothing of the player's, and the result says so.
 #[test]
 fn a_fall_the_turn_end_opens_that_is_refused_waits_for_no_choice() {
-    let outcome = call("end_turn", &json!({}), json!({"drop": "wolf", "lands": false})).unwrap();
+    let ends = json!({"drop": "wolf", "clear_ground": true, "volley": 1});
+    let outcome = call("end_turn", &json!({}), ends).unwrap();
     let after = state_after(&json!({}), &outcome);
     assert_eq!(after["turn_ended"], true);
     assert_eq!(after["fall"]["who"], "wolf");
-    assert!(outcome.result.get("resolved_after").is_none());
+    assert_eq!(outcome.result["resolved_after"][0]["tool"], "loose_arrow");
     assert_eq!(
         outcome.result["left_open"],
         json!([{"kind": "fall", "id": "wolf", "exit": "land_fall",
-                "reason": "The fall has nowhere to land.", "waits_for_choice": false}])
+                "reason": "Arrows lie where it would land.", "waits_for_choice": false}])
     );
 }
 
