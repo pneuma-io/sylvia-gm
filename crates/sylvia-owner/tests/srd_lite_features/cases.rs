@@ -44,7 +44,9 @@
 //! `"also": {"class": "rogue", "level": 5}` is a second class of theirs, with its own `knows`.
 //!
 //! A feature used on somebody is given them as `"target_state": "wolf-1"`, or, beside `press`,
-//! `"on": "wolf-1"`: the player chooses them on the map. A play's fight is with a wolf, `at` so many
+//! `"on": "wolf-1"`: the player chooses them on the map.
+//! `{"on_the_map": "cast-spell", "with": {"spell": "fire_bolt", "slot": "cantrip", "target": "wolf-1"}}` is any
+//! other button of the map, with what the player picks for it. A play's fight is with a wolf, `at` so many
 //! feet, whose stat block `wolf` changes; `others` are more creatures, each with its `creature_id` and
 //! where it stands (`"at": [0, 20]`), and with `"others_fight": true` they have turns too, in the order
 //! `initiative` rolls. `"ally": {"class": "fighter", "level": 1, ...}`, said as the
@@ -676,7 +678,7 @@ fn played(class: &str, case: &J, play_of_it: &J) -> Result<Option<String>, Strin
                 json!({"subject": "tool_results", "path": [nth, "result", "status"], "equals": "action_committed"})
             })
             .collect();
-        if one["press"].is_string() && !replies.is_empty() {
+        if (one["press"].is_string() || one["on_the_map"].is_string()) && !replies.is_empty() {
             steps.push(step(
                 "I'm ready.",
                 std::mem::take(&mut replies),
@@ -738,6 +740,14 @@ fn played(class: &str, case: &J, play_of_it: &J) -> Result<Option<String>, Strin
             let looks = one["only_looks"] == json!(true);
             steps.push(json!({"kind": "player_action", "confirm": !looks, "preview_only": looks, "expect": expect,
                 "source": {"kind": "panel", "surface_id": surface, "action_id": format!("{control}.{feature}")},
+                "selection": selection}));
+            continue;
+        }
+        if let Some(control) = one["on_the_map"].as_str() {
+            let mut selection = json!({"map_revision": 1, "actor": HERO});
+            selection.as_object_mut().unwrap().extend(one["with"].as_object().unwrap().clone());
+            steps.push(json!({"kind": "player_action", "confirm": true, "expect": expect,
+                "source": {"kind": "panel", "surface_id": "srd-coordinate-map", "action_id": control},
                 "selection": selection}));
             continue;
         }

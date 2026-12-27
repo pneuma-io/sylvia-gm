@@ -12642,6 +12642,8 @@ definitions:
       label: Focus Points
     - id: indomitable
       label: Indomitable
+    - id: innate_sorcery
+      label: Innate Sorcery
     - id: lay_on_hands
       label: Lay on Hands
     - id: rage
