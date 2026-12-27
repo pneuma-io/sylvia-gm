@@ -1847,6 +1847,12 @@
                "minLength": 1,
                "maxLength": 500,
                "description": "The player's words."
+              },
+              "opens": {
+               "enum": [
+                "between_levels"
+               ],
+               "description": "What answers it when the button is off because of it, as in a tool's pre_conditions."
               }
              }
             },
@@ -1880,6 +1886,12 @@
                 "minLength": 1,
                 "maxLength": 500,
                 "description": "The player's words."
+               },
+               "opens": {
+                "enum": [
+                 "between_levels"
+                ],
+                "description": "What answers it when the button is off because of it, as in a tool's pre_conditions."
                }
               }
              }

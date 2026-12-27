@@ -215,7 +215,7 @@ character_features:
       label: Flare
       held_by: {trade: lampwright}
       use:
-        needs: {condition: state.dark or state.fog, reason: It isn't dark yet.}
+        needs: {condition: state.dark or state.fog, reason: It isn't dark yet., opens: between_levels}
         spends:
         - {resource: oil, amount: 1}
         - one_of: [{resource: breath, amount: 1}, {resource: nerve, amount: 1, when: state.dark}]
@@ -234,7 +234,7 @@ tools:
             "
 pre_conditions:
 - courier.awake
-- {condition: \"knack != 'flare' or (state.dark or state.fog)\", reason: It isn't dark yet., error: It isn't dark yet.}
+- {condition: \"knack != 'flare' or (state.dark or state.fog)\", reason: It isn't dark yet., opens: between_levels, error: It isn't dark yet.}
 effects:
 - {log: {message: A knack.}}
 - condition: knack == 'flare'

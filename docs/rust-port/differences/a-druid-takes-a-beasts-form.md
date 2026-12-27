@@ -21,3 +21,6 @@ Without such a spot the change is refused and nothing is spent. The same goes fo
 
 The form ends when its time runs out, when the Druid leaves it with a Bonus Action, is Incapacitated or
 dies. Their gear merges into the form; letting it fall or wearing it can't be chosen yet.
+
+A Druid who hasn't chosen their forms sees the button off, with "Choose your Wild Shape forms first."; a press
+opens the card. For that, a feature's `needs` takes `opens: between_levels`, as a tool's `pre_conditions` do.

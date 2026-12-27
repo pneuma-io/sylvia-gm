@@ -132,7 +132,7 @@ fn catalogue_matches_python_bytes() {
         ),
         (
             "package_runtime",
-            "0488beeaec404875c5a6be2be0fef1678a15d3c9f393f9d1219e9e1ef37293bf",
+            "ea8493848b09068fd922ccd3109870a88ae797eb728d00c3b7ca9440027588d2",
             "VD11: a runtime may declare action_guarantees (#291); VD16: the play_effect step (#917); \
              VD18: a runtime may declare character_building (#1158); VD19: state kinds and a parameter's kind (#1152); \
              VD20: a precondition's reason (#1152); \
@@ -145,7 +145,8 @@ fn catalogue_matches_python_bytes() {
              formula-never-shown-as-text.md); \
              a loop may price or walk a route (docs/rust-port/differences/a-crowd-is-walked-through.md); \
              lookup_all, and lookup described \
-             (docs/rust-port/differences/list-gives-a-field-of-every-match.md)",
+             (docs/rust-port/differences/list-gives-a-field-of-every-match.md); \
+             what a feature needs may open the card (docs/rust-port/differences/a-druid-takes-a-beasts-form.md)",
         ),
         (
             "package_archive",

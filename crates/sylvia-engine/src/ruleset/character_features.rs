@@ -311,6 +311,8 @@ pub struct Need {
     /// The Game Master's words; the player's, when left out.
     pub error: Option<String>,
     pub reason: String,
+    /// The card that answers it, as a tool's own condition names one.
+    pub opens: Option<String>,
 }
 
 /// How often it can be used.
