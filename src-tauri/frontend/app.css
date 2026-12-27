@@ -2145,11 +2145,6 @@ html[data-host-platform='linux']
   font-size: 12.5px;
   white-space: pre-line;
 }
-.level-up-start {
-  margin: 6px 0;
-  color: var(--text-dim);
-  font: 13px/1.5 var(--font-sans);
-}
 .level-up-marker {
   display: flex;
   align-items: center;

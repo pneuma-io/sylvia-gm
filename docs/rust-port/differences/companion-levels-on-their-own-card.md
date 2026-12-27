@@ -9,5 +9,5 @@ level-ups. The player's own come first; a companion's is folded until the player
 level waiting for that companion with the choices the ruleset recommends, each pick by name, and one press
 takes them all. A pick the ruleset recommends nothing for is asked on the same card. "Choose myself" gives the
 player's own card instead, one level at a time. Sylvia doesn't have to propose anything. She still may, and
-the player still confirms it. An adventure that starts above level 1 opens once the player's own starting
-levels are taken; the companions' can wait.
+the player still confirms it. An adventure that starts above level 1 opens once nobody in the party has
+a starting level left, and the message box names whose are.

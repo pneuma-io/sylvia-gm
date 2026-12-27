@@ -19,7 +19,7 @@
   const { projectedSpellSummaries } = window.SylviaPanelCards;
   const { forgetDrawnMarkup, replaceClickHandler } = window.SylviaSessionView;
   // Defined in scripts that load after this one: looked up when called.
-  const { pendingCampaignStart, refreshSelectedCampaign, startingLevelsLeft } = lateBound('SylviaCampaignActions', [
+  const { pendingCampaignStart, refreshSelectedCampaign } = lateBound('SylviaCampaignActions', [
     'pendingCampaignStart',
     'refreshSelectedCampaign',
   ]);
@@ -578,19 +578,13 @@
         `✦ ${escapeHtml(name)}'s level ${escapeHtml(sent.level ?? match?.[2] ?? '')} choices sent</div>` +
         (result[index] || '');
     });
-    // Before the opening the story is empty, and the start waits on the party's levels. The player's own
-    // characters take theirs one at a time.
+    // Before the opening the story is empty, and the start waits on the player's own levels, one at a time.
     // The player's own cards come first, then the companions'.
     const own = list.filter(ownLevel);
     const first = pendingCampaignStart(sessionId) ? own.find((offer) => offer.open && !betweenLevels(offer)) : null;
     const shown = [...(first ? [first] : own), ...list.filter((offer) => !ownLevel(offer))];
     /** @type {string[]} */
     const atEnd = [];
-    const left = shown.length ? startingLevelsLeft(sessionId) : '';
-    if (left)
-      atEnd.push(
-        `<p class="level-up-start" data-chronology-key="level-up-start" role="status">${escapeHtml(left)}</p>`,
-      );
     for (const offer of shown) {
       const awards = Array.isArray(offer.awarded_by) ? offer.awarded_by : [];
       const anchor = messages.map((message) => awards.includes(resultTool(message))).lastIndexOf(true);
