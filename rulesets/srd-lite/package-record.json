@@ -55341,6 +55341,174 @@
       ]
     },
     {
+      "capability": "dnd.srd.5.2.1.action-economy",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "ability": {
+            "enum": [
+              "strength",
+              "dexterity",
+              "constitution",
+              "intelligence",
+              "wisdom",
+              "charisma"
+            ],
+            "type": "string",
+            "x-sylvia-gm-role": "choice"
+          },
+          "actor": {
+            "description": "Exact authoritative entity ID of the creature taking this on its own turn, a character or any other creature; do not use its display name.",
+            "type": "string",
+            "x-sylvia-gm-reference": "entity",
+            "x-sylvia-gm-role": "choice"
+          },
+          "actor_state": {
+            "type": "string",
+            "x-sylvia-gm-derived": {
+              "kind": "copy",
+              "source": "actor"
+            },
+            "x-sylvia-gm-reference": "entity"
+          },
+          "advantage": {
+            "type": "boolean",
+            "x-sylvia-gm-role": "ruling"
+          },
+          "circumstantial_modifier": {
+            "type": "integer",
+            "x-sylvia-gm-role": "ruling"
+          },
+          "disadvantage": {
+            "type": "boolean",
+            "x-sylvia-gm-role": "ruling"
+          },
+          "fear_source_in_sight": {
+            "type": "boolean",
+            "x-sylvia-gm-role": "ruling"
+          },
+          "known_spell_effect": {
+            "type": "boolean",
+            "x-sylvia-gm-role": "ruling"
+          },
+          "lasting_state": {
+            "type": "string",
+            "x-sylvia-gm-model-hidden": true,
+            "x-sylvia-gm-reference": "entity"
+          },
+          "requires_sight": {
+            "type": "boolean",
+            "x-sylvia-gm-role": "ruling"
+          },
+          "skill": {
+            "enum": [
+              "acrobatics",
+              "animal_handling",
+              "arcana",
+              "athletics",
+              "deception",
+              "history",
+              "insight",
+              "intimidation",
+              "investigation",
+              "medicine",
+              "nature",
+              "perception",
+              "performance",
+              "persuasion",
+              "religion",
+              "sleight_of_hand",
+              "stealth",
+              "survival"
+            ],
+            "type": "string",
+            "x-sylvia-gm-role": "choice"
+          },
+          "target_number": {
+            "minimum": 0,
+            "type": "integer",
+            "x-sylvia-gm-role": "ruling"
+          },
+          "time_stop_state": {
+            "type": "string",
+            "x-sylvia-gm-model-hidden": true,
+            "x-sylvia-gm-reference": "entity"
+          },
+          "tool": {
+            "enum": [
+              "alchemists_supplies",
+              "brewers_supplies",
+              "calligraphers_supplies",
+              "carpenters_tools",
+              "cartographers_tools",
+              "cobblers_tools",
+              "cooks_utensils",
+              "disguise_kit",
+              "forgery_kit",
+              "gaming_set_dice",
+              "gaming_set_dragonchess",
+              "gaming_set_playing_cards",
+              "gaming_set_three_dragon_ante",
+              "glassblowers_tools",
+              "herbalism_kit",
+              "jewelers_tools",
+              "leatherworkers_tools",
+              "masons_tools",
+              "musical_instrument_bagpipes",
+              "musical_instrument_drum",
+              "musical_instrument_dulcimer",
+              "musical_instrument_flute",
+              "musical_instrument_horn",
+              "musical_instrument_lute",
+              "musical_instrument_lyre",
+              "musical_instrument_pan_flute",
+              "musical_instrument_shawm",
+              "musical_instrument_viol",
+              "navigators_tools",
+              "painters_supplies",
+              "poisoners_kit",
+              "potters_tools",
+              "smiths_tools",
+              "thieves_tools",
+              "tinkers_tools",
+              "weavers_tools",
+              "woodcarvers_tools"
+            ],
+            "type": "string",
+            "x-sylvia-gm-role": "choice"
+          },
+          "uses_action": {
+            "default": true,
+            "description": "False only when the check costs no Action because it is part of moving, such as a hard climb, or because something forces it on the creature, also on another creature's turn. Only a Strength, Dexterity or Constitution check, with Athletics, Acrobatics or no skill, can be free.",
+            "type": "boolean",
+            "x-sylvia-gm-role": "ruling"
+          }
+        },
+        "required": [
+          "actor",
+          "actor_state",
+          "ability",
+          "target_number",
+          "circumstantial_modifier"
+        ],
+        "type": "object"
+      },
+      "name": "make_srd_check_action",
+      "state_predicates": [
+        {
+          "equals": true,
+          "key": "combat.encounter_active",
+          "namespace": "sylvia.srd-lite.bg3"
+        }
+      ],
+      "turn_statuses": [
+        "open"
+      ],
+      "writers": [
+        "dm"
+      ]
+    },
+    {
       "capability": "dnd.srd.5.2.1.combat-turn-core",
       "input_schema": {
         "additionalProperties": false,
