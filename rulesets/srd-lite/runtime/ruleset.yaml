@@ -54331,9 +54331,6 @@ tools:
         destination: '{destination}'
       export_context:
         _space_route_blocked: _space_route_blocked
-    - require:
-        condition: _space_route_blocked != true
-        error: A creature is in the way of this jump. Choose another spot.
     - set:
         field: _jump_missing_plane
         value: _jump_plane == 'material'
@@ -54354,7 +54351,7 @@ tools:
         collection: _jump_rises
         as: _jump_rise
         do:
-        - condition: _jump_clear != true
+        - condition: _jump_clear != true and _space_route_blocked != true
           on_true:
           - set:
               field: _jump_top
@@ -54372,62 +54369,51 @@ tools:
               - destination[0]
               - destination[1]
               - _jump_top
-          - spatial_query:
-              scene: state.spatial_scene
-              operation: sweep
-              query:
-                map_id: '{lasting_state.spatial_scene.map.id}'
-                moving_entity_id: '{_jump_body.id}'
-                start: '{_jump_origin}'
-                destination: '{_jump_above}'
-                include_entities: false
-                metadata_filter:
-                  key: plane
-                  value: '{_jump_plane}'
-                  missing_matches: '{_jump_missing_plane}'
-            store_as: _jump_sweep
+          - set:
+              field: _jump_ways
+              value:
+              - - _jump_origin
+                - _jump_above
+              - - _jump_above
+                - _jump_over
+              - - _jump_over
+                - destination
           - set:
               field: _jump_clear
-              value: _jump_sweep.supported == true and _jump_sweep.clear == true
-          - spatial_query:
-              scene: state.spatial_scene
-              operation: sweep
-              query:
-                map_id: '{lasting_state.spatial_scene.map.id}'
-                moving_entity_id: '{_jump_body.id}'
-                start: '{_jump_above}'
-                destination: '{_jump_over}'
-                include_entities: false
-                metadata_filter:
-                  key: plane
-                  value: '{_jump_plane}'
-                  missing_matches: '{_jump_missing_plane}'
-            store_as: _jump_sweep
-            condition: _jump_clear == true
-          - set:
-              field: _jump_clear
-              value: _jump_clear == true and _jump_sweep.supported == true and _jump_sweep.clear == true
-          - spatial_query:
-              scene: state.spatial_scene
-              operation: sweep
-              query:
-                map_id: '{lasting_state.spatial_scene.map.id}'
-                moving_entity_id: '{_jump_body.id}'
-                start: '{_jump_over}'
-                destination: '{destination}'
-                include_entities: false
-                metadata_filter:
-                  key: plane
-                  value: '{_jump_plane}'
-                  missing_matches: '{_jump_missing_plane}'
-            store_as: _jump_sweep
-            condition: _jump_clear == true
-          - set:
-              field: _jump_clear
-              value: _jump_clear == true and _jump_sweep.supported == true and _jump_sweep.clear == true
+              value: true
+          - for_each:
+              collection: _jump_ways
+              as: _jump_way
+              do:
+              - condition: _jump_clear == true
+                on_true:
+                - set:
+                    field: _jump_from
+                    value: _jump_way[0]
+                - set:
+                    field: _jump_to
+                    value: _jump_way[1]
+                - spatial_query:
+                    scene: state.spatial_scene
+                    operation: sweep
+                    query:
+                      map_id: '{lasting_state.spatial_scene.map.id}'
+                      moving_entity_id: '{_jump_body.id}'
+                      start: '{_jump_from}'
+                      destination: '{_jump_to}'
+                      include_entities: false
+                      metadata_filter:
+                        key: plane
+                        value: '{_jump_plane}'
+                        missing_matches: '{_jump_missing_plane}'
+                  store_as: _jump_sweep
+                - set:
+                    field: _jump_clear
+                    value: _jump_sweep.supported == true and _jump_sweep.clear == true
     - require:
         condition: _jump_clear == true
-        error: Something is in the way of this jump. A jump clears what is no taller than a quarter of its length.
+        error: The rules can't find a clear way for this jump. It clears only what is no taller than a quarter
+          of its length. Choose another spot.
     - set:
         field: _detour_route
         value:

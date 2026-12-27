@@ -17797,6 +17797,10 @@ const TOO_FAR_TO_JUMP: &str =
     "Too far to jump. After moving 10 feet this turn the longest jump is 17 feet, and \
                                without that 8.5 feet.";
 
+/// Said of a wall and of a creature alike, so that it gives away neither.
+const NO_CLEAR_JUMP: &str = "The rules can't find a clear way for this jump. It clears only what is no \
+                             taller than a quarter of its length. Choose another spot.";
+
 /// Standing up, crawling and Difficult Terrain cost movement and are no run-up. The second run-up comes to
 /// 9.96875 feet, which counts as 10.
 #[test]
@@ -17874,6 +17878,7 @@ fn a_jump_on_the_map_moves_the_figure_and_spends_its_feet_once() {
                 off_the_map,
                 bram_goes(8.0, "long_jump"),
                 bram_goes(18.0, "walk"),
+                bram_goes(31.0, "long_jump"),
                 bram_goes(30.0, "long_jump"),
             ],
             json!([
@@ -17888,7 +17893,8 @@ fn a_jump_on_the_map_moves_the_figure_and_spends_its_feet_once() {
                 {"subject": "tool_results", "path": [1, "result", "result", "result_card", "summary", 3],
                  "equals": {"label": "Longest jump now (feet)", "value": 8.5, "emphasis": false}},
                 committed(2),
-                committed(3),
+                refused(3, "Not enough movement for this jump. Choose a nearer spot."),
+                committed(4),
                 bram_is_at([30.0, 0.0, 0.0]),
                 holds("bram", "movement_remaining", json!(0.0))
             ]),
@@ -17899,27 +17905,104 @@ fn a_jump_on_the_map_moves_the_figure_and_spends_its_feet_once() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
-/// The Combat map's Jump does the same for the player.
+/// The Combat map's Jump, and Bram's landing place `x` along the x axis.
+fn jump_button() -> J {
+    json!({"kind": "panel", "surface_id": "srd-coordinate-map", "action_id": "move-jump"})
+}
+
+fn lands_at(x: i64) -> J {
+    json!({"map_revision": 1, "actor": "bram", "aim_point": [x, 0, 0]})
+}
+
+/// The Combat map's Jump does the same for the player, who reads how far it can go before pressing it.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn the_jump_button_lands_the_figure() {
+    let says = |row: usize, label: &str, value: f64| {
+        json!({"subject": "receipt", "path": ["preview", "summary", row],
+               "equals": {"label": label, "value": value, "emphasis": false}})
+    };
     let result = bram_leaps(
         "jump-button",
         |_| {},
-        vec![json!({
-            "kind": "player_action",
-            "source": {"kind": "panel", "surface_id": "srd-coordinate-map", "action_id": "move-jump"},
-            "selection": {"map_revision": 1, "actor": "bram", "aim_point": [8, 0, 0]},
-            "confirm": true,
-            "expect": [
-                {"subject": "receipt", "path": ["status"], "equals": "committed"},
-                bram_is_at([8.0, 0.0, 0.0]),
-                holds("bram", "movement_remaining", json!(22.0))
-            ]
-        })],
+        vec![
+            json!({
+                "kind": "player_action", "source": jump_button(), "selection": lands_at(8), "preview_only": true,
+                "expect": [
+                    says(0, "Movement spent", 8.0),
+                    says(1, "Longest jump now (feet)", 8.5),
+                    says(2, "After a 10-foot run-up (feet)", 17.0)
+                ]
+            }),
+            json!({
+                "kind": "player_action", "source": jump_button(), "selection": lands_at(8), "confirm": true,
+                "expect": [
+                    {"subject": "receipt", "path": ["status"], "equals": "committed"},
+                    bram_is_at([8.0, 0.0, 0.0]),
+                    holds("bram", "movement_remaining", json!(22.0))
+                ]
+            }),
+        ],
         vec![],
         |_| {},
     );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A wolf the player hasn't seen stands in the way. The map offers the jump and says nothing of it, and the
+/// jump is refused in the words a wall gets. One that is too far says how far he can go.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_refused_jump_gives_no_hidden_creature_away() {
+    let presses = |id: &str, x: i64, told: &str| {
+        json!({"kind": "action_sequence",
+               "steps": [{"step_id": id, "source": jump_button(), "selection": lands_at(x)}],
+               "expect": [{"subject": "receipt", "path": ["steps", 0, "error"], "equals": told}]})
+    };
+    let result = bram_leaps(
+        "jump-past-an-unseen-wolf",
+        |scene| {
+            scene["entities"][1]["position"] = json!([5, 0, 0]);
+            scene["entities"][1]["metadata"].as_object_mut().unwrap().remove("player");
+        },
+        vec![presses("blocked", 8, NO_CLEAR_JUMP), presses("too-far", -9, TOO_FAR_TO_JUMP)],
+        vec![],
+        |directory| {
+            let says = the_map_says(directory, jump_button(), lands_at(8));
+            assert_eq!(says["available"], json!(true), "{says}");
+            assert!(!says.to_string().contains("wolf"), "{says}");
+            assert_eq!(stored(directory, "entities")["bram"]["movement_remaining"], json!(30));
+        },
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A jump that comes down in a spell's area is caught by it as a walk is, once.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_jump_into_a_spells_area_is_caught_by_it_once() {
+    let neri_goes = |x: f64, mode: &str| {
+        tool(
+            "move_srd_scene_creature",
+            json!({"actor_state": "neri", "destination": [x, 0, 0], "mode": mode}),
+        )
+    };
+    let mut dice = rolled(4, &[1, 2, 3, 4]);
+    dice.push(d20(20));
+    let cast =
+        NeriCast::new("cloud_of_daggers", "cast-point", "spell_slot_2", json!({"aim_point": [15, 0, 0]}))
+            .edit(|neri| {
+                neri["hp"] = json!(30);
+                neri["max_hp"] = json!(30);
+            })
+            .wolf_at(50.0)
+            .dice(dice);
+    let leaps = step(
+        "I run and leap into them.",
+        vec![neri_goes(10.0, "walk"), neri_goes(15.0, "long_jump")],
+        json!([committed(0), committed(1), neri_hp_is(20)]),
+    );
+    let result = cast.play_steps("jump-into-daggers", vec![cast.commits(json!([])), leaps]);
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
@@ -17943,11 +18026,7 @@ fn a_jump_clears_a_low_table_and_mud_but_no_wall() {
             vec![bram_goes(8.0, "long_jump"), bram_goes(15.0, "long_jump")],
             json!([
                 committed(0),
-                refused(
-                    1,
-                    "Something is in the way of this jump. A jump clears what is no taller than a quarter of \
-                     its length."
-                ),
+                refused(1, NO_CLEAR_JUMP),
                 bram_is_at([8.0, 0.0, 0.0]),
                 holds("bram", "conditions", json!([])),
                 holds("bram", "movement_remaining", json!(22.0))
@@ -19619,8 +19698,9 @@ fn walks_to([x, y]: [i64; 2]) -> J {
     json!({"map_revision": 1, "actor": "neri", "aim_point": [x, y, 0]})
 }
 
-/// What the map answers before she walks to `place`, from the campaign saved in `directory`.
-fn the_map_says(directory: &Path, place: [i64; 2]) -> J {
+/// What the map answers before `selection` is pressed on the button `source`, from the campaign saved in
+/// `directory`.
+fn the_map_says(directory: &Path, source: J, selection: J) -> J {
     use sylvia_app::authority::{campaign_reads::CampaignReads, direct_actions::player_action_availability};
     use sylvia_store::{AuthorityStore, StoreHandle};
 
@@ -19631,7 +19711,7 @@ fn the_map_says(directory: &Path, place: [i64; 2]) -> J {
     let answer =
         tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap().block_on(async {
             let revision = CampaignReads::new(store.clone()).campaign_head(id).await.unwrap().state.revision;
-            let asked = json!([{"source": walk_button(), "selection": walks_to(place)}]);
+            let asked = json!([{"source": source, "selection": selection}]);
             player_action_availability(&store, id, revision, &asked, &json!([])).await.unwrap()
         });
     answer["results"][0].clone()
@@ -19648,7 +19728,7 @@ fn a_way_blocked_by_unseen_creatures_gives_nobody_away() {
         "Not enough movement for the way there. Choose a nearer spot."});
     neri_walks_past("past-unseen-wolves", 30, 0, false, false, &[(place, refused)], |directory| {
         passes_startup_check(directory);
-        let says = the_map_says(directory, place);
+        let says = the_map_says(directory, walk_button(), walks_to(place));
         assert_eq!(says["available"], json!(true), "{says}");
         assert!(!says.to_string().contains("wolf"), "{says}");
     });
