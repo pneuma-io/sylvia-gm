@@ -951,7 +951,7 @@ fn a_cockatrices_bite_turns_to_stone_at_the_second_failure() {
         fight.play(
             json!([committed(2), committed(4), holds("neri", "conditions", conditions)]),
             |directory| {
-                let ended = cards(directory).into_iter().filter(|card| card["title"] == "End of turn").last();
+                let ended = cards(directory).into_iter().rfind(|card| card["title"] == "End of turn");
                 let ended = ended.expect("the throw stands on the End of turn card");
                 assert_eq!(ended["details"], json!([thrown]));
                 assert_eq!(beside(&ended, "Saving throws"), Some(json!(1)));
@@ -1197,7 +1197,7 @@ fn plays_wrong(block: &str, name: &str, entry: &J, way: Way) -> Option<String> {
     let hit_points = if dies { 20 } else { 40 };
     // Once a fight is over there is time to stand up, so Prone is looked for on the bard's own turn.
     let prone = names.iter().any(|name| *name == "prone");
-    if prone && way.turns % 2 == 0 {
+    if prone && way.turns.is_multiple_of(2) {
         turn.push(ends_the_turn());
     }
     let ends = way.turns != 1 && !prone;

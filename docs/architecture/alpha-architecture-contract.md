@@ -260,6 +260,15 @@ history. Acceptance durably supersedes the previous Retry opportunity, so stale 
 reopening cannot revive it. Optional Retry without new input retains the existing recovery path.
 UI admission follows that owner state rather than blocking solely because a retry basis exists.
 
+A pressed action goes on from an unfinished turn in the same way, however that turn ended. The
+action is already committed, so nothing is asked first: the owner's response to it supersedes the
+Retry opportunity, answers the action itself, and ends no other actor's turn. The page never holds
+such a response back.
+
+The reply that goes on ends the unfinished turn with whatever it saved last: the unfinished turn's own
+last action when it committed nothing after it, else its last words. An owner's refusal to record an
+ending is never shown as its own sentence; it leaves a `reply_not_ended` line in the runtime log.
+
 Stop Session ends the turn (#779). In the same transaction that completes the open TURN, it
 settles each stopped attempt on it that followed a committed action. That attempt is resolved by
 its own identity at the action's last event, so no Retry is offered for it. A continuation
@@ -527,9 +536,20 @@ disposition, without a player-facing response; its narration argument is no long
 that supplies it is refused with nothing changed, so the update cannot revise what the player has
 read. Only when the Ruleset refuses a change that scene tells is the argument offered again, for a
 passage shown after the scene that says the change didn't happen. Anything carried out after those
-words makes them an ordinary beat again, and the close is owed as before. The turn stays open until that
-disposition succeeds: a refused update is corrected inside the turn, so a message the player
-queued meanwhile runs only after the corrected disposition. Stop during the update leaves the
+words makes them an ordinary beat again, and the close is owed as before. The turn stays open while
+the disposition is corrected: a refused update is corrected inside the turn, so a message the player
+queued meanwhile runs only after it. When the corrections run out, the reply still ends, since the
+player has read all of it, and the turn stays with the player. `reply_records_unsaved` evidence keeps
+what wasn't saved, and the page shows it as a note computed from that evidence, never as story. The
+next reply's GM is told the scene again so that its disposition records it; the `reply_records_saved`
+evidence of that disposition removes the note.
+
+An out-of-character message still gets its answer when the shown words have none: the disposition may
+carry it, and when it doesn't, the GM is asked for the answer alone, shown in an OOC block after the
+scene. Leaving it out never refuses the disposition of a shown scene. A provider that fails at that
+request leaves the reply finished without the answer (`ooc_answer_not_given` in the runtime log). One
+function decides what words a disposition may bring (`words_check` in `provider_turn/decisions.rs`),
+so no reply is refused both for words it has and for words it lacks. Stop during the update leaves the
 shown scene in the story, and the next exchange's disposition records what this one did not.
 
 The same Campaign File interface accepts structured character bookkeeping separately from narrative
@@ -732,6 +752,28 @@ A path query may name one `moving_entity_id`. Admission requires one active enti
 identity on the queried map and excludes only its current footprint from collision; every other
 entity and ordinary blocker remains in force. The identity is part of canonical query and replay
 evidence. Omitting it preserves ordinary entity collision.
+
+In place of a `goal`, a path query may give `away_from`, a point `[x, y]` on the map, and
+`max_cost`, the movement it may spend in cells. The path then leads to the cell farthest from the
+point among those in reach, by the same steps, terrain costs and blockers as any other path. Of two
+cells as far, the one that costs less is chosen, and then the one with the lower `y`, then `x`. Where
+no cell in reach is farther than the start, the path is the start alone, at no cost. A search that
+runs out of `max_steps` finds nothing and says it was truncated. A mover keeps its place within its
+cell all the way, so each cell stands for the mover's position moved by whole cells. With
+`never_nearer: true` no step may end nearer to the point than it began. The query may
+also give `moving_radius` and `circles`, the creatures' spaces of a `circle_route` query: the path
+never ends in one, never enters a blocking one, and goes straight on through one that may be passed,
+leaving out the cells inside it. `exclude_entity_ids` names the bodies that don't fill their cells,
+as those creatures' own bodies should not.
+
+The `dry_run` effect is a deterministic preflight partway through an action. Its `do` effects, at any
+depth of nested calls, are limited to the preflight's, and package admission rejects one that is
+written there or that a called tool always runs. When they end, the saved roots and participants
+return to what they were when it began, whether or not a requirement refused, and entity snapshots are
+read again; the rule's own names keep what they were given. When a
+requirement refuses one of them, those names return too and its `on_refusal` effects run. Spatial
+evidence and consumed operations stay. A nested tool that begins a turn or ends a fight, execution
+faults and invalid nested parameters fail the action.
 
 The declarative `spatial_mutation` effect changes one exact geometry or entity object through a
 closed, kind-specific patch. It requires the map identity and expected revision, rejects stale,
@@ -1201,10 +1243,12 @@ rendering, `spatial_mutation.v1` for exact revision-guarded scene mutation, and
 `spatial_path_moving_entity.v1` for excluding one named mover footprint during pathfinding, and
 `spatial_clearance.v1` for physical barrier and moving-body clearance. `shot_effects.v1` selects the
 committed shot-presentation effect. `character_building.v1` marks a package whose runtime has a
-`character_building` section, which an older host would leave unread. Builder compilation infers
-clearance support from path queries or explicit `occupies_cells` data, and shot support from
-`shot_effect`, and sorts the requirements from the emitted runtime so an older host rejects a
-package before activation rather than failing during play.
+`character_building` section, which an older host would leave unread. `spatial_path_away.v1` selects a
+path query that leads away from a point, and `dry_run.v1` the step that asks a rule and saves nothing.
+Builder compilation infers clearance support from path queries or explicit `occupies_cells` data, shot
+support from `shot_effect`, and the last two from `away_from` and `dry_run`, and sorts the requirements
+from the emitted runtime so an older host rejects a package before activation rather than failing during
+play. A package that uses either of the last two without naming it is refused, with the name to add.
 
 When a ruleset is present, the active campaign lock manifest references one complete exact dependency closure and missing or corrupt required bytes block load/play. A no-ruleset campaign has an empty closure and no ruleset package bytes to resolve.
 

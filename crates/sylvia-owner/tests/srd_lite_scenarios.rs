@@ -20,6 +20,8 @@ use sylvia_base::JsonMap;
 use sylvia_domain::package_library::manifest_from_record;
 use sylvia_owner::ruleset_test_worker::scenario_owner;
 
+#[path = "srd_lite_features/mod.rs"]
+mod features;
 #[path = "magic_items/plus_armor.rs"]
 mod magic_items_plus_armor;
 #[path = "magic_items/plus_weapon.rs"]
@@ -978,6 +980,38 @@ fn the_bard_gives_bardic_inspiration_in_a_fight() {
         }]
     });
     let result = play(scenario);
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// The die lasts one hour. 59 minutes after the bard gave it, the wolf misses a save by 4 and its
+/// d6 makes it; a second die is gone after the full hour, so the same save fails with no d6 rolled.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_bardic_inspiration_die_lasts_an_hour() {
+    let (participants, entities) = bard_and_fighter();
+    let later = |rounds: i64| tool("advance_srd_lasting_time", json!({"elapsed_rounds": rounds}));
+    let save = || saves("wolf-1", "wisdom", "frightened");
+    let outcome = |index: usize, die: J, outcome: &str| {
+        json!([
+            committed(index),
+            {"subject": "tool_results", "path": [index, "result", "result", "context", "_outcome"], "equals": outcome},
+            {"subject": "state", "path": [ENTITIES, "wolf-1", "bardic_inspiration_die"], "equals": die}
+        ])
+    };
+    let result = play(json!({
+        "id": "bardic-inspiration-hour",
+        "description": "The wolf holds a Bardic Inspiration die for 59 minutes, then another for the whole hour.",
+        "covers": [],
+        "initial_state": [{"key": "entities", "value": entities}],
+        "participants": participants,
+        "rolls": [d20(10), d6(4), d20(10)],
+        "steps": [
+            step("I sing to the wolf, and we wait most of an hour.",
+                 vec![wolf(), inspire("wolf-1", 10.0), later(590), save()], outcome(3, J::Null, "success")),
+            step("I sing to it again, and we wait the hour out.",
+                 vec![inspire("wolf-1", 10.0), later(600), save()], outcome(2, J::Null, "failure")),
+        ]
+    }));
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
@@ -8614,6 +8648,187 @@ fn a_stop_during_the_disposition_leaves_the_closing_scene() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
+/// The GM's control when it is asked for an out-of-character answer alone.
+const ANSWER_ASKED: &str = "SYLVIA_GM_OUT_OF_CHARACTER_ANSWER";
+
+/// What the bard's player asks out of character, and the answer.
+const QUESTION: &str = "How far can the wolf move?";
+const ANSWER: &str = "Forty feet on its turn.";
+/// The answer as the story keeps it.
+const ANSWERED: &str = "OOC — Sylvia: Forty feet on its turn.";
+
+/// [`fight_closed_with`] `scene`, where the player also asked [`QUESTION`].
+fn asked_out_of_character(scene: &str, id: &str, after: Vec<J>, expect: J, steps: Vec<J>) -> J {
+    let mut scenario = fight_closed_with(scene, id, after, expect, false, steps);
+    scenario["steps"][0]["ooc"] = json!(QUESTION);
+    scenario
+}
+
+/// The next turn, whose story so far must be `shown`.
+fn the_story_is(shown: J) -> J {
+    json!({"kind": "gm_turn", "message": "I wait.", "expect": [], "replies": [
+        when_shown(json!({"kind": "narration", "text": "The hunter nods to you."}), shown)]})
+}
+
+/// The reply to the ask for the out-of-character answer alone, after `shown`.
+fn answers_the_question(shown: J) -> J {
+    json!({"kind": "narration", "text": ANSWER,
+           "expect_request": {"shown": shown, "new_contains": [ANSWER_ASKED], "contains": [QUESTION]}})
+}
+
+/// The player asked something out of character, and the closing scene shown doesn't answer it. The
+/// disposition without words is accepted, then the GM is asked for the answer alone, and the player
+/// reads it after the scene. The scene is told once.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_question_out_of_character_is_answered_after_the_shown_scene() {
+    let result = play(asked_out_of_character(
+        CLOSING,
+        "closing-first-ooc",
+        vec![
+            when_shown(wordless_disposition(), fight_then_closing()),
+            answers_the_question(fight_then_closing()),
+        ],
+        json!([
+            {"subject": "tool_results", "path": [6, "result", "status"], "equals": "accepted"},
+            {"subject": "tool_results", "path": [7, "result", "status"], "equals": "campaign_file_unchanged"},
+            {"subject": "control", "path": ["owner"], "equals": "player"}
+        ]),
+        vec![the_story_is(fight_then(&[CLOSING, ANSWERED]))],
+    ));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// The GM calls a tool when it is asked for that answer alone. The call isn't carried out, and it is
+/// asked again: a request that carried the call would hold it without a result, which the scripted
+/// model service refuses, as it refuses it in every scenario.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_question_out_of_character_is_asked_again_after_a_tool_call() {
+    let mut called = wordless_disposition();
+    called["not_offered"] = json!(true);
+    called["expect_request"] = json!({"shown": fight_then_closing(), "new_contains": [ANSWER_ASKED]});
+    let result = play(asked_out_of_character(
+        CLOSING,
+        "closing-first-ooc-call",
+        vec![wordless_disposition(), called, answers_the_question(fight_then_closing())],
+        json!([
+            {"subject": "tool_results", "path": [7, "result", "status"], "equals": "campaign_file_unchanged"},
+            {"subject": "control", "path": ["owner"], "equals": "player"}
+        ]),
+        vec![the_story_is(fight_then(&[CLOSING, ANSWERED]))],
+    ));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// The model service fails while the GM is asked for that answer. The player has the whole reply and
+/// its records are saved, so it stays finished: nothing offers to tell it again.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_reply_stays_finished_when_its_answer_out_of_character_never_comes() {
+    let result = play(asked_out_of_character(
+        CLOSING,
+        "closing-first-ooc-fails",
+        vec![wordless_disposition(), json!({"kind": "fail"})],
+        json!([{"subject": "control", "path": ["owner"], "equals": "player"}]),
+        vec![the_closing_scene_stays()],
+    ));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// The rules refuse the reply's records three times over, and its scene doesn't answer the player's
+/// question. The answer is still asked for, and comes after the scene.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_question_out_of_character_is_answered_when_the_records_are_refused() {
+    let result = play(asked_out_of_character(
+        GIVEN,
+        "refused-records-ooc",
+        vec![
+            leathers_given(),
+            leathers_given(),
+            leathers_given(),
+            answers_the_question(fight_then(&[GIVEN, UNSAVED])),
+        ],
+        J::Array(still_has_her_leathers().to_vec()),
+        vec![the_story_is(fight_then(&[GIVEN, ANSWERED, UNSAVED]))],
+    ));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// The same question answered with the disposition: the player reads the answer after the scene.
+/// More scene beside it is refused, and the disposition without it settles.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn an_ooc_answer_may_follow_the_shown_closing_scene() {
+    let answered = |blocks: J| {
+        let mut call = wordless_disposition();
+        call["arguments"]["revised_player_facing_response"] = blocks;
+        call
+    };
+    let answer = json!({"kind": "ooc", "text": ANSWER});
+    let more = json!({"kind": "narration", "text": "The wolf bolts into the trees."});
+    let result = play(asked_out_of_character(
+        CLOSING,
+        "closing-first-ooc-answer",
+        vec![
+            when_shown(answered(json!([more, answer.clone()])), fight_then_closing()),
+            when_shown(answered(json!([answer])), fight_then_closing()),
+        ],
+        json!([
+            {"subject": "tool_results", "path": [7, "result", "code"], "equals": "campaign_file_scene_already_shown"},
+            {"subject": "tool_results", "path": [8, "result", "status"], "equals": "campaign_file_unchanged"}
+        ]),
+        vec![the_story_is(fight_then(&[CLOSING, ANSWERED]))],
+    ));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// What the page says after a finished reply that left its records unsaved.
+const UNSAVED: &str = "note: This reply is finished, but the game couldn't save all of it. Not saved yet: \
+    changes to the characters. The Game Master will be asked to put this right in its next reply, and \
+    you can go on playing.";
+
+/// The player has read the whole reply, and the rules refuse the change it tells three times over.
+/// The reply still ends: the turn is the player's, a note after it says what wasn't saved, and the
+/// next reply's GM is told the scene again, so its disposition can put it right. The player reads
+/// the scene once, and the note is gone once that disposition is saved. A reply whose refused
+/// records changed nothing leaves no note.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_told_reply_ends_when_its_records_are_refused() {
+    let mut expect = still_has_her_leathers().to_vec();
+    expect.push(json!({"subject": "control", "path": ["owner"], "equals": "player"}));
+    let result = play(fight_closed_with(
+        GIVEN,
+        "told-records-refused",
+        vec![leathers_given(), leathers_given(), leathers_given()],
+        J::Array(expect),
+        false,
+        vec![
+            json!({"kind": "gm_turn", "message": "I wait.", "expect": still_has_her_leathers(), "replies": [
+                json!({"kind": "narration", "text": NOT_GIVEN,
+                       "expect_request": {"new_contains": [UNSETTLED], "contains": [GIVEN],
+                                          "shown": fight_then(&[GIVEN, UNSAVED])}})]}),
+            json!({"kind": "gm_turn", "message": "I look around.", "expect": [], "replies": [
+                json!({"kind": "narration", "text": "The trail runs north.",
+                       "expect_request": {"new_omits": [UNSETTLED], "shown": fight_then(&[GIVEN, NOT_GIVEN])}})]}),
+        ],
+    ));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+
+    let mut nothing = wordless_disposition();
+    nothing["arguments"]["facts"] = json!([]);
+    let result = play(closing_shown_first(
+        "told-nothing-refused",
+        vec![nothing.clone(), nothing.clone(), nothing],
+        json!([{"subject": "control", "path": ["owner"], "equals": "player"}]),
+        false,
+        vec![the_closing_scene_stays()],
+    ));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
 /// A closing scene that gives away the armor the bard is wearing, which the rules refuse.
 const GIVEN: &str = "You shrug off your leathers and throw them over the wolf, and it goes still.";
 
@@ -12019,6 +12234,15 @@ fn starter(kind: &str, id: &str) -> (J, J) {
 
 /// [`starter`], with `edit` changing the character's data and saved state first.
 fn starter_with(kind: &str, id: &str, edit: impl FnOnce(&mut JsonMap, &mut JsonMap)) -> (J, J) {
+    try_starter_with(kind, id, edit).unwrap()
+}
+
+/// [`starter_with`], or why the Ruleset refuses the character.
+fn try_starter_with(
+    kind: &str,
+    id: &str,
+    edit: impl FnOnce(&mut JsonMap, &mut JsonMap),
+) -> Result<(J, J), String> {
     let starters = read_json("app-data/campaign/srd-starters.json");
     let character = starters.as_array().unwrap().iter().find(|c| c["id"] == kind).unwrap();
     let record = read_json("rulesets/srd-lite/package-record.json");
@@ -12036,10 +12260,10 @@ fn starter_with(kind: &str, id: &str, edit: impl FnOnce(&mut JsonMap, &mut JsonM
         declaration.get("initial_state_validation"),
         character.get("setting_data"),
     )
-    .unwrap();
+    .map_err(|refused| format!("{refused:?}"))?;
     let participant =
         json!({"id": id, "kind": declaration["kind"], "schema_id": declaration["schema_id"], "data": data});
-    (participant, J::Object(state))
+    Ok((participant, J::Object(state)))
 }
 
 /// The Ruleset's check of a new character works every value out for each ready-made character, one
@@ -12195,6 +12419,72 @@ fn rage_lasts_while_she_attacks_and_ends_when_she_stops() {
             ),
         ],
         vec![d20(2), d20(3)],
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A Rage lasts to the end of her next turn: she enters it and doesn't attack, and still rages. On
+/// that next turn a Bonus Action alone extends it, spending no use; after a turn with neither, it ends.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn rage_outlasts_the_turn_it_starts_and_a_bonus_action_extends_it() {
+    let raging =
+        |active: bool| json!([mara(&["rage_active"], json!(active)), mara(&["resources", "rage"], json!(1))]);
+    let turn = |replies: Vec<J>| [replies, vec![ends_the_turn(), ends_the_turn()]].concat();
+    let result = barbarian_fight(
+        "rage-extended",
+        |_| {},
+        vec![
+            step("I rage and wait for the wolf.", turn(vec![rage()]), raging(true)),
+            step("I roar and hold my ground.", turn(vec![rage()]), raging(true)),
+            step("I hold back and watch it.", turn(vec![]), raging(false)),
+        ],
+        vec![],
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// The first line of the last card, which is the turn that just began.
+fn turn_card_says(label: &str, value: &str) -> J {
+    json!({"subject": "receipt", "path": ["result", "result_card", "details", 0],
+           "equals": {"label": label, "value": value, "emphasis": false}})
+}
+
+/// A Rage extended on every turn ends after 10 minutes (100 turns), and the card says so.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_rage_ends_after_ten_minutes_however_often_it_is_extended() {
+    let physical = json!(["bludgeoning", "piercing", "slashing"]);
+    let result = barbarian_fight(
+        "rage-ten-minutes",
+        |state| {
+            let raging = json!({
+                "rage_active": true, "rage_damage_bonus": 2, "damage_resistances": physical,
+                "rage_added_resistances": physical, "turns_started": 99, "rage_started_turn": 1,
+                "rage_renewed_turn": 99
+            });
+            for (field, value) in raging.as_object().unwrap() {
+                state[field] = value.clone();
+            }
+        },
+        vec![
+            step(
+                "I swing at it.",
+                vec![mara_swings()],
+                json!([mara(&["turns_started"], json!(100)), mara(&["rage_active"], json!(true))]),
+            ),
+            step(
+                "I keep at it.",
+                vec![ends_the_turn(), ends_the_turn()],
+                json!([
+                    mara(&["turns_started"], json!(101)),
+                    mara(&["rage_active"], json!(false)),
+                    mara(&["damage_resistances"], json!([])),
+                    turn_card_says("Rage ended", "It has lasted 10 minutes")
+                ]),
+            ),
+        ],
+        vec![d20(2)],
     );
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
@@ -13054,6 +13344,81 @@ fn leaving_a_failed_response_on_the_players_turn_ends_no_turn() {
              "replies": [answer],
              "expect": [{"subject": "control", "path": ["actor_id"], "equals": "neri"},
                         {"subject": "control", "path": ["owner"], "equals": "player"}]}
+        ]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// The GM's control when the player pressed a button after an unfinished response.
+const PRESSED_ACTION: &str = "SYLVIA_GM_PRESSED_ACTION_CONTINUATION";
+
+/// A response fails after the fight starts, on the bard's turn, and she presses End turn. The GM
+/// is asked about the action she pressed and plays the wolf, whose turn it now is: nothing ends it
+/// for the GM. Her next message then needs no choice about the failed response.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_button_pressed_after_a_failed_response_is_answered() {
+    let (bard, bard_state) = rift_member(0, "neri", None);
+    let mut moves = wolf_moves_to(30.0);
+    moves["expect_request"] =
+        json!({"contains": [PRESSED_ACTION], "omits": [LEFT_TURN], "decision_owner": "gm"});
+    let result = play(json!({
+        "id": "pressed-after-failure", "description": "End turn goes on from a failed response.",
+        "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+        "participants": [bard],
+        "rolls": [{"sides": 20, "value": 15}, {"sides": 20, "value": 5}],
+        "steps": [
+            {"kind": "gm_turn", "message": "A wolf! I get ready.",
+             "replies": [wolf(), the_fight_starts(), {"kind": "fail"}], "fails": true,
+             "expect": [{"subject": "receipt", "path": ["retry_offered"], "equals": true}]},
+            {"kind": "player_action",
+             "source": {"kind": "panel", "surface_id": "srd-coordinate-map", "action_id": "end-turn"},
+             "selection": {}, "confirm": true,
+             "expect": [{"subject": "receipt", "path": ["status"], "equals": "committed"}]},
+            {"kind": "player_action_response",
+             "replies": [moves, tool("end_combat_turn", json!({})),
+                         {"kind": "narration", "text": "The wolf pads closer. Your move, Neri."}],
+             "expect": [{"subject": "control", "path": ["actor_id"], "equals": "neri"},
+                        {"subject": "control", "path": ["owner"], "equals": "player"}]},
+            {"kind": "gm_turn", "message": "I size it up.",
+             "replies": [{"kind": "narration", "text": "It is lean and grey.",
+                          "expect_request": {"new_omits": [PRESSED_ACTION]}}],
+             "expect": []}
+        ]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// The player goes on from a failed response with a message, and the GM's reply ends with its
+/// closing scene shown before the Campaign File disposition, so no words are left to save when it
+/// ends. The reply is finished, and the next message is an ordinary one.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_reply_after_a_failed_response_may_end_with_its_closing_scene_shown() {
+    let (bard, bard_state) = rift_member(0, "neri", None);
+    let replies = [
+        tool("take_dodge_action", json!({"actor": "neri"})),
+        tool("end_combat_turn", json!({})),
+        wolf_moves_to(30.0),
+        tool("end_combat_turn", json!({})),
+        closing_scene(CLOSING),
+        wordless_disposition(),
+    ];
+    let result = play(json!({
+        "id": "closing-shown-after-failure",
+        "description": "A reply that goes on from a failed one ends with its closing scene shown.",
+        "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+        "participants": [bard],
+        "rolls": [{"sides": 20, "value": 15}, {"sides": 20, "value": 5}],
+        "steps": [
+            {"kind": "gm_turn", "message": "I look around.",
+             "replies": [wolf(), the_fight_starts(), {"kind": "fail"}], "fails": true, "expect": []},
+            {"kind": "gm_turn", "message": "I dodge and wait.", "redirect": true, "discard": true,
+             "replies": replies, "expect": []},
+            {"kind": "gm_turn", "message": "I wait.",
+             "replies": [{"kind": "narration", "text": "The hunter nods to you."}], "expect": []}
         ]
     }));
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
@@ -17812,8 +18177,9 @@ fn the_wolf_drops_bram() -> Vec<J> {
     ]
 }
 
+/// A Wolf's Bite that hits: 1d6 of its stat block's damage.
 fn the_bites_dice() -> Vec<J> {
-    [rolled(20, &[18]), rolled(4, &[3, 2])].concat()
+    [rolled(20, &[18]), rolled(6, &[5])].concat()
 }
 
 fn neri_cures_bram_in_the_fight() -> J {

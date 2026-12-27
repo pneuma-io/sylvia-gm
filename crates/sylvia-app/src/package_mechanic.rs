@@ -21,8 +21,9 @@ use sylvia_domain::authority::{MechanicContext, MechanicOutcome, MechanicsChoice
 use sylvia_domain::error::DomainError;
 use sylvia_domain::package_library::{canonical_json_bytes, ParticipantArtifactDeclaration, ToolDeclaration};
 use sylvia_engine::dice::{Dice, RolledDie};
-use sylvia_engine::exec::bridge::{json_safe, mutable_json, nested_get};
+use sylvia_engine::exec::bridge::{json_safe, mutable_json, nested_get, Held};
 use sylvia_engine::exec::context::{deep_copy, ChoiceControl, NestedMode, ProcedureExecutor};
+use sylvia_engine::exec::moments::Features;
 use sylvia_engine::exec::procedures::ExecProcedure;
 use sylvia_engine::exec::spending::{BridgeCounts, Cost, Ledger, TurnCount};
 use sylvia_engine::exec::tool::{holder_count, prepare_tool_context, reads_open, Prepared, ToolResult};
@@ -35,6 +36,7 @@ use sylvia_engine::expr::value::{Dict, Value};
 use sylvia_engine::expr::ExecutionBudget;
 use sylvia_engine::ruleset::action_guarantees::ActionGuarantees;
 use sylvia_engine::ruleset::character_building::ACTION_PARAMETERS;
+use sylvia_engine::ruleset::character_features::Feature;
 use sylvia_engine::ruleset::expression_names::{roots_read, step_names, tool_names};
 use sylvia_engine::ruleset::runtime_tables::RuntimeTables;
 use sylvia_store::narration::NarrationState;
@@ -151,6 +153,7 @@ pub(crate) struct PackageHost {
     definitions: Value,
     procedures: Vec<ExecProcedure>,
     ledger: Option<Ledger>,
+    features: Option<Features>,
     /// The names each tool and each procedure has, so a value's text is a formula or plain text.
     tool_names: BTreeMap<String, Arc<BTreeSet<String>>>,
     procedure_names: BTreeMap<String, Arc<BTreeSet<String>>>,
@@ -186,6 +189,7 @@ impl PackageHost {
                 })
                 .collect(),
             ledger: Ledger::read(runtime),
+            features: Features::read(runtime),
             tool_names: tool_names(&Data::Dict(runtime.ruleset.clone())),
             procedure_names: runtime
                 .procedures
@@ -235,6 +239,9 @@ impl ToolHost for PackageHost {
     }
     fn ledger(&self) -> Option<&Ledger> {
         self.ledger.as_ref()
+    }
+    fn features(&self) -> Option<&Features> {
+        self.features.as_ref()
     }
     fn tool_names(&self, tool: &str) -> Option<Arc<BTreeSet<String>>> {
         self.tool_names.get(tool).cloned()
@@ -1117,6 +1124,19 @@ impl StateBridge for PlayerViewBridge {
         Ok(Value::from_json(&result))
     }
 
+    fn hold(&self) -> Held {
+        let mut held = self.inner.hold();
+        held.shown_combat = Some(self.combat.clone());
+        held
+    }
+
+    fn put_back(&mut self, mut held: Held) {
+        if let Some(combat) = held.shown_combat.take() {
+            self.combat = combat;
+        }
+        self.inner.put_back(held);
+    }
+
     fn register_spatial_private_variable(&mut self, name: &str) {
         self.inner.spatial_mut().register_private(name);
     }
@@ -1410,8 +1430,31 @@ impl Seen {
     }
 }
 
+/// The features one tool uses, and the inputs that say whose and which.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UsedFeatures {
+    pub holder_input: String,
+    pub feature_input: String,
+    /// In the author's order.
+    pub features: Vec<UsedFeature>,
+}
+
+/// A feature a character can use, in the player's words.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UsedFeature {
+    pub id: String,
+    pub label: String,
+    pub text: Option<String>,
+    /// The inputs it needs picked, as a control's `choices`; null for none.
+    pub choices: Json,
+    /// The inputs the panel fills with what the player chose on it.
+    pub chosen: BTreeSet<String>,
+    /// The older control its own stands in for.
+    pub replaces: Option<String>,
+}
+
 /// The names a control's own declaration reads, with their values.
-pub type ControlNames = BTreeMap<&'static str, Json>;
+pub type ControlNames = BTreeMap<String, Json>;
 
 impl PlayerActionChecker {
     /// An expression of the control's own declaration (who has it, where a choice's values come
@@ -1419,7 +1462,7 @@ impl PlayerActionChecker {
     /// doesn't evaluate: such an expression can't grant a control or offer a value.
     pub fn evaluate(&self, expression: &str, names: &ControlNames) -> Option<Json> {
         let host = self.0.host();
-        let vars = dict_of(&names.iter().map(|(name, value)| ((*name).to_owned(), value.clone())).collect());
+        let vars = dict_of(&names.iter().map(|(name, value)| (name.clone(), value.clone())).collect());
         let combat = vars.get("combat").cloned().unwrap_or_else(|| Value::dict(Dict::new()));
         let empty = Dict::new();
         let eval = sylvia_engine::expr::eval::EvalContext {
@@ -1480,7 +1523,7 @@ impl PlayerActionChecker {
         let host = self.0.host();
         let tool = host.tool(&self.0.tool_name)?;
         let combat = Value::dict(seen.bridge(&self.0.package_id).ok()?.combat().clone());
-        let names = ControlNames::from([("combat", json_safe(&combat).ok()?)]);
+        let names = ControlNames::from([("combat".to_owned(), json_safe(&combat).ok()?)]);
         let fails = |condition: &str| {
             roots_read(condition).is_some_and(|roots| roots.iter().all(|root| root == "combat"))
                 && self.evaluate(condition, &names) == Some(Json::Bool(false))
@@ -1512,6 +1555,52 @@ impl PlayerActionChecker {
     /// Whether the Ruleset says what this tool costs; an empty `spends` says it costs nothing.
     pub fn declares_cost(&self) -> bool {
         self.0.host().tool(&self.0.tool_name).is_some_and(|tool| tool.spends.is_some())
+    }
+
+    /// The features this control's tool uses, when it is the tool its Ruleset uses them with.
+    pub fn used_features(&self) -> Option<UsedFeatures> {
+        let host = self.0.host();
+        let declared = host.features()?.declared();
+        let uses = declared.uses.as_ref().filter(|uses| uses.tool == self.0.tool_name)?;
+        let used = declared.features.iter().filter(|(_, feature)| feature.used.is_some());
+        Some(UsedFeatures {
+            holder_input: uses.holder.clone(),
+            feature_input: uses.feature.clone(),
+            features: used
+                .map(|(id, feature)| UsedFeature {
+                    id: id.clone(),
+                    label: feature.label.clone(),
+                    text: feature.text.clone(),
+                    choices: feature
+                        .used
+                        .as_ref()
+                        .filter(|used| !used.picks.is_empty())
+                        .and_then(|used| serde_json::to_value(&used.picks).ok())
+                        .unwrap_or_default(),
+                    chosen: feature.used.iter().flat_map(|used| used.chosen.keys().cloned()).collect(),
+                    replaces: feature.used.as_ref().and_then(|used| used.replaces.clone()),
+                })
+                .collect(),
+        })
+    }
+
+    /// The features `character` has and can use, by id; none when the Ruleset can't work it out.
+    pub fn features_held(&self, character: &str, seen: &Seen) -> BTreeSet<String> {
+        self.held(character, seen, |feature| feature.used.is_some())
+    }
+
+    /// Whether `character` has a feature that answers at `moment` with `change`; not when the Ruleset
+    /// can't work it out.
+    pub fn has_answer(&self, character: &str, seen: &Seen, moment: &str, change: &str) -> bool {
+        !self.held(character, seen, |feature| feature.answers_with(moment, change)).is_empty()
+    }
+
+    fn held(&self, character: &str, seen: &Seen, kind: impl Fn(&Feature) -> bool) -> BTreeSet<String> {
+        let (host, tool) = (self.0.host(), &self.0.tool_name);
+        let held = |mut bridge| {
+            sylvia_engine::exec::features_held::held(&*host, &mut bridge, tool, character, kind).ok()
+        };
+        seen.bridge(&self.0.package_id).ok().and_then(held).unwrap_or_default()
     }
 
     /// What the Ruleset's turn gives `entity`, and what is left of it.
@@ -1567,7 +1656,8 @@ impl PlayerActionChecker {
         Some(after)
     }
 
-    /// The campaign's records once this tool's cost for these inputs is taken, or `None` when it
+    /// The campaign's records once this tool's cost for these inputs is taken, and the use of a
+    /// feature is counted, or `None` when it
     /// takes nothing now: it costs nothing, can't be paid, or its own preconditions refuse it.
     pub fn paid(&self, parameters: &JsonMap, seen: &Seen, open: &BTreeSet<String>) -> Option<Seen> {
         let inner = &*self.0;
@@ -1589,8 +1679,10 @@ impl PlayerActionChecker {
             None,
             NestedMode::Preflight,
         );
-        let Ok(Prepared::Context(ctx)) = prepared else { return None };
+        let Ok(Prepared::Context(mut ctx)) = prepared else { return None };
         let counts = sylvia_engine::exec::spending::after(&ctx.extras.charges);
+        let used =
+            sylvia_engine::exec::feature_use::recorded(&inner.tool_name, host.features(), &mut ctx).ok()?;
         let mut after = seen.clone();
         let entities = after.state.get_mut(&format!("{}.entities", inner.package_id))?;
         for ((entity, field), count) in counts {
@@ -1599,6 +1691,12 @@ impl PlayerActionChecker {
                 at = at.as_object_mut()?.entry(part).or_insert_with(|| serde_json::json!({}));
             }
             *at = count.into();
+        }
+        if let Some((holder, records)) = used {
+            let holder = entities.get_mut(&holder)?.as_object_mut()?;
+            for (field, record) in &records {
+                holder.insert(field.clone(), json_safe(record).ok()?);
+            }
         }
         Some(after)
     }
@@ -1860,6 +1958,7 @@ pub fn take_player_facing_lines(result: &mut Json) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
     use std::sync::Arc;
 
     fn rules(errors: &[&str]) -> Value {
@@ -1909,5 +2008,65 @@ mod tests {
         );
         let retreat = "Finish the forced retreat (begin_srd_reaction_retreat) before ending the turn.";
         assert_eq!(refused(Some("precondition"), retreat, &[retreat]), GENERAL);
+    }
+
+    /// What a player's own preview reads after steps are taken back: where the body stands, the fight,
+    /// and a map that answers again.
+    #[test]
+    fn a_players_view_goes_back_with_the_steps_taken_back() {
+        let runner = json!({
+            "id": "runner", "map_id": "field", "position": [2.5, 2.5, 0.0],
+            "footprint": {"kind": "box", "half_extents": [0.4, 0.4]}, "height": 1.8, "facing": [1, 0],
+            "active": true, "movement": "blocking", "visibility": "opaque",
+            "metadata": {"player": {"label": "Runner", "kind": "unit"}},
+        });
+        let scene = json!({
+            "format": 1,
+            "map": {
+                "id": "field", "revision": 0, "bounds": {"min": [0, 0, 0], "max": [20, 20, 10]},
+                "grid": {"cell_size": 1, "unit": "m", "origin": [0, 0]},
+                "layers": [{"id": "ground", "min_elevation": 0, "max_elevation": 10}],
+            },
+            "geometry": [], "entities": [runner], "zones": [], "terrain": [],
+        });
+        let roots = json!({
+            "views.state": {"scene": scene}, "views.entities": {}, "views.combat": {"round": 1},
+        });
+        let Value::Dict(roots) = Value::from_json(&roots) else { unreachable!("an object") };
+        let memory = MemoryStateBridge::new("views", &roots, None).expect("a bridge");
+        let mut view = PlayerViewBridge::new(memory).expect("a view");
+        let step = |to: f64| {
+            Value::from_json(&json!({
+                "map_id": "field", "expected_revision": 0, "target": {"kind": "entity", "id": "runner"},
+                "patch": {"position": [to, 2.5, 0.0]},
+            }))
+        };
+        let clear_way = |view: &mut PlayerViewBridge| {
+            let ahead = Value::from_json(&json!({
+                "map_id": "field", "moving_entity_id": "runner", "destination": [12.5, 2.5, 0.0],
+                "include_entities": true,
+            }));
+            let result = view.spatial_query("state.scene", "sweep", &ahead, &Value::None).expect("an answer");
+            json_safe(&nested_get(&result, "distance")).expect("a number")
+        };
+        let stands = |view: &PlayerViewBridge| {
+            let Value::List(bodies) = view.read_field("state", "scene.entities").expect("the bodies") else {
+                panic!("a list of bodies")
+            };
+            json_safe(&nested_get(&bodies[0], "position")).expect("a place")
+        };
+
+        let first = clear_way(&mut view);
+        let held = view.hold();
+        view.spatial_mutation("state.scene", &step(8.5)).expect("a step");
+        view.combat_mut().insert("round".into(), Value::Int(7));
+        assert_ne!(clear_way(&mut view), first, "the step counts until it is taken back");
+        view.put_back(held);
+
+        assert_eq!(stands(&view), json!([2.5, 2.5, 0.0]));
+        assert_eq!(view.combat()["round"], Value::Int(1));
+        assert_eq!(clear_way(&mut view), first, "the map answers as it did");
+        view.spatial_mutation("state.scene", &step(5.5)).expect("another step from the same place");
+        assert_eq!(stands(&view), json!([5.5, 2.5, 0.0]));
     }
 }

@@ -3,21 +3,25 @@
 
 use crate::initial_character_state::validate_initial_character_contract;
 use crate::package_runtime::{
-    runtime_dot_less_write_diagnostics, validate_package_runtime, PackageRuntimeFailure,
-    PACKAGE_RUNTIME_BYTE_LIMIT, PACKAGE_RUNTIME_PATH,
+    load_authored_runtime_yaml, runtime_dot_less_write_diagnostics, validate_package_runtime,
+    PackageRuntimeFailure, PACKAGE_RUNTIME_BYTE_LIMIT, PACKAGE_RUNTIME_PATH,
 };
+use crate::ruleset_check::PACKAGE_RECORD_PATH;
 use crate::setting_character_requirements::{
     parse_setting_character_requirements, CHARACTER_REQUIREMENTS_PATH,
 };
+use sylvia_base::yaml::Data;
 use sylvia_base::{json, Json, JsonMap};
 use sylvia_domain::error::{DomainError, DomainResult, RulesetDiagnostic};
 use sylvia_domain::json_read::same_value;
 use sylvia_domain::package_archive::{admit_package_archive, AdmittedPackageArchive};
 use sylvia_domain::package_library::{
-    campaign_setting_entries, canonical_json_bytes, PackageCandidate, PackageSurfaceProjection,
-    StatePredicate, SurfaceDeclaration, ToolDeclaration,
+    campaign_setting_entries, canonical_json_bytes, PackageCandidate, PackageManifest,
+    PackageSurfaceProjection, StatePredicate, SurfaceDeclaration, ToolDeclaration,
+    ENGINE_FEATURE_CHARACTER_FEATURES, ENGINE_FEATURE_DRY_RUN, ENGINE_FEATURE_SPATIAL_PATH_AWAY,
 };
 use sylvia_domain::value_ops::py_utf8_decode;
+use sylvia_engine::ruleset::character_features::SECTION;
 use sylvia_store::{AuthorityStore, StoreError};
 
 const REQUIREMENTS_BYTE_LIMIT: i64 = 256 * 1024;
@@ -133,6 +137,9 @@ pub fn validate_admitted_package_runtimes_except(
         let runtime_bytes = admitted.read_file(runtime_file)?;
         match validate_package_runtime(&manifest.package_id, &manifest.tools, &runtime_bytes) {
             Ok(()) => {
+                if let Some(unsaid) = unsaid_need(manifest, &runtime_bytes) {
+                    return Err(runtime_rejected(vec![unsaid]));
+                }
                 // The package half of the action guarantees' build-time check.
                 let problems = crate::action_guarantees::package_problems_at(
                     &manifest.package_id,
@@ -186,6 +193,62 @@ pub fn validate_admitted_package_runtimes_except(
         }
     }
     Ok(())
+}
+
+/// Something a runtime may use that only newer engines know: the word it is written with, the engine
+/// feature a package that uses it needs, the code of the finding, and whether the runtime uses it.
+type Newer = (&'static str, &'static str, &'static str, fn(&Data) -> bool);
+
+const NEWER: [Newer; 3] = [
+    (SECTION, ENGINE_FEATURE_CHARACTER_FEATURES, "character_features_invalid", |runtime| {
+        runtime.get_str(SECTION).is_some()
+    }),
+    ("dry_run", ENGINE_FEATURE_DRY_RUN, "package_runtime_invalid", |runtime| {
+        holds(runtime, |item| item.get_str("dry_run").is_some_and(|body| body.get_str("do").is_some()))
+    }),
+    ("away_from", ENGINE_FEATURE_SPATIAL_PATH_AWAY, "package_runtime_invalid", |runtime| {
+        holds(runtime, |item| {
+            let query = item.get_str("spatial_query").and_then(|asked| asked.get_str("query"));
+            query.is_some_and(|query| query.get_str("away_from").is_some())
+        })
+    }),
+];
+
+/// Whether `item`, or anything inside it, is what `sought` looks for.
+fn holds(item: &Data, sought: fn(&Data) -> bool) -> bool {
+    sought(item)
+        || match item {
+            Data::Dict(entries) => entries.iter().any(|(_, value)| holds(value, sought)),
+            Data::List(items) => items.iter().any(|value| holds(value, sought)),
+            _ => false,
+        }
+}
+
+/// What a runtime uses that only newer engines know, in a package that doesn't say it needs one.
+/// An older app would call the runtime damaged instead of saying what it lacks.
+fn unsaid_need(manifest: &PackageManifest, runtime: &[u8]) -> Option<RulesetDiagnostic> {
+    let needs = manifest.compatibility.get("requires").and_then(Json::as_array);
+    let said =
+        |feature: &str| needs.is_some_and(|needs| needs.iter().any(|need| need.as_str() == Some(feature)));
+    // Few packages write any of the words, and only those are read again.
+    let text = std::str::from_utf8(runtime).ok()?;
+    let unsaid: Vec<&Newer> =
+        NEWER.iter().filter(|(word, feature, ..)| !said(feature) && text.contains(word)).collect();
+    if unsaid.is_empty() {
+        return None;
+    }
+    let read = load_authored_runtime_yaml(runtime)?;
+    let (word, feature, code, _) = unsaid.into_iter().find(|(.., used)| used(&read))?;
+    Some(RulesetDiagnostic {
+        code: (*code).into(),
+        phase: "package_record".into(),
+        message: format!("the runtime uses {word}, and the package doesn't say it needs '{feature}'"),
+        file: Some(PACKAGE_RECORD_PATH.into()),
+        path: Some("$.compatibility.requires".into()),
+        package_id: Some(manifest.package_id.clone()),
+        guidance: Some(format!("Add '{feature}' to compatibility.requires.")),
+        ..Default::default()
+    })
 }
 
 /// The authoring corrections admission doesn't enforce, so packages already installed keep

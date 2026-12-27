@@ -231,6 +231,8 @@ pub struct ExecutionBudget {
     pub call_depth: Cell<u64>,
     pub private_random_sampled: Cell<bool>,
     pub preflight_only: bool,
+    /// Whether a `dry_run` step's `do` is running, at any depth: it may only look.
+    pub dry_run: Cell<bool>,
     /// An option's check, before the player picks every input: the inputs still to pick. A
     /// missing one isn't refused, and a precondition or cost that reads one is left to the
     /// check on the pick. Empty for every run that does something.
@@ -294,6 +296,7 @@ impl Default for ExecutionBudget {
             failures: Cell::new(0),
             empty_names: RefCell::default(),
             refused_failed_value: Cell::new(false),
+            dry_run: Cell::new(false),
         }
     }
 }
