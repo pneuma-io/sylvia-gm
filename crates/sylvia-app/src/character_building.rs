@@ -10,8 +10,19 @@
 //! one walk of the choices ([`Rules::offer`], [`Rules::check`]); [`Rules::apply`] refuses before
 //! anything changes, runs the apply tool against an in-memory copy, copies text answers, computes
 //! the derived fields and returns the next character. [`Rules::build`] repeats that per level.
-//! There is no store and no campaign: the campaign's settings, when there are any, are the
-//! package state the apply tool reads (`state.<field>`) and the `campaign` root of expressions.
+//! There is no store and no campaign: `campaign` is the package's `state` as the caller holds it,
+//! with the fight as its `combat` field when there is one. Expressions read it as the `campaign`
+//! root; the tools read the same two as `state` and `combat`.
+//!
+//! In a campaign the Ruleset's own action (`advancement.action`) takes the level, so that the
+//! change, its record and its undo are one ordinary action: [`action`] checks the picks before it
+//! runs and finishes the character after it, and [`guide`] writes the refusal a Game Master can
+//! answer in one more call. [`card`] is the same choices as the player's card shows them.
+
+pub(crate) mod action;
+pub mod card;
+mod guide;
+pub mod recommend;
 
 use crate::package_mechanic::{runtime_parameters, PackageHost};
 use crate::package_runtime::{parse_runtime, PackageRuntimeFailure, RuntimeBytes};
@@ -26,15 +37,18 @@ use sylvia_domain::package_library::{canonical_json_bytes, ParticipantArtifactDe
 use sylvia_engine::dice::Dice;
 use sylvia_engine::exec::bridge::{json_safe, nested_get, nested_set};
 use sylvia_engine::exec::context::{NestedMode, ProcedureExecutor};
-use sylvia_engine::exec::{execute_tool, Combat, MemoryStateBridge, StateBridge, ToolHost};
-use sylvia_engine::expr::{evaluate_expression, Dict, EvalContext, Value};
+use sylvia_engine::exec::{execute_tool, failed_values, Combat, MemoryStateBridge, StateBridge, ToolHost};
+use sylvia_engine::expr::{evaluate_expression, Dict, EvalContext, ExecutionBudget, Value};
 use sylvia_engine::ruleset::character_building::{
-    self as format, CharacterBuilding, Choice, Flow, Pick, Requirement,
+    self as format, Calculation, CharacterBuilding, Choice, Flow, Pick, Requirement,
 };
 use sylvia_engine::ruleset::state_kinds::{Declarations, STATE_KINDS};
 
 /// The id the character has inside an apply run. Nothing outside the run sees it.
 const CHARACTER_ID: &str = "character";
+
+/// The fight's place in the `campaign` root, and the package state it is.
+const FIGHT: &str = "combat";
 
 /// Which flow of the section.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -42,6 +56,8 @@ const CHARACTER_ID: &str = "character";
 pub enum Stage {
     Creation,
     Advancement,
+    /// Choices open outside a level (`between_levels`).
+    BetweenLevels,
 }
 
 impl Stage {
@@ -49,6 +65,7 @@ impl Stage {
         match self {
             Self::Creation => "creation",
             Self::Advancement => "advancement",
+            Self::BetweenLevels => "between_levels",
         }
     }
 }
@@ -125,7 +142,8 @@ impl Finding {
 }
 
 /// Defects that leave a sentence short but what is allowed known.
-pub const TEXT_DEFECTS: [&str; 2] = ["ruleset_reason_placeholder", "ruleset_label"];
+pub const TEXT_DEFECTS: [&str; 4] =
+    ["ruleset_reason_placeholder", "ruleset_label", "ruleset_default", "ruleset_recommended"];
 
 /// A choice none of its options could answer (every one taken already, say). It isn't offered,
 /// and the level goes ahead without a pick for it; an apply tool that can't do without the pick
@@ -138,9 +156,13 @@ pub struct OfferedOption {
     pub id: String,
     pub label: String,
     pub detail: Option<String>,
+    /// A few characters for the option's edge, such as a price.
+    pub aside: Option<String>,
     pub available: bool,
     /// Why it is unavailable, in player words.
     pub reason: Option<String>,
+    /// `many`: the options that have to be picked with it, by id.
+    pub needs: Vec<String>,
     /// `allocate`: the most points it takes.
     pub max: Option<i64>,
 }
@@ -164,6 +186,14 @@ pub struct OfferedChoice {
     pub values: Option<Vec<Json>>,
     /// `text`: the longest answer.
     pub max_length: Option<usize>,
+    /// The answer the player's card starts with.
+    pub default: Option<Json>,
+    /// The option ids the Ruleset recommends, best first, for [`Rules::recommend`] alone.
+    #[serde(skip)]
+    pub recommended: Vec<String>,
+    /// The ones it takes when none of those is left.
+    #[serde(skip)]
+    pub last_resort: Vec<String>,
 }
 
 impl OfferedChoice {
@@ -184,6 +214,16 @@ impl OfferedChoice {
             Some(row) => given.get(row),
         }
     }
+
+    /// Whether it may be left out: choosing nothing is allowed, and is what no answer means.
+    fn optional(&self) -> bool {
+        self.pick == "many" && self.count.is_some_and(|(min, _)| min <= 0)
+    }
+
+    /// Whether no answer but nothing is possible: a list the character already has whole.
+    fn nothing_left(&self) -> bool {
+        self.pick == "many" && self.count.is_some_and(|(_, max)| max <= 0)
+    }
 }
 
 /// What a character may choose now. Closed offers always say why.
@@ -192,9 +232,14 @@ pub struct Offer {
     pub stage: Stage,
     pub open: bool,
     pub reason: Option<String>,
+    /// Advancement: the next level is earned, and something else, such as a fight, keeps it closed.
+    pub waiting: bool,
     /// Advancement: the character's level now, and the level the answers make.
     pub level: Option<i64>,
     pub next_level: Option<i64>,
+    /// Advancement: the highest level earned already, such as the one a campaign starts at; `None`
+    /// when the next one isn't earned, or these rules need no award.
+    pub earned_level: Option<i64>,
     /// Advancement: the highest level these rules allow this character, when it can be read.
     pub maximum_level: Option<i64>,
     /// The choices the answers so far reach, in order; a `then` choice appears once its parent
@@ -336,6 +381,20 @@ impl Rules {
         })
     }
 
+    /// [`Rules::load`] with the declaration, among a package's `participants`, of the kind the
+    /// section builds.
+    pub fn of_package(
+        package_id: &str,
+        runtime_bytes: &(impl RuntimeBytes + ?Sized),
+        participants: &[ParticipantArtifactDeclaration],
+    ) -> Result<Self, Unavailable> {
+        let rules = Self::load(package_id, runtime_bytes, None)?;
+        match participants.iter().find(|item| item.kind == rules.building.participant_kind) {
+            Some(participant) => Self::load(package_id, runtime_bytes, Some(participant)),
+            None => Ok(rules),
+        }
+    }
+
     pub fn declaration(&self) -> &CharacterBuilding {
         &self.building
     }
@@ -344,6 +403,43 @@ impl Rules {
     pub fn blank_character(&self) -> Character {
         let schema_id = self.participant.as_ref().map_or("", |participant| participant.schema_id.as_str());
         Character::blank(&self.building.participant_kind, schema_id)
+    }
+
+    /// `character` with its next level earned: the fields `advancement.earned` sets, for
+    /// `advancement.requires` to read. Unchanged when these rules need no award, and at the highest
+    /// level they allow. The award tools decide when a level is earned; this says what that leaves
+    /// on the character.
+    pub fn earn(&self, character: &Character, campaign: &Json) -> Result<Character, Refusal> {
+        let Some(advancement) = self.building.advancement.as_ref().filter(|rules| !rules.earned.is_empty())
+        else {
+            return Ok(character.clone());
+        };
+        let refuse = |reason: String| Refusal::one(Finding::ruleset("ruleset_award", None, reason));
+        let mut scope = self.scope(character, campaign);
+        let whole = |expression: &str, name: &str| {
+            self.eval(expression, &scope)
+                .and_then(|value| {
+                    as_int(&value).ok_or_else(|| "gives no whole number for this character".into())
+                })
+                .map_err(|error| refuse(format!("{}.advancement.{name}: {error}", format::SECTION)))
+        };
+        let level = whole(&advancement.level, "level")?;
+        if level >= whole(&advancement.maximum_level, "maximum_level")? {
+            return Ok(character.clone());
+        }
+        scope.insert("next_level".into(), Value::Int(level + 1));
+        let mut state = to_dict(&character.state);
+        for (field, value) in
+            self.calculate(&advancement.earned, "advancement.earned", scope, &character.state)
+        {
+            let value = value.map_err(refuse)?;
+            nested_set(&mut state, &field, Value::from_json(&value))
+                .map_err(|error| refuse(format!("'{field}': {}", error.message())))?;
+        }
+        let mut earned = character.clone();
+        earned.state = to_json(&state).map_err(unwritable("state"))?;
+        self.check_result(character, &earned)?;
+        Ok(earned)
     }
 
     /// The choices open to `character` given the answers so far. Never fails: a closed offer
@@ -359,78 +455,41 @@ impl Rules {
     /// answer allowed. Empty means `apply` takes them. Defects in the wording alone are on the
     /// offer, not here.
     pub fn check(&self, stage: Stage, character: &Character, picks: &Json, campaign: &Json) -> Vec<Finding> {
+        self.checked(stage, character, picks, campaign).err().unwrap_or_default()
+    }
+
+    /// The walk through `picks` when `apply` takes them, or [`Rules::check`]'s findings.
+    fn checked(
+        &self,
+        stage: Stage,
+        character: &Character,
+        picks: &Json,
+        campaign: &Json,
+    ) -> Result<Checked, Vec<Finding>> {
         let (walk, offer) = self.walk(stage, character, picks, campaign);
-        let mut findings: Vec<Finding> = offer.findings.into_iter().filter(Finding::refuses).collect();
-        let Some(walk) = walk else {
+        let mut findings: Vec<Finding> =
+            offer.findings.iter().filter(|finding| finding.refuses()).cloned().collect();
+        let Some(mut walk) = walk else {
             if findings.is_empty() {
                 findings.push(Finding::ruleset("closed", None, offer.reason.unwrap_or_default()));
-                findings[0].code =
-                    if stage == Stage::Advancement { "advancement_closed" } else { "creation_closed" };
-            }
-            return findings;
-        };
-        findings.extend(walk.findings);
-        for choice in &walk.offered {
-            if choice.answer(picks).is_none() {
-                findings.push(Finding::player(
-                    "choice_missing",
-                    &choice.key(),
-                    Json::Null,
-                    allowed_of(choice),
-                    format!("Choose {}.", choice.label),
-                ));
-            }
-        }
-        if !picks.is_object() && !picks.is_null() {
-            findings.push(Finding {
-                code: "answer_type",
-                choice: None,
-                given: picks.clone(),
-                allowed: Json::Null,
-                reason: "Give the answers as a mapping from each choice to its answer.".into(),
-            });
-        }
-        let offered_keys =
-            || Json::Array(walk.offered.iter().map(|choice| Json::from(choice.key())).collect());
-        for (id, given) in picks.as_object().into_iter().flatten() {
-            let rows: Vec<&OfferedChoice> = walk.offered.iter().filter(|choice| &choice.id == id).collect();
-            if rows.is_empty() {
-                findings.push(Finding::player(
-                    "choice_unknown",
-                    id,
-                    given.clone(),
-                    offered_keys(),
-                    "This isn't one of the choices on offer now.",
-                ));
-            } else if rows.iter().any(|choice| choice.row.is_some()) {
-                // A repeated choice: a mapping from each row to its answer, and only those rows.
-                let Some(answers) = given.as_object() else {
-                    findings.push(Finding::player(
-                        "answer_type",
-                        id,
-                        given.clone(),
-                        Json::Array(rows.iter().map(|choice| Json::from(choice.key())).collect()),
-                        format!(
-                            "Answer {} with a mapping from each of its rows to that row's answer.",
-                            rows[0].label
-                        ),
-                    ));
-                    continue;
+                findings[0].code = match stage {
+                    Stage::Creation => "creation_closed",
+                    Stage::Advancement => "advancement_closed",
+                    Stage::BetweenLevels => "between_levels_closed",
                 };
-                for (row, answer) in answers {
-                    if !rows.iter().any(|choice| choice.row.as_ref() == Some(row)) {
-                        findings.push(Finding::player(
-                            "choice_unknown",
-                            &format!("{id}.{row}"),
-                            answer.clone(),
-                            offered_keys(),
-                            "This isn't one of the choices on offer now.",
-                        ));
-                    }
-                }
             }
+            return Err(findings);
+        };
+        findings.append(&mut walk.findings);
+        findings.extend(misplaced(&walk, picks));
+        if findings.is_empty() && stage == Stage::BetweenLevels {
+            findings.extend(walk.undecided());
         }
-        findings
+        if findings.is_empty() {
+            Ok(Checked { walk, offer })
+        } else {
+            Err(findings)
+        }
     }
 
     /// The character `picks` make, or why nothing changed. `seed` makes any dice the apply tool
@@ -443,15 +502,32 @@ impl Rules {
         campaign: &Json,
         seed: &str,
     ) -> Result<Applied, Refusal> {
-        let findings = self.check(stage, character, picks, campaign);
-        if !findings.is_empty() {
-            return Err(Refusal { findings });
-        }
-        let (walk, offer) = self.walk(stage, character, picks, campaign);
-        let walk = walk.expect("checked: the flow is open");
+        let checked =
+            self.checked(stage, character, picks, campaign).map_err(|findings| Refusal { findings })?;
         let flow = self.flow(stage).expect("checked: the flow is declared");
+        let (next, context) = self.run_apply(flow, character, &checked.walk, campaign, seed, stage)?;
+        let (next, disagreements) = self.finish(stage, character, next, &checked.walk, campaign)?;
+        Ok(Applied {
+            character: next,
+            level: checked.offer.next_level,
+            picks: checked.walk.pick_json().map_err(unwritable("answers"))?,
+            disagreements,
+            context,
+            defects: checked.offer.findings.into_iter().filter(|finding| !finding.refuses()).collect(),
+        })
+    }
+
+    /// `next`, the character the apply tool made of `character`, with what the engine adds: the
+    /// text answers, the derived fields, and the check that it fits the package's schemas.
+    fn finish(
+        &self,
+        stage: Stage,
+        character: &Character,
+        mut next: Character,
+        walk: &Walk,
+        campaign: &Json,
+    ) -> Result<(Character, Vec<Disagreement>), Refusal> {
         let prior = self.derive(character, campaign);
-        let (mut next, context) = self.run_apply(flow, character, &walk, campaign, seed, stage)?;
         // Text answers are copied, never read by a rule.
         let mut data = to_dict(&next.data);
         for (path, text) in &walk.texts {
@@ -513,14 +589,7 @@ impl Rules {
             next.state = to_json(&state).map_err(unwritable("state"))?;
         }
         self.check_result(character, &next)?;
-        Ok(Applied {
-            character: next,
-            level: offer.next_level,
-            picks: walk.pick_json().map_err(unwritable("answers"))?,
-            disagreements,
-            context,
-            defects: offer.findings.into_iter().filter(|finding| !finding.refuses()).collect(),
-        })
+        Ok((next, disagreements))
     }
 
     /// One character per step: creation first when `creation` is given (from a blank character
@@ -555,6 +624,7 @@ impl Rules {
         match stage {
             Stage::Creation => self.building.creation.as_ref(),
             Stage::Advancement => self.building.advancement.as_ref().map(|advancement| &advancement.flow),
+            Stage::BetweenLevels => self.building.between_levels.as_ref().map(|between| &between.flow),
         }
     }
 
@@ -567,12 +637,26 @@ impl Rules {
         picks: &Json,
         campaign: &Json,
     ) -> (Option<Walk>, Offer) {
+        let (scope, mut offer) = self.open(stage, character, campaign);
+        let Some(scope) = scope else { return (None, offer) };
+        let walk = self.walk_open(stage, scope, picks, &mut offer.findings);
+        if closes(stage, &walk, &mut offer) {
+            return (None, offer);
+        }
+        (Some(walk), offer)
+    }
+
+    /// Whether the flow is open to `character`, and what its choices read before any answer, the
+    /// facts included. A closed offer says why.
+    fn open(&self, stage: Stage, character: &Character, campaign: &Json) -> (Option<Dict>, Offer) {
         let mut offer = Offer {
             stage,
             open: false,
             reason: None,
+            waiting: false,
             level: None,
             next_level: None,
+            earned_level: None,
             maximum_level: None,
             choices: Vec::new(),
             findings: Vec::new(),
@@ -581,13 +665,11 @@ impl Rules {
             offer.reason = Some(match stage {
                 Stage::Creation => "These rules don't say how to make a character.".into(),
                 Stage::Advancement => "These rules have no advancement rules.".into(),
+                Stage::BetweenLevels => NOTHING_TO_CHOOSE.into(),
             });
             return (None, offer);
         };
-        let mut scope = Dict::new();
-        scope.insert("character".into(), character.participant());
-        scope.insert("state".into(), Value::from_json(&character.state));
-        scope.insert("campaign".into(), Value::from_json(campaign));
+        let mut scope = self.scope(character, campaign);
         if let (Stage::Advancement, Some(advancement)) = (stage, &self.building.advancement) {
             let path = format!("{}.advancement", format::SECTION);
             let level = match self.eval(&advancement.level, &scope).map(|value| as_int(&value)) {
@@ -632,10 +714,18 @@ impl Rules {
             }
             scope.insert("next_level".into(), Value::Int(level + 1));
             offer.next_level = Some(level + 1);
+            offer.earned_level = (level + 1..=maximum)
+                .take_while(|next| {
+                    let mut scope = scope.clone();
+                    scope.insert("next_level".into(), Value::Int(*next));
+                    self.is_earned(advancement, &scope)
+                })
+                .last();
             match self.unmet(&advancement.requires, &scope, &format!("{path}.requires"), &mut offer.findings)
             {
                 Ok(Some(reason)) => {
                     offer.reason = Some(reason);
+                    offer.waiting = offer.earned_level.is_some();
                     return (None, offer);
                 }
                 Ok(None) => {}
@@ -662,24 +752,45 @@ impl Rules {
             }
         }
         offer.open = true;
+        (Some(scope), offer)
+    }
+
+    /// Whether `next_level` is earned: every condition that reads what an award sets holds.
+    fn is_earned(&self, advancement: &format::Advancement, scope: &Dict) -> bool {
+        let mut read = advancement
+            .requires
+            .iter()
+            .filter(|requirement| {
+                advancement
+                    .earned
+                    .iter()
+                    .any(|award| format::reads_state_field(&requirement.condition, &award.field))
+            })
+            .peekable();
+        read.peek().is_some()
+            && read
+                .all(|requirement| self.eval(&requirement.condition, scope).is_ok_and(|value| value.truthy()))
+    }
+
+    /// An open flow's choices walked through `picks`. The Ruleset's own defects go to `defects`;
+    /// the answers' problems stay on the walk.
+    fn walk_open(&self, stage: Stage, scope: Dict, picks: &Json, defects: &mut Vec<Finding>) -> Walk {
         let mut walk = Walk {
             scope,
             offered: Vec::new(),
             findings: Vec::new(),
+            answered: BTreeSet::new(),
             pick: Dict::new(),
             chosen: Dict::new(),
             texts: Vec::new(),
+            named: Vec::new(),
         };
-        self.walk_choices(
-            &flow.choices,
-            None,
-            picks,
-            &mut walk,
-            &format!("{}.{}.choices", format::SECTION, stage.name()),
-        );
-        offer.findings.extend(walk.findings.iter().filter(|finding| finding.is_ruleset_defect()).cloned());
+        let choices = self.flow(stage).map_or(&[][..], |flow| &flow.choices);
+        let path = format!("{}.{}.choices", format::SECTION, stage.name());
+        self.walk_choices(choices, None, picks, &mut walk, &path);
+        defects.extend(walk.findings.iter().filter(|finding| finding.is_ruleset_defect()).cloned());
         walk.findings.retain(|finding| !finding.is_ruleset_defect());
-        (Some(walk), offer)
+        walk
     }
 
     fn walk_choices(
@@ -814,14 +925,20 @@ impl Rules {
                     None => format!("{at}: nothing is left to choose for {label}."),
                 };
                 walk.findings.push(Finding::ruleset(UNANSWERABLE, Some(&key), reason));
+                walk.named.push(named_row(&offered_choice, &[], "", true));
                 return None;
             }
             walk.offered.push(offered_choice.clone());
-            let answer = offered_choice.answer(picks)?;
+            let given = offered_choice.answer(picks);
+            let nothing = Json::Array(Vec::new());
+            let answer = given.or_else(|| offered_choice.optional().then_some(&nothing))?;
             match judge(choice, &offered_choice, answer, |option, amount| {
                 self.cost(choice, option, amount, &scope, at)
             }) {
                 Ok(Judged::Pick(value, ids)) => {
+                    if given.is_some() {
+                        walk.answered.insert(key.clone());
+                    }
                     let chosen: Vec<Value> = ids
                         .iter()
                         .filter_map(|id| {
@@ -833,6 +950,12 @@ impl Rules {
                     } else {
                         Value::list(chosen)
                     };
+                    walk.named.push(named_row(
+                        &offered_choice,
+                        &ids,
+                        &names_of(&offered_choice, &ids, &value),
+                        false,
+                    ));
                     if row.is_some() {
                         return Some((value, chosen));
                     }
@@ -840,6 +963,8 @@ impl Rules {
                     walk.chosen.insert(choice.id.clone(), chosen);
                 }
                 Ok(Judged::Text(text)) => {
+                    walk.answered.insert(key.clone());
+                    walk.named.push(named_row(&offered_choice, &[], &text, false));
                     if let Some(into) = &choice.into {
                         walk.texts.push((into.clone(), text));
                     }
@@ -901,7 +1026,37 @@ impl Rules {
             points: None,
             values: None,
             max_length: (choice.pick == Pick::Text).then_some(choice.max_length),
+            default: None,
+            recommended: Vec::new(),
+            last_resort: Vec::new(),
         };
+        // Only the card reads it: one that can't be worked out leaves the choice for the player.
+        if let Some(default) = &choice.default {
+            match self.eval(default, scope).and_then(|value| json_safe(&value).map_err(|e| e.message())) {
+                Ok(Json::Null) => {}
+                Ok(default) => offered.default = Some(default),
+                Err(error) => defects.push(Finding::ruleset(
+                    "ruleset_default",
+                    Some(&choice.id),
+                    format!("{at}.default: {error}"),
+                )),
+            }
+        }
+        let lists = [
+            ("recommended", &choice.recommended, &mut offered.recommended),
+            ("last_resort", &choice.last_resort, &mut offered.last_resort),
+        ];
+        for (key, declared, list) in lists {
+            let Some(expression) = declared else { continue };
+            match self.eval(expression, scope).and_then(|value| option_ids(&value)) {
+                Ok(ids) => *list = ids,
+                Err(error) => defects.push(Finding::ruleset(
+                    "ruleset_recommended",
+                    Some(&choice.id),
+                    format!("{at}.{key}: {error}"),
+                )),
+            }
+        }
         if let Some(count) = &choice.count {
             offered.count = Some((int("count.min", &count.min)?, int("count.max", &count.max)?));
         }
@@ -937,16 +1092,26 @@ impl Rules {
                     Ok(label) => render(&label),
                     Err(error) => return Err(defect("options.label", error)),
                 };
-                let detail = match &options.detail {
-                    None => None,
-                    Some(detail) => match self.eval(detail, &option_scope) {
-                        Ok(Value::None) => None,
-                        Ok(detail) => Some(render(&detail)),
-                        Err(error) => return Err(defect("options.detail", error)),
+                let words = |field: &str, expression: &Option<String>| match expression {
+                    None => Ok(None),
+                    Some(expression) => match self.eval(expression, &option_scope) {
+                        Ok(value) => Ok(Some(render(&value)).filter(|text| !text.is_empty())),
+                        Err(error) => Err(defect(field, error)),
                     },
                 };
+                let detail = words("options.detail", &options.detail)?;
+                let aside = words("options.aside", &options.aside)?;
                 let reason =
                     self.unmet(&options.requires, &option_scope, &format!("{at}.options.requires"), defects)?;
+                let needs = match &options.needs {
+                    None => Vec::new(),
+                    Some(expression) => {
+                        let value = self
+                            .eval(expression, &option_scope)
+                            .map_err(|error| defect("options.needs", error))?;
+                        option_ids(&value).map_err(|error| defect("options.needs", error))?
+                    }
+                };
                 let max = match &options.max {
                     None => None,
                     Some(expression) => {
@@ -965,13 +1130,16 @@ impl Rules {
                     id: id.clone(),
                     label,
                     detail,
+                    aside,
                     available: reason.is_none(),
                     reason,
+                    needs,
                     max,
                 });
                 rows.push((id, row));
             }
         }
+        close_unmet_needs(&mut offered);
         Ok((offered, rows))
     }
 
@@ -1088,16 +1256,34 @@ impl Rules {
         evaluate_expression(expression, &context).map_err(|error| error.to_string())
     }
 
-    /// Each derived field's value for `character`, in order, or why it couldn't be computed.
-    fn derive(&self, character: &Character, campaign: &Json) -> Vec<(String, Result<Json, String>)> {
+    /// What an expression about `character` reads before any choice.
+    fn scope(&self, character: &Character, campaign: &Json) -> Dict {
         let mut scope = Dict::new();
         scope.insert("character".into(), character.participant());
+        scope.insert("state".into(), Value::from_json(&character.state));
         scope.insert("campaign".into(), Value::from_json(campaign));
-        let mut state = to_dict(&character.state);
+        scope
+    }
+
+    /// Each derived field's value for `character`, in order, or why it couldn't be computed.
+    fn derive(&self, character: &Character, campaign: &Json) -> Vec<(String, Result<Json, String>)> {
+        self.calculate(&self.building.derive, "derive", self.scope(character, campaign), &character.state)
+    }
+
+    /// The value each calculation of the list at `path` gives its field, in order, or why it
+    /// couldn't be computed.
+    fn calculate(
+        &self,
+        calculations: &[Calculation],
+        path: &str,
+        mut scope: Dict,
+        state: &Json,
+    ) -> Vec<(String, Result<Json, String>)> {
+        let mut state = to_dict(state);
         let mut out = Vec::new();
-        for (index, calculation) in self.building.derive.iter().enumerate() {
+        for (index, calculation) in calculations.iter().enumerate() {
             scope.insert("state".into(), Value::dict(state.clone()));
-            let at = format!("{}.derive[{index}]", format::SECTION);
+            let at = format!("{}.{path}[{index}]", format::SECTION);
             if let Some(condition) = &calculation.condition {
                 match self.eval(condition, &scope) {
                     Ok(value) if value.truthy() => {}
@@ -1150,7 +1336,11 @@ impl Rules {
         let mut entities = Dict::new();
         entities.insert(CHARACTER_ID.into(), Value::from_json(&mapping(&character.state)));
         let mut roots = Dict::new();
-        roots.insert(format!("{}.state", self.package_id), Value::from_json(&mapping(campaign)));
+        let mut state = mapping(campaign);
+        if let Some(combat) = state.as_object_mut().and_then(|state| state.remove(FIGHT)) {
+            roots.insert(format!("{}.{FIGHT}", self.package_id), Value::from_json(&mapping(&combat)));
+        }
+        roots.insert(format!("{}.state", self.package_id), Value::from_json(&state));
         roots.insert(format!("{}.entities", self.package_id), Value::dict(entities));
         let mut bridge = MemoryStateBridge::new(&self.package_id, &roots, Some(&participants))
             .map_err(|error| error.message())?;
@@ -1162,6 +1352,9 @@ impl Rules {
         let parameters = runtime_parameters(tool, &given, &bridge, false).map_err(|error| error.message())?;
         let mut dice = Dice::new();
         let host = self.host.clone();
+        // In play an action goes on with nothing for a value it can't work out. On a sheet that gap
+        // would be saved, so here it stops the call and says which value it was.
+        let budget = ExecutionBudget::default();
         let executed = dice
             .use_roll_source(Box::new(sylvia_engine::dice_stream::DiceStream::from_u64(seed)), |dice| {
                 execute_tool(
@@ -1170,7 +1363,7 @@ impl Rules {
                     &*host,
                     Some(&mut bridge),
                     Combat::Bridge,
-                    None,
+                    Some(&budget),
                     dice,
                     None,
                     Some(ProcedureExecutor { depth: 0, combat: Combat::Bridge }),
@@ -1181,6 +1374,9 @@ impl Rules {
         let result = executed.map_err(|error| error.message())?;
         if !result.success {
             return Err(result.error.clone().unwrap_or_else(|| "The tool refused without a reason.".into()));
+        }
+        if budget.failures.get() > 0 {
+            return Err(failed_values::described(&budget.failed_values.borrow()));
         }
         Ok((result, bridge))
     }
@@ -1289,6 +1485,88 @@ impl Rules {
     }
 }
 
+/// Why choices outside a level aren't open.
+const NOTHING_TO_CHOOSE: &str = "There's nothing to choose for this character now.";
+
+/// Closes `offer` when it is for choices outside a level and `walk` found none to make. A mistake in the
+/// rules can hide a choice, so then the offer stays and says so.
+fn closes(stage: Stage, walk: &Walk, offer: &mut Offer) -> bool {
+    let nothing = stage == Stage::BetweenLevels
+        && walk.offered.is_empty()
+        && !offer.findings.iter().any(Finding::refuses);
+    if nothing {
+        offer.open = false;
+        offer.reason = Some(NOTHING_TO_CHOOSE.into());
+    }
+    nothing
+}
+
+/// What is wrong with `picks` as a whole: a choice on offer without an answer, and answers to
+/// choices that aren't on offer. What is wrong with one answer is the walk's own finding.
+fn misplaced(walk: &Walk, picks: &Json) -> Vec<Finding> {
+    let mut findings = Vec::new();
+    for choice in &walk.offered {
+        if choice.answer(picks).is_none() && !choice.optional() {
+            findings.push(Finding::player(
+                "choice_missing",
+                &choice.key(),
+                Json::Null,
+                allowed_of(choice),
+                format!("Choose {}.", choice.label),
+            ));
+        }
+    }
+    if !picks.is_object() && !picks.is_null() {
+        findings.push(Finding {
+            code: "answer_type",
+            choice: None,
+            given: picks.clone(),
+            allowed: Json::Null,
+            reason: "Give the answers as a mapping from each choice to its answer.".into(),
+        });
+    }
+    let offered_keys = || Json::Array(walk.offered.iter().map(|choice| Json::from(choice.key())).collect());
+    for (id, given) in picks.as_object().into_iter().flatten() {
+        let rows: Vec<&OfferedChoice> = walk.offered.iter().filter(|choice| &choice.id == id).collect();
+        if rows.is_empty() {
+            findings.push(Finding::player(
+                "choice_unknown",
+                id,
+                given.clone(),
+                offered_keys(),
+                "This isn't one of the choices on offer now.",
+            ));
+        } else if rows.iter().any(|choice| choice.row.is_some()) {
+            // A repeated choice: a mapping from each row to its answer, and only those rows.
+            let Some(answers) = given.as_object() else {
+                findings.push(Finding::player(
+                    "answer_type",
+                    id,
+                    given.clone(),
+                    Json::Array(rows.iter().map(|choice| Json::from(choice.key())).collect()),
+                    format!(
+                        "Answer {} with a mapping from each of its rows to that row's answer.",
+                        rows[0].label
+                    ),
+                ));
+                continue;
+            };
+            for (row, answer) in answers {
+                if !rows.iter().any(|choice| choice.row.as_ref() == Some(row)) {
+                    findings.push(Finding::player(
+                        "choice_unknown",
+                        &format!("{id}.{row}"),
+                        answer.clone(),
+                        offered_keys(),
+                        "This isn't one of the choices on offer now.",
+                    ));
+                }
+            }
+        }
+    }
+    findings
+}
+
 /// The top-level fields that differ between two states: added, changed or removed.
 fn written_fields<'a>(before: &'a Json, after: &'a Json) -> BTreeSet<&'a str> {
     [before, after]
@@ -1300,15 +1578,25 @@ fn written_fields<'a>(before: &'a Json, after: &'a Json) -> BTreeSet<&'a str> {
         .collect()
 }
 
+/// Answers that all pass, with the offer they answer.
+struct Checked {
+    walk: Walk,
+    offer: Offer,
+}
+
 /// The walk's running answers.
 struct Walk {
     scope: Dict,
     offered: Vec<OfferedChoice>,
     findings: Vec<Finding>,
+    /// The keys of the choices whose answer is allowed.
+    answered: BTreeSet<String>,
     pick: Dict,
     chosen: Dict,
     /// `(into, answer)` for each answered text choice.
     texts: Vec<(String, String)>,
+    /// The choices in the player's words ([`format::NAMED_FIELDS`]), in the order they are asked.
+    named: Vec<Value>,
 }
 
 impl Walk {
@@ -1322,6 +1610,28 @@ impl Walk {
 
     fn pick_json(&self) -> Result<Json, String> {
         to_json(&self.pick)
+    }
+
+    /// Every choice on offer as still to make, when no answer picks anything: a level goes ahead on
+    /// optional choices left alone, and outside one there would be nothing to record.
+    fn undecided(&self) -> Vec<Finding> {
+        if !self.texts.is_empty() || self.pick.values().any(picks_something) {
+            return Vec::new();
+        }
+        let missing = |choice: &OfferedChoice| {
+            let reason = format!("Choose {}.", choice.label);
+            Finding::player("choice_missing", &choice.key(), Json::Null, allowed_of(choice), reason)
+        };
+        self.offered.iter().map(missing).collect()
+    }
+}
+
+/// Whether `answer`, or a row of it, picks anything: an empty list leaves an optional choice alone.
+fn picks_something(answer: &Value) -> bool {
+    match answer {
+        Value::Dict(rows) => rows.values().any(picks_something),
+        Value::List(items) => !items.is_empty(),
+        _ => true,
     }
 }
 
@@ -1341,6 +1651,84 @@ fn answerable(choice: &OfferedChoice) -> bool {
         "assign" => available == choice.values.as_ref().map_or(0, Vec::len),
         _ => available > 0,
     }
+}
+
+/// Makes each option unavailable that can't be picked with everything it needs: something it needs
+/// isn't on offer, or there is no room for all of them.
+fn close_unmet_needs(choice: &mut OfferedChoice) {
+    let room = choice.count.map_or(i64::MAX, |(_, max)| max);
+    loop {
+        let closed = choice.options.iter().position(|option| {
+            option.available
+                && !option.needs.is_empty()
+                && picked_with(&choice.options, &option.id)
+                    .is_none_or(|all| i64::try_from(all.len()).is_ok_and(|size| size > room))
+        });
+        let Some(index) = closed else { return };
+        let needs = named_options(&choice.options, &choice.options[index].needs);
+        let option = &mut choice.options[index];
+        option.available = false;
+        option.reason = Some(format!("Needs {needs}."));
+    }
+}
+
+/// `id` and every option that has to be picked with it, or `None` when one isn't on offer.
+fn picked_with(options: &[OfferedOption], id: &str) -> Option<Vec<String>> {
+    let mut all = vec![id.to_owned()];
+    let mut next = 0;
+    while let Some(id) = all.get(next).cloned() {
+        let option = options.iter().find(|option| option.id == id && option.available)?;
+        for need in &option.needs {
+            if !all.contains(need) {
+                all.push(need.clone());
+            }
+        }
+        next += 1;
+    }
+    Some(all)
+}
+
+/// The options `ids` in player words.
+fn named_options(options: &[OfferedOption], ids: &[String]) -> String {
+    let names: Vec<&str> = ids
+        .iter()
+        .map(|id| options.iter().find(|option| option.id == *id).map_or(id.as_str(), |option| &option.label))
+        .collect();
+    names.join(" and ")
+}
+
+/// The options `ids` as an answer names them: their labels in the order picked, each with its
+/// amount where `value` gives one.
+fn names_of(choice: &OfferedChoice, ids: &[String], value: &Value) -> String {
+    let name = |id: &String| {
+        let label = named_options(&choice.options, std::slice::from_ref(id));
+        match value {
+            Value::Dict(amounts) => match amounts.get(id.as_str()) {
+                Some(amount) => format!("{label} {}", render(amount)),
+                None => label,
+            },
+            _ => label,
+        }
+    };
+    ids.iter().map(name).collect::<Vec<_>>().join(", ")
+}
+
+/// One row of the action's `named` input. The label and the text are a Ruleset's or a player's
+/// words, so each is one line.
+fn named_row(choice: &OfferedChoice, ids: &[String], text: &str, nothing_left: bool) -> Value {
+    let more = match choice.count {
+        Some((_, max)) if !nothing_left => (max - ids.len() as i64).max(0),
+        _ => 0,
+    };
+    let values = [
+        Value::str(choice.id.as_str()),
+        Value::str(guide::line(&choice.label)),
+        Value::list(ids.iter().map(|id| Value::str(id.as_str())).collect()),
+        Value::str(guide::line(text)),
+        Value::Int(more),
+        Value::Bool(nothing_left),
+    ];
+    Value::dict(format::NAMED_FIELDS.iter().map(|field| (*field).into()).zip(values).collect())
 }
 
 fn allowed_of(choice: &OfferedChoice) -> Json {
@@ -1417,6 +1805,20 @@ fn judge(
                     findings.push(finding);
                 }
                 ids.push(given.to_owned());
+            }
+            for option in offered.options.iter().filter(|option| option.available) {
+                let without: Vec<String> =
+                    option.needs.iter().filter(|need| !ids.contains(need)).cloned().collect();
+                if ids.contains(&option.id) && !without.is_empty() {
+                    let needs = named_options(&offered.options, &without);
+                    findings.push(Finding::player(
+                        "option_needs",
+                        id,
+                        Json::from(option.id.as_str()),
+                        Json::from(without),
+                        format!("{} needs {needs} too.", option.label),
+                    ));
+                }
             }
             let (min, max) = offered.count.unwrap_or((0, i64::MAX));
             let count = ids.len() as i64;
@@ -1588,6 +1990,17 @@ fn option_rows(from: &Value) -> Vec<Value> {
         Value::List(items) | Value::Tuple(items) => items.iter().map(|item| row(None, item)).collect(),
         Value::Dict(map) => map.iter().map(|(key, item)| row(Some(key), item)).collect(),
         _ => Vec::new(),
+    }
+}
+
+/// A list of option ids an expression gave; null is an empty one.
+fn option_ids(value: &Value) -> Result<Vec<String>, String> {
+    match json_safe(value) {
+        Ok(Json::Null) => Ok(Vec::new()),
+        Ok(Json::Array(ids)) if ids.iter().all(Json::is_string) => {
+            Ok(ids.iter().filter_map(Json::as_str).map(str::to_owned).collect())
+        }
+        _ => Err("gives no list of option ids".into()),
     }
 }
 

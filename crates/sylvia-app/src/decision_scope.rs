@@ -205,6 +205,18 @@ fn project_legacy_actor_boundary(
     }))
 }
 
+/// `queue` with each event's `intent` as the declaration's own. A campaign that took newer rules
+/// keeps the action name its events were saved with, and only the declared action is admitted.
+fn named_events(queue: &[Json], intent: &Json) -> Vec<Json> {
+    let mut events = queue.to_vec();
+    if intent.is_string() {
+        for saved in events.iter_mut().filter_map(|event| event.get_mut("intent")) {
+            *saved = intent.clone();
+        }
+    }
+    events
+}
+
 /// Pending package-owned character events, before ordinary play decisions.
 pub fn project_campaign_preparation_scope(
     snapshot: &CampaignState,
@@ -234,7 +246,7 @@ pub fn project_campaign_preparation_scope(
         let mut entry = JsonMap::new();
         entry.insert("actor_id".into(), Json::String(actor.actor_id.clone()));
         entry.insert("actor_name".into(), Json::String(actor.actor_name.clone()));
-        entry.insert("events".into(), Json::Array(queue.clone()));
+        entry.insert("events".into(), Json::Array(named_events(queue, field(preparation, "intent"))));
         events.push(Json::Object(entry));
         actors.push(actor);
     }

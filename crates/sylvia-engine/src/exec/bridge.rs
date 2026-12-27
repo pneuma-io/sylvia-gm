@@ -332,6 +332,22 @@ impl MemoryStateBridge {
         }
     }
 
+    /// Puts a finished character back: `data` as the participant's sheet and `state` as its
+    /// entity, whole. What changed becomes this run's mutations like any other write.
+    pub fn replace_character(&mut self, id: &str, data: &Value, state: &Value) -> Result<(), ExecError> {
+        let (Value::Dict(data), Value::Dict(state)) = (mutable_json(data), mutable_json(state)) else {
+            return Err(ExecError::type_error("A character's sheet and state must be objects"));
+        };
+        *self.entity_mut(id)? = (*state).clone();
+        match self.participants.get_mut(id) {
+            Some(Value::Dict(participant)) => {
+                Arc::make_mut(participant).insert("data".into(), Value::Dict(data));
+                Ok(())
+            }
+            _ => Err(ExecError::key_error(id)),
+        }
+    }
+
     /// The spatial part: open engines, snapshots, evidence and private variables.
     pub fn spatial(&self) -> &super::spatial_bridge::SpatialBridge {
         &self.spatial

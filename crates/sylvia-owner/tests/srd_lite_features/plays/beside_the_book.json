@@ -1368,6 +1368,47 @@
       ]}
     ]
   },
+  "natures_veil/found": {
+    "situation": "A Ranger hides, then uses Nature's Veil. Found when they attack, they stay Invisible until the Veil ends, and not after.",
+    "class": "ranger",
+    "hero": {"level": 14},
+    "fight": true,
+    "at": 30,
+    "rolls": [[20, 19], [20, 2], [20, 3]],
+    "steps": [
+      {"do": [{"hide_srd_action": {"actor": "hero", "heavily_obscured": true, "cover": "none", "outside_enemy_line_of_sight": true, "enemy_within_5_feet": false, "circumstantial_modifier": 0, "advantage": false, "disadvantage": false}}, {"use": "natures_veil"}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.1.status", "equals": "action_committed"},
+        {"at": "hero.hidden", "equals": true},
+        {"at": "hero.conditions", "equals": ["invisible"]}
+      ]},
+      {"do": [{"ends_the_turn": true}, {"ends_the_turn": true}, {"attacks": {"weapon": "longbow", "ability": "dexterity", "mode": "ranged"}}], "shows": [
+        {"at": "did.2.status", "equals": "action_committed"},
+        {"at": "hero.hidden", "equals": false},
+        {"at": "hero.conditions", "equals": ["invisible"]}
+      ]},
+      {"do": [{"ends_the_turn": true}], "shows": [
+        {"at": "hero.features_in_effect", "equals": []},
+        {"at": "hero.conditions", "equals": []}
+      ]}
+    ]
+  },
+  "natures_veil/still-hidden": {
+    "situation": "Nature's Veil ends on a Ranger who hid under it and hasn't been found: hidden, they are Invisible still.",
+    "class": "ranger",
+    "hero": {"level": 14},
+    "fight": true,
+    "at": 30,
+    "rolls": [[20, 19]],
+    "steps": [
+      {"do": [{"use": "natures_veil"}, {"hide_srd_action": {"actor": "hero", "heavily_obscured": true, "cover": "none", "outside_enemy_line_of_sight": true, "enemy_within_5_feet": false, "circumstantial_modifier": 0, "advantage": false, "disadvantage": false}}, {"ends_the_turn": true}, {"ends_the_turn": true}, {"ends_the_turn": true}], "shows": [
+        {"at": "did.1.status", "equals": "action_committed"},
+        {"at": "hero.features_in_effect", "equals": []},
+        {"at": "hero.hidden", "equals": true},
+        {"at": "hero.conditions", "equals": ["invisible"]}
+      ]}
+    ]
+  },
   "arcane_recovery/in-words": {
     "situation": "Arcane Recovery's button says in words which spell slots were picked, in the queue and in the story.",
     "class": "wizard",

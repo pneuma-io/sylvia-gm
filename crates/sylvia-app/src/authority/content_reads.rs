@@ -150,6 +150,7 @@ pub(super) fn catalog_on(
         }
         let Some(tool) = package_tool(store, entry, declaration)? else { continue };
         if !tool.permanently_refused
+            && !tool.execute.runs_from_a_card_only()
             && tool.capability == declaration.capability
             && entry.capabilities().contains(&tool.capability)
         {
@@ -254,32 +255,43 @@ pub(super) fn package_tool(
 ) -> StoreResult<Option<CatalogTool>> {
     let package = (entry.package_id().to_owned(), entry.version().to_owned(), entry.sha256().to_owned());
     let identity = (package.0.clone(), package.1.clone(), package.2.clone(), declaration.name.clone());
-    store.tool_cache().with(|cache| {
-        if let Some(existing) = cache.tools.get(&identity).and_then(|tool| tool.downcast_ref::<CatalogTool>())
-        {
-            return Ok(Some(existing.clone()));
+    let kept = |cache: &sylvia_store::tool_cache::ToolCacheInner| {
+        cache.tools.get(&identity).and_then(|tool| tool.downcast_ref::<CatalogTool>()).cloned()
+    };
+    if let Some(existing) = store.tool_cache().with(|cache| kept(cache)) {
+        return Ok(Some(existing));
+    }
+    // Read before the lock below, which the manifest's own reader takes.
+    let runtime = match store.tool_cache().with(|cache| cache.runtime_payload(&package)) {
+        Some(runtime) => runtime,
+        None => {
+            let Some(runtime) = store.package_file_bytes(
+                entry.package_id(),
+                entry.version(),
+                entry.sha256(),
+                crate::package_runtime::PACKAGE_RUNTIME_PATH,
+                crate::package_runtime::PACKAGE_RUNTIME_BYTE_LIMIT as i64,
+            )?
+            else {
+                return Ok(None);
+            };
+            // Package identities are immutable: sibling tools reuse the verified bytes.
+            std::sync::Arc::new(runtime)
         }
-        let runtime = match cache.runtime_payload(&package) {
-            Some(runtime) => runtime,
-            None => {
-                let Some(runtime) = store.package_file_bytes(
-                    entry.package_id(),
-                    entry.version(),
-                    entry.sha256(),
-                    crate::package_runtime::PACKAGE_RUNTIME_PATH,
-                    crate::package_runtime::PACKAGE_RUNTIME_BYTE_LIMIT as i64,
-                )?
-                else {
-                    return Ok(None);
-                };
-                // Package identities are immutable: sibling tools reuse the verified bytes.
-                let runtime = std::sync::Arc::new(runtime);
-                cache.keep_runtime_payload(package, std::sync::Arc::clone(&runtime));
-                runtime
-            }
+    };
+    let manifest = store.exact_package_manifest_shared(&package.0, &package.1, &package.2)?;
+    store.tool_cache().with(|cache| {
+        if let Some(existing) = kept(cache) {
+            return Ok(Some(existing));
+        }
+        if cache.runtime_payload(&package).is_none() {
+            cache.keep_runtime_payload(package, std::sync::Arc::clone(&runtime));
+        }
+        let Some(tool) = materialize_tool(entry, declaration, &runtime, &manifest.participant_artifacts)?
+        else {
+            return Ok(None);
         };
-        let Some(tool) = materialize_tool(entry, declaration, &runtime)? else { return Ok(None) };
-        cache.tools.insert(identity, std::sync::Arc::new(tool.clone()));
+        cache.tools.insert(identity.clone(), std::sync::Arc::new(tool.clone()));
         Ok(Some(tool))
     })
 }
@@ -289,6 +301,7 @@ fn materialize_tool(
     entry: &sylvia_domain::authority::PackageLockEntry,
     declaration: &sylvia_domain::package_library::ToolDeclaration,
     runtime: &std::sync::Arc<Vec<u8>>,
+    participants: &[sylvia_domain::package_library::ParticipantArtifactDeclaration],
 ) -> StoreResult<Option<CatalogTool>> {
     use crate::package_mechanic::{
         materialize_package_mechanic, materialize_player_action_checker, materialize_player_action_previewer,
@@ -299,8 +312,14 @@ fn materialize_tool(
     };
     let package_id = entry.package_id();
     let built = (|| -> Result<_, PackageRuntimeFailure> {
-        let mechanic =
-            materialize_package_mechanic(package_id, entry.version(), entry.sha256(), declaration, runtime)?;
+        let mechanic = materialize_package_mechanic(
+            package_id,
+            entry.version(),
+            entry.sha256(),
+            declaration,
+            runtime,
+            participants,
+        )?;
         let description = package_tool_description(package_id, declaration, runtime)?;
         let (model_behavior, predicates) = package_tool_model_behavior(package_id, declaration, runtime)?;
         let decision_title = package_tool_decision_title(package_id, declaration, runtime)?;

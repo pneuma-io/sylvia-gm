@@ -40,6 +40,9 @@ pub struct ToolResult {
     /// A refusing precondition's own words for the player (its `reason`), when it declares them:
     /// the first failed precondition's.
     pub player_reason: Option<String>,
+    /// What that precondition says answers it (its `opens`): the character's card of choices outside
+    /// a level.
+    pub player_opens: Option<String>,
 }
 
 impl Default for ToolResult {
@@ -59,6 +62,7 @@ impl Default for ToolResult {
             private_random_sampled: false,
             cost: Vec::new(),
             player_reason: None,
+            player_opens: None,
         }
     }
 }
@@ -704,18 +708,20 @@ pub fn prepare_tool_context<'a>(
     }
     let mut failures: Vec<String> = Vec::new();
     let mut player_reason: Option<String> = None;
+    let mut player_opens: Option<String> = None;
     let mut evaluation_error: Option<String> = None;
     let conditions = match &tool.pre_conditions {
         Value::List(items) | Value::Tuple(items) => (**items).clone(),
         _ => Vec::new(),
     };
     for condition in &conditions {
-        let (expression, template, reason) = match condition {
-            Value::Str(text) => (text.to_string(), "Pre-condition failed".to_owned(), None),
+        let (expression, template, reason, opens) = match condition {
+            Value::Str(text) => (text.to_string(), "Pre-condition failed".to_owned(), None, None),
             Value::Dict(map) => (
                 map.get("condition").map_or_else(String::new, Value::to_str),
                 map.get("error").map_or_else(|| "Pre-condition failed".to_owned(), Value::to_str),
                 map.get("reason").map(Value::to_str),
+                map.get("opens").map(Value::to_str),
             ),
             other => {
                 return Err(ExecError::Python {
@@ -733,6 +739,7 @@ pub fn prepare_tool_context<'a>(
                 let message = resolve_wording(&template, &ctx);
                 if failures.is_empty() {
                     player_reason = reason.map(|reason| resolve_wording(&reason, &ctx));
+                    player_opens = opens;
                 }
                 if !failures.contains(&message) && failures.len() < 64 {
                     failures.push(message);
@@ -758,6 +765,7 @@ pub fn prepare_tool_context<'a>(
         let mut result = failure_with_context(&ctx, first, "precondition")?;
         result.failure_reasons = failures;
         result.player_reason = player_reason;
+        result.player_opens = player_opens;
         return Ok(Prepared::Result(Box::new(result)));
     }
     if let Some(error) = evaluation_error {

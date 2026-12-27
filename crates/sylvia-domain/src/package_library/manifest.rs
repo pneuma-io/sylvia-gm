@@ -34,6 +34,9 @@ pub const ENGINE_FEATURE_EFFECTS: &str = "effects.v1";
 pub const ENGINE_FEATURE_CHARACTER_FEATURES: &str = "character_features.v1";
 pub const ENGINE_FEATURE_PANEL_WORKSPACES: &str = "panel_workspaces.v1";
 pub const ENGINE_FEATURE_TACTICAL_GRID: &str = "tactical_grid.v1";
+/// The runtime's `character_building` section. A Sylvia without it plays such a package with the
+/// section unread, so a package that has the section requires the feature.
+pub const ENGINE_FEATURE_CHARACTER_BUILDING: &str = "character_building.v1";
 /// A loop `along_route`, and what the route queries take and give for pricing a move.
 pub const ENGINE_FEATURE_SPATIAL_ROUTE_PRICING: &str = "spatial_route_pricing.v1";
 
@@ -65,6 +68,7 @@ pub const SUPPORTED_ENGINE_FEATURES: &[&str] = &[
     "campaign_starting_events.v1",
     "runtime_immutable_collections.v1",
     "entity_creation.v1",
+    ENGINE_FEATURE_CHARACTER_BUILDING,
     ENGINE_FEATURE_CHARACTER_FEATURES,
 ];
 

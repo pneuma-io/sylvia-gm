@@ -166,6 +166,9 @@ campaigns stay behind, give the source a new `version` and follow these rules:
   field may stop being required.
 - A text may gain choices but never lose one. To retire a choice, keep it in its list, leave it out of
   the control's `choices`, and refuse it with a `reason` in the action's `pre_conditions`.
+- To retire an action, keep its name and inputs, drop its `pre_conditions`, and make its first effect a
+  `require` with `condition: 'false'` whose `error` names the action to use instead. The Game Master
+  isn't offered it.
 - A source record in the content declarations may be added, and may carry a new `version` and hash. One
   that goes, or whose id, `document_id`, `media_type` or `license_id` changes, stops the update.
 
@@ -175,6 +178,18 @@ do or will see, in the game's own words. Sylvia shows them before the player tak
 out internal names, file names and anything the player won't meet. Keep the earlier entries, since a
 campaign may skip a version: when you revise from an installed package, carry them forward from its
 `ui/player-changes.json`. If nothing changes for the player, add no entry.
+
+When characters gain levels, declare `character_building.advancement`: its choices, the internal tool
+that applies them and the public `action` that takes a level. The player's level card is drawn from it.
+When the action asks the player first, have the question list every choice from its `named` input.
+List the actions that award a level in `awarded_by`. Give an option `needs` when it can only be picked
+with another, and `aside` for a few characters at its edge. Give a choice a `default` only where one
+answer is usual and loses nothing, never where the character keeps the pick. Give lasting picks a
+`recommended` list instead, best first: a companion's card shows those picks and takes them in one press.
+Options you would only fall back on go in `last_resort`. When a new version asks for a pick that
+characters past that level never made, offer it in `character_building.between_levels`, with an action
+of its own. On a precondition of a control that needs the pick, `opens: between_levels` lets a press open
+that card.
 
 For a deliberately small Ruleset or advanced low-level control, the guarded direct-runtime layout
 (`package.json` plus `files/runtime/ruleset.yaml`) remains available. Treat it as the explicit

@@ -111,7 +111,7 @@ function harness(playerControl, surface = partySurface()) {
   };
   api.renderRulesetPanelProjection(projection);
   return {
-    api, activity, body, button, surface, projection, previews, executions,
+    api, window: context.window, activity, body, button, surface, projection, previews, executions,
     actorSelect, targetSelect, entityButtons, previewHost, previewOverlay, panels: node('ruleset-panels'),
     host: node('ruleset-panel-host'),
     markup: () => api.panelMarkup(surface),
@@ -119,6 +119,41 @@ function harness(playerControl, surface = partySurface()) {
     renders: () => context.window.panelRenders || [],
   };
 }
+
+test('a control off for want of a choice opens the character’s card instead of running', async () => {
+  const surface = partySurface();
+  Object.assign(surface.actions[0], { checks_required: true });
+  const h = harness({ available: true, actors: [{ id: 'bravo' }, { id: 'alpha' }] }, surface);
+  const reason = 'Choose the knots you know first.';
+  let answer = { available: false, reason, opens: 'between_levels' };
+  h.api.state.bridge.player_action_availability = async (command) => ({
+    campaign_id: 'campaign', revision: command.expected_revision, results: command.requests.map(() => answer),
+  });
+  const opened = [];
+  let story = true;
+  h.window.SylviaLevelUpCard = { openChoicesCard: (id) => { opened.push(id); return story; } };
+  const check = async (revision) => {
+    h.projection.revision = revision;
+    h.api.renderRulesetPanelProjection(h.projection);
+    await new Promise(setImmediate);
+  };
+  await check(1);
+  assert.deepEqual([h.button.disabled, h.button.title, 'opensChoices' in h.button.dataset], [false, reason, true]);
+  assert.match(h.markup(), new RegExp(`data-opens-choices title="${reason}"`));
+  await h.click();
+  story = false;
+  await h.click();
+  assert.deepEqual(opened, ['bravo', 'bravo']);
+  assert.equal(h.previews.length, 0, 'the action itself is not sent');
+  // Off for another reason, it is an ordinary button again; so it is in a panel's own window.
+  answer = { available: false, reason: 'No Action left' };
+  await check(2);
+  assert.deepEqual([h.button.disabled, 'opensChoices' in h.button.dataset], [true, false]);
+  answer = { available: false, reason, opens: 'between_levels' };
+  h.window.__sylviaPanelContext = {};
+  await check(3);
+  assert.deepEqual([h.button.disabled, 'opensChoices' in h.button.dataset], [true, false]);
+});
 
 for (const order of [
   { order_first: 'alpha', order_second: 'cal' },

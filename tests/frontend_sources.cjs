@@ -56,6 +56,7 @@ const APP_PARTS = [
   'action-queue.js',
   'session-view.js',
   'result-cards.js',
+  'level-up-card.js',
   'session-render.js',
   'campaign-construction.js',
   'one-prompt.js',

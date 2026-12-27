@@ -18,6 +18,7 @@
     "host_contract": 1,
     "requires": [
       "campaign_starting_events.v1",
+      "character_building.v1",
       "character_rule_results.v1",
       "entity_creation.v1",
       "participant_mutation.v1",
@@ -287,6 +288,44 @@
           },
           "bloodied": {
             "type": "boolean"
+          },
+          "class_options": {
+            "description": "Class options this character has, such as a warlock's Eldritch Invocation at level 1. Each names the class, the set it comes from (eldritch_invocations), its option id and its name. Give the picks the starting levels grant here; a later level that brings one adds it through level-up. Leave it out when the character has none.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "class_id": {
+                  "maxLength": 80,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "id": {
+                  "maxLength": 80,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "name": {
+                  "maxLength": 80,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "set": {
+                  "maxLength": 80,
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "class_id",
+                "set",
+                "id",
+                "name"
+              ],
+              "type": "object"
+            },
+            "maxItems": 60,
+            "type": "array",
+            "uniqueItems": true
           },
           "climb_speed": {
             "minimum": 0,
@@ -14349,7 +14388,7 @@
         "type": "object"
       },
       "schema_id": "sylvia.srd-lite.bg3.player-character",
-      "schema_sha256": "ab53ccc8801f39ee1ec00bb440bf30f94d906c3895903369360f0950d042d746"
+      "schema_sha256": "940358544146628ece2ba1c1cd3d192a5d9d3205c85b595974443f76bfebdd3c"
     }
   ],
   "prompt_fragments": [
@@ -14365,6 +14404,24 @@
   "role": "primary",
   "state_schemas": [
     {
+      "example": {
+        "advancement": {
+          "allocation": "Each character earns their own levels.",
+          "maximum_level": 20,
+          "method": "milestone",
+          "milestones": [
+            {
+              "alternative_outcomes": "No level is earned.",
+              "id": "example",
+              "target_level": 20,
+              "trigger": "The characters finish an adventure."
+            }
+          ],
+          "recipients": "per_character",
+          "starting_level": 1,
+          "timing": "At the next Long Rest."
+        }
+      },
       "key": "state",
       "references": [],
       "required": true,
@@ -21622,9 +21679,28 @@
               "2d8",
               "2d10",
               "2d12",
-              "3d10",
+              "3d4",
               "3d6",
-              "5d6"
+              "3d8",
+              "3d10",
+              "3d12",
+              "4d4",
+              "4d6",
+              "4d8",
+              "4d10",
+              "4d12",
+              "5d6",
+              "5d8",
+              "5d10",
+              "6d6",
+              "6d8",
+              "6d10",
+              "7d6",
+              "7d8",
+              "8d6",
+              "8d8",
+              "10d6",
+              "12d6"
             ],
             "type": "string",
             "x-sylvia-gm-role": "ruling"
@@ -21655,6 +21731,81 @@
           },
           "disadvantage": {
             "type": "boolean",
+            "x-sylvia-gm-role": "ruling"
+          },
+          "extra_damage": {
+            "description": "Damage of a second type this hit deals. Leave it empty for a creature with a stat block of the rules; they add its own.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "damage_type": {
+                  "enum": [
+                    "acid",
+                    "bludgeoning",
+                    "cold",
+                    "fire",
+                    "force",
+                    "lightning",
+                    "necrotic",
+                    "piercing",
+                    "poison",
+                    "psychic",
+                    "radiant",
+                    "slashing",
+                    "thunder"
+                  ],
+                  "type": "string"
+                },
+                "dice": {
+                  "enum": [
+                    "d4",
+                    "d6",
+                    "d8",
+                    "d10",
+                    "d12",
+                    "2d4",
+                    "2d6",
+                    "2d8",
+                    "2d10",
+                    "2d12",
+                    "3d4",
+                    "3d6",
+                    "3d8",
+                    "3d10",
+                    "3d12",
+                    "4d4",
+                    "4d6",
+                    "4d8",
+                    "4d10",
+                    "4d12",
+                    "5d6",
+                    "5d8",
+                    "5d10",
+                    "6d6",
+                    "6d8",
+                    "6d10",
+                    "7d6",
+                    "7d8",
+                    "8d6",
+                    "8d8",
+                    "10d6",
+                    "12d6"
+                  ],
+                  "type": "string"
+                },
+                "modifier": {
+                  "maximum": 100,
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "damage_type"
+              ],
+              "type": "object"
+            },
+            "maxItems": 1,
+            "type": "array",
             "x-sylvia-gm-role": "ruling"
           },
           "fear_source_in_sight": {
@@ -21694,6 +21845,11 @@
           },
           "request_after_hit_smite": {
             "type": "boolean",
+            "x-sylvia-gm-role": "choice"
+          },
+          "stat_block": {
+            "description": "The name of the rules' own stat block for this creature, such as Wolf. Once is enough; it is kept. Give empty text for a creature of your own.",
+            "type": "string",
             "x-sylvia-gm-role": "choice"
           },
           "target": {
@@ -46126,6 +46282,44 @@
       "input_schema": {
         "additionalProperties": false,
         "properties": {
+          "character": {
+            "type": "string",
+            "x-sylvia-gm-reference": "participant",
+            "x-sylvia-gm-role": "choice"
+          },
+          "character_state": {
+            "description": "The same character ID, selecting its live mechanical state.",
+            "type": "string",
+            "x-sylvia-gm-reference": "entity",
+            "x-sylvia-gm-role": "choice"
+          },
+          "picks": {
+            "description": "The answer to each choice, by choice id: an option id, a list of option ids, or a mapping where the refusal says so. Leave it empty ({}) to be told every choice and what it allows.",
+            "type": "object",
+            "x-sylvia-gm-role": "choice"
+          }
+        },
+        "required": [
+          "character",
+          "character_state",
+          "picks"
+        ],
+        "type": "object"
+      },
+      "name": "level_up_character",
+      "state_predicates": [],
+      "turn_statuses": [
+        "open"
+      ],
+      "writers": [
+        "dm"
+      ]
+    },
+    {
+      "capability": "dnd.srd.5.2.1.advancement",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
           "build": {
             "description": "Complete resulting build. Resulting walking Speed after the new class features and worn equipment. The engine derives it from the retained base species Speed; do not change that base.",
             "items": {
@@ -48094,6 +48288,11 @@
             "type": "array",
             "x-sylvia-gm-role": "choice"
           },
+          "stat_block": {
+            "description": "The name of the rules' own stat block for this creature, such as Wolf. Once is enough; it is kept. Give empty text for a creature of your own.",
+            "type": "string",
+            "x-sylvia-gm-role": "choice"
+          },
           "strength_save": {
             "description": "Optional signed strength saving-throw modifier. Supply the source value or explicitly adjudicate it; omission does not establish a zero modifier.",
             "maximum": 30,
@@ -48972,6 +49171,44 @@
         "type": "object"
       },
       "name": "record_srd_creature_skill_checks",
+      "state_predicates": [],
+      "turn_statuses": [
+        "open"
+      ],
+      "writers": [
+        "dm"
+      ]
+    },
+    {
+      "capability": "dnd.srd.5.2.1.advancement",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "character": {
+            "type": "string",
+            "x-sylvia-gm-reference": "participant",
+            "x-sylvia-gm-role": "choice"
+          },
+          "character_state": {
+            "description": "The same character ID, selecting its live mechanical state.",
+            "type": "string",
+            "x-sylvia-gm-reference": "entity",
+            "x-sylvia-gm-role": "choice"
+          },
+          "picks": {
+            "description": "The answer to each choice, by choice id: an option id, a list of option ids, or a mapping where the refusal says so. Leave it empty ({}) to be told every choice and what it allows.",
+            "type": "object",
+            "x-sylvia-gm-role": "choice"
+          }
+        },
+        "required": [
+          "character",
+          "character_state",
+          "picks"
+        ],
+        "type": "object"
+      },
+      "name": "record_srd_class_options",
       "state_predicates": [],
       "turn_statuses": [
         "open"
@@ -51347,9 +51584,28 @@
               "2d8",
               "2d10",
               "2d12",
-              "3d10",
+              "3d4",
               "3d6",
-              "5d6"
+              "3d8",
+              "3d10",
+              "3d12",
+              "4d4",
+              "4d6",
+              "4d8",
+              "4d10",
+              "4d12",
+              "5d6",
+              "5d8",
+              "5d10",
+              "6d6",
+              "6d8",
+              "6d10",
+              "7d6",
+              "7d8",
+              "8d6",
+              "8d8",
+              "10d6",
+              "12d6"
             ],
             "type": "string",
             "x-sylvia-gm-role": "ruling"
@@ -51380,6 +51636,81 @@
           },
           "disadvantage": {
             "type": "boolean",
+            "x-sylvia-gm-role": "ruling"
+          },
+          "extra_damage": {
+            "description": "Damage of a second type this hit deals. Leave it empty for a creature with a stat block of the rules; they add its own.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "damage_type": {
+                  "enum": [
+                    "acid",
+                    "bludgeoning",
+                    "cold",
+                    "fire",
+                    "force",
+                    "lightning",
+                    "necrotic",
+                    "piercing",
+                    "poison",
+                    "psychic",
+                    "radiant",
+                    "slashing",
+                    "thunder"
+                  ],
+                  "type": "string"
+                },
+                "dice": {
+                  "enum": [
+                    "d4",
+                    "d6",
+                    "d8",
+                    "d10",
+                    "d12",
+                    "2d4",
+                    "2d6",
+                    "2d8",
+                    "2d10",
+                    "2d12",
+                    "3d4",
+                    "3d6",
+                    "3d8",
+                    "3d10",
+                    "3d12",
+                    "4d4",
+                    "4d6",
+                    "4d8",
+                    "4d10",
+                    "4d12",
+                    "5d6",
+                    "5d8",
+                    "5d10",
+                    "6d6",
+                    "6d8",
+                    "6d10",
+                    "7d6",
+                    "7d8",
+                    "8d6",
+                    "8d8",
+                    "10d6",
+                    "12d6"
+                  ],
+                  "type": "string"
+                },
+                "modifier": {
+                  "maximum": 100,
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "damage_type"
+              ],
+              "type": "object"
+            },
+            "maxItems": 1,
+            "type": "array",
             "x-sylvia-gm-role": "ruling"
           },
           "fear_source_in_sight": {
@@ -51429,6 +51760,11 @@
           },
           "on_miss": {
             "description": "Optional. The words the player reads if this attack misses, in the scene's voice. Sylvia shows only the line that matches the roll.",
+            "type": "string",
+            "x-sylvia-gm-role": "choice"
+          },
+          "stat_block": {
+            "description": "The name of the rules' own stat block for this creature, such as Wolf. Once is enough; it is kept. Give empty text for a creature of your own.",
             "type": "string",
             "x-sylvia-gm-role": "choice"
           },
@@ -51518,6 +51854,242 @@
           "namespace": "sylvia.srd-lite.bg3"
         }
       ],
+      "turn_statuses": [
+        "open"
+      ],
+      "writers": [
+        "dm"
+      ]
+    },
+    {
+      "capability": "dnd.srd.5.2.1.damage-healing-core",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "actor_state": {
+            "description": "The creature whose stat block entry this is. Leave it out for a trap or a hazard.",
+            "type": "string",
+            "x-sylvia-gm-reference": "entity",
+            "x-sylvia-gm-role": "choice"
+          },
+          "direction": {
+            "description": "Where a cone or line points on the Combat map, as [x, y].",
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 3,
+            "minItems": 0,
+            "type": "array",
+            "x-sylvia-gm-role": "choice"
+          },
+          "effect": {
+            "description": "What it does. Only for a trap, or the first use of an entry of a creature of your own. At most two damage types. 'push_feet' below 0 pulls the target closer; 'lowers_maximum' lowers the Hit Point maximum by the damage taken.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "area_feet": {
+                  "maximum": 300,
+                  "minimum": 5,
+                  "type": "integer"
+                },
+                "area_shape": {
+                  "enum": [
+                    "cone",
+                    "line",
+                    "emanation"
+                  ],
+                  "type": "string"
+                },
+                "area_wide_feet": {
+                  "maximum": 60,
+                  "minimum": 5,
+                  "type": "integer"
+                },
+                "condition": {
+                  "enum": [
+                    "blinded",
+                    "charmed",
+                    "deafened",
+                    "frightened",
+                    "grappled",
+                    "incapacitated",
+                    "paralyzed",
+                    "petrified",
+                    "poisoned",
+                    "prone",
+                    "restrained",
+                    "stunned",
+                    "unconscious"
+                  ],
+                  "type": "string"
+                },
+                "condition_ends": {
+                  "enum": [
+                    "stays",
+                    "end_of_target_next_turn",
+                    "start_of_creature_next_turn",
+                    "end_of_creature_next_turn",
+                    "one_minute",
+                    "one_minute_save_each_turn",
+                    "one_hour"
+                  ],
+                  "type": "string"
+                },
+                "cost": {
+                  "enum": [
+                    "action",
+                    "bonus_action",
+                    "reaction",
+                    "none"
+                  ],
+                  "type": "string"
+                },
+                "damage": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "damage_type": {
+                        "enum": [
+                          "acid",
+                          "bludgeoning",
+                          "cold",
+                          "fire",
+                          "force",
+                          "lightning",
+                          "necrotic",
+                          "piercing",
+                          "poison",
+                          "psychic",
+                          "radiant",
+                          "slashing",
+                          "thunder"
+                        ],
+                        "type": "string"
+                      },
+                      "dice": {
+                        "enum": [
+                          "d4",
+                          "d6",
+                          "d8",
+                          "d10",
+                          "d12",
+                          "2d4",
+                          "2d6",
+                          "2d8",
+                          "2d10",
+                          "2d12",
+                          "3d4",
+                          "3d6",
+                          "3d8",
+                          "3d10",
+                          "3d12",
+                          "4d4",
+                          "4d6",
+                          "4d8",
+                          "4d10",
+                          "4d12",
+                          "5d6",
+                          "5d8",
+                          "5d10",
+                          "6d6",
+                          "6d8",
+                          "6d10",
+                          "7d6",
+                          "7d8",
+                          "8d6",
+                          "8d8",
+                          "10d6",
+                          "12d6"
+                        ],
+                        "type": "string"
+                      },
+                      "modifier": {
+                        "maximum": 100,
+                        "minimum": 0,
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "damage_type"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "escape_dc": {
+                  "maximum": 30,
+                  "minimum": 5,
+                  "type": "integer"
+                },
+                "half_on_success": {
+                  "type": "boolean"
+                },
+                "lowers_maximum": {
+                  "type": "boolean"
+                },
+                "push_feet": {
+                  "maximum": 60,
+                  "minimum": -60,
+                  "type": "integer"
+                },
+                "save_ability": {
+                  "enum": [
+                    "strength",
+                    "dexterity",
+                    "constitution",
+                    "intelligence",
+                    "wisdom",
+                    "charisma"
+                  ],
+                  "type": "string"
+                },
+                "save_dc": {
+                  "maximum": 30,
+                  "minimum": 5,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "cost"
+              ],
+              "type": "object"
+            },
+            "maxItems": 1,
+            "type": "array",
+            "x-sylvia-gm-role": "ruling"
+          },
+          "entry": {
+            "description": "The entry's name as the stat block prints it, without its recharge or uses, such as Fire Breath. For a trap, a short name for the card.",
+            "type": "string",
+            "x-sylvia-gm-role": "choice"
+          },
+          "lasting_state": {
+            "type": "string",
+            "x-sylvia-gm-model-hidden": true,
+            "x-sylvia-gm-reference": "entity"
+          },
+          "stat_block": {
+            "description": "The name of the rules' own stat block for this creature, such as Wolf. Once is enough; it is kept. Give empty text for a creature of your own.",
+            "type": "string",
+            "x-sylvia-gm-role": "choice"
+          },
+          "targets": {
+            "description": "Entity IDs of every creature touched. Leave it empty for a cone, line or emanation on the Combat map; the rules find them.",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 40,
+            "type": "array",
+            "x-sylvia-gm-role": "choice"
+          }
+        },
+        "required": [
+          "entry"
+        ],
+        "type": "object"
+      },
+      "name": "resolve_srd_creature_effect",
+      "state_predicates": [],
       "turn_statuses": [
         "open"
       ],

@@ -132,7 +132,7 @@ fn catalogue_matches_python_bytes() {
         ),
         (
             "package_runtime",
-            "f45909cf0d74f4ae83e774446b96a35fdb7f05f1761c38075dc53d1fb52e48fb",
+            "884c3c76f7a0466f9e8690723069c44ba7ffcc08cfb6586fac1ffce1d6cf27ef",
             "VD11: a runtime may declare action_guarantees (#291); VD16: the play_effect step (#917); \
              VD18: a runtime may declare character_building (#1158); VD19: state kinds and a parameter's kind (#1152); \
              VD20: a precondition's reason (#1152); \
@@ -147,17 +147,19 @@ fn catalogue_matches_python_bytes() {
         ),
         (
             "package_archive",
-            "3de3a938cdb870eed745c1d3be4b8328f1e4b49fee302baff45370fd40cf1636",
+            "05b8eebe2e30aaef77bdbf278bc515253f96af0c71114ca4145008c1f513df39",
             "VD12, VD13, VD14: spell, slot, recipients and direction on a coordinate map (#607, #1089); a panel action may carry a cost or a message; \
              VD20: who has a control, where its choices come from, a participant's entity kind (#1152); \
+             ruleset-says-what-an-award-leaves: a starting state may carry an example (#1158); \
              a control asks for its picks (docs/rust-port/differences/a-button-asks-for-its-picks.md); \
              up to 32 controls on a panel (docs/rust-port/differences/a-panel-holds-32-controls.md)",
         ),
         (
             "package_draft_record",
-            "d02a4e8ed7273f444365dcef11031fa77928210597bb81f17cbef8a0f7014156",
+            "a5f94672ed35c72b50ab0d1478bcd3800bc314db7a17b25354375f9700ede452",
             "VD12, VD13, VD14: spell, slot, recipients and direction on a coordinate map (#607, #1089); a panel action may carry a cost or a message; \
              VD20: who has a control, where its choices come from, a participant's entity kind (#1152); \
+             ruleset-says-what-an-award-leaves: a starting state may carry an example (#1158); \
              a control asks for its picks (docs/rust-port/differences/a-button-asks-for-its-picks.md); \
              up to 32 controls on a panel (docs/rust-port/differences/a-panel-holds-32-controls.md)",
         ),
@@ -171,7 +173,7 @@ fn catalogue_matches_python_bytes() {
         ),
         (
             "ruleset_source",
-            "dc20f977f254fa1c96d7f3739a4b8b9bde4c1acc17e50ede5051bd2dbcef84ba",
+            "47d66f833e28b4cb7b0b4c267444b009da68f76aa0182faba6f6355883213c04",
             "VD12, VD13, VD14: spell, slot, recipients and direction on a coordinate map (#607, #1089); a panel action may carry a cost or a message; \
              VD16: the play_effect step (#917); VD17: the effects section (#917); VD19: state kinds and a parameter's kind (#1152); \
              VD20: who has a control, where its choices come from, a participant's entity kind (#1152); \
@@ -184,7 +186,9 @@ fn catalogue_matches_python_bytes() {
              features that are used (docs/rust-port/differences/features-can-be-used.md); \
              a control asks for its picks (docs/rust-port/differences/a-button-asks-for-its-picks.md); \
              a tool may be refused whole (docs/rust-port/differences/action-refused-whole.md); \
-             up to 32 controls on a panel (docs/rust-port/differences/a-panel-holds-32-controls.md)",
+             up to 32 controls on a panel (docs/rust-port/differences/a-panel-holds-32-controls.md); \
+             ruleset-says-what-an-award-leaves: a starting state may carry an example (#1158); \
+             ruleset-source-makes-characters: the section on how characters are made (#1158)",
         ),
     ];
     for (name, expected) in hashes {

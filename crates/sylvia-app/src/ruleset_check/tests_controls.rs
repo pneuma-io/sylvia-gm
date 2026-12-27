@@ -363,6 +363,24 @@ fn a_precondition_of_a_tool_a_control_runs_without_a_reason_is_found() {
     assert_eq!(finding.path.as_deref(), Some("$.tools.raise_flag.pre_conditions[0]"));
 }
 
+#[test]
+fn a_precondition_that_opens_a_card_the_ruleset_hasnt_got_is_found() {
+    let opens = "    pre_conditions:\n    - opens: between_levels\n      condition: flag != ''\n";
+    let with_opens = |text: &str| replaced("    pre_conditions:\n    - condition: flag != ''\n", opens)(text);
+    let finding = only(&findings_after(with_opens), "precondition_opens");
+    assert_eq!(finding.path.as_deref(), Some("$.tools.raise_flag.pre_conditions[0].opens"));
+    assert!(finding.message.contains("no card to open"), "{finding:?}");
+
+    // With the card there, the player still has to be told what to choose.
+    let choices = "character_building:\n  between_levels:\n    choices: []\n    apply: raise_flag\n    action: raise_flag\ntools:\n";
+    let found = |edit: &dyn Fn(&str) -> String| findings_after_both(edit, replaced("tools:\n", choices));
+    let about_opens = |found: &[RulesetDiagnostic]| found.iter().any(|f| f.code == "precondition_opens");
+    assert!(!about_opens(&found(&with_opens)));
+    let silent =
+        found(&|text: &str| replaced("      reason: Choose a flag to raise.\n", "")(&with_opens(text)));
+    assert!(only(&silent, "precondition_opens").message.contains("no reason"));
+}
+
 /// The flag ruleset with a mate to hand the flag to, whom no control binds to the character, and
 /// this reason.
 fn reason_after(reason: &'static str) -> impl FnOnce(&str) -> String {

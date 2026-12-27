@@ -755,3 +755,86 @@ fn a_source_with_wrong_lines_names_the_line() {
 async fn a_revised_setting_updates_its_campaign() {
     updates_and_rings("rules-update-revised-setting", install_tower).await;
 }
+
+/// The starting state the bell ruleset declares, with a made-up example of it.
+const BELL_STATE: &str = "state_schemas:
+- key: tower
+  example: {bell: iron}
+  references: []
+  schema:
+    type: object
+    properties:
+      bell: {type: string}
+    additionalProperties: false
+";
+
+/// The bell ruleset declaring `BELL_STATE`; the next version makes `change` to it.
+fn install_bell_state(
+    store: &AuthorityStore,
+    revised: bool,
+    change: [&str; 2],
+) -> StoreResult<PackageCandidate> {
+    let (mut source, mut install) = (format!("{BELL}{BELL_STATE}"), "bell-state-1");
+    if revised {
+        let version = source.replacen("version: 1.0.0", "version: 1.0.1", 1);
+        source = version.replacen(change[0], change[1], 1);
+        assert_ne!(source, version, "the declaration has {}", change[0]);
+        install = "bell-state-2";
+    }
+    let draft = compile_ruleset_source(source.as_bytes()).expect("the bell ruleset compiles").draft;
+    let archive = materialize_package_archive(&[draft]).expect("it archives").archive;
+    install_package_archive(store, &archive, install)
+}
+
+const EXAMPLE_CHANGE: [&str; 2] = ["example: {bell: iron}", "example: {bell: bronze}"];
+
+/// The example of a starting state is for the checks alone, so no saved campaign stops at one.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_update_that_changes_only_a_starting_states_example_goes_through() {
+    let install =
+        |store: &AuthorityStore, _: &Path, revised: bool| install_bell_state(store, revised, EXAMPLE_CHANGE);
+    updates_and_rings("rules-update-state-example", install).await;
+}
+
+/// Anything else in the same declaration is what the saved campaign was made to.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_update_that_changes_anything_else_in_a_starting_state_stops() {
+    use sylvia_app::authority::campaign_creation::{create_campaign, CampaignCreate};
+    use sylvia_domain::authority::WriterRole;
+    for (index, change) in [
+        ["bell: {type: string}", "bell: {type: string, minLength: 1}"],
+        ["- key: tower\n", "- key: tower\n  required: true\n"],
+        ["- key: tower\n", "- key: belfry\n"],
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let folder = Path::new(env!("CARGO_TARGET_TMPDIR"))
+            .join("sylvia-app")
+            .join(format!("rules-update-state-contract-{index}"));
+        let _ = std::fs::remove_dir_all(&folder);
+        std::fs::create_dir_all(&folder).unwrap();
+        let database = folder.join("authority.sqlite3");
+        let (store, thread) =
+            StoreHandle::spawn(move || AuthorityStore::open_for_application_owner(&database, None)).unwrap();
+        let mut candidates = Vec::new();
+        for revised in [false, true] {
+            candidates
+                .push(store.call(move |store| install_bell_state(store, revised, change)).await.unwrap());
+        }
+        let lock = candidates[0].package_lock().clone();
+        let create = CampaignCreate::new("The bell", WriterRole::Dm, lock, "turn-0");
+        let campaign = create_campaign(&store, &create).await.unwrap();
+        let id = campaign.campaign_id.as_str();
+        sylvia_app::authority::turns::complete_turn(&store, id, "turn-0").await.unwrap();
+        let preview = preview_campaign_rules_update(&store, id, candidates[1].candidate_id()).await.unwrap();
+        assert_eq!(preview["compatible"], false, "{change:?}");
+        assert!(
+            preview["conflicts"].to_string().contains("example.bell-rules.state_schemas.tower"),
+            "{change:?}: {}",
+            preview["conflicts"]
+        );
+        drop(store);
+        tokio::task::spawn_blocking(move || thread.join()).await.unwrap();
+    }
+}

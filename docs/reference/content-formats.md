@@ -313,6 +313,8 @@ panels. A source document the package cites may be added, and may have a new ver
 Ruleset's own `ruleset-source.yaml` and a Setting's own files have in every revision; one that goes,
 or whose id, document id, media type or licence changes, stops the update.
 
+A state schema (`state_schemas`) keeps everything but its `example`, which no campaign holds.
+
 A character contract keeps its schema, its saved state fields and its `initial_state_calculations`.
 The saved state may gain optional fields. `initial_state_validation` may change in any way, or come or
 go: it checks a character being made, loaded from a file or placed in a new campaign, and never one
@@ -333,6 +335,36 @@ To retire a choice, don't remove it from its list:
   the spells a character can cast, so one that nobody can prepare isn't offered.
 - **Any other choice** can't be hidden. Keep it in the list, leave it out of the control's `choices`,
   and refuse it with a `reason` in the tool's `pre_conditions`.
+
+### An action kept but not offered
+
+A public action can't go, but it can stop working. Keep its name, its inputs, its `capability`,
+`writers` and `turn_statuses`; drop its `pre_conditions`; and make its first effect one that always
+refuses, with an `error` that names the action to use instead:
+
+```yaml
+hire_crew:
+  description: Take on crew at a port.
+  parameters:
+  - {name: ship, resolve: entity}
+  - {name: hands, type: integer, minimum: 1, maximum: 20}
+  effects:
+  - require:
+      condition: 'false'
+      error: Take crew on with sign_articles. Name the ship and each sailor.
+```
+
+The Game Master isn't offered it, a call to it changes nothing, and every saved campaign can still take
+the update.
+
+Move what the action did to an internal tool the new action calls, and point everything that named it at
+the new one: `model_decision_boundary` (`preparation` as well as `advancement`), other tools, and your
+prompts. A name saved in a campaign's state is different. Keep that field's schema as it is, and have the
+new action accept the old name.
+
+**Removing it later** is safe only for a campaign whose own version already refuses it. One that goes
+straight from a version where the action worked to one without it is stopped. Keep it for as long as
+campaigns on such a version should be able to update.
 
 ## What a version changes for the player
 
@@ -434,6 +466,21 @@ player reads it, a `reason`'s `{placeholders}` name only the tool's plain inputs
 the character the control acts for, and `definitions`: never another creature, the campaign's
 state or the fight, whose hidden facts it would tell.
 
+When the answer to a precondition is a [choice open outside a level](#a-choice-an-older-version-never-asked-for),
+add `opens: between_levels` (optional). The control is off and shows the `reason`, and pressing it opens
+that character's card of choices. In a panel that has a window of its own the control is only off, since
+the cards are in the story. The ruleset check reports an `opens` without a `reason`, or in a Ruleset without
+`between_levels`:
+
+```yaml
+tie_knot:
+  pre_conditions:
+  - condition: len(sailor_state.knots) > 0
+    error: This sailor has no knots recorded yet.
+    reason: Choose the knots you know first.
+    opens: between_levels
+```
+
 A participant artifact with an entity-state schema names the state kind its entity is with
 `entity_kind`; the ruleset check reports one that declares `state_kinds` and leaves it out. A
 control is checked against the kind of every character who can see it,
@@ -501,6 +548,164 @@ player as written.
 The characters Sylvia ships are held to the same list: each item in a shipped character's
 `inventory` has a name there and a number in `inventory_quantities`, and an amount is a counted
 item ("bead", 9), not an item of its own ("9 glass beads"). A player's own character isn't.
+
+## What an award leaves, and an example campaign
+
+Where a character's level waits for the Game Master to award it, two declarations let the checks
+earn one without a Game Master:
+
+- **`earned`**, in the runtime's `character_building.advancement`, says what an award leaves on the
+  character once the next level is earned.
+- **`example`**, on the package's `state_schemas` entry with the key `state`, is a made-up campaign's
+  state. The character rules read it as `campaign`. It has to fit that entry's `schema`.
+
+This Ruleset gives a sailor a mark at the end of each voyage. A rank costs one mark, and a
+campaign can stop at a rank of its own:
+
+```yaml
+character_building:
+  participant_kind: sailor
+  advancement:
+    level: state.rank
+    maximum_level: '6'
+    requires:
+    - condition: state.unspent_marks > 0
+      reason: '{character.data.name} has no mark to spend yet.'
+    - condition: next_level <= campaign.voyage.highest_rank
+      reason: This campaign goes up to rank {campaign.voyage.highest_rank}.
+    earned:
+    - set: {field: unspent_marks, value: state.unspent_marks + 1}
+    choices: []
+    apply: promote_sailor        # raises the rank and spends the mark
+```
+
+```yaml
+state_schemas:
+- key: state
+  required: true
+  schema:
+    type: object
+    required: [voyage]
+    properties:
+      voyage:
+        type: object
+        required: [highest_rank]
+        properties: {highest_rank: {type: integer, minimum: 1, maximum: 6}}
+        additionalProperties: false
+    additionalProperties: false
+  example:
+    voyage: {highest_rank: 6}
+```
+
+Each calculation is `{set: {field, value}, condition}`; the condition is optional. It may read
+`character`, `state`, `campaign`, `next_level` and `definitions`, and sets a field of the character's
+state. The ruleset check reports an `earned` field that no condition of `requires` reads, since
+such an award could never open a level.
+
+Let the example allow every level your rules have: a level it closes is one the checks can't
+play. A Ruleset whose levels need no award leaves `earned` out, and one whose character rules read
+nothing of the campaign needs no `example`.
+
+## The action that takes a level
+
+`action`, in the same `advancement`, names the public tool that takes a level in play. For the sailor
+above it takes the character, its state and the player's answers, and calls the tool that applies them:
+
+```yaml
+character_building:
+  advancement:
+    apply: promote_sailor
+    action: take_promotion
+tools:
+  take_promotion:
+    parameters:
+    - {name: character, resolve: participant}
+    - {name: character_state, resolve: entity}
+    - {name: picks, type: object}
+    effects:
+    - call: promote_sailor
+      params: {character: '{_character_id}', character_state: '{_character_state_id}', picks: '{picks}', chosen: '{chosen}'}
+```
+
+When the Game Master proposes the promotion, the action asks the player first. The engine gives it
+`named`, one row per choice in the player's words (`choice`, `label`, `options`, `text`, `more`,
+`nothing_left`), so the question can say "Wren is promoted; Pay: A share; New knots: Bowline, Sheet
+bend."
+
+[Character building](character-building.md#the-action-that-takes-a-level) says what the engine checks
+before it, what it gives the tool, and how to ask the player first.
+
+## What the level card starts with and shows
+
+The player's card for a level is drawn from the choices, so there is nothing to lay out. Six optional
+keys shape it. The sailor's Ruleset uses each:
+
+```yaml
+character_building:
+  advancement:
+    awarded_by: [finish_voyage]        # the card stands under this action's result in the story
+    choices:
+    - id: pay
+      label: Pay
+      pick: one
+      default: "'share'"               # the answer the card starts with
+      options:
+        from: definitions.pay
+        label: option.name
+        aside: text(option.coins)      # a few characters at the option's edge
+    - id: knots
+      label: New knots
+      pick: many
+      count: {min: '2', max: '2'}
+      recommended: definitions.first_knots   # [bowline, sheet_bend, clove_hitch, ...]
+      last_resort: definitions.fancy_knots   # [monkeys_fist], when none of those is left
+      options:
+        from: definitions.knots
+        label: option.name
+        needs: if(option.builds_on == null, null, one(option.builds_on))  # picked with this one
+```
+
+- **`awarded_by`** lists public actions. The ruleset check reports a name that isn't one.
+- **`default`** goes only where one answer is the usual one and taking it loses nothing. Never give one
+  to a pick the character keeps, such as a skill or a knot: the button applies the level at once.
+- **`recommended`** gives option ids, best first. A companion's card opens on them: the player sees
+  every pick by name and takes all of the companion's waiting levels with one button. A Ruleset with no
+  `recommended` list shows only the choices themselves. Recommend only what your rules carry out by
+  themselves, and list more than one level needs, because knots already known are passed over.
+- **`last_resort`** gives option ids to take once no recommended one is left. The card says "Nothing
+  better is left" beside them and doesn't call them recommended.
+- **`aside`** is text or null.
+- **`needs`** gives a list of option ids or null, and only a choice with `pick: many` may have it.
+
+The ruleset check reports a key in the wrong place and an expression that doesn't parse. One that gives
+the wrong kind of value is reported when the choice is offered.
+[Character building](character-building.md#the-level-up-card) has the whole of the card.
+
+## A choice an older version never asked for
+
+A new version of a Ruleset may ask for something at a level that characters are already past. Without
+more, a sailor of rank 3 would never be asked for the knots rank 2 now teaches. `between_levels`
+(optional) offers it outside a level, on a card of its own that the player may leave alone:
+
+```yaml
+character_building:
+  between_levels:
+    facts: count_missing_knots         # publishes missing: 2 for this sailor
+    choices:
+    - id: knots
+      label: Knots learned already
+      pick: many
+      when: facts.missing > 0
+      count: {min: '0', max: facts.missing}
+      options: {from: definitions.knots, label: option.name}
+    apply: learn_knots
+    action: name_knots                 # public; the same inputs as a level's action
+```
+
+Only the card runs that action. The Game Master isn't offered it.
+
+[Character building](character-building.md#choices-outside-a-level) says when the card shows and what
+the engine checks.
 
 ## What a panel says about each character
 

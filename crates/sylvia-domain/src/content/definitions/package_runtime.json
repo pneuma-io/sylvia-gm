@@ -1015,6 +1015,12 @@
           "minLength": 1,
           "maxLength": 300,
           "description": "The words a player reads when the condition fails: why the action can't be taken now, in the game's own terms."
+         },
+         "opens": {
+          "enum": [
+           "between_levels"
+          ],
+          "description": "What answers the condition when a control is off because of it. between_levels: pressing the control opens the character's card of choices outside a level (character_building.between_levels), while it has one."
          }
         },
         "additionalProperties": false

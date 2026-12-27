@@ -4,6 +4,7 @@
 //!   hostility starts combat, with no prose de-escalation; the engine, not the model, binds the
 //!   acting creature;
 //! - the shipped spell catalogue names the Lite version that ships it;
+//! - every item the Inventory panel names is known to the rule for wearing armor;
 //! - every rule that asks whether a creature's Speed is held at 0 asks the same;
 //! - the area the Combat map draws for a spell is the area the spell's own rule uses.
 
@@ -32,6 +33,7 @@ fn runtime() -> Json {
     safe_load(&text).unwrap().to_json().unwrap()
 }
 
+/// One top-level block of the shipped runtime, such as its tools or its definitions.
 fn runtime_block(name: &str) -> Json {
     runtime()[name].clone()
 }
@@ -211,6 +213,26 @@ fn every_tool_a_player_uses_on_their_turn_is_offered_on_it() {
     }
     let missing: Vec<&String> = players.iter().filter(|name| !offered(name)).collect();
     assert!(missing.is_empty(), "no player-intent model_behavior: {missing:?}");
+}
+
+/// Every item the Inventory panel names is an armor, another word for one, a weapon or plain gear
+/// in the rules, so none of them can be worn as something else (`change_srd_equipment`).
+#[test]
+fn every_named_item_is_known_to_the_armor_rule() {
+    let definitions = runtime_block("definitions");
+    let known = |list: &str, item: &str| match &definitions[list] {
+        Json::Object(entries) => entries.contains_key(item),
+        Json::Array(items) => items.iter().any(|known| known == item),
+        _ => panic!("no definitions.{list}"),
+    };
+    let record = record();
+    let panels = record["ui_surfaces"].as_array().unwrap();
+    let names =
+        panels.iter().find_map(|panel| panel["source"]["fields"]["item_names"]["value"].as_object()).unwrap();
+    let lists = ["srd_armor", "srd_item_armor", "weapons", "srd_plain_gear"];
+    let unknown: Vec<&String> =
+        names.keys().filter(|item| !lists.iter().any(|list| known(list, item))).collect();
+    assert!(unknown.is_empty(), "add to definitions.srd_item_armor or srd_plain_gear: {unknown:?}");
 }
 
 /// Every condition and value in `rule`, with its whitespace collapsed.
