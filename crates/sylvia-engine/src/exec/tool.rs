@@ -289,14 +289,16 @@ fn validate_params(
     params: &Dict,
     bridge: Option<&dyn StateBridge>,
     unknown: &mut Vec<String>,
-    open: &BTreeSet<String>,
+    budget: &ExecutionBudget,
 ) -> Result<Vec<String>, ExecError> {
     let mut errors = Vec::new();
     for parameter in &tool.parameters {
         let name = parameter.name_text();
         let value = params.get(&name).cloned().unwrap_or(Value::None);
+        let open = budget.open_inputs.contains(&name);
+        let name = budget.input_name(&name);
         if parameter.required.truthy() && (value == Value::None || is_text(&value, "")) {
-            if open.contains(&name) {
+            if open {
                 continue;
             }
             errors.push(format!("Missing required parameter '{name}'"));
@@ -675,7 +677,7 @@ pub fn prepare_tool_context<'a>(
         merged.insert(key.clone(), value.clone());
     }
     let mut unknown = Vec::new();
-    let errors = validate_params(tool, &merged, bridge.as_deref(), &mut unknown, &budget.open_inputs)?;
+    let errors = validate_params(tool, &merged, bridge.as_deref(), &mut unknown, budget)?;
     if !errors.is_empty() {
         let mut unique: Vec<String> = Vec::new();
         for id in unknown {
@@ -744,7 +746,9 @@ pub fn prepare_tool_context<'a>(
             }
         }
     }
-    if !failures.is_empty() {
+    // A look isn't told no while another condition couldn't be worked out: the answer isn't known.
+    let unknown = budget.dry_run.get() && evaluation_error.is_some();
+    if !failures.is_empty() && !unknown {
         if evaluation_error.is_some() && failures.len() < 64 {
             failures.push(
                 "The Ruleset could not evaluate another precondition. If the declared inputs are complete, report a Ruleset defect."
@@ -816,6 +820,11 @@ fn settle(
     let Some(bridge) = ctx.state_bridge.as_deref_mut() else {
         return Ok(None);
     };
+    if ctx.budget.dry_run.get()
+        && (ledger.ends_fight(&tool.name) || ledger.turn_start.contains_key(&tool.name))
+    {
+        return Err(ExecError::effect("call", "This effect is unavailable inside a dry run"));
+    }
     let mut wrote = false;
     if ledger.ends_fight(&tool.name) {
         for entity in bridge.entity_ids() {
@@ -897,7 +906,7 @@ pub fn execute_tool(
         }
         refresh_entity_snapshots(&mut ctx)?;
     }
-    if mode != NestedMode::Preflight {
+    if mode != NestedMode::Preflight && !budget.dry_run.get() {
         super::feature_use::begin(tool_name, host.features(), &mut ctx)?;
     }
     let tool = host.tool(tool_name).expect("prepared tools exist");
@@ -912,8 +921,11 @@ pub fn execute_tool(
     match done {
         Ok(()) => {}
         Err(error) if error.passes_through() => return Err(error),
-        Err(ExecError::PreCondition { message, .. }) => {
-            return Ok(ToolResult::failure(tool_name, message, "precondition"));
+        Err(ExecError::PreCondition { message, unknown_references, .. }) => {
+            return Ok(ToolResult {
+                unknown_references,
+                ..ToolResult::failure(tool_name, message, "precondition")
+            });
         }
         Err(error) => {
             return failure_with_context(

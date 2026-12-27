@@ -116,6 +116,8 @@ For each parameter, declare whether its authority is `choice`, `gm_judgment`, or
 model interface. Put spatial queries inside family effects; Builder derives the corresponding engine
 feature requirement. Do not ask the user to supply package hashes, runtime contracts, archive fields,
 manifest tool declarations, content roots, or generated content declarations.
+What a creature does by itself must never stop its turn: ask the rule first in a `dry_run` step,
+whose `do` steps may only look and save nothing, then act, or take its `on_refusal` steps instead.
 
 For game panels, add optional `ui_surfaces` entries with `id`, `capability`, `renderer`, and `source`.
 The compiler supplies a title from the ID, a neutral icon, source order, 180px default height, 96px
@@ -173,6 +175,14 @@ do or will see, in the game's own words. Sylvia shows them before the player tak
 out internal names, file names and anything the player won't meet. Keep the earlier entries, since a
 campaign may skip a version: when you revise from an installed package, carry them forward from its
 `ui/player-changes.json`. If nothing changes for the player, add no entry.
+
+When a character that came with one of the Ruleset's Campaign Plans started with a wrong value, correct
+its file for new campaigns, and add `corrections` to this version's entry for the ones already being
+played: the `characters`, each as `plan-id/character-id`, a plain `reason`, and every place the value
+is kept, each with what it `was` and is `now`, or `keep: true` with the `while` in which an effect sets
+it. A character in any other state is left alone. Never correct a character the player made. Carry
+earlier corrections forward from `ui/character-corrections.json`: a version without them can't be taken
+as an update.
 
 For a deliberately small Ruleset or advanced low-level control, the guarded direct-runtime layout
 (`package.json` plus `files/runtime/ruleset.yaml`) remains available. Treat it as the explicit
