@@ -540,6 +540,36 @@ fn install_tower(store: &AuthorityStore, folder: &Path, revised: bool) -> StoreR
     install_package_archive(store, &built.archive, install)
 }
 
+/// The rules Sylvia ships are told from the Builder's, and from another version of the same Ruleset.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn rules_that_came_with_sylvia_are_known_by_their_contents() {
+    use sylvia_app::authority::campaign_rules_update::rules_came_with_sylvia;
+    let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("sylvia-app").join("rules-came-with");
+    let _ = std::fs::remove_dir_all(&folder);
+    std::fs::create_dir_all(&folder).unwrap();
+    let database = folder.join("authority.sqlite3");
+    let (store, thread) =
+        StoreHandle::spawn(move || AuthorityStore::open_for_application_owner(&database, None)).unwrap();
+    let packages = |root: &Path| Arc::new(BundledPackages::new(BundledSources::from_repository_root(root)));
+    let (now, earlier) =
+        (packages(&shipped::repository()), packages(&shipped::repository().join(SHIPPED_0_4_1)));
+    let archives = [now.bundled_srd_archive().unwrap(), earlier.bundled_srd_archive().unwrap()];
+    let installed = store
+        .call(move |store| {
+            let ours = install_package_archive(store, &archives[0], "ours")?;
+            let old = install_package_archive(store, &archives[1], "old")?;
+            Ok([ours, old, install_bell(store, false, "bell")?])
+        })
+        .await
+        .unwrap();
+    for (candidate, expected) in installed.iter().zip([true, false, false]) {
+        let known = rules_came_with_sylvia(&store, &now, candidate.candidate_id()).await.unwrap();
+        assert_eq!(known, expected, "{}", candidate.install_id());
+    }
+    drop(store);
+    thread.join().unwrap();
+}
+
 /// A campaign on the first version of what `install` makes takes the revised one: no conflicts, its
 /// lock on the new packages. The bell then rings on them.
 async fn updates_and_rings(

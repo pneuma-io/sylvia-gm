@@ -933,3 +933,57 @@ fn an_award_the_rules_cannot_make_is_refused_as_theirs() {
     assert_eq!(code, "ruleset_award");
     assert!(reason.starts_with("character_building.advancement.level: "), "{reason}");
 }
+
+/// The practice Ruleset with `effects` as the update's tool.
+fn after_update_rules(effects: &str) -> Rules {
+    let runtime = RUNTIME.replace("  derive:\n", "  after_update: mend_wanderer\n  derive:\n").replace(
+        "  advance_wanderer:\n",
+        &format!(
+            "  mend_wanderer:\n    parameters:\n    - {{name: character, resolve: participant}}\n    \
+             - {{name: character_state, resolve: entity}}\n    effects:\n{effects}  advance_wanderer:\n"
+        ),
+    );
+    declared_rules(&runtime)
+}
+
+#[test]
+fn an_update_moves_what_an_earlier_version_saved_once() {
+    let rules = after_update_rules(
+        "    - condition: character_state.marks > 9\n      on_true:\n      - set: {field: character_state.marks, value: \
+         '9'}\n      - set: {field: character_state.luck, value: '1'}\n      on_false: []\n",
+    );
+    let saved = created();
+    let mended = rules.after_update(&saved, &campaign()).unwrap();
+    let mut expected = saved.clone();
+    expected.state["marks"] = json!(9);
+    expected.state["luck"] = json!(1);
+    assert_eq!(mended, expected);
+    assert_eq!(rules.after_update(&mended, &campaign()).unwrap(), mended);
+    assert_eq!(declared_rules(RUNTIME).after_update(&saved, &campaign()).unwrap(), saved);
+}
+
+/// A tool that would do more on a second update, can't work a value out, refuses or writes what the
+/// rules don't allow leaves the character alone, and says what is wrong.
+#[test]
+fn a_faulty_update_leaves_the_character_alone() {
+    for (effects, fault) in [
+        (
+            "    - set: {field: character_state.marks, value: character_state.marks + 1}\n",
+            "a second time changes the character again",
+        ),
+        (
+            "    - set: {field: character_state.luck, value: definitions.lucks.omen}\n",
+            "definitions.lucks.omen",
+        ),
+        ("    - require: {condition: '1 > 2', error: The stars are wrong.}\n", "The stars are wrong."),
+        ("    - set: {field: character_state.luck, value: '''lucky'''}\n", "'luck' is string"),
+    ] {
+        let refused = after_update_rules(effects).after_update(&created(), &campaign()).unwrap_err();
+        assert!(refused.contains(fault), "{refused}");
+    }
+    // What was already wrong with the field isn't the tool's doing.
+    let rules = after_update_rules("    - set: {field: character_state.talents.lore, value: '2'}\n");
+    let mut saved = created();
+    saved.state["talents"]["stealth"] = json!("much");
+    assert_eq!(rules.after_update(&saved, &campaign()).unwrap().state["talents"]["lore"], json!(2));
+}

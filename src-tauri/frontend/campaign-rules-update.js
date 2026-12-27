@@ -7,6 +7,9 @@
 })(typeof window !== 'undefined' ? window : globalThis, function () {
   'use strict';
 
+  /** A changed character marks all of the player's saved data as a newer version's. */
+  const NEEDS_THIS_VERSION = "After this update, your saved campaigns can't be opened in Sylvia 0.4.2.";
+
   /**
    * @typedef {object} RulesCandidate
    * @property {string} candidate_id
@@ -35,6 +38,13 @@
    * @property {string} [why]
    */
   /**
+   * Who the new rules bring up to date, and who is left as they are.
+   * @typedef {object} SavedValues
+   * @property {string[]} updated
+   * @property {{ name: string }[]} left
+   * @property {boolean} [came_with_sylvia]  the rules are the ones Sylvia ships, so no Builder can fix them
+   */
+  /**
    * The owner's preview of one candidate; `confirmation` hashes the rest.
    * @typedef {object} RulesPreview
    * @property {string} campaign_id
@@ -45,6 +55,7 @@
    * @property {string} current_label
    * @property {string} selected_label
    * @property {CharacterCorrection[]} [corrections]
+   * @property {SavedValues} [saved_values]
    * @property {RulesChange[]} [changes]
    * @property {string[]} [added_panels]
    * @property {{ message: string, path: string }[]} [conflicts]
@@ -107,20 +118,25 @@
     /** @param {RulesPreview | null} preview */
     const corrects = (preview) => Boolean(preview?.corrections?.some((item) => item.applied));
     /** @param {RulesPreview | null} preview */
+    const changesValues = (preview) => corrects(preview) || Boolean(preview?.saved_values?.updated.length);
+    /** @param {RulesPreview | null} preview */
     const saved = (preview) => {
-      el('saved').textContent = corrects(preview)
-        ? 'Saved progress stays unchanged, apart from the corrections listed.'
+      el('saved').textContent = changesValues(preview)
+        ? 'Saved progress stays unchanged, apart from the changes listed.'
         : 'Saved progress stays unchanged.';
     };
     saved(null);
     /**
-     * Each correction to a character, in its author's words.
+     * Each correction to a character, in its author's words, and who the new rules bring up to date.
      * @param {HTMLElement} box
      * @param {RulesPreview} preview
      * @param {boolean} done  the update has been taken
      */
     function listCorrections(box, preview, done) {
       const corrections = preview.corrections || [];
+      const { updated = [], left = [], came_with_sylvia: shipped = false } = preview.saved_values || {};
+      if (updated.length)
+        text(box, 'p', `The new rules also bring these characters up to date: ${updated.join(', ')}.`);
       /** @type {[string, string[]][]} */
       const lists = [
         [
@@ -129,7 +145,16 @@
         ],
         [
           'Left as it is',
-          corrections.filter((item) => !item.applied).map((item) => `${item.name}: ${item.reason} ${item.why}`),
+          [
+            ...corrections.filter((item) => !item.applied).map((item) => `${item.name}: ${item.reason} ${item.why}`),
+            ...left.map(
+              ({ name }) =>
+                `${name}: The new rules couldn't bring this character up to date. ${name} plays on as before. ` +
+                (shipped
+                  ? 'Use Report a problem.'
+                  : 'Ask the Builder to fix the ruleset; taking its next version tries again.'),
+            ),
+          ],
         ],
       ];
       for (const [heading, items] of lists) {
@@ -227,6 +252,7 @@
         if (result.added_panels?.length) text(box, 'p', `New sidebar panels: ${result.added_panels.join(', ')}.`);
         text(box, 'p', 'Your progress, existing windows, arrangement and applicable views stay in place.');
         text(box, 'p', result.recovery);
+        if (changesValues(result)) text(box, 'p', NEEDS_THIS_VERSION);
         if (result.conflicts?.length) {
           text(box, 'h4', 'Update blocked');
           const list = doc.createElement('ul');
@@ -237,8 +263,8 @@
         el('cancel').hidden = false;
         status(
           result.compatible
-            ? corrects(result)
-              ? 'This update fits the campaign. Saved values stay as they are, apart from the corrections listed. To go ahead, press Adopt reviewed version.'
+            ? changesValues(result)
+              ? 'This update fits the campaign. Saved values stay as they are, apart from the changes listed. To go ahead, press Adopt reviewed version.'
               : 'Compatible with unchanged saved values. Review, then choose Adopt.'
             : 'No changes applied. Resolve these conflicts before previewing again.',
         );
@@ -279,13 +305,15 @@
             status(
               `Rules updated. Campaign revision ${receipt.resulting_revision}. Previous versions remain retained.`,
             );
-            listCorrections(el('done'), preview, true);
-            el('done').hidden = !el('done').childElementCount;
           }
         } catch {
           if (campaign() === preview.campaign_id)
             status('Rules updated. Reopen this campaign to refresh its display. Previous versions remain retained.');
         }
+        if (campaign() !== preview.campaign_id) return;
+        saved(preview);
+        listCorrections(el('done'), preview, true);
+        el('done').hidden = !el('done').childElementCount;
       } catch (error) {
         // Keep the exact operation identity for an acknowledgement-loss retry.
         if (current(preview.campaign_id, request))

@@ -4,6 +4,8 @@
 //! A sailor's ropes are on the sheet and in the campaign state. A borrowed rope counts on top in the
 //! state, and a storm puts the state's ropes aside until it ends. A pledge does too, and no correction
 //! here says so.
+//!
+//! The same crew shows what the new version's own step moves on every sailor (`after_update`).
 
 use serde_json::json;
 use std::path::PathBuf;
@@ -106,6 +108,10 @@ state_kinds:
     properties:
       ropes: {type: integer, minimum: 0}
       borrowed: {type: boolean}
+      lent: {type: integer}
+      candles: {type: integer, minimum: 0}
+      matches: {type: integer, minimum: 0}
+      chest: {type: object, additionalProperties: {type: integer}}
       stowed: {type: object, properties: {ropes: {type: integer}}, additionalProperties: false}
       pledged: {type: object, properties: {ropes: {type: integer}}, additionalProperties: false}
     additionalProperties: false
@@ -147,12 +153,38 @@ fn ropes(characters: &[&str], was: i64) -> Json {
     })
 }
 
-/// The crew ruleset at `version`, with `changes` as its `player_changes`.
-fn crew(version: &str, changes: &Json) -> Vec<u8> {
+/// A borrowed rope counts on the sheet too, and the state says how many are lent out: earlier
+/// versions only marked that one was.
+const LENDS: &str = "
+    - condition: character_state.borrowed == true
+      on_true:
+      - set: {field: _ropes, value: character.data.ropes + 1}
+      - set_participant: {participant: _character_id, field: ropes, value: _ropes}
+      - set: {field: character_state.lent, value: '1'}
+      - set: {field: character_state.borrowed, value: 'false'}
+      on_false: []
+";
+
+/// The crew ruleset at `version`, with `changes` as its `player_changes`. An update to it runs
+/// `after_update`, when there is one, on each sailor.
+fn crew(version: &str, changes: &Json, after_update: &str) -> Vec<u8> {
     let source = CREW.replacen("version: 1.0.0", &format!("version: {version}"), 1);
     let source = format!("{source}player_changes: {changes}\n");
-    let compiled = compile_ruleset_source(source.as_bytes()).expect("the crew ruleset compiles");
-    materialize_package_archive(&[compiled.draft]).expect("it archives").archive
+    let mut draft = compile_ruleset_source(source.as_bytes()).expect("the crew ruleset compiles").draft;
+    if !after_update.is_empty() {
+        let payloads = &mut draft.payloads;
+        let (_, runtime) = payloads.iter_mut().find(|(path, _)| path == "runtime/ruleset.yaml").unwrap();
+        let section = "character_building: {participant_kind: sailor, after_update: settle_sailor}";
+        let tool = format!(
+            "tools:\n  settle_sailor:\n    internal: true\n    parameters:\n    - {{name: character, type: entity_id, \
+             resolve: participant}}\n    - {{name: character_state, type: entity_id, resolve: entity}}\n    \
+             effects:{after_update}"
+        );
+        let text = String::from_utf8(std::mem::take(runtime)).unwrap();
+        assert_eq!(text.matches("\ntools:\n").count(), 1);
+        *runtime = text.replacen("\ntools:\n", &format!("\n{section}\n{tool}"), 1).into_bytes();
+    }
+    materialize_package_archive(&[draft]).expect("it archives").archive
 }
 
 fn entry(version: &str, corrections: &Json) -> Json {
@@ -327,7 +359,11 @@ impl Voyage {
     }
 
     async fn install(&self, version: &str, changes: &Json) -> PackageCandidate {
-        let (archive, install) = (crew(version, changes), format!("crew-{version}"));
+        self.install_with(version, changes, "").await
+    }
+
+    async fn install_with(&self, version: &str, changes: &Json, after_update: &str) -> PackageCandidate {
+        let (archive, install) = (crew(version, changes, after_update), format!("crew-{version}"));
         self.store().call(move |store| install_package_archive(store, &archive, &install)).await.unwrap()
     }
 
@@ -339,6 +375,11 @@ impl Voyage {
     async fn update(&mut self, candidate: &PackageCandidate) -> Json {
         let shown = self.preview(candidate).await;
         assert_eq!(shown["conflicts"], json!([]));
+        self.adopt(candidate, &shown).await.unwrap();
+        shown.get("corrections").cloned().unwrap_or(Json::Null)
+    }
+
+    async fn adopt(&mut self, candidate: &PackageCandidate, shown: &JsonMap) -> Result<(), String> {
         let text = |key: &str| shown[key].as_str().unwrap().to_owned();
         self.acts += 1;
         let adoption = RulesUpdateAdoption {
@@ -349,8 +390,8 @@ impl Voyage {
             expected_lock_id: &text("expected_lock_id"),
             confirmation: &text("confirmation"),
         };
-        adopt_campaign_rules_update(self.store(), &adoption).await.unwrap();
-        shown.get("corrections").cloned().unwrap_or(Json::Null)
+        let adopted = adopt_campaign_rules_update(self.store(), &adoption).await;
+        adopted.map(drop).map_err(|error| format!("{error:?}"))
     }
 
     /// One turn in which a sailor uses `tool`.
@@ -436,6 +477,57 @@ async fn a_value_an_effect_is_changing_is_corrected_under_it() {
     assert_eq!(voyage.member(COOK).await, (2, json!({"ropes": 3, "borrowed": true})));
     assert_eq!(voyage.member(MATE).await, (2, json!({"ropes": 0, "stowed": {"ropes": 2}})));
     voyage.reopen().await;
+}
+
+/// What a character should have had more of is added to whatever play has made of it, once: a missing
+/// count or chest starts empty, and a character without any matches is left without, as the line says.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn what_a_character_should_have_had_is_added_to_what_they_have() {
+    let party = [
+        sailor(COOK, starter("cook"), 1, json!({"ropes": 1, "candles": 2, "matches": 3})),
+        sailor(MATE, starter("cook"), 1, json!({"ropes": 1})),
+        sailor(
+            GUEST,
+            starter("cook"),
+            1,
+            json!({"ropes": 1, "candles": 0, "matches": 0, "chest": {"candles": 2}}),
+        ),
+        sailor("participant-owl", starter("cook"), 1, json!({"ropes": 1, "candles": 3, "chest": "locked"})),
+    ];
+    let mut voyage = Voyage::sail("added", "stormy-crossing", &party).await;
+    voyage.act("tie_rope", COOK).await;
+    let reason = "Cooks start with six candles, which the first version left out.";
+    let candles = json!({"characters": ["cook"], "reason": reason, "values": [
+        {"in": "state", "field": "matches", "keep": true, "while": {"matches": null}},
+        {"in": "state", "field": "matches", "keep": true, "while": {"matches": 0}},
+        {"in": "state", "field": "matches", "add": 20},
+        {"in": "state", "field": "candles", "add": 6},
+        {"in": "state", "field": "chest.candles", "add": 1},
+        {"in": "state", "field": "chest.wicks", "add": 9},
+    ]});
+    let first = entry("1.1.0", &json!([candles]));
+    let next = voyage.install("1.1.0", &json!([first])).await;
+    let listed = voyage.update(&next).await;
+    let applied: Vec<&Json> = listed.as_array().unwrap().iter().map(|item| &item["applied"]).collect();
+    assert_eq!(json!(applied), json!([true, true, true, false]), "{listed}");
+    let chest = json!({"candles": 1, "wicks": 9});
+    let after = [
+        (COOK, json!({"ropes": 2, "candles": 8, "matches": 23, "chest": chest})),
+        (MATE, json!({"ropes": 1, "candles": 6, "chest": chest})),
+        (GUEST, json!({"ropes": 1, "candles": 6, "matches": 0, "chest": {"candles": 3, "wicks": 9}})),
+        ("participant-owl", json!({"ropes": 1, "candles": 3, "chest": "locked"})),
+    ];
+    for (id, state) in &after {
+        assert_eq!(voyage.member(id).await.1, *state, "{id}");
+    }
+    voyage.reopen().await;
+    voyage.act("cut_rope", COOK).await;
+    let later = voyage.install("1.2.0", &json!([entry("1.2.0", &Json::Null), first])).await;
+    assert!(!voyage.preview(&later).await.contains_key("corrections"));
+    voyage.update(&later).await;
+    voyage.reopen().await;
+    let kept = json!({"ropes": 1, "candles": 8, "matches": 23, "chest": chest});
+    assert_eq!(voyage.member(COOK).await.1, kept);
 }
 
 /// A character whose value is another one by now is left alone, and the player is told; one that
@@ -583,6 +675,127 @@ async fn a_version_that_leaves_out_an_earlier_correction_is_refused() {
     let kept = voyage.install("1.6.0", &json!([later("1.6.0"), first])).await;
     assert_eq!(voyage.update(&kept).await, json!([told(COOK, "1.6.0", None)]));
     assert_eq!(voyage.member(COOK).await, (3, json!({"ropes": 3})));
+    voyage.reopen().await;
+}
+
+/// The new version's own step runs on every character, whoever made them. It writes sheet and state
+/// together with the new rules, adds what wasn't there, and does nothing on a later update.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_update_moves_what_an_earlier_version_saved() {
+    let guest = format!("participant-{}-0123456789abcdef", "c".repeat(24));
+    let party = [
+        sailor(COOK, starter("cook"), 1, json!({"ropes": 2, "borrowed": true})),
+        sailor(MATE, starter("cook"), 1, json!({"ropes": 1})),
+        sailor(GUEST, guest, 1, json!({"ropes": 2, "borrowed": true})),
+    ];
+    let mut voyage = Voyage::sail("after-update", "stormy-crossing", &party).await;
+    for id in [COOK, GUEST] {
+        voyage.act("tie_rope", id).await;
+    }
+    let next = voyage.install_with("1.1.0", &json!([]), LENDS).await;
+    let shown = voyage.preview(&next).await;
+    assert_eq!(shown["saved_values"], json!({"updated": [COOK, GUEST], "left": []}));
+    assert_eq!(
+        voyage.member(COOK).await,
+        (2, json!({"ropes": 3, "borrowed": true})),
+        "a preview changes nothing"
+    );
+    voyage.update(&next).await;
+    let settled = (3, json!({"ropes": 3, "borrowed": false, "lent": 1}));
+    assert_eq!(voyage.member(COOK).await, settled);
+    assert_eq!(voyage.member(GUEST).await, settled);
+    assert_eq!(voyage.member(MATE).await, (1, json!({"ropes": 1})));
+    voyage.reopen().await;
+    voyage.act("cut_rope", COOK).await;
+    voyage.act("tie_rope", COOK).await;
+    let later = voyage.install_with("1.2.0", &json!([]), LENDS).await;
+    assert!(!voyage.preview(&later).await.contains_key("saved_values"));
+    voyage.update(&later).await;
+    voyage.reopen().await;
+    assert_eq!(voyage.member(COOK).await, settled);
+}
+
+/// The step works on the corrected character, and both are in the one update.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_update_corrects_a_character_before_it_moves_their_values() {
+    let party = [sailor(COOK, starter("cook"), 1, json!({"ropes": 2, "borrowed": true}))];
+    let mut voyage = Voyage::sail("after-correction", "stormy-crossing", &party).await;
+    let changes = json!([entry("1.1.0", &json!([ropes(&["cook"], 1)]))]);
+    let next = voyage.install_with("1.1.0", &changes, LENDS).await;
+    assert_eq!(voyage.update(&next).await, json!([told(COOK, "1.1.0", None)]));
+    assert_eq!(voyage.member(COOK).await, (3, json!({"ropes": 3, "borrowed": false, "lent": 1})));
+    voyage.reopen().await;
+}
+
+/// A character the step can't settle keeps every value and is named. The update goes on, for the
+/// others too.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_character_the_step_cannot_settle_is_left_whole() {
+    let full = json!({"ropes": 2, "borrowed": true});
+    let party =
+        [sailor(COOK, starter("cook"), 9, full.clone()), sailor(MATE, starter("cook"), 1, full.clone())];
+    let mut voyage = Voyage::sail("left-whole", "stormy-crossing", &party).await;
+    let next = voyage.install_with("1.1.0", &json!([]), LENDS).await;
+    let shown = voyage.preview(&next).await;
+    assert_eq!(shown["saved_values"]["updated"], json!([MATE]));
+    assert_eq!(shown["saved_values"]["left"][0]["name"], COOK);
+    voyage.update(&next).await;
+    assert_eq!(voyage.member(COOK).await, (9, full.clone()));
+    assert_eq!(voyage.member(MATE).await.0, 2);
+    voyage.reopen().await;
+    voyage.act("cut_rope", COOK).await;
+    assert_eq!(voyage.member(COOK).await.0, 8, "the character that was left plays on");
+    voyage.act("tie_rope", COOK).await;
+
+    let again = "
+    - set: {field: character_state.ropes, value: character_state.ropes + 1}
+";
+    let next = voyage.install_with("1.2.0", &json!([]), again).await;
+    let shown = voyage.preview(&next).await;
+    assert_eq!(shown["saved_values"]["updated"], json!([]));
+    let fault = shown["saved_values"]["left"][0]["fault"].as_str().unwrap();
+    assert!(fault.contains("a second time"), "{fault}");
+    voyage.update(&next).await;
+    assert_eq!(voyage.member(COOK).await, (9, full));
+
+    voyage.act("cut_rope", COOK).await;
+    let repaired = voyage.install_with("1.3.0", &json!([]), LENDS).await;
+    assert_eq!(voyage.preview(&repaired).await["saved_values"], json!({"updated": [COOK], "left": []}));
+    voyage.update(&repaired).await;
+    assert_eq!(voyage.member(COOK).await, (9, json!({"ropes": 1, "borrowed": false, "lent": 1})));
+    voyage.reopen().await;
+}
+
+/// An update cut off after it wrote one character leaves every character, and the rules, as they
+/// were. Taken again, it settles them all.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_update_cut_off_midway_changes_nobody() {
+    let lending = json!({"ropes": 2, "borrowed": true});
+    let party = [
+        sailor(COOK, starter("cook"), 1, lending.clone()),
+        sailor(MATE, starter("cook"), 1, lending.clone()),
+    ];
+    let mut voyage = Voyage::sail("cut-off", "stormy-crossing", &party).await;
+    let next = voyage.install_with("1.1.0", &json!([]), LENDS).await;
+    let shown = voyage.preview(&next).await;
+    let connection = rusqlite::Connection::open(&voyage.database).unwrap();
+    let stop = format!(
+        "CREATE TRIGGER cut_off BEFORE UPDATE OF data_json ON participants WHEN NEW.participant_id = '{MATE}' \
+         BEGIN SELECT RAISE(ABORT, 'the disk is full'); END"
+    );
+    connection.execute(&stop, []).unwrap();
+    let refused = voyage.adopt(&next, &shown).await.unwrap_err();
+    connection.execute("DROP TRIGGER cut_off", []).unwrap();
+    drop(connection);
+    voyage.reopen().await;
+    for id in [COOK, MATE] {
+        assert_eq!(voyage.member(id).await, (1, lending.clone()), "{id}: {refused}");
+    }
+    assert_eq!(voyage.preview(&next).await["saved_values"], shown["saved_values"]);
+    voyage.update(&next).await;
+    for id in [COOK, MATE] {
+        assert_eq!(voyage.member(id).await, (2, json!({"ropes": 2, "borrowed": false, "lent": 1})), "{id}");
+    }
     voyage.reopen().await;
 }
 
