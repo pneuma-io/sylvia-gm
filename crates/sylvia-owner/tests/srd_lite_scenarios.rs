@@ -15875,7 +15875,8 @@ fn a_check_in_a_fight_takes_the_action_once() {
 }
 
 /// A check that is part of moving, or that something forces on a creature, takes no Action, on any turn. A
-/// check of the mind does, and nobody takes an Action on another creature's turn.
+/// check of the mind does, and nobody takes an Action on another creature's turn. The Action is still there
+/// after the free check.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_check_that_is_no_action_costs_nothing() {
@@ -15887,7 +15888,8 @@ fn a_check_that_is_no_action_costs_nothing() {
         refused(1, IS_NOT_FREE),
         refused(2, NOT_ITS_TURN),
         committed(3),
-        holds("bram", "action", json!(1)),
+        committed(4),
+        holds("bram", "action", json!(0)),
     ];
     expect.extend(checked(0, "Bram Alder", "Failure", 7, 5));
     expect.extend(checked(3, "Wolf", "Success", 13, 2));
@@ -15900,10 +15902,11 @@ fn a_check_that_is_no_action_costs_nothing() {
                 free("bram", "intelligence", "perception"),
                 tries("wolf-1", "dexterity", json!({})),
                 free("wolf-1", "dexterity", "acrobatics"),
+                tries("bram", "strength", json!({})),
             ],
             J::Array(expect),
         )],
-        vec![d20(7), d20(13)],
+        vec![d20(7), d20(13), d20(11)],
     );
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
@@ -15945,23 +15948,20 @@ fn the_named_actions_keep_their_own_checks_in_a_fight() {
         ("charisma", "intimidation", "Influence", "influence_srd_action"),
         ("dexterity", "stealth", "Hide", "hide_srd_action"),
     ];
-    let mut replies: Vec<J> =
-        own.iter().map(|(ability, skill, ..)| tries("bram", ability, json!({"skill": skill}))).collect();
-    replies.push(tries("bram", "strength", json!({"skill": "intimidation"})));
-    let mut expect: Vec<J> = own
+    // One refusal a message: the Game Master's turn ends after three.
+    let mut steps: Vec<J> = own
         .iter()
-        .enumerate()
-        .map(|(index, (_, _, name, action))| {
-            refused(index, &format!("{name} makes this check in a fight. Use {action}."))
+        .map(|(ability, skill, name, action)| {
+            let told = format!("{name} makes this check in a fight. Use {action}.");
+            let tried = tries("bram", ability, json!({"skill": skill}));
+            step(&format!("I try {name}."), vec![tried], json!([refused(0, &told)]))
         })
         .collect();
-    expect.push(holds("bram", "action", json!(0)));
-    expect.extend(checked(4, "Bram Alder", "Success", 10, 5));
-    let result = bram_faces_the_wolf(
-        "check-has-its-own-action",
-        vec![step("I bend the bar in front of it.", replies, J::Array(expect))],
-        vec![d20(10)],
-    );
+    let mut expect = vec![holds("bram", "action", json!(0))];
+    expect.extend(checked(0, "Bram Alder", "Success", 10, 5));
+    let bends = tries("bram", "strength", json!({"skill": "intimidation"}));
+    steps.push(step("I bend the bar in front of it.", vec![bends], J::Array(expect)));
+    let result = bram_faces_the_wolf("check-has-its-own-action", steps, vec![d20(10)]);
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
