@@ -17723,9 +17723,9 @@ fn sorcerer_2_by_042(who: &str, metamagic: &str) -> J {
     build["mechanical_sources"] = json!("SRD 5.2.1 Sorcerer class table, level 2.");
     build["spellcasting"] = sheet["data"]["spellcasting_grants"].clone();
     build["prepared_spells"] = state["prepared_spells"].clone();
-    for list in [&mut build["spellcasting"][0]["spells"], &mut build["prepared_spells"]] {
-        list.as_array_mut().unwrap().extend([json!("burning_hands"), json!("sleep")]);
-    }
+    let learned = [json!("burning_hands"), json!("sleep")];
+    build["spellcasting"][0]["spells"].as_array_mut().unwrap().extend(learned.clone());
+    build["prepared_spells"].as_array_mut().unwrap().extend(learned);
     build["resources"] = json!([{"id": "sorcery_point", "maximum": 2, "source": "sorcerer"},
                                 {"id": "spell_slot_1", "maximum": 3, "source": "sorcerer"}]);
     build["features"] = json!([{"id": "font_of_magic", "source": "sorcerer", "choice": "none"},

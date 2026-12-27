@@ -397,9 +397,9 @@ async fn shoot_under_0_4_2(store: &StoreHandle, campaign: &str, shots: i64) {
     hero["ammunition"]["arrow"] = (hero["ammunition"]["arrow"].as_i64().unwrap() - shots).into();
     hero["ammunition_expended"] = json!({"arrow": shots});
     let campaign_id = campaign.to_owned();
-    let shot = move |store: &AuthorityStore| {
+    let shot = move |store: &mut AuthorityStore| {
         let lock = store.current_package_lock(&campaign_id)?;
-        let (package_id, version, sha256) = lock.primary().expect("the rules").identity();
+        let (package_id, version, sha256) = lock.package_lock.primary().expect("the rules").identity();
         let write = StateMutation { namespace: RULES.into(), key: "entities".into(), value: entities };
         store.commit_action(&CommitAction {
             campaign_id,

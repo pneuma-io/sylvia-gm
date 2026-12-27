@@ -56078,7 +56078,7 @@ tools:
       - set:
           field: '{_character_state_id}.class_options'
           value: _listed_options
-        condition: _listed_options != []
+        condition: len(_listed_options) > 0
       on_false: []
     metadata:
       category: internal
@@ -56088,6 +56088,7 @@ tools:
       resolve: participant
     - name: character_state
       kind: creature
+      resolve: entity
   record_srd_class_options:
     description: Record what a character's class levels already gave them when the sheet doesn't have it, such as
       an Eldritch Invocation, a Druid's Wild Shape forms or an Elf's spellcasting lineage. The player's card
