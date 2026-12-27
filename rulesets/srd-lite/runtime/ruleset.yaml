@@ -51728,6 +51728,10 @@ character_features:
       from: actor.data.classes
       id: actor.data.subclasses[row.id]
       level: row.level
+    order:
+      from: actor.data.classes
+      id: if(row.id == 'cleric', actor.data.cleric_order, if(row.id == 'druid', actor.data.druid_order, null))
+      level: row.level
   moments:
     test:
       gives:
@@ -51737,6 +51741,14 @@ character_features:
         tool: text
       changes:
         advantage: any
+    test_bonus:
+      gives:
+        kind: [ability_check, saving_throw, attack_roll]
+        ability: [strength, dexterity, constitution, intelligence, wisdom, charisma]
+        skill: text
+        tool: text
+      changes:
+        bonus: sum
     test_die:
       gives:
         kind: [ability_check, saving_throw, attack_roll]
@@ -51756,6 +51768,9 @@ character_features:
         total: number
       changes:
         least_total: highest
+    strike:
+      changes:
+        critical_from: lowest
     initiative_roll:
       changes:
         advantage: any
@@ -51811,6 +51826,30 @@ character_features:
     long_rest: {back: after a Long Rest}
     turn: {back: on your next turn}
   features:
+    thaumaturge:
+      label: Thaumaturge
+      text: You add your Wisdom modifier, at least +1, to your Intelligence (Arcana or Religion)
+        checks.
+      held_by: {order: thaumaturge, level: 1}
+      answers:
+        at: test_bonus
+        when: kind == 'ability_check' and ability == 'intelligence' and (skill == 'arcana' or skill == 'religion')
+        changes:
+          bonus: max(1, (if(actor_state.form_statistics_replaced == true, actor_state.form_ability_scores.wisdom,
+            if(actor_state.has_recovery_ability_reductions == true, actor_state.ability_scores.wisdom,
+            actor.data.abilities.wisdom)) - 10) // 2)
+    magician:
+      label: Magician
+      text: You add your Wisdom modifier, at least +1, to your Intelligence (Arcana or Nature)
+        checks.
+      held_by: {order: magician, level: 1}
+      answers:
+        at: test_bonus
+        when: kind == 'ability_check' and ability == 'intelligence' and (skill == 'arcana' or skill == 'nature')
+        changes:
+          bonus: max(1, (if(actor_state.form_statistics_replaced == true, actor_state.form_ability_scores.wisdom,
+            if(actor_state.has_recovery_ability_reductions == true, actor_state.ability_scores.wisdom,
+            actor.data.abilities.wisdom)) - 10) // 2)
     danger_sense:
       label: Danger Sense
       text: You have Advantage on Dexterity saving throws unless you are Incapacitated.
@@ -51851,6 +51890,20 @@ character_features:
         changes: {advantage: true}
       - at: initiative_roll
         changes: {advantage: true}
+    improved_critical:
+      label: Improved Critical
+      text: A hit with a weapon or an Unarmed Strike is a Critical Hit on a roll of 19 or 20.
+      held_by: {subclass: champion, level: 3}
+      answers:
+        at: strike
+        changes: {critical_from: 19}
+    superior_critical:
+      label: Superior Critical
+      text: A hit with a weapon or an Unarmed Strike is a Critical Hit on a roll of 18 to 20.
+      held_by: {subclass: champion, level: 15}
+      answers:
+        at: strike
+        changes: {critical_from: 18}
     reliable_talent:
       label: Reliable Talent
       text: On a check you are proficient in, a roll of 9 or lower counts as a 10.
@@ -71038,6 +71091,25 @@ tools:
       - set:
           field: _modifier
           value: _form_test_modifier + circumstantial_modifier
+    - moment:
+        name: test_bonus
+        holder: actor_state
+        gives:
+          kind: kind
+          ability: ability
+          skill: skill
+          tool: tool
+      store_as: _bonus_features
+    - set:
+        field: _modifier
+        value: _modifier + _bonus_features.bonus
+    - set:
+        field: _bonus_said
+        value: null
+    - set:
+        field: _bonus_said
+        value: _bonus_features.said
+      condition: len(_bonus_features.said) > 0
     - condition: actor_state.spell_slow == true and ability == 'dexterity' and kind == 'saving_throw'
       on_true:
       - set:
@@ -72025,6 +72097,10 @@ tools:
           value:
             path: context._features_said
           optional: true
+        - label: Bonus from
+          value:
+            path: context._bonus_said
+          optional: true
         - label: Die raised by
           value:
             path: context._die_said
@@ -72180,6 +72256,7 @@ tools:
       export_context:
         _features_said: _features_said
         _die_said: _die_said
+        _bonus_said: _bonus_said
         _total_said: _total_said
         _luck_note: _luck_note
         _heroic_note: _heroic_note
@@ -72414,6 +72491,10 @@ tools:
           value:
             path: context._features_said
           optional: true
+        - label: Bonus from
+          value:
+            path: context._bonus_said
+          optional: true
         - label: Die raised by
           value:
             path: context._die_said
@@ -72528,6 +72609,7 @@ tools:
       export_context:
         _features_said: _features_said
         _die_said: _die_said
+        _bonus_said: _bonus_said
         _total_said: _total_said
         _luck_note: _luck_note
         _heroic_note: _heroic_note
@@ -72753,6 +72835,10 @@ tools:
         - label: Advantage from
           value:
             path: context._features_said
+          optional: true
+        - label: Bonus from
+          value:
+            path: context._bonus_said
           optional: true
         - label: Die raised by
           value:
@@ -77713,6 +77799,7 @@ tools:
       export_context:
         _features_said: _features_said
         _die_said: _die_said
+        _bonus_said: _bonus_said
         _total_said: _total_said
         _luck_note: _luck_note
         _heroic_note: _heroic_note
@@ -79001,6 +79088,11 @@ tools:
       - set:
           field: _attack_adjusted_total
           value: _attack_roll.total + _heroic_modifier
+    - call: read_srd_critical_range
+      params:
+        actor_state: '{_actor_state_id}'
+      export_context:
+        _critical_from: _critical_from
     - set:
         field: _attack_outcome
         value: miss
@@ -79016,7 +79108,8 @@ tools:
     - set:
         field: _attack_outcome
         value: critical_hit
-      condition: _attack_outcome == 'hit' and _condition_critical_hit == true
+      condition: _attack_outcome == 'hit' and (_condition_critical_hit == true or _attack_roll.total
+        >= _critical_from)
     - set:
         field: _critical_hit
         value: _attack_outcome == 'critical_hit'
@@ -80303,10 +80396,15 @@ tools:
       - set:
           field: _unarmed_success
           value: _unarmed_attack_outcome == 'success'
+      - call: read_srd_critical_range
+        params:
+          actor_state: '{_actor_state_id}'
+        export_context:
+          _critical_from: _critical_from
       - set:
           field: _unarmed_critical_hit
           value: _unarmed_success == true and (_unarmed_attack_kind == 'critical_hit' or _condition_critical_hit
-            == true)
+            == true or _d20_test.total >= _critical_from)
       - set:
           field: _mirror_redirected
           value: false
@@ -81861,6 +81959,7 @@ tools:
       export_context:
         _features_said: _features_said
         _die_said: _die_said
+        _bonus_said: _bonus_said
         _total_said: _total_said
         _luck_note: _luck_note
         _heroic_note: _heroic_note
@@ -81952,6 +82051,10 @@ tools:
         - label: Advantage from
           value:
             path: context._features_said
+          optional: true
+        - label: Bonus from
+          value:
+            path: context._bonus_said
           optional: true
         - label: Die raised by
           value:
@@ -82944,6 +83047,10 @@ tools:
           value:
             path: context._features_said
           optional: true
+        - label: Bonus from
+          value:
+            path: context._bonus_said
+          optional: true
         - label: Die raised by
           value:
             path: context._die_said
@@ -83126,6 +83233,7 @@ tools:
       export_context:
         _features_said: _features_said
         _die_said: _die_said
+        _bonus_said: _bonus_said
         _total_said: _total_said
         _luck_note: _luck_note
         _heroic_note: _heroic_note
@@ -83363,6 +83471,10 @@ tools:
           value:
             path: context._features_said
           optional: true
+        - label: Bonus from
+          value:
+            path: context._bonus_said
+          optional: true
         - label: Die raised by
           value:
             path: context._die_said
@@ -83569,6 +83681,7 @@ tools:
       export_context:
         _features_said: _features_said
         _die_said: _die_said
+        _bonus_said: _bonus_said
         _total_said: _total_said
         _luck_note: _luck_note
         _heroic_note: _heroic_note
@@ -83841,6 +83954,10 @@ tools:
           value:
             path: context._features_said
           optional: true
+        - label: Bonus from
+          value:
+            path: context._bonus_said
+          optional: true
         - label: Die raised by
           value:
             path: context._die_said
@@ -84015,6 +84132,7 @@ tools:
       export_context:
         _features_said: _features_said
         _die_said: _die_said
+        _bonus_said: _bonus_said
         _total_said: _total_said
         _luck_note: _luck_note
         _heroic_note: _heroic_note
@@ -84251,6 +84369,10 @@ tools:
         - label: Advantage from
           value:
             path: context._features_said
+          optional: true
+        - label: Bonus from
+          value:
+            path: context._bonus_said
           optional: true
         - label: Die raised by
           value:
@@ -87162,6 +87284,11 @@ tools:
       - set:
           field: _attack_adjusted_total
           value: _attack_roll.total + _heroic_modifier
+    - call: read_srd_critical_range
+      params:
+        actor_state: '{_actor_state_id}'
+      export_context:
+        _critical_from: _critical_from
     - set:
         field: _attack_outcome
         value: miss
@@ -87177,7 +87304,8 @@ tools:
     - set:
         field: _attack_outcome
         value: critical_hit
-      condition: _attack_outcome == 'hit' and _condition_critical_hit == true
+      condition: _attack_outcome == 'hit' and (_condition_critical_hit == true or _attack_roll.total
+        >= _critical_from)
     - condition: lasting_state.has_wind_wall == true and attack_mode == 'ranged' and _equipped_weapon_info.ammunition_type
         != null
       on_true:
@@ -133665,6 +133793,11 @@ tools:
         hand_existing_cover_bonus: '{_hand_existing_cover}'
       export_context:
         _effective_target_armor_class: _effective_armor_class
+    - call: read_srd_critical_range
+      params:
+        actor_state: '{_actor_state_id}'
+      export_context:
+        _critical_from: _critical_from
     - set:
         field: _attack_outcome
         value: '''miss'''
@@ -133680,7 +133813,8 @@ tools:
     - set:
         field: _attack_outcome
         value: '''critical_hit'''
-      condition: _attack_outcome == 'hit' and _condition_critical_hit == true
+      condition: _attack_outcome == 'hit' and (_condition_critical_hit == true or _attack_roll.total
+        >= _critical_from)
     - set:
         field: _attack_outcome
         value: '''miss'''
@@ -147276,6 +147410,11 @@ tools:
         - set:
             field: _attack_adjusted_total
             value: _attack_roll.total + _heroic_modifier
+      - call: read_srd_critical_range
+        params:
+          actor_state: '{_actor_state_id}'
+        export_context:
+          _critical_from: _critical_from
       - set:
           field: _attack_outcome
           value: miss
@@ -147291,7 +147430,8 @@ tools:
       - set:
           field: _attack_outcome
           value: critical_hit
-        condition: _attack_outcome == 'hit' and _condition_critical_hit == true
+        condition: _attack_outcome == 'hit' and (_condition_critical_hit == true or _attack_roll.total
+          >= _critical_from)
       - condition: lasting_state.has_wind_wall == true and attack_mode == 'ranged' and weapon_info.ammunition_type
           != null
         on_true:
@@ -176153,6 +176293,22 @@ tools:
     - param_record_6f8a25da8bc52225
     - param_caster_state_5310b8b23a525eea
     - param_lasting_state_f791c68f01bb49c8
+  read_srd_critical_range:
+    description: The lowest number on the d20 that makes a hit with a weapon or an Unarmed Strike a Critical
+      Hit. Exports _critical_from, 20 for a creature no feature gives a lower one.
+    effects:
+    - moment:
+        name: strike
+        holder: actor_state
+      store_as: _strike_features
+    - set:
+        field: _critical_from
+        value: value_or(_strike_features.critical_from, 20)
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
   read_srd_unseen_feature:
     description: Whether a class feature makes a creature Invisible. An object has no features, so nothing asks
       this of one. Exports _feature_invisible.
@@ -330987,6 +331143,11 @@ tools:
       - set:
           field: _attack_adjusted_total
           value: _attack_roll.total + _heroic_modifier
+    - call: read_srd_critical_range
+      params:
+        actor_state: '{_actor_state_id}'
+      export_context:
+        _critical_from: _critical_from
     - set:
         field: _attack_outcome
         value: miss
@@ -331002,7 +331163,8 @@ tools:
     - set:
         field: _attack_outcome
         value: critical_hit
-      condition: _attack_outcome == 'hit' and _condition_critical_hit == true
+      condition: _attack_outcome == 'hit' and (_condition_critical_hit == true or _attack_roll.total
+        >= _critical_from)
     - condition: lasting_state.has_wind_wall == true and attack_mode == 'ranged' and _equipped_weapon_info.ammunition_type
         != null
       on_true:
@@ -349838,6 +350000,18 @@ tools:
       - set:
           field: _modifier
           value: _form_test_modifier + circumstantial_modifier
+    - moment:
+        name: test_bonus
+        holder: actor_state
+        gives:
+          kind: kind
+          ability: ability
+          skill: skill
+          tool: tool
+      store_as: _bonus_features
+    - set:
+        field: _modifier
+        value: _modifier + _bonus_features.bonus
     - condition: actor_state.spell_slow == true and ability == 'dexterity' and kind == 'saving_throw'
       on_true:
       - set:
