@@ -1456,10 +1456,8 @@ fn closed(choice: &OfferedChoice, spell: &str) -> Option<String> {
 }
 
 /// `character` due its next level.
-fn due(table: &Table, mut character: Character) -> Character {
-    let offer = table.rules.offer(Stage::Advancement, &character, &json!({}), &table.campaign);
-    character.state[&table.level_due] = json!(offer.next_level);
-    character
+fn due(table: &Table, character: &Character) -> Character {
+    table.rules.earn(character, &table.campaign).expect("the level is earned")
 }
 
 fn takes(table: &Table, character: &Character, given: &J) -> Character {
@@ -1477,7 +1475,7 @@ fn a_spell_the_subclass_always_gives_uses_no_place() {
 
     // The Cleric has Bless and Cure Wounds from level 1. Level 3 brings one spell, and the Life
     // Domain, which gives both, frees two places.
-    let cleric = due(&table, raised(&table, table.starter("cleric", &json!({})), "cleric"));
+    let cleric = due(&table, &raised(&table, &table.starter("cleric", &json!({})), "cleric"));
     let life = json!({"class": "cleric", "subclass": "life_domain"});
     let before = new_spells(&table, &cleric, &json!({"class": "cleric"}), "cleric_spells");
     assert_eq!(before.count, Some((1, 1)));
@@ -1503,7 +1501,7 @@ fn a_spell_the_subclass_always_gives_uses_no_place() {
     free["spell_learning"] = given["spell_learning"].clone();
     let refusal = table.rules.apply(Stage::Advancement, &cleric, &free, &table.campaign, "spells");
     let refusal = refusal.expect_err("a free spell isn't a pick");
-    assert!(refusal.findings.iter().any(|finding| finding.message.contains("Aid")), "{refusal:#?}");
+    assert!(refusal.findings.iter().any(|finding| finding.reason.contains("Aid")), "{refusal:#?}");
 
     // A Cleric saved with the two still counted gets both places back with the next level.
     let mut short = healer;
@@ -1514,7 +1512,7 @@ fn a_spell_the_subclass_always_gives_uses_no_place() {
         let last = spells.len() - 1 - index;
         spells[last] = json!(spell);
     }
-    let short = due(&table, short);
+    let short = due(&table, &short);
     let asked = new_spells(&table, &short, &json!({"class": "cleric"}), "cleric_spells");
     assert_eq!(asked.count, Some((3, 3)));
     let whole = takes(&table, &short, &json!({"class": "cleric"}));
@@ -1522,8 +1520,8 @@ fn a_spell_the_subclass_always_gives_uses_no_place() {
 
     // The Sorcerer who has none of them is asked for two, and is told which come for free. One who
     // learned Chromatic Orb gets its place back, and can't trade it away as well.
-    let sorcerer = raised(&table, table.starter("sorcerer", &json!({})), "sorcerer");
-    let sorcerer = due(&table, sorcerer);
+    let sorcerer = raised(&table, &table.starter("sorcerer", &json!({})), "sorcerer");
+    let sorcerer = due(&table, &sorcerer);
     let dragon = json!({"class": "sorcerer", "subclass": "draconic_sorcery"});
     let asked = new_spells(&table, &sorcerer, &dragon, "sorcerer_spells");
     for (spell, name) in [("alter_self", "Alter Self"), ("dragons_breath", "Dragon’s Breath")] {
@@ -1561,7 +1559,7 @@ fn a_spell_the_subclass_always_gives_uses_no_place() {
 fn the_druids_land_frees_the_spells_it_gives() {
     let vectors = read_json("crates/sylvia-app/tests/vectors/character_building_vectors.json");
     let table = Table::new(&vectors[0]);
-    let druid = due(&table, raised(&table, table.starter("druid", &json!({})), "druid"));
+    let druid = due(&table, &raised(&table, &table.starter("druid", &json!({})), "druid"));
     let land = |land: &str| json!({"class": "druid", "subclass": "circle_of_land", "subclass_choice": {"land": [land]}});
     let arid = new_spells(&table, &druid, &land("arid"), "druid_spells");
     let polar = new_spells(&table, &druid, &land("polar"), "druid_spells");
