@@ -17753,7 +17753,8 @@ fn a_player_drops_prone_crawls_and_stands_up() {
 }
 
 /// A running jump needs 10 feet covered first this turn. Movement spent on standing up, or on 5.5 feet of
-/// Difficult Terrain, is no run-up. Any 10 feet are, and the jump goes the feet it says.
+/// Difficult Terrain, is no run-up. Any 10 feet are, to a tenth of a foot as the map tells every distance, and
+/// the jump goes the feet it says.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_running_jump_needs_ten_feet_really_covered() {
@@ -17772,8 +17773,9 @@ fn a_running_jump_needs_ten_feet_really_covered() {
                      what standing up, crawling or Difficult Terrain cost. Move that far first, or set \
                      'running_start' to false.";
     let gets_up = vec![takes_a_stance("bram", "prone"), takes_a_stance("bram", "standing")];
-    for (id, first, run_up, feet) in
-        [("stood-up", gets_up, 10.0, 5.0), ("waded", vec![goes(5.5, true)], 4.5, 14.5)]
+    // The second run-up comes to 9.96875 feet.
+    for (id, first, run_up, feet, left) in
+        [("stood-up", gets_up, 10.0, 5.0, 0.0), ("waded", vec![goes(5.5, true)], 4.46875, 14.5, 0.03125)]
     {
         let at = first.len();
         let result = bram_faces_the_wolf(
@@ -17786,7 +17788,7 @@ fn a_running_jump_needs_ten_feet_really_covered() {
                     refused(at, no_run_up),
                     committed(at + 1),
                     committed(at + 2),
-                    holds("bram", "movement_remaining", json!(0.0))
+                    holds("bram", "movement_remaining", json!(left))
                 ]),
             )],
             vec![],

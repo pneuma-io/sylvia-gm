@@ -53439,7 +53439,7 @@ tools:
           export_context:
             _creature_feet_moved: _creature_feet_moved
         - require:
-            condition: _creature_feet_moved >= 10
+            condition: floor(_creature_feet_moved * 10 + 0.5) >= 100
             error: A running jump needs a run-up of 10 feet this turn, and only feet really covered count, not
               what standing up, crawling or Difficult Terrain cost. Move that far first, or set 'running_start'
               to false.
