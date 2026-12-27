@@ -4603,5 +4603,97 @@
         ]
       }
     ]
+  },
+  "preserve_life/a-companion": {
+    "feature": "preserve_life",
+    "situation": "A companion who uses Preserve Life shares it evenly, and the player isn't asked.",
+    "class": "cleric",
+    "hero": {
+      "level": 3,
+      "max_hp": 20,
+      "pools": {"channel_divinity": [2, 2]},
+      "state": {"hp": 8},
+      "data": {"party_role": "companion"}
+    },
+    "ally": {"class": "fighter", "level": 1, "max_hp": 24, "state": {"hp": 1}},
+    "elsewhere": {"class": "rogue", "level": 1, "max_hp": 24, "state": {"hp": 1}},
+    "steps": [
+      {
+        "do": [{"use": {"preserve_life": {"members": ["hero", "ally", "elsewhere"]}}}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "hero.hp", "equals": 10},
+          {"at": "ally.hp", "equals": 8},
+          {"at": "elsewhere.hp", "equals": 7},
+          {
+            "at": "did.0.card.details.1",
+            "equals": {"label": "Hit Points restored", "value": 15, "emphasis": false}
+          },
+          {
+            "at": "did.0.card.details.2",
+            "equals": {"label": "Oren Reed", "value": "+2 Hit Points, now 10", "emphasis": false}
+          },
+          {
+            "at": "did.0.card.details.3",
+            "equals": {"label": "Bram Alder", "value": "+7 Hit Points, now 8", "emphasis": false}
+          },
+          {"at": "hero.resources.channel_divinity", "equals": 1}
+        ]
+      }
+    ]
+  },
+  "lands_aid/a-companion": {
+    "feature": "lands_aid",
+    "situation": "A companion who uses Land's Aid heals whoever there has lost the most, and the player isn't asked.",
+    "class": "druid",
+    "hero": {
+      "level": 3,
+      "abilities": {"wisdom": 16},
+      "max_hp": 20,
+      "pools": {"wild_shape": [2, 2]},
+      "state": {"hp": 6},
+      "data": {"party_role": "companion"}
+    },
+    "ally": {"class": "fighter", "level": 1, "max_hp": 20, "state": {"hp": 3}},
+    "fight": true,
+    "at": 10,
+    "rolls": [[6, 3], [6, 4]],
+    "steps": [
+      {
+        "do": [{"use": {"lands_aid": {"feature_point": [5, 0, 3]}}}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "hero.hp", "equals": 6},
+          {"at": "ally.hp", "equals": 10},
+          {"at": "hero.resources.wild_shape", "equals": 1}
+        ]
+      }
+    ]
+  },
+  "lands_aid_heal/a-companion": {
+    "feature": "lands_aid_heal",
+    "situation": "Outside a fight too, a companion heals whoever has lost the most.",
+    "class": "druid",
+    "hero": {
+      "level": 3,
+      "abilities": {"wisdom": 16},
+      "max_hp": 20,
+      "pools": {"wild_shape": [2, 2]},
+      "data": {"party_role": "companion"}
+    },
+    "ally": {"class": "fighter", "level": 1, "max_hp": 20, "state": {"hp": 3}},
+    "elsewhere": {"class": "rogue", "level": 1, "max_hp": 24, "state": {"hp": 23}},
+    "rolls": [[6, 3], [6, 4]],
+    "steps": [
+      {
+        "do": [{"use": {"lands_aid_heal": {"members": ["hero", "ally", "elsewhere"]}}}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "elsewhere.hp", "equals": 23},
+          {"at": "ally.hp", "equals": 10},
+          {"at": "hero.resources.wild_shape", "equals": 1}
+        ]
+      }
+    ]
   }
 }

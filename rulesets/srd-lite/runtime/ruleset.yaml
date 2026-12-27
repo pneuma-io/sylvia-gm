@@ -53494,13 +53494,19 @@ character_features:
         - set:
             field: _life_first
             value: "'evenly'"
-        # With enough for everyone, or one creature to heal, there is nothing to choose.
+        - call: read_srd_player_decides
+          params:
+            actor: '{_actor_state_id}'
+          export_context:
+            _player_decides: _player_decides
+        # With enough for everyone, or one creature to heal, there is nothing to choose. A character the player doesn't
+        # play shares it evenly.
         - request_choice:
             choice_id: srd-share-healing
             prompt: "You have {_life_points} Hit Points to share, and {_life_needed} are needed to bring everyone near you to half. Who comes first?"
             options: _life_options
           store_as: _life_first
-          condition: _life_needed > _life_points and _patients_room > 1
+          condition: _life_needed > _life_points and _patients_room > 1 and _player_decides == true
         - call: spend_srd_resource
           params:
             target: '{_actor_state_id}'
@@ -53606,9 +53612,13 @@ character_features:
         - set:
             field: _aid_options
             value: []
+        # Until the player says who, or for a character they don't play, it is whoever has lost the most.
         - set:
             field: _aid_healed
             value: null
+        - set:
+            field: _aid_most
+            value: 0
         - for_each:
             collection: _patients
             as: _aid_patient
@@ -53618,17 +53628,26 @@ character_features:
               - set:
                   field: _aid_healed
                   value: _aid_patient.id
+                condition: _aid_patient.room > _aid_most
+              - set:
+                  field: _aid_most
+                  value: max(_aid_most, _aid_patient.room)
               - list_push:
                   list: _aid_options
                   value:
                     id: _aid_patient.id
                     label: "_aid_patient.name + ', ' + text(_aid_patient.hp) + ' of ' + text(_aid_patient.max_hp) + ' Hit Points'"
+        - call: read_srd_player_decides
+          params:
+            actor: '{_actor_state_id}'
+          export_context:
+            _player_decides: _player_decides
         - request_choice:
             choice_id: srd-lands-aid-heals
             prompt: Who regains Hit Points?
             options: _aid_options
           store_as: _aid_healed
-          condition: len(_aid_options) > 1
+          condition: len(_aid_options) > 1 and _player_decides == true
         - call: spend_srd_resource
           params:
             target: '{_actor_state_id}'
@@ -53781,9 +53800,13 @@ character_features:
         - set:
             field: _aid_options
             value: []
+        # Until the player says who, or for a character they don't play, it is whoever has lost the most.
         - set:
             field: _aid_healed
             value: null
+        - set:
+            field: _aid_most
+            value: 0
         - for_each:
             collection: _patients
             as: _aid_patient
@@ -53793,17 +53816,26 @@ character_features:
               - set:
                   field: _aid_healed
                   value: _aid_patient.id
+                condition: _aid_patient.room > _aid_most
+              - set:
+                  field: _aid_most
+                  value: max(_aid_most, _aid_patient.room)
               - list_push:
                   list: _aid_options
                   value:
                     id: _aid_patient.id
                     label: "_aid_patient.name + ', ' + text(_aid_patient.hp) + ' of ' + text(_aid_patient.max_hp) + ' Hit Points'"
+        - call: read_srd_player_decides
+          params:
+            actor: '{_actor_state_id}'
+          export_context:
+            _player_decides: _player_decides
         - request_choice:
             choice_id: srd-lands-aid-heals
             prompt: Who regains Hit Points?
             options: _aid_options
           store_as: _aid_healed
-          condition: len(_aid_options) > 1
+          condition: len(_aid_options) > 1 and _player_decides == true
         - call: spend_srd_resource
           params:
             target: '{_actor_state_id}'
