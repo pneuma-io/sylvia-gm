@@ -123015,7 +123015,7 @@ tools:
       maximum: 4
     - param_construct_save_disadvantage_d2cc124cbe2eea21
     - name: origin_distance
-      type: integer
+      type: number
       minimum: 0
       maximum: 5280
     - param_witness_state_ids_1dc147c145211b0d
@@ -132407,7 +132407,7 @@ tools:
     - name: all_targets_in_area
       type: boolean
     - name: origin_distance
-      type: integer
+      type: number
       required: false
     - name: calm_indifference_targets
       type: array
@@ -183344,33 +183344,19 @@ tools:
         - set:
             field: _directional_up
             value: up
-      - spatial_query:
-          scene: state.spatial_scene
-          operation: area
-          query:
-            map_id: '{lasting_state.spatial_scene.map.id}'
-            shape:
-              kind: prism
-              origin: '{_srd_cone_origin}'
-              direction: '{_cone_axis3}'
-              up: '{_directional_up}'
-              length: '{length_feet}'
-              width: '{_cone_width}'
-              height: '{height_feet}'
-            include:
-            - entities
-            max_results: 4096
-        store_as: _cone_area
-      - list_push:
-          list: _lite_pending_area_shapes
+      - set:
+          field: _cone_area_shapes
           value:
-            kind: '''prism'''
+          - kind: '''prism'''
             origin: _srd_cone_origin
             direction: _cone_axis3
             up: _directional_up
             length: length_feet
             width: _cone_width
             height: height_feet
+      - list_push:
+          list: _lite_pending_area_shapes
+          value: _cone_area_shapes[0]
       - set:
           field: _lite_pending_area_scene_revision
           value: lasting_state.spatial_scene.map.revision
@@ -183378,51 +183364,28 @@ tools:
           field: _lite_pending_area_map_id
           value: lasting_state.spatial_scene.map.id
       on_false:
-      - spatial_query:
-          scene: state.spatial_scene
-          operation: area
-          query:
-            map_id: '{lasting_state.spatial_scene.map.id}'
-            shape:
-              kind: cone
-              apex: '{_srd_cone_origin}'
-              direction: '{_cone_axis3}'
-              length: '{length_feet}'
-              radius: '{_cone_radius}'
-            include:
-            - entities
-            max_results: 4096
-        store_as: _cone_area
-      - list_push:
-          list: _lite_pending_area_shapes
+      - set:
+          field: _cone_area_shapes
           value:
-            kind: '''cone'''
+          - kind: '''cone'''
             apex: _srd_cone_origin
             direction: _cone_axis3
             length: length_feet
             radius: _cone_radius
+      - list_push:
+          list: _lite_pending_area_shapes
+          value: _cone_area_shapes[0]
       - set:
           field: _lite_pending_area_scene_revision
           value: lasting_state.spatial_scene.map.revision
       - set:
           field: _lite_pending_area_map_id
           value: lasting_state.spatial_scene.map.id
-    - require:
-        condition: _cone_area.truncated != true
-        error: Cone exceeds the supported scene recipient bound.
-    - set:
-        field: _cone_hit_ids
-        value: []
-    - set:
-        field: _cone_hit_rows
-        value: _cone_area.results
-    - for_each:
-        collection: _cone_hit_rows
-        as: _cone_area_hit
-        do:
-        - list_push:
-            list: _cone_hit_ids
-            value: _cone_area_hit.id
+    - call: collect_srd_area_bodies
+      params:
+        area_shapes: '{_cone_area_shapes}'
+      export_context:
+        _cone_hit_ids: _area_body_ids
     - set:
         field: _srd_cone_targets
         value: []
@@ -183458,7 +183421,17 @@ tools:
                   value: (_cone_target.position[0] - _srd_cone_origin[0]) * _cone_axis3[0] + (_cone_target.position[1]
                     - _srd_cone_origin[1]) * _cone_axis3[1] + (_cone_target.position[2] + _cone_target.height
                     * 0.5 - _srd_cone_origin[2]) * _cone_axis3[2] + _cone_target.height * 0.5 * abs(_cone_axis3[2])
-              - condition: _cone_target.footprint.kind == 'box'
+              - set:
+                  field: _cone_target_bodies
+                  value:
+                  - _cone_target
+              - call: measure_srd_body_circle
+                params:
+                  bodies: '{_cone_target_bodies}'
+                  which: 0
+                export_context:
+                  _cone_target_radius: _circle_radius
+              - condition: _cone_target_radius == null and _cone_target.footprint.kind == 'box'
                 on_true:
                 - set:
                     field: _cone_forward_extent
@@ -183467,8 +183440,8 @@ tools:
                 on_false:
                 - set:
                     field: _cone_forward_extent
-                    value: _cone_forward_extent + _cone_target.footprint.radius * (_cone_axis3[0] ** 2
-                      + _cone_axis3[1] ** 2) ** 0.5
+                    value: _cone_forward_extent + if(_cone_target_radius == null, _cone_target.footprint.radius,
+                      _cone_target_radius) * (_cone_axis3[0] ** 2 + _cone_axis3[1] ** 2) ** 0.5
               - set:
                   field: _srd_cone_intersects
                   value: include_origin == true or (_cone_target.id != _cone_source.id and _cone_forward_extent
@@ -288740,8 +288713,18 @@ tools:
       export_context:
         _sunburst_range_start: _mass_cure_nearest
         _mass_cure_distance_squared: _mass_cure_distance_squared
+    - set:
+        field: _sunburst_range_bodies
+        value:
+        - _sunburst_source
+    - call: measure_srd_point_grid_distance
+      params:
+        bodies: '{_sunburst_range_bodies}'
+        point: '{sunburst_origin}'
+      export_context:
+        _sunburst_origin_distance: _grid_distance
     - require:
-        condition: lasting_state.spatial_scene.map.grid.cell_size * ceil(max(abs(sunburst_origin[0] - _sunburst_range_start[0]), abs(sunburst_origin[1] - _sunburst_range_start[1]), abs(sunburst_origin[2] - _sunburst_range_start[2])) * lasting_state.spatial_scene.map.grid.cell_size ** -1 - 0.000001) <= range_feet
+        condition: _sunburst_origin_distance <= range_feet
         error: The actual area point is beyond this spell's range.
     - call: project_srd_area_origin
       params:
@@ -288764,6 +288747,18 @@ tools:
     - set:
         field: _sunburst_origin_relocated
         value: _area_origin_blocked
+    - condition: _area_origin_blocked == true
+      on_true:
+      - set:
+          field: _sunburst_range_bodies
+          value:
+          - _sunburst_source
+      - call: measure_srd_point_grid_distance
+        params:
+          bodies: '{_sunburst_range_bodies}'
+          point: '{_sunburst_origin}'
+        export_context:
+          _sunburst_origin_distance: _grid_distance
     - require:
         condition: lasting_state.spatial_scene != null
         error: This operation needs the admitted spatial scene.
@@ -288774,6 +288769,17 @@ tools:
         scene: state.spatial_scene
         operation: snapshot
       store_as: _info_snapshot
+    - set:
+        field: _lite_pending_area_shapes
+        value:
+        - kind: '''sphere'''
+          center: _sunburst_origin
+          radius: radius_feet
+    - call: collect_srd_area_bodies
+      params:
+        area_shapes: '{_lite_pending_area_shapes}'
+      export_context:
+        _sunburst_body_ids: _area_body_ids
     - set:
         field: _sunburst_sphere_targets
         value: []
@@ -288787,7 +288793,7 @@ tools:
         collection: _sunburst_scene_rows
         as: _sunburst_target
         do:
-        - condition: _sunburst_target.active == true and _sunburst_target.metadata.participant_ref !=
+        - condition: _sunburst_target.id in _sunburst_body_ids and _sunburst_target.metadata.participant_ref !=
             null and _sunburst_target.metadata.is_object != true and _sunburst_target.metadata.creature_type
             != 'spell_force' and (_sunburst_target.metadata.plane == _sunburst_plane or _sunburst_target.metadata.plane
             == null)
@@ -288808,31 +288814,12 @@ tools:
             - list_push:
                 list: _sunburst_seen_actors
                 value: _sunburst_target.metadata.participant_ref
-            - call: derive_srd_point_area_body_nearest
-              params:
-                body: '{_sunburst_target}'
-                point: '{_sunburst_origin}'
-              export_context:
-                _sunburst_near: _mass_cure_nearest
-                _mass_cure_distance_squared: _mass_cure_distance_squared
-            - condition: (_sunburst_near[0] - _sunburst_origin[0]) ** 2 + (_sunburst_near[1] - _sunburst_origin[1])
-                ** 2 + (_sunburst_near[2] - _sunburst_origin[2]) ** 2 <= radius_feet ** 2
-              on_true:
-              - require:
-                  condition: _sunburst_target.metadata.participant_ref not in _sunburst_sphere_targets
-                  error: Sunburst creature has ambiguous scene proxies.
-              - require:
-                  condition: len(_sunburst_sphere_targets) < 64
-                  error: Sunburst exceeds64 supported creatures.
-              - list_push:
-                  list: _sunburst_sphere_targets
-                  value: _sunburst_target.metadata.participant_ref
-    - set:
-        field: _lite_pending_area_shapes
-        value:
-        - kind: '''sphere'''
-          center: _sunburst_origin
-          radius: radius_feet
+            - require:
+                condition: len(_sunburst_sphere_targets) < 64
+                error: Sunburst exceeds64 supported creatures.
+            - list_push:
+                list: _sunburst_sphere_targets
+                value: _sunburst_target.metadata.participant_ref
     - set:
         field: _lite_pending_area_scene_revision
         value: lasting_state.spatial_scene.map.revision
@@ -341358,12 +341345,16 @@ tools:
     - set:
         field: _retained_ice_caster_position
         value: _info_position
-    - call: measure_srd_information_distance
+    - set:
+        field: _retained_ice_range_bodies
+        value:
+        - _info_scene_entity
+    - call: measure_srd_point_grid_distance
       params:
-        start: '{_retained_ice_caster_position}'
-        end: '{origin}'
+        bodies: '{_retained_ice_range_bodies}'
+        point: '{origin}'
       export_context:
-        _retained_ice_distance: _scene_distance
+        _retained_ice_distance: _grid_distance
     - require:
         condition: _retained_ice_distance <= range_feet
         error: The actual Cylinder point exceeds this spell's range.
@@ -341409,20 +341400,16 @@ tools:
           - entities
           - geometry
           - zones
-    - spatial_query:
-        scene: state.spatial_scene
-        operation: area
-        snapshot: '{_info_snapshot}'
-        query:
-          map_id: '{lasting_state.spatial_scene.map.id}'
-          shape:
-            kind: cylinder
-            center: '{origin}'
-            radius: '{radius_feet}'
-            height: '{_retained_ice_height}'
-          include: '{_retained_ice_include}'
-          max_results: 4096
-      store_as: _retained_ice_area
+    - set:
+        field: _retained_ice_shapes
+        value:
+        - _retained_ice_cylinder
+    - call: collect_srd_area_bodies
+      params:
+        area_shapes: '{_retained_ice_shapes}'
+        area_include: '{_retained_ice_include}'
+      export_context:
+        _retained_ice_results: _area_bodies
     - list_push:
         list: _lite_pending_area_shapes
         value:
@@ -341436,9 +341423,6 @@ tools:
     - set:
         field: _lite_pending_area_map_id
         value: lasting_state.spatial_scene.map.id
-    - require:
-        condition: _retained_ice_area.truncated != true
-        error: Ice Storm's actual recipients exceed the supported scene query.
     - set:
         field: _retained_ice_targets
         value: []
@@ -341454,9 +341438,6 @@ tools:
     - set:
         field: _retained_ice_ground_intersections
         value: []
-    - set:
-        field: _retained_ice_results
-        value: _retained_ice_area.results
     - for_each:
         collection: _retained_ice_results
         as: _retained_ice_result
@@ -345365,12 +345346,19 @@ tools:
         field: _mass_cure_distance_squared
         value: (origin[0] - _mass_cure_nearest_x) ** 2 + (origin[1] - _mass_cure_nearest_y) ** 2 + (origin[2]
           - _mass_cure_nearest_z) ** 2
-    - require:
-        condition: lasting_state.spatial_scene.map.grid.cell_size * ceil(max(abs(origin[0] - _mass_cure_nearest[0]), abs(origin[1] - _mass_cure_nearest[1]), abs(origin[2] - _mass_cure_nearest[2])) * lasting_state.spatial_scene.map.grid.cell_size ** -1 - 0.000001) <= 60
-        error: Mass Cure Wounds' actual chosen point exceeds 60 feet.
     - set:
-        field: _mass_cure_distance
-        value: lasting_state.spatial_scene.map.grid.cell_size * ceil(max(abs(origin[0] - _mass_cure_nearest[0]), abs(origin[1] - _mass_cure_nearest[1]), abs(origin[2] - _mass_cure_nearest[2])) * lasting_state.spatial_scene.map.grid.cell_size ** -1 - 0.000001)
+        field: _mass_cure_range_bodies
+        value:
+        - _info_scene_entity
+    - call: measure_srd_point_grid_distance
+      params:
+        bodies: '{_mass_cure_range_bodies}'
+        point: '{origin}'
+      export_context:
+        _mass_cure_distance: _grid_distance
+    - require:
+        condition: _mass_cure_distance <= 60
+        error: Mass Cure Wounds' actual chosen point exceeds 60 feet.
     - call: srd_information_barriers
       params:
         start: '{_mass_cure_nearest}'
@@ -345413,6 +345401,17 @@ tools:
       - require:
           condition: _illumination_point_can_see == true and _illumination_point_plane == _mass_cure_plane
           error: The caster cannot actually see Mass Cure Wounds' chosen point on the casting plane.
+    - set:
+        field: _mass_cure_area_shapes
+        value:
+        - kind: '''sphere'''
+          center: origin
+          radius: definitions.spells.mass_cure_wounds.area_size_feet
+    - call: collect_srd_area_bodies
+      params:
+        area_shapes: '{_mass_cure_area_shapes}'
+      export_context:
+        _mass_cure_body_ids: _area_body_ids
     - for_each:
         collection: targets
         as: _mass_cure_target
@@ -345437,55 +345436,7 @@ tools:
             condition: _info_scene_entity.footprint.kind == 'box' or _info_scene_entity.footprint.kind
               == 'circle'
             error: Mass Cure Wounds needs a supported admitted creature footprint.
-        - set:
-            field: _mass_cure_nearest_z
-            value: max(_info_scene_entity.position[2], min(origin[2], _info_scene_entity.position[2] +
-              _info_scene_entity.height))
-        - condition: _info_scene_entity.footprint.kind == 'box'
-          on_true:
-          - set:
-              field: _mass_cure_nearest_x
-              value: max(_info_scene_entity.position[0] - _info_scene_entity.footprint.half_extents[0],
-                min(origin[0], _info_scene_entity.position[0] + _info_scene_entity.footprint.half_extents[0]))
-          - set:
-              field: _mass_cure_nearest_y
-              value: max(_info_scene_entity.position[1] - _info_scene_entity.footprint.half_extents[1],
-                min(origin[1], _info_scene_entity.position[1] + _info_scene_entity.footprint.half_extents[1]))
-          on_false:
-          - set:
-              field: _mass_cure_dx
-              value: origin[0] - _info_scene_entity.position[0]
-          - set:
-              field: _mass_cure_dy
-              value: origin[1] - _info_scene_entity.position[1]
-          - set:
-              field: _mass_cure_radial
-              value: (_mass_cure_dx ** 2 + _mass_cure_dy ** 2) ** 0.5
-          - set:
-              field: _mass_cure_fraction
-              value: 1
-          - condition: _mass_cure_radial > _info_scene_entity.footprint.radius
-            on_true:
-            - set:
-                field: _mass_cure_fraction
-                value: _info_scene_entity.footprint.radius * _mass_cure_radial ** -1
-          - set:
-              field: _mass_cure_nearest_x
-              value: _info_scene_entity.position[0] + _mass_cure_dx * _mass_cure_fraction
-          - set:
-              field: _mass_cure_nearest_y
-              value: _info_scene_entity.position[1] + _mass_cure_dy * _mass_cure_fraction
-        - set:
-            field: _mass_cure_nearest
-            value:
-            - _mass_cure_nearest_x
-            - _mass_cure_nearest_y
-            - _mass_cure_nearest_z
-        - set:
-            field: _mass_cure_distance_squared
-            value: (origin[0] - _mass_cure_nearest_x) ** 2 + (origin[1] - _mass_cure_nearest_y) ** 2 +
-              (origin[2] - _mass_cure_nearest_z) ** 2
-        - condition: center != null and _mass_cure_distance_squared > 30 ** 2 + 0.000000001
+        - condition: center != null and _mass_cure_scene_target not in _mass_cure_body_ids
           on_true:
           - call: name_srd_selected_creature
             params:
@@ -345497,7 +345448,7 @@ tools:
               error: '{_mass_cure_far_name} is more than 30 ft from {_mass_cure_center_name}, the center of
                 Mass Cure Wounds.'
         - require:
-            condition: _mass_cure_distance_squared <= 30 ** 2 + 0.000000001
+            condition: _mass_cure_scene_target in _mass_cure_body_ids
             error: A selected Mass Cure Wounds recipient is outside its actual 30-foot Sphere.
         - spatial_query:
             scene: state.spatial_scene
@@ -345550,10 +345501,7 @@ tools:
             error: Total solid cover blocks a selected Mass Cure Wounds recipient.
     - set:
         field: _lite_pending_area_shapes
-        value:
-        - kind: '''sphere'''
-          center: origin
-          radius: definitions.spells.mass_cure_wounds.area_size_feet
+        value: _mass_cure_area_shapes
     - set:
         field: _lite_pending_area_scene_revision
         value: lasting_state.spatial_scene.map.revision
@@ -345620,6 +345568,87 @@ tools:
     - param_target_state_cb03a83d0b3e524f
     - param_expires_tick_ab9fc84593cc85a8
     - param_lasting_state_a0a632fef1e150e2
+  collect_srd_area_bodies:
+    description: Which bodies an area touches, the one answer every area uses. A creature counts as the circle
+      it controls by its size, touching included, and a thing counts as it is drawn. Exports _area_bodies, the
+      rows found, and _area_body_ids.
+    effects:
+    - set:
+        field: _area_circles
+        value: []
+    - set:
+        field: _area_rows
+        value: lasting_state.spatial_scene.entities
+    - for_each:
+        collection: _area_rows
+        as: _area_row
+        do:
+        - condition: _area_row.active == true and _area_row.metadata.participant_ref != null and len(_area_circles) < 256
+          on_true:
+          - set:
+              field: _area_row_bodies
+              value:
+              - _area_row
+          - call: measure_srd_body_circle
+            params:
+              bodies: '{_area_row_bodies}'
+              which: 0
+            export_context:
+              _area_row_radius: _circle_radius
+          - condition: _area_row_radius != null
+            on_true:
+            - list_push:
+                list: _area_circles
+                value:
+                  entity_id: _area_row.id
+                  radius: _area_row_radius
+    - spatial_query:
+        scene: state.spatial_scene
+        operation: area
+        query:
+          map_id: '{lasting_state.spatial_scene.map.id}'
+          shapes: '{area_shapes}'
+          circles: '{_area_circles}'
+          include: '{area_include}'
+          max_results: 4096
+      store_as: _area_found
+    - require:
+        condition: _area_found.truncated != true
+        error: This area touches more than the scene can list.
+    - set:
+        field: _area_bodies
+        value: _area_found.results
+    - set:
+        field: _area_body_ids
+        value: []
+    - for_each:
+        collection: _area_bodies
+        as: _area_body
+        do:
+        - list_push:
+            list: _area_body_ids
+            value: _area_body.id
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: area_shapes
+      type: array
+      min_items: 1
+      max_items: 64
+      items:
+        type: object
+      description: The area's shapes; being in any of them counts.
+    - name: area_include
+      type: array
+      required: false
+      default:
+      - entities
+      min_items: 1
+      max_items: 3
+      items:
+        type: string
+    - param_lasting_state_7bff8d20c3cf7d0f
   derive_srd_point_area_body_nearest:
     effects:
     - require:
@@ -346042,57 +346071,48 @@ tools:
         - require:
             condition: _fire_cube_contact == true
             error: Each supported Fire Storm cube must share some face area with another cube.
-        - call: derive_srd_point_area_body_nearest
+        - set:
+            field: _fire_range_bodies
+            value:
+            - _fire_source
+        - call: measure_srd_point_grid_distance
           params:
-            body: '{_fire_source}'
+            bodies: '{_fire_range_bodies}'
             point: '{_fire_cube.origin}'
           export_context:
-            _mass_cure_nearest: _mass_cure_nearest
-            _mass_cure_distance_squared: _mass_cure_distance_squared
+            _fire_cube_distance: _grid_distance
         - require:
-            condition: lasting_state.spatial_scene.map.grid.cell_size * ceil(max(abs(_fire_cube.origin[0] - _mass_cure_nearest[0]), abs(_fire_cube.origin[1] - _mass_cure_nearest[1]), abs(_fire_cube.origin[2] - _mass_cure_nearest[2])) * lasting_state.spatial_scene.map.grid.cell_size ** -1 - 0.000001) <= 150
+            condition: _fire_cube_distance <= 150
             error: An actual Fire Storm cube origin exceeds 150 feet.
         - set:
             field: _fire_storm_distance
-            value: max(_fire_storm_distance, lasting_state.spatial_scene.map.grid.cell_size * ceil(max(abs(_fire_cube.origin[0] - _mass_cure_nearest[0]), abs(_fire_cube.origin[1] - _mass_cure_nearest[1]), abs(_fire_cube.origin[2] - _mass_cure_nearest[2])) * lasting_state.spatial_scene.map.grid.cell_size ** -1 - 0.000001))
+            value: max(_fire_storm_distance, _fire_cube_distance)
         - set:
             field: _fire_cube_max
             value:
             - _fire_cube.min[0] + 10
             - _fire_cube.min[1] + 10
             - _fire_cube.min[2] + 10
-        - spatial_query:
-            scene: state.spatial_scene
-            operation: area
-            snapshot: '{_info_snapshot}'
-            query:
-              map_id: '{lasting_state.spatial_scene.map.id}'
-              shape:
-                kind: box
-                min: '{_fire_cube.min}'
-                max: '{_fire_cube_max}'
-              include:
-              - entities
-              max_results: 4096
-          store_as: _fire_cube_area
-        - list_push:
-            list: _lite_pending_area_shapes
+        - set:
+            field: _fire_cube_shapes
             value:
-              kind: '''box'''
+            - kind: '''box'''
               min: _fire_cube.min
               max: _fire_cube_max
+        - call: collect_srd_area_bodies
+          params:
+            area_shapes: '{_fire_cube_shapes}'
+          export_context:
+            _fire_cube_hits: _area_bodies
+        - list_push:
+            list: _lite_pending_area_shapes
+            value: _fire_cube_shapes[0]
         - set:
             field: _lite_pending_area_scene_revision
             value: lasting_state.spatial_scene.map.revision
         - set:
             field: _lite_pending_area_map_id
             value: lasting_state.spatial_scene.map.id
-        - require:
-            condition: _fire_cube_area.truncated != true
-            error: Fire Storm exceeded the actual scene query bound.
-        - set:
-            field: _fire_cube_hits
-            value: _fire_cube_area.results
         - set:
             field: _fire_cube_candidates
             value: []
@@ -346117,7 +346137,21 @@ tools:
               - require:
                   condition: _fire_frame.footprint.kind == 'box' or _fire_frame.footprint.kind == 'circle'
                   error: Fire Storm needs actual admitted box or circle bodies.
-              - condition: _fire_frame.footprint.kind == 'box'
+              - set:
+                  field: _fire_frame_bodies
+                  value:
+                  - _fire_frame
+              - call: measure_srd_body_circle
+                params:
+                  bodies: '{_fire_frame_bodies}'
+                  which: 0
+                export_context:
+                  _fire_frame_radius: _circle_radius
+              - set:
+                  field: _fire_frame_radius
+                  value: _fire_frame.footprint.radius
+                condition: _fire_frame_radius == null and _fire_frame.footprint.kind == 'circle'
+              - condition: _fire_frame_radius == null
                 on_true:
                 - set:
                     field: _fire_cube_touch_min
@@ -346137,7 +346171,7 @@ tools:
                       == _fire_cube.origin[0] and _fire_cube_touch_min[1] == _fire_cube.origin[1] and
                       _fire_cube_touch_max[1] == _fire_cube.origin[1] and _fire_cube_touch_min[2] == _fire_cube.origin[2]
                       and _fire_cube_touch_max[2] == _fire_cube.origin[2]
-              - condition: _fire_frame.footprint.kind == 'circle'
+              - condition: _fire_frame_radius != null
                 on_true:
                 - set:
                     field: _fire_circle_nearest
@@ -346151,7 +346185,7 @@ tools:
                 - set:
                     field: _fire_origin_only_touch
                     value: _fire_circle_nearest[0] == _fire_cube.origin[0] and _fire_circle_nearest[1]
-                      == _fire_cube.origin[1] and abs(_fire_circle_distance_squared - _fire_frame.footprint.radius
+                      == _fire_cube.origin[1] and abs(_fire_circle_distance_squared - _fire_frame_radius
                       ** 2) <= 0.000000001 and max(_fire_cube.min[2], _fire_frame.position[2]) == _fire_cube.origin[2]
                       and min(_fire_cube.min[2] + 10, _fire_frame.position[2] + _fire_frame.height) ==
                       _fire_cube.origin[2]
@@ -346373,8 +346407,18 @@ tools:
           export_context:
             _mass_cure_nearest: _mass_cure_nearest
             _mass_cure_distance_squared: _mass_cure_distance_squared
+        - set:
+            field: _fire_placement_bodies
+            value:
+            - _fire_placement_source
+        - call: measure_srd_point_grid_distance
+          params:
+            bodies: '{_fire_placement_bodies}'
+            point: '{_fire_requested_cube.origin}'
+          export_context:
+            _fire_placement_distance: _grid_distance
         - require:
-            condition: lasting_state.spatial_scene.map.grid.cell_size * ceil(max(abs(_fire_requested_cube.origin[0] - _mass_cure_nearest[0]), abs(_fire_requested_cube.origin[1] - _mass_cure_nearest[1]), abs(_fire_requested_cube.origin[2] - _mass_cure_nearest[2])) * lasting_state.spatial_scene.map.grid.cell_size ** -1 - 0.000001) <= 150
+            condition: _fire_placement_distance <= 150
             error: An actual Fire Storm cube origin exceeds 150 feet.
         - set:
             field: _fire_placement_start
@@ -372655,7 +372699,8 @@ tools:
           _sunburst_sphere_targets: _sunburst_sphere_targets
           _sunburst_origin: _sunburst_origin
           _sunburst_plane: _sunburst_plane
-          _sunburst_range_start: _sunburst_range_start
+          _sunburst_origin_distance: _sunburst_origin_distance
+          _sunburst_body_ids: _sunburst_body_ids
           _lite_pending_area_shapes: _lite_pending_area_shapes
           _lite_pending_area_scene_revision: _lite_pending_area_scene_revision
           _lite_pending_area_map_id: _lite_pending_area_map_id
@@ -372670,7 +372715,10 @@ tools:
           value: _sunburst_plane
       - set:
           field: _instant_origin_distance
-          value: lasting_state.spatial_scene.map.grid.cell_size * ceil(max(abs(_instant_origin[0] - _sunburst_range_start[0]), abs(_instant_origin[1] - _sunburst_range_start[1]), abs(_instant_origin[2] - _sunburst_range_start[2])) * lasting_state.spatial_scene.map.grid.cell_size ** -1 - 0.000001)
+          value: _sunburst_origin_distance
+      - set:
+          field: _instant_hit_ids
+          value: _sunburst_body_ids
     - call: collect_srd_sunburst_cover_targets
       params:
         source_state: '{_caster_state_id}'
@@ -372702,37 +372750,6 @@ tools:
         value: []
     - condition: spell == 'fireball' or spell == 'burning_hands'
       on_true:
-      - condition: spell == 'fireball'
-        on_true:
-        - spatial_query:
-            scene: state.spatial_scene
-            operation: area
-            query:
-              map_id: '{lasting_state.spatial_scene.map.id}'
-              shape:
-                kind: sphere
-                center: '{_instant_origin}'
-                radius: '{_instant_profile.area_size_feet}'
-              include:
-              - entities
-              max_results: 4096
-          store_as: _instant_object_query
-        - require:
-            condition: _instant_object_query.truncated != true
-            error: The fire area exceeds the supported scene recipient bound.
-        - set:
-            field: _instant_hit_ids
-            value: []
-        - set:
-            field: _instant_hit_rows
-            value: _instant_object_query.results
-        - for_each:
-            collection: _instant_hit_rows
-            as: _instant_hit
-            do:
-            - list_push:
-                list: _instant_hit_ids
-                value: _instant_hit.id
       - set:
           field: _instant_scene_rows
           value: lasting_state.spatial_scene.entities
@@ -372938,7 +372955,7 @@ tools:
         export_context:
           _sunburst_sphere_targets: _sunburst_sphere_targets
           _sunburst_origin: _sunburst_origin
-          _sunburst_range_start: _sunburst_range_start
+          _sunburst_origin_distance: _sunburst_origin_distance
           _lite_pending_area_shapes: _lite_pending_area_shapes
           _lite_pending_area_scene_revision: _lite_pending_area_scene_revision
           _lite_pending_area_map_id: _lite_pending_area_map_id
@@ -372950,7 +372967,7 @@ tools:
           value: _sunburst_origin
       - set:
           field: _control_area_origin_distance
-          value: state.spatial_scene.map.grid.cell_size * ceil(max(abs(_sunburst_origin[0] - _sunburst_range_start[0]), abs(_sunburst_origin[1] - _sunburst_range_start[1]), abs(_sunburst_origin[2] - _sunburst_range_start[2])) * state.spatial_scene.map.grid.cell_size ** -1 - 0.000001)
+          value: _sunburst_origin_distance
     - call: collect_srd_sunburst_cover_targets
       params:
         source_state: '{_caster_state_id}'
@@ -404636,13 +404653,13 @@ parameter_declarations:
     maximum: 1000
   param_origin_distance_694f8768744ef1d8:
     name: origin_distance
-    type: integer
+    type: number
     minimum: 0
     maximum: 1000
     required: false
   param_origin_distance_ea373a40b66e067c:
     name: origin_distance
-    type: integer
+    type: number
     minimum: 0
     maximum: 1000
   param_range_feet_82b969644149cdb2:
@@ -405071,7 +405088,7 @@ parameter_declarations:
     minimum: 0
   param_origin_distance_8e59d6e5eec04bd7:
     name: origin_distance
-    type: integer
+    type: number
     minimum: 0
     required: false
   param_radius_1252da849cc8baac:
