@@ -41,6 +41,7 @@ const CATALOG = JSON.parse(
 ).cases.find((item) => item.name === 'shipped').outcome.ok;
 
 const ONE_LEFT = 'still has a starting level to take on the card in the story. The adventure starts after that.';
+const WREN_LEFT = 'Wren still has starting levels to take on the card in the story. The adventure starts after that.';
 const OPENING = 'Rain beads on the ferry rail as the far bank comes out of the fog.';
 
 // The scripted owner, with a ready campaign whose Plan starts the party above its level.
@@ -365,16 +366,13 @@ test('every starting level is taken before the opening, one card at a time', { t
 });
 
 test(
-  "the opening waits for a companion's levels too, and the story says whose are left",
+  "the opening waits for a companion's levels too, and the message box says whose are left",
   { timeout: TEST_TIMEOUT_MS },
   async () => {
     const owner = new StartingLevelOwner({ levels: { neri: [2], wren: [2, 3] }, companions: ['wren'] });
     await journey(owner, { width: 1920, height: 1032 }, async (page, ui) => {
-      const left = page.locator('.level-up-start');
       const says = async (text) => {
-        await left.filter({ hasText: text }).waitFor();
-        assert.equal(await left.innerText(), text);
-        assert.equal(await page.locator('#player-input').getAttribute('placeholder'), text);
+        await page.locator(`#player-input[placeholder="${text}"]`).waitFor();
         assert.equal(starts(owner).length, 0, 'nothing starts');
       };
       await startReadyCampaign(page);
@@ -396,10 +394,10 @@ test(
       await pickAll(mine);
       await take(mine).click();
       await mine.waitFor({ state: 'detached' });
-      await says(`Wren ${ONE_LEFT}`);
+      await says(WREN_LEFT);
       await reopen(page, ui);
       await open.waitFor();
-      await says(`Wren ${ONE_LEFT}`);
+      await says(WREN_LEFT);
       await shot(page, 'starting-companion-left');
 
       // One level by the player's own picks, the last with the recommended ones.
@@ -420,7 +418,6 @@ test(
         ['neri', 'wren', 'wren'],
       );
       assert.equal(starts(owner).length, 1, 'the opening ran once, after the last level');
-      assert.equal(await left.count(), 0);
       assert.equal(await ui.composer.isDisabled(), false, 'the message box is open');
     });
   },

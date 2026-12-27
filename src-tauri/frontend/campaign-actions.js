@@ -501,15 +501,16 @@
     return new Intl.ListFormat('en', { type: 'conjunction' }).format(offers.map((offer) => String(offer.name)));
   }
   /**
-   * What the waiting start still needs, naming whose levels are left, for the message box and the story.
+   * What the waiting start still needs, naming whose levels are left, for the message box.
    * @param {string | null} sessionId @returns {string} '' when no start waits
    */
   function startingLevelsLeft(sessionId) {
     if (!pendingCampaignStart(sessionId)) return '';
     const left = startingOffers(state.displayHistory?.context?.level_up_offers);
     if (!left.length) return 'Choose the starting level on the card in the story. The adventure starts after that.';
-    const [has, levels, cards] =
-      left.length === 1 ? ['has', 'a starting level', 'card'] : ['have', 'starting levels', 'cards'];
+    const [has, cards] = left.length === 1 ? ['has', 'card'] : ['have', 'cards'];
+    const one = left.length === 1 && !(Number(left[0].earned_level) > Number(left[0].next_level));
+    const levels = one ? 'a starting level' : 'starting levels';
     return `${namesOf(left)} still ${has} ${levels} to take on the ${cards} in the story. The adventure starts after that.`;
   }
   /** @param {string} sessionId */
@@ -1330,7 +1331,6 @@
     openCampaignSequel,
     openReadyCampaign,
     pendingCampaignStart,
-    startingLevelsLeft,
     settlePendingCampaignStart,
     previewCampaignSequel,
     purgeSelectedCampaign,
