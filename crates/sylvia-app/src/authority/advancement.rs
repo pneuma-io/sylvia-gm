@@ -422,7 +422,8 @@ fn tried(tool: &CatalogTool, state: &CampaignState, character: &str) -> Tried {
     for trial in 1..=OTHER_TRIALS {
         let other = (trial, OTHER_TRIALS);
         let card = rules.answered_otherwise(Stage::Advancement, &held, &campaign, other);
-        if answers(card).and_then(|picks| run(&picks)).is_ok() {
+        // The same answers again meet the same mistake.
+        if card.picks != first.picks && answers(card).and_then(|picks| run(&picks)).is_ok() {
             return Tried::Taken;
         }
     }

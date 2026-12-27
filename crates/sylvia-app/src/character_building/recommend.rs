@@ -129,8 +129,10 @@ impl Rules {
         }
     }
 
-    /// The card answered again without the Ruleset's recommendations: every choice takes the answer `step` steps of
-    /// `steps` into its own, so that the last step takes each one's last. For trying a level, as [`Self::answered`].
+    /// The card answered again without the Ruleset's recommendations: a choice takes the answer `step` steps of
+    /// `steps` into its own, so that the last step takes each one's last. The first step answers what the card leaves
+    /// open. The others change its defaults too, and fill what may stay empty. For trying a level, as
+    /// [`Self::answered`].
     pub(crate) fn answered_otherwise(
         &self,
         stage: Stage,
@@ -143,10 +145,10 @@ impl Rules {
             let mut given = BTreeSet::new();
             loop {
                 let (mut picks, before) = (card.picks.clone(), given.len());
-                for choice in card.offer.choices.iter().filter(|choice| card.missing.contains(&choice.key()))
-                {
+                for choice in &card.offer.choices {
                     let mut answers = choice.answers();
-                    if answers.is_empty() || !given.insert(choice.key()) {
+                    let asked = step > 1 || card.missing.contains(&choice.key());
+                    if !asked || answers.is_empty() || !given.insert(choice.key()) {
                         continue;
                     }
                     let at = (2 * step * (answers.len() - 1) + steps) / (2 * steps);
