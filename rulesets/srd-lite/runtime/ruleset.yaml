@@ -14031,11 +14031,11 @@ definitions:
         - id: protector
           name: Protector
           min_level: 0
-          note: ''
+          note: 'Training with Heavy armor and proficiency with Martial weapons.'
         - id: thaumaturge
           name: Thaumaturge
           min_level: 0
-          note: ''
+          note: 'One more Cleric cantrip. Adds your Wisdom modifier (at least 1) to Intelligence (Arcana or Religion) checks.'
         within: []
     - level: 2
       attacks_per_action: 1
@@ -14348,11 +14348,11 @@ definitions:
         - id: magician
           name: Magician
           min_level: 0
-          note: ''
+          note: 'One more Druid cantrip. Adds your Wisdom modifier (at least 1) to Intelligence (Arcana or Nature) checks.'
         - id: warden
           name: Warden
           min_level: 0
-          note: ''
+          note: 'Training with Medium armor and proficiency with Martial weapons.'
         within: []
     - level: 2
       attacks_per_action: 1
