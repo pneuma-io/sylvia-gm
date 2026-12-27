@@ -12325,6 +12325,11 @@ definitions:
     land_temperate: [lightning]
     land_tropical: [poison]
   srd_mindless_rage: [charmed, frightened]
+  srd_failed_save_rerolls:
+    indomitable:
+      resource: indomitable
+      question: Use Indomitable to roll it again with your Fighter level added? You must use the new roll.
+      used: Indomitable
   srd_second_chances:
     tactical_mind:
       die: 10
@@ -51816,6 +51821,8 @@ character_features:
         tool: text
       changes:
         second_chances: list
+        rerolls: list
+        reroll_bonus: highest
     attacked:
       changes:
         attacker_advantage: any
@@ -52319,6 +52326,15 @@ character_features:
         at: test_failed
         when: kind == 'ability_check' and value_or(actor_state.resources.second_wind, 0) >= 1
         changes: {second_chances: "'tactical_mind'"}
+    indomitable:
+      label: Indomitable
+      text: When you fail a saving throw, you can roll it again and add your Fighter level. You must use the new roll.
+        Your uses come back after a Long Rest.
+      held_by: {class: fighter, level: 9}
+      answers:
+        at: test_failed
+        when: kind == 'saving_throw' and value_or(actor_state.resources.indomitable, 0) >= 1
+        changes: {rerolls: "'indomitable'", reroll_bonus: level}
     heroic_warrior:
       label: Heroic Warrior
       text: In a fight you start each of your turns with Heroic Inspiration.
@@ -71129,6 +71145,9 @@ tools:
         field: _luck_note
         value: null
     - set:
+        field: _reroll_note
+        value: null
+    - set:
         field: _chance_note
         value: null
     - set:
@@ -72050,6 +72069,45 @@ tools:
       - set:
           field: _bardic_natural_one_attack
           value: kind == 'attack_roll' and _d20_test.total == 1
+      # Rolled again before any die is added, so an added die always goes on the roll that stands.
+      - condition: actor_state != null and kind == 'saving_throw' and _outcome == 'failure'
+        on_true:
+        - call: offer_srd_save_reroll
+          params:
+            actor_state: '{_actor_state_id}'
+            ability: '{ability}'
+            roll: '{_d20_test}'
+            advantage: '{_effective_advantage}'
+            disadvantage: '{_effective_disadvantage}'
+            total_modifier: '{_combined_modifier}'
+            target_number: '{target_number}'
+            naturals_decide: false
+          export_context:
+            _saved_roll: _saved_roll
+            _saved_bonus: _saved_bonus
+            _reroll_note: _reroll_note
+        - condition: _reroll_note != null
+          on_true:
+          - set:
+              field: _d20_test
+              value: _saved_roll
+          - set:
+              field: _combined_modifier
+              value: _combined_modifier + _saved_bonus
+          - set:
+              field: _rolled_total
+              value: _d20_test.total + _combined_modifier
+          - set:
+              field: _adjusted_total
+              value: _rolled_total
+          - set:
+              field: _adjusted_total
+              value: _total_features.least_total
+            condition: _total_features.least_total != null and _adjusted_total < _total_features.least_total
+          - set:
+              field: _outcome
+              value: '''success'''
+            condition: _adjusted_total >= target_number
       # A die a feature adds comes first and is paid for last, once a Bardic Inspiration die has had its say.
       - set:
           field: _chance_taken
@@ -72364,6 +72422,10 @@ tools:
         - label: Luck
           value:
             path: context._luck_note
+          optional: true
+        - label: Rolled again
+          value:
+            path: context._reroll_note
           optional: true
         - label: Heroic Inspiration
           value:
@@ -72869,6 +72931,7 @@ tools:
         _bonus_said: _bonus_said
         _total_said: _total_said
         _luck_note: _luck_note
+        _reroll_note: _reroll_note
         _heroic_note: _heroic_note
         _d20_test: _d20_test
         _outcome: _outcome
@@ -73108,6 +73171,10 @@ tools:
         - label: Luck
           value:
             path: context._luck_note
+          optional: true
+        - label: Rolled again
+          value:
+            path: context._reroll_note
           optional: true
         - label: Heroic Inspiration
           value:
@@ -73616,6 +73683,34 @@ tools:
         - set:
             field: _death_save_adjusted_total
             value: _death_save.total + _death_save_modifier
+    - set:
+        field: _reroll_note
+        value: null
+    - call: offer_srd_save_reroll
+      params:
+        actor_state: '{_target_id}'
+        roll: '{_death_save}'
+        advantage: '{_actor_modifier_death_advantage}'
+        disadvantage: '{_death_save_disadvantage}'
+        total_modifier: '{_death_save_modifier}'
+        target_number: 10
+        naturals_decide: true
+      export_context:
+        _saved_roll: _saved_roll
+        _saved_bonus: _saved_bonus
+        _reroll_note: _reroll_note
+      condition: _death_save.total < _death_save_twenty
+    - condition: _reroll_note != null
+      on_true:
+      - set:
+          field: _death_save
+          value: _saved_roll
+      - set:
+          field: _death_save_modifier
+          value: _death_save_modifier + _saved_bonus
+      - set:
+          field: _death_save_adjusted_total
+          value: _death_save.total + _death_save_modifier
     - condition: _death_save.total == 1
       on_true:
       - set:
@@ -73847,6 +73942,10 @@ tools:
         - label: Luck
           value:
             path: context._luck_note
+          optional: true
+        - label: Rolled again
+          value:
+            path: context._reroll_note
           optional: true
         - label: Heroic Inspiration
           value:
@@ -94485,6 +94584,108 @@ tools:
       resolve: entity
       model_hidden: true
     - param_time_stop_state_ffde41c75687f2dd
+  offer_srd_save_reroll:
+    description: A saving throw failed. While it fails and a feature the character has lets them roll it again,
+      asks whether to, spends the use and rolls. Exports the roll that stands, _saved_roll, what the feature adds
+      to it, _saved_bonus, and a note for the card, _reroll_note.
+    effects:
+    - set:
+        field: _saved_roll
+        value: roll
+    - set:
+        field: _saved_bonus
+        value: 0
+    - set:
+        field: _reroll_note
+        value: null
+    - set:
+        field: _reroll_kept
+        value: false
+    - set:
+        field: _reroll_tries
+        value: indices(3)
+    - for_each:
+        collection: _reroll_tries
+        as: _reroll_try
+        do:
+        - condition: _reroll_kept != true and ((naturals_decide == true and _saved_roll.total == 1) or ((naturals_decide
+            != true or _saved_roll.total != 20) and _saved_roll.total + total_modifier + _saved_bonus < target_number))
+          on_true:
+          - set:
+              field: _reroll_kept
+              value: true
+          - set:
+              field: _reroll_shown
+              value: _saved_roll.total + total_modifier + _saved_bonus
+          - moment:
+              name: test_failed
+              holder: actor_state
+              gives:
+                kind: "'saving_throw'"
+                ability: ability
+                skill: "''"
+                tool: "''"
+            store_as: _reroll_features
+          - for_each:
+              collection: _reroll_features.rerolls
+              as: _reroll_id
+              do:
+              - condition: _reroll_kept == true
+                on_true:
+                - set:
+                    field: _reroll_row
+                    value: definitions.srd_failed_save_rerolls[_reroll_id]
+                - request_choice:
+                    choice_id: srd-save-reroll
+                    prompt: 'The saving throw fails with {_reroll_shown}. {_reroll_row.question}'
+                    options:
+                    - id: use
+                      label: Roll it again
+                    - id: keep
+                      label: Let the roll stand
+                    decline: keep
+                  store_as: _reroll_choice
+                - condition: _reroll_choice == 'use'
+                  on_true:
+                  - set:
+                      field: _reroll_kept
+                      value: false
+                  - call: spend_srd_resource
+                    params:
+                      target: '{_actor_state_id}'
+                      resource: '{_reroll_row.resource}'
+                      amount: 1
+                  - call: reroll_srd_lowest_d20
+                    params:
+                      roll: '{_saved_roll}'
+                      advantage: '{advantage}'
+                      disadvantage: '{disadvantage}'
+                    export_context:
+                      _saved_roll: _rerolled_d20
+                  - set:
+                      field: _saved_bonus
+                      value: value_or(_reroll_features.reroll_bonus, 0)
+                  - set:
+                      field: _reroll_note
+                      value: "_reroll_row.used + ', +' + text(_saved_bonus) + '. Uses left: ' + text(actor_state.resources[_reroll_row.resource])"
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - name: ability
+      type: string
+      required: false
+    - name: advantage
+      type: boolean
+    - name: disadvantage
+      type: boolean
+    - name: total_modifier
+      type: integer
+    - name: target_number
+      type: integer
+    - name: naturals_decide
+      type: boolean
   offer_srd_second_chance:
     description: A roll failed, and a feature the character has can add a die to it. Asks the player whether to
       roll it, after every failure and without a number, so neither tells how much it missed by. Spends nothing;

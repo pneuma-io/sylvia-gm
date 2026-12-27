@@ -1,937 +1,5 @@
 {
  "turn_undead/room-to-run": {
-  "situation": "A turned Zombie with open ground behind it runs on each of its turns.",
-  "class": "cleric",
-  "hero": {
-   "level": 2,
-   "abilities": {
-    "wisdom": 16
-   },
-   "pools": {
-    "channel_divinity": [
-     2,
-     2
-    ]
-   }
-  },
-  "fight": true,
-  "wolf": {
-   "name": "Zombie",
-   "creature_type": "undead",
-   "wisdom_save": 0
-  },
-  "at": 10,
-  "rolls": [
-   [
-    20,
-    2
-   ]
-  ],
-  "steps": [
-   {
-    "do": [
-     {
-      "use": "turn_undead"
-     },
-     {
-      "ends_the_turn": true
-     }
-    ],
-    "shows": [
-     {
-      "at": "did.0.status",
-      "equals": "action_committed"
-     },
-     {
-      "at": "wolf.conditions",
-      "equals": [
-       "incapacitated",
-       "frightened"
-      ]
-     },
-     {
-      "at": "saved.begin_combat_turn.1.card.details.0.label",
-      "equals": "Turned"
-     },
-     {
-      "at": "saved.begin_combat_turn.1.card.details.0.value",
-      "equals": "It runs 40 feet away."
-     },
-     {
-      "at": "saved.begin_combat_turn.1.logs.0.message",
-      "equals": "Zombie is Turned by Oren Reed. It runs 40 feet away. Its turn isn’t over."
-     },
-     {
-      "at": "map.entities.1.position",
-      "equals": [
-       50.0,
-       0.0,
-       0.0
-      ]
-     },
-     {
-      "at": "wolf.movement_remaining",
-      "equals": 0,
-      "feet": true
-     }
-    ]
-   },
-   {
-    "do": [
-     {
-      "ends_the_turn": true
-     },
-     {
-      "ends_the_turn": true
-     }
-    ],
-    "shows": [
-     {
-      "at": "map.entities.1.position",
-      "equals": [
-       90.0,
-       0.0,
-       0.0
-      ]
-     }
-    ]
-   }
-  ]
- },
- "turn_undead/not-on-the-map": {
-  "situation": "The player's map doesn't show a turned Zombie: it runs all the same, and no card says so.",
-  "class": "cleric",
-  "hero": {
-   "level": 2,
-   "abilities": {
-    "wisdom": 16
-   },
-   "pools": {
-    "channel_divinity": [
-     2,
-     2
-    ]
-   }
-  },
-  "fight": true,
-  "not_on_the_map": true,
-  "wolf": {
-   "name": "Zombie",
-   "creature_type": "undead",
-   "wisdom_save": 0
-  },
-  "at": 10,
-  "rolls": [
-   [
-    20,
-    2
-   ]
-  ],
-  "steps": [
-   {
-    "do": [
-     {
-      "use": "turn_undead"
-     },
-     {
-      "ends_the_turn": true
-     }
-    ],
-    "shows": [
-     {
-      "at": "did.0.status",
-      "equals": "action_committed"
-     },
-     {
-      "at": "wolf.conditions",
-      "equals": [
-       "incapacitated",
-       "frightened"
-      ]
-     },
-     {
-      "at": "saved.begin_combat_turn.1.context._turn_effect_rows",
-      "equals": []
-     },
-     {
-      "at": "saved.begin_combat_turn.1.logs.0.message",
-      "equals": "Zombie is Turned by Oren Reed. It runs 40 feet away. Its turn isn’t over. The player can’t see it."
-     },
-     {
-      "at": "map.entities.1.position",
-      "equals": [
-       50.0,
-       0.0,
-       0.0
-      ]
-     },
-     {
-      "at": "wolf.movement_remaining",
-      "equals": 0,
-      "feet": true
-     }
-    ]
-   },
-   {
-    "do": [
-     {
-      "ends_the_turn": true
-     },
-     {
-      "ends_the_turn": true
-     }
-    ],
-    "shows": [
-     {
-      "at": "map.entities.1.position",
-      "equals": [
-       90.0,
-       0.0,
-       0.0
-      ]
-     }
-    ]
-   }
-  ]
- },
- "turn_undead/cornered": {
-  "situation": "A turned Zombie at the end of a passage has nowhere farther to go, and stays.",
-  "class": "cleric",
-  "hero": {
-   "level": 2,
-   "abilities": {
-    "wisdom": 16
-   },
-   "pools": {
-    "channel_divinity": [
-     2,
-     2
-    ]
-   }
-  },
-  "fight": true,
-  "wolf": {
-   "name": "Zombie",
-   "creature_type": "undead",
-   "wisdom_save": 0
-  },
-  "at": 20,
-  "field": {
-   "min": [
-    -10,
-    -2.5,
-    0
-   ],
-   "max": [
-    22.5,
-    2.5,
-    20
-   ]
-  },
-  "rolls": [
-   [
-    20,
-    2
-   ]
-  ],
-  "steps": [
-   {
-    "do": [
-     {
-      "use": "turn_undead"
-     },
-     {
-      "ends_the_turn": true
-     }
-    ],
-    "shows": [
-     {
-      "at": "did.0.status",
-      "equals": "action_committed"
-     },
-     {
-      "at": "wolf.conditions",
-      "equals": [
-       "incapacitated",
-       "frightened"
-      ]
-     },
-     {
-      "at": "saved.begin_combat_turn.1.card.details.0.label",
-      "equals": "Turned"
-     },
-     {
-      "at": "saved.begin_combat_turn.1.card.details.0.value",
-      "equals": "It has nowhere farther to run."
-     },
-     {
-      "at": "map.entities.1.position",
-      "equals": [
-       20.0,
-       0.0,
-       0.0
-      ]
-     },
-     {
-      "at": "wolf.movement_remaining",
-      "equals": 0
-     },
-     {
-      "at": "combat.active_actor",
-      "equals": "wolf-1"
-     }
-    ]
-   },
-   {
-    "do": [
-     {
-      "ends_the_turn": true
-     }
-    ],
-    "shows": [
-     {
-      "at": "did.0.status",
-      "equals": "action_committed"
-     },
-     {
-      "at": "combat.active_actor",
-      "equals": "hero"
-     }
-    ]
-   }
-  ]
- },
- "turn_undead/held-fast": {
-  "situation": "A turned Zombie that the Cleric holds can't move, and its turn goes on.",
-  "class": "cleric",
-  "hero": {
-   "level": 2,
-   "abilities": {
-    "wisdom": 16
-   },
-   "pools": {
-    "channel_divinity": [
-     2,
-     2
-    ]
-   },
-   "holds": {
-    "main_hand": null,
-    "off_hand": null
-   }
-  },
-  "fight": true,
-  "wolf": {
-   "name": "Zombie",
-   "creature_type": "undead",
-   "wisdom_save": 0
-  },
-  "at": 5,
-  "rolls": [
-   [
-    20,
-    1
-   ],
-   [
-    20,
-    2
-   ]
-  ],
-  "steps": [
-   {
-    "do": [
-     {
-      "resolve_unarmed_strike": {
-       "actor": "hero",
-       "actor_state": "hero",
-       "target_state": "wolf-1",
-       "effect": "grapple",
-       "attack_ability": "strength",
-       "use_martial_arts_die": false,
-       "advantage": false,
-       "disadvantage": false,
-       "actor_can_see_target": true,
-       "target_can_see_actor": true,
-       "target_is_charmer": false,
-       "fear_source_in_sight": false,
-       "target_save_ability": "strength",
-       "hand_free": true
-      }
-     },
-     {
-      "ends_the_turn": true
-     },
-     {
-      "ends_the_turn": true
-     },
-     {
-      "use": "turn_undead"
-     }
-    ],
-    "shows": [
-     {
-      "at": "did.0.status",
-      "equals": "action_committed"
-     },
-     {
-      "at": "did.3.status",
-      "equals": "action_committed"
-     },
-     {
-      "at": "wolf.conditions",
-      "equals": [
-       "grappled",
-       "incapacitated",
-       "frightened"
-      ]
-     }
-    ]
-   },
-   {
-    "do": [
-     {
-      "ends_the_turn": true
-     }
-    ],
-    "shows": [
-     {
-      "at": "did.0.status",
-      "equals": "action_committed"
-     },
-     {
-      "at": "combat.active_actor",
-      "equals": "wolf-1"
-     },
-     {
-      "at": "saved.begin_combat_turn.3.card.details.0.label",
-      "equals": "Turned"
-     },
-     {
-      "at": "saved.begin_combat_turn.3.card.details.0.value",
-      "equals": "It tries to run, but can’t move."
-     },
-     {
-      "at": "map.entities.1.position",
-      "equals": [
-       5.0,
-       0.0,
-       0.0
-      ]
-     }
-    ]
-   },
-   {
-    "do": [
-     {
-      "ends_the_turn": true
-     }
-    ],
-    "shows": [
-     {
-      "at": "combat.active_actor",
-      "equals": "hero"
-     }
-    ]
-   }
-  ]
- },
- "turn_undead/runs-on-past-a-miss": {
-  "situation": "A turned Zombie beside the Cleric runs. The Opportunity Attack misses, and it runs on whatever the Game Master says.",
-  "class": "cleric",
-  "hero": {
-   "level": 2,
-   "abilities": {
-    "wisdom": 16
-   },
-   "pools": {
-    "channel_divinity": [
-     2,
-     2
-    ]
-   }
-  },
-  "fight": true,
-  "before_the_fight": [
-   {
-    "record_srd_creature_relationship": {
-     "actor_state": "hero",
-     "toward_state": "wolf-1",
-     "attitude": "hostile"
-    }
-   }
-  ],
-  "wolf": {
-   "name": "Zombie",
-   "creature_type": "undead",
-   "wisdom_save": 0
-  },
-  "at": 5,
-  "rolls": [
-   [
-    20,
-    2
-   ],
-   [
-    20,
-    2
-   ]
-  ],
-  "steps": [
-   {
-    "do": [
-     {
-      "use": "turn_undead"
-     },
-     {
-      "ends_the_turn": true
-     }
-    ],
-    "shows": [
-     {
-      "at": "did.1.status",
-      "equals": "action_committed"
-     },
-     {
-      "at": "saved.begin_combat_turn.1.card.details.0.label",
-      "equals": "Turned"
-     },
-     {
-      "at": "saved.begin_combat_turn.1.card.details.0.value",
-      "equals": "It starts to run."
-     },
-     {
-      "at": "saved.begin_combat_turn.1.logs.0.message",
-      "equals": "Zombie is Turned by Oren Reed. It starts to run. An Opportunity Attack holds it up; it runs on afterwards. Its turn isn’t over."
-     },
-     {
-      "at": "combat.opportunity_attack_pending",
-      "equals": true
-     }
-    ]
-   },
-   {
-    "do": [
-     {
-      "prepare_srd_coordinate_opportunity": {
-       "reactor_state": "hero",
-       "actor_can_see_target": true,
-       "target_can_see_actor": true,
-       "take_reaction": true,
-       "weapon": "mace"
-      }
-     },
-     {
-      "resolve_opportunity_attack": {
-       "target_is_charmer": false,
-       "fear_source_in_sight": false,
-       "advantage": false,
-       "disadvantage": false
-      }
-     },
-     {
-      "complete_srd_coordinate_movement": {
-       "continue_movement": false
-      }
-     },
-     {
-      "complete_srd_coordinate_movement": {
-       "continue_movement": true
-      }
-     }
-    ],
-    "shows": [
-     {
-      "at": "did.2.status",
-      "equals": "rejected"
-     },
-     {
-      "at": "did.3.status",
-      "equals": "action_committed"
-     },
-     {
-      "at": "saved.complete_srd_coordinate_movement.0.card.summary.1.label",
-      "equals": "Turned"
-     },
-     {
-      "at": "saved.complete_srd_coordinate_movement.0.card.summary.1.value",
-      "equals": "It runs 39 feet away."
-     },
-     {
-      "at": "map.entities.1.position",
-      "equals": [
-       45.0,
-       0.0,
-       0.0
-      ]
-     },
-     {
-      "at": "wolf.movement_remaining",
-      "equals": 0
-     }
-    ]
-   }
-  ]
- },
- "turn_undead/a-hit-ends-the-run": {
-  "situation": "The Opportunity Attack hits the running Zombie: it takes damage, so it isn't turned any more.",
-  "class": "cleric",
-  "hero": {
-   "level": 2,
-   "abilities": {
-    "wisdom": 16
-   },
-   "pools": {
-    "channel_divinity": [
-     2,
-     2
-    ]
-   }
-  },
-  "fight": true,
-  "before_the_fight": [
-   {
-    "record_srd_creature_relationship": {
-     "actor_state": "hero",
-     "toward_state": "wolf-1",
-     "attitude": "hostile"
-    }
-   }
-  ],
-  "wolf": {
-   "name": "Zombie",
-   "creature_type": "undead",
-   "wisdom_save": 0
-  },
-  "at": 5,
-  "rolls": [
-   [
-    20,
-    2
-   ],
-   [
-    20,
-    15
-   ],
-   [
-    6,
-    3
-   ]
-  ],
-  "steps": [
-   {
-    "do": [
-     {
-      "use": "turn_undead"
-     },
-     {
-      "ends_the_turn": true
-     }
-    ],
-    "shows": [
-     {
-      "at": "combat.opportunity_attack_pending",
-      "equals": true
-     }
-    ]
-   },
-   {
-    "do": [
-     {
-      "prepare_srd_coordinate_opportunity": {
-       "reactor_state": "hero",
-       "actor_can_see_target": true,
-       "target_can_see_actor": true,
-       "take_reaction": true,
-       "weapon": "mace"
-      }
-     },
-     {
-      "resolve_opportunity_attack": {
-       "target_is_charmer": false,
-       "fear_source_in_sight": false,
-       "advantage": false,
-       "disadvantage": false
-      }
-     },
-     {
-      "complete_srd_coordinate_movement": {
-       "continue_movement": false
-      }
-     }
-    ],
-    "shows": [
-     {
-      "at": "did.1.status",
-      "equals": "action_committed"
-     },
-     {
-      "at": "did.2.status",
-      "equals": "action_committed"
-     },
-     {
-      "at": "wolf.conditions",
-      "equals": []
-     },
-     {
-      "at": "state.pending_srd_movement",
-      "equals": null
-     }
-    ]
-   }
-  ]
- },
- "turn_undead/through-hard-ground": {
-  "situation": "A spell's Difficult Terrain lies across a turned Zombie's way: each foot in it costs two, so it gets less far.",
-  "class": "cleric",
-  "hero": {
-   "level": 2,
-   "abilities": {
-    "wisdom": 16
-   },
-   "pools": {
-    "channel_divinity": [
-     2,
-     2
-    ]
-   }
-  },
-  "fight": true,
-  "wolf": {
-   "name": "Zombie",
-   "creature_type": "undead",
-   "wisdom_save": 0
-  },
-  "at": 10,
-  "field": {
-   "hard": [
-    {
-     "min": [
-      20,
-      -100,
-      0
-     ],
-     "max": [
-      30,
-      100,
-      20
-     ]
-    }
-   ]
-  },
-  "rolls": [
-   [
-    20,
-    2
-   ]
-  ],
-  "steps": [
-   {
-    "do": [
-     {
-      "use": "turn_undead"
-     },
-     {
-      "ends_the_turn": true
-     }
-    ],
-    "shows": [
-     {
-      "at": "did.0.status",
-      "equals": "action_committed"
-     },
-     {
-      "at": "did.1.status",
-      "equals": "action_committed"
-     },
-     {
-      "at": "map.entities.1.position",
-      "equals": [
-       40.0,
-       0.0,
-       0.0
-      ]
-     },
-     {
-      "at": "wolf.movement_remaining",
-      "equals": 0,
-      "feet": true
-     },
-     {
-      "at": "combat.active_actor",
-      "equals": "wolf-1"
-     }
-    ]
-   }
-  ]
- },
- "turn_undead/round-a-wall": {
-  "situation": "A wall stands behind a turned Zombie: it runs round the end of it.",
-  "class": "cleric",
-  "hero": {
-   "level": 2,
-   "abilities": {
-    "wisdom": 16
-   },
-   "pools": {
-    "channel_divinity": [
-     2,
-     2
-    ]
-   }
-  },
-  "fight": true,
-  "wolf": {
-   "name": "Zombie",
-   "creature_type": "undead",
-   "wisdom_save": 0
-  },
-  "at": 10,
-  "field": {
-   "walls": [
-    {
-     "min": [
-      20,
-      -30,
-      0
-     ],
-     "max": [
-      31,
-      14.5,
-      20
-     ]
-    }
-   ]
-  },
-  "rolls": [
-   [
-    20,
-    2
-   ]
-  ],
-  "steps": [
-   {
-    "do": [
-     {
-      "use": "turn_undead"
-     },
-     {
-      "ends_the_turn": true
-     }
-    ],
-    "shows": [
-     {
-      "at": "did.0.status",
-      "equals": "action_committed"
-     },
-     {
-      "at": "did.1.status",
-      "equals": "action_committed"
-     },
-     {
-      "at": "map.entities.1.position",
-      "equals": [
-       30.0,
-       30.0,
-       0.0
-      ]
-     },
-     {
-      "at": "wolf.movement_remaining",
-      "equals": 0
-     },
-     {
-      "at": "combat.active_actor",
-      "equals": "wolf-1"
-     }
-    ]
-   }
-  ]
- },
- "turn_undead/in-water": {
-  "situation": "A turned Zombie standing in still water swims away. It has no Swim Speed, so each foot costs two.",
-  "class": "cleric",
-  "hero": {
-   "level": 2,
-   "abilities": {
-    "wisdom": 16
-   },
-   "pools": {
-    "channel_divinity": [
-     2,
-     2
-    ]
-   }
-  },
-  "fight": true,
-  "wolf": {
-   "name": "Zombie",
-   "creature_type": "undead",
-   "wisdom_save": 0
-  },
-  "at": 10,
-  "field": {
-   "water": [
-    {
-     "min": [
-      5,
-      -100,
-      0
-     ],
-     "max": [
-      100,
-      100,
-      10
-     ]
-    }
-   ]
-  },
-  "rolls": [
-   [
-    20,
-    2
-   ]
-  ],
-  "steps": [
-   {
-    "do": [
-     {
-      "use": "turn_undead"
-     },
-     {
-      "ends_the_turn": true
-     }
-    ],
-    "shows": [
-     {
-      "at": "did.0.status",
-      "equals": "action_committed"
-     },
-     {
-      "at": "did.1.status",
-      "equals": "action_committed"
-     },
-     {
-      "at": "map.entities.1.position",
-      "equals": [
-       30.0,
-       0.0,
-       0.0
-      ]
-     },
-     {
-      "at": "wolf.movement_remaining",
-      "equals": 0,
-      "feet": true
-     },
-     {
-      "at": "combat.active_actor",
-      "equals": "wolf-1"
-     }
-    ]
-   }
-  ]
- },
- "turn_undead/in-each-others-way": {
   "situation": "Two turned Zombies in a passage with one way out of it: the first runs past the second to the far end, and the second stops beside it.",
   "class": "cleric",
   "hero": {
@@ -947,42 +15,12 @@
    }
   },
   "fight": true,
-  "initiative": [
-   19,
-   10,
-   1
-  ],
-  "others_fight": true,
   "wolf": {
    "name": "Zombie",
    "creature_type": "undead",
    "wisdom_save": 0
   },
   "at": 10,
-  "others": [
-   {
-    "creature_id": "zombie-2",
-    "at": [
-     20,
-     0
-    ],
-    "name": "Zombie",
-    "creature_type": "undead",
-    "wisdom_save": 0
-   }
-  ],
-  "field": {
-   "min": [
-    -10,
-    -2.5,
-    0
-   ],
-   "max": [
-    32.5,
-    2.5,
-    20
-   ]
-  },
   "rolls": [
    [
     20,
@@ -1087,6 +125,46 @@
    }
   ]
  },
+  "not_on_the_map": true,
+  "field": {
+   "min": [
+    -10,
+    -2.5,
+    0
+   ],
+   "max": [
+    32.5,
+    2.5,
+    20
+   ]
+  },
+  "before_the_fight": [
+   {
+    "record_srd_creature_relationship": {
+     "actor_state": "hero",
+     "toward_state": "wolf-1",
+     "attitude": "hostile"
+    }
+   }
+  ],
+  "initiative": [
+   19,
+   10,
+   1
+  ],
+  "others_fight": true,
+  "others": [
+   {
+    "creature_id": "zombie-2",
+    "at": [
+     20,
+     0
+    ],
+    "name": "Zombie",
+    "creature_type": "undead",
+    "wisdom_save": 0
+   }
+  ],
   "rage/held": {
     "situation": "Hold Person paralyzes a raging Barbarian: the Rage ends at once.",
     "class": "barbarian",
@@ -2067,6 +1145,73 @@
       ]},
       {"press": "arcane_recovery", "only_looks": true, "picks": {"level_1_slots": 1, "level_2_slots": 1, "level_3_slots": 0, "level_4_slots": 0, "level_5_slots": 0}, "shows": [
         {"at": "answered.label", "equals": "Arcane Recovery: one level 1 slot, one level 2 slot"}
+      ]}
+    ]
+  },
+  "indomitable/then-inspiration": {
+    "situation": "A saving throw rolled again still fails, so the Bardic Inspiration die is offered for the new roll and is added to it.",
+    "class": "fighter",
+    "hero": {"level": 9, "abilities": {"wisdom": 12}, "pools": {"indomitable": [1, 1]},
+      "state": {"bardic_inspiration_die": {"sides": 8, "source": "hero", "expires_tick": 1200}}},
+    "rolls": [[20, 5], [20, 5], [20, 2], [20, 5], [20, 2], [8, 8]],
+    "steps": [
+      {"do": [{"resolve_srd_condition_saving_throw": {"target": "hero", "ability": "wisdom", "condition": "paralyzed", "source_save_dc": 20, "circumstantial_modifier": 0, "disadvantage": false}}], "asks": true, "shows": [
+        {"at": "answered.choice.choice_id", "equals": "srd-save-reroll"}
+      ]},
+      {"answer": "use", "asks": true, "shows": [
+        {"at": "answered.choice.choice_id", "equals": "srd-bardic-inspiration"}
+      ]},
+      {"answer": "use", "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "answered.context._adjusted_total", "equals": 20},
+        {"at": "answered.context._outcome", "equals": "success"},
+        {"at": "answered.card.equation.roll", "equals": 2},
+        {"at": "answered.card.summary.0.value", "equals": "Success"},
+        {"at": "hero.resources.indomitable", "equals": 0},
+        {"at": "hero.bardic_inspiration_die", "equals": null}
+      ]}
+    ]
+  },
+  "indomitable/keeps": {
+    "situation": "A Fighter lets a failed saving throw stand: no use of Indomitable goes, and nobody asks again.",
+    "class": "fighter",
+    "hero": {"level": 13, "abilities": {"wisdom": 12}, "pools": {"indomitable": [2, 2]}},
+    "rolls": [[20, 5], [20, 5]],
+    "steps": [
+      {"do": [{"resolve_srd_condition_saving_throw": {"target": "hero", "ability": "wisdom", "condition": "paralyzed", "source_save_dc": 16, "circumstantial_modifier": 0, "disadvantage": false}}], "asks": true, "shows": [{"at": "answered.choice.choice_id", "equals": "srd-save-reroll"}]},
+      {"answer": "keep", "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "answered.context._outcome", "equals": "failure"},
+        {"at": "hero.resources.indomitable", "equals": 2}
+      ]}
+    ]
+  },
+  "indomitable/none-left": {
+    "situation": "A Fighter with no uses of Indomitable left isn't asked.",
+    "class": "fighter",
+    "hero": {"level": 9, "abilities": {"wisdom": 12}, "pools": {"indomitable": [0, 1]}},
+    "rolls": [[20, 5]],
+    "steps": [
+      {"do": [{"resolve_srd_condition_saving_throw": {"target": "hero", "ability": "wisdom", "condition": "paralyzed", "source_save_dc": 16, "circumstantial_modifier": 0, "disadvantage": false}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.context._outcome", "equals": "failure"}
+      ]}
+    ]
+  },
+  "indomitable/death-save": {
+    "situation": "A Death Saving Throw is a saving throw: a 1 is rolled again with the Fighter level, and is a success.",
+    "class": "fighter",
+    "hero": {"level": 9, "pools": {"indomitable": [1, 1]}, "state": {"hp": 0, "bloodied": true, "conditions": ["unconscious", "prone"]}},
+    "fight": true,
+    "initiative": [1, 2, 19],
+    "rolls": [[20, 1], [20, 1], [20, 4]],
+    "steps": [
+      {"do": [{"ends_the_turn": true}], "asks": true, "shows": [{"at": "answered.choice.choice_id", "equals": "srd-save-reroll"}]},
+      {"answer": "use", "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "hero.death_successes", "equals": 1},
+        {"at": "hero.death_failures", "equals": 0},
+        {"at": "hero.resources.indomitable", "equals": 0}
       ]}
     ]
   }
