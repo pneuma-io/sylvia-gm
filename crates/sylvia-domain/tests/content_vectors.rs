@@ -148,25 +148,31 @@ fn catalogue_matches_python_bytes() {
         ),
         (
             "package_archive",
-            "9cde47a6aa6736a25ad57d2c741bcf221c65921a1065ceff8de7170a140afdf5",
+            "e2490c5df80f7cdbfb689c776f1f8ee318541d00b5bd6d0cb2da012d3f2f9bbf",
             "VD12, VD13, VD14: spell, slot, recipients and direction on a coordinate map (#607, #1089); a panel action may carry a cost or a message; \
-             VD20: who has a control, where its choices come from, a participant's entity kind (#1152)",
+             VD20: who has a control, where its choices come from, a participant's entity kind (#1152); \
+             a control may replace an older one, and a list says which values belong \
+             (docs/rust-port/differences/newer-control-stands-in.md)",
         ),
         (
             "package_draft_record",
-            "a4ea7c5e72e34c8e64a15023276ca87958aca863b4e1c8d69060985a1acdc59f",
+            "15153be8f982b589e493d7affcef032df856b6ca60834aca6c1b99ae2fe6ea7b",
             "VD12, VD13, VD14: spell, slot, recipients and direction on a coordinate map (#607, #1089); a panel action may carry a cost or a message; \
-             VD20: who has a control, where its choices come from, a participant's entity kind (#1152)",
+             VD20: who has a control, where its choices come from, a participant's entity kind (#1152); \
+             a control may replace an older one, and a list says which values belong \
+             (docs/rust-port/differences/newer-control-stands-in.md)",
         ),
         (
             "panel_declaration",
-            "219ab08a639b0cf25338c97ef71629166b1b8c7172a02838aad7acfec5727045",
+            "5481a68708bf298563d9c805fd53249048b052a975e755732f17ed011d31a907",
             "VD12, VD13, VD14: spell, slot, recipients and direction on a coordinate map (#607, #1089); a panel action may carry a cost or a message; \
-             VD20: who has a control, where its choices come from (#1152)",
+             VD20: who has a control, where its choices come from (#1152); \
+             a control may replace an older one, and a list says which values belong \
+             (docs/rust-port/differences/newer-control-stands-in.md)",
         ),
         (
             "ruleset_source",
-            "fe086bac9b177647fae06782d237428c64a5703879f27ea13b50d5129c357f7b",
+            "81650a76f9a2c85a793fde8670b3f233c7d63f95a21cee705ac936656adaa1cf",
             "VD12, VD13, VD14: spell, slot, recipients and direction on a coordinate map (#607, #1089); a panel action may carry a cost or a message; \
              VD16: the play_effect step (#917); VD17: the effects section (#917); VD19: state kinds and a parameter's kind (#1152); \
              VD20: who has a control, where its choices come from, a participant's entity kind (#1152); \
@@ -175,7 +181,9 @@ fn catalogue_matches_python_bytes() {
              VD24: a tool may say it costs nothing (#1152); \
              what a version changes for the player (docs/rust-port/differences/update-says-what-changes.md); \
              a tool may be refused whole (docs/rust-port/differences/action-refused-whole.md); \
-             values a version corrects on shipped characters (docs/rust-port/differences/update-corrects-shipped-characters.md)",
+             values a version corrects on shipped characters (docs/rust-port/differences/update-corrects-shipped-characters.md); \
+             a control may replace an older one, and a list says which values belong \
+             (docs/rust-port/differences/newer-control-stands-in.md)",
         ),
     ];
     for (name, expected) in hashes {

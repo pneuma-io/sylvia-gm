@@ -672,6 +672,12 @@
          "maxLength": 2000,
          "description": "Who has this control at all: an expression over the character (actor, the participant's record, and actor_state, its entity). A character for whom it is false isn't shown the control."
         },
+        "replaces": {
+         "type": "string",
+         "minLength": 1,
+         "pattern": "^\\S(?:[\\s\\S]*\\S)?$(?![\\s\\S])",
+         "description": "The id of the older control on the same panel this one stands in for. A character is shown one of the two: this one when it has it and its tool is on offer, otherwise the older one."
+        },
         "choices": {
          "type": "object",
          "minProperties": 1,
@@ -696,6 +702,12 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 2000
+           },
+           "where": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000,
+            "description": "Which values of from belong in the list: an expression over the names label reads. A value for which it is false is left out."
            },
            "range": {
             "type": "object",
