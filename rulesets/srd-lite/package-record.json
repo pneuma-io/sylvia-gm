@@ -47465,6 +47465,10 @@
             "x-sylvia-gm-model-hidden": true,
             "x-sylvia-gm-reference": "entity"
           },
+          "told_by_caller": {
+            "type": "boolean",
+            "x-sylvia-gm-model-hidden": true
+          },
           "witness_state_ids": {
             "items": {
               "type": "string"

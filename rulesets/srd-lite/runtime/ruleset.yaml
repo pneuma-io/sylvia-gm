@@ -53373,9 +53373,6 @@ tools:
         or actor.creature_kind == 'character'
       error: Calculated jumping and Acrobatic Movement require a saved character; other creatures need their
         own stat-block movement rule.
-    - condition: (movement_kind != 'long_jump' and movement_kind != 'high_jump') or running_start == false
-        or (actor_state.movement_spent != null and actor_state.movement_spent >= 10)
-      error: Record the actual 10-foot run-up before a running jump.
     - condition: (actor_state.timed_control_speed_zero != true or actor_state.spell_freedom_of_movement
         == true)
       error: Hypnotic Pattern sets every movement Speed to zero.
@@ -53434,6 +53431,18 @@ tools:
       export_context: '*'
     - condition: (movement_kind == 'long_jump' or movement_kind == 'high_jump')
       on_true:
+      - condition: running_start == true
+        on_true:
+        - call: read_srd_creature_feet_moved
+          params:
+            actor_state: '{_actor_state_id}'
+          export_context:
+            _creature_feet_moved: _creature_feet_moved
+        - require:
+            condition: floor(_creature_feet_moved * 10 + 0.5) >= 100
+            error: A running jump needs a run-up of 10 feet this turn, and only feet really covered count, not
+              what standing up, crawling or Difficult Terrain cost. Move that far first, or set 'running_start'
+              to false.
       - call: derive_srd_jump_distance
         params:
           actor: '{_actor_id}'
@@ -77287,9 +77296,6 @@ tools:
         or actor.creature_kind == 'character'
       error: Calculated jumping and Acrobatic Movement require a saved character; other creatures need
         their own stat-block movement rule.
-    - condition: (movement_kind != 'long_jump' and movement_kind != 'high_jump') or running_start == false
-        or (actor_state.movement_spent != null and actor_state.movement_spent >= 10)
-      error: Record the actual 10-foot run-up before a running jump.
     - condition: (actor_state.timed_control_speed_zero != true or actor_state.spell_freedom_of_movement
         == true)
       error: Hypnotic Pattern sets every movement Speed to zero.
@@ -77341,18 +77347,6 @@ tools:
       - set:
           field: _crawl_text
           value: '''Prone: each foot costs 1 extra foot'''
-    - condition: _crawl_text != null
-      on_true:
-      - call: read_srd_player_sight
-        params:
-          actor_state: '{_actor_state_id}'
-          lasting_state: '{_lasting_state_id}'
-        export_context:
-          _player_cannot_see: _player_cannot_see
-      - set:
-          field: _crawl_text
-          value: null
-        condition: _player_cannot_see == true
     - set:
         field: actor_state.movement_remaining
         value: actor_state.movement_remaining - _movement_cost
@@ -77405,6 +77399,24 @@ tools:
         subject: '{_actor_state_id}'
       condition: lasting_state.information_world_observers != null and len(lasting_state.information_world_observers)
         > 0 and distance > 0
+    - set:
+        field: _player_cannot_see
+        value: false
+    - call: read_srd_player_sight
+      params:
+        actor_state: '{_actor_state_id}'
+        lasting_state: '{_lasting_state_id}'
+      export_context:
+        _player_cannot_see: _player_cannot_see
+      condition: cost_counted != true and actor_state.creature_kind != 'character'
+    - condition: _player_cannot_see == true
+      on_true:
+      - narrate:
+          text: The player can't see this creature and isn't shown this move. Its place, Hit Points and movement
+            left are in the current state.
+          style: system
+      - publish:
+          fields: {}
     narrative:
       on_success: Movement is deducted from the creature's remaining Speed.
       on_failure: The movement is rejected.
@@ -96973,6 +96985,7 @@ tools:
         actor_state: '{_target_state_id}'
         destination: '{destination}'
         mode: '{mode}'
+        told_by_caller: true
       export_context:
         _flight_walked: _scene_movement_distance
         _flight_here: _scene_actor_position
@@ -130766,6 +130779,24 @@ tools:
         lasting_state: '{_lasting_state_id}'
         known_spell_effect: '{known_spell_effect}'
       export_context: '*'
+    - set:
+        field: _player_cannot_see
+        value: false
+    - call: read_srd_player_sight
+      params:
+        actor_state: '{_actor_state_id}'
+        lasting_state: '{_lasting_state_id}'
+      export_context:
+        _player_cannot_see: _player_cannot_see
+      condition: actor_state.creature_kind != 'character'
+    - condition: _player_cannot_see == true
+      on_true:
+      - narrate:
+          text: The player can't see this creature and isn't shown this move. Its place, Hit Points and movement
+            left are in the current state.
+          style: system
+      - publish:
+          fields: {}
     metadata:
       category: combat
       visible_to_player: true
@@ -153021,18 +153052,6 @@ tools:
         field: _crawl_text
         value: '''Prone: each foot costs 1 extra foot'''
       condition: '''prone'' in actor_state.conditions'
-    - condition: _crawl_text != null
-      on_true:
-      - call: read_srd_player_sight
-        params:
-          actor_state: '{_actor_state_id}'
-          lasting_state: '{_lasting_state_id}'
-        export_context:
-          _player_cannot_see: _player_cannot_see
-      - set:
-          field: _crawl_text
-          value: null
-        condition: _player_cannot_see == true
     - set:
         field: _detour_walk_points
         value: _detour_route.points
@@ -153101,6 +153120,24 @@ tools:
     - set:
         field: _scene_movement_distance
         value: _detour_distance
+    - set:
+        field: _player_cannot_see
+        value: false
+    - call: read_srd_player_sight
+      params:
+        actor_state: '{_actor_state_id}'
+        lasting_state: '{_lasting_state_id}'
+      export_context:
+        _player_cannot_see: _player_cannot_see
+      condition: actor_state.creature_kind != 'character' and told_by_caller != true
+    - condition: _player_cannot_see == true
+      on_true:
+      - narrate:
+          text: The player can't see this creature and isn't shown this move. Its place, Hit Points and movement
+            left are in the current state.
+          style: system
+      - publish:
+          fields: {}
     metadata:
       category: movement
       result_card:
@@ -153254,6 +153291,11 @@ tools:
       type: boolean
       required: false
       default: false
+    - name: told_by_caller
+      type: boolean
+      required: false
+      default: false
+      model_hidden: true
   derive_srd_scene_movement_budget:
     effects:
     - condition: actor_state.earthquake_buried == true
@@ -154610,6 +154652,24 @@ tools:
         lasting_state: '{_lasting_state_id}'
         known_spell_effect: '{known_spell_effect}'
       export_context: '*'
+    - set:
+        field: _player_cannot_see
+        value: false
+    - call: read_srd_player_sight
+      params:
+        actor_state: '{_actor_state_id}'
+        lasting_state: '{_lasting_state_id}'
+      export_context:
+        _player_cannot_see: _player_cannot_see
+      condition: actor_state.creature_kind != 'character'
+    - condition: _player_cannot_see == true
+      on_true:
+      - narrate:
+          text: The player can't see this creature and isn't shown this move. Its place, Hit Points and movement
+            left are in the current state.
+          style: system
+      - publish:
+          fields: {}
     metadata:
       category: combat
       visible_to_player: true
@@ -154800,6 +154860,7 @@ tools:
         mode: '{mode}'
         difficult_terrain: false
         known_spell_effect: '{known_spell_effect}'
+        told_by_caller: true
       export_context:
         _scene_area_interrupted: _scene_area_interrupted
     - set:
@@ -156224,6 +156285,7 @@ tools:
           actor_state: '{_actor_state_id}'
           destination: '{destination}'
           known_spell_effect: '{known_spell_effect}'
+          told_by_caller: true
         export_context:
           _scene_movement_distance: _scene_movement_distance
           _scene_area_interrupted: _scene_area_interrupted
@@ -281311,9 +281373,6 @@ tools:
         or actor.creature_kind == 'character'
       error: Calculated jumping and Acrobatic Movement require a saved character; other creatures need
         their own stat-block movement rule.
-    - condition: (movement_kind != 'long_jump' and movement_kind != 'high_jump') or running_start == false
-        or (actor_state.movement_spent != null and actor_state.movement_spent >= 10)
-      error: Record the actual 10-foot run-up before a running jump.
     - condition: (actor_state.timed_control_speed_zero != true or actor_state.spell_freedom_of_movement
         == true)
       error: Hypnotic Pattern sets every movement Speed to zero.
@@ -393613,6 +393672,7 @@ tools:
             time_stop_state: '{lasting_state.pending_srd_movement.parameters.time_stop_state}'
             celestial_entry_choices: '{lasting_state.pending_srd_movement.parameters.celestial_entry_choices}'
             known_spell_effect: '{lasting_state.pending_srd_movement.parameters.known_spell_effect}'
+            told_by_caller: true
           export_context: '*'
         - set:
             field: _coordinate_resumed_feet
@@ -393640,6 +393700,24 @@ tools:
       - log:
           message: '{_flee_log}'
         condition: _flee_log != null
+    - set:
+        field: _player_cannot_see
+        value: false
+    - call: read_srd_player_sight
+      params:
+        actor_state: '{combat.active_actor}'
+        lasting_state: '{_lasting_state_id}'
+      export_context:
+        _player_cannot_see: _player_cannot_see
+      condition: combat.active_actor_kind != 'character'
+    - condition: _player_cannot_see == true
+      on_true:
+      - narrate:
+          text: The player can't see this creature and isn't shown this move. Its place, Hit Points and movement
+            left are in the current state.
+          style: system
+      - publish:
+          fields: {}
     metadata:
       category: combat
       model_behavior: required_ruleset_decision
@@ -393683,9 +393761,6 @@ tools:
         or actor.creature_kind == 'character'
       error: Calculated jumping and Acrobatic Movement require a saved character; other creatures need their
         own stat-block movement rule.
-    - condition: (movement_kind != 'long_jump' and movement_kind != 'high_jump') or running_start == false
-        or (actor_state.movement_spent != null and actor_state.movement_spent >= 10)
-      error: Record the actual 10-foot run-up before a running jump.
     - condition: (actor_state.timed_control_speed_zero != true or actor_state.spell_freedom_of_movement
         == true)
       error: Hypnotic Pattern sets every movement Speed to zero.

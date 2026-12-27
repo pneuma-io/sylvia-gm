@@ -18761,6 +18761,51 @@ fn a_player_drops_prone_crawls_and_stands_up() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
+/// A running jump needs 10 feet covered first this turn. Movement spent on standing up, or on 5.5 feet of
+/// Difficult Terrain, is no run-up. Any 10 feet are, to a tenth of a foot as the map tells every distance, and
+/// the jump goes the feet it says.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_running_jump_needs_ten_feet_really_covered() {
+    let goes = |feet: f64, difficult: bool| {
+        tool("spend_combat_movement", json!({"distance": feet, "difficult_terrain": difficult}))
+    };
+    let jumps = |feet: f64| {
+        tool(
+            "spend_combat_movement",
+            json!({"distance": feet, "difficult_terrain": false, "movement_kind": "long_jump",
+                   "running_start": true}),
+        )
+    };
+    let no_run_up =
+        "A running jump needs a run-up of 10 feet this turn, and only feet really covered count, not \
+                     what standing up, crawling or Difficult Terrain cost. Move that far first, or set \
+                     'running_start' to false.";
+    let gets_up = vec![takes_a_stance("bram", "prone"), takes_a_stance("bram", "standing")];
+    // The second run-up comes to 9.96875 feet.
+    for (id, first, run_up, feet, left) in
+        [("stood-up", gets_up, 10.0, 5.0, 0.0), ("waded", vec![goes(5.5, true)], 4.46875, 14.5, 0.03125)]
+    {
+        let at = first.len();
+        let result = bram_faces_the_wolf(
+            &format!("running-jump-{id}"),
+            vec![step(
+                "I run and leap.",
+                [first, vec![jumps(feet), goes(run_up, false), jumps(feet)]].concat(),
+                json!([
+                    committed(at - 1),
+                    refused(at, no_run_up),
+                    committed(at + 1),
+                    committed(at + 2),
+                    holds("bram", "movement_remaining", json!(left))
+                ]),
+            )],
+            vec![],
+        );
+        assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+    }
+}
+
 /// A creature the GM runs stands up by the same action: the wolf, shoved Prone, pays half its Speed.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
@@ -19314,8 +19359,8 @@ fn a_spell_or_a_fall_drops_a_raging_character_prone() {
     )]);
 }
 
-/// What the page is sent of each call of `tool`, as text, apart from the call's own inputs: the page is
-/// sent those with every call, and draws no card from them.
+/// What the page is sent of each call of `tool`, as text, apart from the call's own inputs and the map's
+/// replay evidence: the page is sent those with every call, and draws no card from them.
 fn the_page_is_sent(directory: &Path, tool: &str) -> Vec<String> {
     use sylvia_app::authority::player_projection::player_projection;
     use sylvia_store::{AuthorityStore, StoreHandle};
@@ -19328,14 +19373,133 @@ fn the_page_is_sent(directory: &Path, tool: &str) -> Vec<String> {
     let Ok(sent) = sent else { panic!("the page can't be read") };
     let sent = sent.into_iter().map(|mut item| {
         item.safe_payload.remove("parameters");
+        if let Some(result) = item.safe_payload.get_mut("result").and_then(J::as_object_mut) {
+            result.remove("spatial_evidence");
+        }
         J::Object(item.safe_payload).to_string()
     });
     sent.filter(|item| item.contains(tool)).collect()
 }
 
+/// A saved result of a move the player isn't shown: no card, no values and nobody's name or id, apart from
+/// the map's replay evidence. The Game Master is told, once.
+fn is_a_private_move(mut result: J) {
+    result.as_object_mut().unwrap().remove("spatial_evidence");
+    assert_eq!((&result["result_card"], &result["context"]), (&J::Null, &json!({})), "{result}");
+    let told = result["narrative_directives"].to_string();
+    assert_eq!(told.matches("isn't shown this move").count(), 1, "{told}");
+    assert!(!result.to_string().to_lowercase().contains("wolf"), "{result}");
+}
+
+/// The wolf moves, hides, and moves again, on the map and off it. The first move has its card. The player is
+/// shown nothing of the other two, neither as they are saved nor as the page is sent them.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_creature_the_player_cannot_see_moves_in_private() {
+    let hides = wolf_takes(
+        "hide_srd_action",
+        json!({"heavily_obscured": true, "cover": "none", "outside_enemy_line_of_sight": true,
+               "enemy_within_5_feet": false, "circumstantial_modifier": 0, "advantage": false,
+               "disadvantage": false}),
+    );
+    let goes = |x: i64, y: i64| {
+        tool("move_srd_scene_creature", json!({"actor_state": "wolf-1", "destination": [x, y, 0]}))
+    };
+    let result = the_pair_meets_the_wolf(
+        "moves-unseen",
+        |_| {},
+        &ALL_THREE,
+        vec![step(
+            "Where did it go?",
+            vec![
+                ends_the_turn(),
+                goes(5, 5),
+                hides,
+                goes(5, 0),
+                tool("spend_combat_movement", json!({"distance": 5, "difficult_terrain": false})),
+                ends_the_turn(),
+                ends_the_turn(),
+            ],
+            json!([committed(1), result_row(1, 0, "Creature", "Wolf"), committed(3), committed(4)]),
+        )],
+        vec![d20(18)],
+        |directory| {
+            passes_startup_check(directory);
+            let (on_the_map, off_it) = ("move_srd_scene_creature", "spend_combat_movement");
+            let mut saved = saved_results(directory, &[on_the_map, off_it]);
+            assert_eq!(saved.len(), 3, "{saved:?}");
+            saved.drain(1..).for_each(|mut saved| is_a_private_move(saved["result"].take()));
+            for (tool, private) in [(on_the_map, 1), (off_it, 0)] {
+                let sent = the_page_is_sent(directory, tool);
+                assert_eq!(sent.len(), private + 1, "{sent:?}");
+                assert!(!sent[private].to_lowercase().contains("wolf"), "{sent:?}");
+            }
+        },
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Command and Fear make the wolf run on its own turn; fleeing from Command ends that turn. The card of the
+/// run names it, unless it isn't on the player's map.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_spell_makes_a_creature_the_player_cannot_see_move_in_private() {
+    let cast = |spell, from, slot| {
+        let cone = json!({"orientation": [1, 0]});
+        NeriCast { spell, ..NeriCast::new(from, "cast-direction", slot, cone) }.dice(rolled(20, &[1]))
+    };
+    let fear = || {
+        let neri = cast("fear", "fireball", "spell_slot_3");
+        let casts = neri.commits(json!([]));
+        let runs = json!({"actor_state": "wolf-1", "can_flee": true, "safe_route": true,
+                          "route_blocked": true, "destination": [30, 0, 0]});
+        (neri, casts, vec![tool("resolve_srd_fear_turn", runs), ends_the_turn()])
+    };
+    let command = || {
+        let says = json!({"spell": "command", "caster": "neri", "caster_state": "neri", "targets": ["wolf-1"],
+                          "slot_resource": "spell_slot_1", "command": "flee",
+                          "verbal_component_available": true});
+        let calls = vec![
+            tool("begin_srd_spell_action", says),
+            tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"})),
+        ];
+        let runs = json!({"actor_state": "wolf-1", "caster_state": "neri", "source_id": "tc01",
+                          "safe_route": true, "shortest_route": true, "blocked_route": true,
+                          "destination": [30, 0, 0]});
+        let casts = step("I tell it to flee.", calls, json!([committed(1)]));
+        (
+            cast("command", "guiding_bolt", "spell_slot_1"),
+            casts,
+            vec![tool("resolve_srd_control_order", runs)],
+        )
+    };
+    let result = |path: &[&str], equals: J| {
+        let path: Vec<J> = [json!(1), json!("result"), json!("result")]
+            .into_iter()
+            .chain(path.iter().map(|part| json!(part)))
+            .collect();
+        json!({"subject": "tool_results", "path": path, "equals": equals})
+    };
+    for (id, spell) in [("fear", &fear as &dyn Fn() -> (NeriCast, J, Vec<J>)), ("command", &command)] {
+        for seen in [true, false] {
+            let (mut neri, casts, runs) = spell();
+            let mut expect = vec![committed(1)];
+            if seen {
+                expect.push(result_row(1, 0, "Actor", "Wolf"));
+            } else {
+                neri = neri.stage(|scene| scene["entities"][1]["metadata"]["player"] = J::Null);
+                expect.extend([result(&["result_card"], J::Null), result(&["context"], json!({}))]);
+            }
+            let turn = step("Run!", [vec![ends_the_turn()], runs].concat(), J::Array(expect));
+            let played = neri.play_steps(&format!("runs-from-{id}-seen-{seen}"), vec![casts, turn]);
+            assert!(passed(&played), "{}", serde_json::to_string_pretty(&played).unwrap());
+        }
+    }
+}
+
 /// The wolf hides, drops Prone, crawls and stands up. The player is shown no card of its posture, and
 /// neither its name nor its id is in the saved results of those calls, there or as the page is sent them.
-/// The Game Master is told. Its crawl isn't named on the card of its move.
+/// The Game Master is told. Its crawl has no card either.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_creature_the_player_cannot_see_changes_its_posture_in_private() {
@@ -19386,7 +19550,7 @@ fn a_creature_the_player_cannot_see_changes_its_posture_in_private() {
             }
             let moves = saved_results(directory, &["move_srd_scene_creature"]);
             assert_eq!(moves.len(), 1, "{moves:?}");
-            assert!(!moves[0]["result"]["result_card"].to_string().contains("rawl"), "{moves:?}");
+            is_a_private_move(moves[0]["result"].clone());
         },
     );
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
@@ -20114,6 +20278,8 @@ struct Crowd {
     walls: Vec<[f64; 4]>,
     /// The mover is Invisible, and each of the others is hostile to it.
     unseen: bool,
+    /// The mover isn't on the player's map. The others see it.
+    kept_back: bool,
     /// The one of the others that sees it and is hostile to it. It attacks once, as the mover leaves
     /// its reach, and misses; the Game Master then finishes the move.
     attacker: Option<usize>,
@@ -20142,6 +20308,7 @@ impl Crowd {
             others,
             walls: vec![],
             unseen: false,
+            kept_back: false,
             attacker: None,
             reach: 60.0,
             mud: 0,
@@ -20162,6 +20329,9 @@ impl Crowd {
             if index == 0 {
                 prepared["arguments"]["speed"] = json!(self.speed);
                 stands["metadata"]["invisible"] = json!(self.unseen);
+                if self.kept_back {
+                    stands["metadata"]["player"] = J::Null;
+                }
             } else if self.unseen || self.attacker == Some(index) {
                 foes.push(hostile(&name, "wolf-0"));
             }
@@ -20353,6 +20523,20 @@ fn an_unseen_creature_crosses_the_worst_crowd_among_its_enemies() {
 fn a_creature_attacked_half_way_through_the_worst_crowd_still_gets_there() {
     let crowd = Crowd { walls: WALLS.to_vec(), attacker: Some(7), ..Crowd::new(&AMONG_WALLS) };
     crowd.crosses_to("crowd-attacked", [40.0, 0.0], 42, |_, _| ());
+}
+
+/// The same way, by a creature that isn't on the player's map: neither its move nor the rest of it after the
+/// attack is shown.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn an_unseen_move_finished_after_an_attack_stays_private() {
+    let crowd =
+        Crowd { walls: WALLS.to_vec(), attacker: Some(7), kept_back: true, ..Crowd::new(&AMONG_WALLS) };
+    crowd.goes_to("crowd-kept-back", [40.0, 0.0], (1..5).map(committed).collect(), |directory| {
+        let moves = moves(directory);
+        assert_eq!(moves.len(), 2, "{moves:?}");
+        moves.iter().for_each(|result| is_a_private_move(serde_json::from_str(result).unwrap()));
+    });
 }
 
 /// 750 ft is the furthest a turn goes: a Monk with Haste and Longstrider and every Dash there is.
