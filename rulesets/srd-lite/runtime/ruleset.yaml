@@ -148550,9 +148550,11 @@ tools:
       - set:
           field: _axis_min
           value: volume.min[2]
+        condition: volume.kind == 'box'
       - set:
           field: _axis_max
           value: volume.max[2]
+        condition: volume.kind == 'box'
       - condition: volume.kind == 'cylinder'
         on_true:
         - set:
@@ -231212,200 +231214,32 @@ tools:
           condition: _sphere_geometry_source.profile == 'environment' and (((_sphere_geometry_source.mode
             == 'insects' or _sphere_geometry_source.mode == 'cloudkill' or _sphere_geometry_source.mode
             == 'moonbeam' or _sphere_geometry_source.mode == 'incendiary_cloud') or _sphere_geometry_source.mode
-            == 'sleet') or _sphere_geometry_source.mode == 'lite_daggers') and _body_moving.footprint.kind
-            == 'box'
-          error: Spell Sphere entry requires its actual source and admitted box creature.
+            == 'sleet') or _sphere_geometry_source.mode == 'lite_daggers')
+          error: Spell Sphere entry requires its actual source and creature.
       - call: initialize_srd_lite_constants_71f91375a148
         export_context: '*'
       - condition: _body_moving.metadata.plane == _sphere_geometry_source.plane
         on_true:
         - set:
-            field: _body_bounds
+            field: _follow_shapes
             value:
-              min:
-              - _sphere_geometry_source.origin[0] - _body_moving.footprint.half_extents[0]
-              - _sphere_geometry_source.origin[1] - _body_moving.footprint.half_extents[1]
-              - _sphere_geometry_source.origin[2] - _body_moving.height
-              max:
-              - _sphere_geometry_source.origin[0] + _body_moving.footprint.half_extents[0]
-              - _sphere_geometry_source.origin[1] + _body_moving.footprint.half_extents[1]
-              - _sphere_geometry_source.origin[2]
-        - call: initialize_srd_lite_constants_51c72f8b425d
-          export_context: '*'
-        - condition: abs(end[0] - start[0]) > 0.000000000001
-          on_true:
-          - set:
-              field: _body_cut
-              value: (_body_bounds.min[0] - start[0]) * (end[0] - start[0]) ** -1
-          - list_push:
-              list: _body_cuts
-              value:
-                t: _body_cut
-            condition: _body_cut > 0 and _body_cut < 1
-          - set:
-              field: _body_cut
-              value: (_body_bounds.max[0] - start[0]) * (end[0] - start[0]) ** -1
-          - list_push:
-              list: _body_cuts
-              value:
-                t: _body_cut
-            condition: _body_cut > 0 and _body_cut < 1
-        - condition: abs(end[1] - start[1]) > 0.000000000001
-          on_true:
-          - set:
-              field: _body_cut
-              value: (_body_bounds.min[1] - start[1]) * (end[1] - start[1]) ** -1
-          - list_push:
-              list: _body_cuts
-              value:
-                t: _body_cut
-            condition: _body_cut > 0 and _body_cut < 1
-          - set:
-              field: _body_cut
-              value: (_body_bounds.max[1] - start[1]) * (end[1] - start[1]) ** -1
-          - list_push:
-              list: _body_cuts
-              value:
-                t: _body_cut
-            condition: _body_cut > 0 and _body_cut < 1
-        - condition: abs(end[2] - start[2]) > 0.000000000001
-          on_true:
-          - set:
-              field: _body_cut
-              value: (_body_bounds.min[2] - start[2]) * (end[2] - start[2]) ** -1
-          - list_push:
-              list: _body_cuts
-              value:
-                t: _body_cut
-            condition: _body_cut > 0 and _body_cut < 1
-          - set:
-              field: _body_cut
-              value: (_body_bounds.max[2] - start[2]) * (end[2] - start[2]) ** -1
-          - list_push:
-              list: _body_cuts
-              value:
-                t: _body_cut
-            condition: _body_cut > 0 and _body_cut < 1
-        - sort:
-            collection: _body_cuts
-            by: t
-            direction: asc
+            - kind: '''sphere'''
+              center: _sphere_geometry_source.origin
+              radius: _sphere_geometry_source.radius
         - set:
-            field: _body_last_t
-            value: 0
-        - for_each:
-            collection: _body_cuts
-            as: _body_next
-            do:
-            - condition: _body_next.t > _body_last_t
-              on_true:
-              - call: initialize_srd_lite_constants_7951b282d83d
-                export_context: '*'
-              - set:
-                  field: _body_mid_coordinate
-                  value: start[0] + (end[0] - start[0]) * (_body_last_t + _body_next.t) * 0.5
-              - condition: _body_mid_coordinate < _body_bounds.min[0]
-                on_true:
-                - set:
-                    field: _body_a_0
-                    value: start[0] + (end[0] - start[0]) * _body_last_t - _body_bounds.min[0]
-                - set:
-                    field: _body_b_0
-                    value: start[0] + (end[0] - start[0]) * _body_next.t - _body_bounds.min[0]
-              - condition: _body_mid_coordinate > _body_bounds.max[0]
-                on_true:
-                - set:
-                    field: _body_a_0
-                    value: start[0] + (end[0] - start[0]) * _body_last_t - _body_bounds.max[0]
-                - set:
-                    field: _body_b_0
-                    value: start[0] + (end[0] - start[0]) * _body_next.t - _body_bounds.max[0]
-              - call: initialize_srd_lite_constants_99f1fcc98a67
-                export_context: '*'
-              - set:
-                  field: _body_mid_coordinate
-                  value: start[1] + (end[1] - start[1]) * (_body_last_t + _body_next.t) * 0.5
-              - condition: _body_mid_coordinate < _body_bounds.min[1]
-                on_true:
-                - set:
-                    field: _body_a_1
-                    value: start[1] + (end[1] - start[1]) * _body_last_t - _body_bounds.min[1]
-                - set:
-                    field: _body_b_1
-                    value: start[1] + (end[1] - start[1]) * _body_next.t - _body_bounds.min[1]
-              - condition: _body_mid_coordinate > _body_bounds.max[1]
-                on_true:
-                - set:
-                    field: _body_a_1
-                    value: start[1] + (end[1] - start[1]) * _body_last_t - _body_bounds.max[1]
-                - set:
-                    field: _body_b_1
-                    value: start[1] + (end[1] - start[1]) * _body_next.t - _body_bounds.max[1]
-              - call: initialize_srd_lite_constants_2376a331bfb2
-                export_context: '*'
-              - set:
-                  field: _body_mid_coordinate
-                  value: start[2] + (end[2] - start[2]) * (_body_last_t + _body_next.t) * 0.5
-              - condition: _body_mid_coordinate < _body_bounds.min[2]
-                on_true:
-                - set:
-                    field: _body_a_2
-                    value: start[2] + (end[2] - start[2]) * _body_last_t - _body_bounds.min[2]
-                - set:
-                    field: _body_b_2
-                    value: start[2] + (end[2] - start[2]) * _body_next.t - _body_bounds.min[2]
-              - condition: _body_mid_coordinate > _body_bounds.max[2]
-                on_true:
-                - set:
-                    field: _body_a_2
-                    value: start[2] + (end[2] - start[2]) * _body_last_t - _body_bounds.max[2]
-                - set:
-                    field: _body_b_2
-                    value: start[2] + (end[2] - start[2]) * _body_next.t - _body_bounds.max[2]
-              - set:
-                  field: _body_affine_start
-                  value:
-                  - _body_a_0
-                  - _body_a_1
-                  - _body_a_2
-              - set:
-                  field: _body_affine_end
-                  value:
-                  - _body_b_0
-                  - _body_b_1
-                  - _body_b_2
-              - call: initialize_srd_lite_constants_492a45893e85
-                export_context: '*'
-              - call: resolve_srd_persistent_area_segment
-                params:
-                  start: '{_body_affine_start}'
-                  end: '{_body_affine_end}'
-                  origin: '{_body_zero}'
-                  radius: '{_sphere_geometry_source.radius}'
-                export_context:
-                  _sphere_hit: _sphere_hit
-                  _sphere_entry: _sphere_entry
-                  _sphere_exit: _sphere_exit
-              - condition: _sphere_hit != true and abs(end[0] - start[0]) < 0.000000000001 and abs(end[1]
-                  - start[1]) < 0.000000000001 and abs(end[2] - start[2]) < 0.000000000001 and _body_a_0
-                  ** 2 + _body_a_1 ** 2 + _body_a_2 ** 2 <= _sphere_geometry_source.radius ** 2 + 0.000000001
-                on_true:
-                - call: initialize_srd_lite_constants_5943b0ec865e
-                  export_context: '*'
-              - condition: _sphere_hit == true
-                on_true:
-                - set:
-                    field: _body_hit
-                    value: true
-                - set:
-                    field: _body_entry
-                    value: min(_body_entry, _body_last_t + (_body_next.t - _body_last_t) * _sphere_entry)
-                - set:
-                    field: _body_exit
-                    value: max(_body_exit, _body_last_t + (_body_next.t - _body_last_t) * _sphere_exit)
-            - set:
-                field: _body_last_t
-                value: _body_next.t
+            field: _follow_bodies
+            value:
+            - _body_moving
+        - call: follow_srd_body_through_area
+          params:
+            bodies: '{_follow_bodies}'
+            area_shapes: '{_follow_shapes}'
+            start: '{start}'
+            end: '{end}'
+          export_context:
+            _body_hit: _body_hit
+            _body_entry: _body_entry
+            _body_exit: _body_exit
     metadata:
       category: internal
       visible_to_player: false
@@ -231471,28 +231305,26 @@ tools:
         export_context:
           _info_scene_entity: _info_scene_entity
           _info_position: _info_position
-      - require:
-          condition: _info_scene_entity.footprint.kind == 'box'
-          error: Creature-space Sphere membership requires an admitted box footprint.
       - condition: _info_scene_entity.metadata.plane == _sphere_target_source.plane
         on_true:
         - set:
-            field: _sphere_nearest_body_point
+            field: _follow_shapes
             value:
-            - min(max(_sphere_target_source.origin[0], _info_position[0] - _info_scene_entity.footprint.half_extents[0]),
-              _info_position[0] + _info_scene_entity.footprint.half_extents[0])
-            - min(max(_sphere_target_source.origin[1], _info_position[1] - _info_scene_entity.footprint.half_extents[1]),
-              _info_position[1] + _info_scene_entity.footprint.half_extents[1])
-            - min(max(_sphere_target_source.origin[2], _info_position[2]), _info_position[2] + _info_scene_entity.height)
-        - call: measure_srd_information_distance
-          params:
-            start: '{_sphere_target_source.origin}'
-            end: '{_sphere_nearest_body_point}'
-          export_context:
-            _scene_distance: _scene_distance
+            - kind: '''sphere'''
+              center: _sphere_target_source.origin
+              radius: _sphere_target_source.radius
         - set:
-            field: _sphere_membership
-            value: _scene_distance <= _sphere_target_source.radius + 0.000000001
+            field: _follow_bodies
+            value:
+            - _info_scene_entity
+        - call: follow_srd_body_through_area
+          params:
+            bodies: '{_follow_bodies}'
+            area_shapes: '{_follow_shapes}'
+            start: '{_info_position}'
+            end: '{_info_position}'
+          export_context:
+            _sphere_membership: _body_hit
         - call: resolve_srd_environment_cylinder_body_segment
           params:
             moving_subject: '{_target_state_id}'
@@ -236321,35 +236153,28 @@ tools:
         export_context:
           _info_scene_entity: _info_scene_entity
           _info_position: _info_position
-      - require:
-          condition: _info_scene_entity.footprint.kind == 'box'
-          error: Ground square entry requires an actual box creature.
       - condition: _info_scene_entity.metadata.plane == _fire_wall_body_source.plane
         on_true:
         - set:
-            field: _fire_wall_body_volume
+            field: _follow_shapes
             value:
-              kind: '''box'''
-              min:
-              - _fire_wall_body_source.volume.min[0] - _info_scene_entity.footprint.half_extents[0]
-              - _fire_wall_body_source.volume.min[1] - _info_scene_entity.footprint.half_extents[1]
-              - _fire_wall_body_source.volume.min[2] - _info_scene_entity.height
-              max:
-              - _fire_wall_body_source.volume.max[0] + _info_scene_entity.footprint.half_extents[0]
-              - _fire_wall_body_source.volume.max[1] + _info_scene_entity.footprint.half_extents[1]
-              - _fire_wall_body_source.volume.max[2]
+            - kind: '''box'''
+              min: _fire_wall_body_source.volume.min
+              max: _fire_wall_body_source.volume.max
         - set:
-            field: _body_bounds
-            value: _fire_wall_body_volume
-        - call: srd_information_segment_interval
+            field: _follow_bodies
+            value:
+            - _info_scene_entity
+        - call: follow_srd_body_through_area
           params:
+            bodies: '{_follow_bodies}'
+            area_shapes: '{_follow_shapes}'
             start: '{start}'
             end: '{end}'
-            volume: '{_fire_wall_body_volume}'
           export_context:
-            _body_hit: _segment_hit
-            _body_entry: _segment_entry
-            _body_exit: _segment_exit
+            _body_hit: _body_hit
+            _body_entry: _body_entry
+            _body_exit: _body_exit
     metadata:
       category: internal
       visible_to_player: false
@@ -236815,95 +236640,61 @@ tools:
           export_context:
             _info_scene_entity: _info_scene_entity
             _info_position: _info_position
-        - require:
-            condition: _info_scene_entity.footprint.kind == 'box'
-            error: Wall-side distance requires this creature's actual admitted Box body.
         - condition: _info_scene_entity.metadata.plane == _fire_source.plane
           on_true:
           - set:
-              field: _fire_body_min
+              field: _fire_side_bodies
               value:
-              - _info_position[0] - _info_scene_entity.footprint.half_extents[0]
-              - _info_position[1] - _info_scene_entity.footprint.half_extents[1]
-              - _info_position[2]
+              - _info_scene_entity
+          - call: measure_srd_body_circle
+            params:
+              bodies: '{_fire_side_bodies}'
+              which: 0
+            export_context:
+              _fire_side_radius: _circle_radius
           - set:
-              field: _fire_body_max
-              value:
-              - _info_position[0] + _info_scene_entity.footprint.half_extents[0]
-              - _info_position[1] + _info_scene_entity.footprint.half_extents[1]
-              - _info_position[2] + _info_scene_entity.height
+              field: _fire_side_radius
+              value: if(_info_scene_entity.footprint.kind == 'circle', _info_scene_entity.footprint.radius, max(_info_scene_entity.footprint.half_extents[0],
+                _info_scene_entity.footprint.half_extents[1]))
+            condition: _fire_side_radius == null
           - set:
               field: _fire_face_z
-              value: max(_fire_source.volume.min[2], min(_fire_body_min[2], _fire_source.volume.max[2]))
-          - condition: _fire_source.wall_axis == 'north_south'
+              value: max(_fire_source.volume.min[2], min(_info_position[2], _fire_source.volume.max[2]))
+          - set:
+              field: _fire_axis
+              value: if(_fire_source.wall_axis == 'north_south', 0, 1)
+          - set:
+              field: _fire_face_along
+              value: max(_fire_source.volume.min[1 - _fire_axis], min(_info_position[1 - _fire_axis], _fire_source.volume.max[1
+                - _fire_axis]))
+          - set:
+              field: _fire_face_normal
+              value: _fire_source.volume.max[_fire_axis]
+          - set:
+              field: _fire_selected_side
+              value: _info_position[_fire_axis] + _fire_side_radius >= _fire_face_normal
+          - condition: _fire_source.wall_hot_side == 'negative'
             on_true:
             - set:
-                field: _fire_face_along
-                value: max(_fire_source.volume.min[1], min(_fire_body_min[1], _fire_source.volume.max[1]))
-            - set:
                 field: _fire_face_normal
-                value: _fire_source.volume.max[0]
+                value: _fire_source.volume.min[_fire_axis]
             - set:
                 field: _fire_selected_side
-                value: _fire_body_max[0] >= _fire_source.volume.max[0]
-            - condition: _fire_source.wall_hot_side == 'negative'
-              on_true:
-              - set:
-                  field: _fire_face_normal
-                  value: _fire_source.volume.min[0]
-              - set:
-                  field: _fire_selected_side
-                  value: _fire_body_min[0] <= _fire_source.volume.min[0]
-            - set:
-                field: _fire_face_point
-                value:
-                - _fire_face_normal
-                - _fire_face_along
-                - _fire_face_z
-            - set:
-                field: _fire_body_point
-                value:
-                - max(_fire_body_min[0], min(_fire_face_normal, _fire_body_max[0]))
-                - max(_fire_body_min[1], min(_fire_face_along, _fire_body_max[1]))
-                - max(_fire_body_min[2], min(_fire_face_z, _fire_body_max[2]))
-            on_false:
-            - set:
-                field: _fire_face_along
-                value: max(_fire_source.volume.min[0], min(_fire_body_min[0], _fire_source.volume.max[0]))
-            - set:
-                field: _fire_face_normal
-                value: _fire_source.volume.max[1]
-            - set:
-                field: _fire_selected_side
-                value: _fire_body_max[1] >= _fire_source.volume.max[1]
-            - condition: _fire_source.wall_hot_side == 'negative'
-              on_true:
-              - set:
-                  field: _fire_face_normal
-                  value: _fire_source.volume.min[1]
-              - set:
-                  field: _fire_selected_side
-                  value: _fire_body_min[1] <= _fire_source.volume.min[1]
-            - set:
-                field: _fire_face_point
-                value:
-                - _fire_face_along
-                - _fire_face_normal
-                - _fire_face_z
-            - set:
-                field: _fire_body_point
-                value:
-                - max(_fire_body_min[0], min(_fire_face_along, _fire_body_max[0]))
-                - max(_fire_body_min[1], min(_fire_face_normal, _fire_body_max[1]))
-                - max(_fire_body_min[2], min(_fire_face_z, _fire_body_max[2]))
+                value: _info_position[_fire_axis] - _fire_side_radius <= _fire_face_normal
+          - set:
+              field: _fire_face_point
+              value:
+              - if(_fire_axis == 0, _fire_face_normal, _fire_face_along)
+              - if(_fire_axis == 0, _fire_face_along, _fire_face_normal)
+              - _fire_face_z
           - condition: _fire_selected_side == true
             on_true:
-            - call: measure_srd_information_distance
+            - call: measure_srd_point_grid_distance
               params:
-                start: '{_fire_face_point}'
-                end: '{_fire_body_point}'
+                bodies: '{_fire_side_bodies}'
+                point: '{_fire_face_point}'
               export_context:
-                _scene_distance: _scene_distance
+                _scene_distance: _grid_distance
             - set:
                 field: _fire_hot_side_inside
                 value: _scene_distance <= 10
@@ -237150,12 +236941,12 @@ tools:
       export_context:
         _info_scene_entity: _info_scene_entity
         _info_position: _info_position
-    - require:
-        condition: _info_scene_entity.footprint.kind == 'box'
-        error: Ground square entry requires an actual box creature.
+    - set:
+        field: _follow_shapes
+        value: []
     - condition: _info_scene_entity.metadata.plane == _web_body_source.plane
       on_true:
-      - condition: lasting_state.persistent_spell_areas[_environment_area_key].web_cell_schema == 1
+      - condition: _web_body_source.web_cell_schema == 1
         on_true:
         - set:
             field: _web_cell_ids
@@ -237167,82 +236958,37 @@ tools:
             - set:
                 field: _web_cell
                 value: _web_body_source.web_cells[_web_cell_id]
-            - condition: _web_cell.source_sequence == _web_body_source.sequence and _web_cell.status !=
-                'destroyed' and (_web_cell.status != 'burning' or lasting_state.lasting_tick < _web_cell.burn_end_tick)
+            - condition: _web_cell.source_sequence == _web_body_source.sequence and _web_cell.status != 'destroyed'
+                and (_web_cell.status != 'burning' or lasting_state.lasting_tick < _web_cell.burn_end_tick) and
+                (web_burning_only != true or _web_cell.status == 'burning')
               on_true:
-              - condition: web_burning_only != true or _web_cell.status == 'burning'
-                on_true:
-                - set:
-                    field: _web_body_volume
-                    value:
-                      kind: '''box'''
-                      min:
-                      - _web_cell.volume.min[0] - _info_scene_entity.footprint.half_extents[0]
-                      - _web_cell.volume.min[1] - _info_scene_entity.footprint.half_extents[1]
-                      - _web_cell.volume.min[2] - _info_scene_entity.height
-                      max:
-                      - _web_cell.volume.max[0] + _info_scene_entity.footprint.half_extents[0]
-                      - _web_cell.volume.max[1] + _info_scene_entity.footprint.half_extents[1]
-                      - _web_cell.volume.max[2]
-                - set:
-                    field: _body_bounds
-                    value: _web_body_volume
-                - call: srd_information_segment_interval
-                  params:
-                    start: '{start}'
-                    end: '{end}'
-                    volume: '{_web_body_volume}'
-                  export_context:
-                    _web_piece_hit: _segment_hit
-                    _web_piece_entry: _segment_entry
-                    _web_piece_exit: _segment_exit
-                - condition: _web_piece_hit == true
-                  on_true:
-                  - condition: _body_hit != true
-                    on_true:
-                    - set:
-                        field: _body_entry
-                        value: _web_piece_entry
-                    - set:
-                        field: _body_exit
-                        value: _web_piece_exit
-                    on_false:
-                    - set:
-                        field: _body_entry
-                        value: min(_body_entry, _web_piece_entry)
-                    - set:
-                        field: _body_exit
-                        value: max(_body_exit, _web_piece_exit)
-                  - set:
-                      field: _body_hit
-                      value: true
+              - list_push:
+                  list: _follow_shapes
+                  value: _web_cell.volume
         on_false:
-        - condition: web_burning_only != true
-          on_true:
-          - set:
-              field: _web_body_volume
-              value:
-                kind: '''box'''
-                min:
-                - _web_body_source.volume.min[0] - _info_scene_entity.footprint.half_extents[0]
-                - _web_body_source.volume.min[1] - _info_scene_entity.footprint.half_extents[1]
-                - _web_body_source.volume.min[2] - _info_scene_entity.height
-                max:
-                - _web_body_source.volume.max[0] + _info_scene_entity.footprint.half_extents[0]
-                - _web_body_source.volume.max[1] + _info_scene_entity.footprint.half_extents[1]
-                - _web_body_source.volume.max[2]
-          - set:
-              field: _body_bounds
-              value: _web_body_volume
-          - call: srd_information_segment_interval
-            params:
-              start: '{start}'
-              end: '{end}'
-              volume: '{_web_body_volume}'
-            export_context:
-              _body_hit: _segment_hit
-              _body_entry: _segment_entry
-              _body_exit: _segment_exit
+        - list_push:
+            list: _follow_shapes
+            value:
+              kind: '''box'''
+              min: _web_body_source.volume.min
+              max: _web_body_source.volume.max
+          condition: web_burning_only != true
+    - condition: len(_follow_shapes) > 0
+      on_true:
+      - set:
+          field: _follow_bodies
+          value:
+          - _info_scene_entity
+      - call: follow_srd_body_through_area
+        params:
+          bodies: '{_follow_bodies}'
+          area_shapes: '{_follow_shapes}'
+          start: '{start}'
+          end: '{end}'
+        export_context:
+          _body_hit: _body_hit
+          _body_entry: _body_entry
+          _body_exit: _body_exit
     metadata:
       category: internal
       visible_to_player: false
@@ -240017,157 +239763,60 @@ tools:
           field: _ring_moving
           value: _info_scene_entity
       - set:
-          field: _body_bounds
+          field: _ring_bodies
           value:
-            min:
-            - _ring_body_source.origin[0] - _ring_body_source.volume.outer.radius - _ring_moving.footprint.half_extents[0]
-            - _ring_body_source.origin[1] - _ring_body_source.volume.outer.radius - _ring_moving.footprint.half_extents[1]
-            - _ring_body_source.origin[2] - _ring_moving.height
-            max:
-            - _ring_body_source.origin[0] + _ring_body_source.volume.outer.radius + _ring_moving.footprint.half_extents[0]
-            - _ring_body_source.origin[1] + _ring_body_source.volume.outer.radius + _ring_moving.footprint.half_extents[1]
-            - _ring_body_source.origin[2] + 20
-      - set:
-          field: _ring_inner_all
-          value: true
-      - set:
-          field: _ring_inner_entry
-          value: 0
-      - set:
-          field: _ring_inner_exit
-          value: 1
-      - set:
-          field: _ring_corner_start
-          value:
-          - start[0] + _ring_moving.footprint.half_extents[0] * -1
-          - start[1] + _ring_moving.footprint.half_extents[1] * -1
-          - _ring_body_source.origin[2] + 10
-      - set:
-          field: _ring_corner_end
-          value:
-          - end[0] + _ring_moving.footprint.half_extents[0] * -1
-          - end[1] + _ring_moving.footprint.half_extents[1] * -1
-          - _ring_body_source.origin[2] + 10
-      - call: srd_information_segment_interval
+          - _ring_moving
+      - call: measure_srd_body_circle
         params:
-          start: '{_ring_corner_start}'
-          end: '{_ring_corner_end}'
-          volume: '{_ring_body_source.volume.inner}'
+          bodies: '{_ring_bodies}'
+          which: 0
         export_context:
-          _segment_hit: _segment_hit
-          _segment_entry: _segment_entry
-          _segment_exit: _segment_exit
+          _ring_moving_radius: _circle_radius
+      - set:
+          field: _ring_moving_radius
+          value: if(_ring_moving.footprint.kind == 'circle', _ring_moving.footprint.radius, max(_ring_moving.footprint.half_extents[0],
+            _ring_moving.footprint.half_extents[1]))
+        condition: _ring_moving_radius == null
+      - set:
+          field: _ring_hole
+          value: _ring_body_source.volume.inner.radius - _ring_moving_radius - 0.000000001
       - set:
           field: _ring_inner_all
-          value: _ring_inner_all == true and _segment_hit == true
-      - condition: _segment_hit == true
+          value: false
+      - condition: _ring_hole > 0
         on_true:
         - set:
-            field: _ring_inner_entry
-            value: max(_ring_inner_entry, _segment_entry)
+            field: _ring_center
+            value:
+            - _ring_body_source.origin[0]
+            - _ring_body_source.origin[1]
+            - 0
         - set:
-            field: _ring_inner_exit
-            value: min(_ring_inner_exit, _segment_exit)
-      - set:
-          field: _ring_corner_start
-          value:
-          - start[0] + _ring_moving.footprint.half_extents[0] * -1
-          - start[1] + _ring_moving.footprint.half_extents[1] * 1
-          - _ring_body_source.origin[2] + 10
-      - set:
-          field: _ring_corner_end
-          value:
-          - end[0] + _ring_moving.footprint.half_extents[0] * -1
-          - end[1] + _ring_moving.footprint.half_extents[1] * 1
-          - _ring_body_source.origin[2] + 10
-      - call: srd_information_segment_interval
-        params:
-          start: '{_ring_corner_start}'
-          end: '{_ring_corner_end}'
-          volume: '{_ring_body_source.volume.inner}'
-        export_context:
-          _segment_hit: _segment_hit
-          _segment_entry: _segment_entry
-          _segment_exit: _segment_exit
-      - set:
-          field: _ring_inner_all
-          value: _ring_inner_all == true and _segment_hit == true
-      - condition: _segment_hit == true
-        on_true:
+            field: _ring_ground_start
+            value:
+            - start[0]
+            - start[1]
+            - 0
         - set:
-            field: _ring_inner_entry
-            value: max(_ring_inner_entry, _segment_entry)
-        - set:
-            field: _ring_inner_exit
-            value: min(_ring_inner_exit, _segment_exit)
-      - set:
-          field: _ring_corner_start
-          value:
-          - start[0] + _ring_moving.footprint.half_extents[0] * 1
-          - start[1] + _ring_moving.footprint.half_extents[1] * -1
-          - _ring_body_source.origin[2] + 10
-      - set:
-          field: _ring_corner_end
-          value:
-          - end[0] + _ring_moving.footprint.half_extents[0] * 1
-          - end[1] + _ring_moving.footprint.half_extents[1] * -1
-          - _ring_body_source.origin[2] + 10
-      - call: srd_information_segment_interval
-        params:
-          start: '{_ring_corner_start}'
-          end: '{_ring_corner_end}'
-          volume: '{_ring_body_source.volume.inner}'
-        export_context:
-          _segment_hit: _segment_hit
-          _segment_entry: _segment_entry
-          _segment_exit: _segment_exit
-      - set:
-          field: _ring_inner_all
-          value: _ring_inner_all == true and _segment_hit == true
-      - condition: _segment_hit == true
-        on_true:
-        - set:
-            field: _ring_inner_entry
-            value: max(_ring_inner_entry, _segment_entry)
-        - set:
-            field: _ring_inner_exit
-            value: min(_ring_inner_exit, _segment_exit)
-      - set:
-          field: _ring_corner_start
-          value:
-          - start[0] + _ring_moving.footprint.half_extents[0] * 1
-          - start[1] + _ring_moving.footprint.half_extents[1] * 1
-          - _ring_body_source.origin[2] + 10
-      - set:
-          field: _ring_corner_end
-          value:
-          - end[0] + _ring_moving.footprint.half_extents[0] * 1
-          - end[1] + _ring_moving.footprint.half_extents[1] * 1
-          - _ring_body_source.origin[2] + 10
-      - call: srd_information_segment_interval
-        params:
-          start: '{_ring_corner_start}'
-          end: '{_ring_corner_end}'
-          volume: '{_ring_body_source.volume.inner}'
-        export_context:
-          _segment_hit: _segment_hit
-          _segment_entry: _segment_entry
-          _segment_exit: _segment_exit
-      - set:
-          field: _ring_inner_all
-          value: _ring_inner_all == true and _segment_hit == true
-      - condition: _segment_hit == true
-        on_true:
-        - set:
-            field: _ring_inner_entry
-            value: max(_ring_inner_entry, _segment_entry)
-        - set:
-            field: _ring_inner_exit
-            value: min(_ring_inner_exit, _segment_exit)
+            field: _ring_ground_end
+            value:
+            - end[0]
+            - end[1]
+            - 0
+        - call: resolve_srd_persistent_area_segment
+          params:
+            start: '{_ring_ground_start}'
+            end: '{_ring_ground_end}'
+            origin: '{_ring_center}'
+            radius: '{_ring_hole}'
+          export_context:
+            _ring_inner_all: _sphere_hit
+            _ring_inner_entry: _sphere_entry
+            _ring_inner_exit: _sphere_exit
       - set:
           field: _ring_intervals
           value: []
-      - condition: _ring_inner_all != true or _ring_inner_entry > _ring_inner_exit or _ring_inner_exit
+      - condition: _ring_inner_all != true or _ring_inner_exit
           < _ring_outer_entry or _ring_inner_entry > _ring_outer_exit
         on_true:
         - list_push:
@@ -240408,62 +240057,59 @@ tools:
         export_context:
           _info_scene_entity: _info_scene_entity
           _info_position: _info_position
-      - require:
-          condition: _info_scene_entity.footprint.kind == 'box'
-          error: Ring face distance needs the actual admitted Box body.
       - condition: _info_scene_entity.metadata.plane == _ring_hot_source.plane
         on_true:
         - set:
             field: _ring_hot_body
             value: _info_scene_entity
         - set:
-            field: _ring_hot_xy
+            field: _fire_side_bodies
             value:
-            - max(_info_position[0] - _ring_hot_body.footprint.half_extents[0], min(_ring_hot_source.origin[0],
-              _info_position[0] + _ring_hot_body.footprint.half_extents[0]))
-            - max(_info_position[1] - _ring_hot_body.footprint.half_extents[1], min(_ring_hot_source.origin[1],
-              _info_position[1] + _ring_hot_body.footprint.half_extents[1]))
+            - _ring_hot_body
+        - call: measure_srd_body_circle
+          params:
+            bodies: '{_fire_side_bodies}'
+            which: 0
+          export_context:
+            _fire_side_radius: _circle_radius
+        - set:
+            field: _fire_side_radius
+            value: if(_ring_hot_body.footprint.kind == 'circle', _ring_hot_body.footprint.radius, max(_ring_hot_body.footprint.half_extents[0],
+              _ring_hot_body.footprint.half_extents[1]))
+          condition: _fire_side_radius == null
+        - set:
+            field: _ring_hot_offset
+            value:
+            - _info_position[0] - _ring_hot_source.origin[0]
+            - _info_position[1] - _ring_hot_source.origin[1]
+        - set:
+            field: _ring_hot_distance
+            value: (_ring_hot_offset[0] ** 2 + _ring_hot_offset[1] ** 2) ** 0.5
+        - condition: _ring_hot_distance == 0
+          on_true:
+          - set:
+              field: _ring_hot_offset
+              value:
+              - 0.000000001
+              - 0
+          - set:
+              field: _ring_hot_distance
+              value: 0.000000001
         - set:
             field: _ring_hot_face_radius
             value: _ring_hot_source.volume.outer.radius
+        - set:
+            field: _ring_hot_selected
+            value: _ring_hot_distance + _fire_side_radius >= _ring_hot_face_radius
         - condition: _ring_hot_source.wall_hot_side == 'negative'
           on_true:
           - set:
               field: _ring_hot_face_radius
               value: _ring_hot_source.volume.inner.radius
           - set:
-              field: _ring_hot_xy
-              value:
-              - _info_position[0] - _ring_hot_body.footprint.half_extents[0]
-              - _info_position[1] - _ring_hot_body.footprint.half_extents[1]
-          - set:
-              field: _ring_hot_xy
-              value:
-              - _info_position[0] + _ring_hot_body.footprint.half_extents[0]
-              - _ring_hot_xy[1]
-            condition: _info_position[0] >= _ring_hot_source.origin[0]
-          - set:
-              field: _ring_hot_xy
-              value:
-              - _ring_hot_xy[0]
-              - _info_position[1] + _ring_hot_body.footprint.half_extents[1]
-            condition: _info_position[1] >= _ring_hot_source.origin[1]
-        - set:
-            field: _ring_hot_offset
-            value:
-            - _ring_hot_xy[0] - _ring_hot_source.origin[0]
-            - _ring_hot_xy[1] - _ring_hot_source.origin[1]
-        - set:
-            field: _ring_hot_distance
-            value: (_ring_hot_offset[0] ** 2 + _ring_hot_offset[1] ** 2) ** 0.5
-        - set:
-            field: _ring_hot_selected
-            value: _ring_hot_distance >= _ring_hot_face_radius
-        - set:
-            field: _ring_hot_selected
-            value: _ring_hot_distance <= _ring_hot_face_radius
-          condition: _ring_hot_source.wall_hot_side == 'negative'
-        - condition: _ring_hot_selected == true and _ring_hot_distance > 0
+              field: _ring_hot_selected
+              value: _ring_hot_distance - _fire_side_radius <= _ring_hot_face_radius
+        - condition: _ring_hot_selected == true
           on_true:
           - set:
               field: _ring_hot_face_z
@@ -240477,18 +240123,12 @@ tools:
               - _ring_hot_source.origin[1] + _ring_hot_offset[1] * _ring_hot_face_radius * _ring_hot_distance
                 ** -1
               - _ring_hot_face_z
-          - set:
-              field: _ring_hot_body_point
-              value:
-              - _ring_hot_xy[0]
-              - _ring_hot_xy[1]
-              - max(_info_position[2], min(_ring_hot_face_z, _info_position[2] + _ring_hot_body.height))
-          - call: measure_srd_information_distance
+          - call: measure_srd_point_grid_distance
             params:
-              start: '{_ring_hot_face_point}'
-              end: '{_ring_hot_body_point}'
+              bodies: '{_fire_side_bodies}'
+              point: '{_ring_hot_face_point}'
             export_context:
-              _scene_distance: _scene_distance
+              _scene_distance: _grid_distance
           - condition: _scene_distance <= 10
             on_true:
             - require:
@@ -247301,19 +246941,19 @@ tools:
                       value: _info_scene_entity
                   - condition: _ward_caster_scene.metadata.plane == _ward_target_scene.metadata.plane
                     on_true:
-                    - spatial_query:
-                        scene: state.spatial_scene
-                        operation: body_proximity
-                        query:
-                          map_id: '{state.spatial_scene.map.id}'
-                          moving_entity_id: '{_ward_target_scene.id}'
-                          fixed_entity_id: '{_ward_caster_scene.id}'
-                          destination: '{_ward_target_scene.position}'
-                          radius: 30
-                      store_as: _ward_body_proximity
+                    - set:
+                        field: _ward_bodies
+                        value:
+                        - _ward_target_scene
+                        - _ward_caster_scene
+                    - call: measure_srd_body_grid_distance
+                      params:
+                        bodies: '{_ward_bodies}'
+                      export_context:
+                        _ward_distance: _grid_distance
                     - set:
                         field: _ward_in_area
-                        value: _ward_body_proximity.hit
+                        value: _ward_distance <= 30
                 - condition: _ward_in_area == true
                   on_true:
                   - condition: _ward_record.mode == 'life'
@@ -256917,16 +256557,24 @@ tools:
         _info_position: _info_position
     - condition: _info_scene_entity.metadata.plane == _truth_area.plane
       on_true:
-      - call: resolve_srd_environment_body_point
-        params:
-          anchor_subject: '{_target_state_id}'
-          point: '{_truth_area.origin}'
-          radius: 15
-        export_context:
-          _body_point_inside: _body_point_inside
       - set:
-          field: _truth_inside
-          value: _body_point_inside == true
+          field: _follow_shapes
+          value:
+          - kind: '''sphere'''
+            center: _truth_area.origin
+            radius: 15
+      - set:
+          field: _follow_bodies
+          value:
+          - _info_scene_entity
+      - call: follow_srd_body_through_area
+        params:
+          bodies: '{_follow_bodies}'
+          area_shapes: '{_follow_shapes}'
+          start: '{_info_position}'
+          end: '{_info_position}'
+        export_context:
+          _truth_inside: _body_hit
     metadata:
       category: internal
       visible_to_player: false
@@ -257296,44 +256944,30 @@ tools:
           - _body_moving.metadata.previous_position[1]) < 0.000000001 and abs(start[2] - _body_moving.metadata.previous_position[2])
           < 0.000000001
         error: The segment must start at this actor's actual committed previous position.
-    - set:
-        field: _info_scene_entity
-        value:
-          position: _truth_segment_area.origin
-          footprint:
-            kind: '''box'''
-            half_extents:
-            - 0
-            - 0
-          height: 0
-          metadata:
-            plane: _truth_segment_area.plane
-    - set:
-        field: _srd_factored_context
-        value:
-        - key: '''_body_moving'''
-          missing: _body_moving == null
-          value: _body_moving
-        - key: '''_info_scene_entity'''
-          missing: _info_scene_entity == null
-          value: _info_scene_entity
-        - key: '''_srd_factored_choice_end'''
-          missing: end == null
-          value: end
-        - key: '''_srd_factored_choice_point_space'''
-          missing: point_space == null
-          value: point_space
-        - key: '''_srd_factored_choice_radius'''
-          missing: radius == null
-          value: radius
-        - key: '''_srd_factored_choice_start'''
-          missing: start == null
-          value: start
-        unset_names: empty
-    - call: resolve_srd_lite_shared_creature_space_segment
-      params:
-        _srd_factored_context: '{_srd_factored_context}'
+    - call: initialize_srd_lite_constants_71f91375a148
       export_context: '*'
+    - condition: _body_moving.metadata.plane == _truth_segment_area.plane
+      on_true:
+      - set:
+          field: _follow_shapes
+          value:
+          - kind: '''sphere'''
+            center: _truth_segment_area.origin
+            radius: radius
+      - set:
+          field: _follow_bodies
+          value:
+          - _body_moving
+      - call: follow_srd_body_through_area
+        params:
+          bodies: '{_follow_bodies}'
+          area_shapes: '{_follow_shapes}'
+          start: '{start}'
+          end: '{end}'
+        export_context:
+          _body_hit: _body_hit
+          _body_entry: _body_entry
+          _body_exit: _body_exit
     metadata:
       category: internal
       visible_to_player: false
@@ -281784,6 +281418,13 @@ tools:
                 - set:
                     field: _ground_entry_destination
                     value: _spike_boundary_destination
+            - set:
+                field: _ground_leg_prefix_actor
+                value: lasting_state.coordinate_fractional_prefix_actor
+            - set:
+                field: lasting_state.coordinate_fractional_prefix_actor
+                value: _actor_state_id
+              condition: _ground_entry_t < 1 or _ground_route_distance > 0
             - call: move_srd_scene_creature_environment_segment
               params:
                 actor_state: '{_actor_state_id}'
@@ -281799,6 +281440,9 @@ tools:
                 _scene_actor_entity_id: _scene_actor_entity_id
                 _guardian_child_rows: _guardian_movement_rows
                 _guardian_child_damage: _guardian_movement_damage
+            - set:
+                field: lasting_state.coordinate_fractional_prefix_actor
+                value: _ground_leg_prefix_actor
             - set:
                 field: _guardian_movement_rows
                 value: _guardian_movement_rows + _guardian_child_rows
@@ -345571,7 +345215,8 @@ tools:
   collect_srd_area_bodies:
     description: Which bodies an area touches, the one answer every area uses. A creature counts as the circle
       it controls by its size, touching included, and a thing counts as it is drawn. Exports _area_bodies, the
-      rows found, and _area_body_ids.
+      rows found, and _area_body_ids. With area_rows it is asked about those bodies, and with area_move, a
+      start and an end, their rows also say at which parts of that move they first and last touch the area.
     effects:
     - set:
         field: _area_circles
@@ -345579,6 +345224,10 @@ tools:
     - set:
         field: _area_rows
         value: lasting_state.spatial_scene.entities
+    - set:
+        field: _area_rows
+        value: area_rows
+      condition: len(area_rows) > 0
     - for_each:
         collection: _area_rows
         as: _area_row
@@ -345595,13 +345244,28 @@ tools:
               which: 0
             export_context:
               _area_row_radius: _circle_radius
+          - set:
+              field: _area_row_radius
+              value: if(_area_row.footprint.kind == 'circle', _area_row.footprint.radius, max(_area_row.footprint.half_extents[0],
+                _area_row.footprint.half_extents[1]))
+            condition: _area_row_radius == null and len(area_move) == 2
           - condition: _area_row_radius != null
             on_true:
-            - list_push:
-                list: _area_circles
-                value:
-                  entity_id: _area_row.id
-                  radius: _area_row_radius
+            - condition: len(area_move) == 2
+              on_true:
+              - list_push:
+                  list: _area_circles
+                  value:
+                    entity_id: _area_row.id
+                    radius: _area_row_radius
+                    start: area_move[0]
+                    destination: area_move[1]
+              on_false:
+              - list_push:
+                  list: _area_circles
+                  value:
+                    entity_id: _area_row.id
+                    radius: _area_row_radius
     - spatial_query:
         scene: state.spatial_scene
         operation: area
@@ -345648,6 +345312,78 @@ tools:
       max_items: 3
       items:
         type: string
+    - name: area_rows
+      type: array
+      required: false
+      default: []
+      max_items: 1
+      items:
+        type: object
+      description: The body asked about, as the scene holds it; every body when left out.
+    - name: area_move
+      type: array
+      required: false
+      default: []
+      max_items: 2
+      items:
+        type: array
+        items:
+          type: number
+      description: Where a move of that body starts and ends.
+    - param_lasting_state_7bff8d20c3cf7d0f
+  follow_srd_body_through_area:
+    description: Where one body's move goes into an area and out of it, by the circle the creature controls.
+      Exports _body_hit, and _body_entry and _body_exit as parts of the move from 0 to 1; a body that stands
+      still in the area is in it from 0 to 1.
+    effects:
+    - call: initialize_srd_lite_constants_71f91375a148
+      export_context: '*'
+    - set:
+        field: _follow_move
+        value:
+        - start
+        - end
+    - call: collect_srd_area_bodies
+      params:
+        area_shapes: '{area_shapes}'
+        area_rows: '{bodies}'
+        area_move: '{_follow_move}'
+      export_context:
+        _follow_found: _area_bodies
+    - for_each:
+        collection: _follow_found
+        as: _follow_row
+        do:
+        - condition: _follow_row.id == bodies[0].id
+          on_true:
+          - set:
+              field: _body_hit
+              value: true
+          - set:
+              field: _body_entry
+              value: _follow_row.entry
+          - set:
+              field: _body_exit
+              value: _follow_row.exit
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: bodies
+      type: array
+      min_items: 1
+      max_items: 1
+      items:
+        type: object
+      description: The moving body, as the scene holds it.
+    - name: area_shapes
+      type: array
+      min_items: 1
+      max_items: 64
+      items:
+        type: object
+    - param_start_d98e3be2ca5dca70
+    - param_end_2ff639971e9448b4
     - param_lasting_state_7bff8d20c3cf7d0f
   derive_srd_point_area_body_nearest:
     effects:
@@ -362417,17 +362153,21 @@ tools:
                   - set:
                       field: _ward_caster_scene
                       value: _info_scene_entity
-                  - call: retained_spell_query_resolve_srd_environment_body_segment
-                    params:
-                      moving_subject: '{_target_state_id}'
-                      fixed_subject: '{_ward_record.caster_state_id}'
-                      start: '{_ward_target_scene.position}'
-                      end: '{_ward_target_scene.position}'
-                      radius: 30
-                      lasting_state: '{_lasting_state_id}'
-                    export_context:
-                      _ward_in_area: _body_hit
-                    condition: _ward_caster_scene.metadata.plane == _ward_target_scene.metadata.plane
+                  - condition: _ward_caster_scene.metadata.plane == _ward_target_scene.metadata.plane
+                    on_true:
+                    - set:
+                        field: _ward_bodies
+                        value:
+                        - _ward_target_scene
+                        - _ward_caster_scene
+                    - call: measure_srd_body_grid_distance
+                      params:
+                        bodies: '{_ward_bodies}'
+                      export_context:
+                        _ward_distance: _grid_distance
+                    - set:
+                        field: _ward_in_area
+                        value: _ward_distance <= 30
                 - condition: _ward_in_area == true
                   on_true:
                   - condition: _ward_record.mode == 'life'
@@ -385551,237 +385291,29 @@ tools:
     - condition: _body_moving.metadata.plane == _sphere_geometry_source.plane
       on_true:
       - set:
-          field: _body_bounds
+          field: _follow_shapes
           value:
-            min:
-            - _sphere_geometry_source.origin[0] - _body_moving.footprint.half_extents[0]
-            - _sphere_geometry_source.origin[1] - _body_moving.footprint.half_extents[1]
-            - _sphere_geometry_source.cylinder_min - _body_moving.height
-            max:
-            - _sphere_geometry_source.origin[0] + _body_moving.footprint.half_extents[0]
-            - _sphere_geometry_source.origin[1] + _body_moving.footprint.half_extents[1]
-            - _sphere_geometry_source.cylinder_max
-      - call: initialize_srd_lite_constants_51c72f8b425d
-        export_context: '*'
-      - condition: abs(_srd_factored_choice_end[0] - _srd_factored_choice_start[0]) > 0.000000000001
-        on_true:
-        - set:
-            field: _body_cut
-            value: (_body_bounds.min[0] - _srd_factored_choice_start[0]) * (_srd_factored_choice_end[0]
-              - _srd_factored_choice_start[0]) ** -1
-        - list_push:
-            list: _body_cuts
-            value:
-              t: _body_cut
-          condition: _body_cut > 0 and _body_cut < 1
-        - set:
-            field: _body_cut
-            value: (_body_bounds.max[0] - _srd_factored_choice_start[0]) * (_srd_factored_choice_end[0]
-              - _srd_factored_choice_start[0]) ** -1
-        - list_push:
-            list: _body_cuts
-            value:
-              t: _body_cut
-          condition: _body_cut > 0 and _body_cut < 1
-      - condition: abs(_srd_factored_choice_end[1] - _srd_factored_choice_start[1]) > 0.000000000001
-        on_true:
-        - set:
-            field: _body_cut
-            value: (_body_bounds.min[1] - _srd_factored_choice_start[1]) * (_srd_factored_choice_end[1]
-              - _srd_factored_choice_start[1]) ** -1
-        - list_push:
-            list: _body_cuts
-            value:
-              t: _body_cut
-          condition: _body_cut > 0 and _body_cut < 1
-        - set:
-            field: _body_cut
-            value: (_body_bounds.max[1] - _srd_factored_choice_start[1]) * (_srd_factored_choice_end[1]
-              - _srd_factored_choice_start[1]) ** -1
-        - list_push:
-            list: _body_cuts
-            value:
-              t: _body_cut
-          condition: _body_cut > 0 and _body_cut < 1
-      - condition: abs(_srd_factored_choice_end[2] - _srd_factored_choice_start[2]) > 0.000000000001
-        on_true:
-        - set:
-            field: _body_cut
-            value: (_body_bounds.min[2] - _srd_factored_choice_start[2]) * (_srd_factored_choice_end[2]
-              - _srd_factored_choice_start[2]) ** -1
-        - list_push:
-            list: _body_cuts
-            value:
-              t: _body_cut
-          condition: _body_cut > 0 and _body_cut < 1
-        - set:
-            field: _body_cut
-            value: (_body_bounds.max[2] - _srd_factored_choice_start[2]) * (_srd_factored_choice_end[2]
-              - _srd_factored_choice_start[2]) ** -1
-        - list_push:
-            list: _body_cuts
-            value:
-              t: _body_cut
-          condition: _body_cut > 0 and _body_cut < 1
-      - sort:
-          collection: _body_cuts
-          by: t
-          direction: asc
+          - kind: '''cylinder'''
+            center:
+            - _sphere_geometry_source.origin[0]
+            - _sphere_geometry_source.origin[1]
+            - _sphere_geometry_source.cylinder_min
+            radius: _sphere_geometry_source.radius
+            height: _sphere_geometry_source.cylinder_max - _sphere_geometry_source.cylinder_min
       - set:
-          field: _body_last_t
-          value: 0
-      - for_each:
-          collection: _body_cuts
-          as: _body_next
-          do:
-          - condition: _body_next.t > _body_last_t
-            on_true:
-            - call: initialize_srd_lite_constants_7951b282d83d
-              export_context: '*'
-            - set:
-                field: _body_mid_coordinate
-                value: _srd_factored_choice_start[0] + (_srd_factored_choice_end[0] - _srd_factored_choice_start[0])
-                  * (_body_last_t + _body_next.t) * 0.5
-            - condition: _body_mid_coordinate < _body_bounds.min[0]
-              on_true:
-              - set:
-                  field: _body_a_0
-                  value: _srd_factored_choice_start[0] + (_srd_factored_choice_end[0] - _srd_factored_choice_start[0])
-                    * _body_last_t - _body_bounds.min[0]
-              - set:
-                  field: _body_b_0
-                  value: _srd_factored_choice_start[0] + (_srd_factored_choice_end[0] - _srd_factored_choice_start[0])
-                    * _body_next.t - _body_bounds.min[0]
-            - condition: _body_mid_coordinate > _body_bounds.max[0]
-              on_true:
-              - set:
-                  field: _body_a_0
-                  value: _srd_factored_choice_start[0] + (_srd_factored_choice_end[0] - _srd_factored_choice_start[0])
-                    * _body_last_t - _body_bounds.max[0]
-              - set:
-                  field: _body_b_0
-                  value: _srd_factored_choice_start[0] + (_srd_factored_choice_end[0] - _srd_factored_choice_start[0])
-                    * _body_next.t - _body_bounds.max[0]
-            - call: initialize_srd_lite_constants_99f1fcc98a67
-              export_context: '*'
-            - set:
-                field: _body_mid_coordinate
-                value: _srd_factored_choice_start[1] + (_srd_factored_choice_end[1] - _srd_factored_choice_start[1])
-                  * (_body_last_t + _body_next.t) * 0.5
-            - condition: _body_mid_coordinate < _body_bounds.min[1]
-              on_true:
-              - set:
-                  field: _body_a_1
-                  value: _srd_factored_choice_start[1] + (_srd_factored_choice_end[1] - _srd_factored_choice_start[1])
-                    * _body_last_t - _body_bounds.min[1]
-              - set:
-                  field: _body_b_1
-                  value: _srd_factored_choice_start[1] + (_srd_factored_choice_end[1] - _srd_factored_choice_start[1])
-                    * _body_next.t - _body_bounds.min[1]
-            - condition: _body_mid_coordinate > _body_bounds.max[1]
-              on_true:
-              - set:
-                  field: _body_a_1
-                  value: _srd_factored_choice_start[1] + (_srd_factored_choice_end[1] - _srd_factored_choice_start[1])
-                    * _body_last_t - _body_bounds.max[1]
-              - set:
-                  field: _body_b_1
-                  value: _srd_factored_choice_start[1] + (_srd_factored_choice_end[1] - _srd_factored_choice_start[1])
-                    * _body_next.t - _body_bounds.max[1]
-            - call: initialize_srd_lite_constants_2376a331bfb2
-              export_context: '*'
-            - set:
-                field: _body_mid_coordinate
-                value: _srd_factored_choice_start[2] + (_srd_factored_choice_end[2] - _srd_factored_choice_start[2])
-                  * (_body_last_t + _body_next.t) * 0.5
-            - condition: _body_mid_coordinate < _body_bounds.min[2]
-              on_true:
-              - call: initialize_srd_lite_constants_2376a331bfb2
-                export_context: '*'
-            - condition: _body_mid_coordinate > _body_bounds.max[2]
-              on_true:
-              - call: initialize_srd_lite_constants_2376a331bfb2
-                export_context: '*'
-            - set:
-                field: _body_affine_start
-                value:
-                - _body_a_0
-                - _body_a_1
-                - 0
-            - set:
-                field: _body_affine_end
-                value:
-                - _body_b_0
-                - _body_b_1
-                - 0
-            - call: initialize_srd_lite_constants_492a45893e85
-              export_context: '*'
-            - call: resolve_srd_persistent_area_segment
-              params:
-                start: '{_body_affine_start}'
-                end: '{_body_affine_end}'
-                origin: '{_body_zero}'
-                radius: '{_sphere_geometry_source.radius}'
-              export_context:
-                _sphere_hit: _sphere_hit
-                _sphere_entry: _sphere_entry
-                _sphere_exit: _sphere_exit
-            - condition: _sphere_hit != true and abs(_srd_factored_choice_end[0] - _srd_factored_choice_start[0])
-                < 0.000000000001 and abs(_srd_factored_choice_end[1] - _srd_factored_choice_start[1])
-                < 0.000000000001 and abs(_srd_factored_choice_end[2] - _srd_factored_choice_start[2])
-                < 0.000000000001 and _body_a_0 ** 2 + _body_a_1 ** 2 + _body_a_2 ** 2 <= _sphere_geometry_source.radius
-                ** 2 + 0.000000001
-              on_true:
-              - call: initialize_srd_lite_constants_5943b0ec865e
-                export_context: '*'
-            - condition: _sphere_hit == true
-              on_true:
-              - set:
-                  field: _body_hit
-                  value: true
-              - set:
-                  field: _body_entry
-                  value: min(_body_entry, _body_last_t + (_body_next.t - _body_last_t) * _sphere_entry)
-              - set:
-                  field: _body_exit
-                  value: max(_body_exit, _body_last_t + (_body_next.t - _body_last_t) * _sphere_exit)
-          - set:
-              field: _body_last_t
-              value: _body_next.t
-      - set:
-          field: _body_delta
+          field: _follow_bodies
           value:
-          - _srd_factored_choice_end[0] - _srd_factored_choice_start[0]
-          - _srd_factored_choice_end[1] - _srd_factored_choice_start[1]
-          - _srd_factored_choice_end[2] - _srd_factored_choice_start[2]
-      - set:
-          field: _axis_min
-          value: _body_bounds.min[2]
-      - set:
-          field: _axis_max
-          value: _body_bounds.max[2]
-      - condition: abs(_body_delta[2]) < 0.000000000001
-        on_true:
-        - set:
-            field: _body_hit
-            value: false
-          condition: _srd_factored_choice_start[2] < _axis_min or _srd_factored_choice_start[2] > _axis_max
-        on_false:
-        - set:
-            field: _axis_first
-            value: (_axis_min - _srd_factored_choice_start[2]) * _body_delta[2] ** -1
-        - set:
-            field: _axis_second
-            value: (_axis_max - _srd_factored_choice_start[2]) * _body_delta[2] ** -1
-        - set:
-            field: _body_entry
-            value: max(_body_entry, min(_axis_first, _axis_second))
-        - set:
-            field: _body_exit
-            value: min(_body_exit, max(_axis_first, _axis_second))
-      - set:
-          field: _body_hit
-          value: _body_hit == true and _body_entry <= _body_exit
+          - _body_moving
+      - call: follow_srd_body_through_area
+        params:
+          bodies: '{_follow_bodies}'
+          area_shapes: '{_follow_shapes}'
+          start: '{_srd_factored_choice_start}'
+          end: '{_srd_factored_choice_end}'
+        export_context:
+          _body_hit: _body_hit
+          _body_entry: _body_entry
+          _body_exit: _body_exit
     metadata:
       category: internal
       visible_to_player: false
