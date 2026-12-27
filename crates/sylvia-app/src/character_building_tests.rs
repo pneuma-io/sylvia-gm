@@ -358,7 +358,9 @@ fn a_choice_nothing_can_answer_is_left_out_and_reported_and_the_level_goes_ahead
     let mut third = built.last().unwrap().clone();
     third.state["burdens"] = json!([]);
     let offer = rules.offer(Stage::Advancement, &third, &json!({}), &campaign());
-    assert!(offer.open && offer.choices.is_empty(), "{offer:?}");
+    // The list is shown with nothing left on it.
+    assert!(offer.open && offer.choices.len() == 1, "{offer:?}");
+    assert_eq!((offer.choices[0].count, offer.choices[0].asks), (Some((0, 0)), Some(1)));
     assert_eq!(codes(&offer.findings), [UNANSWERABLE]);
     let defect = &offer.findings[0];
     assert!(defect.is_ruleset_defect() && !defect.refuses());
@@ -368,10 +370,38 @@ fn a_choice_nothing_can_answer_is_left_out_and_reported_and_the_level_goes_ahead
     let applied = rules.apply(Stage::Advancement, &third, &json!({}), &campaign(), "seed").unwrap();
     assert_eq!(applied.character.state["rank"], json!(4));
     assert_eq!(codes(&applied.defects), [UNANSWERABLE]);
-    // A pick for it is for a choice that isn't on offer.
-    let refusal =
-        rules.apply(Stage::Advancement, &third, &map(json!({"drop": []})), &campaign(), "seed").unwrap_err();
-    assert_eq!(codes(&refusal.findings), ["choice_unknown"]);
+    // Picking nothing is right, and something isn't on the list.
+    rules.apply(Stage::Advancement, &third, &map(json!({"drop": []})), &campaign(), "seed").unwrap();
+    let refusal = rules
+        .apply(Stage::Advancement, &third, &map(json!({"drop": ["debt"]})), &campaign(), "seed")
+        .unwrap_err();
+    assert_eq!(codes(&refusal.findings)[..1], ["option_unknown"]);
+}
+
+#[test]
+fn a_list_with_fewer_left_than_the_level_gives_asks_for_those() {
+    let runtime = RUNTIME.replace("count: {min: '1', max: '1'}", "count: {min: '2', max: '3'}");
+    assert_ne!(runtime, RUNTIME);
+    let rules = Rules::load(NAMESPACE, runtime.as_bytes(), None).unwrap();
+    let built = rules
+        .build(None, Some(&creation_picks()), &[map(json!({"oath": "ward"})), json!({})], &campaign(), "seed")
+        .unwrap();
+    let mut third = built.last().unwrap().clone();
+    let asked = |character: &Character| {
+        let offer = rules.offer(Stage::Advancement, character, &json!({}), &campaign());
+        assert!(offer.findings.is_empty(), "{offer:?}");
+        (offer.choices[0].count, offer.choices[0].asks)
+    };
+    assert_eq!(asked(&third), (Some((2, 3)), None));
+    third.state["burdens"] = json!(["debt"]);
+    assert_eq!(asked(&third), (Some((1, 1)), Some(2)));
+    let refusal = rules.apply(Stage::Advancement, &third, &json!({}), &campaign(), "seed").unwrap_err();
+    assert_eq!(codes(&refusal.findings), ["choice_missing"]);
+    let taken = rules
+        .apply(Stage::Advancement, &third, &map(json!({"drop": ["debt"]})), &campaign(), "seed")
+        .unwrap();
+    assert_eq!(taken.character.state["burdens"], json!([]));
+    assert!(taken.defects.is_empty(), "{:?}", taken.defects);
 }
 
 #[test]

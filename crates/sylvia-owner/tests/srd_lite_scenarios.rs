@@ -16331,7 +16331,7 @@ fn veya_is_bitten(
         json!({"kind": "narration", "text": "The wolf bares its teeth."}),
     ];
     // Initiative, the Bite, its damage, then the save.
-    let rolls = [rolled(20, &[15, 5, 15]), rolled(4, &[2, 2]), rolled(20, saves)].concat();
+    let rolls = [rolled(20, &[15, 5, 15]), rolled(6, &[4]), rolled(20, saves)].concat();
     let mut entries = vec![json!({"key": "entities", "value": {"veya": state}})];
     if updated.is_some() {
         entries.push(json!({"key": "state", "value": rift_state("shipped-0.4.2")}));
@@ -16852,14 +16852,7 @@ fn at_the_start((participant, state): (J, J), campaign: &J) -> (J, J) {
 /// their bard on her card, before the companion's or after them. The companion's wait on his: Sylvia proposes
 /// one, and the player takes the other. The story doesn't start until everyone has theirs.
 fn begins_at_level_3(method: &str, companion: &str, own_first: bool) {
-    let plan = read_json("campaign-plans/last-cart-through/plan.json");
-    let mut campaign = plan["initial_state"]["mechanics"][0]["value"].clone();
-    assert_eq!(campaign["advancement"]["method"], "fixed");
-    for (field, value) in
-        [("method", json!(method)), ("starting_level", json!(3)), ("maximum_level", json!(3))]
-    {
-        campaign["advancement"][field] = value;
-    }
+    let campaign = plan_from_level_3(method);
     let (neri, neri_state) = at_the_start(rift_member(0, "neri", None), &campaign);
     let (bram, bram_state) = at_the_start(rift_member(1, companion, Some("companion")), &campaign);
     let bard = [NERI_BARD.as_slice(), &["bane"]].concat();
@@ -16880,8 +16873,13 @@ fn begins_at_level_3(method: &str, companion: &str, own_first: bool) {
     let offers_nothing = json!({"subject": "level_up_offers", "path": [], "equals": []});
     let bram_name = bram["data"]["name"].clone();
     let first = |name: &J, played: bool| {
-        [("name", name.clone()), ("played", json!(played)), ("next_level", json!(2)), ("open", json!(true))]
-            .map(|(key, value)| json!({"subject": "level_up_offers", "path": [0, key], "equals": value}))
+        [
+            ("name", name.clone()),
+            ("played", json!(played)),
+            ("next_level", json!(2)),
+            ("holds_start", json!(true)),
+        ]
+        .map(|(key, value)| json!({"subject": "level_up_offers", "path": [0, key], "equals": value}))
     };
     let neri_name = neri["data"]["name"].clone();
     let still = |own: J, card: [J; 4]| J::Array([vec![own], card.to_vec()].concat());
@@ -16944,6 +16942,91 @@ fn begins_at_level_3(method: &str, companion: &str, own_first: bool) {
         "steps": steps
     }));
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A Plan's mechanics state for an adventure that begins at level 3.
+fn plan_from_level_3(method: &str) -> J {
+    let plan = read_json("campaign-plans/last-cart-through/plan.json");
+    let mut campaign = plan["initial_state"]["mechanics"][0]["value"].clone();
+    assert_eq!(campaign["advancement"]["method"], "fixed");
+    for (field, value) in
+        [("method", json!(method)), ("starting_level", json!(3)), ("maximum_level", json!(3))]
+    {
+        campaign["advancement"][field] = value;
+    }
+    campaign
+}
+
+/// An adventure begins at level 3 on rules that can't give a companion's level, broken in the runtime's text at
+/// `at` by putting `broken` before it. Everyone else's levels are taken first, the companion's card says it can't
+/// be, and the story starts.
+fn begins_without_a_companions_level(id: &str, at: &str, broken: &str, companions_card: J) {
+    let campaign = plan_from_level_3("fixed");
+    let (neri, neri_state) = at_the_start(rift_member(0, "neri", None), &campaign);
+    let (bram, bram_state) = at_the_start(rift_member(1, "bram", Some("companion")), &campaign);
+    let bram_name = bram["data"]["name"].clone();
+    let bard = [NERI_BARD.as_slice(), &["bane"]].concat();
+    let card = |index: usize, key: &str, value: J| json!({"subject": "level_up_offers", "path": [index, key], "equals": value});
+    let asks = |creature: &[&str], withheld: &[&str], expect: J| {
+        let reply = offered(asks_out_of_character("What does Neri choose?"), creature, withheld);
+        json!({"kind": "gm_turn", "message": "(OOC: What is left to choose?)", "replies": [reply], "expect": expect})
+    };
+    let result = play_package(
+        json!({
+            "id": id, "covers": [],
+            "description": "A companion's starting level that can't be taken doesn't hold the story up.",
+            "initial_state": [{"key": "entities", "value": {"neri": neri_state, "bram": bram_state}},
+                              {"key": "state", "value": campaign}],
+            "participants": [neri, bram], "rolls": [],
+            "steps": [
+                asks(&["level_up_character"], &["prepare_srd_creature"], json!([
+                    card(0, "holds_start", json!(true)),
+                    card(1, "name", bram_name.clone()), card(1, "holds_start", json!(false))])),
+                on_neris_card(neri_bard_2_picks(&bard), json!([card(0, "holds_start", json!(true))])),
+                on_neris_card(neri_bard_3_picks(), json!([
+                    card(0, "name", bram_name), card(0, "holds_start", json!(false)), companions_card])),
+                step("We walk up to the stalled wagon.", vec![wolf()], json!([committed(0)]))
+            ]
+        }),
+        |folder| {
+            srd_lite_with_runtime(folder, |yaml| {
+                assert_eq!(yaml.matches(at).count(), 1, "{at}");
+                yaml.replace(at, &format!("{broken}{at}"))
+            })
+        },
+        |directory| {
+            for (character, level) in [("neri", 3), ("bram", 1)] {
+                assert_eq!(saved_sheet(directory, character)["level"], level);
+            }
+        },
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// The rules don't let the companion take a level now, a mistake closes the card, or the action refuses it.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_starting_level_that_cannot_be_taken_does_not_hold_the_story_up() {
+    let card =
+        |key: &str, value: &str| json!({"subject": "level_up_offers", "path": [0, key], "equals": value});
+    begins_without_a_companions_level(
+        "level-start-companion-closed",
+        "    - condition: state.initial_advancement_queue == null or len(state.initial_advancement_queue) == 0",
+        "    - condition: character.data.party_role != 'companion'\n      reason: Not on this road.\n",
+        card("reason", "Not on this road."),
+    );
+    begins_without_a_companions_level(
+        "level-start-companion-mistake",
+        "        label: Hit Points\n        label_from: definitions.srd_advancement_card_labels.hit_points\n",
+        "        when: character.data.party_role != 'companion' or definitions.no_such_table['hit_points'] == 1\n",
+        card("reason", "These rules have a mistake, so this level can't be taken."),
+    );
+    begins_without_a_companions_level(
+        "level-start-companion-refused",
+        "    - require:\n        condition: len(_build.features) >= 1 and len(_build.features) <= 50\n",
+        "    - require:\n        condition: character.data.party_role != 'companion'\n        error: Not on this road.\n",
+        json!({"subject": "level_up_offers", "path": [0, "open"], "equals": true}),
+    );
 }
 
 /// However a Plan awards levels afterwards, its starting levels are there to take.

@@ -463,14 +463,12 @@
     return start && start.campaignId && start.turnId && start.attemptId ? start : null;
   }
   /**
-   * The offers a start waits for: every level the party can take now, a companion's as much as the
-   * player's own. The rules open no story while a starting level is left.
+   * The offers a start waits for: every starting level the party can take now, a companion's as much
+   * as the player's own. One the rules can't give now holds nothing up; its card says why.
    * @param {unknown} offers @returns {JsonRecord[]}
    */
   function startingOffers(offers) {
-    const starts = (/** @type {JsonRecord | null} */ offer) =>
-      offer?.open === true && offer.stage !== 'between_levels';
-    return Array.isArray(offers) ? offers.filter(starts) : [];
+    return Array.isArray(offers) ? offers.filter((offer) => offer?.holds_start === true) : [];
   }
   /**
    * The level-up offers this start waits for, saving the start, or null: the rules offer the party

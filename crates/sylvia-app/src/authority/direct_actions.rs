@@ -391,7 +391,8 @@ pub(super) fn player_control_scope(
     let Some(declared) = super::content_reads::decision_scope_declaration(store, state)? else {
         return Ok(None);
     };
-    crate::decision_scope::project_player_control_scope(state, &declared)
+    let state = super::advancement::in_play(store, state, &declared)?;
+    crate::decision_scope::project_player_control_scope(&state, &declared)
         .map(Some)
         .map_err(|error| Failure::Store(super::snapshots::projection_rejected(error)))
 }

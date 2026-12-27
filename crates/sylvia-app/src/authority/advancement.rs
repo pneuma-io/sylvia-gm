@@ -21,6 +21,9 @@
 //! the same kind for it, `stage: "between_levels"`, once no level of theirs is open. Leaving it alone
 //! changes nothing; its button runs that flow's own action, which nothing else can.
 //!
+//! A story opens once nobody has a starting level left ([`in_play`]). `holds_start` marks the cards it
+//! waits for, so the page and the Game Master's turn wait for the same ones.
+//!
 //! A campaign on rules from before that declaration has no card. When one of its characters has a
 //! level due, its offer says only that (`old_rules`), so the page can point to the rules update; the
 //! Game Master takes the level from what the player says, as those rules have it.
@@ -35,8 +38,10 @@ use crate::character_building::card::{mistaken, Card};
 use crate::character_building::recommend::Recommendation;
 use crate::character_building::{Rules, Stage};
 use crate::common::rejected;
+use crate::decision_scope;
 use crate::package_mechanic::{MechanicFailure, Rolls};
 use serde_json::json;
+use std::borrow::Cow;
 use std::collections::BTreeSet;
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{CampaignState, MechanicContext, MechanicOutcome, PackageRole, Participant};
@@ -131,6 +136,7 @@ pub(crate) fn offers_on(
         return old_rules_offers(store, &state, declared.as_ref(), &players);
     };
     let between = action_for(store, campaign_id, Stage::BetweenLevels)?;
+    let queued = declared.as_ref().map_or(Ok(BTreeSet::new()), |declared| queued(&state, declared))?;
     let mut offers = Vec::new();
     for participant in own_first(&state, &players) {
         let id = participant.participant_id();
@@ -143,7 +149,10 @@ pub(crate) fn offers_on(
             if !due(&card) {
                 continue;
             }
-            offers.push(shown(tool, &state, id, players.contains(id), &card, faults));
+            let mut offer = shown(tool, &state, id, players.contains(id), &card, faults);
+            let starting = card.offer.stage == Stage::Advancement && queued.contains(id);
+            offer.insert("holds_start".into(), (starting && can_be_taken(tool, &state, id)).into());
+            offers.push(offer);
             // A level asks for what is missing too, so an open one goes first.
             if card.offer.open {
                 break;
@@ -296,6 +305,49 @@ fn recommended_level(
         Some(picks) => rules.recommend(Stage::Advancement, &held, picks, &campaign),
         None => level,
     })
+}
+
+/// The characters with a starting level queued.
+fn queued(state: &CampaignState, declared: &JsonMap) -> StoreResult<BTreeSet<String>> {
+    let scope = decision_scope::project_campaign_preparation_scope(state, declared)
+        .map_err(super::snapshots::projection_rejected)?;
+    let waiting = scope.into_iter().flat_map(|scope| scope.eligible_actors);
+    Ok(waiting.map(|actor| actor.actor_id).collect())
+}
+
+/// `state` as play reads it: no starting level is queued that the rules can't give now, so nobody waits
+/// for a level that no card can take. The saved campaign keeps it, and it can be taken once the rules allow it.
+pub(super) fn in_play<'a>(
+    store: &AuthorityStore,
+    state: &'a CampaignState,
+    declared: &JsonMap,
+) -> StoreResult<Cow<'a, CampaignState>> {
+    let mut held = queued(state, declared)?;
+    if held.is_empty() {
+        return Ok(Cow::Borrowed(state));
+    }
+    // Rules from before the card take their starting levels through the Game Master.
+    let Some(tool) = action_for(store, &state.campaign_id, Stage::Advancement)? else {
+        return Ok(Cow::Borrowed(state));
+    };
+    held.retain(|character| !can_be_taken(&tool, state, character));
+    if held.is_empty() {
+        return Ok(Cow::Borrowed(state));
+    }
+    Ok(Cow::Owned(decision_scope::without_queued(state, declared, &held)))
+}
+
+/// Whether `character`'s next level can be taken now: its card is open, no mistake in the rules closes it, and
+/// its action takes what the rules recommend. Where they leave a choice to the player, the open card is enough.
+fn can_be_taken(tool: &CatalogTool, state: &CampaignState, character: &str) -> bool {
+    let mut copy = read_context(state, JsonMap::new(), true);
+    let Some(level) = recommended_level(tool, &copy, character, &json!({})) else { return false };
+    let card = level.card;
+    if !card.offer.open || card.offer.findings.iter().any(|finding| finding.refuses()) {
+        return false;
+    }
+    copy.parameters = action_parameters(character, &card.picks);
+    !card.ready || tool.execute.run(&tool.name, &copy, Some("level_up_card"), Rolls::Lowest).is_ok()
 }
 
 /// Whether the rules give this character something to choose now, or once what holds it is over.

@@ -17,7 +17,7 @@ use sylvia_domain::authority::{
 };
 use sylvia_domain::json_read::same_value;
 use sylvia_domain::package_library::{
-    canonical_json_bytes, parse_campaign_setting_knowledge_bytes, StatePredicate,
+    canonical_json_bytes, parse_campaign_setting_knowledge_bytes, PackageManifest, StatePredicate,
     CAMPAIGN_SETTING_KNOWLEDGE_BYTE_LIMIT, CAMPAIGN_SETTING_KNOWLEDGE_PATH,
 };
 use sylvia_domain::session::{SessionContext, SessionRecord, SessionStatus};
@@ -253,6 +253,16 @@ pub(super) fn package_tool(
     entry: &sylvia_domain::authority::PackageLockEntry,
     declaration: &sylvia_domain::package_library::ToolDeclaration,
 ) -> StoreResult<Option<CatalogTool>> {
+    package_tool_of(store, entry, declaration, None)
+}
+
+/// [`package_tool`] of a package whose `manifest` the caller has, which needn't be installed.
+pub(super) fn package_tool_of(
+    store: &AuthorityStore,
+    entry: &sylvia_domain::authority::PackageLockEntry,
+    declaration: &sylvia_domain::package_library::ToolDeclaration,
+    manifest: Option<&std::sync::Arc<PackageManifest>>,
+) -> StoreResult<Option<CatalogTool>> {
     let package = (entry.package_id().to_owned(), entry.version().to_owned(), entry.sha256().to_owned());
     let identity = (package.0.clone(), package.1.clone(), package.2.clone(), declaration.name.clone());
     let kept = |cache: &sylvia_store::tool_cache::ToolCacheInner| {
@@ -279,7 +289,10 @@ pub(super) fn package_tool(
             std::sync::Arc::new(runtime)
         }
     };
-    let manifest = store.exact_package_manifest_shared(&package.0, &package.1, &package.2)?;
+    let manifest = match manifest {
+        Some(manifest) => std::sync::Arc::clone(manifest),
+        None => store.exact_package_manifest_shared(&package.0, &package.1, &package.2)?,
+    };
     store.tool_cache().with(|cache| {
         if let Some(existing) = kept(cache) {
             return Ok(Some(existing));

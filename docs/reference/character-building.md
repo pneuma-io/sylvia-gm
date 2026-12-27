@@ -382,8 +382,12 @@ unless every answer passes.
   `ruleset_reason_placeholder`), a `default`, `recommended` or `last_resort` that can't be read (`ruleset_default`,
   `ruleset_recommended`), and `choice_unanswerable`. The latter is a choice none of whose
   options could be taken, such as every one already known, or an `assign` whose `values` don't
-  match its options in number. It isn't offered, and the level goes ahead without it. If the apply tool can't do without that pick, the level is
+  match its options in number. The level goes ahead without it; a `many` is still shown, with nothing
+  left on its list. If the apply tool can't do without that pick, the level is
   `checked_then_refused`, which counts against the Ruleset.
+- **Too few options left for a `many`:** when fewer can be taken than its `min`, it asks for the ones
+  there are, and `asks` in the offer holds the `min`. The apply tool must take the shorter answer. Give the
+  rest later by counting what the character has against what the level's table gives, not by adding up levels.
 - **An expression that fails stops the tool** and is named in the reason, such as
   `definitions.oaths[character_state.vow]` when `oaths` has no such key. Read a table that doesn't list
   every key under a `condition`: `character_state.vow in definitions.oaths`.

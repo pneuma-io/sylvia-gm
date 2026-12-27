@@ -701,6 +701,9 @@
         for (const { name, value } of nextCard.attributes) {
           if (name !== 'class' && currentCard.getAttribute(name) !== value) currentCard.setAttribute(name, value);
         }
+        for (const name of currentCard.getAttributeNames()) {
+          if (!nextCard.hasAttribute(name)) currentCard.removeAttribute(name);
+        }
         if ((drawnFrom.get(currentCard) ?? currentCard.innerHTML) !== nextCard.innerHTML) {
           currentCard.innerHTML = nextCard.innerHTML;
         }
