@@ -1,0 +1,2 @@
+# Four plays cast Counterspell, two from the player's character and two from an enemy, by the ruleset's own names.
+ruleset-names crates/sylvia-owner +33

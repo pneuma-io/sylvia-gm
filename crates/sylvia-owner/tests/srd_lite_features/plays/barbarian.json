@@ -1,0 +1,601 @@
+{
+  "barbarian.berserker.intimidating_presence/dc": {
+    "hero": {"level": 14, "abilities": {"strength": 20}, "pools": {"rage": [5, 5]}},
+    "fight": true,
+    "initiative": [19, 19, 1],
+    "wolf": {"name": "Bandit", "creature_type": "humanoid", "wisdom_save": 0},
+    "at": 25,
+    "before_the_fight": [{"record_srd_creature_relationship": {"actor_state": "hero", "toward_state": "bandit-2", "attitude": "hostile"}}],
+    "others": [{"creature_id": "bandit-2", "at": [0, 25], "name": "Bandit", "creature_type": "humanoid", "wisdom_save": 0}],
+    "rolls": [[20, 17], [20, 18]],
+    "steps": [
+      {"do": [{"use": "intimidating_presence"}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.card.details.0.value", "book": "dc"},
+        {"at": "wolf.conditions", "equals": ["frightened"], "book": "frightened"},
+        {"at": "bandit-2.conditions", "equals": []}
+      ]}
+    ]
+  },
+  "barbarian.berserker.intimidating_presence/out-of-range": {
+    "hero": {"level": 14, "abilities": {"strength": 18}, "pools": {"rage": [5, 5]}},
+    "fight": true,
+    "initiative": [19, 19, 1],
+    "wolf": {"name": "Bandit", "creature_type": "humanoid", "wisdom_save": 0},
+    "at": 35,
+    "rolls": [],
+    "steps": [
+      {"do": [{"use": "intimidating_presence"}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.card.details.1.value", "equals": "None"},
+        {"at": "wolf.conditions", "equals": [], "book": "affected"}
+      ]}
+    ]
+  },
+  "barbarian.berserker.intimidating_presence/repeat": {
+    "hero": {"level": 14, "abilities": {"strength": 18}, "pools": {"rage": [5, 5]}},
+    "fight": true,
+    "initiative": [19, 19, 1],
+    "wolf": {"name": "Bandit", "creature_type": "humanoid", "wisdom_save": 0},
+    "rolls": [[20, 1], [20, 19]],
+    "steps": [
+      {"do": [{"use": "intimidating_presence"}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "wolf.conditions", "equals": ["frightened"]}
+      ]},
+      {"do": [{"ends_the_turn": true}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "wolf.conditions", "equals": ["frightened"]}
+      ]},
+      {"do": [{"ends_the_turn": true}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "wolf.conditions", "equals": [], "book": "frightened"}
+      ]}
+    ]
+  },
+  "barbarian.berserker.intimidating_presence/again": {
+    "hero": {"level": 14, "abilities": {"strength": 18}, "pools": {"rage": [2, 5]}},
+    "fight": true,
+    "initiative": [19, 19, 1],
+    "wolf": {"name": "Bandit", "creature_type": "humanoid", "wisdom_save": 0},
+    "rolls": [[20, 1], [20, 1], [20, 1]],
+    "steps": [
+      {"do": [{"use": "intimidating_presence"}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"}
+      ]},
+      {"do": [{"ends_the_turn": true}, {"ends_the_turn": true}, {"use": "intimidating_presence"}], "shows": [
+        {"at": "did.2.status", "equals": "rejected"}
+      ]},
+      {"press": "restore_intimidating_presence", "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "hero.resources.rage", "book": "rages_left"}
+      ]},
+      {"press": "intimidating_presence", "shows": [
+        {"at": "answered.status", "equals": "committed", "book": "allowed"}
+      ]}
+    ]
+  },
+  "barbarian.berserker.intimidating_presence/again-no-rage": {
+    "hero": {"level": 14, "abilities": {"strength": 18}, "pools": {"rage": [0, 5]}},
+    "fight": true,
+    "initiative": [19, 19, 1],
+    "wolf": {"name": "Bandit", "creature_type": "humanoid", "wisdom_save": 0},
+    "rolls": [[20, 1], [20, 1]],
+    "steps": [
+      {"do": [{"use": "intimidating_presence"}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"}
+      ]},
+      {"do": [{"ends_the_turn": true}, {"ends_the_turn": true}, {"use": "intimidating_presence"}, {"use": "restore_intimidating_presence"}], "shows": [
+        {"at": "did.2.status", "equals": "rejected", "book": "allowed"},
+        {"at": "did.3.status", "equals": "rejected"}
+      ]}
+    ]
+  },
+  "barbarian.berserker.intimidating_presence/cost": {
+    "hero": {"level": 14, "abilities": {"strength": 18}, "state": {"action": 1}, "pools": {"rage": [5, 5]}},
+    "fight": true,
+    "initiative": [19, 19, 1],
+    "wolf": {"name": "Bandit", "creature_type": "humanoid", "wisdom_save": 0},
+    "rolls": [[20, 1]],
+    "steps": [
+      {"press": "intimidating_presence", "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "hero.action", "equals": 1, "book": "action_used"},
+        {"at": "hero.bonus_action", "equals": 0, "book": "bonus_action_used"},
+        {"at": "hero.reaction_available", "equals": true, "book": "reaction_used"}
+      ]}
+    ]
+  },
+  "barbarian.berserker.intimidating_presence/save": {
+    "hero": {"level": 14, "abilities": {"strength": 20}, "pools": {"rage": [5, 5]}},
+    "fight": true,
+    "initiative": [19, 19, 1],
+    "wolf": {"name": "Bandit", "creature_type": "humanoid", "wisdom_save": 1, "constitution_save": 6},
+    "rolls": [[20, 14]],
+    "steps": [
+      {"do": [{"use": "intimidating_presence"}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.card.details.0.value", "book": "dc"},
+        {"at": "did.0.card.details.1.value", "equals": "15: Frightened", "book": "total"},
+        {"at": "wolf.conditions", "equals": ["frightened"], "book": "frightened"}
+      ]}
+    ]
+  },
+  "barbarian.berserker.intimidating_presence/one-minute": {
+    "hero": {"level": 14, "abilities": {"strength": 18}, "pools": {"rage": [5, 5]}},
+    "fight": true,
+    "initiative": [19, 19, 1],
+    "wolf": {"name": "Bandit", "creature_type": "humanoid", "wisdom_save": 0},
+    "rolls": [[20, 1]],
+    "steps": [
+      {"do": [{"use": "intimidating_presence"}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "wolf.conditions", "equals": ["frightened"]}
+      ]},
+      {"do": [{"ends_the_fight": true}, {"rounds": 9}], "shows": [
+        {"at": "wolf.conditions", "equals": ["frightened"]}
+      ]},
+      {"do": [{"rounds": 1}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "wolf.conditions", "equals": [], "book": "frightened"}
+      ]}
+    ]
+  },
+  "barbarian.berserker.intimidating_presence/allies": {
+    "hero": {"level": 14, "abilities": {"strength": 18}, "pools": {"rage": [5, 5]}},
+    "ally": {"class": "fighter", "level": 1},
+    "fight": true,
+    "initiative": [19, 19, 1],
+    "rolls": [],
+    "steps": [
+      {"do": [{"use": "intimidating_presence"}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.card.details.1.value", "equals": "None", "book": "allies_save"},
+        {"at": "ally.conditions", "equals": []}
+      ]}
+    ]
+  },
+  "barbarian.berserker.mindless_rage/new": {
+    "hero": {"level": 6},
+    "ally": {"class": "bard", "level": 5, "knows": {"bard": ["fear"]}, "pools": {"spell_slot_3": [1, 1]}},
+    "at": 20,
+    "fight": true,
+    "rolls": [[20, 1]],
+    "steps": [
+      {"do": [{"use_srd_rage": {"actor": "hero"}}, {"ends_the_turn": true}, {"begin_srd_spell_action": {"spell": "fear", "caster": "ally", "caster_state": "ally", "slot_resource": "spell_slot_3", "verbal_component_available": true, "somatic_component_available": true, "material_component_available": true, "material_item_ids": ["lute"], "spell_arguments": {"instant_area_direction": [-1, 0, 0]}}}, {"complete_srd_pending_action": {"pending_action_id": "action-1"}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.3.status", "equals": "action_committed"},
+        {"at": "hero.rage_active", "equals": true},
+        {"at": "hero.conditions", "equals": [], "book": "frightened"}
+      ]}
+    ]
+  },
+  "barbarian.berserker.mindless_rage/charmed": {
+    "hero": {"level": 6},
+    "ally": {"class": "bard", "level": 7, "knows": {"bard": ["charm_monster"]}, "pools": {"spell_slot_4": [1, 1]}},
+    "at": 20,
+    "fight": true,
+    "rolls": [],
+    "steps": [
+      {"do": [{"use_srd_rage": {"actor": "hero"}}, {"ends_the_turn": true}, {"cast_spell": {"spell": "charm_monster", "caster": "ally", "caster_state": "ally", "spell_grant": "bard", "slot_resource": "spell_slot_4", "verbal_component_available": true, "somatic_component_available": true, "targets": ["hero"]}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.2.status", "equals": "action_committed"},
+        {"at": "hero.rage_active", "equals": true},
+        {"at": "hero.conditions", "equals": [], "book": "charmed"}
+      ]}
+    ]
+  },
+  "barbarian.berserker.mindless_rage/stunned": {
+    "hero": {"level": 6},
+    "ally": {"class": "bard", "level": 15, "knows": {"bard": ["power_word_stun"]}, "pools": {"spell_slot_8": [1, 1]}},
+    "at": 20,
+    "fight": true,
+    "rolls": [],
+    "steps": [
+      {"do": [{"use_srd_rage": {"actor": "hero"}}, {"ends_the_turn": true}, {"cast_spell": {"spell": "power_word_stun", "caster": "ally", "caster_state": "ally", "spell_grant": "bard", "slot_resource": "spell_slot_8", "verbal_component_available": true, "target": "hero"}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.2.status", "equals": "action_committed"},
+        {"at": "hero.conditions", "equals": ["stunned"], "book": "stunned"}
+      ]}
+    ]
+  },
+  "barbarian.berserker.mindless_rage/not-raging": {
+    "hero": {"level": 6},
+    "ally": {"class": "bard", "level": 5, "knows": {"bard": ["fear"]}, "pools": {"spell_slot_3": [1, 1]}},
+    "at": 20,
+    "fight": true,
+    "rolls": [[20, 1]],
+    "steps": [
+      {"do": [{"ends_the_turn": true}, {"begin_srd_spell_action": {"spell": "fear", "caster": "ally", "caster_state": "ally", "slot_resource": "spell_slot_3", "verbal_component_available": true, "somatic_component_available": true, "material_component_available": true, "material_item_ids": ["lute"], "spell_arguments": {"instant_area_direction": [-1, 0, 0]}}}, {"complete_srd_pending_action": {"pending_action_id": "action-1"}}], "shows": [
+        {"at": "did.2.status", "equals": "action_committed"},
+        {"at": "hero.conditions", "equals": ["frightened"], "book": "frightened"}
+      ]}
+    ]
+  },
+  "barbarian.berserker.mindless_rage/already": {
+    "hero": {"level": 6},
+    "ally": {"class": "bard", "level": 5, "knows": {"bard": ["fear"]}, "pools": {"spell_slot_3": [1, 1]}},
+    "at": 20,
+    "fight": true,
+    "rolls": [[20, 1]],
+    "steps": [
+      {"do": [{"ends_the_turn": true}, {"begin_srd_spell_action": {"spell": "fear", "caster": "ally", "caster_state": "ally", "slot_resource": "spell_slot_3", "verbal_component_available": true, "somatic_component_available": true, "material_component_available": true, "material_item_ids": ["lute"], "spell_arguments": {"instant_area_direction": [-1, 0, 0]}}}, {"complete_srd_pending_action": {"pending_action_id": "action-1"}}, {"ends_the_turn": true}, {"use_srd_rage": {"actor": "hero"}}], "shows": [
+        {"at": "did.2.status", "equals": "action_committed"},
+        {"at": "did.4.status", "equals": "action_committed"},
+        {"at": "hero.conditions", "equals": [], "book": "frightened_during"}
+      ]},
+      {"do": [{"ends_the_fight": true}], "shows": [
+        {"at": "hero.rage_active", "equals": false},
+        {"at": "hero.conditions", "equals": [], "book": "frightened_after"}
+      ]}
+    ]
+  },
+  "barbarian.rage/hit": {
+    "hero": {"level": 1, "abilities": {"strength": 16}},
+    "fight": true,
+    "rolls": [[20, 14], [12, 7]],
+    "steps": [
+      {"do": [{"use_srd_rage": {"actor": "hero"}}, {"resolve_combat_attack": {"actor": "hero", "target": "wolf-1", "weapon": "greataxe", "attack_sequence": "primary", "use_graze_on_miss": false, "attack_mode": "melee", "attack_ability": "strength", "circumstantial_modifier": 0, "advantage": false, "disadvantage": false, "target_is_charmer": false, "fear_source_in_sight": false, "wielding_two_handed": true}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.1.status", "equals": "action_committed"},
+        {"at": "did.1.context._attack_adjusted_total", "above": 14, "book": "attack_bonus"},
+        {"at": "wolf.hp", "from": 40, "book": "damage"}
+      ]}
+    ]
+  },
+  "barbarian.rage/critical-hit": {
+    "hero": {"level": 1, "abilities": {"strength": 16}},
+    "fight": true,
+    "rolls": [[20, 20], [12, 7], [12, 4]],
+    "steps": [
+      {"do": [{"use_srd_rage": {"actor": "hero"}}, {"resolve_combat_attack": {"actor": "hero", "target": "wolf-1", "weapon": "greataxe", "attack_sequence": "primary", "use_graze_on_miss": false, "attack_mode": "melee", "attack_ability": "strength", "circumstantial_modifier": 0, "advantage": false, "disadvantage": false, "target_is_charmer": false, "fear_source_in_sight": false, "wielding_two_handed": true}}], "shows": [
+        {"at": "did.1.status", "equals": "action_committed"},
+        {"at": "wolf.hp", "from": 40, "book": "damage"}
+      ]}
+    ]
+  },
+  "barbarian.rage/dexterity-attack": {
+    "hero": {"level": 1, "abilities": {"dexterity": 14}, "holds": {"main_hand": "dagger", "off_hand": null}},
+    "fight": true,
+    "rolls": [[20, 15], [4, 3]],
+    "steps": [
+      {"do": [{"use_srd_rage": {"actor": "hero"}}, {"resolve_combat_attack": {"actor": "hero", "target": "wolf-1", "weapon": "dagger", "attack_sequence": "primary", "use_graze_on_miss": false, "attack_mode": "melee", "attack_ability": "dexterity", "circumstantial_modifier": 0, "advantage": false, "disadvantage": false, "target_is_charmer": false, "fear_source_in_sight": false, "wielding_two_handed": false}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.1.status", "equals": "action_committed"},
+        {"at": "wolf.hp", "from": 40, "book": "damage"}
+      ]}
+    ]
+  },
+  "barbarian.rage/thrown": {
+    "hero": {"level": 1, "abilities": {"strength": 16}, "holds": {"main_hand": "handaxe", "off_hand": null}},
+    "fight": true,
+    "at": 15,
+    "rolls": [[20, 14], [6, 4]],
+    "steps": [
+      {"do": [{"use_srd_rage": {"actor": "hero"}}, {"resolve_combat_attack": {"actor": "hero", "target": "wolf-1", "weapon": "handaxe", "attack_sequence": "primary", "use_graze_on_miss": false, "attack_mode": "thrown", "attack_ability": "strength", "circumstantial_modifier": 0, "advantage": false, "disadvantage": false, "target_is_charmer": false, "fear_source_in_sight": false, "wielding_two_handed": false}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.1.status", "equals": "action_committed"},
+        {"at": "wolf.hp", "from": 40, "book": "damage"}
+      ]}
+    ]
+  },
+  "barbarian.rage/resistance": {
+    "hero": {"level": 1, "max_hp": 14},
+    "fight": true,
+    "rolls": [[20, 15], [4, 1]],
+    "steps": [
+      {"do": [{"use_srd_rage": {"actor": "hero"}}, {"ends_the_turn": true}, {"resolve_adjudicated_creature_attack": {"target": "hero", "attack_mode": "melee", "normal_range": 5, "long_range": 5, "target_is_charmer": false, "fear_source_in_sight": false, "attack_name": "Bite", "attack_modifier": 20, "damage_expression": "d4", "damage_modifier": 12, "damage_type": "slashing", "advantage": false, "disadvantage": false}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.2.status", "equals": "action_committed"},
+        {"at": "hero.hp", "from": 14, "book": "damage_taken"}
+      ]}
+    ]
+  },
+  "barbarian.rage/fire": {
+    "hero": {"level": 1, "max_hp": 14},
+    "fight": true,
+    "rolls": [[20, 15], [4, 1]],
+    "steps": [
+      {"do": [{"use_srd_rage": {"actor": "hero"}}, {"ends_the_turn": true}, {"resolve_adjudicated_creature_attack": {"target": "hero", "attack_mode": "melee", "normal_range": 5, "long_range": 5, "target_is_charmer": false, "fear_source_in_sight": false, "attack_name": "Bite", "attack_modifier": 20, "damage_expression": "d4", "damage_modifier": 12, "damage_type": "fire", "advantage": false, "disadvantage": false}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.2.status", "equals": "action_committed"},
+        {"at": "hero.hp", "from": 14, "book": "damage_taken"}
+      ]}
+    ]
+  },
+  "barbarian.rage/bludgeoning-and-piercing": {
+    "hero": {"level": 1, "max_hp": 14},
+    "fight": true,
+    "rolls": [[20, 15], [4, 1], [20, 15], [4, 1]],
+    "steps": [
+      {"do": [{"use_srd_rage": {"actor": "hero"}}, {"ends_the_turn": true}, {"resolve_adjudicated_creature_attack": {"target": "hero", "attack_mode": "melee", "normal_range": 5, "long_range": 5, "target_is_charmer": false, "fear_source_in_sight": false, "attack_name": "Ram", "attack_modifier": 20, "damage_expression": "d4", "damage_modifier": 12, "damage_type": "bludgeoning", "advantage": false, "disadvantage": false}}], "shows": [
+        {"at": "did.2.status", "equals": "action_committed"},
+        {"at": "hero.hp", "from": 14, "book": "bludgeoning_taken"}
+      ]},
+      {"do": [{"ends_the_turn": true}, {"use_srd_rage": {"actor": "hero"}}, {"ends_the_turn": true}, {"resolve_adjudicated_creature_attack": {"target": "hero", "attack_mode": "melee", "normal_range": 5, "long_range": 5, "target_is_charmer": false, "fear_source_in_sight": false, "attack_name": "Gore", "attack_modifier": 20, "damage_expression": "d4", "damage_modifier": 12, "damage_type": "piercing", "advantage": false, "disadvantage": false}}], "shows": [
+        {"at": "did.3.status", "equals": "action_committed"},
+        {"at": "hero.hp", "from": 8, "book": "piercing_taken"}
+      ]}
+    ]
+  },
+  "barbarian.rage/heavy-armor": {
+    "hero": {"level": 1, "wears": {"armor_type": "chain_mail", "inventory_item": "chain_mail", "magic_bonus": 0}},
+    "fight": true,
+    "rolls": [],
+    "steps": [
+      {"do": [{"use_srd_rage": {"actor": "hero"}}], "shows": [
+        {"at": "did.0.status", "equals": "rejected", "book": "can_use"},
+        {"at": "did.0.reason", "equals": "A Barbarian can't enter a Rage while wearing Heavy armor."},
+        {"at": "hero.resources.rage", "equals": 2}
+      ]}
+    ]
+  },
+  "barbarian.rage/concentrating": {
+    "hero": {"level": 1, "holds": {"main_hand": null, "off_hand": null}, "data": {
+      "origin_feats": ["savage_attacker", "magic_initiate"],
+      "skill_proficiencies": ["athletics", "intimidation", "perception", "survival", "nature"],
+      "spellcasting_grants": [{"source": "magic_initiate_cleric", "ability": "wisdom", "spells": ["guidance", "light", "bless"]}]
+    }},
+    "fight": true,
+    "rolls": [],
+    "steps": [
+      {"do": [{"cast_spell": {"spell": "guidance", "caster": "hero", "caster_state": "hero", "spell_grant": "magic_initiate_cleric", "slot_resource": "cantrip", "verbal_component_available": true, "somatic_component_available": true, "target": "hero", "target_willing": true, "caster_can_touch_target": true, "selected_skill": "stealth"}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "hero.concentration_spell_id", "equals": "guidance"}
+      ]},
+      {"do": [{"use_srd_rage": {"actor": "hero"}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "hero.rage_active", "equals": true},
+        {"at": "hero.concentration_spell_id", "equals": null, "book": "concentration"}
+      ]},
+      {"do": [{"ends_the_turn": true}, {"ends_the_turn": true}, {"cast_spell": {"spell": "guidance", "caster": "hero", "caster_state": "hero", "spell_grant": "magic_initiate_cleric", "slot_resource": "cantrip", "verbal_component_available": true, "somatic_component_available": true, "target": "hero", "target_willing": true, "caster_can_touch_target": true, "selected_skill": "stealth"}}], "shows": [
+        {"at": "hero.rage_active", "equals": true},
+        {"at": "did.2.status", "equals": "rejected", "book": "can_cast"},
+        {"at": "hero.action", "equals": 1}
+      ]}
+    ]
+  },
+  "barbarian.rage/extend-by-missing": {
+    "hero": {"level": 1},
+    "fight": true,
+    "rolls": [[20, 2]],
+    "steps": [
+      {"do": [{"use_srd_rage": {"actor": "hero"}}, {"ends_the_turn": true}, {"ends_the_turn": true}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "hero.rage_active", "equals": true},
+        {"at": "hero.resources.rage", "equals": 1}
+      ]},
+      {"do": [{"resolve_combat_attack": {"actor": "hero", "target": "wolf-1", "weapon": "greataxe", "attack_sequence": "primary", "use_graze_on_miss": false, "attack_mode": "melee", "attack_ability": "strength", "circumstantial_modifier": 0, "advantage": false, "disadvantage": false, "target_is_charmer": false, "fear_source_in_sight": false, "wielding_two_handed": true}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "wolf.hp", "equals": 40},
+        {"at": "hero.bonus_action", "equals": 1, "book": "bonus_action_used"}
+      ]},
+      {"do": [{"ends_the_turn": true}], "shows": [
+        {"at": "hero.rage_active", "equals": true, "book": "rage_active_after_turn"}
+      ]}
+    ]
+  },
+  "barbarian.rage/extend-by-bonus-action": {
+    "hero": {"level": 1},
+    "fight": true,
+    "rolls": [],
+    "steps": [
+      {"do": [{"use_srd_rage": {"actor": "hero"}}, {"ends_the_turn": true}, {"ends_the_turn": true}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "hero.rage_active", "equals": true},
+        {"at": "hero.resources.rage", "equals": 1}
+      ]},
+      {"do": [{"use_srd_rage": {"actor": "hero"}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "hero.bonus_action", "equals": 0, "book": "bonus_action_used"},
+        {"at": "hero.resources.rage", "from": 1, "book": "uses_spent"}
+      ]},
+      {"do": [{"ends_the_turn": true}], "shows": [
+        {"at": "hero.rage_active", "equals": true, "book": "rage_active_after_turn"}
+      ]}
+    ]
+  },
+  "barbarian.rage/extend-by-save": {
+    "hero": {"level": 1, "holds": {"main_hand": null, "off_hand": null}},
+    "fight": true,
+    "rolls": [[20, 2]],
+    "steps": [
+      {"do": [{"use_srd_rage": {"actor": "hero"}}, {"ends_the_turn": true}, {"ends_the_turn": true}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "hero.rage_active", "equals": true},
+        {"at": "hero.resources.rage", "equals": 1}
+      ]},
+      {"do": [{"resolve_unarmed_strike": {"actor": "hero", "actor_state": "hero", "target_state": "wolf-1", "effect": "shove_prone", "attack_ability": "strength", "use_martial_arts_die": false, "advantage": false, "disadvantage": false, "actor_can_see_target": true, "target_can_see_actor": true, "target_is_charmer": false, "fear_source_in_sight": false, "target_save_ability": "strength", "hand_free": true}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "hero.bonus_action", "equals": 1, "book": "bonus_action_used"}
+      ]},
+      {"do": [{"ends_the_turn": true}], "shows": [
+        {"at": "hero.rage_active", "equals": true, "book": "rage_active_after_turn"}
+      ]}
+    ]
+  },
+  "barbarian.rage/not-extended": {
+    "hero": {"level": 1, "max_hp": 14},
+    "fight": true,
+    "rolls": [[20, 15], [4, 1]],
+    "steps": [
+      {"do": [{"use_srd_rage": {"actor": "hero"}}, {"ends_the_turn": true}, {"resolve_adjudicated_creature_attack": {"target": "hero", "attack_mode": "melee", "normal_range": 5, "long_range": 5, "target_is_charmer": false, "fear_source_in_sight": false, "attack_name": "Bite", "attack_modifier": 20, "damage_expression": "d4", "damage_modifier": 1, "damage_type": "slashing", "advantage": false, "disadvantage": false}}, {"ends_the_turn": true}], "shows": [
+        {"at": "did.2.status", "equals": "action_committed"},
+        {"at": "hero.hp", "equals": 13},
+        {"at": "hero.rage_active", "equals": true}
+      ]},
+      {"do": [{"move_srd_scene_creature": {"actor_state": "hero", "destination": [5.0, 5.0, 0.0]}}, {"ends_the_turn": true}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.1.status", "equals": "action_committed"},
+        {"at": "hero.rage_active", "equals": false, "book": "rage_active_after_turn"}
+      ]}
+    ]
+  },
+  "barbarian.rage/stunned": {
+    "hero": {"level": 1},
+    "ally": {"class": "bard", "level": 15, "knows": {"bard": ["power_word_stun"]}, "pools": {"spell_slot_8": [1, 1]}},
+    "at": 20,
+    "fight": true,
+    "rolls": [],
+    "steps": [
+      {"do": [{"use_srd_rage": {"actor": "hero"}}, {"ends_the_turn": true}, {"cast_spell": {"spell": "power_word_stun", "caster": "ally", "caster_state": "ally", "spell_grant": "bard", "slot_resource": "spell_slot_8", "verbal_component_available": true, "target": "hero"}}, {"ends_the_turn": true}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.2.status", "equals": "action_committed"},
+        {"at": "hero.conditions", "equals": ["stunned"]},
+        {"at": "hero.rage_active", "equals": false, "book": "rage_active"},
+        {"at": "hero.damage_resistances", "equals": []},
+        {"at": "saved.begin_combat_turn.2.card.details.0.label", "equals": "Rage ended"},
+        {"at": "saved.begin_combat_turn.2.card.details.0.value", "equals": "Being Stunned ended it"}
+      ]}
+    ]
+  },
+  "barbarian.rage/strength-save": {
+    "hero": {"level": 1, "abilities": {"strength": 16}},
+    "rolls": [[20, 4], [20, 11]],
+    "steps": [
+      {"do": [{"use_srd_rage": {"actor": "hero"}}, {"resolve_srd_condition_saving_throw": {"target": "hero", "ability": "strength", "condition": "paralyzed", "source_save_dc": 10, "circumstantial_modifier": 0, "disadvantage": false}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.1.status", "equals": "action_committed"},
+        {"at": "did.1.context._adjusted_total", "book": "total"}
+      ]}
+    ]
+  },
+  "barbarian.rage/strength-check": {
+    "hero": {"level": 1, "abilities": {"strength": 16}},
+    "rolls": [[20, 4], [20, 11]],
+    "steps": [
+      {"do": [{"use_srd_rage": {"actor": "hero"}}, {"checks": ["strength", "athletics"]}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.1.status", "equals": "action_committed"},
+        {"at": "did.1.context._adjusted_total", "book": "total"}
+      ]}
+    ]
+  },
+  "barbarian.rage/short-rest": {
+    "hero": {"level": 1, "pools": {"rage": [0, 2]}},
+    "steps": [
+      {"do": [{"rest": "short"}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "hero.resources.rage", "book": "uses_left"}
+      ]}
+    ]
+  },
+  "barbarian.rage/long-rest": {
+    "hero": {"level": 6, "pools": {"rage": [0, 2]}},
+    "steps": [
+      {"do": [{"rest": "long"}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "hero.resources.rage", "book": "uses_left"}
+      ]}
+    ]
+  },
+  "barbarian.rage/cost": {
+    "hero": {"level": 1},
+    "fight": true,
+    "rolls": [],
+    "steps": [
+      {"do": [{"use_srd_rage": {"actor": "hero"}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "hero.action", "equals": null, "book": "action_used"},
+        {"at": "hero.bonus_action", "equals": 0, "book": "bonus_action_used"},
+        {"at": "hero.reaction_available", "equals": true, "book": "reaction_used"},
+        {"at": "hero.resources.rage", "book": "uses_left"}
+      ]}
+    ]
+  },
+  "barbarian.rage/unarmed-strike": {
+    "hero": {"level": 1, "abilities": {"strength": 16}, "holds": {"main_hand": null, "off_hand": null}},
+    "fight": true,
+    "rolls": [[20, 14]],
+    "steps": [
+      {"do": [{"use_srd_rage": {"actor": "hero"}}, {"resolve_unarmed_strike": {"actor": "hero", "actor_state": "hero", "target_state": "wolf-1", "effect": "damage", "attack_ability": "strength", "use_martial_arts_die": false, "advantage": false, "disadvantage": false, "actor_can_see_target": true, "target_can_see_actor": true, "target_is_charmer": false, "fear_source_in_sight": false}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.1.status", "equals": "action_committed"},
+        {"at": "wolf.hp", "from": 40, "book": "damage"},
+        {"at": "did.1.context._unarmed_damage_type", "equals": "bludgeoning", "book": "type"}
+      ]}
+    ]
+  },
+  "barbarian.rage/level-17": {
+    "hero": {"level": 17},
+    "steps": [
+      {"do": [{"rest": "long"}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "hero.resource_maxima.rage", "book": "uses_total"},
+        {"at": "hero.resources.rage", "book": "uses_total"}
+      ]}
+    ]
+  },
+  "barbarian.rage/don-heavy-armor": {
+    "hero": {"level": 1, "state": {"inventory": ["greataxe", "chain_mail"], "inventory_quantities": {"greataxe": 1, "chain_mail": 1}}},
+    "steps": [
+      {"do": [{"use_srd_rage": {"actor": "hero"}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "hero.rage_active", "equals": true}
+      ]},
+      {"do": [{"change_srd_equipment": {"actor": "hero", "actor_state": "hero", "slot": "armor", "item": [{"armor_type": "chain_mail", "inventory_item": "chain_mail", "magic_bonus": 0}]}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "hero.worn_armor.armor_type", "equals": "chain_mail"},
+        {"at": "hero.rage_active", "equals": false, "book": "rage_active"}
+      ]}
+    ]
+  },
+  "barbarian.rage/level-8": {
+    "hero": {"level": 8},
+    "fight": true,
+    "initiative": [19, 19, 1],
+    "rolls": [[20, 15], [12, 5]],
+    "steps": [
+      {"do": [{"use_srd_rage": {"actor": "hero"}}, {"resolve_combat_attack": {"actor": "hero", "target": "wolf-1", "weapon": "greataxe", "attack_sequence": "primary", "use_graze_on_miss": false, "attack_mode": "melee", "attack_ability": "strength", "circumstantial_modifier": 0, "advantage": false, "disadvantage": false, "target_is_charmer": false, "fear_source_in_sight": false, "wielding_two_handed": true}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.1.status", "equals": "action_committed"},
+        {"at": "did.1.context._rage_damage", "book": "damage_bonus"}
+      ]}
+    ]
+  },
+  "barbarian.rage/level-9": {
+    "hero": {"level": 9},
+    "fight": true,
+    "initiative": [19, 19, 1],
+    "rolls": [[20, 15], [12, 5]],
+    "steps": [
+      {"do": [{"use_srd_rage": {"actor": "hero"}}, {"resolve_combat_attack": {"actor": "hero", "target": "wolf-1", "weapon": "greataxe", "attack_sequence": "primary", "use_graze_on_miss": false, "attack_mode": "melee", "attack_ability": "strength", "circumstantial_modifier": 0, "advantage": false, "disadvantage": false, "target_is_charmer": false, "fear_source_in_sight": false, "wielding_two_handed": true}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.1.status", "equals": "action_committed"},
+        {"at": "did.1.context._rage_damage", "book": "damage_bonus"}
+      ]}
+    ]
+  },
+  "barbarian.rage/level-16": {
+    "hero": {"level": 16},
+    "fight": true,
+    "initiative": [19, 19, 1],
+    "rolls": [[20, 15], [12, 5]],
+    "steps": [
+      {"do": [{"use_srd_rage": {"actor": "hero"}}, {"resolve_combat_attack": {"actor": "hero", "target": "wolf-1", "weapon": "greataxe", "attack_sequence": "primary", "use_graze_on_miss": false, "attack_mode": "melee", "attack_ability": "strength", "circumstantial_modifier": 0, "advantage": false, "disadvantage": false, "target_is_charmer": false, "fear_source_in_sight": false, "wielding_two_handed": true}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.1.status", "equals": "action_committed"},
+        {"at": "did.1.context._rage_damage", "book": "damage_bonus"}
+      ]}
+    ]
+  },
+  "barbarian.rage/ten-minutes": {
+    "hero": {"level": 1, "pools": {"rage": [0, 2]}, "state": {"rage_active": true, "rage_damage_bonus": 2, "damage_resistances": ["bludgeoning", "piercing", "slashing"], "rage_added_resistances": ["bludgeoning", "piercing", "slashing"], "turns_started": 99, "rage_started_turn": 1, "rage_renewed_turn": 99}},
+    "fight": true,
+    "rolls": [],
+    "steps": [
+      {"do": [{"use_srd_rage": {"actor": "hero"}}, {"ends_the_turn": true}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "hero.turns_started", "equals": 100},
+        {"at": "hero.rage_active", "equals": true}
+      ]},
+      {"do": [{"ends_the_turn": true}, {"use_srd_rage": {"actor": "hero"}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "hero.turns_started", "equals": 101},
+        {"at": "hero.rage_active", "equals": false, "book": "rage_active"},
+        {"at": "hero.damage_resistances", "equals": []},
+        {"at": "did.1.status", "equals": "rejected", "book": "allowed"}
+      ]}
+    ]
+  }
+}

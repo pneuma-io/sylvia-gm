@@ -1,0 +1,692 @@
+{
+  "cleric.channel_divinity/spark-heal": {
+    "hero": {"level": 2, "abilities": {"wisdom": 16}, "pools": {"channel_divinity": [2, 2]}},
+    "ally": {"class": "fighter", "level": 1, "max_hp": 20, "state": {"hp": 5}},
+    "rolls": [[8, 6]],
+    "steps": [
+      {"do": [{"use": {"divine_spark": {"spark_as": "heal", "target_state": "ally"}}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.card.details.1.value", "book": "healed"},
+        {"at": "ally.hp", "book": "hp"},
+        {"at": "hero.resources.channel_divinity", "book": "uses_left"}
+      ]}
+    ]
+  },
+  "cleric.channel_divinity/spark-damage": {
+    "hero": {"level": 2, "abilities": {"wisdom": 16}, "pools": {"channel_divinity": [2, 2]}},
+    "fight": true,
+    "at": 30,
+    "rolls": [[8, 6], [20, 11]],
+    "steps": [
+      {"press": "divine_spark", "on": "wolf-1", "picks": {"spark_as": "radiant"}, "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "answered.card.details.1.value", "book": "dc"},
+        {"at": "answered.card.details.3.value", "book": "damage"},
+        {"at": "wolf.hp", "from": 40, "book": "damage"}
+      ]}
+    ]
+  },
+  "cleric.channel_divinity/spark-saved": {
+    "hero": {"level": 2, "abilities": {"wisdom": 16}, "pools": {"channel_divinity": [2, 2]}},
+    "fight": true,
+    "rolls": [[8, 6], [20, 12]],
+    "steps": [
+      {"do": [{"use": {"divine_spark": {"spark_as": "necrotic", "target_state": "wolf-1"}}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.card.details.2.value", "equals": 13},
+        {"at": "wolf.hp", "from": 40, "book": "damage"}
+      ]}
+    ]
+  },
+  "cleric.channel_divinity/spark-self": {
+    "hero": {"level": 2, "abilities": {"wisdom": 16}, "state": {"hp": 5}, "pools": {"channel_divinity": [2, 2]}},
+    "steps": [
+      {"do": [{"use": {"divine_spark": {"spark_as": "heal", "target_state": "hero"}}}], "shows": [
+        {"at": "did.0.status", "equals": "rejected", "book": "allowed"},
+        {"at": "hero.hp", "equals": 5},
+        {"at": "hero.resources.channel_divinity", "equals": 2}
+      ]}
+    ]
+  },
+  "cleric.channel_divinity/spark-far": {
+    "hero": {"level": 2, "abilities": {"wisdom": 16}, "pools": {"channel_divinity": [2, 2]}},
+    "fight": true,
+    "at": 35,
+    "steps": [
+      {"do": [{"use": {"divine_spark": {"spark_as": "radiant", "target_state": "wolf-1"}}}], "shows": [
+        {"at": "did.0.status", "equals": "rejected", "book": "allowed"},
+        {"at": "wolf.hp", "equals": 40},
+        {"at": "hero.action", "equals": null},
+        {"at": "hero.resources.channel_divinity", "equals": 2}
+      ]}
+    ]
+  },
+  "cleric.channel_divinity/spark-unseen": {
+    "hero": {"level": 2, "abilities": {"wisdom": 16}, "pools": {"channel_divinity": [2, 2]}},
+    "ally": {"class": "fighter", "level": 1, "max_hp": 20, "state": {"hp": 5, "conditions": ["invisible"]}},
+    "fight": true,
+    "initiative": [19, 1, 2],
+    "steps": [
+      {"do": [{"use": {"divine_spark": {"spark_as": "heal", "target_state": "ally"}}}], "shows": [
+        {"at": "did.0.status", "equals": "rejected", "book": "allowed"},
+        {"at": "ally.hp", "equals": 5}
+      ]}
+    ]
+  },
+  "cleric.channel_divinity/spark-cost": {
+    "hero": {"level": 2, "abilities": {"wisdom": 16}, "state": {"bonus_action": 1}, "pools": {"channel_divinity": [2, 2]}},
+    "fight": true,
+    "rolls": [[8, 6], [20, 1]],
+    "steps": [
+      {"press": "divine_spark", "on": "wolf-1", "picks": {"spark_as": "necrotic"}, "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "hero.action", "equals": 0, "book": "action_used"},
+        {"at": "hero.bonus_action", "equals": 1, "book": "bonus_action_used"},
+        {"at": "hero.reaction_available", "equals": true, "book": "reaction_used"},
+        {"at": "hero.resources.channel_divinity", "book": "uses_left"}
+      ]}
+    ]
+  },
+  "cleric.channel_divinity/spark-save": {
+    "hero": {"level": 2, "abilities": {"wisdom": 16}, "pools": {"channel_divinity": [2, 2]}},
+    "fight": true,
+    "wolf": {"constitution_save": 5, "wisdom_save": 0},
+    "rolls": [[8, 6], [20, 9]],
+    "steps": [
+      {"do": [{"use": {"divine_spark": {"spark_as": "radiant", "target_state": "wolf-1"}}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.card.details.2.value", "book": "save_total"},
+        {"at": "wolf.hp", "equals": 36, "book": "success", "why": "Half of 6 and 3."},
+        {"at": "did.0.card.details.3.value", "book": "damage"}
+      ]}
+    ]
+  },
+  "cleric.channel_divinity/spark-types": {
+    "hero": {"level": 2, "abilities": {"wisdom": 16}, "pools": {"channel_divinity": [2, 2]}},
+    "fight": true,
+    "rolls": [[8, 6], [20, 1], [8, 6], [20, 1]],
+    "steps": [
+      {"do": [{"use": {"divine_spark": {"spark_as": "necrotic", "target_state": "wolf-1"}}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.card.details.3.label", "equals": "Necrotic damage", "book": "types"}
+      ]},
+      {"do": [{"ends_the_fight": true}, {"use": {"divine_spark": {"spark_as": "radiant", "target_state": "wolf-1"}}}], "shows": [
+        {"at": "did.1.status", "equals": "action_committed"},
+        {"at": "did.1.card.details.3.label", "equals": "Radiant damage", "book": "types"}
+      ]}
+    ]
+  },
+  "cleric.channel_divinity/short-rest": {
+    "hero": {"level": 2, "abilities": {"wisdom": 16}, "pools": {"channel_divinity": [0, 2]}},
+    "steps": [
+      {"do": [{"rest": "short"}], "shows": [
+        {"at": "hero.resources.channel_divinity", "book": "uses_left"}
+      ]}
+    ]
+  },
+  "cleric.channel_divinity/long-rest": {
+    "hero": {"level": 2, "abilities": {"wisdom": 16}, "pools": {"channel_divinity": [0, 2]}},
+    "steps": [
+      {"do": [{"rest": "long"}], "shows": [
+        {"at": "hero.resources.channel_divinity", "book": "uses_left"}
+      ]}
+    ]
+  },
+  "cleric.channel_divinity/level-1": {
+    "hero": {"level": 1, "abilities": {"wisdom": 16}},
+    "ally": {"class": "fighter", "level": 1, "max_hp": 20, "state": {"hp": 5}},
+    "steps": [
+      {"do": [{"use": {"divine_spark": {"spark_as": "heal", "target_state": "ally"}}}], "shows": [
+        {"at": "did.0.status", "equals": "rejected"},
+        {"at": "hero.resource_maxima.channel_divinity", "equals": null, "book": "uses_total"}
+      ]}
+    ]
+  },
+  "cleric.channel_divinity/spark-level-6": {
+    "hero": {"level": 6, "abilities": {"wisdom": 16}},
+    "ally": {"class": "fighter", "level": 1, "max_hp": 20, "state": {"hp": 1}},
+    "rolls": [[8, 1]],
+    "steps": [
+      {"do": [{"rest": "long"}], "shows": []},
+      {"do": [{"use": {"divine_spark": {"spark_as": "heal", "target_state": "ally"}}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.card.details.0.value", "equals": 4, "book": "dice", "why": "Each die shows 1, and 3."},
+        {"at": "hero.resource_maxima.channel_divinity", "book": "uses_total"}
+      ]}
+    ]
+  },
+  "cleric.channel_divinity/spark-level-7": {
+    "hero": {"level": 7, "abilities": {"wisdom": 16}, "pools": {"channel_divinity": [3, 3]}},
+    "ally": {"class": "fighter", "level": 1, "max_hp": 20, "state": {"hp": 1}},
+    "rolls": [[8, 1], [8, 1]],
+    "steps": [
+      {"do": [{"use": {"divine_spark": {"spark_as": "heal", "target_state": "ally"}}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.card.details.0.value", "equals": 5, "book": "dice", "why": "Each die shows 1, and 3."}
+      ]}
+    ]
+  },
+  "cleric.channel_divinity/spark-level-13": {
+    "hero": {"level": 13, "abilities": {"wisdom": 16}, "pools": {"channel_divinity": [3, 3]}},
+    "ally": {"class": "fighter", "level": 1, "max_hp": 20, "state": {"hp": 1}},
+    "rolls": [[8, 1], [8, 1], [8, 1]],
+    "steps": [
+      {"do": [{"use": {"divine_spark": {"spark_as": "heal", "target_state": "ally"}}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.card.details.0.value", "equals": 6, "book": "dice", "why": "Each die shows 1, and 3."}
+      ]}
+    ]
+  },
+  "cleric.channel_divinity/spark-level-18": {
+    "hero": {"level": 18, "abilities": {"wisdom": 16}},
+    "ally": {"class": "fighter", "level": 1, "max_hp": 20, "state": {"hp": 1}},
+    "rolls": [],
+    "steps": [
+      {"do": [{"rest": "long"}], "shows": []},
+      {"do": [{"use": {"divine_spark": {"spark_as": "heal", "target_state": "ally"}}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.card.details.0.value", "equals": 35, "book": "dice", "why": "Supreme Healing, from level 17: 4 times 8, and 3."},
+        {"at": "hero.resource_maxima.channel_divinity", "book": "uses_total"}
+      ]}
+    ]
+  },
+  "cleric.channel_divinity/turn-undead": {
+    "hero": {"level": 2, "abilities": {"wisdom": 16}, "pools": {"channel_divinity": [2, 2]}},
+    "fight": true,
+    "wolf": {"name": "Zombie", "creature_type": "undead", "wisdom_save": 0},
+    "at": 20,
+    "before_the_fight": [{"record_srd_creature_relationship": {"actor_state": "hero", "toward_state": "zombie-2", "attitude": "hostile"}}, {"record_srd_creature_relationship": {"actor_state": "hero", "toward_state": "bandit", "attitude": "hostile"}}],
+    "others": [{"creature_id": "zombie-2", "at": [0, 20], "name": "Zombie", "creature_type": "undead", "wisdom_save": 0}, {"creature_id": "bandit", "at": [0, -10], "name": "Bandit", "creature_type": "humanoid", "wisdom_save": 0}],
+    "rolls": [[20, 9], [20, 13]],
+    "steps": [
+      {"do": [{"use": "turn_undead"}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.card.details.0.value", "book": "dc"},
+        {"at": "wolf.conditions", "equals": ["incapacitated", "frightened"], "book": "turned"},
+        {"at": "zombie-2.conditions", "equals": []},
+        {"at": "bandit.conditions", "equals": [], "book": "bandit_affected"},
+        {"at": "did.0.card.details", "equals": [{"label": "Save DC", "value": 13, "emphasis": false}, {"label": "Zombie", "value": "9: turned", "emphasis": false}, {"label": "Zombie", "value": "13: not turned", "emphasis": false}]}
+      ]}
+    ]
+  },
+  "cleric.channel_divinity/turned-then-hit": {
+    "hero": {"level": 2, "abilities": {"wisdom": 16}, "pools": {"channel_divinity": [2, 2]}},
+    "fight": true,
+    "wolf": {"name": "Zombie", "creature_type": "undead", "wisdom_save": 0},
+    "rolls": [[20, 2], [6, 1]],
+    "steps": [
+      {"do": [{"use": "turn_undead"}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "wolf.conditions", "equals": ["incapacitated", "frightened"]}
+      ]},
+      {"do": [{"resolve_srd_fall": {"target_state": "wolf-1", "distance": 10, "landing": "ground"}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "wolf.hp", "equals": 39},
+        {"at": "wolf.conditions", "equals": ["prone"], "book": "still_turned"}
+      ]}
+    ]
+  },
+  "cleric.channel_divinity/turned-actions": {
+    "hero": {
+      "level": 2,
+      "abilities": {
+        "wisdom": 16
+      },
+      "pools": {
+        "channel_divinity": [
+          2,
+          2
+        ]
+      }
+    },
+    "fight": true,
+    "wolf": {
+      "name": "Zombie",
+      "creature_type": "undead",
+      "wisdom_save": 0
+    },
+    "at": 20,
+    "rolls": [
+      [
+        20,
+        2
+      ]
+    ],
+    "steps": [
+      {
+        "do": [
+          {
+            "use": "turn_undead"
+          },
+          {
+            "ends_the_turn": true
+          }
+        ],
+        "shows": [
+          {
+            "at": "did.0.status",
+            "equals": "action_committed"
+          },
+          {
+            "at": "wolf.conditions",
+            "equals": [
+              "incapacitated",
+              "frightened"
+            ]
+          },
+          {
+            "at": "map.entities.1.position",
+            "equals": [
+              60.0,
+              0.0,
+              0.0
+            ],
+            "book": "moves_away"
+          }
+        ]
+      },
+      {
+        "do": [
+          {
+            "begin_srd_creature_attack": {
+              "target": "hero",
+              "attack_mode": "melee",
+              "normal_range": 5,
+              "long_range": 5,
+              "target_is_charmer": false,
+              "fear_source_in_sight": false,
+              "attack_name": "Slam",
+              "attack_modifier": 4,
+              "damage_expression": "d6",
+              "damage_modifier": 1,
+              "damage_type": "bludgeoning",
+              "advantage": false,
+              "disadvantage": false
+            }
+          },
+          {
+            "move_srd_scene_creature": {
+              "actor_state": "wolf-1",
+              "destination": [
+                30.0,
+                0.0,
+                0.0
+              ]
+            }
+          }
+        ],
+        "shows": [
+          {
+            "at": "did.0.status",
+            "equals": "rejected",
+            "book": "can_attack"
+          },
+          {
+            "at": "did.1.status",
+            "equals": "rejected"
+          },
+          {
+            "at": "map.entities.1.position",
+            "equals": [
+              60.0,
+              0.0,
+              0.0
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "cleric.channel_divinity/turn-cost": {
+    "hero": {"level": 2, "abilities": {"wisdom": 16}, "state": {"bonus_action": 1}, "pools": {"channel_divinity": [2, 2]}},
+    "fight": true,
+    "wolf": {"name": "Zombie", "creature_type": "undead", "wisdom_save": 0},
+    "rolls": [[20, 2]],
+    "steps": [
+      {"press": "turn_undead", "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "hero.action", "equals": 0, "book": "action_used"},
+        {"at": "hero.bonus_action", "equals": 1, "book": "bonus_action_used"},
+        {"at": "hero.reaction_available", "equals": true, "book": "reaction_used"},
+        {"at": "hero.resources.channel_divinity", "book": "uses_left"}
+      ]}
+    ]
+  },
+  "cleric.channel_divinity/turn-far": {
+    "hero": {"level": 2, "abilities": {"wisdom": 16}, "pools": {"channel_divinity": [2, 2]}},
+    "fight": true,
+    "wolf": {"name": "Zombie", "creature_type": "undead", "wisdom_save": 0},
+    "at": 35,
+    "rolls": [],
+    "steps": [
+      {"do": [{"use": "turn_undead"}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.card.details.1.value", "equals": "None"},
+        {"at": "wolf.conditions", "equals": [], "book": "affected"}
+      ]}
+    ]
+  },
+  "cleric.channel_divinity/turn-save": {
+    "hero": {"level": 2, "abilities": {"wisdom": 16}, "pools": {"channel_divinity": [2, 2]}},
+    "fight": true,
+    "wolf": {"name": "Skeleton", "creature_type": "undead", "wisdom_save": -1, "constitution_save": 2},
+    "rolls": [[20, 13]],
+    "steps": [
+      {"do": [{"use": "turn_undead"}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.card.details.0.value", "book": "dc"},
+        {"at": "did.0.card.details.1", "equals": {"label": "Skeleton", "value": "12: turned", "emphasis": false}, "book": "save_total"},
+        {"at": "wolf.conditions", "equals": ["incapacitated", "frightened"], "book": "turned"}
+      ]}
+    ]
+  },
+  "cleric.channel_divinity/turn-incapacitated": {
+    "hero": {"level": 2, "abilities": {"wisdom": 16}, "pools": {"channel_divinity": [2, 2]}},
+    "ally": {"class": "bard", "level": 15, "knows": {"bard": ["power_word_stun"]}, "pools": {"spell_slot_8": [1, 1]}},
+    "at": 20,
+    "fight": true,
+    "before_the_fight": [{"record_srd_creature_relationship": {"actor_state": "hero", "toward_state": "wolf-1", "attitude": "hostile"}}],
+    "others": [{"creature_id": "wolf-1", "at": [10, 0], "name": "Zombie", "creature_type": "undead", "wisdom_save": 0}],
+    "rolls": [[20, 2]],
+    "steps": [
+      {"do": [{"use": "turn_undead"}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "wolf.conditions", "equals": ["incapacitated", "frightened"]}
+      ]},
+      {"do": [{"ends_the_turn": true}, {"cast_spell": {"spell": "power_word_stun", "caster": "ally", "caster_state": "ally", "spell_grant": "bard", "slot_resource": "spell_slot_8", "verbal_component_available": true, "target": "hero"}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.1.status", "equals": "action_committed"},
+        {"at": "hero.conditions", "equals": ["stunned"]},
+        {"at": "wolf.conditions", "equals": [], "book": "still_turned"}
+      ]}
+    ]
+  },
+  "cleric.channel_divinity/turn-cleric-dies": {
+    "hero": {"level": 2, "abilities": {"wisdom": 16}, "max_hp": 10, "state": {"hp": 1}, "pools": {"channel_divinity": [2, 2]}},
+    "fight": true,
+    "wolf": {"name": "Zombie", "creature_type": "undead", "wisdom_save": 0},
+    "rolls": [[20, 2], [6, 6], [6, 6], [6, 6], [6, 6], [6, 6], [6, 6], [6, 6], [6, 6], [6, 6], [6, 6], [6, 6], [6, 6], [6, 6], [6, 6], [6, 6], [6, 6], [6, 6], [6, 6], [6, 6], [6, 6]],
+    "steps": [
+      {"do": [{"use": "turn_undead"}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "wolf.conditions", "equals": ["incapacitated", "frightened"]}
+      ]},
+      {"do": [{"resolve_srd_fall": {"target_state": "hero", "distance": 200, "landing": "ground"}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "hero.is_alive", "equals": false},
+        {"at": "wolf.conditions", "equals": [], "book": "still_turned"}
+      ]}
+    ]
+  },
+  "cleric.channel_divinity/turn-one-minute": {
+    "hero": {"level": 2, "abilities": {"wisdom": 16}, "pools": {"channel_divinity": [2, 2]}},
+    "fight": true,
+    "wolf": {"name": "Zombie", "creature_type": "undead", "wisdom_save": 0},
+    "rolls": [[20, 2]],
+    "steps": [
+      {"do": [{"use": "turn_undead"}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "wolf.conditions", "equals": ["incapacitated", "frightened"]}
+      ]},
+      {"do": [{"ends_the_fight": true}, {"rounds": 9}], "shows": [
+        {"at": "wolf.conditions", "equals": ["incapacitated", "frightened"]}
+      ]},
+      {"do": [{"rounds": 1}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "wolf.conditions", "equals": [], "book": "still_turned"}
+      ]}
+    ]
+  },
+  "cleric.channel_divinity/two-classes": {
+    "waits": "Both classes still spend from one pool (#1524).",
+    "steps": []
+  },
+  "cleric.sear_undead/damage": {
+    "hero": {"level": 5, "abilities": {"wisdom": 18}, "pools": {"channel_divinity": [2, 2]}},
+    "fight": true,
+    "wolf": {"name": "Zombie", "creature_type": "undead", "wisdom_save": 0},
+    "before_the_fight": [{"record_srd_creature_relationship": {"actor_state": "hero", "toward_state": "zombie-2", "attitude": "hostile"}}, {"record_srd_creature_relationship": {"actor_state": "hero", "toward_state": "zombie-3", "attitude": "hostile"}}, {"record_srd_creature_relationship": {"actor_state": "hero", "toward_state": "zombie-4", "attitude": "hostile"}}],
+    "others": [{"creature_id": "zombie-2", "at": [0, 20], "name": "Zombie", "creature_type": "undead", "wisdom_save": 0}, {"creature_id": "zombie-3", "at": [0, -20], "name": "Zombie", "creature_type": "undead", "wisdom_save": 0}, {"creature_id": "zombie-4", "at": [-20, 0], "name": "Zombie", "creature_type": "undead", "wisdom_save": 0}],
+    "rolls": [[20, 1], [20, 1], [20, 1], [20, 19], [8, 2], [8, 5], [8, 5], [8, 7]],
+    "steps": [
+      {"do": [{"use": "turn_undead"}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.card.details.5", "equals": {"label": "Radiant damage", "value": 19, "emphasis": false}, "book": "dice"},
+        {"at": "wolf.hp", "from": 40, "book": "damage_each_failed"},
+        {"at": "zombie-2.hp", "from": 40, "book": "damage_each_failed"},
+        {"at": "zombie-3.hp", "from": 40, "book": "damage_each_failed"},
+        {"at": "zombie-4.hp", "from": 40, "book": "damage_succeeded"},
+        {"at": "wolf.conditions", "equals": ["incapacitated", "frightened"], "book": "still_turned"},
+        {"at": "zombie-3.conditions", "equals": ["incapacitated", "frightened"]}
+      ]}
+    ]
+  },
+  "cleric.sear_undead/minimum": {
+    "hero": {"level": 5, "abilities": {"wisdom": 10}, "pools": {"channel_divinity": [2, 2]}},
+    "fight": true,
+    "wolf": {"name": "Zombie", "creature_type": "undead", "wisdom_save": 0},
+    "rolls": [[20, 1], [8, 3]],
+    "steps": [
+      {"do": [{"use": "turn_undead"}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.card.details.2", "equals": {"label": "Radiant damage", "value": 3, "emphasis": false}, "book": "dice"},
+        {"at": "wolf.hp", "equals": 37}
+      ]}
+    ]
+  },
+  "cleric.sear_undead/level-4": {
+    "hero": {"level": 4, "abilities": {"wisdom": 16}, "pools": {"channel_divinity": [2, 2]}},
+    "fight": true,
+    "wolf": {"name": "Zombie", "creature_type": "undead", "wisdom_save": 0},
+    "rolls": [[20, 1]],
+    "steps": [
+      {"do": [{"use": "turn_undead"}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "wolf.conditions", "equals": ["incapacitated", "frightened"]},
+        {"at": "wolf.hp", "equals": 40, "book": "dice"}
+      ]}
+    ]
+  },
+  "cleric.sear_undead/later-damage": {
+    "hero": {"level": 5, "abilities": {"wisdom": 16}, "pools": {"channel_divinity": [2, 2]}},
+    "fight": true,
+    "wolf": {"name": "Zombie", "creature_type": "undead", "wisdom_save": 0},
+    "rolls": [[20, 1], [8, 1], [8, 1], [8, 1], [6, 1]],
+    "steps": [
+      {"do": [{"use": "turn_undead"}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "wolf.conditions", "equals": ["incapacitated", "frightened"]},
+        {"at": "wolf.hp", "equals": 37}
+      ]},
+      {"do": [{"resolve_srd_fall": {"target_state": "wolf-1", "distance": 10, "landing": "ground"}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "wolf.conditions", "equals": ["prone"], "book": "still_turned"}
+      ]}
+    ]
+  },
+  "cleric.sear_undead/radiant": {
+    "hero": {"level": 5, "abilities": {"wisdom": 18}, "pools": {"channel_divinity": [2, 2]}},
+    "fight": true,
+    "wolf": {"name": "Shadow", "creature_type": "undead", "wisdom_save": 0, "damage_vulnerabilities": ["radiant"]},
+    "rolls": [[20, 1], [8, 2], [8, 5], [8, 5], [8, 7]],
+    "steps": [
+      {"do": [{"use": "turn_undead"}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.card.details.2.label", "equals": "Radiant damage", "book": "type"},
+        {"at": "wolf.hp", "from": 40, "book": "damage_taken"}
+      ]}
+    ]
+  },
+  "cleric.life_domain.disciple_of_life/slot-1": {
+    "hero": {"level": 3, "abilities": {"wisdom": 16}},
+    "ally": {"class": "fighter", "level": 1, "max_hp": 60, "state": {"hp": 1}},
+    "rolls": [[8, 2], [8, 4]],
+    "steps": [
+      {"do": [{"cast_spell_outside_combat": {"spell": "cure_wounds", "caster": "hero", "caster_state": "hero", "spell_grant": "cleric", "target": "ally", "slot_resource": "spell_slot_1", "verbal_component_available": true, "somatic_component_available": true, "caster_can_touch_target": true, "target_distance": 5}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "ally.hp", "above": 1, "book": "healed"}
+      ]}
+    ]
+  },
+  "cleric.life_domain.disciple_of_life/slot-3": {
+    "hero": {"level": 5, "abilities": {"wisdom": 16}, "pools": {"spell_slot_3": [2, 2]}},
+    "ally": {"class": "fighter", "level": 1, "max_hp": 60, "state": {"hp": 1}},
+    "rolls": [[8, 3], [8, 3], [8, 3], [8, 3], [8, 3], [8, 2]],
+    "steps": [
+      {"do": [{"cast_spell_outside_combat": {"spell": "cure_wounds", "caster": "hero", "caster_state": "hero", "spell_grant": "cleric", "target": "ally", "slot_resource": "spell_slot_3", "verbal_component_available": true, "somatic_component_available": true, "caster_can_touch_target": true, "target_distance": 5}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "ally.hp", "above": 1, "book": "healed"}
+      ]}
+    ]
+  },
+  "cleric.life_domain.disciple_of_life/several": {
+    "hero": {"level": 5, "abilities": {"wisdom": 16}, "pools": {"spell_slot_3": [2, 2]}, "max_hp": 60, "state": {"hp": 10}},
+    "ally": {"class": "fighter", "level": 1, "max_hp": 60, "state": {"hp": 1}},
+    "fight": true,
+    "others": [{"creature_id": "friend-1", "name": "Villager", "creature_type": "humanoid", "at": [0, 10]}, {"creature_id": "friend-2", "name": "Villager", "creature_type": "humanoid", "at": [0, -10]}, {"creature_id": "friend-3", "name": "Villager", "creature_type": "humanoid", "at": [10, 10]}, {"creature_id": "friend-4", "name": "Villager", "creature_type": "humanoid", "at": [10, -10]}],
+    "rolls": [[4, 3], [4, 2]],
+    "steps": [
+      {"do": [{"cast_spell": {"spell": "mass_healing_word", "caster": "hero", "caster_state": "hero", "targets": ["ally", "hero", "friend-1", "friend-2"], "slot_resource": "spell_slot_3", "verbal_component_available": true, "somatic_component_available": true}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "ally.hp", "above": 1, "book": "each"},
+        {"at": "hero.hp", "above": 10, "book": "each"}
+      ]}
+    ]
+  },
+  "cleric.life_domain.disciple_of_life/channel-divinity": {
+    "hero": {"level": 3, "abilities": {"wisdom": 16}, "pools": {"channel_divinity": [2, 2]}},
+    "ally": {"class": "fighter", "level": 1, "max_hp": 60, "state": {"hp": 1}},
+    "rolls": [[8, 5]],
+    "steps": [
+      {"do": [{"use": {"divine_spark": {"spark_as": "heal", "target_state": "ally"}}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "ally.hp", "above": 9, "book": "bonus"}
+      ]}
+    ]
+  },
+  "cleric.life_domain.blessed_healer/one-other": {
+    "hero": {"level": 6, "abilities": {"wisdom": 16}, "pools": {"spell_slot_2": [3, 3]}, "max_hp": 60, "state": {"hp": 10}},
+    "ally": {"class": "fighter", "level": 1, "max_hp": 60, "state": {"hp": 1}},
+    "rolls": [[8, 1], [8, 1], [8, 1], [8, 1]],
+    "steps": [
+      {"do": [{"cast_spell_outside_combat": {"spell": "cure_wounds", "caster": "hero", "caster_state": "hero", "spell_grant": "cleric", "target": "ally", "slot_resource": "spell_slot_2", "verbal_component_available": true, "somatic_component_available": true, "caster_can_touch_target": true, "target_distance": 5}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "ally.hp", "equals": 12},
+        {"at": "hero.hp", "above": 10, "book": "self_healed"}
+      ]}
+    ]
+  },
+  "cleric.life_domain.blessed_healer/several-others": {
+    "hero": {"level": 6, "abilities": {"wisdom": 16}, "pools": {"spell_slot_3": [3, 3]}, "max_hp": 60, "state": {"hp": 10}},
+    "ally": {"class": "fighter", "level": 1, "max_hp": 60, "state": {"hp": 1}},
+    "fight": true,
+    "others": [{"creature_id": "friend-1", "name": "Villager", "creature_type": "humanoid", "at": [0, 10]}, {"creature_id": "friend-2", "name": "Villager", "creature_type": "humanoid", "at": [0, -10]}, {"creature_id": "friend-3", "name": "Villager", "creature_type": "humanoid", "at": [10, 10]}, {"creature_id": "friend-4", "name": "Villager", "creature_type": "humanoid", "at": [10, -10]}],
+    "rolls": [[4, 3], [4, 2]],
+    "steps": [
+      {"do": [{"cast_spell": {"spell": "mass_healing_word", "caster": "hero", "caster_state": "hero", "targets": ["ally", "friend-1", "friend-2", "friend-3", "friend-4"], "slot_resource": "spell_slot_3", "verbal_component_available": true, "somatic_component_available": true}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "ally.hp", "equals": 14},
+        {"at": "hero.hp", "above": 10, "book": "self_healed"}
+      ]}
+    ]
+  },
+  "cleric.life_domain.blessed_healer/only-self": {
+    "hero": {"level": 6, "abilities": {"wisdom": 16}, "pools": {"spell_slot_1": [4, 4]}, "max_hp": 60, "state": {"hp": 10}},
+    "rolls": [[8, 1], [8, 1]],
+    "steps": [
+      {"do": [{"cast_spell_outside_combat": {"spell": "cure_wounds", "caster": "hero", "caster_state": "hero", "spell_grant": "cleric", "target": "hero", "slot_resource": "spell_slot_1", "verbal_component_available": true, "somatic_component_available": true, "caster_can_touch_target": true, "target_distance": 5}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "hero.hp", "above": 18, "book": "self_healed_by_this"}
+      ]}
+    ]
+  },
+  "cleric.life_domain.blessed_healer/channel-divinity": {
+    "hero": {"level": 6, "abilities": {"wisdom": 16}, "pools": {"channel_divinity": [3, 3]}, "max_hp": 60, "state": {"hp": 10}},
+    "ally": {"class": "fighter", "level": 1, "max_hp": 60, "state": {"hp": 1}},
+    "rolls": [[8, 5]],
+    "steps": [
+      {"do": [{"use": {"divine_spark": {"spark_as": "heal", "target_state": "ally"}}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "ally.hp", "equals": 9},
+        {"at": "hero.hp", "above": 10, "book": "self_healed"}
+      ]}
+    ]
+  },
+  "cleric.life_domain.blessed_healer/level-5": {
+    "hero": {"level": 5, "abilities": {"wisdom": 16}, "pools": {"spell_slot_1": [4, 4]}, "max_hp": 60, "state": {"hp": 10}},
+    "ally": {"class": "fighter", "level": 1, "max_hp": 60, "state": {"hp": 1}},
+    "rolls": [[8, 1], [8, 1]],
+    "steps": [
+      {"do": [{"cast_spell_outside_combat": {"spell": "cure_wounds", "caster": "hero", "caster_state": "hero", "spell_grant": "cleric", "target": "ally", "slot_resource": "spell_slot_1", "verbal_component_available": true, "somatic_component_available": true, "caster_can_touch_target": true, "target_distance": 5}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "ally.hp", "equals": 9},
+        {"at": "hero.hp", "above": 10, "book": "self_healed"}
+      ]}
+    ]
+  },
+  "cleric.life_domain.supreme_healing/spell": {
+    "hero": {"level": 17, "abilities": {"wisdom": 20}, "pools": {"spell_slot_1": [4, 4]}},
+    "ally": {"class": "fighter", "level": 1, "max_hp": 60, "state": {"hp": 1}},
+    "steps": [
+      {"do": [{"cast_spell_outside_combat": {"spell": "cure_wounds", "caster": "hero", "caster_state": "hero", "spell_grant": "cleric", "target": "ally", "slot_resource": "spell_slot_1", "verbal_component_available": true, "somatic_component_available": true, "caster_can_touch_target": true, "target_distance": 5}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "ally.hp", "above": 1, "book": "healed"}
+      ]}
+    ]
+  },
+  "cleric.life_domain.supreme_healing/divine-spark": {
+    "hero": {"level": 17, "abilities": {"wisdom": 20}, "pools": {"channel_divinity": [3, 3]}},
+    "ally": {"class": "fighter", "level": 1, "max_hp": 60, "state": {"hp": 1}},
+    "steps": [
+      {"do": [{"use": {"divine_spark": {"spark_as": "heal", "target_state": "ally"}}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "ally.hp", "above": 1, "book": "healed"}
+      ]}
+    ]
+  },
+  "cleric.life_domain.supreme_healing/divine-spark-damage": {
+    "hero": {"level": 17, "abilities": {"wisdom": 20}, "pools": {"channel_divinity": [3, 3]}},
+    "fight": true,
+    "wolf": {"name": "Bandit", "creature_type": "humanoid"},
+    "rolls": [[8, 2], [8, 1], [8, 4], [20, 1]],
+    "steps": [
+      {"do": [{"use": {"divine_spark": {"spark_as": "radiant", "target_state": "wolf-1"}}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.card.details.0.value", "equals": 12, "book": "dice_rolled"},
+        {"at": "wolf.hp", "equals": 28}
+      ]}
+    ]
+  },
+  "cleric.life_domain.disciple_of_life/divine-intervention": {
+    "waits": "Divine Intervention has no button yet.",
+    "steps": []
+  },
+  "cleric.life_domain.disciple_of_life/later-turn": {
+    "told": "No spell a level 5 Cleric can cast here heals again on a later turn.",
+    "steps": []
+  },
+  "cleric.divine_order/protector": {
+    "hero": {"level": 1, "abilities": {"strength": 14}, "holds": {"main_hand": "longsword", "off_hand": "shield"}},
+    "fight": true,
+    "rolls": [[20, 15], [8, 1]],
+    "steps": [
+      {"do": [{"resolve_combat_attack": {"actor": "hero", "target": "wolf-1", "weapon": "longsword", "attack_sequence": "primary", "use_graze_on_miss": false, "attack_mode": "melee", "attack_ability": "strength", "circumstantial_modifier": 0, "advantage": false, "disadvantage": false, "target_is_charmer": false, "fear_source_in_sight": false, "wielding_two_handed": false}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.context._attack_adjusted_total", "above": 15, "book": "attack_bonus"},
+        {"at": "wolf.hp", "equals": 37}
+      ]}
+    ]
+  },
+  "cleric.divine_order/protector-armor": {
+    "hero": {"level": 1, "wears": {"armor_type": "chain_mail", "inventory_item": "chain_mail", "magic_bonus": 0}, "knows": {"cleric": ["cure_wounds"]}},
+    "ally": {"class": "fighter", "level": 1, "max_hp": 20, "state": {"hp": 5}},
+    "rolls": [[8, 1], [8, 1]],
+    "steps": [
+      {"do": [{"cast_spell_outside_combat": {"spell": "cure_wounds", "caster": "hero", "caster_state": "hero", "spell_grant": "cleric", "slot_resource": "spell_slot_1", "verbal_component_available": true, "somatic_component_available": true, "target": "ally", "caster_can_touch_target": true, "target_distance": 5}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed", "book": "can_cast"},
+        {"at": "hero.worn_armor.armor_type", "equals": "chain_mail"},
+        {"at": "ally.hp", "equals": 10}
+      ]}
+    ]
+  }
+}

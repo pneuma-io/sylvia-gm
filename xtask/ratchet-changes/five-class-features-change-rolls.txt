@@ -1,0 +1,3 @@
+# The play of every feature SRD Lite declares, and the hour a Bardic Inspiration die lasts: both
+# call SRD Lite's own tools. Adding a feature adds a line of book.json and none of these.
+ruleset-names crates/sylvia-owner +12

@@ -89,7 +89,7 @@ fn a_flail_in_words_spoils_the_wolfs_next_bite_only() {
         "initial_state": [{"key": "entities", "value": {"bram": state}}],
         "participants": [bram],
         "rolls": [d20(15), d20(5), d20(15), {"sides": 8, "value": 4}, d20(18), d20(2),
-                  d20(18), {"sides": 4, "value": 1}, {"sides": 4, "value": 1}],
+                  d20(18), {"sides": 6, "value": 2}],
         "steps": [
             step("I swing my flail at the wolf.", turn, json!([
                 committed(3),

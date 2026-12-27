@@ -1,0 +1,5 @@
+# The card's rows and offers are JSON the page reads, with the Ruleset's own labels.
+json-maps crates/sylvia-app +7
+json-maps crates/sylvia-commands +2
+# The page scenarios level named classes.
+ruleset-names crates/sylvia-owner +11

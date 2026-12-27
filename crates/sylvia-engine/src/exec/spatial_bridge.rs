@@ -77,6 +77,14 @@ pub struct SpatialBridge {
     effects_unavailable: bool,
 }
 
+/// What the spatial part held of an action's names when a `dry_run` step began. The evidence stays, with
+/// what says it is recorded already: the questions were asked, and the answers decided what came next.
+pub struct HeldSpatial {
+    private: HashSet<String>,
+    state_parameters: IndexMap<String, String>,
+    aggregates: IndexMap<String, Vec<String>>,
+}
+
 impl std::fmt::Debug for SpatialBridge {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter
@@ -105,6 +113,23 @@ impl SpatialBridge {
             }
         }
         Ok(&mut self.engines[scene_path])
+    }
+
+    pub(super) fn hold(&self) -> HeldSpatial {
+        HeldSpatial {
+            private: self.private.clone(),
+            state_parameters: self.state_parameters.clone(),
+            aggregates: self.aggregates.clone(),
+        }
+    }
+
+    /// Goes back to what it held then. A map only ever moves on to a later revision, so its engines are
+    /// built again from the saved scene.
+    pub(super) fn put_back(&mut self, held: HeldSpatial) {
+        self.engines.clear();
+        self.private = held.private;
+        self.state_parameters = held.state_parameters;
+        self.aggregates = held.aggregates;
     }
 
     fn record_evidence(&mut self, operation: &str, query: &Json, result: &JsonMap) -> Result<(), ExecError> {

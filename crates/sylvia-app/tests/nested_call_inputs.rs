@@ -67,6 +67,7 @@ fn thrown(call: &str) -> Option<Json> {
         &"a".repeat(64),
         &declaration,
         runtime(call).as_bytes(),
+        &[],
     )
     .ok()?;
     let mut roots = JsonMap::new();
@@ -87,6 +88,7 @@ fn thrown(call: &str) -> Option<Json> {
             parameters: JsonMap::new(),
             participants: JsonMap::new(),
             choice_resolution: None,
+            by_player: false,
         })
         .ok()?;
     let state = outcome.mutations.iter().find(|mutation| mutation.key == "state")?;

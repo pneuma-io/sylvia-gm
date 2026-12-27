@@ -1,0 +1,2 @@
+# The Ranger's and the Warlock's level questions are played with their picks by name.
+ruleset-names crates/sylvia-owner +13

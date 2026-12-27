@@ -16,6 +16,7 @@
 use super::actions::ActionError;
 use super::content_reads::CatalogTool;
 use super::direct_actions;
+use super::failure::Failure;
 use crate::action_sequences::{
     PlayerActionAnswer, PlayerActionRequest, ResolvedControl, SequenceFuture, SequenceOwner,
 };
@@ -43,7 +44,7 @@ impl<'a> AuthoritySequences<'a> {
     }
 }
 
-fn failure(error: direct_actions::Failure) -> ActionError {
+fn failure(error: Failure) -> ActionError {
     ActionError::from(error)
 }
 
