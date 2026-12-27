@@ -43151,6 +43151,7 @@ state_kinds:
             source_id: {}
             target_state_id: {}
       progressive_target_ids: {}
+      prone_creature_ids: {}
       reaction_recovery_targets:
         type: array
         items: {}
@@ -56131,6 +56132,9 @@ tools:
     - call: wake_srd_rest_sleeper
       params:
         target_state: '{_target_state_id}'
+    - call: raise_srd_prone_creature
+      params:
+        target: '{_target_state_id}'
     - set:
         field: target_state.rest_phase
         value: '''complete'''
@@ -63286,15 +63290,18 @@ tools:
         - apply_condition:
             target: target
             condition: unconscious
+        - call: lay_srd_creature_prone
+          params:
+            target: '{target}'
         - condition: target.superior_defense_expires_tick != null
           on_true:
           - set:
               field: target.superior_defense_expires_tick
               value: null
-          - call: end_srd_rage
-            params:
-              actor_state: '{target}'
-            condition: target.rage_active == true
+        - call: end_srd_rage
+          params:
+            actor_state: '{target}'
+          condition: target.rage_active == true
       - condition: _hp_before == 0 and _effective_damage > 0 and target.creature_kind == 'character' and
           target.is_alive == true
         on_true:
@@ -63583,6 +63590,14 @@ tools:
       - remove_condition:
           target: target
           condition: unconscious
+      - call: lay_srd_creature_prone
+        params:
+          target: '{target}'
+        condition: combat.encounter_active == true
+      - call: raise_srd_prone_creature
+        params:
+          target: '{target}'
+        condition: combat.encounter_active != true
       - set:
           field: target.death_successes
           value: 0
@@ -63943,6 +63958,9 @@ tools:
         - call: settle_srd_carried_ammunition
           params:
             actor_state: '{_setup_actor}'
+        - call: raise_srd_prone_creature
+          params:
+            target: '{_setup_actor}'
     - set:
         field: _initiative_combatants
         value:
@@ -64430,6 +64448,9 @@ tools:
         - call: settle_srd_carried_ammunition
           params:
             actor_state: '{_setup_actor}'
+        - call: raise_srd_prone_creature
+          params:
+            target: '{_setup_actor}'
     - set:
         field: _initiative_combatants
         value: combatants
@@ -64971,6 +64992,9 @@ tools:
     - set:
         field: creature.fighting_actor_ids
         value: []
+    - call: raise_srd_prone_creature
+      params:
+        target: '{_creature_id}'
     metadata:
       category: internal
       visible_to_player: false
@@ -65672,10 +65696,325 @@ tools:
     - param_attack_name_d37a22bd90dbc093
     - param_use_multiattack_3718c83b5bc75b9c
     - param_use_haste_action
+  change_srd_posture:
+    description: Stand a Prone creature up, or have one drop Prone. Use this whenever a player's character,
+      a companion or an enemy stands up, gets to its feet or lies down; only this ends Prone. Standing up
+      costs half the creature's Speed and is charged here, once, so record no other movement for it. If the
+      creature also moves, stand it up first. In a fight, only on the creature's own turn.
+    pre_conditions:
+    - condition: lasting_state.pending_srd_movement == null and (lasting_state.pending_srd_action_stack ==
+        null or len(lasting_state.pending_srd_action_stack) == 0)
+      error: Complete the pending action first.
+      reason: Finish what is already under way first.
+    - condition: combat.encounter_active != true or (combat.turn_active == true and combat.active_actor ==
+        _actor_id)
+      error: In a fight, a creature does this on its own turn. Check input 'actor'.
+      reason: Not this character's turn.
+    - condition: actor_state.is_alive == true and actor_state.hp > 0
+      error: This creature can't move.
+      reason: This character can't move.
+    - condition: stance == 'prone' or 'prone' in actor_state.conditions
+      error: The creature isn't Prone. Check input 'stance'.
+      reason: This character is already standing.
+    - condition: stance == 'standing' or 'prone' not in actor_state.conditions
+      error: The creature is already Prone. Check input 'stance'.
+      reason: This character is already Prone.
+    - condition: not ('grappled' in actor_state.conditions or 'paralyzed' in actor_state.conditions or 'petrified'
+        in actor_state.conditions or 'restrained' in actor_state.conditions or 'stunned' in actor_state.conditions
+        or 'unconscious' in actor_state.conditions)
+      error: The creature's Speed is 0 while this condition persists.
+      reason: This character's Speed is 0.
+    - condition: stance == 'prone' or actor_state.timed_control_cannot_stand != true
+      error: A spell keeps this creature from standing up. End the spell first.
+      reason: A spell keeps this character down.
+    - condition: stance == 'standing' or actor_state.flying_aloft != true
+      error: The creature is in the air. It lands first.
+      reason: This character has to land first.
+    - condition: stance == 'standing' or actor_state.condition_immunities == null or 'prone' not in actor_state.condition_immunities
+      error: This creature can't be Prone.
+      reason: This character can't be Prone.
+    effects:
+    - call: read_srd_posture_cost
+      params:
+        actor_state: '{_actor_state_id}'
+        stance: '{stance}'
+      export_context:
+        _posture_cost: _posture_cost
+        _posture_cost_text: _posture_cost_text
+    - condition: combat.encounter_active == true and _posture_cost > 0
+      on_true:
+      - set:
+          field: actor_state.movement_spent
+          value: actor_state.movement_spent + _posture_cost
+      - set:
+          field: actor_state.movement_remaining
+          value: actor_state.movement_remaining - _posture_cost
+    - condition: stance == 'standing'
+      on_true:
+      - call: remove_srd_condition
+        params:
+          target: '{_actor_state_id}'
+          condition: prone
+      - set:
+          field: _posture_name
+          value: '''Standing'''
+      on_false:
+      - call: apply_srd_condition
+        params:
+          target: '{_actor_state_id}'
+          condition: prone
+          known_spell_effect: '{known_spell_effect}'
+      - set:
+          field: _posture_name
+          value: '''Prone'''
+    - call: read_srd_player_sight
+      params:
+        actor_state: '{_actor_state_id}'
+        lasting_state: '{_lasting_state_id}'
+      export_context:
+        _player_cannot_see: _player_cannot_see
+    - condition: _player_cannot_see == true
+      on_true:
+      - narrate:
+          text: 'The player can''t see this creature and isn''t shown this. Now: {_posture_name}. Movement: {_posture_cost_text}'
+          style: system
+      - publish:
+          fields: {}
+      on_false:
+      - publish:
+          fields:
+            title: '''Posture'''
+            creature: actor_state.name
+            now: _posture_name
+            movement: _posture_cost_text
+    narrative:
+      on_success: The creature changes its posture.
+      on_failure: The creature stays as it is.
+    metadata:
+      model_behavior: resolves_player_intent
+      category: movement
+      player_controls:
+        confirmation: required
+        response: on_request
+        actor_parameter: actor
+        checks:
+        - condition: combat.phase == "turn_active"
+          reason: Only on this character's turn in a fight.
+        - condition: combat.active_actor_kind == "character"
+          reason: Not this character's turn.
+        preflight:
+        - read_srd_posture_cost
+        preview:
+          version: 1
+          footprint: compact
+          title: Posture
+          summary:
+          - label: Movement
+            value:
+              path: context._posture_cost_text
+      result_card:
+        version: 1
+        footprint: inline
+        title:
+          path: context.title
+        summary:
+        - label: Creature
+          value:
+            path: context.creature
+        - label: Now
+          value:
+            path: context.now
+        - label: Movement
+          value:
+            path: context.movement
+    parameters:
+    - param_actor_b9101c0b733d24e3
+    - param_actor_state_2caa955d2fa500f3
+    - name: stance
+      type: enum
+      enum_values:
+      - standing
+      - prone
+    - param_lasting_state_f791c68f01bb49c8
+    - param_known_spell_effect_c456f907323fe8b9
+  lay_srd_creature_prone:
+    description: Internal. A creature that falls Unconscious also falls Prone, and is still Prone when it wakes.
+    effects:
+    - condition: '''prone'' not in target.conditions and (target.condition_immunities == null or ''prone'' not
+        in target.condition_immunities)'
+      on_true:
+      - set:
+          field: target.timed_condition_unowned_prone
+          value: true
+      - apply_condition:
+          target: target
+          condition: prone
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_target_be55e922774f9bfc
+  raise_srd_prone_creature:
+    description: Internal. Outside a fight there is time to stand up, so a Prone creature that can stand does.
+    effects:
+    - set:
+        field: _creature_can_move
+        value: false
+    - condition: target.conditions != null and 'prone' in target.conditions
+      on_true:
+      - call: read_srd_creature_can_move
+        params:
+          creature_state: '{target}'
+        export_context:
+          _creature_can_move: _creature_can_move
+    - condition: _creature_can_move == true and target.timed_control_cannot_stand != true and 'incapacitated'
+        not in target.conditions and (target.speed == null or target.speed > 0)
+      on_true:
+      - call: remove_srd_condition
+        params:
+          target: '{target}'
+          condition: prone
+    - set:
+        field: _raise_is_prone
+        value: target.is_alive == true and target.conditions != null and 'prone' in target.conditions
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_target_be55e922774f9bfc
+  raise_srd_prone_creatures:
+    description: Internal. Once time has passed outside a fight, every creature on the map and every one that
+      was knocked down off it is up again, if it can stand. One that can't stays on the list for the next time.
+    effects:
+    - set:
+        field: _raise_ids
+        value: []
+    - set:
+        field: _raise_ids
+        value: lasting_state.prone_creature_ids
+      condition: lasting_state.prone_creature_ids != null
+    - set:
+        field: _raise_still_down
+        value: []
+    - for_each:
+        collection: _raise_ids
+        as: _raise_id
+        do:
+        - call: raise_srd_prone_creature
+          params:
+            target: '{_raise_id}'
+          export_context:
+            _raise_is_prone: _raise_is_prone
+        - list_push:
+            list: _raise_still_down
+            value: _raise_id
+          condition: _raise_is_prone == true
+    - set:
+        field: lasting_state.prone_creature_ids
+        value: _raise_still_down
+      condition: len(_raise_ids) > 0
+    - condition: lasting_state.spatial_scene != null
+      on_true:
+      - set:
+          field: _raise_bodies
+          value: lasting_state.spatial_scene.entities
+      - for_each:
+          collection: _raise_bodies
+          as: _raise_body
+          do:
+          - call: raise_srd_prone_creature
+            params:
+              target: '{_raise_body.metadata.participant_ref}'
+            condition: _raise_body.active == true and _raise_body.metadata.participant_ref != null and _raise_body.metadata.creature_type
+              != null and _raise_body.metadata.is_object != true
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_lasting_state_f791c68f01bb49c8
+  remember_srd_prone_creature:
+    description: Internal. Note a creature knocked down outside a fight, so that it's up again once time passes.
+    effects:
+    - set:
+        field: _prone_ids
+        value: []
+    - set:
+        field: _prone_ids
+        value: lasting_state.prone_creature_ids
+      condition: lasting_state.prone_creature_ids != null
+    - condition: _target_state_id not in _prone_ids
+      on_true:
+      - list_push:
+          list: _prone_ids
+          value: _target_state_id
+      - set:
+          field: lasting_state.prone_creature_ids
+          value: _prone_ids
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_target_state_cb03a83d0b3e524f
+    - param_lasting_state_f791c68f01bb49c8
+  read_srd_posture_cost:
+    description: Internal. The feet a creature's turn pays to stand up, or nothing to drop Prone. Refuses a
+      Speed of 0, and more feet than the turn has left.
+    effects:
+    - set:
+        field: _posture_cost
+        value: 0
+    - set:
+        field: _posture_cost_text
+        value: '''Free'''
+    - condition: combat.encounter_active == true
+      on_true:
+      - set:
+          field: combat.movement_mode
+          value: '''walk'''
+      - call: refresh_srd_movement_budget
+        params:
+          actor_state: '{_actor_state_id}'
+        export_context:
+          _movement_speed: _movement_speed
+      - require:
+          condition: _movement_speed > 0
+          error: No standing up or dropping Prone at Speed 0.
+      - condition: stance == 'standing'
+        on_true:
+        - set:
+            field: _posture_cost
+            value: floor(_movement_speed * 0.5)
+        - set:
+            field: _posture_feet
+            value: floor(actor_state.movement_remaining)
+        - require:
+            condition: _posture_feet >= _posture_cost
+            error: Standing up takes {_posture_cost} feet, half the Speed. This turn has {_posture_feet} left.
+        - set:
+            field: _posture_left
+            value: _posture_feet - _posture_cost
+        - call: format_srd_information_projection
+          params:
+            message: '{_posture_cost} feet, then {_posture_left} left'
+          export_context:
+            _posture_cost_text: _info_projection_message
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - name: stance
+      type: enum
+      enum_values:
+      - standing
+      - prone
+    - param_lasting_state_f791c68f01bb49c8
   spend_combat_movement:
     description: Spend a positive distance of normal or Difficult Terrain movement before or after the
       turn's action. Use this only when the active creature actually moves a declared distance; never
-      use it to end a turn or discard unused movement. Call end_combat_turn for that instead. For a character’s
+      use it to end a turn or discard unused movement. Call end_combat_turn for that instead. Standing up
+      from Prone is change_srd_posture, never this; a creature still Prone crawls, at 1 extra foot for each
+      foot. For a character’s
       unobstructed jump, choose long_jump or high_jump and declare the actual running start; the engine
       derives reach and spends each foot once. For long_jump, difficult_terrain means the landing requires
       its DC 10 Acrobatics check. Obstacle-clearance rulings are separate. For a Monk of level 9 or higher
@@ -65743,6 +66082,33 @@ tools:
         known_spell_effect: '{known_spell_effect}'
       export_context: '*'
     - set:
+        field: _crawl_text
+        value: null
+    - condition: cost_counted != true and movement_kind == 'walk' and 'prone' in actor_state.conditions
+      on_true:
+      - set:
+          field: _movement_cost
+          value: _movement_cost + distance
+      - require:
+          condition: _movement_cost <= actor_state.movement_remaining + 0.000000001
+          error: A Prone creature crawls, at 1 extra foot for each foot, and this turn has too little movement
+            left for that. To get up, use change_srd_posture instead.
+      - set:
+          field: _crawl_text
+          value: '''Prone: each foot costs 1 extra foot'''
+    - condition: _crawl_text != null
+      on_true:
+      - call: read_srd_player_sight
+        params:
+          actor_state: '{_actor_state_id}'
+          lasting_state: '{_lasting_state_id}'
+        export_context:
+          _player_cannot_see: _player_cannot_see
+      - set:
+          field: _crawl_text
+          value: null
+        condition: _player_cannot_see == true
+    - set:
         field: actor_state.movement_remaining
         value: actor_state.movement_remaining - _movement_cost
     - set:
@@ -65807,6 +66173,10 @@ tools:
         - label: Moved (feet)
           value:
             path: parameters.distance
+        - label: Crawling
+          value:
+            path: context._crawl_text
+          optional: true
         - label: Movement spent (feet)
           value:
             path: context._movement_cost
@@ -65883,6 +66253,11 @@ tools:
       required: false
       default: false
       description: Actual visible fear source, used for a Difficult Terrain landing check.
+    - name: cost_counted
+      type: boolean
+      required: false
+      default: false
+      model_hidden: true
     - name: lasting_state
       kind: state
       required: false
@@ -79951,6 +80326,10 @@ tools:
         params:
           actor_state: '{target}'
         condition: target.rage_active == true
+    - call: remember_srd_prone_creature
+      params:
+        target_state: '{target}'
+      condition: condition == 'prone' and combat.encounter_active != true
     - condition: _concentration_target_state_id != null and (condition == 'incapacitated' or condition
         == 'paralyzed' or condition == 'petrified' or condition == 'stunned' or condition == 'unconscious')
       on_true:
@@ -84035,6 +84414,7 @@ tools:
     - call: refresh_all_srd_timed_condition_targets
       params:
         lasting_state: state
+    - call: raise_srd_prone_creatures
     - call: clear_elapsed_srd_opportunity_blocks
       params:
         lasting_state: state
@@ -135224,7 +135604,9 @@ tools:
     - param_instance_id_423087afbc55012d
     - param_lasting_state_7bff8d20c3cf7d0f
   move_srd_scene_creature:
-    description: Combat only. Follow a legal creature-space route and consume its actual movement cost.
+    description: Combat only. Follow a legal creature-space route and consume its actual movement cost. A
+      Prone creature crawls at 1 extra foot for each foot; if it gets up first, call change_srd_posture before
+      this.
     effects:
     - call: qualify_srd_creature_space_route
       params:
@@ -135237,6 +135619,25 @@ tools:
         witness_state_ids: '{witness_state_ids}'
         known_spell_effect: '{known_spell_effect}'
       export_context: '*'
+    - set:
+        field: _crawl_text
+        value: null
+    - set:
+        field: _crawl_text
+        value: '''Prone: each foot costs 1 extra foot'''
+      condition: '''prone'' in actor_state.conditions'
+    - condition: _crawl_text != null
+      on_true:
+      - call: read_srd_player_sight
+        params:
+          actor_state: '{_actor_state_id}'
+          lasting_state: '{_lasting_state_id}'
+        export_context:
+          _player_cannot_see: _player_cannot_see
+      - set:
+          field: _crawl_text
+          value: null
+        condition: _player_cannot_see == true
     - set:
         field: _detour_walk_points
         value: _detour_route.points
@@ -135319,6 +135720,10 @@ tools:
         - label: Distance (feet)
           value:
             path: context._scene_movement_distance
+        - label: Crawling
+          value:
+            path: context._crawl_text
+          optional: true
         - label: Movement spent (feet)
           value:
             path: context._scene_movement_cost
@@ -153735,6 +154140,7 @@ tools:
         distance: '{amount}'
         difficult_terrain: false
         known_spell_effect: '{known_spell_effect}'
+        cost_counted: true
       condition: combat.encounter_active == true
     - condition: combat.encounter_active != true
       on_true:
@@ -165237,6 +165643,7 @@ tools:
             difficult_terrain: false
             movement_kind: '{_ordinary_swim_budget_mode}'
             known_spell_effect: '{known_spell_effect}'
+            cost_counted: true
       on_false:
       - require:
           condition: combat.encounter_active == true
@@ -270657,7 +271064,7 @@ tools:
             on_true:
             - call: resolve_srd_hallow_benefits
               params:
-                target_state: '{target}'
+                target_state: '{_target_id}'
               export_context:
                 _hallow_resistances: _hallow_resistances
                 _hallow_vulnerabilities: _hallow_vulnerabilities
@@ -270838,13 +271245,16 @@ tools:
         - apply_condition:
             target: target
             condition: unconscious
+        - call: lay_srd_creature_prone
+          params:
+            target: '{_target_id}'
         - set:
             field: target.superior_defense_expires_tick
             value: null
           condition: target.superior_defense_expires_tick != null
         - call: end_srd_rage
           params:
-            actor_state: '{target}'
+            actor_state: '{_target_id}'
           condition: target.rage_active == true
       - condition: _hp_before == 0 and _effective_damage > 0 and target.creature_kind == 'character' and
           target.is_alive == true
@@ -279718,6 +280128,9 @@ tools:
         - apply_condition:
             target: target
             condition: unconscious
+        - call: lay_srd_creature_prone
+          params:
+            target: '{target}'
         - set:
             field: target.superior_defense_expires_tick
             value: null
@@ -280005,6 +280418,14 @@ tools:
       - remove_condition:
           target: target
           condition: unconscious
+      - call: lay_srd_creature_prone
+        params:
+          target: '{target}'
+        condition: combat.encounter_active == true
+      - call: raise_srd_prone_creature
+        params:
+          target: '{target}'
+        condition: combat.encounter_active != true
       - set:
           field: target.death_successes
           value: 0
@@ -285531,6 +285952,9 @@ tools:
         - apply_condition:
             target: target
             condition: unconscious
+        - call: lay_srd_creature_prone
+          params:
+            target: '{target}'
         - set:
             field: target.superior_defense_expires_tick
             value: null
@@ -286542,6 +286966,9 @@ tools:
         - apply_condition:
             target: target
             condition: unconscious
+        - call: lay_srd_creature_prone
+          params:
+            target: '{target}'
         - set:
             field: target.superior_defense_expires_tick
             value: null
@@ -289667,6 +290094,9 @@ tools:
         - apply_condition:
             target: target
             condition: unconscious
+        - call: lay_srd_creature_prone
+          params:
+            target: '{target}'
         - set:
             field: target.superior_defense_expires_tick
             value: null
@@ -291907,6 +292337,9 @@ tools:
         - apply_condition:
             target: target
             condition: unconscious
+        - call: lay_srd_creature_prone
+          params:
+            target: '{target}'
         - set:
             field: target.superior_defense_expires_tick
             value: null
@@ -302231,13 +302664,16 @@ tools:
         - apply_condition:
             target: target
             condition: unconscious
+        - call: lay_srd_creature_prone
+          params:
+            target: '{_target_id}'
         - set:
             field: target.superior_defense_expires_tick
             value: null
           condition: target.superior_defense_expires_tick != null
         - call: end_srd_rage
           params:
-            actor_state: '{target}'
+            actor_state: '{_target_id}'
           condition: target.rage_active == true
       - condition: _hp_before == 0 and _effective_damage > 0 and target.creature_kind == 'character' and
           target.is_alive == true
@@ -303096,13 +303532,16 @@ tools:
         - apply_condition:
             target: target
             condition: unconscious
+        - call: lay_srd_creature_prone
+          params:
+            target: '{_target_id}'
         - set:
             field: target.superior_defense_expires_tick
             value: null
           condition: target.superior_defense_expires_tick != null
         - call: end_srd_rage
           params:
-            actor_state: '{target}'
+            actor_state: '{_target_id}'
           condition: target.rage_active == true
       - condition: _hp_before == 0 and _effective_damage > 0 and target.creature_kind == 'character' and
           target.is_alive == true
@@ -327103,6 +327542,7 @@ tools:
           difficult_terrain: false
           movement_kind: walk
           known_spell_effect: '{known_spell_effect}'
+          cost_counted: true
       on_false:
       - call: derive_srd_scene_movement_budget
         params:

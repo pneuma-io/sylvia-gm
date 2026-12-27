@@ -13122,7 +13122,7 @@ fn bram_shoves_it_prone() -> Vec<J> {
 
 /// The wolf wanted to run nearly all of its Speed and lies Prone part-way. Crawling costs twice as
 /// much and standing up half its Speed, so it can't get there: its move ends where it lies, the card
-/// says so, nobody else is asked, and it can still act.
+/// says so, nobody else is asked, and it can still act. Once the fight is over it is up.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_creature_shoved_prone_on_its_way_ends_a_move_it_cannot_finish() {
@@ -13139,7 +13139,7 @@ fn a_creature_shoved_prone_on_its_way_ends_a_move_it_cannot_finish() {
                         "value": "Ends here: not enough movement left to go on while Prone"}},
             committed(9),
             committed(10),
-            {"subject": "state", "path": [ENTITIES, "wolf-1", "conditions"], "equals": ["prone"]},
+            {"subject": "state", "path": [ENTITIES, "wolf-1", "conditions"], "equals": []},
             {"subject": "state", "path": [ENTITIES, "neri", "reaction_available"], "equals": true},
             {"subject": "state", "path": NO_SAVED_MOVE, "equals": null}
         ]),
@@ -14703,6 +14703,821 @@ fn the_players_fight_starts() -> Vec<J> {
                                          body("wolf-1", [5.0, 0.0, 0.0], "beast")])]}),
         ),
     ]
+}
+
+/// Bram's Unarmed Strike on the wolf with `effect`; the wolf saves with Dexterity (+2).
+fn bram_strikes(effect: &str) -> J {
+    tool(
+        "resolve_unarmed_strike",
+        json!({"actor": "bram", "target_state": "wolf-1", "effect": effect, "hand_free": true,
+               "target_save_ability": "dexterity", "actor_can_see_target": true,
+               "target_can_see_actor": true, "fear_source_in_sight": false}),
+    )
+}
+
+fn bram_walks_to(x: f64, y: f64) -> J {
+    tool("move_srd_scene_creature", json!({"actor_state": "bram", "destination": [x, y, 0]}))
+}
+
+/// Row `row` of the card of the tool result at `index`.
+fn result_row(index: usize, row: usize, label: &str, value: &str) -> J {
+    json!({"subject": "tool_results", "path": [index, "result", "result", "result_card", "summary", row],
+           "equals": {"label": label, "value": value, "emphasis": false}})
+}
+
+/// The ready fighter's fight with the sturdy wolf 5 feet away, on his turn, then `steps`.
+fn bram_faces_the_wolf(id: &str, steps: Vec<J>, rolls: Vec<J>) -> JsonMap {
+    bram_faces_the_wolf_then(id, steps, rolls, |_| {})
+}
+
+/// [`bram_faces_the_wolf`], then a look at what the campaign saved.
+fn bram_faces_the_wolf_then(id: &str, steps: Vec<J>, rolls: Vec<J>, saved: impl FnOnce(&Path)) -> JsonMap {
+    let (fighter, fighter_state) =
+        ready_member("the-cartographers-wake", 1, "bram", Some("player_character"));
+    let scene =
+        field(vec![body("bram", [0.0, 0.0, 0.0], "humanoid"), body("wolf-1", [5.0, 0.0, 0.0], "beast")]);
+    let start = tool(
+        "start_combat_encounter_entities",
+        json!({"first_actor": "bram", "second_actor": "wolf-1", "first_surprised": false,
+               "second_surprised": false, "tie_winner": "first", "combat_scenes": [scene]}),
+    );
+    let mut all = vec![step("I face the wolf.", vec![sturdy_wolf(), start], json!([committed(1)]))];
+    all.extend(steps);
+    let mut all_rolls = vec![d20(20), d20(3)];
+    all_rolls.extend(rolls);
+    let scenario = json!({
+        "id": id, "description": "A creature drops Prone and stands up in a fight.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"bram": fighter_state}}],
+        "participants": [fighter], "rolls": all_rolls, "steps": all
+    });
+    play_then(scenario, saved)
+}
+
+fn takes_a_stance(actor: &str, stance: &str) -> J {
+    tool("change_srd_posture", json!({"actor": actor, "stance": stance}))
+}
+
+/// `actor`'s conditions and the feet its turn has left.
+fn on_the_ground(actor: &str, conditions: J, feet: J) -> [J; 2] {
+    [holds(actor, "conditions", conditions), holds(actor, "movement_remaining", feet)]
+}
+
+/// The Combat map's two buttons: dropping Prone is free, a Prone creature crawls at double cost, and
+/// standing up takes the half of its Speed the button showed first.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_player_drops_prone_crawls_and_stands_up() {
+    let press = |action: &str, revision: i64, more: J| {
+        let mut step = json!({"kind": "player_action", "selection": {"map_revision": revision, "actor": "bram"}, "confirm": true,
+            "source": {"kind": "panel", "surface_id": "srd-coordinate-map", "action_id": action}});
+        step.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+        step
+    };
+    let done = |conditions: J, feet: J| {
+        let mut expect = vec![json!({"subject": "receipt", "path": ["status"], "equals": "committed"})];
+        expect.extend(on_the_ground("bram", conditions, feet));
+        json!({"expect": expect})
+    };
+    let result = bram_faces_the_wolf(
+        "prone-by-the-buttons",
+        vec![
+            press("drop-prone", 1, done(json!(["prone"]), json!(30))),
+            step(
+                "I crawl around it.",
+                vec![bram_walks_to(0.0, 5.0)],
+                J::Array(on_the_ground("bram", json!(["prone"]), json!(20.0)).to_vec()),
+            ),
+            press(
+                "stand-up",
+                2,
+                json!({"preview_only": true, "expect": [
+                {"subject": "receipt", "path": ["preview", "summary"],
+                 "equals": [{"label": "Movement", "value": "15 feet, then 5 left", "emphasis": false}]}]}),
+            ),
+            press("stand-up", 2, done(json!([]), json!(5.0))),
+        ],
+        vec![],
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A creature the GM runs stands up by the same action: the wolf, shoved Prone, pays half its Speed.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn an_enemy_knocked_prone_stands_up_on_its_turn() {
+    let mut expect = vec![
+        committed(0),
+        refused(1, "In a fight, a creature does this on its own turn. Check input 'actor'."),
+        committed(3),
+        result_row(3, 0, "Creature", "Wolf"),
+        result_row(3, 1, "Now", "Standing"),
+        result_row(3, 2, "Movement", "20 feet, then 20 left"),
+    ];
+    expect.extend(on_the_ground("wolf-1", json!([]), json!(20)));
+    let result = bram_faces_the_wolf(
+        "prone-enemy-stands",
+        vec![step(
+            "I trip the wolf.",
+            vec![
+                bram_strikes("shove_prone"),
+                takes_a_stance("wolf-1", "standing"),
+                ends_the_turn(),
+                takes_a_stance("wolf-1", "standing"),
+                ends_the_turn(),
+            ],
+            J::Array(expect),
+        )],
+        vec![d20(2)],
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Standing up needs somebody Prone with half their Speed left, and dropping Prone somebody standing.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_change_of_posture_that_cannot_be_is_refused() {
+    let result = bram_faces_the_wolf(
+        "prone-refused",
+        vec![step(
+            "I hop up and down.",
+            vec![
+                takes_a_stance("bram", "standing"),
+                bram_walks_to(0.0, 20.0),
+                takes_a_stance("bram", "prone"),
+                takes_a_stance("bram", "standing"),
+                takes_a_stance("bram", "prone"),
+            ],
+            json!([
+                refused(0, "The creature isn't Prone. Check input 'stance'."),
+                committed(1),
+                committed(2),
+                refused(3, "Standing up takes 15 feet, half the Speed. This turn has 10 left."),
+                refused(4, "The creature is already Prone. Check input 'stance'."),
+                holds("bram", "conditions", json!(["prone"]))
+            ]),
+        )],
+        vec![],
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Bram, the sturdy wolf and Neri on the map, five feet apart, after `edit` on the two characters' saved
+/// state. The creatures of `order` start a fight and act in that order, then `steps`. The first of them
+/// is the player's character, and a step ends on that character's turn.
+fn the_pair_meets_the_wolf(
+    id: &str,
+    edit: impl FnOnce(&mut J),
+    order: &[&str],
+    steps: Vec<J>,
+    rolls: Vec<J>,
+    saved: impl FnOnce(&Path),
+) -> JsonMap {
+    let role = |id: &str| Some(if order[0] == id { "player_character" } else { "companion" });
+    let (fighter, fighter_state) = rift_member(1, "bram", role("bram"));
+    let (bard, bard_state) = rift_member(0, "neri", role("neri"));
+    let mut entities = json!({"bram": fighter_state, "neri": bard_state});
+    edit(&mut entities);
+    let scene = field(vec![
+        body("bram", [0.0, 0.0, 0.0], "humanoid"),
+        body("wolf-1", [5.0, 0.0, 0.0], "beast"),
+        body("neri", [0.0, 5.0, 0.0], "humanoid"),
+    ]);
+    let start = match order {
+        [first, second] => tool(
+            "start_combat_encounter_entities",
+            json!({"first_actor": first, "second_actor": second, "first_surprised": false,
+                   "second_surprised": false, "tie_winner": "first", "combat_scenes": [scene]}),
+        ),
+        _ => tool("start_group_combat_encounter", json!({"combatants": order, "combat_scenes": [scene]})),
+    };
+    let mut all = vec![step("We face the wolf.", vec![sturdy_wolf(), start], json!([committed(1)]))];
+    all.extend(steps);
+    let mut all_rolls: Vec<J> = [20, 12, 2].into_iter().take(order.len()).map(d20).collect();
+    all_rolls.extend(rolls);
+    let scenario = json!({
+        "id": id, "description": "Two characters and a wolf get up from the ground.", "covers": [],
+        "initial_state": [{"key": "entities", "value": entities}],
+        "participants": [fighter, bard], "rolls": all_rolls, "steps": all
+    });
+    play_then(scenario, saved)
+}
+
+const ALL_THREE: [&str; 3] = ["bram", "wolf-1", "neri"];
+
+/// Bram has 3 Hit Points left.
+fn bram_is_nearly_down(entities: &mut J) {
+    entities["bram"]["hp"] = json!(3);
+}
+
+/// Bram ends his turn and the wolf's Bite takes his last 3 Hit Points, and not enough more to kill him.
+fn the_wolf_drops_bram() -> Vec<J> {
+    vec![
+        ends_the_turn(),
+        wolf_bites(json!({"target": "bram"})),
+        tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"})),
+    ]
+}
+
+fn the_bites_dice() -> Vec<J> {
+    [rolled(20, &[18]), rolled(4, &[3, 2])].concat()
+}
+
+fn neri_cures_bram_in_the_fight() -> J {
+    tool(
+        "cast_spell",
+        json!({"spell": "cure_wounds", "caster": "neri", "caster_state": "neri", "target": "bram",
+               "slot_resource": "spell_slot_1", "verbal_component_available": true,
+               "somatic_component_available": true}),
+    )
+}
+
+/// Bram drops to 0 Hit Points and falls Prone. Healed, he is awake and still Prone, and on his turn
+/// standing up takes half his Speed.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_character_healed_from_0_hit_points_is_still_prone() {
+    let result = the_pair_meets_the_wolf(
+        "healed-and-prone",
+        bram_is_nearly_down,
+        &ALL_THREE,
+        vec![
+            step(
+                "The wolf goes for me. Neri, help!",
+                [
+                    the_wolf_drops_bram(),
+                    vec![ends_the_turn(), neri_cures_bram_in_the_fight(), ends_the_turn()],
+                ]
+                .concat(),
+                json!([
+                    committed(2),
+                    committed(4),
+                    committed(5),
+                    holds("bram", "conditions", json!(["prone"])),
+                    holds("bram", "movement_remaining", json!(30))
+                ]),
+            ),
+            step(
+                "I get up.",
+                vec![takes_a_stance("bram", "standing")],
+                json!([
+                    result_row(0, 2, "Movement", "15 feet, then 15 left"),
+                    holds("bram", "conditions", json!([])),
+                    holds("bram", "movement_remaining", json!(15))
+                ]),
+            ),
+        ],
+        [the_bites_dice(), rolled(8, &[4, 3])].concat(),
+        |_| {},
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A fight saved before that rule has a dying creature Unconscious and not Prone: healed, it is Prone
+/// all the same.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_creature_saved_at_0_hit_points_wakes_prone() {
+    let result = the_pair_meets_the_wolf(
+        "saved-at-0-wakes-prone",
+        |entities| {
+            entities["bram"]["hp"] = json!(0);
+            entities["bram"]["conditions"] = json!(["unconscious"]);
+        },
+        &["neri", "wolf-1"],
+        vec![step(
+            "Neri kneels by Bram.",
+            vec![neri_cures_bram_in_the_fight()],
+            json!([committed(0), holds("bram", "conditions", json!(["prone"]))]),
+        )],
+        rolled(8, &[4, 3]),
+        |_| {},
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// "I stand up", said to the Game Master, gets a player's character, a companion and an enemy up. Each
+/// pays half its Speed once, and walks on at the ordinary price.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn everybody_stands_up_when_told_and_pays_once() {
+    let mut after_bram = vec![
+        committed(0),
+        committed(1),
+        result_row(0, 1, "Now", "Standing"),
+        result_row(0, 2, "Movement", "15 feet, then 15 left"),
+        json!({"subject": "tool_results", "path": [1, "result", "result", "result_card", "summary", 2, "label"],
+               "equals": "Movement spent (feet)"}),
+    ];
+    after_bram.extend(on_the_ground("bram", json!([]), json!(0.0)));
+    let mut the_others_stand = vec![
+        committed(4),
+        result_row(1, 2, "Movement", "20 feet, then 20 left"),
+        result_row(3, 2, "Movement", "15 feet, then 15 left"),
+    ];
+    the_others_stand.extend(on_the_ground("wolf-1", json!([]), json!(20)));
+    the_others_stand.extend(on_the_ground("neri", json!([]), json!(15)));
+    let result = the_pair_meets_the_wolf(
+        "stand-up-when-told",
+        |_| {},
+        &ALL_THREE,
+        vec![
+            step(
+                "Everybody down!",
+                vec![
+                    takes_a_stance("bram", "prone"),
+                    ends_the_turn(),
+                    takes_a_stance("wolf-1", "prone"),
+                    ends_the_turn(),
+                    takes_a_stance("neri", "prone"),
+                    ends_the_turn(),
+                ],
+                json!([
+                    committed(4),
+                    holds("bram", "conditions", json!(["prone"])),
+                    holds("wolf-1", "conditions", json!(["prone"])),
+                    holds("neri", "conditions", json!(["prone"]))
+                ]),
+            ),
+            step(
+                "I stand up and come 15 feet down the slope.",
+                vec![takes_a_stance("bram", "standing"), bram_walks_to(0.0, -15.0)],
+                J::Array(after_bram),
+            ),
+            step(
+                "On your feet, Neri!",
+                vec![
+                    ends_the_turn(),
+                    takes_a_stance("wolf-1", "standing"),
+                    ends_the_turn(),
+                    takes_a_stance("neri", "standing"),
+                    ends_the_turn(),
+                ],
+                J::Array(the_others_stand),
+            ),
+        ],
+        vec![],
+        |_| {},
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A move made while Prone says on its card that it was a crawl, on the map and off it, and off the map
+/// it costs the extra foot too.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_move_while_prone_says_it_was_a_crawl() {
+    let feet = |distance: i64| {
+        tool("spend_combat_movement", json!({"distance": distance, "difficult_terrain": false}))
+    };
+    let crawling = |index: usize| result_row(index, 2, "Crawling", "Prone: each foot costs 1 extra foot");
+    let result = bram_faces_the_wolf(
+        "crawl-on-the-card",
+        vec![step(
+            "I drop flat and crawl off.",
+            vec![takes_a_stance("bram", "prone"), bram_walks_to(0.0, 5.0), feet(5), feet(10)],
+            json!([
+                committed(1),
+                crawling(1),
+                committed(2),
+                crawling(2),
+                refused(
+                    3,
+                    "A Prone creature crawls, at 1 extra foot for each foot, and this turn has too little \
+                     movement left for that. To get up, use change_srd_posture instead."
+                ),
+                holds("bram", "movement_remaining", json!(10.0))
+            ]),
+        )],
+        vec![],
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Bram falls 20 feet with no fight on and no map, then `after`.
+fn bram_falls_and(id: &str, after: Vec<J>, expect: J) -> JsonMap {
+    let (fighter, fighter_state) = rift_member(1, "bram", Some("player_character"));
+    let falls = tool("resolve_srd_fall", json!({"target_state": "bram", "distance": 20}));
+    play(json!({
+        "id": id, "description": "A fall outside a fight, and what comes after.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"bram": fighter_state}}],
+        "participants": [fighter], "rolls": rolled(6, &[2, 3]),
+        "steps": [
+            step("I jump down.", vec![falls],
+                 json!([committed(0), holds("bram", "conditions", json!(["prone"]))])),
+            step("We go on.", after, expect)
+        ]
+    }))
+}
+
+/// A fall outside a fight leaves nobody Prone for good: he is up after a walk, after a Long Rest, and when
+/// a fight starts.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_fall_outside_a_fight_is_over_when_the_story_goes_on() {
+    let up = |index: usize| json!([committed(index), holds("bram", "conditions", json!([]))]);
+    let walk = tool("advance_srd_lasting_time", json!({"elapsed_rounds": 3000}));
+    let night = tool("take_srd_party_rest", json!({"kind": "long", "members": ["bram"]}));
+    let mut listed = up(0);
+    listed.as_array_mut().unwrap().push(json!(
+        {"subject": "state", "path": [LASTING, "prone_creature_ids"], "equals": []}));
+    all_pass(vec![
+        bram_falls_and("fall-then-walk", vec![walk], listed),
+        bram_falls_and("fall-then-rest", vec![night], up(0)),
+    ]);
+}
+
+/// A campaign saved with characters Prone from before: when a fight starts, one that can stand is on its
+/// feet, and one that can't is still Prone.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_fight_starts_with_an_old_prone_gone() {
+    let result = the_pair_meets_the_wolf(
+        "old-prone-at-the-start",
+        |entities| {
+            entities["bram"]["conditions"] = json!(["prone"]);
+            entities["neri"]["conditions"] = json!(["restrained", "prone"]);
+        },
+        &ALL_THREE,
+        vec![step(
+            "I look around.",
+            vec![],
+            json!([
+                holds("bram", "conditions", json!([])),
+                holds("bram", "movement_remaining", json!(30)),
+                holds("neri", "conditions", json!(["restrained", "prone"]))
+            ]),
+        )],
+        vec![],
+        |_| {},
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A fight starts with everybody who can stand on their feet. Neri is asleep, Paralyzed or under a spell
+/// that keeps her down, and stays Prone.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_fight_starts_with_a_helpless_creature_still_prone() {
+    let starts = |id: &str, edit: fn(&mut J), conditions: J| {
+        the_pair_meets_the_wolf(
+            id,
+            edit,
+            &ALL_THREE,
+            vec![step("I look around.", vec![], json!([holds("neri", "conditions", conditions)]))],
+            vec![],
+            |_| {},
+        )
+    };
+    all_pass(vec![
+        starts(
+            "asleep-at-the-start",
+            |entities| entities["neri"]["conditions"] = json!(["unconscious", "prone"]),
+            json!(["unconscious", "prone"]),
+        ),
+        starts(
+            "paralyzed-at-the-start",
+            |entities| entities["neri"]["conditions"] = json!(["paralyzed", "prone"]),
+            json!(["paralyzed", "prone"]),
+        ),
+        starts(
+            "kept-down-at-the-start",
+            |entities| {
+                entities["neri"]["conditions"] = json!(["prone"]);
+                entities["neri"]["timed_control_cannot_stand"] = json!(true);
+            },
+            json!(["prone"]),
+        ),
+    ]);
+}
+
+/// Somebody knocked down once the fight is on stays Prone while the turns go by, until they stand up.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_creature_knocked_prone_in_the_fight_stays_down_until_it_stands() {
+    let mut she_stands =
+        vec![committed(1), result_row(2, 2, "Movement", "15 feet, then 15 left"), committed(3)];
+    she_stands.extend(on_the_ground("neri", json!([]), json!(15)));
+    let result = the_pair_meets_the_wolf(
+        "knocked-down-in-the-fight",
+        |_| {},
+        &ALL_THREE,
+        vec![
+            step(
+                "The ledge gives way under Neri.",
+                vec![tool("resolve_srd_fall", json!({"target_state": "neri", "distance": 10}))],
+                json!([committed(0), holds("neri", "conditions", json!(["prone"]))]),
+            ),
+            step(
+                "Go on, wolf. Get up, Neri!",
+                vec![ends_the_turn(), ends_the_turn(), takes_a_stance("neri", "standing"), ends_the_turn()],
+                J::Array(she_stands),
+            ),
+        ],
+        rolled(6, &[2]),
+        |_| {},
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// The same when two creatures start a fight. Somebody who only stands by on the map is up once time
+/// passes.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_bystander_with_an_old_prone_is_up_once_time_passes() {
+    let result = the_pair_meets_the_wolf(
+        "old-prone-bystander",
+        |entities| {
+            entities["bram"]["conditions"] = json!(["prone"]);
+            entities["neri"]["conditions"] = json!(["prone"]);
+        },
+        &["bram", "wolf-1"],
+        vec![
+            step(
+                "The wolf runs off.",
+                vec![takes_a_stance("bram", "standing"), ends_the_fight()],
+                json!([
+                    refused(0, "The creature isn't Prone. Check input 'stance'."),
+                    committed(1),
+                    holds("neri", "conditions", json!(["prone"]))
+                ]),
+            ),
+            step(
+                "We walk on for a minute.",
+                vec![tool("advance_srd_lasting_time", json!({"elapsed_rounds": 10}))],
+                json!([committed(0), holds("neri", "conditions", json!([]))]),
+            ),
+        ],
+        vec![],
+        |_| {},
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// No result of the calls `tools` names says that anybody stood up or lost a condition, on its card or
+/// to the Game Master.
+fn nothing_is_said_of_standing(directory: &Path, tools: &[&str]) {
+    let results = saved_results(directory, tools);
+    assert_eq!(results.len(), tools.len(), "{results:?}");
+    for result in &results {
+        for part in ["result_card", "narrative_directives", "narrative_hooks", "logs"] {
+            let said = result["result"].get(part).expect(part).to_string().to_lowercase();
+            for word in ["prone", "stand", "condition is removed"] {
+                assert!(!said.contains(word), "{part}: {said}");
+            }
+        }
+    }
+}
+
+/// When a fight ends there is time to get up. The creature does so without a word about it.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn the_end_of_a_fight_gets_a_prone_creature_up() {
+    let result = bram_faces_the_wolf_then(
+        "prone-at-the-end",
+        vec![step(
+            "I drop flat, and the wolf leaves.",
+            vec![takes_a_stance("bram", "prone"), ends_the_fight()],
+            json!([committed(0), committed(1), holds("bram", "conditions", json!([]))]),
+        )],
+        vec![],
+        |directory| nothing_is_said_of_standing(directory, &["end_combat_encounter"]),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A raging character's last Hit Points go to a hit like anybody's: Mara falls Unconscious and Prone, and
+/// her Rage is over.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_raging_character_dropped_to_0_hit_points_falls_prone() {
+    let mut wolfs_turn = the_wolf_drops_bram();
+    wolfs_turn[1] = wolf_bites(json!({"target": "mara"}));
+    let result = barbarian_fight(
+        "raging-and-dropped",
+        |state| state["hp"] = json!(3),
+        vec![step(
+            "I rage and stand my ground.",
+            [vec![rage()], wolfs_turn, vec![ends_the_fight()]].concat(),
+            json!([
+                committed(2),
+                committed(4),
+                committed(5),
+                mara(&["hp"], json!(0)),
+                mara(&["conditions"], json!(["unconscious", "prone"])),
+                mara(&["rage_active"], json!(false)),
+                mara(&["damage_resistances"], json!([]))
+            ]),
+        )],
+        the_bites_dice(),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A raging character's last 3 Hit Points go to a spell of one damage type, to a spell of two, and to a
+/// fall in a fight, as they do to a bite: Unconscious, Prone, and the Rage is over.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_spell_or_a_fall_drops_a_raging_character_prone() {
+    let rages = |state: &mut J| {
+        let rage = json!({"hp": 3, "rage_active": true, "damage_resistances": ["bludgeoning"],
+                          "rage_added_resistances": ["bludgeoning"]});
+        state.as_object_mut().unwrap().extend(rage.as_object().unwrap().clone());
+    };
+    let is_down = |who: &str| {
+        json!([
+            holds(who, "hp", json!(0)),
+            holds(who, "conditions", json!(["unconscious", "prone"])),
+            holds(who, "rage_active", json!(false)),
+            holds(who, "damage_resistances", json!([]))
+        ])
+    };
+    for (spell, slot, dice) in [("fireball", "spell_slot_3", 8), ("flame_strike", "spell_slot_5", 10)] {
+        let mut cast = NeriCast::new(spell, "cast-point", slot, json!({"aim_point": [40, 0, 0]}))
+            .wolf_at(-40.0)
+            .with_bram([40.0, 0.0, 0.0])
+            .dice([rolled(6, &vec![1; dice]), rolled(20, &[1])].concat());
+        rages(&mut cast.others[0].2);
+        cast.passes(&format!("raging-under-{spell}"), is_down("bram"));
+    }
+    all_pass(vec![the_pair_meets_the_wolf(
+        "raging-and-falling",
+        |entities| rages(&mut entities["neri"]),
+        &ALL_THREE,
+        vec![step(
+            "The ledge gives way under Neri.",
+            vec![tool("resolve_srd_fall", json!({"target_state": "neri", "distance": 10}))],
+            is_down("neri"),
+        )],
+        rolled(6, &[6]),
+        |_| {},
+    )]);
+}
+
+/// What the page is sent of each call of `tool`, as text, apart from the call's own inputs: the page is
+/// sent those with every call, and draws no card from them.
+fn the_page_is_sent(directory: &Path, tool: &str) -> Vec<String> {
+    use sylvia_app::authority::player_projection::player_projection;
+    use sylvia_store::{AuthorityStore, StoreHandle};
+
+    let database = directory.join("campaign.sqlite3");
+    let (store, _thread) =
+        StoreHandle::spawn(move || AuthorityStore::open_for_application_owner(&database, None)).unwrap();
+    let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+    let sent = runtime.block_on(player_projection(&store, "scenario-campaign"));
+    let Ok(sent) = sent else { panic!("the page can't be read") };
+    let sent = sent.into_iter().map(|mut item| {
+        item.safe_payload.remove("parameters");
+        J::Object(item.safe_payload).to_string()
+    });
+    sent.filter(|item| item.contains(tool)).collect()
+}
+
+/// The wolf hides, drops Prone, crawls and stands up. The player is shown no card of its posture, and
+/// neither its name nor its id is in the saved results of those calls, there or as the page is sent them.
+/// The Game Master is told. Its crawl isn't named on the card of its move.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_creature_the_player_cannot_see_changes_its_posture_in_private() {
+    let hides = wolf_takes(
+        "hide_srd_action",
+        json!({"heavily_obscured": true, "cover": "none", "outside_enemy_line_of_sight": true,
+               "enemy_within_5_feet": false, "circumstantial_modifier": 0, "advantage": false,
+               "disadvantage": false}),
+    );
+    let in_private = |index: usize, now: &str, feet: &str| {
+        let told =
+            format!("The player can't see this creature and isn't shown this. Now: {now}. Movement: {feet}");
+        vec![
+            json!({"subject": "tool_results", "path": [index, "result", "result", "result_card"], "equals": null}),
+            json!({"subject": "tool_results",
+                   "path": [index, "result", "result", "narrative_directives", 0, "text"], "equals": told}),
+        ]
+    };
+    let mut expect = vec![committed(1), committed(3), committed(6)];
+    expect.extend(in_private(2, "Prone", "Free"));
+    expect.extend(in_private(4, "Standing", "20 feet, then 10 left"));
+    let result = the_pair_meets_the_wolf(
+        "posture-unseen",
+        |_| {},
+        &ALL_THREE,
+        vec![step(
+            "Where did it go?",
+            vec![
+                ends_the_turn(),
+                hides,
+                takes_a_stance("wolf-1", "prone"),
+                tool("move_srd_scene_creature", json!({"actor_state": "wolf-1", "destination": [5, 5, 0]})),
+                takes_a_stance("wolf-1", "standing"),
+                ends_the_turn(),
+                ends_the_turn(),
+            ],
+            J::Array(expect),
+        )],
+        vec![d20(18)],
+        |directory| {
+            passes_startup_check(directory);
+            let posture = "change_srd_posture";
+            let saved: Vec<String> =
+                saved_results(directory, &[posture]).iter().map(ToString::to_string).collect();
+            for told in [saved, the_page_is_sent(directory, posture)] {
+                assert_eq!(told.len(), 2, "{told:?}");
+                assert!(!told.concat().to_lowercase().contains("wolf"), "{told:?}");
+            }
+            let moves = saved_results(directory, &["move_srd_scene_creature"]);
+            assert_eq!(moves.len(), 1, "{moves:?}");
+            assert!(!moves[0]["result"]["result_card"].to_string().contains("rawl"), "{moves:?}");
+        },
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Healed when no fight is on, a creature is on its feet at once, and again nothing says so.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_character_healed_after_the_fight_stands() {
+    let mut replies = the_wolf_drops_bram();
+    replies.extend([ends_the_fight(), neri_cures("bram", 5)]);
+    let result = the_pair_meets_the_wolf(
+        "healed-after-the-fight",
+        bram_is_nearly_down,
+        &ALL_THREE,
+        vec![step(
+            "The wolf brings me down and leaves.",
+            replies,
+            json!([committed(3), committed(4), holds("bram", "conditions", json!([]))]),
+        )],
+        [the_bites_dice(), rolled(8, &[4, 3])].concat(),
+        |directory| {
+            nothing_is_said_of_standing(directory, &["end_combat_encounter", "cast_spell_outside_combat"])
+        },
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A creature that can't stand when the fight ends stays Prone, and is Prone when the next one starts:
+/// Neri at 0 Hit Points, and Bram held at Speed 0.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_creature_that_cannot_stand_starts_the_next_fight_prone() {
+    let both_are_down = |index: usize| {
+        json!([
+            committed(index),
+            holds("neri", "conditions", json!(["unconscious", "prone"])),
+            holds("bram", "conditions", json!(["restrained", "prone"]))
+        ])
+    };
+    let mut replies = the_wolf_drops_bram();
+    replies[1] = wolf_bites(json!({"target": "neri"}));
+    replies.push(ends_the_fight());
+    let result = the_pair_meets_the_wolf(
+        "still-down-next-fight",
+        |entities| {
+            entities["neri"]["hp"] = json!(3);
+            entities["bram"]["conditions"] = json!(["restrained", "prone"]);
+        },
+        &ALL_THREE,
+        vec![
+            step("It brings Neri down. The fighting stops.", replies, both_are_down(3)),
+            step(
+                "It starts again.",
+                vec![tool(
+                    "start_group_combat_encounter",
+                    json!({"combatants": ALL_THREE, "combat_scenes": []}),
+                )],
+                both_are_down(0),
+            ),
+        ],
+        [the_bites_dice(), vec![d20(20), d20(12), d20(2)]].concat(),
+        |_| {},
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A creature held in a grapple has Speed 0: knocked Prone as well, it can't stand up.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_held_creature_cannot_stand_up() {
+    let result = bram_faces_the_wolf(
+        "prone-held",
+        vec![step(
+            "I pin the wolf.",
+            vec![
+                bram_strikes("grapple"),
+                tool("use_srd_action_surge", json!({"actor": "bram"})),
+                bram_strikes("shove_prone"),
+                ends_the_turn(),
+                takes_a_stance("wolf-1", "standing"),
+                ends_the_turn(),
+            ],
+            json!([
+                committed(2),
+                refused(4, "The creature's Speed is 0 while this condition persists."),
+                holds("wolf-1", "conditions", json!(["grappled", "prone"]))
+            ]),
+        )],
+        vec![d20(2), d20(2)],
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
 /// The GM moves the player's own bard 20 ft out of the wolf's reach.
