@@ -1432,23 +1432,113 @@ fn a_level_offers_only_options_the_rules_carry_out() {
             }
         }
     };
+    every_offer(&table, &mut look);
+    assert!(wrong.is_empty(), "{}", Vec::from_iter(wrong).join("\n"));
+}
+
+/// Look at every card: each level of each class with the choices its picks open, what is still open
+/// after it, and each class taken as a second one.
+fn every_offer(table: &Table, look: &mut dyn FnMut(&str, &Offer)) {
     let rows = listed("In a class the character has");
     let classes: BTreeSet<&str> = rows.iter().map(|row| row[0].as_str()).collect();
     let able = json!({"abilities": {"strength": 15, "dexterity": 15, "constitution": 15, "intelligence": 15,
                                     "wisdom": 15, "charisma": 15}});
     for class in classes {
-        let mut character = starting(&table, class, &able);
+        let mut character = starting(table, class, &able);
         for _ in 2..=20 {
-            let (earned, next, picks) = next_level(&table, &character, &json!({"class": class}));
+            let (earned, next, picks) = next_level(table, &character, &json!({"class": class}));
             look(class, &table.rules.offer(Stage::Advancement, &earned, &picks, &table.campaign));
             look(class, &table.rules.offer(Stage::BetweenLevels, &next, &json!({}), &table.campaign));
             character = next;
         }
         let from = if class == "monk" { "fighter" } else { "monk" };
-        let (earned, _, picks) = next_level(&table, &starting(&table, from, &able), &json!({"class": class}));
+        let (earned, _, picks) = next_level(table, &starting(table, from, &able), &json!({"class": class}));
         look(class, &table.rules.offer(Stage::Advancement, &earned, &picks, &table.campaign));
     }
-    assert!(wrong.is_empty(), "{}", Vec::from_iter(wrong).join("\n"));
+}
+
+/// Every option a card offers says in a line what it does. Classes, skills, tools, languages and
+/// ability scores are names a player knows; the page adds a spell's line, from the Character panel's.
+#[test]
+fn every_option_a_level_offers_says_what_it_does() {
+    let table = srd_lite();
+    let definitions = &runtime_of(SRD_LITE)["definitions"];
+    let record = read_json("rulesets/srd-lite/package-record.json");
+    let panel = record["ui_surfaces"].as_array().unwrap().iter().find(|panel| panel["id"] == "dnd-character");
+    let spells = &panel.unwrap()["source"]["fields"]["spell_summaries"]["value"];
+    let named: BTreeSet<&str> = ["skills_and_tools", "skills", "languages"]
+        .iter()
+        .flat_map(|set| definitions["srd_advancement_option_sets"][set].as_array().unwrap())
+        .map(|option| option["id"].as_str().unwrap())
+        .chain(definitions["srd_advancement_abilities"].as_array().unwrap().iter().filter_map(J::as_str))
+        .collect();
+    let (mut silent, mut said) = (BTreeSet::new(), BTreeSet::new());
+    every_offer(&table, &mut |class, offer| {
+        for choice in offer.choices.iter().filter(|choice| choice.id != "class") {
+            for option in &choice.options {
+                match option.detail.as_deref() {
+                    Some(line) if !line.trim().is_empty() => {
+                        said.insert(choice.id.clone());
+                    }
+                    _ if named.contains(&*option.id) || spells[&*option.id].is_string() => {}
+                    _ => {
+                        silent.insert(format!(
+                            "{class}: {} offers {} without a line",
+                            choice.key(),
+                            option.id
+                        ));
+                    }
+                }
+            }
+        }
+    });
+    assert!(silent.is_empty(), "{}", Vec::from_iter(silent).join("\n"));
+    for choice in ["subclass", "fighting_style", "feat", "choice", "option_learning", "style_replacement"] {
+        assert!(said.contains(choice), "no {choice} was looked at: {said:?}");
+    }
+}
+
+/// A line that promises spells names the ones the rules give: all of a lineage's, and a land's or a
+/// subclass's first ones.
+#[test]
+fn a_line_names_the_spells_the_option_gives() {
+    let definitions = &runtime_of(SRD_LITE)["definitions"];
+    // A weapon on a class's list says the line of its own mastery.
+    for list in definitions["srd_class_weapon_masteries"].as_object().unwrap().values() {
+        for weapon in definitions["srd_advancement_option_sets"][list.as_str().unwrap()].as_array().unwrap() {
+            let mastery = &definitions["weapons"][weapon["id"].as_str().unwrap()]["mastery"];
+            assert!(mastery.is_string() && weapon["mastery"] == *mastery, "{weapon}");
+        }
+    }
+    let subclass = |class: &str, id: &str| {
+        let rows = definitions["srd_advancement_subclasses"][class].as_array().unwrap();
+        rows.iter().find(|row| row["id"] == id).expect("the subclass").clone()
+    };
+    let mut lines: Vec<(String, i64, String)> = Vec::new();
+    let text = |value: &J| value.as_str().expect("a line").to_owned();
+    for (lineage, line) in definitions["srd_lineage_notes"].as_object().unwrap() {
+        lines.push((lineage.clone(), 20, text(line)));
+    }
+    for land in subclass("druid", "circle_of_land")["choices"][0]["options"].as_array().unwrap() {
+        lines.push((format!("land_{}", land["id"].as_str().unwrap()), 3, text(&land["note"])));
+    }
+    lines.push(("life_domain".into(), 3, text(&subclass("cleric", "life_domain")["note"])));
+    lines.push(("fiend_spells".into(), 3, text(&subclass("warlock", "fiend_patron")["note"])));
+    let offered: BTreeSet<&str> = definitions["srd_species_lineages"]
+        .as_object()
+        .unwrap()
+        .values()
+        .flat_map(|lineages| lineages.as_array().unwrap().iter().filter_map(J::as_str))
+        .collect();
+    assert!(offered.iter().all(|lineage| lines.iter().any(|(id, _, _)| id == lineage)), "{offered:?}");
+    for (source, level, line) in &lines {
+        for (spell, from) in definitions["spell_grants"][source]["fixed"].as_object().expect("the spells") {
+            let name = definitions["srd_lite_spell_display_names"][spell].as_str().expect("its name");
+            if from.as_i64().unwrap() <= *level {
+                assert!(line.contains(name), "{source} gives {name}, and its line doesn't say so: {line}");
+            }
+        }
+    }
 }
 
 /// A pick a level couldn't offer isn't lost: the version that builds the option asks for it on the
@@ -1681,13 +1771,12 @@ fn a_spell_the_subclass_always_gives_uses_no_place() {
     assert_eq!(asked.count, Some((base + 1, base + 1)));
     let offer = table.rules.offer(Stage::Advancement, &knows, &dragon, &table.campaign);
     let swaps = offer.choices.iter().find(|choice| {
-        choice.id == "spell_replacement"
-            && choice.options.iter().any(|option| option.id == "sorcerer_chromatic_orb")
+        choice.id == "spell_replacement" && choice.options.iter().any(|option| option.id == "chromatic_orb")
     });
     assert_eq!(
         closed(
             swaps.unwrap_or_else(|| panic!("a Sorcerer may replace a spell: {:#?}", offer.findings)),
-            "sorcerer_chromatic_orb"
+            "chromatic_orb"
         )
         .as_deref(),
         Some("Chromatic Orb comes with Draconic Sorcery now, so its place is already free.")

@@ -105,6 +105,92 @@ impl Rules {
         let yours = yours.cloned().collect();
         Recommendation { choices, yours, card }
     }
+
+    /// The card with every choice answered: `picks`, then what the Ruleset recommends, then the first answer a
+    /// choice left to the player takes. For trying a level, never for showing one.
+    pub(crate) fn answered(
+        &self,
+        stage: Stage,
+        character: &Character,
+        picks: &Json,
+        campaign: &Json,
+    ) -> Card {
+        let mut card = self.recommend(stage, character, picks, campaign).card;
+        let mut given = BTreeSet::new();
+        loop {
+            let mut open = card.offer.choices.iter().filter(|choice| card.missing.contains(&choice.key()));
+            let answer = open.find_map(|choice| {
+                let key = Some(choice.key()).filter(|key| !given.contains(key))?;
+                Some((with_answer(&card.picks, choice, choice.answers().into_iter().next()?), key))
+            });
+            let Some((picks, key)) = answer else { return card };
+            given.insert(key);
+            card = self.recommend(stage, character, &picks, campaign).card;
+        }
+    }
+
+    /// The card answered again without the Ruleset's recommendations: a choice takes the answer `step` steps of
+    /// `steps` into its own, so that the last step takes each one's last. The first step answers what the card leaves
+    /// open. The others change its defaults too, and fill what may stay empty. For trying a level, as
+    /// [`Self::answered`].
+    pub(crate) fn answered_otherwise(
+        &self,
+        stage: Stage,
+        character: &Character,
+        campaign: &Json,
+        (step, steps): (usize, usize),
+    ) -> Card {
+        let fill = |together: bool| {
+            let mut card = self.card(stage, character, &json!({}), campaign);
+            let mut given = BTreeSet::new();
+            loop {
+                let (mut picks, before) = (card.picks.clone(), given.len());
+                for choice in &card.offer.choices {
+                    let mut answers = choice.answers();
+                    let asked = step > 1 || card.missing.contains(&choice.key());
+                    if !asked || answers.is_empty() || !given.insert(choice.key()) {
+                        continue;
+                    }
+                    let at = (2 * step * (answers.len() - 1) + steps) / (2 * steps);
+                    picks = with_answer(&picks, choice, answers.swap_remove(at));
+                    if !together {
+                        break;
+                    }
+                }
+                if given.len() == before {
+                    return card;
+                }
+                card = self.card(stage, character, &picks, campaign);
+            }
+        };
+        // Answers given together may take the same option. One at a time each sees the ones before it.
+        Some(fill(true)).filter(|card| card.ready).unwrap_or_else(|| fill(false))
+    }
+}
+
+impl OfferedChoice {
+    /// Answers that between them take every option left: each one, or as many in a row as the choice needs.
+    fn answers(&self) -> Vec<Json> {
+        let left: Vec<&OfferedOption> = self.options.iter().filter(|option| option.available).collect();
+        let ids: Vec<&str> = left.iter().map(|option| option.id.as_str()).collect();
+        match self.pick {
+            "one" => ids.iter().map(|id| json!(id)).collect(),
+            "many" => {
+                let need = self.count.map_or(0, |(least, most)| least.max(1).min(most));
+                let need = usize::try_from(need).unwrap_or(0).min(ids.len());
+                let starts = if need == ids.len() || need == 0 { need.min(1) } else { ids.len() };
+                let from = |start: usize| ids.iter().cycle().skip(start).take(need).collect::<Vec<_>>();
+                (0..starts).map(|start| json!(from(start))).collect()
+            }
+            "allocate" => points(self, &left).into_iter().collect(),
+            "assign" => {
+                let values = self.values.iter().flatten().cloned();
+                vec![Json::Object(ids.iter().map(|id| (*id).to_owned()).zip(values).collect())]
+            }
+            "text" => vec![json!("Name".chars().take(self.max_length.unwrap_or(0)).collect::<String>())],
+            _ => Vec::new(),
+        }
+    }
 }
 
 /// The recommended answer to `choice`, and where it comes from. `None` when too few recommended
