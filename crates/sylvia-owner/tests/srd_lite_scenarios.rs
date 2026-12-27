@@ -14678,7 +14678,7 @@ fn a_creature_shoved_prone_on_its_way_waits_when_it_can_still_crawl_there() {
 fn a_character_dropped_on_her_way_ends_her_turn() {
     let (bard, mut bard_state) = rift_member(0, "neri", Some("companion"));
     bard_state["hp"] = json!(1);
-    let rolls = [rolled(20, &[15, 5, 18]), rolled(4, &[1, 1])].concat();
+    let rolls = [rolled(20, &[15, 5, 18]), rolled(6, &[2])].concat();
     let result = play(json!({
         "id": "move-dropped", "description": "The wolf's bite drops Neri as she walks away.", "covers": [],
         "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
@@ -18558,7 +18558,7 @@ fn a_players_move_is_attacked_and_cancelled() {
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_player_dropped_on_the_move_ends_their_turn() {
-    let rolls = [rolled(20, &[18]), rolled(4, &[1, 1])].concat();
+    let rolls = [rolled(20, &[18]), rolled(6, &[2])].concat();
     the_player_backs_away_at_once("player-move-dropped", Some(1), None, rolls, json!([neri_hp_is(0)]));
 }
 
@@ -18730,7 +18730,7 @@ fn end_turn_is_on_once_the_players_move_has_ended() {
     let on = (json!(true), J::Null);
     let finished = step("On I go.", vec![the_waiting_move(true)], json!([]));
     the_player_walks_away_from_the_map(None, rolled(20, &[1]), vec![finished], "map-move-done", on.clone());
-    let bite = [rolled(20, &[18]), rolled(4, &[1, 1])].concat();
+    let bite = [rolled(20, &[18]), rolled(6, &[2])].concat();
     the_player_walks_away_from_the_map(Some(1), bite, vec![], "map-move-dropped", on);
 }
 

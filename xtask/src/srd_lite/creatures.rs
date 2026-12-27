@@ -321,6 +321,18 @@ impl Creature {
         let picked = self.entries.iter().filter(|(_, entry)| entry.usable && fits(entry));
         picked.map(|(name, _)| name.as_str()).collect()
     }
+
+    /// Its attacks by how their names may be written: as the book prints them, without capitals, and
+    /// with only the first letter one.
+    fn spelled(&self) -> BTreeMap<String, &str> {
+        let ways = |name: &str| {
+            let small = name.to_lowercase();
+            let sentence = format!("{}{}", &name[..1], &small[1..]);
+            [name.to_owned(), small, sentence]
+        };
+        let attacks = self.named(|entry| entry.attack.is_some());
+        attacks.into_iter().flat_map(|name| ways(name).map(|way| (way, name))).collect()
+    }
 }
 
 fn regex(pattern: &str) -> Regex {
@@ -1145,6 +1157,11 @@ fn definition(creatures: &BTreeMap<String, Creature>) -> Result<String> {
         let _ = writeln!(text, "      condition_immunities: {}", line(&creature.condition_immunities)?);
         let _ = writeln!(text, "      pack_tactics: {}", creature.pack_tactics);
         let _ = writeln!(text, "      attacks: {}", line(&creature.named(|entry| entry.attack.is_some()))?);
+        let spelled = creature.spelled();
+        let _ = writeln!(text, "      spelled: {}", line(&spelled)?);
+        // A rule goes over a list, never over a map's names.
+        let _ = writeln!(text, "      spellings: {}", line(&spelled.keys().collect::<Vec<_>>())?);
+        let _ = writeln!(text, "      at_death: {}", line(&creature.named(|entry| entry.on_death))?);
         let _ =
             writeln!(text, "      recharges: {}", line(&creature.named(|entry| entry.recharge.is_some()))?);
         if creature.entries.is_empty() {
