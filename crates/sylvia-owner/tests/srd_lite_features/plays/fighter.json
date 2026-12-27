@@ -98,7 +98,6 @@
     "rolls": [[20, 17], [20, 5]],
     "steps": [
       {
-        "do": [{"ends_the_fight": true}],
         "shows": [{"at": "hero.death_successes", "book": "successes"}, {"at": "hero.hp", "book": "hp"}]
       }
     ]
@@ -138,7 +137,7 @@
     "initiative": [19, 18, 1],
     "rolls": [[20, 10], [20, 5]],
     "steps": [
-      {"do": [{"ends_the_fight": true}], "shows": [{"at": "hero.hp", "above": 0, "book": "healed"}]}
+      {"shows": [{"at": "hero.hp", "above": 0, "book": "healed"}]}
     ]
   },
   "fighter.champion.survivor/save-then-rally": {

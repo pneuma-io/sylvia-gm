@@ -191,6 +191,14 @@ characters past that level never made, offer it in `character_building.between_l
 of its own. On a precondition of a control that needs the pick, `opens: between_levels` lets a press open
 that card.
 
+When a character that came with one of the Ruleset's Campaign Plans started with a wrong value, correct
+its file for new campaigns, and add `corrections` to this version's entry for the ones already being
+played: the `characters`, each as `plan-id/character-id`, a plain `reason`, and every place the value
+is kept, each with what it `was` and is `now`, or `keep: true` with the `while` in which an effect sets
+it. A character in any other state is left alone. Never correct a character the player made. Carry
+earlier corrections forward from `ui/character-corrections.json`: a version without them can't be taken
+as an update.
+
 For a deliberately small Ruleset or advanced low-level control, the guarded direct-runtime layout
 (`package.json` plus `files/runtime/ruleset.yaml`) remains available. Treat it as the explicit
 advanced path, not the entry requirement for ordinary creation.
