@@ -1,2 +1,2 @@
-# Five scenarios of an ability check in a fight. Each line names one of the ruleset's own tools or one of its inputs.
-ruleset-names crates/sylvia-owner +16
+# Six scenarios of an ability check in a fight. Each line names one of the ruleset's own tools or one of its inputs.
+ruleset-names crates/sylvia-owner +18

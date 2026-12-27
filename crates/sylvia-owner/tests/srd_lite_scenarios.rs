@@ -15811,6 +15811,16 @@ fn a_creature_the_player_cannot_see_changes_its_posture_in_private() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
+const NOT_ITS_TURN: &str = "This check takes the Action, on the creature's own turn. Make it then, and \
+    don't tell how it turns out before. If something forces it on the creature now, set 'uses_action' to \
+    false. Check input 'actor'.";
+const NO_ACTION_LEFT: &str =
+    "This creature has no Action left. It can try this on its next turn. Until then, \
+    don't tell how it turns out, and don't make the check free.";
+const IS_NOT_FREE: &str = "This check takes the Action. Call this again with 'uses_action' true. Only a \
+    Strength, Dexterity or Constitution check, with Athletics, Acrobatics or no skill and without a tool, can \
+    be free.";
+
 /// `actor` tries something no other action covers, against DC 15. `extra` adds inputs.
 fn tries(actor: &str, ability: &str, extra: J) -> J {
     let mut arguments =
@@ -15842,7 +15852,7 @@ fn checked(index: usize, who: &str, outcome: &str, roll: i64, modifier: i64) -> 
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_check_in_a_fight_takes_the_action_once() {
     let forces = || tries("bram", "strength", json!({"skill": "athletics"}));
-    let mut expect = vec![committed(0), refused(1, "No Action left"), holds("bram", "action", json!(0))];
+    let mut expect = vec![committed(0), refused(1, NO_ACTION_LEFT), holds("bram", "action", json!(0))];
     expect.extend(checked(0, "Bram Alder", "Success", 12, 5));
     let result = bram_faces_the_wolf(
         "check-forces-a-door",
@@ -15873,12 +15883,8 @@ fn a_check_that_is_no_action_costs_nothing() {
     };
     let mut expect = vec![
         committed(0),
-        refused(
-            1,
-            "Only a Strength, Dexterity or Constitution check, with Athletics, Acrobatics or no skill and \
-             without a tool, can be free. Check input 'uses_action'.",
-        ),
-        refused(2, "A creature takes this Action on its own turn. Check input 'actor'."),
+        refused(1, IS_NOT_FREE),
+        refused(2, NOT_ITS_TURN),
         committed(3),
         holds("bram", "action", json!(1)),
     ];
@@ -15897,6 +15903,32 @@ fn a_check_that_is_no_action_costs_nothing() {
             J::Array(expect),
         )],
         vec![d20(7), d20(13)],
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Refused as free, the same check is made with the Action. It asks what the character makes of something, so
+/// its card says neither the DC nor how it went. The Game Master is told.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_check_refused_as_free_is_made_with_the_action() {
+    let thinks = |free: J| tries("bram", "intelligence", free);
+    let result = bram_faces_the_wolf(
+        "check-refused-then-made",
+        vec![step(
+            "How does this gate open?",
+            vec![thinks(json!({"uses_action": false})), thinks(json!({}))],
+            json!([
+                refused(0, IS_NOT_FREE),
+                committed(1),
+                holds("bram", "action", json!(0)),
+                result_row(1, 0, "Actor", "Bram Alder"),
+                result_row(1, 1, "Ability", "Intelligence"),
+                {"subject": "tool_results", "path": [1, "result", "result", "context", "_outcome"],
+                 "equals": "failure"}
+            ]),
+        )],
+        vec![d20(3)],
     );
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
@@ -15937,7 +15969,7 @@ fn the_named_actions_keep_their_own_checks_in_a_fight() {
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn an_enemy_forces_a_door_with_its_own_modifier() {
     let forces = || tries("wolf-1", "strength", json!({}));
-    let mut expect = vec![committed(1), refused(2, "No Action left")];
+    let mut expect = vec![committed(1), refused(2, NO_ACTION_LEFT)];
     expect.extend(checked(1, "Wolf", "Failure", 9, 2));
     let result = bram_faces_the_wolf(
         "check-by-the-wolf",

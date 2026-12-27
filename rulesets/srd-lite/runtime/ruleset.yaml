@@ -72892,25 +72892,16 @@ tools:
     - param_known_spell_effect_c456f907323fe8b9
   make_srd_check_action:
     description: Roll an ability or skill check in a fight, for a character, a companion or an enemy, when
-      it tries something no other action covers, such as forcing a door open or picking a lock. Name the
-      ability it takes, with the skill or tool that fits. It spends the creature's Action, on its own turn.
-      Hide, Search, Study, Influence, attacks, saving throws, shoves and escaping a grapple have actions
-      of their own.
+      it tries something no other action covers. Name the ability it takes, with the skill or tool that
+      fits. Forcing or breaking a door, picking a lock and anything done with a tool take the creature's
+      Action, on its own turn. A climb or a jump that is part of a move, or something forced on the
+      creature, is free, so set uses_action false. A creature with no Action left can't try the rest for
+      free and waits for its next turn. Hide, Search, Study, Influence, attacks, saving throws, shoves and
+      escaping a grapple have actions of their own.
     pre_conditions:
     - condition: lasting_state.pending_srd_movement == null and (lasting_state.pending_srd_action_stack ==
         null or len(lasting_state.pending_srd_action_stack) == 0)
-      error: Complete the pending action first.
-    - condition: uses_action == false or (combat.turn_active == true and combat.phase == 'turn_active' and
-        combat.active_actor == _actor_id)
-      error: A creature takes this Action on its own turn. Check input 'actor'.
-    - condition: uses_action == false or not ('incapacitated' in actor_state.conditions or 'paralyzed' in
-        actor_state.conditions or 'petrified' in actor_state.conditions or 'stunned' in actor_state.conditions
-        or 'unconscious' in actor_state.conditions)
-      error: An incapacitated creature cannot take an Action.
-    - condition: uses_action != false or (tool == null and (ability == 'strength' or ability == 'dexterity'
-        or ability == 'constitution') and (skill == null or skill == 'athletics' or skill == 'acrobatics'))
-      error: Only a Strength, Dexterity or Constitution check, with Athletics, Acrobatics or no skill and without
-        a tool, can be free. Check input 'uses_action'.
+      error: Complete the pending action first, then make this check.
     - condition: tool != null or ability != 'wisdom' or not (skill == 'insight' or skill == 'medicine' or skill ==
         'perception' or skill == 'survival')
       error: Search makes this check in a fight. Use search_srd_action.
@@ -72922,6 +72913,25 @@ tools:
       error: Influence makes this check in a fight. Use influence_srd_action.
     - condition: tool != null or ability != 'dexterity' or skill != 'stealth'
       error: Hide makes this check in a fight. Use hide_srd_action.
+    - condition: uses_action != false or (tool == null and (ability == 'strength' or ability == 'dexterity'
+        or ability == 'constitution') and (skill == null or skill == 'athletics' or skill == 'acrobatics'))
+      error: This check takes the Action. Call this again with 'uses_action' true. Only a Strength,
+        Dexterity or Constitution check, with Athletics, Acrobatics or no skill and without a tool, can be
+        free.
+    - condition: uses_action == false or (combat.turn_active == true and combat.phase == 'turn_active' and
+        combat.active_actor == _actor_id)
+      error: This check takes the Action, on the creature's own turn. Make it then, and don't tell how it
+        turns out before. If something forces it on the creature now, set 'uses_action' to false. Check
+        input 'actor'.
+    - condition: uses_action == false or not ('incapacitated' in actor_state.conditions or 'paralyzed' in
+        actor_state.conditions or 'petrified' in actor_state.conditions or 'stunned' in actor_state.conditions
+        or 'unconscious' in actor_state.conditions)
+      error: An incapacitated creature cannot take an Action. Tell that it can't try this, and make no
+        check for it.
+    - condition: uses_action == false or actor_state.action != 0 or (actor_state.surged_action != null and
+        actor_state.surged_action != 0)
+      error: This creature has no Action left. It can try this on its next turn. Until then, don't tell
+        how it turns out, and don't make the check free.
     spends:
     - one_of:
       - resource: surged_action
@@ -73047,6 +73057,21 @@ tools:
           _check_ability: _check_ability
           _check_tool: _check_tool
           _target_number: _target_number
+    - set:
+        field: _shown_outcome
+        value: _outcome
+    - set:
+        field: _shown_target_number
+        value: _target_number
+    - condition: actor.creature_kind == 'character' and (ability == 'wisdom' or ability == 'intelligence' or
+        skill == 'perception' or skill == 'investigation' or skill == 'insight' or skill == 'survival')
+      on_true:
+      - set:
+          field: _shown_outcome
+          value: null
+      - set:
+          field: _shown_target_number
+          value: null
     - call: finish_srd_shared_action_settlements
       params:
         lasting_state: '{_lasting_state_id}'
@@ -73159,14 +73184,16 @@ tools:
         summary:
         - label: Outcome
           value:
-            path: context._outcome
+            path: context._shown_outcome
             labels:
               success: Success
               failure: Failure
           emphasis: true
+          optional: true
         - label: DC
           value:
-            path: context._target_number
+            path: context._shown_target_number
+          optional: true
         - label: Actor
           value:
             path: context._actor_card_name
@@ -73320,8 +73347,9 @@ tools:
       type: boolean
       required: false
       default: true
-      description: False only when the check costs no Action because it is part of moving, such as a hard climb,
-        or because something forces it on the creature, also on another creature's turn. Only a Strength, Dexterity
+      description: False only for a climb or a jump that is part of a move, or for something forced on the
+        creature, also on another creature's turn. Forcing or breaking a door, picking a lock and anything
+        done with a tool take the Action, also when the creature has none left. Only a Strength, Dexterity
         or Constitution check, with Athletics, Acrobatics or no skill, can be free.
     - param_time_stop_state_ffde41c75687f2dd
     - param_lasting_state_f791c68f01bb49c8

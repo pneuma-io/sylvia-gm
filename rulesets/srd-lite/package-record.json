@@ -55479,7 +55479,7 @@
           },
           "uses_action": {
             "default": true,
-            "description": "False only when the check costs no Action because it is part of moving, such as a hard climb, or because something forces it on the creature, also on another creature's turn. Only a Strength, Dexterity or Constitution check, with Athletics, Acrobatics or no skill, can be free.",
+            "description": "False only for a climb or a jump that is part of a move, or for something forced on the creature, also on another creature's turn. Forcing or breaking a door, picking a lock and anything done with a tool take the Action, also when the creature has none left. Only a Strength, Dexterity or Constitution check, with Athletics, Acrobatics or no skill, can be free.",
             "type": "boolean",
             "x-sylvia-gm-role": "ruling"
           }
