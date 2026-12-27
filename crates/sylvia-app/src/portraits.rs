@@ -13,6 +13,7 @@
 //! add nothing to what is sent to the model.
 
 use crate::bundled::index::BundledPackages;
+use crate::bundled_starter_characters::starter_file_prefixes;
 use crate::character_card_import::imported_portrait;
 use crate::character_profiles::{load_character_profile, PlayerLooks};
 use crate::no_ruleset_party::PARTY_INPUT_KEY;
@@ -102,9 +103,8 @@ impl PortraitCatalogue {
             let index = catalogue.portraits.len();
             for subject in &portrait.subjects {
                 if let Subject::Starter(id) = subject {
-                    for operation in ["bundled-srd-starter", "bundled-srd-starter-companion"] {
-                        let suffix = &sha256_hex(format!("{operation}-{id}").as_bytes())[..24];
-                        catalogue.starter_prefixes.insert(format!("participant-{suffix}-"), index);
+                    for prefix in starter_file_prefixes(id) {
+                        catalogue.starter_prefixes.insert(prefix, index);
                     }
                 }
             }

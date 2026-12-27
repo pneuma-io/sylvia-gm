@@ -15,13 +15,15 @@ use sylvia_base::json::float_repr;
 use sylvia_base::text;
 use sylvia_base::yaml::{self, Keys, Loaded, Object, ObjectId, Options, Value};
 use sylvia_base::Json;
+use sylvia_domain::character_corrections::{check_character_corrections, CHARACTER_CORRECTIONS_PATH};
 use sylvia_domain::content::{validate_content_shape, RULESET_TESTS_PATH};
 use sylvia_domain::effects_file::{parse_effects_file, EFFECTS_PATH};
 use sylvia_domain::error::{DomainError, DomainResult, RulesetDiagnostic};
 use sylvia_domain::package_library::canonical_json_bytes;
 use sylvia_domain::package_library::{
-    ENGINE_FEATURE_CHARACTER_FEATURES, ENGINE_FEATURE_EFFECTS, ENGINE_FEATURE_PANEL_WORKSPACES,
-    ENGINE_FEATURE_SHOT_EFFECTS, ENGINE_FEATURE_SPATIAL_CLEARANCE, ENGINE_FEATURE_SPATIAL_MUTATION,
+    ENGINE_FEATURE_CHARACTER_FEATURES, ENGINE_FEATURE_DRY_RUN, ENGINE_FEATURE_EFFECTS,
+    ENGINE_FEATURE_PANEL_WORKSPACES, ENGINE_FEATURE_SHOT_EFFECTS, ENGINE_FEATURE_SPATIAL_CLEARANCE,
+    ENGINE_FEATURE_SPATIAL_MUTATION, ENGINE_FEATURE_SPATIAL_PATH_AWAY,
     ENGINE_FEATURE_SPATIAL_PATH_MOVING_ENTITY, ENGINE_FEATURE_TACTICAL_GRID,
 };
 use sylvia_domain::panel_layout::PANEL_LAYOUT_PATH;
@@ -707,6 +709,9 @@ fn required_engine_features(value: &Py) -> BTreeSet<String> {
                     add(ENGINE_FEATURE_EFFECTS);
                     add(ENGINE_FEATURE_TACTICAL_GRID);
                 }
+                if item.get("dry_run").is_some_and(|body| body.contains("do")) {
+                    add(ENGINE_FEATURE_DRY_RUN);
+                }
                 if item.contains("occupies_cells") {
                     add(ENGINE_FEATURE_SPATIAL_CLEARANCE);
                 }
@@ -721,9 +726,15 @@ fn required_engine_features(value: &Py) -> BTreeSet<String> {
                         add(ENGINE_FEATURE_SPATIAL_CLEARANCE);
                     }
                     let path_query = query.get("query");
-                    if is_path && path_query.is_some_and(|path_query| path_query.contains("moving_entity_id"))
+                    if is_path
+                        && path_query
+                            .as_ref()
+                            .is_some_and(|path_query| path_query.contains("moving_entity_id"))
                     {
                         add(ENGINE_FEATURE_SPATIAL_PATH_MOVING_ENTITY);
+                    }
+                    if path_query.is_some_and(|path_query| path_query.contains("away_from")) {
+                        add(ENGINE_FEATURE_SPATIAL_PATH_AWAY);
                     }
                 }
                 for nested in item.values() {
@@ -792,26 +803,49 @@ fn check_effect_recipes(effects: Option<&[u8]>, runtime: &Py, package: &str) -> 
     }
 }
 
-/// `player_changes` as the package file, when it lists any version. The definition has already
-/// held its shape; what the definition can't say is checked here.
-fn compiled_player_changes(source: &Json, package: &str) -> DomainResult<Option<Vec<u8>>> {
-    let Some(changes) = source.get("player_changes") else { return Ok(None) };
-    let version = source["version"].as_str().unwrap_or_default();
-    let versions = check_player_changes(changes, version).map_err(|faults| {
+/// What `player_changes` compiles to: the lines for the player, and the corrections of the versions
+/// that have any, each as its own package file. The definition has already held their shape; what
+/// the definition can't say is checked here.
+fn compiled_player_changes(source: &Json, package: &str) -> DomainResult<Payloads> {
+    let Some(Json::Array(changes)) = source.get("player_changes") else { return Ok(Vec::new()) };
+    let refused = |faults: Vec<RulesetDiagnostic>, source_path: &dyn Fn(&str) -> String| {
         let faults = faults.into_iter().map(|fault| RulesetDiagnostic {
-            code: "ruleset_source_player_changes_invalid".into(),
+            code: format!("ruleset_source_{}", fault.code),
             phase: "source".into(),
             file: Some(COMPACT_RULESET_SOURCE.into()),
-            path: fault.path.map(|path| path.replacen('$', "$.player_changes", 1)),
+            path: fault.path.map(|path| source_path(&path)),
             package_id: Some(package.into()),
             ..fault
         });
         DomainError::command_rejected_with(INVALID, INVALID_CODE, faults.collect())
-    })?;
-    if versions.is_empty() {
-        return Ok(None);
+    };
+    let (mut lines, mut corrections, mut entries) = (changes.clone(), Vec::new(), Vec::new());
+    for (index, entry) in lines.iter_mut().enumerate() {
+        let Some(corrected) = entry.as_object_mut().and_then(|entry| entry.remove("corrections")) else {
+            continue;
+        };
+        corrections.push(serde_json::json!({"version": entry["version"], "corrections": corrected}));
+        entries.push(index);
     }
-    Ok(Some(canonical_json_bytes(changes)))
+    let lines = Json::Array(lines);
+    check_player_changes(&lines, source["version"].as_str().unwrap_or_default())
+        .map_err(|faults| refused(faults, &|path| path.replacen('$', "$.player_changes", 1)))?;
+    let corrections = Json::Array(corrections);
+    check_character_corrections(&corrections).map_err(|faults| {
+        refused(faults, &|path| {
+            let at = path.strip_prefix("$[").and_then(|rest| rest.split_once(']'));
+            let entry = at.and_then(|(at, rest)| Some((entries.get(at.parse::<usize>().ok()?)?, rest)));
+            entry.map_or_else(
+                || "$.player_changes".into(),
+                |(index, rest)| format!("$.player_changes[{index}]{rest}"),
+            )
+        })
+    })?;
+    Ok([(PLAYER_CHANGES_PATH, lines), (CHARACTER_CORRECTIONS_PATH, corrections)]
+        .into_iter()
+        .filter(|(_, list)| list.as_array().is_some_and(|list| !list.is_empty()))
+        .map(|(path, list)| (path.into(), canonical_json_bytes(&list)))
+        .collect())
 }
 
 /// The state collected across operations.
@@ -1233,9 +1267,7 @@ pub fn compile_ruleset_source(source_bytes: &[u8]) -> DomainResult<CompiledRules
     if let Some(effects) = effects {
         payloads.push((EFFECTS_PATH.into(), effects));
     }
-    if let Some(changes) = compiled_player_changes(&source_json, package)? {
-        payloads.push((PLAYER_CHANGES_PATH.into(), changes));
-    }
+    payloads.extend(compiled_player_changes(&source_json, package)?);
     let mut prompt_fragments = Vec::new();
     let guide = source.item("operating_guide");
     if !matches!(guide, Py::None) {

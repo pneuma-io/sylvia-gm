@@ -242,3 +242,112 @@ fn a_ruleset_may_ask_a_reach_query_for_points() {
         ["Tool 'reach': effect 0 spatial_query points must be true or false"]
     );
 }
+
+/// Two people drawn 0.8 ft wide, and a Large creature drawn 2 ft wide, on open ground.
+fn drawn_small(mover: [f64; 3], other: [f64; 3], half: f64) -> AdmittedSpatialScene {
+    let body = |id: &str, position: [f64; 3], half: f64| {
+        json!({"id": id, "map_id": "field", "position": position,
+               "footprint": {"kind": "box", "half_extents": [half, half]}, "height": 6, "facing": [1, 0],
+               "active": true, "movement": "blocking", "visibility": "opaque", "metadata": {}})
+    };
+    admit_spatial_scene(&json!({
+        "format": 1,
+        "map": {"id": "field", "revision": 1, "bounds": {"min": [0, 0, 0], "max": [100, 100, 60]},
+                "grid": {"cell_size": 5, "unit": "ft", "origin": [0, 0]},
+                "layers": [{"id": "ground", "min_elevation": 0, "max_elevation": 60}]},
+        "geometry": [], "entities": [body("mover", mover, 0.4), body("other", other, half)],
+        "zones": [], "terrain": []
+    }))
+    .expect("an admissible scene")
+}
+
+/// The query for a mover that goes to `destination`, with the circles both control.
+fn between_circles(destination: [f64; 3], radii: [f64; 2]) -> Json {
+    json!({"kind": "body_proximity", "map_id": "field", "moving_entity_id": "mover", "fixed_entity_id": "other",
+           "destination": destination, "radius": 5, "points": true,
+           "moving_radius": radii[0], "fixed_radius": radii[1]})
+}
+
+fn close(found: &Json, wanted: f64) {
+    let found = found.as_f64().expect("a number");
+    assert!((found - wanted).abs() < 1e-9, "{found} is not {wanted}");
+}
+
+/// The gap runs from the edge of one circle to the edge of the other, the same in every direction,
+/// whatever size the bodies are drawn, and never below 0.
+#[test]
+fn a_reach_query_measures_between_the_circles_two_creatures_control() {
+    let other = [50.0, 50.0, 0.0];
+    for (mover, radii, gap) in [
+        ([60.0, 50.0, 0.0], [2.5, 2.5], 5.0),
+        ([56.0, 58.0, 0.0], [2.5, 2.5], 5.0),
+        ([55.0, 55.0, 0.0], [2.5, 2.5], 50.0_f64.sqrt() - 5.0),
+        ([57.5, 50.0, 0.0], [2.5, 5.0], 0.0),
+        ([52.0, 50.0, 0.0], [2.5, 2.5], 0.0),
+    ] {
+        let there = resolve(&drawn_small(mover, other, 1.0), between_circles(mover, radii));
+        assert_eq!(there["hit"], json!(true), "{mover:?} {there}");
+        close(&there["minimum_distance"], gap);
+    }
+    let past = [60.1, 50.0, 0.0];
+    let answer = resolve(&drawn_small(past, other, 1.0), between_circles(past, [2.5, 2.5]));
+    assert_eq!(answer["hit"], json!(false), "{answer}");
+}
+
+/// Without a radius, or with null, a body counts as it is drawn: a door, a hand in the air.
+#[test]
+fn a_reach_query_without_a_circle_measures_the_drawn_body() {
+    let (mover, other) = ([60.0, 50.0, 0.0], [50.0, 50.0, 0.0]);
+    let scene = drawn_small(mover, other, 1.0);
+    let ask = |fields: &[(&str, Json)]| {
+        let mut query = json!({"kind": "body_proximity", "map_id": "field", "moving_entity_id": "mover",
+                               "fixed_entity_id": "other", "destination": mover, "radius": 5});
+        for (name, value) in fields {
+            query[*name] = value.clone();
+        }
+        resolve(&scene, query)["minimum_distance"].clone()
+    };
+    close(&ask(&[]), 8.6);
+    close(&ask(&[("moving_radius", Json::Null), ("fixed_radius", Json::Null)]), 8.6);
+    close(&ask(&[("moving_radius", json!(2.5)), ("fixed_radius", Json::Null)]), 6.5);
+}
+
+/// A move that leaves a reach names the place where the gap passes it, and a creature flying close
+/// overhead is still within reach.
+#[test]
+fn a_reach_query_between_circles_finds_where_a_move_leaves_and_counts_height() {
+    let (from, other) = ([55.0, 50.0, 0.0], [50.0, 50.0, 0.0]);
+    let leaves = resolve(&drawn_small(from, other, 0.4), between_circles([80.0, 50.0, 0.0], [2.5, 2.5]));
+    close(&leaves["exit_point"][0], 60.0);
+
+    // Six feet tall, so feet at 9 ft are 3 ft above the head.
+    let above = [50.0, 50.0, 9.0];
+    let scene = drawn_small(above, other, 0.4);
+    let overhead = resolve(&scene, between_circles(above, [2.5, 2.5]));
+    assert_eq!(overhead["hit"], json!(true), "{overhead}");
+    close(&overhead["minimum_distance"], 3.0);
+    let rises = resolve(&scene, between_circles([50.0, 50.0, 30.0], [2.5, 2.5]));
+    close(&rises["exit_point"][2], 11.0);
+    // Four feet across and four up is the straight line between them, not the longer side.
+    let slant = [59.0, 50.0, 10.0];
+    let answer = resolve(&drawn_small(slant, other, 0.4), between_circles(slant, [2.5, 2.5]));
+    assert_eq!(answer["hit"], json!(false), "{answer}");
+    close(&answer["minimum_distance"], 32.0_f64.sqrt());
+}
+
+#[test]
+fn a_reach_query_refuses_a_circle_that_is_no_size() {
+    let mover = [60.0, 50.0, 0.0];
+    let scene = drawn_small(mover, [50.0, 50.0, 0.0], 1.0);
+    let refused = admit_spatial_query(&scene, &between_circles(mover, [0.0, 2.5])).expect_err("no size");
+    assert!(format!("{refused:?}").contains("Occupied radius must be positive"), "{refused:?}");
+    assert_eq!(
+        proximity_findings(Some("true\n      moving_radius: '{mine}'\n      fixed_radius: 5")),
+        Vec::<String>::new()
+    );
+    let findings = proximity_findings(Some("true\n      moving_radius: 0"));
+    assert!(
+        findings.iter().any(|finding| finding.contains("moving_radius must be a finite valid radius")),
+        "{findings:?}"
+    );
+}

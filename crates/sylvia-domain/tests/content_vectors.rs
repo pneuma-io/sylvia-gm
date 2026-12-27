@@ -124,7 +124,12 @@ fn catalogue_matches_python_bytes() {
     let hashes = catalogue["definition_sha256"].as_object().unwrap();
     assert_eq!(hashes.len(), 24);
     // Definitions changed on purpose since Python recorded them (docs/rust-port/differences.md).
-    const CHANGED: [(&str, &str, &str); 6] = [
+    const CHANGED: [(&str, &str, &str); 7] = [
+        (
+            "campaign_plan",
+            "594231a2eae8d3d2f16242c2eebb48ae9117775d845d7d0aa316b1b4c287d89f",
+            "a Plan may offer itself to a new player (docs/rust-port/differences/adventures-for-new-players.md)",
+        ),
         (
             "character_profile_v2",
             "3f6a516b24eefc1f312a24008d53cb1a73ab208175ea9085753bcde73cf20c93",
@@ -132,12 +137,13 @@ fn catalogue_matches_python_bytes() {
         ),
         (
             "package_runtime",
-            "3e2eda0f804c538204fd5a9e93df658af41cb6694dd11a2c355a77504d1c7842",
+            "f8d0f11546d69206369a8b0229d9d9dc1d854ebfd60b4ee86250773d6889d371",
             "VD11: a runtime may declare action_guarantees (#291); VD16: the play_effect step (#917); \
              VD18: a runtime may declare character_building (#1158); VD19: state kinds and a parameter's kind (#1152); \
              VD20: a precondition's reason (#1152); \
              VD21: resources and what a tool spends (#1152); VD22: when a payment applies, a list of refills (#1152); \
              VD23: the turn starts (#1152); VD24: a tool may say it costs nothing (#1152); \
+             a rule asked first (docs/rust-port/differences/a-rule-can-be-asked-first.md); \
              what characters have (docs/rust-port/differences/features-are-declared-as-data.md); \
              features that are used (docs/rust-port/differences/features-can-be-used.md); \
              a tool may be refused whole, and value_or (docs/rust-port/differences/action-refused-whole.md, \
@@ -145,25 +151,28 @@ fn catalogue_matches_python_bytes() {
         ),
         (
             "package_archive",
-            "9cde47a6aa6736a25ad57d2c741bcf221c65921a1065ceff8de7170a140afdf5",
+            "416efdb79569bd28e1c5bf20915476919f09f7aa705ec86fd1e733d6f33ef698",
             "VD12, VD13, VD14: spell, slot, recipients and direction on a coordinate map (#607, #1089); a panel action may carry a cost or a message; \
-             VD20: who has a control, where its choices come from, a participant's entity kind (#1152)",
+             VD20: who has a control, where its choices come from, a participant's entity kind (#1152); \
+             a control asks for its picks (docs/rust-port/differences/a-button-asks-for-its-picks.md)",
         ),
         (
             "package_draft_record",
-            "a4ea7c5e72e34c8e64a15023276ca87958aca863b4e1c8d69060985a1acdc59f",
+            "50c8f5a02c1b7de4fd215c12c43db6b3f59f2b37cfae3aaadbebdecf03e6af3a",
             "VD12, VD13, VD14: spell, slot, recipients and direction on a coordinate map (#607, #1089); a panel action may carry a cost or a message; \
-             VD20: who has a control, where its choices come from, a participant's entity kind (#1152)",
+             VD20: who has a control, where its choices come from, a participant's entity kind (#1152); \
+             a control asks for its picks (docs/rust-port/differences/a-button-asks-for-its-picks.md)",
         ),
         (
             "panel_declaration",
-            "219ab08a639b0cf25338c97ef71629166b1b8c7172a02838aad7acfec5727045",
+            "9e7804f8f993b02fe1e39fd725726abb85532f6dc7f4b5ad680ee195611dcba5",
             "VD12, VD13, VD14: spell, slot, recipients and direction on a coordinate map (#607, #1089); a panel action may carry a cost or a message; \
-             VD20: who has a control, where its choices come from (#1152)",
+             VD20: who has a control, where its choices come from (#1152); \
+             a control asks for its picks (docs/rust-port/differences/a-button-asks-for-its-picks.md)",
         ),
         (
             "ruleset_source",
-            "928d0780753c15bba337918843c24ff8ac7c618e38f250d4cdac807befbe9e09",
+            "bc24bac4c8ce1b604e6994691bbcc4333e9e0f93300ed4585a1d56bd47815c9b",
             "VD12, VD13, VD14: spell, slot, recipients and direction on a coordinate map (#607, #1089); a panel action may carry a cost or a message; \
              VD16: the play_effect step (#917); VD17: the effects section (#917); VD19: state kinds and a parameter's kind (#1152); \
              VD20: who has a control, where its choices come from, a participant's entity kind (#1152); \
@@ -171,9 +180,12 @@ fn catalogue_matches_python_bytes() {
              VD23: a source may declare the action guarantees, among them the turn starts (#1152); \
              VD24: a tool may say it costs nothing (#1152); \
              what a version changes for the player (docs/rust-port/differences/update-says-what-changes.md); \
+             a rule asked first (docs/rust-port/differences/a-rule-can-be-asked-first.md); \
+             a control asks for its picks (docs/rust-port/differences/a-button-asks-for-its-picks.md); \
              what characters have (docs/rust-port/differences/features-are-declared-as-data.md); \
              features that are used (docs/rust-port/differences/features-can-be-used.md); \
-             a tool may be refused whole (docs/rust-port/differences/action-refused-whole.md)",
+             a tool may be refused whole (docs/rust-port/differences/action-refused-whole.md); \
+             values a version corrects on shipped characters (docs/rust-port/differences/update-corrects-shipped-characters.md)",
         ),
     ];
     for (name, expected) in hashes {

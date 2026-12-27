@@ -11,12 +11,14 @@
 //! [`ActionError::Store`], whose coded refusals carry their class.
 
 use crate::common::rejected_with;
+use crate::package_mechanic::ControlNames;
+use crate::ruleset_check::panel_characters::{CHARACTER_ROOTS, CHOICE_ROOTS};
 use sylvia_base::{CodedError, Json, JsonMap};
 use sylvia_domain::authority::{
     canonical_payload_is_safe, mechanic_outcome_is_safe, validate_authority_identity, ActionCommand,
-    ActionReceipt, ActionStatus, AwaitingChoiceReceipt, CampaignRecord, LifecycleState, MechanicContext,
-    MechanicOutcome, MechanicsChoiceAnswer, MechanicsChoiceResolution, PackageLock, PackageLockEntry,
-    Participant, PendingMechanicsAction, PlayerProjection, PlayerProjectionKind,
+    ActionReceipt, ActionStatus, AwaitingChoiceReceipt, CampaignRecord, CampaignState, LifecycleState,
+    MechanicContext, MechanicOutcome, MechanicsChoiceAnswer, MechanicsChoiceResolution, PackageLock,
+    PackageLockEntry, Participant, PendingMechanicsAction, PlayerProjection, PlayerProjectionKind,
     ResolveMechanicsChoiceCommand, TurnStatus,
 };
 use sylvia_domain::json_read::same_value;
@@ -154,6 +156,26 @@ pub(super) fn participant_context(participant: &Participant) -> Json {
     payload.insert("adaptation_id".into(), text(&fields.adaptation_id));
     payload.insert("data".into(), Json::Object(fields.data.clone()));
     Json::Object(payload)
+}
+
+/// The names a control's own declarations read for a character, as the ruleset check reads them
+/// (`rules_controls`): its participant record and its entity, and for a choice the campaign's
+/// state and fight. `definitions` comes from the Ruleset itself, and `value` is a listed value.
+pub(super) fn character_names(
+    campaign: &CampaignState,
+    package_id: &str,
+    character: Option<&str>,
+) -> ControlNames {
+    let root = |key: &str| campaign.state.get(&format!("{package_id}.{key}")).cloned().unwrap_or(Json::Null);
+    let [record, entity] = CHARACTER_ROOTS;
+    let [state, combat, _, _] = CHOICE_ROOTS;
+    let mut names = ControlNames::from([state, combat].map(|key| (key, root(key))));
+    if let Some(character) = character {
+        let participant = campaign.participants.iter().find(|item| item.participant_id() == character);
+        names.insert(record, &participant.map_or(Json::Null, participant_context));
+        names.insert(entity, root("entities").get(character).unwrap_or(&Json::Null));
+    }
+    names
 }
 
 /// The checks on a typed outcome: identities of the state mutations, participant mutations and
@@ -496,6 +518,7 @@ fn measured_inputs(
         .collect();
     let measuring = MechanicContext {
         campaign_id: command.campaign_id.clone(),
+        campaign_revision: basis.campaign.revision,
         turn_id: command.turn_id.clone(),
         action_id: command.action_id.clone(),
         state: basis.state.clone(),
@@ -548,6 +571,7 @@ fn execute_on(
         .collect();
     let context = MechanicContext {
         campaign_id: command.campaign_id.clone(),
+        campaign_revision: basis.campaign.revision,
         turn_id: command.turn_id.clone(),
         action_id: command.action_id.clone(),
         state: basis.state.clone(),
@@ -973,6 +997,7 @@ fn resumed_on(
         .map_err(measured)?;
     let context = MechanicContext {
         campaign_id: pending.campaign_id.clone(),
+        campaign_revision: basis.campaign.revision,
         turn_id: pending.turn_id.clone(),
         action_id: pending.action_id.clone(),
         state: basis.state.clone(),
@@ -1092,10 +1117,13 @@ fn answered_on(
             after_roll: !rolled.is_empty(),
         });
     }
-    // The pending choice's own origin, or the preparation click's.
+    // The pending choice's own origin, or the answer's.
     let origin = match &pending.player_action_origin {
         Some(origin) => Some(origin.clone()),
-        None => preparation_origin(store, pending, command)?,
+        None if set_aside.is_none() || answers_preparation(store, pending)? => {
+            answer_origin(pending, command)?
+        }
+        None => None,
     };
     let mut outcome = crate::player_actions::retain_player_action_origin(outcome, origin.as_ref());
     if !derived_facts.is_empty() {
@@ -1128,28 +1156,27 @@ fn answered_on(
     })))
 }
 
-/// A preparation choice answered in a session is the player's event: its origin is the click,
-/// read only when the answer commits.
-fn preparation_origin(
+/// Whether the open question is the one a fight's preparation asks.
+fn answers_preparation(
     store: &AuthorityStore,
+    pending: &PendingMechanicsAction,
+) -> Result<bool, ExecuteFailure> {
+    let boundary = super::turn_reads::preparation_boundary_on(store, &pending.campaign_id)?;
+    let Some(preparation) = boundary.and_then(|boundary| boundary.preparation) else { return Ok(false) };
+    let names =
+        |key: &str, value: &str| same_value(&Json::from(value), preparation.get(key).unwrap_or(&Json::Null));
+    Ok(names("package_id", &pending.package_id) && names("intent", &pending.tool_name))
+}
+
+/// The answer to a question from the Game Master's action is the player's event, and Sylvia replies
+/// to it by herself: the reply that asked ended at the question, so whatever else the player had
+/// asked for in the same message still waits. An answer given outside a session has nobody to
+/// reply to.
+fn answer_origin(
     pending: &PendingMechanicsAction,
     command: &ResolveMechanicsChoiceCommand,
 ) -> Result<Option<JsonMap>, ExecuteFailure> {
-    if pending.player_action_origin.is_some() || command.session_id.is_none() {
-        return Ok(None);
-    }
-    let Some(boundary) = super::turn_reads::preparation_boundary_on(store, &command.campaign_id)? else {
-        return Ok(None);
-    };
-    let Some(preparation) = &boundary.preparation else { return Ok(None) };
-    let matches = same_value(
-        &Json::from(pending.package_id.as_str()),
-        preparation.get("package_id").unwrap_or(&Json::Null),
-    ) && same_value(
-        &Json::from(pending.tool_name.as_str()),
-        preparation.get("intent").unwrap_or(&Json::Null),
-    );
-    if !matches {
+    if command.session_id.is_none() {
         return Ok(None);
     }
     let mut source = JsonMap::new();
@@ -1169,5 +1196,10 @@ fn preparation_origin(
     policy.insert("confirmation".into(), "required".into());
     policy.insert("response".into(), "automatic".into());
     origin.insert("policy".into(), Json::Object(policy));
+    // The reply reads what was asked and what the player said to it, in the card's own words.
+    if let Some(answer) = pending.choice.options.iter().find(|option| option.option_id == command.option_id) {
+        origin.insert("question".into(), pending.choice.prompt.as_str().into());
+        origin.insert("answer".into(), answer.label.as_str().into());
+    }
     Ok(Some(origin))
 }

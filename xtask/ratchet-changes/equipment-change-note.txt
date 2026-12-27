@@ -1,0 +1,2 @@
+# The equipment button's page test builds weapon sets with a main and an off hand.
+ruleset-names tests +3

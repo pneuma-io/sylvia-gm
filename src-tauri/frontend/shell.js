@@ -8,6 +8,7 @@
   const { campaignOpenSession, concisePackageLabel, recentCampaign, renderBuilderChatRail, showHome } =
     window.SylviaCampaignIndex;
   const { ACTION_QUEUE_PANEL_ID, gamePanels, panelLayout, savePanelLayout } = window.SylviaGamePanels;
+  const { decisionPause } = window.SylviaActionQueue;
   const { openCampaign } = window.SylviaSessionView;
   const { startBuilderChat } = window.SylviaCampaignActions;
   // ---- End of imports ----
@@ -263,17 +264,27 @@
   function renderQueueBadge(projection) {
     const badge = $('queue-badge');
     if (!badge) return;
+    const view = projection?.surfaces?.find((surface) => surface.id === ACTION_QUEUE_PANEL_ID)?.data;
     /** @type {{ session_id?: string, status?: string, steps?: { status: string }[] } | undefined} */
-    const queue = projection?.surfaces?.find((surface) => surface.id === ACTION_QUEUE_PANEL_ID)?.data?.queue;
+    const queue = view?.queue;
     const steps = queue?.session_id === state.activeSessionId ? queue?.steps || [] : [];
     const count = (/** @type {string} */ status) => steps.filter((step) => step.status === status).length;
     const queued = count('pending'),
       sending = count('executing'),
       choosing = count('awaiting_choice');
-    const review = queued && ['failed', 'paused', 'stale'].includes(queue?.status ?? '');
+    // While Sylvia settles what the rules left to her, the player has nothing to review.
+    const waiting = queued && view?.busy && decisionPause(queue);
+    const review = queued && !waiting && ['failed', 'paused', 'stale'].includes(queue?.status ?? '');
+    const queuedLabel = waiting
+      ? 'queued · waiting for the GM'
+      : review
+        ? 'queued · needs review'
+        : view?.running
+          ? 'queued · running'
+          : 'queued';
     const parts = /** @type {[number, string][]} */ (
       [
-        queued ? [queued, review ? 'queued · needs review' : 'queued'] : null,
+        queued ? [queued, queuedLabel] : null,
         sending ? [sending, 'sending · unconfirmed'] : null,
         choosing ? [choosing, 'awaiting choice'] : null,
       ].filter(Boolean)

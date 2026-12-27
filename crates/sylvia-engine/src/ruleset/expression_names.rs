@@ -546,7 +546,7 @@ fn each_effect(effects: Option<&Data>, visit: &mut dyn FnMut(&Data)) {
         }
         for (_, body) in pairs {
             if let Data::Dict(_) = body {
-                for branch in ["on_true", "on_false", "do", "on_save", "consequence"] {
+                for branch in ["on_true", "on_false", "do", "on_save", "consequence", "on_refusal"] {
                     each_effect(body.get_str(branch), visit);
                 }
             }
@@ -566,7 +566,7 @@ fn each_effect_at(effects: Option<&Data>, path: &str, visit: &mut dyn FnMut(&Dat
         }
         for (key, body) in pairs {
             if let Data::Dict(_) = body {
-                for branch in ["on_true", "on_false", "do", "on_save", "consequence"] {
+                for branch in ["on_true", "on_false", "do", "on_save", "consequence", "on_refusal"] {
                     let inner = format!("{at}.{}.{branch}", to_str(key));
                     each_effect_at(body.get_str(branch), &inner, visit);
                 }
@@ -671,7 +671,7 @@ impl Reads<'_> {
                 }
                 self.texts(body, &body_path, loops, &handler);
                 if let Data::Dict(_) = body {
-                    for branch in ["on_true", "on_false", "on_save", "consequence"] {
+                    for branch in ["on_true", "on_false", "do", "on_save", "consequence", "on_refusal"] {
                         self.effects(body.get_str(branch), &format!("{body_path}.{branch}"), loops);
                     }
                 }
@@ -712,7 +712,7 @@ impl Reads<'_> {
                 for (key, item) in pairs {
                     let key = to_str(key);
                     if skipped.contains(&key.as_str())
-                        || ["condition", "on_true", "on_false", "do", "on_save", "consequence"]
+                        || ["condition", "on_true", "on_false", "do", "on_save", "consequence", "on_refusal"]
                             .contains(&key.as_str())
                     {
                         continue;

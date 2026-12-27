@@ -81,6 +81,7 @@ fn thrown(call: &str) -> Option<Json> {
     let outcome = mechanic
         .execute(&MechanicContext {
             campaign_id: "campaign".into(),
+            campaign_revision: 1,
             turn_id: "turn".into(),
             action_id: "action".into(),
             state: roots,

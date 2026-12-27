@@ -17,6 +17,12 @@ pub fn required_transition_can_run(state: &ProviderTurnState) -> bool {
     !state.locals.required_transitions.is_empty()
         && !state.obligations.engine_transition_review_pending
         && !state.obligations.automatic_step_left_to_gm
+        && !story_goes_back(state)
+}
+
+/// The player is owed a say before another turn begins, so this reply tells what happened and ends.
+pub fn story_goes_back(state: &ProviderTurnState) -> bool {
+    state.progress.story_goes_back
 }
 
 pub fn actor_decision_can_be_requested(state: &ProviderTurnState) -> bool {
@@ -24,6 +30,7 @@ pub fn actor_decision_can_be_requested(state: &ProviderTurnState) -> bool {
         && !state.obligations.automatic_step_left_to_gm
         && !state.locals.participant_ooc_only
         && state.locals.open_question.is_none()
+        && !story_goes_back(state)
 }
 
 pub fn tool_round_needs_correction(state: &ProviderTurnState) -> bool {

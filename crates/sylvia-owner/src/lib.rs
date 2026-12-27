@@ -34,6 +34,7 @@ pub mod run;
 pub mod sentences;
 pub mod services;
 pub mod session_reasoning;
+pub mod sign_ins;
 pub mod startup_refusal;
 pub mod turn_owner;
 pub mod util;

@@ -801,7 +801,7 @@ impl Walk<'_> {
         }
         self.texts(body, path, handler);
         if let Data::Dict(_) = body {
-            for branch in ["on_true", "on_false", "on_save", "consequence", "do"] {
+            for branch in ["on_true", "on_false", "on_save", "consequence", "do", "on_refusal"] {
                 self.effects(body.get_str(branch), &format!("{path}.{branch}"));
             }
         }
@@ -842,7 +842,8 @@ impl Walk<'_> {
             let key = to_str(key);
             if skipped.contains(&key.as_str())
                 || ["condition", "field", "list", "amount", "collection"].contains(&key.as_str())
-                || ["on_true", "on_false", "do", "on_save", "consequence"].contains(&key.as_str())
+                || ["on_true", "on_false", "do", "on_save", "consequence", "on_refusal"]
+                    .contains(&key.as_str())
             {
                 continue;
             }
@@ -879,7 +880,7 @@ fn each_effect(effects: Option<&Data>, visit: &mut dyn FnMut(&Data)) {
         }
         for (_, body) in pairs {
             if let Data::Dict(_) = body {
-                for branch in ["on_true", "on_false", "do", "on_save", "consequence"] {
+                for branch in ["on_true", "on_false", "do", "on_save", "consequence", "on_refusal"] {
                     each_effect(body.get_str(branch), visit);
                 }
             }

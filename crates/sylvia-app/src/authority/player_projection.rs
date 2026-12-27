@@ -7,7 +7,8 @@
 
 use super::actions::ActionError;
 use super::content_reads::CatalogTool;
-use super::direct_actions::{check_player_action, player_control_scope, Failure};
+use super::direct_actions::{check_player_action, player_control_scope};
+use super::failure::Failure;
 use super::narration_attempts::can_redirect_interruption;
 use std::collections::{BTreeMap, BTreeSet};
 use sylvia_base::{Json, JsonMap};
@@ -440,6 +441,27 @@ struct History<'a> {
 /// reason, as the card's projection gives them.
 pub type KeptCard = (String, Vec<(bool, Json)>);
 
+/// Whether a saved result says the action was not carried out: it failed while it ran, or the Ruleset
+/// answered it with a refusal.
+fn unsuccessful(payload: &JsonMap) -> bool {
+    let result = payload.get("result");
+    let status =
+        |of: Option<&Json>| matches!(of.and_then(Json::as_str), Some("failed" | "error" | "rejected"));
+    status(payload.get("status"))
+        || status(result.and_then(|result| result.get("status")))
+        || result.and_then(|result| result.get("success")) == Some(&Json::Bool(false))
+}
+
+/// Whether the player pressed for this action, and not the Game Master.
+fn is_players_own(store: &AuthorityStore, campaign_id: &str, action_id: &str) -> Result<bool, ActionError> {
+    let markers = store.player_action_markers(
+        campaign_id,
+        &[action_id],
+        sylvia_domain::player_actions::PLAYER_ACTION_ORIGIN,
+    )?;
+    Ok(markers.iter().any(|marker| marker.get("origin").is_some_and(|origin| !origin.is_null())))
+}
+
 /// The player's words for what a reply told and the game couldn't save, by the Campaign File's
 /// collection; `action` is a game action the rules refused.
 fn unsaved_name(kind: &str) -> &'static str {
@@ -580,6 +602,9 @@ fn project(
                     if let Some(Json::Object(parameters)) = call.get("parameters") {
                         payload.insert("parameters".into(), Json::Object(parameters.clone()));
                     }
+                }
+                if unsuccessful(&payload) && is_players_own(store, campaign_id, &action_key)? {
+                    payload.insert("player_action".into(), true.into());
                 }
                 let controls = card_control_readiness(
                     store,

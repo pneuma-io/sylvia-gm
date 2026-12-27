@@ -12,8 +12,8 @@ use crate::inventory::inventory_holding_schema;
 use crate::json_read::{has_exact_keys, has_items};
 use crate::model_capability::validate_capability_tier_id;
 use crate::starting_state::{
-    parse_state_schemas, StateSchema, PRIVATE_STATE_FEATURE, REQUIRED_STARTING_STATE_FEATURE,
-    STARTING_STATE_FEATURE,
+    parse_plan_levels, parse_state_schemas, PlanLevelPaths, StateSchema, PRIVATE_STATE_FEATURE,
+    REQUIRED_STARTING_STATE_FEATURE, STARTING_STATE_FEATURE,
 };
 use serde_json::json;
 use std::collections::BTreeMap;
@@ -25,11 +25,18 @@ pub const PACKAGE_RUNTIME_FORMAT: i64 = 1;
 pub const ENGINE_FEATURE_SPATIAL_MUTATION: &str = "spatial_mutation.v1";
 pub const ENGINE_FEATURE_SPATIAL_PATH_MOVING_ENTITY: &str = "spatial_path_moving_entity.v1";
 pub const ENGINE_FEATURE_SPATIAL_CLEARANCE: &str = "spatial_clearance.v1";
+/// A `path` query that leads away from a point.
+pub const ENGINE_FEATURE_SPATIAL_PATH_AWAY: &str = "spatial_path_away.v1";
+/// The `dry_run` step.
+pub const ENGINE_FEATURE_DRY_RUN: &str = "dry_run.v1";
 pub const ENGINE_FEATURE_SHOT_EFFECTS: &str = "shot_effects.v1";
 pub const ENGINE_FEATURE_EFFECTS: &str = "effects.v1";
 pub const ENGINE_FEATURE_CHARACTER_FEATURES: &str = "character_features.v1";
 pub const ENGINE_FEATURE_PANEL_WORKSPACES: &str = "panel_workspaces.v1";
 pub const ENGINE_FEATURE_TACTICAL_GRID: &str = "tactical_grid.v1";
+/// The runtime's `character_building` section. A Sylvia without it plays such a package with the
+/// section unread, so a package that has the section requires the feature.
+pub const ENGINE_FEATURE_CHARACTER_BUILDING: &str = "character_building.v1";
 
 pub const SUPPORTED_ENGINE_FEATURES: &[&str] = &[
     "spatial_circle_overlap.v1",
@@ -43,6 +50,8 @@ pub const SUPPORTED_ENGINE_FEATURES: &[&str] = &[
     ENGINE_FEATURE_SPATIAL_MUTATION,
     ENGINE_FEATURE_SPATIAL_PATH_MOVING_ENTITY,
     ENGINE_FEATURE_SPATIAL_CLEARANCE,
+    ENGINE_FEATURE_SPATIAL_PATH_AWAY,
+    ENGINE_FEATURE_DRY_RUN,
     ENGINE_FEATURE_SHOT_EFFECTS,
     ENGINE_FEATURE_EFFECTS,
     ENGINE_FEATURE_PANEL_WORKSPACES,
@@ -57,6 +66,7 @@ pub const SUPPORTED_ENGINE_FEATURES: &[&str] = &[
     "runtime_immutable_collections.v1",
     "entity_creation.v1",
     ENGINE_FEATURE_CHARACTER_FEATURES,
+    ENGINE_FEATURE_CHARACTER_BUILDING,
 ];
 
 str_enum! {
@@ -357,6 +367,8 @@ pub struct PackageManifest {
     pub participant_artifacts: Vec<ParticipantArtifactDeclaration>,
     pub content_declarations_path: Option<String>,
     pub state_schemas: Vec<StateSchema>,
+    /// Beside the schemas, not in one: naming the levels changes no contract a saved campaign has.
+    pub plan_levels: Option<PlanLevelPaths>,
 }
 
 impl PackageManifest {
@@ -377,6 +389,20 @@ impl PackageManifest {
             .flatten()
             .filter_map(|(item, name)| Some((item.clone(), name.as_str()?.to_owned())))
             .collect()
+    }
+
+    /// The level a Plan's starting `mechanics` begin at, and the highest its party can reach when that is
+    /// above it, read where this Ruleset says they are.
+    pub fn plan_levels(&self, mechanics: &Json) -> Option<(i64, Option<i64>)> {
+        let declared = self.plan_levels.as_ref()?;
+        let state = mechanics.as_array()?.iter().find(|row| {
+            row["namespace"].as_str() == Some(&self.package_id) && row["key"].as_str() == Some(&declared.key)
+        })?;
+        let level =
+            |path: &[String]| path.iter().try_fold(&state["value"], |value, part| value.get(part))?.as_i64();
+        let starting = level(&declared.starting).filter(|level| *level > 0)?;
+        let maximum = declared.maximum.as_deref().and_then(level).filter(|level| *level > starting);
+        Some((starting, maximum))
     }
 }
 
@@ -1004,11 +1030,13 @@ pub fn manifest_from_record(
     }
     let requires = |feature: &str| feature_texts.contains(&feature);
     let mut state_schemas = Vec::new();
+    let mut plan_levels = None;
     if let Some(declared) = record.get("state_schemas") {
         if role != PackageRole::Primary || !requires(STARTING_STATE_FEATURE) {
             return Err(value("Starting-state schemas require a Ruleset and declared host support"));
         }
         state_schemas = parse_state_schemas(declared)?;
+        plan_levels = parse_plan_levels(declared)?;
         if state_schemas.iter().any(|item| item.visibility == "engine") && !requires(PRIVATE_STATE_FEATURE) {
             return Err(value("Private state needs declared host support"));
         }
@@ -1267,6 +1295,7 @@ pub fn manifest_from_record(
         participant_artifacts,
         content_declarations_path,
         state_schemas,
+        plan_levels,
     })
 }
 
@@ -1337,6 +1366,61 @@ mod tests {
             named(&mut record, bad.clone());
             assert!(manifest_from_record(&record, None).is_err(), "{bad}");
         }
+    }
+
+    /// A Ruleset may say where its starting state keeps the levels a campaign runs between. A Plan's own
+    /// state then says them; naming the places changes no state schema, and a broken path, or the highest
+    /// level without the first, is refused.
+    #[test]
+    fn a_ruleset_may_say_where_a_plans_levels_are() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let read = |path: &str| -> Json {
+            serde_json::from_slice(&std::fs::read(root.join(path)).unwrap()).unwrap()
+        };
+        let mut record = read("rulesets/srd-lite/package-record.json");
+        let named = |record: &mut Json, starting: Option<Json>, maximum: Option<Json>| {
+            let state = record["state_schemas"][0].as_object_mut().unwrap();
+            for (name, path) in [("starting_level", starting), ("maximum_level", maximum)] {
+                state.remove(name);
+                state.extend(path.map(|path| (name.to_owned(), path)));
+            }
+            record["content_sha256"] =
+                json!(super::super::content_root_for_record(record.as_object().unwrap()));
+            manifest_from_record(record, None)
+        };
+        let place = |name: &str| Some(json!(["advancement", name]));
+        let silent = named(&mut record, None, None).expect("no levels");
+        let first = named(&mut record, place("starting_level"), None).expect("a path");
+        let says = named(&mut record, place("starting_level"), place("maximum_level")).expect("two paths");
+        assert_eq!(first.state_schemas, silent.state_schemas);
+        assert_eq!(says.state_schemas, silent.state_schemas);
+        for (plan, level, highest) in
+            [("last-cart-through", 2, None), ("a-debt-in-iron", 1, None), ("rift-awakening", 1, Some(12))]
+        {
+            let mechanics =
+                read(&format!("campaign-plans/{plan}/plan.json"))["initial_state"]["mechanics"].clone();
+            assert_eq!(says.plan_levels(&mechanics), Some((level, highest)), "{plan}");
+            assert_eq!(first.plan_levels(&mechanics), Some((level, None)), "{plan}");
+            assert_eq!(silent.plan_levels(&mechanics), None, "{plan}");
+        }
+        let state = |value: Json| json!([{"namespace": says.package_id, "key": "state", "value": value}]);
+        for unsaid in [json!([]), Json::Null, state(json!({})), state(json!({"advancement": 2}))] {
+            assert_eq!(says.plan_levels(&unsaid), None, "{unsaid}");
+        }
+        let word = state(json!({"advancement": {"starting_level": "two", "maximum_level": 3}}));
+        assert_eq!(says.plan_levels(&word), None);
+        for below in [json!(1), json!(3), json!("nine"), Json::Null] {
+            let odd = state(json!({"advancement": {"starting_level": 3, "maximum_level": below}}));
+            assert_eq!(says.plan_levels(&odd), Some((3, None)), "{odd}");
+        }
+        let other = json!([{"namespace": "example.other", "key": "state",
+                            "value": {"advancement": {"starting_level": 3}}}]);
+        assert_eq!(says.plan_levels(&other), None, "another package's state");
+        for bad in [json!("advancement"), json!([]), json!(["entities", "$hero"]), json!([1])] {
+            assert!(named(&mut record, Some(bad.clone()), None).is_err(), "{bad}");
+            assert!(named(&mut record, place("starting_level"), Some(bad.clone())).is_err(), "{bad}");
+        }
+        assert!(named(&mut record, None, place("maximum_level")).is_err());
     }
 
     /// SRD Lite's shipped Character surface, with its capabilities and tools.
