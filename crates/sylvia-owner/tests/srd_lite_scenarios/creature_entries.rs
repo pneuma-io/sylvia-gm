@@ -42,9 +42,10 @@ impl Fight {
         self.play_with(40, vec![], expect, saved);
     }
 
-    /// With the fight still going on at the end, so that whoever is Prone still is: once it is over,
-    /// there is time to stand up.
-    fn play_on(self, expect: J, saved: impl FnOnce(&Path)) {
+    /// With the fight still going on at the end, on the bard's own turn, so that whoever is Prone still
+    /// is: once it is over, there is time to stand up.
+    fn play_on(mut self, expect: J, saved: impl FnOnce(&Path)) {
+        self.turn.push(ends_the_turn());
         let result = self.result(40, vec![], expect, false, saved);
         assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
     }
@@ -927,7 +928,7 @@ fn damage_ends_the_fear_of_a_nalfeshnee() {
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_cockatrices_bite_turns_to_stone_at_the_second_failure() {
     let (stone, freed) = (
-        "Constitution saving throw · DC 11 · failure. Petrified",
+        "Constitution saving throw · DC 11 · failure. Petrified for 24 hours",
         "Constitution saving throw · DC 11 · success. No longer Restrained",
     );
     for (id, save, conditions, told) in
@@ -1194,6 +1195,12 @@ fn plays_wrong(block: &str, name: &str, entry: &J, way: Way) -> Option<String> {
     let mut bodies = wolf_and_bard();
     bodies[0]["position"] = json!([beside, 0.0, 0.0]);
     let hit_points = if dies { 20 } else { 40 };
+    // Once a fight is over there is time to stand up, so Prone is looked for on the bard's own turn.
+    let prone = names.iter().any(|name| *name == "prone");
+    if prone && way.turns % 2 == 0 {
+        turn.push(ends_the_turn());
+    }
+    let ends = way.turns != 1 && !prone;
     let fight = Fight {
         id: id.clone(),
         prepared: vec![creature(
@@ -1207,8 +1214,6 @@ fn plays_wrong(block: &str, name: &str, entry: &J, way: Way) -> Option<String> {
         rolls: dice,
     };
     let mut unsaid = Vec::new();
-    // Once a fight is over there is time to stand up, so Prone is looked for while it goes on.
-    let ends = way.turns != 1 && !names.iter().any(|name| *name == "prone");
     let result = fight.result(start, vec![], json!(expect), ends, |directory| {
         let cards = serde_json::to_string(&cards(directory)).unwrap();
         unsaid = told.into_iter().filter(|words| !cards.contains(words)).collect();
