@@ -8,8 +8,9 @@
 //! `select_actor_action` and validated by the engine, and only a committed exchange kept.
 
 use super::hand_back;
-use super::state::ProviderTurnState;
+use super::state::{ProviderTurnState, RefusedStep};
 use super::tool_batch::without_replay_evidence;
+use super::tool_checks::RULESET_REFUSAL;
 use super::{TurnEvents, TurnResult};
 use crate::json_map::object;
 use crate::native_continuation::{attach_chat_metadata, requires_reasoning_with_tools};
@@ -128,10 +129,16 @@ pub async fn leave_gm_actor_turn(
     Ok(rejection.is_none().then_some(end.actor_name))
 }
 
+/// The codes of a refusal by the rules: by the Ruleset's own conditions, or because the campaign
+/// doesn't hold a value the step takes. Any other rejection (a changed campaign, another writer) is
+/// the turn's error.
+const REFUSED_BY_THE_RULES: [&str; 2] = [RULESET_REFUSAL, "mechanics_validation_failed"];
+
 // ── the required transition ────────────────────────────────────────────────────────────────
 
 /// The package's one automatic engine transition, run with an empty command (the owner never
-/// supplies or guesses its arguments), its committed result reported to the GM.
+/// supplies or guesses its arguments), its committed result reported to the GM. One the rules refuse
+/// goes to the GM with the reason, so the player's message is still answered.
 pub async fn execute_required_transition(
     adapter: &Arc<ProviderSessionAdapter>,
     state: &mut ProviderTurnState,
@@ -141,22 +148,24 @@ pub async fn execute_required_transition(
 ) -> TurnResult<()> {
     let transitions = state.locals.required_transitions.clone();
     if transitions.len() != 1 {
-        return Err(rejected_with(
-            "Ruleset exposed more than one automatic engine transition",
-            "ambiguous_engine_transition",
-        )
-        .into());
+        let names = transitions.iter().map(|tool| tool.name.clone()).collect();
+        let refusal = object(vec![
+            ("code", json!("ambiguous_engine_transition")),
+            ("reason", json!("More than one automatic step is due. Carry out the one that comes first.")),
+        ]);
+        return leave_refused_step(adapter, state, input, turn_id, names, refusal);
     }
     let transition = &transitions[0];
     let schema = &transition.input_schema;
     let required = schema.get("required").is_some_and(sylvia_domain::json_read::is_set);
     let properties_mapping = schema.get("properties").is_none_or(Json::is_object);
+    let own_name = vec![transition.name.clone()];
     if !properties_mapping || required {
-        return Err(rejected_with(
-            "Automatic engine transitions cannot require model judgment",
-            "invalid_engine_transition_surface",
-        )
-        .into());
+        let refusal = object(vec![
+            ("code", json!("invalid_engine_transition_surface")),
+            ("reason", json!("This automatic step needs inputs. Carry it out with them.")),
+        ]);
+        return leave_refused_step(adapter, state, input, turn_id, own_name, refusal);
     }
     let owner = adapter.turn_owner()?;
     let campaign_id = state.locals.campaign_id.clone();
@@ -187,11 +196,15 @@ pub async fn execute_required_transition(
     }
     .command(adapter, input);
     events.emit(ProviderEvent::Action { command, feedback: Some(feedback.clone()) }).await?;
-    if let Some(rejection) = feedback.rejection() {
-        let code = rejection
-            .get("code")
-            .map_or_else(|| "engine_transition_rejected".to_owned(), sylvia_domain::json_read::python_text);
-        return Err(rejected_with("Automatic engine transition was rejected", &code).into());
+    if let Some(mut refusal) = feedback.rejection() {
+        let code =
+            refusal.get("code").and_then(Json::as_str).unwrap_or("engine_transition_rejected").to_owned();
+        if !REFUSED_BY_THE_RULES.contains(&code.as_str()) {
+            return Err(rejected_with("Automatic engine transition was rejected", &code).into());
+        }
+        // It says how to correct a call, and nobody wrote this one.
+        refusal.shift_remove("instruction");
+        return leave_refused_step(adapter, state, input, turn_id, own_name, refusal);
     }
     let (after, action_events) = owner.campaign_action_events(&campaign_id, &action_id).await?;
     let latest = |kinds: &[CanonicalEventType]| {
@@ -205,7 +218,11 @@ pub async fn execute_required_transition(
         return Err(rejected("Canonical engine transition result is unavailable").into());
     };
     if terminal.event_type == CanonicalEventType::ActionFailed {
-        return Err(rejected_with("Automatic engine transition failed", "engine_transition_failed").into());
+        let refusal = object(vec![
+            ("code", json!("engine_transition_failed")),
+            ("reason", json!("The rules could not carry it out.")),
+        ]);
+        return leave_refused_step(adapter, state, input, turn_id, own_name, refusal);
     }
     hand_back::after_step(adapter, state, turn_id, player_turn, events).await?;
     let result_payload = tool_result.safe_payload.get("result").cloned().unwrap_or_else(|| json!({}));
@@ -290,6 +307,27 @@ pub async fn execute_required_transition(
         ("resulting_revision", json!(after.state.revision)),
         ("result", Json::Object(transition_result)),
     ]))?;
+    Ok(())
+}
+
+/// Leaves automatic steps the rules refused to the GM, and says so in the private record.
+fn leave_refused_step(
+    adapter: &ProviderSessionAdapter,
+    state: &mut ProviderTurnState,
+    input: &SessionProviderInput,
+    turn_id: &str,
+    tools: Vec<String>,
+    refusal: JsonMap,
+) -> TurnResult<()> {
+    adapter.turn_owner()?.record_admin_full_audit(object(vec![
+        ("kind", json!("automatic_engine_transition_refused")),
+        ("campaign_id", json!(state.locals.campaign_id)),
+        ("session_id", json!(input.session.session_id())),
+        ("turn_id", json!(turn_id)),
+        ("tool_names", json!(tools)),
+        ("refusal", Json::Object(refusal.clone())),
+    ]))?;
+    state.progress.refused_step = Some(RefusedStep { tools, refusal });
     Ok(())
 }
 

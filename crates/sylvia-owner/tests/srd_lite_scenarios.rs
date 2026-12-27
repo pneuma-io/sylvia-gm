@@ -10985,3 +10985,37 @@ fn a_fallen_character_is_helped_in_the_next_reply() {
         1,
     );
 }
+
+/// The rules refuse to begin Oren's turn, a step Sylvia takes by itself. Neri's player is answered on every
+/// message, also after the campaign is closed and opened again, and the Game Master can stop the fight.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_turn_the_rules_refuse_to_begin_leaves_every_message_answered() {
+    let (oren, mut slowed) = rift_member(2, "oren", Some("companion"));
+    slowed["speed"] = json!(-5);
+    let told = |mut reply: J| {
+        reply["expect_request"] = json!({
+            "available_tools": ["end_combat_encounter", "begin_combat_turn"],
+            "contains": ["SYLVIA_GM_AUTOMATIC_STEP_REFUSED", "Combat Speed cannot be negative."]});
+        reply
+    };
+    let answers = |text: &str| told(json!({"kind": "narration", "text": text}));
+    let fights = json!([{"subject": "state", "path": [COMBAT, "encounter_active"], "equals": true}]);
+    let mut opening = fight_in_order(&["oren", "neri"]).split_off(1);
+    opening.push(answers("Oren stands still."));
+    falls(
+        "turn-refused",
+        vec![rift_member(0, "neri", None), (oren, slowed)],
+        falling_order(2),
+        vec![
+            json!({"kind": "gm_turn", "message": "I square up to Oren.", "replies": opening, "expect": fights}),
+            json!({"kind": "gm_turn", "message": "What is he waiting for?",
+                   "replies": [answers("He can't move.")], "expect": fights}),
+            json!({"kind": "reopen"}),
+            json!({"kind": "gm_turn", "message": "Then we stop here.",
+                   "replies": [told(ends_the_fight()), {"kind": "narration", "text": "You both step back."}],
+                   "expect": [{"subject": "state", "path": [COMBAT, "encounter_active"], "equals": false}]}),
+        ],
+        0,
+    );
+}

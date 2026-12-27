@@ -25,6 +25,12 @@ pub fn story_goes_back(state: &ProviderTurnState) -> bool {
     state.progress.story_goes_back
 }
 
+/// The rules refused the automatic step that is due. Whoever's turn it is, the GM has every tool to
+/// put it right, and may answer the player in words when that can't be done.
+pub fn refused_step_is_due(state: &ProviderTurnState) -> bool {
+    state.obligations.automatic_step_left_to_gm && state.progress.refused_step.is_some()
+}
+
 pub fn actor_decision_can_be_requested(state: &ProviderTurnState) -> bool {
     !state.obligations.engine_transition_review_pending
         && !state.obligations.automatic_step_left_to_gm
