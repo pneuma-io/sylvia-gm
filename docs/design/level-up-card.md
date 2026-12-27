@@ -50,8 +50,9 @@ gains 6 goes to 10 of 15.
 - A choice the Ruleset recommends nothing for is the player's. It is drawn on that level with "Choose
   this one yourself", and the rest of the level is filled in. The levels after it follow once it is
   made, so it adds no more than its own presses. The levels before it can be taken without it.
-- An adventure that starts above the party's level opens after the player's own starting levels. The
-  companions' can be taken before or after that.
+- An adventure that starts above the party's level opens when nobody in the party has a starting level
+  left, companions included: the rules open no story before that. Until then the story and the message
+  box name whose are left.
 - If the award isn't in the loaded history (an older page, or an earned level from campaign
   preparation), the card sits at the end of the story.
 - If the reader scrolls past an unsent card, a small "↑ Level 2 earned" pill at the top of the story

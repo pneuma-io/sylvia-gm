@@ -1224,10 +1224,19 @@ async fn play_step(
     let expect = items(required(step, "expect")?)?;
     // `level_up_offers` (Sylvia's own scenarios): the story's level-up cards, read only when a
     // step expects them.
-    if expect.iter().any(|item| item.get("subject").and_then(Json::as_str) == Some("level_up_offers")) {
+    let expected =
+        |subject| expect.iter().any(|item| item.get("subject").and_then(Json::as_str) == Some(subject));
+    if expected("level_up_offers") {
         let offers = sylvia_app::authority::advancement::level_up_offers(store, CAMPAIGN_ID).await?;
         observations
             .insert("level_up_offers".into(), Json::Array(offers.into_iter().map(Json::Object).collect()));
+    }
+    // `response_action` (Sylvia's own scenarios): the player's action Execute would have answered.
+    if expected("response_action") {
+        let panels =
+            sylvia_app::authority::campaign_panels::campaign_panels(store, CAMPAIGN_ID, None).await?;
+        let action = panels.get("response_action").cloned().unwrap_or(Json::Null);
+        observations.insert("response_action".into(), action);
     }
     let failures = assertions(expect, &observations)?;
     let mut coverage = checked_outcomes(expect, played.receipt.as_ref(), &played.tool_results);

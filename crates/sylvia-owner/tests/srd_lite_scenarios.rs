@@ -8612,9 +8612,12 @@ fn neris_card(picks: J, expect: J) -> J {
     json!({"kind": "level_up_card", "character": "neri", "picks": picks, "expect": expect})
 }
 
-/// The player takes Neri's bard level 2 with one press on her card.
+/// The player takes Neri's bard level 2 with one press on her card. Nothing is left for Execute to
+/// have answered.
 fn neri_takes_bard_2(bard: &[&str]) -> J {
-    on_neris_card(neri_bard_2_picks(bard), neri_is_a_level_2_bard(bard))
+    let mut expect = neri_is_a_level_2_bard(bard);
+    expect.as_array_mut().unwrap().push(json!({"subject": "response_action", "path": [], "equals": null}));
+    on_neris_card(neri_bard_2_picks(bard), expect)
 }
 
 /// The player's choices for Neri's next level, as Sylvia passes them on.
@@ -11960,7 +11963,9 @@ fn the_players_fighter_uses_features_from_the_character_panel() {
         {"subject": "receipt", "path": ["status"], "equals": "committed"},
         {"subject": "state", "path": [ENTITIES, "bram", "resources", "second_wind"], "equals": wind - 1},
         {"subject": "state", "path": [ENTITIES, "bram", "hp"], "equals": 16},
-        {"subject": "state", "path": [ENTITIES, "bram", "bonus_action"], "equals": 0}]);
+        {"subject": "state", "path": [ENTITIES, "bram", "bonus_action"], "equals": 0},
+        // Execute has this one answered, as any action from a panel.
+        {"subject": "response_action", "path": ["automatic"], "equals": false}]);
     let mut action_surge = sheet_action("action-surge", "bram");
     action_surge["expect"] = json!([
         {"subject": "receipt", "path": ["status"], "equals": "committed"},
