@@ -1219,7 +1219,8 @@ fn fissure_drops(
     *first = replies;
     let mut rolls = vec![d20(15), d20(5), json!({"sides": 6, "value": 4})];
     if faller == "neri" {
-        rolls.push(d20(2)); // Her Concentration save.
+        // Her Concentration save, and both rolls again when the fall is completed.
+        rolls.extend([d20(2), json!({"sides": 6, "value": 4}), d20(2)]);
     }
     let scenario = json!({
         "id": id,
@@ -18362,8 +18363,7 @@ fn the_page_test_draws(directory: &Path, play: &str) {
             result.insert(key.into(), value.clone());
         }
     }
-    let drawn = json!({"kind": sent["kind"], "tool_name": sent["tool_name"], "status": sent["status"],
-                       "result": result});
+    let drawn = json!({"tool_name": sent["tool_name"], "status": sent["status"], "result": result});
     let path = repository().join(FINISHED_STEPS);
     if std::env::var_os("SYLVIA_WRITE_FINISHED_STEPS").is_some() {
         let mut plays: J =
@@ -18376,8 +18376,8 @@ fn the_page_test_draws(directory: &Path, play: &str) {
     assert_eq!(drawn, plays[play], "{play} differs from {FINISHED_STEPS}");
 }
 
-/// The wolf's Bite still waits when a reply ends, and the player's next message ends the wolf's turn. That
-/// finishes the Bite, and its card is with the turn's.
+/// The Game Master ends the wolf's turn while its Bite still waits. That finishes the Bite, and its card is
+/// with the turn's.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_waiting_bite_finished_by_the_turns_end_has_its_card() {
@@ -18385,14 +18385,11 @@ fn a_waiting_bite_finished_by_the_turns_end_has_its_card() {
         "bite-finished-by-the-turn",
         |_| {},
         &["bram", "wolf-1"],
-        vec![
-            step(
-                "I stand my ground.",
-                vec![ends_the_turn(), wolf_bites(json!({"target": "bram"}))],
-                json!([committed(1)]),
-            ),
-            step("And then?", vec![ends_the_turn()], json!([committed(0)])),
-        ],
+        vec![step(
+            "I stand my ground.",
+            vec![ends_the_turn(), wolf_bites(json!({"target": "bram"})), ends_the_turn()],
+            json!([committed(2)]),
+        )],
         the_bites_dice(),
         |directory| the_page_test_draws(directory, "before the turn's end"),
     );
@@ -18406,7 +18403,7 @@ fn a_fall_begun_by_the_turns_end_has_its_card() {
     let result = fissure_drops(
         "wolf-1",
         |_, _| {},
-        vec![step("I hold my ground.", vec![ends_the_turn()], json!([committed(3)]))],
+        vec![step("I hold my ground.", vec![ends_the_turn(), ends_the_fight()], json!([committed(3)]))],
         "fall-card",
         |directory| the_page_test_draws(directory, "after the turn's end"),
     );
@@ -18414,7 +18411,8 @@ fn a_fall_begun_by_the_turns_end_has_its_card() {
 }
 
 /// Neri falls as her turn ends, and her failed Concentration save asks whether she uses Heroic
-/// Inspiration. The turn can't answer that, so her fall is left open, and the page says so.
+/// Inspiration. The turn can't answer that, so her fall is left open, and the page says so. The Game Master
+/// completes it next, and the player is asked.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_fall_the_turns_end_cannot_finish_is_said_to_be_open() {
@@ -18423,16 +18421,20 @@ fn a_fall_the_turns_end_cannot_finish_is_said_to_be_open() {
         |neri, _| {
             neri["heroic_inspiration"] = json!(true);
             neri["concentration_spell_id"] = json!("bless");
+            neri["concentration_target_state_id"] = json!("neri");
+            neri["concentration_expires_tick"] = json!(20);
         },
-        vec![step(
-            "I hold my ground.",
-            vec![ends_the_turn()],
-            json!([
+        vec![json!({
+            "kind": "gm_turn", "message": "I hold my ground.",
+            "replies": [ends_the_turn(),
+                        tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"}))],
+            "expect": [
                 committed(3),
                 {"subject": "tool_results", "path": [3, "result", "result", "left_open", 0, "kind"],
-                 "equals": "scene_fall"}
-            ]),
-        )],
+                 "equals": "scene_fall"},
+                {"subject": "receipt", "path": ["choice", "choice_id"], "equals": "srd-heroic-inspiration"}
+            ]
+        })],
         "fall-left-open",
         |directory| the_page_test_draws(directory, "left open"),
     );
@@ -18452,13 +18454,14 @@ fn a_step_of_a_creature_the_player_cannot_see_is_finished_in_private() {
         |_, scene| unseen(scene),
         vec![step(
             "I hold my ground.",
-            vec![ends_the_turn()],
+            vec![ends_the_turn(), ends_the_fight()],
             json!([
                 committed(3),
                 {"subject": "tool_results", "path": [3, "result", "result", "resolved_after", 0],
                  "equals": {
                     "tool": "complete_srd_pending_action", "result_card": null,
-                    "narrative_directives": [{"style": "system", "text": "The player can't see this creature \
+                    "narrative_directives": [{"priority": "normal", "source": "tool:resolve_srd_scene_fall_event",
+                        "style": "system", "text": "The player can't see this creature \
                         and isn't shown its fall. Wolf: landed; damage 4."}]}}
             ]),
         )],
@@ -18485,12 +18488,13 @@ fn a_step_of_a_creature_the_player_cannot_see_is_finished_in_private() {
              "caster": "neri", "start_distance": 30, "stage": "owed"}}}
         ],
         "participants": [bard], "rolls": [d20(15), d20(5)],
-        "steps": [step("I wait.", vec![wolf(), starts, ends_the_turn()], json!([
+        "steps": [step("I wait.", vec![wolf(), starts, ends_the_turn(), ends_the_fight()], json!([
             committed(2),
             {"subject": "tool_results", "path": [2, "result", "result", "resolved_first", 0],
              "equals": {
                 "tool": "end_srd_reaction_retreat", "result_card": null,
-                "narrative_directives": [{"style": "system", "text": "The player can't see this creature and \
+                "narrative_directives": [{"priority": "normal", "source": "tool:end_srd_reaction_retreat",
+                    "style": "system", "text": "The player can't see this creature and \
                     isn't shown this. Its forced retreat ended where it is."}]}}
         ]))]
     }));
