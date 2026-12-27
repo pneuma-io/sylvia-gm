@@ -7846,7 +7846,7 @@ fn a_level_card_closed_by_a_broken_rule_names_the_rule_privately() {
 const THE_LEVEL_BEGINS: &str = "    - set:\n        field: _prior\n        value: character.data\n    - set:\n        field: _prior_state\n        value: character_state\n    - set:\n        field: _choice_rows\n";
 
 /// A mistake that only shows once the level is taken closes the card when it refuses every answer to a choice,
-/// and the private record names that choice. When one answer goes through, the card stays open for it.
+/// and the private record names it. When one answer goes through, the card stays open for it.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_level_whose_every_answer_meets_a_mistake_says_so() {
@@ -7871,9 +7871,10 @@ fn a_level_whose_every_answer_meets_a_mistake_says_so() {
         assert!(!card.to_string().contains("no_such_table"), "{card}");
         let [record] = records.as_slice() else { panic!("one record: {records:?}") };
         assert_eq!(
-            (&record["kind"], &record["tool_name"], &record["choice"]),
-            (&json!("level_card_rule_failed"), &json!("level_up_character"), &json!("hit_points"))
+            (&record["kind"], &record["tool_name"]),
+            (&json!("level_card_rule_failed"), &json!("level_up_character"))
         );
+        assert!(record["choice"].as_str().unwrap().contains("hit_points"), "{record}");
     }
     let read = cards_on_broken_rules("level-card-one-answer", fighter(), |yaml| {
         broken(yaml, "picks.hit_points != 'fixed' or definitions.no_such_table['fixed'] == 1")
@@ -8987,7 +8988,7 @@ fn neri_levels(picks: J) -> J {
 fn neri_bard_2_picks(bard: &[&str]) -> J {
     let changed: Vec<usize> =
         (0..NERI_BARD.len()).filter(|index| !bard.contains(&NERI_BARD[*index])).collect();
-    let replaced: Vec<String> = changed.iter().map(|index| format!("bard_{}", NERI_BARD[*index])).collect();
+    let replaced: Vec<&str> = changed.iter().map(|index| NERI_BARD[*index]).collect();
     let learned: Vec<&&str> = bard.iter().filter(|spell| !NERI_BARD.contains(spell)).collect();
     let mut picks = json!({
         "class": "bard", "hit_points": "fixed",

@@ -46141,12 +46141,12 @@ character_building:
           from: item.options
           label: option.name
           requires:
-          - condition: chosen.subclass == null or not (option.id in chosen.subclass.freed)
+          - condition: chosen.subclass == null or not (option.held in chosen.subclass.freed)
             reason: '{option.name} comes with {chosen.subclass.name} now, so its place is already free.'
           - condition: chosen.subclass_choice == null or not ('land' in chosen.subclass_choice) or len(chosen.subclass_choice.land)
-              == 0 or not (option.id in chosen.subclass_choice.land[0].freed)
+              == 0 or not (option.held in chosen.subclass_choice.land[0].freed)
             reason: '{option.name} comes with your chosen land now, so its place is already free.'
-          - condition: chosen.subclass == null or not (one(option.id) in chosen.subclass.irreplaceable)
+          - condition: chosen.subclass == null or not (option.held in chosen.subclass.irreplaceable)
             reason: No other spell is left to take the place of {option.name}.
       - id: spellbook
         label: Spellbook entries
@@ -62055,6 +62055,9 @@ tools:
             field: _group_options
             value: []
         - set:
+            field: _group_spells
+            value: []
+        - set:
             field: _group_sources
             value: _group.sources
         - for_each:
@@ -62084,14 +62087,18 @@ tools:
                     - list_push:
                         list: _group_options
                         value:
-                          id: _grant.source + '_' + _spell
+                          id: _spell
                           name: definitions.srd_lite_spell_display_names[_spell]
                           source: _grant.source
-                          spell: _spell
+                          held: _grant.source + '_' + _spell
                           level: _spell_level
                       store_as: _group_options
                       condition: ((_spell_level == 0 and _group.cantrips == true) or (_spell_level > 0 and _group.spells
-                        == true)) and not ((_grant.source + '_' + _spell) in _freed.ids)
+                        == true)) and not ((_grant.source + '_' + _spell) in _freed.ids) and not (_spell in _group_spells)
+                    - list_push:
+                        list: _group_spells
+                        value: _spell
+                      store_as: _group_spells
                 on_false: []
               on_false: []
         - list_push:
@@ -62181,6 +62188,12 @@ tools:
         - set:
             field: _spells_out
             value: []
+        - set:
+            field: _cantrips_held
+            value: []
+        - set:
+            field: _spells_held
+            value: []
         - for_each:
             collection: _replacements
             as: _replacement
@@ -62207,9 +62220,19 @@ tools:
                   store_as: _cantrips_out
                   condition: _option.source == _row.source and _option.level == 0
                 - list_push:
+                    list: _cantrips_held
+                    value: _option.held
+                  store_as: _cantrips_held
+                  condition: _option.source == _row.source and _option.level == 0
+                - list_push:
                     list: _spells_out
                     value: one(_option.id)
                   store_as: _spells_out
+                  condition: _option.source == _row.source and _option.level > 0
+                - list_push:
+                    list: _spells_held
+                    value: _option.held
+                  store_as: _spells_held
                   condition: _option.source == _row.source and _option.level > 0
         - condition: _policy.level_flexible_spells == true
           on_true:
@@ -62241,6 +62264,7 @@ tools:
                 gain: _row.spells + occurrences(_freed.rows, _row.source)
                 group: _flexible_group
                 replaced_by: joined(_cantrips_out, _spells_out)
+                frees: joined(_cantrips_held, _spells_held)
                 book: false
                 options: _spell_options
             store_as: _learning
@@ -62256,6 +62280,7 @@ tools:
                 gain: _row.cantrips
                 group: _cantrip_group
                 replaced_by: _cantrips_out
+                frees: _cantrips_held
                 book: false
                 options: _row.cantrip_options
             store_as: _learning
@@ -62288,6 +62313,7 @@ tools:
                 gain: _row.spells + occurrences(_freed.rows, _spell_row)
                 group: _spell_group
                 replaced_by: _spells_out
+                frees: _spells_held
                 book: _row.book
                 options: _spell_options
             store_as: _learning
@@ -62301,7 +62327,7 @@ tools:
         do:
         - set:
             field: _replaceable
-            value: joined(_replaceable, _row.replaced_by)
+            value: joined(_replaceable, _row.frees)
           condition: len(_row.options) > _row.gain
     - set:
         field: _groups
@@ -62327,7 +62353,7 @@ tools:
                 list: _group_options
                 value: _option
               store_as: _group_options
-              condition: one(_option.id) in _replaceable
+              condition: _option.held in _replaceable
         - list_push:
             list: _replacements
             value:
@@ -62374,7 +62400,7 @@ tools:
                     condition: not (_option.id in _subclass_given)
               - set:
                   field: _irreplaceable
-                  value: joined(_irreplaceable, _row.replaced_by)
+                  value: joined(_irreplaceable, _row.frees)
                 condition: _left <= _row.gain + occurrences(_subclass.frees_in, _row.id)
               on_false: []
         - set:
@@ -62849,7 +62875,7 @@ tools:
               do:
               - list_push:
                   list: _replaced
-                  value: _row.id
+                  value: _row.held
                 store_as: _replaced
             condition: _group_rows != null
       on_false: []

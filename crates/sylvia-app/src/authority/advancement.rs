@@ -400,8 +400,9 @@ fn tried(tool: &CatalogTool, state: &CampaignState, character: &str) -> Tried {
         Err(None) => return Tried::NotNow,
         Err(Some(mistake)) => mistake,
     };
-    // A choice whose answers change what goes wrong is one the mistake is about.
-    let mut about = BTreeSet::new();
+    // A choice whose answers change what goes wrong is one the mistake is about. When none does, the record names
+    // the ones left to the player, or else every choice whose answers were refused.
+    let (mut about, mut refused) = (BTreeSet::new(), BTreeSet::new());
     for (count, (choice, picks)) in Rules::changed(&first).enumerate() {
         if count == ANSWERS_TRIED {
             return Tried::NotNow;
@@ -409,11 +410,14 @@ fn tried(tool: &CatalogTool, state: &CampaignState, character: &str) -> Tried {
         match run(&rules.answered(Stage::Advancement, &held, &picks, &campaign)) {
             Ok(()) => return Tried::Taken,
             Err(Some(other)) if other != mistake => about.insert(choice),
-            Err(_) => false,
+            Err(_) => refused.insert(choice),
         };
     }
     if about.is_empty() {
         about.extend(recommended.missing);
+    }
+    if about.is_empty() {
+        about = refused;
     }
     if !mistake.contains_key("choice") {
         mistake.insert("choice".into(), about.into_iter().collect::<Vec<_>>().join(", ").into());

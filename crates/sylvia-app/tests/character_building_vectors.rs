@@ -1771,13 +1771,12 @@ fn a_spell_the_subclass_always_gives_uses_no_place() {
     assert_eq!(asked.count, Some((base + 1, base + 1)));
     let offer = table.rules.offer(Stage::Advancement, &knows, &dragon, &table.campaign);
     let swaps = offer.choices.iter().find(|choice| {
-        choice.id == "spell_replacement"
-            && choice.options.iter().any(|option| option.id == "sorcerer_chromatic_orb")
+        choice.id == "spell_replacement" && choice.options.iter().any(|option| option.id == "chromatic_orb")
     });
     assert_eq!(
         closed(
             swaps.unwrap_or_else(|| panic!("a Sorcerer may replace a spell: {:#?}", offer.findings)),
-            "sorcerer_chromatic_orb"
+            "chromatic_orb"
         )
         .as_deref(),
         Some("Chromatic Orb comes with Draconic Sorcery now, so its place is already free.")

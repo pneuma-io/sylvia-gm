@@ -6,4 +6,5 @@
 
 Each option SRD Lite's level-up card offers has a line on what it does, with its cost where it has one. The line
 says only what Sylvia carries out. Skills, tools, languages and ability scores stay names. An option that must be
-picked with another shows both: what it is picked with, then what it does.
+picked with another shows both: what it is picked with, then what it does. A spell that can be replaced shows its line too, and goes by the spell's own id. A spell held twice in one list
+is listed once.
