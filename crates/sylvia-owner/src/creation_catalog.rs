@@ -14,7 +14,7 @@ use sylvia_app::bundled_packages::BundledPackages;
 use sylvia_app::bundled_starter_characters::available_reusable_participants;
 use sylvia_app::campaign_library_selection::participant_catalog_payload;
 use sylvia_app::campaign_plan_sources::{campaign_plan_sources, validate_retained_campaign_plan};
-use sylvia_app::character_profiles::character_profile_catalog;
+use sylvia_app::character_list::saved_characters;
 use sylvia_app::interview_content::ARCHIVED_RULESET_IDS;
 use sylvia_app::lorebook_library::lorebook_catalog;
 use sylvia_app::reusable_participants::{compatible_reusable_participants, ReusableParticipant};
@@ -22,7 +22,9 @@ use sylvia_app::reusable_plans::reusable_campaign_plan_catalog;
 use sylvia_base::{text, Json, JsonMap};
 use sylvia_domain::authority::{PackageLockEntry, PackageRole};
 use sylvia_domain::campaign_plan::PackageBinding;
-use sylvia_domain::package_library::{campaign_setting_entries, CandidateStatus, PackageCandidate};
+use sylvia_domain::package_library::{
+    campaign_setting_entries, CandidateStatus, PackageCandidate, PackageManifest,
+};
 use sylvia_domain::{DomainError, DomainResult};
 use sylvia_store::{AuthorityStore, StoreError, StoreResult};
 
@@ -389,8 +391,9 @@ pub fn campaign_creation_catalog(
 }
 
 /// [`campaign_creation_catalog`] for the player's own page: each saved character also says whether it
-/// has a picture and whether it is the player's persona, and each Ruleset names the items it
-/// declares, so the page can name what a character carries.
+/// has a picture and whether it is the player's persona, each Ruleset names the items it
+/// declares, so the page can name what a character carries, and each Plan says the levels it runs
+/// between. No model reads these rows.
 pub(crate) fn player_creation_catalog(
     storage_root: &Path,
     store_owner: &AuthorityStore,
@@ -402,6 +405,12 @@ pub(crate) fn player_creation_catalog(
         let names = declared_item_names(row, store_owner, bundled)?;
         if !names.is_empty() {
             row["item_names"] = serde_json::json!(names);
+        }
+        if let Some((starting, maximum)) = plan_levels(row, storage_root, store_owner, bundled)? {
+            row["starting_level"] = starting.into();
+            if let Some(maximum) = maximum {
+                row["maximum_level"] = maximum.into();
+            }
         }
     }
     Ok(rows)
@@ -415,16 +424,49 @@ pub fn declared_item_names(
     store_owner: &AuthorityStore,
     bundled: &BundledPackages,
 ) -> StoreResult<BTreeMap<String, String>> {
-    let part = |key: &str| row.get(key).and_then(Json::as_str).unwrap_or_default();
-    let identity = (part("id"), part("version"), part("content_sha256"));
-    if part("kind") != "ruleset" {
+    if row["kind"].as_str() != Some("ruleset") {
         return Ok(BTreeMap::new());
     }
+    Ok(from_manifest(row, store_owner, bundled, PackageManifest::item_names)?.unwrap_or_default())
+}
+
+/// What `read` finds in the manifest of the package `binding` names, bundled or installed.
+fn from_manifest<T>(
+    binding: &Json,
+    store_owner: &AuthorityStore,
+    bundled: &BundledPackages,
+    read: impl Fn(&PackageManifest) -> T,
+) -> StoreResult<Option<T>> {
+    let part = |key: &str| binding[key].as_str().unwrap_or_default();
+    let identity = (part("id"), part("version"), part("content_sha256"));
     if let Some(manifest) = bundled.bundled_rift_manifest(identity)? {
-        return Ok(manifest.item_names());
+        return Ok(Some(read(manifest)));
     }
     let installed = store_owner.exact_package_manifest_shared(identity.0, identity.1, identity.2);
-    Ok(installed.map(|manifest| manifest.item_names()).unwrap_or_default())
+    Ok(installed.ok().map(|manifest| read(&manifest)))
+}
+
+/// The level a Plan row's adventure starts at, and the highest its party can reach when that is above
+/// it, where its Ruleset says they are kept. A Plan that sets none, or whose Ruleset doesn't say where
+/// they are, has none.
+pub fn plan_levels(
+    row: &Json,
+    storage_root: &Path,
+    store_owner: &AuthorityStore,
+    bundled: &BundledPackages,
+) -> StoreResult<Option<(i64, Option<i64>)>> {
+    let (Some("campaign_plan"), Some(id)) = (row["kind"].as_str(), row["id"].as_str()) else {
+        return Ok(None);
+    };
+    let declared = |manifest: &PackageManifest| manifest.plan_levels.is_some();
+    if from_manifest(&row["ruleset"], store_owner, bundled, declared)? != Some(true) {
+        return Ok(None);
+    }
+    // The catalog has just read and checked this Plan. One that went away since says no level.
+    let Ok(plan) = bundled.selected_campaign_plan(storage_root, id, None) else { return Ok(None) };
+    let mechanics = &plan.plan.payload["initial_state"]["mechanics"];
+    let levels = |manifest: &PackageManifest| manifest.plan_levels(mechanics);
+    Ok(from_manifest(&row["ruleset"], store_owner, bundled, levels)?.flatten())
 }
 
 /// `if application_owner.legacy_builder_contexts(): migrate_legacy_builder_chats(owner,
@@ -470,15 +512,10 @@ fn catalog(
     let mut on_profile = |identity: &str, error: &DomainError| {
         record_invalid(&mut unavailable, "character_profile", identity, error);
     };
-    match character_profile_catalog(storage_root, &mut on_profile) {
-        Ok(profiles) => {
-            for profile in profiles {
-                let mut item = profile.catalog_payload();
-                if with_looks {
-                    profile.looks().add_to(&mut item);
-                    profile.add_lorebooks_to(&mut item);
-                }
-                items.push(object(&item)?);
+    match saved_characters(storage_root, &mut on_profile) {
+        Ok(characters) => {
+            for character in characters {
+                items.push(object(if with_looks { &character.players_item } else { &character.item })?);
             }
         }
         Err(error) if caught(&error) => {

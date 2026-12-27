@@ -32,6 +32,10 @@ and endpoint occupancy, with ordinary spatial provenance. Horizontal tangency an
 body-face contact are clear. Vertical relevance uses the existing physical base Z and body
 height. It uses the shared engine's 1e-12 numerical tolerance, not a sampled physics loop.
 Packages require `spatial_circle_overlap.v1` to consume it.
+A `body_proximity` query takes the same two radii, `moving_radius` and `fixed_radius`, each on its own
+optional. With them the distance runs from the edge of one creature's circle to the edge of the other's,
+0 when they touch, and counts a height gap as part of the straight line. A radius left out, or null, means
+the drawn body, for a thing that controls no more than it fills.
 An optional `origin` prices or checks a later segment without relocating the mover.
 Within an action, an identical explicit-origin overlap can reuse its first proof when
 the fixed position and both body heights are unchanged. Current body admission runs
@@ -40,6 +44,31 @@ queries and explicitly selected snapshots keep their exact snapshot identity. Th
 128-record evidence cap and shared operation budget remain in force.
 Equivalent finite numeric encodings, including signed zero, share overlap proof keys
 after admission. Admitted inputs, recorded queries and returned provenance remain intact.
+
+A `placement` query takes an optional `lattice`, which limits it to points a fixed step apart:
+`{step, offset, width, reach, taken}`. Places are `offset` plus whole steps, no farther than
+`reach` from `origin` on each axis. `width` is the side of the square space about a place that must
+be on the map and overlap no taken space, and `taken` lists up to 64 bodies, each
+`{entity_id, width}`, with the space each fills about where it stands, as high as that body. The nearest free place wins; equally near ones go by how near they
+are to an optional `toward` point, then by the higher first and second coordinate. The
+other blocking objects are tested against the body's own outline, not the whole space, so a wall may
+stand in part of the space. The way straight from `origin` to a place must cross none of them either.
+It is a line without width, so it may pass a gap the body wouldn't, but not a corner where two objects
+touch, nor a way that touches an object on each side; bodies in `taken` don't block it. A point exactly on such a corner is on both sides of it:
+with `toward`, the side of that point is meant, and without it a place on either side may be chosen.
+With an optional `surface` metadata selector, when the point lies on the top of such a geometry the
+middle of its place does too; a wide body may still stand partly over an edge. The
+result adds `blocked_by`: `null` when a place was found and only then, else what keeps the body from
+the nearest one (`bounds`, `geometry`, `entity` or `surface`), `origin` when the point itself is
+inside a blocking object (off the map it is `bounds`), `reach` when no place is that near, or `places` with
+`candidate_limit`, when there are more than `max_candidates`. It names nothing. A lattice takes no `containing_zone_id` and no `reference_face`. Three more optional parts: `from_inside`, `true` when a point
+inside a blocking object is no reason to stop: what the point is inside doesn't block the way out,
+everything else still does, and the place itself is clear of all of them; `height`,
+when what is placed is higher than the body itself (a mount with its rider), and
+`without_geometry`, up to 64 geometries to leave out as if they weren't there, as
+`exclude_entity_ids` does for bodies. An id the map doesn't hold is accepted, since a player's map
+leaves hidden geometry out: a preview and the action it shows can then choose the same
+place without telling what only the action knows.
 
 `spatial_circle_route.v1` adds the neutral `circle_route` query. Packages supply the
 moving entity and radius, destination, metadata selector, and up to 64 active entity
@@ -76,6 +105,79 @@ The preview draws the selected visible-scene route and quotes its qualified move
 Its first and last points retain the actor position and requested destination, including
 elevation. Full-scene execution can take a different route without exposing hidden creatures
 in advance.
+
+The grid `path` query leads to a `goal` cell. For a creature that must run from something, give
+`away_from` and `max_cost` in its place, and the path leads as far from that point as so much
+movement, in cells, allows. A creature with nowhere farther to go gets its own cell back. The
+ruleset then walks it there with its own movement rules:
+
+```yaml
+- spatial_query:
+    scene: state.scene
+    operation: path
+    query:
+      map_id: '{_scene.map.id}'
+      start: '{_runner_cell}'
+      away_from: '{_feared_point}'
+      max_cost: '{_cells_of_movement}'
+      never_nearer: true
+      moving_radius: '{_runner_radius}'
+      circles: '{_other_creatures}'
+      exclude_entity_ids: '{_creature_ids}'
+      allow_diagonal: true
+      corner_policy: forbid_cutting
+      include_entities: true
+      moving_entity_id: '{_runner_id}'
+      max_steps: 10000
+  store_as: _way
+```
+
+`never_nearer`, the spaces and `exclude_entity_ids` are optional. With `never_nearer` no step comes
+closer to the point, even to get farther later. `moving_radius` and `circles` are the creatures'
+spaces of a `circle_route` query: the runner passes through a creature that is not `blocking`, but
+never stops inside one. `exclude_entity_ids` lists the bodies that don't fill their cells, so that a
+creature counts by its space alone. The cells of the answer are the places it may stop, in order.
+Its position in each is where it stands now, moved by whole cells. A package that asks with
+`away_from` names `spatial_path_away.v1` in `compatibility.requires`; a Builder draft does so by itself.
+
+A `dry_run` step asks whether the rules allow something and saves nothing, whatever the answer. It is a
+look partway through an action. When the answer is no, the rule does something else, so what a creature
+does by itself can't stop its turn:
+
+```yaml
+- dry_run:
+    do:
+    - call: check_the_way
+      params: {creature_id: '{_runner_id}', destination: '{_place}'}
+    - set: {field: _clear, value: true}
+    on_refusal:
+    - set: {field: _clear, value: false}
+- call: move_creature
+  params: {creature_id: '{_runner_id}', destination: '{_place}'}
+  condition: _clear == true
+```
+
+The `do` steps, and those of every tool they call, may use only what a check before an action may
+use: `set`, `require`, `call`, `condition`, `for_each`, `sort`, `list_push`, `list_pop`,
+`table_lookup`, `spatial_query` and another `dry_run`. Rolls, damage, questions, clocks and moves
+come after the dry run. The ruleset check reports any other step written in `do`, and a call to a
+tool that always runs one; a tool that runs one only sometimes fails the action when it does.
+
+Nothing saved that the `do` steps change stays changed: when they are done, every creature, count and
+place is as it was, and the rule reads it so. The rule's own names they set, such as `_clear`, stay, and
+that is how the dry run hands on what it found. When a `require` or an opening condition refuses, those
+names go back too and the steps of `on_refusal` run. `on_refusal` is optional. A package with the step
+names `dry_run.v1` in `compatibility.requires`; a Builder draft does so by itself.
+
+Hand on answers, not ids. A row the steps added to a saved list is gone after them, and so is the count
+its id was made from, so the next row may get the same id. A creature can't be added there at all.
+
+A mistake in the ruleset, a wrong input among them, fails the action as anywhere else, and so does a
+rule whose one condition refuses while another couldn't be worked out. A called rule's cost is neither
+checked nor paid, as in any call, and a rule that begins a turn or ends a fight can't be called there.
+The steps and their map questions count towards the action's limits all the same, and an action that
+goes past one fails: an action keeps the answers of 128 map questions. So try a fixed, small number of
+times.
 
 The runtime admission and Lite builder limits are 501,000 structural nodes. The additional
 1,000 nodes accommodate route declarations above the retained 499,980-node package; depth,
@@ -227,7 +329,8 @@ passes it; a dropped field isn't, because a saved object is passed on whole. A v
 new type leaves out, so list every value the old rules took.
 
 The lines about what a version changes for the player (`player_changes`, below) may be added, changed
-or dropped.
+or dropped. Corrections to shipped characters may be added; a version that leaves out one the campaign's
+own version has stops the update.
 
 To retire a choice, don't remove it from its list:
 
@@ -268,6 +371,69 @@ carries that file directly, linked in its content declarations like its other fi
 
 The Ruleset check reports a finished package's file that breaks a limit as `player_changes_invalid`.
 
+### Correcting a value on the characters that came with the game
+
+A character's file is read once, when a campaign starts, so correcting the file changes only new
+campaigns. A version may also correct the campaigns already being played, with `corrections` beside its
+`lines`:
+
+```yaml
+player_changes:
+- version: 1.3.0
+  lines:
+  - A ship's cook carries two ropes, as the book says.
+  corrections:
+  - characters: [stormy-crossing/cook, stormy-crossing/first-mate]
+    reason: Cooks and mates started with one rope. The book gives them two.
+    values:
+    - {in: sheet, field: ropes, was: 1, now: 2}
+    - {in: state, field: ropes, was: 1, now: 2, while: {borrowed: null, stowed: null}}
+    - {in: state, field: ropes, was: 2, now: 3, while: {borrowed: true, stowed: null}}
+    - {in: state, field: stowed.ropes, was: 1, now: 2}
+    - {in: state, field: ropes, keep: true, while: {stowed.ropes: 1}}
+```
+
+- **`characters`** names shipped characters by their files' ids: a Campaign Plan's id, a slash and its
+  character's id. The Ruleset check refuses an id without a Plan; only the twelve ready-made characters
+  Sylvia itself has for SRD Lite go by their own. The campaign's own record of where each member came
+  from decides. A character the player made, imported or copied has a file of its own, so no correction
+  reaches it.
+- **`values`** lists every place the value is kept: `in: sheet` is the character's record, `in: state` its
+  entity in the campaign state, and `field` a name or a dotted path. All of them are read before any is
+  written.
+- **All or nothing.** Each place the character has must hold the `was` of the line that applies to it. Then
+  all of them change. If any holds something else, or no line applies to it, nothing about that character
+  changes and the player is told. If every place already holds its `now`, there is nothing to correct or to
+  tell. A place the character doesn't have, such as the ropes of a storm that isn't blowing, is passed over.
+- **`while`** is for a value an effect is changing: up to four fields of the same record and what each must
+  hold, where null also means the field is missing. In the example, a borrowed rope counts on top. When
+  several lines are about one place, the first whose `while` holds is the one that applies. The first value
+  of all has no `while`.
+- **`keep: true`**, instead of `was` and `now`, says the value belongs to an effect while the `while` fields
+  hold, so it stays. In the example a storm sets `ropes` to whatever it likes and puts the sailor's own in
+  `stowed`. Name the copy that comes back when the effect ends, as `stowed.ropes: 1` does. A character
+  whose copy is missing or different is then left alone, instead of being right only until the effect ends.
+- **`reason`** is one plain line the player reads in the preview, with the character's name. No model is
+  given it.
+- **Limits:** at most 10 corrections in a version, 40 characters and 10 values in a correction, and 200
+  characters in a reason, an id, a field or a text value. A value is text, a number or true or false.
+
+The corrections compile to `ui/character-corrections.json`, by version, and the update takes the ones of
+the versions the campaign hasn't had. Everything an update corrects is saved together with the new rules. A
+corrected value the new rules or the character's own schema refuse is left as it was, and the player is told.
+Unlike the lines, a correction can't be dropped once a version has it: keep every entry in later versions,
+with its characters and fields. A campaign on the earlier version refuses a new one without them. A campaign
+that skipped the earlier version can't notice, and would never be corrected. When `player_changes` reaches its
+20 versions, make room by leaving out the oldest entry that corrects nothing. The Ruleset check reports a
+mistake as `character_corrections_invalid`.
+
+A campaign takes each version's corrections once. If a correction's `now` was itself wrong, correct it again
+in a new version, with the wrong value as its `was`; changing the old entry reaches only the campaigns that
+haven't had that version.
+
+Once a campaign has a corrected value, Sylvia 0.4.2 and earlier can't open that player's saved campaigns.
+They say the saved data is from a newer version.
+
 ## Who has a control, and where its choices come from
 
 A panel action (a control) says who has it with `granted_when`: an expression over the
@@ -301,7 +467,8 @@ Each tool input the player picks gets a `choices` entry, one of:
   words (`value` is the value). The owner runs the tool's preconditions for each value, so each
   is offered with its own availability and reason. `where` says which values belong in the list at
   all, such as the carried items that are flags: an expression over the names `label` reads. A value
-  for which it is false is left out; one it can't work out stays. It never says what can be done
+  for which it is false is left out; one it can't work out stays. Something a value doesn't have is
+  null, so `value.size > 3` is false for a value with no size. It never says what can be done
   now: that is a precondition, whose reason the player reads. When the list can come out empty, give
   the tool a precondition that doesn't read the pick ("You carry no flag."), so the button says why
   it is off.
@@ -427,8 +594,32 @@ bonus or a trait with what it does. Its data (a source of kind `object`) declare
 A row without a name, a number or note that can't be worked out, and a group with no rows are left
 out: nothing is shown as zero for want of an answer. The ruleset check reports a malformed group, an
 expression that doesn't parse, one that reads another name and one that reads a field the
-character's kind doesn't declare, each with its line. A group whose id is the name of a list in
-the character's record stands in for that list on the character sheet.
+character's kind doesn't declare, each with its line.
+
+The character sheet shows each group under its label, a row to a line. The group
+`skill_proficiencies` stands in for the record's list of that name, among the character's
+proficiencies: its numbers are bonuses, shown with their sign, and a marked skill is one the
+character is trained in. All of it is shown as text.
+
+## Whose side a creature on a map is on
+
+A creature on a map can carry a side in `metadata.player.side`, and the map colours its token by it:
+`ally`, `hostile` or `neutral`. A ruleset whose rules work sides out themselves names the rule in the
+map's source, so the token shows the side the rules use:
+
+```json
+"sides": {"kind": "literal", "value": {
+  "rule": "tell_the_boats_apart", "ally": "_ours", "hostile": "_theirs"}}
+```
+
+- `rule` is a tool of the runtime that needs no input. It runs on a copy of the campaign each time
+  the panels are read, so it changes nothing. A roll, a question or any other effect that would
+  change something makes it fail.
+- `ally` and `hostile` name the two values it sets, each a list of creature ids: those on the player
+  characters' side, and those against them. A creature on the map in neither list is neutral.
+
+The rule's answer replaces what the body says. When the rule can't run, the map shows what is saved.
+The ruleset check reports a rule the runtime doesn't have and one that needs an input.
 
 ## What a tool costs: resources and spends
 
@@ -794,8 +985,9 @@ change to the panel. Such controls don't count towards the most a panel may decl
 
 A `use` may name an older control that its own takes the place of, on a panel that has both that one
 and a `per_feature` control: `use: {replaces: lamps, …}`. The feature's control then says `replaces:
-lamps`, and several features may name the same older control. The older one stays in the package, so
-a campaign that began with it still updates.
+lamps`, and several features may name the same older control. Name one that is used for a character:
+both would be shown beside one that isn't. The older one stays in the package, so a campaign that began
+with it still updates.
 
 The ruleset check reads a use as part of the tool that runs it, and reports a mistake at the
 feature. It also reports a feature the tool's input leaves out, a limit whose period doesn't exist
@@ -803,6 +995,45 @@ or never begins, a length of time the clock can't tell, a `while` that names a f
 lasts, a feature that does nothing, a missing saved field, a `per_feature` control that runs another
 tool or fills in what each feature fills itself, a used feature no such control stands for, and a use
 that replaces no older control on such a panel.
+
+### Turn ends, and the player's say
+
+Sylvia stops a reply before another turn begins once the player is owed a say: when the rules pass
+the turn of a character the player controls, and when a creature the Game Master plays would take a
+second turn since the player last wrote or pressed something. For the first, a ruleset names the
+tools that end a turn:
+
+```yaml
+action_guarantees:
+  format: 1
+  boundaries:
+    turn_end: [end_watch_turn]
+```
+
+- **Say whose turn it is** with `model_decision_boundary` (`active_actor`, `actor_entities`,
+  `participant_control`). A turn is open while its actor is the active one and a tool in `turn_end`
+  is offered, so offer that tool only then.
+- **Say when a character is out of play for good** with `model_decision_boundary.out_of_play`:
+  `{field: afloat, equals: false, says: {one: is lost at sea, several: are lost at sea}}` names one field of the
+  character's own state, the plain value it then has, and what the page says of it after one name and after
+  several. Each is one line of at most 80 characters, with no full stop at its end. Once every character the
+  player controls is out of play, the page tells them so ("Ann is lost at sea."), and that they can write to the
+  Game Master or start another campaign from Home. Without it the page says nothing about it. Sylvia GM 0.4.2
+  and older refuse a Ruleset that has the field.
+- **When the rules decide a whole turn by themselves**, such as a roll for someone who can't act,
+  begin that turn like any other, then take the step as a required engine transition of its own.
+  Sylvia sees the open turn close and stops there.
+- **A turn passed inside the end of another's** is never open, so Sylvia sees it only when a turn
+  comes up again: the reply stops at the first creature whose turn returns. No reply passes one
+  character's turn twice, but it may go on to the creatures after them.
+- **A creature that acts inside another's turn**, such as one made to flee, has no turn of its own for
+  it while the engine keeps the turn order: name it as the active actor and leave the order as it is.
+  A creature has one turn a round, so a ruleset that keeps `combat.round` may also hand the turn itself
+  to another creature, such as a mount, and take it back: in the same round that is still one turn.
+- **A side that acts as one**, in the order the Game Master chooses, has no turn that returns.
+
+A ruleset that names no `turn_end` keeps the second stop only while the engine keeps the turn order
+(`advance_initiative`), and never has the first.
 
 ## Rich unbound profiles
 
@@ -894,6 +1125,16 @@ Limits are five areas, 16 status values, 64 groups total, 256 pieces per group,
 within their group; area identities and positions are unique within the table.
 The synthetic `tests/fixtures/piece-table/signal-console.json` demonstrates a
 non-Mahjong composition with private programs and a public route.
+
+## The levels a Plan runs between
+
+A Ruleset may say where its starting state keeps the level a campaign starts at, and the highest its
+party can reach: `starting_level`, and `maximum_level` beside it, on one `state_schemas` entry. Each is a
+path of at most 16 segments inside that key's value, such as `["advancement", "starting_level"]`. New
+Campaign then shows the levels each Plan's own `initial_state` sets: "level 2", or "levels 1 to 8" where
+the highest is above the first. A Ruleset that doesn't declare them, and a Plan that sets no whole number
+there, show none. The paths aren't part of the state's schema, so adding them changes no saved
+campaign's contract.
 
 ## Private collections and public results
 
@@ -1056,6 +1297,12 @@ set:
   value: {ferry: _ferry, tide: _tide, passenger: _passenger}
   unset_names: empty
 ```
+
+When a rule calls another, the called rule checks its own `parameters`, and its refusal goes back to the
+Game Master. An input passed on whole, as `berth: '{port}'` or a field of an object input
+(`berth: '{cargo.place}'`), keeps the action's own name on the way: the refusal says that `port` is
+missing, not `berth`. That holds through every rule in between. A value the caller worked out has no such
+name, so check the input it came from first, with a `reason` in the action's `pre_conditions`.
 
 `collection_mechanics.v1` provides bounded pure value operations (`indices`, `portion`,
 `joined`, `replaced`, `without`, `occurrences`, `one`, `ordered`, `text`, `total`),

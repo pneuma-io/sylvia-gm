@@ -75,7 +75,7 @@ pub(super) fn depends_on(declared: &Json) -> Option<&str> {
 /// `names` with the value of the input a choice depends on.
 pub(super) fn with_value(names: &ControlNames, input: &str, value: &Json) -> ControlNames {
     let mut names = names.clone();
-    names.insert(input.to_owned(), value.clone());
+    names.insert(input, value);
     names
 }
 

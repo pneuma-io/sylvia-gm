@@ -35,6 +35,7 @@
  * @property {number | null} attachmentGeneration
  * @property {boolean} restored
  * @property {boolean} [contextCompaction]
+ * @property {JsonRecord[]} [liveWords] this reply's words last seen coming in and not yet in the chat's history
  * @property {RetryBasis | null} retryBasis
  * @property {InterruptChoice} interruptChoice
  * @property {{ sessionId: string, messageId: string, text: string, oocText: string } | null} pendingInput
@@ -140,6 +141,7 @@
       attachmentGeneration: null,
       terminalLabel: null,
       restored: false,
+      liveWords: [],
       pendingInput: null,
       projectionTimer: null,
       projectionPollBusy: false,
