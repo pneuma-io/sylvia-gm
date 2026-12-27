@@ -46010,8 +46010,7 @@ character_building:
           min: item.gain + if(chosen.subclass != null, occurrences(chosen.subclass.frees_in, item.id), 0) + if(chosen.subclass_choice != null and 'land' in chosen.subclass_choice and len(chosen.subclass_choice.land) > 0, occurrences(chosen.subclass_choice.land[0].frees_in, item.id), 0) + if(pick.spell_replacement != null and item.group in pick.spell_replacement and pick.spell_replacement[item.group] in item.replaced_by, 1, 0)
           max: item.gain + if(chosen.subclass != null, occurrences(chosen.subclass.frees_in, item.id), 0) + if(chosen.subclass_choice != null and 'land' in chosen.subclass_choice and len(chosen.subclass_choice.land) > 0, occurrences(chosen.subclass_choice.land[0].frees_in, item.id), 0) + if(pick.spell_replacement != null and item.group in pick.spell_replacement and pick.spell_replacement[item.group] in item.replaced_by, 1, 0)
         recommended: chosen.class.recommended_spells
-        last_resort: if('spells_left' in definitions.srd_recommended_choices[pick.class].choices,
-          definitions.srd_recommended_choices[pick.class].choices.spells_left, null)
+        last_resort: chosen.class.recommended_spells_left
         options:
           from: if(item.book != true, item.options, if(chosen.spellbook == null, item.options, if(chosen.spellbook_bonus
             == null, joined(item.options, chosen.spellbook), joined(joined(item.options, chosen.spellbook), chosen.spellbook_bonus))))
@@ -58495,6 +58494,23 @@ tools:
                   condition: _survey_spell in _survey_recommended
             on_false: []
           - set:
+              field: _survey_last_resort
+              value: []
+          - condition: _survey_class.id in definitions.srd_recommended_choices and 'spells_left' in definitions.srd_recommended_choices[_survey_class.id].choices
+            on_true:
+            - set:
+                field: _survey_last_resort
+                value: definitions.srd_recommended_choices[_survey_class.id].choices.spells_left
+            - for_each:
+                collection: _survey_spells
+                as: _survey_spell
+                do:
+                - set:
+                    field: _survey_last_resort
+                    value: without(_survey_last_resort, one(_survey_spell))
+                  condition: _survey_spell in _survey_last_resort
+            on_false: []
+          - set:
               field: _survey_recommended_feat
               value: []
           - condition: _survey_class.id in definitions.srd_recommended_choices and 'magic_initiate' in definitions.srd_recommended_choices[_survey_class.id].choices
@@ -58516,6 +58532,7 @@ tools:
               value:
                 fighting_style: _survey_style
                 recommended_spells: _survey_recommended
+                recommended_spells_left: _survey_last_resort
                 recommended_feat_spells: _survey_recommended_feat
                 spell_replacements: _survey_choices.replacements
                 spell_learning: _survey_choices.learning
@@ -60243,6 +60260,21 @@ tools:
           - set:
               field: _flexible_group
               value: if(_cantrip_group != '', _cantrip_group, _spell_group)
+          - set:
+              field: _spell_options
+              value: []
+          - set:
+              field: _offered_options
+              value: joined(_row.cantrip_options, _row.spell_options)
+          - for_each:
+              collection: _offered_options
+              as: _option
+              do:
+              - list_push:
+                  list: _spell_options
+                  value: _option
+                store_as: _spell_options
+                condition: not (_option.id in _given)
           - list_push:
               list: _learning
               value:
@@ -60254,7 +60286,7 @@ tools:
                 group: _flexible_group
                 replaced_by: joined(_cantrips_out, _spells_out)
                 book: false
-                options: joined(_row.cantrip_options, _row.spell_options)
+                options: _spell_options
             store_as: _learning
             condition: _row.spells > 0 or _flexible_group != '' or _row.source in _freed.rows
           on_false:

@@ -408,13 +408,22 @@ fn every_level_of_a_class_asks_the_lasting_choices_the_printed_rules_give() {
         for level in 2..=20 {
             let (earned, next, picks) = next_level(&table, &character, &json!({"class": class}));
             let asked = lasting(&table, &earned, &picks);
-            let expected: BTreeSet<String> = rows
+            let mut expected: BTreeSet<String> = rows
                 .iter()
                 .filter(|row| row[0] == class && covers(&row[1], level))
                 .map(|row| row[3].clone())
                 .collect();
+            // The Fiend leaves the list no spell to take another's place.
+            if class == "warlock" && level >= 17 {
+                assert!(expected.remove("spell_replacement.warlock_spell"), "{level}");
+            }
+            // Spells owed from an earlier level are asked for between the printed ones too.
+            let offer = table.rules.offer(Stage::Advancement, &earned, &picks, &table.campaign);
+            let short = offer.choices.iter().filter(|choice| choice.asks.is_some());
+            let owed: BTreeSet<String> = short.map(OfferedChoice::key).collect();
             let left_out: Vec<_> = expected.difference(&asked).collect();
-            let unlisted: Vec<_> = asked.difference(&expected).collect();
+            let unlisted: Vec<_> =
+                asked.difference(&expected).filter(|key| !owed.contains(key.as_str())).collect();
             if !left_out.is_empty() || !unlisted.is_empty() {
                 wrong.push(format!("{class} {level}: doesn't ask {left_out:?}; asks {unlisted:?} unlisted"));
             }
@@ -797,8 +806,11 @@ fn a_level_brings_the_scores_and_saves_its_class_gives() {
 }
 
 /// The class levels whose pick nothing is recommended for yet: `(class, levels, choices)`. A row goes when the
-/// class's recommended list names options for it.
-const NOTHING_RECOMMENDED: [(&str, &[i64], &[&str]); 5] = [
+/// class's recommended list names options for it. At level 10 the ready-made Bard and Cleric know every cantrip
+/// the lists name, from the class or from Magic Initiate, so their last one is the player's.
+const NOTHING_RECOMMENDED: [(&str, &[i64], &[&str]); 7] = [
+    ("bard", &[10], &["spell_learning.bard_cantrips"]),
+    ("cleric", &[10], &["spell_learning.cleric_cantrips"]),
     ("barbarian", &[1, 4, 10], &["choice.weapon_mastery"]),
     ("fighter", &[1, 4, 10, 16], &["choice.weapon_mastery"]),
     ("paladin", &[1], &["choice.weapon_mastery"]),
@@ -918,12 +930,17 @@ fn wasted(level: &Recommendation, before: &Character, after: &Character) -> Vec<
     let mut wrong = Vec::new();
     for choice in &level.card.offer.choices {
         let key = choice.key();
-        // A class goes on, points go up and an ability can be raised at each of these levels.
-        if ["class", "hit_points", "feat", "increase"].contains(&&*choice.id) {
+        // A class goes on, points go up, an ability can be raised at each of these levels, and one may be used
+        // for the spells of more than one source.
+        if ["class", "hit_points", "feat", "increase"].contains(&&*choice.id) || key.ends_with("_ability") {
+            continue;
+        }
+        // The last ones on a list are taken, not recommended.
+        if level.choices.iter().any(|chosen| chosen.key == key && chosen.from == AnswerFrom::Only) {
             continue;
         }
         let mut fields = HELD.to_vec();
-        if key.contains("expertise") {
+        if key.contains("expertise") || key == "choice.scholar" {
             fields = vec!["expertise_skills"];
         } else if key.starts_with("spellbook") {
             fields.push("wizard_spellbook");
@@ -1644,7 +1661,9 @@ fn a_spell_the_subclass_always_gives_uses_no_place() {
 
     // The Sorcerer who has none of them is asked for two, and is told which come for free. One who
     // learned Chromatic Orb gets its place back, and can't trade it away as well.
-    let sorcerer = raised(&table, &table.starter("sorcerer", &json!({})), "sorcerer");
+    let second =
+        json!({"class": "sorcerer", "spell_learning": {"sorcerer_spells": ["false_life", "fog_cloud"]}});
+    let sorcerer = next_level(&table, &table.starter("sorcerer", &json!({})), &second).1;
     let sorcerer = due(&table, &sorcerer);
     let dragon = json!({"class": "sorcerer", "subclass": "draconic_sorcery"});
     let asked = new_spells(&table, &sorcerer, &dragon, "sorcerer_spells");
