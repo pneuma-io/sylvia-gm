@@ -4123,8 +4123,8 @@ fn map_fly_is_refused_beyond_its_creature_count() {
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn map_web_fills_the_chosen_point() {
-    // The point is the middle of its 20 ft square, as the map draws it before the cast.
-    let square = json!({"kind": "box", "min": [21.5, -8, 0], "max": [41.5, 12, 5]});
+    // The point is the middle of its 20 ft cube, as the map draws it before the cast.
+    let cube = json!({"kind": "box", "min": [21.5, -8, 0], "max": [41.5, 12, 20]});
     NeriCast::new("web", "cast-point", "spell_slot_2", json!({"aim_point":[31.5, 2, 0]}))
         .wolf_at(30.0)
         .passes(
@@ -4132,7 +4132,7 @@ fn map_web_fills_the_chosen_point() {
             json!([
                 neri_area("spell", json!("web")),
                 neri_area("active", json!(true)),
-                neri_area("volume", square)
+                neri_area("volume", cube)
             ]),
         );
 }
