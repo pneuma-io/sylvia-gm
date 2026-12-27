@@ -6,15 +6,16 @@ use crate::action_guarantees::package_problems_at;
 use crate::package_library::validate_admitted_package_runtimes;
 use crate::package_runtime::{
     load_authored_runtime_yaml, runtime_dot_less_write_diagnostics, runtime_unparsed_expression_diagnostics,
-    PACKAGE_RUNTIME_PATH,
+    with_feature_uses, PACKAGE_RUNTIME_PATH,
 };
 use serde_json::json;
 use sylvia_base::yaml::Data;
 use sylvia_base::Json;
 use sylvia_domain::error::{named_inputs, RulesetDiagnostic};
 use sylvia_domain::package_archive::AdmittedPackageArchive;
-use sylvia_domain::package_library::{PackageManifest, ToolDeclaration};
+use sylvia_domain::package_library::{PackageManifest, ToolDeclaration, ENGINE_FEATURE_CHARACTER_BUILDING};
 use sylvia_engine::ruleset::authoring_shape::runtime_effect_field_errors;
+use sylvia_engine::ruleset::character_features;
 use sylvia_engine::ruleset::expression_names::{exports, missing_inputs, unknown_names};
 use sylvia_engine::ruleset::model::{check_ruleset_file, ModelRefusal};
 use sylvia_engine::ruleset::state_draft::Access;
@@ -82,21 +83,31 @@ impl Package<'_> {
         let id = self.manifest.package_id.as_str();
         // A runtime admission can't read has admission's finding alone.
         let Some(raw) = load_authored_runtime_yaml(bytes) else { return Vec::new() };
+        // Every rule about tools reads the features' uses in the tool that uses them; what it finds
+        // is given at the author's own words.
+        let (raw, origins) = with_feature_uses(&raw);
+        let raw = &*raw;
         let mut found = Vec::new();
-        found.extend(effect_fields(id, &raw));
-        let resolved = match &raw {
+        found.extend(effect_fields(id, raw));
+        let resolved = match raw {
             Data::Dict(pairs) => resolve_parameter_declarations(pairs).ok().map(Data::Dict),
             _ => None,
         };
         found.extend(configuration(id, resolved.as_ref()));
-        found.extend(executable(id, &raw));
+        found.extend(executable(id, raw));
         found.extend(runtime_dot_less_write_diagnostics(id, bytes));
         found.extend(runtime_unparsed_expression_diagnostics(id, bytes));
         found.extend(resolved.as_ref().map(|resolved| names(id, resolved)).unwrap_or_default());
         found.extend(resolved.as_ref().map(|resolved| export_names(id, resolved)).unwrap_or_default());
         found.extend(resolved.as_ref().map(|resolved| call_inputs(id, resolved)).unwrap_or_default());
+        found.extend(
+            resolved.as_ref().and_then(|resolved| character_building_feature(self.manifest, resolved)),
+        );
         found.extend(resolved.as_ref().map(|resolved| character_building(id, resolved)).unwrap_or_default());
-        found.extend(guarantees_missing(id, &raw));
+        found
+            .extend(resolved.iter().flat_map(|resolved| private_actions(id, &self.manifest.tools, resolved)));
+        found.extend(resolved.iter().flat_map(|resolved| opens_nothing(id, resolved)));
+        found.extend(guarantees_missing(id, raw));
         found.extend(package_problems_at(id, &self.manifest.tools, bytes).into_iter().map(|problem| {
             finding(
                 "action_guarantees_invalid",
@@ -114,16 +125,18 @@ impl Package<'_> {
         found.extend(contract_inputs(id, tools));
         found.extend(card_engine_fields(id, &runtime_tools));
         let (state_found, writes) =
-            resolved.as_ref().map(|resolved| state(id, &raw, resolved, self.manifest)).unwrap_or_default();
+            resolved.as_ref().map(|resolved| state(id, raw, resolved, self.manifest)).unwrap_or_default();
         found.extend(state_found);
         let record: Json = serde_json::from_str(&self.manifest.canonical_json).unwrap_or(Json::Null);
-        let declarations = Declarations::read(&raw, &super::state_draft::declared(&record));
+        let declarations = Declarations::read(raw, &super::state_draft::declared(&record));
+        let features = character_features::declared(raw);
         found.extend(super::rules_controls::controls(
             id,
             self.manifest,
             &record,
             declarations.as_ref(),
             &runtime_tools,
+            features.as_ref(),
         ));
         found.extend(super::rules_character_lines::character_lines(
             id,
@@ -135,11 +148,20 @@ impl Package<'_> {
         found.extend(super::rules_resources::resources(
             id,
             self.manifest,
-            &raw,
+            raw,
             declarations.as_ref(),
             &writes,
             &runtime_tools,
         ));
+        found.extend(super::rules_features::features(
+            self.manifest,
+            raw,
+            declarations.as_ref(),
+            &runtime_tools,
+        ));
+        for finding in &mut found {
+            finding.path = finding.path.take().map(|path| origins.restored(&path));
+        }
         found
     }
 }
@@ -267,6 +289,30 @@ pub(super) fn undecided_exports(bytes: &[u8]) -> usize {
     }
 }
 
+/// A `character_building` section in a package that doesn't require the feature: a Sylvia without
+/// it would install the package and play on as if the section weren't there.
+fn character_building_feature(manifest: &PackageManifest, resolved: &Data) -> Option<RulesetDiagnostic> {
+    use sylvia_engine::ruleset::character_building::SECTION;
+    let feature = Json::from(ENGINE_FEATURE_CHARACTER_BUILDING);
+    let required =
+        manifest.compatibility["requires"].as_array().is_some_and(|requires| requires.contains(&feature));
+    let declared = resolved.get_str(SECTION).is_some_and(|section| !matches!(section, Data::None));
+    (declared && !required).then(|| {
+        finding(
+            "character_building_feature",
+            &manifest.package_id,
+            PACKAGE_RUNTIME_PATH,
+            Some(format!("$.{SECTION}")),
+            format!(
+                "The Ruleset builds characters by its rules, but the package doesn't require \
+                 '{ENGINE_FEATURE_CHARACTER_BUILDING}'. A Sylvia too old to read this section would \
+                 play the Ruleset without it and say nothing."
+            ),
+            "Add \"character_building.v1\" to the package's compatibility.requires.",
+        )
+    })
+}
+
 /// The `character_building` section and its apply tools.
 fn character_building(id: &str, resolved: &Data) -> Vec<RulesetDiagnostic> {
     sylvia_engine::ruleset::character_building::check(resolved)
@@ -282,6 +328,64 @@ fn character_building(id: &str, resolved: &Data) -> Vec<RulesetDiagnostic> {
             )
         })
         .collect()
+}
+
+/// Each flow's `action` that the package doesn't declare as a public tool: a card runs only public
+/// tools, and so does the Game Master, who may take a level too.
+fn private_actions(id: &str, tools: &[ToolDeclaration], resolved: &Data) -> Vec<RulesetDiagnostic> {
+    let private = |(flow, action): (&str, String)| {
+        if tools.iter().any(|tool| tool.name == action) {
+            return None;
+        }
+        Some(finding(
+            "character_building_action",
+            id,
+            PACKAGE_RUNTIME_PATH,
+            Some(format!("$.character_building.{flow}.action")),
+            format!("The tool '{action}' isn't one of the package's public tools, so the player's card can't use it."),
+            "Declare it among the package record's tools, or name a tool that is.",
+        ))
+    };
+    let actions = sylvia_engine::ruleset::character_building::action_tools(resolved);
+    actions.into_iter().filter_map(private).collect()
+}
+
+/// Each precondition whose `opens` can't work: the Ruleset has no choices outside a level, or the
+/// control would have nothing to say when it is off.
+fn opens_nothing(id: &str, resolved: &Data) -> Vec<RulesetDiagnostic> {
+    let building = resolved.get_str("character_building");
+    let offered = building.is_some_and(|building| building.get_str("between_levels").is_some());
+    let Some(Data::Dict(tools)) = resolved.get_str("tools") else { return Vec::new() };
+    let mut found = Vec::new();
+    for (name, tool) in tools {
+        let (Data::Str(name), Some(Data::List(conditions))) = (name, tool.get_str("pre_conditions")) else {
+            continue;
+        };
+        for (index, condition) in conditions.iter().enumerate() {
+            let said =
+                matches!(condition.get_str("reason"), Some(Data::Str(reason)) if !reason.trim().is_empty());
+            let (message, guidance) = match condition.get_str("opens") {
+                Some(_) if !offered => (
+                    "the Ruleset has no character_building.between_levels, so there is no card to open",
+                    "Declare the choices in character_building.between_levels, or take opens out.",
+                ),
+                Some(_) if !said => (
+                    "it has no reason, so the player isn't told what to choose",
+                    "Add reason: what the player has to choose first, in the game's own terms.",
+                ),
+                _ => continue,
+            };
+            found.push(finding(
+                "precondition_opens",
+                id,
+                PACKAGE_RUNTIME_PATH,
+                Some(format!("$.tools.{name}.pre_conditions[{index}].opens")),
+                format!("tool '{name}': {message}"),
+                guidance,
+            ));
+        }
+    }
+    found
 }
 
 fn effect_fields(id: &str, raw: &Data) -> Vec<RulesetDiagnostic> {

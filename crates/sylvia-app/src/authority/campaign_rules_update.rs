@@ -1308,7 +1308,8 @@ fn compare(
         report.report(&format!("{path}.tools.{}", prior.name), contract_changed);
     }
     for prior in &old.state_schemas {
-        if new.state_schemas.iter().rev().find(|item| item.key == prior.key) != Some(prior) {
+        let other = new.state_schemas.iter().rev().find(|item| item.key == prior.key);
+        if !other.is_some_and(|other| prior.same_contract(other)) {
             report.report(&format!("{path}.state_schemas.{}", prior.key), contract_changed);
         }
     }
@@ -1439,14 +1440,17 @@ fn preview_on(store: &AuthorityStore, campaign_id: &str, candidate_id: &str) -> 
     if state.lifecycle != LifecycleState::Active || state.writer != WriterRole::Dm {
         report.report("campaign", "Select an active, playable campaign.");
     }
-    if store.current_open_turn(campaign_id)?.is_some()
+    // A waiting choice keeps the session open, so it is the one thing to put right first.
+    if store.pending_mechanics_action(campaign_id)?.is_some() {
+        report.report(
+            "session",
+            "A choice is still waiting for your answer in the story. Answer it, then update.",
+        );
+    } else if store.current_open_turn(campaign_id)?.is_some()
         || !snapshot.turns.iter().any(|(_, status)| *status == TurnStatus::Completed)
     {
         report
             .report("session", "Use Stop Session to reach a completed TURN checkpoint, then preview again.");
-    }
-    if store.pending_mechanics_action(campaign_id)?.is_some() {
-        report.report("session", "Resolve the pending rules decision before updating.");
     }
     for context in store.campaign_session_contexts(campaign_id, &[])? {
         let queue = context.messages.iter().rev().find(|message| {

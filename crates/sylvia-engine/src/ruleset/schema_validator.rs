@@ -32,7 +32,7 @@ use sylvia_base::yaml::{self, Data, YamlError};
 
 use common::*;
 use definitions::{validate_definition_lookups, validate_definition_row_schemas};
-use effects::validate_procedures;
+use effects::{validate_dry_runs, validate_procedures};
 use tools::{
     validate_model_decision_boundary, validate_model_decision_scope, validate_model_tool_availability,
     validate_tools,
@@ -112,7 +112,9 @@ pub fn validate_ruleset_problems(data: &Data) -> EngineResult<Vec<RulesetProblem
     match tools {
         Data::Dict(tool_pairs) => {
             all_tool_names = keys(tool_pairs);
-            problems.extend(validate_tools(tool_pairs)?);
+            let actions = super::character_building::action_tools(&data);
+            let actions: Vec<&str> = actions.iter().map(|(_, action)| action.as_str()).collect();
+            problems.extend(validate_tools(tool_pairs, &actions)?);
         }
         _ => problems.extend(at(section("tools"), vec!["'tools' section must be a mapping".into()])),
     }
@@ -152,6 +154,21 @@ pub fn validate_ruleset_problems(data: &Data) -> EngineResult<Vec<RulesetProblem
         }
         _ => {
             problems.extend(at(section("procedures"), vec!["'procedures' section must be a mapping".into()]))
+        }
+    }
+
+    if let Data::Dict(tool_pairs) = tools {
+        for (part, label, steps, owners) in
+            [("tools", "Tool", "effects", tools), ("procedures", "Procedure", "steps", procedures)]
+        {
+            let Data::Dict(owners) = owners else { continue };
+            for (name, definition) in owners {
+                let name = to_str(name);
+                if let Some(effects) = get(definition, steps) {
+                    let errors = validate_dry_runs(&format!("{label} '{name}'"), effects, tool_pairs);
+                    problems.extend(at(format!("$.{part}.{name}"), errors));
+                }
+            }
         }
     }
 

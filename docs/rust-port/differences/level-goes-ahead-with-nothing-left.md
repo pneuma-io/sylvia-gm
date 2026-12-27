@@ -5,6 +5,5 @@
 - Test: `srd_lite_scenarios` `a_level_with_nothing_left_to_choose_applies`
 
 A Barbarian with all six skills of the class reaches level 3, where Primal Knowledge adds one more.
-The card now asks for as many picks as there are options left. With none left it says so, the level
-goes ahead, and Sylvia is told not to ask. It works the same for any ruleset and for campaigns on
-older rules, since the app reads the ruleset's list as it always did.
+The card now says there's nothing left on that list, and the level goes ahead. A refusal to the Game
+Master doesn't ask for it either. It works the same for any ruleset that declares its level-ups.

@@ -20,8 +20,9 @@ use sylvia_domain::effects_file::{parse_effects_file, EFFECTS_PATH};
 use sylvia_domain::error::{DomainError, DomainResult, RulesetDiagnostic};
 use sylvia_domain::package_library::canonical_json_bytes;
 use sylvia_domain::package_library::{
+    ENGINE_FEATURE_CHARACTER_BUILDING, ENGINE_FEATURE_CHARACTER_FEATURES, ENGINE_FEATURE_DRY_RUN,
     ENGINE_FEATURE_EFFECTS, ENGINE_FEATURE_PANEL_WORKSPACES, ENGINE_FEATURE_SHOT_EFFECTS,
-    ENGINE_FEATURE_SPATIAL_CLEARANCE, ENGINE_FEATURE_SPATIAL_MUTATION,
+    ENGINE_FEATURE_SPATIAL_CLEARANCE, ENGINE_FEATURE_SPATIAL_MUTATION, ENGINE_FEATURE_SPATIAL_PATH_AWAY,
     ENGINE_FEATURE_SPATIAL_PATH_MOVING_ENTITY, ENGINE_FEATURE_SPATIAL_ROUTE_PRICING,
     ENGINE_FEATURE_TACTICAL_GRID,
 };
@@ -708,6 +709,9 @@ fn required_engine_features(value: &Py) -> BTreeSet<String> {
                     add(ENGINE_FEATURE_EFFECTS);
                     add(ENGINE_FEATURE_TACTICAL_GRID);
                 }
+                if item.get("dry_run").is_some_and(|body| body.contains("do")) {
+                    add(ENGINE_FEATURE_DRY_RUN);
+                }
                 if item.contains("occupies_cells") {
                     add(ENGINE_FEATURE_SPATIAL_CLEARANCE);
                 }
@@ -728,9 +732,15 @@ fn required_engine_features(value: &Py) -> BTreeSet<String> {
                     if path_query.as_ref().is_some_and(|route| route.contains("thorough")) {
                         add(ENGINE_FEATURE_SPATIAL_ROUTE_PRICING);
                     }
-                    if is_path && path_query.is_some_and(|path_query| path_query.contains("moving_entity_id"))
+                    if is_path
+                        && path_query
+                            .as_ref()
+                            .is_some_and(|path_query| path_query.contains("moving_entity_id"))
                     {
                         add(ENGINE_FEATURE_SPATIAL_PATH_MOVING_ENTITY);
+                    }
+                    if path_query.is_some_and(|path_query| path_query.contains("away_from")) {
+                        add(ENGINE_FEATURE_SPATIAL_PATH_AWAY);
                     }
                 }
                 for nested in item.values() {
@@ -1021,7 +1031,9 @@ pub fn compile_ruleset_source(source_bytes: &[u8]) -> DomainResult<CompiledRules
         "procedures",
         "state_kinds",
         "resources",
+        "character_features",
         "action_guarantees",
+        "character_building",
     ];
     require_fields(&source, &SOURCE_KEYS, &optional, "$", package)?;
     if !matches!(source.get("format"), Some(Py::Int(1))) {
@@ -1160,6 +1172,8 @@ pub fn compile_ruleset_source(source_bytes: &[u8]) -> DomainResult<CompiledRules
     let mut required = required_engine_features(&dict(vec![
         ("tools".into(), runtime_tools.clone()),
         ("procedures".into(), procedures.clone()),
+        // What a character has runs steps of its own.
+        ("character_features".into(), source.get("character_features").unwrap_or(Py::None)),
     ]));
     if surfaces
         .iter()
@@ -1170,8 +1184,14 @@ pub fn compile_ruleset_source(source_bytes: &[u8]) -> DomainResult<CompiledRules
     if source.contains("panel_layout") {
         required.insert(ENGINE_FEATURE_PANEL_WORKSPACES.into());
     }
+    if source.contains("character_building") {
+        required.insert(ENGINE_FEATURE_CHARACTER_BUILDING.into());
+    }
     if source.contains("effects") {
         required.insert(ENGINE_FEATURE_EFFECTS.into());
+    }
+    if source.contains("character_features") {
+        required.insert(ENGINE_FEATURE_CHARACTER_FEATURES.into());
     }
     if let Some(schemas) = source.get("state_schemas") {
         required.insert(STARTING_STATE_FEATURE.into());
@@ -1205,8 +1225,14 @@ pub fn compile_ruleset_source(source_bytes: &[u8]) -> DomainResult<CompiledRules
     if let Some(resources) = source.get("resources") {
         runtime.set("resources", resources);
     }
+    if let Some(features) = source.get("character_features") {
+        runtime.set("character_features", features);
+    }
     if let Some(guarantees) = source.get("action_guarantees") {
         runtime.set("action_guarantees", guarantees);
+    }
+    if let Some(building) = source.get("character_building") {
+        runtime.set("character_building", building);
     }
     let mut support_records = state.support_records.clone();
     support_records.sort_by_key(|record| record.item("id").as_str().unwrap_or_default().to_owned());

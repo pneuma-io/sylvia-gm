@@ -6,6 +6,7 @@
 //! wording, the fixed list's refusal record ([`record_fixed_tool_refusal`]), and on Sylvia's
 //! tool loader its own refusal ([`super::loader::reject_loader_call`]).
 
+use super::decisions::{disposition_words_check, ooc_answer_is_owed, WordsCheck};
 use super::state::{chosen, ProviderTurnState, ShownRefusal};
 use crate::argument_contracts::{
     argument_contract, read_tool_arguments, selected_schema, unwrap_arguments, ContractTool, CONTRACT_KEY,
@@ -31,6 +32,10 @@ pub(super) const RULESET_REFUSAL: &str = "ruleset_precondition_failed";
 /// The field of a refused Campaign File change's result that says the player had already read the
 /// closing scene; a turn picked up again reads it back.
 pub(super) const REFUSED_AFTER_SHOWN: &str = "closing_scene_already_shown";
+
+/// The key of a settled disposition's result when the closing scene was shown and the player's
+/// out-of-character message still has no answer: a resumed turn asks for that alone.
+pub(super) const ANSWER_OWED: &str = "ooc_answer_owed";
 
 fn texts() -> &'static Json {
     static TEXTS: OnceLock<Json> = OnceLock::new();
@@ -397,8 +402,14 @@ fn settled_result(state: &ProviderTurnState, status: &str, prefix: &str) -> Code
         }
         result.insert("response_blocks".into(), Json::Array(blocks));
     }
+    let owes_answer = state.locals.closing_words_shown && ooc_answer_is_owed(state);
+    if owes_answer && settled.is_none() {
+        result.insert(ANSWER_OWED.into(), json!(true));
+    }
     let key = if settled.is_some() {
         format!("{prefix}_settled")
+    } else if owes_answer {
+        format!("{prefix}_owes_answer")
     } else if state.locals.closing_words_shown {
         format!("{prefix}_shown")
     } else {
@@ -520,10 +531,7 @@ pub async fn validate_revision_speakers(
     adapter: &ProviderSessionAdapter,
     state: &mut ProviderTurnState,
 ) -> CodedResult<()> {
-    let missing = state.locals.ooc_ack_required
-        && !state.locals.selected_raw_blocks.as_ref().is_some_and(|blocks| {
-            blocks.iter().any(|block| block.get("kind").and_then(Json::as_str) == Some("ooc"))
-        });
+    let missing = disposition_words_check(state) == WordsCheck::AnswerMissing;
     state.locals.ooc_ack_missing = missing;
     if missing {
         state.locals.revised_narration = Json::Null;

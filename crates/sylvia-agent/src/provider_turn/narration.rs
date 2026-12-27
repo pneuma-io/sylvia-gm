@@ -15,11 +15,14 @@ use super::mistakes::CORRECTIONS;
 use super::state::ProviderTurnState;
 use super::{TurnEvents, TurnResult};
 use crate::json_map::object;
+use crate::provider_session::campaign_file::domain_error;
 use crate::provider_session::tagged::Tagged;
 use crate::session_loop::{ProviderEvent, SessionProviderInput};
 use serde_json::{json, Value as Json};
 use std::sync::OnceLock;
 use sylvia_base::{CodedResult, JsonMap};
+use sylvia_domain::authority::response_blocks_text;
+use sylvia_domain::session::{ContentKind, RECORDS_SAVED_ID, RECORDS_UNSAVED_ID};
 
 fn texts() -> &'static Json {
     static TEXTS: OnceLock<Json> = OnceLock::new();
@@ -90,6 +93,38 @@ pub async fn record_empty_completion(
     payload.insert("correction_attempt".into(), json!(next_correction));
     payload.insert("max_corrections".into(), json!(CORRECTIONS));
     evidence(events, format!("{inference_id}-empty-completion"), payload).await
+}
+
+/// End a reply the player has read to its closing scene, when its records were refused to the
+/// limit. The story and the player's turn go on. The player's page names what wasn't saved until a
+/// later reply records it ([`record_unsaved_replies`]), and that reply is told the shown scene again
+/// ([`super::beats::begin`]).
+pub async fn end_told_reply(
+    state: &mut ProviderTurnState,
+    mistake: Option<&str>,
+    turn_id: &str,
+    events: &mut dyn TurnEvents,
+) -> TurnResult<()> {
+    let mut payload = object(vec![("kind", json!(ContentKind::ReplyRecordsUnsaved.as_str()))]);
+    identity(&mut payload, state, turn_id)?;
+    payload.insert("mistake".into(), json!(mistake));
+    payload.insert("unsaved".into(), json!(state.locals.unsaved));
+    let inference_id = state.locals.inference_id.clone();
+    evidence(events, format!("{RECORDS_UNSAVED_ID}{inference_id}"), payload).await
+}
+
+/// This reply's disposition succeeded, so it has recorded what earlier replies left unsaved.
+pub async fn record_unsaved_replies(
+    state: &mut ProviderTurnState,
+    turn_id: &str,
+    events: &mut dyn TurnEvents,
+) -> TurnResult<()> {
+    for reply in std::mem::take(&mut state.locals.unsaved_replies) {
+        let mut payload = object(vec![("kind", json!(ContentKind::ReplyRecordsSaved.as_str()))]);
+        identity(&mut payload, state, turn_id)?;
+        evidence(events, format!("{RECORDS_SAVED_ID}{reply}"), payload).await?;
+    }
+    Ok(())
 }
 
 pub async fn retry_repeated_response(
@@ -179,7 +214,17 @@ pub async fn record_final_narration(
     );
     evidence(events, format!("{inference_id}-final-response-reference"), payload).await?;
     let text = state.locals.narration.clone();
+    if state.locals.answering_ooc {
+        return show_ooc_answer(vec![object(vec![("kind", json!("ooc")), ("text", json!(text))])], events)
+            .await;
+    }
     events.emit(ProviderEvent::Talk { text, response_blocks: None, response_id: None }).await
+}
+
+/// Show an answer to the player's out-of-character message: `blocks` are all OOC blocks.
+pub async fn show_ooc_answer(blocks: Vec<JsonMap>, events: &mut dyn TurnEvents) -> TurnResult<()> {
+    let text = response_blocks_text(&Json::from(blocks.clone())).map_err(domain_error)?;
+    events.emit(ProviderEvent::Talk { text, response_blocks: Some(blocks), response_id: None }).await
 }
 
 /// The same as [`record_final_narration`].

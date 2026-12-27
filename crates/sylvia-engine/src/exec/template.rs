@@ -1,7 +1,66 @@
-//! `{field.path}` interpolation against the context.
+//! What an effect's written values come to against the context: formulas, and `{field.path}` in text.
 
-use super::context::ExecutionContext;
+use super::context::{deep_copy, ExecutionContext};
+use super::error::ExecError;
+use crate::expr::eval::parsed;
 use crate::expr::value::{Dict, Value};
+use crate::expr::{evaluate, EvalError};
+
+/// Mappings and lists recursively, `"true"`/`"false"`/`"null"`, other text evaluated, and typed
+/// YAML literals as they are. Text that isn't a formula ([`ExecutionContext::is_plain_text`])
+/// is its own text. A formula that fails, or that names something never set, is `None` and is recorded.
+pub(crate) fn resolve_value(expr: &Value, ctx: &ExecutionContext<'_>) -> Result<Value, ExecError> {
+    resolve_saying(expr, ctx, false)
+}
+
+/// [`resolve_value`]; with `may_be_unset`, a name that was never set is empty on purpose.
+pub(crate) fn resolve_saying(
+    expr: &Value,
+    ctx: &ExecutionContext<'_>,
+    may_be_unset: bool,
+) -> Result<Value, ExecError> {
+    match expr {
+        Value::Dict(map) => {
+            let mut out = Dict::new();
+            for (key, item) in map.iter() {
+                out.insert(key.clone(), resolve_saying(item, ctx, may_be_unset)?);
+            }
+            Ok(Value::dict(out))
+        }
+        Value::List(items) => {
+            let items = items.iter().map(|item| resolve_saying(item, ctx, may_be_unset));
+            Ok(Value::list(items.collect::<Result<_, _>>()?))
+        }
+        Value::Str(text) => {
+            match &**text {
+                "true" => return Ok(Value::Bool(true)),
+                "false" => return Ok(Value::Bool(false)),
+                "null" => return Ok(Value::None),
+                _ => {}
+            }
+            // Text that is no expression is text too.
+            let Ok(node) = parsed(text) else { return Ok(expr.clone()) };
+            if ctx.is_plain_text(text, &node) {
+                return Ok(expr.clone());
+            }
+            match ctx.with_eval(|eval| evaluate(&node, eval)) {
+                Err(EvalError::Expression(error)) => {
+                    ctx.record_failed_value(text, error.message);
+                    Ok(ctx.stands_as(text))
+                }
+                Err(error) => Err(error.into()),
+                Ok(value) => {
+                    // A formula may give null; a name by itself that was never set is a mistake.
+                    if let (false, Value::None, Some(name)) = (may_be_unset, &value, ctx.unset_name(&node)) {
+                        ctx.record_failed_value(text, format!("'{name}' was never set"));
+                    }
+                    Ok(value)
+                }
+            }
+        }
+        other => Ok(deep_copy(other)),
+    }
+}
 
 /// A placeholder's path, `[a-zA-Z_][a-zA-Z0-9_]*(?:\.[a-zA-Z_][a-zA-Z0-9_]*)*`, if `text` is
 /// exactly one.

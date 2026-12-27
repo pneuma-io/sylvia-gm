@@ -10,7 +10,7 @@
 
 use super::coverage::{checked_outcomes, is_int};
 use super::plain;
-use super::provider::{DecisionOwner, RulesetTestProvider, StoryReader};
+use super::provider::{DecisionOwner, RulesetTestProvider, StoryReader, WORDS_IN_CALL};
 use crate::builder::is_authority_error;
 use crate::campaign_memory::KnowledgeReference;
 use crate::owner_port::{OpeningReads, TurnOwner};
@@ -36,9 +36,11 @@ use sylvia_app::authority::campaign_rules_update::{
     RulesUpdateAdoption,
 };
 use sylvia_app::authority::owner_close::close_owner;
+use sylvia_app::authority::player_projection::player_projection;
 use sylvia_app::authority::sequence_owner::AuthoritySequences;
 use sylvia_app::authority::{content_reads, direct_actions, player_reads, snapshots, turn_reads, turns};
 use sylvia_app::bundled_packages::BundledPackages;
+use sylvia_app::character_building::Stage;
 use sylvia_app::knowledge_search;
 use sylvia_app::package_mechanic::VALUE_NOT_WORKED_OUT;
 use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
@@ -697,7 +699,7 @@ async fn play_turn(
             // (a beat's words before the result cards they explain). Words as they read; a result
             // card as `card: <tool>`.
             let context = store.session_context(SESSION_ID).await.map_err(|error| format!("{error:?}"))?;
-            Ok(context
+            let mut story: Vec<String> = context
                 .messages
                 .iter()
                 .filter(|message| message.kind() == SessionMessageKind::CanonicalReference)
@@ -717,12 +719,27 @@ async fn play_turn(
                         _ => None,
                     }
                 })
-                .collect())
+                .collect();
+            // Then, as `note: <words>`, what the page says a finished reply left unsaved.
+            let projected =
+                player_projection(&store, CAMPAIGN_ID).await.map_err(|error| format!("{error:?}"))?;
+            story.extend(
+                projected
+                    .into_iter()
+                    .filter(|item| item.kind == PlayerProjectionKind::UnsavedRecords)
+                    .map(|item| format!("note: {}", item.text.unwrap_or_default())),
+            );
+            Ok(story)
         })
     });
     let scripted =
         RulesetTestProvider::stopping(&replies, Some(index), decision_owner, stop.clone(), Some(story));
     *provider = Some(Arc::clone(&scripted));
+    let environment = if replies.iter().any(|reply| reply.contains_key(WORDS_IN_CALL)) {
+        crate::context_ledger::with_loader_calls(Environment::current())
+    } else {
+        crate::context_ledger::with_direct_calls(Environment::current())
+    };
     let adapter = Arc::new(
         ProviderSessionAdapter::new(
             Arc::clone(context.turn_owner) as Arc<dyn OpeningReads>,
@@ -733,7 +750,7 @@ async fn play_turn(
             None,
             None,
             None,
-            &crate::context_ledger::with_direct_calls(Environment::current()),
+            &environment,
         )?
         .with_turn_owner(Arc::clone(context.turn_owner), Arc::new(rank_references)),
     );
@@ -756,9 +773,8 @@ async fn play_turn(
         if responding { SessionInputKind::PlayerActionResponse } else { SessionInputKind::User };
     request.player_action_id = player_action_id;
     request.automatic_response = automatic;
-    // `level_up_choice` (Sylvia's own scenarios): the player sends the story's level-up card, whose
-    // choices the owner writes as the player's OOC request.
-    request.level_up_choice = step.get("level_up_choice").and_then(Json::as_object).cloned();
+    // `ooc` (Sylvia's own scenarios): what the player writes out of character beside the message.
+    request.ooc_text = step.get("ooc").and_then(Json::as_str).map(str::to_owned);
     // `redirect` (Sylvia's own scenarios): the player's message continues the game from the latest
     // interrupted turn instead of retrying it; with `discard`, as "Discard and send" leaves a failed
     // turn (what it saved stays saved).
@@ -794,23 +810,6 @@ async fn play_turn(
         return Ok(());
     }
     let outcome = context.session_loop.run(request, observed).await;
-    // `refused` (Sylvia's own scenarios): the owner refuses the player's input before the turn
-    // starts (a level-up card it can't send). The receipt is `{refused: <message>}`.
-    if flag(step, "refused") {
-        let mut receipt = JsonMap::new();
-        match outcome {
-            Err(SessionFailure::Turn(TurnFailure::Coded(error))) => {
-                receipt.insert("refused".into(), error.message.into());
-            }
-            Err(failure) => return Err(failure.into()),
-            Ok(_) => {
-                return Err(ScenarioError::Script("The turn ran; the script expected a refusal.".into()))
-            }
-        }
-        played.tool_results = Vec::new();
-        played.receipt = Some(receipt);
-        return Ok(());
-    }
     // `fails` (Sylvia's own scenarios): the script's `fail` reply ends the turn interrupted. The
     // receipt is `{retry_offered}`.
     if flag(step, "fails") {
@@ -851,7 +850,7 @@ async fn stop_session(context: &StepContext<'_>, as_041: bool) -> Result<(), Sce
 
 /// `{retry_offered}`: whether the player's view offers "Narration interrupted—Retry".
 async fn retry_offer(store: &StoreHandle) -> Result<JsonMap, ScenarioError> {
-    let projected = sylvia_app::authority::player_projection::player_projection(store, CAMPAIGN_ID).await?;
+    let projected = player_projection(store, CAMPAIGN_ID).await?;
     let offered = projected.iter().any(|item| item.kind == PlayerProjectionKind::Retry);
     let mut receipt = JsonMap::new();
     receipt.insert("retry_offered".into(), offered.into());
@@ -956,8 +955,39 @@ async fn play_action(
             request.confirmation = answer.get("confirmation").and_then(Json::as_str).map(str::to_owned);
         }
     }
-    let answer = direct_actions::player_action(store, OWNER_ID, &request).await?;
+    let answer = direct_actions::player_action(store, OWNER_ID, &request).await;
+    // `refused` (Sylvia's own scenarios): the action is refused, and the receipt says why.
+    if flag(step, "refused") {
+        let Err(error) = answer else {
+            return Err(ScenarioError::Script("The action ran; the script expected a refusal.".into()));
+        };
+        played.receipt = Some(JsonMap::from_iter([("refused".into(), error.into_coded().message.into())]));
+        return Ok(());
+    }
+    let answer = answer?;
     played.receipt = Some(plain::player_action(&answer));
+    Ok(())
+}
+
+/// One `level_up_card` step (Sylvia's own scenarios): the player opens the level-up card of
+/// `character` and answers it with `picks`; with `between_levels: true`, the card of the choices open to
+/// them outside a level. The receipt is the card as the page then shows it.
+async fn read_level_up_card(
+    store: &StoreHandle,
+    step: &JsonMap,
+    played: &mut Played,
+) -> Result<(), ScenarioError> {
+    played.tool_results = Vec::new();
+    let character = required(step, "character")?.as_str().unwrap_or_default();
+    let picks = step.get("picks").cloned().unwrap_or_else(|| Json::Object(JsonMap::new()));
+    let stage = match step.get("between_levels") {
+        Some(Json::Bool(true)) => Stage::BetweenLevels,
+        _ => Stage::Advancement,
+    };
+    let card =
+        sylvia_app::authority::advancement::character_offer(store, CAMPAIGN_ID, character, stage, picks)
+            .await?;
+    played.receipt = Some(card);
     Ok(())
 }
 
@@ -1105,7 +1135,9 @@ async fn play_rules_update(
         return Err(ScenarioError::raised("RulesUpdateUnavailable"));
     };
     played.updates += 1;
-    if store.session_context(SESSION_ID).await?.session.fields().status == SessionStatus::Active {
+    // While a choice waits for its answer the app won't stop the session, so the update is read beside it.
+    let waiting = store.call(|store| store.mechanics_choice_is_pending(CAMPAIGN_ID)).await?;
+    if !waiting && store.session_context(SESSION_ID).await?.session.fields().status == SessionStatus::Active {
         stop_session(context, false).await?;
     }
     let options = campaign_rules_update_options(store, bundled, CAMPAIGN_ID).await?;
@@ -1190,6 +1222,7 @@ async fn play_step(
         Some("gm_turn") => play_turn(context, index, step, false, provider, played).await,
         Some("player_action_response") => play_turn(context, index, step, true, provider, played).await,
         Some("player_action") => play_action(store, index, step, played).await,
+        Some("level_up_card") => read_level_up_card(store, step, played).await,
         Some("action_sequence") => play_sequence(store, index, step, played).await,
         Some("saved_queue") => read_saved_queue(store, played).await,
         Some("rules_update") => play_rules_update(context, index, played).await,
@@ -1216,10 +1249,19 @@ async fn play_step(
     let expect = items(required(step, "expect")?)?;
     // `level_up_offers` (Sylvia's own scenarios): the story's level-up cards, read only when a
     // step expects them.
-    if expect.iter().any(|item| item.get("subject").and_then(Json::as_str) == Some("level_up_offers")) {
+    let expected =
+        |subject| expect.iter().any(|item| item.get("subject").and_then(Json::as_str) == Some(subject));
+    if expected("level_up_offers") {
         let offers = sylvia_app::authority::advancement::level_up_offers(store, CAMPAIGN_ID).await?;
         observations
             .insert("level_up_offers".into(), Json::Array(offers.into_iter().map(Json::Object).collect()));
+    }
+    // `response_action` (Sylvia's own scenarios): the player's action Execute would have answered.
+    if expected("response_action") {
+        let panels =
+            sylvia_app::authority::campaign_panels::campaign_panels(store, CAMPAIGN_ID, None).await?;
+        let action = panels.get("response_action").cloned().unwrap_or(Json::Null);
+        observations.insert("response_action".into(), action);
     }
     let failures = assertions(expect, &observations)?;
     let mut coverage = checked_outcomes(expect, played.receipt.as_ref(), &played.tool_results);

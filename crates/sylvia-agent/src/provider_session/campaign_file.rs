@@ -36,6 +36,15 @@ pub fn campaign_file_arguments_establish_changes(arguments: &JsonMap) -> bool {
     })
 }
 
+/// The names of the collections that establish a change, as
+/// [`campaign_file_arguments_establish_changes`] reads them.
+pub fn changed_collections(arguments: &JsonMap) -> Vec<String> {
+    let changes = |name: &str, value: &Json| {
+        campaign_file_arguments_establish_changes(&JsonMap::from_iter([(name.to_owned(), value.clone())]))
+    };
+    arguments.iter().filter(|(name, value)| changes(name, value)).map(|(name, _)| name.clone()).collect()
+}
+
 /// The empty collections supplied; an unchanged review is narration with no state collections.
 pub fn campaign_file_empty_collection_paths(arguments: &JsonMap) -> Vec<String> {
     arguments
