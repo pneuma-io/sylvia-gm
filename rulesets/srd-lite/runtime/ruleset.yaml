@@ -94160,7 +94160,7 @@ tools:
     - condition: not ('charmed' in actor.conditions and target_is_charmer == true)
       error: A Charmed creature cannot attack its charmer.
     - condition: "(long_range >= normal_range and attack_distance <= long_range and (attack_mode != 'melee' or attack_distance <= normal_range)) or value_or(definitions.creature_entries[value_or(actor.stat_block, actor.name)].spelled[attack_name], null) != null"
-      error: "The target must be within this attack's declared reach or range."
+      error: The target must be within this attack's declared reach or range.
     - condition: actor.actor_size_projected != true
       error: This supplied attack needs actual resized weapon identity before resolution.
     - condition: actor.created_spell_id == null or actor.created_active == true
@@ -94309,7 +94309,7 @@ tools:
           value: _printed_attack.far
       - require:
           condition: "_used_long_range >= _used_normal_range and attack_distance <= _used_long_range and (_used_attack_mode != 'melee' or attack_distance <= _used_normal_range)"
-          error: "The target must be within this attack's declared reach or range."
+          error: The target must be within this attack's declared reach or range.
     - require:
         condition: (on_hit == null or len(on_hit) <= 1000) and (on_miss == null or len(on_miss) <= 1000)
           and (on_kill == null or len(on_kill) <= 1000)
@@ -137779,7 +137779,7 @@ tools:
     - condition: not ('charmed' in actor.conditions and target_is_charmer == true)
       error: A Charmed creature cannot attack its charmer.
     - condition: "(long_range >= normal_range and attack_distance <= long_range and (attack_mode != 'melee' or attack_distance <= normal_range)) or value_or(definitions.creature_entries[value_or(actor.stat_block, actor.name)].spelled[attack_name], null) != null"
-      error: "The target must be within this attack's declared reach or range."
+      error: The target must be within this attack's declared reach or range.
     - condition: actor.actor_size_projected != true
       error: This supplied attack needs actual resized weapon identity before resolution.
     - condition: actor.created_spell_id == null or actor.created_active == true
@@ -137928,7 +137928,7 @@ tools:
           value: _printed_attack.far
       - require:
           condition: "_used_long_range >= _used_normal_range and attack_distance <= _used_long_range and (_used_attack_mode != 'melee' or attack_distance <= _used_normal_range)"
-          error: "The target must be within this attack's declared reach or range."
+          error: The target must be within this attack's declared reach or range.
     - set:
         field: _created_attack_cover_bonus
         value: 0
