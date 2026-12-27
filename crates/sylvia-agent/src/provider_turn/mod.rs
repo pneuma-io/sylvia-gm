@@ -8,6 +8,7 @@
 //! - [`tool_checks`]: the tool batch's checks, refusals and settled results.
 //! - [`tool_batch`]: one round's tool batch, admitted and run.
 //! - [`later_call`]: whether a later state-changing call of one reply may run.
+//! - [`hand_back`]: when a reply hands the story back before another turn begins.
 //! - [`beats`]: the response shown to the player as it is played.
 //! - [`shown_words`]: the words beside a reply's calls, never shown, and what the GM is told.
 //!
@@ -15,8 +16,10 @@
 //! handles the event before the phase goes on.
 
 pub mod actor;
+mod batch_texts;
 pub mod beats;
 pub mod decisions;
+pub mod hand_back;
 pub mod later_call;
 pub mod loader;
 pub mod mistakes;

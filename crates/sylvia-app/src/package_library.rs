@@ -17,10 +17,11 @@ use sylvia_domain::json_read::same_value;
 use sylvia_domain::package_archive::{admit_package_archive, AdmittedPackageArchive};
 use sylvia_domain::package_library::{
     campaign_setting_entries, canonical_json_bytes, PackageCandidate, PackageManifest,
-    PackageSurfaceProjection, StatePredicate, SurfaceDeclaration, ToolDeclaration, ENGINE_FEATURE_DRY_RUN,
-    ENGINE_FEATURE_SPATIAL_PATH_AWAY,
+    PackageSurfaceProjection, StatePredicate, SurfaceDeclaration, ToolDeclaration,
+    ENGINE_FEATURE_CHARACTER_FEATURES, ENGINE_FEATURE_DRY_RUN, ENGINE_FEATURE_SPATIAL_PATH_AWAY,
 };
 use sylvia_domain::value_ops::py_utf8_decode;
+use sylvia_engine::ruleset::character_features::SECTION;
 use sylvia_store::{AuthorityStore, StoreError};
 
 const REQUIREMENTS_BYTE_LIMIT: i64 = 256 * 1024;
@@ -195,14 +196,17 @@ pub fn validate_admitted_package_runtimes_except(
 }
 
 /// Something a runtime may use that only newer engines know: the word it is written with, the engine
-/// feature a package that uses it needs, and whether the runtime uses it.
-type Newer = (&'static str, &'static str, fn(&Data) -> bool);
+/// feature a package that uses it needs, the code of the finding, and whether the runtime uses it.
+type Newer = (&'static str, &'static str, &'static str, fn(&Data) -> bool);
 
-const NEWER: [Newer; 2] = [
-    ("dry_run", ENGINE_FEATURE_DRY_RUN, |runtime| {
+const NEWER: [Newer; 3] = [
+    (SECTION, ENGINE_FEATURE_CHARACTER_FEATURES, "character_features_invalid", |runtime| {
+        runtime.get_str(SECTION).is_some()
+    }),
+    ("dry_run", ENGINE_FEATURE_DRY_RUN, "package_runtime_invalid", |runtime| {
         holds(runtime, |item| item.get_str("dry_run").is_some_and(|body| body.get_str("do").is_some()))
     }),
-    ("away_from", ENGINE_FEATURE_SPATIAL_PATH_AWAY, |runtime| {
+    ("away_from", ENGINE_FEATURE_SPATIAL_PATH_AWAY, "package_runtime_invalid", |runtime| {
         holds(runtime, |item| {
             let query = item.get_str("spatial_query").and_then(|asked| asked.get_str("query"));
             query.is_some_and(|query| query.get_str("away_from").is_some())
@@ -229,14 +233,14 @@ fn unsaid_need(manifest: &PackageManifest, runtime: &[u8]) -> Option<RulesetDiag
     // Few packages write any of the words, and only those are read again.
     let text = std::str::from_utf8(runtime).ok()?;
     let unsaid: Vec<&Newer> =
-        NEWER.iter().filter(|(word, feature, _)| !said(feature) && text.contains(word)).collect();
+        NEWER.iter().filter(|(word, feature, ..)| !said(feature) && text.contains(word)).collect();
     if unsaid.is_empty() {
         return None;
     }
     let read = load_authored_runtime_yaml(runtime)?;
-    let (word, feature, _) = unsaid.into_iter().find(|(_, _, used)| used(&read))?;
+    let (word, feature, code, _) = unsaid.into_iter().find(|(.., used)| used(&read))?;
     Some(RulesetDiagnostic {
-        code: "package_runtime_invalid".into(),
+        code: (*code).into(),
         phase: "package_record".into(),
         message: format!("the runtime uses {word}, and the package doesn't say it needs '{feature}'"),
         file: Some(PACKAGE_RECORD_PATH.into()),

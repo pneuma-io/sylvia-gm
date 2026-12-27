@@ -5,6 +5,7 @@
 //! [`ProviderError::is`] answers `isinstance` by walking the same class tree. The message is
 //! `str(error)` and is behaviour: it is copied byte for byte and never reworded.
 
+use crate::sign_in::{may_be_credits, Refusal, RequestRefused};
 use sylvia_base::Json;
 
 /// `ErrorCategory`: classifies a failure without authorising another request.
@@ -241,6 +242,29 @@ pub struct ProviderError {
     /// The service said it is busy or overloaded ([`BUSY_STATUSES`], [`reports_busy`]), whatever
     /// the kind: it is waited for as a rate limit is, and the player is told it is busy.
     pub busy: bool,
+    /// Set on a rate limit that is the account's allowance used up, not a short pause.
+    pub allowance: Option<UsedAllowance>,
+    /// Set on a rate limit whose answer may as well mean that the credits have run out: it is waited for,
+    /// and the player is told what else to check.
+    pub may_be_credits: bool,
+    /// Set on an authentication failure when nobody is signed in to the account, which is not the
+    /// service refusing a sign-in.
+    pub signed_out: bool,
+    /// The connection that needs a sign-in or a new key, for an authentication failure of a
+    /// connection the owner knows.
+    pub sign_in: Option<Box<crate::sign_in::SignInNeeded>>,
+    /// Set when the service refused this one request and may still accept the sign-in or key, whatever
+    /// the kind: the player is told so, and the connection is not marked.
+    pub request_refused: Option<RequestRefused>,
+    /// Set when what failed was a campaign's opening, which the player wrote nothing of.
+    pub opening: bool,
+}
+
+/// An account allowance that is used up, with what the provider said of when it resets.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct UsedAllowance {
+    /// Seconds since the Unix epoch; `None` when the provider gave no time.
+    pub resets_at: Option<i64>,
 }
 
 /// HTTP statuses that say the service is busy, overloaded or down for the moment: a gateway
@@ -277,6 +301,12 @@ impl ProviderError {
             unreachable: false,
             local_runtime: false,
             busy: false,
+            allowance: None,
+            may_be_credits: false,
+            signed_out: false,
+            sign_in: None,
+            request_refused: None,
+            opening: false,
         }
     }
 
@@ -300,14 +330,27 @@ impl ProviderError {
         self.kind.is_a(kind)
     }
 
-    /// `error.category`.
+    /// `error.category`. A refused request is no failure of the sign-in, though it keeps the kind.
     pub fn category(&self) -> ErrorCategory {
+        if self.request_refused.is_some() {
+            return ErrorCategory::InvalidRequest;
+        }
         self.kind.category()
     }
 
     /// `RateLimitError(message, retry_after)`.
     pub fn rate_limit(message: impl Into<String>, retry_after: Option<f64>) -> Self {
         Self { retry_after, ..Self::new(ErrorKind::RateLimit, message) }
+    }
+
+    /// An authentication failure because nobody is signed in to the account.
+    pub fn signed_out(message: impl Into<String>) -> Self {
+        Self { signed_out: true, ..Self::new(ErrorKind::Authentication, message) }
+    }
+
+    /// A rate limit that is the account's allowance used up, until `resets_at` when the provider said so.
+    pub fn allowance_used(message: impl Into<String>, resets_at: Option<i64>) -> Self {
+        Self { allowance: Some(UsedAllowance { resets_at }), ..Self::rate_limit(message, None) }
     }
 
     /// `ProviderConnectionError(message, retry_after=...)`.
@@ -324,6 +367,28 @@ impl ProviderError {
         } else {
             self
         }
+    }
+
+    /// The same error for a request turned away with this answer: the key's fault or the request's, by
+    /// what the service said ([`Refusal::of`]). One that asks to be tried again is a rate limit, with the
+    /// wait its `Retry-After` header asks for, as in [`answered_with`](Self::answered_with).
+    pub fn refused_with(self, status: u16, body: &[u8], retry_after: Option<f64>) -> Self {
+        match Refusal::of(status, body) {
+            Some(Refusal::Request(why)) => self.refused_request(why),
+            Some(Refusal::Key) => Self { kind: ErrorKind::Authentication, ..self },
+            Some(Refusal::Wait) => Self { kind: ErrorKind::RateLimit, retry_after, ..self },
+            None => Self { may_be_credits: may_be_credits(status, body), ..self },
+        }
+    }
+
+    /// The same error for one request the service refused.
+    pub fn refused_request(self, why: RequestRefused) -> Self {
+        Self { request_refused: Some(why), ..self }
+    }
+
+    /// The same error as the end of a campaign's opening.
+    pub fn in_an_opening(self) -> Self {
+        Self { opening: true, ..self }
     }
 
     /// `ProviderContinuationRequiredError(message, continuation_token=..., native_parts=...)`.

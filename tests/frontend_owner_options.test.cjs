@@ -53,6 +53,10 @@ function setup(extra = {}) {
         'state',
         'panelMarkup',
         'panelActionBlockedReason',
+        'panelActionSelection',
+        'controlPicks',
+        'keepPick',
+        'pickRowsMarkup',
         'panelFeatureReason',
         'wordsReason',
         'queuedAhead',
@@ -61,6 +65,7 @@ function setup(extra = {}) {
         'dispatchPanelWindowRequest',
         'ensureSessionActivity',
         'queueProjection',
+        'actionReadinessMarkup',
       ],
     },
     inject: [
@@ -295,6 +300,23 @@ test('a control a queued step brings back is open, stays in its place and can be
   assert.deepEqual(JSON.parse(JSON.stringify(composed)), [['hoist', 'reload']]);
 });
 
+test('while a reply runs, the panels say whose turn is being played, not that the press is still being sent', () => {
+  const { api, sheet, answer, action, projection } = setup();
+  const reason = () => api.panelActionBlockedReason(sheet, action('vent'), 'hero');
+  answer([{ action: 'vent' }]);
+  Object.assign(api.state, { view: 'session', panelIntentPending: { campaignId: projection.campaign_id, sessionId: 'gm' } });
+  const activity = api.ensureSessionActivity({ sessionId: 'gm', sessionRole: 'dm', campaignId: projection.campaign_id });
+  assert.equal(reason(), 'Sending your last action…', 'until it is saved');
+  activity.phase = 'working';
+  assert.equal(reason(), 'Sylvia is responding. Actions return when the reply ends.');
+  const encounter = projection.surfaces.find((/** @type {any} */ item) => item.renderer === 'encounter').data;
+  Object.assign(encounter.combat, { encounter_active: true, current_actor: 'stoker', active_actor: 'stoker' });
+  encounter.participants = [{ id: 'stoker', data: { name: 'The Stoker' } }];
+  // A changed scene reaches the page as a whole new view.
+  api.state.panelProjection = { ...api.state.panelProjection };
+  assert.equal(reason(), 'It’s The Stoker’s turn. Your actions return on your turn.');
+});
+
 test('a panel window opens the controls the main window opens while steps are queued', () => {
   const main = setup();
   MAP_ID = main.map.id;
@@ -477,6 +499,52 @@ test('the options are read with the panels, after the queue’s waiting steps, a
   give({ ...options, closed: 'The tide is out.' });
   await drawing;
   assert.equal(context.drawn.length, draws + 1);
+  // While the queue runs and its reply is told, what a finished step changed is drawn without waiting for an
+  // answer. The answers follow: the acting creature's turn says what the step spent before the reply ends.
+  const encounter = projection.surfaces.find((/** @type {any} */ item) => item.renderer === 'encounter');
+  Object.assign(encounter.data.combat, { encounter_active: true, turn_active: true, active_actor: 'hero' });
+  const turn = (/** @type {number} */ left) => [
+    { id: 'hero', turn: [{ label: 'Oar stroke', left, full: 1 }], options: [] },
+  ];
+  api.state.panelOptions = { ...api.state.panelOptions, characters: turn(1) };
+  let reads = 0;
+  api.state.bridge.player_options = () => ((reads += 1), new Promise((resolve) => (give = resolve)));
+  api.state.sequencePending = {};
+  const settled = () => new Promise((resolve) => setImmediate(resolve));
+  projection.revision += 1;
+  assert.equal(await api.renderRulesetPanels(projection.campaign_id), true);
+  assert.equal(context.drawn.length, draws + 2, 'drawn before the owner has answered');
+  assert.match(api.actionReadinessMarkup({}, 'hero'), /Oar stroke ready/);
+  // The page draws again and again through a reply: that neither repeats the read nor loses its answer.
+  assert.equal(await api.renderRulesetPanels(projection.campaign_id, true), true);
+  assert.equal(await api.renderRulesetPanels(projection.campaign_id, true), true);
+  assert.equal(reads, 1);
+  give({ ...options, revision: projection.revision, characters: turn(0) });
+  await settled();
+  assert.equal(context.drawn.length, draws + 5, 'the answers draw the panels once more');
+  assert.match(api.actionReadinessMarkup({}, 'hero'), /Oar stroke spent/);
+  assert.equal(await api.renderRulesetPanels(projection.campaign_id, true), true);
+  assert.equal(reads, 1, 'nothing has changed since');
+  // Answers about an earlier step never replace what a later one drew, and the end of the run reads its own.
+  projection.revision += 1;
+  await api.renderRulesetPanels(projection.campaign_id);
+  const early = give;
+  projection.revision += 1;
+  await api.renderRulesetPanels(projection.campaign_id);
+  assert.equal(reads, 3);
+  early({ ...options, revision: projection.revision - 1, characters: turn(1) });
+  await settled();
+  assert.match(api.actionReadinessMarkup({}, 'hero'), /Oar stroke spent/);
+  const late = give;
+  api.state.sequencePending = false;
+  api.state.bridge.player_options = async () => ((reads += 1), { ...options, revision: projection.revision });
+  assert.equal(await api.renderRulesetPanels(projection.campaign_id, true), true);
+  assert.equal(reads, 4);
+  const ended = api.state.panelOptions;
+  assert.equal(ended.revision, projection.revision);
+  late({ ...options, revision: projection.revision, characters: turn(1) });
+  await settled();
+  assert.equal(api.state.panelOptions, ended);
   // An answer that never arrives is counted, and the panels are drawn by their hints.
   /** @type {string[]} */
   const faults = [];
@@ -485,4 +553,112 @@ test('the options are read with the panels, after the queue’s waiting steps, a
   assert.equal(await api.renderRulesetPanels(projection.campaign_id), true);
   assert.equal(api.state.panelOptions, null);
   assert.deepEqual(faults, ['panel_options_unread']);
+});
+
+// ---- What a control asks the player to pick ----
+/** @param {any} choices @param {any} [more] */
+function asking(choices, more = {}) {
+  const page = setup();
+  page.answer([{ action: 'dive', choices, ...more }]);
+  const { api, sheet, action } = page;
+  const dive = action('dive');
+  const picks = () => api.controlPicks(sheet, dive, 'hero', { actor: 'hero' });
+  return {
+    ...page,
+    picks,
+    rows: () => api.pickRowsMarkup(picks().picks, 'dive'),
+    reason: () => api.panelActionBlockedReason(sheet, dive, 'hero'),
+    // Values made in the page's own realm compare by what they say.
+    sent: () => JSON.parse(JSON.stringify(api.panelActionSelection(sheet, dive, 'hero'))),
+    pick: (/** @type {string} */ input, /** @type {string} */ written) => api.keepPick(picks(), input, written),
+  };
+}
+const REEF = { value: 'reef', label: 'The Reef', available: true };
+const WRECK = { value: 'wreck', label: 'The Wreck', available: true, cost: 'Costs 1 Air' };
+const TRENCH = { value: 'trench', label: 'The Trench', available: false, reason: 'Too deep.' };
+
+test('a list asks, shows an off value with its reason, and sends the value picked', () => {
+  const { rows, reason, sent, pick } = asking({ site: { values: [REEF, WRECK, TRENCH] } });
+  assert.match(rows(), /<span>site<\/span><select/);
+  assert.match(rows(), /<option value="2" disabled>The Trench · Too deep\.<\/option>/);
+  assert.match(rows(), /<option value="1">The Wreck · Costs 1 Air<\/option>/);
+  assert.equal(reason(), 'Choose the site first.');
+  assert.deepEqual(sent(), { actor: 'hero', choices: {} });
+  pick('site', '1');
+  assert.equal(reason(), '');
+  assert.match(rows(), /<option value="1" selected>/);
+  assert.deepEqual(sent(), { actor: 'hero', choices: { site: 'wreck' } });
+});
+
+test('a value that goes off after it was picked is not sent', () => {
+  const { answer, reason, sent, pick } = asking({ site: { values: [REEF, WRECK] } });
+  pick('site', '1');
+  answer([{ action: 'dive', choices: { site: { values: [REEF, { ...WRECK, available: false }] } } }]);
+  assert.equal(reason(), 'Choose the site first.');
+  assert.deepEqual(sent().choices, {});
+});
+
+test('a value the rules give no name reads as words', () => {
+  const { rows } = asking({ kit: { values: [{ ...REEF, label: 'wardens_old_coat' }, WRECK] } });
+  assert.match(rows(), />Wardens Old Coat<[\s\S]*>The Wreck · /);
+});
+
+test('one value draws nothing and is still sent; one that is off gives its reason', () => {
+  const one = asking({ site: { values: [REEF] }, depth: { range: { min: 3, max: 3 } } });
+  assert.equal(one.rows(), '');
+  assert.equal(one.reason(), '');
+  assert.deepEqual(one.sent().choices, { site: 'reef', depth: 3 });
+  const off = asking({ site: { values: [TRENCH] } });
+  assert.equal(off.rows(), '');
+  assert.equal(off.reason(), 'Too deep.');
+});
+
+test('a number starts at its least and is held to its bounds', () => {
+  const { rows, reason, sent, pick } = asking({ depth: { range: { min: 1, max: 4 } } });
+  assert.match(rows(), /type="number"[^>]*min="1" max="4" value="1"/);
+  assert.deepEqual(sent().choices, { depth: 1 });
+  for (const wrong of ['5', '0', '2.5', '']) {
+    pick('depth', wrong);
+    assert.equal(reason(), 'Choose from 1 to 4.', wrong);
+    assert.deepEqual(sent().choices, {}, wrong);
+  }
+  pick('depth', '4');
+  assert.equal(reason(), '');
+  assert.deepEqual(sent().choices, { depth: 4 });
+  const none = asking({ depth: { range: { min: 1, max: 0 } } });
+  assert.equal(none.reason(), 'There is nothing to choose now.');
+});
+
+test('words are trimmed, and asked for while there are none', () => {
+  const { rows, reason, sent, pick } = asking({ signal: { text: { max: 12 } } });
+  assert.match(rows(), /type="text"[^>]*maxlength="12"/);
+  assert.equal(reason(), 'Write the signal first.');
+  pick('signal', '  <b>Up</b> ');
+  assert.deepEqual(sent().choices, { signal: '<b>Up</b>' });
+  assert.match(rows(), /value="  &lt;b&gt;Up&lt;\/b&gt; "/);
+});
+
+test('an input that follows another is asked for that one’s value, and not where it asks nothing', () => {
+  const { rows, reason, sent, pick } = asking({
+    // The owner answers by name, so the one that follows can come first.
+    cave: { per: { input: 'site', values: { reef: { values: [REEF, WRECK] } } } },
+    site: { values: [REEF, WRECK] },
+  });
+  assert.doesNotMatch(rows(), /<span>cave/);
+  pick('site', '0');
+  assert.match(rows(), /<span>site<[\s\S]*<span>cave</);
+  assert.equal(reason(), 'Choose the cave first.');
+  pick('cave', '1');
+  assert.deepEqual(sent().choices, { site: 'reef', cave: 'wreck' });
+  pick('site', '1');
+  assert.equal(reason(), '');
+  assert.deepEqual(sent().choices, { site: 'wreck' });
+});
+
+test('the picks stay while the owner’s answer is being read again', () => {
+  const { api, projection, rows, reason, pick } = asking({ site: { values: [REEF, WRECK] } });
+  pick('site', '0');
+  api.state.panelOptions.revision = projection.revision - 1;
+  assert.match(rows(), /<option value="0" selected>The Reef/);
+  assert.equal(reason(), 'Checking whether this action is available…');
 });

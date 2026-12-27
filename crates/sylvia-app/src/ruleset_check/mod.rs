@@ -17,13 +17,17 @@
 //! The rules are listed in [`RULES`]. Each finding's `code` is its rule's code. A rule reads only
 //! what the package declares; nothing here names a ruleset, a tool or a campaign.
 
+mod feature_types;
 mod finding;
 pub mod locate;
 pub mod panel_characters;
 mod rules;
 pub mod rules_character_lines;
 pub mod rules_controls;
+mod rules_corrections;
+mod rules_features;
 mod rules_item_names;
+pub mod rules_map_sides;
 mod rules_resources;
 mod shipped_characters;
 pub mod state_draft;
@@ -33,9 +37,9 @@ pub use shipped_characters::{check_shipped_pack, is_character_of};
 
 use crate::package_runtime::PACKAGE_RUNTIME_PATH;
 use locate::LineIndex;
+use sylvia_domain::character_corrections::CHARACTER_CORRECTIONS_PATH;
 use sylvia_domain::error::RulesetDiagnostic;
 use sylvia_domain::package_archive::{AdmittedPackageArchive, ArchiveFile};
-use sylvia_domain::package_library::PackageManifest;
 use sylvia_domain::player_changes::{parse_player_changes, PLAYER_CHANGES_PATH};
 
 /// The record file of a package's source (`package-record.json`), which record findings name.
@@ -91,6 +95,10 @@ pub const RULES: &[Rule] = &[
         requires: "a call passes every input the called tool requires, unless that input has a default or comes from state",
     },
     Rule { code: "action_guarantees_missing", requires: "the runtime declares its action guarantees" },
+    Rule {
+        code: "character_building_feature",
+        requires: "a package with a character_building section requires the engine feature that reads it",
+    },
     Rule { code: "character_building_shape", requires: "each part of character_building is a mapping" },
     Rule { code: "character_building_unknown_key", requires: "character_building uses only the fields its format defines" },
     Rule { code: "character_building_field", requires: "each text field of character_building is non-empty text" },
@@ -191,6 +199,10 @@ pub const RULES: &[Rule] = &[
         requires: "a panel's character lines are well formed and read only the character, the definitions and the row",
     },
     Rule {
+        code: "map_sides_invalid",
+        requires: "the rule a map names for its creatures' sides is one of the runtime's and needs no input",
+    },
+    Rule {
         code: "shipped_item_unnamed",
         requires: "every item a shipped character carries has a name in the ruleset's Inventory panel",
     },
@@ -234,8 +246,29 @@ pub const RULES: &[Rule] = &[
         requires: "a resource refreshed at turn start holds a field no other kind uses for something else",
     },
     Rule {
+        code: "character_features_invalid",
+        requires: "features are held by a declared entity kind, through sources whose lists, ids and levels read \
+                   the holder, at moments whose names clash with nothing a feature reads",
+    },
+    Rule {
+        code: "feature_invalid",
+        requires: "a feature is held through a declared source by an id that exists, and answers a declared moment \
+                   with changes it takes, reading only what the moment gives and the holder",
+    },
+    Rule {
+        code: "moment_step_invalid",
+        requires: "a moment step raises a declared moment, for an input that can hold features, and gives it exactly \
+                   what it declares",
+    },
+    Rule { code: "moment_never_raised", requires: "a tool raises every declared moment" },
+    Rule {
         code: "player_changes_invalid",
         requires: "ui/player-changes.json lists at most 20 versions, newest first, each with one to five plain lines",
+    },
+    Rule {
+        code: "character_corrections_invalid",
+        requires: "ui/character-corrections.json corrects values the Ruleset's characters have, on shipped \
+                   characters only, in versions that ui/player-changes.json lists",
     },
     Rule {
         code: "state_kind_schema_outside_kind",
@@ -260,28 +293,22 @@ pub fn check_package(admitted: &AdmittedPackageArchive) -> Vec<RulesetDiagnostic
             locate_lines(&mut found, PACKAGE_RUNTIME_PATH, text);
         }
         findings.extend(found);
-        findings.extend(player_changes_findings(admitted, index, manifest));
+        let file = |path: &str| {
+            let named = |file: &&ArchiveFile| file.manifest == index && file.file.path() == path;
+            admitted.files.iter().find(named).and_then(|file| admitted.read_file(file).ok())
+        };
+        let told = file(PLAYER_CHANGES_PATH).map(|bytes| parse_player_changes(&bytes, &manifest.version));
+        if let Some(bytes) = file(CHARACTER_CORRECTIONS_PATH) {
+            let told = told.iter().flatten().flatten().cloned().collect::<Vec<_>>();
+            findings.extend(rules_corrections::corrections(manifest, runtime.as_deref(), &bytes, &told));
+        }
+        findings.extend(told.and_then(Result::err).into_iter().flatten().map(|fault| RulesetDiagnostic {
+            code: "player_changes_invalid".into(),
+            package_id: Some(manifest.package_id.clone()),
+            ..fault
+        }));
     }
     order(dedupe(findings))
-}
-
-/// What is wrong with a package's lines about what each version changes for the player.
-fn player_changes_findings(
-    admitted: &AdmittedPackageArchive,
-    index: usize,
-    manifest: &PackageManifest,
-) -> Vec<RulesetDiagnostic> {
-    let file = |file: &&ArchiveFile| file.manifest == index && file.file.path() == PLAYER_CHANGES_PATH;
-    let Some(bytes) = admitted.files.iter().find(file).and_then(|file| admitted.read_file(file).ok()) else {
-        return Vec::new();
-    };
-    let faults = parse_player_changes(&bytes, &manifest.version).err().unwrap_or_default();
-    let finding = |fault| RulesetDiagnostic {
-        code: "player_changes_invalid".into(),
-        package_id: Some(manifest.package_id.clone()),
-        ..fault
-    };
-    faults.into_iter().map(finding).collect()
 }
 
 /// How many calls of each package ask the called tool for a name `runtime_export_name_unknown` can't
@@ -375,6 +402,8 @@ mod tests;
 mod tests_character_lines;
 #[cfg(test)]
 mod tests_controls;
+#[cfg(test)]
+mod tests_features;
 #[cfg(test)]
 mod tests_resources;
 #[cfg(test)]

@@ -1096,6 +1096,14 @@ fn holder_path(mut rest: Vec<String>) -> Vec<String> {
     rest
 }
 
+/// The path a field reads, as its root and the names after it; `None` for any other expression.
+pub fn field_path(node: &Node) -> Option<(String, Vec<String>)> {
+    match node {
+        Node::Field(segments) => Some(segment_names(segments)),
+        _ => None,
+    }
+}
+
 fn segment_names(segments: &[(String, Option<Box<Node>>)]) -> (String, Vec<String>) {
     let Some(((root, root_index), rest)) = segments.split_first() else { return (String::new(), Vec::new()) };
     let mut names = Vec::new();
@@ -1209,7 +1217,8 @@ pub fn type_of_value(value: &Data) -> Option<FieldType> {
     }
 }
 
-fn type_of_node(node: &Node) -> Option<FieldType> {
+/// [`type_of_value`] for an expression already parsed.
+pub fn type_of_node(node: &Node) -> Option<FieldType> {
     match node {
         Node::Literal(literal) => Some(match literal {
             Literal::None => FieldType::Null,

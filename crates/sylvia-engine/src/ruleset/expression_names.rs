@@ -22,6 +22,7 @@
 //!   is not declared; a rule for it waits for procedures to declare their context.
 
 use super::authoring_shape::EVALUATED_VALUE_FIELDS;
+use super::character_features::{CharacterFeatures, MOMENT_STEP, SAID};
 use super::data_ops::to_str;
 use crate::expr::parser::{parse_expression, BinaryOp, Node};
 use std::collections::{BTreeMap, BTreeSet};
@@ -60,8 +61,7 @@ pub const ENGINE_NAMES: &[&str] = &[
 ];
 
 /// The engine's names that hold a whole table or list, so nothing can be subtracted from one.
-pub(crate) const TABLES: &[&str] =
-    &["state", "combat", "ruleset", "definitions", "combatants", "party_members"];
+pub const TABLES: &[&str] = &["state", "combat", "ruleset", "definitions", "combatants", "party_members"];
 
 /// Prefixes of names the executor gives a tool: `set_flag`'s flags and the clocks.
 pub const ENGINE_PREFIXES: &[&str] = &["_flag_", "_clock_"];
@@ -357,6 +357,7 @@ fn names_unknown(ruleset: &Data, any_private: bool) -> Vec<UnknownName> {
     for apply in super::character_building::apply_tools(ruleset) {
         passed.entry(apply).or_default().extend(super::character_building::APPLY_INPUTS.map(String::from));
     }
+    let features = super::character_features::declared(ruleset);
     let mut written = BTreeMap::new();
     let mut found = Vec::new();
     for (name, tool) in &tools {
@@ -366,7 +367,8 @@ fn names_unknown(ruleset: &Data, any_private: bool) -> Vec<UnknownName> {
         if !any_private {
             scope.remove(ANY_PRIVATE);
         }
-        let mut reads = Reads { scope: &scope, found: &mut found };
+        let results = moment_results(tool, features.as_ref());
+        let mut reads = Reads { scope: &scope, results: &results, found: &mut found };
         if let Some(Data::List(conditions)) = tool.get_str("pre_conditions") {
             for (index, condition) in conditions.iter().enumerate() {
                 let path = format!("$.tools.{name}.pre_conditions[{index}]");
@@ -391,7 +393,7 @@ fn names_unknown(ruleset: &Data, any_private: bool) -> Vec<UnknownName> {
 
 /// The parts of a word with hyphens (`fire-bolt`), which parses as a subtraction too; `None` for any
 /// other text.
-pub(crate) fn hyphenated_parts(text: &str) -> Option<Vec<&str>> {
+pub fn hyphenated_parts(text: &str) -> Option<Vec<&str>> {
     let word = |part: &&str| !part.is_empty() && part.chars().all(|c| c.is_alphanumeric() || c == '_');
     let parts: Vec<&str> = text.split('-').collect();
     (parts.len() > 1 && parts.iter().all(word)).then_some(parts)
@@ -569,8 +571,43 @@ fn each_effect_at(effects: Option<&Data>, path: &str, visit: &mut dyn FnMut(&Dat
     }
 }
 
+/// What each variable that only `moment` steps write holds: the moment's changes and who spoke.
+fn moment_results(tool: &Data, features: Option<&CharacterFeatures>) -> BTreeMap<String, BTreeSet<String>> {
+    let Some(features) = features else { return BTreeMap::new() };
+    let mut results: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    let mut otherwise = BTreeSet::new();
+    each_effect(tool.get_str("effects"), &mut |effect| {
+        let stored = match effect.get_str("store_as") {
+            Some(Data::Str(name)) => Some(name.clone()),
+            _ => None,
+        };
+        let raised = effect.get_str(MOMENT_STEP).map(|body| match body.get_str("name") {
+            Some(Data::Str(name)) => features.moments.get(name),
+            _ => None,
+        });
+        match (raised, stored) {
+            (Some(Some(moment)), Some(stored)) => {
+                let held = results.entry(stored).or_default();
+                held.extend(moment.changes.keys().cloned());
+                held.insert(SAID.to_owned());
+            }
+            (_, stored) => otherwise.extend(stored),
+        }
+        if let Some(Data::Str(field)) = effect.get_str("set").and_then(|body| body.get_str("field")) {
+            otherwise.insert(field.clone());
+        }
+        if let Some(Data::Dict(exported)) = effect.get_str("export_context") {
+            otherwise.extend(exported.iter().map(|(name, _)| to_str(name)));
+        }
+    });
+    results.retain(|name, _| !otherwise.contains(name));
+    results
+}
+
 struct Reads<'a> {
     scope: &'a BTreeSet<String>,
+    /// [`moment_results`] of the tool.
+    results: &'a BTreeMap<String, BTreeSet<String>>,
     found: &'a mut Vec<UnknownName>,
 }
 
@@ -708,10 +745,36 @@ impl Reads<'_> {
         self.placeholders_in(text, path, &[]);
     }
 
+    /// A field read of a moment's result that the moment doesn't give back: it would read as
+    /// nothing, and the features' change would be lost.
+    fn result_field(&mut self, root: &str, field: Option<&str>, path: &str, code: &'static str) {
+        let (Some(held), Some(field)) = (self.results.get(root), field) else { return };
+        if held.contains(field) {
+            return;
+        }
+        let held: Vec<&str> = held.iter().map(String::as_str).collect();
+        self.found.push(UnknownName {
+            code,
+            path: path.to_owned(),
+            name: format!("{root}.{field}"),
+            message: format!(
+                "'{root}.{field}' is read, and the moment kept in '{root}' gives back no '{field}': it gives back {}",
+                held.join(", ")
+            ),
+        });
+    }
+
     /// The first names an expression reads that nothing provides. Text that doesn't parse is the
     /// unparsed-expression rule's.
     fn expression_in(&mut self, text: &str, path: &str, kind: Kind, loops: &[String]) {
         let Ok(node) = parse_expression(text) else { return };
+        if !self.results.is_empty() {
+            let mut paths = Vec::new();
+            super::state_draft::field_paths(&node, &mut paths);
+            for (root, field) in paths {
+                self.result_field(&root, field.first().map(String::as_str), path, EXPRESSION_NAME_UNKNOWN);
+            }
+        }
         let parts = hyphenated_parts(text);
         if let (Kind::Value, Some(parts)) = (kind, &parts) {
             let value =
@@ -763,7 +826,9 @@ impl Reads<'_> {
     /// The `{path}` placeholders whose first name nothing provides.
     fn placeholders_in(&mut self, text: &str, path: &str, loops: &[String]) {
         for placeholder in placeholders(text) {
-            let name = placeholder.split('.').next().unwrap_or_default().to_owned();
+            let mut parts = placeholder.split('.');
+            let name = parts.next().unwrap_or_default().to_owned();
+            self.result_field(&name, parts.next(), path, PLACEHOLDER_NAME_UNKNOWN);
             if self.provided(&name, loops) {
                 continue;
             }

@@ -14,14 +14,17 @@
     sessionStillOpen,
     setInlineStatus,
   } = window.SylviaSessionActivity;
+  const { bodyName, creatureName } = window.SylviaCreatureNames;
   // Defined in scripts that load after this one: looked up when called.
   const { cancelRigRuns, playCommittedRigMotion } = lateBound('SylviaRigMotion', [
     'cancelRigRuns',
     'playCommittedRigMotion',
   ]);
   const {
+    foldedActions,
     inventoryEquipmentSelection,
     personalResourceMarkup,
+    placeAnsweredActions,
     renderCharacterPanel,
     renderEncounterPanel,
     renderGenericInventoryPanel,
@@ -30,8 +33,10 @@
     renderObjectivesPanel,
     renderPartyPanel,
   } = lateBound('SylviaPanelCards', [
+    'foldedActions',
     'inventoryEquipmentSelection',
     'personalResourceMarkup',
+    'placeAnsweredActions',
     'renderCharacterPanel',
     'renderEncounterPanel',
     'renderGenericInventoryPanel',
@@ -40,13 +45,17 @@
     'renderObjectivesPanel',
     'renderPartyPanel',
   ]);
+  const { controlPicks, keepPick, pickRowsMarkup } = lateBound('SylviaControlPicks', [
+    'controlPicks',
+    'keepPick',
+    'pickRowsMarkup',
+  ]);
   const {
     captureTacticalPreviewHeights,
     castTemplate,
     disconnectTacticalObservers,
     renderTacticalGridPanel,
     tacticalActionSelection,
-    tacticalBodyName,
     tacticalActorChoice,
     tacticalCastChoice,
     tacticalCastChoices,
@@ -64,7 +73,6 @@
     'disconnectTacticalObservers',
     'renderTacticalGridPanel',
     'tacticalActionSelection',
-    'tacticalBodyName',
     'tacticalActorChoice',
     'tacticalCastChoice',
     'tacticalCastChoices',
@@ -241,6 +249,7 @@
       'data-character-actor',
       'data-inventory-character',
       'data-tactical-cell',
+      'data-control-pick',
     ].find((name) => active.hasAttribute(name));
     if (attribute)
       return {
@@ -535,14 +544,14 @@
         for (const member of surface.data?.participants || []) {
           choices.set(member.id, {
             id: member.id,
-            name: member.data?.name || surface.data?.entities?.[member.id]?.name || member.id,
+            name: creatureName(member.id) || member.id,
           });
         }
         for (const actor of state.panelProjection?.player_control?.actors || []) {
           if (surface.data?.entities?.[actor.id] && !choices.has(actor.id)) {
             choices.set(actor.id, {
               id: actor.id,
-              name: surface.data.entities[actor.id].name || actor.name || actor.id,
+              name: creatureName(actor.id) || actor.name || actor.id,
             });
           }
         }
@@ -910,10 +919,13 @@
     if (!state.activeSessionId) return 'Open the campaign’s play chat to act.';
     const unfinished = unfinishedCreatureTurnReason();
     if (unfinished) return unfinished;
+    // The press that started a reply waits for all of it, other creatures' turns included, long after it was sent.
+    if (selectedSessionIsWorking())
+      return otherTurnReason() || 'Sylvia is responding. Actions return when the reply ends.';
+    // Execute can be pressed while the press that queued its last step is still finishing.
+    if (state.sequencePending) return 'Sylvia is running your queued actions.';
     if (state.panelCommitPending || panelIntentPending()) return 'Sending your last action…';
     if (pendingPanelCommand()) return 'An earlier action is still being confirmed. Retry or dismiss it first.';
-    if (selectedSessionIsWorking()) return 'Sylvia is responding. Actions return when the reply ends.';
-    if (state.sequencePending) return 'Finishing queued actions.';
     if (campaignDisplayPending()) return 'The campaign is still loading.';
     return '';
   }
@@ -1035,8 +1047,9 @@
     );
     if (!found) return { granted: own || !(actionBindsActor(action) || messageAction(action)) ? false : null };
     if (options.revision === state.panelProjection.revision && options.queue_asked === queueAsked()) return found;
-    const { granted, asks_gm, cost_declared } = found;
-    return { granted, asks_gm, cost_declared, available: false, reason: 'Checking whether this action is available…' };
+    const { granted, asks_gm, cost_declared, choices } = found;
+    const reason = 'Checking whether this action is available…';
+    return { granted, asks_gm, cost_declared, choices, available: false, reason };
   }
   // The character a control's answer is read for: the map's or network's acting creature, or the
   // panel's character.
@@ -1141,10 +1154,13 @@
   });
   /**
    * The movement left to the creature whose turn it is. Rules that charge a turn's costs keep it on
-   * the creature; older ones kept it on the fight.
+   * the creature; older ones kept it on the fight. A creature whose Speed is 0 has none, whatever its
+   * count says: the count waits for when it can move again. The rules name the condition that stops it,
+   * or say only that something does.
    * @param {JsonRecord | null | undefined} combat @returns {number | undefined}
    */
   function movementLeft(combat) {
+    if (combat?.active_actor_speed_zero) return 0;
     const own = combat?.active_actor ? projectedActorEntity(combat.active_actor)?.movement_remaining : undefined;
     return [own, combat?.movement_remaining].find((left) => Number.isFinite(left));
   }
@@ -1317,6 +1333,9 @@
       const needed = mapSelectionNeeded(surface, action);
       if (needed) return needed;
     }
+    const selection = panelSelection(surface, action, partyActorId, pieceId);
+    const unpicked = controlPicks(surface, action, partyActorId, selection)?.reason;
+    if (unpicked) return unpicked;
     if (action.checks_required) {
       const check = state.panelActionChecks.get(panelActionCheckKey(surface, action, partyActorId, pieceId));
       const queueing = sequenceModeActive() && surface.renderer !== 'piece_table';
@@ -1329,8 +1348,8 @@
   }
   /**
    * Why the acting creature's saved record rules out a map move or attack before anything is
-   * chosen, or ''. Only facts the record carries count: Fly with a Speed but no Fly Speed, a
-   * ranged attack with saved weapon sets that hold nothing in the ranged pair, a ranged attack
+   * chosen, or ''. Only facts the record carries count: Fly with a Speed but no Fly Speed, Climb
+   * with a Speed but no Climb Speed and no Spider Climb, a ranged attack with saved weapon sets that hold nothing in the ranged pair, a ranged attack
    * while another set is in hand (the attack uses the weapon in hand; a ranged weapon only goes in
    * the ranged set), unless a set switch is already queued for the creature, and an action that
    * spends a resource the record has neither a maximum nor any uses of (a fighter's Bardic Inspiration).
@@ -1342,12 +1361,16 @@
       const fly = [entity.flying_speed, entity.spell_flying_speed];
       if (!fly.some((value) => Number.isFinite(value) && value > 0)) return 'No Fly Speed.';
     }
+    if (params.mode === 'climb' && Number.isFinite(entity.speed)) {
+      const climbs = Number.isFinite(entity.climb_speed) && entity.climb_speed > 0;
+      if (!climbs && entity.spell_spider_climb !== true) return 'No Climb Speed.';
+    }
     const sets = entity.weapon_sets;
     const ranged = sets?.ranged;
     if (params.attack_mode === 'ranged' && ranged && typeof ranged === 'object') {
       if (!ranged.main_hand && !ranged.off_hand) return 'No ranged weapon ready.';
       if (typeof sets.active_set === 'string' && sets.active_set !== 'ranged' && !switchQueued)
-        return 'Your ranged set isn’t in hand. Use it from Inventory first.';
+        return `${capitalized(panelIdentifierLabel(ranged.main_hand || ranged.off_hand))} isn’t in hand. Use its weapon set first.`;
     }
     const resource = action.cost?.resource;
     const maxima = entity.resource_maxima;
@@ -1404,6 +1427,10 @@
       if (!(combat.turn_active && combat.active_actor === actorId)) return 'Not your turn.';
       if (economy === 'action' && combat.action_available === false) return 'Action used.';
       if (economy === 'bonus_action' && entity.bonus_action_available === false) return 'Bonus action used.';
+      const stopped = combat.active_actor_speed_zero;
+      if (economy === 'movement' && stopped) {
+        return typeof stopped === 'string' ? `${stopped}: Speed is 0.` : 'Speed is 0.';
+      }
       if (economy === 'movement' && (movementLeft(combat) ?? 1) <= 0) return 'No movement left.';
     }
     if (fighting && actorId && economy === 'reaction' && entity.reaction_available === false) return 'Reaction used.';
@@ -1492,6 +1519,20 @@
   function panelActionAvailable(surface, action, partyActorId = null, pieceId = null) {
     return !panelActionBlockedReason(surface, action, partyActorId, pieceId);
   }
+  /**
+   * What an equipment button says when the change it makes takes more than what the turn gives for
+   * free, or ''. What it takes is the rules' own answer for this exact change; the words are the policy's.
+   * @param {JsonRecord} surface @param {JsonRecord} action @param {string | null} [partyActorId]
+   * @returns {string}
+   */
+  function paidChangeNote(surface, action, partyActorId = null) {
+    const { paid_change_note: note, changes_resource: free } = surface.data?.equipment || {};
+    const check = state.panelActionChecks.get(panelActionCheckKey(surface, action, partyActorId));
+    if (!note || !free || check?.available !== true) return '';
+    const taken = (check.cost?.spends || []).flatMap((/** @type {JsonRecord} */ entry) => entry.takes || []);
+    const paid = taken.some((/** @type {JsonRecord} */ price) => price.resource !== free && price.amount > 0);
+    return paid ? String(note) : '';
+  }
   // A panel action button's state: disabled with its reason, or nothing.
   /**
    * @param {JsonRecord} surface @param {JsonRecord} action
@@ -1567,6 +1608,17 @@
    * @param {string | null} [partyActorId] @param {string | null} [pieceId]
    */
   function panelActionSelection(surface, action, partyActorId = null, pieceId = null) {
+    const selection = panelSelection(surface, action, partyActorId, pieceId);
+    if (!selection && Object.keys(action.bindings || {}).length) return selection;
+    const picked = controlPicks(surface, action, partyActorId, selection);
+    return picked ? { ...selection, choices: picked.values } : selection;
+  }
+  // What the panel itself gives a control: its character, and what is selected on it.
+  /**
+   * @param {JsonRecord} surface @param {JsonRecord} action
+   * @param {string | null} [partyActorId] @param {string | null} [pieceId]
+   */
+  function panelSelection(surface, action, partyActorId = null, pieceId = null) {
     if (surface.renderer === 'piece_table') return window.SylviaPieceTable.selection(surface.data, action, pieceId);
     if (['party', 'unit_list'].includes(surface.renderer) && partyActorId) return { actor: partyActorId };
     if (['tactical_grid', 'coordinate_map'].includes(surface.renderer)) return tacticalActionSelection(surface, action);
@@ -1637,12 +1689,7 @@
       (/** @type {JsonRecord} */ item) => item.renderer === 'encounter',
     )?.data;
     const combat = encounter?.combat;
-    const nameOf = (/** @type {string} */ id) =>
-      encounter?.participants?.find((/** @type {JsonRecord} */ item) => item.id === id)?.data?.name ||
-      encounter?.entities?.[id]?.name ||
-      map.data?.entities?.find((/** @type {JsonRecord} */ item) => tacticalActorId(map, item.id) === id)?.display
-        ?.label ||
-      'this character';
+    const nameOf = (/** @type {string} */ id) => creatureName(id) || 'this character';
     if (combat?.encounter_active) {
       const current = combat.current_actor || combat.active_actor;
       if (current && current !== actorRef) return `Waiting for ${nameOf(actorRef)}’s turn.`;
@@ -1799,6 +1846,66 @@
     }
     why.textContent = reason;
   }
+  // Turns a control's button off with its reason, or on. A feature button says why in words on the
+  // button itself; true when this one did.
+  /** @param {PanelElement} button @param {string} reason */
+  function showActionReason(button, reason) {
+    /** @type {any} */ (button).disabled = Boolean(reason);
+    button.title = reason;
+    button.setAttribute('aria-description', reason);
+    const why = button.querySelector?.('[data-action-why]');
+    if (!why) return false;
+    why.textContent = reason || why.dataset.actionWhy || '';
+    button.classList.toggle('is-off', Boolean(reason));
+    return true;
+  }
+  // How long typing in a pick rests before the owner is asked about it.
+  const TYPING_PAUSE_MS = 300;
+
+  /**
+   * Puts what each control asks the player to pick beside its button, wherever a panel draws it.
+   * @param {JsonRecord | null} projection @param {PanelElement} container
+   */
+  function placeControlPicks(projection, container) {
+    container.querySelectorAll('[data-panel-action-id]').forEach((button) => {
+      const { panelActionId, panelActorId, panelPieceId } = button.dataset;
+      const surface = projection?.surfaces.find(
+        (/** @type {JsonRecord} */ item) => item.id === button.closest('[data-panel-id]')?.dataset.panelId,
+      );
+      const action = surface?.actions?.find((/** @type {JsonRecord} */ item) => item.id === panelActionId);
+      if (!action) return;
+      const asked = () =>
+        controlPicks(surface, action, panelActorId, panelSelection(surface, action, panelActorId, panelPieceId));
+      const control = asked();
+      const rows = control ? pickRowsMarkup(control.picks, control.id) : '';
+      if (!rows) return;
+      const holder = document.createElement('div');
+      holder.className = 'control-with-picks';
+      button.replaceWith(holder);
+      holder.append(button);
+      holder.insertAdjacentHTML('beforeend', rows);
+      holder.querySelectorAll('[data-control-pick]').forEach((element) => {
+        const field = /** @type {any} */ (element);
+        const [, input] = JSON.parse(field.dataset.controlPick);
+        /** @type {ReturnType<typeof setTimeout> | undefined} */
+        let typing;
+        field.addEventListener('input', () => {
+          const now = asked();
+          if (now) keepPick(now, input, field.value);
+          showActionReason(button, panelActionBlockedReason(surface, action, panelActorId, panelPieceId));
+          // The button waits for the answer on what is typed, so it is asked without leaving the field.
+          clearTimeout(typing);
+          if (field.tagName !== 'SELECT')
+            typing = setTimeout(() => void refreshPanelActionChecks(projection, container), TYPING_PAUSE_MS);
+        });
+        // Another input can follow a list's value, so its rows are drawn again; the rest are only checked.
+        field.addEventListener('change', () => {
+          if (field.tagName === 'SELECT') renderRulesetPanelProjection(projection);
+          else void refreshPanelActionChecks(projection, container);
+        });
+      });
+    });
+  }
   /** @param {JsonRecord | null} projection @param {PanelElement} container */
   async function refreshPanelActionChecks(projection, container) {
     if (!projection || !state.bridge?.player_action_availability || selectedSessionIsWorking()) return;
@@ -1828,17 +1935,9 @@
       );
     const apply = () =>
       currentButtons().forEach(({ button, surface, action, actor, piece, key }) => {
-        const reason = panelActionBlockedReason(surface, action, actor, piece);
-        button.disabled = Boolean(reason);
-        button.title = reason;
-        button.setAttribute('aria-description', reason);
-        // A feature button says why in words on the button itself.
-        const why = button.querySelector?.('[data-action-why]');
-        if (why) {
-          why.textContent = reason || /** @type {HTMLElement} */ (why).dataset.actionWhy || '';
-          button.classList.toggle('is-off', Boolean(reason));
-          return;
-        }
+        if (showActionReason(button, panelActionBlockedReason(surface, action, actor, piece))) return;
+        const paid = button.querySelector?.('[data-paid-change]');
+        if (paid) paid.textContent = paidChangeNote(surface, action, actor);
         const strip = button.closest('.map-commit-strip');
         if (strip) showStripReason(strip, stripReason(surface, action));
         // Show only a current owner-derived price; keep native no-confirmation policy unchanged.
@@ -1885,7 +1984,10 @@
         markSpellCard(card, reason);
       });
     const applyAll = () => {
+      // Read first: some browsers let go of a button that is switched off.
+      const keyboardOn = document.activeElement;
       apply();
+      placeAnsweredActions(container, projection, keyboardOn);
       applyCards();
     };
     const cardRequests = currentCards().filter(
@@ -1959,6 +2061,7 @@
           reason: typeof response.results[index].reason === 'string' ? response.results[index].reason : '',
           preview: response.results[index].preview || null,
           map_preview: response.results[index].map_preview || null,
+          cost: response.results[index].cost || null,
         });
       });
     } catch {
@@ -1970,6 +2073,7 @@
         if (state.panelActionChecks.get(key) === pendingEntries.get(key)) {
           state.panelActionChecks.set(key, {
             available: false,
+            failed: true,
             reason: 'Could not check this action. Refresh the campaign to try again.',
           });
         }
@@ -2049,11 +2153,7 @@
         ['party', 'unit_list'].includes(item.renderer) && item.data?.entities?.[actorId],
     );
     const entity = source?.data.entities[actorId] || {};
-    const actingName =
-      source?.data.participants?.find((/** @type {JsonRecord} */ member) => member.id === actorId)?.data?.name ||
-      body.display?.label ||
-      entity.name ||
-      actorId;
+    const actingName = bodyName(body);
     return (
       `<div class="map-turn-strip" data-selected-actor="${escapeHtml(actorId)}">${actorTokenMarkup(actorId, actingName)}` +
       // Only the creature whose turn it is acts; on anyone else's turn the selection is just a selection.
@@ -2108,7 +2208,7 @@
     const selection = tacticalSelection(surface);
     const named = (/** @type {string} */ id) => {
       const entity = surface.data.entities.find((/** @type {JsonRecord} */ item) => item.id === id);
-      return tacticalBodyName(entity) || panelIdentifierLabel(id);
+      return bodyName(entity) || panelIdentifierLabel(id);
     };
     if (!selection.actor) return noActorReason(true);
     if (Object.values(action.bindings || {}).includes('targets') && selection.targets?.length)
@@ -2390,11 +2490,7 @@
     const combat = encounter?.combat;
     const id = combat?.encounter_active ? combat.current_actor || combat.active_actor : null;
     if (typeof id !== 'string' || !id) return null;
-    const name =
-      encounter?.participants?.find((/** @type {JsonRecord} */ item) => item.id === id)?.data?.name ||
-      encounter?.entities?.[id]?.name ||
-      null;
-    return { id, name };
+    return { id, name: creatureName(id) || null };
   }
   // The GM-controlled creature whose turn it is in a fight (an enemy or a companion), or null.
   function gmCreatureTurn() {
@@ -2513,6 +2609,8 @@
       (/** @type {JsonRecord} */ item) => item.renderer === 'encounter',
     )?.data?.combat;
     if (!combat?.encounter_active) return '';
+    // A creature that is down or dead has nothing ready, whatever its turn still holds.
+    if (actorId && (creatureDefeated(actorId) || creatureDownText(actorId))) return '';
     const active = combat.turn_active && combat.active_actor === actorId;
     const turn = turnFields(actorId);
     const movement = active ? movementLeft(combat) : undefined;
@@ -2712,6 +2810,16 @@
     const record = encounterRecord(id);
     if (!record) return false;
     return record.is_alive === false || (record.creature_kind === 'monster' && Number(record.hp) <= 0);
+  }
+  // What the map says of a living creature that is out of action: at 0 hit points, or unconscious. Empty for one
+  // that stands, one the fight has defeated, and one whose record shows neither.
+  /** @param {string} id */
+  function creatureDownText(id) {
+    const record = encounterRecord(id) || projectedActorEntity(creatureIdFor(id));
+    if (record.is_alive === false || creatureDefeated(id)) return '';
+    if (Number.isFinite(record.hp) && record.hp <= 0) return 'down at 0 HP';
+    if (!Array.isArray(record.conditions) || !record.conditions.includes('unconscious')) return '';
+    return record.rest_added_unconscious === true ? 'asleep' : 'unconscious';
   }
   // Presentation tone from the projected side/kind, the party and player control; a monster outside
   // the party fights against it; anything else unknown stays neutral.
@@ -3296,6 +3404,44 @@
       if (node.isConnected) Object.assign(node, { scrollTop: top, scrollLeft: left });
     }
   }
+  // A redraw replaces every button, and the browser drops a click whose button went between the press
+  // and its release. The same button drawn again takes the press; if it is off by then, it says why.
+  // A touch presses whatever is there when it lifts, so only the mouse needs this.
+  /** @type {{ button: HTMLButtonElement, key: string } | null} */
+  let pressedControl = null;
+  let pressesKept = false;
+  /** @param {Element} container @param {HTMLButtonElement} button */
+  function controlKey(container, button) {
+    const key = (/** @type {HTMLButtonElement} */ item) =>
+      JSON.stringify([
+        item.closest('[data-panel-id]')?.getAttribute('data-panel-id'),
+        Object.entries(item.dataset).sort(),
+      ]);
+    const own = key(button);
+    const same = Array.from(container.querySelectorAll('button')).filter((item) => key(item) === own);
+    return JSON.stringify([own, same.indexOf(button)]);
+  }
+  /** @param {PanelElement} container */
+  function keepPressAcrossRedraw(container) {
+    if (pressesKept || typeof container.addEventListener !== 'function') return;
+    pressesKept = true;
+    const under = (/** @type {Event} */ event) => {
+      const button = /** @type {Element | null} */ (event.target)?.closest?.('button');
+      return button && container.contains(button) ? button : null;
+    };
+    container.addEventListener('pointerdown', (/** @type {PointerEvent} */ event) => {
+      const button = event.button === 0 && event.pointerType === 'mouse' ? under(event) : null;
+      pressedControl = button && !button.disabled ? { button, key: controlKey(container, button) } : null;
+    });
+    container.addEventListener('pointerup', (/** @type {PointerEvent} */ event) => {
+      const pressed = pressedControl;
+      pressedControl = null;
+      const button = under(event);
+      if (!pressed || pressed.button.isConnected || !button || controlKey(container, button) !== pressed.key) return;
+      if (button.disabled) setInlineStatus(button.title || 'That changed as you pressed it.', 'panels');
+      else button.click();
+    });
+  }
   /** @param {JsonRecord | null} projection */
   function renderRulesetPanelProjection(projection) {
     projection = queueProjection(projection);
@@ -3343,6 +3489,7 @@
       void portraits.update(projection);
     }
     if (globalThis.SylviaPanelLooks) globalThis.SylviaPanelLooks.apply(document.documentElement, panelLook());
+    state.foldedActions = sameCharacterScope ? foldedActions(container) : new Set();
     state.queuePreviousCards = new Set(
       Array.from(container.querySelectorAll('[data-sequence-step]'), (node) => node.dataset.sequenceStep),
     );
@@ -3376,7 +3523,9 @@
         }
       : null;
     disconnectTacticalObservers();
+    keepPressAcrossRedraw(container);
     container.innerHTML = recovery + markup + effectsNotice;
+    placeControlPicks(projection, container);
     for (const saved of savedCharacterGroups) {
       const panel = container.querySelector(`[data-panel-id="${CSS.escape(/** @type {string} */ (saved.surfaceId))}"]`);
       const details = panel?.querySelector(`[data-character-stat="${CSS.escape(saved.stat)}"]`);
@@ -3386,10 +3535,13 @@
       }
     }
     if (savedCharacterFocus) {
-      container
+      const focused = container
         .querySelector(`[data-panel-id="${CSS.escape(savedCharacterFocus.surfaceId)}"]`)
-        ?.querySelector(savedCharacterFocus.selector)
-        ?.focus({ preventScroll: true });
+        ?.querySelector(savedCharacterFocus.selector);
+      focused?.focus({ preventScroll: true });
+      // Words being typed go on from their end.
+      const field = /** @type {any} */ (focused);
+      if (field?.type === 'text') field.setSelectionRange(field.value.length, field.value.length);
     }
     container.querySelectorAll('.sequence-issue').forEach((issue) => {
       issue.open = openQueueIssues.has(queueIssueKey(issue));
@@ -3636,11 +3788,13 @@
       ...container.querySelectorAll('[data-table-discard]'),
     ]).forEach((button) => {
       button.addEventListener('click', async () => {
+        const blocked = panelGateReason();
+        if (blocked) setInlineStatus(blocked, 'panels');
         if (
+          blocked ||
           button.disabled ||
           !state.activeCampaignId ||
           !state.activeSnapshot ||
-          selectedSessionIsWorking() ||
           (!sequenceModeActive() && (!state.bridge.execute_panel_action || !state.bridge.preview_panel_action))
         )
           return;
@@ -3656,8 +3810,13 @@
           surface && Array.isArray(surface.actions)
             ? surface.actions.find((/** @type {JsonRecord} */ entry) => entry.id === button.dataset.panelActionId)
             : null;
-        if (!action || !panelActionAvailable(surface, action, button.dataset.panelActorId, button.dataset.panelPieceId))
+        const refusal = action
+          ? panelActionBlockedReason(surface, action, button.dataset.panelActorId, button.dataset.panelPieceId)
+          : 'Not available right now.';
+        if (refusal) {
+          setInlineStatus(refusal, 'panels');
           return;
+        }
         button.disabled = true;
         const selection = JSON.parse(
           JSON.stringify(
@@ -3745,7 +3904,9 @@
           }
           await respondToPlayerAction(campaignId, sessionId, command.operation_id);
         } catch (error) {
-          selectedStatus(activity, friendlyCommandError('Panel action could not be completed', error), 'panels');
+          // Said even where a newer reply has begun since the press: a press never fails in silence.
+          if (sessionStillOpen(campaignId, sessionId))
+            setInlineStatus(friendlyCommandError('Panel action could not be completed', error), 'panels');
         } finally {
           if (state.panelIntentPending === pendingIntent) state.panelIntentPending = null;
           state.panelCommitPending = false;
@@ -3910,6 +4071,26 @@
     // A panel window is given the main window's answers, which say which queue they were asked about.
     return options.revision >= revision ? { queue_asked: asked, ...options } : null;
   }
+  /** @type {string | null} */
+  let answersBehind = null;
+  /**
+   * Read the answers for panels already drawn at `revision`, and draw those panels again with them.
+   * One read for each saved state: the draws of a long reply neither repeat it nor drop it.
+   * @param {string} campaignId @param {number} revision
+   */
+  async function readAnswersBehind(campaignId, revision) {
+    const wanted = JSON.stringify([campaignId, revision]);
+    if (answersBehind === wanted) return;
+    answersBehind = wanted;
+    const answers = await readPanelOptions(campaignId, revision);
+    if (answersBehind === wanted) answersBehind = null;
+    const drawn = state.panelProjection;
+    // The end of the run reads its own, and a newer state has its own read on the way.
+    if (!answers || !state.sequencePending || drawn?.campaign_id !== campaignId || drawn.revision !== revision) return;
+    state.panelOptions = answers;
+    state.panelProjectionKey = null;
+    renderRulesetPanelProjection(drawn);
+  }
   /**
    * @param {string} campaignId @param {boolean} [force] @param {string | null} [loadId]
    * @param {Promise<JsonRecord> | null} [read] a panel read already made, drawn in place of a new one
@@ -3943,7 +4124,13 @@
       state.actionSequence = sequence;
       if (state.panelProjection?.campaign_id === campaignId && projection.revision < state.panelProjection.revision)
         return;
-      const options = projection ? await readPanelOptions(campaignId, projection.revision) : null;
+      // While the queue runs, and through the reply that tells it, every control is off: what a step
+      // changed is drawn at once, over the answers of before it, and the new answers follow.
+      const options = !projection
+        ? null
+        : state.sequencePending && state.panelOptions?.campaign_id === campaignId
+          ? state.panelOptions
+          : await readPanelOptions(campaignId, projection.revision);
       // A panel window shows what the main window was told about this host.
       if (window.__sylviaPanelContext) state.applicationInfo = await state.bridge.application_info();
       if (
@@ -3976,6 +4163,8 @@
       state.panelProjectionKey = key;
       state.panelOptions = options;
       renderRulesetPanelProjection(projection);
+      if (projection && options && options.revision < projection.revision)
+        void readAnswersBehind(campaignId, projection.revision);
       return true;
     } catch {
       if (
@@ -4012,10 +4201,12 @@
     displayIdentifier,
     entityTone,
     creatureDefeated,
+    creatureDownText,
     existingPanelHost,
     gamePanels,
     hpPanelMarkup,
     inspectableCharacters,
+    mapActionGroup,
     mapActingActorId,
     mapBodyForActor,
     offerFinder,
@@ -4023,11 +4214,14 @@
     mapStatusMarkup,
     mapTokenDecorations,
     messageAction,
+    movementLeft,
     offHandCopy,
     notOffered,
+    optionActorId,
     ownerOption,
     panelActionAvailable,
     panelActionBlockedReason,
+    paidChangeNote,
     panelActionCheckKey,
     panelActionState,
     panelFeatureReason,

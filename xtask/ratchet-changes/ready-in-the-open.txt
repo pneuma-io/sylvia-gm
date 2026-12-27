@@ -1,0 +1,2 @@
+# A page test of a readied spell names the action the panel sends.
+ruleset-names tests +1

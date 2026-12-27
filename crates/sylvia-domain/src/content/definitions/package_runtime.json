@@ -1283,6 +1283,287 @@
      "$ref": "#/$defs/RulesetResource"
     }
    },
+   "character_features": {
+    "type": "object",
+    "required": [
+     "kind",
+     "sources",
+     "moments",
+     "features"
+    ],
+    "additionalProperties": false,
+    "description": "What characters have from who they are, and what each does at the moments the tools raise (docs/reference/content-formats.md). The Ruleset check validates its contents.",
+    "properties": {
+     "kind": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*$",
+      "description": "The state kind (state_kinds) of the entities that hold features."
+     },
+     "sources": {
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 16,
+      "description": "The lists on a character that say what they have.",
+      "propertyNames": {
+       "type": "string",
+       "pattern": "^[a-z][a-z0-9_]*$"
+      },
+      "additionalProperties": {
+       "type": "object",
+       "required": [
+        "from",
+        "id"
+       ],
+       "additionalProperties": false,
+       "properties": {
+        "from": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 500,
+         "description": "The list on the holder, over actor (the participant's record) and actor_state (its entity). Null is an empty list."
+        },
+        "id": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 500,
+         "description": "One row's id, over row too."
+        },
+        "level": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 500,
+         "description": "How far the holder is in that row, an integer, over row too."
+        },
+        "names": {
+         "type": "string",
+         "pattern": "^[a-z][a-z0-9_]*$",
+         "description": "The definitions table whose keys are the ids that exist: with it, a feature held by any other id is a finding."
+        }
+       }
+      }
+     },
+     "moments": {
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 64,
+      "description": "The points the tools reach where features may speak: each raised by a moment step.",
+      "propertyNames": {
+       "type": "string",
+       "pattern": "^[a-z][a-z0-9_]*$"
+      },
+      "additionalProperties": {
+       "type": "object",
+       "required": [
+        "changes"
+       ],
+       "additionalProperties": false,
+       "properties": {
+        "gives": {
+         "type": "object",
+         "maxProperties": 32,
+         "description": "What the tool that raises it tells the features: each value's type, or the texts it may be. Any may be null.",
+         "propertyNames": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+         },
+         "additionalProperties": {
+          "anyOf": [
+           {
+            "enum": [
+             "text",
+             "number",
+             "boolean",
+             "list",
+             "object"
+            ]
+           },
+           {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 64,
+            "uniqueItems": true,
+            "items": {
+             "type": "string"
+            }
+           }
+          ]
+         }
+        },
+        "changes": {
+         "type": "object",
+         "minProperties": 1,
+         "maxProperties": 32,
+         "description": "What a feature may change, and how several features' changes combine.",
+         "propertyNames": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+         },
+         "additionalProperties": {
+          "enum": [
+           "any",
+           "sum",
+           "highest",
+           "lowest",
+           "list"
+          ]
+         }
+        }
+       }
+      }
+     },
+     "features": {
+      "type": "object",
+      "maxProperties": 1024,
+      "description": "Each feature, in the order their changes are combined and named.",
+      "propertyNames": {
+       "type": "string",
+       "pattern": "^[a-z][a-z0-9_]*$"
+      },
+      "additionalProperties": {
+       "type": "object",
+       "required": [
+        "label",
+        "held_by",
+        "answers"
+       ],
+       "additionalProperties": false,
+       "properties": {
+        "label": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 80,
+         "description": "Its name in the player's words."
+        },
+        "held_by": {
+         "description": "Who has it. A list is tried in the author's order: the first the holder meets gives the feature its level.",
+         "anyOf": [
+          {
+           "type": "object",
+           "minProperties": 1,
+           "maxProperties": 2,
+           "description": "One source and the id held in it, and with level the least level that gives the feature.",
+           "properties": {
+            "level": {
+             "type": "integer",
+             "minimum": 0
+            }
+           },
+           "propertyNames": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+           },
+           "additionalProperties": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+           }
+          },
+          {
+           "type": "array",
+           "minItems": 2,
+           "maxItems": 16,
+           "items": {
+            "type": "object",
+            "minProperties": 1,
+            "maxProperties": 2,
+            "description": "One source and the id held in it, and with level the least level that gives the feature.",
+            "properties": {
+             "level": {
+              "type": "integer",
+              "minimum": 0
+             }
+            },
+            "propertyNames": {
+             "type": "string",
+             "pattern": "^[a-z][a-z0-9_]*$"
+            },
+            "additionalProperties": {
+             "type": "string",
+             "minLength": 1,
+             "maxLength": 200
+            }
+           }
+          }
+         ]
+        },
+        "answers": {
+         "anyOf": [
+          {
+           "type": "object",
+           "required": [
+            "at",
+            "changes"
+           ],
+           "additionalProperties": false,
+           "description": "What the feature does at one moment.",
+           "properties": {
+            "at": {
+             "type": "string",
+             "pattern": "^[a-z][a-z0-9_]*$",
+             "description": "The moment it speaks at."
+            },
+            "when": {
+             "type": "string",
+             "minLength": 1,
+             "maxLength": 500,
+             "description": "The condition under which it speaks, over what the moment gives, actor, actor_state, level, definitions, state and combat. Without one it always speaks."
+            },
+            "changes": {
+             "type": "object",
+             "minProperties": 1,
+             "description": "What it changes, by the moment's names: each a literal, or an expression over the same as when. Null changes nothing.",
+             "propertyNames": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*$"
+             },
+             "additionalProperties": {}
+            }
+           }
+          },
+          {
+           "type": "array",
+           "minItems": 2,
+           "maxItems": 16,
+           "items": {
+            "type": "object",
+            "required": [
+             "at",
+             "changes"
+            ],
+            "additionalProperties": false,
+            "description": "What the feature does at one moment.",
+            "properties": {
+             "at": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*$",
+              "description": "The moment it speaks at."
+             },
+             "when": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500,
+              "description": "The condition under which it speaks, over what the moment gives, actor, actor_state, level, definitions, state and combat. Without one it always speaks."
+             },
+             "changes": {
+              "type": "object",
+              "minProperties": 1,
+              "description": "What it changes, by the moment's names: each a literal, or an expression over the same as when. Null changes nothing.",
+              "propertyNames": {
+               "type": "string",
+               "pattern": "^[a-z][a-z0-9_]*$"
+              },
+              "additionalProperties": {}
+             }
+            }
+           }
+          }
+         ]
+        }
+       }
+      }
+     }
+    }
+   },
    "definition_row_schemas": {
     "type": "object",
     "additionalProperties": true

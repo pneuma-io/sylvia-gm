@@ -107,6 +107,7 @@
      "list_pop",
      "list_push",
      "log",
+     "moment",
      "narrate",
      "play_effect",
      "publish",
@@ -224,6 +225,11 @@
     "log": [
      "level",
      "message"
+    ],
+    "moment": [
+     "name",
+     "holder",
+     "gives"
     ],
     "table_lookup": [
      "table",
