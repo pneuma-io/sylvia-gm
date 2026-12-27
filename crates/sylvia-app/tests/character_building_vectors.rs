@@ -1294,6 +1294,11 @@ fn the_recommended_lists_name_options_the_rules_have() {
     for table in ["option_sets", "class_levels", "multiclass_entry", "subclasses", "feats"] {
         ids(&tables[format!("srd_advancement_{table}")], &mut options);
     }
+    // A choice may also be of the creatures a character takes the form of, those the rules play.
+    let forms = tables["beast_forms"].as_object().expect("the forms");
+    options.extend(
+        forms.iter().filter(|(_, form)| form["execution_supported"] == true).map(|(id, _)| id.clone()),
+    );
     let abilities = tables["srd_advancement_ability_names"].as_object().expect("the abilities");
     let mut wrong = Vec::new();
     for (class, row) in tables["srd_recommended_choices"].as_object().expect("the lists") {

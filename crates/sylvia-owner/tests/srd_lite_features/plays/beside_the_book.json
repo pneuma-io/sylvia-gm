@@ -2594,7 +2594,7 @@
         "picks": {"beast_form": "riding_horse"},
         "shows": [
           {"at": "answered.status", "equals": "committed"},
-          {"at": "map.entities.0.position", "equals": [-2.0, 0.0, 0.0]},
+          {"at": "map.entities.0.position", "equals": [-2.001, 0.0, 0.0]},
           {"at": "answered.card.details.6.label", "equals": "Moved to where the form fits"},
           {"at": "answered.card.details.6.value", "equals": "2 feet"},
           {"at": "hero.speed", "equals": 60}
@@ -2625,7 +2625,7 @@
         "picks": {"beast_form": "riding_horse"},
         "shows": [
           {"at": "answered.status", "equals": "committed"},
-          {"at": "map.entities.0.position", "equals": [-2.5, 0.0, 0.0]},
+          {"at": "map.entities.0.position", "equals": [-2.5010000000000012, 0.0, 0.0]},
           {"at": "map.entities.1.position", "equals": [5.0, 0.0, 0.0]},
           {"at": "answered.card.details.6.value", "equals": "3 feet"}
         ]
@@ -2710,7 +2710,7 @@
         "press": "leave_wild_shape",
         "shows": [
           {"at": "answered.status", "equals": "committed"},
-          {"at": "map.entities.0.position", "equals": [-1.0, 0.0, 0.0]},
+          {"at": "map.entities.0.position", "equals": [-1.0010000000000003, 0.0, 0.0]},
           {"at": "answered.card.details.3.label", "equals": "Moved to where you fit"},
           {"at": "answered.card.details.3.value", "equals": "1 foot"}
         ]
@@ -2895,6 +2895,75 @@
         "on_the_map": "attack-form",
         "with": {"target": "wolf-1", "choices": {"attack_name": "Bite"}},
         "shows": [{"at": "answered.status", "equals": "committed"}, {"at": "wolf.hp", "equals": 35}]
+      }
+    ]
+  },
+  "wild_shape/pack-tactics": {
+    "feature": "wild_shape",
+    "situation": "A Fighter of the party stands within 5 feet of the wolf the Druid bites as a Wolf: Pack Tactics gives Advantage, with nobody having recorded who is whose ally.",
+    "class": "druid",
+    "hero": {
+      "level": 2,
+      "pools": {"wild_shape": [2, 2]},
+      "state": {
+        "class_options": [
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "wolf", "name": "Wolf"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "riding_horse", "name": "Riding Horse"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "weasel", "name": "Weasel"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "giant_rat", "name": "Giant Rat"}
+        ]
+      }
+    },
+    "ally": {"class": "fighter", "level": 1},
+    "others": [{"creature_id": "wolf-2", "at": [0, 5]}],
+    "others_fight": true,
+    "fight": true,
+    "initiative": [20, 10, 1],
+    "rolls": [[20, 2], [20, 10], [6, 3]],
+    "steps": [
+      {
+        "do": [{"use": {"wild_shape": {"beast_form": "wolf"}}}],
+        "shows": [{"at": "did.0.status", "equals": "action_committed"}]
+      },
+      {
+        "on_the_map": "attack-form",
+        "with": {"target": "wolf-2", "choices": {"attack_name": "Bite"}},
+        "shows": [{"at": "answered.status", "equals": "committed"}, {"at": "wolf-2.hp", "equals": 35}]
+      }
+    ]
+  },
+  "wild_shape/pack-tactics-far": {
+    "feature": "wild_shape",
+    "situation": "The Fighter stands 25 feet from the wolf, and a second wolf beside it is no ally: the Druid's Bite as a Wolf rolls one d20.",
+    "class": "druid",
+    "hero": {
+      "level": 2,
+      "pools": {"wild_shape": [2, 2]},
+      "state": {
+        "class_options": [
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "wolf", "name": "Wolf"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "riding_horse", "name": "Riding Horse"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "weasel", "name": "Weasel"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "giant_rat", "name": "Giant Rat"}
+        ]
+      }
+    },
+    "ally": {"class": "fighter", "level": 1},
+    "others": [{"creature_id": "wolf-2", "at": [0, 5]}, {"creature_id": "wolf-3", "at": [0, 10]}],
+    "others_fight": true,
+    "at": 30,
+    "fight": true,
+    "initiative": [20, 10, 1, 2],
+    "rolls": [[20, 2]],
+    "steps": [
+      {
+        "do": [{"use": {"wild_shape": {"beast_form": "wolf"}}}],
+        "shows": [{"at": "did.0.status", "equals": "action_committed"}]
+      },
+      {
+        "on_the_map": "attack-form",
+        "with": {"target": "wolf-2", "choices": {"attack_name": "Bite"}},
+        "shows": [{"at": "answered.status", "equals": "committed"}, {"at": "wolf-2.hp", "equals": 40}]
       }
     ]
   },

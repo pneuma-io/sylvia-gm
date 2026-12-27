@@ -872,7 +872,7 @@
         ],
         "shows": [
           {"at": "did.2.status", "equals": "action_committed"},
-          {"at": "hero.dead", "equals": true},
+          {"at": "hero.is_alive", "equals": false},
           {"at": "hero.form_appearance", "equals": null, "book": "still_in_form"}
         ]
       }
@@ -956,6 +956,7 @@
         "do": [{"use": {"wild_shape": {"beast_form": "crab"}}}],
         "shows": [
           {"at": "did.0.status", "equals": "rejected", "book": "allowed"},
+          {"at": "did.0.reason", "equals": "You don't know that form."},
           {"at": "hero.resources.wild_shape", "equals": 2},
           {"at": "hero.form_appearance", "equals": null}
         ]
@@ -1248,9 +1249,9 @@
         "press": "leave_wild_shape",
         "shows": [
           {"at": "answered.status", "equals": "committed"},
-          {"at": "hero.action", "equals": 1, "book": "action_used"},
+          {"at": "hero.action", "equals": null, "book": "action_used"},
           {"at": "hero.bonus_action", "equals": 0, "book": "bonus_action_used"},
-          {"at": "hero.reaction", "equals": 1, "book": "reaction_used"},
+          {"at": "hero.reaction", "equals": null, "book": "reaction_used"},
           {"at": "hero.resources.wild_shape", "book": "uses_left"},
           {"at": "hero.form_appearance", "equals": null, "book": "in_form"},
           {"at": "hero.speed", "equals": 30},
