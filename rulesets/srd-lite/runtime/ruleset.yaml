@@ -59173,6 +59173,17 @@ tools:
       - set:
           field: '{_character_state_id}.prepared_spells'
           value: _build.prepared_spells
+      - set:
+          field: _level_in_a_form
+          value: character_state.form_base_pc_proficiencies != null and character_state.form_base_statistics != null
+      - condition: _level_in_a_form == true
+        on_true:
+        - set:
+            field: '{_character_state_id}.saving_throw_modifiers'
+            value: character_state.form_base_statistics.saving_throw_modifiers
+        - set:
+            field: '{_character_state_id}.initiative_modifier'
+            value: character_state.form_base_statistics.initiative_modifier
       - condition: character_state.saving_throw_modifiers.strength != null
         on_true:
         - set:
@@ -59297,6 +59308,27 @@ tools:
           value: character_state.initiative_modifier + 2 + (_new_level - 1) // 4
         condition: _build.origin_feats != null and 'alert' in _build.origin_feats and not (_prior_character.origin_feats
           != null and 'alert' in _prior_character.origin_feats) and character_state.initiative_modifier != null
+      - condition: _level_in_a_form == true
+        on_true:
+        - set:
+            field: '{_character_state_id}.form_base_statistics.saving_throw_modifiers'
+            value: character_state.saving_throw_modifiers
+        - set:
+            field: '{_character_state_id}.form_base_statistics.initiative_modifier'
+            value: character_state.initiative_modifier
+        - set:
+            field: '{_character_state_id}.form_base_abilities'
+            value: _build.abilities
+        - set:
+            field: '{_character_state_id}.form_base_pc_proficiencies'
+            value:
+              proficiency_bonus: 2 + (_new_level - 1) // 4
+              skills: _build.skill_proficiencies
+              saves: _build.saving_throw_proficiencies
+        - call: project_srd_transformation
+          params:
+            target_state: '{_character_state_id}'
+            lasting_state: state
       - call: derive_srd_class_resource_maxima
         params:
           character: '{_character_id}'

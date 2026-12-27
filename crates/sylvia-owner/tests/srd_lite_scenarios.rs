@@ -16920,6 +16920,107 @@ fn a_sorcerers_level_2_offers_the_metamagic_option_that_works() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
+/// A Druid's level 2 card asks for the four forms, and they take one of them. Levels gained in the form are
+/// worked out on their own body: the form stays as it is, and what the levels changed is there when they leave it.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_druid_learns_their_forms_and_gains_levels_as_a_wolf() {
+    let (sela, mut state) = starter("druid", "sela");
+    state["advancement_target"] = json!(2);
+    let card = |picks: &J, missing: J| {
+        json!({"kind": "level_up_card", "character": "sela", "picks": picks,
+               "expect": [{"subject": "receipt", "path": ["missing"], "equals": missing}]})
+    };
+    let press = |picks: &J, mut expect: Vec<J>| {
+        expect.insert(0, json!({"subject": "receipt", "path": ["status"], "equals": "committed"}));
+        json!({"kind": "player_action", "source": {"kind": "level_up"},
+               "selection": {"character": "sela", "picks": picks}, "expect": expect})
+    };
+    let has = |path: &[&str], equals: J| {
+        let path: Vec<J> = [ENTITIES, "sela"].iter().chain(path).map(|part| json!(part)).collect();
+        json!({"subject": "state", "path": path, "equals": equals})
+    };
+    let forms = ["wolf", "riding_horse", "weasel", "giant_rat"];
+    let mut second = json!({"class": "druid", "hit_points": "fixed",
+                            "spell_learning": {"druid_spells": ["thunderwave"]}});
+    let without = second.clone();
+    second["option_learning"] = json!({"wild_shape_forms": forms});
+    let award = |id: &str| {
+        tool(
+            "award_srd_advancement",
+            json!({"character": "sela", "character_state": "sela", "award_id": id, "xp": 0,
+                   "evidence": "Sela crossed the marsh."}),
+        )
+    };
+    let wolf_shape = json!({"actor": "sela", "feature": "wild_shape", "beast_form": "wolf"});
+    let leaves = json!({"actor": "sela", "feature": "leave_wild_shape"});
+    // Wisdom 17 and proficiency +2: the Druid's own saving throw beats the Wolf's.
+    let as_a_wolf = |hit_points: i64, wisdom: i64| {
+        vec![
+            has(&["form_appearance"], json!("Wolf")),
+            has(&["speed"], json!(40)),
+            has(&["armor_class"], json!(12)),
+            has(&["max_hp"], json!(hit_points)),
+            has(&["saving_throw_modifiers", "wisdom"], json!(wisdom)),
+            has(&["saving_throw_modifiers", "strength"], json!(2)),
+        ]
+    };
+    let third = json!({"class": "druid", "hit_points": "fixed", "subclass": "circle_of_land",
+                       "subclass_choice": {"land": ["arid"]},
+                       "spell_learning": {"druid_spells": ["enhance_ability"]}});
+    let mut in_the_form = vec![committed(0), committed(1)];
+    in_the_form.extend(as_a_wolf(15, 5));
+    let fourth = json!({"class": "druid", "hit_points": "fixed", "feat": "ability_score_improvement",
+                        "increase": {"wisdom": 1, "constitution": 1},
+                        "option_learning": {"wild_shape_forms": ["ape", "black_bear"]},
+                        "spell_learning": {"druid_cantrips": ["shillelagh"], "druid_spells": ["aid"]}});
+    let result = play_then(
+        json!({
+            "id": "druid-2-forms", "description": "A Druid learns four forms and gains two levels in one.",
+            "covers": [],
+            "initial_state": [{"key": "entities", "value": {"sela": state}},
+                              {"key": "state", "value": rift_041_state()}],
+            "participants": [sela], "rolls": [],
+            "steps": [
+                card(&without, json!(["option_learning.wild_shape_forms"])),
+                card(&second, json!([])),
+                press(&second, vec![]),
+                step("I run the marsh as a wolf.", vec![tool("use_srd_feature", wolf_shape), award("marsh")],
+                     J::Array(in_the_form)),
+                press(&third, as_a_wolf(21, 5)),
+                step("I run on.", vec![award("fen")], json!([committed(0)])),
+                press(&fourth, as_a_wolf(31, 6)),
+                {"kind": "resume", "expect": as_a_wolf(31, 6)},
+                step("I stand up again.", vec![tool("use_srd_feature", leaves)], json!([
+                    committed(0),
+                    has(&["form_appearance"], J::Null),
+                    has(&["speed"], json!(30)),
+                    has(&["armor_class"], json!(15)),
+                    has(&["max_hp"], json!(31)),
+                    has(&["saving_throw_modifiers", "wisdom"], json!(6)),
+                    has(&["saving_throw_modifiers", "constitution"], json!(2))
+                ]))
+            ]
+        }),
+        |directory| {
+            passes_startup_check(directory);
+            assert_eq!(saved_sheet(directory, "sela")["level"], 4);
+            let options = saved_state(directory, "sela")["class_options"].clone();
+            let chosen = options.as_array().into_iter().flatten();
+            let chosen: Vec<&J> = chosen
+                .filter(|option| option["set"] == "wild_shape_forms")
+                .map(|option| &option["id"])
+                .collect();
+            assert_eq!(
+                chosen,
+                ["wolf", "riding_horse", "weasel", "giant_rat", "ape", "black_bear"],
+                "{options}"
+            );
+        },
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
 /// A companion's missing picks have a card too, and a level that is due shows alone.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
