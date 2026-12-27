@@ -22,6 +22,7 @@
   const { pendingCampaignStart, refreshSelectedCampaign, startingLevelsLeft } = lateBound('SylviaCampaignActions', [
     'pendingCampaignStart',
     'refreshSelectedCampaign',
+    'startingLevelsLeft',
   ]);
   const { respondToPlayerAction } = lateBound('SylviaPlayLoop', ['respondToPlayerAction']);
   // ---- End of imports ----
@@ -549,14 +550,15 @@
     // characters take theirs one at a time.
     // The player's own cards come first, then the companions'.
     const own = list.filter(ownLevel);
-    const first = pendingCampaignStart(sessionId) ? own.find((offer) => offer.open) : null;
+    const starting = Boolean(pendingCampaignStart(sessionId));
+    const first = starting ? own.find((offer) => offer.open) : null;
     const shown = [...(first ? [first] : own), ...list.filter((offer) => !ownLevel(offer))];
     /** @type {string[]} */
     const atEnd = [];
-    const left = shown.length ? startingLevelsLeft(sessionId) : '';
-    if (left)
+    if (starting && shown.length)
       atEnd.push(
-        `<p class="level-up-start" data-chronology-key="level-up-start" role="status">${escapeHtml(left)}</p>`,
+        `<p class="level-up-start" data-chronology-key="level-up-start" role="status">` +
+          `${escapeHtml(startingLevelsLeft(sessionId))}</p>`,
       );
     for (const offer of shown) {
       const awards = Array.isArray(offer.awarded_by) ? offer.awarded_by : [];
