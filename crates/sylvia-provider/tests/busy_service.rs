@@ -3,58 +3,17 @@
 //! ends with a message that says so. The two runtimes' tests are in `chatgpt_retry` and
 //! `claude_retry` beside this file.
 
+mod http_paths;
+
 use futures_util::StreamExt;
+use http_paths::{provider, PATHS};
 use serde_json::json;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
-use sylvia_provider::anthropic::{AnthropicEnvironment, AnthropicProvider};
-use sylvia_provider::gemini::GeminiProvider;
 use sylvia_provider::http::{ScriptedReply, ScriptedTransport};
-use sylvia_provider::openai_compat::{OpenAICompatProvider, SdkEnvironment};
 use sylvia_provider::reply::{provider_error_reply, BUSY_MESSAGE};
 use sylvia_provider::retry::{with_retry_notice, RetryReason};
-use sylvia_provider::types::ModelInfo;
-use sylvia_provider::{Provider, ProviderError, ProviderRequest};
-
-const URL: &str = "https://models.example.test/v1";
-const KEY: &str = "test-key-not-a-secret";
-const PATHS: [&str; 4] = ["chat_completions", "responses", "anthropic_messages", "gemini_generate_content"];
-
-fn provider(path: &str, transport: &ScriptedTransport) -> Box<dyn Provider> {
-    let mut info = ModelInfo::new("test/model", "Model", "Test Provider", "custom", "byok");
-    info.transport = path.into();
-    let (info, transport) = (info.post_init(), Arc::new(transport.clone()));
-    match path {
-        "anthropic_messages" => Box::new(
-            AnthropicProvider::new(
-                URL,
-                KEY,
-                info,
-                None,
-                None,
-                4096,
-                Vec::new(),
-                AnthropicEnvironment::default(),
-                transport,
-            )
-            .expect("provider builds"),
-        ),
-        "gemini_generate_content" => Box::new(GeminiProvider::new(URL, KEY, info, Vec::new(), transport)),
-        _ => Box::new(
-            OpenAICompatProvider::new(
-                URL,
-                Some(KEY),
-                Some(info),
-                None,
-                None,
-                Vec::new(),
-                SdkEnvironment::default(),
-                transport,
-            )
-            .expect("provider builds"),
-        ),
-    }
-}
+use sylvia_provider::{ProviderError, ProviderRequest};
 
 fn events(events: &[serde_json::Value]) -> ScriptedReply {
     let text: String = events

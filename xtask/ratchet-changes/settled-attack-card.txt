@@ -1,0 +1,2 @@
+# The scenarios of a settled attack's card name the spells, weapons and creatures of SRD Lite they play with.
+ruleset-names crates/sylvia-owner +126

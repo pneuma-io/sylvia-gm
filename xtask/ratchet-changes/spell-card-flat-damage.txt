@@ -1,0 +1,3 @@
+# The scenarios of a spell's card and of shared darts, rays and beams name the spells and creatures of SRD Lite
+# they play with.
+ruleset-names crates/sylvia-owner +28

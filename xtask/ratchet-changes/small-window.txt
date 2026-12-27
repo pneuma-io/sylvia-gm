@@ -1,0 +1,2 @@
+# The opening is measured as the messages and tools it is sent as, which the working context and the ledger keep as JSON maps.
+json-maps crates/sylvia-agent +6
