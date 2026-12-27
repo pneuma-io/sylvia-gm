@@ -220,19 +220,15 @@ fn area_prism(value: &Json, bounds: &Bounds, code: &'static str, path: &str) -> 
     }))
 }
 
-/// The query-only volumes, or a scene shape, which may reach past the map's edge as they do.
-fn area_shape(value: &Json, bounds: &Bounds, code: &'static str, path: &str) -> Admit<Json> {
+/// The query-only volumes, whose origin is inside `bounds`, or a scene shape inside `solids`.
+fn area_shape(value: &Json, bounds: &Bounds, solids: &Bounds, code: &'static str, path: &str) -> Admit<Json> {
     let kind = value.as_object().and_then(|map| map.get("kind"));
     if kind == Some(&json!("prism")) {
         return area_prism(value, bounds, code, path);
     }
     let kind = match kind.and_then(Json::as_str) {
         Some(kind @ ("sphere" | "cone")) => kind,
-        _ => {
-            let anywhere =
-                Bounds { lower: [-MAX_ABSOLUTE_COORDINATE; 3], upper: [MAX_ABSOLUTE_COORDINATE; 3] };
-            return shape(value, &anywhere, code, path);
-        }
+        _ => return shape(value, solids, code, path),
     };
     let fields: &[&str] = if kind == "sphere" {
         &["kind", "center", "radius"]
@@ -400,7 +396,8 @@ fn lattice(value: &Json, moving: &str, active: &[String]) -> Admit<Json> {
 /// An effect's area against one admitted scene, admitted and normalized as a query's area is:
 /// a sphere, cone, prism, box or cylinder inside the map; `None` for any other value.
 pub fn admit_effect_area(scene: &AdmittedSpatialScene, value: &Json) -> Option<Json> {
-    area_shape(value, &scene_bounds(scene.payload()), QUERY_INVALID, "$.area").ok()
+    let bounds = scene_bounds(scene.payload());
+    area_shape(value, &bounds, &bounds, QUERY_INVALID, "$.area").ok()
 }
 
 /// Validates a bounded query against one admitted scene.
@@ -778,14 +775,16 @@ fn admit(scene: &AdmittedSpatialScene, value: &Json) -> Admit<AdmittedSpatialQue
             if item.contains_key("shape") && item.contains_key("shapes") {
                 return reject("An area takes one shape or a list of shapes", code, "$.shape");
             }
+            let anywhere =
+                Bounds { lower: [-MAX_ABSOLUTE_COORDINATE; 3], upper: [MAX_ABSOLUTE_COORDINATE; 3] };
             let mut areas = Vec::new();
             if let Some(shape) = item.get("shape") {
-                areas.push(area_shape(shape, &bounds, code, "$.shape")?);
+                areas.push(area_shape(shape, &bounds, &anywhere, code, "$.shape")?);
                 put("shape", areas[0].clone());
             }
             if let Some(shapes) = item.get("shapes") {
                 for (index, shape) in array(shapes, 1, 64, code, "$.shapes")?.iter().enumerate() {
-                    areas.push(area_shape(shape, &bounds, code, &format!("$.shapes[{index}]"))?);
+                    areas.push(area_shape(shape, &bounds, &anywhere, code, &format!("$.shapes[{index}]"))?);
                 }
                 put("shapes", json!(areas));
             }

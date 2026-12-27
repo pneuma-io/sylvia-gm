@@ -2,7 +2,7 @@
 
 use serde_json::{json, Value as Json};
 use sylvia_engine::spatial::{
-    admit_spatial_query, admit_spatial_scene, resolve_spatial_query, AdmittedSpatialScene,
+    admit_effect_area, admit_spatial_query, admit_spatial_scene, resolve_spatial_query, AdmittedSpatialScene,
 };
 
 /// Bodies drawn 0.8 ft wide on a 100 by 100 ft map.
@@ -184,6 +184,11 @@ fn an_area_may_reach_past_the_edge_of_the_map() {
         let circles = json!([{"entity_id": "one", "radius": 2.5}]);
         assert_eq!(results(&scene, json!({"shape": shape, "circles": circles})).len(), 1, "{shape}");
     }
+    // The area a picture is drawn in still has to be on the map.
+    let tall =
+        |height: i64| json!({"kind": "cylinder", "center": [20, 50, 0], "radius": 20, "height": height});
+    assert!(admit_effect_area(&scene, &tall(60)).is_some());
+    assert!(admit_effect_area(&scene, &tall(61)).is_none());
 }
 
 /// The place a move goes in is inside, and a hair before it is outside, for many slanted moves.
