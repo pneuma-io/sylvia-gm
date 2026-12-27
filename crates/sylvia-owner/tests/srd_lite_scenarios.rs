@@ -6324,7 +6324,8 @@ fn bram_strikes_as_it_leaves() -> Vec<J> {
 /// In Bram's first fight the wolf goes first and walks away from him twice: he strikes it once
 /// (4 + 4 + 3 Strength), and has no Reaction for the second time. After his own turn he has it back,
 /// and misses as the wolf leaves again, which still costs it his 3 Strength (Graze). A companion's
-/// turn comes within the Game Master's reply; the player's character waits for the player.
+/// turn comes within the Game Master's reply, which waits for the player before the wolf's second turn;
+/// the player's character waits for the player.
 fn bram_has_one_reaction_a_round(id: &str, role: &str) {
     let (bram, state) = ready_member("the-cartographers-wake", 1, "bram", Some(role));
     assert!(state.get("reaction_available").is_none(), "a new character");
@@ -6356,17 +6357,17 @@ fn bram_has_one_reaction_a_round(id: &str, role: &str) {
         committed(8),
         committed(9),
         committed(10),
-        // A companion's second strike comes in the same step.
+        // A companion's saved game is read after both rounds.
         wolf_hp(if role == "companion" { 26 } else { 29 }),
         holds("bram", "reaction_available", json!(true)),
     ];
     let steps = if role == "companion" {
         let again = (12..17).map(committed);
-        vec![step(
+        by_rounds(
             "I hold my ground.",
             [first, second].concat(),
             strikes_once.into_iter().chain(again).collect(),
-        )]
+        )
     } else {
         let again = [committed(1), committed(2), committed(3), committed(4), wolf_hp(26)];
         vec![
@@ -17540,6 +17541,8 @@ fn a_042_clerics_missing_divine_order_is_recorded_once() {
                  "expect": [{"subject": "receipt", "path": ["choice", "choice_id"], "equals": "srd-level-up"}]},
                 {"kind": "resolve_choice", "option": "apply", "expect": [
                     {"subject": "receipt", "path": ["status"], "equals": "committed"}]},
+                {"kind": "player_action_response", "automatic": true, "expect": [],
+                 "replies": [{"kind": "narration", "text": "Oren rises, stronger for the vigil."}]},
                 refuses(json!(["thaumaturge"]), NOTHING_MISSING)
             ]
         }),
