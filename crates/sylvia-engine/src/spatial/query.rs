@@ -48,6 +48,8 @@ impl QueryKind {
                 "radius",
                 "points",
                 "start",
+                "moving_radius",
+                "fixed_radius",
             ],
             Self::Sweep => &[
                 "kind",
@@ -100,7 +102,7 @@ impl QueryKind {
             Self::Exposure => &["metadata_filter"],
             Self::Sweep => &["metadata_filter", "exclude_entity_ids"],
             Self::Placement => &["containing_zone_id", "reference_face", "lattice"],
-            Self::BodyProximity => &["points", "start"],
+            Self::BodyProximity => &["points", "start", "moving_radius", "fixed_radius"],
             Self::Ray | Self::CrossedZones | Self::Area => &[],
         }
     }
@@ -535,11 +537,14 @@ fn admit(scene: &AdmittedSpatialScene, value: &Json) -> Admit<AdmittedSpatialQue
                 if item.contains_key("points") && boolean(&item["points"], code, "$.points")? {
                     put("points", json!(true));
                 }
-            } else {
-                if names[0] == names[1] {
-                    return reject("Overlap requires two distinct entities", code, "$");
-                }
-                for name in ["moving_radius", "fixed_radius"] {
+            } else if names[0] == names[1] {
+                return reject("Overlap requires two distinct entities", code, "$");
+            }
+            // The circles two creatures control. A proximity query may leave one out, or give null for a
+            // body that controls no more than it fills.
+            for name in ["moving_radius", "fixed_radius"] {
+                let given = item.get(name).is_some_and(|radius| !radius.is_null());
+                if given || kind == QueryKind::CircleOverlap {
                     let radius = number(&item[name], Some(0.0), code, &format!("$.{name}"))?;
                     if float(&radius) <= 0.0 || float(&radius) > MAX_ABSOLUTE_COORDINATE {
                         return reject(
