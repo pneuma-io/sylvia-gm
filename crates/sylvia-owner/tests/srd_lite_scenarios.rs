@@ -18423,6 +18423,7 @@ fn a_fall_the_turns_end_cannot_finish_is_said_to_be_open() {
             neri["concentration_spell_id"] = json!("bless");
             neri["concentration_target_state_id"] = json!("neri");
             neri["concentration_expires_tick"] = json!(20);
+            neri["concentration_save_modifier"] = json!(1);
         },
         vec![json!({
             "kind": "gm_turn", "message": "I hold my ground.",

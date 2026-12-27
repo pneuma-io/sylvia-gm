@@ -37,10 +37,10 @@ test('an attack the end of the turn finishes shows its card before the turn\'s o
   const [step] = play.result.resolved_first;
   const html = story(play);
   assert.equal(cards(html), 1 + (play.result.result_card ? 1 : 0));
-  at(html, step.result_card.title);
+  at(html, `>${step.result_card.title}<`);
   assert.match(html, /Hit/);
   if (play.result.result_card)
-    assert.ok(at(html, step.result_card.title) < at(html, play.result.result_card.title));
+    assert.ok(at(html, `>${step.result_card.title}<`) < at(html, `>${play.result.result_card.title}<`));
 });
 
 test('a fall the end of the turn begins shows its card after the turn\'s own', () => {
