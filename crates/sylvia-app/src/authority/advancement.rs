@@ -43,7 +43,8 @@ use crate::decision_scope;
 use crate::package_mechanic::{MechanicFailure, Rolls};
 use serde_json::json;
 use std::borrow::Cow;
-use std::collections::BTreeSet;
+use std::cell::RefCell;
+use std::collections::{BTreeMap, BTreeSet};
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{CampaignState, MechanicContext, MechanicOutcome, PackageRole, Participant};
 use sylvia_domain::json_read::python_text;
@@ -152,7 +153,7 @@ pub(crate) fn offers_on(
             }
             let mut takes = false;
             if card.offer.stage == Stage::Advancement {
-                match tried(tool, &state, id) {
+                match trial(tool, &state, id) {
                     Tried::Taken => takes = true,
                     Tried::NotNow => {}
                     Tried::Mistaken(record) => {
@@ -341,7 +342,7 @@ pub(super) fn in_play<'a>(
     let Some(tool) = action_for(store, &state.campaign_id, Stage::Advancement)? else {
         return Ok(Cow::Borrowed(state));
     };
-    held.retain(|character| !matches!(tried(&tool, state, character), Tried::Taken));
+    held.retain(|character| !matches!(trial(&tool, state, character), Tried::Taken));
     if held.is_empty() {
         return Ok(Cow::Borrowed(state));
     }
@@ -349,6 +350,7 @@ pub(super) fn in_play<'a>(
 }
 
 /// What trying a level on a copy says of it.
+#[derive(Clone)]
 enum Tried {
     /// It can be taken now.
     Taken,
@@ -361,6 +363,24 @@ enum Tried {
 /// How many other answers are tried once a mistake refuses the first ones. A level with more is left open, and
 /// nobody waits for it.
 const ANSWERS_TRIED: usize = 200;
+
+thread_local! {
+    /// The campaign whose levels were tried last on this store's thread, and what each trial said. Opening a story
+    /// and every read of it ask again, and the answer stands for as long as the campaign does: its revision, its
+    /// characters and the lock on its rules are all part of what is compared.
+    static LAST_TRIED: RefCell<Option<(CampaignState, BTreeMap<String, Tried>)>> = const { RefCell::new(None) };
+}
+
+/// [`tried`], once for the campaign as it stands.
+fn trial(tool: &CatalogTool, state: &CampaignState, character: &str) -> Tried {
+    LAST_TRIED.with_borrow_mut(|last| {
+        let (_, known) = match last.take() {
+            Some(held) if held.0 == *state => last.insert(held),
+            _ => last.insert((state.clone(), BTreeMap::new())),
+        };
+        known.entry(character.to_owned()).or_insert_with(|| tried(tool, state, character)).clone()
+    })
+}
 
 /// Whether `character`'s next level can be taken now. Its action runs once with every choice answered. When a
 /// mistake in the rules refuses that, each choice's other answers are tried, one choice at a time, until one
