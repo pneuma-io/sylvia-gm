@@ -47455,7 +47455,8 @@
               "walk",
               "fly",
               "climb",
-              "swim"
+              "swim",
+              "long_jump"
             ],
             "type": "string",
             "x-sylvia-gm-role": "choice"
@@ -60359,6 +60360,24 @@
           "label": "Swim",
           "params": {
             "mode": "swim"
+          },
+          "spatial_preview": "segment"
+        },
+        {
+          "actor_reference": "participant_ref",
+          "bindings": {
+            "actor_state": "actor",
+            "destination": "aim_point"
+          },
+          "cost": {
+            "economy": "movement",
+            "when": "own_turn"
+          },
+          "id": "move-jump",
+          "intent": "move_srd_scene_creature",
+          "label": "Jump",
+          "params": {
+            "mode": "long_jump"
           },
           "spatial_preview": "segment"
         },
