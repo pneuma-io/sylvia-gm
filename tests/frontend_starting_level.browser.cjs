@@ -42,11 +42,12 @@ const CATALOG = JSON.parse(
 
 const ONE_LEFT = 'still has a starting level to take on the card in the story. The adventure starts after that.';
 const WREN_LEFT = 'Wren still has starting levels to take on the card in the story. The adventure starts after that.';
+const MISTAKE = "These rules have a mistake, so this level can't be taken.";
 const OPENING = 'Rain beads on the ferry rail as the far bank comes out of the fog.';
 
 // The scripted owner, with a ready campaign whose Plan starts the party above its level.
 class StartingLevelOwner extends ScriptedOwner {
-  constructor({ refusal = null, levels = { neri: [2] }, companions = [], failedStarts = 0 } = {}) {
+  constructor({ refusal = null, levels = { neri: [2] }, companions = [], closed = [], failedStarts = 0 } = {}) {
     super(['Greyhook']);
     // Why the action refuses the next press, once.
     this.refusal = refusal;
@@ -54,6 +55,8 @@ class StartingLevelOwner extends ScriptedOwner {
     this.levels = structuredClone(levels);
     // The characters in `levels` the player doesn't play.
     this.companions = companions;
+    // The characters whose level a mistake in the rules closes, so no start waits for it.
+    this.closed = closed;
     // Starts that fail before anything is saved, as a lost connection does.
     this.failedStarts = failedStarts;
   }
@@ -62,7 +65,10 @@ class StartingLevelOwner extends ScriptedOwner {
   offer(character, picks = {}) {
     const [next] = this.levels[character] || [];
     if (!next || !this.started) return null;
+    const closed = this.closed.includes(character);
     return cardFor(picks, {
+      holds_start: !closed,
+      ...(closed ? { ready: false, choices: [], reason: MISTAKE } : {}),
       character,
       name: { neri: 'Neri Vale', wren: 'Wren' }[character],
       played: !this.companions.includes(character),
@@ -422,6 +428,41 @@ test(
     });
   },
 );
+
+test("a companion's starting level that can't be taken holds nothing up", { timeout: TEST_TIMEOUT_MS }, async () => {
+  const owner = new StartingLevelOwner({
+    levels: { neri: [2], wren: [2] },
+    companions: ['wren'],
+    closed: ['wren'],
+  });
+  await journey(owner, { width: 1920, height: 1032 }, async (page, ui) => {
+    await startReadyCampaign(page);
+    const [mine, companion] = [card(page), card(page, 'wren')];
+    await page.locator(`#player-input[placeholder="Neri Vale ${ONE_LEFT}"]`).waitFor();
+    await companion.waitFor();
+    assert.equal(starts(owner).length, 0, "the player's own level is still to take");
+    await pickAll(mine);
+    await take(mine).click();
+    await ui.story.getByText(OPENING).waitFor();
+    assert.equal(starts(owner).length, 1, 'the opening ran once');
+    assert.equal(await savedStart(page), null);
+    assert.equal(await ui.composer.isDisabled(), false, 'the message box is open');
+    await companion.getByText(/^Choose what level 2 gives Wren$/).click();
+    await companion.getByText(MISTAKE).waitFor();
+    await shot(page, 'starting-companion-closed');
+  });
+});
+
+test('an adventure whose only starting levels are closed starts at once', { timeout: TEST_TIMEOUT_MS }, async () => {
+  const owner = new StartingLevelOwner({ closed: ['neri'] });
+  await journey(owner, { width: 1920, height: 1032 }, async (page, ui) => {
+    await startReadyCampaign(page);
+    await ui.story.getByText(OPENING).waitFor();
+    assert.equal(starts(owner).length, 1, 'the opening ran once');
+    assert.equal(await savedStart(page), null, 'nothing is left waiting');
+    await card(page).getByText(MISTAKE).waitFor();
+  });
+});
 
 test('the setup card fits a narrow window in one column', { timeout: TEST_TIMEOUT_MS }, async () => {
   const owner = new StartingLevelOwner();

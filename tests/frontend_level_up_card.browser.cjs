@@ -537,6 +537,7 @@ async function storyPage(browser) {
   return { page, errors };
 }
 
+const MARKS = ['aria-label', 'class', 'data-chronology-key', 'data-level-up-card', 'data-level-up-key'];
 test('a card drawn during a reply or a question opens when that ends', { timeout: TEST_TIMEOUT_MS }, async () => {
   const browser = await chromium.launch({
     headless: true,
@@ -575,6 +576,15 @@ test('a card drawn during a reply or a question opens when that ends', { timeout
       await takeTheirs.waitFor();
       assert.equal(await takeTheirs.isEnabled(), true);
       assert.equal(await theirs.getByText(reason).count(), 0);
+
+      // A card the rules close keeps no mark of the wait it was drawn in.
+      const closed = cardFor({}, { open: false, reason: 'Finish the fight before levelling up.' });
+      await desktop.evaluate(({ offer, held }) => window.draw(offer, held), { offer: cardFor(), held });
+      await card.and(desktop.locator('[data-busy]')).waitFor();
+      await desktop.evaluate((offer) => window.draw(offer, {}), closed);
+      await card.getByText(closed.reason).waitFor();
+      const marks = await card.evaluate((item) => item.getAttributeNames().sort());
+      assert.deepEqual(marks, MARKS);
     }
     assert.deepEqual(errors, []);
   } finally {

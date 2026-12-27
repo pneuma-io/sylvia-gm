@@ -77,7 +77,8 @@ pub(super) fn model_context_on(
     let mut boundary = None;
     if !private_keys.is_empty() {
         if let Some(declared) = super::content_reads::decision_scope_declaration(store, &snapshot.state)? {
-            boundary = project_boundary(&snapshot.state, &declared)?;
+            let state = super::advancement::in_play(store, &snapshot.state, &declared)?;
+            boundary = project_boundary(&state, &declared)?;
         }
     }
     // The boundary is projected from the full state; the model sees only the rest.
