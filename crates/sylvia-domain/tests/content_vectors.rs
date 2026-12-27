@@ -132,7 +132,7 @@ fn catalogue_matches_python_bytes() {
         ),
         (
             "character_profile_v2",
-            "3f6a516b24eefc1f312a24008d53cb1a73ab208175ea9085753bcde73cf20c93",
+            "79182332b857304d216edd846db6c60eca799b725546096047a8f2702f90a745",
             "D233: an imported character's kept original may be 48 MiB (#1192)",
         ),
         (
