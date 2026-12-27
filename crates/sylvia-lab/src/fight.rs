@@ -129,14 +129,16 @@ pub struct Rule {
     pub places: Option<Places>,
 }
 
-/// Places spaced evenly around `toward`, wherever it stands, that are `within` a distance of `from`: the
-/// closest to `toward` first.
+/// Places all round `toward`, `beside` it by that distance, or as far on the straight way to one as
+/// `within` allows: the closest to `toward` first, then the shortest walk. Every distance is from middle
+/// to middle.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Places {
     pub from: Json,
     pub toward: Json,
     pub within: Json,
+    pub beside: f64,
     pub spacing: f64,
     /// Where others stand: a place nearer to one of these than the spacing is taken.
     #[serde(default)]
@@ -166,6 +168,9 @@ fn given<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Option<Jso
 /// How many places a rule tries before it gives way to the next rule. The desktop app stops its Game
 /// Master at the third refused call in a row and asks the player what to do.
 const PLACES_TRIED: usize = 2;
+
+/// How many places around another creature are looked at.
+const DIRECTIONS: u32 = 24;
 
 impl Fight {
     pub fn read(bytes: &[u8]) -> Result<Self, String> {
@@ -402,26 +407,21 @@ impl<'a> Reading<'a> {
         let now = gap(from, toward);
         let taken: Vec<Point> = places.clear_of.iter().filter_map(read).filter(|at| *at != from).collect();
         let free = |place| taken.iter().all(|at| gap(place, *at) >= places.spacing);
-        let reach = ((within + now) / places.spacing).floor();
+        let facing = (from[1] - toward[1]).atan2(from[0] - toward[0]);
         let mut found = Vec::new();
-        let mut across = -reach;
-        while across <= reach {
-            let mut along = -reach;
-            while along <= reach {
-                let place =
-                    [toward[0] + across * places.spacing, toward[1] + along * places.spacing, from[2]];
-                let walked = (place[0] - from[0]).hypot(place[1] - from[1]);
-                // Closer than now, and not where the other one stands.
-                if walked <= within
-                    && gap(place, toward) < now
-                    && (across, along) != (0.0, 0.0)
-                    && free(place)
-                {
-                    found.push((gap(place, toward), walked, place));
-                }
-                along += 1.0;
+        for step in 0..DIRECTIONS {
+            let angle = facing + std::f64::consts::TAU * f64::from(step) / f64::from(DIRECTIONS);
+            let way = [
+                toward[0] + places.beside * angle.cos() - from[0],
+                toward[1] + places.beside * angle.sin() - from[1],
+            ];
+            // As much of the way as can be walked, cut to a hundredth so that it is never longer.
+            let part = (within / way[0].hypot(way[1])).min(1.0);
+            let [across, along] = way.map(|side| (side * part * 100.0).trunc() / 100.0);
+            let place = [from[0] + across, from[1] + along, from[2]];
+            if gap(place, toward) < now && free(place) {
+                found.push((gap(place, toward), across.hypot(along), place));
             }
-            across += 1.0;
         }
         found.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.total_cmp(&b.1)));
         found.truncate(PLACES_TRIED);
@@ -436,9 +436,10 @@ fn point(value: &Json) -> Option<Point> {
     numbers.try_into().ok()
 }
 
-/// How far apart two points are along the grid: their largest difference on one axis.
+/// How far apart two points are in a straight line, to a tenth.
 fn gap(a: Point, b: Point) -> f64 {
-    a.iter().zip(b).map(|(a, b)| (a - b).abs()).fold(0.0, f64::max)
+    let squares: f64 = a.iter().zip(b).map(|(a, b)| (a - b).powi(2)).sum();
+    (squares.sqrt() * 10.0).round() / 10.0
 }
 
 #[cfg(test)]
@@ -456,10 +457,10 @@ mod tests {
             },
             "endings": [{"name": "won", "title": "Won", "text": "", "when": [{"value": "{hp}", "at_most": 0}]}],
             "turns": [
-                {"about": "strike", "when": [{"value": "{turn}", "is": "foe"}, {"value": {"gap": ["{me}", "{you}"]}, "at_most": 1}],
+                {"about": "strike", "when": [{"value": "{turn}", "is": "foe"}, {"value": {"gap": ["{me}", "{you}"]}, "at_most": 1.5}],
                  "tool": "strike", "parameters": {"who": "friend"}},
                 {"about": "walk", "when": [{"value": "{turn}", "is": "foe"}], "tool": "walk",
-                 "places": {"from": "{me}", "toward": "{you}", "within": "{steps}", "spacing": 1}, "parameters": {"to": "{place}"}},
+                 "places": {"from": "{me}", "toward": "{you}", "within": "{steps}", "beside": 1.5, "spacing": 1}, "parameters": {"to": "{place}"}},
                 {"about": "stop", "when": [{"value": "{turn}", "is_not": null}, {"value": "{turn}", "is_not": "friend"}], "tool": "stop"}
             ]
         })
@@ -486,10 +487,9 @@ mod tests {
         assert_eq!(calls.last().unwrap().tool, "stop");
         let beside = fight.at(&state("foe", [1, 1, 0], 2)).next_calls();
         assert_eq!((beside[0].tool.as_str(), &beside[0].parameters), ("strike", &json!({"who": "friend"})));
-        // A friend between two squares is still reached: the places are around the friend.
-        let mut between = state("foe", [3, 0, 0], 4);
-        between["made.up.bodies"][1]["at"] = json!([0.5, 0.5, 0]);
-        assert_eq!(fight.at(&between).next_calls()[0].parameters, json!({"to": [1.5, -0.5, 0.0]}));
+        // With steps to spare the walk ends at the first place beside the friend, on the straight way.
+        let near = fight.at(&state("foe", [3, 4, 0], 9)).next_calls();
+        assert_eq!(near[0].parameters, json!({"to": [0.9, 1.2, 0.0]}));
         assert!(
             fight.at(&state("friend", [5, 0, 0], 2)).next_calls().is_empty(),
             "the player's turn has no rule"
@@ -512,9 +512,9 @@ mod tests {
                 .map(|call| call.parameters["to"].clone())
                 .collect::<Vec<_>>()
         };
-        assert_eq!(walks(&state)[0], json!([1.0, 0.0, 0.0]), "nobody else is there");
-        state["made.up.bodies"].as_array_mut().unwrap().push(json!({"id": "other", "at": [1, 0, 0]}));
-        assert!(!walks(&state).contains(&json!([1.0, 0.0, 0.0])));
+        assert_eq!(walks(&state)[0], json!([1.5, 0.0, 0.0]), "nobody else is there");
+        state["made.up.bodies"].as_array_mut().unwrap().push(json!({"id": "other", "at": [1.5, 0, 0]}));
+        assert!(!walks(&state).contains(&json!([1.5, 0.0, 0.0])));
         assert!(
             !walks(&state).is_empty() && walks(&state).len() < 3,
             "the app takes two refusals, not three"

@@ -373,7 +373,7 @@
         { "value": "{turn_of}", "is": "{foe}" },
         { "value": "{action}", "is": true },
         { "value": "{hero_hp}", "above": 0 },
-        { "value": { "gap": ["{foe_at}", "{hero_at}"] }, "at_most": 5 }
+        { "value": { "gap": ["{foe_at}", "{hero_at}"] }, "at_most": 10 }
       ],
       "tool": "resolve_adjudicated_creature_attack",
       "parameters": {
@@ -399,7 +399,7 @@
       }
     },
     {
-      "about": "a wolf closes in, to the nearest free place beside that hero",
+      "about": "a wolf closes in, to the first free place where its bite reaches that hero",
       "each": ["foe", "hero"],
       "nearest": { "gap": ["{foe_at}", "{hero_at}"] },
       "when": [
@@ -407,7 +407,7 @@
         { "value": "{turn_of}", "is": "{foe}" },
         { "value": "{action}", "is": true },
         { "value": "{hero_hp}", "above": 0 },
-        { "value": { "gap": ["{foe_at}", "{hero_at}"] }, "above": 5 },
+        { "value": { "gap": ["{foe_at}", "{hero_at}"] }, "above": 10 },
         { "value": "{movement}", "above": 0 }
       ],
       "tool": "move_srd_scene_creature",
@@ -415,6 +415,7 @@
         "from": "{foe_at}",
         "toward": "{hero_at}",
         "within": "{movement}",
+        "beside": 10,
         "spacing": 5,
         "clear_of": ["{kest_at}", "{bram_at}", "{grey_wolf_at}", "{scarred_wolf_at}", "{young_wolf_at}"]
       },
