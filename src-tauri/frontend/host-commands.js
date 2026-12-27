@@ -116,7 +116,7 @@
       'selection?',
       'confirmation?',
     ],
-    character_offer: ['campaignId', 'character', 'picks?', 'recommended?', 'betweenLevels?'],
+    character_offer: ['campaignId', 'character', 'picks', 'recommended?', 'betweenLevels?'],
     preview_player_action: ['campaignId', 'sessionId', 'operationId', 'expectedRevision', 'source', 'selection?'],
     resolve_mechanics_choice: [
       'campaignId',
