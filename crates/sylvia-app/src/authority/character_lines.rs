@@ -7,7 +7,8 @@
 //! The numbers come from the Ruleset, so no page works out a bonus. What can't be worked out is
 //! left out, never shown as nothing or zero.
 
-use super::actions::{participant_context, ActionError};
+use super::actions::ActionError;
+use super::common::participant_context;
 use super::content_reads::{catalog_on, CatalogTool};
 use crate::package_mechanic::{ControlNames, PlayerActionChecker};
 use crate::ruleset_check::panel_characters::{CHARACTER_ROOTS, CHOICE_ROOTS};

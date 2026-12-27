@@ -90,9 +90,9 @@ pub(super) fn preparation_boundary_on(
     if !declared.contains_key("preparation") {
         return Ok(None);
     }
-    let state = super::advancement::in_play(store, &head.state, &declared)?;
+    let state = super::level_trial::in_play(store, &head.state, &declared)?;
     crate::decision_scope::project_campaign_preparation_scope(&state, &declared)
-        .map_err(super::snapshots::projection_rejected)
+        .map_err(super::common::projection_rejected)
 }
 
 /// The Ruleset-declared Player or GM decision boundary now, through
@@ -110,9 +110,9 @@ pub async fn model_decision_boundary(
             let Some(declared) = super::content_reads::decision_scope_declaration(store, &head.state)? else {
                 return Ok(None);
             };
-            let state = super::advancement::in_play(store, &head.state, &declared)?;
+            let state = super::level_trial::in_play(store, &head.state, &declared)?;
             crate::decision_scope::project_model_decision_scope(&state, &declared)
-                .map_err(super::snapshots::projection_rejected)
+                .map_err(super::common::projection_rejected)
         })
         .await
 }

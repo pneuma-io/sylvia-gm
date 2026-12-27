@@ -24,7 +24,7 @@ pub mod card;
 mod guide;
 pub mod recommend;
 
-use crate::package_mechanic::{runtime_parameters, PackageHost};
+use crate::package_host::{runtime_parameters, PackageHost};
 use crate::package_runtime::{parse_runtime, PackageRuntimeFailure, RuntimeBytes};
 use crate::ruleset_check::state_draft::declared;
 use serde::Serialize;

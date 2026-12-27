@@ -20,6 +20,7 @@ mod failure;
 mod feature_controls;
 pub mod guided;
 pub mod knowledge;
+mod level_trial;
 pub mod lifecycle;
 pub mod narration;
 pub mod narration_attempts;
