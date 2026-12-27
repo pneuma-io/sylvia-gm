@@ -549,7 +549,7 @@
   },
   "sorcerer.innate_sorcery/one-minute": {
     "hero": {"level": 1, "knows": {"sorcerer": ["false_life"]}, "pools": {"spell_slot_1": [2, 2]}},
-    "rolls": [[4, 1], [4, 1], [4, 1], [4, 1]],
+    "rolls": [[4, 1], [4, 1], [4, 1], [4, 1], [4, 1], [4, 1]],
     "steps": [
       {
         "do": [
@@ -577,8 +577,11 @@
         ]
       },
       {
+        "do": [{"rounds": 1}],
+        "shows": [{"at": "did.0.status", "equals": "action_committed"}]
+      },
+      {
         "do": [
-          {"rounds": 1},
           {
             "cast_spell_outside_combat": {
               "spell": "false_life",
@@ -593,10 +596,16 @@
             }
           }
         ],
+        "asks": true,
         "shows": [
-          {"at": "did.0.status", "equals": "action_committed"},
-          {"at": "did.1.status", "equals": "action_committed"},
-          {"at": "did.1.context._casting_advantage", "book": "active"}
+          {"at": "answered.choice.choice_id", "equals": "temporary-hit-point-replacement"}
+        ]
+      },
+      {
+        "answer": "take_new",
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "answered.context._casting_advantage", "book": "active"}
         ]
       }
     ]
