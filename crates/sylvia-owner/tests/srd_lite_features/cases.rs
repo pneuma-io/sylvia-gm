@@ -669,7 +669,9 @@ fn played(class: &str, case: &J, play_of_it: &J) -> Result<Option<String>, Strin
         }
         let mut replies = std::mem::take(&mut before);
         // What sets the play up has to work, or a refusal later in it would prove nothing.
-        let mut opening: Vec<J> = (0..replies.len())
+        // Where the fight's start itself asks, that call is still waiting for the answer.
+        let start_asks = one["asks"] == json!(true) && one["do"].as_array().is_none_or(Vec::is_empty);
+        let mut opening: Vec<J> = (0..replies.len() - usize::from(start_asks))
             .map(|nth| {
                 json!({"subject": "tool_results", "path": [nth, "result", "status"], "equals": "action_committed"})
             })
@@ -866,6 +868,9 @@ pub(super) fn features_played() -> std::collections::BTreeSet<String> {
             }
         }
     }
+    let beside = read_json("crates/sylvia-owner/tests/srd_lite_features/plays/beside_the_book.json");
+    let of = |play: &J| play["feature"].as_str().map(str::to_owned);
+    found.extend(beside.as_object().unwrap().values().filter_map(of));
     found
 }
 
