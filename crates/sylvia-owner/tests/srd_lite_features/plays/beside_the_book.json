@@ -2617,7 +2617,10 @@
         {"at": "hero.form_ability_scores.wisdom", "equals": 11},
         {"at": "did.1.status", "equals": "action_committed"},
         {"at": "did.1.context._adjusted_total", "equals": 6},
-        {"at": "did.1.card.details", "equals": [{"label": "D20 results", "value": [10], "emphasis": false}]}
+        {"at": "did.1.card.details", "equals": [
+          {"label": "D20 results", "value": [10], "emphasis": false},
+          {"label": "Ability modifier", "value": -4, "emphasis": false}
+        ]}
       ]}
     ]
   },
