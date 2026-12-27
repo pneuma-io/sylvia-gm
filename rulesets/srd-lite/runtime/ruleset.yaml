@@ -17990,344 +17990,429 @@ definitions:
       name: Battleaxe
       min_level: 0
       note: ''
+      mastery: topple
     - id: club
       name: Club
       min_level: 0
       note: ''
+      mastery: slow
     - id: dagger
       name: Dagger
       min_level: 0
       note: ''
+      mastery: nick
     - id: flail
       name: Flail
       min_level: 0
       note: ''
+      mastery: sap
     - id: glaive
       name: Glaive
       min_level: 0
       note: ''
+      mastery: graze
     - id: greataxe
       name: Greataxe
       min_level: 0
       note: ''
+      mastery: cleave
     - id: greatclub
       name: Greatclub
       min_level: 0
       note: ''
+      mastery: push
     - id: greatsword
       name: Greatsword
       min_level: 0
       note: ''
+      mastery: graze
     - id: halberd
       name: Halberd
       min_level: 0
       note: ''
+      mastery: cleave
     - id: handaxe
       name: Handaxe
       min_level: 0
       note: ''
+      mastery: vex
     - id: javelin
       name: Javelin
       min_level: 0
       note: ''
+      mastery: slow
     - id: lance
       name: Lance
       min_level: 0
       note: ''
+      mastery: topple
     - id: light_hammer
       name: Light Hammer
       min_level: 0
       note: ''
+      mastery: nick
     - id: longsword
       name: Longsword
       min_level: 0
       note: ''
+      mastery: sap
     - id: mace
       name: Mace
       min_level: 0
       note: ''
+      mastery: sap
     - id: maul
       name: Maul
       min_level: 0
       note: ''
+      mastery: topple
     - id: morningstar
       name: Morningstar
       min_level: 0
       note: ''
+      mastery: sap
     - id: pike
       name: Pike
       min_level: 0
       note: ''
+      mastery: push
     - id: quarterstaff
       name: Quarterstaff
       min_level: 0
       note: ''
+      mastery: topple
     - id: rapier
       name: Rapier
       min_level: 0
       note: ''
+      mastery: vex
     - id: scimitar
       name: Scimitar
       min_level: 0
       note: ''
+      mastery: nick
     - id: shortsword
       name: Shortsword
       min_level: 0
       note: ''
+      mastery: vex
     - id: sickle
       name: Sickle
       min_level: 0
       note: ''
+      mastery: nick
     - id: spear
       name: Spear
       min_level: 0
       note: ''
+      mastery: sap
     - id: trident
       name: Trident
       min_level: 0
       note: ''
+      mastery: topple
     - id: war_pick
       name: War Pick
       min_level: 0
       note: ''
+      mastery: sap
     - id: warhammer
       name: Warhammer
       min_level: 0
       note: ''
+      mastery: push
     - id: whip
       name: Whip
       min_level: 0
       note: ''
+      mastery: slow
     weapons:
     - id: battleaxe
       name: Battleaxe
       min_level: 0
       note: ''
+      mastery: topple
     - id: blowgun
       name: Blowgun
       min_level: 0
       note: ''
+      mastery: vex
     - id: club
       name: Club
       min_level: 0
       note: ''
+      mastery: slow
     - id: dagger
       name: Dagger
       min_level: 0
       note: ''
+      mastery: nick
     - id: dart
       name: Dart
       min_level: 0
       note: ''
+      mastery: vex
     - id: flail
       name: Flail
       min_level: 0
       note: ''
+      mastery: sap
     - id: glaive
       name: Glaive
       min_level: 0
       note: ''
+      mastery: graze
     - id: greataxe
       name: Greataxe
       min_level: 0
       note: ''
+      mastery: cleave
     - id: greatclub
       name: Greatclub
       min_level: 0
       note: ''
+      mastery: push
     - id: greatsword
       name: Greatsword
       min_level: 0
       note: ''
+      mastery: graze
     - id: halberd
       name: Halberd
       min_level: 0
       note: ''
+      mastery: cleave
     - id: hand_crossbow
       name: Hand Crossbow
       min_level: 0
       note: ''
+      mastery: vex
     - id: handaxe
       name: Handaxe
       min_level: 0
       note: ''
+      mastery: vex
     - id: heavy_crossbow
       name: Heavy Crossbow
       min_level: 0
       note: ''
+      mastery: push
     - id: javelin
       name: Javelin
       min_level: 0
       note: ''
+      mastery: slow
     - id: lance
       name: Lance
       min_level: 0
       note: ''
+      mastery: topple
     - id: light_crossbow
       name: Light Crossbow
       min_level: 0
       note: ''
+      mastery: slow
     - id: light_hammer
       name: Light Hammer
       min_level: 0
       note: ''
+      mastery: nick
     - id: longbow
       name: Longbow
       min_level: 0
       note: ''
+      mastery: slow
     - id: longsword
       name: Longsword
       min_level: 0
       note: ''
+      mastery: sap
     - id: mace
       name: Mace
       min_level: 0
       note: ''
+      mastery: sap
     - id: maul
       name: Maul
       min_level: 0
       note: ''
+      mastery: topple
     - id: morningstar
       name: Morningstar
       min_level: 0
       note: ''
+      mastery: sap
     - id: musket
       name: Musket
       min_level: 0
       note: ''
+      mastery: slow
     - id: pike
       name: Pike
       min_level: 0
       note: ''
+      mastery: push
     - id: pistol
       name: Pistol
       min_level: 0
       note: ''
+      mastery: vex
     - id: quarterstaff
       name: Quarterstaff
       min_level: 0
       note: ''
+      mastery: topple
     - id: rapier
       name: Rapier
       min_level: 0
       note: ''
+      mastery: vex
     - id: scimitar
       name: Scimitar
       min_level: 0
       note: ''
+      mastery: nick
     - id: shortbow
       name: Shortbow
       min_level: 0
       note: ''
+      mastery: vex
     - id: shortsword
       name: Shortsword
       min_level: 0
       note: ''
+      mastery: vex
     - id: sickle
       name: Sickle
       min_level: 0
       note: ''
+      mastery: nick
     - id: sling
       name: Sling
       min_level: 0
       note: ''
+      mastery: slow
     - id: spear
       name: Spear
       min_level: 0
       note: ''
+      mastery: sap
     - id: trident
       name: Trident
       min_level: 0
       note: ''
+      mastery: topple
     - id: war_pick
       name: War Pick
       min_level: 0
       note: ''
+      mastery: sap
     - id: warhammer
       name: Warhammer
       min_level: 0
       note: ''
+      mastery: push
     - id: whip
       name: Whip
       min_level: 0
       note: ''
+      mastery: slow
     rogue_weapons:
     - id: club
       name: Club
       min_level: 0
       note: ''
+      mastery: slow
     - id: dagger
       name: Dagger
       min_level: 0
       note: ''
+      mastery: nick
     - id: dart
       name: Dart
       min_level: 0
       note: ''
+      mastery: vex
     - id: greatclub
       name: Greatclub
       min_level: 0
       note: ''
+      mastery: push
     - id: hand_crossbow
       name: Hand Crossbow
       min_level: 0
       note: ''
+      mastery: vex
     - id: handaxe
       name: Handaxe
       min_level: 0
       note: ''
+      mastery: vex
     - id: javelin
       name: Javelin
       min_level: 0
       note: ''
+      mastery: slow
     - id: light_crossbow
       name: Light Crossbow
       min_level: 0
       note: ''
+      mastery: slow
     - id: light_hammer
       name: Light Hammer
       min_level: 0
       note: ''
+      mastery: nick
     - id: mace
       name: Mace
       min_level: 0
       note: ''
+      mastery: sap
     - id: quarterstaff
       name: Quarterstaff
       min_level: 0
       note: ''
+      mastery: topple
     - id: rapier
       name: Rapier
       min_level: 0
       note: ''
+      mastery: vex
     - id: scimitar
       name: Scimitar
       min_level: 0
       note: ''
+      mastery: nick
     - id: shortbow
       name: Shortbow
       min_level: 0
       note: ''
+      mastery: vex
     - id: shortsword
       name: Shortsword
       min_level: 0
       note: ''
+      mastery: vex
     - id: sickle
       name: Sickle
       min_level: 0
       note: ''
+      mastery: nick
     - id: sling
       name: Sling
       min_level: 0
       note: ''
+      mastery: slow
     - id: spear
       name: Spear
       min_level: 0
       note: ''
+      mastery: sap
     - id: whip
       name: Whip
       min_level: 0
       note: ''
+      mastery: slow
     metamagic:
     - id: careful_spell
       name: Careful Spell
@@ -42019,7 +42104,7 @@ character_building:
           from: if(chosen.option_recorded != null and item.id in chosen.option_recorded, joined(item.options, chosen.option_recorded[item.id]),
             item.options)
           label: option.name
-          detail: if(item.id == 'weapon_mastery', definitions.srd_weapon_mastery_notes[definitions.weapons[option.id].mastery], option.note)
+          detail: if(option.mastery == null, option.note, definitions.srd_weapon_mastery_notes[option.mastery])
           requires:
           - condition: option.needed_by == null or option.needed_by == ''
             reason: '{option.needed_by} needs it.'
@@ -42044,7 +42129,7 @@ character_building:
         options:
           from: item.options
           label: option.name
-          detail: if(item.id == 'weapon_mastery', definitions.srd_weapon_mastery_notes[definitions.weapons[option.id].mastery], option.note)
+          detail: if(option.mastery == null, option.note, definitions.srd_weapon_mastery_notes[option.mastery])
       - id: spell_replacement
         label: Replace a spell
         label_from: item.label
@@ -42278,7 +42363,7 @@ character_building:
       options:
         from: item.options
         label: option.name
-        detail: if(item.id == 'weapon_mastery', definitions.srd_weapon_mastery_notes[definitions.weapons[option.id].mastery], option.note)
+        detail: if(option.mastery == null, option.note, definitions.srd_weapon_mastery_notes[option.mastery])
         needs: if(option.need == null or option.need_held == true, null, one(option.need))
     - id: option_swaps
       label: Options to swap
@@ -55571,6 +55656,7 @@ tools:
                     value:
                       id: _mastery_weapon.id
                       name: _mastery_weapon.name
+                      mastery: _mastery_weapon.mastery
                       need: null
                       need_held: false
                   store_as: _mastery_options

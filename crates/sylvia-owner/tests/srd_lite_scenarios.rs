@@ -7772,7 +7772,7 @@ fn a_card_of_missing_picks_closed_by_a_broken_rule_names_the_rule_privately() {
     });
     let read = cards_on_broken_rules("missing-picks-broken-rule", fighter, |yaml| {
         let from =
-            "from: item.options\n        label: option.name\n        detail: if(item.id == 'weapon_mastery'";
+            "from: item.options\n        label: option.name\n        detail: if(option.mastery == null";
         assert_eq!(yaml.matches(from).count(), 1);
         yaml.replace(from, &from.replace("item.options", "definitions.no_such_table['options']"))
     });

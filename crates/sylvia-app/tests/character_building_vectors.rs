@@ -1214,6 +1214,13 @@ fn every_option_a_level_offers_says_what_it_does() {
 #[test]
 fn a_line_names_the_spells_the_option_gives() {
     let definitions = &runtime_of(SRD_LITE)["definitions"];
+    // A weapon on a class's list says the line of its own mastery.
+    for list in definitions["srd_class_weapon_masteries"].as_object().unwrap().values() {
+        for weapon in definitions["srd_advancement_option_sets"][list.as_str().unwrap()].as_array().unwrap() {
+            let mastery = &definitions["weapons"][weapon["id"].as_str().unwrap()]["mastery"];
+            assert!(mastery.is_string() && weapon["mastery"] == *mastery, "{weapon}");
+        }
+    }
     let subclass = |class: &str, id: &str| {
         let rows = definitions["srd_advancement_subclasses"][class].as_array().unwrap();
         rows.iter().find(|row| row["id"] == id).expect("the subclass").clone()

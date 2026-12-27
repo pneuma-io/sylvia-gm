@@ -11,7 +11,7 @@ for as many as there are, and one with none isn't asked. A change that makes an 
 list; the "Choices to make" card then asks for every pick an earlier level couldn't offer.
 
 Each option says in a line what it does, and its cost where it has one: `note` in the option's own row, or
-`srd_fighting_style_notes`, `srd_weapon_mastery_notes` and `srd_lineage_notes`. The line says only what Sylvia
+`srd_fighting_style_notes`, `srd_weapon_mastery_notes` (by the option's `mastery`) and `srd_lineage_notes`. The line says only what Sylvia
 carries out, so a change that builds the rest of an option rewrites its line. Skills, tools, languages and ability
 scores are names, and the page takes a spell's line from the Character panel. A level that offers an option
 without a line fails `every_option_a_level_offers_says_what_it_does`.
