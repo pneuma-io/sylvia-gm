@@ -37,7 +37,7 @@ use crate::action_guarantees::applied;
 use crate::character_building::action::campaign_of;
 use crate::character_building::card::{mistaken, Card};
 use crate::character_building::recommend::Recommendation;
-use crate::character_building::{Rules, Stage};
+use crate::character_building::{OfferedChoice, Rules, Stage};
 use crate::common::rejected;
 use crate::decision_scope;
 use crate::package_mechanic::{MechanicFailure, Rolls};
@@ -360,9 +360,9 @@ enum Tried {
     Mistaken(JsonMap),
 }
 
-/// How many other answers are tried once a mistake refuses the first ones. A level with more is left open, and
-/// nobody waits for it.
-const ANSWERS_TRIED: usize = 40;
+/// How many times a level is answered another way once a mistake refuses the first answers. Each is a whole trial, on
+/// the thread every read of the campaign waits for.
+const OTHER_TRIALS: usize = 3;
 
 thread_local! {
     /// The campaign whose levels were tried last on this store's thread, and what each trial said. Opening a story
@@ -383,7 +383,7 @@ fn trial(tool: &CatalogTool, state: &CampaignState, character: &str) -> Tried {
 }
 
 /// Whether `character`'s next level can be taken now. Its action runs once with every choice answered. When a
-/// mistake in the rules refuses that, other answers are tried, one choice at a time ([`Rules::changed`]), until
+/// mistake in the rules refuses that, the level is answered in other ways ([`Rules::answered_otherwise`]), until
 /// one goes through.
 fn tried(tool: &CatalogTool, state: &CampaignState, character: &str) -> Tried {
     let mut copy = read_context(state, JsonMap::new(), true);
@@ -396,7 +396,7 @@ fn tried(tool: &CatalogTool, state: &CampaignState, character: &str) -> Tried {
     if !shown.offer.open || shown.offer.findings.iter().any(|finding| finding.refuses()) {
         return Tried::NotNow;
     }
-    let recommended = rules.recommend(Stage::Advancement, &held, &json!({}), &campaign).card;
+    let recommended = || rules.recommend(Stage::Advancement, &held, &json!({}), &campaign).card;
     // `Err(None)` is the rules' own refusal, or answers that don't fit each other.
     let mut run = |picks: &Json| -> Result<(), Option<JsonMap>> {
         copy.parameters = action_parameters(character, picks);
@@ -415,37 +415,24 @@ fn tried(tool: &CatalogTool, state: &CampaignState, character: &str) -> Tried {
     let mut mistake = match answers(first.clone()).and_then(|picks| run(&picks)) {
         Ok(()) => return Tried::Taken,
         // Another answer of the player's may do, so the open card is enough.
-        Err(None) if !recommended.ready => return Tried::Taken,
+        Err(None) if !recommended().ready => return Tried::Taken,
         Err(None) => return Tried::NotNow,
         Err(Some(mistake)) => mistake,
     };
-    // A choice whose answers change what goes wrong is one the mistake is about. When none does, the record names
-    // the ones left to the player, or else every choice whose answers were refused.
-    let (mut about, mut refused) = (BTreeSet::new(), BTreeSet::new());
-    for (count, (choice, picks)) in Rules::changed(&first).enumerate() {
-        if count == ANSWERS_TRIED {
-            return Tried::NotNow;
+    for trial in 1..=OTHER_TRIALS {
+        let other = (trial, OTHER_TRIALS);
+        let card = rules.answered_otherwise(Stage::Advancement, &held, &campaign, other);
+        if answers(card).and_then(|picks| run(&picks)).is_ok() {
+            return Tried::Taken;
         }
-        // One changed answer usually leaves the others good. Only when it doesn't are they worked out again.
-        let mut ran = run(&picks);
-        if ran.as_ref().is_err_and(|other| other.as_ref() != Some(&mistake)) {
-            let again = rules.answered(Stage::Advancement, &held, &picks, &campaign);
-            ran = answers(again).and_then(|picks| run(&picks));
-        }
-        match ran {
-            Ok(()) => return Tried::Taken,
-            Err(Some(other)) if other != mistake => about.insert(choice),
-            Err(_) => refused.insert(choice),
-        };
     }
+    // The record names the choices left to the player, or else every one the level asks.
+    let mut about = recommended().missing;
     if about.is_empty() {
-        about.extend(recommended.missing);
-    }
-    if about.is_empty() {
-        about = refused;
+        about.extend(first.offer.choices.iter().map(OfferedChoice::key));
     }
     if !mistake.contains_key("choice") {
-        mistake.insert("choice".into(), about.into_iter().collect::<Vec<_>>().join(", ").into());
+        mistake.insert("choice".into(), about.join(", ").into());
     }
     Tried::Mistaken(mistake)
 }

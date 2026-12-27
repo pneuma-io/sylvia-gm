@@ -129,21 +129,40 @@ impl Rules {
         }
     }
 
-    /// `card`'s answers with each one changed in turn: the choice's key, and the answers with another of its own.
-    /// A long list gives its first, middle and last other answer.
-    pub(crate) fn changed(card: &Card) -> impl Iterator<Item = (String, Json)> + '_ {
-        card.offer.choices.iter().flat_map(move |choice| {
-            let mut others = choice.answers();
-            others.retain(|answer| choice.answer(&card.picks) != Some(answer));
-            if others.len() > 3 {
-                others = vec![
-                    others[0].clone(),
-                    others[others.len() / 2].clone(),
-                    others.pop().unwrap_or_default(),
-                ];
+    /// The card answered again without the Ruleset's recommendations: every choice takes the answer `step` steps of
+    /// `steps` into its own, so that the last step takes each one's last. For trying a level, as [`Self::answered`].
+    pub(crate) fn answered_otherwise(
+        &self,
+        stage: Stage,
+        character: &Character,
+        campaign: &Json,
+        (step, steps): (usize, usize),
+    ) -> Card {
+        let fill = |together: bool| {
+            let mut card = self.card(stage, character, &json!({}), campaign);
+            let mut given = BTreeSet::new();
+            loop {
+                let (mut picks, before) = (card.picks.clone(), given.len());
+                for choice in card.offer.choices.iter().filter(|choice| card.missing.contains(&choice.key()))
+                {
+                    let mut answers = choice.answers();
+                    if answers.is_empty() || !given.insert(choice.key()) {
+                        continue;
+                    }
+                    let at = (2 * step * (answers.len() - 1) + steps) / (2 * steps);
+                    picks = with_answer(&picks, choice, answers.swap_remove(at));
+                    if !together {
+                        break;
+                    }
+                }
+                if given.len() == before {
+                    return card;
+                }
+                card = self.card(stage, character, &picks, campaign);
             }
-            others.into_iter().map(move |answer| (choice.key(), with_answer(&card.picks, choice, answer)))
-        })
+        };
+        // Answers given together may take the same option. One at a time each sees the ones before it.
+        Some(fill(true)).filter(|card| card.ready).unwrap_or_else(|| fill(false))
     }
 }
 
