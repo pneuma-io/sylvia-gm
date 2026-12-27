@@ -1113,7 +1113,10 @@ async fn unfinished_cards(fixture: &Path, copy: &Path, spell: &J, refused_first:
     let mut cast = json!({"caster": "neri", "caster_state": "neri", "verbal_component_available": true,
         "somatic_component_available": true});
     cast.as_object_mut().unwrap().extend(spell.as_object().unwrap().clone());
-    for _ in 0..2 {
+    for each in 1..=2 {
+        // Initiative is rolled from the call's own number: a refused call in the fight before mustn't
+        // change who goes first in this one.
+        sequence = 1000 * each;
         carried_out(&store, &mut sequence, "start_combat_encounter_entities", fight.clone()).await;
         for _ in 0..4 {
             to_the_bard(&store, &mut sequence).await;

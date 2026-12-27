@@ -1178,9 +1178,26 @@ fn a_cast_that_cannot_complete_is_refused_when_it_begins() {
 /// A fight on a ground slab with the wolf 10 ft above it, and an Earthquake fissure fall saved
 /// against the wolf, which the package hands off when a turn ends.
 fn fissure_fight(after: Vec<J>, expect: J, id: &str) -> JsonMap {
-    let (bard, bard_state) = rift_member(0, "neri", None);
-    let mut scene =
-        field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"), body("wolf-1", [30.0, 0.0, 10.0], "beast")]);
+    let steps = vec![step("I hold my ground as the earth shakes.", after, expect)];
+    fissure_drops("wolf-1", |_, _| {}, steps, id, passes_startup_check)
+}
+
+/// [`fissure_fight`] with the fall saved against `faller`, who hangs 10 feet above the ground, after `edit`
+/// of Neri's state and of the scene. `steps` go on from the fight's start on Neri's turn.
+fn fissure_drops(
+    faller: &str,
+    edit: impl FnOnce(&mut J, &mut J),
+    mut steps: Vec<J>,
+    id: &str,
+    saved: impl FnOnce(&Path),
+) -> JsonMap {
+    let (bard, mut bard_state) = rift_member(0, "neri", None);
+    let up = |id: &str| if id == faller { 10.0 } else { 0.0 };
+    let mut scene = field(vec![
+        body("neri", [0.0, 0.0, up("neri")], "humanoid"),
+        body("wolf-1", [30.0, 0.0, up("wolf-1")], "beast"),
+    ]);
+    edit(&mut bard_state, &mut scene);
     scene["map"]["bounds"]["min"] = json!([-60, -60, -2]);
     scene["map"]["layers"][0]["min_elevation"] = json!(-2);
     scene["geometry"] = json!([{"id": "ground", "map_id": "field", "active": true, "movement": "blocking",
@@ -1197,24 +1214,29 @@ fn fissure_fight(after: Vec<J>, expect: J, id: &str) -> JsonMap {
         ),
         tool("take_dodge_action", json!({"actor": "neri"})),
     ];
-    replies.extend(after);
-    replies.push(json!({"kind": "narration", "text": "The ground gives way under the wolf."}));
+    let first = steps[0]["replies"].as_array_mut().unwrap();
+    replies.append(first);
+    *first = replies;
+    let mut rolls = vec![d20(15), d20(5), json!({"sides": 6, "value": 4})];
+    if faller == "neri" {
+        // Her Concentration save, and both rolls again when the fall is completed.
+        rolls.extend([d20(2), json!({"sides": 6, "value": 4}), d20(2)]);
+    }
     let scenario = json!({
         "id": id,
-        "description": "A saved Earthquake fissure drops the wolf when the bard's turn ends.",
+        "description": "A saved Earthquake fissure drops a creature when the bard's turn ends.",
         "covers": [],
         "initial_state": [
             {"key": "entities", "value": {"neri": bard_state}},
             {"key": "state", "value": {"has_earthquake_fissure_falls": true, "turn_effects": [
-                {"kind": "earthquake_fissure_fall", "active": true, "target": "wolf-1",
+                {"kind": "earthquake_fissure_fall", "active": true, "target": faller,
                  "source_sha256": "17be018e35fb0282e55954f4b5ddb8fb3336e715278c1d31fd854fec8f00cd84"}]}}
         ],
         "participants": [bard],
-        "rolls": [{"sides": 20, "value": 15}, {"sides": 20, "value": 5}, {"sides": 6, "value": 4}],
-        "steps": [{"kind": "gm_turn", "message": "I hold my ground as the earth shakes.",
-                   "replies": replies, "expect": expect}]
+        "rolls": rolls,
+        "steps": steps
     });
-    play(scenario)
+    play_then(scenario, saved)
 }
 
 /// A turn end that drops a creature into a fall (an Earthquake fissure handed off
@@ -3526,7 +3548,7 @@ fn ending_the_turn_lands_an_unfinished_cantrip_that_hits() {
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn ending_the_turn_finishes_every_ray_of_an_unfinished_spell() {
     let neri = NeriCast::new("scorching_ray", "cast-spell", "spell_slot_2", json!({})).caster(None);
-    let result = play(ends_the_turn_unfinished(
+    let scenario = ends_the_turn_unfinished(
         "unfinished-scorching-ray",
         neri,
         WOLF_AWAY,
@@ -3540,7 +3562,8 @@ fn ending_the_turn_finishes_every_ray_of_an_unfinished_spell() {
             .concat()
             .into(),
         finished_first(2, 1),
-    ));
+    );
+    let result = play_then(scenario, |directory| the_page_test_draws(directory, "rays"));
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
@@ -19959,6 +19982,162 @@ fn a_spell_makes_a_creature_the_player_cannot_see_move_in_private() {
             assert!(passed(&played), "{}", serde_json::to_string_pretty(&played).unwrap());
         }
     }
+}
+
+/// The plays of steps the end of a turn finishes by itself, as the page is sent them. The page's own test,
+/// `tests/frontend_finished_steps.test.cjs`, draws them.
+const FINISHED_STEPS: &str = "tests/fixtures/finished-steps.json";
+
+/// The end of the turn as the page is sent it, all the page draws from, is what the page's own test draws
+/// under `play`. `SYLVIA_WRITE_FINISHED_STEPS=1` writes it there instead.
+fn the_page_test_draws(directory: &Path, play: &str) {
+    passes_startup_check(directory);
+    let sent = the_page_is_sent(directory, "\"end_combat_turn\"");
+    let mut sent: J = serde_json::from_str(sent.last().unwrap()).unwrap();
+    let whole = sent["result"].take();
+    let mut result = JsonMap::new();
+    for key in ["status", "activity_label", "result_card", "resolved_first", "resolved_after", "left_open"] {
+        if let Some(value) = whole.get(key) {
+            result.insert(key.into(), value.clone());
+        }
+    }
+    let drawn = json!({"tool_name": sent["tool_name"], "status": sent["status"], "result": result});
+    let path = repository().join(FINISHED_STEPS);
+    if std::env::var_os("SYLVIA_WRITE_FINISHED_STEPS").is_some() {
+        let mut plays: J =
+            std::fs::read(&path).map_or_else(|_| json!({}), |saved| serde_json::from_slice(&saved).unwrap());
+        plays[play] = drawn;
+        std::fs::write(&path, format!("{}\n", serde_json::to_string_pretty(&plays).unwrap())).unwrap();
+        return;
+    }
+    let plays = read_json(FINISHED_STEPS);
+    assert_eq!(drawn, plays[play], "{play} differs from {FINISHED_STEPS}");
+}
+
+/// The Game Master ends the wolf's turn while its Bite still waits. That finishes the Bite, and its card is
+/// with the turn's.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_waiting_bite_finished_by_the_turns_end_has_its_card() {
+    let result = the_pair_meets_the_wolf(
+        "bite-finished-by-the-turn",
+        |_| {},
+        &["bram", "wolf-1"],
+        vec![step(
+            "I stand my ground.",
+            vec![ends_the_turn(), wolf_bites(json!({"target": "bram"})), ends_the_turn()],
+            json!([committed(2)]),
+        )],
+        the_bites_dice(),
+        |directory| the_page_test_draws(directory, "before the turn's end"),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// The ground opens as Neri's turn ends, and the wolf's fall is over in the same call: its card comes after.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_fall_begun_by_the_turns_end_has_its_card() {
+    let result = fissure_drops(
+        "wolf-1",
+        |_, _| {},
+        vec![step("I hold my ground.", vec![ends_the_turn(), ends_the_fight()], json!([committed(3)]))],
+        "fall-card",
+        |directory| the_page_test_draws(directory, "after the turn's end"),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Neri falls as her turn ends, and her failed Concentration save asks whether she uses Heroic
+/// Inspiration. The turn can't answer that, so her fall is left open, and the page says so. The Game Master
+/// completes it next, and the player is asked.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_fall_the_turns_end_cannot_finish_is_said_to_be_open() {
+    let result = fissure_drops(
+        "neri",
+        |neri, _| {
+            neri["heroic_inspiration"] = json!(true);
+            neri["concentration_spell_id"] = json!("bless");
+            neri["concentration_target_state_id"] = json!("neri");
+            neri["concentration_expires_tick"] = json!(20);
+            neri["concentration_save_modifier"] = json!(1);
+        },
+        vec![json!({
+            "kind": "gm_turn", "message": "I hold my ground.",
+            "replies": [ends_the_turn(),
+                        tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"}))],
+            "expect": [
+                committed(3),
+                {"subject": "tool_results", "path": [3, "result", "result", "left_open", 0, "kind"],
+                 "equals": "scene_fall"},
+                {"subject": "receipt", "path": ["choice", "choice_id"], "equals": "srd-heroic-inspiration"}
+            ]
+        })],
+        "fall-left-open",
+        |directory| the_page_test_draws(directory, "left open"),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// The same fall of a wolf the player can't see, and its owed retreat ended by the turn: neither has a
+/// card, and neither its name nor its id is in what the player is shown. The Game Master is told.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_step_of_a_creature_the_player_cannot_see_is_finished_in_private() {
+    let unseen = |scene: &mut J| {
+        scene["entities"][1]["metadata"].as_object_mut().unwrap().remove("player");
+    };
+    let falls = fissure_drops(
+        "wolf-1",
+        |_, scene| unseen(scene),
+        vec![step(
+            "I hold my ground.",
+            vec![ends_the_turn(), ends_the_fight()],
+            json!([
+                committed(3),
+                {"subject": "tool_results", "path": [3, "result", "result", "resolved_after", 0],
+                 "equals": {
+                    "tool": "complete_srd_pending_action", "result_card": null,
+                    "narrative_directives": [{"priority": "normal", "source": "tool:resolve_srd_scene_fall_event",
+                        "style": "system", "text": "The player can't see this creature \
+                        and isn't shown its fall. Wolf: landed; damage 4."}]}}
+            ]),
+        )],
+        "fall-unseen",
+        |directory| the_page_test_draws(directory, "of an unseen creature"),
+    );
+    assert!(passed(&falls), "{}", serde_json::to_string_pretty(&falls).unwrap());
+
+    let (bard, bard_state) = rift_member(0, "neri", None);
+    let mut scene =
+        field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"), body("wolf-1", [30.0, 0.0, 0.0], "beast")]);
+    unseen(&mut scene);
+    let starts = tool(
+        "start_combat_encounter_entities",
+        json!({"first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+               "second_surprised": false, "tie_winner": "first", "combat_scenes": [scene]}),
+    );
+    let retreats = play(json!({
+        "id": "retreat-unseen", "description": "An unseen wolf still owes a retreat when the turn ends.",
+        "covers": [],
+        "initial_state": [
+            {"key": "entities", "value": {"neri": bard_state}},
+            {"key": "state", "value": {"reaction_retreat": {"spell": "dissonant_whispers", "target": "wolf-1",
+             "caster": "neri", "start_distance": 30, "stage": "owed"}}}
+        ],
+        "participants": [bard], "rolls": [d20(15), d20(5)],
+        "steps": [step("I wait.", vec![wolf(), starts, ends_the_turn(), ends_the_fight()], json!([
+            committed(2),
+            {"subject": "tool_results", "path": [2, "result", "result", "resolved_first", 0],
+             "equals": {
+                "tool": "end_srd_reaction_retreat", "result_card": null,
+                "narrative_directives": [{"priority": "normal", "source": "tool:end_srd_reaction_retreat",
+                    "style": "system", "text": "The player can't see this creature and \
+                    isn't shown this. Its forced retreat ended where it is."}]}}
+        ]))]
+    }));
+    assert!(passed(&retreats), "{}", serde_json::to_string_pretty(&retreats).unwrap());
 }
 
 /// The wolf hides, drops Prone, crawls and stands up. The player is shown no card of its posture, and

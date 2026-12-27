@@ -1,0 +1,388 @@
+{
+  "after the turn's end": {
+    "tool_name": "end_combat_turn",
+    "status": "committed",
+    "result": {
+      "status": "committed",
+      "activity_label": "End combat turn",
+      "result_card": null,
+      "resolved_after": [
+        {
+          "result_card": {
+            "actions": [],
+            "details": [
+              {
+                "emphasis": false,
+                "label": "Wolf",
+                "value": "Wolf: landed; damage 4."
+              },
+              {
+                "emphasis": false,
+                "equation": {
+                  "die_sides": 6,
+                  "modifier": 0,
+                  "roll": 4,
+                  "rolls": [
+                    4
+                  ],
+                  "total": 4
+                },
+                "label": "Wolf",
+                "value": "Bludgeoning damage dice; applied 4 (HP 4; temporary HP 0)."
+              }
+            ],
+            "details_label": "Targets and calculations",
+            "equations": [
+              {
+                "emphasis": false,
+                "equation": {
+                  "die_sides": 6,
+                  "modifier": 0,
+                  "roll": 4,
+                  "rolls": [
+                    4
+                  ],
+                  "total": 4
+                },
+                "label": "Wolf",
+                "value": "Bludgeoning damage dice; applied 4 (HP 4; temporary HP 0)."
+              }
+            ],
+            "footprint": "compact",
+            "summary": [
+              {
+                "emphasis": false,
+                "label": "Wolf",
+                "value": "Wolf: landed; damage 4."
+              }
+            ],
+            "title": "Falling creatures",
+            "version": 1
+          },
+          "tool": "complete_srd_pending_action"
+        }
+      ]
+    }
+  },
+  "of an unseen creature": {
+    "tool_name": "end_combat_turn",
+    "status": "committed",
+    "result": {
+      "status": "committed",
+      "activity_label": "End combat turn",
+      "result_card": null,
+      "resolved_after": [
+        {
+          "narrative_directives": [
+            {
+              "priority": "normal",
+              "source": "tool:resolve_srd_scene_fall_event",
+              "style": "system",
+              "text": "The player can't see this creature and isn't shown its fall. Wolf: landed; damage 4."
+            }
+          ],
+          "result_card": null,
+          "tool": "complete_srd_pending_action"
+        }
+      ]
+    }
+  },
+  "before the turn's end": {
+    "tool_name": "end_combat_turn",
+    "status": "committed",
+    "result": {
+      "status": "committed",
+      "activity_label": "End combat turn",
+      "result_card": null,
+      "resolved_first": [
+        {
+          "result_card": {
+            "actions": [],
+            "details": [
+              {
+                "emphasis": false,
+                "label": "Attack roll",
+                "value": "Attack dice 18; selected 18 + (4) = 22; Hit."
+              },
+              {
+                "emphasis": false,
+                "label": "Damage",
+                "value": "Damage dice 5; incoming 7 piercing; Temporary HP absorbed 0; HP lost 7."
+              }
+            ],
+            "details_label": "Targets and calculations",
+            "equations": [],
+            "footprint": "compact",
+            "summary": [
+              {
+                "emphasis": false,
+                "label": "Outcome",
+                "value": "Hit"
+              },
+              {
+                "emphasis": false,
+                "label": "Damage",
+                "value": "Damage 7."
+              },
+              {
+                "emphasis": false,
+                "equation": {
+                  "die_sides": 20,
+                  "modifier": 4,
+                  "roll": 18,
+                  "total": 22
+                },
+                "label": "Attack roll",
+                "value": "hit"
+              },
+              {
+                "emphasis": false,
+                "label": "Target AC",
+                "value": 17
+              },
+              {
+                "emphasis": false,
+                "label": "What the hit does",
+                "value": [
+                  "Prone"
+                ]
+              }
+            ],
+            "title": "Attack",
+            "version": 1
+          },
+          "tool": "complete_srd_pending_action"
+        }
+      ]
+    }
+  },
+  "left open": {
+    "tool_name": "end_combat_turn",
+    "status": "committed",
+    "result": {
+      "status": "committed",
+      "activity_label": "End combat turn",
+      "result_card": null,
+      "left_open": [
+        {
+          "exit": "complete_srd_pending_action",
+          "id": "action-1",
+          "kind": "scene_fall",
+          "reason": "It needs a player's choice; complete it next."
+        }
+      ]
+    }
+  },
+  "rays": {
+    "tool_name": "end_combat_turn",
+    "status": "committed",
+    "result": {
+      "status": "committed",
+      "activity_label": "End combat turn",
+      "result_card": null,
+      "resolved_first": [
+        {
+          "narrative_directives": [
+            {
+              "priority": "high",
+              "source": "tool:complete_srd_pending_action",
+              "style": "system",
+              "text": "This spell attack is still open, and the player has seen nothing of it yet: a total of 20 against Armor Class 12. A Reaction may still change it. If it is aimed at the player's own character and they have a Reaction that could matter, ask the player before you go on. Never tell the player that another creature could react. Then finish it with complete_srd_pending_action, pending_action_id action-1."
+            }
+          ],
+          "result_card": null,
+          "tool": "complete_srd_pending_action"
+        },
+        {
+          "narrative_directives": [
+            {
+              "priority": "high",
+              "source": "tool:complete_srd_pending_action",
+              "style": "system",
+              "text": "This spell attack is still open, and the player has seen nothing of it yet: a total of 20 against Armor Class 12. A Reaction may still change it. If it is aimed at the player's own character and they have a Reaction that could matter, ask the player before you go on. Never tell the player that another creature could react. Then finish it with complete_srd_pending_action, pending_action_id action-1."
+            }
+          ],
+          "result_card": null,
+          "tool": "complete_srd_pending_action"
+        },
+        {
+          "result_card": {
+            "actions": [],
+            "details": [
+              {
+                "emphasis": false,
+                "label": "Wolf",
+                "value": "Hit. D20 15; selected 15 + (5) = 20. Damage 6 (HP 6; temporary HP 0). Damage dice 3, 3; rolled 6."
+              },
+              {
+                "emphasis": false,
+                "equation": {
+                  "die_sides": 20,
+                  "modifier": 5,
+                  "roll": 15,
+                  "total": 20
+                },
+                "label": "Wolf",
+                "value": "Attack roll · AC 12 · Hit"
+              },
+              {
+                "emphasis": false,
+                "equation": {
+                  "die_sides": 6,
+                  "modifier": 0,
+                  "roll": 6,
+                  "rolls": [
+                    3,
+                    3
+                  ],
+                  "total": 6
+                },
+                "label": "Wolf",
+                "value": "fire damage dice · applied 6 (HP 6; temporary HP 0)"
+              },
+              {
+                "emphasis": false,
+                "label": "Wolf",
+                "value": "Miss. D20 2; selected 2 + (5) = 7. Damage 0 (HP 0; temporary HP 0). "
+              },
+              {
+                "emphasis": false,
+                "equation": {
+                  "die_sides": 20,
+                  "modifier": 5,
+                  "roll": 2,
+                  "total": 7
+                },
+                "label": "Wolf",
+                "value": "Attack roll · AC 12 · Miss"
+              },
+              {
+                "emphasis": false,
+                "label": "Wolf",
+                "value": "Hit. D20 15; selected 15 + (5) = 20. Damage 4 (HP 4; temporary HP 0). Damage dice 2, 2; rolled 4."
+              },
+              {
+                "emphasis": false,
+                "equation": {
+                  "die_sides": 20,
+                  "modifier": 5,
+                  "roll": 15,
+                  "total": 20
+                },
+                "label": "Wolf",
+                "value": "Attack roll · AC 12 · Hit"
+              },
+              {
+                "emphasis": false,
+                "equation": {
+                  "die_sides": 6,
+                  "modifier": 0,
+                  "roll": 4,
+                  "rolls": [
+                    2,
+                    2
+                  ],
+                  "total": 4
+                },
+                "label": "Wolf",
+                "value": "fire damage dice · applied 4 (HP 4; temporary HP 0)"
+              }
+            ],
+            "details_label": "Targets and calculations",
+            "equations": [
+              {
+                "emphasis": false,
+                "equation": {
+                  "die_sides": 20,
+                  "modifier": 5,
+                  "roll": 15,
+                  "total": 20
+                },
+                "label": "Wolf",
+                "value": "Attack roll · AC 12 · Hit"
+              },
+              {
+                "emphasis": false,
+                "equation": {
+                  "die_sides": 6,
+                  "modifier": 0,
+                  "roll": 6,
+                  "rolls": [
+                    3,
+                    3
+                  ],
+                  "total": 6
+                },
+                "label": "Wolf",
+                "value": "fire damage dice · applied 6 (HP 6; temporary HP 0)"
+              },
+              {
+                "emphasis": false,
+                "equation": {
+                  "die_sides": 20,
+                  "modifier": 5,
+                  "roll": 2,
+                  "total": 7
+                },
+                "label": "Wolf",
+                "value": "Attack roll · AC 12 · Miss"
+              },
+              {
+                "emphasis": false,
+                "equation": {
+                  "die_sides": 20,
+                  "modifier": 5,
+                  "roll": 15,
+                  "total": 20
+                },
+                "label": "Wolf",
+                "value": "Attack roll · AC 12 · Hit"
+              }
+            ],
+            "footprint": "compact",
+            "summary": [
+              {
+                "emphasis": false,
+                "label": "Caster",
+                "value": "Neri Vale"
+              },
+              {
+                "emphasis": false,
+                "label": "Spell slots spent",
+                "value": 1
+              },
+              {
+                "emphasis": false,
+                "label": "Slot level",
+                "value": 2
+              },
+              {
+                "emphasis": false,
+                "label": "Slots remaining",
+                "value": 1
+              },
+              {
+                "emphasis": false,
+                "label": "Wolf",
+                "value": "Hit against AC 12; damage 6"
+              },
+              {
+                "emphasis": false,
+                "label": "Wolf",
+                "value": "Miss; damage 0"
+              },
+              {
+                "emphasis": false,
+                "label": "Wolf",
+                "value": "Hit against AC 12; damage 4"
+              }
+            ],
+            "title": "Scorching Ray",
+            "version": 1
+          },
+          "tool": "complete_srd_pending_action"
+        }
+      ]
+    }
+  }
+}
