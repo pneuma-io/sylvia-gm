@@ -45963,6 +45963,8 @@ character_building:
           - condition: chosen.subclass_choice == null or not ('land' in chosen.subclass_choice) or len(chosen.subclass_choice.land)
               == 0 or not (option.id in chosen.subclass_choice.land[0].freed)
             reason: '{option.name} comes with your chosen land now, so its place is already free.'
+          - condition: chosen.subclass == null or not (one(option.id) in chosen.subclass.irreplaceable)
+            reason: No other spell is left to take the place of {option.name}.
       - id: spellbook
         label: Spellbook entries
         pick: many
@@ -53828,11 +53830,41 @@ tools:
                   - condition: _ao_holds == true and _ao_level >= 2 and _ao_level - 1 >= _ao_grant.minimum
                     on_true:
                     - set:
+                        field: _ao_held_cantrips
+                        value: 0
+                    - set:
+                        field: _ao_held_spells
+                        value: 0
+                    - for_each:
+                        collection: _ao_known
+                        as: _ao_spell
+                        do:
+                        - condition: _ao_spell in definitions.spell_casting
+                          on_true:
+                          - set:
+                              field: _ao_held_cantrips
+                              value: _ao_held_cantrips + 1
+                            condition: definitions.spell_casting[_ao_spell].level == 0
+                          - set:
+                              field: _ao_held_spells
+                              value: _ao_held_spells + 1
+                            condition: definitions.spell_casting[_ao_spell].level > 0
+                          on_false: []
+                    - condition: _ao_grant.level_flexible_spells == true
+                      on_true:
+                      - set:
+                          field: _ao_held_cantrips
+                          value: _ao_grant.complete_cantrips[_ao_level - 2]
+                      - set:
+                          field: _ao_held_spells
+                          value: _ao_grant.complete_spells[_ao_level - 2]
+                      on_false: []
+                    - set:
                         field: _ao_cantrip_gain
-                        value: _ao_cantrip_gain - _ao_grant.complete_cantrips[_ao_level - 2]
+                        value: max(0, _ao_cantrip_gain - _ao_held_cantrips)
                     - set:
                         field: _ao_spell_gain
-                        value: _ao_spell_gain - _ao_grant.complete_spells[_ao_level - 2]
+                        value: max(0, _ao_spell_gain - _ao_held_spells)
                     - set:
                         field: _ao_cantrip_swaps
                         value: max(0, _ao_grant.level_cantrip_replacements)
@@ -56231,6 +56263,7 @@ tools:
         spell: ''
         selected_source: ''
         complete: true
+        gained_class: '{class_id}'
     - set:
         field: _equipment_updates
         value:
@@ -60316,6 +60349,55 @@ tools:
           store_as: _replacements
           condition: len(_group_options) > 0
     - set:
+        field: _groups
+        value: _subclass_rows
+    - set:
+        field: _subclass_rows
+        value: []
+    - for_each:
+        collection: _groups
+        as: _subclass
+        do:
+        - set:
+            field: _subclass_given
+            value: _subclass.given
+        - set:
+            field: _irreplaceable
+            value: []
+        - for_each:
+            collection: _learning
+            as: _row
+            do:
+            - condition: len(_row.replaced_by) > 0
+              on_true:
+              - set:
+                  field: _left
+                  value: 0
+              - set:
+                  field: _row_options
+                  value: _row.options
+              - for_each:
+                  collection: _row_options
+                  as: _option
+                  do:
+                  - set:
+                      field: _left
+                      value: _left + 1
+                    condition: not (_option.id in _subclass_given)
+              - set:
+                  field: _irreplaceable
+                  value: joined(_irreplaceable, _row.replaced_by)
+                condition: _left <= _row.gain + occurrences(_subclass.frees_in, _row.id)
+              on_false: []
+        - set:
+            field: _subclass_change
+            value:
+              irreplaceable: _irreplaceable
+        - list_push:
+            list: _subclass_rows
+            value: merge(_subclass, _subclass_change)
+          store_as: _subclass_rows
+    - set:
         field: _spellbook
         value: null
     - for_each:
@@ -60576,6 +60658,153 @@ tools:
       max_items: 339
     - name: source_level
       type: integer
+  count_srd_spells_left:
+    description: How many spells a character could still take for a spell source, cantrips and leveled spells
+      apart. A source the character had before a level that doesn't ask about it has none to take. It
+      changes nothing. Exports _spells_left.
+    effects:
+    - set:
+        field: _asked
+        value: true
+    - set:
+        field: _held_before
+        value: []
+    - set:
+        field: _held_before
+        value: caster.data.spellcasting_grants
+      condition: caster.data.spellcasting_grants != null
+    - for_each:
+        collection: _held_before
+        as: _held_grant
+        do:
+        - set:
+            field: _asked
+            value: false
+          condition: _held_grant.source == source
+    - condition: gained_class in definitions.srd_advancement_spell_sources
+      on_true:
+      - set:
+          field: _asked_sources
+          value: definitions.srd_advancement_spell_sources[gained_class]
+      - for_each:
+          collection: _asked_sources
+          as: _asked_source
+          do:
+          - set:
+              field: _asked
+              value: true
+            condition: _asked_source.source == source and _asked_source.at_level == 0
+      on_false: []
+    - set:
+        field: _cantrips_left
+        value: 0
+    - set:
+        field: _leveled_left
+        value: 0
+    - condition: _asked == true
+      on_true:
+      - set:
+          field: _left_policy
+          value: definitions.spell_grants[source]
+      - set:
+          field: _left_sources
+          value: []
+      - for_each:
+          collection: grants
+          as: _left_grant
+          do:
+          - list_push:
+              list: _left_sources
+              value: _left_grant.source
+            store_as: _left_sources
+      - call: read_srd_given_spells
+        params:
+          sources: '{_left_sources}'
+          class_id: '{_left_policy.class_id}'
+          class_level: '{source_level}'
+        export_context:
+          _left_given: _given_spells
+      - set:
+          field: _left_lists
+          value: _left_policy.lists
+      - set:
+          field: _left_extra
+          value: value_or(definitions.srd_advancement_extra_spell_lists[source], null)
+      - set:
+          field: _left_lists
+          value: _left_extra.lists
+        condition: _left_extra != null and source_level >= _left_extra.level
+      - set:
+          field: _left_levels
+          value: indices(_left_policy.max_level[source_level - 1] + 1)
+      - set:
+          field: _left_seen
+          value: []
+      - for_each:
+          collection: _left_lists
+          as: _left_list
+          do:
+          - set:
+              field: _left_by_level
+              value: definitions.srd_advancement_spell_lists[_left_list]
+          - for_each:
+              collection: _left_levels
+              as: _left_level
+              do:
+              - set:
+                  field: _left_spells
+                  value: _left_by_level[_left_level]
+              - for_each:
+                  collection: _left_spells
+                  as: _left_spell
+                  do:
+                  - condition: not (_left_spell in known) and not (_left_spell in _left_given) and not (_left_spell
+                      in _left_seen) and (_left_level == 0 or _left_policy.book != true or _left_spell in spellbook)
+                    on_true:
+                    - list_push:
+                        list: _left_seen
+                        value: _left_spell
+                      store_as: _left_seen
+                    - set:
+                        field: _cantrips_left
+                        value: _cantrips_left + 1
+                      condition: _left_level == 0 and _left_list in _left_policy.lists
+                    - set:
+                        field: _leveled_left
+                        value: _leveled_left + 1
+                      condition: _left_level > 0 and _left_level >= _left_policy.min_spell_level
+                    on_false: []
+      on_false: []
+    - set:
+        field: _spells_left
+        value:
+          cantrips: _cantrips_left
+          spells: _leveled_left
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: caster
+      resolve: participant
+    - name: grants
+      type: array
+      items:
+        type: object
+      max_items: 32
+    - name: spellbook
+      type: array
+      items:
+        type: string
+      max_items: 339
+    - name: source
+    - name: known
+      type: array
+      items:
+        type: string
+      max_items: 339
+    - name: source_level
+      type: integer
+    - name: gained_class
   build_srd_level_spells:
     description: Every spell source a character has after one level - what it held, less what was replaced, plus
       what was learned, the fixed spells the level grants, and the sources the class, subclass or feat adds. It
@@ -100612,6 +100841,41 @@ tools:
             field: _spell_growth
             value: max(0, _change_policy.prepared[_new_source_level - 1] - _change_policy.prepared[_old_source_level
               - 1])
+        - condition: _change_policy.class_id == gained_class and _change_policy.level_flexible_spells == false
+          on_true:
+          - set:
+              field: _held_cantrips
+              value: 0
+          - set:
+              field: _held_spells
+              value: 0
+          - set:
+              field: _old_spells
+              value: _old_grant.spells
+          - for_each:
+              collection: _old_spells
+              as: _change_spell
+              do:
+              - table_lookup:
+                  table: definitions.spell_casting
+                  key: _change_spell
+                  required: true
+                store_as: _change_header
+              - set:
+                  field: _held_cantrips
+                  value: _held_cantrips + 1
+                condition: _change_header.level == 0
+              - set:
+                  field: _held_spells
+                  value: _held_spells + 1
+                condition: _change_header.level > 0
+          - set:
+              field: _cantrip_growth
+              value: max(0, _change_policy.cantrips[_new_source_level - 1] - _held_cantrips)
+          - set:
+              field: _spell_growth
+              value: max(0, _change_policy.prepared[_new_source_level - 1] - _held_spells)
+          on_false: []
         - set:
             field: _freed_places
             value: occurrences(_freed.rows, _old_grant.source) + occurrences(_freed.rows, _old_grant.source + '_spells')
@@ -100784,8 +101048,45 @@ tools:
               value: 1
             condition: _wizard_policy.max_level[_wizard_level - 1] > _wizard_policy.max_level[_old_wizard_level
               - 1]
+    - set:
+        field: _book_left
+        value: 0
+    - set:
+        field: _evocation_left
+        value: 0
+    - condition: gained_class == 'wizard' and len(spellbook) - len(_old_book) < _book_budget + _required_evocation_books
+      on_true:
+      - set:
+          field: _book_levels
+          value: indices(_wizard_policy.max_level[_wizard_level - 1] + 1)
+      - set:
+          field: _book_list
+          value: definitions.srd_advancement_spell_lists.wizard
+      - for_each:
+          collection: _book_levels
+          as: _book_level
+          do:
+          - set:
+              field: _book_spells
+              value: _book_list[_book_level]
+          - for_each:
+              collection: _book_spells
+              as: _book_spell
+              do:
+              - condition: _book_level > 0 and not (_book_spell in spellbook)
+                on_true:
+                - set:
+                    field: _book_left
+                    value: _book_left + 1
+                - set:
+                    field: _evocation_left
+                    value: _evocation_left + 1
+                  condition: definitions.spell_casting[_book_spell].school == 'evocation'
+                on_false: []
+      on_false: []
     - require:
-        condition: len(spellbook) - len(_old_book) >= _book_budget + _required_evocation_books
+        condition: len(spellbook) - len(_old_book) >= _book_budget + _required_evocation_books or (gained_class
+          == 'wizard' and (_book_left == 0 or (_evocation_left == 0 and len(spellbook) - len(_old_book) >= _book_budget)))
         error: Choose every new spellbook entry earned by this Wizard level and Evocation Savant.
     - require:
         condition: len(spellbook) - len(_old_book) <= _book_budget + _evocation_book_budget
@@ -100859,6 +101160,13 @@ tools:
     - set:
         field: _ritual_book_required
         value: false
+    - set:
+        field: _grant_book
+        value: []
+    - set:
+        field: _grant_book
+        value: _grant_profile.wizard_spellbook
+      condition: _grant_profile.wizard_spellbook != null
     - require:
         condition: _grant_profile.spellcasting_grants != null and len(_grant_profile.spellcasting_grants)
           <= 32
@@ -101065,9 +101373,28 @@ tools:
                 condition: len(_grant_spells) == 2
                 error: Complete Magical Discoveries by choosing both spells, which may be cantrips.
             on_false:
+            - set:
+                field: _spells_left
+                value:
+                  cantrips: 0
+                  spells: 0
+            - call: count_srd_spells_left
+              params:
+                caster: '{caster}'
+                grants: '{_grant_records}'
+                spellbook: '{_grant_book}'
+                source: '{_grant.source}'
+                known: '{_grant_spells}'
+                source_level: '{_grant_level}'
+                gained_class: '{gained_class}'
+              export_context: '*'
+              condition: _grant_cantrips < _grant_policy.complete_cantrips[_grant_level - 1] or _grant_leveled
+                < _grant_policy.complete_spells[_grant_level - 1]
             - require:
-                condition: _grant_cantrips == _grant_policy.complete_cantrips[_grant_level - 1] and _grant_leveled
-                  == _grant_policy.complete_spells[_grant_level - 1]
+                condition: (_grant_cantrips == _grant_policy.complete_cantrips[_grant_level - 1] or (_grant_cantrips
+                  < _grant_policy.complete_cantrips[_grant_level - 1] and _spells_left.cantrips == 0)) and (_grant_leveled
+                  == _grant_policy.complete_spells[_grant_level - 1] or (_grant_leveled < _grant_policy.complete_spells[_grant_level
+                  - 1] and _spells_left.spells == 0))
                 error: Complete this source's required cantrip and leveled-spell choices before confirming
                   the character.
         - set:
@@ -101257,6 +101584,9 @@ tools:
     - param_spell_e21e1adc20cef255
     - param_selected_source_58bf50694d9da49d
     - param_ritual_e06c2900a5c715c8
+    - name: gained_class
+      required: false
+      default: ''
   prepare_srd_spells:
     description: At an earned rest's completion, apply the player's chosen replacement spells for one
       saved source. Preserve its cantrip and leveled-spell counts. Source rules enforce replacement limits

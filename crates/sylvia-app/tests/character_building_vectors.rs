@@ -115,6 +115,11 @@ impl Table {
 
     /// `given`, with every other choice the offer reaches answered by its first options.
     fn complete(&self, character: &Character, given: &J) -> J {
+        self.complete_with(character, given, first)
+    }
+
+    /// `given`, and `pick`'s answer to every choice it leaves open.
+    fn complete_with(&self, character: &Character, given: &J, pick: fn(&OfferedChoice) -> J) -> J {
         let mut picks = json!({});
         loop {
             let offer = self.rules.offer(Stage::Advancement, character, &picks, &self.campaign);
@@ -125,7 +130,7 @@ impl Table {
                 if answer(&picks, choice).is_some() {
                     continue;
                 }
-                let next = answer(given, choice).cloned().unwrap_or_else(|| first(choice));
+                let next = answer(given, choice).cloned().unwrap_or_else(|| pick(choice));
                 open = next != json!([]);
                 match &choice.row {
                     None => picks[&choice.id] = next,
@@ -185,6 +190,16 @@ fn first(choice: &OfferedChoice) -> J {
         }
         other => panic!("{}: a case must answer a {other} choice itself", choice.id),
     }
+}
+
+/// The last answer a choice offers, and a spell to replace wherever one may be.
+fn last(choice: &OfferedChoice) -> J {
+    let mut turned = choice.clone();
+    turned.options.reverse();
+    if choice.id == "spell_replacement" && choice.options.iter().any(|option| option.available) {
+        turned.count = Some((1, 1));
+    }
+    first(&turned)
 }
 
 /// The value at `path` from the character: field names, or an object naming fields a list's row has.
@@ -962,7 +977,13 @@ fn a_recommended_pick_is_never_something_the_character_gets_anyway() {
             let name = names.iter().find(|(_, id)| *id == species).expect("a species the rules name").0;
             born.data["species"] = json!(name);
             let first = grant["fixed"].as_object().unwrap().iter().filter(|(_, level)| **level == 1);
-            let spells: Vec<&String> = first.map(|(spell, _)| spell).collect();
+            let mut spells: Vec<J> = first.map(|(spell, _)| json!(spell)).collect();
+            // The high elves choose their cantrip.
+            if let Some(list) = grant["lists"].get(0).and_then(J::as_str) {
+                spells.extend(
+                    definitions["srd_advancement_spell_lists"][list][0].as_array().unwrap().last().cloned(),
+                );
+            }
             let grants = born.data["spellcasting_grants"].as_array().cloned().unwrap_or_default();
             born.data["spellcasting_grants"] =
                 [grants, vec![json!({"source": lineage, "ability": "charisma", "spells": spells})]]
@@ -1030,6 +1051,7 @@ fn every_class_reaches_level_20_on_the_recommended_choices() {
             wrong.extend(faults);
             character = next;
         }
+        assert!(character.data["subclasses"][class].is_string(), "{class} has a subclass");
     }
     // The number is 0 in the end. The levels listed are exactly the ones with an open pick: this test holds 2 to
     // 20 to it, the next one the entries.
@@ -1043,6 +1065,108 @@ fn every_class_reaches_level_20_on_the_recommended_choices() {
         open.len() - entries
     );
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+/// The built subclasses by class.
+fn subclasses() -> Vec<(String, String)> {
+    let built = &runtime_of(SRD_LITE)["definitions"]["srd_advancement_subclasses"];
+    let mut found = Vec::new();
+    for (class, rows) in built.as_object().expect("subclasses by class") {
+        let rows = rows.as_array().expect("a list of subclasses").iter();
+        found.extend(rows.map(|row| (class.clone(), row["id"].as_str().expect("an id").to_owned())));
+    }
+    found
+}
+
+/// No level is refused on the picks at the other end of every list, with a spell replaced wherever the level
+/// allows it: every built subclass of every class from level 2 to 20.
+#[test]
+fn every_subclass_reaches_level_20_on_the_last_choices() {
+    let table = srd_lite();
+    let built = subclasses();
+    assert_eq!(built.iter().map(|(class, _)| class).collect::<BTreeSet<_>>().len(), 12);
+    let mut wrong = Vec::new();
+    for (class, subclass) in &built {
+        let mut character = starting(&table, class, &json!({}));
+        for level in 2..=20 {
+            let earned = due(&table, &character);
+            let mut given = json!({"class": class});
+            if level == 3 {
+                given["subclass"] = json!(subclass);
+            }
+            let picks = table.complete_with(&earned, &given, last);
+            match table.rules.apply(Stage::Advancement, &earned, &picks, &table.campaign, "last") {
+                Ok(applied) => character = applied.character,
+                Err(refusal) => {
+                    wrong.push(format!("{subclass} {level}: {picks}: {:#?}", refusal.findings));
+                    break;
+                }
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+/// A level that gives more spells than the lists have left asks for the ones there are, and the places left over
+/// are asked for at the class's next level.
+#[test]
+fn a_level_with_too_few_spells_left_asks_for_those_and_owes_the_rest() {
+    let table = srd_lite();
+    // Level 4 brings a Ranger's fifth spell, and Hunter's Mark, which the class always gives, leaves four.
+    let mut ranger = starting(&table, "ranger", &json!({}));
+    for _ in 2..=3 {
+        ranger = raised(&table, &ranger, "ranger");
+    }
+    assert_eq!(leveled(&ranger, "ranger").len(), 4);
+    let fourth = due(&table, &ranger);
+    let asked = new_spells(&table, &fourth, &json!({"class": "ranger"}), "ranger_spells");
+    assert_eq!((asked.asks, asked.count), (Some(1), Some((0, 0))));
+    let ranger = takes(&table, &fourth, &json!({"class": "ranger"}));
+    assert_eq!(leveled(&ranger, "ranger").len(), 4);
+    let fifth = due(&table, &ranger);
+    let asked = new_spells(&table, &fifth, &json!({"class": "ranger"}), "ranger_spells");
+    assert_eq!((asked.asks, asked.count), (None, Some((2, 2))));
+    assert_eq!(leveled(&takes(&table, &fifth, &json!({"class": "ranger"})), "ranger").len(), 6);
+
+    // The Oath of Devotion gives three of the six level 1 spells: a Paladin of level 3 has the other three.
+    let paladin = raised(&table, &starting(&table, "paladin", &json!({})), "paladin");
+    let third = due(&table, &paladin);
+    let devotion = json!({"class": "paladin", "subclass": "oath_of_devotion"});
+    let asked = new_spells(&table, &third, &devotion, "paladin_spells");
+    let (gives, left) = (asked.asks.expect("fewer are left than the level gives"), asked.count.unwrap().0);
+    assert!(gives > left, "{gives} {left}");
+    let taken = takes(&table, &third, &devotion);
+    let own = leveled(&taken, "paladin");
+    assert_eq!(own.len(), 3, "{own:?}");
+    // One left out while there is one to take is still sent back.
+    if left > 0 {
+        let mut fewer = table.complete(&third, &devotion);
+        fewer["spell_learning"]["paladin_spells"].as_array_mut().unwrap().pop();
+        let refusal = table.rules.apply(Stage::Advancement, &third, &fewer, &table.campaign, "spells");
+        let codes: Vec<_> = refusal.expect_err("one is missing").findings.iter().map(|f| f.code).collect();
+        assert_eq!(codes, ["count_wrong"]);
+    }
+}
+
+/// An Evoker whose book has nearly every Evocation spell already takes the ones that are left.
+#[test]
+fn an_evoker_short_of_evocations_takes_those_that_are_left() {
+    let table = srd_lite();
+    let mut wizard = raised(&table, &starting(&table, "wizard", &json!({})), "wizard");
+    let book = wizard.data["wizard_spellbook"].as_array_mut().expect("a Wizard has a spellbook");
+    for spell in ["burning_hands", "chromatic_orb", "magic_missile", "thunderwave"] {
+        if !book.contains(&json!(spell)) {
+            book.push(json!(spell));
+        }
+    }
+    let third = due(&table, &wizard);
+    let given = json!({"class": "wizard", "subclass": "evoker", "spellbook": ["acid_arrow", "shatter"]});
+    let offer = table.rules.offer(Stage::Advancement, &third, &given, &table.campaign);
+    let bonus = offer.choices.iter().find(|choice| choice.id == "spellbook_bonus").expect("Evocation Savant");
+    assert_eq!((bonus.asks, bonus.count), (Some(2), Some((1, 1))));
+    let taken = takes(&table, &third, &given);
+    let before = third.data["wizard_spellbook"].as_array().unwrap().len();
+    assert_eq!(taken.data["wizard_spellbook"].as_array().unwrap().len(), before + 3);
 }
 
 /// A Fighter raises an ability at seven levels. To level 20 each of them has a recommendation with something in
@@ -1542,7 +1666,11 @@ fn a_spell_the_subclass_always_gives_uses_no_place() {
             && choice.options.iter().any(|option| option.id == "sorcerer_chromatic_orb")
     });
     assert_eq!(
-        closed(swaps.expect("a Sorcerer may replace a spell"), "sorcerer_chromatic_orb").as_deref(),
+        closed(
+            swaps.unwrap_or_else(|| panic!("a Sorcerer may replace a spell: {:#?}", offer.findings)),
+            "sorcerer_chromatic_orb"
+        )
+        .as_deref(),
         Some("Chromatic Orb comes with Draconic Sorcery now, so its place is already free.")
     );
     let taken = takes(&table, &knows, &dragon);

@@ -104,6 +104,27 @@ test('a choice with nothing left says so and holds nothing up', () => {
   assert.doesNotMatch(html, /data-level-up-take[^>]*disabled/);
 });
 
+test('a list with fewer left than the level gives says so', () => {
+  fresh();
+  const short = (ids) =>
+    choice(
+      'spell_learning',
+      'New Paladin spells',
+      'many',
+      ids.map((id) => option(id, id)),
+      { row: 'paladin_spells', count: [ids.length, ids.length], asks: 4 },
+    );
+  const html = (ids) =>
+    levelUpCardMarkup('s', cardFor({}, { choices: [short(ids)], missing: ['spell_learning.paladin_spells'] }));
+  assert.match(
+    html(['Heroism', 'Command']),
+    /The rules give 4 here, but only 2 are left on this list, so take them all\./,
+  );
+  assert.match(html(['Heroism', 'Command']), /<span class="lu-state need">0 of 2</);
+  assert.match(html(['Heroism']), /The rules give 4 here, but only 1 is left on this list, so take that one\./);
+  assert.match(html([]), /nothing left on this list for Neri Vale/);
+});
+
 test('each kind of choice is drawn by how it is answered', () => {
   fresh();
   const drawn = (item, picks) =>

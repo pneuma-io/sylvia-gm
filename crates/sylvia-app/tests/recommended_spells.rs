@@ -4,6 +4,7 @@
 //! `vectors/first_spell_clock.json`; `vectors/recommended_spells.json` adds what a spell needs named.
 
 #[path = "table_play/mod.rs"]
+#[expect(dead_code, reason = "the list of the spells that last is for the other tests that play a rule")]
 mod table_play;
 
 use serde_json::{json, Value as J};

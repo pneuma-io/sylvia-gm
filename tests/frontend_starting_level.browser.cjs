@@ -81,7 +81,11 @@ class StartingLevelOwner extends ScriptedOwner {
 
   // Every starting level a character still has to take, with the choices the rules recommend.
   recommended(character) {
-    const { name, campaign_revision } = this.offer(character);
+    const { name, next_level, campaign_revision } = this.offer(character);
+    if (this.closed.includes(character)) {
+      const left = { next_level, picks: {}, choices: [], yours: [], refused: null };
+      return recommendedFor([], { character, name, campaign_revision, left });
+    }
     return recommendedFor(this.levels[character], { character, name, campaign_revision });
   }
 
