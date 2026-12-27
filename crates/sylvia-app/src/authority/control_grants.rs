@@ -123,9 +123,8 @@ impl<'a> NewerRules<'a> {
             .and_then(|control| control.get("granted_when"));
         Ok(declared.map_or(Grant::NotKnown, |declared| {
             let names = character_names(campaign, &newer.tool.package_id, Some(character));
-            let has = |path: &Vec<String>| {
-                recorded(path, &names) || declared_field(&own, campaign, character, path)
-            };
+            let has =
+                |path: &Vec<String>| names.record(path) || declared_field(&own, campaign, character, path);
             if fields_read(declared).iter().all(has) {
                 evaluated(&newer.tool, declared, &names).unwrap_or(Grant::NotKnown)
             } else {
@@ -156,12 +155,6 @@ fn fields_read(granted_when: &Json) -> Vec<Vec<String>> {
         }
     }
     read
-}
-
-/// Whether the character records a path; a root that isn't the character's always counts.
-fn recorded(path: &[String], names: &ControlNames) -> bool {
-    let Some(root) = path.first().and_then(|root| names.get(root.as_str())) else { return true };
-    path[1..].iter().try_fold(root, |at, name| at.get(name)).is_some()
 }
 
 /// Whether the campaign's own rules, `own`, declare a path of the character: a field of its record

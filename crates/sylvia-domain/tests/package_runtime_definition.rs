@@ -1,7 +1,7 @@
 //! The package runtime's content definition admits the `action_guarantees` section
 //! (docs/design/engine-actions.md, section 8), the `character_building` section and the
-//! `state_kinds` section with a parameter's `kind`, and the `resources` section with a tool's `spends`;
-//! the Ruleset check validates their contents.
+//! `state_kinds` section with a parameter's `kind`, the `resources` section with a tool's `spends`
+//! and the `character_features` section; the Ruleset check validates their contents.
 
 use serde_json::json;
 use sylvia_domain::content::validation::validate_content_shape;
@@ -113,6 +113,48 @@ fn a_runtime_may_say_when_a_payment_applies_and_list_its_refills() {
     assert!(!admits(json!([wax, {"from": "rags"}]), json!("item.dull == true")));
     assert!(!admits(wax.clone(), json!("")));
     assert!(!admits(wax, json!(true)));
+}
+
+/// It admits the `character_features` section, each part written on its own or as a list where the
+/// format takes either; the Ruleset check validates the names in it.
+#[test]
+fn a_runtime_may_declare_what_characters_have() {
+    let runtime = json!({
+        "sylvia_gm_runtime": {"format": 1, "state_namespace": "test.ns"},
+        "tools": {},
+        "character_features": {
+            "kind": "token",
+            "sources": {
+                "guild": {"from": "actor.data.guilds", "id": "row.id", "level": "row.rank", "names": "guilds"},
+                "trick": {"from": "actor_state.tricks", "id": "row"}
+            },
+            "moments": {"polish_roll": {
+                "gives": {"cloth": ["silk", "wool"], "damp": "boolean"},
+                "changes": {"bonus": "sum", "again": "any"}
+            }},
+            "features": {
+                "deft": {"label": "Deft", "held_by": {"guild": "polishers", "level": 2},
+                         "answers": {"at": "polish_roll", "when": "damp", "changes": {"bonus": "level"}}},
+                "keen": {"label": "Keen", "held_by": [{"guild": "polishers"}, {"trick": "keen"}],
+                         "answers": [{"at": "polish_roll", "changes": {"again": true}},
+                                     {"at": "polish_roll", "changes": {"bonus": 1}}]}
+            }
+        }
+    });
+    assert!(validate_content_shape("package_runtime", &runtime, None).is_ok());
+    let refused = |edit: fn(&mut serde_json::Value)| {
+        let mut changed = runtime.clone();
+        edit(&mut changed["character_features"]);
+        validate_content_shape("package_runtime", &changed, None).is_err()
+    };
+    assert!(refused(|section| section["moments"]["polish_roll"]["changes"]["bonus"] = json!("average")));
+    assert!(refused(|section| section["moments"]["polish_roll"]["gives"]["damp"] = json!("moist")));
+    assert!(refused(|section| section["features"]["deft"]["answers"] = json!([])));
+    assert!(refused(|section| section["features"]["deft"]["held_by"]["level"] = json!("two")));
+    assert!(refused(|section| section["features"]["deft"]["does"] = json!("polish")));
+    assert!(refused(|section| {
+        section.as_object_mut().unwrap().remove("kind");
+    }));
 }
 
 /// It admits a tool's `failed_values: refuse`, and no other word there.
