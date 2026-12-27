@@ -20716,8 +20716,8 @@ fn walks_to([x, y]: [i64; 2]) -> J {
     json!({"map_revision": 1, "actor": "neri", "aim_point": [x, y, 0]})
 }
 
-/// What the map answers before `selection` is pressed on the button `source`, from the campaign saved in
-/// `directory`.
+/// What the map answers before `selection` is pressed on the button `source`. It reads the campaign saved
+/// in `directory`.
 fn the_map_says(directory: &Path, source: J, selection: J) -> J {
     use sylvia_app::authority::{campaign_reads::CampaignReads, direct_actions::player_action_availability};
     use sylvia_store::{AuthorityStore, StoreHandle};

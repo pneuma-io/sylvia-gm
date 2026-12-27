@@ -64,7 +64,7 @@ fn a_sweep_that_starts_off_the_map_is_not_clear() {
 /// The Ruleset check of a sweep whose `start` is `value` (YAML).
 fn findings(start: &str) -> Vec<String> {
     let text = format!(
-        "- spatial_query:\n    scene: state.spatial_scene\n    operation: sweep\n    query:\n      \
+        "- spatial_query:\n    scene: state.scene\n    operation: sweep\n    query:\n      \
          map_id: '{{map}}'\n      moving_entity_id: '{{mover}}'\n      destination: '{{destination}}'\n      \
          include_entities: false{start}\n  store_as: _way\n"
     );
