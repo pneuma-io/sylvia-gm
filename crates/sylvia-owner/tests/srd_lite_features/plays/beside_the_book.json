@@ -1214,5 +1214,321 @@
         {"at": "hero.resources.indomitable", "equals": 0}
       ]}
     ]
+  },
+  "quickened_spell/pressed-then-cast-on-the-map": {
+    "situation": "Pressed on the character sheet, still ready once the campaign has been closed and opened again, and used by a cast the player makes on the map: the Bonus Action goes, not the action.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "quickened_spell", "name": "Quickened Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [[20, 15], [10, 4], [10, 4]],
+    "steps": [
+      {
+        "press": "quickened_spell",
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "hero.spell_option_ready", "equals": "quickened_spell"},
+          {"at": "hero.resources.sorcery_point", "equals": 5},
+          {"at": "hero.bonus_action", "equals": null}
+        ]
+      },
+      {
+        "on_the_map": "cast-spell",
+        "with": {"spell": "fire_bolt", "slot": "cantrip", "target": "wolf-1"},
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "hero.bonus_action", "equals": 0},
+          {"at": "hero.action", "equals": null},
+          {"at": "hero.resources.sorcery_point", "equals": 3},
+          {"at": "hero.spell_option_ready", "equals": null},
+          {"at": "wolf.hp", "equals": 32}
+        ]
+      }
+    ]
+  },
+  "quickened_spell/taken-back": {
+    "situation": "Pressed a second time it's taken back: the next spell takes the action, and no points go.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "quickened_spell", "name": "Quickened Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [[20, 15], [10, 4], [10, 4]],
+    "steps": [
+      {
+        "press": "quickened_spell",
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "hero.spell_option_ready", "equals": "quickened_spell"},
+          {"at": "hero.resources.sorcery_point", "equals": 5},
+          {"at": "hero.bonus_action", "equals": null}
+        ]
+      },
+      {
+        "press": "quickened_spell",
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "hero.spell_option_ready", "equals": null},
+          {"at": "hero.resources.sorcery_point", "equals": 5}
+        ]
+      },
+      {
+        "do": [
+          {
+            "cast_spell": {
+              "spell": "fire_bolt",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "cantrip",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "target": "wolf-1"
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "hero.action", "equals": 0},
+          {"at": "hero.bonus_action", "equals": null},
+          {"at": "hero.resources.sorcery_point", "equals": 5}
+        ]
+      }
+    ]
+  },
+  "quickened_spell/not-an-action": {
+    "situation": "Misty Step takes a Bonus Action already, so it's refused while Quickened Spell is ready, and nothing is spent.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5]},
+      "knows": {"sorcerer": ["misty_step"]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "quickened_spell", "name": "Quickened Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [],
+    "steps": [
+      {
+        "do": [
+          {"use": "quickened_spell"},
+          {
+            "cast_spell": {
+              "spell": "misty_step",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "spell_slot_2",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "travel_destination": [0, 10, 0]
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "rejected"},
+          {"at": "hero.spell_option_ready", "equals": "quickened_spell"},
+          {"at": "hero.resources.sorcery_point", "equals": 5},
+          {"at": "hero.bonus_action", "equals": null},
+          {"at": "hero.resources.spell_slot_2", "equals": 3}
+        ]
+      }
+    ]
+  },
+  "quickened_spell/lapses-with-the-turn": {
+    "situation": "Left unused, it's gone on the caster's next turn: the spell takes the action, and no points go.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "quickened_spell", "name": "Quickened Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [[20, 15], [10, 4], [10, 4]],
+    "steps": [
+      {
+        "press": "quickened_spell",
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "hero.spell_option_ready", "equals": "quickened_spell"},
+          {"at": "hero.resources.sorcery_point", "equals": 5},
+          {"at": "hero.bonus_action", "equals": null}
+        ]
+      },
+      {
+        "do": [
+          {"ends_the_turn": true},
+          {"ends_the_turn": true},
+          {
+            "cast_spell": {
+              "spell": "fire_bolt",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "cantrip",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "target": "wolf-1"
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "did.2.status", "equals": "action_committed"},
+          {"at": "hero.action", "equals": 0},
+          {"at": "hero.bonus_action", "equals": 1},
+          {"at": "hero.resources.sorcery_point", "equals": 5}
+        ]
+      }
+    ]
+  },
+  "quickened_spell/one-point": {
+    "situation": "With 1 Sorcery Point it can't be made ready.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [1, 5]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "quickened_spell", "name": "Quickened Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [],
+    "steps": [
+      {
+        "do": [{"use": "quickened_spell"}],
+        "shows": [
+          {"at": "did.0.status", "equals": "rejected"},
+          {"at": "did.0.reason", "equals": "This takes 2 Sorcery Points."},
+          {"at": "hero.resources.sorcery_point", "equals": 1}
+        ]
+      }
+    ]
+  },
+  "quickened_spell/bonus-action-gone": {
+    "situation": "With the Bonus Action used already it can't be made ready.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "quickened_spell", "name": "Quickened Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [],
+    "steps": [
+      {
+        "do": [{"use": "innate_sorcery"}, {"use": "quickened_spell"}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "rejected"},
+          {"at": "did.1.reason", "equals": "No Bonus Action left."},
+          {"at": "hero.resources.sorcery_point", "equals": 5}
+        ]
+      }
+    ]
+  },
+  "quickened_spell/not-chosen": {
+    "situation": "A Sorcerer who chose other Metamagic options can't use it.",
+    "class": "sorcerer",
+    "hero": {"level": 5, "pools": {"sorcery_point": [5, 5]}},
+    "fight": true,
+    "at": 30,
+    "rolls": [],
+    "steps": [
+      {
+        "do": [{"use": "quickened_spell"}],
+        "shows": [{"at": "did.0.status", "equals": "rejected"}, {"at": "hero.resources.sorcery_point", "equals": 5}]
+      }
+    ]
+  },
+  "quickened_spell/begun-by-the-game-master": {
+    "situation": "Fireball begun and finished in two steps is quickened when it is begun, and paid once.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5]},
+      "knows": {"sorcerer": ["fireball"]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "quickened_spell", "name": "Quickened Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [[6, 1], [6, 1], [6, 1], [6, 1], [6, 1], [6, 1], [6, 1], [6, 1], [20, 1]],
+    "steps": [
+      {
+        "do": [
+          {"use": "quickened_spell"},
+          {
+            "begin_srd_spell_action": {
+              "spell": "fireball",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "spell_slot_3",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "material_component_available": true,
+              "material_item_ids": ["arcane_focus"],
+              "spell_arguments": {"environment_origin": [30, 0, 0]}
+            }
+          },
+          {"complete_srd_pending_action": {"pending_action_id": "action-1"}}
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "did.2.status", "equals": "action_committed"},
+          {"at": "hero.bonus_action", "equals": 0},
+          {"at": "hero.action", "equals": null},
+          {"at": "hero.resources.sorcery_point", "equals": 3},
+          {"at": "hero.resources.spell_slot_3", "equals": 1},
+          {"at": "wolf.hp", "equals": 32}
+        ]
+      }
+    ]
+  },
+  "quickened_spell/outside-a-fight": {
+    "situation": "Outside a fight a turn has no Bonus Action to save, so it can't be made ready.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "quickened_spell", "name": "Quickened Spell"}]
+      }
+    },
+    "steps": [
+      {
+        "do": [{"use": "quickened_spell"}],
+        "shows": [
+          {"at": "did.0.status", "equals": "rejected"},
+          {"at": "did.0.reason", "equals": "There is no fight."},
+          {"at": "hero.resources.sorcery_point", "equals": 5}
+        ]
+      }
+    ]
   }
 }

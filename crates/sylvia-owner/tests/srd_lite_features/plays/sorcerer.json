@@ -548,7 +548,7 @@
     ]
   },
   "sorcerer.innate_sorcery/one-minute": {
-    "hero": {"level": 1, "knows": {"sorcerer": ["false_life"]}},
+    "hero": {"level": 1, "knows": {"sorcerer": ["false_life"]}, "pools": {"spell_slot_1": [2, 2]}},
     "rolls": [[4, 1], [4, 1], [4, 1], [4, 1]],
     "steps": [
       {
@@ -597,6 +597,160 @@
           {"at": "did.0.status", "equals": "action_committed"},
           {"at": "did.1.status", "equals": "action_committed"},
           {"at": "did.1.context._casting_advantage", "book": "active"}
+        ]
+      }
+    ]
+  },
+  "sorcerer.metamagic/quickened": {
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5]},
+      "knows": {"sorcerer": ["fireball"]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "quickened_spell", "name": "Quickened Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [[6, 1], [6, 1], [6, 1], [6, 1], [6, 1], [6, 1], [6, 1], [6, 1], [20, 1], [20, 15], [10, 4], [10, 4]],
+    "steps": [
+      {
+        "do": [
+          {"use": "quickened_spell"},
+          {
+            "cast_spell": {
+              "spell": "fireball",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "spell_slot_3",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "environment_origin": [30, 0, 0],
+              "material_component_available": true,
+              "material_item_ids": ["arcane_focus"]
+            }
+          },
+          {
+            "cast_spell": {
+              "spell": "fire_bolt",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "cantrip",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "target": "wolf-1"
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "did.2.status", "equals": "action_committed", "book": "allowed"},
+          {"at": "hero.resources.sorcery_point", "from": 5, "book": "points_spent"},
+          {"at": "hero.bonus_action", "equals": 0},
+          {"at": "hero.action", "equals": 0},
+          {"at": "hero.resources.spell_slot_3", "equals": 1},
+          {"at": "wolf.hp", "equals": 24}
+        ]
+      }
+    ]
+  },
+  "sorcerer.metamagic/quickened-level-1": {
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5]},
+      "knows": {"sorcerer": ["fireball"]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "quickened_spell", "name": "Quickened Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [[20, 15], [10, 4], [10, 4]],
+    "steps": [
+      {
+        "do": [
+          {"use": "quickened_spell"},
+          {
+            "cast_spell": {
+              "spell": "fire_bolt",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "cantrip",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "target": "wolf-1"
+            }
+          },
+          {
+            "cast_spell": {
+              "spell": "fireball",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "spell_slot_3",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "environment_origin": [30, 0, 0],
+              "material_component_available": true,
+              "material_item_ids": ["arcane_focus"]
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "did.2.status", "equals": "rejected", "book": "allowed"},
+          {
+            "at": "did.2.reason",
+            "equals": "Quickened Spell was used this turn, so no other spell of level 1 or higher can be cast on it."
+          },
+          {"at": "hero.action", "equals": null},
+          {"at": "hero.bonus_action", "equals": 0},
+          {"at": "hero.resources.sorcery_point", "equals": 3},
+          {"at": "wolf.hp", "equals": 32}
+        ]
+      }
+    ]
+  },
+  "sorcerer.metamagic/quickened-after-spell": {
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5]},
+      "also": {"class": "cleric", "level": 1, "knows": {"cleric": ["healing_word"]}},
+      "abilities": {"wisdom": 13},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "quickened_spell", "name": "Quickened Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [[4, 2], [4, 2]],
+    "steps": [
+      {
+        "do": [
+          {
+            "cast_spell": {
+              "spell": "healing_word",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "cleric",
+              "slot_resource": "spell_slot_1",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "target": "hero"
+            }
+          },
+          {"use": "quickened_spell"}
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "rejected", "book": "allowed"},
+          {"at": "did.1.reason", "equals": "You have already cast a spell of level 1 or higher this turn."},
+          {"at": "hero.resources.sorcery_point", "equals": 5}
         ]
       }
     ]
