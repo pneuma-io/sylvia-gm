@@ -20100,7 +20100,7 @@ fn a_check_that_is_no_action_costs_nothing() {
         committed(4),
         holds("bram", "action", json!(0)),
     ];
-    expect.extend(checked(0, "Bram Alder", "Failure", 7, 5));
+    expect.extend(checked(0, "Bram Alder", "Success", 12, 5));
     expect.extend(checked(3, "Wolf", "Success", 13, 2));
     let result = bram_faces_the_wolf(
         "check-costs-nothing",
@@ -20115,33 +20115,40 @@ fn a_check_that_is_no_action_costs_nothing() {
             ],
             J::Array(expect),
         )],
-        vec![d20(7), d20(13), d20(11)],
+        vec![d20(12), d20(13), d20(11)],
     );
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
 /// Refused as free, the same check is made with the Action. It asks what the character makes of something, so
-/// its card says neither the DC nor how it went. The Game Master is told.
+/// its card says neither the DC nor how it went. The Game Master is told. A failed check asks him about
+/// Tactical Mind first; he lets it stand, and the Action is spent once.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_check_refused_as_free_is_made_with_the_action() {
     let thinks = |free: J| tries("bram", "intelligence", free);
+    let on_the_card = |row: usize, label: &str, value: &str| {
+        json!({"subject": "receipt", "path": ["result", "result_card", "summary", row],
+               "equals": {"label": label, "value": value, "emphasis": false}})
+    };
     let result = bram_faces_the_wolf(
         "check-refused-then-made",
-        vec![step(
-            "How does this gate open?",
-            vec![thinks(json!({"uses_action": false})), thinks(json!({}))],
-            json!([
-                refused(0, IS_NOT_FREE),
-                committed(1),
+        vec![
+            json!({"kind": "gm_turn", "message": "How does this gate open?",
+                   "replies": [thinks(json!({"uses_action": false})), thinks(json!({}))],
+                   "expect": [refused(0, IS_NOT_FREE),
+                              {"subject": "receipt", "path": ["choice", "choice_id"], "equals": "srd-second-chance"}]}),
+            json!({"kind": "resolve_choice", "option": "keep", "expect": [
+                {"subject": "receipt", "path": ["status"], "equals": "committed"},
                 holds("bram", "action", json!(0)),
-                result_row(1, 0, "Actor", "Bram Alder"),
-                result_row(1, 1, "Ability", "Intelligence"),
-                {"subject": "tool_results", "path": [1, "result", "result", "context", "_outcome"],
-                 "equals": "failure"}
-            ]),
-        )],
-        vec![d20(3)],
+                on_the_card(0, "Actor", "Bram Alder"),
+                on_the_card(1, "Ability", "Intelligence"),
+                {"subject": "receipt", "path": ["result", "context", "_outcome"], "equals": "failure"}]}),
+            json!({"kind": "player_action_response", "automatic": true, "expect": [],
+                   "replies": [{"kind": "narration", "text": "The gate keeps its secret."}]}),
+        ],
+        // Answering makes the check again from its beginning, on the same die.
+        vec![d20(3), d20(3)],
     );
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }

@@ -466,7 +466,7 @@ fn an_attack_of_its_own_keeps_the_numbers_given() {
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_book_attack_reaches_as_far_as_the_book_says() {
     let ten_feet_away =
-        || vec![body("wolf-1", [10.0, 0.0, 0.0], "giant"), body("neri", [0.0, 0.0, 0.0], "humanoid")];
+        || vec![body("wolf-1", [15.0, 0.0, 0.0], "giant"), body("neri", [0.0, 0.0, 0.0], "humanoid")];
     let giant = creature("wolf-1", "Big Tam", json!({"stat_block": "Hill Giant", "creature_type": "giant"}));
     Fight {
         id: "book-reach".into(),
@@ -778,7 +778,7 @@ fn an_entry_reaches_only_as_far_as_the_book_says_and_only_what_it_sees() {
         "Constrict",
         30.0,
         false,
-        "That creature is 30 feet away and Constrict reaches 5 feet. Move closer first, or choose another target or \
+        "That creature is 25 feet away and Constrict reaches 5 feet. Move closer first, or choose another target or \
          action.",
     );
     fight(
@@ -828,7 +828,7 @@ fn a_breath_with_names_burns_what_stands_in_it() {
         json!([
             refused(
                 4,
-                "The first creature in 'targets' is 30 feet away and outside the area of Fire Breath, which is 15 \
+                "The first creature in 'targets' is 25 feet away and outside the area of Fire Breath, which is 15 \
                  feet. Move first, or give another 'direction'."
             ),
             holds("neri", "hp", json!(40))
