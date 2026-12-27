@@ -80,6 +80,15 @@ impl Param for Option<String> {
     }
 }
 
+/// A list of nonempty strings.
+impl Param for Vec<String> {
+    fn read(value: Option<&Json>, key: &str) -> CodedResult<Self> {
+        let malformed = || protocol(&format!("{key} must be a list of nonempty strings"));
+        let list = value.and_then(Json::as_array).ok_or_else(malformed)?;
+        list.iter().map(|value| String::read(Some(value), key).map_err(|_| malformed())).collect()
+    }
+}
+
 /// Text a player may have emptied. Absent or `null` is `None`; empty stays empty.
 pub struct Text(pub String);
 

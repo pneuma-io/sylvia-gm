@@ -1,11 +1,10 @@
 // @ts-check
-/* Sylvia GM — lorebooks from another app: the import preview, the player's library, and the choice for a new campaign (window.SylviaLorebooks). */
+/* Sylvia GM — lorebooks from another app: the player's library, and the choice for a new campaign (window.SylviaLorebooks). */
 (() => {
   'use strict';
   // ---- Imports ----
   const { lateBound, state } = window.SylviaState;
   const { $, escapeHtml, friendlyCommandError } = window.SylviaDom;
-  const { setCharacterCardBusy, setCharacterCardOutcome } = window.SylviaRulesetBrowser;
   // Defined in scripts that load after this one: looked up when called.
   const { askInApp } = lateBound('SylviaGamePanels', ['askInApp']);
   const { updateCampaignLorebooks } = lateBound('SylviaCampaignConstruction', ['updateCampaignLorebooks']);
@@ -40,66 +39,11 @@
     return (state.campaignCreationCatalog || []).filter((/** @type {JsonRecord} */ item) => item.kind === 'lorebook');
   }
 
-  // ---- Import preview ----
-  /** Show a lorebook's file before anything is saved. @param {JsonRecord} preview */
-  function showLorebookPreview(preview) {
-    state.pendingLorebook = preview;
-    const entries = /** @type {LoreEntry[]} */ (preview.entries || []);
-    $('lorebook-preview-name').value = preview.name;
-    $('lorebook-preview-counts').textContent = entryCounts(entries.length, preview.always_on_count, preview.off_count);
-    $('lorebook-preview-summary').textContent = preview.summary || '';
-    $('lorebook-preview-summary').hidden = !preview.summary;
-    const room = preview.always_on_with_room;
-    $('lorebook-preview-room').textContent =
-      `${room.toLocaleString('en-US')} of the ${entryCount(preview.always_on_count)} always on ` +
-      'fit into every turn. The Game Master finds the others when they fit the moment.';
-    $('lorebook-preview-room').hidden = room >= preview.always_on_count;
-    const patterns = preview.patterns || [];
-    $('lorebook-preview-patterns').textContent = `Trigger patterns not used: ${patterns.join('; ')}.`;
-    $('lorebook-preview-patterns').hidden = !patterns.length;
-    $('lorebook-preview-warnings').textContent = (preview.warnings || []).join(' ');
-    $('lorebook-preview-warnings').hidden = !preview.warnings?.length;
-    $('lorebook-preview-left-out').textContent = `Left out: ${(preview.left_out || []).join('; ')}.`;
-    $('lorebook-preview-left-out').hidden = !preview.left_out?.length;
-    $('lorebook-preview-entries').innerHTML = entries
-      .map((entry) => {
-        const mark = entryMark(entry);
-        return `<li>${escapeHtml(entry.title)}${mark ? ` <small>${mark}</small>` : ''}</li>`;
-      })
-      .join('');
-    $('lorebook-preview-details').open = false;
-    $('lorebook-preview').hidden = false;
-  }
-  function closeLorebookPreview() {
-    if (state.characterCardBusy) return;
-    state.pendingLorebook = null;
-    $('lorebook-preview').hidden = true;
-  }
-  async function confirmLorebook() {
-    const preview = state.pendingLorebook;
-    if (state.characterCardBusy || !preview || !state.bridge?.confirm_character_card_import) return;
-    const name = $('lorebook-preview-name').value.trim();
-    if (!name) {
-      setCharacterCardOutcome('Give this lorebook a name.');
-      $('lorebook-preview-name').focus();
-      return;
-    }
-    setCharacterCardBusy(true);
-    try {
-      const result = await state.bridge.confirm_character_card_import(preview.source_sha256, null, undefined, name);
-      if (result.status !== 'imported' || !result.lorebook?.id) throw new Error('The lorebook was not saved');
-      state.pendingLorebook = null;
-      $('lorebook-preview').hidden = true;
-      setCharacterCardOutcome(`Saved ${result.lorebook.name}. Choose it with your party when you start a campaign.`);
-      await refreshLorebookLibrary();
-    } catch (error) {
-      setCharacterCardOutcome(friendlyCommandError('Lorebook import failed', error));
-    } finally {
-      setCharacterCardBusy(false);
-    }
-  }
-
   // ---- The player's library ----
+  /** @param {string} message */
+  function setLibraryStatus(message) {
+    $('lorebook-library-status').textContent = message;
+  }
   async function refreshLorebookLibrary() {
     if (!state.bridge?.campaign_creation_catalog) return;
     state.campaignCreationCatalog = (await state.bridge.campaign_creation_catalog()) || [];
@@ -139,7 +83,7 @@
         const saved = await state.bridge.saved_lorebook(book.id, book.content_sha256);
         list.replaceChildren(...(saved.entries || []).map(entryDetails));
       } catch (error) {
-        setCharacterCardOutcome(friendlyCommandError('This lorebook could not be opened', error));
+        setLibraryStatus(friendlyCommandError('This lorebook could not be opened', error));
         return;
       }
     }
@@ -183,9 +127,9 @@
         confirmation: `permanently delete ${book.id}`,
       });
       await refreshLorebookLibrary();
-      setCharacterCardOutcome(`Deleted ${book.name}.`);
+      setLibraryStatus(`Deleted ${book.name}.`);
     } catch (error) {
-      setCharacterCardOutcome(friendlyCommandError('This lorebook could not be deleted', error));
+      setLibraryStatus(friendlyCommandError('This lorebook could not be deleted', error));
     }
   }
 
@@ -291,10 +235,6 @@
   }
 
   function initLorebookControls() {
-    $('confirm-lorebook-btn').addEventListener('click', () => {
-      void confirmLorebook();
-    });
-    $('cancel-lorebook-btn').addEventListener('click', closeLorebookPreview);
     $('lorebook-library-list').addEventListener('click', (/** @type {Event} */ event) => {
       const target = /** @type {Element} */ (event.target);
       const row = /** @type {HTMLElement | null} */ (target.closest('[data-lorebook]'));
@@ -314,11 +254,15 @@
     campaignLorebookAnswer,
     campaignLorebookNames,
     campaignLorebooks,
+    entryCount,
+    entryCounts,
+    entryMark,
     initLorebookControls,
+    listed,
     refreshLorebookLibrary,
     renderCampaignLorebooks,
     renderLorebookLibrary,
+    setLibraryStatus,
     restoreCampaignLorebooks,
-    showLorebookPreview,
   };
 })();

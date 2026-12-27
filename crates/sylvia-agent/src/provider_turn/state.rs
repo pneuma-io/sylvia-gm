@@ -35,6 +35,16 @@ pub struct TurnObligations {
     pub provisional_tool_prose_pending: bool,
 }
 
+/// A GM-controlled actor's turn that has come up since the player last had a say.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NotedTurn {
+    pub actor: String,
+    /// The round it is in, where the engine keeps the order and it was seen live.
+    pub round: Option<i64>,
+    /// How many results the reply had when it came up: what ends it comes after them.
+    pub results: usize,
+}
+
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct TurnProgress {
     /// The current disposition is settled; new work can invalidate it.
@@ -51,6 +61,13 @@ pub struct TurnProgress {
     pub ruleset_failed: bool,
     /// A saved or current action sequence stopped before completing.
     pub sequence_execution_stopped: bool,
+    /// No further turn begins in this reply: the player is owed a say
+    /// ([`super::hand_back`]).
+    pub story_goes_back: bool,
+    /// The GM-controlled actors' turns that have come up since the player last had a say, in order.
+    pub turns_up: Vec<NotedTurn>,
+    /// The round whose calls were first answered as not run because the story goes back.
+    pub story_goes_back_told: Option<i64>,
 }
 
 /// A Campaign File change the Ruleset refused after the player had read the closing scene that

@@ -1,0 +1,2 @@
+# The page test of a dead creature in Encounter builds a crowded fight: it reads the panel and the map by their ids and marks creatures dead.
+ruleset-names tests +3

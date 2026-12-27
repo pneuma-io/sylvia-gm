@@ -563,7 +563,11 @@ impl PackageMechanic {
     /// Run one tool of this runtime once against `context`. `name` is the declared tool for an
     /// ordinary call; the host's guarantees run others (a completion's dry run, a boundary's
     /// resolution), each with `salt` added to the seed's basis so its dice are its own. A
-    /// run that isn't [`Rolls::Campaign`] (a dry run, a measurement, a preview) is thrown away.
+    /// run that isn't [`Rolls::Campaign`] (a dry run, a measurement, a preview) is thrown away. A
+    /// boundary's resolution draws from the campaign's saved revision and the step instead of the call
+    /// and the reply it runs in: a refused end saves nothing, so ending the turn again gives the
+    /// unfinished action the same roll, and any later turn or fight begins from a later revision and
+    /// rolls anew.
     pub(crate) fn run(
         &self,
         name: &str,
@@ -606,10 +610,14 @@ impl PackageMechanic {
         });
         let parameters_json = json_safe(&Value::dict(parameters.clone()))?;
         let mut basis = JsonMap::new();
+        if salt.is_none() || !matches!(rolls, Rolls::Campaign) {
+            basis.insert("turn_id".into(), Json::String(context.turn_id.clone()));
+            basis.insert("action_id".into(), Json::String(context.action_id.clone()));
+        } else {
+            basis.insert("campaign_revision".into(), context.campaign_revision.into());
+        }
         for (key, item) in [
             ("campaign_id", &context.campaign_id),
-            ("turn_id", &context.turn_id),
-            ("action_id", &context.action_id),
             ("package_id", &inner.package_id),
             ("package_version", &inner.package_version),
             ("package_sha256", &inner.package_sha256),
@@ -704,14 +712,11 @@ impl PackageMechanic {
                 return Err(MechanicFailure::NotWorkedOut(budget.failed_values.into_inner()));
             }
             let kind = result.failure_kind.as_deref();
-            if kind == Some("precondition") {
-                if let Some(error) = &result.error {
-                    return Err(rejected(error, &result.failure_reasons));
-                }
-            }
-            if kind == Some("parameter_validation") && !result.unknown_references.is_empty() {
-                // The model chose a target the campaign holds no game state for: a refusal it
-                // can act on, not a Ruleset defect.
+            if matches!(kind, Some("precondition" | "parameter_validation"))
+                && !result.unknown_references.is_empty()
+            {
+                // The model chose a target the campaign holds no game state for, itself or on the
+                // map a rule read: a refusal it can act on, not a Ruleset defect.
                 let inputs = unknown_reference_inputs(
                     tool,
                     &inner.model_inputs,
@@ -719,6 +724,11 @@ impl PackageMechanic {
                     &result.unknown_references,
                 );
                 return Err(rejected(&unknown_reference_reason(&result.unknown_references, &inputs), &[]));
+            }
+            if kind == Some("precondition") {
+                if let Some(error) = &result.error {
+                    return Err(rejected(error, &result.failure_reasons));
+                }
             }
             let cause = result.error.clone().filter(|e| !e.is_empty());
             return Err(MechanicFailure::package_runtime(
@@ -1452,8 +1462,38 @@ pub struct UsedFeature {
     pub replaces: Option<String>,
 }
 
-/// The names a control's own declaration reads, with their values.
-pub type ControlNames = BTreeMap<String, Json>;
+/// The names a control's own declaration reads, with their values. They are kept as the evaluator
+/// reads them: a character's whole record is converted once, not for every expression over it.
+#[derive(Debug, Clone)]
+pub struct ControlNames(Dict);
+
+impl<const N: usize> From<[(&str, Json); N]> for ControlNames {
+    fn from(names: [(&str, Json); N]) -> Self {
+        Self(names.iter().map(|(name, value)| ((*name).to_owned(), Value::from_json(value))).collect())
+    }
+}
+
+impl ControlNames {
+    pub fn insert(&mut self, name: &str, value: &Json) {
+        self.0.insert(name.to_owned(), Value::from_json(value));
+    }
+
+    pub fn remove(&mut self, name: &str) {
+        self.0.shift_remove(name);
+    }
+
+    /// Whether the names record a field path; a path whose root isn't one of them always counts.
+    pub fn record(&self, path: &[String]) -> bool {
+        let Some((root, fields)) = path.split_first() else { return true };
+        let Some(mut at) = self.0.get(root) else { return true };
+        for name in fields {
+            let Value::Dict(held) = at else { return false };
+            let Some(next) = held.get(name) else { return false };
+            at = next;
+        }
+        true
+    }
+}
 
 impl PlayerActionChecker {
     /// An expression of the control's own declaration (who has it, where a choice's values come
@@ -1461,12 +1501,12 @@ impl PlayerActionChecker {
     /// doesn't evaluate: such an expression can't grant a control or offer a value.
     pub fn evaluate(&self, expression: &str, names: &ControlNames) -> Option<Json> {
         let host = self.0.host();
-        let vars = dict_of(&names.iter().map(|(name, value)| (name.clone(), value.clone())).collect());
+        let ControlNames(vars) = names;
         let combat = vars.get("combat").cloned().unwrap_or_else(|| Value::dict(Dict::new()));
         let empty = Dict::new();
         let eval = sylvia_engine::expr::eval::EvalContext {
             params: &empty,
-            vars: &vars,
+            vars,
             entities: &empty,
             combat_state: &combat,
             ruleset_config: host.ruleset_config(),
@@ -1476,6 +1516,45 @@ impl PlayerActionChecker {
         };
         let value = sylvia_engine::expr::eval::evaluate_expression(expression, &eval).ok()?;
         json_safe(&value).ok()
+    }
+
+    /// The texts in each list `names` names, as the runtime's tool `rule` leaves them after running on a
+    /// copy of the campaign. `None` when it can't run or sets no such list.
+    pub fn lists<const N: usize>(
+        &self,
+        rule: &str,
+        names: [&str; N],
+        seen: &Seen,
+    ) -> Option<[Vec<String>; N]> {
+        let host = self.0.host();
+        let mut bridge = MemoryStateBridge::new(
+            &self.0.package_id,
+            &dict_of(&seen.state),
+            Some(&dict_of(&seen.participants)),
+        )
+        .ok()?;
+        let bound = runtime_parameters(host.tool(rule)?, &Dict::new(), &bridge, false).ok()?;
+        let budget = ExecutionBudget { preflight_only: true, ..ExecutionBudget::default() };
+        let result = execute_tool(
+            rule,
+            &bound,
+            &*host,
+            Some(&mut bridge),
+            Combat::Bridge,
+            Some(&budget),
+            &mut Dice::new(),
+            None,
+            None,
+            NestedMode::Preflight,
+        )
+        .ok()
+        .filter(|result| result.success)?;
+        let mut lists = [const { Vec::new() }; N];
+        for (list, name) in lists.iter_mut().zip(names) {
+            let Value::List(items) = result.context.get(name)? else { return None };
+            *list = items.iter().map(Value::to_str).collect();
+        }
+        Some(lists)
     }
 
     /// The decision for these inputs. `open` names the inputs the player hasn't picked yet (an
@@ -1522,7 +1601,7 @@ impl PlayerActionChecker {
         let host = self.0.host();
         let tool = host.tool(&self.0.tool_name)?;
         let combat = Value::dict(seen.bridge(&self.0.package_id).ok()?.combat().clone());
-        let names = ControlNames::from([("combat".to_owned(), json_safe(&combat).ok()?)]);
+        let names = ControlNames::from([("combat", json_safe(&combat).ok()?)]);
         let fails = |condition: &str| {
             roots_read(condition).is_some_and(|roots| roots.iter().all(|root| root == "combat"))
                 && self.evaluate(condition, &names) == Some(Json::Bool(false))
