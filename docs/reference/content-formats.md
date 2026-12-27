@@ -36,6 +36,13 @@ A `body_proximity` query takes the same two radii, `moving_radius` and `fixed_ra
 optional. With them the distance runs from the edge of one creature's circle to the edge of the other's,
 0 when they touch, and counts a height gap as part of the straight line. A radius left out, or null, means
 the drawn body, for a thing that controls no more than it fills.
+An `area` query takes up to 256 optional `circles`, each with an `entity_id` and a `radius`: those creatures are
+in the area when any part of their circle is, touching included, and everything else counts as it is drawn. With
+a `destination`, and a `start` when the move doesn't begin where the creature stands, its result adds `entry`
+and `exit`, the parts of the move from 0 to 1 at which it first and last touches the area. A move is followed
+through boxes, cylinders and spheres, and may leave the map: a moving area's creatures are told against it. An
+area may reach past the map's edge. In place of `shape` a query may give `shapes`, up to 64; being in any of them
+counts.
 An optional `origin` prices or checks a later segment without relocating the mover.
 Within an action, an identical explicit-origin overlap can reuse its first proof when
 the fixed position and both body heights are unchanged. Current body admission runs
