@@ -71246,9 +71246,9 @@ tools:
       error: The Player Character belongs to a different ruleset package.
     - condition: actor == null or (actor.data.level >= 1 and actor.data.level <= 20)
       error: This traced proficiency mapping supports official character levels 1 through 20.
-    - condition: actor == null or (actor.data.abilities[ability] >= 3 and actor.data.abilities[ability]
-        <= 20)
-      error: This traced character-creation modifier mapping supports ability scores 3 through 20.
+    - condition: actor == null or (actor.data.abilities[ability] >= 1 and actor.data.abilities[ability]
+        <= 30)
+      error: An ability score must be from 1 to 30.
     - condition: actor_state == null or actor_state.memory_unaware != true or kind != 'ability_check'
         or skill != 'perception'
       error: Modify Memory leaves this subject unaware of surrounding stimuli.
@@ -75476,11 +75476,11 @@ tools:
     - condition: state.srd_summon_caster_ids == null or (first_actor.participant_id not in state.srd_summon_caster_ids
         and second_actor.participant_id not in state.srd_summon_caster_ids)
       error: Use group Initiative to include an active summoned creature with its caster.
-    - condition: first_actor.data.abilities.dexterity >= 3 and first_actor.data.abilities.dexterity <=
-        20
+    - condition: first_actor.data.abilities.dexterity >= 1 and first_actor.data.abilities.dexterity <=
+        30
       error: The first Player Character requires an official-range Dexterity score.
-    - condition: second_actor.data.abilities.dexterity >= 3 and second_actor.data.abilities.dexterity
-        <= 20
+    - condition: second_actor.data.abilities.dexterity >= 1 and second_actor.data.abilities.dexterity
+        <= 30
       error: The second Player Character requires an official-range Dexterity score.
     effects:
     - call: read_srd_actor_foresight
@@ -108075,8 +108075,8 @@ tools:
           condition: _ritual_book_required != true or spellbook_readable == true
           error: Ritual Adept requires reading the selected Wizard spell from its spellbook.
       - require:
-          condition: _casting_character_data.abilities[_casting_ability] >= 3 and _casting_character_data.abilities[_casting_ability]
-            <= 20
+          condition: _casting_character_data.abilities[_casting_ability] >= 1 and _casting_character_data.abilities[_casting_ability]
+            <= 30
           error: The character needs a valid spellcasting ability score.
       - set:
           field: _casting_modifier
@@ -128929,8 +128929,8 @@ tools:
           condition: _ritual_book_required != true or spellbook_readable == true
           error: Ritual Adept requires reading the selected Wizard spell from its spellbook.
       - require:
-          condition: _casting_character_data.abilities[_casting_ability] >= 3 and _casting_character_data.abilities[_casting_ability]
-            <= 20
+          condition: _casting_character_data.abilities[_casting_ability] >= 1 and _casting_character_data.abilities[_casting_ability]
+            <= 30
           error: The character needs a valid spellcasting ability score.
       - set:
           field: _casting_modifier
@@ -141081,8 +141081,8 @@ tools:
           condition: _ritual_book_required != true or spellbook_readable == true
           error: Ritual Adept requires reading the selected Wizard spell from its spellbook.
       - require:
-          condition: _casting_character_data.abilities[_casting_ability] >= 3 and _casting_character_data.abilities[_casting_ability]
-            <= 20
+          condition: _casting_character_data.abilities[_casting_ability] >= 1 and _casting_character_data.abilities[_casting_ability]
+            <= 30
           error: The character needs a valid spellcasting ability score.
       - set:
           field: _casting_modifier
@@ -216309,8 +216309,8 @@ tools:
           condition: _ritual_book_required != true or spellbook_readable == true
           error: Ritual Adept requires reading the selected Wizard spell from its spellbook.
       - require:
-          condition: caster.data.abilities[_casting_ability] >= 3 and caster.data.abilities[_casting_ability]
-            <= 20
+          condition: caster.data.abilities[_casting_ability] >= 1 and caster.data.abilities[_casting_ability]
+            <= 30
           error: The character needs a valid spellcasting ability score.
       - set:
           field: _casting_modifier
@@ -326159,8 +326159,8 @@ tools:
           condition: _ritual_book_required != true or spellbook_readable == true
           error: Ritual Adept requires reading the selected Wizard spell from its spellbook.
       - require:
-          condition: _casting_character_data.abilities[_casting_ability] >= 3 and _casting_character_data.abilities[_casting_ability]
-            <= 20
+          condition: _casting_character_data.abilities[_casting_ability] >= 1 and _casting_character_data.abilities[_casting_ability]
+            <= 30
           error: The character needs a valid spellcasting ability score.
       - set:
           field: _casting_modifier
@@ -344223,7 +344223,7 @@ tools:
         error: The character steed needs its actual original casting ability; recast an older steed.
     - require:
         condition: caster_character.data.level >= 1 and caster_character.data.level <= 20 and caster_character.data.abilities[steed_state.created_casting_ability]
-          >= 3 and caster_character.data.abilities[steed_state.created_casting_ability] <= 20
+          >= 1 and caster_character.data.abilities[steed_state.created_casting_ability] <= 30
         error: The summoner needs its authoritative current level and casting ability score.
     - set:
         field: _steed_casting_modifier
@@ -351076,9 +351076,9 @@ tools:
       error: The Player Character belongs to a different ruleset package.
     - condition: actor == null or (actor.data.level >= 1 and actor.data.level <= 20)
       error: This traced proficiency mapping supports official character levels 1 through 20.
-    - condition: actor == null or (actor.data.abilities[ability] >= 3 and actor.data.abilities[ability]
-        <= 20)
-      error: This traced character-creation modifier mapping supports ability scores 3 through 20.
+    - condition: actor == null or (actor.data.abilities[ability] >= 1 and actor.data.abilities[ability]
+        <= 30)
+      error: An ability score must be from 1 to 30.
     - condition: actor_state == null or actor_state.memory_unaware != true or kind != 'ability_check'
         or skill != 'perception'
       error: Modify Memory leaves this subject unaware of surrounding stimuli.
