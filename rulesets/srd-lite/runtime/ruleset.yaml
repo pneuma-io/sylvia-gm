@@ -20438,7 +20438,124 @@ definitions:
     elemental_affinity: []
     metamagic: [quickened_spell]
     weapon_mastery: [cleave, graze, push, sap, slow, topple, vex]
-    class_option_sets: []
+    class_option_sets: [wild_shape_forms]
+  # The forms a class feature gives, by the name their record in `transformation_sources` has. Whoever takes one
+  # keeps their mind, their training, their speech and their class features, and casts no spells; the form ends when
+  # they die or can't act.
+  srd_feature_forms:
+    wild_shape: {profile: beast, concentration: false}
+  # The attacks of each Beast in `beast_forms` that the rules play, in its stat block's order.
+  srd_beast_attack_names:
+    allosaurus: [Bite]
+    ankylosaurus: [Tail]
+    ape: [Fist, Rock]
+    archelon: [Bite]
+    baboon: [Bite]
+    badger: [Bite]
+    bat: [Bite]
+    black_bear: [Rend]
+    blood_hawk: [Beak]
+    boar: []
+    brown_bear: [Bite, Claw]
+    camel: [Bite]
+    cat: [Scratch]
+    constrictor_snake: [Bite]
+    crab: [Claw]
+    crocodile: []
+    deer: [Ram]
+    dire_wolf: [Bite]
+    draft_horse: [Hooves]
+    eagle: [Talons]
+    elephant: []
+    elk: []
+    frog: [Bite]
+    giant_ape: [Fist]
+    giant_badger: [Bite]
+    giant_bat: [Bite]
+    giant_boar: []
+    giant_centipede: []
+    giant_constrictor_snake: [Bite]
+    giant_crab: []
+    giant_crocodile: [Tail]
+    giant_fire_beetle: [Bite]
+    giant_frog: []
+    giant_goat: []
+    giant_hyena: []
+    giant_lizard: [Bite]
+    giant_octopus: []
+    giant_rat: [Bite]
+    giant_scorpion: [Sting]
+    giant_seahorse: []
+    giant_shark: [Bite]
+    giant_spider: [Bite]
+    giant_toad: []
+    giant_venomous_snake: [Bite]
+    giant_wasp: [Sting]
+    giant_weasel: [Bite]
+    giant_wolf_spider: [Bite]
+    goat: []
+    hawk: [Talons]
+    hippopotamus: [Bite]
+    hunter_shark: [Bite]
+    hyena: [Bite]
+    jackal: [Bite]
+    killer_whale: [Bite]
+    lion: [Rend]
+    lizard: [Bite]
+    mammoth: []
+    mastiff: [Bite]
+    mule: [Hooves]
+    octopus: []
+    owl: [Talons]
+    panther: []
+    piranha: [Bite]
+    plesiosaurus: [Bite]
+    polar_bear: [Rend]
+    pony: [Hooves]
+    pteranodon: [Bite]
+    rat: [Bite]
+    raven: [Beak]
+    reef_shark: [Bite]
+    rhinoceros: []
+    riding_horse: [Hooves]
+    saber_toothed_tiger: []
+    scorpion: [Sting]
+    seahorse: []
+    spider: [Bite]
+    swarm_of_bats: []
+    swarm_of_insects: []
+    swarm_of_piranhas: []
+    swarm_of_rats: []
+    swarm_of_ravens: []
+    swarm_of_venomous_snakes: []
+    tiger: []
+    triceratops: []
+    tyrannosaurus_rex: [Tail]
+    venomous_snake: [Bite]
+    vulture: [Beak]
+    warhorse: []
+    weasel: [Bite]
+    wolf: [Bite]
+  # Each skill's own ability.
+  srd_skill_abilities:
+  - {id: acrobatics, ability: dexterity}
+  - {id: animal_handling, ability: wisdom}
+  - {id: arcana, ability: intelligence}
+  - {id: athletics, ability: strength}
+  - {id: deception, ability: charisma}
+  - {id: history, ability: intelligence}
+  - {id: insight, ability: wisdom}
+  - {id: intimidation, ability: charisma}
+  - {id: investigation, ability: intelligence}
+  - {id: medicine, ability: wisdom}
+  - {id: nature, ability: intelligence}
+  - {id: perception, ability: wisdom}
+  - {id: performance, ability: charisma}
+  - {id: persuasion, ability: charisma}
+  - {id: religion, ability: intelligence}
+  - {id: sleight_of_hand, ability: dexterity}
+  - {id: stealth, ability: dexterity}
+  - {id: survival, ability: wisdom}
   srd_class_option_sets:
     cleric:
     - id: divine_order
@@ -50316,6 +50433,9 @@ state_kinds:
       form_appearance: {type: [string, 'null']}
       form_attack_has_extra_damage: {type: boolean}
       form_attack_in_progress: {type: boolean}
+      form_attack_names:
+        type: array
+        items: {type: string}
       form_base_abilities: {}
       form_base_npc_proficiencies:
         type: [object, 'null']
@@ -50349,6 +50469,8 @@ state_kinds:
       form_equipment_melded: {type: boolean}
       form_has_recharge: {type: boolean}
       form_hover: {type: boolean}
+      form_keeps_features: {type: boolean}
+      form_body_resized: {type: boolean}
       form_melded_worn_armor: {}
       form_melded_worn_shield: {}
       form_natural_armor_class: {}
@@ -52687,6 +52809,131 @@ character_features:
         - list_push:
             list: _feature_rows
             value: {label: "'Sorcery Points regained'", value: _sorcery_points_back}
+        - publish:
+            fields:
+              _feature: _feature
+              _feature_rows: _feature_rows
+              actor: {data: {name: actor.data.name}}
+    wild_shape:
+      label: Wild Shape
+      text: As a Bonus Action, take the form of a Beast you know for half your Druid level in hours. You keep
+        your mind and class features, gain Temporary Hit Points equal to your Druid level, and can't cast
+        spells. Your gear merges into the form.
+      held_by: {class: druid, level: 2}
+      use:
+        replaces: wild-shape
+        picks:
+          beast_form:
+            from: lookup_all(actor_state.class_options, 'set', 'wild_shape_forms', 'id')
+            label: definitions.beast_forms[value].name
+        needs:
+        - condition: lookup(actor_state.class_options, 'set', 'wild_shape_forms', 'set', '') != ''
+          reason: Choose your Wild Shape forms first.
+          opens: between_levels
+        - condition: actor_state.resources.wild_shape >= 1
+          reason: Wild Shape is spent. One use comes back after a Short Rest, all after a Long Rest.
+        - condition: actor_state.form_cloud != true
+          reason: You can't do that in this form.
+        spends:
+        - {resource: bonus_action, amount: 1}
+        - {resource: action, amount: 1, when: actor_state.spell_slow == true}
+        lasts: {minutes: 60 * (level // 2)}
+        keeps: beast_form
+        steps:
+        - call: check_srd_feature_form
+          params:
+            actor_state: '{_actor_state_id}'
+            feature: wild_shape
+            beast_form: '{beast_form}'
+          export_context:
+            _body_moved: _body_moved
+        - call: spend_srd_resource
+          params:
+            target: '{_actor_state_id}'
+            resource: wild_shape
+            amount: 1
+        - call: retire_srd_transformation_source
+          params:
+            target_state: '{_actor_state_id}'
+            source_id: '{actor_state.form_current_source_id}'
+            lasting_state: '{_lasting_state_id}'
+          condition: actor_state.form_keeps_features == true
+        - set:
+            field: _form_ticks
+            value: 1200 * (_feature.level // 2)
+        - call: install_srd_transformation_source
+          params:
+            target_state: '{_actor_state_id}'
+            caster_state: '{_actor_state_id}'
+            lasting_state: '{_lasting_state_id}'
+            spell: wild_shape
+            form_id: '{beast_form}'
+            appearance: ''
+            actual_spell_level: 0
+            accept_temporary_hp: false
+            target_character: '{_actor_id}'
+            duration_ticks: '{_form_ticks}'
+        - call: refresh_srd_movement_budget
+          params:
+            actor_state: '{_actor_state_id}'
+        - call: grant_temporary_hit_points
+          params:
+            target: '{_actor_state_id}'
+            amount: '{_feature.level}'
+            accept_new: true
+          condition: _feature.level > value_or(actor_state.temp_hp, 0)
+        - set:
+            field: _feature_rows
+            value:
+            - {label: "'Form'", value: 'definitions.beast_forms[beast_form].name'}
+            - {label: "'Armor Class'", value: actor_state.armor_class}
+            - {label: "'Speed'", value: "text(actor_state.speed) + ' feet'"}
+            - {label: "'Temporary Hit Points'", value: actor_state.temp_hp}
+            - {label: "'Lasts'", value: "if(_feature.level // 2 == 1, '1 hour', text(_feature.level // 2) + ' hours')"}
+            - {label: "'Wild Shape uses left'", value: actor_state.resources.wild_shape}
+        - list_push:
+            list: _feature_rows
+            value: {label: "'Moved to where the form fits'", value: "text(ceil(_body_moved)) + if(_body_moved > 1, ' feet', ' foot')"}
+          condition: _body_moved > 0
+        - publish:
+            fields:
+              _feature: _feature
+              _feature_rows: _feature_rows
+              actor: {data: {name: actor.data.name}}
+    leave_wild_shape:
+      label: Leave Wild Shape
+      text: As a Bonus Action, return to your own body.
+      held_by: {while: wild_shape}
+      use:
+        spends:
+        - {resource: bonus_action, amount: 1}
+        - {resource: action, amount: 1, when: actor_state.spell_slow == true}
+        steps:
+        - call: check_srd_feature_form
+          params:
+            actor_state: '{_actor_state_id}'
+            feature: leave_wild_shape
+          export_context:
+            _body_moved: _body_moved
+        - call: end_srd_transformation_source
+          params:
+            target_state: '{_actor_state_id}'
+            source_id: '{actor_state.form_current_source_id}'
+            lasting_state: '{_lasting_state_id}'
+          condition: actor_state.form_keeps_features == true
+        - call: refresh_srd_movement_budget
+          params:
+            actor_state: '{_actor_state_id}'
+        - set:
+            field: _feature_rows
+            value:
+            - {label: "'Armor Class'", value: actor_state.armor_class}
+            - {label: "'Speed'", value: "text(actor_state.speed) + ' feet'"}
+            - {label: "'Temporary Hit Points'", value: value_or(actor_state.temp_hp, 0)}
+        - list_push:
+            list: _feature_rows
+            value: {label: "'Moved to where you fit'", value: "text(ceil(_body_moved)) + if(_body_moved > 1, ' feet', ' foot')"}
+          condition: _body_moved > 0
         - publish:
             fields:
               _feature: _feature
@@ -71458,7 +71705,8 @@ tools:
         on_true:
         - set:
             field: _form_test_modifier
-            value: _d20_beast.skills[skill] - ((_d20_beast.ability_scores[ability] - 10) // 2) + _ability_modifier
+            value: if(actor_state.form_keeps_features == true, _d20_beast.skills[skill], _d20_beast.skills[skill]
+              - ((_d20_beast.ability_scores[ability] - 10) // 2) + _ability_modifier)
       - condition: actor_state.form_retain_proficiencies == true
         on_true:
         - set:
@@ -77403,7 +77651,7 @@ tools:
         or 'petrified' in actor_state.conditions or 'stunned' in actor_state.conditions or 'unconscious'
         in actor_state.conditions)
       error: The Fighter cannot act while incapacitated.
-    - condition: actor_state.form_statistics_replaced != true
+    - condition: actor_state.form_statistics_replaced != true or actor_state.form_keeps_features == true
       error: The replaced form's statistics do not retain this class feature.
     effects:
     - set:
@@ -95020,7 +95268,7 @@ tools:
         or 'petrified' in actor_state.conditions or 'stunned' in actor_state.conditions or 'unconscious'
         in actor_state.conditions)
       error: A creature unable to take actions also cannot use Lay on Hands.
-    - condition: actor_state.form_statistics_replaced != true
+    - condition: actor_state.form_statistics_replaced != true or actor_state.form_keeps_features == true
       error: The replaced form's statistics do not retain this class feature.
     - condition: target_state.is_alive == true
       error: Lay on Hands restores Hit Points only to a living creature. Check input 'target_state'.
@@ -95273,7 +95521,7 @@ tools:
         or 'petrified' in actor_state.conditions or 'stunned' in actor_state.conditions or 'unconscious'
         in actor_state.conditions)
       error: An Incapacitated creature cannot enter or extend a Rage.
-    - condition: actor_state.form_statistics_replaced != true
+    - condition: actor_state.form_statistics_replaced != true or actor_state.form_keeps_features == true
       error: The replaced form's statistics do not retain this class feature.
     - condition: actor_state.worn_armor == null or definitions.srd_armor[actor_state.worn_armor.armor_type].category
         != 'heavy'
@@ -95992,7 +96240,7 @@ tools:
         or 'petrified' in actor_state.conditions or 'stunned' in actor_state.conditions or 'unconscious'
         in actor_state.conditions)
       error: A creature unable to take actions also cannot use Second Wind.
-    - condition: actor_state.form_statistics_replaced != true
+    - condition: actor_state.form_statistics_replaced != true or actor_state.form_keeps_features == true
       error: The replaced form's statistics do not retain this class feature.
     spends:
     - resource: bonus_action
@@ -96118,7 +96366,7 @@ tools:
         in actor_state.conditions)
       error: An Incapacitated creature cannot use a class feature.
       reason: You can't act now.
-    - condition: actor_state.form_statistics_replaced != true
+    - condition: actor_state.form_statistics_replaced != true or actor_state.form_keeps_features == true
       error: The replaced form's statistics do not retain this class feature.
       reason: You can't do that in this form.
     - condition: combat.encounter_active != true or (combat.turn_active == true and combat.active_actor ==
@@ -96142,6 +96390,9 @@ tools:
     metadata:
       category: combat
       model_behavior: resolves_player_intent
+      player_controls:
+        preflight:
+        - check_srd_feature_form
       result_card:
         version: 1
         footprint: compact
@@ -96176,6 +96427,8 @@ tools:
       - font_of_magic_slot
       - quickened_spell
       - sorcerous_restoration
+      - wild_shape
+      - leave_wild_shape
       - dragon_wings
       - dismiss_dragon_wings
       - restore_dragon_wings
@@ -96217,6 +96470,10 @@ tools:
       type: enum
       enum_values: [acid, bludgeoning, cold, fire, lightning, necrotic, piercing, poison, psychic, radiant, slashing, thunder]
       description: The damage type Fiendish Resilience guards against.
+      required: false
+    - name: beast_form
+      type: string
+      description: The Beast form Wild Shape takes, by its id, one of the forms the Druid knows.
       required: false
     - name: slot_level
       type: integer
@@ -164870,6 +165127,13 @@ tools:
         field: _form_source_active
         value: false
       condition: _form_source.spell_id == 'gaseous_form' and target_state.hp == 0
+    - set:
+        field: _form_source_active
+        value: false
+      condition: _form_source.spell_id in definitions.srd_feature_forms and (target_state.is_alive != true
+        or target_state.hp == 0 or 'incapacitated' in target_state.conditions or 'paralyzed' in target_state.conditions
+        or 'petrified' in target_state.conditions or 'stunned' in target_state.conditions or 'unconscious'
+        in target_state.conditions)
     - condition: _form_source_active == true and _form_source.spell_id == 'wind_walk' and (_form_source.mode
         == 'to_normal' or _form_source.mode == 'to_cloud') and lasting_state.lasting_tick >= _form_source.transition_tick
       on_true:
@@ -165391,8 +165655,9 @@ tools:
               field: _lite_appearance_source
               value: lasting_state.transformation_sources[_lite_appearance_source_id]
           - require:
-              condition: (_lite_appearance_source.spell_id == 'alter_self' or _lite_appearance_source.spell_id
-                == 'polymorph') and _lite_appearance_source.spell_id in definitions.srd_lite_implemented
+              condition: _lite_appearance_source.spell_id in definitions.srd_feature_forms or ((_lite_appearance_source.spell_id
+                == 'alter_self' or _lite_appearance_source.spell_id == 'polymorph') and _lite_appearance_source.spell_id
+                in definitions.srd_lite_implemented)
               error: Appearance inspection supports selected Alter Self and Polymorph sources.
     - call: project_srd_transformation
       params:
@@ -165633,7 +165898,8 @@ tools:
             value: target_state.form_wind_only_actions
         - set:
             field: combat.active_actor_form_restricted
-            value: target_state.form_statistics_replaced and target_state.form_can_cast != true
+            value: target_state.form_statistics_replaced and target_state.form_can_cast != true and target_state.form_keeps_features
+              != true
       - set:
           field: _projected_body_immunities
           value: target_state.form_body_condition_immunities
@@ -165681,6 +165947,24 @@ tools:
         params:
           target_state: '{_target_state_id}'
         condition: target_state.respiration_medium != null
+    - feature:
+        action: end
+        holder: target_state
+        feature: wild_shape
+      condition: target_state.has_transformations == true and target_state.form_keeps_features != true and
+        lookup(target_state.features_in_effect, 'feature', 'wild_shape', 'feature', '') != ''
+    - condition: lasting_state.spatial_scene != null and (target_state.form_keeps_features == true or target_state.form_body_resized
+        == true)
+      on_true:
+      - set:
+          field: _form_own_rank
+          value: if(target_state.form_base_statistics != null, target_state.form_base_statistics.size_rank, target_state.size_rank)
+      - call: fit_srd_form_body
+        params:
+          target_state: '{_target_state_id}'
+          size_rank: '{target_state.size_rank}'
+          own_rank: '{_form_own_rank}'
+        condition: target_state.size_rank != null and _form_own_rank != null
     - call: project_srd_true_polymorph_object_mode
       params:
         target_state: '{_target_state_id}'
@@ -165690,6 +165974,577 @@ tools:
       visible_to_player: false
     parameters:
     - param_target_state_cb03a83d0b3e524f
+    - param_lasting_state_a0a632fef1e150e2
+  read_srd_room_body:
+    description: What a creature on the map takes up. Exports _room_alive, false for a dead one, and _room_rank,
+      its size.
+    effects:
+    - set:
+        field: _room_alive
+        value: subject.is_alive != false
+    - set:
+        field: _room_rank
+        value: subject.size_rank
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: subject
+      kind: creature
+      resolve: entity
+  fit_srd_form_body:
+    description: Give a creature whose form changed its size the body of that size on the map. It stays where it
+      stands when it fits there, clear of every wall, thing and other creature, or goes to the nearest place
+      where it does. A form it takes must still cover where it stood; one it leaves looks up to 20 feet away,
+      never through a wall. With nowhere to go it is refused in the words of `refusal`, or, when the form ended
+      by itself, keeps the smaller body until there is room. Exports _body_moved, the feet it went.
+    effects:
+    - set:
+        field: _body_moved
+        value: 0
+    - set:
+        field: _body_row
+        value: null
+    - set:
+        field: _body_scene
+        value: lasting_state.spatial_scene.entities
+    - for_each:
+        collection: _body_scene
+        as: _body_scan
+        do:
+        - set:
+            field: _body_row
+            value: _body_scan
+          condition: _body_scan.active == true and _body_scan.metadata.participant_ref == _target_state_id
+    - condition: _body_row != null and value_or(_body_row.metadata.srd_form_rank, own_rank) != size_rank
+      on_true:
+      - set:
+          field: _body_own
+          value: value_or(_body_row.metadata.srd_own_footprint, _body_row.footprint)
+      - set:
+          field: _body_round
+          value: _body_own.kind == 'circle'
+      - call: read_srd_creature_space_width
+        params:
+          rank: '{size_rank}'
+        export_context:
+          _room_width: _space_width
+          _room_widths: _space_widths
+      - set:
+          field: _body_half
+          value: if(size_rank != own_rank, _room_width * 0.5, if(_body_round == true, _body_own.radius, max(_body_own.half_extents[0],
+            _body_own.half_extents[1])))
+      - set:
+          field: _body_radius
+          value: max(_room_width * 0.5, _body_half)
+      - set:
+          field: _room_limit
+          value: if(size_rank == own_rank, 20, _body_radius)
+      - set:
+          field: _body_x
+          value: _body_row.position[0]
+      - set:
+          field: _body_y
+          value: _body_row.position[1]
+      - set:
+          field: _body_plane
+          value: value_or(_body_row.metadata.plane, 'material')
+      - set:
+          field: _body_low
+          value: _body_row.position[2]
+      - set:
+          field: _body_high
+          value: _body_row.position[2] + _body_row.height
+      - set:
+          field: _room_circles
+          value: []
+      - set:
+          field: _room_solids
+          value: []
+      - for_each:
+          collection: _body_scene
+          as: _room_other
+          do:
+          - condition: _room_other.active == true and _room_other.id != _body_row.id and value_or(_room_other.metadata.plane,
+              'material') == _body_plane and _room_other.position[2] < _body_high and _room_other.position[2]
+              + _room_other.height > _body_low
+            on_true:
+            - set:
+                field: _room_half
+                value: if(_room_other.footprint.kind == 'circle', _room_other.footprint.radius, max(_room_other.footprint.half_extents[0],
+                  _room_other.footprint.half_extents[1]))
+            - condition: _room_other.metadata.participant_ref != null and _room_other.metadata.is_object != true
+              on_true:
+              - call: read_srd_room_body
+                params:
+                  subject: '{_room_other.metadata.participant_ref}'
+                export_context:
+                  _room_alive: _room_alive
+                  _room_rank: _room_rank
+              - condition: _room_alive == true
+                on_true:
+                - set:
+                    field: _room_reach
+                    value: _body_radius + if(_room_rank != null, max(_room_widths[_room_rank] * 0.5, _room_half), _room_half)
+                - list_push:
+                    list: _room_circles
+                    value:
+                      n: len(_room_circles)
+                      x: _room_other.position[0]
+                      y: _room_other.position[1]
+                      r: _room_reach
+                  condition: (_room_other.position[0] - _body_x) ** 2 + (_room_other.position[1] - _body_y) ** 2
+                    < (_room_reach + _room_limit) ** 2
+              on_false:
+              - list_push:
+                  list: _room_solids
+                  value:
+                    low:
+                    - _room_other.position[0] - _room_half
+                    - _room_other.position[1] - _room_half
+                    high:
+                    - _room_other.position[0] + _room_half
+                    - _room_other.position[1] + _room_half
+                condition: _room_other.movement == 'blocking'
+      - for_each:
+          collection: lasting_state.spatial_scene.geometry
+          as: _room_wall
+          do:
+          - list_push:
+              list: _room_solids
+              value:
+                low: _room_wall.volume.min
+                high: _room_wall.volume.max
+            condition: _room_wall.active == true and _room_wall.movement == 'blocking' and _room_wall.volume.kind
+              == 'box' and value_or(_room_wall.metadata.plane, 'material') == _body_plane and _room_wall.volume.min[2]
+              < _body_high and _room_wall.volume.max[2] > _body_low
+      - set:
+          field: _room_boxes
+          value: []
+      - set:
+          field: _room_edge
+          value:
+            x0: lasting_state.spatial_scene.map.bounds.min[0] + _body_half
+            x1: lasting_state.spatial_scene.map.bounds.max[0] - _body_half
+            y0: lasting_state.spatial_scene.map.bounds.min[1] + _body_half
+            y1: lasting_state.spatial_scene.map.bounds.max[1] - _body_half
+      - set:
+          field: _room_columns
+          value: []
+      - set:
+          field: _room_lines
+          value: []
+      - for_each:
+          collection: _room_solids
+          as: _room_solid
+          do:
+          - set:
+              field: _room_box
+              value:
+                x0: _room_solid.low[0] - _body_half
+                x1: _room_solid.high[0] + _body_half
+                y0: _room_solid.low[1] - _body_half
+                y1: _room_solid.high[1] + _body_half
+          - condition: max(_room_box.x0 - _body_x, _body_x - _room_box.x1, _room_box.y0 - _body_y, _body_y - _room_box.y1)
+              < _room_limit
+            on_true:
+            - list_push:
+                list: _room_boxes
+                value: _room_box
+            - set:
+                field: _room_sides
+                value: [_room_box.x0 - 0.001, _room_box.x1 + 0.001]
+            - for_each:
+                collection: _room_sides
+                as: _room_at
+                do:
+                - list_push:
+                    list: _room_columns
+                    value: _room_at
+                  condition: abs(_room_at - _body_x) <= _room_limit
+            - set:
+                field: _room_sides
+                value: [_room_box.y0 - 0.001, _room_box.y1 + 0.001]
+            - for_each:
+                collection: _room_sides
+                as: _room_at
+                do:
+                - list_push:
+                    list: _room_lines
+                    value: _room_at
+                  condition: abs(_room_at - _body_y) <= _room_limit
+      - set:
+          field: _room_sides
+          value: [_room_edge.x0, _room_edge.x1]
+      - for_each:
+          collection: _room_sides
+          as: _room_at
+          do:
+          - list_push:
+              list: _room_columns
+              value: _room_at
+            condition: abs(_room_at - _body_x) <= _room_limit
+      - set:
+          field: _room_sides
+          value: [_room_edge.y0, _room_edge.y1]
+      - for_each:
+          collection: _room_sides
+          as: _room_at
+          do:
+          - list_push:
+              list: _room_lines
+              value: _room_at
+            condition: abs(_room_at - _body_y) <= _room_limit
+      # Every place that can be the nearest clear one: here, straight out from one thing in the way, or where the
+      # edges of two of them meet.
+      - set:
+          field: _room_places
+          value:
+          - [_body_x, _body_y]
+      - for_each:
+          collection: _room_columns
+          as: _room_column
+          do:
+          - list_push:
+              list: _room_places
+              value: [_room_column, _body_y]
+          - for_each:
+              collection: _room_lines
+              as: _room_line
+              do:
+              - list_push:
+                  list: _room_places
+                  value: [_room_column, _room_line]
+          - for_each:
+              collection: _room_circles
+              as: _room_circle
+              do:
+              - set:
+                  field: _room_span
+                  value: (_room_circle.r + 0.001) ** 2 - (_room_column - _room_circle.x) ** 2
+              - condition: _room_span >= 0
+                on_true:
+                - list_push:
+                    list: _room_places
+                    value: [_room_column, _room_circle.y + _room_span ** 0.5]
+                - list_push:
+                    list: _room_places
+                    value: [_room_column, _room_circle.y - _room_span ** 0.5]
+      - for_each:
+          collection: _room_lines
+          as: _room_line
+          do:
+          - list_push:
+              list: _room_places
+              value: [_body_x, _room_line]
+          - for_each:
+              collection: _room_circles
+              as: _room_circle
+              do:
+              - set:
+                  field: _room_span
+                  value: (_room_circle.r + 0.001) ** 2 - (_room_line - _room_circle.y) ** 2
+              - condition: _room_span >= 0
+                on_true:
+                - list_push:
+                    list: _room_places
+                    value: [_room_circle.x + _room_span ** 0.5, _room_line]
+                - list_push:
+                    list: _room_places
+                    value: [_room_circle.x - _room_span ** 0.5, _room_line]
+      - for_each:
+          collection: _room_circles
+          as: _room_circle
+          do:
+          - set:
+              field: _room_span
+              value: ((_body_x - _room_circle.x) ** 2 + (_body_y - _room_circle.y) ** 2) ** 0.5
+          - condition: _room_span > 0.000001
+            on_true:
+            - set:
+                field: _room_share
+                value: (_room_circle.r + 0.001) * _room_span ** -1
+            - list_push:
+                list: _room_places
+                value: [_room_circle.x + (_body_x - _room_circle.x) * _room_share, _room_circle.y + (_body_y - _room_circle.y)
+                    * _room_share]
+            on_false:
+            - list_push:
+                list: _room_places
+                value: [_room_circle.x + _room_circle.r + 0.001, _room_circle.y]
+            - list_push:
+                list: _room_places
+                value: [_room_circle.x - _room_circle.r - 0.001, _room_circle.y]
+          - for_each:
+              collection: _room_circles
+              as: _room_next
+              do:
+              - condition: _room_next.n > _room_circle.n
+                on_true:
+                - set:
+                    field: _room_span
+                    value: ((_room_next.x - _room_circle.x) ** 2 + (_room_next.y - _room_circle.y) ** 2) ** 0.5
+                - condition: _room_span > 0.000001 and _room_span <= _room_circle.r + _room_next.r and _room_span
+                    >= abs(_room_circle.r - _room_next.r)
+                  on_true:
+                  - set:
+                      field: _room_along
+                      value: ((_room_circle.r + 0.001) ** 2 - (_room_next.r + 0.001) ** 2 + _room_span ** 2) * 0.5
+                        * _room_span ** -1
+                  - set:
+                      field: _room_aside
+                      value: max(0, (_room_circle.r + 0.001) ** 2 - _room_along ** 2) ** 0.5 * _room_span ** -1
+                  - set:
+                      field: _room_along
+                      value: _room_along * _room_span ** -1
+                  - list_push:
+                      list: _room_places
+                      value: [_room_circle.x + (_room_next.x - _room_circle.x) * _room_along - (_room_next.y - _room_circle.y)
+                          * _room_aside, _room_circle.y + (_room_next.y - _room_circle.y) * _room_along + (_room_next.x
+                          - _room_circle.x) * _room_aside]
+                  - list_push:
+                      list: _room_places
+                      value: [_room_circle.x + (_room_next.x - _room_circle.x) * _room_along + (_room_next.y - _room_circle.y)
+                          * _room_aside, _room_circle.y + (_room_next.y - _room_circle.y) * _room_along - (_room_next.x
+                          - _room_circle.x) * _room_aside]
+      - set:
+          field: _room_spots
+          value: []
+      - for_each:
+          collection: _room_places
+          as: _room_place
+          do:
+          - set:
+              field: _room_far
+              value: (_room_place[0] - _body_x) ** 2 + (_room_place[1] - _body_y) ** 2
+          - list_push:
+              list: _room_spots
+              value:
+                x: _room_place[0]
+                y: _room_place[1]
+                far: _room_far
+            condition: _room_far <= _room_limit ** 2 and _room_place[0] >= _room_edge.x0 and _room_place[0] <= _room_edge.x1
+              and _room_place[1] >= _room_edge.y0 and _room_place[1] <= _room_edge.y1
+      - sort:
+          collection: _room_spots
+          by: far
+          direction: asc
+      - set:
+          field: _room_found
+          value: null
+      - for_each:
+          collection: _room_spots
+          as: _room_spot
+          do:
+          - condition: _room_found == null
+            on_true:
+            - set:
+                field: _room_clear
+                value: true
+            - for_each:
+                collection: _room_circles
+                as: _room_circle
+                do:
+                - set:
+                    field: _room_clear
+                    value: false
+                  condition: (_room_spot.x - _room_circle.x) ** 2 + (_room_spot.y - _room_circle.y) ** 2 < _room_circle.r
+                    ** 2 - 0.0001
+            - for_each:
+                collection: _room_boxes
+                as: _room_box
+                do:
+                - set:
+                    field: _room_clear
+                    value: false
+                  condition: _room_spot.x > _room_box.x0 + 0.0001 and _room_spot.x < _room_box.x1 - 0.0001 and _room_spot.y
+                    > _room_box.y0 + 0.0001 and _room_spot.y < _room_box.y1 - 0.0001
+            - condition: _room_clear == true and _room_spot.far > _body_radius ** 2
+              on_true:
+              - set:
+                  field: _room_way
+                  value: [_room_spot.x, _room_spot.y, _body_low]
+              - set:
+                  field: _room_material
+                  value: _body_plane == 'material'
+              - spatial_query:
+                  scene: state.spatial_scene
+                  operation: sweep
+                  query:
+                    map_id: '{lasting_state.spatial_scene.map.id}'
+                    moving_entity_id: '{_body_row.id}'
+                    destination: '{_room_way}'
+                    include_entities: false
+                    metadata_filter:
+                      key: plane
+                      value: '{_body_plane}'
+                      missing_matches: '{_room_material}'
+                store_as: _room_sweep
+              - set:
+                  field: _room_clear
+                  value: _room_sweep.clear
+            - set:
+                field: _room_found
+                value: _room_spot
+              condition: _room_clear == true
+      - require:
+          condition: _room_found != null or refusal == ''
+          error: '{refusal}'
+      - condition: _room_found != null
+        on_true:
+        - set:
+            field: _body_moved
+            value: _room_found.far ** 0.5
+        - set:
+            field: _body_print
+            value: _body_own
+        - condition: size_rank != own_rank
+          on_true:
+          - set:
+              field: _body_print
+              value:
+                kind: '''box'''
+                half_extents: [_body_half, _body_half]
+            condition: _body_round != true
+          - set:
+              field: _body_print
+              value:
+                kind: '''circle'''
+                radius: _body_half
+            condition: _body_round == true
+        # What was noted about its eyes and hands was noted of the other body.
+        - set:
+            field: _body_marks
+            value:
+              srd_form_rank: size_rank
+              srd_own_footprint: _body_own
+              srd_sight_origin: null
+              srd_hand_occupancy: null
+        - set:
+            field: _body_patch
+            value:
+              position: [_room_found.x, _room_found.y, _body_low]
+              footprint: _body_print
+              metadata: merge(_body_row.metadata, _body_marks)
+        - set:
+            field: _body_next
+            value: []
+        - for_each:
+            collection: _body_scene
+            as: _body_scan
+            do:
+            - list_push:
+                list: _body_next
+                value: if(_body_scan.id == _body_row.id, merge(_body_scan, _body_patch), _body_scan)
+        - set:
+            field: lasting_state.spatial_scene.entities
+            value: _body_next
+        - set:
+            field: lasting_state.spatial_scene.map.revision
+            value: lasting_state.spatial_scene.map.revision + 1
+        - set:
+            field: target_state.form_body_resized
+            value: size_rank != own_rank
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_target_state_cb03a83d0b3e524f
+    - name: size_rank
+      type: integer
+      minimum: 0
+      maximum: 5
+      description: The size the creature has now, from 0 for Tiny to 5 for Gargantuan.
+    - name: own_rank
+      type: integer
+      minimum: 0
+      maximum: 5
+      description: The size it has outside any form.
+    - name: refusal
+      type: string
+      required: false
+      default: ''
+      description: What the player reads when it has nowhere to go; empty when it can't be refused.
+    - param_lasting_state_a0a632fef1e150e2
+  check_srd_feature_form:
+    description: Whether there is room on the map for the form a class feature gives or ends, in words for the
+      player, before anything is paid. Exports _body_moved, how far the change moves the character.
+    effects:
+    - set:
+        field: _body_moved
+        value: 0
+    - condition: lasting_state.spatial_scene != null and actor_state.size_rank != null
+      on_true:
+      - set:
+          field: _look_own_rank
+          value: if(actor_state.form_base_statistics != null and actor_state.form_base_statistics.size_rank != null,
+            actor_state.form_base_statistics.size_rank, actor_state.size_rank)
+      - condition: feature == 'wild_shape' and beast_form != null and beast_form in definitions.beast_forms
+        on_true:
+        - set:
+            field: _look_refusal
+            value: '''There is no room here for the '' + definitions.beast_forms[beast_form].name + ''. Move to a wider
+              spot or choose a smaller form.'''
+        - call: fit_srd_form_body
+          params:
+            target_state: '{_actor_state_id}'
+            size_rank: '{definitions.beast_forms[beast_form].size_rank}'
+            own_rank: '{_look_own_rank}'
+            refusal: '{_look_refusal}'
+          export_context:
+            _body_moved: _body_moved
+      - call: fit_srd_form_body
+        params:
+          target_state: '{_actor_state_id}'
+          size_rank: '{_look_own_rank}'
+          own_rank: '{_look_own_rank}'
+          refusal: '''There is no room here to change back. Move to a wider spot first.'''
+        export_context:
+          _body_moved: _body_moved
+        condition: feature == 'leave_wild_shape'
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - name: feature
+      type: string
+    - name: beast_form
+      type: string
+      required: false
+    - param_lasting_state_a0a632fef1e150e2
+  qualify_srd_form_attack:
+    description: Whether an attack of the attacker's form can reach the target, in words for the player, before
+      the attack is made. attack_srd_transformed_form decides every attack.
+    effects:
+    - require:
+        condition: actor_state.form_attack_names != null and len(actor_state.form_attack_names) > 0
+        error: This form has no attack.
+    - condition: attack_name != null and attack_distance != null and actor_state.form_current_source_id != null
+      on_true:
+      - call: lookup_srd_transformation_form
+        params:
+          form_id: '{lasting_state.transformation_sources[actor_state.form_current_source_id].form_id}'
+        export_context:
+          _reaching_beast: _transformation_form
+      - require:
+          condition: attack_name in _reaching_beast.attacks
+          error: This form has no such attack.
+      - require:
+          condition: attack_distance <= _reaching_beast.attacks[attack_name].long_range
+          error: That creature is out of reach.
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - name: attack_name
+      type: string
+      required: false
+    - name: attack_distance
+      type: number
+      minimum: 0
+      required: false
     - param_lasting_state_a0a632fef1e150e2
   validate_srd_transformation_form:
     effects:
@@ -165949,11 +166804,23 @@ tools:
         field: _transformation_optional_character_ref
         value: _target_character_id
       condition: target_character != null
-    - table_lookup:
-        table: definitions.spells
-        key: spell
-        required: true
-      store_as: _installed_form_profile
+    - condition: spell in definitions.srd_feature_forms
+      on_true:
+      - set:
+          field: _installed_form_profile
+          value: definitions.srd_feature_forms[spell]
+      - set:
+          field: _installed_form_ticks
+          value: duration_ticks
+      on_false:
+      - table_lookup:
+          table: definitions.spells
+          key: spell
+          required: true
+        store_as: _installed_form_profile
+      - set:
+          field: _installed_form_ticks
+          value: _installed_form_profile.duration_rounds * 2
     - condition: spell == 'shapechange' and target_character == null
       on_true:
       - require:
@@ -166632,7 +167499,7 @@ tools:
           appearance: appearance
           equipment_policy: equipment_policy
           started_tick: lasting_state.lasting_tick
-          expires_tick: lasting_state.lasting_tick + _installed_form_profile.duration_rounds * 2
+          expires_tick: lasting_state.lasting_tick + _installed_form_ticks
           concentration: _installed_form_profile.concentration
           permanent: false
           serial: lasting_state.transformation_serial
@@ -166673,7 +167540,7 @@ tools:
     - set:
         field: target_state.has_transformations
         value: true
-    - condition: _installed_form_profile.profile == 'beast'
+    - condition: _installed_form_profile.profile == 'beast' and not (spell in definitions.srd_feature_forms)
       on_true:
       - call: lookup_srd_transformation_form
         params:
@@ -166763,6 +167630,12 @@ tools:
     - param_actual_spell_level_5b9db6e94d59a036
     - param_accept_temporary_hp_e1c3536a4839aa21
     - param_target_character_115ee703de5226a5
+    - name: duration_ticks
+      type: integer
+      minimum: 0
+      required: false
+      default: 0
+      description: How long a class feature's form lasts, on the clock. A spell's own record says it for a spell.
     - param_casting_ability_07bd4ccaae9692be
     - param_casting_modifier_b91550cb60cae46b
     - name: equipment_policy
@@ -167230,8 +168103,8 @@ tools:
         field: _attacking_form
         value: lasting_state.transformation_sources[actor_state.form_current_source_id]
     - require:
-        condition: _attacking_form.spell_id == 'polymorph'
-        error: This form attack requires the selected Polymorph source.
+        condition: _attacking_form.spell_id == 'polymorph' or _attacking_form.spell_id in definitions.srd_feature_forms
+        error: This form attack requires the selected Polymorph source or a class feature's form.
     - call: lookup_srd_transformation_form
       params:
         form_id: '{_attacking_form.form_id}'
@@ -167249,6 +168122,23 @@ tools:
     - require:
         condition: _form_attack.prone_max_size_rank < 0 or target_state.size_rank != null
         error: This source rider needs the target's actual saved size.
+    - set:
+        field: _form_attack_title
+        value: '''Polymorph attack'''
+    - set:
+        field: _form_attack_routine
+        value: use_multiattack
+    # A form a class feature gives makes its Multiattack by itself: with the first attack that is part of it, and
+    # with each one after until it is used up.
+    - condition: _attacking_form.spell_id in definitions.srd_feature_forms
+      on_true:
+      - set:
+          field: _form_attack_title
+          value: '_attacking_beast.name + '': '' + attack_name'
+      - set:
+          field: _form_attack_routine
+          value: use_haste_action != true and actor_state.spell_slow != true and lookup(_attacking_beast.multiattack, 'attack',
+            attack_name, 'count', 0) > 0
     - set:
         field: _form_attack_advantage
         value: advantage
@@ -167326,7 +168216,7 @@ tools:
         fear_source_in_sight: '{fear_source_in_sight}'
         advantage: '{_form_attack_advantage}'
         disadvantage: '{disadvantage}'
-        use_multiattack: '{use_multiattack}'
+        use_multiattack: '{_form_attack_routine}'
         witness_state_ids: '{witness_state_ids}'
         attack_uses_weapon: false
         minor_elementals_damage_type: '{minor_elementals_damage_type}'
@@ -167382,10 +168272,22 @@ tools:
     metadata:
       model_behavior: resolves_player_intent
       category: combat
+      player_controls:
+        confirmation: required
+        response: on_request
+        actor_parameter: actor_state
+        preflight:
+        - qualify_srd_form_attack
+        checks:
+        - condition: combat.phase == "turn_active"
+          reason: Only on your turn in combat.
+        - condition: combat.active_actor_can_act == true
+          reason: You can't act right now.
       result_card:
         version: 1
         footprint: compact
-        title: Polymorph attack
+        title:
+          path: context._form_attack_title
         equation:
           die_sides: 20
           roll:
@@ -302773,7 +303675,10 @@ tools:
         value: false
       condition: (_body_record.spell_id == 'polymorph' and target_state.temp_hp == 0) or (_body_record.spell_id
         == 'true_polymorph' and target_state.is_alive != true) or (_body_record.spell_id == 'gaseous_form'
-        and target_state.hp == 0)
+        and target_state.hp == 0) or (_body_record.spell_id in definitions.srd_feature_forms and (target_state.is_alive
+        != true or target_state.hp == 0 or 'incapacitated' in target_state.conditions or 'paralyzed' in target_state.conditions
+        or 'petrified' in target_state.conditions or 'stunned' in target_state.conditions or 'unconscious'
+        in target_state.conditions))
     - condition: _body_record_active == true
       on_true:
       - condition: at_tick + 0.000000001 < _body_record.started_tick
@@ -350729,6 +351634,13 @@ tools:
         field: _form_source_active
         value: false
       condition: _form_source.spell_id == 'gaseous_form' and target_state.hp == 0
+    - set:
+        field: _form_source_active
+        value: false
+      condition: _form_source.spell_id in definitions.srd_feature_forms and (target_state.is_alive != true
+        or target_state.hp == 0 or 'incapacitated' in target_state.conditions or 'paralyzed' in target_state.conditions
+        or 'petrified' in target_state.conditions or 'stunned' in target_state.conditions or 'unconscious'
+        in target_state.conditions)
     - condition: _form_source_active == true and _form_source.spell_id == 'wind_walk' and (_form_source.mode
         == 'to_normal' or _form_source.mode == 'to_cloud') and lasting_state.lasting_tick >= _form_source.transition_tick
       on_true:
@@ -351278,7 +352190,8 @@ tools:
         on_true:
         - set:
             field: _form_test_modifier
-            value: _d20_beast.skills[skill] - ((_d20_beast.ability_scores[ability] - 10) // 2) + _ability_modifier
+            value: if(actor_state.form_keeps_features == true, _d20_beast.skills[skill], _d20_beast.skills[skill]
+              - ((_d20_beast.ability_scores[ability] - 10) // 2) + _ability_modifier)
       - condition: actor_state.form_retain_proficiencies == true
         on_true:
         - set:
@@ -354755,7 +355668,8 @@ tools:
             value: target_state.form_wind_only_actions
         - set:
             field: combat.active_actor_form_restricted
-            value: target_state.form_statistics_replaced and target_state.form_can_cast != true
+            value: target_state.form_statistics_replaced and target_state.form_can_cast != true and target_state.form_keeps_features
+              != true
       - set:
           field: _projected_body_immunities
           value: target_state.form_body_condition_immunities
@@ -370252,7 +371166,8 @@ tools:
         value: actor_state.form_wind_only_actions == true
     - set:
         field: combat.active_actor_form_restricted
-        value: actor_state.form_statistics_replaced == true and actor_state.form_can_cast != true
+        value: actor_state.form_statistics_replaced == true and actor_state.form_can_cast != true and actor_state.form_keeps_features
+          != true
     - set:
         field: combat.active_actor_can_act
         value: false
@@ -371212,7 +372127,8 @@ tools:
         value: actor.form_wind_only_actions == true
     - set:
         field: combat.active_actor_form_restricted
-        value: actor.form_statistics_replaced == true and actor.form_can_cast != true
+        value: actor.form_statistics_replaced == true and actor.form_can_cast != true and actor.form_keeps_features
+          != true
     - condition: lasting_state.has_guardian_sources == true
       on_true:
       - call: start_srd_guardian_turn
@@ -384506,6 +385422,12 @@ tools:
         field: target_state.form_has_recharge
         value: false
     - set:
+        field: target_state.form_keeps_features
+        value: false
+    - set:
+        field: target_state.form_attack_names
+        value: []
+    - set:
         field: target_state.form_statistics_replaced
         value: false
     - set:
@@ -384763,8 +385685,22 @@ tools:
             field: target_state.form_can_cast
             value: _winning_form.spell_id == 'shapechange'
         - set:
+            field: target_state.form_keeps_features
+            value: _winning_form.spell_id in definitions.srd_feature_forms
+        - set:
+            field: _form_attack_names
+            value: []
+        - set:
+            field: _form_attack_names
+            value: definitions.srd_beast_attack_names[_winning_form.form_id]
+          condition: target_state.form_keeps_features == true and _winning_form.form_id in definitions.srd_beast_attack_names
+        - set:
+            field: target_state.form_attack_names
+            value: _form_attack_names
+        - set:
             field: target_state.form_can_speak
-            value: _winning_form.spell_id == 'shapechange' or _winning_form.spell_id == 'animal_shapes'
+            value: _winning_form.spell_id == 'shapechange' or _winning_form.spell_id == 'animal_shapes' or target_state.form_keeps_features
+              == true
         - set:
             field: target_state.form_equipment_melded
             value: _winning_form.spell_id != 'shapechange'
@@ -384773,7 +385709,7 @@ tools:
             value: _winning_form.spell_id != 'shapechange'
         - set:
             field: target_state.form_retain_proficiencies
-            value: _winning_form.spell_id == 'shapechange'
+            value: _winning_form.spell_id == 'shapechange' or target_state.form_keeps_features == true
         - set:
             field: target_state.form_appearance
             value: _projected_beast.name
@@ -385018,6 +385954,34 @@ tools:
           - set:
               field: target_state.passive_perception
               value: 10 + ((target_state.form_ability_scores.wisdom - 10) // 2) + _form_perception_proficiency
+        - condition: target_state.form_keeps_features == true
+          on_true:
+          - set:
+              field: _form_mind_patch
+              value:
+                intelligence: target_state.form_base_abilities.intelligence
+                wisdom: target_state.form_base_abilities.wisdom
+                charisma: target_state.form_base_abilities.charisma
+          - set:
+              field: target_state.form_ability_scores
+              value: merge(target_state.form_ability_scores, _form_mind_patch)
+          - for_each:
+              collection: definitions.srd_advancement_abilities
+              as: _form_better_ability
+              do:
+              - set:
+                  field: target_state.saving_throw_modifiers.{_form_better_ability}
+                  value: max(_projected_beast.saving_throw_modifiers[_form_better_ability], (target_state.form_ability_scores[_form_better_ability]
+                    - 10) // 2 + if(_form_better_ability in _form_retained_training.saves, _form_retained_training.proficiency_bonus,
+                    0))
+          - set:
+              field: target_state.passive_perception
+              value: max(_projected_beast.passive_perception, 10 + (target_state.form_ability_scores.wisdom - 10)
+                // 2 + if('perception' in _form_retained_training.skills, _form_retained_training.proficiency_bonus,
+                0))
+          - set:
+              field: target_state.languages
+              value: target_state.form_base_statistics.languages
         - set:
             field: target_state.concentration_save_modifier
             value: target_state.saving_throw_modifiers.constitution
@@ -385401,6 +386365,22 @@ tools:
         - set:
             field: target_state.skill_check_modifiers
             value: _form_skill_modifiers
+        - for_each:
+            collection: definitions.srd_skill_abilities
+            as: _form_skill_row
+            do:
+            - set:
+                field: _form_skill_id
+                value: _form_skill_row.id
+            - set:
+                field: _form_skill_modifier
+                value: (target_state.form_ability_scores[_form_skill_row.ability] - 10) // 2 + if(_form_skill_id
+                  in _form_retained_training.skills, _form_retained_training.proficiency_bonus, 0)
+            - set:
+                field: target_state.skill_check_modifiers.{_form_skill_id}
+                value: if(_form_skill_id in _projected_beast.skills, max(_form_skill_modifier, _projected_beast.skills[_form_skill_id]),
+                  _form_skill_modifier)
+          condition: target_state.form_keeps_features == true
       - condition: _winning_form.profile == 'mist' or (_winning_form.profile == 'wind' and (_winning_form.mode
           == 'cloud' or _winning_form.mode == 'to_normal'))
         on_true:
@@ -390074,6 +391054,9 @@ tools:
     description: Whether an attack's mode and ability fit the weapon in the attacker's hand, in words
       for the player, before the attack is made. resolve_srd_settled_weapon_attack decides every attack.
     effects:
+    - require:
+        condition: actor_state.form_equipment_melded != true
+        error: You can't use weapons in this form.
     - set:
         field: _held_weapon_id
         value: weapon

@@ -57003,6 +57003,8 @@
               "font_of_magic_slot",
               "quickened_spell",
               "sorcerous_restoration",
+              "wild_shape",
+              "leave_wild_shape",
               "dragon_wings",
               "dismiss_dragon_wings",
               "restore_dragon_wings",
@@ -57140,6 +57142,11 @@
             "maximum": 4,
             "minimum": 1,
             "type": "integer",
+            "x-sylvia-gm-role": "choice"
+          },
+          "beast_form": {
+            "description": "The Beast form Wild Shape takes, by its id, one of the forms the Druid knows.",
+            "type": "string",
             "x-sylvia-gm-role": "choice"
           }
         },
@@ -60492,6 +60499,30 @@
             "mounted": false,
             "target_is_charmer": false,
             "use_graze_on_miss": false
+          },
+          "spatial_preview": "segment",
+          "target_reference": "participant_ref"
+        },
+        {
+          "actor_reference": "participant_ref",
+          "bindings": {
+            "actor_state": "actor",
+            "target_state": "target"
+          },
+          "choices": {
+            "attack_name": {
+              "from": "actor_state.form_attack_names",
+              "label": "value"
+            }
+          },
+          "granted_when": "actor_state.form_attack_names != null and len(actor_state.form_attack_names) > 0",
+          "id": "attack-form",
+          "intent": "attack_srd_transformed_form",
+          "label": "Attack in this form",
+          "params": {
+            "advantage": false,
+            "disadvantage": false,
+            "fear_source_in_sight": false
           },
           "spatial_preview": "segment",
           "target_reference": "participant_ref"
