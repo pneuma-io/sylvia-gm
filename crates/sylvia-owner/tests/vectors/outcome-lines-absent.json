@@ -199,6 +199,7 @@
           "death_successes": 0,
           "dodging": false,
           "exhaustion_level": 0,
+          "feet_moved": null,
           "fighting_actor_ids": [
             "neri"
           ],
@@ -1062,6 +1063,7 @@
           "death_successes": 0,
           "dodging": false,
           "exhaustion_level": 0,
+          "feet_moved": null,
           "fighting_actor_ids": [
             "neri"
           ],

@@ -180,6 +180,9 @@ pub struct OfferedChoice {
     pub options: Vec<OfferedOption>,
     /// `many`: how many to take.
     pub count: Option<(i64, i64)>,
+    /// `many`: how many the rules give, when fewer than that are left to take.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub asks: Option<i64>,
     /// `allocate`: the total cost to spend.
     pub points: Option<i64>,
     /// `assign`: the values to place, one per option.
@@ -913,9 +916,11 @@ impl Rules {
             };
             let (mut offered_choice, rows) = offered;
             offered_choice.row = row.map(str::to_owned);
-            if !answerable(&offered_choice) {
-                // Nothing on offer can answer it: not the player's to fix, so it isn't offered
-                // and the level goes ahead without it.
+            ask_for_what_is_left(&mut offered_choice);
+            let none_left = offered_choice.asks.is_some() && offered_choice.nothing_left();
+            if none_left || !answerable(&offered_choice) {
+                // Nothing on offer can answer it: not the player's to fix, so the level goes ahead
+                // without it. A list with nothing left on it is offered as that.
                 let label = &offered_choice.label;
                 let reason = match &offered_choice.values {
                     Some(values) => {
@@ -926,9 +931,16 @@ impl Rules {
                 };
                 walk.findings.push(Finding::ruleset(UNANSWERABLE, Some(&key), reason));
                 walk.named.push(named_row(&offered_choice, &[], "", true));
-                return None;
+                let picked = offered_choice.answer(picks).is_some_and(|given| *given != json!([]));
+                if none_left {
+                    walk.offered.push(offered_choice.clone());
+                }
+                if !none_left || !picked {
+                    return None;
+                }
+            } else {
+                walk.offered.push(offered_choice.clone());
             }
-            walk.offered.push(offered_choice.clone());
             let given = offered_choice.answer(picks);
             let nothing = Json::Array(Vec::new());
             let answer = given.or_else(|| offered_choice.optional().then_some(&nothing))?;
@@ -1023,6 +1035,7 @@ impl Rules {
             row: None,
             options: Vec::new(),
             count: None,
+            asks: None,
             points: None,
             values: None,
             max_length: (choice.pick == Pick::Text).then_some(choice.max_length),
@@ -1639,6 +1652,15 @@ fn picks_something(answer: &Value) -> bool {
 enum Judged {
     Pick(Value, Vec<String>),
     Text(String),
+}
+
+/// A list with fewer options left than the rules give asks for the ones there are.
+fn ask_for_what_is_left(choice: &mut OfferedChoice) {
+    let available = choice.options.iter().filter(|option| option.available).count() as i64;
+    if let Some((min, _)) = choice.count.filter(|(min, _)| choice.pick == "many" && *min > available) {
+        choice.asks = Some(min);
+        choice.count = Some((available, available));
+    }
 }
 
 /// Whether the options on offer can answer `choice` at all: one available option for `one` and

@@ -283,6 +283,13 @@
       progress = 'Nothing left';
     } else if (choice.pick === 'many') {
       const [least, most] = countOf(choice);
+      if (choice.asks) {
+        const left =
+          least === 1
+            ? 'only 1 is left on this list, so take that one'
+            : `only ${least} are left on this list, so take them all`;
+        body = `<p class="lu-note">The rules give ${escapeHtml(choice.asks)} here, but ${left}.</p>${body}`;
+      }
       const taken = chosenIds(answer).length;
       if (!least && !taken && !betweenLevels(card)) progress = 'Optional';
       else progress = `${taken} of ${least && least !== most ? `${least} to ${most}` : most}`;
