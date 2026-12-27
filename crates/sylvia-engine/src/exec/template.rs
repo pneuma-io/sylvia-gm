@@ -2,6 +2,7 @@
 
 use super::context::ExecutionContext;
 use crate::expr::value::{Dict, Value};
+use std::collections::BTreeMap;
 
 /// A placeholder's path, `[a-zA-Z_][a-zA-Z0-9_]*(?:\.[a-zA-Z_][a-zA-Z0-9_]*)*`, if `text` is
 /// exactly one.
@@ -72,6 +73,28 @@ fn fill(template: &str, mut write: impl FnMut(&str, &mut String)) -> String {
     }
     out.push_str(rest);
     out
+}
+
+/// The parameters of `params` that are one of the calling rule's own inputs, or a part of one that is an
+/// object, passed on unchanged; and what a refusal calls that input.
+pub(crate) fn passed_inputs(params: &Dict, context: &ExecutionContext<'_>) -> BTreeMap<String, String> {
+    let mut names = BTreeMap::new();
+    for (parameter, value) in params.iter() {
+        let Value::Str(text) = value else { continue };
+        let Some(path) = text.strip_prefix('{').and_then(|t| t.strip_suffix('}')) else { continue };
+        let (input, part) = path.split_once('.').map_or((path, None), |(input, part)| (input, Some(part)));
+        // A name the rule has set itself holds its own value, not the input.
+        if !placeholder_path(path) || context.vars.contains_key(input) {
+            continue;
+        }
+        let name = context.budget.input_name(input);
+        match (context.params.get(input), part) {
+            (Some(_), None) => names.insert(parameter.clone(), name),
+            (Some(Value::Dict(_)), Some(part)) => names.insert(parameter.clone(), format!("{name}.{part}")),
+            _ => None,
+        };
+    }
+    names
 }
 
 /// An exact `{path}` keeps the value's type, other text is interpolated, and non-text values
