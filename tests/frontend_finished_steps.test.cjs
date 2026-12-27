@@ -43,6 +43,17 @@ test('an attack the end of the turn finishes shows its card before the turn\'s o
     assert.ok(at(html, `>${step.result_card.title}<`) < at(html, `>${play.result.result_card.title}<`));
 });
 
+test('a spell finished in several steps shows one card, with each of its rays once', () => {
+  const play = plays.rays;
+  const steps = play.result.resolved_first;
+  assert.ok(steps.length > 1);
+  const html = story(play);
+  assert.equal(cards(html), 1 + (play.result.result_card ? 1 : 0));
+  const rays = steps.at(-1).result_card.summary.filter((row) => row.label === 'Wolf');
+  assert.deepEqual(rays.map((row) => row.value.split(';')[0]), ['Hit against AC 12', 'Miss', 'Hit against AC 12']);
+  for (const damage of [6, 4]) at(html, `Hit against AC 12; damage ${damage}<`);
+});
+
 test('a fall the end of the turn begins shows its card after the turn\'s own', () => {
   const play = plays["after the turn's end"];
   const html = story(play);
