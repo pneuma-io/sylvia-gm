@@ -20645,7 +20645,7 @@
           "summon_distance": {
             "description": "Distance from the caster to the creature's unoccupied space in feet.",
             "minimum": 0,
-            "type": "integer",
+            "type": "number",
             "x-sylvia-gm-role": "ruling"
           },
           "summon_id": {
@@ -26446,7 +26446,7 @@
           "summon_distance": {
             "description": "Distance from the caster to the creature's unoccupied space in feet.",
             "minimum": 0,
-            "type": "integer",
+            "type": "number",
             "x-sylvia-gm-role": "ruling"
           },
           "summon_id": {
@@ -32075,7 +32075,7 @@
           "summon_distance": {
             "description": "Distance from the caster to the creature's unoccupied space in feet.",
             "minimum": 0,
-            "type": "integer",
+            "type": "number",
             "x-sylvia-gm-role": "ruling"
           },
           "summon_id": {
@@ -37304,7 +37304,7 @@
           "summon_distance": {
             "description": "Distance from the caster to the creature's unoccupied space in feet.",
             "minimum": 0,
-            "type": "integer",
+            "type": "number",
             "x-sylvia-gm-role": "ruling"
           },
           "summon_id": {
@@ -42337,7 +42337,7 @@
           "summon_distance": {
             "description": "Distance from the caster to the creature's unoccupied space in feet.",
             "minimum": 0,
-            "type": "integer",
+            "type": "number",
             "x-sylvia-gm-role": "ruling"
           },
           "summon_id": {
@@ -52718,7 +52718,7 @@
           "distance": {
             "maximum": 5,
             "minimum": 0,
-            "type": "integer",
+            "type": "number",
             "x-sylvia-gm-fact": {
               "fact": "distance",
               "from": "actor",
@@ -53391,7 +53391,7 @@
           "flee_distance": {
             "maximum": 1000,
             "minimum": 0,
-            "type": "integer",
+            "type": "number",
             "x-sylvia-gm-role": "ruling"
           },
           "known_spell_effect": {
@@ -53532,7 +53532,7 @@
           "distance": {
             "maximum": 100000,
             "minimum": 0,
-            "type": "integer",
+            "type": "number",
             "x-sylvia-gm-role": "ruling"
           },
           "lasting_state": {
@@ -53898,7 +53898,7 @@
           "distance": {
             "maximum": 5,
             "minimum": 0,
-            "type": "integer",
+            "type": "number",
             "x-sylvia-gm-fact": {
               "fact": "distance",
               "from": "actor",

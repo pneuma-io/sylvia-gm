@@ -1287,7 +1287,7 @@ fn wolf_turn_at(id: &str, at: [f64; 3], after: Vec<J>, rolls: Vec<J>, expect: J)
 }
 
 /// The wolf's Bite with its distance and both sight facts left out. On the map the engine
-/// measures them (5 ft, gap between the two spaces; each can see the other), the result lists
+/// measures them (0 ft, the two circles touch; each can see the other), the result lists
 /// them, and the Bite lands (at Disadvantage: the bard is Dodging).
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
@@ -1309,7 +1309,7 @@ fn a_bite_measures_its_distance_and_sight_on_the_map() {
             {"subject": "tool_results", "path": [4, "result", "status"], "equals": "action_committed"},
             {"subject": "tool_results", "path": [4, "result", "result", "derived_facts"], "equals": [
                 {"input": "actor_can_see_target", "value": true, "source": "map"},
-                {"input": "attack_distance", "value": 5, "source": "map"},
+                {"input": "attack_distance", "value": 0, "source": "map"},
                 {"input": "target_can_see_actor", "value": true, "source": "map"},
                 {"input": "target_is_charmer", "value": false, "source": "record"},
                 {"input": "witness_state_ids", "value": ["wolf-1"], "source": "map"}]},
@@ -1319,9 +1319,9 @@ fn a_bite_measures_its_distance_and_sight_on_the_map() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
-/// The GM says the wolf is 5 ft away, but on the map it is 30 ft away. The measured
+/// The GM says the wolf is 5 ft away, but on the map it is 25 ft away. The measured
 /// distance wins, so the Bite is refused as out of reach before anything is rolled or saved, and
-/// the refusal says what was measured (PR 3h): 30 ft from the map, where the GM gave 5.
+/// the refusal says what was measured (PR 3h): 25 ft from the map, where the GM gave 5.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_measured_distance_wins_over_the_gm_and_decides_reach() {
@@ -1335,16 +1335,15 @@ fn a_measured_distance_wins_over_the_gm_and_decides_reach() {
             {"subject": "tool_results", "path": [4, "result", "reason"],
              "equals": "The target must be within this attack's declared reach or range."},
             {"subject": "tool_results", "path": [4, "result", "derived_facts", 1],
-             "equals": {"input": "attack_distance", "value": 30, "given": 5, "source": "map"}},
+             "equals": {"input": "attack_distance", "value": 25, "given": 5, "source": "map"}},
             {"subject": "state", "path": [ENTITIES, "neri", "hp"], "equals": 9}
         ]),
     );
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
-/// The grid's diagonal (SRD 5.2.1: on a grid, a diagonal square is 5 ft away): the wolf in the
-/// bard's diagonal neighbouring square is within its Bite's 5-ft reach. Before, the gap between
-/// the two spaces measured 6 ft and the Bite was refused.
+/// The wolf in the bard's diagonal neighbouring square is within its Bite's 5-ft reach: 2.1 ft from
+/// circle to circle. Once, the gap between the two spaces measured 6 ft and the Bite was refused.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_diagonal_neighbour_is_within_a_five_foot_bite() {
@@ -1364,7 +1363,7 @@ fn a_diagonal_neighbour_is_within_a_five_foot_bite() {
         json!([
             {"subject": "tool_results", "path": [4, "result", "status"], "equals": "action_committed"},
             {"subject": "tool_results", "path": [4, "result", "result", "derived_facts", 1],
-             "equals": {"input": "attack_distance", "value": 5, "source": "map"}},
+             "equals": {"input": "attack_distance", "value": 2.1, "source": "map"}},
             {"subject": "state", "path": [ENTITIES, "neri", "hp"], "equals": 2}
         ]),
     );
@@ -1406,8 +1405,8 @@ fn a_diagonal_neighbour_is_within_touch() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
-/// The grid's diagonal for reach: a 10-ft reach attack on the bard two squares away diagonally
-/// lands (10 ft on the grid; 14.1 ft centre to centre, 13 ft by the straight-line gap).
+/// A 10-ft reach attack on the bard two squares away diagonally lands: 9.1 ft from the edge of one
+/// circle to the edge of the other, 14.1 ft from middle to middle.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn two_diagonal_squares_are_within_a_ten_foot_reach() {
@@ -1426,7 +1425,7 @@ fn two_diagonal_squares_are_within_a_ten_foot_reach() {
         ],
         json!([
             {"subject": "tool_results", "path": [4, "result", "status"], "equals": "action_committed"},
-            {"subject": "tool_results", "path": [4, "result", "result", "derived_facts", 1, "value"], "equals": 10},
+            {"subject": "tool_results", "path": [4, "result", "result", "derived_facts", 1, "value"], "equals": 9.1},
             {"subject": "state", "path": [ENTITIES, "neri", "hp"], "equals": 2}
         ]),
     );
@@ -1683,15 +1682,15 @@ fn a_dagger_thrown_from_fifteen_feet_is_named_as_a_throw() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
-/// A dagger thrown at the wolf 12 squares away diagonally is 60 ft on the
-/// grid, exactly its long range (at Disadvantage); the straight line (84.9 ft) refused it.
+/// A dagger thrown across the ruler's lines at a wolf 60 ft away from circle to circle, exactly its
+/// long range (at Disadvantage).
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_thrown_dagger_reaches_its_long_range_diagonally() {
     let result = bard_attacks_wolf_at(
         "dagger-long-diagonal",
         [-30.0, -30.0, 0.0],
-        body("wolf-1", [30.0, 30.0, 0.0], "beast"),
+        body("wolf-1", [9.0, 22.0, 0.0], "beast"),
         "thrown",
         vec![
             json!({"sides": 20, "value": 18}),
@@ -1769,7 +1768,7 @@ fn an_unrecorded_charm_is_left_to_the_gm() {
         vec![json!({"sides": 20, "value": 15}), json!({"sides": 4, "value": 3})],
         vec![json!({"subject": "tool_results", "path": [2, "result", "result", "derived_facts"], "equals": [
             json!({"input": "actor_can_see_target", "value": true, "source": "map"}),
-            json!({"input": "attack_distance", "value": 5, "source": "map"}),
+            json!({"input": "attack_distance", "value": 0, "source": "map"}),
             json!({"input": "target_can_see_actor", "value": true, "source": "map"}),
             json!({"input": "witness_state_ids", "value": ["neri"], "source": "map"}),
         ]})],
@@ -1805,7 +1804,7 @@ fn an_ordinary_mount_is_left_to_the_gm() {
         vec![json!({"sides": 20, "value": 15}), json!({"sides": 4, "value": 3})],
         vec![json!({"subject": "tool_results", "path": [2, "result", "result", "derived_facts"], "equals": [
             json!({"input": "actor_can_see_target", "value": true, "source": "map"}),
-            json!({"input": "attack_distance", "value": 5, "source": "map"}),
+            json!({"input": "attack_distance", "value": 0, "source": "map"}),
             json!({"input": "target_can_see_actor", "value": true, "source": "map"}),
             json!({"input": "target_is_charmer", "value": false, "source": "record"}),
             json!({"input": "witness_state_ids", "value": ["neri"], "source": "map"}),
@@ -1828,7 +1827,7 @@ fn an_attack_that_says_nothing_of_a_mount_is_carried_out() {
             json!({"subject": "tool_results", "path": [2, "result", "status"], "equals": "action_committed"}),
             json!({"subject": "tool_results", "path": [2, "result", "result", "derived_facts"], "equals": [
                 json!({"input": "actor_can_see_target", "value": true, "source": "map"}),
-                json!({"input": "attack_distance", "value": 5, "source": "map"}),
+                json!({"input": "attack_distance", "value": 0, "source": "map"}),
                 json!({"input": "target_can_see_actor", "value": true, "source": "map"}),
                 json!({"input": "target_is_charmer", "value": false, "source": "record"}),
                 json!({"input": "witness_state_ids", "value": ["neri"], "source": "map"}),
@@ -11507,7 +11506,7 @@ fn bard_strikes_unarmed() -> J {
     )
 }
 
-const OUT_OF_REACH_ROUTES: &str = "Target 35 ft away; melee reach 5 ft; 30 ft of movement left. In hand: \
+const OUT_OF_REACH_ROUTES: &str = "Target 30 ft away; melee reach 5 ft; 30 ft of movement left. In hand: \
      dagger (melee or thrown 20/60 ft). Unarmed Strike: melee reach. Move within reach first if the movement \
      covers it, then attack; otherwise use a mode that reaches from here.";
 
@@ -11580,7 +11579,7 @@ fn an_out_of_reach_attack_resolves_as_a_throw() {
 }
 
 /// With nothing in hand, the attack's refusal names the Unarmed Strike and the routes. An Unarmed
-/// Strike from 35 ft is refused on the measured distance, with the instruction to act another way;
+/// Strike from 30 ft is refused on the measured distance, with the instruction to act another way;
 /// moving within reach, it resolves on the same player message.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
@@ -11601,7 +11600,7 @@ fn an_empty_handed_attack_becomes_an_unarmed_strike() {
             {"subject": "tool_results", "path": [2, "result", "reason"],
              "equals": "Nothing is in hand to attack with. An attack with no weapon is an Unarmed Strike \
                         (resolve_unarmed_strike); or switch to a prepared set that holds a weapon \
-                        (activate_srd_weapon_set). Target 35 ft away; melee reach 5 ft; 30 ft of movement left. \
+                        (activate_srd_weapon_set). Target 30 ft away; melee reach 5 ft; 30 ft of movement left. \
                         In hand: nothing. Unarmed Strike: melee reach. Move within reach first if the movement \
                         covers it, then attack; otherwise use a mode that reaches from here."},
             {"subject": "tool_results", "path": [2, "result", "validation", "field_paths"], "equals": []},
@@ -11612,6 +11611,21 @@ fn an_empty_handed_attack_becomes_an_unarmed_strike() {
             {"subject": "tool_results", "path": [4, "result", "status"], "equals": "action_committed"},
             {"subject": "tool_results", "path": [5, "result", "status"], "equals": "action_committed"}
         ]),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// She stops 2.5 ft short of the wolf's circle, no whole number of feet: her fist reaches it all the same.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn an_unarmed_strike_reaches_across_two_and_a_half_feet() {
+    let (_, state) = rift_member(0, "neri", None);
+    let result = bard_attacks_out_of_reach(
+        "unarmed-two-and-a-half-feet",
+        state,
+        vec![bard_moves_to(27.5), bard_strikes_unarmed()],
+        vec![json!({"sides": 20, "value": 15})],
+        json!([committed(2), committed(3)]),
     );
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
@@ -21454,4 +21468,276 @@ fn a_fallen_character_is_helped_in_the_next_reply() {
         ],
         1,
     );
+}
+
+/// Neri faces a wolf of `size_rank` at `at`, on `scene`'s terms, and does `then`. Her two Initiative
+/// rolls come first.
+fn neri_and_a_wolf(id: &str, size_rank: i64, at: [f64; 3], zones: J, then: Vec<J>, rolls: Vec<J>, expect: J) {
+    let (bard, bard_state) = rift_member(0, "neri", None);
+    let mut prepared = wolf();
+    prepared["arguments"]["size_rank"] = json!(size_rank);
+    let mut scene = field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"), body("wolf-1", at, "beast")]);
+    scene["zones"] = zones;
+    let mut replies = vec![
+        prepared,
+        hostile("wolf-1", "neri"),
+        tool(
+            "start_combat_encounter_entities",
+            json!({"first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+                   "second_surprised": false, "tie_winner": "first", "combat_scenes": [scene]}),
+        ),
+    ];
+    replies.extend(then);
+    replies.push(ends_the_fight());
+    let dice = [rolled(20, &[15, 5]), rolls].concat();
+    let result = play(json!({
+        "id": id, "description": "The bard and a wolf, measured from circle to circle.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+        "participants": [bard], "rolls": dice,
+        "steps": [step("I act.", replies, expect)]
+    }));
+    assert!(passed(&result), "{id}: {}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// What the map measured for the attack of tool result `index`.
+fn measured_feet(index: usize, feet: J) -> J {
+    json!({"subject": "tool_results", "path": [index, "result", "result", "derived_facts", 1],
+           "equals": {"input": "attack_distance", "value": feet, "source": "map"}})
+}
+
+/// A Large wolf drawn no wider than a person stands as near as its circle lets it. The dagger reaches
+/// it; measured from the drawn body it stood 10 ft away, and nothing on the map was in reach of it.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_large_creature_drawn_small_is_in_reach_when_the_circles_touch() {
+    neri_and_a_wolf(
+        "large-drawn-small",
+        3,
+        [7.5, 0.0, 0.0],
+        json!([]),
+        vec![bard_dagger_attack("resolve_combat_attack", "melee", false)],
+        [rolled(20, &[15]), rolled(4, &[3])].concat(),
+        json!([committed(3), measured_feet(3, json!(0))]),
+    );
+}
+
+/// The reach is a gap of 5 ft in every direction: 10 ft between the centres of two people, along the
+/// ruler's lines or across them. A tenth of a foot more is out of reach, and the refusal gives that number.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_reach_of_five_feet_is_the_gap_between_the_circles() {
+    for (name, at) in [("along", [10.0, 0.0, 0.0]), ("across", [6.0, 8.0, 0.0])] {
+        neri_and_a_wolf(
+            &format!("reach-is-the-gap-{name}"),
+            2,
+            at,
+            json!([]),
+            vec![bard_dagger_attack("resolve_combat_attack", "melee", false)],
+            [rolled(20, &[15]), rolled(4, &[3])].concat(),
+            json!([committed(3), measured_feet(3, json!(5))]),
+        );
+    }
+    let told = OUT_OF_REACH_ROUTES.replace("Target 30 ft", "Target 5.1 ft");
+    neri_and_a_wolf(
+        "reach-is-the-gap-past",
+        2,
+        [10.1, 0.0, 0.0],
+        json!([]),
+        vec![bard_dagger_attack("resolve_combat_attack", "melee", false)],
+        vec![],
+        json!([refused(
+            3,
+            &format!("The actual weapon target is beyond range or lacks a clear path on this plane. {told}")
+        )]),
+    );
+}
+
+/// In mud a foot costs two. A move of 15.2 ft costs 0.4 ft more than the 30 ft she has; she gets there
+/// and has none left. With none left she doesn't move another foot.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn the_last_foot_of_a_move_is_not_refused_where_a_foot_costs_two() {
+    neri_and_a_wolf(
+        "last-foot-in-mud",
+        2,
+        [30.0, 0.0, 0.0],
+        mud(1),
+        vec![bard_moves_to(-15.2), bard_moves_to(-16.2)],
+        vec![],
+        json!([
+            committed(3),
+            holds("neri", "movement_remaining", json!(0)),
+            refused(4, "The creature does not have enough movement remaining."),
+            {"subject": "state", "path": [LASTING, "spatial_scene", "entities", 0, "position"],
+             "equals": [-15.2, 0.0, 0.0]}
+        ]),
+    );
+}
+
+/// The crowd: twelve wolves in a ring 9.9 ft from the bard's middle, and six against her inside it.
+fn two_rings() -> Vec<[f64; 3]> {
+    let ring = |many: usize, feet: f64, turned: f64| {
+        (0..many).map(move |one| {
+            let angle = (one as f64 / many as f64 * 360.0 + turned).to_radians();
+            [(feet * angle.cos() * 10.0).round() / 10.0, (feet * angle.sin() * 10.0).round() / 10.0, 0.0]
+        })
+    };
+    ring(12, 9.9, 15.0).chain(ring(6, 5.2, 0.0)).collect()
+}
+
+/// Eighteen wolves round the bard, six against her and twelve behind them. One in the second ring is
+/// in reach of her dagger past the first.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_crowd_two_rings_deep_is_in_reach() {
+    let (bard, bard_state) = rift_member(0, "neri", None);
+    let mut names = vec!["neri".to_owned()];
+    let mut bodies = vec![body("neri", [0.0, 0.0, 0.0], "humanoid")];
+    let (mut gather, mut foes) = (Vec::new(), Vec::new());
+    for (index, at) in two_rings().into_iter().enumerate() {
+        let name = format!("wolf-{}", index + 1);
+        let mut prepared = wolf();
+        prepared["arguments"]["creature_id"] = json!(name);
+        gather.push(prepared);
+        foes.push(hostile(&name, "neri"));
+        bodies.push(body(&name, at, "beast"));
+        names.push(name);
+    }
+    // A fight holds 16; the last three stand by.
+    names.truncate(16);
+    let mut initiative = vec![20];
+    initiative.resize(names.len(), 2);
+    let dice = [rolled(20, &initiative), rolled(20, &[15]), rolled(4, &[3])].concat();
+    let result = play(json!({
+        "id": "crowd-two-rings", "description": "A pack two rings deep.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+        "participants": [bard],
+        "rolls": dice,
+        "steps": [
+            step("They gather.", gather, json!([])),
+            step("They mean her harm.", foes, json!([])),
+            step("I stab past the first of them.", vec![
+                tool("start_group_combat_encounter", json!({"combatants": names, "combat_scenes": [field(bodies)]})),
+                bard_dagger_attack("resolve_combat_attack", "melee", false),
+                ends_the_fight()
+            ], json!([committed(0), committed(1), measured_feet(1, json!(4.9)), wolf_hp_is(6)]))
+        ]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A 0.4.2 fight takes these rules with the bard's attack begun and not yet rolled. The wolf stands
+/// where a hand's reach was measured the old way; the attack completes and hits.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_042_fight_with_an_attack_open_takes_the_rules_update() {
+    let (neri, state) = rift_member(0, "neri", None);
+    let mut begun = step(
+        "I go for the wolf.",
+        vec![
+            wolf(),
+            tool(
+                "start_combat_encounter_entities",
+                json!({"first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+                       "second_surprised": false, "tie_winner": "first",
+                       "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
+                                                    body("wolf-1", [5.0, 5.0, 0.0], "beast")])]}),
+            ),
+            bard_dagger_attack("begin_srd_character_attack", "melee", false),
+        ],
+        json!([committed(2)]),
+    );
+    begun["replies"].as_array_mut().unwrap().pop();
+    begun["stopped"] = json!(true);
+    let [update, resume] = takes_the_update();
+    let after = step(
+        "The blade falls.",
+        vec![tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"})), ends_the_fight()],
+        json!([committed(0), wolf_hp_is(6)]),
+    );
+    let dice = [rolled(20, &[15, 5, 15]), rolled(4, &[3])].concat();
+    let result = play_updating(
+        "shipped-0.4.2",
+        json!({
+            "id": "update-042-attack-open", "covers": [],
+            "description": "A 0.4.2 fight takes the rules update with an attack begun.",
+            "initial_state": [{"key": "entities", "value": {"neri": state}},
+                              {"key": "state", "value": rift_state("shipped-0.4.2")}],
+            "participants": [neri],
+            "rolls": dice,
+            "steps": [begun, update, resume, after]
+        }),
+        |_| BundledSources::from_repository_root(&repository()),
+        passes_startup_check,
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Where the wolf stands on the map.
+fn wolf_stands_at(at: [f64; 3]) -> J {
+    json!({"subject": "state", "path": [LASTING, "spatial_scene", "entities", 1, "position"], "equals": at})
+}
+
+/// Commanded to approach, a wolf 7 ft away walks 3 ft and is within 5 ft, so it has obeyed and its turn
+/// ends. Nearly two feet are not enough, since it could go on. Counted in whole squares, 4 ft was still 10.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_commanded_creature_that_walks_three_feet_has_approached() {
+    let neri = NeriCast { spell: "command", ..NeriCast::new("guiding_bolt", "", "spell_slot_1", json!({})) }
+        .wolf_at(12.0)
+        .dice(rolled(20, &[1]));
+    let approaches = |x: f64| {
+        tool(
+            "resolve_srd_control_order",
+            json!({"actor_state": "wolf-1", "caster_state": "neri", "source_id": "tc01",
+                   "destination": [x, 0, 0], "safe_route": true, "shortest_route": true}),
+        )
+    };
+    let calls = vec![
+        tool(
+            "cast_spell",
+            json!({"spell": "command", "caster": "neri", "caster_state": "neri", "targets": ["wolf-1"],
+                   "slot_resource": "spell_slot_1", "command": "approach", "verbal_component_available": true}),
+        ),
+        ends_the_turn(),
+        approaches(10.1),
+        approaches(9.0),
+        ends_the_fight(),
+    ];
+    let told = "Approach must use its direct route until within 5 feet or movement is exhausted.";
+    let result = neri.play_steps(
+        "command-approach-three-feet",
+        vec![step(
+            "\"Approach!\"",
+            calls,
+            json!([committed(0), refused(2, told), committed(3), wolf_stands_at([9.0, 0.0, 0.0])]),
+        )],
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A wolf that flees from Fear has a wall behind it, 3 ft away. It goes those 3 ft and has retreated.
+/// Counted in whole squares it stood as far off as before, and its turn was refused.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_frightened_creature_that_flees_three_feet_to_a_wall_has_retreated() {
+    let cone = json!({"orientation": [1, 0]});
+    let fear =
+        NeriCast { spell: "fear", ..NeriCast::new("fireball", "cast-direction", "spell_slot_3", cone) }
+            .wolf_at(11.0)
+            .wall(wall_on_the_ground(14.5, 20.0))
+            .dice(rolled(20, &[1]));
+    let flees = tool(
+        "resolve_srd_fear_turn",
+        json!({"actor_state": "wolf-1", "can_flee": true, "safe_route": true, "destination": [14, 0, 0],
+               "route_blocked": true}),
+    );
+    let cast = fear.commits(json!([holds("wolf-1", "conditions", json!(["frightened"]))]));
+    let turn = step(
+        "I watch it run.",
+        vec![ends_the_turn(), flees, ends_the_fight()],
+        json!([committed(1), wolf_stands_at([14.0, 0.0, 0.0])]),
+    );
+    let result = fear.play_steps("fear-flight-to-a-wall", vec![cast, turn]);
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
