@@ -939,8 +939,9 @@ change to the panel. Such controls don't count towards the most a panel may decl
 
 A `use` may name an older control that its own takes the place of, on a panel that has both that one
 and a `per_feature` control: `use: {replaces: lamps, …}`. The feature's control then says `replaces:
-lamps`, and several features may name the same older control. The older one stays in the package, so
-a campaign that began with it still updates.
+lamps`, and several features may name the same older control. Name one that is used for a character:
+both would be shown beside one that isn't. The older one stays in the package, so a campaign that began
+with it still updates.
 
 The ruleset check reads a use as part of the tool that runs it, and reports a mistake at the
 feature. It also reports a feature the tool's input leaves out, a limit whose period doesn't exist
