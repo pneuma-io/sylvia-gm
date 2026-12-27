@@ -209,6 +209,7 @@
     "character-chat.css",
     "character-chat.js",
     "chat-start.js",
+    "creature-names.js",
     "desktop-drafts.js",
     "desktop-updates.js",
     "dictation-controls.js",
@@ -257,7 +258,8 @@
     "webui-bridge.js",
     "webui-login.html",
     "webui-mobile.css",
-    "webui-mobile.js"
+    "webui-mobile.js",
+    "world-import.js"
   ],
   "format": 1
 }

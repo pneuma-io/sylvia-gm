@@ -6,7 +6,9 @@ use super::context::{Combat, ExecutionContext, NestedMode};
 use super::error::{float_to_int, ExecError};
 use super::handlers;
 use super::snapshots::{refresh_entity_snapshots, refresh_participant_snapshots};
-use super::template::{resolve_params, resolve_saying, resolve_template, resolve_value, resolve_wording};
+use super::template::{
+    passed_inputs, resolve_params, resolve_saying, resolve_template, resolve_value, resolve_wording,
+};
 use super::time;
 use super::tool::{execute_tool, ToolHost};
 use crate::expr::eval::Limit;
@@ -726,6 +728,7 @@ fn handle_nested_call(
         return Err(ExecError::effect("call", "Nested tool name is required"));
     }
     let resolved = resolve_params(&params, ctx);
+    let inputs = passed_inputs(&params, ctx);
     let store_as = effect.get("store_as").cloned().unwrap_or(Value::None);
     ctx.budget.enter_call().map_err(|error| ExecError::effect("call", error.message))?;
     // The package's nested executor binds state parameters inside the call, after `enter_call`.
@@ -753,7 +756,7 @@ fn handle_nested_call(
     let choice = ctx.choice;
     let procedure = ctx.procedure_executor.clone();
     let mode = ctx.nested_mode;
-    let (result, left_empty) = budget.with_own_names(|| {
+    let (result, left_empty) = budget.with_own_names(inputs, || {
         execute_tool(
             &tool_name,
             &resolved,
@@ -775,7 +778,11 @@ fn handle_nested_call(
         let refused =
             kind == Some("precondition") || kind == Some("parameter_validation") && !ctx.budget.dry_run.get();
         if refused && result.error.as_deref().is_some_and(|e| !e.is_empty()) {
-            return Err(ExecError::precondition(tool_name, result.error.unwrap()));
+            return Err(ExecError::unknown_references(
+                tool_name,
+                result.error.unwrap(),
+                result.unknown_references,
+            ));
         }
         let message = result
             .error

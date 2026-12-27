@@ -161,6 +161,7 @@
     element('lab-ending-title').textContent = title;
     element('lab-ending-text').textContent = text;
     element('lab-ending').hidden = false;
+    document.body.classList.add('lab-ended');
   }
 
   /** Each page is a new fight under the same name, so what the app kept in the browser about the last one

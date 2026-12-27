@@ -147,3 +147,36 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768
     });
   }
 }
+
+// An enemy's card stands in the same strip, under the name the map gives it, which can be any length.
+test('an enemy with a long name keeps to its card in the strip', { timeout: TEST_TIMEOUT_MS }, async () => {
+  const browser = await chromium.launch({ headless: true, args: ['--disable-gpu'],
+    channel: process.env.SYLVIA_TEST_BROWSER_CHANNEL || (process.platform === 'win32' ? 'msedge' : undefined) });
+  try {
+    const { page, errors } = await open(browser, { width: 1440, height: 900 });
+    const long = 'The Last Watchman of the Lantern Road and All Its Bridges';
+    await page.evaluate((name) => {
+      const projection = JSON.parse(JSON.stringify(window.stripProjection));
+      for (const surface of projection.surfaces) if (Array.isArray(surface.data?.entities)) {
+        for (const body of surface.data.entities) if (body.display?.side === 'hostiles') body.display.label = name;
+      }
+      window.stripQA.renderRulesetPanelProjection(projection);
+    }, long);
+    const cards = await page.locator('.squad-contact').evaluateAll((nodes) => nodes.map((node) => {
+      const name = node.querySelector('.sq-name strong');
+      const strip = node.closest('.squad-list');
+      return { text: name.textContent, title: name.title, ellipsis: getComputedStyle(name).textOverflow,
+        past: name.getBoundingClientRect().right - node.getBoundingClientRect().right,
+        sideways: strip.scrollWidth - strip.clientWidth };
+    }));
+    assert.ok(cards.length > 0, 'the strip has an enemy');
+    for (const card of cards) {
+      assert.equal(card.text, long);
+      assert.equal(card.title, long, 'the whole name shows on hover');
+      assert.ok(card.past <= 0.5 && card.sideways <= 1, `the name stays on its card: ${JSON.stringify(card)}`);
+      assert.equal(card.ellipsis, 'ellipsis');
+    }
+    assert.deepEqual(errors, []);
+    await page.close();
+  } finally { await browser.close(); }
+});

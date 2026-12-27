@@ -548,6 +548,7 @@ fn either_roll(low: &Json, high: &[Json]) -> Option<Json> {
 fn read_context(state: &CampaignState, parameters: JsonMap, by_player: bool) -> MechanicContext {
     MechanicContext {
         campaign_id: state.campaign_id.clone(),
+        campaign_revision: state.revision,
         turn_id: String::new(),
         action_id: String::new(),
         state: state.state.clone(),

@@ -67,6 +67,7 @@ pub fn context(value: &Json, states: &Json) -> MechanicContext {
     let resolution = &value["choice_resolution"];
     MechanicContext {
         campaign_id: value["campaign_id"].as_str().unwrap().into(),
+        campaign_revision: 1,
         turn_id: value["turn_id"].as_str().unwrap().into(),
         action_id: value["action_id"].as_str().unwrap().into(),
         state: state(&value["state"], states).as_object().unwrap().clone(),
