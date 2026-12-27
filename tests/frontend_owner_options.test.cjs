@@ -143,6 +143,19 @@ test('a control the owner doesn’t list for the character is drawn nowhere', ()
   assert.ok(has(mapHtml, 'row'));
 });
 
+test('a character’s control on the whole party stands with their features, and the party’s own with the rests', () => {
+  const { api, sheet, answer } = setup();
+  sheet.actions.push({ id: 'feed', label: 'Feed Everyone', bindings: { ...actor, mates: 'party' }, available: true });
+  answer([{ action: 'feed' }], { shared: [{ action: 'moor' }] });
+  const [, features, rests] = api.panelMarkup(sheet).split('class="feature-group"');
+  assert.match(features, /aria-label="Features and items"/);
+  assert.ok(has(features, 'feed'));
+  assert.match(rests, /aria-label="Rest"/);
+  assert.ok(has(rests, 'moor') && !has(rests, 'feed'));
+  answer([], { shared: [{ action: 'moor' }] });
+  assert.equal(has(api.panelMarkup(sheet), 'feed'), false, 'not a character’s without the feature');
+});
+
 test('a refusal is the owner’s sentence, on the control', () => {
   const { api, sheet, map, answer, action } = setup();
   const reason = 'The boiler is cold.';

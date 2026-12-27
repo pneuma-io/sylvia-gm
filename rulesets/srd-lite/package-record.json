@@ -60782,6 +60782,20 @@
           "params": {},
           "per_feature": true,
           "target_reference": "participant_ref"
+        },
+        {
+          "actor_reference": "participant_ref",
+          "bindings": {
+            "actor": "actor",
+            "actor_state": "actor",
+            "feature_point": "aim_point"
+          },
+          "id": "feature-at",
+          "intent": "use_srd_feature",
+          "label": "Use a class feature at a point",
+          "params": {},
+          "per_feature": true,
+          "spatial_preview": "segment"
         }
       ],
       "allowed_placements": [
@@ -61059,6 +61073,18 @@
           "id": "feature",
           "intent": "use_srd_feature",
           "label": "Use a feature",
+          "params": {},
+          "per_feature": true
+        },
+        {
+          "bindings": {
+            "actor": "actor",
+            "actor_state": "actor",
+            "members": "party"
+          },
+          "id": "feature-party",
+          "intent": "use_srd_feature",
+          "label": "Use a feature on the party",
           "params": {},
           "per_feature": true
         }

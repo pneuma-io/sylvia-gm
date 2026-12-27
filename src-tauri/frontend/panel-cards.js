@@ -238,9 +238,10 @@
       partyAction(action)
     );
   }
+  // The party's own, such as a rest. One that also takes the character is theirs, used on the party.
   /** @param {JsonRecord} action */
   function partyAction(action) {
-    return Boolean(action?.bindings) && Object.values(action.bindings).includes('party');
+    return Boolean(action?.bindings) && Object.values(action.bindings).includes('party') && !actionBindsActor(action);
   }
   /**
    * Class features without a counted resource (Cunning Action, Lay on Hands), items a character can

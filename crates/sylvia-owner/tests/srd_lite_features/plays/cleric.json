@@ -769,5 +769,121 @@
         {"at": "ally.hp", "equals": 5}
       ]}
     ]
+  },
+  "cleric.life_domain.preserve_life/pool": {
+    "hero": {"level": 3, "max_hp": 20, "pools": {"channel_divinity": [2, 2]}},
+    "ally": {"class": "fighter", "level": 1, "max_hp": 20, "state": {"hp": 4}},
+    "elsewhere": {"class": "rogue", "level": 1, "max_hp": 24, "state": {"hp": 1}},
+    "steps": [
+      {"press": "preserve_life", "on": "party", "asks": true, "shows": [
+        {"at": "answered.choice.prompt", "equals": "You have 15 Hit Points to share, and 17 are needed to bring everyone near you to half. Who comes first?"},
+        {"at": "answered.choice.options", "equals": [{"option_id": "evenly", "label": "Share them evenly"}, {"option_id": "ally", "label": "Bram Alder first, 4 of 20"}, {"option_id": "elsewhere", "label": "Pip Venn first, 1 of 24"}]},
+        {"at": "hero.resources.channel_divinity", "equals": 2}
+      ]},
+      {"answer": "ally", "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "answered.card.details.0.value", "book": "pool"},
+        {"at": "answered.card.details.1.value", "book": "most_healing_used"},
+        {"at": "ally.hp", "book": "first_can_reach"},
+        {"at": "elsewhere.hp", "equals": 10},
+        {"at": "hero.resources.channel_divinity", "equals": 1}
+      ]},
+      {"press": "preserve_life", "on": "party", "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "elsewhere.hp", "book": "second_can_reach"},
+        {"at": "hero.resources.channel_divinity", "equals": 0}
+      ]}
+    ]
+  },
+  "cleric.life_domain.preserve_life/leftover": {
+    "hero": {"level": 3, "max_hp": 20, "pools": {"channel_divinity": [2, 2]}},
+    "ally": {"class": "fighter", "level": 1, "max_hp": 20, "state": {"hp": 4}},
+    "steps": [
+      {"press": "preserve_life", "on": "party", "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "ally.hp", "book": "hp"},
+        {"at": "answered.card.details.3.label", "equals": "Not needed"},
+        {"at": "answered.card.details.3.value", "book": "unused"}
+      ]}
+    ]
+  },
+  "cleric.life_domain.preserve_life/odd-maximum": {
+    "hero": {"level": 3, "max_hp": 20, "pools": {"channel_divinity": [2, 2]}},
+    "ally": {"class": "fighter", "level": 1, "max_hp": 21, "state": {"hp": 4}},
+    "steps": [
+      {"press": "preserve_life", "on": "party", "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "ally.hp", "book": "hp"}
+      ]}
+    ]
+  },
+  "cleric.life_domain.preserve_life/not-bloodied": {
+    "hero": {"level": 3, "max_hp": 20, "pools": {"channel_divinity": [2, 2]}},
+    "ally": {"class": "fighter", "level": 1, "max_hp": 20, "state": {"hp": 11}},
+    "steps": [
+      {"press": "preserve_life", "on": "party", "refused": true, "shows": [
+        {"at": "answered.refused", "equals": "Nobody within 30 feet is below half their Hit Points.", "book": "can_choose"},
+        {"at": "ally.hp", "equals": 11},
+        {"at": "hero.resources.channel_divinity", "equals": 2}
+      ]}
+    ]
+  },
+  "cleric.life_domain.preserve_life/exactly-half": {
+    "hero": {"level": 3, "max_hp": 20, "pools": {"channel_divinity": [2, 2]}, "state": {"hp": 4}},
+    "ally": {"class": "fighter", "level": 1, "max_hp": 20, "state": {"hp": 10}},
+    "steps": [
+      {"press": "preserve_life", "on": "party", "shows": [
+        {"at": "answered.status", "equals": "committed", "book": "can_choose"},
+        {"at": "hero.hp", "equals": 10},
+        {"at": "ally.hp", "from": 10, "book": "healed"}
+      ]}
+    ]
+  },
+  "cleric.life_domain.preserve_life/at-zero": {
+    "hero": {"level": 3, "max_hp": 20, "pools": {"channel_divinity": [2, 2]}},
+    "ally": {"class": "fighter", "level": 1, "max_hp": 20, "state": {"hp": 0, "conditions": ["unconscious"]}},
+    "steps": [
+      {"press": "preserve_life", "on": "party", "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "ally.hp", "book": "hp"},
+        {"at": "ally.conditions", "equals": [], "book": "conscious"}
+      ]}
+    ]
+  },
+  "cleric.life_domain.preserve_life/cost": {
+    "hero": {"level": 3, "max_hp": 20, "pools": {"channel_divinity": [2, 2]}, "state": {"hp": 4, "bonus_action": 1}},
+    "fight": true,
+    "steps": [
+      {"press": "preserve_life", "on": "party", "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "hero.action", "equals": 0, "book": "action_used"},
+        {"at": "hero.bonus_action", "equals": 1, "book": "bonus_action_used"},
+        {"at": "hero.reaction_available", "equals": true, "book": "reaction_used"},
+        {"at": "hero.resources.channel_divinity", "book": "channel_divinity"}
+      ]}
+    ]
+  },
+  "cleric.life_domain.preserve_life/far": {
+    "hero": {"level": 3, "max_hp": 20, "pools": {"channel_divinity": [2, 2]}},
+    "ally": {"class": "fighter", "level": 1, "max_hp": 20, "state": {"hp": 4}},
+    "at": 40,
+    "fight": true,
+    "steps": [
+      {"press": "preserve_life", "on": "party", "refused": true, "shows": [
+        {"at": "answered.refused", "equals": "Nobody within 30 feet is below half their Hit Points.", "book": "can_choose"},
+        {"at": "ally.hp", "equals": 4},
+        {"at": "hero.action", "equals": null},
+        {"at": "hero.resources.channel_divinity", "equals": 2}
+      ]}
+    ]
+  },
+  "cleric.life_domain.preserve_life/self": {
+    "hero": {"level": 3, "max_hp": 20, "pools": {"channel_divinity": [2, 2]}, "state": {"hp": 4}},
+    "steps": [
+      {"press": "preserve_life", "on": "party", "shows": [
+        {"at": "answered.status", "equals": "committed", "book": "can_choose"},
+        {"at": "hero.hp", "book": "hp"}
+      ]}
+    ]
   }
 }

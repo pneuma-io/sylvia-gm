@@ -53417,6 +53417,418 @@ character_features:
               _feature: _feature
               _feature_rows: _feature_rows
               actor: {data: {name: actor.data.name}}
+    preserve_life:
+      label: Preserve Life
+      text: As a Magic action, spend a use of Channel Divinity to restore 5 Hit Points per Cleric level, divided among
+        you and your allies within 30 feet who are at half their Hit Points or fewer, up to half their maximum.
+      held_by: {subclass: life_domain, level: 3}
+      use:
+        chosen: {members: There is nobody to heal.}
+        needs:
+        - condition: actor_state.resources.channel_divinity >= 1
+          reason: Channel Divinity is spent. One use comes back after a Short Rest, all after a Long Rest.
+        spends:
+        - {resource: action, amount: 1}
+        - {resource: bonus_action, amount: 1, when: actor_state.spell_slow == true}
+        steps:
+        - call: gather_srd_feature_patients
+          params:
+            actor_state: '{_actor_state_id}'
+            most: half
+            reach: 30
+            members: '{members}'
+            lasting_state: '{_lasting_state_id}'
+          export_context:
+            _patients: _patients
+            _patients_room: _patients_room
+        - require:
+            condition: _patients_room > 0
+            error: Nobody within 30 feet is below half their Hit Points.
+        - set:
+            field: _life_points
+            value: 5 * _feature.level
+        - set:
+            field: _life_needed
+            value: 0
+        - set:
+            field: _life_options
+            value: []
+        - list_push:
+            list: _life_options
+            value: {id: "'evenly'", label: "'Share them evenly'"}
+        - for_each:
+            collection: _patients
+            as: _life_patient
+            do:
+            - condition: _life_patient.room > 0
+              on_true:
+              - set:
+                  field: _life_needed
+                  value: _life_needed + _life_patient.room
+              - list_push:
+                  list: _life_options
+                  value:
+                    id: _life_patient.id
+                    label: "_life_patient.name + ' first, ' + text(_life_patient.hp) + ' of ' + text(_life_patient.max_hp)"
+        - set:
+            field: _life_first
+            value: "'evenly'"
+        # With enough for everyone, or one creature to heal, there is nothing to choose.
+        - request_choice:
+            choice_id: srd-share-healing
+            prompt: "You have {_life_points} Hit Points to share, and {_life_needed} are needed to bring everyone near you to half. Who comes first?"
+            options: _life_options
+          store_as: _life_first
+          condition: _life_needed > _life_points and _patients_room > 1
+        - call: spend_srd_resource
+          params:
+            target: '{_actor_state_id}'
+            resource: channel_divinity
+            amount: 1
+        - call: share_srd_feature_healing
+          params:
+            patients: '{_patients}'
+            points: '{_life_points}'
+            first: '{_life_first}'
+          export_context:
+            _shares: _shares
+            _shared_left: _shared_left
+        - list_push:
+            list: _feature_rows
+            value: {label: "'Hit Points to share'", value: _life_points}
+        - set:
+            field: _life_restored
+            value: 0
+        - set:
+            field: _life_lines
+            value: []
+        - for_each:
+            collection: _shares
+            as: _life_share
+            do:
+            - call: heal_srd_feature_patient
+              params:
+                target_state: '{_life_share.id}'
+                amount: '{_life_share.share}'
+              export_context:
+                _patient_hp: _patient_hp
+            - set:
+                field: _life_restored
+                value: _life_restored + _patient_hp - _life_share.hp
+            - list_push:
+                list: _life_lines
+                value: {label: _life_share.name, value: "'+' + text(_patient_hp - _life_share.hp) + ' Hit Points, now ' + text(_patient_hp)"}
+        - list_push:
+            list: _feature_rows
+            value: {label: "'Hit Points restored'", value: _life_restored}
+        - set:
+            field: _feature_rows
+            value: joined(_feature_rows, _life_lines)
+        - list_push:
+            list: _feature_rows
+            value: {label: "'Not needed'", value: _shared_left}
+          condition: _shared_left > 0
+        - call: finish_srd_shared_action_settlements
+          params:
+            lasting_state: '{_lasting_state_id}'
+            known_spell_effect: false
+          export_context: '*'
+        - publish:
+            fields:
+              _feature: _feature
+              _feature_rows: _feature_rows
+              actor: {data: {name: actor.data.name}}
+    lands_aid:
+      label: Land's Aid
+      text: As a Magic action, spend a use of Wild Shape and choose a point within 60 feet. Each enemy within 10 feet of
+        it makes a Constitution save, taking 2d6 Necrotic damage or half as much, and one ally there regains 2d6 Hit
+        Points. Both are 3d6 from level 10 and 4d6 from level 14.
+      held_by: {subclass: circle_of_land, level: 3}
+      use:
+        chosen: {feature_point: Choose a point on the map within 60 feet first.}
+        needs:
+        - condition: actor_state.resources.wild_shape >= 1
+          reason: Wild Shape is spent. One use comes back after a Short Rest, all after a Long Rest.
+        - condition: combat.encounter_active == true and state.spatial_scene != null
+          reason: There is no fight. Outside one, use it to heal from the character sheet.
+        spends:
+        - {resource: action, amount: 1}
+        - {resource: bonus_action, amount: 1, when: actor_state.spell_slow == true}
+        steps:
+        - call: collect_srd_sunburst_creature_targets
+          params:
+            caster_state: '{_actor_state_id}'
+            sunburst_origin: '{feature_point}'
+            range_feet: 60
+            radius_feet: 10
+          export_context:
+            _aid_reached: _sunburst_sphere_targets
+            _aid_origin: _sunburst_origin
+        - call: collect_srd_sunburst_cover_targets
+          params:
+            source_state: '{_actor_state_id}'
+            targets: '{_aid_reached}'
+            origin: '{_aid_origin}'
+          export_context:
+            _aid_reached: _srd_area_targets
+        - call: gather_srd_feature_patients
+          params:
+            actor_state: '{_actor_state_id}'
+            most: all
+            creatures: '{_aid_reached}'
+            lasting_state: '{_lasting_state_id}'
+          export_context:
+            _patients: _patients
+        - set:
+            field: _aid_dice
+            value: 2 + if(_feature.level >= 10, 1, 0) + if(_feature.level >= 14, 1, 0)
+        - set:
+            field: _aid_options
+            value: []
+        - set:
+            field: _aid_healed
+            value: null
+        - for_each:
+            collection: _patients
+            as: _aid_patient
+            do:
+            - condition: _aid_patient.room > 0
+              on_true:
+              - set:
+                  field: _aid_healed
+                  value: _aid_patient.id
+              - list_push:
+                  list: _aid_options
+                  value:
+                    id: _aid_patient.id
+                    label: "_aid_patient.name + ', ' + text(_aid_patient.hp) + ' of ' + text(_aid_patient.max_hp) + ' Hit Points'"
+        - request_choice:
+            choice_id: srd-lands-aid-heals
+            prompt: Who regains Hit Points?
+            options: _aid_options
+          store_as: _aid_healed
+          condition: len(_aid_options) > 1
+        - call: spend_srd_resource
+          params:
+            target: '{_actor_state_id}'
+            resource: wild_shape
+            amount: 1
+        - set:
+            field: _aid_dc
+            value: 8 + (actor.data.abilities.wisdom - 10) // 2 + 2 + (actor.data.level - 1) // 4
+        - set:
+            field: _aid_saves
+            value: []
+        - for_each:
+            collection: _aid_reached
+            as: _aid_id
+            do:
+            - call: save_srd_feature_area
+              params:
+                actor_state: '{_actor_state_id}'
+                target_state: '{_aid_id}'
+                save_dc: '{_aid_dc}'
+                ability: constitution
+                reach: 60
+                creatures: '{_aid_reached}'
+              export_context:
+                _area_reached: _area_reached
+                _area_unseen: _area_unseen
+                _area_name: _area_name
+                _area_save: _area_save
+                _area_total: _area_total
+            - list_push:
+                list: _aid_saves
+                value: {id: _aid_id, unseen: _area_unseen, name: _area_name, save: _area_save, total: _area_total}
+              condition: _area_reached == true
+        - list_push:
+            list: _feature_rows
+            value: {label: "'Save DC'", value: _aid_dc}
+        - set:
+            field: _aid_shown
+            value: 0
+        - condition: len(_aid_saves) > 0
+          on_true:
+          - dice:
+              expression: '{_aid_dice}d6'
+            store_as: _aid_harm
+          - for_each:
+              collection: _aid_saves
+              as: _aid_save
+              do:
+              - set:
+                  field: _aid_damage
+                  value: if(_aid_save.save == 'failure', _aid_harm.total, _aid_harm.total // 2)
+              - call: apply_srd_qualifying_damage
+                params:
+                  target: '{_aid_save.id}'
+                  amount: '{_aid_damage}'
+                  adjustment: 0
+                  damage_type: necrotic
+                  critical_hit: false
+                  source_state_id: '{_actor_state_id}'
+                export_context:
+                  _aid_dealt: _effective_damage
+              - condition: _aid_save.unseen != true
+                on_true:
+                - set:
+                    field: _aid_shown
+                    value: _aid_shown + 1
+                - list_push:
+                    list: _feature_rows
+                    value: {label: _aid_save.name, value: "text(_aid_save.total) + if(_aid_save.save == 'failure', ', failed: ', ', saved: ') + text(_aid_dealt) + ' Necrotic damage'"}
+        - list_push:
+            list: _feature_rows
+            value: {label: "'Enemies in the area'", value: "'None'"}
+          condition: _aid_shown == 0
+        - condition: _aid_healed != null
+          on_true:
+          - moment:
+              name: heals
+              holder: actor_state
+              gives:
+                by: "'class_feature'"
+                slot_level: 0
+            store_as: _heals
+          - set:
+              field: _aid_roll
+              value: {total: _aid_dice * 6}
+          - dice:
+              expression: '{_aid_dice}d6'
+            store_as: _aid_roll
+            condition: _heals.highest_dice != true
+          - for_each:
+              collection: _patients
+              as: _aid_patient
+              do:
+              - condition: _aid_patient.id == _aid_healed
+                on_true:
+                - call: heal_srd_feature_patient
+                  params:
+                    target_state: '{_aid_patient.id}'
+                    amount: '{_aid_roll.total}'
+                  export_context:
+                    _patient_hp: _patient_hp
+                - list_push:
+                    list: _feature_rows
+                    value: {label: _aid_patient.name, value: "'+' + text(_patient_hp - _aid_patient.hp) + ' Hit Points, now ' + text(_patient_hp)"}
+        - call: finish_srd_shared_action_settlements
+          params:
+            lasting_state: '{_lasting_state_id}'
+            known_spell_effect: false
+          export_context: '*'
+        - set:
+            field: _aid_unseen
+            value: len(_aid_saves) - _aid_shown
+        - narrate:
+            text: 'The player can''t see everything this reached, and isn''t shown it. Reached unseen: {_aid_unseen}. The damage is saved on them.'
+            style: system
+          condition: _aid_unseen > 0
+        - publish:
+            fields:
+              _feature: _feature
+              _feature_rows: _feature_rows
+              actor: {data: {name: actor.data.name}}
+    lands_aid_heal:
+      label: Land's Aid, to heal
+      text: Outside a fight, spend a use of Wild Shape to restore 2d6 Hit Points to one of the party, 3d6 from level 10
+        and 4d6 from level 14.
+      held_by: {subclass: circle_of_land, level: 3}
+      use:
+        chosen: {members: There is nobody to heal.}
+        needs:
+        - condition: actor_state.resources.wild_shape >= 1
+          reason: Wild Shape is spent. One use comes back after a Short Rest, all after a Long Rest.
+        - condition: combat.encounter_active != true
+          reason: In a fight, choose a point on the map and use Land's Aid there.
+        steps:
+        - call: gather_srd_feature_patients
+          params:
+            actor_state: '{_actor_state_id}'
+            most: all
+            members: '{members}'
+            lasting_state: '{_lasting_state_id}'
+          export_context:
+            _patients: _patients
+            _patients_room: _patients_room
+        - require:
+            condition: _patients_room > 0
+            error: Nobody in the party has lost Hit Points.
+        - set:
+            field: _aid_dice
+            value: 2 + if(_feature.level >= 10, 1, 0) + if(_feature.level >= 14, 1, 0)
+        - set:
+            field: _aid_options
+            value: []
+        - set:
+            field: _aid_healed
+            value: null
+        - for_each:
+            collection: _patients
+            as: _aid_patient
+            do:
+            - condition: _aid_patient.room > 0
+              on_true:
+              - set:
+                  field: _aid_healed
+                  value: _aid_patient.id
+              - list_push:
+                  list: _aid_options
+                  value:
+                    id: _aid_patient.id
+                    label: "_aid_patient.name + ', ' + text(_aid_patient.hp) + ' of ' + text(_aid_patient.max_hp) + ' Hit Points'"
+        - request_choice:
+            choice_id: srd-lands-aid-heals
+            prompt: Who regains Hit Points?
+            options: _aid_options
+          store_as: _aid_healed
+          condition: len(_aid_options) > 1
+        - call: spend_srd_resource
+          params:
+            target: '{_actor_state_id}'
+            resource: wild_shape
+            amount: 1
+        - condition: _aid_healed != null
+          on_true:
+          - moment:
+              name: heals
+              holder: actor_state
+              gives:
+                by: "'class_feature'"
+                slot_level: 0
+            store_as: _heals
+          - set:
+              field: _aid_roll
+              value: {total: _aid_dice * 6}
+          - dice:
+              expression: '{_aid_dice}d6'
+            store_as: _aid_roll
+            condition: _heals.highest_dice != true
+          - for_each:
+              collection: _patients
+              as: _aid_patient
+              do:
+              - condition: _aid_patient.id == _aid_healed
+                on_true:
+                - call: heal_srd_feature_patient
+                  params:
+                    target_state: '{_aid_patient.id}'
+                    amount: '{_aid_roll.total}'
+                  export_context:
+                    _patient_hp: _patient_hp
+                - list_push:
+                    list: _feature_rows
+                    value: {label: _aid_patient.name, value: "'+' + text(_patient_hp - _aid_patient.hp) + ' Hit Points, now ' + text(_patient_hp)"}
+        - call: finish_srd_shared_action_settlements
+          params:
+            lasting_state: '{_lasting_state_id}'
+            known_spell_effect: false
+          export_context: '*'
+        - publish:
+            fields:
+              _feature: _feature
+              _feature_rows: _feature_rows
+              actor: {data: {name: actor.data.name}}
     sear_undead:
       label: Sear Undead
       text: Undead that fail their save against your Turn Undead also take Radiant damage, a number of d8s
@@ -96569,6 +96981,7 @@ tools:
       player_controls:
         preflight:
         - check_srd_feature_form
+        - check_srd_feature_creatures
       result_card:
         version: 1
         footprint: compact
@@ -96611,6 +97024,9 @@ tools:
       - arcane_recovery
       - divine_spark
       - turn_undead
+      - preserve_life
+      - lands_aid
+      - lands_aid_heal
       - intimidating_presence
       - restore_intimidating_presence
       - divine_sense
@@ -96631,6 +97047,22 @@ tools:
     - name: target_seen
       type: boolean
       description: Whether the character can see that creature.
+      required: false
+    - name: members
+      type: entity_id_list
+      resolve: entity_list
+      min_items: 1
+      max_items: 12
+      description: Every character of the party, by entity ID, for a feature that heals whoever needs it. In a fight
+        the map says who is near enough.
+      required: false
+    - name: feature_point
+      type: array
+      items:
+        type: number
+      min_items: 3
+      max_items: 3
+      description: The point on the map a feature with an area is centered on.
       required: false
     - name: spark_as
       type: enum
@@ -96943,6 +97375,428 @@ tools:
       visible_to_player: false
     parameters:
     - param_target_state_cb03a83d0b3e524f
+  read_srd_ally:
+    description: Whether other_state fights on actor_state's side or is recorded as their ally. Exports _is_ally.
+    effects:
+    - set:
+        field: _is_ally
+        value: _actor_state_id != _other_state_id and ((actor_state.ally_state_ids != null and _other_state_id in actor_state.ally_state_ids)
+          or (other_state.ally_state_ids != null and _actor_state_id in other_state.ally_state_ids))
+    - condition: _is_ally != true and _actor_state_id != _other_state_id
+      on_true:
+      - call: read_srd_is_enemy
+        params:
+          actor_state: '{_actor_state_id}'
+          other_state: '{_other_state_id}'
+          lasting_state: '{_lasting_state_id}'
+        export_context:
+          _is_enemy: _is_enemy
+      - condition: _is_enemy != true
+        on_true:
+        - call: read_srd_combat_side
+          params:
+            subject_state: '{_actor_state_id}'
+            lasting_state: '{_lasting_state_id}'
+          export_context:
+            _ally_own_side: _combat_side
+        - call: read_srd_combat_side
+          params:
+            subject_state: '{_other_state_id}'
+            lasting_state: '{_lasting_state_id}'
+          export_context:
+            _ally_other_side: _combat_side
+        - set:
+            field: _is_ally
+            value: _ally_own_side != null and _ally_own_side == _ally_other_side
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - name: other_state
+      kind: creature
+      resolve: entity
+    - param_lasting_state_f791c68f01bb49c8
+  read_srd_feature_patient:
+    description: What a healing feature could do for one creature. Exports _patient, null for one that is dead, no
+      ally of the character or out of reach, and otherwise its id, name, Hit Points and the room left up to `most`,
+      half its maximum or all of it. With `most` half only a Bloodied creature counts.
+    effects:
+    - set:
+        field: _patient
+        value: null
+    - set:
+        field: _patient_most
+        value: if(most == 'half', other_state.max_hp // 2, other_state.max_hp)
+    - set:
+        field: _patient_counts
+        value: other_state.is_alive == true and other_state.hp != null and (most != 'half' or other_state.hp <= _patient_most)
+    - condition: _patient_counts == true and _other_state_id != _actor_state_id
+      on_true:
+      - call: read_srd_ally
+        params:
+          actor_state: '{_actor_state_id}'
+          other_state: '{_other_state_id}'
+          lasting_state: '{_lasting_state_id}'
+        export_context:
+          _is_ally: _is_ally
+      - set:
+          field: _patient_counts
+          value: _is_ally == true
+      - condition: _patient_counts == true and reach != null
+        on_true:
+        - call: measure_srd_grid_distance
+          params:
+            actor_state: '{_actor_state_id}'
+            target_state: '{_other_state_id}'
+            lasting_state: '{_lasting_state_id}'
+          export_context:
+            _grid_distance: _grid_distance
+        - set:
+            field: _patient_counts
+            value: _grid_distance <= reach
+    - condition: _patient_counts == true
+      on_true:
+      - call: read_srd_card_name
+        params:
+          subject_state: '{_other_state_id}'
+        export_context:
+          _patient_name: _card_name_first
+      - set:
+          field: _patient
+          value:
+            id: _other_state_id
+            name: _patient_name
+            hp: other_state.hp
+            max_hp: other_state.max_hp
+            room: max(0, _patient_most - other_state.hp)
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - name: other_state
+      kind: creature
+      resolve: entity
+    - name: most
+      type: enum
+      enum_values: [half, all]
+    - name: reach
+      type: number
+      minimum: 0
+      required: false
+    - param_lasting_state_f791c68f01bb49c8
+  gather_srd_feature_patients:
+    description: The creatures a character's healing feature can reach, the character included. `creatures` says which,
+      such as those in an area; without it they are the bodies on the map in a fight, within `reach` feet, and the
+      party's `members` outside one, who are together. Exports _patients, a row for each, and _patients_room, how many
+      of them can be healed.
+    effects:
+    - set:
+        field: _patients
+        value: []
+    - set:
+        field: _patients_room
+        value: 0
+    - set:
+        field: _patient_ids
+        value: []
+    - set:
+        field: _patient_reach
+        value: null
+    - condition: creatures != null
+      on_true:
+      - set:
+          field: _patient_ids
+          value: creatures
+      on_false:
+      - condition: combat.encounter_active == true and lasting_state.spatial_scene != null
+        on_true:
+        - set:
+            field: _patient_reach
+            value: reach
+        - set:
+            field: _patient_bodies
+            value: lasting_state.spatial_scene.entities
+        - for_each:
+            collection: _patient_bodies
+            as: _patient_body
+            do:
+            - list_push:
+                list: _patient_ids
+                value: _patient_body.metadata.participant_ref
+              condition: _patient_body.active == true and _patient_body.metadata.participant_ref != null and _patient_body.metadata.is_object
+                != true and _patient_body.metadata.participant_ref not in _patient_ids
+        on_false:
+        - set:
+            field: _patient_ids
+            value: members
+          condition: members != null
+        - list_push:
+            list: _patient_ids
+            value: _actor_state_id
+          condition: _actor_state_id not in _patient_ids
+    - for_each:
+        collection: _patient_ids
+        as: _patient_id
+        do:
+        - call: read_srd_feature_patient
+          params:
+            actor_state: '{_actor_state_id}'
+            other_state: '{_patient_id}'
+            most: '{most}'
+            reach: '{_patient_reach}'
+            lasting_state: '{_lasting_state_id}'
+          export_context:
+            _patient: _patient
+        - condition: _patient != null
+          on_true:
+          - list_push:
+              list: _patients
+              value: _patient
+          - set:
+              field: _patients_room
+              value: _patients_room + if(_patient.room > 0, 1, 0)
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - name: most
+      type: enum
+      enum_values: [half, all]
+    - name: reach
+      type: number
+      minimum: 0
+      required: false
+    - name: members
+      type: array
+      required: false
+      items:
+        type: string
+    - name: creatures
+      type: array
+      required: false
+      items:
+        type: string
+    - param_lasting_state_f791c68f01bb49c8
+  share_srd_feature_healing:
+    description: Divides a feature's Hit Points among the creatures it reaches. `first` gets all it has room for; the
+      rest is shared evenly, nobody past their room, and what an even share leaves over goes one each in order.
+      Exports _shares, a row for each with its share, and _shared_left, what nobody could take.
+    effects:
+    - set:
+        field: _shared_left
+        value: points
+    - set:
+        field: _share_first
+        value: 0
+    - set:
+        field: _share_rooms
+        value: []
+    - for_each:
+        collection: patients
+        as: _share_patient
+        do:
+        - condition: _share_patient.id == first
+          on_true:
+          - set:
+              field: _share_first
+              value: min(points, _share_patient.room)
+          on_false:
+          - list_push:
+              list: _share_rooms
+              value: _share_patient.room
+    - set:
+        field: _shared_left
+        value: points - _share_first
+    - set:
+        field: _share_rooms
+        value: ordered(_share_rooms)
+    - set:
+        field: _share_level
+        value: 0
+    - set:
+        field: _share_waiting
+        value: len(_share_rooms)
+    - set:
+        field: _share_over
+        value: 0
+    - for_each:
+        collection: _share_rooms
+        as: _share_room
+        do:
+        - condition: _share_waiting > 0
+          on_true:
+          - condition: (_share_room - _share_level) * _share_waiting <= _shared_left
+            on_true:
+            - set:
+                field: _shared_left
+                value: _shared_left - (_share_room - _share_level) * _share_waiting
+            - set:
+                field: _share_level
+                value: _share_room
+            - set:
+                field: _share_waiting
+                value: _share_waiting - 1
+            on_false:
+            - set:
+                field: _share_level
+                value: _share_level + _shared_left // _share_waiting
+            - set:
+                field: _share_over
+                value: _shared_left % _share_waiting
+            - set:
+                field: _shared_left
+                value: 0
+            - set:
+                field: _share_waiting
+                value: 0
+    - set:
+        field: _shares
+        value: []
+    - for_each:
+        collection: patients
+        as: _share_patient
+        do:
+        - set:
+            field: _share
+            value: if(_share_patient.id == first, _share_first, min(_share_patient.room, _share_level))
+        - condition: _share_over > 0 and _share_patient.id != first and _share_patient.room > _share_level
+          on_true:
+          - set:
+              field: _share
+              value: _share + 1
+          - set:
+              field: _share_over
+              value: _share_over - 1
+        - list_push:
+            list: _shares
+            value:
+              id: _share_patient.id
+              name: _share_patient.name
+              hp: _share_patient.hp
+              share: _share
+          condition: _share >= 1
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: patients
+      type: array
+      items:
+        type: object
+    - name: points
+      type: integer
+      minimum: 0
+    - name: first
+      type: string
+  heal_srd_feature_patient:
+    description: Restores a feature's Hit Points to one creature. Exports _patient_hp, what it then has.
+    effects:
+    - call: restore_hit_points
+      params:
+        target: '{_target_state_id}'
+        amount: '{amount}'
+      condition: amount >= 1
+    - set:
+        field: _patient_hp
+        value: target_state.hp
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_target_state_cb03a83d0b3e524f
+    - name: amount
+      type: integer
+      minimum: 0
+  check_srd_feature_creatures:
+    description: Whether a class feature used on creatures of the character's choice has any it can do something for,
+      and whether its point on the map is one it can reach, in words for the player, before anything is paid.
+    effects:
+    - condition: feature == 'preserve_life' and members != null
+      on_true:
+      - call: gather_srd_feature_patients
+        params:
+          actor_state: '{_actor_state_id}'
+          most: half
+          reach: 30
+          members: '{members}'
+          lasting_state: '{_lasting_state_id}'
+        export_context:
+          _patients_room: _patients_room
+      - require:
+          condition: _patients_room > 0
+          error: Nobody within 30 feet is below half their Hit Points.
+    - condition: feature == 'lands_aid_heal' and members != null
+      on_true:
+      - call: gather_srd_feature_patients
+        params:
+          actor_state: '{_actor_state_id}'
+          most: all
+          members: '{members}'
+          lasting_state: '{_lasting_state_id}'
+        export_context:
+          _patients_room: _patients_room
+      - require:
+          condition: _patients_room > 0
+          error: Nobody in the party has lost Hit Points.
+    - condition: feature == 'lands_aid' and feature_point != null and lasting_state.spatial_scene != null
+      on_true:
+      - call: srd_information_scene_entity
+        params:
+          subject: '{_actor_state_id}'
+        export_context:
+          _info_scene_entity: _info_scene_entity
+      - set:
+          field: _point_from
+          value:
+          - _info_scene_entity
+      - call: measure_srd_point_grid_distance
+        params:
+          bodies: '{_point_from}'
+          point: '{feature_point}'
+          lasting_state: '{_lasting_state_id}'
+        export_context:
+          _grid_distance: _grid_distance
+      - require:
+          condition: _grid_distance <= 60
+          error: That point is more than 60 feet away.
+      - call: derive_srd_point_area_body_nearest
+        params:
+          body: '{_info_scene_entity}'
+          point: '{feature_point}'
+        export_context:
+          _point_start: _mass_cure_nearest
+      - call: project_srd_area_origin
+        params:
+          start: '{_point_start}'
+          origin: '{feature_point}'
+          plane: '{_info_scene_entity.metadata.plane}'
+        export_context:
+          _area_origin_blocked: _area_origin_blocked
+      - require:
+          condition: _area_origin_blocked != true
+          error: There is something solid between you and that point.
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - name: feature
+      type: string
+    - name: members
+      type: array
+      required: false
+      items:
+        type: string
+    - name: feature_point
+      type: array
+      required: false
+      items:
+        type: number
+      max_items: 3
+    - param_lasting_state_f791c68f01bb49c8
   save_srd_feature_area:
     description: 'The save of one creature against a class feature that reaches the holder''s enemies in an
       area. Reached are living enemies within reach feet, of the one type asked for if any; a bystander is no
@@ -96951,7 +97805,8 @@ tools:
     effects:
     - set:
         field: _area_reached
-        value: target_state.is_alive == true and (creature_type == '' or target_state.creature_type == creature_type)
+        value: target_state.is_alive == true and (creature_type == '' or target_state.creature_type == creature_type) and
+          (creatures == null or _target_state_id in creatures)
     - set:
         field: _area_unseen
         value: false
@@ -96991,7 +97846,7 @@ tools:
           _grid_distance: _grid_distance
       - set:
           field: _area_reached
-          value: _is_enemy == true and _grid_distance <= reach
+          value: _is_enemy == true and (creatures != null or _grid_distance <= reach)
     - condition: _area_reached == true
       on_true:
       - call: read_srd_card_name
@@ -97036,6 +97891,12 @@ tools:
       type: string
       required: false
       default: ''
+    - name: creatures
+      type: array
+      required: false
+      description: The creatures of an area worked out already, which then decides instead of reach.
+      items:
+        type: string
   afflict_srd_feature_target:
     description: Puts a class feature's conditions on a living creature for some rounds, each it isn't immune
       to. One held by control_profile 'turned' ends when the creature takes damage or its holder is down.
@@ -180702,26 +181563,13 @@ tools:
         _form_pack_distance: _grid_distance
     - condition: _form_pack_distance <= 5 and ally_state.conditions != null
       on_true:
-      - set:
-          field: _form_pack_beside
-          value: actor_state.ally_state_ids != null and _ally_state_id in actor_state.ally_state_ids
-      - condition: _form_pack_beside != true
-        on_true:
-        - call: read_srd_combat_side
-          params:
-            subject_state: '{_actor_state_id}'
-            lasting_state: '{_lasting_state_id}'
-          export_context:
-            _form_pack_side: _combat_side
-        - call: read_srd_combat_side
-          params:
-            subject_state: '{_ally_state_id}'
-            lasting_state: '{_lasting_state_id}'
-          export_context:
-            _form_pack_ally_side: _combat_side
-        - set:
-            field: _form_pack_beside
-            value: _form_pack_side != null and _form_pack_side == _form_pack_ally_side
+      - call: read_srd_ally
+        params:
+          actor_state: '{_actor_state_id}'
+          other_state: '{_ally_state_id}'
+          lasting_state: '{_lasting_state_id}'
+        export_context:
+          _form_pack_beside: _is_ally
     metadata:
       category: internal
       visible_to_player: false

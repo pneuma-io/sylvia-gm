@@ -3484,5 +3484,184 @@
         {"at": "hero.resources.second_wind", "equals": 2}
       ]}
     ]
+  },
+  "preserve_life/evenly": {
+    "feature": "preserve_life",
+    "situation": "Shared evenly, nobody gets more than brings them to half, and what an even share leaves over goes to the first.",
+    "class": "cleric",
+    "hero": {"level": 3, "max_hp": 20, "pools": {"channel_divinity": [2, 2]}, "state": {"hp": 8}},
+    "ally": {"class": "fighter", "level": 1, "max_hp": 24, "state": {"hp": 1}},
+    "elsewhere": {"class": "rogue", "level": 1, "max_hp": 24, "state": {"hp": 1}},
+    "steps": [
+      {"press": "preserve_life", "on": "party", "asks": true, "shows": [
+        {"at": "answered.choice.options.1.label", "equals": "Oren Reed first, 8 of 20"},
+        {"at": "hero.resources.channel_divinity", "equals": 2}
+      ]},
+      {"answer": "evenly", "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "hero.hp", "equals": 10},
+        {"at": "ally.hp", "equals": 8},
+        {"at": "elsewhere.hp", "equals": 7},
+        {"at": "answered.card.details.1", "equals": {"label": "Hit Points restored", "value": 15, "emphasis": false}},
+        {"at": "answered.card.details.2", "equals": {"label": "Oren Reed", "value": "+2 Hit Points, now 10", "emphasis": false}},
+        {"at": "answered.card.details.3", "equals": {"label": "Bram Alder", "value": "+7 Hit Points, now 8", "emphasis": false}},
+        {"at": "hero.resources.channel_divinity", "equals": 1}
+      ]}
+    ]
+  },
+  "preserve_life/in-a-fight": {
+    "feature": "preserve_life",
+    "situation": "In a fight it reaches the allies on the map within 30 feet: not one who isn't there, nor a badly hurt enemy.",
+    "class": "cleric",
+    "hero": {"level": 3, "max_hp": 20, "pools": {"channel_divinity": [2, 2]}},
+    "ally": {"class": "fighter", "level": 1, "max_hp": 20, "state": {"hp": 1}},
+    "elsewhere": {"class": "rogue", "level": 1, "max_hp": 24, "state": {"hp": 1}},
+    "fight": true,
+    "at": 10,
+    "before_the_fight": [{"record_srd_creature_relationship": {"actor_state": "hero", "toward_state": "wolf-2", "attitude": "hostile"}}],
+    "others": [{"creature_id": "wolf-2", "at": [0, 10]}],
+    "rolls": [[6, 6], [6, 6], [6, 6], [6, 6]],
+    "steps": [
+      {"do": [{"resolve_srd_fall": {"target_state": "wolf-2", "distance": 40, "landing": "ground"}}], "shows": [
+        {"at": "wolf-2.hp", "equals": 16}
+      ]},
+      {"press": "preserve_life", "on": "party", "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "ally.hp", "equals": 10},
+        {"at": "elsewhere.hp", "equals": 1},
+        {"at": "wolf-2.hp", "equals": 16},
+        {"at": "answered.card.details.2", "equals": {"label": "Bram Alder", "value": "+9 Hit Points, now 10", "emphasis": false}},
+        {"at": "hero.action", "equals": 0},
+        {"at": "hero.resources.channel_divinity", "equals": 1}
+      ]}
+    ]
+  },
+  "lands_aid/who-is-healed": {
+    "feature": "lands_aid",
+    "situation": "With two allies hurt in the area the player says which one regains the Hit Points, before any die is rolled.",
+    "class": "druid",
+    "hero": {"level": 3, "abilities": {"wisdom": 16}, "max_hp": 20, "pools": {"wild_shape": [2, 2]}, "state": {"hp": 6}},
+    "ally": {"class": "fighter", "level": 1, "max_hp": 20, "state": {"hp": 3}},
+    "fight": true,
+    "at": 10,
+    "rolls": [[6, 3], [6, 4]],
+    "steps": [
+      {"press": "lands_aid", "on": [5, 0, 3], "asks": true, "shows": [
+        {"at": "answered.choice.prompt", "equals": "Who regains Hit Points?"},
+        {"at": "answered.choice.options", "equals": [{"option_id": "hero", "label": "Sela Moss, 6 of 20 Hit Points"}, {"option_id": "ally", "label": "Bram Alder, 3 of 20 Hit Points"}]},
+        {"at": "hero.resources.wild_shape", "equals": 2}
+      ]},
+      {"answer": "hero", "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "hero.hp", "equals": 13},
+        {"at": "ally.hp", "equals": 3},
+        {"at": "answered.card.details.2", "equals": {"label": "Sela Moss", "value": "+7 Hit Points, now 13", "emphasis": false}},
+        {"at": "hero.resources.wild_shape", "equals": 1}
+      ]}
+    ]
+  },
+  "lands_aid/unseen-enemy": {
+    "feature": "lands_aid",
+    "situation": "An enemy the player can't see is harmed in the area, and the card tells nothing of it.",
+    "class": "druid",
+    "hero": {"level": 3, "abilities": {"wisdom": 16}, "max_hp": 20, "pools": {"wild_shape": [2, 2]}},
+    "fight": true,
+    "at": 10,
+    "wolf": {"name": "Grey Stalker", "constitution_save": 0},
+    "not_on_the_map": true,
+    "rolls": [[20, 1], [6, 3], [6, 4]],
+    "steps": [
+      {"press": "lands_aid", "on": [10, 0, 3], "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "wolf.hp", "equals": 33},
+        {"at": "answered.card.details.1", "equals": {"label": "Enemies in the area", "value": "None", "emphasis": false}}
+      ]}
+    ]
+  },
+  "lands_aid/behind-a-wall": {
+    "feature": "lands_aid",
+    "situation": "A point behind a wall can't be chosen, and nothing is spent.",
+    "class": "druid",
+    "hero": {"level": 3, "abilities": {"wisdom": 16}, "max_hp": 20, "pools": {"wild_shape": [2, 2]}},
+    "fight": true,
+    "at": 20,
+    "field": {"walls": [{"min": [8, -30, 0], "max": [9, 30, 20]}]},
+    "steps": [
+      {"press": "lands_aid", "on": [20, 0, 3], "refused": true, "shows": [
+        {"at": "answered.refused", "equals": "There is something solid between you and that point."},
+        {"at": "hero.action", "equals": null},
+        {"at": "hero.resources.wild_shape", "equals": 2}
+      ]}
+    ]
+  },
+  "lands_aid/as-a-wolf": {
+    "feature": "lands_aid",
+    "situation": "A Druid in a Beast's form still uses Land's Aid.",
+    "class": "druid",
+    "hero": {"level": 3, "abilities": {"wisdom": 16}, "max_hp": 20, "pools": {"wild_shape": [2, 2]}, "state": {"class_options": [{"class_id": "druid", "set": "wild_shape_forms", "id": "wolf", "name": "Wolf"}, {"class_id": "druid", "set": "wild_shape_forms", "id": "riding_horse", "name": "Riding Horse"}, {"class_id": "druid", "set": "wild_shape_forms", "id": "weasel", "name": "Weasel"}, {"class_id": "druid", "set": "wild_shape_forms", "id": "giant_rat", "name": "Giant Rat"}]}},
+    "fight": true,
+    "at": 10,
+    "wolf": {"constitution_save": 0},
+    "rolls": [[20, 1], [6, 3], [6, 4]],
+    "steps": [
+      {"press": "wild_shape", "picks": {"beast_form": "wolf"}, "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "hero.form_appearance", "equals": "Wolf"}
+      ]},
+      {"press": "lands_aid", "on": [10, 0, 3], "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "wolf.hp", "equals": 33},
+        {"at": "hero.form_appearance", "equals": "Wolf"},
+        {"at": "hero.resources.wild_shape", "equals": 0}
+      ]}
+    ]
+  },
+  "lands_aid_heal/outside-a-fight": {
+    "feature": "lands_aid_heal",
+    "situation": "Outside a fight it heals one of the party, chosen by the player.",
+    "class": "druid",
+    "hero": {"level": 3, "abilities": {"wisdom": 16}, "max_hp": 20, "pools": {"wild_shape": [2, 2]}},
+    "ally": {"class": "fighter", "level": 1, "max_hp": 20, "state": {"hp": 3}},
+    "elsewhere": {"class": "rogue", "level": 1, "max_hp": 24, "state": {"hp": 23}},
+    "rolls": [[6, 3], [6, 4]],
+    "steps": [
+      {"press": "lands_aid_heal", "on": "party", "asks": true, "shows": [
+        {"at": "answered.choice.options", "equals": [{"option_id": "ally", "label": "Bram Alder, 3 of 20 Hit Points"}, {"option_id": "elsewhere", "label": "Pip Venn, 23 of 24 Hit Points"}]},
+        {"at": "hero.resources.wild_shape", "equals": 2}
+      ]},
+      {"answer": "elsewhere", "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "elsewhere.hp", "equals": 24},
+        {"at": "ally.hp", "equals": 3},
+        {"at": "answered.card.details.0", "equals": {"label": "Pip Venn", "value": "+1 Hit Points, now 24", "emphasis": false}},
+        {"at": "hero.resources.wild_shape", "equals": 1}
+      ]}
+    ]
+  },
+  "lands_aid_heal/nobody-hurt": {
+    "feature": "lands_aid_heal",
+    "situation": "With nobody hurt it isn't spent.",
+    "class": "druid",
+    "hero": {"level": 3, "abilities": {"wisdom": 16}, "max_hp": 20, "pools": {"wild_shape": [2, 2]}},
+    "steps": [
+      {"press": "lands_aid_heal", "on": "party", "refused": true, "shows": [
+        {"at": "answered.refused", "equals": "Nobody in the party has lost Hit Points."},
+        {"at": "hero.resources.wild_shape", "equals": 2}
+      ]}
+    ]
+  },
+  "lands_aid_heal/in-a-fight": {
+    "feature": "lands_aid_heal",
+    "situation": "In a fight the character sheet's button says to choose a point on the map.",
+    "class": "druid",
+    "hero": {"level": 3, "abilities": {"wisdom": 16}, "max_hp": 20, "pools": {"wild_shape": [2, 2]}, "state": {"hp": 6}},
+    "fight": true,
+    "steps": [
+      {"press": "lands_aid_heal", "on": "party", "refused": true, "shows": [
+        {"at": "answered.refused", "equals": "In a fight, choose a point on the map and use Land's Aid there."},
+        {"at": "hero.hp", "equals": 6},
+        {"at": "hero.resources.wild_shape", "equals": 2}
+      ]}
+    ]
   }
 }

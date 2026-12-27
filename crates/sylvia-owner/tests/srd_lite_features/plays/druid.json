@@ -1294,5 +1294,148 @@
         ]
       }
     ]
+  },
+  "druid.circle_of_land.lands_aid/damage": {
+    "hero": {"level": 3, "abilities": {"wisdom": 16}, "max_hp": 20, "pools": {"wild_shape": [2, 2]}},
+    "fight": true,
+    "at": 10,
+    "wolf": {"constitution_save": 0},
+    "before_the_fight": [{"record_srd_creature_relationship": {"actor_state": "hero", "toward_state": "wolf-2", "attitude": "hostile"}}],
+    "others": [{"creature_id": "wolf-2", "at": [10, 8], "name": "Grey Wolf", "constitution_save": 0}],
+    "rolls": [[20, 12], [20, 13], [6, 3], [6, 6]],
+    "steps": [
+      {"press": "lands_aid", "on": [10, 0, 3], "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "answered.card.details.0.value", "book": "dc"},
+        {"at": "wolf.hp", "from": 40, "book": "failed_takes"},
+        {"at": "wolf-2.hp", "from": 40, "book": "saved_takes"},
+        {"at": "hero.resources.wild_shape", "equals": 1}
+      ]}
+    ]
+  },
+  "druid.circle_of_land.lands_aid/heal": {
+    "hero": {"level": 3, "abilities": {"wisdom": 16}, "max_hp": 20, "pools": {"wild_shape": [2, 2]}},
+    "ally": {"class": "fighter", "level": 1, "max_hp": 20, "state": {"hp": 5}},
+    "fight": true,
+    "at": 10,
+    "before_the_fight": [{"record_srd_creature_relationship": {"actor_state": "hero", "toward_state": "wolf-1", "attitude": "hostile"}}],
+    "others": [{"creature_id": "wolf-1", "at": [10, 8], "constitution_save": 0}],
+    "rolls": [[20, 1], [6, 1], [6, 1], [6, 2], [6, 5]],
+    "steps": [
+      {"press": "lands_aid", "on": [10, 0, 3], "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "ally.hp", "above": 5, "book": "healed"},
+        {"at": "ally.hp", "equals": 12, "book": "damage", "why": "5 and 7: the harm that took the wolf's 2 did nothing to them."},
+        {"at": "wolf.hp", "equals": 38}
+      ]}
+    ]
+  },
+  "druid.circle_of_land.lands_aid/no-uses": {
+    "hero": {"level": 3, "abilities": {"wisdom": 16}, "max_hp": 20, "pools": {"wild_shape": [0, 2]}},
+    "fight": true,
+    "at": 10,
+    "steps": [
+      {"press": "lands_aid", "on": [10, 0, 3], "refused": true, "shows": [
+        {"at": "answered.refused", "equals": "Wild Shape is spent. One use comes back after a Short Rest, all after a Long Rest.", "book": "can_use"},
+        {"at": "hero.action", "equals": null},
+        {"at": "wolf.hp", "equals": 40}
+      ]}
+    ]
+  },
+  "druid.circle_of_land.lands_aid/level-9": {
+    "hero": {"level": 9, "abilities": {"wisdom": 16}, "max_hp": 20, "pools": {"wild_shape": [3, 3]}},
+    "ally": {"class": "fighter", "level": 1, "max_hp": 40, "state": {"hp": 1}},
+    "at": 10,
+    "fight": true,
+    "rolls": [[6, 1], [6, 1]],
+    "steps": [
+      {"press": "lands_aid", "on": [10, 0, 3], "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "ally.hp", "equals": 3, "book": "dice", "why": "Each die shows 1."}
+      ]}
+    ]
+  },
+  "druid.circle_of_land.lands_aid/level-10": {
+    "hero": {"level": 10, "abilities": {"wisdom": 16}, "max_hp": 20, "pools": {"wild_shape": [3, 3]}},
+    "ally": {"class": "fighter", "level": 1, "max_hp": 40, "state": {"hp": 1}},
+    "at": 10,
+    "fight": true,
+    "rolls": [[6, 1], [6, 1], [6, 1]],
+    "steps": [
+      {"press": "lands_aid", "on": [10, 0, 3], "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "ally.hp", "equals": 4, "book": "dice", "why": "Each die shows 1."}
+      ]}
+    ]
+  },
+  "druid.circle_of_land.lands_aid/level-14": {
+    "hero": {"level": 14, "abilities": {"wisdom": 16}, "max_hp": 20, "pools": {"wild_shape": [3, 3]}},
+    "ally": {"class": "fighter", "level": 1, "max_hp": 40, "state": {"hp": 1}},
+    "at": 10,
+    "fight": true,
+    "rolls": [[6, 1], [6, 1], [6, 1], [6, 1]],
+    "steps": [
+      {"press": "lands_aid", "on": [10, 0, 3], "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "ally.hp", "equals": 5, "book": "dice", "why": "Each die shows 1."}
+      ]}
+    ]
+  },
+  "druid.circle_of_land.lands_aid/cost": {
+    "hero": {"level": 3, "abilities": {"wisdom": 16}, "max_hp": 20, "pools": {"wild_shape": [2, 2]}, "state": {"bonus_action": 1}},
+    "fight": true,
+    "at": 10,
+    "wolf": {"constitution_save": 0},
+    "rolls": [[20, 1], [6, 1], [6, 1]],
+    "steps": [
+      {"press": "lands_aid", "on": [10, 0, 3], "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "hero.action", "equals": 0, "book": "action_used"},
+        {"at": "hero.bonus_action", "equals": 1, "book": "bonus_action_used"},
+        {"at": "hero.reaction_available", "equals": true, "book": "reaction_used"},
+        {"at": "hero.resources.wild_shape", "book": "wild_shape"}
+      ]}
+    ]
+  },
+  "druid.circle_of_land.lands_aid/far": {
+    "hero": {"level": 3, "abilities": {"wisdom": 16}, "max_hp": 20, "pools": {"wild_shape": [2, 2]}},
+    "fight": true,
+    "at": 10,
+    "steps": [
+      {"press": "lands_aid", "on": [65, 0, 3], "refused": true, "shows": [
+        {"at": "answered.refused", "equals": "That point is more than 60 feet away.", "book": "allowed"},
+        {"at": "hero.action", "equals": null},
+        {"at": "hero.resources.wild_shape", "equals": 2}
+      ]}
+    ]
+  },
+  "druid.circle_of_land.lands_aid/outside": {
+    "hero": {"level": 3, "abilities": {"wisdom": 16}, "max_hp": 20, "pools": {"wild_shape": [2, 2]}},
+    "fight": true,
+    "at": 25,
+    "steps": [
+      {"press": "lands_aid", "on": [10, 0, 3], "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "answered.card.details.1", "equals": {"label": "Enemies in the area", "value": "None", "emphasis": false}},
+        {"at": "wolf.hp", "equals": 40, "book": "affected"},
+        {"at": "hero.resources.wild_shape", "equals": 1}
+      ]}
+    ]
+  },
+  "druid.circle_of_land.lands_aid/save-and-type": {
+    "hero": {"level": 3, "abilities": {"wisdom": 16}, "max_hp": 20, "pools": {"wild_shape": [2, 2]}},
+    "fight": true,
+    "at": 10,
+    "wolf": {"constitution_save": 4, "dexterity_save": 0},
+    "rolls": [[20, 9], [6, 3], [6, 6]],
+    "steps": [
+      {"press": "lands_aid", "on": [10, 0, 3], "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "answered.card.details.1.value", "equals": "13, saved: 4 Necrotic damage", "book": "save_total"},
+        {"at": "answered.card.details.1.value", "equals": "13, saved: 4 Necrotic damage", "book": "success"},
+        {"at": "answered.card.details.1.value", "equals": "13, saved: 4 Necrotic damage", "book": "type"},
+        {"at": "wolf.hp", "from": 40, "book": "damage"}
+      ]}
+    ]
   }
 }

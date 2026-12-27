@@ -44,7 +44,8 @@
 //! `"also": {"class": "rogue", "level": 5}` is a second class of theirs, with its own `knows`.
 //!
 //! A feature used on somebody is given them as `"target_state": "wolf-1"`, or, beside `press`,
-//! `"on": "wolf-1"`: the player chooses them on the map.
+//! `"on": "wolf-1"`: the player chooses them on the map. `"on": [10, 0, 3]` is a point they choose there, and
+//! `"on": "party"` a button that takes the whole party.
 //! `{"on_the_map": "cast-spell", "with": {"spell": "fire_bolt", "slot": "cantrip", "target": "wolf-1"}}` is any
 //! other button of the map, with what the player picks for it.
 //! `{"chooses": {"metamagic": ["quickened_spell"]}}` is the card on which a player picks what their level
@@ -737,13 +738,16 @@ fn played(class: &str, case: &J, play_of_it: &J) -> Result<Option<String>, Strin
             if one["picks"].is_object() {
                 selection["choices"] = one["picks"].clone();
             }
-            let (surface, control) = match one["on"].as_str() {
-                Some(on) => {
-                    selection["target"] = json!(on);
+            let (surface, control) = match &one["on"] {
+                J::Null => ("dnd-character", "feature"),
+                J::String(on) if on == "party" => ("dnd-character", "feature-party"),
+                on => {
+                    let (chosen, control) =
+                        if on.is_array() { ("aim_point", "feature-at") } else { ("target", "feature-on") };
+                    selection[chosen] = on.clone();
                     selection["map_revision"] = json!(1);
-                    ("srd-coordinate-map", "feature-on")
+                    ("srd-coordinate-map", control)
                 }
-                None => ("dnd-character", "feature"),
             };
             let looks = one["only_looks"] == json!(true);
             let mut pressed = json!({"kind": "player_action", "confirm": !looks, "preview_only": looks,
