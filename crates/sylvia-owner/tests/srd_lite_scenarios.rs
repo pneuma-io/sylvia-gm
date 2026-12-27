@@ -18346,8 +18346,8 @@ fn the_page_is_sent(directory: &Path, tool: &str) -> Vec<String> {
     sent.filter(|item| item.contains(tool)).collect()
 }
 
-/// The plays of steps the end of a turn finishes by itself, as the page is sent them. They are drawn in
-/// `tests/frontend_finished_steps.test.cjs`.
+/// The plays of steps the end of a turn finishes by itself, as the page is sent them. The page's own test,
+/// `tests/frontend_finished_steps.test.cjs`, draws them.
 const FINISHED_STEPS: &str = "tests/fixtures/finished-steps.json";
 
 /// The end of the turn as the page is sent it, all the page draws from, is what the page's own test draws

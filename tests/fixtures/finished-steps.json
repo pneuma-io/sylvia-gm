@@ -1,0 +1,176 @@
+{
+  "after the turn's end": {
+    "tool_name": "end_combat_turn",
+    "status": "committed",
+    "result": {
+      "status": "committed",
+      "activity_label": "End combat turn",
+      "result_card": null,
+      "resolved_after": [
+        {
+          "result_card": {
+            "actions": [],
+            "details": [
+              {
+                "emphasis": false,
+                "label": "Wolf",
+                "value": "Wolf: landed; damage 4."
+              },
+              {
+                "emphasis": false,
+                "equation": {
+                  "die_sides": 6,
+                  "modifier": 0,
+                  "roll": 4,
+                  "rolls": [
+                    4
+                  ],
+                  "total": 4
+                },
+                "label": "Wolf",
+                "value": "Bludgeoning damage dice; applied 4 (HP 4; temporary HP 0)."
+              }
+            ],
+            "details_label": "Targets and calculations",
+            "equations": [
+              {
+                "emphasis": false,
+                "equation": {
+                  "die_sides": 6,
+                  "modifier": 0,
+                  "roll": 4,
+                  "rolls": [
+                    4
+                  ],
+                  "total": 4
+                },
+                "label": "Wolf",
+                "value": "Bludgeoning damage dice; applied 4 (HP 4; temporary HP 0)."
+              }
+            ],
+            "footprint": "compact",
+            "summary": [
+              {
+                "emphasis": false,
+                "label": "Wolf",
+                "value": "Wolf: landed; damage 4."
+              }
+            ],
+            "title": "Falling creatures",
+            "version": 1
+          },
+          "tool": "complete_srd_pending_action"
+        }
+      ]
+    }
+  },
+  "of an unseen creature": {
+    "tool_name": "end_combat_turn",
+    "status": "committed",
+    "result": {
+      "status": "committed",
+      "activity_label": "End combat turn",
+      "result_card": null,
+      "resolved_after": [
+        {
+          "narrative_directives": [
+            {
+              "priority": "normal",
+              "source": "tool:resolve_srd_scene_fall_event",
+              "style": "system",
+              "text": "The player can't see this creature and isn't shown its fall. Wolf: landed; damage 4."
+            }
+          ],
+          "result_card": null,
+          "tool": "complete_srd_pending_action"
+        }
+      ]
+    }
+  },
+  "before the turn's end": {
+    "tool_name": "end_combat_turn",
+    "status": "committed",
+    "result": {
+      "status": "committed",
+      "activity_label": "End combat turn",
+      "result_card": null,
+      "resolved_first": [
+        {
+          "result_card": {
+            "actions": [],
+            "details": [
+              {
+                "emphasis": false,
+                "label": "Attack roll",
+                "value": "Attack dice 18; selected 18 + (4) = 22; Hit."
+              },
+              {
+                "emphasis": false,
+                "label": "Damage",
+                "value": "Damage dice 5; incoming 7 piercing; Temporary HP absorbed 0; HP lost 7."
+              }
+            ],
+            "details_label": "Targets and calculations",
+            "equations": [],
+            "footprint": "compact",
+            "summary": [
+              {
+                "emphasis": false,
+                "label": "Outcome",
+                "value": "Hit"
+              },
+              {
+                "emphasis": false,
+                "label": "Damage",
+                "value": "Damage 7."
+              },
+              {
+                "emphasis": false,
+                "equation": {
+                  "die_sides": 20,
+                  "modifier": 4,
+                  "roll": 18,
+                  "total": 22
+                },
+                "label": "Attack roll",
+                "value": "hit"
+              },
+              {
+                "emphasis": false,
+                "label": "Target AC",
+                "value": 17
+              },
+              {
+                "emphasis": false,
+                "label": "What the hit does",
+                "value": [
+                  "Prone"
+                ]
+              }
+            ],
+            "title": "Attack",
+            "version": 1
+          },
+          "tool": "complete_srd_pending_action"
+        }
+      ]
+    }
+  },
+  "left open": {
+    "tool_name": "end_combat_turn",
+    "status": "committed",
+    "result": {
+      "status": "committed",
+      "activity_label": "End combat turn",
+      "result_card": null,
+      "left_open": [
+        {
+          "exit": "complete_srd_pending_action",
+          "id": "action-1",
+          "kind": "scene_fall",
+          "reason": "It needs a player's choice; complete it next."
+        }
+      ]
+    }
+  }
+}
