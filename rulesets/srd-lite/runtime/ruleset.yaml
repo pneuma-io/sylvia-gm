@@ -78629,6 +78629,22 @@ tools:
           weapon: _reaction_selected_weapon
           weapon_name: _weapon_item_name
           attack_ability: _reaction_ability
+    - set:
+        field: _opportunity_card_title
+        value: ''''''
+    - set:
+        field: _player_decides
+        value: false
+    - call: read_srd_player_decides
+      params:
+        actor: '{_reactor_state_id}'
+      export_context:
+        _player_decides: _player_decides
+      condition: reactor_state.creature_kind == 'character' and reactor_state.created_spell_id == null
+    - set:
+        field: _opportunity_card_title
+        value: '''Opportunity Attack available'''
+      condition: _player_decides == true
     - call: finish_srd_shared_action_settlements
       params:
         lasting_state: '{_lasting_state_id}'
@@ -78642,7 +78658,8 @@ tools:
       result_card:
         version: 1
         footprint: inline
-        title: Opportunity Attack available
+        title:
+          path: context._opportunity_card_title
         summary:
         - label: Actor
           value:
@@ -78651,7 +78668,7 @@ tools:
           value:
             path: context.provoking_state.name
         - label: Outcome
-          value: Awaiting Reaction choice
+          value: Reaction offered
           emphasis: true
     parameters:
     - param_provoking_state_234d6c9f396415f4
@@ -85017,6 +85034,38 @@ tools:
     parameters:
     - param_actor_state_d3c054b169a46c77
     - param_lasting_state_7bff8d20c3cf7d0f
+  read_srd_shown_armor_class:
+    description: 'The Armor Class an attack''s card may show. Exports _shown_armor_class: null when the player can''t
+      see the target. The Game Master is then told the number instead.'
+    effects:
+    - call: read_srd_player_sight
+      params:
+        actor_state: '{_subject_state_id}'
+      export_context:
+        _player_cannot_see: _player_cannot_see
+    - set:
+        field: _shown_armor_class
+        value: armor_class
+    - condition: _player_cannot_see == true and armor_class != null
+      on_true:
+      - narrate:
+          text: 'This attack is against Armor Class {armor_class}. The player cannot see the target, so the card leaves
+            the Armor Class out. Do not tell the player what it is.'
+          style: system
+          priority: high
+      - set:
+          field: _shown_armor_class
+          value: null
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: subject_state
+      kind: creature
+      resolve: entity
+    - name: armor_class
+      type: integer
+      required: false
   read_srd_player_side:
     effects:
     - set:
@@ -116416,6 +116465,17 @@ tools:
     - set:
         field: _spell_flat_damage
         value: _spell_projectiles * flat_damage_per_projectile
+    - set:
+        field: _spell_damage
+        value:
+          count: _spell_damage.count
+          sides: _spell_damage.sides
+          results: _spell_damage.results
+          modifier: _spell_damage.modifier + _spell_flat_damage
+          total: _spell_damage.total
+    - set:
+        field: _projectile_total
+        value: _spell_damage.total + _spell_damage.modifier
     - condition: projectile_targets == null
       on_true:
       - set:
@@ -116474,16 +116534,24 @@ tools:
           value: ''''''
       - call: record_srd_result_text
         params:
-          text: Damage dice {_spell_damage.results}; rolled {_spell_damage.total}.
+          text: Damage dice {_spell_damage.results}; rolled {_spell_damage.total} + {_spell_damage.modifier}
+            for the darts = {_projectile_total}.
         export_context:
           _card_damage_roll_text: _recorded_result_text
         condition: _spell_damage != null
+      - set:
+          field: _projectile_end
+          value: ''''''
+      - set:
+          field: _projectile_end
+          value: '''; there were no more Hit Points to take'''
+        condition: target.hp == 0 and _card_damage < _projectile_total
       - call: record_srd_spell_target_result
         params:
           target: '{_target_id}'
-          brief: Automatic hit; damage {_card_damage}
+          brief: Automatic hit; damage {_card_damage}{_projectile_end}
           detail: Automatic hit. Damage {_card_damage} (HP {_card_hp_lost}; temporary HP {_card_temp_lost}).
-            Flat projectile bonus {_spell_flat_damage}. {_card_damage_roll_text}
+            {_card_damage_roll_text}
         export_context:
           _spell_target_summary: _spell_target_summary
           _spell_target_detail: _spell_target_detail
@@ -117496,15 +117564,12 @@ tools:
         - call: record_srd_spell_target_result
           params:
             target: '{_target_id}'
-            brief: Attack total {_card_d20_total}; awaiting defense
-            detail: Saved D20 {_card_d20_roll.results}; attack total {_card_d20_total}. Resolve the defensive
-              Reaction window before damage or later effects.
+            brief: Attack total {_card_d20_total}
+            detail: Saved D20 {_card_d20_roll.results}; attack total {_card_d20_total}. Its
+              damage and later effects come after any Reaction.
           export_context:
             _spell_target_summary: _spell_target_summary
             _spell_target_detail: _spell_target_detail
-        - list_push:
-            list: _spell_summary_rows
-            value: _spell_target_summary
         - list_push:
             list: _spell_detail_rows
             value: _spell_target_detail
@@ -117512,7 +117577,7 @@ tools:
           on_true:
           - call: format_srd_information_projection
             params:
-              message: Attack roll · awaiting defense
+              message: Attack roll
             export_context:
               _visual_target_roll_caption: _info_projection_message
           - list_push:
@@ -117810,15 +117875,12 @@ tools:
           - call: record_srd_spell_target_result
             params:
               target: '{_target_id}'
-              brief: Attack total {_card_d20_total}; awaiting defense
-              detail: Saved D20 {_card_d20_roll.results}; attack total {_card_d20_total}. Resolve the
-                defensive Reaction window before damage or later effects.
+              brief: Attack total {_card_d20_total}
+              detail: Saved D20 {_card_d20_roll.results}; attack total {_card_d20_total}. Its
+                damage and later effects come after any Reaction.
             export_context:
               _spell_target_summary: _spell_target_summary
               _spell_target_detail: _spell_target_detail
-          - list_push:
-              list: _spell_summary_rows
-              value: _spell_target_summary
           - list_push:
               list: _spell_detail_rows
               value: _spell_target_detail
@@ -117826,7 +117888,7 @@ tools:
             on_true:
             - call: format_srd_information_projection
               params:
-                message: Attack roll · awaiting defense
+                message: Attack roll
               export_context:
                 _visual_target_roll_caption: _info_projection_message
             - list_push:
@@ -119333,15 +119395,12 @@ tools:
         - call: record_srd_spell_target_result
           params:
             target: '{_target_id}'
-            brief: Attack total {_card_d20_total}; awaiting defense
-            detail: Saved D20 {_card_d20_roll.results}; attack total {_card_d20_total}. Resolve this real
-              ray's Reaction window before its damage or the next ray.
+            brief: Attack total {_card_d20_total}
+            detail: Saved D20 {_card_d20_roll.results}; attack total {_card_d20_total}. Its
+              damage and the next ray come after any Reaction.
           export_context:
             _spell_target_summary: _spell_target_summary
             _spell_target_detail: _spell_target_detail
-        - list_push:
-            list: _spell_summary_rows
-            value: _spell_target_summary
         - list_push:
             list: _spell_detail_rows
             value: _spell_target_detail
@@ -120976,6 +121035,15 @@ tools:
         - set:
             field: _spell_damage_amount
             value: _spell_damage.total + flat_damage
+        - set:
+            field: _spell_damage
+            value:
+              count: _spell_damage.count
+              sides: _spell_damage.sides
+              results: _spell_damage.results
+              modifier: _spell_damage.modifier + flat_damage
+              total: _spell_damage.total
+          condition: flat_damage > 0
         - call: modify_srd_actor_damage_roll
           params:
             actor_state: '{_caster_state_id}'
@@ -121128,6 +121196,12 @@ tools:
         export_context:
           _card_damage_roll_text: _recorded_result_text
         condition: _spell_damage != null
+      - call: record_srd_result_text
+        params:
+          text: Damage dice {_spell_damage.results}; rolled {_spell_damage.total} + {flat_damage}.
+        export_context:
+          _card_damage_roll_text: _recorded_result_text
+        condition: _spell_damage != null and flat_damage > 0
       - call: record_srd_spell_target_result
         params:
           target: '{_target_id}'
@@ -135742,6 +135816,23 @@ tools:
       type: boolean
       required: false
       default: false
+  read_srd_player_decides:
+    description: Whether the player decides for this character. A companion the Game Master plays is never
+      asked. The participant's saved role says which it is.
+    effects:
+    - set:
+        field: _player_decides
+        value: false
+    - set:
+        field: _player_decides
+        value: true
+      condition: actor.data.party_role == 'player_character'
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: actor
+      resolve: participant
   complete_srd_pending_action:
     description: 'Complete the saved action after its reaction window without another roll or cost.
 
@@ -137834,15 +137925,37 @@ tools:
       on_true:
       - set:
           field: _pending_card_title
-          value: '''Weapon hit awaiting Smite choice'''
+          value: ''''''
       - set:
           field: _pending_card_summary
-          value:
-          - label: '''Damage'''
-            value: '''Not resolved yet'''
+          value: []
       - set:
           field: _pending_card_details
           value: []
+      - set:
+          field: _player_decides
+          value: false
+      - call: read_srd_player_decides
+        params:
+          actor: '{_pending_action.parameters.actor}'
+        export_context:
+          _player_decides: _player_decides
+      - condition: _player_decides == true
+        on_true:
+        - set:
+            field: _pending_card_title
+            value: '''Smite choice'''
+        - list_push:
+            list: _pending_card_summary
+            value:
+              label: '''Damage'''
+              value: '''Settled after the Smite choice'''
+      - narrate:
+          text: 'This hit stands, and its damage waits for a Smite. If the attacker is the player''s own character
+            and the player has not chosen yet, ask which Smite to add, or none. Add one with begin_srd_after_hit_smite,
+            rider_pending_action_id {pending_action_id}. With or without one, finish the hit with complete_srd_pending_action.'
+          style: system
+          priority: high
     - set:
         field: _pending_completion_kind
         value: lasting_state.pending_srd_actions[pending_action_id].kind
@@ -137855,6 +137968,25 @@ tools:
           or _pending_completion_kind == 'teleport_resolution') or lasting_state.pending_srd_actions[pending_action_id].stage
           == 'attack_hit_riders') or (lasting_state.pending_srd_actions[pending_action_id].owner_kind
           == 'chromatic_orb' and lasting_state.pending_srd_actions[pending_action_id].stage == 'chromatic_orb_choice')
+    - condition: _pending_completion_kind == 'spell_attack' and _pending_completion_stage == 'spell_attack_reaction'
+      on_true:
+      - set:
+          field: _pending_card_title
+          value: ''''''
+      - set:
+          field: _open_attack_total
+          value: lasting_state.pending_srd_actions[pending_action_id].spell_attack_context._card_d20_total
+      - set:
+          field: _open_attack_armor_class
+          value: lasting_state.pending_srd_actions[pending_action_id].spell_attack_context._spell_target_armor_class
+      - narrate:
+          text: 'This spell attack is still open, and the player has seen nothing of it yet: a total of {_open_attack_total}
+            against Armor Class {_open_attack_armor_class}. A Reaction may still change it. If it is aimed at the
+            player''s own character and they have a Reaction that could matter, ask the player before you go on.
+            Never tell the player that another creature could react. Then finish it with complete_srd_pending_action,
+            pending_action_id {pending_action_id}.'
+          style: system
+          priority: high
     - condition: _keep_spell_hit_open != true
       on_true:
       - set:
@@ -137976,6 +138108,13 @@ tools:
         _tsunami_exit_action_id: _pending_action_id
       condition: lasting_state.has_tsunami_pending_exits == true and (lasting_state.pending_srd_action_stack
         == null or len(lasting_state.pending_srd_action_stack) == 0)
+    - call: read_srd_shown_armor_class
+      params:
+        subject_state: '{_pending_action.target_state_id}'
+        armor_class: '{_effective_target_armor_class}'
+      export_context:
+        _effective_target_armor_class: _shown_armor_class
+      condition: _effective_target_armor_class != null
     - condition: _attack_roll != null and _pending_card_summary != null
       on_true:
       - list_push:
@@ -142477,12 +142616,10 @@ tools:
       condition: lasting_state.pending_srd_actions[_pending_action_id].slow_cast == null
     - set:
         field: _pending_card_title
-        value: _casting_requirements.name
+        value: ''''''
     - set:
         field: _pending_card_summary
-        value:
-        - label: '''Casting'''
-          value: '''In progress'''
+        value: []
     - set:
         field: _pending_card_details
         value: []
@@ -161652,15 +161789,12 @@ tools:
         - call: record_srd_spell_target_result
           params:
             target: '{_target_id}'
-            brief: Attack total {_card_d20_total}; awaiting defense
-            detail: Saved D20 {_card_d20_roll.results}; attack total {_card_d20_total}. Resolve the defensive
-              Reaction window before damage or later effects.
+            brief: Attack total {_card_d20_total}
+            detail: Saved D20 {_card_d20_roll.results}; attack total {_card_d20_total}. Its
+              damage and later effects come after any Reaction.
           export_context:
             _spell_target_summary: _spell_target_summary
             _spell_target_detail: _spell_target_detail
-        - list_push:
-            list: _spell_summary_rows
-            value: _spell_target_summary
         - list_push:
             list: _spell_detail_rows
             value: _spell_target_detail
@@ -161879,6 +162013,43 @@ tools:
         - list_push:
             list: _spell_detail_rows
             value: _spell_target_detail
+        - call: read_srd_shown_armor_class
+          params:
+            subject_state: '{_target_id}'
+            armor_class: '{_spell_target_armor_class}'
+          export_context:
+            _spell_target_armor_class: _shown_armor_class
+          condition: _spell_target_armor_class != null
+        - condition: _card_d20_roll != null
+          on_true:
+          - list_push:
+              list: _spell_summary_rows
+              value:
+                label: '''Target AC'''
+                value: _spell_target_armor_class
+            condition: _spell_target_armor_class != null
+          - call: format_srd_information_projection
+            params:
+              message: Attack roll · AC {_spell_target_armor_class} · {_card_attack_label}
+            export_context:
+              _visual_target_roll_caption: _info_projection_message
+            condition: _spell_target_armor_class != null
+          - call: format_srd_information_projection
+            params:
+              message: Attack roll · {_card_attack_label}
+            export_context:
+              _visual_target_roll_caption: _info_projection_message
+            condition: _spell_target_armor_class == null
+          - list_push:
+              list: _spell_detail_rows
+              value:
+                label: target.name
+                value: _visual_target_roll_caption
+                equation:
+                  die_sides: 20
+                  roll: _card_d20_roll.total
+                  modifier: _card_d20_modifier
+                  total: _card_d20_total
         - call: resolve_srd_fire_shield_hit
           params:
             defender_state: '{_target_id}'
@@ -162955,6 +163126,13 @@ tools:
           _mirror_dice: _mirror_dice
           _mirror_source_id: _mirror_source_id
           _mirror_remaining: _mirror_remaining
+      - for_each:
+          collection: _spell_summary_rows
+          as: _settled_attack_row
+          do:
+          - list_push:
+              list: _spell_card_summary
+              value: _settled_attack_row
       - condition: (_spell_cast_failed != true and (_spell_definition.turn_effect != null and _spell_attack_outcome
           == 'success')) and _mirror_redirected != true
         on_true:
@@ -333665,6 +333843,9 @@ tools:
     description: Choose or decline Chromatic Orb's earned leap in its original paid casting.
     effects:
     - set:
+        field: _orb_card_title
+        value: '''Chromatic Orb'''
+    - set:
         field: _launch_orb_jump_distance
         value: jump_distance
     - set:
@@ -333891,17 +334072,31 @@ tools:
           _card_d20_total: _card_d20_total
       - condition: _spell_hit_window_deferred == true
         on_true:
+        - set:
+            field: _orb_card_title
+            value: ''''''
+        - set:
+            field: _open_attack_total
+            value: lasting_state.pending_srd_actions[pending_action_id].spell_attack_context._card_d20_total
+        - set:
+            field: _open_attack_armor_class
+            value: lasting_state.pending_srd_actions[pending_action_id].spell_attack_context._spell_target_armor_class
+        - narrate:
+            text: 'This spell attack is still open, and the player has seen nothing of it yet: a total of {_open_attack_total}
+              against Armor Class {_open_attack_armor_class}. A Reaction may still change it. If it is aimed at the
+              player''s own character and they have a Reaction that could matter, ask the player before you go on.
+              Never tell the player that another creature could react. Then finish it with complete_srd_pending_action,
+              pending_action_id {pending_action_id}.'
+            style: system
+            priority: high
         - call: record_srd_spell_target_result
           params:
             target: '{_target_id}'
-            brief: Attack total {_card_d20_total}; awaiting defense
-            detail: Resolve the defensive Reaction window before damage or another leap choice.
+            brief: Attack total {_card_d20_total}
+            detail: Its damage and any further leap come after any Reaction.
           export_context:
             _spell_target_summary: _spell_target_summary
             _spell_target_detail: _spell_target_detail
-        - list_push:
-            list: _spell_summary_rows
-            value: _spell_target_summary
         - list_push:
             list: _spell_detail_rows
             value: _spell_target_detail
@@ -333925,7 +334120,8 @@ tools:
       result_card:
         version: 1
         footprint: compact
-        title: Chromatic Orb
+        title:
+          path: context._orb_card_title
         summary:
           path: context._spell_summary_rows
         details_label: Targets and calculations
@@ -338868,7 +339064,7 @@ tools:
           list: _spell_card_summary
           value:
             label: '''Damage rolled'''
-            value: _spell_damage.total
+            value: _spell_damage.total + _spell_damage.modifier
     - condition: _spell_component_1_damage != null
       on_true:
       - list_push:
@@ -338935,6 +339131,18 @@ tools:
         - list_push:
             list: _spell_card_summary
             value: _material_row
+    - condition: _spell_hit_window_deferred == true
+      on_true:
+      - set:
+          field: _spell_card_cast_rows
+          value: []
+      - for_each:
+          collection: _spell_card_summary
+          as: _spell_card_cast_row
+          do:
+          - list_push:
+              list: _spell_card_cast_rows
+              value: _spell_card_cast_row
     - set:
         field: _spell_card_shown
         value: 0
@@ -339983,8 +340191,8 @@ tools:
           value: null
       - set:
           field: lasting_state.pending_srd_actions.{_pending_action_id}.spell_consequence_context._spell_card_summary
-          value: _spell_card_summary
-        condition: _spell_card_summary != null
+          value: _spell_card_cast_rows
+        condition: _spell_card_cast_rows != null
       - set:
           field: lasting_state.pending_srd_actions.{_pending_action_id}.spell_consequence_context._spell_cast_failed
           value: null
@@ -393371,10 +393579,17 @@ tools:
       - set:
           field: _dart_alive_text
           value: '''true'''
+    - set:
+        field: _dart_end
+        value: ''''''
+    - set:
+        field: _dart_end
+        value: '''; there were no more Hit Points to take'''
+      condition: target.hp == 0 and _dart_damage < _dart_amount + _dart_flat
     - call: record_srd_spell_target_result
       params:
         target: '{_target_id}'
-        brief: 'Dart {index}: damage {_dart_damage}'
+        brief: 'Dart {index}: damage {_dart_damage}{_dart_end}'
         detail: 'Dart {index}. d4: {face}; {_dart_amount} + {_dart_flat} force before mitigation. Damage
           {_dart_damage}. HP lost {_dart_hp_lost}; temporary HP lost {_dart_temp_lost}. Target alive before
           dart: {_dart_alive_text}.'
@@ -393861,6 +394076,23 @@ tools:
       export_context:
         _card_damage_roll_text: _recorded_result_text
       condition: _mark_damage_text != null
+    - call: read_srd_shown_armor_class
+      params:
+        subject_state: '{_target_id}'
+        armor_class: '{_spell_target_armor_class}'
+      export_context:
+        _spell_target_armor_class: _shown_armor_class
+      condition: _spell_target_armor_class != null
+    - call: record_srd_spell_target_result
+      params:
+        target: '{_target_id}'
+        brief: '{_card_attack_label} against AC {_spell_target_armor_class}; damage {_card_damage}'
+        detail: '{_card_attack_label}. {_card_check_text} Damage {_card_damage} (HP {_card_hp_lost}; temporary
+          HP {_card_temp_lost}). {_card_damage_roll_text}'
+      export_context:
+        _spell_target_summary: _spell_target_summary
+        _spell_target_detail: _spell_target_detail
+      condition: _spell_target_armor_class != null
     - call: record_srd_spell_target_result
       params:
         target: '{_target_id}'
@@ -393870,6 +394102,7 @@ tools:
       export_context:
         _spell_target_summary: _spell_target_summary
         _spell_target_detail: _spell_target_detail
+      condition: _spell_target_armor_class == null
     - list_push:
         list: _spell_summary_rows
         value: _spell_target_summary
@@ -393883,6 +394116,13 @@ tools:
           message: Attack roll · AC {_spell_target_armor_class} · {_card_attack_label}
         export_context:
           _visual_target_roll_caption: _info_projection_message
+        condition: _spell_target_armor_class != null
+      - call: format_srd_information_projection
+        params:
+          message: Attack roll · {_card_attack_label}
+        export_context:
+          _visual_target_roll_caption: _info_projection_message
+        condition: _spell_target_armor_class == null
       - list_push:
           list: _spell_detail_rows
           value:
@@ -394653,6 +394893,19 @@ tools:
     - set:
         field: _spell_card_summary
         value: _spell_summary_rows
+    - condition: _lite_ray_event.spell_consequence_context != null and _lite_ray_event.spell_consequence_context._spell_card_summary
+        != null
+      on_true:
+      - set:
+          field: _spell_card_summary
+          value: _lite_ray_event.spell_consequence_context._spell_card_summary
+      - for_each:
+          collection: _spell_summary_rows
+          as: _settled_attack_row
+          do:
+          - list_push:
+              list: _spell_card_summary
+              value: _settled_attack_row
     metadata:
       category: internal
       visible_to_player: false

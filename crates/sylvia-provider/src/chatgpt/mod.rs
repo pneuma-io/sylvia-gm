@@ -39,6 +39,7 @@ use crate::json_value::text_of;
 use crate::lifecycle::{monotonic_ns, LifecycleTiming};
 use crate::provider::{BoxFuture, ChunkStream, Provider, ProviderRequest};
 use crate::runtime_process::resolve_path;
+use crate::sign_in::SignIn;
 use crate::types::{LiveContext, ModelInfo, ProviderResponse, ProviderStreamChunk, PyValue, ToolCall};
 use futures_util::StreamExt;
 use process::{CodexConnection, CodexError, RuntimeFault};
@@ -147,6 +148,17 @@ fn connection_failed(info: Option<&Json>) -> bool {
         "responseTooManyFailedAttempts",
     ];
     info.and_then(Json::as_object).is_some_and(|map| CONNECTION.iter().any(|key| map.contains_key(*key)))
+}
+
+/// When the allowance in Codex's `RateLimitSnapshot` can be used again (seconds since the Unix epoch): the
+/// latest reset among the windows that are used up. `None` when no window is, or it names no reset.
+fn used_up_until(limits: &Json) -> Option<i64> {
+    ["primary", "secondary"]
+        .iter()
+        .filter_map(|window| limits.get(*window))
+        .filter(|window| window.get("usedPercent").and_then(Json::as_f64).is_some_and(|used| used >= 100.0))
+        .filter_map(|window| window.get("resetsAt").and_then(Json::as_i64))
+        .max()
 }
 
 /// A runtime failure as the attempt meets it: a cancellation, a lost connection, or an
@@ -1205,8 +1217,7 @@ impl ChatGPTProvider {
         .await?;
         let signed_in = matches!(account.get("account"), Some(Json::Object(details)) if details.get("type").and_then(Json::as_str) == Some("chatgpt"));
         if !signed_in {
-            return Err(ProviderError::new(
-                ErrorKind::Authentication,
+            return Err(ProviderError::signed_out(
                 "Sign in to ChatGPT in Sylvia Settings to use this model.",
             )
             .into());
@@ -1251,6 +1262,7 @@ impl ChatGPTProvider {
             }
         };
         let mut last_event = Instant::now();
+        let mut allowance_resets_at = None;
         *stream_start = Some(monotonic_ns());
         loop {
             let Some(event) = next_event(connection).await? else {
@@ -1384,6 +1396,10 @@ impl ChatGPTProvider {
                 Some("thread/tokenUsage/updated") => {
                     self.capture_usage(attempt, &mut response, &params, Some(&thread_id), Some(&turn_id));
                 }
+                // Sent before the turn that the allowance refuses fails.
+                Some("account/rateLimits/updated") => {
+                    allowance_resets_at = params.get("rateLimits").and_then(used_up_until).or(allowance_resets_at);
+                }
                 Some("turn/completed") => {
                     let completed = params.get("turn").cloned().unwrap_or_else(|| Json::Object(JsonMap::new()));
                     let Json::Object(completed) = completed else {
@@ -1406,9 +1422,13 @@ impl ChatGPTProvider {
                                 "The selected model is at capacity. Saved work is kept. Try again later or choose another model for this chat.",
                             )
                             .at_busy_service(None),
-                            Some("usageLimitExceeded") => ProviderError::rate_limit(
+                            Some("usageLimitExceeded") => ProviderError::allowance_used(
                                 "ChatGPT subscription allowance is unavailable. Try after it resets.",
-                                None,
+                                allowance_resets_at,
+                            ),
+                            Some("unauthorized") => ProviderError::new(
+                                ErrorKind::Authentication,
+                                SignIn::refused(crate::types::transport::CODEX_APP_SERVER).after_a_reply(false),
                             ),
                             Some("contextWindowExceeded") => ProviderError::new(
                                 ErrorKind::TokenLimit,

@@ -130,6 +130,11 @@ pub(crate) fn offers_on(
     faults: &mut Faults,
 ) -> StoreResult<(LevelUpOffers, bool)> {
     let state = store.campaign_head(campaign_id)?.state;
+    // Without a Ruleset nobody levels up. A campaign still in its Interview has no rules saved with it yet, and
+    // looking them up is refused.
+    if !state.package_lock.entries().iter().any(|entry| entry.role() == PackageRole::Primary) {
+        return Ok((Vec::new(), true));
+    }
     let declared = super::content_reads::decision_scope_declaration(store, &state)?;
     let players = crate::decision_scope::player_viewer_ids(&state, declared.as_ref());
     let Some(level) = action_for(store, campaign_id, Stage::Advancement)? else {
@@ -548,6 +553,7 @@ fn either_roll(low: &Json, high: &[Json]) -> Option<Json> {
 fn read_context(state: &CampaignState, parameters: JsonMap, by_player: bool) -> MechanicContext {
     MechanicContext {
         campaign_id: state.campaign_id.clone(),
+        campaign_revision: state.revision,
         turn_id: String::new(),
         action_id: String::new(),
         state: state.state.clone(),

@@ -33,6 +33,10 @@ pub struct TokenEstimateHook {
     calibration: Mutex<HashMap<(String, String), f64>>,
 }
 
+/// Bytes per token before a server has reported any. Three public tokenizers count 4.5 to 4.7 on
+/// an SRD Lite opening; other languages run lower.
+pub const USUAL_BYTES_PER_TOKEN: f64 = 4.0;
+
 /// The least and most a measured calibration may scale an estimate: a server's count outside
 /// this range of Sylvia's estimate is not a real count of the same request.
 pub const CALIBRATION_RANGE: (f64, f64) = (0.5, 1.5);
@@ -70,6 +74,15 @@ impl TokenEstimateHook {
         };
         // `math.ceil` of a float quotient; sizes are far below 2^53.
         ((bytes as f64) / divisor).ceil() as i64 + 32
+    }
+
+    /// How many tokens `bytes` of request are expected to be, for a figure the player reads: at
+    /// the ratio the server's usage has shown, or [`USUAL_BYTES_PER_TOKEN`], with no margin.
+    pub fn expected_size(&self, bytes: usize, model: &ModelInfo) -> i64 {
+        let key = (model.provider_key.clone(), model.id.clone());
+        let ratio = self.bytes_per_token.lock().expect("estimate lock").get(&key).copied();
+        let ratio = ratio.filter(|&ratio| ratio > 0.0).unwrap_or(USUAL_BYTES_PER_TOKEN);
+        ((bytes as f64) / ratio).ceil() as i64
     }
 
     /// A request the server reported as filling `window`: its true size is at least the window,

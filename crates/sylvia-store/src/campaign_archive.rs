@@ -590,6 +590,14 @@ pub const PURGE_SCHEMA_EXTENSION_PROVENANCE: (&str, &str, &str, &str) = (
     "d871df794682ae39c1d10cecf3378e471c02108ae9784782d4ac3c4693d77b61",
 );
 
+/// Carried by an archive whose campaign holds values a rules update corrected.
+pub const CORRECTIONS_SCHEMA_EXTENSION_PROVENANCE: (&str, &str, &str, &str) = (
+    "saved_value_corrections_v1",
+    "e00aa4a764d6bbd9d53ded232e681a2646c8e1d901161ea85e4236fb149eeea4",
+    "f5_portable_campaign_recovery_v1",
+    "d871df794682ae39c1d10cecf3378e471c02108ae9784782d4ac3c4693d77b61",
+);
+
 /// The migration lineage an archive from `source_schema_version` records.
 pub fn expected_migrations(source_schema_version: i64) -> &'static [(i64, &'static str, &'static str)] {
     let count = match source_schema_version {
@@ -782,13 +790,17 @@ pub fn validate_migration_provenance(
     let owned = |rows: &[(&str, &str, &str, &str)]| -> Vec<(String, String, String, String)> {
         rows.iter().map(|row| (row.0.into(), row.1.into(), row.2.into(), row.3.into())).collect()
     };
-    let expected_extensions = owned(&EXPECTED_SCHEMA_EXTENSION_PROVENANCE);
-    let mut with_purge = expected_extensions.clone();
-    with_purge.extend(owned(&[PURGE_SCHEMA_EXTENSION_PROVENANCE]));
-    with_purge.sort();
+    // The expected extensions, with those an archive may carry when it names them.
+    let mut expected_extensions = owned(&EXPECTED_SCHEMA_EXTENSION_PROVENANCE);
+    for optional in [PURGE_SCHEMA_EXTENSION_PROVENANCE, CORRECTIONS_SCHEMA_EXTENSION_PROVENANCE] {
+        if extension_rows.iter().any(|row| row.0 == optional.0) {
+            expected_extensions.extend(owned(&[optional]));
+        }
+    }
+    expected_extensions.sort();
     let expected: Vec<(i64, String, String)> =
         expected_migrations(version).iter().map(|row| (row.0, row.1.into(), row.2.into())).collect();
-    if migration_rows != expected || (extension_rows != expected_extensions && extension_rows != with_purge) {
+    if migration_rows != expected || extension_rows != expected_extensions {
         return Err(invalid());
     }
     Ok(())

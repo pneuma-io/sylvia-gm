@@ -124,7 +124,12 @@ fn catalogue_matches_python_bytes() {
     let hashes = catalogue["definition_sha256"].as_object().unwrap();
     assert_eq!(hashes.len(), 24);
     // Definitions changed on purpose since Python recorded them (docs/rust-port/differences.md).
-    const CHANGED: [(&str, &str, &str); 6] = [
+    const CHANGED: [(&str, &str, &str); 7] = [
+        (
+            "campaign_plan",
+            "594231a2eae8d3d2f16242c2eebb48ae9117775d845d7d0aa316b1b4c287d89f",
+            "a Plan may offer itself to a new player (docs/rust-port/differences/adventures-for-new-players.md)",
+        ),
         (
             "character_profile_v2",
             "3f6a516b24eefc1f312a24008d53cb1a73ab208175ea9085753bcde73cf20c93",
@@ -173,7 +178,7 @@ fn catalogue_matches_python_bytes() {
         ),
         (
             "ruleset_source",
-            "47d66f833e28b4cb7b0b4c267444b009da68f76aa0182faba6f6355883213c04",
+            "3fb664d63bb5fac9aa7dc6e1922f55e68508fe7b7c4d0e60a8c70db919678fde",
             "VD12, VD13, VD14: spell, slot, recipients and direction on a coordinate map (#607, #1089); a panel action may carry a cost or a message; \
              VD16: the play_effect step (#917); VD17: the effects section (#917); VD19: state kinds and a parameter's kind (#1152); \
              VD20: who has a control, where its choices come from, a participant's entity kind (#1152); \
@@ -186,6 +191,7 @@ fn catalogue_matches_python_bytes() {
              features that are used (docs/rust-port/differences/features-can-be-used.md); \
              a control asks for its picks (docs/rust-port/differences/a-button-asks-for-its-picks.md); \
              a tool may be refused whole (docs/rust-port/differences/action-refused-whole.md); \
+             values a version corrects on shipped characters (docs/rust-port/differences/update-corrects-shipped-characters.md); \
              up to 32 controls on a panel (docs/rust-port/differences/a-panel-holds-32-controls.md); \
              ruleset-says-what-an-award-leaves: a starting state may carry an example (#1158); \
              ruleset-source-makes-characters: the section on how characters are made (#1158)",

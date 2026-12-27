@@ -214,7 +214,7 @@
    * @param {string} text
    * @param {{ builderStart?: boolean, builderSessionId?: string | null, playerAction?: PlayerAction | null,
    *   campaignEndingChoice?: unknown, builderQuestionAnswers?: unknown, discardInterruption?: boolean,
-   *   queued?: QueuedSend | null }} [options]
+   *   queued?: QueuedSend | null, withNote?: boolean }} [options]
    */
   async function submitInput(
     text,
@@ -226,6 +226,7 @@
       builderQuestionAnswers = null,
       discardInterruption = false,
       queued = null,
+      withNote = true,
     } = {},
   ) {
     if (builderSessionId && !builderStart) return;
@@ -239,7 +240,7 @@
     const compact = text.trim() === '/compact' && !playerAction && !builderStart && !queued;
     const oocText = queued
       ? queued.oocText
-      : !compact && !playerAction && !campaignEndingChoice && sessionRole === 'dm'
+      : withNote && !compact && !playerAction && !campaignEndingChoice && sessionRole === 'dm'
         ? $('ooc-input').value
         : '';
     if ((!playerAction && !builderStart && !campaignEndingChoice && !text.trim() && !oocText.trim()) || !sessionId)
@@ -773,7 +774,7 @@
       if (!currentActivity(activity)) return;
       activity.retryBasis = null;
       finishSessionActivity(activity, 'completed', 'Completed');
-    } catch {
+    } catch (e) {
       let nextBasis = null;
       try {
         nextBasis = await state.bridge.retryable_interruption(campaignId, retryId);
@@ -786,7 +787,7 @@
       finishSessionActivity(
         activity,
         stopped ? 'stopped' : 'interrupted',
-        nextBasis ? 'Retry interrupted · Retry available' : stopped ? 'Stopped' : 'Retry rejected',
+        stopped ? 'Stopped' : friendlyCommandError('Retry failed', e),
       );
     } finally {
       stopStreamHeartbeat(activity);

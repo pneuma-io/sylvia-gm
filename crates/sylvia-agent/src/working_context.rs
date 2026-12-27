@@ -18,6 +18,7 @@ use sylvia_base::json::{self, Dump};
 use sylvia_base::{text, Json, JsonMap};
 use sylvia_provider::catalog::output_allowance;
 use sylvia_provider::error::{ErrorKind, ProviderError, ProviderResult};
+use sylvia_provider::small_window::{self, AfterRefusal};
 use sylvia_provider::token_estimate::{token_estimator, TokenEstimator};
 use sylvia_provider::types::{ModelInfo, ProviderResponse, ProviderStreamChunk};
 use sylvia_provider::{BoxFuture, ChunkStream, Provider, ProviderRequest};
@@ -45,6 +46,8 @@ pub enum CompactionMode {
     Ahead,
     /// Now, as far as the latest exchange (the Compact request).
     Now,
+    /// Like `Now`, because the model's server refused the request as too large.
+    Refused,
 }
 /// The longest continuation summary kept, in characters.
 const SUMMARY_LIMIT: usize = 12_000;
@@ -458,9 +461,12 @@ fn token_limit(message: impl Into<String>) -> ProviderError {
 /// of the window on reported usage.
 pub const PLANNING_HEADROOM: f64 = 1.05;
 
-const CANNOT_SHORTEN: &str =
-    "Context cannot be shortened further: instructions, tools or the latest exchange are too \
-     large. Saved work is intact; use a larger context model or a bounded source read.";
+/// Whether these are a campaign's opening request's messages.
+fn opens_campaign(messages: &[JsonMap]) -> bool {
+    messages.iter().any(|message| {
+        role_is(message, "system") && content_text(message).starts_with("SYLVIA_GM_OPENING_TASK ")
+    })
+}
 
 /// `WorkingContextProvider`: projects each request, compacts in bounded pieces, and keeps the
 /// unmodified source history.
@@ -731,25 +737,57 @@ impl WorkingContextProvider {
         Ok(fixed)
     }
 
+    /// The tokens kept free for the reply.
+    fn reply_reserve(&self, options: &JsonMap) -> ProviderResult<i64> {
+        if self.runtime_managed() {
+            return Ok(0);
+        }
+        let asked = ["max_tokens", "max_output_tokens"]
+            .iter()
+            .find_map(|key| options.get(*key).filter(|value| truthy(value)));
+        match asked {
+            Some(value) => int_option(value),
+            None => Ok(self.output_allowance().unwrap_or(0)),
+        }
+    }
+
     /// The context capacity and the input budget.
     fn budgets(&self, options: &JsonMap) -> ProviderResult<(i64, i64)> {
         let capacity = self
             .context_window()
             .filter(|&window| window != 0)
             .unwrap_or_else(|| unknown_window(self.transport()));
-        let reserve = if self.runtime_managed() {
-            0
-        } else {
-            match ["max_tokens", "max_output_tokens"]
-                .iter()
-                .find_map(|key| options.get(*key).filter(|v| truthy(v)))
-            {
-                Some(value) => int_option(value)?,
-                None => self.output_allowance().unwrap_or(0),
-            }
-        };
+        let reserve = self.reply_reserve(options)?;
         let input_budget = 256.max(capacity - reserve - 1024.max(capacity.div_euclid(10)));
         Ok((capacity, input_budget))
+    }
+
+    /// The refusal of a request that nothing can make smaller, in the player's words.
+    fn cannot_shorten(
+        &self,
+        projected: &[JsonMap],
+        tools: Option<&[Json]>,
+        mode: CompactionMode,
+        options: &JsonMap,
+    ) -> ProviderResult<ProviderError> {
+        if mode != CompactionMode::Refused {
+            return Ok(token_limit(small_window::NOTHING_TO_SHORTEN));
+        }
+        let window = self.context_window().filter(|&window| window > 0);
+        if !opens_campaign(projected) {
+            // Only a Builder chat keeps its first message, and only a campaign's reply has Retry.
+            let next = if self.pin_first_user { AfterRefusal::SendAgain } else { AfterRefusal::Retry };
+            return Ok(token_limit(small_window::reply_refused(window, next)));
+        }
+        let wire = match &self.ledger.measure_wire {
+            Some(measure) => measure(projected, tools)?,
+            None => projected.to_vec(),
+        };
+        let sent = Self::tools_json(self.sent_tools(tools).as_deref());
+        let bytes = compact(&Json::Array(vec![Self::messages_json(&wire), sent])).len();
+        let request = self.model().map_or(0, |model| self.token_estimator.hook().expected_size(bytes, model));
+        let needed = request.saturating_add(self.reply_reserve(options)?);
+        Ok(token_limit(small_window::opening_refused(window, needed)))
     }
 
     fn tools_json(tools: Option<&[Json]>) -> Json {
@@ -808,7 +846,7 @@ impl WorkingContextProvider {
         mode: CompactionMode,
         options: &JsonMap,
     ) -> ProviderResult<Vec<JsonMap>> {
-        let force = mode == CompactionMode::Now;
+        let force = matches!(mode, CompactionMode::Now | CompactionMode::Refused);
         self.check_cancelled()?;
         *self.source.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = messages.to_vec();
         let projected = self.project(messages)?;
@@ -820,7 +858,7 @@ impl WorkingContextProvider {
         // large. After the server has refused one, nothing smaller can be made.
         if self.model().is_some() && terms.fixed_tokens >= input_budget {
             if force {
-                return Err(token_limit(CANNOT_SHORTEN));
+                return Err(self.cannot_shorten(&projected, tools, mode, options)?);
             }
             return Ok(projected);
         }
@@ -847,7 +885,7 @@ impl WorkingContextProvider {
         // Always keep the last complete exchange verbatim, including native thinking continuity.
         if groups.len() - start < 2 {
             if force {
-                return Err(token_limit(CANNOT_SHORTEN));
+                return Err(self.cannot_shorten(&projected, tools, mode, options)?);
             }
             return Ok(projected);
         }
@@ -1302,8 +1340,9 @@ impl Provider for WorkingContextProvider {
                         if attempt == 3 {
                             return Err(error);
                         }
-                        projected =
-                            self.prepare(&messages, tools.as_deref(), CompactionMode::Now, &options).await?;
+                        projected = self
+                            .prepare(&messages, tools.as_deref(), CompactionMode::Refused, &options)
+                            .await?;
                     }
                     Err(error) if error.is(ErrorKind::InvalidRequest) => {
                         if !self.retry_without_thinking(&error, stripped) {
@@ -1516,7 +1555,7 @@ impl WorkingContextProvider {
             if emitted || attempt == 3 {
                 return Err(error);
             }
-            let projected = self.prepare(messages, tools, CompactionMode::Now, options).await?;
+            let projected = self.prepare(messages, tools, CompactionMode::Refused, options).await?;
             return Ok(Retry { projected, attempt: attempt + 1, stripped });
         }
         if error.is(ErrorKind::InvalidRequest) {
