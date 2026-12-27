@@ -2643,5 +2643,616 @@
         {"at": "hero.resources.second_wind", "equals": 2}
       ]}
     ]
+  },
+  "companion/second-chance": {
+    "situation": "A companion who fails a check rolls the d10 of Tactical Mind by themselves. Nobody is asked, and the reply runs on. The card says it as for the player's own character.",
+    "class": "fighter",
+    "hero": {
+      "level": 2,
+      "data": {"party_role": "companion"},
+      "abilities": {"strength": 16},
+      "pools": {"second_wind": [2, 2]}
+    },
+    "rolls": [[20, 8], [10, 6], [20, 15]],
+    "steps": [
+      {
+        "do": [
+          {
+            "ability_check": {
+              "actor": "hero",
+              "actor_state": "hero",
+              "ability": "strength",
+              "target_number": 15,
+              "circumstantial_modifier": 0,
+              "advantage": false,
+              "disadvantage": false
+            }
+          },
+          {
+            "ability_check": {
+              "actor": "hero",
+              "actor_state": "hero",
+              "ability": "strength",
+              "target_number": 5,
+              "circumstantial_modifier": 0,
+              "advantage": false,
+              "disadvantage": false
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.0.context._outcome", "equals": "success"},
+          {"at": "did.0.context._adjusted_total", "equals": 17},
+          {"at": "did.0.card.details.1.label", "equals": "Extra die"},
+          {"at": "did.0.card.details.1.value", "equals": "6 from Tactical Mind. One Second Wind used."},
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "hero.resources.second_wind", "equals": 1}
+        ]
+      }
+    ]
+  },
+  "companion/second-chance-out-of-reach": {
+    "situation": "A companion rolls the d10 of Tactical Mind after every failed check, so whether they do never tells how much it missed by. A use goes only for a success.",
+    "class": "fighter",
+    "hero": {
+      "level": 2,
+      "data": {"party_role": "companion"},
+      "abilities": {"strength": 16},
+      "pools": {"second_wind": [2, 2]}
+    },
+    "rolls": [[20, 8], [10, 9]],
+    "steps": [
+      {
+        "do": [
+          {
+            "ability_check": {
+              "actor": "hero",
+              "actor_state": "hero",
+              "ability": "strength",
+              "target_number": 30,
+              "circumstantial_modifier": 0,
+              "advantage": false,
+              "disadvantage": false
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.0.context._outcome", "equals": "failure"},
+          {"at": "did.0.context._chance_note", "equals": "9 from Tactical Mind. Second Wind kept."},
+          {"at": "hero.resources.second_wind", "equals": 2}
+        ]
+      }
+    ]
+  },
+  "companion/bardic-die": {
+    "situation": "A companion who misses a check by 4 rolls their Bardic Inspiration die by themselves, and the reply runs on.",
+    "class": "fighter",
+    "hero": {
+      "level": 1,
+      "data": {"party_role": "companion"},
+      "abilities": {"strength": 16},
+      "state": {"bardic_inspiration_die": {"sides": 6, "source": "neri", "expires_tick": 600}}
+    },
+    "rolls": [[20, 8], [6, 5], [20, 15]],
+    "steps": [
+      {
+        "do": [
+          {
+            "ability_check": {
+              "actor": "hero",
+              "actor_state": "hero",
+              "ability": "strength",
+              "target_number": 15,
+              "circumstantial_modifier": 0,
+              "advantage": false,
+              "disadvantage": false
+            }
+          },
+          {
+            "ability_check": {
+              "actor": "hero",
+              "actor_state": "hero",
+              "ability": "strength",
+              "target_number": 5,
+              "circumstantial_modifier": 0,
+              "advantage": false,
+              "disadvantage": false
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.0.context._outcome", "equals": "success"},
+          {"at": "did.0.context._adjusted_total", "equals": 16},
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "hero.bardic_inspiration_die", "equals": null}
+        ]
+      }
+    ]
+  },
+  "companion/bardic-die-kept": {
+    "situation": "A companion keeps a Bardic Inspiration die that can't be enough, and nothing is said of it.",
+    "class": "fighter",
+    "hero": {
+      "level": 1,
+      "data": {"party_role": "companion"},
+      "abilities": {"strength": 16},
+      "state": {"bardic_inspiration_die": {"sides": 6, "source": "neri", "expires_tick": 600}}
+    },
+    "rolls": [[20, 8]],
+    "steps": [
+      {
+        "do": [
+          {
+            "ability_check": {
+              "actor": "hero",
+              "actor_state": "hero",
+              "ability": "strength",
+              "target_number": 18,
+              "circumstantial_modifier": 0,
+              "advantage": false,
+              "disadvantage": false
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.0.context._outcome", "equals": "failure"},
+          {"at": "did.0.context._adjusted_total", "equals": 11},
+          {
+            "at": "hero.bardic_inspiration_die",
+            "equals": {"sides": 6, "source": "neri", "expires_tick": 600}
+          }
+        ]
+      }
+    ]
+  },
+  "companion/heroic-inspiration": {
+    "situation": "A companion who fails a check spends Heroic Inspiration by themselves when the new roll could be enough, and the reply runs on.",
+    "class": "fighter",
+    "hero": {
+      "level": 1,
+      "data": {"party_role": "companion"},
+      "abilities": {"strength": 16},
+      "state": {"heroic_inspiration": true}
+    },
+    "rolls": [[20, 4], [20, 14], [20, 15]],
+    "steps": [
+      {
+        "do": [
+          {
+            "ability_check": {
+              "actor": "hero",
+              "actor_state": "hero",
+              "ability": "strength",
+              "target_number": 15,
+              "circumstantial_modifier": 0,
+              "advantage": false,
+              "disadvantage": false
+            }
+          },
+          {
+            "ability_check": {
+              "actor": "hero",
+              "actor_state": "hero",
+              "ability": "strength",
+              "target_number": 5,
+              "circumstantial_modifier": 0,
+              "advantage": false,
+              "disadvantage": false
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.0.context._outcome", "equals": "success"},
+          {"at": "did.0.card.details.1.label", "equals": "Heroic Inspiration"},
+          {"at": "did.0.card.details.1.value", "equals": "Spent to roll the d20 again"},
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "hero.heroic_inspiration", "equals": false}
+        ]
+      }
+    ]
+  },
+  "companion/heroic-inspiration-kept": {
+    "situation": "A companion keeps Heroic Inspiration when no roll would be enough, and nothing is said of it.",
+    "class": "fighter",
+    "hero": {
+      "level": 1,
+      "data": {"party_role": "companion"},
+      "abilities": {"strength": 16},
+      "state": {"heroic_inspiration": true}
+    },
+    "rolls": [[20, 4]],
+    "steps": [
+      {
+        "do": [
+          {
+            "ability_check": {
+              "actor": "hero",
+              "actor_state": "hero",
+              "ability": "strength",
+              "target_number": 25,
+              "circumstantial_modifier": 0,
+              "advantage": false,
+              "disadvantage": false
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.0.context._outcome", "equals": "failure"},
+          {"at": "did.0.context._heroic_note", "equals": null},
+          {"at": "hero.heroic_inspiration", "equals": true}
+        ]
+      }
+    ]
+  },
+  "companion/heroic-inspiration-disadvantage": {
+    "situation": "With Disadvantage only the lower die is rolled again and the other one still counts. A companion spends Heroic Inspiration when that die is enough.",
+    "class": "fighter",
+    "hero": {
+      "level": 1,
+      "data": {"party_role": "companion"},
+      "abilities": {"strength": 16},
+      "state": {"heroic_inspiration": true}
+    },
+    "rolls": [[20, 4], [20, 13], [20, 18]],
+    "steps": [
+      {
+        "do": [
+          {
+            "ability_check": {
+              "actor": "hero",
+              "actor_state": "hero",
+              "ability": "strength",
+              "target_number": 15,
+              "circumstantial_modifier": 0,
+              "advantage": false,
+              "disadvantage": true
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.0.context._outcome", "equals": "success"},
+          {"at": "did.0.context._adjusted_total", "equals": 16},
+          {"at": "hero.heroic_inspiration", "equals": false}
+        ]
+      }
+    ]
+  },
+  "companion/heroic-inspiration-disadvantage-kept": {
+    "situation": "With Disadvantage, and the higher die not enough either, a companion keeps Heroic Inspiration.",
+    "class": "fighter",
+    "hero": {
+      "level": 1,
+      "data": {"party_role": "companion"},
+      "abilities": {"strength": 16},
+      "state": {"heroic_inspiration": true}
+    },
+    "rolls": [[20, 4], [20, 9]],
+    "steps": [
+      {
+        "do": [
+          {
+            "ability_check": {
+              "actor": "hero",
+              "actor_state": "hero",
+              "ability": "strength",
+              "target_number": 15,
+              "circumstantial_modifier": 0,
+              "advantage": false,
+              "disadvantage": true
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.0.context._outcome", "equals": "failure"},
+          {"at": "hero.heroic_inspiration", "equals": true}
+        ]
+      }
+    ]
+  },
+  "companion/heroic-inspiration-attack": {
+    "situation": "A companion who misses with an attack spends Heroic Inspiration by themselves, and the attack goes on to its damage.",
+    "class": "fighter",
+    "hero": {
+      "level": 1,
+      "data": {"party_role": "companion"},
+      "abilities": {"strength": 16},
+      "state": {"heroic_inspiration": true}
+    },
+    "fight": true,
+    "rolls": [[20, 2], [20, 18], [6, 3], [6, 4]],
+    "steps": [
+      {
+        "do": [{"attacks": {"weapon": "greatsword", "ability": "strength", "mode": "melee"}}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "hero.heroic_inspiration", "equals": false}
+        ]
+      }
+    ]
+  },
+  "companion/save-again": {
+    "situation": "A companion who fails a saving throw rolls it again with Indomitable by themselves, and the reply runs on. The card shows the new roll and says what was used.",
+    "class": "fighter",
+    "hero": {
+      "level": 9,
+      "data": {"party_role": "companion"},
+      "abilities": {"wisdom": 12},
+      "pools": {"indomitable": [1, 1]}
+    },
+    "rolls": [[20, 5], [20, 8], [20, 15]],
+    "steps": [
+      {
+        "do": [
+          {
+            "resolve_srd_condition_saving_throw": {
+              "target": "hero",
+              "ability": "wisdom",
+              "condition": "paralyzed",
+              "source_save_dc": 16,
+              "circumstantial_modifier": 0,
+              "disadvantage": false
+            }
+          },
+          {
+            "ability_check": {
+              "actor": "hero",
+              "actor_state": "hero",
+              "ability": "strength",
+              "target_number": 5,
+              "circumstantial_modifier": 0,
+              "advantage": false,
+              "disadvantage": false
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.0.card.summary.0.value", "equals": "Success"},
+          {"at": "did.0.card.equation.total", "equals": 18},
+          {"at": "did.0.card.details.1.label", "equals": "Rolled again"},
+          {"at": "did.0.card.details.1.value", "equals": "Indomitable, +9. Uses left: 0"},
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "hero.resources.indomitable", "equals": 0}
+        ]
+      }
+    ]
+  },
+  "companion/death-save": {
+    "situation": "A companion's Death Saving Throw, made as their turn begins, is rolled again without stopping the fight.",
+    "class": "fighter",
+    "hero": {
+      "level": 9,
+      "data": {"party_role": "companion"},
+      "pools": {"indomitable": [1, 1]},
+      "state": {"hp": 0, "bloodied": true, "conditions": ["unconscious", "prone"]}
+    },
+    "fight": true,
+    "initiative": [1, 2, 19],
+    "rolls": [[20, 1], [20, 4]],
+    "steps": [
+      {
+        "do": [{"ends_the_turn": true}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "hero.death_successes", "equals": 1},
+          {"at": "hero.death_failures", "equals": 0},
+          {"at": "hero.resources.indomitable", "equals": 0}
+        ]
+      }
+    ]
+  },
+  "companion/player-plays-both": {
+    "situation": "The player plays both characters, so they are asked for each of them.",
+    "class": "fighter",
+    "hero": {"level": 2, "abilities": {"strength": 16}, "pools": {"second_wind": [2, 2]}},
+    "ally": {"class": "fighter", "level": 2, "abilities": {"strength": 16}, "pools": {"second_wind": [2, 2]}},
+    "rolls": [[20, 8], [20, 8], [10, 6], [20, 7], [20, 7], [10, 7]],
+    "steps": [
+      {
+        "do": [
+          {
+            "ability_check": {
+              "actor": "hero",
+              "actor_state": "hero",
+              "ability": "strength",
+              "target_number": 15,
+              "circumstantial_modifier": 0,
+              "advantage": false,
+              "disadvantage": false
+            }
+          }
+        ],
+        "asks": true,
+        "shows": [{"at": "answered.choice.choice_id", "equals": "srd-second-chance"}]
+      },
+      {
+        "answer": "use",
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "hero.resources.second_wind", "equals": 1}
+        ]
+      },
+      {
+        "do": [
+          {
+            "ability_check": {
+              "actor": "ally",
+              "actor_state": "ally",
+              "ability": "strength",
+              "target_number": 15,
+              "circumstantial_modifier": 0,
+              "advantage": false,
+              "disadvantage": false
+            }
+          }
+        ],
+        "asks": true,
+        "shows": [{"at": "answered.choice.choice_id", "equals": "srd-second-chance"}]
+      },
+      {
+        "answer": "use",
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "ally.resources.second_wind", "equals": 1}
+        ]
+      }
+    ]
+  },
+  "companion/own-and-companion": {
+    "situation": "The player is asked for their own character and not for the companion beside them.",
+    "class": "fighter",
+    "hero": {"level": 2, "abilities": {"strength": 16}, "pools": {"second_wind": [2, 2]}},
+    "ally": {
+      "class": "fighter",
+      "level": 2,
+      "data": {"party_role": "companion"},
+      "abilities": {"strength": 16},
+      "pools": {"second_wind": [2, 2]}
+    },
+    "rolls": [[20, 7], [10, 8], [20, 8], [20, 8], [10, 6]],
+    "steps": [
+      {
+        "do": [
+          {
+            "ability_check": {
+              "actor": "ally",
+              "actor_state": "ally",
+              "ability": "strength",
+              "target_number": 15,
+              "circumstantial_modifier": 0,
+              "advantage": false,
+              "disadvantage": false
+            }
+          },
+          {
+            "ability_check": {
+              "actor": "hero",
+              "actor_state": "hero",
+              "ability": "strength",
+              "target_number": 15,
+              "circumstantial_modifier": 0,
+              "advantage": false,
+              "disadvantage": false
+            }
+          }
+        ],
+        "asks": true,
+        "shows": [
+          {"at": "answered.choice.choice_id", "equals": "srd-second-chance"},
+          {"at": "ally.resources.second_wind", "equals": 1}
+        ]
+      },
+      {
+        "answer": "use",
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "hero.resources.second_wind", "equals": 1}
+        ]
+      }
+    ]
+  },
+  "companion/temporary-hit-points": {
+    "situation": "A companion who has Temporary Hit Points takes the higher number that False Life rolls, and the reply runs on.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 1,
+      "data": {"party_role": "companion"},
+      "knows": {"sorcerer": ["false_life"]},
+      "pools": {"spell_slot_1": [2, 2]},
+      "state": {"temp_hp": 3}
+    },
+    "rolls": [[4, 3], [4, 2], [20, 15]],
+    "steps": [
+      {
+        "do": [
+          {
+            "cast_spell_outside_combat": {
+              "spell": "false_life",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "spell_slot_1",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "material_component_available": true,
+              "material_item_ids": ["arcane_focus"]
+            }
+          },
+          {
+            "ability_check": {
+              "actor": "hero",
+              "actor_state": "hero",
+              "ability": "strength",
+              "target_number": 5,
+              "circumstantial_modifier": 0,
+              "advantage": false,
+              "disadvantage": false
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "hero.temp_hp", "equals": 9},
+          {"at": "hero.resources.spell_slot_1", "equals": 1}
+        ]
+      }
+    ]
+  },
+  "companion/temporary-hit-points-kept": {
+    "situation": "A companion keeps their Temporary Hit Points when False Life rolls fewer.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 1,
+      "data": {"party_role": "companion"},
+      "knows": {"sorcerer": ["false_life"]},
+      "pools": {"spell_slot_1": [2, 2]},
+      "state": {"temp_hp": 12}
+    },
+    "rolls": [[4, 3], [4, 2], [20, 15]],
+    "steps": [
+      {
+        "do": [
+          {
+            "cast_spell_outside_combat": {
+              "spell": "false_life",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "spell_slot_1",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "material_component_available": true,
+              "material_item_ids": ["arcane_focus"]
+            }
+          },
+          {
+            "ability_check": {
+              "actor": "hero",
+              "actor_state": "hero",
+              "ability": "strength",
+              "target_number": 5,
+              "circumstantial_modifier": 0,
+              "advantage": false,
+              "disadvantage": false
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "hero.temp_hp", "equals": 12},
+          {"at": "hero.resources.spell_slot_1", "equals": 1}
+        ]
+      }
+    ]
   }
 }
