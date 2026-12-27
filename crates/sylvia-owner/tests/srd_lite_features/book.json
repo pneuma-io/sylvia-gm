@@ -54,5 +54,12 @@
       {"check": "strength", "skill": "athletics", "die": 4, "total": 3},
       {"save": "dexterity", "die": 4, "total": 10}
     ]
+  },
+  "steady_aimed": {
+    "book": "SRD 5.2.1, Rogue, level 3: Steady Aim. As a Bonus Action, you give yourself Advantage on your next attack roll on the current turn. (The part that goes with the attack roll; rogue.json plays it. A Rogue who hasn't aimed has nothing of it.)",
+    "holder": {"class": "rogue", "level": 3},
+    "rolls": [
+      {"check": "dexterity", "skill": "acrobatics", "advantage": false}
+    ]
   }
 }

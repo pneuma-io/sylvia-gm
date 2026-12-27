@@ -12584,11 +12584,9 @@ fn luma_with_true_strike() -> (J, J) {
     })
 }
 
-/// True Strike in a fight: Luma's dagger reaches the wolf beside her, so the spell begins and
-/// its attack lands. The range-and-reach check is one the engine can read.
-#[test]
-#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
-fn true_strike_begins_against_a_creature_in_reach() {
+/// Luma, her dagger in her hand, does `first` and then casts True Strike at the wolf beside her. `rolls` are
+/// the spell's.
+fn luma_strikes_true(id: &str, first: Vec<J>, rolls: Vec<J>, expect: J) {
     let (sorcerer, mut state) = luma_with_true_strike();
     // Start with the weapon already held, including the grasp the scene's anatomy check reads.
     state["held_items"] = json!(["dagger"]);
@@ -12598,31 +12596,70 @@ fn true_strike_begins_against_a_creature_in_reach() {
         "footprint": luma["footprint"], "height": luma["height"], "form_source_id": null,
         "held_items": ["dagger"], "worn_shield_inventory_item": null,
     });
+    let begins = vec![
+        sturdy_wolf(),
+        tool(
+            "start_combat_encounter_entities",
+            json!({
+            "first_actor": "luma", "second_actor": "wolf-1", "first_surprised": false,
+            "second_surprised": false, "tie_winner": "first",
+            "combat_scenes": [field(vec![luma, body("wolf-1", [5.0, 0.0, 0.0], "beast")])]}),
+        ),
+    ];
+    let strikes = vec![
+        tool(
+            "begin_srd_spell_action",
+            json!({
+            "spell": "true_strike", "caster": "luma", "caster_state": "luma", "target": "wolf-1",
+            "slot_resource": "cantrip",
+            "verbal_component_available": true, "somatic_component_available": true,
+            "material_component_available": true, "material_item_ids": ["dagger"],
+            "true_strike_weapon": "dagger", "true_strike_attack_mode": "melee",
+            "true_strike_damage_choice": "weapon", "true_strike_two_handed": false}),
+        ),
+        tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"})),
+    ];
+    let calls = [begins, first, strikes].concat();
+    let rolls = [vec![d20(15), d20(5)], rolls].concat();
     let result = play(json!({
-        "id": "true-strike-reach", "description": "The starter sorcerer casts True Strike with her dagger.",
+        "id": id, "description": "The starter sorcerer casts True Strike with her dagger.",
         "covers": [],
         "initial_state": [{"key": "entities", "value": {"luma": state}}],
         "participants": [sorcerer],
-        "rolls": [d20(15), d20(5), d20(14), {"sides": 4, "value": 3}],
-        "steps": [step("I guide my dagger into the wolf with True Strike.", vec![
-            sturdy_wolf(),
-            tool("start_combat_encounter_entities", json!({
-                "first_actor": "luma", "second_actor": "wolf-1", "first_surprised": false,
-                "second_surprised": false, "tie_winner": "first",
-                "combat_scenes": [field(vec![luma, body("wolf-1", [5.0, 0.0, 0.0], "beast")])]})),
-            tool("begin_srd_spell_action", json!({
-                "spell": "true_strike", "caster": "luma", "caster_state": "luma", "target": "wolf-1",
-                "slot_resource": "cantrip",
-                "verbal_component_available": true, "somatic_component_available": true,
-                "material_component_available": true, "material_item_ids": ["dagger"],
-                "true_strike_weapon": "dagger", "true_strike_attack_mode": "melee",
-                "true_strike_damage_choice": "weapon", "true_strike_two_handed": false})),
-            tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"})),
-        ], json!([committed(2), committed(3),
-            {"subject": "tool_results", "path": [3, "result", "result", "result_card", "details", 2],
-             "equals": {"label": "Target AC", "value": 12, "emphasis": false}}]))]
+        "rolls": rolls,
+        "steps": [step("I guide my dagger into the wolf with True Strike.", calls, expect)]
     }));
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// True Strike in a fight: Luma's dagger reaches the wolf beside her, so the spell begins and
+/// its attack lands. The range-and-reach check is one the engine can read.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn true_strike_begins_against_a_creature_in_reach() {
+    luma_strikes_true(
+        "true-strike-reach",
+        vec![],
+        vec![d20(14), json!({"sides": 4, "value": 3})],
+        json!([committed(2), committed(3),
+            {"subject": "tool_results", "path": [3, "result", "result", "result_card", "details", 2],
+             "equals": {"label": "Target AC", "value": 12, "emphasis": false}}]),
+    );
+}
+
+/// The attack True Strike makes is an attack roll of a Sorcerer spell, so Innate Sorcery gives it
+/// Advantage: the 3 would miss, and the 14 beside it lands.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_true_strike_has_the_advantage_of_innate_sorcery() {
+    luma_strikes_true(
+        "true-strike-innate-sorcery",
+        vec![tool("use_srd_feature", json!({"actor": "luma", "feature": "innate_sorcery"}))],
+        vec![d20(3), d20(14), json!({"sides": 4, "value": 3})],
+        json!([committed(2), committed(3), committed(4),
+            {"subject": "tool_results", "path": [4, "result", "result", "context", "_effective_advantage"],
+             "equals": true}]),
+    );
 }
 
 /// A feature tile on the Character panel, for `actor`.

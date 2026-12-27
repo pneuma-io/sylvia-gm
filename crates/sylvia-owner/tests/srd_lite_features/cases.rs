@@ -518,7 +518,9 @@ fn played(class: &str, case: &J, play_of_it: &J) -> Result<Option<String>, Strin
     if let Some(level) = case["inputs"].get(format!("{class}_level")) {
         assert_eq!(&hero["level"], level, "{id}: the hero's level");
     }
-    if let Some(also) = hero.get("also") {
+    // A play beside the book has no book's hero to be held to.
+    let in_the_book = case["inputs"].as_object().is_some_and(|inputs| !inputs.is_empty());
+    if let Some(also) = hero.get("also").filter(|_| in_the_book) {
         let level = &case["inputs"][format!("{}_level", also["class"].as_str().unwrap())];
         assert_eq!(&also["level"], level, "{id}: the hero's level in the other class");
     }
