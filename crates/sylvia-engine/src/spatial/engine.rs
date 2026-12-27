@@ -217,7 +217,11 @@ fn entity_shape(value: &Json) -> Shape {
             [position[0] + half_x, position[1] + half_y, position[2] + height],
         );
     }
-    let radius = num(&footprint["radius"]);
+    circle_shape(position, num(&footprint["radius"]), height)
+}
+
+/// A round body whose base is at `position`.
+fn circle_shape(position: V3, radius: f64, height: f64) -> Shape {
     Shape {
         center: Some(position),
         radius: Some(radius),
@@ -1209,19 +1213,116 @@ fn overlap(first: &Shape, second: &Shape) -> Result<bool, SpatialValidationError
     })
 }
 
+/// How far outside `area` a creature's circle at `at` is: 0 or less when it touches or overlaps. The
+/// value is not a distance, but it falls and then rises along any straight move.
+fn outside_area(area: &Shape, at: V3, radius: f64, height: f64) -> f64 {
+    let vertical = |lower: f64, upper: f64| max_first([lower - (at[2] + height), at[2] - upper]);
+    match area.kind {
+        ShapeKind::Sphere => {
+            let center = area.center();
+            let across = max_first([hypot(&[at[0] - center[0], at[1] - center[1]]) - radius, 0.0]);
+            hypot(&[across, max_first([vertical(center[2], center[2]), 0.0])]) - area.radius()
+        }
+        ShapeKind::Cylinder => {
+            let center = area.center();
+            let across = hypot(&[at[0] - center[0], at[1] - center[1]]) - area.radius() - radius;
+            max_first([across, vertical(area.lower[2], area.upper[2])])
+        }
+        _ => {
+            let gaps = [0, 1].map(|i| max_first([area.lower[i] - at[i], at[i] - area.upper[i], 0.0]));
+            max_first([hypot(&gaps) - radius, vertical(area.lower[2], area.upper[2])])
+        }
+    }
+}
+
+/// Where along a straight move from `start` to `destination` a creature's circle first and last touches
+/// `area`, as parts of the move, or `None` when it never does.
+fn area_crossing(area: &Shape, start: V3, destination: V3, radius: f64, height: f64) -> Option<(f64, f64)> {
+    let at = |t: f64| [0, 1, 2].map(|i| start[i] + t * (destination[i] - start[i]));
+    let touches = |t: f64| outside_area(area, at(t), radius, height) <= EPSILON;
+    // The nearest point of the move: the value falls and then rises, so a third of the way is cut each time.
+    let (mut low, mut high) = (0.0f64, 1.0f64);
+    let mut inside = [0.0, 1.0].into_iter().find(|t| touches(*t));
+    for _ in 0..128 {
+        if inside.is_some() {
+            break;
+        }
+        let (first, second) = (low + (high - low) / 3.0, high - (high - low) / 3.0);
+        inside = [first, second].into_iter().find(|t| touches(*t));
+        if outside_area(area, at(first), radius, height) <= outside_area(area, at(second), radius, height) {
+            high = second;
+        } else {
+            low = first;
+        }
+    }
+    let inside = inside?;
+    // From a point outside to one inside, down to neighbouring numbers; the one inside is the answer.
+    let edge = |mut outside: f64, mut inside: f64| {
+        for _ in 0..128 {
+            let middle = outside + (inside - outside) * 0.5;
+            if touches(middle) {
+                inside = middle;
+            } else {
+                outside = middle;
+            }
+        }
+        inside
+    };
+    let entry = if touches(0.0) { 0.0 } else { edge(0.0, inside) };
+    let exit = if touches(1.0) { 1.0 } else { edge(1.0, inside) };
+    Some((entry, exit))
+}
+
 fn resolve_area(scene: &CompiledScene, query: &JsonMap) -> Resolved {
-    let area = shape_from_payload(&query["shape"]);
+    let areas: Vec<Shape> = match query.get("shapes") {
+        Some(shapes) => shapes.as_array().expect("area shapes").iter().map(shape_from_payload).collect(),
+        None => vec![shape_from_payload(&query["shape"])],
+    };
+    let none = Vec::new();
+    let circles = query.get("circles").and_then(Json::as_array).unwrap_or(&none);
     let include = strings(&query["include"]);
     let mut retained = Vec::new();
     for item in scene.objects.iter().chain(&scene.zones) {
-        if !include.contains(&item.kind.collection()) || !item.active || !overlap(&area, &item.shape)? {
+        if !include.contains(&item.kind.collection()) || !item.active {
             continue;
         }
-        retained.push((
-            item.kind,
-            item.id.clone(),
-            json!({"kind": item.kind, "id": item.id, "metadata": item.metadata}),
-        ));
+        let mut row = json!({"kind": item.kind, "id": item.id, "metadata": item.metadata});
+        let circle = circles
+            .iter()
+            .find(|circle| item.kind == ObjectKind::Entity && circle["entity_id"].as_str() == Some(&item.id));
+        let mut touched = false;
+        if let Some(circle) = circle {
+            let body = entity_row(scene, &item.id);
+            let (radius, height) = (num(&circle["radius"]), num(&body["height"]));
+            let at = vec3(circle.get("start").unwrap_or(&body["position"]));
+            if let Some(destination) = circle.get("destination") {
+                let destination = vec3(destination);
+                let mut parts = None;
+                for area in &areas {
+                    if let Some((entry, exit)) = area_crossing(area, at, destination, radius, height) {
+                        let (first, last) = parts.unwrap_or((entry, exit));
+                        parts = Some((min_first([first, entry]), max_first([last, exit])));
+                    }
+                }
+                if let Some((entry, exit)) = parts {
+                    touched = true;
+                    row["entry"] = json!(entry);
+                    row["exit"] = json!(exit);
+                }
+            } else {
+                let circle = circle_shape(at, radius, height);
+                for area in &areas {
+                    touched = touched || overlap(area, &circle)?;
+                }
+            }
+        } else {
+            for area in &areas {
+                touched = touched || overlap(area, &item.shape)?;
+            }
+        }
+        if touched {
+            retained.push((item.kind, item.id.clone(), row));
+        }
     }
     retained.sort_by(|a, b| (a.0, &a.1).cmp(&(b.0, &b.1)));
     let maximum = int(&query["max_results"]) as usize;
