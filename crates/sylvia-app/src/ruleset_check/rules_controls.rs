@@ -12,7 +12,7 @@
 use super::finding::finding;
 use super::panel_characters::{entity_kinds, viewers};
 pub use super::panel_characters::{CHARACTER_ROOTS, CHOICE_ROOTS};
-use super::rules::runtime_tool;
+use super::runtime_tools::runtime_tool;
 use super::PACKAGE_RECORD_PATH;
 use crate::package_runtime::PACKAGE_RUNTIME_PATH;
 use std::collections::{BTreeMap, BTreeSet};

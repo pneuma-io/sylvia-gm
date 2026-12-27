@@ -14,7 +14,7 @@ use crate::result_cards::{project_activity_label, project_result_card};
 use crate::shipped_rules;
 use serde_json::json;
 use std::cell::Cell;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::sync::{Arc, OnceLock};
 use sylvia_base::yaml::Data;
 use sylvia_base::{Json, JsonMap};
