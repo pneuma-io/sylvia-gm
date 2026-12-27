@@ -15833,7 +15833,8 @@ fn tries(actor: &str, ability: &str, extra: J) -> J {
 fn checked(index: usize, who: &str, outcome: &str, roll: i64, modifier: i64) -> [J; 3] {
     let card = |path: &[J], equals: J| {
         let start = [json!(index), json!("result"), json!("result"), json!("result_card")];
-        json!({"subject": "tool_results", "path": [&start, path].concat(), "equals": equals})
+        let path = [&start[..], path].concat();
+        json!({"subject": "tool_results", "path": path, "equals": equals})
     };
     [
         card(&[json!("summary"), json!(0)], json!({"label": "Outcome", "value": outcome, "emphasis": true})),
