@@ -12,7 +12,8 @@ pub const RULESET_EXPRESSION_ERROR: &str = "RulesetExpressionError";
 #[derive(Debug, Clone, PartialEq)]
 pub enum ExecError {
     /// The rules refusing, not an engine fault.
-    PreCondition { condition: String, message: String },
+    /// `unknown_references`: the ids an inner call named that nothing is saved under.
+    PreCondition { condition: String, message: String, unknown_references: Vec<String> },
     /// Typed control flow for one package choice.
     Suspended(Box<MechanicsChoiceRequest>),
     /// An effect's failure; displayed as `Effect '{type}' failed: {message}`.
@@ -26,7 +27,16 @@ pub enum ExecError {
 
 impl ExecError {
     pub fn precondition(condition: impl Into<String>, message: impl Into<String>) -> Self {
-        Self::PreCondition { condition: condition.into(), message: message.into() }
+        Self::unknown_references(condition, message, Vec::new())
+    }
+
+    /// An inner call's refusal, with the ids it named that nothing is saved under, if any.
+    pub fn unknown_references(
+        condition: impl Into<String>,
+        message: impl Into<String>,
+        unknown_references: Vec<String>,
+    ) -> Self {
+        Self::PreCondition { condition: condition.into(), message: message.into(), unknown_references }
     }
 
     pub fn effect(effect_type: impl Into<String>, message: impl Into<String>) -> Self {

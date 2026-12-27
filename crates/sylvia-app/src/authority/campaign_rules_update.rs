@@ -1,14 +1,17 @@
 //! Explicit, value-preserving adoption of an installed campaign snapshot: the options, the
 //! preview and the adoption.
 //!
-//! This path never transforms saved values or resolves conflicts: adoption re-runs the preview
-//! inside the activation (its migration), refuses on any conflict or a changed preview, and
-//! otherwise returns the state unchanged through `activate_package_reviewed`.
+//! This path resolves no conflicts and transforms no saved values but the ones the new version
+//! corrects on shipped characters (`character_corrections`): adoption re-runs the preview inside the
+//! activation (its migration), refuses on any conflict or a changed preview, and otherwise hands the
+//! state and those corrections to `activate_package_reviewed`.
 //!
 //! JSON is compared with `py_eq` (`1 == 1.0 == true`) where the module compares JSON (schemas,
 //! panel sources and actions); declarations without JSON compare by their own fields.
 
 use super::actions::ActionError;
+use super::activation::Reviewed;
+use super::character_corrections::{correct_party, corrections_due, keeps_corrections, Corrected, Fits};
 use crate::bundled_packages::BundledPackages;
 use crate::common::rejected_with;
 use crate::interview_content::ARCHIVED_RULESET_IDS;
@@ -22,9 +25,11 @@ use sylvia_base::hash::sha256_hex;
 use sylvia_base::yaml::{data_key_eq, Data};
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{
-    owned_payload, LifecycleState, MechanicOutcome, ModelToolBehavior, PackageLock, PackageRole,
+    owned_payload, LifecycleState, MechanicOutcome, ModelToolBehavior, PackageLock, PackageRole, Participant,
     ParticipantMutation, TurnStatus, WriterRole,
 };
+use sylvia_domain::character_corrections::CHARACTER_CORRECTIONS_PATH;
+use sylvia_domain::corrections::ValueCorrection;
 use sylvia_domain::json_read::{same_optional_object, same_value};
 use sylvia_domain::package_library::Renderer;
 use sylvia_domain::package_library::{
@@ -1428,8 +1433,83 @@ fn player_changes(
     changes_since(&lines(incoming), &prior.version, &lines(prior)).to_vec()
 }
 
+/// How a campaign's saved records are held to the packages of an update.
+struct SavedRecords<'a> {
+    store: &'a AuthorityStore,
+    campaign_id: &'a str,
+    old: &'a [(String, PackageManifest)],
+    new: &'a [(String, PackageManifest)],
+}
+
+impl Fits for SavedRecords<'_> {
+    fn sheet(&self, participant: &Participant, data: &JsonMap) -> Outcome<bool> {
+        let Some(manifest) = find(self.old, participant.package_id()) else { return Ok(false) };
+        Ok(self.store.mechanic_mutations_are_owned(
+            self.campaign_id,
+            &manifest.package_id,
+            &manifest.version,
+            &manifest.content_sha256,
+            &MechanicOutcome {
+                result: JsonMap::new(),
+                mutations: Vec::new(),
+                consequences: Vec::new(),
+                choice: None,
+                participant_mutations: vec![ParticipantMutation {
+                    participant_id: participant.participant_id().to_owned(),
+                    data: data.clone(),
+                }],
+            },
+        )?)
+    }
+
+    /// Current values and references, without recalculating creation-time outputs.
+    fn state(&self, state: &JsonMap) -> Outcome<Vec<(String, String)>> {
+        let mut faults = Vec::new();
+        for (_, manifest) in self.new {
+            let mechanics: Vec<Json> = manifest
+                .state_schemas
+                .iter()
+                .filter_map(|declaration| {
+                    let identity = format!("{}.{}", manifest.package_id, declaration.key);
+                    state.get(&identity).map(|value| {
+                        serde_json::json!({"namespace": manifest.package_id, "key": declaration.key, "value": value})
+                    })
+                })
+                .collect();
+            let payload = serde_json::json!({"initial_state": {"mechanics": mechanics}});
+            let Json::Object(payload) = payload else { unreachable!() };
+            match crate::plan_state_admission::validate_starting_declarations(
+                &payload,
+                &manifest.package_id,
+                &manifest.version,
+                &manifest.state_schemas,
+            ) {
+                Ok(()) => {}
+                Err(DomainError::Diagnosed { error_type: "ContentShapeError", diagnostics, .. }) => {
+                    faults.extend(diagnostics.into_iter().map(|diagnostic| {
+                        let path = diagnostic.path.clone().unwrap_or_else(|| "None".into());
+                        let message = diagnostic.message.replace("Starting field", "Saved field");
+                        (format!("{}:{path}", manifest.package_id), message)
+                    }));
+                }
+                Err(error) => return Err(error.into()),
+            }
+        }
+        Ok(faults)
+    }
+}
+
 /// The preview, under the caller's lane.
 fn preview_on(store: &AuthorityStore, campaign_id: &str, candidate_id: &str) -> Outcome<JsonMap> {
+    Ok(review(store, campaign_id, candidate_id)?.0)
+}
+
+/// The preview, and the saved values the update corrects, under the caller's lane.
+fn review(
+    store: &AuthorityStore,
+    campaign_id: &str,
+    candidate_id: &str,
+) -> Outcome<(JsonMap, Vec<ValueCorrection>)> {
     let snapshot = store.snapshot(campaign_id)?;
     let current = store.current_package_lock(campaign_id)?;
     let candidate = store.package_candidate(candidate_id)?;
@@ -1481,6 +1561,8 @@ fn preview_on(store: &AuthorityStore, campaign_id: &str, candidate_id: &str) -> 
     let mut added_fields: Vec<String> = Vec::new();
     let ruleset = ownership(&current.package_lock).0;
     let mut told: Vec<VersionChanges> = Vec::new();
+    let records = SavedRecords { store, campaign_id, old: &old, new: &new };
+    let mut corrected: Option<Corrected> = None;
     let runtime_of = |manifest: &PackageManifest| -> Outcome<Option<Vec<u8>>> {
         let (a, b, c) = manifest.identity();
         Ok(store.package_file_bytes(a, b, c, PACKAGE_RUNTIME_PATH, PACKAGE_RUNTIME_BYTE_LIMIT as i64)?)
@@ -1569,6 +1651,19 @@ fn preview_on(store: &AuthorityStore, campaign_id: &str, candidate_id: &str) -> 
         }
         if ruleset.as_ref() == Some(package_id) {
             told = player_changes(store, prior, incoming);
+            let corrections = format!("{package_id}.{CHARACTER_CORRECTIONS_PATH}");
+            match corrections_due(store, incoming, &told) {
+                Some(due) if keeps_corrections(store, prior, incoming) => {
+                    corrected = Some(correct_party(store, state, prior, &due, &records)?);
+                }
+                Some(_) => report.report(
+                    &corrections,
+                    "An earlier version's correction to the game's own characters is removed.",
+                ),
+                None => {
+                    report.report(&corrections, "The corrections to the game's own characters can't be read.")
+                }
+            }
         }
         for surface in &incoming.ui_surfaces {
             if surface.renderer.is_some() && !prior.ui_surfaces.iter().any(|x| x.identity == surface.identity)
@@ -1607,26 +1702,7 @@ fn preview_on(store: &AuthorityStore, campaign_id: &str, candidate_id: &str) -> 
         report.report(package_id, "Adding a package requires an explicit ownership migration.");
     }
     for participant in &state.participants {
-        let owned = match find(&old, participant.package_id()) {
-            None => false,
-            Some(manifest) => store.mechanic_mutations_are_owned(
-                campaign_id,
-                &manifest.package_id,
-                &manifest.version,
-                &manifest.content_sha256,
-                &MechanicOutcome {
-                    result: JsonMap::new(),
-                    mutations: Vec::new(),
-                    consequences: Vec::new(),
-                    choice: None,
-                    participant_mutations: vec![ParticipantMutation {
-                        participant_id: participant.participant_id().to_owned(),
-                        data: participant.data().clone(),
-                    }],
-                },
-            )?,
-        };
-        if !owned {
+        if !records.sheet(participant, participant.data())? {
             report.report(
                 &format!("characters.{}", participant.participant_id()),
                 "Existing character ownership or saved data requires explicit adaptation.",
@@ -1685,38 +1761,10 @@ fn preview_on(store: &AuthorityStore, campaign_id: &str, candidate_id: &str) -> 
             }
         }
     }
-    // Validate current values and references without recalculating creation-time outputs.
-    for (_, manifest) in &new {
-        let mechanics: Vec<Json> = manifest
-            .state_schemas
-            .iter()
-            .filter_map(|declaration| {
-                let identity = format!("{}.{}", manifest.package_id, declaration.key);
-                state.state.get(&identity).map(|value| {
-                    serde_json::json!({"namespace": manifest.package_id, "key": declaration.key, "value": value})
-                })
-            })
-            .collect();
-        let payload = serde_json::json!({"initial_state": {"mechanics": mechanics}});
-        let Json::Object(payload) = payload else { unreachable!() };
-        match crate::plan_state_admission::validate_starting_declarations(
-            &payload,
-            &manifest.package_id,
-            &manifest.version,
-            &manifest.state_schemas,
-        ) {
-            Ok(()) => {}
-            Err(DomainError::Diagnosed { error_type: "ContentShapeError", diagnostics, .. }) => {
-                for diagnostic in diagnostics {
-                    let path = diagnostic.path.clone().unwrap_or_else(|| "None".into());
-                    report.report(
-                        &format!("{}:{path}", manifest.package_id),
-                        &diagnostic.message.replace("Starting field", "Saved field"),
-                    );
-                }
-            }
-            Err(error) => return Err(error.into()),
-        }
+    let corrected =
+        corrected.unwrap_or_else(|| Corrected { state: state.state.clone(), ..Corrected::default() });
+    for (path, message) in records.state(&corrected.state)? {
+        report.report(&path, &message);
     }
     let flag = |key: &str| {
         tool_changes.iter().any(|change| change.get(key).is_some_and(|count| count != &Json::from(0)))
@@ -1780,6 +1828,9 @@ fn preview_on(store: &AuthorityStore, campaign_id: &str, candidate_id: &str) -> 
     if !told.is_empty() {
         result.insert("player_changes".into(), serde_json::json!(told));
     }
+    if !corrected.told.is_empty() {
+        result.insert("corrections".into(), Json::Array(corrected.told));
+    }
     result.insert("tool_changes".into(), Json::Array(tool_changes.into_iter().map(Json::Object).collect()));
     result.insert("added_panels".into(), Json::Array(added_panels));
     result.insert("conflicts".into(), Json::Array(report.0.into_iter().map(Json::Object).collect()));
@@ -1795,7 +1846,7 @@ fn preview_on(store: &AuthorityStore, campaign_id: &str, candidate_id: &str) -> 
     );
     let confirmation = sha256_hex(canonical_json_bytes(&Json::Object(result.clone())));
     result.insert("confirmation".into(), confirmation.into());
-    Ok(owned_payload(&Json::Object(result))?)
+    Ok((owned_payload(&Json::Object(result))?, corrected.corrections))
 }
 
 /// The reviewed changes and conflicts, under the campaign's transition reservation and lane,
@@ -1846,7 +1897,8 @@ pub async fn adopt_campaign_rules_update(
     let (campaign, candidate, reviewed_confirmation) =
         (adoption.campaign_id.to_owned(), adoption.candidate_id.to_owned(), confirmation.to_owned());
     let preserve = move |state: JsonMap| async move {
-        let reviewed = store.call(move |store| Ok(preview_on(store, &campaign, &candidate))).await??;
+        let (reviewed, corrections) =
+            store.call(move |store| Ok(review(store, &campaign, &candidate))).await??;
         if reviewed.get("compatible") != Some(&Json::Bool(true)) {
             return Err(rejected_with(
                 "This update has conflicts. Preview again; no rules changed.",
@@ -1859,7 +1911,7 @@ pub async fn adopt_campaign_rules_update(
                 "rules_update_stale_preview",
             ));
         }
-        Ok(Json::Object(state))
+        Ok(Reviewed { state: Json::Object(state), corrections })
     };
     super::activation::activate_package_reviewed(store, &command, preserve).await
 }

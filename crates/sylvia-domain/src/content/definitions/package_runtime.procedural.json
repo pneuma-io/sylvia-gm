@@ -100,6 +100,7 @@
      "decrement",
      "defer",
      "dice",
+     "dry_run",
      "feature",
      "for_each",
      "increment",
@@ -292,6 +293,10 @@
      "collection",
      "as",
      "do"
+    ],
+    "dry_run": [
+     "do",
+     "on_refusal"
     ],
     "sort": [
      "collection",

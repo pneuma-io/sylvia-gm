@@ -7,7 +7,9 @@
 //! ([`party_records`]). A card is used as it is: it has no statistics to adapt.
 
 use crate::character_card_import::IMPORTED_SUMMARY;
-use crate::character_profiles::{load_character_profile, without_kept_settings, CharacterProfile};
+use crate::character_profiles::{
+    for_a_model, load_character_profile, without_kept_settings, CharacterProfile,
+};
 use crate::lorebook_library::LOREBOOKS_INPUT_KEY;
 use serde_json::json;
 use std::collections::BTreeSet;
@@ -331,9 +333,8 @@ pub fn saved_card(canonical_input: &JsonMap, record_id: &str) -> Option<Json> {
         .get("card")
         .filter(|card| card.is_object())
         .map(|card| {
-            let mut profile = without_kept_settings(&card["profile"]);
+            let mut profile = for_a_model(&card["profile"]);
             if let Some(profile) = profile.as_object_mut() {
-                profile.shift_remove("import_source");
                 profile.shift_remove("assets");
                 if canonical_input.contains_key(LOREBOOKS_INPUT_KEY) {
                     profile.shift_remove("lore");

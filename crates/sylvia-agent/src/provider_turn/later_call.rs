@@ -6,11 +6,13 @@
 //! run, nothing changes, and the model is told why and chooses again from the next request's tools.
 
 use super::state::ProviderTurnState;
+use crate::json_map::object;
 use crate::provider_session::context::ProviderSessionAdapter;
 use crate::session_loop::SessionProviderInput;
 use crate::stateless_mcp::listing::OPEN_QUESTION_CATEGORY;
 use crate::stateless_mcp::ModelMechanicsTool;
-use sylvia_base::CodedResult;
+use serde_json::json;
+use sylvia_base::{CodedResult, JsonMap};
 use sylvia_domain::authority::{CanonicalEventType, ModelDecisionOwner, ModelToolBehavior};
 
 /// Why a later call of a reply was not run.
@@ -24,6 +26,8 @@ pub enum NotRun {
     DecisionMoved,
     /// The fresh catalog does not offer the operation, or an engine transition must run first.
     NoLongerOffered,
+    /// The reply has handed the story back to the player ([`super::hand_back`]).
+    StoryGoesBack,
 }
 
 impl NotRun {
@@ -34,6 +38,7 @@ impl NotRun {
             Self::EarlierCallNotCarriedOut => Some("earlier_call_not_carried_out"),
             Self::DecisionMoved => Some("decision_moved"),
             Self::NoLongerOffered => Some("no_longer_offered"),
+            Self::StoryGoesBack => Some("story_goes_back"),
         }
     }
 
@@ -44,7 +49,21 @@ impl NotRun {
             Self::EarlierCallNotCarriedOut => "superseded_after_earlier_call",
             Self::DecisionMoved => "superseded_after_decision_moved",
             Self::NoLongerOffered => "superseded_no_longer_offered",
+            Self::StoryGoesBack => "superseded_story_goes_back",
         }
+    }
+
+    /// The call's result.
+    pub fn result(self) -> JsonMap {
+        let mut result = object(vec![
+            ("status", json!("superseded_by_catalog_refresh")),
+            ("state_changed", json!(false)),
+            ("instruction", json!(super::batch_texts::batch_instruction(self.instruction_key()))),
+        ]);
+        if let Some(reason) = self.reason() {
+            result.insert("reason".into(), json!(reason));
+        }
+        result
     }
 }
 
@@ -119,6 +138,13 @@ pub async fn refreshed_later_tool(
     let catalog = input.current_catalog(&discovery_id).await?;
     if catalog.iter().any(|listed| listed.model_behavior == ModelToolBehavior::RequiredEngineTransition) {
         return Ok(Err(NotRun::NoLongerOffered));
+    }
+    let ended = owner.turn_ends(campaign_id).await?;
+    let named =
+        |assembly: &super::state::ToolCallAssembly| state.locals.mechanics_tool_names.get(&assembly.call_id);
+    if earlier.iter().filter_map(named).any(|name| ended.contains(name)) {
+        // The turn the call was written for is over, even when the same actor is up again.
+        return Ok(Err(NotRun::DecisionMoved));
     }
     let offered = catalog.into_iter().find(|listed| {
         listed.package_id == tool.package_id && listed.name == tool.name && is_mechanic(listed)

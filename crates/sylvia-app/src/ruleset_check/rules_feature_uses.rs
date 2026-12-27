@@ -7,6 +7,7 @@
 //! can't tell.
 
 use super::finding::finding;
+use super::rules_controls::for_a_character;
 use super::rules_features::{meant, text, Check, DEFINITIONS};
 use crate::package_runtime::PACKAGE_RUNTIME_PATH;
 use std::collections::BTreeSet;
@@ -65,8 +66,8 @@ impl Check<'_> {
             let Some(older) = feature.used.as_ref().and_then(|used| used.replaces.as_deref()) else {
                 continue;
             };
-            // Of each panel that has it: whether it stands for others itself, and whether the panel has a
-            // control for each feature.
+            // Of each panel that has it: whether it stands for others itself, whether the panel has a control
+            // for each feature, and whether the older one is used for a character, as those are.
             let panels = manifest.ui_surfaces.iter().filter_map(|panel| {
                 let each = |key: &str| panel.actions.iter().any(|action| action.contains_key(key));
                 let named = panel
@@ -76,15 +77,18 @@ impl Check<'_> {
                 Some((
                     named.contains_key("per_feature") || named.contains_key("replaces"),
                     each("per_feature"),
+                    for_a_character(named),
                 ))
             });
-            let panels: Vec<(bool, bool)> = panels.collect();
+            let panels: Vec<(bool, bool, bool)> = panels.collect();
             let problem = if panels.is_empty() {
                 format!("it replaces '{older}', and no panel has a control with that id")
-            } else if panels.iter().any(|(newer, _)| *newer) {
+            } else if panels.iter().any(|(newer, ..)| *newer) {
                 format!("it replaces '{older}', which isn't an older control: it stands for others itself")
-            } else if !panels.iter().any(|(_, for_each)| *for_each) {
+            } else if !panels.iter().any(|(_, for_each, _)| *for_each) {
                 format!("it replaces '{older}', and that control's panel has none for each feature to take its place")
+            } else if panels.iter().any(|(.., own)| !*own) {
+                format!("it replaces '{older}', which isn't used for a character, so both would be shown")
             } else {
                 continue;
             };
