@@ -16287,6 +16287,87 @@ fn a_level_with_nothing_left_to_choose_applies() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
+/// The Game Master levels a companion Cleric who has Bless and Cure Wounds prepared to 3, with the Life
+/// Domain, which always gives both. Left on the Cleric's own list they would use up two places, so the
+/// level is sent back naming them; with two other spells in their place it is asked about and applies.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_companions_subclass_spells_use_no_place() {
+    let (ada, ada_state) = levelled(
+        starter_with("cleric", "ada", |data, _| {
+            data.insert("party_role".into(), json!("companion"));
+        }),
+        &[json!({"class": "cleric", "hit_points": "fixed",
+                 "spell_learning": {"cleric_spells": ["shield_of_faith"]}})],
+    );
+    let mut state = ada_state.clone();
+    state["advancement_target"] = json!(3);
+    let picks = json!({"class": "cleric", "hit_points": "fixed", "subclass": "life_domain",
+        "spell_learning": {"cleric_spells": ["hold_person", "blindness_deafness", "inflict_wounds"]}});
+    let (healer, _) = levelled((ada.clone(), ada_state), &[picks]);
+    let level = |grants: &J| {
+        let mut prepared: Vec<J> = Vec::new();
+        for spell in grants.as_array().unwrap().iter().flat_map(|grant| grant["spells"].as_array().unwrap()) {
+            if !prepared.contains(spell) {
+                prepared.push(spell.clone());
+            }
+        }
+        let data = &healer["data"];
+        tool(
+            "level_up_srd_character",
+            json!({
+                "character": "ada", "character_state": "ada", "class_id": "cleric", "hp_method": "fixed",
+                "choices_summary": "Cleric 3: the Life Domain and its spells, and three more Cleric spells.",
+                "build": [{
+                    "abilities": data["abilities"], "skill_proficiencies": data["skill_proficiencies"],
+                    "tool_proficiencies": data["tool_proficiencies"],
+                    "weapon_proficiencies": data["weapon_proficiencies"], "weapon_masteries": [],
+                    "saving_throw_proficiencies": data["saving_throw_proficiencies"],
+                    "armor_class": 17, "speed": 30, "feature_hp_gain": 0,
+                    "mechanical_sources": "SRD 5.2.1 Cleric class table, level 3.",
+                    "subclasses": {"cleric": "life_domain"},
+                    "spellcasting": grants, "prepared_spells": prepared,
+                    "resources": [{"id": "channel_divinity", "maximum": 2, "source": "cleric"},
+                                  {"id": "spell_slot_1", "maximum": 4, "source": "cleric"},
+                                  {"id": "spell_slot_2", "maximum": 2, "source": "cleric"}],
+                    "features": [{"id": "subclass", "source": "cleric", "choice": "life_domain"},
+                                 {"id": "disciple_of_life", "source": "life_domain", "choice": "none"},
+                                 {"id": "preserve_life", "source": "life_domain", "choice": "none"}]
+                }]
+            }),
+        )
+    };
+    let right = healer["data"]["spellcasting_grants"].clone();
+    let mut short = right.clone();
+    let own = short.as_array_mut().unwrap().iter_mut().find(|grant| grant["source"] == "cleric").unwrap();
+    for (from, to) in [("blindness_deafness", "bless"), ("inflict_wounds", "cure_wounds")] {
+        *own["spells"].as_array_mut().unwrap().iter_mut().find(|spell| **spell == from).unwrap() = json!(to);
+    }
+    let applied = level(&right);
+    let prepared = applied["arguments"]["build"][0]["prepared_spells"].clone();
+    let result = play(json!({
+        "id": "companion-subclass-spells", "description": "A companion's subclass spells use no place.",
+        "covers": [],
+        "initial_state": [{"key": "entities", "value": {"ada": state}}, {"key": "state", "value": rift_041_state()}],
+        "participants": [ada], "rolls": [],
+        "steps": [
+            {"kind": "gm_turn", "message": "OOC: please take Ada to level 3 in the Life Domain.",
+             "replies": [level(&short), applied],
+             "expect": [
+                {"subject": "tool_results", "path": [0, "result", "status"], "equals": "rejected"},
+                {"subject": "tool_results", "path": [0, "result", "reason"], "equals":
+                    "This level's class or subclass always gives Bless, Cure Wounds, so they no longer use up the \
+                     class's own spells. Leave them out of its list and choose that many other spells for it, \
+                     asking the player if they haven't said which."},
+                {"subject": "receipt", "path": ["choice", "choice_id"], "equals": "srd-level-up"}]},
+            {"kind": "resolve_choice", "option": "apply", "expect": [
+                {"subject": "receipt", "path": ["status"], "equals": "committed"},
+                {"subject": "state", "path": [ENTITIES, "ada", "prepared_spells"], "equals": prepared}]}
+        ]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
 /// The wolf, 5 ft from the player's own bard, and the start of their fight. The bard goes first.
 fn the_players_fight_starts() -> Vec<J> {
     vec![

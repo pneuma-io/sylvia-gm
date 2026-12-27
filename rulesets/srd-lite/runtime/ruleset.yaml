@@ -41832,6 +41832,12 @@ character_building:
         options:
           from: item.options
           label: option.name
+          requires:
+          - condition: chosen.subclass == null or not (option.id in chosen.subclass.freed)
+            reason: '{option.name} comes with {chosen.subclass.name} now, so its place is already free.'
+          - condition: chosen.subclass_choice == null or not ('land' in chosen.subclass_choice) or len(chosen.subclass_choice.land)
+              == 0 or not (option.id in chosen.subclass_choice.land[0].freed)
+            reason: '{option.name} comes with your chosen land now, so its place is already free.'
       - id: spellbook
         label: Spellbook entries
         pick: many
@@ -41839,7 +41845,7 @@ character_building:
         count:
           min: chosen.class.spellbook.entries
           max: chosen.class.spellbook.entries
-        recommended: definitions.srd_recommended_choices[pick.class].choices.spells
+        recommended: chosen.class.recommended_spells
         options:
           from: chosen.class.spellbook.options
           label: option.name
@@ -41852,7 +41858,7 @@ character_building:
         count:
           min: chosen.class.spellbook.bonus
           max: chosen.class.spellbook.bonus
-        recommended: definitions.srd_recommended_choices[pick.class].choices.spells
+        recommended: chosen.class.recommended_spells
         options:
           from: chosen.class.spellbook.bonus_options
           label: option.name
@@ -41867,19 +41873,28 @@ character_building:
           from: chosen.class.spell_learning
           id: item.id
         when: (item.choice == '' or pick.fighting_style == item.source or (pick.choice
-          != null and item.choice in pick.choice and item.source in pick.choice[item.choice])) and (item.gain > 0 or
+          != null and item.choice in pick.choice and item.source in pick.choice[item.choice])) and (item.gain
+          + if(chosen.subclass != null, occurrences(chosen.subclass.frees_in, item.id), 0)
+          + if(chosen.subclass_choice != null and 'land' in chosen.subclass_choice
+          and len(chosen.subclass_choice.land) > 0, occurrences(chosen.subclass_choice.land[0].frees_in, item.id), 0) > 0 or
           (pick.spell_replacement != null and item.group in pick.spell_replacement and pick.spell_replacement[item.group]
           in item.replaced_by))
         count:
-          min: item.gain + if(pick.spell_replacement != null and item.group in pick.spell_replacement and pick.spell_replacement[item.group] in item.replaced_by, 1, 0)
-          max: item.gain + if(pick.spell_replacement != null and item.group in pick.spell_replacement and pick.spell_replacement[item.group] in item.replaced_by, 1, 0)
-        recommended: definitions.srd_recommended_choices[pick.class].choices.spells
+          min: item.gain + if(chosen.subclass != null, occurrences(chosen.subclass.frees_in, item.id), 0) + if(chosen.subclass_choice != null and 'land' in chosen.subclass_choice and len(chosen.subclass_choice.land) > 0, occurrences(chosen.subclass_choice.land[0].frees_in, item.id), 0) + if(pick.spell_replacement != null and item.group in pick.spell_replacement and pick.spell_replacement[item.group] in item.replaced_by, 1, 0)
+          max: item.gain + if(chosen.subclass != null, occurrences(chosen.subclass.frees_in, item.id), 0) + if(chosen.subclass_choice != null and 'land' in chosen.subclass_choice and len(chosen.subclass_choice.land) > 0, occurrences(chosen.subclass_choice.land[0].frees_in, item.id), 0) + if(pick.spell_replacement != null and item.group in pick.spell_replacement and pick.spell_replacement[item.group] in item.replaced_by, 1, 0)
+        recommended: chosen.class.recommended_spells
         last_resort: if('spells_left' in definitions.srd_recommended_choices[pick.class].choices,
           definitions.srd_recommended_choices[pick.class].choices.spells_left, null)
         options:
           from: if(item.book != true, item.options, if(chosen.spellbook == null, item.options, if(chosen.spellbook_bonus
             == null, joined(item.options, chosen.spellbook), joined(joined(item.options, chosen.spellbook), chosen.spellbook_bonus))))
           label: option.name
+          requires:
+          - condition: chosen.subclass == null or not (option.id in chosen.subclass.given)
+            reason: '{option.name} comes with {chosen.subclass.name}.'
+          - condition: chosen.subclass_choice == null or not ('land' in chosen.subclass_choice) or len(chosen.subclass_choice.land)
+              == 0 or not (option.id in chosen.subclass_choice.land[0].given)
+            reason: '{option.name} comes with your chosen land.'
       - id: option_learning
         label: New options
         label_from: item.label
@@ -41955,7 +41970,7 @@ character_building:
         count:
           min: definitions.spell_grants[definitions.srd_advancement_feat_spells.magic_initiate.sources[pick.option_feat_choice.spell_list[0]]].complete_cantrips[0]
           max: definitions.spell_grants[definitions.srd_advancement_feat_spells.magic_initiate.sources[pick.option_feat_choice.spell_list[0]]].complete_cantrips[0]
-        recommended: definitions.srd_recommended_choices[pick.class].choices.magic_initiate
+        recommended: chosen.class.recommended_feat_spells
         options:
           from: facts.feat_spells[pick.option_feat_choice.spell_list[0]].cantrips
           label: option.name
@@ -41966,7 +41981,7 @@ character_building:
         count:
           min: definitions.spell_grants[definitions.srd_advancement_feat_spells.magic_initiate.sources[pick.option_feat_choice.spell_list[0]]].complete_spells[0]
           max: definitions.spell_grants[definitions.srd_advancement_feat_spells.magic_initiate.sources[pick.option_feat_choice.spell_list[0]]].complete_spells[0]
-        recommended: definitions.srd_recommended_choices[pick.class].choices.magic_initiate
+        recommended: chosen.class.recommended_feat_spells
         options:
           from: facts.feat_spells[pick.option_feat_choice.spell_list[0]].spells
           label: option.name
@@ -54059,6 +54074,9 @@ tools:
     - set:
         field: _survey_sources
         value: []
+    - set:
+        field: _survey_spells
+        value: []
     - for_each:
         collection: _survey_held
         as: _survey_grant
@@ -54067,6 +54085,24 @@ tools:
             list: _survey_sources
             value: _survey_grant.source
           store_as: _survey_sources
+        - set:
+            field: _survey_spells
+            value: joined(_survey_spells, _survey_grant.spells)
+        - condition: definitions.spell_grants[_survey_grant.source].class_id == '' and _survey_grant.source in definitions.srd_advancement_fixed_spells
+          on_true:
+          - set:
+              field: _survey_fixed
+              value: definitions.srd_advancement_fixed_spells[_survey_grant.source]
+          - for_each:
+              collection: _survey_fixed
+              as: _survey_spell
+              do:
+              - list_push:
+                  list: _survey_spells
+                  value: _survey_spell
+                store_as: _survey_spells
+                condition: definitions.spell_grants[_survey_grant.source].fixed[_survey_spell] <= character.data.level + 1
+          on_false: []
     - set:
         field: _survey_lineages
         value: []
@@ -54207,13 +54243,50 @@ tools:
               value: definitions.srd_advancement_card_labels.multiclass
             condition: _survey_class.multiclass == true
           - set:
+              field: _survey_recommended
+              value: []
+          - condition: _survey_class.id in definitions.srd_recommended_choices and 'spells' in definitions.srd_recommended_choices[_survey_class.id].choices
+            on_true:
+            - set:
+                field: _survey_recommended
+                value: definitions.srd_recommended_choices[_survey_class.id].choices.spells
+            - for_each:
+                collection: _survey_spells
+                as: _survey_spell
+                do:
+                - set:
+                    field: _survey_recommended
+                    value: without(_survey_recommended, one(_survey_spell))
+                  condition: _survey_spell in _survey_recommended
+            on_false: []
+          - set:
+              field: _survey_recommended_feat
+              value: []
+          - condition: _survey_class.id in definitions.srd_recommended_choices and 'magic_initiate' in definitions.srd_recommended_choices[_survey_class.id].choices
+            on_true:
+            - set:
+                field: _survey_recommended_feat
+                value: definitions.srd_recommended_choices[_survey_class.id].choices.magic_initiate
+            - for_each:
+                collection: _survey_spells
+                as: _survey_spell
+                do:
+                - set:
+                    field: _survey_recommended_feat
+                    value: without(_survey_recommended_feat, one(_survey_spell))
+                  condition: _survey_spell in _survey_recommended_feat
+            on_false: []
+          - set:
               field: _survey_change
               value:
                 fighting_style: _survey_style
+                recommended_spells: _survey_recommended
+                recommended_feat_spells: _survey_recommended_feat
                 spell_replacements: _survey_choices.replacements
                 spell_learning: _survey_choices.learning
                 spellbook: _survey_choices.spellbook
                 card_note: _survey_note
+                subclasses: _survey_choices.subclasses
           - list_push:
               list: _survey_rows
               value: merge(merge(_survey_class, _survey_change), _survey_class_options)
@@ -54940,6 +55013,165 @@ tools:
         field: _subclasses
         value: subclasses[0]
     - set:
+        field: _given_sources
+        value: []
+    - for_each:
+        collection: held
+        as: _grant
+        do:
+        - list_push:
+            list: _given_sources
+            value: _grant.source
+          store_as: _given_sources
+    - condition: _offered.id in definitions.spell_grants
+      on_true:
+      - set:
+          field: _class_policy
+          value: definitions.spell_grants[_offered.id]
+      - set:
+          field: _automatic
+          value: _class_policy.automatic_sources
+      - for_each:
+          collection: _automatic
+          as: _source
+          do:
+          - set:
+              field: _policy
+              value: definitions.spell_grants[_source]
+          - list_push:
+              list: _given_sources
+              value: _source
+            store_as: _given_sources
+            condition: _policy.subclass == '' or (_offered.id in _subclasses and _subclasses[_offered.id] == _policy.subclass)
+      on_false: []
+    - call: read_srd_given_spells
+      params:
+        sources: '{_given_sources}'
+        class_id: '{_offered.id}'
+        class_level: '{_offered.class_level}'
+      export_context:
+        _given: _given_spells
+    - call: read_srd_freed_spells
+      params:
+        held: '{held}'
+        class_id: '{_offered.id}'
+        given: '{_given}'
+      export_context:
+        _freed: _freed_spells
+    - set:
+        field: _subclass_rows
+        value: []
+    - set:
+        field: _subclass_options
+        value: _offered.subclasses
+    - for_each:
+        collection: _subclass_options
+        as: _subclass
+        do:
+        - set:
+            field: _given_sources
+            value: []
+        - condition: _offered.id in definitions.spell_grants
+          on_true:
+          - for_each:
+              collection: _automatic
+              as: _source
+              do:
+              - set:
+                  field: _policy
+                  value: definitions.spell_grants[_source]
+              - list_push:
+                  list: _given_sources
+                  value: _source
+                store_as: _given_sources
+                condition: _policy.subclass == _subclass.id
+          on_false: []
+        - call: read_srd_given_spells
+          params:
+            sources: '{_given_sources}'
+            class_id: '{_offered.id}'
+            class_level: '{_offered.class_level}'
+          export_context:
+            _subclass_given: _given_spells
+        - call: read_srd_freed_spells
+          params:
+            held: '{held}'
+            class_id: '{_offered.id}'
+            given: '{_subclass_given}'
+          export_context:
+            _subclass_freed: _freed_spells
+        - set:
+            field: _subclass_choices
+            value: []
+        - set:
+            field: _subclass_questions
+            value: _subclass.choices
+        - for_each:
+            collection: _subclass_questions
+            as: _question
+            do:
+            - set:
+                field: _question_rows
+                value: []
+            - set:
+                field: _question_options
+                value: _question.options
+            - for_each:
+                collection: _question_options
+                as: _question_option
+                do:
+                - set:
+                    field: _given_sources
+                    value: []
+                - list_push:
+                    list: _given_sources
+                    value: definitions.srd_advancement_land_sources[_question_option.id]
+                  store_as: _given_sources
+                  condition: _question.id == 'land' and _question_option.id in definitions.srd_advancement_land_sources
+                - call: read_srd_given_spells
+                  params:
+                    sources: '{_given_sources}'
+                    class_id: '{_offered.id}'
+                    class_level: '{_offered.class_level}'
+                  export_context:
+                    _option_given: _given_spells
+                - call: read_srd_freed_spells
+                  params:
+                    held: '{held}'
+                    class_id: '{_offered.id}'
+                    given: '{_option_given}'
+                  export_context:
+                    _option_freed: _freed_spells
+                - set:
+                    field: _option_change
+                    value:
+                      given: _option_given
+                      freed: _option_freed.ids
+                      frees_in: _option_freed.rows
+                - list_push:
+                    list: _question_rows
+                    value: merge(_question_option, _option_change)
+                  store_as: _question_rows
+            - set:
+                field: _question_change
+                value:
+                  options: _question_rows
+            - list_push:
+                list: _subclass_choices
+                value: merge(_question, _question_change)
+              store_as: _subclass_choices
+        - set:
+            field: _subclass_change
+            value:
+              given: _subclass_given
+              freed: _subclass_freed.ids
+              frees_in: _subclass_freed.rows
+              choices: _subclass_choices
+        - list_push:
+            list: _subclass_rows
+            value: merge(_subclass, _subclass_change)
+          store_as: _subclass_rows
+    - set:
         field: _groups
         value: null
     - set:
@@ -54992,8 +55224,8 @@ tools:
                           spell: _spell
                           level: _spell_level
                       store_as: _group_options
-                      condition: (_spell_level == 0 and _group.cantrips == true) or (_spell_level > 0 and _group.spells
-                        == true)
+                      condition: ((_spell_level == 0 and _group.cantrips == true) or (_spell_level > 0 and _group.spells
+                        == true)) and not ((_grant.source + '_' + _spell) in _freed.ids)
                 on_false: []
               on_false: []
         - list_push:
@@ -55125,13 +55357,13 @@ tools:
                 source: _row.source
                 choice: _row.choice
                 label: "'New ' + _row.name + ' spells'"
-                gain: _row.spells
+                gain: _row.spells + occurrences(_freed.rows, _row.source)
                 group: _flexible_group
                 replaced_by: joined(_cantrips_out, _spells_out)
                 book: false
                 options: joined(_row.cantrip_options, _row.spell_options)
             store_as: _learning
-            condition: _row.spells > 0 or _flexible_group != ''
+            condition: _row.spells > 0 or _flexible_group != '' or _row.source in _freed.rows
           on_false:
           - list_push:
               list: _learning
@@ -55147,6 +55379,24 @@ tools:
                 options: _row.cantrip_options
             store_as: _learning
             condition: _row.cantrips > 0 or _cantrip_group != ''
+          - set:
+              field: _spell_options
+              value: []
+          - set:
+              field: _offered_options
+              value: if(_row.book == true, _row.prepare_options, _row.spell_options)
+          - for_each:
+              collection: _offered_options
+              as: _option
+              do:
+              - list_push:
+                  list: _spell_options
+                  value: _option
+                store_as: _spell_options
+                condition: not (_option.id in _given)
+          - set:
+              field: _spell_row
+              value: _row.source + '_spells'
           - list_push:
               list: _learning
               value:
@@ -55154,13 +55404,13 @@ tools:
                 source: _row.source
                 choice: _row.choice
                 label: "'New ' + _row.name + ' spells'"
-                gain: _row.spells
+                gain: _row.spells + occurrences(_freed.rows, _spell_row)
                 group: _spell_group
                 replaced_by: _spells_out
                 book: _row.book
-                options: if(_row.book == true, _row.prepare_options, _row.spell_options)
+                options: _spell_options
             store_as: _learning
-            condition: _row.spells > 0 or _spell_group != ''
+            condition: _row.spells > 0 or _spell_group != '' or _spell_row in _freed.rows
     - set:
         field: _replaceable
         value: []
@@ -55252,6 +55502,7 @@ tools:
         value:
           replacements: _replacements
           learning: _learning
+          subclasses: _subclass_rows
           spellbook: _spellbook
     metadata:
       category: internal
@@ -55274,6 +55525,116 @@ tools:
       max_items: 1
     - name: character_level
       type: integer
+  read_srd_given_spells:
+    description: The leveled spells these spell sources always give a class's character at its level, which don't
+      use up the spells the class itself may have. It changes nothing. Exports _given_spells.
+    effects:
+    - set:
+        field: _given_spells
+        value: []
+    - for_each:
+        collection: sources
+        as: _source
+        do:
+        - set:
+            field: _policy
+            value: definitions.spell_grants[_source]
+        - condition: _policy.class_id == class_id and _source in definitions.srd_advancement_fixed_spells
+          on_true:
+          - set:
+              field: _fixed_spells
+              value: definitions.srd_advancement_fixed_spells[_source]
+          - for_each:
+              collection: _fixed_spells
+              as: _spell
+              do:
+              - list_push:
+                  list: _given_spells
+                  value: _spell
+                store_as: _given_spells
+                condition: _policy.fixed[_spell] <= class_level and definitions.spell_casting[_spell].level > 0 and
+                  not (_spell in _given_spells)
+          on_false: []
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: sources
+      type: array
+      items:
+        type: string
+      max_items: 64
+    - name: class_id
+      type: string
+    - name: class_level
+      type: integer
+  read_srd_freed_spells:
+    description: The spells of a class's own sources that it is always given anyway. It changes nothing. Exports
+      _freed_spells - ids (source_spell), rows (one entry a spell, the question that asks for another in its place)
+      and names.
+    effects:
+    - set:
+        field: _ids
+        value: []
+    - set:
+        field: _rows
+        value: []
+    - set:
+        field: _names
+        value: ''''''
+    - for_each:
+        collection: held
+        as: _grant
+        do:
+        - set:
+            field: _policy
+            value: definitions.spell_grants[_grant.source]
+        - condition: _policy.class_id == class_id
+          on_true:
+          - set:
+              field: _grant_spells
+              value: _grant.spells
+          - for_each:
+              collection: _grant_spells
+              as: _spell
+              do:
+              - condition: _spell in given and not (_spell in _policy.fixed)
+                on_true:
+                - list_push:
+                    list: _ids
+                    value: _grant.source + '_' + _spell
+                  store_as: _ids
+                - list_push:
+                    list: _rows
+                    value: if(_policy.level_flexible_spells == true, _grant.source, _grant.source + '_spells')
+                  store_as: _rows
+                - set:
+                    field: _names
+                    value: if(_names == '', '', _names + ', ') + definitions.srd_lite_spell_display_names[_spell]
+                on_false: []
+          on_false: []
+    - set:
+        field: _freed_spells
+        value:
+          ids: _ids
+          rows: _rows
+          names: _names
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: held
+      type: array
+      items:
+        type: object
+      max_items: 32
+    - name: class_id
+      type: string
+    - name: given
+      type: array
+      items:
+        type: string
+      max_items: 64
   read_srd_source_spells:
     description: The spells a source's lists offer at its level that it doesn't hold yet, cantrips and leveled
       spells apart. It changes nothing. Exports _source_spells.
@@ -55507,6 +55868,20 @@ tools:
           value: _answers.lineage
         store_as: _sources
       on_false: []
+    - call: read_srd_given_spells
+      params:
+        sources: '{_sources}'
+        class_id: '{_offered.id}'
+        class_level: '{_offered.class_level}'
+      export_context:
+        _given: _given_spells
+    - call: read_srd_freed_spells
+      params:
+        held: '{held}'
+        class_id: '{_offered.id}'
+        given: '{_given}'
+      export_context:
+        _freed: _freed_spells
     - set:
         field: _grants
         value: []
@@ -55549,7 +55924,8 @@ tools:
                       list: _spells
                       value: _spell
                     store_as: _spells
-                    condition: not ((_source + '_' + _spell) in _replaced)
+                    condition: not ((_source + '_' + _spell) in _replaced) and not ((_source + '_' + _spell)
+                      in _freed.ids)
               on_false: []
         - for_each:
             collection: _learning
@@ -91126,6 +91502,25 @@ tools:
         - require:
             condition: _change_spell in _change_prepared
             error: The prepared spell list contains a spell without a saved casting grant.
+    - call: read_srd_given_spells
+      params:
+        sources: '{_change_sources}'
+        class_id: '{gained_class}'
+        class_level: '{class_level}'
+      export_context:
+        _given: _given_spells
+    - call: read_srd_freed_spells
+      params:
+        held: '{grants}'
+        class_id: '{gained_class}'
+        given: '{_given}'
+      export_context:
+        _twice: _freed_spells
+    - require:
+        condition: len(_twice.ids) == 0
+        error: 'This level''s class or subclass always gives {_twice.names}, so they no longer use up the class''s
+          own spells. Leave them out of its list and choose that many other spells for it, asking the player if they
+          haven''t said which.'
     - set:
         field: _prior_classes
         value: _prior.classes
@@ -91145,6 +91540,13 @@ tools:
     - set:
         field: _druid_cantrip_swaps
         value: 0
+    - call: read_srd_freed_spells
+      params:
+        held: '{_prior_grants}'
+        class_id: '{gained_class}'
+        given: '{_given}'
+      export_context:
+        _freed: _freed_spells
     - for_each:
         collection: _prior_grants
         as: _old_grant
@@ -91217,6 +91619,9 @@ tools:
             value: max(0, _change_policy.prepared[_new_source_level - 1] - _change_policy.prepared[_old_source_level
               - 1])
         - set:
+            field: _freed_places
+            value: occurrences(_freed.rows, _old_grant.source) + occurrences(_freed.rows, _old_grant.source + '_spells')
+        - set:
             field: _removed_cantrips
             value: 0
         - set:
@@ -91251,6 +91656,7 @@ tools:
                 - set:
                     field: _removed_spells
                     value: _removed_spells + 1
+                  condition: not ((_old_grant.source + '_' + _change_spell) in _freed.ids)
         - for_each:
             collection: _new_spells
             as: _change_spell
@@ -91289,14 +91695,14 @@ tools:
           on_true:
           - require:
               condition: _added_cantrips + _added_spells >= _removed_cantrips + _removed_spells and _added_cantrips
-                + _added_spells <= _removed_cantrips + _removed_spells + _cantrip_growth + _spell_growth
+                + _added_spells <= _removed_cantrips + _removed_spells + _cantrip_growth + _spell_growth + _freed_places
               error: Spell additions must be earned growth or replacements, and must retain the prior
                 repertoire size.
           on_false:
           - require:
               condition: _added_cantrips >= _removed_cantrips and _added_cantrips <= _removed_cantrips
                 + _cantrip_growth and _added_spells >= _removed_spells and _added_spells <= _removed_spells
-                + _spell_growth
+                + _spell_growth + _freed_places
               error: Spell additions must be earned growth or same-category replacements, retaining existing
                 counts.
         - set:
