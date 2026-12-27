@@ -711,7 +711,9 @@ pub(crate) fn cast_choices(source: &Json, actor: &str) -> Json {
 
 /// A package's `castable_spells` declaration for one actor (`{"actors": {actor_ref: [choice]}}`),
 /// each choice `{spell, label, slots}`: a non-empty spell id, a label and at least one slot, all
-/// text of at most 256 bytes. A malformed choice is left out; an actor without a list has none.
+/// text of at most 256 bytes. Its optional `targeting` names the cast's action, and either the
+/// number of targets for each slot (`limits`) or an area's `shape` and `size`, with `sizes` for
+/// each slot when the area grows with it. A malformed choice is left out; an actor without a list has none.
 fn project_castable_spells(value: &Json, actor_ref: Option<&Json>) -> Json {
     let text = |item: Option<&Json>| matches!(item, Some(Json::String(text)) if !text.is_empty() && text.len() <= MAX_LABEL_BYTES);
     let choices = match (value.get("actors").and_then(Json::as_object), actor_ref.and_then(Json::as_str)) {
@@ -727,7 +729,9 @@ fn project_castable_spells(value: &Json, actor_ref: Option<&Json>) -> Json {
         if let Some(aim) = choice.get("targeting") {
             if !text(aim.get("action"))
                 || aim.as_object().is_none_or(|fields| {
-                    fields.keys().any(|key| !matches!(key.as_str(), "action" | "shape" | "size" | "limits"))
+                    fields
+                        .keys()
+                        .any(|key| !matches!(key.as_str(), "action" | "shape" | "size" | "sizes" | "limits"))
                 })
                 || aim.get("limits").is_some_and(|limits| {
                     slots.iter().any(|slot| {
@@ -736,6 +740,15 @@ fn project_castable_spells(value: &Json, actor_ref: Option<&Json>) -> Json {
                             .and_then(Json::as_u64)
                             .is_some_and(|v| v > 0)
                     })
+                })
+                || aim.get("sizes").is_some_and(|sizes| {
+                    aim.get("shape").is_none()
+                        || slots.iter().any(|slot| {
+                            !sizes
+                                .get(slot.as_str().unwrap_or_default())
+                                .and_then(Json::as_f64)
+                                .is_some_and(|size| size > 0.0)
+                        })
                 })
                 || aim.get("shape").is_some_and(|shape| {
                     !text(Some(shape))

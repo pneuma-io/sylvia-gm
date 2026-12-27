@@ -20,7 +20,9 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
 use sylvia_base::hash::sha256_hex;
 use sylvia_base::{json, text, CodedError, Json, JsonMap};
-use sylvia_domain::campaign_plan::{validate_campaign_plan, CampaignPlanExpectations, ValidatedCampaignPlan};
+use sylvia_domain::campaign_plan::{
+    validate_campaign_plan, CampaignPlanExpectations, ValidatedCampaignPlan, STARTER_FIELD,
+};
 use sylvia_domain::error::{DomainError, DomainResult};
 use sylvia_domain::interview_contribution::parse_interview_contribution_bytes;
 use sylvia_domain::json_read::python_text;
@@ -98,6 +100,10 @@ impl ReusableCampaignPlan {
         payload.insert("interview_contribution".into(), Json::Null);
         if let Some(setup_id) = &self.setup_id {
             payload.insert("setup_id".into(), Json::from(setup_id.as_str()));
+        }
+        // Only a Plan that offers itself to a new player has this.
+        if let Some(starter) = self.plan.payload.get(STARTER_FIELD) {
+            payload.insert(STARTER_FIELD.into(), starter.clone());
         }
         payload
     }

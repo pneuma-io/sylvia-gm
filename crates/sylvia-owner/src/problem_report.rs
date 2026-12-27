@@ -343,20 +343,24 @@ fn faults(kept: &[KeptFault], message: Option<&str>) -> Vec<Fault> {
                 Line { heading: "Error", said: words([kept.error_code, kept.error_type]) },
             ];
             if kept.failed {
-                lines.extend(message_lines(kept.said));
+                lines.extend(message_lines(kept.said, kept.error_code == Some(RULE_REFUSED)));
             }
             let seen = Some((Shown::time(kept.last_seen), Shown::number(kept.count)));
             Fault { seen, opened_from, lines }
         })
         .collect();
     if opened.is_some() && !found {
-        faults.insert(0, Fault { seen: None, opened_from: true, lines: message_lines(opened_said) });
+        faults.insert(0, Fault { seen: None, opened_from: true, lines: message_lines(opened_said, false) });
     }
     faults
 }
 
-/// What an error said, in Sylvia's own words, and where the source says it.
-fn message_lines(said: Option<Said>) -> Vec<Line> {
+/// The code of a ruleset's own refusal.
+const RULE_REFUSED: &str = "ruleset_precondition_failed";
+
+/// What an error said, in the words Sylvia or a ruleset it ships has for it, and where the source
+/// says it. A ruleset the player added or edited has words of its own, which are left out.
+fn message_lines(said: Option<Said>, by_a_rule: bool) -> Vec<Line> {
     match said {
         Some(said) => {
             let mut places = vec![said.sentence.source.into()];
@@ -366,10 +370,14 @@ fn message_lines(said: Option<Said>) -> Vec<Line> {
                 Line { heading: "Source", said: places },
             ]
         }
-        None => vec![Line {
-            heading: "Message",
-            said: vec!["left out, because it isn't one of Sylvia's own sentences".into()],
-        }],
+        None => {
+            let left_out = if by_a_rule {
+                "A rule refused this. Its wording isn't one this version of Sylvia ships, so it is left out."
+            } else {
+                "left out, because it isn't a sentence this version of Sylvia ships"
+            };
+            vec![Line { heading: "Message", said: vec![left_out.into()] }]
+        }
     }
 }
 

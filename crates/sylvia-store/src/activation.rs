@@ -11,17 +11,19 @@ use crate::authority_store::AuthorityStore;
 use crate::campaigns::{current_lock_record, read_lock_record};
 use crate::error::{rejected, StoreError, StoreResult};
 use crate::guided_start::insert_campaign_lock;
-use crate::json_text::dump;
+use crate::json_text::{dump, load_payload};
 use crate::packages::{
     activation_result_from_row, compatible_migration_identity, read_candidate, verify_published_lock,
     COMPATIBLE_UPDATE_AUTHORITY,
 };
 use crate::rows::{named_rows, require_active_campaign, stored_text, text_is, value_int, Named};
+use crate::schema::{self, CORRECTIONS_EXTENSION_NAME};
 use crate::snapshots::read_state;
 use rusqlite::{params, Connection, OptionalExtension};
 use std::collections::BTreeMap;
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::PackageLock;
+use sylvia_domain::corrections::{corrections_as_json, CorrectedRecord, ValueCorrection};
 use sylvia_domain::package_library::{
     ActivationResult, ActivationStatus, CandidateStatus, PackageCandidate, PackageLockRecord,
 };
@@ -118,6 +120,8 @@ pub struct ActivationCommit<'a> {
     pub expected_lock_id: &'a str,
     pub migration_id: &'a str,
     pub migrated_state: &'a JsonMap,
+    /// Values to correct in the migrated state and in the sheets, each holding its `was`.
+    pub corrections: &'a [ValueCorrection],
     pub compatible_update: bool,
 }
 
@@ -133,6 +137,67 @@ fn completed_turn(connection: &Connection, campaign_id: &str) -> StoreResult<boo
         )
         .optional()?
         .is_some())
+}
+
+/// Whether a rules update has corrected a saved value of the campaign.
+pub(crate) fn holds_corrections(connection: &Connection, campaign_id: &str) -> StoreResult<bool> {
+    let mut statement = connection.prepare(
+        "SELECT 1 FROM package_activations \
+         WHERE campaign_id = ? AND json_type(result_json, '$.corrections') IS NOT NULL",
+    )?;
+    Ok(statement.exists([campaign_id])?)
+}
+
+/// Record the corrections extension when the campaign holds a correction, inside the caller's
+/// transaction.
+pub(crate) fn ensure_corrections_extension(connection: &Connection, campaign_id: &str) -> StoreResult<()> {
+    if holds_corrections(connection, campaign_id)?
+        && !crate::verify::has_extension(connection, CORRECTIONS_EXTENSION_NAME)?
+    {
+        schema::insert_extension(connection, &schema::corrections_extension_row())?;
+    }
+    Ok(())
+}
+
+/// Correct the sheets in place and return the state with its own values corrected. A value that
+/// isn't what the reviewed correction names refuses the activation.
+fn correct_values(connection: &Connection, commit: &ActivationCommit<'_>) -> StoreResult<JsonMap> {
+    let mut state = commit.migrated_state.clone();
+    if !commit.corrections.is_empty() && !commit.compatible_update {
+        return Err(migration_invalid("Only a reviewed update may correct saved values"));
+    }
+    for correction in commit.corrections {
+        let corrected = match &correction.record {
+            CorrectedRecord::State { namespace, key } => {
+                state.get_mut(&format!("{namespace}.{key}")).is_some_and(|value| correction.apply(value))
+            }
+            CorrectedRecord::Sheet { participant_id } => {
+                let stored: Option<String> = connection
+                    .query_row(
+                        "SELECT data_json FROM participants WHERE campaign_id = ? AND participant_id = ?",
+                        [commit.campaign_id, participant_id],
+                        |row| row.get(0),
+                    )
+                    .optional()?;
+                let mut sheet = match stored {
+                    Some(text) => Json::Object(load_payload(&text)?),
+                    None => Json::Null,
+                };
+                let applied = correction.apply(&mut sheet);
+                if applied {
+                    connection.execute(
+                        "UPDATE participants SET data_json = ? WHERE campaign_id = ? AND participant_id = ?",
+                        params![dump(&sheet), commit.campaign_id, participant_id],
+                    )?;
+                }
+                applied
+            }
+        };
+        if !corrected {
+            return Err(rejected("A value to correct has changed", "stale_revision"));
+        }
+    }
+    Ok(state)
 }
 
 /// Commits a package activation inside the caller's transaction.
@@ -183,6 +248,7 @@ pub fn commit_activation(
     }
     verify_published_lock(connection, candidate.package_lock())?;
     let old = read_lock_record(connection, commit.expected_lock_id)?;
+    let migrated_state = correct_values(connection, commit)?;
     let resulting_revision = commit.expected_revision + 1;
     let new = insert_campaign_lock(
         connection,
@@ -226,7 +292,7 @@ pub fn commit_activation(
     }
     let mut migrated_rows: Vec<(String, String, &Json)> = Vec::new();
     let mut migrated_owners: BTreeMap<String, Option<String>> = BTreeMap::new();
-    let mut flat_keys: Vec<&String> = commit.migrated_state.keys().collect();
+    let mut flat_keys: Vec<&String> = migrated_state.keys().collect();
     flat_keys.sort();
     for flat_key in flat_keys {
         if !flat_key.contains('.') {
@@ -245,7 +311,7 @@ pub fn commit_activation(
             return Err(migration_invalid("Migrated state ownership is ambiguous"));
         }
         migrated_owners.insert(namespace.clone(), owner);
-        migrated_rows.push((namespace, key, &commit.migrated_state[flat_key]));
+        migrated_rows.push((namespace, key, &migrated_state[flat_key]));
     }
     connection.execute("DELETE FROM campaign_state WHERE campaign_id = ?", [commit.campaign_id])?;
     connection
@@ -326,6 +392,9 @@ pub fn commit_activation(
     report.insert("payload_sha256".into(), commit.payload_sha256.into());
     if commit.compatible_update {
         report.insert("authority".into(), COMPATIBLE_UPDATE_AUTHORITY.into());
+        if !commit.corrections.is_empty() {
+            report.insert("corrections".into(), corrections_as_json(commit.corrections));
+        }
     }
     connection.execute(
         "INSERT INTO package_activations VALUES (?, ?, ?, ?, ?, ?, ?, 'committed', ?, ?)",
@@ -341,6 +410,7 @@ pub fn commit_activation(
             dump(&Json::Object(report))
         ],
     )?;
+    ensure_corrections_extension(connection, commit.campaign_id)?;
     connection.execute(
         "INSERT INTO campaign_revisions(campaign_id, revision, action_id, activation_id) VALUES (?, ?, NULL, ?)",
         params![commit.campaign_id, resulting_revision, commit.activation_id],

@@ -49,7 +49,7 @@ fn is_display_read(method: Method) -> bool {
     )
 }
 
-/// Commands that may wait on a model, and the portrait image read (one file, off the loop): each
+/// Commands that may wait on a model or its server, and the portrait image read (one file, off the loop): each
 /// runs as its own task and answers when it finishes.
 fn is_worker(method: Method) -> bool {
     matches!(
@@ -62,6 +62,7 @@ fn is_worker(method: Method) -> bool {
             | Method::CustomizeReadyCampaign
             | Method::SendCharacterChatMessage
             | Method::PortraitImage
+            | Method::OpeningSize
     )
 }
 

@@ -71,6 +71,9 @@
   font-size: 0.82rem;
   overflow-wrap: anywhere;
 }
+#character-chat-bring-in {
+  margin-top: 0.5rem;
+}
 #character-chat-start {
   width: 100%;
   margin-top: 0.8rem;

@@ -47,7 +47,15 @@ const OPENING = 'Rain beads on the ferry rail as the far bank comes out of the f
 
 // The scripted owner, with a ready campaign whose Plan starts the party above its level.
 class StartingLevelOwner extends ScriptedOwner {
-  constructor({ refusal = null, levels = { neri: [2] }, companions = [], closed = [], failedStarts = 0 } = {}) {
+  constructor({
+    refusal = null,
+    levels = { neri: [2] },
+    companions = [],
+    closed = [],
+    failedStarts = 0,
+    size = null,
+    models = null,
+  } = {}) {
     super(['Greyhook']);
     // Why the action refuses the next press, once.
     this.refusal = refusal;
@@ -59,6 +67,11 @@ class StartingLevelOwner extends ScriptedOwner {
     this.closed = closed;
     // Starts that fail before anything is saved, as a lost connection does.
     this.failedStarts = failedStarts;
+    // The opening's size beside the model's window, as the owner measures it.
+    this.size = size;
+    // The configured models' names, when the player can choose between them; the chat has the first.
+    this.models = models;
+    this.model = models?.[0];
   }
 
   // The card of a character's next starting level, with the answers so far.
@@ -160,6 +173,7 @@ class StartingLevelOwner extends ScriptedOwner {
   async invoke(command, args = {}) {
     const own = {
       ready_campaign_catalog: () => CATALOG,
+      opening_size: () => this.size,
       start_ready_campaign: () => {
         const id = 'ashfall';
         this.campaigns.push({
@@ -214,11 +228,29 @@ class StartingLevelOwner extends ScriptedOwner {
         return { status: 'committed' };
       },
     };
+    if (this.models) {
+      own.model_choices = () =>
+        this.models.map((name) => ({
+          provider_id: 'test.transport',
+          provider_name: 'Test Transport',
+          model_id: name,
+          model_name: name,
+          context_window: 8192,
+          capability_registry_version: 'sylvia.capability.registry.v1',
+          capability_tier_id: null,
+          capability_evidence_sha256: null,
+        }));
+      own.switch_session_model = ({ modelId }) => {
+        this.model = modelId;
+        return { status: 'switched' };
+      };
+    }
     if (own[command]) {
       this.calls.push({ command, args });
       return structuredClone(own[command](args));
     }
     const result = await super.invoke(command, args);
+    if (this.models && command === 'session_history_page') result.session.model_id = this.model;
     if (command === 'session_history_page' && args.sessionId === 'session-dm-ashfall') {
       result.level_up_offers = Object.keys(this.levels)
         .map((character) => this.offer(character))
@@ -556,6 +588,64 @@ test(
       assert.equal(await card(page).count(), 0, 'the level is not asked again');
       assert.equal(presses(owner).length, 1);
       assert.equal(await ui.composer.isDisabled(), false, 'the message box is open');
+    });
+  },
+);
+
+test(
+  'a level taken for a model too small to start stays taken, and the opening runs with one that fits',
+  { timeout: TEST_TIMEOUT_MS },
+  async () => {
+    const small = { window: 8192, needed: 31730, too_large: true, sentence: 'Too small to start this campaign.' };
+    const owner = new StartingLevelOwner({ size: small, models: ['Small Model', 'Large Model'] });
+    await journey(owner, { width: 1920, height: 1032 }, async (page, ui) => {
+      await startReadyCampaign(page);
+      const setup = card(page);
+      await setup.waitFor();
+      await pickAll(setup);
+      await take(setup).click();
+      const waiting = page.locator('[data-small-window-card]');
+      await waiting.getByText(small.sentence).waitFor();
+      owner.size = { ...small, window: 200000, too_large: false };
+      await waiting.getByRole('button', { name: 'Choose another model' }).click();
+      await page.locator('#chat-model-results').getByText('Large Model', { exact: true }).click();
+      await ui.story.getByText(OPENING).waitFor();
+      assert.equal(starts(owner).length, 1, 'the opening ran once');
+      assert.equal(presses(owner).length, 1, 'the level was taken once');
+      assert.equal(await card(page).count(), 0, 'the level is not asked for again');
+      assert.equal(await waiting.count(), 0);
+      assert.equal(await savedStart(page), null);
+    });
+  },
+);
+
+test(
+  'a level taken for a model too small to start stays taken when the adventure is started anyway',
+  { timeout: TEST_TIMEOUT_MS },
+  async () => {
+    const sentence =
+      "This model's context window holds 8,192 tokens, and Sylvia needs about 32,000 to start this campaign.";
+    const owner = new StartingLevelOwner({
+      size: { window: 8192, needed: 31730, too_large: true, sentence },
+    });
+    await journey(owner, { width: 1920, height: 1032 }, async (page, ui) => {
+      await startReadyCampaign(page);
+      const setup = card(page);
+      await setup.waitFor();
+      await pickAll(setup);
+      await take(setup).click();
+      // The level is taken first; then the card for the window takes its place.
+      const small = page.locator('[data-small-window-card]');
+      await small.getByText(sentence).waitFor();
+      assert.equal(await card(page).count(), 0, 'one card at a time');
+      assert.equal(starts(owner).length, 0, 'nothing is sent yet');
+      await page.locator('#player-input[placeholder="Choose another model, or start anyway on the card."]').waitFor();
+      await reopen(page, ui);
+      await small.getByRole('button', { name: 'Start anyway' }).click();
+      await ui.story.getByText(OPENING).waitFor();
+      assert.equal(starts(owner).length, 1, 'the opening ran once');
+      assert.equal(presses(owner).length, 1, 'the level was taken once');
+      assert.equal(await savedStart(page), null);
     });
   },
 );
