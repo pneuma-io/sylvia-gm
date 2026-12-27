@@ -84337,6 +84337,488 @@ tools:
     - param_time_stop_state_ffde41c75687f2dd
     - param_lasting_state_f791c68f01bb49c8
     - param_known_spell_effect_c456f907323fe8b9
+  make_srd_check_action:
+    description: Roll an ability or skill check in a fight, for a character, a companion or an enemy, when
+      it tries something no other action covers. Name the ability it takes, with the skill or tool that
+      fits. Forcing or breaking a door, picking a lock and anything done with a tool take the creature's
+      Action, on its own turn. A climb or a jump that is part of a move, or something forced on the
+      creature, is free, so set uses_action false. A creature with no Action left can't try the rest for
+      free and waits for its next turn. Hide, Search, Study, Influence, attacks, saving throws, shoves and
+      escaping a grapple have actions of their own.
+    pre_conditions:
+    - condition: lasting_state.pending_srd_movement == null and (lasting_state.pending_srd_action_stack ==
+        null or len(lasting_state.pending_srd_action_stack) == 0)
+      error: Complete the pending action first, then make this check.
+    - condition: tool != null or ability != 'wisdom' or not (skill == 'insight' or skill == 'medicine' or skill ==
+        'perception' or skill == 'survival')
+      error: Search makes this check in a fight. Use search_srd_action.
+    - condition: tool != null or ability != 'intelligence' or not (skill == 'arcana' or skill == 'history' or skill
+        == 'investigation' or skill == 'nature' or skill == 'religion')
+      error: Study makes this check in a fight. Use study_srd_action.
+    - condition: tool != null or not ((ability == 'charisma' and (skill == 'deception' or skill == 'intimidation'
+        or skill == 'performance' or skill == 'persuasion')) or (ability == 'wisdom' and skill == 'animal_handling'))
+      error: Influence makes this check in a fight. Use influence_srd_action.
+    - condition: tool != null or ability != 'dexterity' or skill != 'stealth'
+      error: Hide makes this check in a fight. Use hide_srd_action.
+    - condition: uses_action != false or (tool == null and (ability == 'strength' or ability == 'dexterity'
+        or ability == 'constitution') and (skill == null or skill == 'athletics' or skill == 'acrobatics'))
+      error: This check takes the Action. Call this again with 'uses_action' true. Only a Strength,
+        Dexterity or Constitution check, with Athletics, Acrobatics or no skill and without a tool, can be
+        free.
+    - condition: uses_action == false or (combat.turn_active == true and combat.phase == 'turn_active' and
+        combat.active_actor == _actor_id)
+      error: This check takes the Action, on the creature's own turn. Make it then, and don't tell how it
+        turns out before. If something forces it on the creature now, set 'uses_action' to false. Check
+        input 'actor'.
+    - condition: uses_action == false or not ('incapacitated' in actor_state.conditions or 'paralyzed' in
+        actor_state.conditions or 'petrified' in actor_state.conditions or 'stunned' in actor_state.conditions
+        or 'unconscious' in actor_state.conditions)
+      error: An incapacitated creature cannot take an Action. Tell that it can't try this, and make no
+        check for it.
+    - condition: uses_action == false or actor_state.action != 0 or (actor_state.surged_action != null and
+        actor_state.surged_action != 0)
+      error: This creature has no Action left. It can try this on its next turn. Until then, don't tell
+        how it turns out, and don't make the check free.
+    spends:
+    - one_of:
+      - resource: surged_action
+        amount: 1
+        holder: actor_state
+        when: uses_action != false
+      - resource: action
+        amount: 1
+        holder: actor_state
+        when: uses_action != false
+    - resource: bonus_action
+      amount: 1
+      holder: actor_state
+      when: uses_action != false and actor_state.spell_slow == true and actor_state.control_confusion_active
+        != true
+    effects:
+    - condition: uses_action != false
+      on_true:
+      - call: check_srd_turn_action
+        params:
+          actor_state: '{_actor_state_id}'
+          magic_action: false
+      - set:
+          field: combat.action_taken
+          value: '''check'''
+    - set:
+        field: _actor_card_name
+        value: actor.name
+    - condition: actor.creature_kind == 'character'
+      on_true:
+      - call: read_srd_character_sheet
+        params:
+          sheet: '{_actor_id}'
+        export_context:
+          _actor_sheet: _character_sheet
+      - set:
+          field: _actor_card_name
+          value: _actor_sheet.data.name
+      - call: ability_check
+        params:
+          actor: '{_actor_id}'
+          actor_state: '{_actor_state_id}'
+          ability: '{ability}'
+          skill: '{skill}'
+          tool: '{tool}'
+          circumstantial_modifier: '{circumstantial_modifier}'
+          target_number: '{target_number}'
+          advantage: '{advantage}'
+          disadvantage: '{disadvantage}'
+          requires_sight: '{requires_sight}'
+          fear_source_in_sight: '{fear_source_in_sight}'
+          known_spell_effect: '{known_spell_effect}'
+        export_context:
+          _features_said: _features_said
+          _die_said: _die_said
+          _total_said: _total_said
+          _luck_note: _luck_note
+          _heroic_note: _heroic_note
+          _d20_test: _d20_test
+          _outcome: _outcome
+          _adjusted_total: _adjusted_total
+          _combined_modifier: _combined_modifier
+          _card_title: _card_title
+          _save_foregone: _save_foregone
+          _automatic_failure_reason: _automatic_failure_reason
+          _ability_modifier: _ability_modifier
+          _proficiency_modifier: _proficiency_modifier
+          _d20_proficiency_source: _d20_proficiency_source
+          _exhaustion_penalty: _exhaustion_penalty
+          _guidance_bonus: _guidance_bonus
+          _lasting_d20_modifier: _lasting_d20_modifier
+          _effective_advantage: _effective_advantage
+          _effective_disadvantage: _effective_disadvantage
+          _test_kind: _test_kind
+          _check_ability: _check_ability
+          _check_tool: _check_tool
+          _target_number: _target_number
+      on_false:
+      - call: measure_srd_creature_check
+        params:
+          subject_state: '{_actor_state_id}'
+          skill: '{skill}'
+          ability: '{ability}'
+        export_context:
+          _creature_check_modifier: _creature_check_modifier
+      - require:
+          condition: _creature_check_modifier != null
+          error: Record this creature's ability scores, or its modifier for this skill with record_srd_creature_skill_checks,
+            before this check.
+      - call: d20_test
+        params:
+          actor_state: '{_actor_state_id}'
+          ability_modifier: '{_creature_check_modifier}'
+          proficiency_bonus: 0
+          proficiency_factor: none
+          ability: '{ability}'
+          skill: '{skill}'
+          tool: '{tool}'
+          kind: ability_check
+          circumstantial_modifier: '{circumstantial_modifier}'
+          target_number: '{target_number}'
+          advantage: '{advantage}'
+          disadvantage: '{disadvantage}'
+          requires_sight: '{requires_sight}'
+          fear_source_in_sight: '{fear_source_in_sight}'
+          forego_save: false
+        export_context:
+          _features_said: _features_said
+          _die_said: _die_said
+          _total_said: _total_said
+          _luck_note: _luck_note
+          _heroic_note: _heroic_note
+          _d20_test: _d20_test
+          _outcome: _outcome
+          _adjusted_total: _adjusted_total
+          _combined_modifier: _combined_modifier
+          _card_title: _card_title
+          _save_foregone: _save_foregone
+          _automatic_failure_reason: _automatic_failure_reason
+          _ability_modifier: _ability_modifier
+          _proficiency_modifier: _proficiency_modifier
+          _d20_proficiency_source: _d20_proficiency_source
+          _exhaustion_penalty: _exhaustion_penalty
+          _guidance_bonus: _guidance_bonus
+          _lasting_d20_modifier: _lasting_d20_modifier
+          _effective_advantage: _effective_advantage
+          _effective_disadvantage: _effective_disadvantage
+          _test_kind: _test_kind
+          _check_ability: _check_ability
+          _check_tool: _check_tool
+          _target_number: _target_number
+    - set:
+        field: _shown_outcome
+        value: _outcome
+    - set:
+        field: _shown_target_number
+        value: _target_number
+    - condition: actor.creature_kind == 'character' and (ability == 'wisdom' or ability == 'intelligence' or
+        skill == 'perception' or skill == 'investigation' or skill == 'insight' or skill == 'survival')
+      on_true:
+      - set:
+          field: _shown_outcome
+          value: null
+      - set:
+          field: _shown_target_number
+          value: null
+    - call: finish_srd_shared_action_settlements
+      params:
+        lasting_state: '{_lasting_state_id}'
+        known_spell_effect: '{known_spell_effect}'
+      export_context: '*'
+    - call: read_srd_player_sight
+      params:
+        actor_state: '{_actor_state_id}'
+        lasting_state: '{_lasting_state_id}'
+      export_context:
+        _player_cannot_see: _player_cannot_see
+    - condition: _player_cannot_see == true
+      on_true:
+      - narrate:
+          text: 'The player can''t see this creature and isn''t shown this. Its check: {_adjusted_total} against DC {target_number}, {_outcome}.'
+          style: system
+      - publish:
+          fields: {}
+    narrative:
+      on_success: The check succeeds.
+      on_failure: The check fails.
+    metadata:
+      model_behavior: resolves_player_intent
+      result_card:
+        version: 1
+        footprint: compact
+        title:
+          path: context._card_title
+          labels:
+            Ability check: Ability check
+            Attack roll: Attack roll
+            Saving throw: Saving throw
+            strength: Strength
+            dexterity: Dexterity
+            constitution: Constitution
+            intelligence: Intelligence
+            wisdom: Wisdom
+            charisma: Charisma
+            acrobatics: Acrobatics
+            animal_handling: Animal Handling
+            arcana: Arcana
+            athletics: Athletics
+            deception: Deception
+            history: History
+            insight: Insight
+            intimidation: Intimidation
+            investigation: Investigation
+            medicine: Medicine
+            nature: Nature
+            perception: Perception
+            performance: Performance
+            persuasion: Persuasion
+            religion: Religion
+            sleight_of_hand: Sleight of Hand
+            stealth: Stealth
+            survival: Survival
+            alchemists_supplies: Alchemist's Supplies
+            brewers_supplies: Brewer's Supplies
+            calligraphers_supplies: Calligrapher's Supplies
+            carpenters_tools: Carpenter's Tools
+            cartographers_tools: Cartographer's Tools
+            cobblers_tools: Cobbler's Tools
+            cooks_utensils: Cook's Utensils
+            disguise_kit: Disguise Kit
+            forgery_kit: Forgery Kit
+            gaming_set_dice: Gaming Set (Dice)
+            gaming_set_dragonchess: Gaming Set (Dragonchess)
+            gaming_set_playing_cards: Gaming Set (Playing Cards)
+            gaming_set_three_dragon_ante: Gaming Set (Three Dragon Ante)
+            glassblowers_tools: Glassblower's Tools
+            herbalism_kit: Herbalism Kit
+            jewelers_tools: Jeweler's Tools
+            leatherworkers_tools: Leatherworker's Tools
+            masons_tools: Mason's Tools
+            musical_instrument_bagpipes: Bagpipes
+            musical_instrument_drum: Drum
+            musical_instrument_dulcimer: Dulcimer
+            musical_instrument_flute: Flute
+            musical_instrument_horn: Horn
+            musical_instrument_lute: Lute
+            musical_instrument_lyre: Lyre
+            musical_instrument_pan_flute: Pan Flute
+            musical_instrument_shawm: Shawm
+            musical_instrument_viol: Viol
+            navigators_tools: Navigator's Tools
+            painters_supplies: Painter's Supplies
+            poisoners_kit: Poisoner's Kit
+            potters_tools: Potter's Tools
+            smiths_tools: Smith's Tools
+            thieves_tools: Thieves' Tools
+            tinkers_tools: Tinker's Tools
+            weavers_tools: Weaver's Tools
+            woodcarvers_tools: Woodcarver's Tools
+        subtitle:
+          path: context._test_kind
+          labels:
+            ability_check: Ability check
+            attack_roll: Attack roll
+            saving_throw: Saving throw
+        equation:
+          die_sides: 20
+          roll:
+            path: context._d20_test.total
+          modifier:
+            path: context._combined_modifier
+          total:
+            path: context._adjusted_total
+          optional: true
+        details_label: Calculation
+        summary:
+        - label: Outcome
+          value:
+            path: context._shown_outcome
+            labels:
+              success: Success
+              failure: Failure
+          emphasis: true
+          optional: true
+        - label: DC
+          value:
+            path: context._shown_target_number
+          optional: true
+        - label: Actor
+          value:
+            path: context._actor_card_name
+          optional: true
+        - label: Ability
+          value:
+            path: context._check_ability
+            labels:
+              strength: Strength
+              dexterity: Dexterity
+              constitution: Constitution
+              intelligence: Intelligence
+              wisdom: Wisdom
+              charisma: Charisma
+          optional: true
+        - label: Tool
+          value:
+            path: context._check_tool
+            labels:
+              Ability check: Ability check
+              Attack roll: Attack roll
+              Saving throw: Saving throw
+              strength: Strength
+              dexterity: Dexterity
+              constitution: Constitution
+              intelligence: Intelligence
+              wisdom: Wisdom
+              charisma: Charisma
+              acrobatics: Acrobatics
+              animal_handling: Animal Handling
+              arcana: Arcana
+              athletics: Athletics
+              deception: Deception
+              history: History
+              insight: Insight
+              intimidation: Intimidation
+              investigation: Investigation
+              medicine: Medicine
+              nature: Nature
+              perception: Perception
+              performance: Performance
+              persuasion: Persuasion
+              religion: Religion
+              sleight_of_hand: Sleight of Hand
+              stealth: Stealth
+              survival: Survival
+              alchemists_supplies: Alchemist's Supplies
+              brewers_supplies: Brewer's Supplies
+              calligraphers_supplies: Calligrapher's Supplies
+              carpenters_tools: Carpenter's Tools
+              cartographers_tools: Cartographer's Tools
+              cobblers_tools: Cobbler's Tools
+              cooks_utensils: Cook's Utensils
+              disguise_kit: Disguise Kit
+              forgery_kit: Forgery Kit
+              gaming_set_dice: Gaming Set (Dice)
+              gaming_set_dragonchess: Gaming Set (Dragonchess)
+              gaming_set_playing_cards: Gaming Set (Playing Cards)
+              gaming_set_three_dragon_ante: Gaming Set (Three Dragon Ante)
+              glassblowers_tools: Glassblower's Tools
+              herbalism_kit: Herbalism Kit
+              jewelers_tools: Jeweler's Tools
+              leatherworkers_tools: Leatherworker's Tools
+              masons_tools: Mason's Tools
+              musical_instrument_bagpipes: Bagpipes
+              musical_instrument_drum: Drum
+              musical_instrument_dulcimer: Dulcimer
+              musical_instrument_flute: Flute
+              musical_instrument_horn: Horn
+              musical_instrument_lute: Lute
+              musical_instrument_lyre: Lyre
+              musical_instrument_pan_flute: Pan Flute
+              musical_instrument_shawm: Shawm
+              musical_instrument_viol: Viol
+              navigators_tools: Navigator's Tools
+              painters_supplies: Painter's Supplies
+              poisoners_kit: Poisoner's Kit
+              potters_tools: Potter's Tools
+              smiths_tools: Smith's Tools
+              thieves_tools: Thieves' Tools
+              tinkers_tools: Tinker's Tools
+              weavers_tools: Weaver's Tools
+              woodcarvers_tools: Woodcarver's Tools
+          optional: true
+        - label: Resolution
+          value:
+            path: context._save_foregone
+            labels:
+              '1': Automatic failure — no roll
+          optional: true
+        details:
+        - label: D20 results
+          value:
+            path: context._d20_test.results
+          optional: true
+        - label: Advantage from
+          value:
+            path: context._features_said
+          optional: true
+        - label: Die raised by
+          value:
+            path: context._die_said
+          optional: true
+        - label: Total raised by
+          value:
+            path: context._total_said
+          optional: true
+        - label: Luck
+          value:
+            path: context._luck_note
+          optional: true
+        - label: Heroic Inspiration
+          value:
+            path: context._heroic_note
+          optional: true
+        - label: Ability modifier
+          value:
+            path: context._ability_modifier
+          omit_zero: true
+        - label: Proficiency modifier
+          value:
+            path: context._proficiency_modifier
+          omit_zero: true
+        - label: Proficiency from
+          value:
+            path: context._d20_proficiency_source
+            labels:
+              jack_of_all_trades: Jack of All Trades (half)
+              expertise: Expertise (double)
+          optional: true
+        - label: Circumstantial modifier
+          value:
+            path: parameters.circumstantial_modifier
+          omit_zero: true
+        - label: Exhaustion penalty
+          value:
+            path: context._exhaustion_penalty
+          omit_zero: true
+        - label: Guidance bonus
+          value:
+            path: context._guidance_bonus
+          omit_zero: true
+        - label: Other lasting modifier
+          value:
+            path: context._lasting_d20_modifier
+          omit_zero: true
+      category: core
+      costs_action: true
+      mutates: true
+    parameters:
+    - param_actor_b9101c0b733d24e3
+    - param_actor_state_2caa955d2fa500f3
+    - param_ability_8ce82260931fdc4a
+    - param_skill_757fef846fec8dae
+    - param_tool_5c683db9b4c6b21a
+    - param_target_number_2de61081399c3134
+    - param_circumstantial_modifier_cace8f21d2bc2c8b
+    - param_advantage_179f1d21dba1a0aa
+    - param_disadvantage_fe58ae9892929990
+    - param_requires_sight_5f634244d15746b9
+    - param_fear_source_in_sight_97ba7888d60450b5
+    - name: uses_action
+      type: boolean
+      required: false
+      default: true
+      description: False only for a climb or a jump that is part of a move, or for something forced on the
+        creature, also on another creature's turn. Forcing or breaking a door, picking a lock and anything
+        done with a tool take the Action, also when the creature has none left. Only a Strength, Dexterity
+        or Constitution check, with Athletics, Acrobatics or no skill, can be free.
+    - param_time_stop_state_ffde41c75687f2dd
+    - param_lasting_state_f791c68f01bb49c8
+    - param_known_spell_effect_c456f907323fe8b9
   recover_srd_ammunition:
     description: Spend one minute after combat recovering half the ammunition expended, rounded down.
     pre_conditions:

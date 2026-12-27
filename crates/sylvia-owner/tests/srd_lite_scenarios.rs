@@ -19392,6 +19392,225 @@ fn a_creature_the_player_cannot_see_changes_its_posture_in_private() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
+const NOT_ITS_TURN: &str = "This check takes the Action, on the creature's own turn. Make it then, and \
+    don't tell how it turns out before. If something forces it on the creature now, set 'uses_action' to \
+    false. Check input 'actor'.";
+const NO_ACTION_LEFT: &str =
+    "This creature has no Action left. It can try this on its next turn. Until then, \
+    don't tell how it turns out, and don't make the check free.";
+const IS_NOT_FREE: &str = "This check takes the Action. Call this again with 'uses_action' true. Only a \
+    Strength, Dexterity or Constitution check, with Athletics, Acrobatics or no skill and without a tool, can \
+    be free.";
+
+/// `actor` tries something no other action covers, against DC 15. `extra` adds inputs.
+fn tries(actor: &str, ability: &str, extra: J) -> J {
+    let mut arguments =
+        json!({"actor": actor, "ability": ability, "target_number": 15, "circumstantial_modifier": 0});
+    arguments.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
+    tool("make_srd_check_action", arguments)
+}
+
+/// The check at `index` came out as `outcome` with `roll` and `modifier`, and its card names `who`.
+fn checked(index: usize, who: &str, outcome: &str, roll: i64, modifier: i64) -> [J; 3] {
+    let card = |path: &[J], equals: J| {
+        let start = [json!(index), json!("result"), json!("result"), json!("result_card")];
+        let path = [&start[..], path].concat();
+        json!({"subject": "tool_results", "path": path, "equals": equals})
+    };
+    [
+        card(&[json!("summary"), json!(0)], json!({"label": "Outcome", "value": outcome, "emphasis": true})),
+        card(
+            &[json!("equation")],
+            json!({"die_sides": 20, "roll": roll, "modifier": modifier, "total": roll + modifier}),
+        ),
+        result_row(index, 2, "Actor", who),
+    ]
+}
+
+/// Forcing a door in a fight: the Game Master is offered the check, it is rolled with the character's own
+/// Athletics, and it takes the Action once. A second try the same turn is refused. The checks that charge
+/// nothing stay out of the fight.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_check_in_a_fight_takes_the_action_once() {
+    let forces = || tries("bram", "strength", json!({"skill": "athletics"}));
+    let mut expect = vec![committed(0), refused(1, NO_ACTION_LEFT), holds("bram", "action", json!(0))];
+    expect.extend(checked(0, "Bram Alder", "Success", 12, 5));
+    let result = bram_faces_the_wolf(
+        "check-forces-a-door",
+        vec![step(
+            "I put my shoulder to the door.",
+            vec![
+                offered(
+                    forces(),
+                    &["make_srd_check_action", "search_srd_action"],
+                    &["ability_check", "d20_test", "unbound_d20_test"],
+                ),
+                forces(),
+            ],
+            J::Array(expect),
+        )],
+        vec![d20(12)],
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A check that is part of moving, or that something forces on a creature, takes no Action, on any turn. A
+/// check of the mind does, and nobody takes an Action on another creature's turn. The Action is still there
+/// after the free check.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_check_that_is_no_action_costs_nothing() {
+    let free = |actor: &str, ability: &str, skill: &str| {
+        tries(actor, ability, json!({"skill": skill, "uses_action": false}))
+    };
+    let mut expect = vec![
+        committed(0),
+        refused(1, IS_NOT_FREE),
+        refused(2, NOT_ITS_TURN),
+        committed(3),
+        committed(4),
+        holds("bram", "action", json!(0)),
+    ];
+    expect.extend(checked(0, "Bram Alder", "Failure", 7, 5));
+    expect.extend(checked(3, "Wolf", "Success", 13, 2));
+    let result = bram_faces_the_wolf(
+        "check-costs-nothing",
+        vec![step(
+            "I climb the wet rocks and look around.",
+            vec![
+                free("bram", "strength", "athletics"),
+                free("bram", "intelligence", "perception"),
+                tries("wolf-1", "dexterity", json!({})),
+                free("wolf-1", "dexterity", "acrobatics"),
+                tries("bram", "strength", json!({})),
+            ],
+            J::Array(expect),
+        )],
+        vec![d20(7), d20(13), d20(11)],
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Refused as free, the same check is made with the Action. It asks what the character makes of something, so
+/// its card says neither the DC nor how it went. The Game Master is told.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_check_refused_as_free_is_made_with_the_action() {
+    let thinks = |free: J| tries("bram", "intelligence", free);
+    let result = bram_faces_the_wolf(
+        "check-refused-then-made",
+        vec![step(
+            "How does this gate open?",
+            vec![thinks(json!({"uses_action": false})), thinks(json!({}))],
+            json!([
+                refused(0, IS_NOT_FREE),
+                committed(1),
+                holds("bram", "action", json!(0)),
+                result_row(1, 0, "Actor", "Bram Alder"),
+                result_row(1, 1, "Ability", "Intelligence"),
+                {"subject": "tool_results", "path": [1, "result", "result", "context", "_outcome"],
+                 "equals": "failure"}
+            ]),
+        )],
+        vec![d20(3)],
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Search, Study, Influence and Hide keep their own checks in a fight. One of their skills with another
+/// ability is a check like any other.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn the_named_actions_keep_their_own_checks_in_a_fight() {
+    let own = [
+        ("wisdom", "perception", "Search", "search_srd_action"),
+        ("intelligence", "nature", "Study", "study_srd_action"),
+        ("charisma", "intimidation", "Influence", "influence_srd_action"),
+        ("dexterity", "stealth", "Hide", "hide_srd_action"),
+    ];
+    // One refusal a message: the Game Master's turn ends after three.
+    let mut steps: Vec<J> = own
+        .iter()
+        .map(|(ability, skill, name, action)| {
+            let told = format!("{name} makes this check in a fight. Use {action}.");
+            let tried = tries("bram", ability, json!({"skill": skill}));
+            step(&format!("I try {name}."), vec![tried], json!([refused(0, &told)]))
+        })
+        .collect();
+    let mut expect = vec![holds("bram", "action", json!(0))];
+    expect.extend(checked(0, "Bram Alder", "Success", 10, 5));
+    let bends = tries("bram", "strength", json!({"skill": "intimidation"}));
+    steps.push(step("I bend the bar in front of it.", vec![bends], J::Array(expect)));
+    let result = bram_faces_the_wolf("check-has-its-own-action", steps, vec![d20(10)]);
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// An enemy's check uses its own recorded ability and its own Action.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn an_enemy_forces_a_door_with_its_own_modifier() {
+    let forces = || tries("wolf-1", "strength", json!({}));
+    let mut expect = vec![committed(1), refused(2, NO_ACTION_LEFT)];
+    expect.extend(checked(1, "Wolf", "Failure", 9, 2));
+    let result = bram_faces_the_wolf(
+        "check-by-the-wolf",
+        vec![step(
+            "I hold the door shut.",
+            vec![ends_the_turn(), forces(), forces(), ends_the_turn()],
+            J::Array(expect),
+        )],
+        vec![d20(9)],
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// The wolf hides and climbs. The player is shown no card of its check, and neither its name nor its id is
+/// in the saved result, there or as the page is sent it. The Game Master is told how it went. The page is
+/// still sent that line too, which it draws nowhere.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_creature_the_player_cannot_see_is_checked_in_private() {
+    let hides = wolf_takes(
+        "hide_srd_action",
+        json!({"heavily_obscured": true, "cover": "none", "outside_enemy_line_of_sight": true,
+               "enemy_within_5_feet": false, "circumstantial_modifier": 0, "advantage": false,
+               "disadvantage": false}),
+    );
+    let result = the_pair_meets_the_wolf(
+        "check-unseen",
+        |_| {},
+        &ALL_THREE,
+        vec![step(
+            "Where did it go?",
+            vec![
+                ends_the_turn(),
+                hides,
+                tries("wolf-1", "strength", json!({"skill": "athletics", "uses_action": false})),
+                ends_the_turn(),
+                ends_the_turn(),
+            ],
+            json!([
+                committed(2),
+                {"subject": "tool_results", "path": [2, "result", "result", "result_card"], "equals": null}
+            ]),
+        )],
+        vec![d20(18), d20(9)],
+        |directory| {
+            passes_startup_check(directory);
+            let check = "make_srd_check_action";
+            let saved: Vec<String> =
+                saved_results(directory, &[check]).iter().map(ToString::to_string).collect();
+            assert!(saved.concat().contains("Its check: 11 against DC 15, failure."), "{saved:?}");
+            for told in [saved, the_page_is_sent(directory, check)] {
+                assert_eq!(told.len(), 1, "{told:?}");
+                assert!(!told[0].to_lowercase().contains("wolf"), "{told:?}");
+            }
+        },
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
 /// Healed when no fight is on, a creature is on its feet at once, and again nothing says so.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
