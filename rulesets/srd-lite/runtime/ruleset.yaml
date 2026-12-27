@@ -60717,6 +60717,9 @@ tools:
               list: _left_sources
               value: _left_grant.source
             store_as: _left_sources
+      - set:
+          field: _left_given
+          value: []
       - call: read_srd_given_spells
         params:
           sources: '{_left_sources}'
@@ -60724,6 +60727,7 @@ tools:
           class_level: '{source_level}'
         export_context:
           _left_given: _given_spells
+        condition: _left_policy.class_id != ''
       - set:
           field: _left_lists
           value: _left_policy.lists
@@ -60957,20 +60961,27 @@ tools:
           value: _answers.lineage
         store_as: _sources
       on_false: []
-    - call: read_srd_given_spells
-      params:
-        sources: '{_sources}'
-        class_id: '{_offered.id}'
-        class_level: '{_offered.class_level}'
-      export_context:
-        _given: _given_spells
-    - call: read_srd_freed_spells
-      params:
-        held: '{held}'
-        class_id: '{_offered.id}'
-        given: '{_given}'
-      export_context:
-        _freed: _freed_spells
+    - set:
+        field: _freed
+        value:
+          ids: []
+    - condition: _offered.id != ''
+      on_true:
+      - call: read_srd_given_spells
+        params:
+          sources: '{_sources}'
+          class_id: '{_offered.id}'
+          class_level: '{_offered.class_level}'
+        export_context:
+          _given: _given_spells
+      - call: read_srd_freed_spells
+        params:
+          held: '{held}'
+          class_id: '{_offered.id}'
+          given: '{_given}'
+        export_context:
+          _freed: _freed_spells
+      on_false: []
     - set:
         field: _grants
         value: []
@@ -101380,7 +101391,7 @@ tools:
                   spells: 0
             - call: count_srd_spells_left
               params:
-                caster: '{caster}'
+                caster: '{_caster_id}'
                 grants: '{_grant_records}'
                 spellbook: '{_grant_book}'
                 source: '{_grant.source}'

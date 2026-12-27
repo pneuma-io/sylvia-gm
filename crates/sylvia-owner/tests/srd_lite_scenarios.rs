@@ -9854,7 +9854,7 @@ fn an_orders_armor_is_worn(class: &str, armor: &str) {
     state["hp"] = json!(1);
     let mut opening = bram_meets_the_wolf();
     opening.push(json!({"kind": "narration", "text": "The wolf bares its teeth."}));
-    let rolls = [rolled(20, &[15, 5]), rolled(4, &[2, 2])].concat();
+    let rolls = [rolled(20, &[15, 5]), rolled(6, &[4])].concat();
     let result = play(json!({
         "id": format!("recommended-order-{class}"), "description": "A recommended Order's armor, worn to cast.",
         "covers": [], "initial_state": [{"key": "entities", "value": {"bram": state}}],
@@ -15966,7 +15966,7 @@ fn veya_is_bitten(
         json!({"kind": "narration", "text": "The wolf bares its teeth."}),
     ];
     // Initiative, the Bite, its damage, then the save.
-    let rolls = [rolled(20, &[15, 5, 15]), rolled(4, &[2, 2]), rolled(20, saves)].concat();
+    let rolls = [rolled(20, &[15, 5, 15]), rolled(6, &[4]), rolled(20, saves)].concat();
     let mut entries = vec![json!({"key": "entities", "value": {"veya": state}})];
     if updated.is_some() {
         entries.push(json!({"key": "state", "value": rift_state("shipped-0.4.2")}));
