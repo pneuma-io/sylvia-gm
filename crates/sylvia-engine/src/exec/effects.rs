@@ -6,34 +6,15 @@ use super::context::{Combat, ExecutionContext, NestedMode};
 use super::error::{float_to_int, ExecError};
 use super::handlers;
 use super::snapshots::{refresh_entity_snapshots, refresh_participant_snapshots};
-use super::template::{resolve_params, resolve_saying, resolve_template, resolve_value, resolve_wording};
+use super::template::{
+    passed_inputs, resolve_params, resolve_saying, resolve_template, resolve_value, resolve_wording,
+};
 use super::time;
 use super::tool::{execute_tool, ToolHost};
 use crate::expr::value::{Dict, Value};
 use crate::expr::EvalError;
 use crate::ruleset::authoring_shape::UNSET_NAMES;
 use crate::ruleset::schema_validator::EffectKind;
-
-/// Whether a deterministic preflight may run the effect.
-fn runs_in_preflight(kind: EffectKind) -> bool {
-    use EffectKind as E;
-    matches!(
-        kind,
-        E::Set
-            | E::Require
-            | E::Call
-            | E::Condition
-            | E::ForEach
-            | E::Sort
-            | E::ListPush
-            | E::ListPop
-            | E::TableLookup
-            | E::SpatialQuery
-            | E::Moment
-            | E::Feature
-            | E::Period
-    )
-}
 
 /// Runs each effect in turn.
 pub fn execute_effects(
@@ -108,8 +89,16 @@ pub(crate) fn execute_effect(
             Err(error) => return Err(ExecError::from(error).in_effect(name)),
         }
     }
-    if ctx.budget.preflight_only && !runs_in_preflight(effect_type) {
-        return Err(ExecError::effect(name, "This effect is unavailable during a deterministic preflight"));
+    if !effect_type.only_looks() {
+        if ctx.budget.preflight_only {
+            return Err(ExecError::effect(
+                name,
+                "This effect is unavailable during a deterministic preflight",
+            ));
+        }
+        if ctx.budget.dry_run.get() {
+            return Err(ExecError::effect(name, "This effect is unavailable inside a dry run"));
+        }
     }
     let failed_before = ctx.budget.failed_values.borrow().len();
     use EffectKind as E;
@@ -119,6 +108,7 @@ pub(crate) fn execute_effect(
         E::Decrement => handle_modify_field(&body, ctx, -1),
         E::Require => handle_require(&body, ctx),
         E::Condition => handle_conditional(&body, ctx, host),
+        E::DryRun => handle_dry_run(&body, ctx, host),
         E::Log => handle_log(&body, ctx),
         E::Moment => super::moments::handle_moment(&body, effect_map, ctx, host.features()),
         E::Feature => super::feature_use::handle_feature(&body, ctx, host.features()),
@@ -383,6 +373,34 @@ fn handle_conditional(
         execute_effect(&effect, ctx, host)?;
     }
     Ok(())
+}
+
+/// A look partway through an action: runs `do`, which may use only what a look may. Nothing saved
+/// that they change stays changed; the rule's own names they set do, unless a rule refuses one of them:
+/// then `on_refusal` runs instead. A mistake in the ruleset passes through.
+fn handle_dry_run(
+    body: &Value,
+    ctx: &mut ExecutionContext<'_>,
+    host: &dyn ToolHost,
+) -> Result<(), ExecError> {
+    let map = body_dict(body, "dry_run", "body must be a dict")?;
+    let steps = |name: &str| map.get(name).cloned().unwrap_or_else(|| Value::list(Vec::new()));
+    let held = ctx.hold();
+    let around = ctx.budget.dry_run.replace(true);
+    let done = execute_effects(&steps("do"), ctx, host);
+    ctx.budget.dry_run.set(around);
+    match done {
+        Err(ExecError::PreCondition { .. }) => {
+            ctx.put_back(held);
+            execute_effects(&steps("on_refusal"), ctx, host)
+        }
+        Ok(()) => {
+            let looked = ctx.hold();
+            ctx.put_back(held.with_names_of(looked));
+            refresh_entity_snapshots(ctx)
+        }
+        other => other,
+    }
 }
 
 /// Appends to a context list variable in place, creating it when absent: every alias of
@@ -681,6 +699,7 @@ fn handle_nested_call(
         return Err(ExecError::effect("call", "Nested tool name is required"));
     }
     let resolved = resolve_params(&params, ctx);
+    let inputs = passed_inputs(&params, ctx);
     let store_as = effect.get("store_as").cloned().unwrap_or(Value::None);
     ctx.budget.enter_call().map_err(|error| ExecError::effect("call", error.message))?;
     // The package's nested executor binds state parameters inside the call, after `enter_call`.
@@ -708,7 +727,7 @@ fn handle_nested_call(
     let choice = ctx.choice;
     let procedure = ctx.procedure_executor.clone();
     let mode = ctx.nested_mode;
-    let (result, left_empty) = budget.with_own_names(|| {
+    let (result, left_empty) = budget.with_own_names(inputs, || {
         execute_tool(
             &tool_name,
             &resolved,
@@ -726,10 +745,15 @@ fn handle_nested_call(
     let result = result?;
     if !result.success {
         let kind = result.failure_kind.as_deref();
-        if matches!(kind, Some("precondition" | "parameter_validation"))
-            && result.error.as_deref().is_some_and(|e| !e.is_empty())
-        {
-            return Err(ExecError::precondition(tool_name, result.error.unwrap()));
+        // Inside a dry run only a rule's own refusal is one: a wrong input is the ruleset's mistake.
+        let refused =
+            kind == Some("precondition") || kind == Some("parameter_validation") && !ctx.budget.dry_run.get();
+        if refused && result.error.as_deref().is_some_and(|e| !e.is_empty()) {
+            return Err(ExecError::unknown_references(
+                tool_name,
+                result.error.unwrap(),
+                result.unknown_references,
+            ));
         }
         let message = result
             .error

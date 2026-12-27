@@ -48,6 +48,8 @@ impl QueryKind {
                 "radius",
                 "points",
                 "start",
+                "moving_radius",
+                "fixed_radius",
             ],
             Self::Sweep => &[
                 "kind",
@@ -68,6 +70,7 @@ impl QueryKind {
                 "max_candidates",
                 "containing_zone_id",
                 "reference_face",
+                "lattice",
             ],
             Self::Ray => &["kind", "map_id", "origin", "destination", "include", "max_intersections"],
             Self::Exposure => {
@@ -78,6 +81,12 @@ impl QueryKind {
                 "map_id",
                 "start",
                 "goal",
+                "away_from",
+                "max_cost",
+                "never_nearer",
+                "moving_radius",
+                "circles",
+                "exclude_entity_ids",
                 "allow_diagonal",
                 "corner_policy",
                 "include_entities",
@@ -95,11 +104,21 @@ impl QueryKind {
         match self {
             Self::CircleOverlap => &["origin"],
             Self::CircleRoute => &["edge_costs"],
-            Self::Path => &["moving_entity_id", "metadata_filter"],
+            Self::Path => &[
+                "goal",
+                "away_from",
+                "max_cost",
+                "never_nearer",
+                "moving_radius",
+                "circles",
+                "exclude_entity_ids",
+                "moving_entity_id",
+                "metadata_filter",
+            ],
             Self::Exposure => &["metadata_filter"],
             Self::Sweep => &["metadata_filter", "exclude_entity_ids"],
-            Self::Placement => &["containing_zone_id", "reference_face"],
-            Self::BodyProximity => &["points", "start"],
+            Self::Placement => &["containing_zone_id", "reference_face", "lattice"],
+            Self::BodyProximity => &["points", "start", "moving_radius", "fixed_radius"],
             Self::Ray | Self::CrossedZones | Self::Area => &[],
         }
     }
@@ -303,6 +322,59 @@ fn exclusions(value: &Json, active: &[String], message: &'static str) -> Admit<V
     Ok(names)
 }
 
+/// A placement's `lattice`: the points it may choose from and the space each needs.
+fn lattice(value: &Json, moving: &str, active: &[String]) -> Admit<Json> {
+    let (code, path) = (QUERY_INVALID, "$.lattice");
+    let given = value.as_object();
+    let mut expected = vec!["step", "offset", "width", "reach", "taken"];
+    expected.extend(
+        ["toward", "surface", "height", "without_geometry", "from_inside"]
+            .iter()
+            .filter(|key| given.is_some_and(|given| given.contains_key(**key))),
+    );
+    let item = object(value, &expected, code, path)?;
+    let mut normalized = JsonMap::new();
+    for name in ["step", "width"] {
+        normalized
+            .insert(name.to_owned(), number(&item[name], Some(POSITIVE), code, &format!("{path}.{name}"))?);
+    }
+    normalized.insert("reach".into(), number(&item["reach"], Some(0.0), code, &format!("{path}.reach"))?);
+    normalized
+        .insert("offset".into(), json!(coordinate(&item["offset"], 2, code, &format!("{path}.offset"))?));
+    let mut taken: Vec<(String, Json)> = Vec::new();
+    for (index, raw) in array(&item["taken"], 0, 64, code, &format!("{path}.taken"))?.iter().enumerate() {
+        let path = format!("{path}.taken[{index}]");
+        let space = object(raw, &["entity_id", "width"], code, &path)?;
+        let id = identity(&space["entity_id"], code, &format!("{path}.entity_id"))?;
+        if id == moving || !active.contains(&id) || taken.iter().any(|(seen, _)| *seen == id) {
+            return reject("Taken spaces must name distinct active entities", code, path);
+        }
+        let width = number(&space["width"], Some(POSITIVE), code, &format!("{path}.width"))?;
+        taken.push((id.clone(), json!({"entity_id": id, "width": width})));
+    }
+    taken.sort_by(|a, b| a.0.cmp(&b.0));
+    normalized.insert("taken".into(), taken.into_iter().map(|(_, space)| space).collect());
+    if let Some(toward) = item.get("toward") {
+        normalized.insert("toward".into(), json!(coordinate(toward, 2, code, &format!("{path}.toward"))?));
+    }
+    if let Some(surface) = item.get("surface") {
+        normalized.insert("surface".into(), metadata_selector(surface, code, &format!("{path}.surface"))?);
+    }
+    if let Some(height) = item.get("height") {
+        normalized.insert("height".into(), number(height, Some(POSITIVE), code, &format!("{path}.height"))?);
+    }
+    if let Some(ids) = item.get("without_geometry") {
+        let path = format!("{path}.without_geometry");
+        let ids = array(ids, 0, 64, code, &path)?.iter().map(|id| identity(id, code, &path));
+        normalized.insert("without_geometry".into(), json!(ids.collect::<Admit<Vec<String>>>()?));
+    }
+    if let Some(inside) = item.get("from_inside") {
+        let inside = boolean(inside, code, &format!("{path}.from_inside"))?;
+        normalized.insert("from_inside".into(), json!(inside));
+    }
+    Ok(Json::Object(normalized))
+}
+
 /// An effect's area against one admitted scene, admitted and normalized as a query's area is:
 /// a sphere, cone, prism, box or cylinder inside the map; `None` for any other value.
 pub fn admit_effect_area(scene: &AdmittedSpatialScene, value: &Json) -> Option<Json> {
@@ -315,6 +387,70 @@ pub fn admit_spatial_query(
     value: &Json,
 ) -> Result<AdmittedSpatialQuery, SpatialError> {
     Ok(admit(scene, value)?)
+}
+
+/// The mover's own space and the spaces of other creatures: `moving_radius` and `circles`.
+fn occupied_spaces(
+    item: &JsonMap,
+    active: &[String],
+    moving: &str,
+    code: &'static str,
+) -> Admit<(Json, Json)> {
+    let radius = number(&item["moving_radius"], Some(0.0), code, "$.moving_radius")?;
+    if !(0.0 < float(&radius) && float(&radius) <= MAX_ABSOLUTE_COORDINATE) {
+        return reject("Occupied radius must be positive and bounded", code, "$.moving_radius");
+    }
+    let mut circles = Vec::new();
+    let mut seen = vec![moving.to_owned()];
+    for (index, raw) in array(&item["circles"], 0, 64, code, "$.circles")?.iter().enumerate() {
+        let path = format!("$.circles[{index}]");
+        let circle = object(raw, &["entity_id", "radius", "blocking"], code, &path)?;
+        let id = identity(&circle["entity_id"], code, &format!("{path}.entity_id"))?;
+        if !active.contains(&id) || seen.contains(&id) {
+            return reject("Route circles must name distinct active entities", code, path);
+        }
+        seen.push(id.clone());
+        let fixed = number(&circle["radius"], Some(0.0), code, &format!("{path}.radius"))?;
+        if !(0.0 < float(&fixed) && float(&fixed) <= MAX_ABSOLUTE_COORDINATE) {
+            return reject("Occupied radius must be positive and bounded", code, format!("{path}.radius"));
+        }
+        let blocking = boolean(&circle["blocking"], code, &format!("{path}.blocking"))?;
+        circles.push((id.clone(), json!({"entity_id": id, "radius": fixed, "blocking": blocking})));
+    }
+    circles.sort_by(|a, b| a.0.cmp(&b.0));
+    Ok((radius, Json::Array(circles.into_iter().map(|(_, circle)| circle).collect())))
+}
+
+/// The keys only a path with `away_from` takes.
+const AWAY_KEYS: [&str; 6] =
+    ["away_from", "max_cost", "never_nearer", "moving_radius", "circles", "exclude_entity_ids"];
+
+/// Where a path away from a point leads: the [`AWAY_KEYS`] a query gives, in that order.
+fn away_from(item: &JsonMap, active: &[String], code: &'static str) -> Admit<Vec<(&'static str, Json)>> {
+    let given = |key: &str| item.contains_key(key);
+    if given("goal") || !given("max_cost") {
+        return reject("A path needs a goal, or away_from with max_cost", code, "$");
+    }
+    if given("circles") != given("moving_radius") || (given("circles") && !given("moving_entity_id")) {
+        return reject("Spaces need a mover and its moving_radius", code, "$.circles");
+    }
+    let mut end = vec![
+        ("away_from", json!(coordinate(&item["away_from"], 2, code, "$.away_from")?)),
+        ("max_cost", number(&item["max_cost"], Some(0.0), code, "$.max_cost")?),
+    ];
+    if let Some(never) = item.get("never_nearer") {
+        end.push(("never_nearer", json!(boolean(never, code, "$.never_nearer")?)));
+    }
+    if given("circles") {
+        let mover = identity(&item["moving_entity_id"], code, "$.moving_entity_id")?;
+        let (radius, circles) = occupied_spaces(item, active, &mover, code)?;
+        end.extend([("moving_radius", radius), ("circles", circles)]);
+    }
+    if let Some(excluded) = item.get("exclude_entity_ids") {
+        let names = exclusions(excluded, active, "Path exclusions must name unique active entities")?;
+        end.push(("exclude_entity_ids", json!(names)));
+    }
+    Ok(end)
 }
 
 fn admit(scene: &AdmittedSpatialScene, value: &Json) -> Admit<AdmittedSpatialQuery> {
@@ -392,38 +528,13 @@ fn admit(scene: &AdmittedSpatialScene, value: &Json) -> Admit<AdmittedSpatialQue
             if !bounds.inside(&floats(&destination)) {
                 return reject("Destination is outside map bounds", code, "$.destination");
             }
-            let radius = number(&item["moving_radius"], Some(0.0), code, "$.moving_radius")?;
-            if !(0.0 < float(&radius) && float(&radius) <= MAX_ABSOLUTE_COORDINATE) {
-                return reject("Occupied radius must be positive and bounded", code, "$.moving_radius");
-            }
-            let mut circles = Vec::new();
-            let mut seen = vec![moving.clone()];
-            for (index, raw) in array(&item["circles"], 0, 64, code, "$.circles")?.iter().enumerate() {
-                let path = format!("$.circles[{index}]");
-                let circle = object(raw, &["entity_id", "radius", "blocking"], code, &path)?;
-                let id = identity(&circle["entity_id"], code, &format!("{path}.entity_id"))?;
-                if !active.contains(&id) || seen.contains(&id) {
-                    return reject("Route circles must name distinct active entities", code, path);
-                }
-                seen.push(id.clone());
-                let fixed = number(&circle["radius"], Some(0.0), code, &format!("{path}.radius"))?;
-                if !(0.0 < float(&fixed) && float(&fixed) <= MAX_ABSOLUTE_COORDINATE) {
-                    return reject(
-                        "Occupied radius must be positive and bounded",
-                        code,
-                        format!("{path}.radius"),
-                    );
-                }
-                let blocking = boolean(&circle["blocking"], code, &format!("{path}.blocking"))?;
-                circles.push((id.clone(), json!({"entity_id": id, "radius": fixed, "blocking": blocking})));
-            }
-            circles.sort_by(|a, b| a.0.cmp(&b.0));
+            let (radius, circles) = occupied_spaces(item, &active, &moving, code)?;
             let filter = metadata_selector(&item["metadata_filter"], code, "$.metadata_filter")?;
             let max_tests = integer(&item["max_tests"], 1, 16384, code, "$.max_tests")?;
             put("moving_entity_id", json!(moving));
             put("destination", json!(destination));
             put("moving_radius", radius);
-            put("circles", Json::Array(circles.into_iter().map(|(_, circle)| circle).collect()));
+            put("circles", circles);
             put("metadata_filter", filter);
             put("max_tests", json!(max_tests));
             let empty = Json::Array(Vec::new());
@@ -481,11 +592,14 @@ fn admit(scene: &AdmittedSpatialScene, value: &Json) -> Admit<AdmittedSpatialQue
                 if item.contains_key("points") && boolean(&item["points"], code, "$.points")? {
                     put("points", json!(true));
                 }
-            } else {
-                if names[0] == names[1] {
-                    return reject("Overlap requires two distinct entities", code, "$");
-                }
-                for name in ["moving_radius", "fixed_radius"] {
+            } else if names[0] == names[1] {
+                return reject("Overlap requires two distinct entities", code, "$");
+            }
+            // The circles two creatures control. A proximity query may leave one out, or give null for a
+            // body that controls no more than it fills.
+            for name in ["moving_radius", "fixed_radius"] {
+                let given = item.get(name).is_some_and(|radius| !radius.is_null());
+                if given || kind == QueryKind::CircleOverlap {
                     let radius = number(&item[name], Some(0.0), code, &format!("$.{name}"))?;
                     if float(&radius) <= 0.0 || float(&radius) > MAX_ABSOLUTE_COORDINATE {
                         return reject(
@@ -559,6 +673,12 @@ fn admit(scene: &AdmittedSpatialScene, value: &Json) -> Admit<AdmittedSpatialQue
                 json!({"key": selector["key"], "value": selector["value"], "missing_matches": missing}),
             );
             put("max_candidates", json!(max_candidates));
+            if item.contains_key("lattice") {
+                if item.contains_key("containing_zone_id") || item.contains_key("reference_face") {
+                    return reject("A lattice takes no zone and no reference face", code, "$.lattice");
+                }
+                put("lattice", lattice(&item["lattice"], &moving, &active)?);
+            }
             if item.contains_key("containing_zone_id") {
                 let zone_id = identity(&item["containing_zone_id"], code, "$.containing_zone_id")?;
                 let zones = admitted["zones"].as_array().expect("admitted zones");
@@ -613,12 +733,20 @@ fn admit(scene: &AdmittedSpatialScene, value: &Json) -> Admit<AdmittedSpatialQue
         }
         QueryKind::Path => {
             let start = cell(&item["start"], code, "$.start")?;
-            let goal = cell(&item["goal"], code, "$.goal")?;
+            let flees = item.contains_key("away_from");
+            let end = if flees {
+                away_from(item, &ids(admitted, "entities", true), code)?
+            } else if AWAY_KEYS.iter().any(|key| item.contains_key(*key)) || !item.contains_key("goal") {
+                return reject("Spatial object uses a closed schema", code, "$");
+            } else {
+                vec![("goal", json!(cell(&item["goal"], code, "$.goal")?))]
+            };
             let axis_cells = grid_cell_counts(admitted);
-            if (0..2).any(|index| start[index] >= axis_cells[index]) {
+            let outside = |at: &Json| (0..2).any(|index| at[index].as_i64() >= Some(axis_cells[index]));
+            if outside(&json!(start)) {
                 return reject("Path start is outside map bounds", OUT_OF_BOUNDS, "$.start");
             }
-            if (0..2).any(|index| goal[index] >= axis_cells[index]) {
+            if !flees && outside(&end[0].1) {
                 return reject("Path goal is outside map bounds", OUT_OF_BOUNDS, "$.goal");
             }
             let include_entities = boolean(&item["include_entities"], code, "$.include_entities")?;
@@ -639,7 +767,9 @@ fn admit(scene: &AdmittedSpatialScene, value: &Json) -> Admit<AdmittedSpatialQue
             )?;
             let max_steps = integer(&item["max_steps"], 1, MAX_TOTAL_CELLS, code, "$.max_steps")?;
             put("start", json!(start));
-            put("goal", json!(goal));
+            for (name, value) in end {
+                put(name, value);
+            }
             put("allow_diagonal", json!(diagonal));
             put("corner_policy", json!(corner));
             put("include_entities", json!(include_entities));

@@ -1,0 +1,3 @@
+# Map tests for figures that are down set what the page reads to tell them apart: whether a creature lives,
+# what kind it is, how wide its space is, and which map they look at.
+ruleset-names tests +9
