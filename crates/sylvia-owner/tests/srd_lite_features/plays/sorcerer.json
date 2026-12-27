@@ -720,7 +720,7 @@
     "hero": {
       "level": 5,
       "pools": {"sorcery_point": [5, 5]},
-      "also": {"class": "cleric", "level": 1, "knows": {"cleric": ["healing_word"]}},
+      "also": {"class": "cleric", "level": 1, "knows": {"cleric": ["healing_word"]}, "why": "Healing Word, a level 1 spell cast with a Bonus Action, is a Cleric's."},
       "abilities": {"wisdom": 13},
       "state": {
         "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "quickened_spell", "name": "Quickened Spell"}]
