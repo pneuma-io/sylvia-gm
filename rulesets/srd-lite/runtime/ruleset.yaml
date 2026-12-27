@@ -166648,10 +166648,13 @@ tools:
             field: _look_refusal
             value: '''There is no room here for the '' + definitions.beast_forms[beast_form].name + ''. Move to a wider
               spot or choose a smaller form.'''
+        - set:
+            field: _look_form_rank
+            value: definitions.beast_forms[beast_form].size_rank
         - call: fit_srd_form_body
           params:
             target_state: '{_actor_state_id}'
-            size_rank: '{definitions.beast_forms[beast_form].size_rank}'
+            size_rank: '{_look_form_rank}'
             own_rank: '{_look_own_rank}'
             refusal: '{_look_refusal}'
           export_context:
@@ -166661,7 +166664,7 @@ tools:
           target_state: '{_actor_state_id}'
           size_rank: '{_look_own_rank}'
           own_rank: '{_look_own_rank}'
-          refusal: '''There is no room here to change back. Move to a wider spot first.'''
+          refusal: There is no room here to change back. Move to a wider spot first.
         export_context:
           _body_moved: _body_moved
         condition: feature == 'leave_wild_shape'
@@ -166685,9 +166688,12 @@ tools:
         error: This form has no attack.
     - condition: attack_name != null and attack_distance != null and actor_state.form_current_source_id != null
       on_true:
+      - set:
+          field: _reaching_form
+          value: lasting_state.transformation_sources[actor_state.form_current_source_id].form_id
       - call: lookup_srd_transformation_form
         params:
-          form_id: '{lasting_state.transformation_sources[actor_state.form_current_source_id].form_id}'
+          form_id: '{_reaching_form}'
         export_context:
           _reaching_beast: _transformation_form
       - require:
