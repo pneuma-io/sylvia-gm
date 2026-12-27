@@ -23,13 +23,13 @@ Inputs the host fills are counted, not listed.
 
 ## Summary
 
-196 public tools. Model-visible inputs, each spell's own inputs included:
+199 public tools. Model-visible inputs, each spell's own inputs included:
 
 | After | Inputs |
 |---|---|
-| theatre of the mind only | 293 |
+| theatre of the mind only | 295 |
 | derived when saved | 16 |
-| always (caller) | 2453 |
+| always (caller) | 2472 |
 | always (GM rules) | 950 |
 
 ## Tools
@@ -1660,6 +1660,14 @@ Inputs the host fills are counted, not listed.
 |---|---|---|---|
 | `subject` | required | always (caller) | C1 |
 
+### `level_up_character`
+
+| Input | Today | After | Why |
+|---|---|---|---|
+| `character` | required | always (caller) | C2 |
+| `character_state` | required | always (caller) | C2 |
+| `picks` | required | always (caller) | C1 |
+
 ### `level_up_srd_character`
 
 | Input | Today | After | Why |
@@ -1934,6 +1942,14 @@ Inputs the host fills are counted, not listed.
 | `sealed` | required | always (caller) | C1 |
 
 1 more filled by the host and never shown to the model.
+
+### `record_srd_class_options`
+
+| Input | Today | After | Why |
+|---|---|---|---|
+| `character` | required | always (caller) | C2 |
+| `character_state` | required | always (caller) | C2 |
+| `picks` | required | always (caller) | C1 |
 
 ### `record_srd_contingency_world_fact`
 
@@ -3148,6 +3164,28 @@ Inputs the host fills are counted, not listed.
 | `known_spell_effect` | optional | always (GM rules) | A3 |
 
 1 more filled by the host and never shown to the model.
+
+### `use_srd_feature`
+
+| Input | Today | After | Why |
+|---|---|---|---|
+| `actor` | required | always (caller) | C2 |
+| `created_slot` | optional | always (caller) | C1 |
+| `feature` | required | always (caller) | C1 |
+| `level_1_slots` | optional | always (caller) | C1 |
+| `level_2_slots` | optional | always (caller) | C1 |
+| `level_3_slots` | optional | always (caller) | C1 |
+| `level_4_slots` | optional | always (caller) | C1 |
+| `level_5_slots` | optional | always (caller) | C1 |
+| `resistance_to` | optional | always (caller) | C1 |
+| `slot_level` | optional | always (caller) | C1 |
+| `spark_as` | optional | always (caller) | C1 |
+| `target_distance` | optional | theatre of the mind only | S2 |
+| `target_seen` | optional | theatre of the mind only | S1 |
+| `target_state` | optional | always (caller) | C2 |
+| `uses_turned` | optional | always (caller) | C1 |
+
+3 more filled by the host and never shown to the model.
 
 ### `use_srd_healers_kit`
 

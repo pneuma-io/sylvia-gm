@@ -270,8 +270,8 @@ function story() {
 }
 const question = { choice_id: 'keep-or-take', prompt: 'Keep the <b>old</b> ward?',
   options: [{ option_id: 'keep', label: 'Keep <i>it</i>' }, { option_id: 'take', label: 'Take the new one' }] };
-const card = (result, status = 'committed') => story()({ kind: 'tool_card', sequence: 4, action_id: 'cast',
-  safe_payload: { status, result } });
+const card = (result, status = 'committed', more = {}) => story()({ kind: 'tool_card', sequence: 4,
+  action_id: 'cast', safe_payload: { status, result, ...more } });
 
 test('a roll the player has seen stands: the card asks for an answer, until the rules refuse one', async () => {
   const sandbox = { window: {}, document: { addEventListener() {} } };
@@ -300,14 +300,16 @@ test('every other open question can be set aside, and the card says what that do
 });
 
 test('the entry of a question whose action did not happen shows the dice that no longer count', () => {
-  const html = card({ status: 'failed', code: 'question_set_aside', reason: 'for the Game Master',
-    set_aside: { request_id: 'r', action: 'dropped', question, dice: [{ sides: 4, value: 3 }, { sides: 20, value: 17 }] } },
-  'failed');
+  const dropped = { status: 'failed', code: 'question_set_aside', reason: 'for the Game Master',
+    set_aside: { request_id: 'r', action: 'dropped', question, dice: [{ sides: 4, value: 3 }, { sides: 20, value: 17 }] } };
+  const html = card(dropped, 'failed');
   assert.match(html, /Question set aside/);
   assert.match(html, /Keep the &lt;b&gt;old&lt;\/b&gt; ward\?/, 'the question is text, never markup');
   assert.match(html, /did not happen, and nothing was spent/);
   assert.match(html, /Rolled, and no longer counts: d4: 3, d20: 17\./);
   assert.doesNotMatch(html, /for the Game Master|Keep &lt;i&gt;|Take the new one/, 'never told as an answer');
+  // The player set it aside, so an action of their own isn't told as one the rules couldn't carry out.
+  assert.equal(card(dropped, 'failed', { player_action: true, pressed_label: 'Cast it' }), html);
 });
 
 test('an offer declined is told beside what the action did, and each one of several is', () => {
