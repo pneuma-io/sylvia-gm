@@ -53641,13 +53641,19 @@ character_features:
         - set:
             field: _life_first
             value: "'evenly'"
-        # With enough for everyone, or one creature to heal, there is nothing to choose.
+        - call: read_srd_player_decides
+          params:
+            actor: '{_actor_state_id}'
+          export_context:
+            _player_decides: _player_decides
+        # With enough for everyone, or one creature to heal, there is nothing to choose. A character the player doesn't
+        # play shares it evenly.
         - request_choice:
             choice_id: srd-share-healing
             prompt: "You have {_life_points} Hit Points to share, and {_life_needed} are needed to bring everyone near you to half. Who comes first?"
             options: _life_options
           store_as: _life_first
-          condition: _life_needed > _life_points and _patients_room > 1
+          condition: _life_needed > _life_points and _patients_room > 1 and _player_decides == true
         - call: spend_srd_resource
           params:
             target: '{_actor_state_id}'
@@ -53753,9 +53759,13 @@ character_features:
         - set:
             field: _aid_options
             value: []
+        # Until the player says who, or for a character they don't play, it is whoever has lost the most.
         - set:
             field: _aid_healed
             value: null
+        - set:
+            field: _aid_most
+            value: 0
         - for_each:
             collection: _patients
             as: _aid_patient
@@ -53765,17 +53775,26 @@ character_features:
               - set:
                   field: _aid_healed
                   value: _aid_patient.id
+                condition: _aid_patient.room > _aid_most
+              - set:
+                  field: _aid_most
+                  value: max(_aid_most, _aid_patient.room)
               - list_push:
                   list: _aid_options
                   value:
                     id: _aid_patient.id
                     label: "_aid_patient.name + ', ' + text(_aid_patient.hp) + ' of ' + text(_aid_patient.max_hp) + ' Hit Points'"
+        - call: read_srd_player_decides
+          params:
+            actor: '{_actor_state_id}'
+          export_context:
+            _player_decides: _player_decides
         - request_choice:
             choice_id: srd-lands-aid-heals
             prompt: Who regains Hit Points?
             options: _aid_options
           store_as: _aid_healed
-          condition: len(_aid_options) > 1
+          condition: len(_aid_options) > 1 and _player_decides == true
         - call: spend_srd_resource
           params:
             target: '{_actor_state_id}'
@@ -53928,9 +53947,13 @@ character_features:
         - set:
             field: _aid_options
             value: []
+        # Until the player says who, or for a character they don't play, it is whoever has lost the most.
         - set:
             field: _aid_healed
             value: null
+        - set:
+            field: _aid_most
+            value: 0
         - for_each:
             collection: _patients
             as: _aid_patient
@@ -53940,17 +53963,26 @@ character_features:
               - set:
                   field: _aid_healed
                   value: _aid_patient.id
+                condition: _aid_patient.room > _aid_most
+              - set:
+                  field: _aid_most
+                  value: max(_aid_most, _aid_patient.room)
               - list_push:
                   list: _aid_options
                   value:
                     id: _aid_patient.id
                     label: "_aid_patient.name + ', ' + text(_aid_patient.hp) + ' of ' + text(_aid_patient.max_hp) + ' Hit Points'"
+        - call: read_srd_player_decides
+          params:
+            actor: '{_actor_state_id}'
+          export_context:
+            _player_decides: _player_decides
         - request_choice:
             choice_id: srd-lands-aid-heals
             prompt: Who regains Hit Points?
             options: _aid_options
           store_as: _aid_healed
-          condition: len(_aid_options) > 1
+          condition: len(_aid_options) > 1 and _player_decides == true
         - call: spend_srd_resource
           params:
             target: '{_actor_state_id}'
@@ -73346,6 +73378,7 @@ tools:
               on_true:
               - call: offer_srd_second_chance
                 params:
+                  actor_state: '{_actor_state_id}'
                   chance: '{_chance_id}'
                 export_context:
                   _chance_taken: _chance_taken
@@ -80212,8 +80245,10 @@ tools:
         actor_state: '{_reactor_state_id}'
         attack_name: '{_reaction_form_asked}'
         attack_distance: '{attack_distance}'
+        lasting_state: '{_lasting_state_id}'
       export_context:
         _reaction_form_attack: _form_attack_name
+        _reaction_form_ability: _form_attack_ability
         _reaction_attack_modifier: _form_attack_modifier
         _reaction_damage_expression: _form_attack_dice
         _reaction_damage_modifier: _form_attack_damage_modifier
@@ -80222,6 +80257,9 @@ tools:
       condition: reactor_state.form_keeps_features == true and weapon != 'unarmed_strike'
     - condition: _reaction_form_attack != null
       on_true:
+      - set:
+          field: _reaction_ability
+          value: _reaction_form_ability
       - set:
           field: _reaction_selected_weapon
           value: ''''''
@@ -80592,10 +80630,14 @@ tools:
     - set:
         field: _damage_modifier
         value: damage_modifier
+    # Rage Damage is for a weapon or an Unarmed Strike, and a Beast's own attack is neither.
+    - set:
+        field: _rage_ability
+        value: if(actor_state.form_keeps_features == true and combat.pending_reaction.unarmed != true, null, _reaction_ability)
     - call: qualify_srd_rage_damage
       params:
         actor_state: '{_actor_state_id}'
-        attack_ability: '{_reaction_ability}'
+        attack_ability: '{_rage_ability}'
       export_context:
         _rage_damage: _rage_damage
     - set:
@@ -86594,7 +86636,8 @@ tools:
           or 'restrained' in target_state.conditions or 'stunned' in target_state.conditions or 'unconscious'
           in target_state.conditions or ('prone' in target_state.conditions and attack_distance <= 5))
           or _turn_effect_attack_advantage == true or actor_state.spell_foresight == true
-    # What the attacker's features say about a roll with this ability. A creature's own attack names none.
+    # What the attacker's features say about a roll with this ability. A creature's attack names none, unless it is of a
+    # form somebody has taken.
     - condition: attack_ability != null
       on_true:
       - moment:
@@ -91895,9 +91938,41 @@ tools:
     - param_actor_state_d3c054b169a46c77
     - param_target_state_cb03a83d0b3e524f
     - param_lasting_state_7bff8d20c3cf7d0f
+  read_srd_form_attack_ability:
+    description: The ability an attack of the form a creature has taken uses. A stat block prints the attack's bonus and
+      not its ability. It is Strength where the form's Strength and Proficiency Bonus make that number, and Dexterity
+      otherwise.
+    effects:
+    - set:
+        field: _form_ability_source
+        value: lasting_state.transformation_sources[actor_state.form_current_source_id]
+    - call: lookup_srd_transformation_form
+      params:
+        form_id: '{_form_ability_source.form_id}'
+      export_context:
+        _form_ability_block: _transformation_form
+    - set:
+        field: _form_ability_proficiency
+        value: 2 + max(0, (_form_ability_block.challenge_rating_eighths - 8) // 32)
+    - set:
+        field: _form_attack_ability
+        value: '''dexterity'''
+    - set:
+        field: _form_attack_ability
+        value: '''strength'''
+      condition: attack_name in _form_ability_block.attacks and _form_ability_block.attacks[attack_name].attack_modifier - _form_ability_proficiency == (_form_ability_block.ability_scores.strength
+        - 10) // 2
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - name: attack_name
+      type: string
+    - param_lasting_state_7bff8d20c3cf7d0f
   read_srd_form_opportunity_attack:
     description: The melee attack a character in a Beast's form makes as an Opportunity Attack, from the Beast's stat
-      block, the first one when none is named. Exports its name, attack modifier, damage and reach.
+      block, the first one when none is named. Exports its name, attack modifier, ability, damage and reach.
     pre_conditions:
     - condition: actor_state.form_appearance in definitions.creature_entries
       error: This form has no attack.
@@ -91955,6 +92030,13 @@ tools:
       - set:
           field: _form_attack_damage_modifier
           value: _form_attack_damage_modifier - 1
+    - call: read_srd_form_attack_ability
+      params:
+        actor_state: '{_actor_state_id}'
+        attack_name: '{_form_attack_name}'
+        lasting_state: '{_lasting_state_id}'
+      export_context:
+        _form_attack_ability: _form_attack_ability
     metadata:
       category: internal
       visible_to_player: false
@@ -91964,6 +92046,7 @@ tools:
       type: string
     - name: attack_distance
       type: number
+    - param_lasting_state_7bff8d20c3cf7d0f
   read_srd_creature_attack:
     description: What a creature's stat block adds to one of its attacks, before the attack roll. Exports the entry, or
       null for an attack the stat block doesn't have, and whether the stat block gives the roll Advantage.
@@ -93845,6 +93928,7 @@ tools:
         target_can_see_actor: '{_lite_weapon_target_sees}'
         fear_source_in_sight: '{fear_source_in_sight}'
         attack_kind: '{attack_mode}'
+        attack_ability: '{attack_ability}'
       export_context:
         _condition_advantage: _condition_advantage
         _condition_disadvantage: _condition_disadvantage
@@ -95631,6 +95715,10 @@ tools:
     - param_actor_31b9797345489b71
     - param_target_12db854bd866197c
     - param_attack_name_e0ce4fccb5bdc7e8
+    - name: attack_ability
+      type: string
+      required: false
+      model_hidden: true
     - param_attack_modifier_ae87c97633193832
     - param_damage_expression_6fddb3c7431ce554
     - param_srd_creature_extra_damage
@@ -96259,7 +96347,7 @@ tools:
     - param_time_stop_state_ffde41c75687f2dd
   offer_srd_save_reroll:
     description: A saving throw failed. While it fails and a feature the character has lets them roll it again,
-      asks whether to, spends the use and rolls. Exports the roll that stands, _saved_roll, what the feature adds
+      asks the player whether to for a character they play, and anyone else does. Spends the use and rolls. Exports the roll that stands, _saved_roll, what the feature adds
       to it, _saved_bonus, and a note for the card, _reroll_note.
     effects:
     - set:
@@ -96308,6 +96396,18 @@ tools:
                 - set:
                     field: _reroll_row
                     value: definitions.srd_failed_save_rerolls[_reroll_id]
+                - set:
+                    field: _player_decides
+                    value: false
+                - call: read_srd_player_decides
+                  params:
+                    actor: '{_actor_state_id}'
+                  export_context:
+                    _player_decides: _player_decides
+                  condition: actor_state.creature_kind == 'character' and actor_state.created_spell_id == null
+                - set:
+                    field: _reroll_choice
+                    value: '''use'''
                 - request_choice:
                     choice_id: srd-save-reroll
                     prompt: 'The saving throw fails with {_reroll_shown}. {_reroll_row.question}'
@@ -96318,6 +96418,7 @@ tools:
                       label: Let the roll stand
                     decline: keep
                   store_as: _reroll_choice
+                  condition: _player_decides == true
                 - condition: _reroll_choice == 'use'
                   on_true:
                   - set:
@@ -96361,8 +96462,8 @@ tools:
       type: boolean
   offer_srd_second_chance:
     description: A roll failed, and a feature the character has can add a die to it. Asks the player whether to
-      roll it, after every failure and without a number, so neither tells how much it missed by. Spends nothing;
-      the roll that asked does.
+      roll it for a character they play; anyone else always rolls it. Both happen after every failure and without
+      a number, so neither tells how much it missed by. Spends nothing; the roll that asked does.
     effects:
     - set:
         field: _chance_taken
@@ -96373,16 +96474,31 @@ tools:
     - set:
         field: _chance
         value: definitions.srd_second_chances[chance]
-    - request_choice:
-        choice_id: srd-second-chance
-        prompt: '{_chance.question}'
-        options:
-        - id: use
-          label: Roll it
-        - id: keep
-          label: Let the roll stand
-        decline: keep
-      store_as: _chance_choice
+    - set:
+        field: _player_decides
+        value: false
+    - call: read_srd_player_decides
+      params:
+        actor: '{_actor_state_id}'
+      export_context:
+        _player_decides: _player_decides
+      condition: actor_state.creature_kind == 'character' and actor_state.created_spell_id == null
+    - condition: _player_decides == true
+      on_true:
+      - request_choice:
+          choice_id: srd-second-chance
+          prompt: '{_chance.question}'
+          options:
+          - id: use
+            label: Roll it
+          - id: keep
+            label: Let the roll stand
+          decline: keep
+        store_as: _chance_choice
+      on_false:
+      - set:
+          field: _chance_choice
+          value: '''use'''
     - condition: _chance_choice == 'use'
       on_true:
       - dice:
@@ -96398,12 +96514,13 @@ tools:
       category: internal
       visible_to_player: false
     parameters:
+    - param_actor_state_d3c054b169a46c77
     - name: chance
       type: string
   resolve_srd_bardic_inspiration_die:
     description: A creature holding a Bardic Inspiration die failed a D20 Test by `shortfall`. An expired
-      die is dropped. A player's character is asked whether to roll it; any other creature rolls it when
-      the die could close the gap. The rolled number is added; the die is spent.
+      die is dropped. The player is asked whether to roll it for a character they play; anyone else rolls
+      it when the die could close the gap. The rolled number is added; the die is spent.
     effects:
     - set:
         field: _bardic_inspiration_roll
@@ -96428,7 +96545,16 @@ tools:
       - set:
           field: _bi_use
           value: _bi_sides >= shortfall
-      - condition: holder_state.creature_kind == 'character'
+      - set:
+          field: _player_decides
+          value: false
+      - call: read_srd_player_decides
+        params:
+          actor: '{_holder_state_id}'
+        export_context:
+          _player_decides: _player_decides
+        condition: holder_state.creature_kind == 'character' and holder_state.created_spell_id == null
+      - condition: _player_decides == true
         on_true:
         - request_choice:
             choice_id: srd-bardic-inspiration
@@ -170614,11 +170740,19 @@ tools:
         lasting_state: '{_lasting_state_id}'
         attack_name: '{attack_name}'
       condition: _form_attack.recharge_min != null
+    - call: read_srd_form_attack_ability
+      params:
+        actor_state: '{_actor_state_id}'
+        attack_name: '{attack_name}'
+        lasting_state: '{_lasting_state_id}'
+      export_context:
+        _form_attack_ability: _form_attack_ability
     - call: resolve_adjudicated_creature_attack
       params:
         actor: '{_actor_state_id}'
         target: '{_target_state_id}'
         attack_name: '{attack_name}'
+        attack_ability: '{_form_attack_ability}'
         attack_modifier: '{_form_attack.attack_modifier}'
         damage_expression: '{_form_attack.damage_expression}'
         damage_modifier: '{_form_attack.damage_modifier}'
@@ -220638,16 +220772,35 @@ tools:
     - set:
         field: _spell_temporary_hit_point_choice
         value: '''first_grant'''
-    - request_choice:
-        choice_id: temporary-hit-point-replacement
-        prompt: Keep the existing {caster_state.temp_hp} Temporary Hit Points or take the rolled {_spell_temporary_hit_point_amount}?
-        options:
-        - id: keep_existing
-          label: Keep existing {caster_state.temp_hp}
-        - id: take_new
-          label: Take new {_spell_temporary_hit_point_amount}
-      store_as: _spell_temporary_hit_point_choice
-      condition: caster_state.temp_hp > 0
+    - condition: caster_state.temp_hp > 0
+      on_true:
+      - set:
+          field: _player_decides
+          value: false
+      - call: read_srd_player_decides
+        params:
+          actor: '{_caster_state_id}'
+        export_context:
+          _player_decides: _player_decides
+        condition: caster_state.creature_kind == 'character' and caster_state.created_spell_id == null
+      # Anyone the player doesn't play has the higher number.
+      - set:
+          field: _spell_temporary_hit_point_choice
+          value: '''keep_existing'''
+      - set:
+          field: _spell_temporary_hit_point_choice
+          value: '''take_new'''
+        condition: _spell_temporary_hit_point_amount > caster_state.temp_hp
+      - request_choice:
+          choice_id: temporary-hit-point-replacement
+          prompt: Keep the existing {caster_state.temp_hp} Temporary Hit Points or take the rolled {_spell_temporary_hit_point_amount}?
+          options:
+          - id: keep_existing
+            label: Keep existing {caster_state.temp_hp}
+          - id: take_new
+            label: Take new {_spell_temporary_hit_point_amount}
+        store_as: _spell_temporary_hit_point_choice
+        condition: _player_decides == true
     - set:
         field: caster_state.temp_hp
         value: _spell_temporary_hit_point_amount
@@ -340354,6 +340507,8 @@ tools:
     - name: disadvantage
       type: boolean
   offer_srd_heroic_inspiration:
+    description: A roll failed and its maker has Heroic Inspiration. The player is asked for a character they
+      play; anyone else spends it when the new roll could be enough.
     effects:
     - set:
         field: _heroic_roll
@@ -340364,15 +340519,43 @@ tools:
     - condition: actor_state.heroic_inspiration == true and ((naturals_decide == true and roll.total == 1) or ((naturals_decide
         != true or roll.total != 20) and roll.total + total_modifier < target_number))
       on_true:
-      - request_choice:
-          choice_id: srd-heroic-inspiration
-          prompt: The d20 shows {roll.total} and the roll fails. Spend Heroic Inspiration to roll it again?
-          options:
-          - id: use
-            label: Roll it again
-          - id: keep
-            label: Keep the roll
-        store_as: _heroic_choice
+      - set:
+          field: _player_decides
+          value: false
+      - call: read_srd_player_decides
+        params:
+          actor: '{_actor_state_id}'
+        export_context:
+          _player_decides: _player_decides
+        condition: actor_state.creature_kind == 'character' and actor_state.created_spell_id == null
+      - condition: _player_decides == true
+        on_true:
+        - request_choice:
+            choice_id: srd-heroic-inspiration
+            prompt: The d20 shows {roll.total} and the roll fails. Spend Heroic Inspiration to roll it again?
+            options:
+            - id: use
+              label: Roll it again
+            - id: keep
+              label: Keep the roll
+          store_as: _heroic_choice
+        on_false:
+        # Only the lowest die is rolled again, so with Disadvantage the other die is the most it can be.
+        - set:
+            field: _heroic_best
+            value: 20
+        - set:
+            field: _heroic_best
+            value: max(roll.results)
+          condition: disadvantage == true and advantage != true and len(roll.results) > 1
+        - set:
+            field: _heroic_choice
+            value: '''keep'''
+        - set:
+            field: _heroic_choice
+            value: '''use'''
+          condition: (naturals_decide == true and _heroic_best == 20) or ((naturals_decide != true or _heroic_best
+            != 1) and _heroic_best + total_modifier >= target_number)
       - condition: _heroic_choice == 'use'
         on_true:
         - set:
@@ -391680,6 +391863,23 @@ tools:
         value: '''first_grant'''
     - condition: caster_state.temp_hp > 0
       on_true:
+      - set:
+          field: _player_decides
+          value: false
+      - call: read_srd_player_decides
+        params:
+          actor: '{_caster_state_id}'
+        export_context:
+          _player_decides: _player_decides
+        condition: caster_state.creature_kind == 'character' and caster_state.created_spell_id == null
+      # Anyone the player doesn't play has the higher number.
+      - set:
+          field: _spell_temporary_hit_point_choice
+          value: '''keep_existing'''
+      - set:
+          field: _spell_temporary_hit_point_choice
+          value: '''take_new'''
+        condition: _spell_temporary_hit_point_amount > caster_state.temp_hp
       - request_choice:
           choice_id: temporary-hit-point-replacement
           prompt: Keep the existing {caster_state.temp_hp} Temporary Hit Points or take the rolled {_spell_temporary_hit_point_amount}?
@@ -391689,6 +391889,7 @@ tools:
           - id: take_new
             label: Take new {_spell_temporary_hit_point_amount}
         store_as: _spell_temporary_hit_point_choice
+        condition: _player_decides == true
     - condition: caster_state.temp_hp == 0 or _spell_temporary_hit_point_choice == 'take_new'
       on_true:
       - set:

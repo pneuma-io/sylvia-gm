@@ -13,6 +13,9 @@ Land's Aid is a button on the map. The player chooses a point within 60 feet; en
 against its damage, and one hurt ally there regains Hit Points, the player's choice where there are several.
 Outside a fight a second button on the character sheet heals one of the party.
 
+A companion the Game Master plays doesn't stop the reply for either choice: they share Preserve Life evenly, and
+Land's Aid heals whoever has lost the most.
+
 Sacred Weapon is a button on the character sheet, pressed before the turn's Attack action. For 10 minutes the
 weapon adds the Paladin's Charisma modifier to its attack rolls and sheds light, and two more buttons switch its
 hits between its normal damage and Radiant. It ends when the weapon is no longer carried. A turn that ends without
