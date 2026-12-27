@@ -74,7 +74,8 @@ impl Table {
         Self { rules, declaration, starters: read_json(&text("starters")), campaign: campaign.clone() }
     }
 
-    /// A starting character as a campaign holds it, with the sheet fields in `changed` replaced.
+    /// A starting character as a campaign holds it, with the sheet fields in `changed` replaced. The Warlock has
+    /// the invocation their notes name.
     fn starter(&self, id: &str, changed: &J) -> Character {
         let row = self
             .starters
@@ -104,7 +105,12 @@ impl Table {
             None,
         )
         .expect("the starter joins the campaign");
-        Character { data: participant, state: J::Object(state), ..self.rules.blank_character() }
+        let mut state = J::Object(state);
+        if id == "warlock" {
+            state["class_options"] = json!([{"class_id": "warlock", "set": "eldritch_invocations",
+                                             "id": "eldritch_mind", "name": "Eldritch Mind"}]);
+        }
+        Character { data: participant, state, ..self.rules.blank_character() }
     }
 
     /// `given`, with every other choice the offer reaches answered by its first options.
@@ -336,9 +342,9 @@ fn next_level(table: &Table, character: &Character, given: &J) -> (Character, Ch
 /// A starting character of `class` whose sheet lists the options it has.
 fn starting(table: &Table, class: &str, changed: &J) -> Character {
     let mut character = table.starter(class, changed);
-    let held = json!([{"class_id": "warlock", "set": "eldritch_invocations", "id": "eldritch_mind",
-                       "name": "Eldritch Mind"}]);
-    character.state["class_options"] = if class == "warlock" { held } else { json!([]) };
+    if class != "warlock" {
+        character.state["class_options"] = json!([]);
+    }
     character
 }
 

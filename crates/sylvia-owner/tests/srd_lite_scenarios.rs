@@ -9878,7 +9878,7 @@ fn an_orders_armor_is_worn(class: &str, armor: &str) {
 /// then with a slot.
 fn both_lessons_are_used() {
     let rules = character_rules();
-    let member = starter("warlock", "veya");
+    let member = veya_with_eldritch_mind();
     let mut waiting =
         Character { data: member.0["data"].clone(), state: member.1.clone(), ..rules.blank_character() };
     waiting.state["advancement_target"] = json!(2);
@@ -9951,7 +9951,7 @@ fn every_recommended_option_is_used() {
         ("two_weapon_fighting", two_weapon_fighting_is_used),
         ("protector", || an_orders_armor_is_worn("cleric", "chain_mail")),
         ("warden", || an_orders_armor_is_worn("druid", "chain_shirt")),
-        ("eldritch_mind", the_ready_made_warlock_keeps_hex_with_eldritch_mind),
+        ("eldritch_mind", a_warlock_with_eldritch_mind_keeps_hex),
         ("lessons_of_the_first_ones_skilled", both_lessons_are_used),
         ("lessons_of_the_first_ones_alert", a_warlock_companion_learns_two_lessons_with_a_level),
     ];
@@ -15559,6 +15559,21 @@ fn a_warlock_companion_learns_two_lessons_with_a_level() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
+/// Veya, the ready-made Warlock, with Eldritch Mind on the sheet.
+fn veya_with_eldritch_mind() -> (J, J) {
+    veya_after(|_| {})
+}
+
+/// The same, once `before` has changed the saved state.
+fn veya_after(before: impl FnOnce(&mut JsonMap)) -> (J, J) {
+    starter_with("warlock", "veya", |_, state| {
+        let mind = json!([{"class_id": "warlock", "set": "eldritch_invocations", "id": "eldritch_mind",
+                           "name": "Eldritch Mind"}]);
+        state.insert("class_options".into(), mind);
+        before(state);
+    })
+}
+
 /// Veya keeps Hex up with a dagger's reach between them and a wolf, whose bite hits for 6: the save
 /// to keep Concentration (Difficulty Class 10) is Constitution +1. `before` changes Veya's saved state.
 /// `updated` starts the campaign on 0.4.2's rules, with the steps up to the fight on these.
@@ -15569,7 +15584,7 @@ fn veya_is_bitten(
     updated: Option<Vec<J>>,
     expect: J,
 ) -> JsonMap {
-    let (warlock, state) = starter_with("warlock", "veya", |_, state| before(state));
+    let (warlock, state) = veya_after(before);
     let opening = [
         wolf(),
         tool(
@@ -15624,10 +15639,10 @@ fn veya_has_3_hit_points() -> J {
     json!({"subject": "state", "path": [ENTITIES, "veya", "hp"], "equals": 3})
 }
 
-/// The ready-made Warlock's Eldritch Mind: Advantage on the save, so 3 and 18 keep Hex up.
+/// Eldritch Mind gives Advantage on the save, so 3 and 18 keep Hex up.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
-fn the_ready_made_warlock_keeps_hex_with_eldritch_mind() {
+fn a_warlock_with_eldritch_mind_keeps_hex() {
     let result = veya_is_bitten(
         "warlock-eldritch-mind",
         |_| {},
@@ -16286,8 +16301,9 @@ fn a_character_levelled_on_042_rules_takes_the_next_level_on_these() {
         },
     );
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+    let Some(skills) = skills.as_array() else { return }; // Played in another shard.
     for skill in ["arcana", "history", "nature", "insight"] {
-        assert!(skills.as_array().unwrap().contains(&json!(skill)), "{skill}: {skills}");
+        assert!(skills.contains(&json!(skill)), "{skill}: {skills:?}");
     }
 }
 
@@ -16445,7 +16461,7 @@ fn a_levelled_bard_casts_with_the_slot_the_level_gave() {
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_levelled_warlock_gets_their_slots_back_on_a_short_rest() {
     let (warlock, state) = levelled(
-        starter("warlock", "veya"),
+        veya_with_eldritch_mind(),
         &[
             json!({"class": "warlock", "hit_points": "fixed",
                    "option_learning": {"eldritch_invocations": ["lessons_of_the_first_ones_skilled",
