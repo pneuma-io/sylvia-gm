@@ -87463,11 +87463,19 @@ tools:
                 source_id: '{_held_id}'
               export_context:
                 _held_settled: _creature_condition_settled
-            - list_push:
-                list: _creature_condition_rows
+                _held_saved: _creature_condition_row
+            - set:
+                field: _held_row
                 value:
                   label: _held_name
                   value: _held_settled
+            - set:
+                field: _held_row
+                value: _held_saved
+              condition: _held_saved != null
+            - list_push:
+                list: _creature_condition_rows
+                value: _held_row
               condition: _held_shown == true
             on_false:
             - list_push:
@@ -87590,6 +87598,9 @@ tools:
     - set:
         field: _settled_second
         value: _settled.second_failure
+    - set:
+        field: _creature_condition_row
+        value: null
     - call: retire_srd_timed_condition_source
       params:
         lasting_state: '{_lasting_state_id}'
@@ -87608,8 +87619,13 @@ tools:
           outcome: '{_outcome_handed}'
           source_state_id: '{_settled.creature_source_id}'
         export_context:
+          _settled_die: _creature_save_die
+          _settled_modifier: _creature_save_modifier
           _settled_outcome: _creature_save_outcome
           _settled_total: _creature_save_total
+      - set:
+          field: _settled_words
+          value: '''No longer '' + _settled_name'
       - set:
           field: _creature_condition_settled
           value: '''Saved with '' + text(_settled_total) + '' against DC '' + text(_settled.save_dc) + '': no longer
@@ -87636,6 +87652,12 @@ tools:
         - set:
             field: _creature_condition_settled
             value: '''Failed with '' + text(_settled_total) + '' against DC '' + text(_settled.save_dc)'
+        - set:
+            field: _settled_words
+            value: _creature_condition_short
+        - set:
+            field: _settled_told
+            value: false
         - for_each:
             collection: _settled_texts
             as: _settled_text
@@ -87643,6 +87665,37 @@ tools:
             - set:
                 field: _creature_condition_settled
                 value: _creature_condition_settled + '; ' + _settled_text
+            - set:
+                field: _settled_words
+                value: _settled_words + ', ' + _settled_text
+              condition: _settled_told == true
+            - set:
+                field: _settled_words
+                value: _settled_text
+              condition: _settled_told == false
+            - set:
+                field: _settled_told
+                value: true
+      - call: show_srd_end_turn_save
+        params:
+          creature: '{target_state.name}'
+          spell: '{_settled.spell_id}'
+          ability: '{_settled.save_ability}'
+          save_dc: '{_settled.save_dc}'
+          save_outcome: '{_settled_outcome}'
+          save_d20: '{_settled_die.total}'
+          save_modifier: '{_settled_modifier}'
+          save_total: '{_settled_total}'
+          after: none
+        export_context:
+          _settled_shown: _end_turn_save_row
+      - set:
+          field: _settled_worded
+          value:
+            value: _settled_shown.value + '. ' + _settled_words
+      - set:
+          field: _creature_condition_row
+          value: merge(_settled_shown, _settled_worded)
     - call: refresh_srd_timed_condition_target
       params:
         target_state: '{_target_state_id}'
@@ -98273,6 +98326,9 @@ tools:
       params:
         actor_state: '{boundary_actor}'
       condition: boundary_phase == 'start' and boundary_actor != null and boundary_actor != ''
+    - set:
+        field: _turn_effect_count
+        value: len(_turn_effect_rows)
     - condition: lasting_state.has_creature_conditions == true
       on_true:
       - call: end_srd_creature_conditions
@@ -98290,9 +98346,6 @@ tools:
           - list_push:
               list: _turn_effect_rows
               value: _creature_condition_row
-    - set:
-        field: _turn_effect_count
-        value: len(_turn_effect_rows)
     - call: start_srd_timed_actor_defense_turn
       params:
         target_state: '{boundary_actor}'

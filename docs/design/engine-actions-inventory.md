@@ -23,14 +23,14 @@ Inputs the host fills are counted, not listed.
 
 ## Summary
 
-195 public tools. Model-visible inputs, each spell's own inputs included:
+196 public tools. Model-visible inputs, each spell's own inputs included:
 
 | After | Inputs |
 |---|---|
 | theatre of the mind only | 293 |
 | derived when saved | 16 |
-| always (caller) | 2451 |
-| always (GM rules) | 949 |
+| always (caller) | 2453 |
+| always (GM rules) | 950 |
 
 ## Tools
 
@@ -1195,6 +1195,16 @@ Inputs the host fills are counted, not listed.
 | `witness_state_ids` | optional | always (caller) | C1 |
 
 3 more filled by the host and never shown to the model.
+
+### `change_srd_posture`
+
+| Input | Today | After | Why |
+|---|---|---|---|
+| `actor` | required | always (caller) | C2 |
+| `known_spell_effect` | optional | always (GM rules) | A3 |
+| `stance` | required | always (caller) | C1 |
+
+2 more filled by the host and never shown to the model.
 
 ### `change_srd_transformation`
 
@@ -2872,7 +2882,7 @@ Inputs the host fills are counted, not listed.
 | `movement_kind` | optional | always (caller) | C1 |
 | `running_start` | optional | always (caller) | C1 |
 
-1 more filled by the host and never shown to the model.
+2 more filled by the host and never shown to the model.
 
 ### `spend_srd_bonus_action`
 
