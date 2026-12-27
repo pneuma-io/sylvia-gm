@@ -1,0 +1,2 @@
+# Two scenarios of moves the player isn't shown. Each line names one of the ruleset's own tools or one of its inputs.
+ruleset-names crates/sylvia-owner +6

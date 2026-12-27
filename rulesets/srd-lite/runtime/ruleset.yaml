@@ -66159,18 +66159,6 @@ tools:
       - set:
           field: _crawl_text
           value: '''Prone: each foot costs 1 extra foot'''
-    - condition: _crawl_text != null
-      on_true:
-      - call: read_srd_player_sight
-        params:
-          actor_state: '{_actor_state_id}'
-          lasting_state: '{_lasting_state_id}'
-        export_context:
-          _player_cannot_see: _player_cannot_see
-      - set:
-          field: _crawl_text
-          value: null
-        condition: _player_cannot_see == true
     - set:
         field: actor_state.movement_remaining
         value: actor_state.movement_remaining - _movement_cost
@@ -66218,6 +66206,24 @@ tools:
         subject: '{_actor_state_id}'
       condition: lasting_state.information_world_observers != null and len(lasting_state.information_world_observers)
         > 0 and distance > 0
+    - set:
+        field: _player_cannot_see
+        value: false
+    - call: read_srd_player_sight
+      params:
+        actor_state: '{_actor_state_id}'
+        lasting_state: '{_lasting_state_id}'
+      export_context:
+        _player_cannot_see: _player_cannot_see
+      condition: cost_counted != true and actor_state.creature_kind != 'character'
+    - condition: _player_cannot_see == true
+      on_true:
+      - narrate:
+          text: The player can't see this creature and isn't shown this move. Its place, Hit Points and movement
+            left are in the current state.
+          style: system
+      - publish:
+          fields: {}
     narrative:
       on_success: Movement is deducted from the creature's remaining Speed.
       on_failure: The movement is rejected.
@@ -135718,18 +135724,6 @@ tools:
         field: _crawl_text
         value: '''Prone: each foot costs 1 extra foot'''
       condition: '''prone'' in actor_state.conditions'
-    - condition: _crawl_text != null
-      on_true:
-      - call: read_srd_player_sight
-        params:
-          actor_state: '{_actor_state_id}'
-          lasting_state: '{_lasting_state_id}'
-        export_context:
-          _player_cannot_see: _player_cannot_see
-      - set:
-          field: _crawl_text
-          value: null
-        condition: _player_cannot_see == true
     - set:
         field: _detour_walk_points
         value: _detour_route.points
@@ -135798,6 +135792,27 @@ tools:
     - set:
         field: _scene_movement_distance
         value: _detour_distance
+    - set:
+        field: _player_cannot_see
+        value: false
+    - call: read_srd_player_sight
+      params:
+        actor_state: '{_actor_state_id}'
+        lasting_state: '{_lasting_state_id}'
+      export_context:
+        _player_cannot_see: _player_cannot_see
+      condition: actor_state.creature_kind != 'character' and actor_state.control_order_moving != true
+    - condition: _player_cannot_see == true
+      on_true:
+      - narrate:
+          text: The player can't see this creature and isn't shown this move. Its place, Hit Points and movement
+            left are in the current state.
+          style: system
+      - set:
+          field: _move_told
+          value: true
+      - publish:
+          fields: {}
     metadata:
       category: movement
       result_card:
@@ -375571,6 +375586,9 @@ tools:
     description: Continue the saved remaining destination or explicitly stop after the committed movement
       prefix.
     effects:
+    - set:
+        field: _move_told
+        value: false
     - require:
         condition: lasting_state.pending_srd_movement != null
         error: No move is waiting to be finished.
@@ -375668,6 +375686,25 @@ tools:
         - set:
             field: _opportunity_status
             value: '''Remaining movement cancelled; committed movement retained'''
+    - set:
+        field: _player_cannot_see
+        value: false
+    - call: read_srd_player_sight
+      params:
+        actor_state: '{combat.active_actor}'
+        lasting_state: '{_lasting_state_id}'
+      export_context:
+        _player_cannot_see: _player_cannot_see
+      condition: combat.active_actor_kind != 'character'
+    - condition: _player_cannot_see == true
+      on_true:
+      - narrate:
+          text: The player can't see this creature and isn't shown this move. Its place, Hit Points and movement
+            left are in the current state.
+          style: system
+        condition: _move_told != true
+      - publish:
+          fields: {}
     metadata:
       category: combat
       model_behavior: required_ruleset_decision
