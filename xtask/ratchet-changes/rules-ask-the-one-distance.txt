@@ -1,0 +1,2 @@
+# The new plays of an Opportunity Attack at the edge of a reach and of an enemy beside a caster name the ruleset's calls, inputs and spells they use. Each is marked as a long scenario.
+ruleset-names crates/sylvia-owner +30
