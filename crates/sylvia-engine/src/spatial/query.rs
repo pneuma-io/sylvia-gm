@@ -58,6 +58,7 @@ impl QueryKind {
                 "include_entities",
                 "exclude_entity_ids",
                 "metadata_filter",
+                "start",
             ],
             Self::Placement => &[
                 "kind",
@@ -114,7 +115,7 @@ impl QueryKind {
                 "metadata_filter",
             ],
             Self::Exposure => &["metadata_filter"],
-            Self::Sweep => &["metadata_filter", "exclude_entity_ids"],
+            Self::Sweep => &["metadata_filter", "exclude_entity_ids", "start"],
             Self::Placement => &["containing_zone_id", "reference_face"],
             Self::BodyProximity => &["points", "start"],
             Self::Ray | Self::CrossedZones | Self::Area => &[],
@@ -577,6 +578,9 @@ fn admit(scene: &AdmittedSpatialScene, value: &Json) -> Admit<AdmittedSpatialQue
                 code,
                 "$.metadata_filter",
             )?;
+            if item.contains_key("start") {
+                put("start", json!(coordinate(&item["start"], 3, code, "$.start")?));
+            }
             put("moving_entity_id", json!(moving));
             put("destination", json!(destination));
             put("include_entities", json!(include_entities));

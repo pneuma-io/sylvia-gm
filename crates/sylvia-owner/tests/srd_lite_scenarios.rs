@@ -17847,7 +17847,7 @@ fn a_running_jump_needs_ten_feet_really_covered() {
                 committed(2),
                 refused(3, TOO_FAR_TO_JUMP),
                 committed(4),
-                holds("bram", "movement_remaining", json!(7))
+                holds("bram", "movement_remaining", json!(7.0))
             ]),
         )],
         vec![],
@@ -17890,7 +17890,7 @@ fn a_jump_on_the_map_moves_the_figure_and_spends_its_feet_once() {
                 committed(2),
                 committed(3),
                 bram_is_at([30.0, 0.0, 0.0]),
-                holds("bram", "movement_remaining", json!(0))
+                holds("bram", "movement_remaining", json!(0.0))
             ]),
         )],
         vec![],
@@ -17914,7 +17914,7 @@ fn the_jump_button_lands_the_figure() {
             "expect": [
                 {"subject": "receipt", "path": ["status"], "equals": "committed"},
                 bram_is_at([8.0, 0.0, 0.0]),
-                holds("bram", "movement_remaining", json!(22))
+                holds("bram", "movement_remaining", json!(22.0))
             ]
         })],
         vec![],
@@ -17950,7 +17950,7 @@ fn a_jump_clears_a_low_table_and_mud_but_no_wall() {
                 ),
                 bram_is_at([8.0, 0.0, 0.0]),
                 holds("bram", "conditions", json!([])),
-                holds("bram", "movement_remaining", json!(22))
+                holds("bram", "movement_remaining", json!(22.0))
             ]),
         )],
         vec![],
@@ -17974,7 +17974,7 @@ fn a_jump_into_mud_may_end_prone() {
                     committed(0),
                     bram_is_at([8.0, 0.0, 0.0]),
                     holds("bram", "conditions", conditions),
-                    holds("bram", "movement_remaining", json!(22))
+                    holds("bram", "movement_remaining", json!(22.0))
                 ]),
             )],
             vec![d20(face)],
@@ -18168,7 +18168,7 @@ fn a_character_healed_from_0_hit_points_is_still_prone() {
                     committed(4),
                     committed(5),
                     holds("bram", "conditions", json!(["prone"])),
-                    holds("bram", "movement_remaining", json!(30))
+                    holds("bram", "movement_remaining", json!(30.0))
                 ]),
             ),
             step(
@@ -18177,7 +18177,7 @@ fn a_character_healed_from_0_hit_points_is_still_prone() {
                 json!([
                     result_row(0, 2, "Movement", "15 feet, then 15 left"),
                     holds("bram", "conditions", json!([])),
-                    holds("bram", "movement_remaining", json!(15))
+                    holds("bram", "movement_remaining", json!(15.0))
                 ]),
             ),
         ],
@@ -18358,7 +18358,7 @@ fn a_fight_starts_with_an_old_prone_gone() {
             vec![],
             json!([
                 holds("bram", "conditions", json!([])),
-                holds("bram", "movement_remaining", json!(30)),
+                holds("bram", "movement_remaining", json!(30.0)),
                 holds("neri", "conditions", json!(["restrained", "prone"]))
             ]),
         )],
