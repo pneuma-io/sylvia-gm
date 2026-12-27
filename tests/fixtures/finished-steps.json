@@ -168,7 +168,8 @@
           "exit": "complete_srd_pending_action",
           "id": "action-1",
           "kind": "scene_fall",
-          "reason": "It needs a player's choice; complete it next."
+          "reason": "It needs a player's choice; complete it next.",
+          "waits_for_choice": true
         }
       ]
     }

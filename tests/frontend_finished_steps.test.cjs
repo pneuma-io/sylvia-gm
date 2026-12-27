@@ -1,6 +1,6 @@
 // When a turn ends, the rules finish what still waits: an attack nobody completed, a fall the end of the
-// turn began. Each step shows its own card in the Story, in the order it happened, and a step left open
-// says so. The results drawn here are real plays, saved by crates/sylvia-owner/tests/srd_lite_scenarios.rs.
+// turn began. Each step shows its own card in the Story, in the order it happened, and one left open that
+// waits for the player's choice says so. The results drawn here are real plays, saved by crates/sylvia-owner/tests/srd_lite_scenarios.rs.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { runFrontend } = require('./frontend_sources.cjs');
@@ -66,8 +66,32 @@ test('a step the end of the turn cannot finish is said to be open, and not what 
   const play = plays['left open'];
   const html = story(play);
   at(html, 'Something that began here is still to be finished.');
-  for (const [key, value] of Object.entries(play.result.left_open[0]))
+  const { waits_for_choice, ...told } = play.result.left_open[0];
+  assert.equal(waits_for_choice, true);
+  for (const [key, value] of Object.entries(told))
     assert.ok(!html.includes(String(value)), `${key} is the Game Master's`);
+});
+
+test('a step left open that waits for no choice of the player\'s shows nothing', () => {
+  const waits = { kind: 'fall', id: '1', exit: 'land', reason: 'It needs a choice.', waits_for_choice: true };
+  const refused = { kind: 'fall', id: '2', exit: 'land', reason: 'It has nowhere to land.', waits_for_choice: false };
+  const ended = card('Turn ended', { summary: [{ label: 'Character', value: 'Bram', emphasis: false }] });
+  const plain = result({ result_card: ended });
+  const { resultCardGroupMember } = app();
+  // An entry that doesn't say it waits for the player is not told either.
+  for (const left_open of [[refused], [refused, refused], [{ kind: 'fall', id: '3' }]]) {
+    const content = result({ result_card: ended, left_open });
+    assert.equal(story(content), story(plain));
+    assert.ok(resultCardGroupMember(content));
+  }
+  assert.equal(story(result({ left_open: [refused] })), story(result({})));
+  // Beside one that waits for the player, only that one is told.
+  for (const left_open of [[refused, waits], [waits, refused]]) {
+    const content = result({ result_card: ended, left_open });
+    at(story(content), 'Something that began here is still to be finished.');
+    assert.equal(resultCardGroupMember(content), null);
+  }
+  at(story(result({ left_open: [waits, refused, waits] })), '2 things that began here are still to be finished.');
 });
 
 test('a step of a creature the player cannot see shows nothing', () => {
@@ -84,7 +108,7 @@ test('several steps keep their order around the action, and none of their button
     result_card: card('Turn ended'),
     resolved_first: [{ tool: 'a', result_card: card('First', { actions: [button] }) }, { tool: 'b', result_card: card('Second') }],
     resolved_after: [{ tool: 'c', result_card: card('Third') }, { tool: 'd', result_card: { version: 999 } }],
-    left_open: [{ kind: 'x', id: '1' }, { kind: 'y', id: '2' }],
+    left_open: [{ kind: 'x', id: '1', waits_for_choice: true }, { kind: 'y', id: '2', waits_for_choice: true }],
   });
   const html = story(content);
   const order = ['First', 'Second', 'Turn ended', 'Third', 'The saved Ruleset result cannot be displayed.',

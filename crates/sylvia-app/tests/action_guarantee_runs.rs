@@ -177,6 +177,7 @@ tools:
     parameters:
       - {name: drop, type: string, required: false, default: ''}
       - {name: feather, type: boolean, required: false, default: false}
+      - {name: lands, type: boolean, required: false, default: true}
       - {name: volley, type: integer, required: false, default: 0}
     effects:
       - set: {field: state.turn_ended, value: true}
@@ -187,7 +188,7 @@ tools:
               value: {kind: '''volley''', status: '''open''', arrows: volley, waits_for: '''''', stuck: false}
       - condition: drop != ''
         on_true:
-          - set: {field: state.fall, value: {kind: '''fall''', who: drop, lands: true, feather: feather}}
+          - set: {field: state.fall, value: {kind: '''fall''', who: drop, lands: lands, feather: feather}}
   end_fight:
     parameters: []
     effects:
@@ -222,9 +223,12 @@ fn mechanic(name: &str) -> PackageMechanic {
         "begin_volley" => {
             &[("pending_id", "string", true), ("arrows", "integer", true), ("waits_for", "string", false)]
         }
-        "end_turn" => {
-            &[("drop", "string", false), ("feather", "boolean", false), ("volley", "integer", false)]
-        }
+        "end_turn" => &[
+            ("drop", "string", false),
+            ("feather", "boolean", false),
+            ("lands", "boolean", false),
+            ("volley", "integer", false),
+        ],
         "end_fight" => &[],
         _ => &[("pending_id", "string", true)],
     };
@@ -510,6 +514,23 @@ fn a_fall_the_turn_end_opens_that_needs_a_choice_is_left_open() {
         (&json!("fall"), &json!("wolf"), &json!("land_fall"))
     );
     assert!(left["reason"].as_str().unwrap().contains("player's choice"), "{left}");
+    assert_eq!(left["waits_for_choice"], true);
+}
+
+/// A fall the turn end opens whose landing is refused stays open too. It waits for nothing of the
+/// player's, and the result says so.
+#[test]
+fn a_fall_the_turn_end_opens_that_is_refused_waits_for_no_choice() {
+    let outcome = call("end_turn", &json!({}), json!({"drop": "wolf", "lands": false})).unwrap();
+    let after = state_after(&json!({}), &outcome);
+    assert_eq!(after["turn_ended"], true);
+    assert_eq!(after["fall"]["who"], "wolf");
+    assert!(outcome.result.get("resolved_after").is_none());
+    assert_eq!(
+        outcome.result["left_open"],
+        json!([{"kind": "fall", "id": "wolf", "exit": "land_fall",
+                "reason": "The fall has nowhere to land.", "waits_for_choice": false}])
+    );
 }
 
 /// Openers the declaration doesn't name still run; the outcome reports the gap.
