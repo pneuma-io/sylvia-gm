@@ -48427,6 +48427,11 @@ state_kinds:
         additionalProperties: {type: number}
       creature_poisoned: {type: boolean}
       has_creature_conditions: {type: boolean}
+      feet_moved:
+        type: [object, 'null']
+        properties:
+          feet: {type: number}
+          turn: {type: integer}
       own_entries:
         type: object
         additionalProperties: {type: object}
@@ -70173,6 +70178,11 @@ tools:
     - set:
         field: actor_state.movement_spent
         value: actor_state.movement_spent + _movement_cost
+    - call: count_srd_creature_feet_moved
+      params:
+        actor_state: '{_actor_state_id}'
+        feet: '{distance}'
+      condition: cost_counted != true
     - set:
         field: _movement_remaining_after
         value: actor_state.movement_remaining
@@ -82456,10 +82466,11 @@ tools:
                 - set:
                     field: _creature_attack_entry_name
                     value: _attack_listed_name
-      - set:
-          field: _creature_moved_feet
-          value: actor_state.movement_spent
-        condition: actor_state.movement_spent != null
+      - call: read_srd_creature_feet_moved
+        params:
+          actor_state: '{_actor_state_id}'
+        export_context:
+          _creature_moved_feet: _creature_feet_moved
       - condition: _attack_block != null and _attack_block.pack_tactics == true
         on_true:
         - set:
@@ -82911,6 +82922,48 @@ tools:
       required: false
       default: 0
     - param_lasting_state_7bff8d20c3cf7d0f
+  count_srd_creature_feet_moved:
+    description: Internal. Add the feet a creature just covered to those of this turn, whatever they cost it.
+    effects:
+    - condition: combat.encounter_active == true and combat.turn_sequence != null
+      on_true:
+      - set:
+          field: _feet_before
+          value: 0
+      - set:
+          field: _feet_before
+          value: actor_state.feet_moved.feet
+        condition: actor_state.feet_moved != null and actor_state.feet_moved.turn == combat.turn_sequence
+      - set:
+          field: actor_state.feet_moved
+          value:
+            turn: combat.turn_sequence
+            feet: _feet_before + feet
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - name: feet
+      type: number
+      minimum: 0
+  read_srd_creature_feet_moved:
+    description: Internal. The feet a creature has covered this turn. Standing up, crawling and Difficult Terrain
+      cost movement and cover no more ground.
+    effects:
+    - set:
+        field: _creature_feet_moved
+        value: 0
+    - set:
+        field: _creature_feet_moved
+        value: actor_state.feet_moved.feet
+      condition: actor_state.feet_moved != null and combat.turn_sequence != null and actor_state.feet_moved.turn ==
+        combat.turn_sequence
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
   read_srd_creature_turns:
     effects:
     - set:
@@ -83577,10 +83630,11 @@ tools:
           actor_state: '{_actor_state_id}'
         export_context:
           _effect_turns: _creature_turns
-      - set:
-          field: _effect_moved
-          value: actor_state.movement_spent
-        condition: actor_state.movement_spent != null
+      - call: read_srd_creature_feet_moved
+        params:
+          actor_state: '{_actor_state_id}'
+        export_context:
+          _effect_moved: _creature_feet_moved
     - set:
         field: _effect_parts
         value: _effect_entry.effects
@@ -173244,6 +173298,10 @@ tools:
             movement_kind: '{_ordinary_swim_budget_mode}'
             known_spell_effect: '{known_spell_effect}'
             cost_counted: true
+      - call: count_srd_creature_feet_moved
+        params:
+          actor_state: '{_actor_state_id}'
+          feet: '{_route_distance}'
       on_false:
       - require:
           condition: combat.encounter_active == true
@@ -360181,6 +360239,9 @@ tools:
     - set:
         field: actor.movement_spent
         value: 0
+    - set:
+        field: actor.feet_moved
+        value: null
     - set:
         field: actor.light_extra_attack_used
         value: false

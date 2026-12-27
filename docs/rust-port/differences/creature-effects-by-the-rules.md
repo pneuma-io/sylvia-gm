@@ -16,6 +16,8 @@ A creature prepared from the book, or whose name is a book creature's, has its s
 - A condition ends when the entry says: at a turn's start or end, after a save, with the grapple that
   holds it, or after its time.
 - A creature immune to a condition never gets it.
+- A charge counts the ground covered this turn. Standing up, crawling and Difficult Terrain spend movement
+  and cover no more ground.
 - Pack Tactics gives Advantage while an ally that isn't Incapacitated is within 5 feet of the target.
 - A breath that recharges is rolled for at the start of the creature's turn; an entry with uses per day
   runs out.

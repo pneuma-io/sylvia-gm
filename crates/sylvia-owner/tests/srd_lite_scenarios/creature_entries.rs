@@ -473,6 +473,33 @@ fn a_breath_burns_a_cone_and_never_tells_of_a_hidden_creature_in_it() {
     );
 }
 
+/// A Boar charges by the ground it covers: twenty feet of movement spent on standing up, or on
+/// crawling ten feet, are no charge.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_boar_that_stands_up_or_crawls_has_not_charged() {
+    let boar = || creature("wolf-1", "Old Tusker", json!({"stat_block": "Boar"}));
+    let gore = || {
+        wolf_attacks(json!({"attack_name": "Gore", "attack_modifier": 3, "damage_expression": "d6",
+                            "damage_modifier": 1, "damage_type": "piercing"}))
+    };
+    let from =
+        |x: f64| vec![body("wolf-1", [x, 0.0, 0.0], "beast"), body("neri", [0.0, 0.0, 0.0], "humanoid")];
+    let stands = vec![takes_a_stance("wolf-1", "prone"), takes_a_stance("wolf-1", "standing"), gore()];
+    let crawls = vec![takes_a_stance("wolf-1", "prone"), wolf_moves_to(5.0), gore()];
+    for (id, bodies, turn, attack) in [
+        ("boar-stands-up", from(5.0), stands, vec![d20(18)]),
+        ("boar-crawls", from(15.0), crawls, vec![d20(18), d20(18)]),
+    ] {
+        let mut rolls = attack;
+        rolls.push(d6(6));
+        Fight { id: id.into(), prepared: vec![boar()], second: "neri", bodies, turn, rolls }.play(
+            json!([committed(4), holds("neri", "hp", json!(33)), holds("neri", "conditions", json!([]))]),
+            |directory| assert_eq!(all_beside(directory, WHAT_IT_DOES), [] as [J; 0]),
+        );
+    }
+}
+
 /// The breath is spent until a 5 or 6 brings it back at the start of the hound's turn.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
