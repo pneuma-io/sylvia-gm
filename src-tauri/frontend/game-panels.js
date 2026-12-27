@@ -1889,8 +1889,10 @@
         markSpellCard(card, reason);
       });
     const applyAll = () => {
+      // Read first: some browsers let go of a button that is switched off.
+      const keyboardOn = document.activeElement;
       apply();
-      placeAnsweredActions(container, projection);
+      placeAnsweredActions(container, projection, keyboardOn);
       applyCards();
     };
     const cardRequests = currentCards().filter(

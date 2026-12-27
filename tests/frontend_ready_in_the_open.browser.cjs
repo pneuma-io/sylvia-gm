@@ -167,6 +167,14 @@ for (const [view, spells] of [['beside a spell list', true], ['in the plain view
       assert.equal((await seen()).open, 'signal stroke ship');
       assert.equal(await page.evaluate(() => document.activeElement.dataset.panelActionId), 'stroke');
 
+      // A player who has moved on from an action by the time it is refused stays where they went.
+      await draw(8);
+      await panel.locator('[data-panel-action-id="stroke"]').focus();
+      await panel.locator('[data-panel-action-id="signal"]').focus();
+      await answer(['stroke']);
+      assert.equal((await seen()).open, 'pull signal ship');
+      assert.equal(await page.evaluate(() => document.activeElement.dataset.panelActionId), 'signal');
+
       // An action that moved still works.
       await panel.locator('[data-panel-action-id="ship"]').click();
       await page.waitForFunction(() => window.composed.length > 0);

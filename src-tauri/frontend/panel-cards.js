@@ -635,8 +635,11 @@
   // Moves each answered action to where its answer puts it. The buttons themselves move, so what is wired to
   // them and a fold the player opened are kept. The keyboard follows a button that comes into the open, and
   // goes to the fold's own line when its button is folded away.
-  /** @param {PanelElement} container @param {JsonRecord} projection */
-  function placeAnsweredActions(container, projection) {
+  /**
+   * @param {PanelElement} container @param {JsonRecord} projection
+   * @param {Element | null} keyboardOn what the keyboard was on when the answers came, before they switched any button off
+   */
+  function placeAnsweredActions(container, projection, keyboardOn) {
     container.querySelectorAll('.character-action-groups').forEach((/** @type {PanelElement} */ group) => {
       const open = group.querySelector?.('.character-ready-actions');
       const fold = group.querySelector?.('.character-handling');
@@ -657,13 +660,13 @@
         if (!action || (action.checks_required && !checkedAnswer(surface, action, actorId))) continue;
         const list = actionFolded(surface, action, actorId) ? foldList : openList;
         if (button.parentElement === list) continue;
-        const focused = document.activeElement === button;
+        const focused = keyboardOn === button;
         const next = buttonsIn(list).find((item) => order(item) > order(button));
         list.insertBefore(button, next || null);
         if (focused) refocus = list === openList ? button : summary;
       }
       const count = foldList.children.length;
-      if (!count && document.activeElement === summary) refocus = openList.querySelector('button:not(:disabled)');
+      if (!count && keyboardOn === summary) refocus = openList.querySelector('button:not(:disabled)');
       summary.textContent = foldedCountText(count);
       open.hidden = !openList.children.length;
       fold.hidden = !count;
