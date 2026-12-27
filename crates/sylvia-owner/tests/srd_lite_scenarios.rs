@@ -20040,10 +20040,15 @@ fn tries(actor: &str, ability: &str, extra: J) -> J {
 
 /// The check at `index` came out as `outcome` with `roll` and `modifier`, and its card names `who`.
 fn checked(index: usize, who: &str, outcome: &str, roll: i64, modifier: i64) -> [J; 3] {
+    let start = [json!(index), json!("result"), json!("result")];
+    checked_at("tool_results", &start, who, outcome, roll, modifier)
+}
+
+/// [`checked`], for the check whose result `subject` holds at `start`.
+fn checked_at(subject: &str, start: &[J], who: &str, outcome: &str, roll: i64, modifier: i64) -> [J; 3] {
     let card = |path: &[J], equals: J| {
-        let start = [json!(index), json!("result"), json!("result"), json!("result_card")];
-        let path = [&start[..], path].concat();
-        json!({"subject": "tool_results", "path": path, "equals": equals})
+        let path = [start, &[json!("result_card")], path].concat();
+        json!({"subject": subject, "path": path, "equals": equals})
     };
     [
         card(&[json!("summary"), json!(0)], json!({"label": "Outcome", "value": outcome, "emphasis": true})),
@@ -20051,8 +20056,20 @@ fn checked(index: usize, who: &str, outcome: &str, roll: i64, modifier: i64) -> 
             &[json!("equation")],
             json!({"die_sides": 20, "roll": roll, "modifier": modifier, "total": roll + modifier}),
         ),
-        result_row(index, 2, "Actor", who),
+        card(&[json!("summary"), json!(2)], json!({"label": "Actor", "value": who, "emphasis": false})),
     ]
+}
+
+/// The reply stopped at the question a Fighter's failed check asks about Tactical Mind.
+fn asked_for_a_second_chance() -> J {
+    json!({"subject": "receipt", "path": ["choice", "choice_id"], "equals": "srd-second-chance"})
+}
+
+/// The player lets the failed check stand. The check is made again from its beginning, on the same die.
+fn the_check_stands(expect: impl IntoIterator<Item = J>) -> J {
+    let mut all = vec![json!({"subject": "receipt", "path": ["status"], "equals": "committed"})];
+    all.extend(expect);
+    json!({"kind": "resolve_choice", "option": "keep", "expect": all})
 }
 
 /// Forcing a door in a fight: the Game Master is offered the check, it is rolled with the character's own
@@ -20085,37 +20102,37 @@ fn a_check_in_a_fight_takes_the_action_once() {
 
 /// A check that is part of moving, or that something forces on a creature, takes no Action, on any turn. A
 /// check of the mind does, and nobody takes an Action on another creature's turn. The Action is still there
-/// after the free check.
+/// after the free check. Both of his own checks fail, and each asks him about Tactical Mind.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_check_that_is_no_action_costs_nothing() {
     let free = |actor: &str, ability: &str, skill: &str| {
         tries(actor, ability, json!({"skill": skill, "uses_action": false}))
     };
-    let mut expect = vec![
-        committed(0),
-        refused(1, IS_NOT_FREE),
-        refused(2, NOT_ITS_TURN),
-        committed(3),
-        committed(4),
-        holds("bram", "action", json!(0)),
-    ];
-    expect.extend(checked(0, "Bram Alder", "Success", 12, 5));
-    expect.extend(checked(3, "Wolf", "Success", 13, 2));
+    let answered = |roll: i64, modifier: i64| {
+        checked_at("receipt", &[json!("result")], "Bram Alder", "Failure", roll, modifier)
+    };
+    let mut goes_on =
+        vec![refused(0, IS_NOT_FREE), refused(1, NOT_ITS_TURN), committed(2), asked_for_a_second_chance()];
+    goes_on.extend(checked(2, "Wolf", "Success", 13, 2));
+    let mut last = vec![holds("bram", "action", json!(0))];
+    last.extend(answered(11, 3));
     let result = bram_faces_the_wolf(
         "check-costs-nothing",
-        vec![step(
-            "I climb the wet rocks and look around.",
-            vec![
-                free("bram", "strength", "athletics"),
-                free("bram", "intelligence", "perception"),
-                tries("wolf-1", "dexterity", json!({})),
-                free("wolf-1", "dexterity", "acrobatics"),
-                tries("bram", "strength", json!({})),
-            ],
-            J::Array(expect),
-        )],
-        vec![d20(12), d20(13), d20(11)],
+        vec![
+            json!({"kind": "gm_turn", "message": "I climb the wet rocks and look around.",
+                   "replies": [free("bram", "strength", "athletics")], "expect": [asked_for_a_second_chance()]}),
+            the_check_stands(answered(7, 5)),
+            json!({"kind": "player_action_response", "automatic": true, "expect": goes_on,
+                   "replies": [free("bram", "intelligence", "perception"),
+                               tries("wolf-1", "dexterity", json!({})),
+                               free("wolf-1", "dexterity", "acrobatics"),
+                               tries("bram", "strength", json!({}))]}),
+            the_check_stands(last),
+            json!({"kind": "player_action_response", "automatic": true, "expect": [],
+                   "replies": [{"kind": "narration", "text": "The rocks are too wet."}]}),
+        ],
+        vec![d20(7), d20(7), d20(13), d20(11), d20(11)],
     );
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
@@ -20136,18 +20153,16 @@ fn a_check_refused_as_free_is_made_with_the_action() {
         vec![
             json!({"kind": "gm_turn", "message": "How does this gate open?",
                    "replies": [thinks(json!({"uses_action": false})), thinks(json!({}))],
-                   "expect": [refused(0, IS_NOT_FREE),
-                              {"subject": "receipt", "path": ["choice", "choice_id"], "equals": "srd-second-chance"}]}),
-            json!({"kind": "resolve_choice", "option": "keep", "expect": [
-                {"subject": "receipt", "path": ["status"], "equals": "committed"},
+                   "expect": [refused(0, IS_NOT_FREE), asked_for_a_second_chance()]}),
+            the_check_stands([
                 holds("bram", "action", json!(0)),
                 on_the_card(0, "Actor", "Bram Alder"),
                 on_the_card(1, "Ability", "Intelligence"),
-                {"subject": "receipt", "path": ["result", "context", "_outcome"], "equals": "failure"}]}),
+                json!({"subject": "receipt", "path": ["result", "context", "_outcome"], "equals": "failure"}),
+            ]),
             json!({"kind": "player_action_response", "automatic": true, "expect": [],
                    "replies": [{"kind": "narration", "text": "The gate keeps its secret."}]}),
         ],
-        // Answering makes the check again from its beginning, on the same die.
         vec![d20(3), d20(3)],
     );
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
