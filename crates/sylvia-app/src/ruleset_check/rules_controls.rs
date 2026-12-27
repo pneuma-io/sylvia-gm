@@ -101,6 +101,16 @@ impl Declared {
         let acting = self.acting();
         self.bindings.keys().filter(|input| !acting.contains(*input)).cloned().collect()
     }
+
+    /// Used for one character. A control that only gives the player words is listed under each.
+    fn own(&self) -> bool {
+        self.intent.is_none() || !self.acting().is_empty()
+    }
+}
+
+/// Whether a panel's control, as the record holds it, is used for one character.
+pub(super) fn for_a_character(control: &JsonMap) -> bool {
+    serde_json::from_value::<Declared>(Json::from(control.clone())).unwrap_or_default().own()
 }
 
 /// What a control's texts may read, and how the state check reads each root.
@@ -420,10 +430,7 @@ impl Control<'_> {
                 "Add granted_when: the condition on the character under which it has this control.",
             );
         }
-        let named: Declared = serde_json::from_value(Json::from(named.clone())).unwrap_or_default();
-        // A control that only gives the player words is listed under each character.
-        let own = |control: &Declared| control.intent.is_none() || !control.acting().is_empty();
-        if own(&named) != own(self.action) {
+        if for_a_character(named) != self.action.own() {
             return invalid(
                 format!("it replaces '{older}', and only one of the two is used for a character"),
                 "Bind the character in both or in neither, or remove replaces.",

@@ -267,8 +267,9 @@ fn stand_in_reader() -> sylvia_agent::builder::character_tools::ParticipantReade
 /// The loader's room rule and departure D43: the Ruleset skill's scenario paragraph says scenarios
 /// run without the tool loader, each request listing the tools offered so far and which can be
 /// called. A section before [`ADVANCED`] says what a revision must keep for saved campaigns
-/// to update, and a paragraph says what a control's `choices` list. 0.4.1's recorded skill text gets
-/// all three, and its hash the new text's hash, wherever they appear.
+/// to update, a paragraph says what a control's `choices` list, and a sentence says how what a creature
+/// does by itself never stops its turn. 0.4.1's recorded skill text gets all of it, and its hash the new
+/// text's hash, wherever they appear.
 fn with_later_skill_text(vectors: &mut Json) {
     const ADVANCED: &str =
         "For a deliberately small Ruleset or advanced low-level control, the guarded direct-runtime layout\n";
@@ -295,8 +296,14 @@ fn with_later_skill_text(vectors: &mut Json) {
         "belongs there; what can't be used now stays in the list and is refused with a `reason` in the\n",
         "action's `pre_conditions`.\n",
     );
-    type Edits<'a> = [(&'a str, &'a str); 3];
-    let edits: Edits<'_> = [(OLD, NEW), (ADVANCED, &revising), (LAYOUT, &choices)];
+    const MANIFEST: &str = "manifest tool declarations, content roots, or generated content declarations.\n";
+    let by_itself = format!(
+        "{MANIFEST}{}{}",
+        "What a creature does by itself must never stop its turn: ask the rule first in a `dry_run` step,\n",
+        "whose `do` steps may only look and save nothing, then act, or take its `on_refusal` steps instead.\n",
+    );
+    type Edits<'a> = [(&'a str, &'a str); 4];
+    let edits: Edits<'_> = [(OLD, NEW), (ADVANCED, &revising), (LAYOUT, &choices), (MANIFEST, &by_itself)];
     fn hashes(value: &Json, edits: &Edits<'_>, found: &mut Vec<(String, String)>) {
         match value {
             Json::Object(map) => {

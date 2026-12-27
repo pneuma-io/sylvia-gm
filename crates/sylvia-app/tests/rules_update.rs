@@ -407,7 +407,14 @@ async fn a_shipped_campaign_takes_a_newer_control_beside_the_one_it_replaces() {
         candidates.push(installed.unwrap());
     }
     let lock = candidates[0].package_lock().clone();
-    let create = CampaignCreate::new("The map", sylvia_domain::authority::WriterRole::Dm, lock, "turn-0");
+    let mut create = CampaignCreate::new("The map", sylvia_domain::authority::WriterRole::Dm, lock, "turn-0");
+    // An update checks the starting state that the Ruleset requires: the shipped adventure's.
+    let plan = bundled.bundled_rift_campaign_plan().unwrap();
+    let starts = plan.payload["initial_state"]["mechanics"].as_array().unwrap().iter().map(|part| {
+        let name = |key: &str| part[key].as_str().unwrap();
+        sylvia_domain::authority::StateValue::new(name("namespace"), name("key"), part["value"].clone())
+    });
+    create.initial_state = starts.map(Result::unwrap).collect();
     let campaign = create_campaign(&store, &create).await.unwrap();
     let id = campaign.campaign_id.as_str();
     sylvia_app::authority::turns::complete_turn(&store, id, "turn-0").await.unwrap();

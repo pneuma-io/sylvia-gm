@@ -26,10 +26,14 @@ pub struct VersionChanges {
 }
 
 fn validator() -> &'static Validator<'static> {
+    static ROOT: OnceLock<Json> = OnceLock::new();
     static VALIDATOR: OnceLock<Validator<'static>> = OnceLock::new();
     VALIDATOR.get_or_init(|| {
-        let source = definition("ruleset_source").expect("the Ruleset source definition");
-        Validator::new(&source.schema["$defs"]["player_changes"], TypeChecker::Content)
+        let root = ROOT.get_or_init(|| {
+            let source = definition("ruleset_source").expect("the Ruleset source definition");
+            serde_json::json!({"$ref": "#/$defs/player_changes", "$defs": source.schema["$defs"]})
+        });
+        Validator::new(root, TypeChecker::Content)
             .unwrap_or_else(|error| panic!("the player_changes definition does not compile: {error}"))
     })
 }

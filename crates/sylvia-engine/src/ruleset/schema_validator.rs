@@ -32,7 +32,7 @@ use sylvia_base::yaml::{self, Data, YamlError};
 
 use common::*;
 use definitions::{validate_definition_lookups, validate_definition_row_schemas};
-use effects::validate_procedures;
+use effects::{validate_dry_runs, validate_procedures};
 use tools::{
     validate_model_decision_boundary, validate_model_decision_scope, validate_model_tool_availability,
     validate_tools,
@@ -155,6 +155,21 @@ pub fn validate_ruleset_problems(data: &Data) -> EngineResult<Vec<RulesetProblem
         }
     }
 
+    if let Data::Dict(tool_pairs) = tools {
+        for (part, label, steps, owners) in
+            [("tools", "Tool", "effects", tools), ("procedures", "Procedure", "steps", procedures)]
+        {
+            let Data::Dict(owners) = owners else { continue };
+            for (name, definition) in owners {
+                let name = to_str(name);
+                if let Some(effects) = get(definition, steps) {
+                    let errors = validate_dry_runs(&format!("{label} '{name}'"), effects, tool_pairs);
+                    problems.extend(at(format!("$.{part}.{name}"), errors));
+                }
+            }
+        }
+    }
+
     let definitions = match get(&data, "definitions") {
         None | Some(Data::None) => Vec::new(),
         Some(Data::Dict(definition_pairs)) => definition_pairs.clone(),
@@ -265,6 +280,41 @@ mod tests {
         assert!(invalid(&format!("{good}    prompt: hi\n")));
         assert!(invalid(&good.replace("read_options", "read options")));
         assert!(invalid(&good.replace("level_up", "")));
+    }
+
+    /// What says a character is out of play: one field of its state, the plain value it then has, and
+    /// the Ruleset's own words for it.
+    #[test]
+    fn out_of_play_names_a_field_a_value_and_its_words() {
+        let invalid = |out: &str| {
+            super::validate_ruleset(&format!(
+                "meta:\n  id: ok\nmodel_decision_boundary:\n  active_actor: {{namespace: s, key: a}}\n  \
+                 actor_entities: {{namespace: s, key: e}}\n  participant_control: {{field: control, player_values: \
+                 [player]}}\n  default_owner: gm\n  out_of_play: {out}\n"
+            ))
+            .unwrap()
+            .iter()
+            .any(|error| error.contains("out_of_play"))
+        };
+        let says = "says: {one: is ashore, several: are ashore}";
+        assert!(!invalid(&format!("{{field: afloat, equals: false, {says}}}")));
+        assert!(!invalid(&format!("{{field: place, equals: ashore, {says}}}")));
+        for out in [
+            "field: afloat",
+            "field: '', equals: false",
+            "field: a.b, equals: 1",
+            "field: afloat, equals: null",
+            "field: afloat, equals: [false]",
+        ] {
+            assert!(invalid(&format!("{{{out}, {says}}}")), "{out}");
+        }
+        assert!(invalid("afloat") && invalid("{field: afloat, equals: false}"), "no words");
+        let long = "x".repeat(81);
+        for one in ["''", "' is ashore'", "is ashore.", "\"is\\nashore\"", "[ashore]", long.as_str()] {
+            let out = format!("{{field: afloat, equals: false, says: {{one: {one}, several: are ashore}}}}");
+            assert!(invalid(&out), "{out}");
+        }
+        assert!(invalid("{field: afloat, equals: false, says: {one: is ashore}}"), "no words for several");
     }
 
     /// Each problem names the part it is about as data, in the same order as the messages.

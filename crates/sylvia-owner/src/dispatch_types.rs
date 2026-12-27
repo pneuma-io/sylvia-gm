@@ -22,6 +22,8 @@ pub struct DispatchContext {
     /// The folder holding the database.
     pub storage_root: PathBuf,
     pub(crate) reads: sylvia_app::authority::campaign_reads::CampaignReads,
+    /// The files the player is choosing from to bring in.
+    pub(crate) import_reviews: Arc<sylvia_app::import_review::ImportReviews>,
     /// Narration and provider-work leases, shared with the session loop's lifecycle hooks.
     pub leases: crate::leases::Leases,
     pub providers: Arc<dyn ProviderResolver>,
@@ -56,6 +58,7 @@ impl DispatchContext {
         let campaign_loop = Arc::new(CampaignSessionLoop::new(Arc::new(owner), leases.loop_hooks()));
         Self {
             providers: Arc::new(crate::providers::OwnerProviders::new(&storage_root)),
+            import_reviews: Arc::new(sylvia_app::import_review::ImportReviews::starting(&storage_root)),
             listed_models: Arc::default(),
             host: CommandHost {
                 owner_id,

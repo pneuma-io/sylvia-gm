@@ -753,6 +753,28 @@ identity on the queried map and excludes only its current footprint from collisi
 entity and ordinary blocker remains in force. The identity is part of canonical query and replay
 evidence. Omitting it preserves ordinary entity collision.
 
+In place of a `goal`, a path query may give `away_from`, a point `[x, y]` on the map, and
+`max_cost`, the movement it may spend in cells. The path then leads to the cell farthest from the
+point among those in reach, by the same steps, terrain costs and blockers as any other path. Of two
+cells as far, the one that costs less is chosen, and then the one with the lower `y`, then `x`. Where
+no cell in reach is farther than the start, the path is the start alone, at no cost. A search that
+runs out of `max_steps` finds nothing and says it was truncated. A mover keeps its place within its
+cell all the way, so each cell stands for the mover's position moved by whole cells. With
+`never_nearer: true` no step may end nearer to the point than it began. The query may
+also give `moving_radius` and `circles`, the creatures' spaces of a `circle_route` query: the path
+never ends in one, never enters a blocking one, and goes straight on through one that may be passed,
+leaving out the cells inside it. `exclude_entity_ids` names the bodies that don't fill their cells,
+as those creatures' own bodies should not.
+
+The `dry_run` effect is a deterministic preflight partway through an action. Its `do` effects, at any
+depth of nested calls, are limited to the preflight's, and package admission rejects one that is
+written there or that a called tool always runs. When they end, the saved roots and participants
+return to what they were when it began, whether or not a requirement refused, and entity snapshots are
+read again; the rule's own names keep what they were given. When a
+requirement refuses one of them, those names return too and its `on_refusal` effects run. Spatial
+evidence and consumed operations stay. A nested tool that begins a turn or ends a fight, execution
+faults and invalid nested parameters fail the action.
+
 The declarative `spatial_mutation` effect changes one exact geometry or entity object through a
 closed, kind-specific patch. It requires the map identity and expected revision, rejects stale,
 missing, duplicate, cross-map, or open-field targets before mutation, and atomically writes the new
@@ -1220,10 +1242,13 @@ The Alpha spatial feature identities are `tactical_grid.v1` for shared coordinat
 rendering, `spatial_mutation.v1` for exact revision-guarded scene mutation, and
 `spatial_path_moving_entity.v1` for excluding one named mover footprint during pathfinding, and
 `spatial_clearance.v1` for physical barrier and moving-body clearance. `shot_effects.v1` selects the
-committed shot-presentation effect. Builder compilation infers clearance support from path queries
-or explicit `occupies_cells` data, and shot support from `shot_effect`, and sorts the requirements
-from the emitted runtime so an older host rejects a
-package before activation rather than failing during play.
+committed shot-presentation effect. `character_building.v1` marks a package whose runtime has a
+`character_building` section, which an older host would leave unread. `spatial_path_away.v1` selects a
+path query that leads away from a point, and `dry_run.v1` the step that asks a rule and saves nothing.
+Builder compilation infers clearance support from path queries or explicit `occupies_cells` data, shot
+support from `shot_effect`, and the last two from `away_from` and `dry_run`, and sorts the requirements
+from the emitted runtime so an older host rejects a package before activation rather than failing during
+play. A package that uses either of the last two without naming it is refused, with the name to add.
 
 When a ruleset is present, the active campaign lock manifest references one complete exact dependency closure and missing or corrupt required bytes block load/play. A no-ruleset campaign has an empty closure and no ruleset package bytes to resolve.
 
