@@ -225,6 +225,7 @@
         {"at": "did.0.status", "equals": "rejected"}
       ]},
       {"press": "patient_defense", "picks": {"focus_use": "free"}, "shows": [
+        {"at": "answered.status", "equals": "committed"},
         {"at": "hero.dodging", "equals": false, "book": "dodge"},
         {"at": "hero.action", "equals": null},
         {"at": "hero.bonus_action", "equals": 0}
@@ -243,6 +244,7 @@
     "rolls": [],
     "steps": [
       {"press": "patient_defense", "picks": {"focus_use": "spend"}, "shows": [
+        {"at": "answered.status", "equals": "committed"},
         {"at": "hero.dodging", "equals": true, "book": "dodge"},
         {"at": "hero.resources.focus_point", "book": "points"}
       ]},
@@ -260,6 +262,7 @@
     "rolls": [],
     "steps": [
       {"press": "step_of_the_wind", "picks": {"focus_use": "free"}, "shows": [
+        {"at": "answered.status", "equals": "committed"},
         {"at": "hero.movement_remaining", "equals": 80, "book": "dash"},
         {"at": "hero.action", "equals": null}
       ]},
@@ -276,6 +279,7 @@
     "rolls": [],
     "steps": [
       {"press": "step_of_the_wind", "picks": {"focus_use": "spend"}, "shows": [
+        {"at": "answered.status", "equals": "committed"},
         {"at": "hero.movement_remaining", "book": "movement"},
         {"at": "hero.jump_distance_multiplier", "book": "jump_multiplier"},
         {"at": "hero.resources.focus_point", "equals": 2}

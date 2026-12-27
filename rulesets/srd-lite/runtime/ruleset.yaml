@@ -96773,11 +96773,14 @@ tools:
           field: caster_state.quickened_spell_turn
           value: combat.turn_sequence
         condition: _spell_option == 'quickened_spell'
+      - set:
+          field: _spell_option_cost
+          value: definitions.srd_spell_options[_spell_option].points
       - call: spend_srd_resource
         params:
           target: '{_caster_state_id}'
           resource: sorcery_point
-          amount: '{definitions.srd_spell_options[_spell_option].points}'
+          amount: '{_spell_option_cost}'
       - set:
           field: caster_state.spell_option_ready
           value: null

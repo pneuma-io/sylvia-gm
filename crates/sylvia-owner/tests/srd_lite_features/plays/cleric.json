@@ -691,7 +691,7 @@
   },
   "cleric.divine_order/thaumaturge-longsword": {
     "feature": "thaumaturge",
-    "hero": {"level": 1, "abilities": {"strength": 14}, "holds": {"main_hand": "longsword", "off_hand": "shield"}, "data": {"cleric_order": "thaumaturge"}},
+    "hero": {"level": 1, "abilities": {"strength": 14}, "holds": {"main_hand": "longsword", "off_hand": "shield"}, "data": {"cleric_order": "thaumaturge", "weapon_proficiencies": ["simple_weapons"]}},
     "fight": true,
     "rolls": [[20, 15], [8, 1]],
     "steps": [

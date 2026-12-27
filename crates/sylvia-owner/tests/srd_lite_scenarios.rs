@@ -12657,8 +12657,8 @@ fn a_true_strike_has_the_advantage_of_innate_sorcery() {
         vec![tool("use_srd_feature", json!({"actor": "luma", "feature": "innate_sorcery"}))],
         vec![d20(3), d20(14), json!({"sides": 4, "value": 3})],
         json!([committed(2), committed(3), committed(4),
-            {"subject": "tool_results", "path": [4, "result", "result", "context", "_effective_advantage"],
-             "equals": true}]),
+            {"subject": "tool_results", "path": [4, "result", "result", "result_card", "details", 0],
+             "equals": {"label": "D20 results", "value": [14, 3], "emphasis": false}}]),
     );
 }
 
@@ -13576,7 +13576,8 @@ fn a_strength_of_21_from_a_spell_makes_a_check() {
     let polymorph = tool(
         "cast_spell_outside_combat",
         json!({"spell": "polymorph", "caster": "neri", "caster_state": "neri", "target": "bram",
-               "targets": ["bram"], "target_distance": 10, "slot_resource": "spell_slot_4",
+               "target_character": "bram", "targets": ["bram"], "target_distance": 10,
+               "slot_resource": "spell_slot_4",
                "verbal_component_available": true,
                "somatic_component_available": true, "material_component_available": true,
                "material_item_ids": ["lute"], "targets_max_distance": 10, "caster_can_see_all_targets": true,
@@ -13612,7 +13613,7 @@ fn a_strength_lowered_to_2_makes_a_check() {
         "id": "strength-2-check", "covers": [],
         "description": "Bram's Strength is down to 2, and he forces a door.",
         "initial_state": [{"key": "entities", "value": {"bram": state}}],
-        "participants": [fighter], "rolls": rolled(20, &[10]),
+        "participants": [fighter], "rolls": rolled(20, &[15]),
         "steps": [step("I force the door.", vec![skill_check("bram", "strength", "athletics")], json!([
             committed(0),
             {"subject": "tool_results", "path": [0, "result", "result", "context", "_ability_modifier"], "equals": -4}

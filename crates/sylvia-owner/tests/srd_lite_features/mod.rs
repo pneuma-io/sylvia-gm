@@ -12,6 +12,8 @@ mod cases;
 /// What the d20s show: with Advantage both roll and the second counts, without it only the first.
 const LOW: i64 = 3;
 const HIGH: i64 = 17;
+/// What a check has to reach. Each comes out, or a feature that raises a failed one would ask first.
+const EASY: i64 = 1;
 
 /// The hero who holds (or, in a play of what comes too early, doesn't yet hold) a feature.
 const HERO: &str = "hero";
@@ -64,9 +66,10 @@ fn call(roll: &J) -> J {
     if let Some(skill) = roll["skill"].as_str() {
         let mut check = skill_check(HERO, ability, skill);
         check["arguments"]["disadvantage"] = json!(roll["disadvantage"] == json!(true));
+        check["arguments"]["target_number"] = json!(EASY);
         return check;
     }
-    let mut arguments = json!({"actor": HERO, "actor_state": HERO, "ability": ability, "target_number": 10,
+    let mut arguments = json!({"actor": HERO, "actor_state": HERO, "ability": ability, "target_number": EASY,
                                "circumstantial_modifier": 0, "advantage": false, "disadvantage": false});
     if let Some(name) = roll.get("tool") {
         arguments["tool"] = name.clone();

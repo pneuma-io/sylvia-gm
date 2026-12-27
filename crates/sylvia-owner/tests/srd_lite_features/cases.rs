@@ -527,8 +527,11 @@ fn played(class: &str, case: &J, play_of_it: &J) -> Result<Option<String>, Strin
     // A play beside the book has no book's hero to be held to.
     let in_the_book = case["inputs"].as_object().is_some_and(|inputs| !inputs.is_empty());
     if let Some(also) = hero.get("also").filter(|_| in_the_book) {
-        let level = &case["inputs"][format!("{}_level", also["class"].as_str().unwrap())];
-        assert_eq!(&also["level"], level, "{id}: the hero's level in the other class");
+        // Where the book names no other class, the play says why its hero has one.
+        match case["inputs"].get(format!("{}_level", also["class"].as_str().unwrap())) {
+            Some(level) => assert_eq!(&also["level"], level, "{id}: the hero's level in the other class"),
+            None => assert!(also["why"].is_string(), "{id}: why the hero has a level in another class"),
+        }
     }
     for (short, ability) in ABILITIES {
         if let Some(score) = case["inputs"].get(short) {
@@ -677,7 +680,7 @@ fn played(class: &str, case: &J, play_of_it: &J) -> Result<Option<String>, Strin
         // What sets the play up has to work, or a refusal later in it would prove nothing.
         // Where the fight's start itself asks, that call is still waiting for the answer.
         let start_asks = one["asks"] == json!(true) && one["do"].as_array().is_none_or(Vec::is_empty);
-        let mut opening: Vec<J> = (0..replies.len() - usize::from(start_asks))
+        let mut opening: Vec<J> = (0..replies.len().saturating_sub(usize::from(start_asks)))
             .map(|nth| {
                 json!({"subject": "tool_results", "path": [nth, "result", "status"], "equals": "action_committed"})
             })
