@@ -76,7 +76,7 @@ impl Fight {
             json!({
                 "id": self.id, "description": "A creature uses what its stat block gives it.", "covers": [],
                 "initial_state": [{"key": "entities", "value": {"neri": state}}],
-                "participants": [bard], "rolls": rolls, "steps": [step("I stand my ground.", replies, expect)]
+                "participants": [bard], "rolls": rolls, "steps": by_rounds("I stand my ground.", replies, expect)
             }),
             |directory| {
                 passes_startup_check(directory);

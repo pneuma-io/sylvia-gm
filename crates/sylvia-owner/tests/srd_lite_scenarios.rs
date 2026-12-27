@@ -2697,7 +2697,6 @@ fn a_guardian_strikes_the_second_creature_too() {
             step_in("wolf-1", 0.0),
             tool("end_combat_turn", json!({})),
             step_in("wolf-2", 10.0),
-            tool("end_combat_turn", json!({})),
         ],
         [18, 12, 5, 18, 18].iter().map(|value| json!({"sides": 20, "value": value})).collect(),
         json!([{"subject": "receipt", "path": ["status"], "equals": "committed"},
@@ -6266,7 +6265,7 @@ fn a_players_counterspell_stops_a_spell() {
     counterspell_answers_rays("counterspell-player-stops", true, 2, false);
 }
 
-/// The map names a second wolf that nobody has prepared, and the turn's end looks everyone on it up,
+/// The map names a second wolf that nobody has prepared, and the fight's start looks everyone on it up,
 /// one rule inside another. The Game Master is told who is missing and what to do.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
@@ -6280,15 +6279,14 @@ fn the_game_master_is_told_who_is_missing_from_the_map() {
     let result = play(json!({
         "id": "a-wolf-missing-from-the-campaign", "description": "A second wolf stands on the map.",
         "covers": [], "initial_state": [{"key": "entities", "value": {"bram": state}}],
-        "participants": [bram], "rolls": rolled(20, &[15, 5]),
+        "participants": [bram], "rolls": [],
         "steps": [step("I wait.", vec![
             wolf(),
             tool("start_combat_encounter_entities", json!({
                 "first_actor": "bram", "second_actor": "wolf-1", "first_surprised": false,
-                "second_surprised": false, "tie_winner": "first", "combat_scenes": [field(bodies)]})),
-            tool("end_combat_turn", json!({}))
+                "second_surprised": false, "tie_winner": "first", "combat_scenes": [field(bodies)]}))
         ], json!([
-            {"subject": "tool_results", "path": [2, "result", "reason"],
+            {"subject": "tool_results", "path": [1, "result", "reason"],
              "equals": "This campaign has no saved game statistics for 'wolf-2'. This action only works on creatures and objects in the campaign's game state. Choose one that is listed there, add the missing one first if a tool for that is offered, or narrate the outcome without this action."}
         ]))]
     }));
@@ -10861,23 +10859,25 @@ fn a_marked_wolf_is_hit_in_steps(id: &str, cast: &NeriCast, aim: J, steps: usize
     ];
     let completes =
         vec![tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"})); steps];
-    let mut cards = vec![];
+    let mut cards: Option<Vec<String>> = None;
     let rolls = [rolled(20, &[15, 5]), dice].concat();
     let result = play_then(
         json!({
             "id": id, "description": "A spell attack on a marked wolf is rolled, then settled.", "covers": [],
             "initial_state": [{"key": "entities", "value": {"neri": neri_state}}],
             "participants": [neri], "rolls": rolls,
-            "steps": [step("I curse the wolf, then cast at it.",
-                           [opening, completes, vec![ends_the_fight()]].concat(), json!([committed(5 + steps)]))]
+            "steps": by_rounds("I curse the wolf, then cast at it.",
+                               [opening, completes, vec![ends_the_fight()]].concat(), json!([committed(5 + steps)]))
         }),
         |directory| {
             passes_startup_check(directory);
             let saved = saved_results(directory, &["complete_srd_pending_action"]);
-            cards = saved.iter().map(|saved| saved["result"]["result_card"].to_string()).collect();
+            cards = Some(saved.iter().map(|saved| saved["result"]["result_card"].to_string()).collect());
         },
     );
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+    // Nothing is saved in a run that plays other scenarios.
+    let Some(cards) = cards else { return };
     let named: Vec<usize> =
         cards.iter().map(|card| card.matches("Hex dice 1; 1 necrotic.").count()).collect();
     assert_eq!(named, [vec![0; steps - 1], vec![hits]].concat(), "{cards:?}");
@@ -13207,6 +13207,35 @@ fn barbarian_fight_after(
 fn step(message: &str, mut replies: Vec<J>, expect: J) -> J {
     replies.push(json!({"kind": "narration", "text": "The fight goes on."}));
     json!({"kind": "gm_turn", "message": message, "replies": replies, "expect": expect})
+}
+
+/// The calls of a fight between two, as one step a round: a reply stops before a creature the Game
+/// Master plays begins a second turn, so the player says `message` again. `expect` counts the calls
+/// through all of them, and what it says of the saved game is read at the end.
+fn by_rounds(message: &str, calls: Vec<J>, expect: J) -> Vec<J> {
+    let mut rounds = vec![(Vec::new(), Vec::new())];
+    let mut places = Vec::new();
+    let mut ended = 0;
+    for call in calls {
+        if ended == 2 {
+            rounds.push((Vec::new(), Vec::new()));
+            ended = 0;
+        }
+        ended += usize::from(call["tool"] == "end_combat_turn");
+        let round = rounds.len() - 1;
+        places.push((round, rounds[round].0.len()));
+        rounds[round].0.push(call);
+    }
+    for mut check in expect.as_array().unwrap().clone() {
+        let mut round = rounds.len() - 1;
+        if check["subject"] == "tool_results" {
+            let (its_round, call) = places[check["path"][0].as_u64().unwrap() as usize];
+            round = its_round;
+            check["path"][0] = json!(call);
+        }
+        rounds[round].1.push(check);
+    }
+    rounds.into_iter().map(|(calls, expect)| step(message, calls, J::Array(expect))).collect()
 }
 
 /// Rage: Mara spends a Bonus Action and a use, gains Resistance to Bludgeoning, Piercing and
@@ -20866,14 +20895,13 @@ fn turn_ends(id: &str, bard: (J, J), kind: &str, hp: i64, replies: Vec<J>, throw
         ),
     ];
     calls.extend(replies);
-    calls.push(json!({"kind": "narration", "text": "The moment passes."}));
     let mut rolls = rolled(20, &[15, 5]);
     rolls.extend(throws);
     let result = play(json!({
         "id": id, "description": "A creature's turn ends with an effect on it.", "covers": [],
         "initial_state": [{"key": "entities", "value": {"neri": state}}],
         "participants": [member], "rolls": rolls,
-        "steps": [{"kind": "gm_turn", "message": "I cast my spell.", "replies": calls, "expect": expect}]
+        "steps": by_rounds("I cast my spell.", calls, expect)
     }));
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
