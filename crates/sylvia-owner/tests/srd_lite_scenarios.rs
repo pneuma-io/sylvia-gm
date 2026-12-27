@@ -16780,8 +16780,8 @@ fn a_level_with_nothing_left_to_choose_applies() {
 }
 
 /// The Game Master levels a companion Cleric who has Bless and Cure Wounds prepared to 3, with the Life
-/// Domain, which always gives both. Left on the Cleric's own list they would use up two places, so the
-/// level is sent back naming them; with two other spells in their place it is asked about and applies.
+/// Domain, which always gives both, so the level asks for three spells and not one. Too few of them, or one
+/// the domain gives, are sent back; with three of the Cleric's own it is asked about and applies.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_companions_subclass_spells_use_no_place() {
