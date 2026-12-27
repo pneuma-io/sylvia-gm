@@ -46651,6 +46651,7 @@
                           "wholeness_of_body",
                           "indomitable",
                           "rage",
+                          "innate_sorcery",
                           "sorcery_point",
                           "wild_shape",
                           "spell_slot_1",
@@ -54097,6 +54098,7 @@
               "focus_point",
               "hit_die",
               "indomitable",
+              "innate_sorcery",
               "lay_on_hands",
               "rage",
               "second_wind",
@@ -54771,6 +54773,7 @@
               "focus_point",
               "hit_die",
               "indomitable",
+              "innate_sorcery",
               "lay_on_hands",
               "rage",
               "second_wind",
@@ -57165,8 +57168,12 @@
               "tireless",
               "natures_veil",
               "magical_cunning",
+              "innate_sorcery",
+              "reckless_attack",
+              "steady_aim",
               "font_of_magic",
               "font_of_magic_slot",
+              "quickened_spell",
               "sorcerous_restoration",
               "dragon_wings",
               "dismiss_dragon_wings",
@@ -57178,7 +57185,18 @@
               "restore_intimidating_presence",
               "divine_sense",
               "divine_sense_again",
-              "fiendish_resilience"
+              "fiendish_resilience",
+              "patient_defense",
+              "step_of_the_wind"
+            ],
+            "type": "string",
+            "x-sylvia-gm-role": "choice"
+          },
+          "focus_use": {
+            "description": "Whether Patient Defense or Step of the Wind is used free or for 1 Focus Point.",
+            "enum": [
+              "free",
+              "spend"
             ],
             "type": "string",
             "x-sylvia-gm-role": "choice"

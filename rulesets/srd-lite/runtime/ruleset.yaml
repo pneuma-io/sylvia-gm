@@ -12317,6 +12317,10 @@ definitions:
   srd_divine_spark:
     ways: [heal, radiant, necrotic]
     labels: {heal: Restore Hit Points, radiant: Radiant damage, necrotic: Necrotic damage}
+  srd_focus_uses:
+    ways: [[free], [free, spend]]
+    patient_defense: {free: Disengage, spend: 'Disengage and Dodge, for 1 Focus Point'}
+    step_of_the_wind: {free: Dash, spend: 'Dash and Disengage, for 1 Focus Point'}
   srd_sensed_types: {celestial: Celestial, fiend: Fiend, undead: Undead}
   srd_natures_ward:
     none: []
@@ -12325,6 +12329,18 @@ definitions:
     land_temperate: [lightning]
     land_tropical: [poison]
   srd_mindless_rage: [charmed, frightened]
+  srd_failed_save_rerolls:
+    indomitable:
+      resource: indomitable
+      question: Use Indomitable to roll it again with your Fighter level added? You must use the new roll.
+      used: Indomitable
+  srd_second_chances:
+    tactical_mind:
+      die: 10
+      resource: second_wind
+      question: The check failed. Roll 1d10 for Tactical Mind and add it? A Second Wind is used only if the check then succeeds.
+      used: ' from Tactical Mind. One Second Wind used.'
+      kept: ' from Tactical Mind. Second Wind kept.'
   srd_die_sides: {d4: 4, d6: 6, d8: 8, d10: 10, d12: 12}
   srd_resilience_types: [acid, bludgeoning, cold, fire, lightning, necrotic, piercing, poison, psychic, radiant, slashing, thunder]
   srd_feature_conditions:
@@ -12345,6 +12361,9 @@ definitions:
   srd_font_of_magic:
     levels: [2, 3, 5, 7, 9]
     points: [2, 3, 5, 6, 7]
+  # What a caster can make ready for the next spell of the turn, and what it costs when the spell is cast.
+  srd_spell_options:
+    quickened_spell: {name: Quickened Spell, points: 2}
   srd_advancement_subclass_features:
     berserker:
     - level: 3
@@ -12623,6 +12642,8 @@ definitions:
       label: Focus Points
     - id: indomitable
       label: Indomitable
+    - id: innate_sorcery
+      label: Innate Sorcery
     - id: lay_on_hands
       label: Lay on Hands
     - id: rage
@@ -13028,6 +13049,34 @@ definitions:
       - 0
       - 0
       per_level: 5
+      from_level: 1
+      ability: ''
+      subclass: ''
+  - id: innate_sorcery
+    sources:
+    - class: sorcerer
+      by_level:
+      - 2
+      - 2
+      - 2
+      - 2
+      - 2
+      - 2
+      - 2
+      - 2
+      - 2
+      - 2
+      - 2
+      - 2
+      - 2
+      - 2
+      - 2
+      - 2
+      - 2
+      - 2
+      - 2
+      - 2
+      per_level: 0
       from_level: 1
       ability: ''
       subclass: ''
@@ -20389,7 +20438,7 @@ definitions:
     hunters_prey: []
     defensive_tactics: []
     elemental_affinity: []
-    metamagic: []
+    metamagic: [quickened_spell]
     weapon_mastery: [cleave, graze, push, sap, slow, topple, vex]
     class_option_sets: []
   srd_class_option_sets:
@@ -49726,6 +49775,7 @@ state_kinds:
       attack_rider_source_ids:
         type: array
         items: {}
+      attack_roll_turn: {type: integer}
       attacks_per_action: {type: integer}
       attitudes:
         type: object
@@ -51338,6 +51388,13 @@ state_kinds:
       spell_ray_of_enfeeblement: {}
       spell_regenerate: {}
       spell_shillelagh: {}
+      # The turn of the fight a caster with Sorcery Points last cast a spell of level 1 or higher on, and last quickened
+      # one on.
+      level_spell_turn: {type: [integer, 'null']}
+      quickened_spell_turn: {type: [integer, 'null']}
+      # The option ready for the next spell, and the caster's own turn it was made ready on: it lapses with that turn.
+      spell_option_ready: {type: [string, 'null']}
+      spell_option_turn: {type: [integer, 'null']}
       spell_slot_cast_this_turn: {type: boolean}
       spell_slot_turn_sequence: {}
       spell_slow: {}
@@ -51718,16 +51775,29 @@ resources:
     - take_srd_turn_start_action
 character_features:
   kind: creature
+  # A form that replaces the statistics of whoever is in it (Polymorph) leaves them none of their own
+  # features, so no source has a row then.
   sources:
     class:
       from: actor.data.classes
-      id: row.id
+      id: if(actor_state.form_statistics_replaced == true, null, row.id)
       level: row.level
       names: srd_advancement_class_names
     subclass:
       from: actor.data.classes
-      id: actor.data.subclasses[row.id]
+      id: if(actor_state.form_statistics_replaced == true, null, actor.data.subclasses[row.id])
       level: row.level
+    order:
+      from: actor.data.classes
+      id: if(actor_state.form_statistics_replaced == true, null, if(row.id == 'cleric', actor.data.cleric_order,
+        if(row.id == 'druid', actor.data.druid_order, null)))
+      level: row.level
+    option:
+      from: actor_state.class_options
+      id: if(actor_state.form_statistics_replaced == true, null, row.id)
+    feat:
+      from: actor.data.origin_feats
+      id: if(actor_state.form_statistics_replaced == true, null, row)
   moments:
     test:
       gives:
@@ -51737,6 +51807,15 @@ character_features:
         tool: text
       changes:
         advantage: any
+        next_attack_only: any
+    test_bonus:
+      gives:
+        kind: [ability_check, saving_throw, attack_roll]
+        ability: [strength, dexterity, constitution, intelligence, wisdom, charisma]
+        skill: text
+        tool: text
+      changes:
+        bonus: sum
     test_die:
       gives:
         kind: [ability_check, saving_throw, attack_roll]
@@ -51756,11 +51835,33 @@ character_features:
         total: number
       changes:
         least_total: highest
+    strike:
+      changes:
+        critical_from: lowest
+    test_failed:
+      gives:
+        kind: [ability_check, saving_throw, attack_roll]
+        ability: [strength, dexterity, constitution, intelligence, wisdom, charisma]
+        skill: text
+        tool: text
+      changes:
+        second_chances: list
+        rerolls: list
+        reroll_bonus: highest
+    attacked:
+      changes:
+        attacker_advantage: any
+    turn_ends:
+      changes:
+        ends_unused: any
     initiative_roll:
       changes:
         advantage: any
         bardic_inspiration: highest
         wild_shape: highest
+    initiative_rolled:
+      changes:
+        swap: any
     turn_begins:
       changes:
         healing: sum
@@ -51779,9 +51880,17 @@ character_features:
         fly_speed: highest
         climbs: any
         jump_score: highest
+        speed_zero: any
     pact_rite:
       changes:
         slots_back: highest
+    casting:
+      gives:
+        spell: text
+        casting_class: [bard, cleric, druid, paladin, ranger, sorcerer, warlock, wizard, none]
+      changes:
+        save_dc: sum
+        attack_advantage: any
     turning:
       changes:
         radiant_dice: highest
@@ -51811,6 +51920,30 @@ character_features:
     long_rest: {back: after a Long Rest}
     turn: {back: on your next turn}
   features:
+    thaumaturge:
+      label: Thaumaturge
+      text: You add your Wisdom modifier, at least +1, to your Intelligence (Arcana or Religion)
+        checks.
+      held_by: {order: thaumaturge, level: 1}
+      answers:
+        at: test_bonus
+        when: kind == 'ability_check' and ability == 'intelligence' and (skill == 'arcana' or skill == 'religion')
+        changes:
+          bonus: max(1, (if(actor_state.form_statistics_replaced == true, actor_state.form_ability_scores.wisdom,
+            if(actor_state.has_recovery_ability_reductions == true, actor_state.ability_scores.wisdom,
+            actor.data.abilities.wisdom)) - 10) // 2)
+    magician:
+      label: Magician
+      text: You add your Wisdom modifier, at least +1, to your Intelligence (Arcana or Nature)
+        checks.
+      held_by: {order: magician, level: 1}
+      answers:
+        at: test_bonus
+        when: kind == 'ability_check' and ability == 'intelligence' and (skill == 'arcana' or skill == 'nature')
+        changes:
+          bonus: max(1, (if(actor_state.form_statistics_replaced == true, actor_state.form_ability_scores.wisdom,
+            if(actor_state.has_recovery_ability_reductions == true, actor_state.ability_scores.wisdom,
+            actor.data.abilities.wisdom)) - 10) // 2)
     danger_sense:
       label: Danger Sense
       text: You have Advantage on Dexterity saving throws unless you are Incapacitated.
@@ -51821,6 +51954,40 @@ character_features:
           or 'paralyzed' in actor_state.conditions or 'petrified' in actor_state.conditions or 'stunned'
           in actor_state.conditions or 'unconscious' in actor_state.conditions)
         changes: {advantage: true}
+    reckless_attack:
+      label: Reckless Attack
+      text: Before your first attack roll on your turn, attack recklessly. Until the start of your next turn, you have
+        Advantage on attack rolls using Strength, and attack rolls against you have Advantage.
+      held_by: {class: barbarian, level: 2}
+      answers:
+      - at: test
+        when: kind == 'attack_roll' and ability == 'strength'
+        changes: {advantage: true}
+      - at: attacked
+        changes: {attacker_advantage: true}
+      # The rule ties it to the turn's first attack roll, so a turn without one leaves nothing behind.
+      - at: turn_ends
+        when: actor_state.attack_roll_turn == null or actor_state.attack_roll_turn != actor_state.turns_started
+        changes: {ends_unused: true}
+      use:
+        needs:
+        - condition: combat.encounter_active == true
+          reason: There is no fight.
+        - condition: actor_state.attack_roll_turn == null or actor_state.attack_roll_turn != actor_state.turns_started
+          reason: You have already made an attack roll this turn.
+        lasts: {turns: 1}
+        steps:
+        - list_push:
+            list: _feature_rows
+            value: {label: "'Lasts until'", value: "'The start of your next turn'"}
+        - list_push:
+            list: _feature_rows
+            value: {label: "'Attack rolls against you'", value: "'Have Advantage too'"}
+        - publish:
+            fields:
+              _feature: _feature
+              _feature_rows: _feature_rows
+              actor: {data: {name: actor.data.name}}
     feral_instinct:
       label: Feral Instinct
       text: You have Advantage on Initiative rolls.
@@ -51851,6 +52018,20 @@ character_features:
         changes: {advantage: true}
       - at: initiative_roll
         changes: {advantage: true}
+    improved_critical:
+      label: Improved Critical
+      text: A hit with a weapon or an Unarmed Strike is a Critical Hit on a roll of 19 or 20.
+      held_by: {subclass: champion, level: 3}
+      answers:
+        at: strike
+        changes: {critical_from: 19}
+    superior_critical:
+      label: Superior Critical
+      text: A hit with a weapon or an Unarmed Strike is a Critical Hit on a roll of 18 to 20.
+      held_by: {subclass: champion, level: 15}
+      answers:
+        at: strike
+        changes: {critical_from: 18}
     reliable_talent:
       label: Reliable Talent
       text: On a check you are proficient in, a roll of 9 or lower counts as a 10.
@@ -52169,6 +52350,24 @@ character_features:
               _feature: _feature
               _feature_rows: _feature_rows
               actor: {data: {name: actor.data.name}}
+    tactical_mind:
+      label: Tactical Mind
+      text: When you fail an ability check, you can roll 1d10 and add it to the check. It uses a Second Wind, but
+        only if the check then succeeds.
+      held_by: {class: fighter, level: 2}
+      answers:
+        at: test_failed
+        when: kind == 'ability_check' and value_or(actor_state.resources.second_wind, 0) >= 1
+        changes: {second_chances: "'tactical_mind'"}
+    indomitable:
+      label: Indomitable
+      text: When you fail a saving throw, you can roll it again and add your Fighter level. You must use the new roll.
+        Your uses come back after a Long Rest.
+      held_by: {class: fighter, level: 9}
+      answers:
+        at: test_failed
+        when: kind == 'saving_throw' and value_or(actor_state.resources.indomitable, 0) >= 1
+        changes: {rerolls: "'indomitable'", reroll_bonus: level}
     heroic_warrior:
       label: Heroic Warrior
       text: In a fight you start each of your turns with Heroic Inspiration.
@@ -52294,6 +52493,47 @@ character_features:
       answers:
         at: pact_rite
         changes: {slots_back: 4}
+    innate_sorcery:
+      label: Innate Sorcery
+      text: As a Bonus Action, for 1 minute your Sorcerer spells have a spell save DC 1 higher and Advantage on
+        their attack rolls. You can do this twice before each Long Rest.
+      held_by: {class: sorcerer, level: 1}
+      answers:
+        at: casting
+        when: casting_class == 'sorcerer'
+        changes: {save_dc: 1, attack_advantage: true}
+      use:
+        replaces: innate-sorcery
+        spends:
+        - {resource: bonus_action, amount: 1}
+        - {resource: action, amount: 1, when: actor_state.spell_slow == true}
+        needs:
+          condition: value_or(actor_state.resources.innate_sorcery, 2) >= 1
+          reason: Innate Sorcery is spent. It comes back after a Long Rest.
+        lasts: {minutes: 1}
+        steps:
+        # A Sorcerer saved before this was counted has both uses.
+        - condition: actor_state.resources.innate_sorcery == null
+          on_true:
+          - set:
+              field: actor_state.resource_maxima.innate_sorcery
+              value: 2
+          - set:
+              field: actor_state.resources.innate_sorcery
+              value: 2
+        - call: spend_srd_resource
+          params:
+            target: '{_actor_state_id}'
+            resource: innate_sorcery
+            amount: 1
+        - list_push:
+            list: _feature_rows
+            value: {label: "'Uses left'", value: actor_state.resources.innate_sorcery}
+        - publish:
+            fields:
+              _feature: _feature
+              _feature_rows: _feature_rows
+              actor: {data: {name: actor.data.name}}
     font_of_magic:
       label: "Font of Magic: Sorcery Points"
       text: Expend a spell slot to gain Sorcery Points equal to its level.
@@ -52387,6 +52627,40 @@ character_features:
         - list_push:
             list: _feature_rows
             value: {label: "'Sorcery Points left'", value: actor_state.resources.sorcery_point}
+        - publish:
+            fields:
+              _feature: _feature
+              _feature_rows: _feature_rows
+              actor: {data: {name: actor.data.name}}
+    quickened_spell:
+      label: Quickened Spell
+      text: For 2 Sorcery Points, cast your next spell this turn as a Bonus Action instead of an action. You can't cast
+        another spell of level 1 or higher that turn. Press it again to take it back.
+      held_by: {option: quickened_spell}
+      use:
+        # Nothing is spent until the spell is cast. Taking it back is always open.
+        needs:
+        - condition: combat.encounter_active == true
+          reason: There is no fight.
+        - condition: (actor_state.spell_option_ready == 'quickened_spell' and actor_state.spell_option_turn == actor_state.turns_started)
+            or actor_state.resources.sorcery_point >= definitions.srd_spell_options.quickened_spell.points
+          reason: This takes 2 Sorcery Points.
+        - condition: (actor_state.spell_option_ready == 'quickened_spell' and actor_state.spell_option_turn == actor_state.turns_started)
+            or actor_state.level_spell_turn == null or actor_state.level_spell_turn != combat.turn_sequence
+          reason: You have already cast a spell of level 1 or higher this turn.
+        - condition: (actor_state.spell_option_ready == 'quickened_spell' and actor_state.spell_option_turn == actor_state.turns_started)
+            or actor_state.bonus_action != 0
+          reason: No Bonus Action left.
+        steps:
+        - call: ready_srd_spell_option
+          params:
+            caster_state: '{_actor_state_id}'
+            option: quickened_spell
+          export_context:
+            _spell_option_said: _spell_option_said
+        - list_push:
+            list: _feature_rows
+            value: {label: "'Now'", value: _spell_option_said}
         - publish:
             fields:
               _feature: _feature
@@ -53093,6 +53367,50 @@ character_features:
           resistances: definitions.srd_natures_ward[if(lookup(actor.data.spellcasting_grants, 'source', 'land_arid', 'source', '') != '', 'land_arid', if(lookup(actor.data.spellcasting_grants, 'source', 'land_polar', 'source', '') != '',
             'land_polar', if(lookup(actor.data.spellcasting_grants, 'source', 'land_temperate', 'source', '') != '', 'land_temperate', if(lookup(actor.data.spellcasting_grants, 'source', 'land_tropical', 'source', '') != '',
             'land_tropical', 'none'))))]
+    steady_aim:
+      label: Steady Aim
+      text: As a Bonus Action on a turn you haven't moved, give yourself Advantage on your next attack roll this turn.
+        Your Speed is then 0 until the turn ends.
+      held_by: {class: rogue, level: 3}
+      answers:
+        at: body
+        changes: {speed_zero: true}
+      use:
+        needs:
+        - condition: combat.turn_active == true and combat.active_actor == _actor_state_id
+          reason: Use this on your turn in a fight.
+        - condition: value_or(actor_state.movement_spent, 0) == 0
+          reason: You have already moved this turn.
+        spends:
+        - {resource: bonus_action, amount: 1}
+        - {resource: action, amount: 1, when: actor_state.spell_slow == true}
+        lasts: {this_turn: true}
+        steps:
+        - feature: {action: start, holder: actor_state, feature: steady_aimed}
+        - call: refresh_srd_movement_budget
+          params:
+            actor_state: '{_actor_state_id}'
+        - list_push:
+            list: _feature_rows
+            value: {label: "'Your next attack roll this turn'", value: "'Has Advantage'"}
+        - list_push:
+            list: _feature_rows
+            value: {label: "'Your Speed'", value: "'0 until this turn ends'"}
+        - publish:
+            fields:
+              _feature: _feature
+              _feature_rows: _feature_rows
+              actor: {data: {name: actor.data.name}}
+    # The Advantage goes with the first attack roll; the Speed of 0 stays to the turn's end.
+    steady_aimed:
+      label: Steady Aim
+      text: You have Advantage on your next attack roll this turn.
+      held_by: {class: rogue, level: 3}
+      lasts: {this_turn: true}
+      answers:
+        at: test
+        when: kind == 'attack_roll'
+        changes: {advantage: true, next_attack_only: true}
     second_story_work:
       label: Second-Story Work
       text: You have a Climb Speed equal to your Speed, and your jumps go by your Dexterity where that is better.
@@ -53136,6 +53454,107 @@ character_features:
         - list_push:
             list: _feature_rows
             value: {label: "'Resistance to'", value: resistance_to}
+        - publish:
+            fields:
+              _feature: _feature
+              _feature_rows: _feature_rows
+              actor: {data: {name: actor.data.name}}
+    initiative_swap:
+      label: Alert
+      text: As you roll Initiative, you can swap your result with that of a willing ally in the fight, unless one of
+        you is Incapacitated.
+      held_by: {feat: alert}
+      answers:
+        # The Game Master plays a companion, so the player isn't asked about a companion's own feat.
+        at: initiative_rolled
+        when: actor.data.party_role != 'companion' and not ('incapacitated' in actor_state.conditions or 'paralyzed'
+          in actor_state.conditions or 'petrified' in actor_state.conditions or 'stunned' in actor_state.conditions
+          or 'unconscious' in actor_state.conditions)
+        changes: {swap: true}
+    patient_defense:
+      label: Patient Defense
+      text: As a Bonus Action, take the Disengage action. For 1 Focus Point, take the Dodge action with it, and from
+        level 10 gain Temporary Hit Points.
+      held_by: {class: monk, level: 2}
+      use:
+        picks:
+          focus_use:
+            from: definitions.srd_focus_uses.ways[if(value_or(actor_state.resources.focus_point, 0) >= 1, 1, 0)]
+            label: definitions.srd_focus_uses.patient_defense[value]
+        needs:
+        - {condition: combat.turn_active == true, reason: There is no fight.}
+        - {condition: focus_use != 'spend' or actor_state.resources.focus_point >= 1, reason: You have no Focus Points left.}
+        spends:
+        - {resource: bonus_action, amount: 1}
+        - {resource: action, amount: 1, when: actor_state.spell_slow == true}
+        steps:
+        - set:
+            field: _spends_focus
+            value: focus_use == 'spend'
+        - call: apply_srd_monk_focus
+          params:
+            actor: '{_actor_id}'
+            actor_state: '{_actor_state_id}'
+            feature: patient_defense
+            spend_focus: '{_spends_focus}'
+          export_context:
+            _focus_effect: _focus_effect
+            _focus_temp_hp_after: _focus_temp_hp_after
+            _focus_movement_remaining: _focus_movement_remaining
+        - list_push:
+            list: _feature_rows
+            value: {label: "'Effect'", value: _focus_effect}
+        - list_push:
+            list: _feature_rows
+            value: {label: "'Temporary Hit Points'", value: _focus_temp_hp_after}
+          condition: _focus_temp_hp_after != null
+        - list_push:
+            list: _feature_rows
+            value: {label: "'Focus Points left'", value: actor_state.resources.focus_point}
+        - publish:
+            fields:
+              _feature: _feature
+              _feature_rows: _feature_rows
+              actor: {data: {name: actor.data.name}}
+    step_of_the_wind:
+      label: Step of the Wind
+      text: As a Bonus Action, take the Dash action. For 1 Focus Point, take the Disengage action with it, and your
+        jump distance is doubled for the turn.
+      held_by: {class: monk, level: 2}
+      use:
+        picks:
+          focus_use:
+            from: definitions.srd_focus_uses.ways[if(value_or(actor_state.resources.focus_point, 0) >= 1, 1, 0)]
+            label: definitions.srd_focus_uses.step_of_the_wind[value]
+        needs:
+        - {condition: combat.turn_active == true, reason: There is no fight.}
+        - {condition: focus_use != 'spend' or actor_state.resources.focus_point >= 1, reason: You have no Focus Points left.}
+        spends:
+        - {resource: bonus_action, amount: 1}
+        - {resource: action, amount: 1, when: actor_state.spell_slow == true}
+        steps:
+        - set:
+            field: _spends_focus
+            value: focus_use == 'spend'
+        - call: apply_srd_monk_focus
+          params:
+            actor: '{_actor_id}'
+            actor_state: '{_actor_state_id}'
+            feature: step_of_the_wind
+            spend_focus: '{_spends_focus}'
+          export_context:
+            _focus_effect: _focus_effect
+            _focus_temp_hp_after: _focus_temp_hp_after
+            _focus_movement_remaining: _focus_movement_remaining
+        - list_push:
+            list: _feature_rows
+            value: {label: "'Effect'", value: _focus_effect}
+        - list_push:
+            list: _feature_rows
+            value: {label: "'Movement left'", value: "text(_focus_movement_remaining) + ' feet'"}
+        - list_push:
+            list: _feature_rows
+            value: {label: "'Focus Points left'", value: actor_state.resources.focus_point}
         - publish:
             fields:
               _feature: _feature
@@ -56731,6 +57150,7 @@ tools:
                   - wholeness_of_body
                   - indomitable
                   - rage
+                  - innate_sorcery
                   - sorcery_point
                   - wild_shape
                   - spell_slot_1
@@ -64815,6 +65235,7 @@ tools:
               focus_point: Focus Point
               hit_die: Hit Die
               indomitable: Indomitable
+              innate_sorcery: Innate Sorcery
               lay_on_hands: Lay on Hands
               rage: Rage
               second_wind: Second Wind
@@ -64985,6 +65406,7 @@ tools:
               focus_point: Focus Point
               hit_die: Hit Die
               indomitable: Indomitable
+              innate_sorcery: Innate Sorcery
               lay_on_hands: Lay on Hands
               rage: Rage
               second_wind: Second Wind
@@ -65871,10 +66293,14 @@ tools:
           field: _movement_speed
           value: _movement_speed // 2
         condition: actor_state.spell_slow == true and actor_state.spell_freedom_of_movement != true
+      - moment:
+          name: body
+          holder: actor_state
+        store_as: _speed_features
       - set:
           field: _movement_speed
           value: 0
-        condition: actor_state.haste_lethargy == true
+        condition: actor_state.haste_lethargy == true or _speed_features.speed_zero == true
       - set:
           field: _movement_speed
           value: _movement_speed // 2
@@ -66483,6 +66909,7 @@ tools:
         - focus_point
         - hit_die
         - indomitable
+        - '''innate_sorcery'''
         - lay_on_hands
         - rage
         - second_wind
@@ -66508,6 +66935,7 @@ tools:
           focus_point: '''Focus Points'''
           hit_die: '''Hit Dice'''
           indomitable: '''Indomitable'''
+          innate_sorcery: '''Innate Sorcery'''
           lay_on_hands: '''Lay on Hands'''
           rage: '''Rage'''
           second_wind: '''Second Wind'''
@@ -70862,9 +71290,9 @@ tools:
       error: The Player Character belongs to a different ruleset package.
     - condition: actor == null or (actor.data.level >= 1 and actor.data.level <= 20)
       error: This traced proficiency mapping supports official character levels 1 through 20.
-    - condition: actor == null or (actor.data.abilities[ability] >= 3 and actor.data.abilities[ability]
-        <= 20)
-      error: This traced character-creation modifier mapping supports ability scores 3 through 20.
+    - condition: actor == null or (actor.data.abilities[ability] >= 1 and actor.data.abilities[ability]
+        <= 30)
+      error: An ability score must be from 1 to 30.
     - condition: actor_state == null or actor_state.memory_unaware != true or kind != 'ability_check'
         or skill != 'perception'
       error: Modify Memory leaves this subject unaware of surrounding stimuli.
@@ -70902,6 +71330,12 @@ tools:
           target_state: '{_actor_state_id}'
     - set:
         field: _luck_note
+        value: null
+    - set:
+        field: _reroll_note
+        value: null
+    - set:
+        field: _chance_note
         value: null
     - set:
         field: _heroic_note
@@ -71047,6 +71481,25 @@ tools:
       - set:
           field: _modifier
           value: _form_test_modifier + circumstantial_modifier
+    - moment:
+        name: test_bonus
+        holder: actor_state
+        gives:
+          kind: kind
+          ability: ability
+          skill: skill
+          tool: tool
+      store_as: _bonus_features
+    - set:
+        field: _modifier
+        value: _modifier + _bonus_features.bonus
+    - set:
+        field: _bonus_said
+        value: null
+    - set:
+        field: _bonus_said
+        value: _bonus_features.said
+      condition: len(_bonus_features.said) > 0
     - condition: actor_state.spell_slow == true and ability == 'dexterity' and kind == 'saving_throw'
       on_true:
       - set:
@@ -71398,6 +71851,8 @@ tools:
         field: _effective_advantage
         value: true
       condition: _features.advantage == true
+    - feature: {action: end, holder: actor_state, feature: steady_aimed}
+      condition: kind == 'attack_roll' and _features.next_attack_only == true
     - set:
         field: _features_said
         value: null
@@ -71801,6 +72256,88 @@ tools:
       - set:
           field: _bardic_natural_one_attack
           value: kind == 'attack_roll' and _d20_test.total == 1
+      # Rolled again before any die is added, so an added die always goes on the roll that stands.
+      - condition: actor_state != null and kind == 'saving_throw' and _outcome == 'failure'
+        on_true:
+        - call: offer_srd_save_reroll
+          params:
+            actor_state: '{_actor_state_id}'
+            ability: '{ability}'
+            roll: '{_d20_test}'
+            advantage: '{_effective_advantage}'
+            disadvantage: '{_effective_disadvantage}'
+            total_modifier: '{_combined_modifier}'
+            target_number: '{target_number}'
+            naturals_decide: false
+          export_context:
+            _saved_roll: _saved_roll
+            _saved_bonus: _saved_bonus
+            _reroll_note: _reroll_note
+        - condition: _reroll_note != null
+          on_true:
+          - set:
+              field: _d20_test
+              value: _saved_roll
+          - set:
+              field: _combined_modifier
+              value: _combined_modifier + _saved_bonus
+          - set:
+              field: _rolled_total
+              value: _d20_test.total + _combined_modifier
+          - set:
+              field: _adjusted_total
+              value: _rolled_total
+          - set:
+              field: _adjusted_total
+              value: _total_features.least_total
+            condition: _total_features.least_total != null and _adjusted_total < _total_features.least_total
+          - set:
+              field: _outcome
+              value: '''success'''
+            condition: _adjusted_total >= target_number
+      # A die a feature adds comes first and is paid for last, once a Bardic Inspiration die has had its say.
+      - set:
+          field: _chance_taken
+          value: null
+      - condition: actor_state != null and _outcome == 'failure' and _bardic_natural_one_attack != true
+        on_true:
+        - moment:
+            name: test_failed
+            holder: actor_state
+            gives:
+              kind: kind
+              ability: ability
+              skill: skill
+              tool: tool
+          store_as: _chance_features
+        - for_each:
+            collection: _chance_features.second_chances
+            as: _chance_id
+            do:
+            - condition: _chance_taken == null
+              on_true:
+              - call: offer_srd_second_chance
+                params:
+                  chance: '{_chance_id}'
+                export_context:
+                  _chance_taken: _chance_taken
+                  _chance_roll: _chance_roll
+        - condition: _chance_taken != null
+          on_true:
+          - set:
+              field: _rolled_total
+              value: _rolled_total + _chance_roll
+          - set:
+              field: _adjusted_total
+              value: _rolled_total
+          - set:
+              field: _adjusted_total
+              value: _total_features.least_total
+            condition: _total_features.least_total != null and _adjusted_total < _total_features.least_total
+          - set:
+              field: _outcome
+              value: '''success'''
+            condition: _adjusted_total >= target_number
       - condition: actor_state != null and actor_state.bardic_inspiration_die != null and _outcome == 'failure'
           and _bardic_natural_one_attack != true
         on_true:
@@ -71825,6 +72362,25 @@ tools:
             field: _outcome
             value: success
           condition: _adjusted_total >= target_number
+      - condition: _chance_taken != null
+        on_true:
+        - set:
+            field: _chance
+            value: definitions.srd_second_chances[_chance_taken]
+        - condition: _outcome == 'success'
+          on_true:
+          - call: spend_srd_resource
+            params:
+              target: '{_actor_state_id}'
+              resource: '{_chance.resource}'
+              amount: 1
+          - set:
+              field: _chance_note
+              value: text(_chance_roll) + _chance.used
+          on_false:
+          - set:
+              field: _chance_note
+              value: text(_chance_roll) + _chance.kept
     - call: clear_srd_help
       params:
         helper_state: '{actor_state.help_source}'
@@ -72034,6 +72590,10 @@ tools:
           value:
             path: context._features_said
           optional: true
+        - label: Bonus from
+          value:
+            path: context._bonus_said
+          optional: true
         - label: Die raised by
           value:
             path: context._die_said
@@ -72042,9 +72602,17 @@ tools:
           value:
             path: context._total_said
           optional: true
+        - label: Extra die
+          value:
+            path: context._chance_note
+          optional: true
         - label: Luck
           value:
             path: context._luck_note
+          optional: true
+        - label: Rolled again
+          value:
+            path: context._reroll_note
           optional: true
         - label: Heroic Inspiration
           value:
@@ -72189,7 +72757,9 @@ tools:
       export_context:
         _features_said: _features_said
         _die_said: _die_said
+        _bonus_said: _bonus_said
         _total_said: _total_said
+        _chance_note: _chance_note
         _luck_note: _luck_note
         _heroic_note: _heroic_note
         _d20_test: _d20_test
@@ -72423,6 +72993,10 @@ tools:
           value:
             path: context._features_said
           optional: true
+        - label: Bonus from
+          value:
+            path: context._bonus_said
+          optional: true
         - label: Die raised by
           value:
             path: context._die_said
@@ -72430,6 +73004,10 @@ tools:
         - label: Total raised by
           value:
             path: context._total_said
+          optional: true
+        - label: Extra die
+          value:
+            path: context._chance_note
           optional: true
         - label: Luck
           value:
@@ -72537,8 +73115,10 @@ tools:
       export_context:
         _features_said: _features_said
         _die_said: _die_said
+        _bonus_said: _bonus_said
         _total_said: _total_said
         _luck_note: _luck_note
+        _reroll_note: _reroll_note
         _heroic_note: _heroic_note
         _d20_test: _d20_test
         _outcome: _outcome
@@ -72763,6 +73343,10 @@ tools:
           value:
             path: context._features_said
           optional: true
+        - label: Bonus from
+          value:
+            path: context._bonus_said
+          optional: true
         - label: Die raised by
           value:
             path: context._die_said
@@ -72774,6 +73358,10 @@ tools:
         - label: Luck
           value:
             path: context._luck_note
+          optional: true
+        - label: Rolled again
+          value:
+            path: context._reroll_note
           optional: true
         - label: Heroic Inspiration
           value:
@@ -73282,6 +73870,34 @@ tools:
         - set:
             field: _death_save_adjusted_total
             value: _death_save.total + _death_save_modifier
+    - set:
+        field: _reroll_note
+        value: null
+    - call: offer_srd_save_reroll
+      params:
+        actor_state: '{_target_id}'
+        roll: '{_death_save}'
+        advantage: '{_actor_modifier_death_advantage}'
+        disadvantage: '{_death_save_disadvantage}'
+        total_modifier: '{_death_save_modifier}'
+        target_number: 10
+        naturals_decide: true
+      export_context:
+        _saved_roll: _saved_roll
+        _saved_bonus: _saved_bonus
+        _reroll_note: _reroll_note
+      condition: _death_save.total < _death_save_twenty
+    - condition: _reroll_note != null
+      on_true:
+      - set:
+          field: _death_save
+          value: _saved_roll
+      - set:
+          field: _death_save_modifier
+          value: _death_save_modifier + _saved_bonus
+      - set:
+          field: _death_save_adjusted_total
+          value: _death_save.total + _death_save_modifier
     - condition: _death_save.total == 1
       on_true:
       - set:
@@ -73513,6 +74129,10 @@ tools:
         - label: Luck
           value:
             path: context._luck_note
+          optional: true
+        - label: Rolled again
+          value:
+            path: context._reroll_note
           optional: true
         - label: Heroic Inspiration
           value:
@@ -74900,11 +75520,11 @@ tools:
     - condition: state.srd_summon_caster_ids == null or (first_actor.participant_id not in state.srd_summon_caster_ids
         and second_actor.participant_id not in state.srd_summon_caster_ids)
       error: Use group Initiative to include an active summoned creature with its caster.
-    - condition: first_actor.data.abilities.dexterity >= 3 and first_actor.data.abilities.dexterity <=
-        20
+    - condition: first_actor.data.abilities.dexterity >= 1 and first_actor.data.abilities.dexterity <=
+        30
       error: The first Player Character requires an official-range Dexterity score.
-    - condition: second_actor.data.abilities.dexterity >= 3 and second_actor.data.abilities.dexterity
-        <= 20
+    - condition: second_actor.data.abilities.dexterity >= 1 and second_actor.data.abilities.dexterity
+        <= 30
       error: The second Player Character requires an official-range Dexterity score.
     effects:
     - call: read_srd_actor_foresight
@@ -75624,6 +76244,7 @@ tools:
                   roll: _initiative_entry.roll
                   modifier: _initiative_entry.modifier
                   label: _initiative_summon_name
+                  initiative_rolled: _initiative_entry.initiative_rolled
               store_as: _initiative_order_with_summons
           - condition: _initiative_linked_steed != ''
             on_true:
@@ -75644,6 +76265,7 @@ tools:
                   modifier: _initiative_entry.modifier
                   label: _initiative_summon_name
                   initiative_source_label: _initiative_entry.label
+                  initiative_rolled: _initiative_entry.initiative_rolled
     - set:
         field: combat.order
         value: _initiative_order_with_summons
@@ -75747,6 +76369,19 @@ tools:
         - list_push:
             list: _initiative_order
             value: _actor_initiative_entry
+    - set:
+        field: _initiative_as_rolled
+        value: _initiative_order
+    - for_each:
+        collection: _initiative_as_rolled
+        as: _swap_asked
+        do:
+        - call: offer_srd_initiative_swap
+          params:
+            actor_state: '{_swap_asked.entity_id}'
+            entries: '{_initiative_order}'
+          export_context:
+            _initiative_order: _swapped_entries
     - sort:
         collection: _initiative_order
         by: initiative_result
@@ -75865,13 +76500,20 @@ tools:
               list: _initiative_details
               value:
                 label: '''Total'''
-                value: _entry.initiative_result
+                value: if(_entry.initiative_rolled == null, _entry.initiative_result, _entry.initiative_rolled)
                 equation:
                   die_sides: 20
                   roll: _entry.roll.total
                   modifier: _entry.modifier
-                  total: _entry.initiative_result
+                  total: if(_entry.initiative_rolled == null, _entry.initiative_result, _entry.initiative_rolled)
             store_as: _initiative_details
+          - condition: _entry.initiative_swapped_with != null
+            on_true:
+            - list_push:
+                list: _initiative_details
+                value:
+                  label: '''Swapped with '' + _entry.initiative_swapped_with'
+                  value: _entry.initiative_result
           - condition: len(_steed_initiative_equations) < 4
             on_true:
             - list_push:
@@ -75883,7 +76525,7 @@ tools:
                     die_sides: 20
                     roll: _entry.roll.total
                     modifier: _entry.modifier
-                    total: _entry.initiative_result
+                    total: if(_entry.initiative_rolled == null, _entry.initiative_result, _entry.initiative_rolled)
     - for_each:
         collection: combatants
         as: _rest_combatant
@@ -76206,6 +76848,20 @@ tools:
     - set:
         field: creature.spell_slot_cast_this_turn
         value: false
+    - condition: creature.spell_option_turn != null or creature.level_spell_turn != null
+      on_true:
+      - set:
+          field: creature.spell_option_ready
+          value: null
+      - set:
+          field: creature.spell_option_turn
+          value: null
+      - set:
+          field: creature.level_spell_turn
+          value: null
+      - set:
+          field: creature.quickened_spell_turn
+          value: null
     - set:
         field: creature.light_extra_attack_available
         value: false
@@ -77725,7 +78381,9 @@ tools:
       export_context:
         _features_said: _features_said
         _die_said: _die_said
+        _bonus_said: _bonus_said
         _total_said: _total_said
+        _chance_note: _chance_note
         _luck_note: _luck_note
         _heroic_note: _heroic_note
         _d20_total: _adjusted_total
@@ -78878,6 +79536,7 @@ tools:
         target_can_see_actor: '{target_can_see_actor}'
         fear_source_in_sight: '{fear_source_in_sight}'
         attack_kind: melee
+        attack_ability: '{_reaction_ability}'
       export_context:
         _condition_advantage: _condition_advantage
         _condition_disadvantage: _condition_disadvantage
@@ -79030,6 +79689,11 @@ tools:
       - set:
           field: _attack_adjusted_total
           value: _attack_roll.total + _heroic_modifier
+    - call: read_srd_critical_range
+      params:
+        actor_state: '{_actor_state_id}'
+      export_context:
+        _critical_from: _critical_from
     - set:
         field: _attack_outcome
         value: miss
@@ -79045,7 +79709,8 @@ tools:
     - set:
         field: _attack_outcome
         value: critical_hit
-      condition: _attack_outcome == 'hit' and _condition_critical_hit == true
+      condition: _attack_outcome == 'hit' and (_condition_critical_hit == true or _attack_roll.total
+        >= _critical_from)
     - set:
         field: _critical_hit
         value: _attack_outcome == 'critical_hit'
@@ -80272,6 +80937,7 @@ tools:
           target_can_see_actor: '{target_can_see_actor}'
           fear_source_in_sight: '{fear_source_in_sight}'
           attack_kind: melee
+          attack_ability: '{_natural_attack_ability}'
         export_context:
           _condition_advantage: _condition_advantage
           _condition_disadvantage: _condition_disadvantage
@@ -80332,10 +80998,15 @@ tools:
       - set:
           field: _unarmed_success
           value: _unarmed_attack_outcome == 'success'
+      - call: read_srd_critical_range
+        params:
+          actor_state: '{_actor_state_id}'
+        export_context:
+          _critical_from: _critical_from
       - set:
           field: _unarmed_critical_hit
           value: _unarmed_success == true and (_unarmed_attack_kind == 'critical_hit' or _condition_critical_hit
-            == true)
+            == true or _d20_test.total >= _critical_from)
       - set:
           field: _mirror_redirected
           value: false
@@ -81890,7 +82561,9 @@ tools:
       export_context:
         _features_said: _features_said
         _die_said: _die_said
+        _bonus_said: _bonus_said
         _total_said: _total_said
+        _chance_note: _chance_note
         _luck_note: _luck_note
         _heroic_note: _heroic_note
         _escape_outcome: _outcome
@@ -81982,6 +82655,10 @@ tools:
           value:
             path: context._features_said
           optional: true
+        - label: Bonus from
+          value:
+            path: context._bonus_said
+          optional: true
         - label: Die raised by
           value:
             path: context._die_said
@@ -81989,6 +82666,10 @@ tools:
         - label: Total raised by
           value:
             path: context._total_said
+          optional: true
+        - label: Extra die
+          value:
+            path: context._chance_note
           optional: true
         - label: Luck
           value:
@@ -82973,6 +83654,10 @@ tools:
           value:
             path: context._features_said
           optional: true
+        - label: Bonus from
+          value:
+            path: context._bonus_said
+          optional: true
         - label: Die raised by
           value:
             path: context._die_said
@@ -82980,6 +83665,10 @@ tools:
         - label: Total raised by
           value:
             path: context._total_said
+          optional: true
+        - label: Extra die
+          value:
+            path: context._chance_note
           optional: true
         - label: Luck
           value:
@@ -83155,7 +83844,9 @@ tools:
       export_context:
         _features_said: _features_said
         _die_said: _die_said
+        _bonus_said: _bonus_said
         _total_said: _total_said
+        _chance_note: _chance_note
         _luck_note: _luck_note
         _heroic_note: _heroic_note
         _d20_total: _adjusted_total
@@ -83392,6 +84083,10 @@ tools:
           value:
             path: context._features_said
           optional: true
+        - label: Bonus from
+          value:
+            path: context._bonus_said
+          optional: true
         - label: Die raised by
           value:
             path: context._die_said
@@ -83399,6 +84094,10 @@ tools:
         - label: Total raised by
           value:
             path: context._total_said
+          optional: true
+        - label: Extra die
+          value:
+            path: context._chance_note
           optional: true
         - label: Luck
           value:
@@ -83598,7 +84297,9 @@ tools:
       export_context:
         _features_said: _features_said
         _die_said: _die_said
+        _bonus_said: _bonus_said
         _total_said: _total_said
+        _chance_note: _chance_note
         _luck_note: _luck_note
         _heroic_note: _heroic_note
         _d20_total: _adjusted_total
@@ -83870,6 +84571,10 @@ tools:
           value:
             path: context._features_said
           optional: true
+        - label: Bonus from
+          value:
+            path: context._bonus_said
+          optional: true
         - label: Die raised by
           value:
             path: context._die_said
@@ -83877,6 +84582,10 @@ tools:
         - label: Total raised by
           value:
             path: context._total_said
+          optional: true
+        - label: Extra die
+          value:
+            path: context._chance_note
           optional: true
         - label: Luck
           value:
@@ -84044,7 +84753,9 @@ tools:
       export_context:
         _features_said: _features_said
         _die_said: _die_said
+        _bonus_said: _bonus_said
         _total_said: _total_said
+        _chance_note: _chance_note
         _luck_note: _luck_note
         _heroic_note: _heroic_note
         _d20_total: _adjusted_total
@@ -84281,6 +84992,10 @@ tools:
           value:
             path: context._features_said
           optional: true
+        - label: Bonus from
+          value:
+            path: context._bonus_said
+          optional: true
         - label: Die raised by
           value:
             path: context._die_said
@@ -84288,6 +85003,10 @@ tools:
         - label: Total raised by
           value:
             path: context._total_said
+          optional: true
+        - label: Extra die
+          value:
+            path: context._chance_note
           optional: true
         - label: Luck
           value:
@@ -85099,6 +85818,9 @@ tools:
       params:
         actor_state: '{_actor_state_id}'
       condition: actor_state != null and actor_state.rage_active == true and _actor_state_id != _target_state_id
+    - call: note_srd_attack_roll
+      params:
+        actor_state: '{_actor_state_id}'
     - condition: combat.turn_active == true and combat.turn_sequence != null
       on_true:
       - set:
@@ -85207,6 +85929,24 @@ tools:
           or 'restrained' in target_state.conditions or 'stunned' in target_state.conditions or 'unconscious'
           in target_state.conditions or ('prone' in target_state.conditions and attack_distance <= 5))
           or _turn_effect_attack_advantage == true or actor_state.spell_foresight == true
+    # What the attacker's features say about a roll with this ability. A creature's own attack names none.
+    - condition: attack_ability != null
+      on_true:
+      - moment:
+          name: test
+          holder: actor_state
+          gives:
+            kind: "'attack_roll'"
+            ability: attack_ability
+            skill: "''"
+            tool: "''"
+        store_as: _attack_features
+      - set:
+          field: _condition_advantage
+          value: true
+        condition: _attack_features.advantage == true
+      - feature: {action: end, holder: actor_state, feature: steady_aimed}
+        condition: _attack_features.next_attack_only == true
     - set:
         field: _condition_disadvantage
         value: (actor_state.armor_untrained == true or _illumination_actor_can_see_target == false or
@@ -85374,6 +86114,9 @@ tools:
     - name: attack_kind
       required: false
       default: unknown
+    - name: attack_ability
+      required: false
+      description: The ability the attack roll uses.
     - param_lasting_state_f791c68f01bb49c8
   derive_srd_attack_mastery:
     description: 'The one place that says which weapon mastery an attack uses. Exports _weapon_mastery: null
@@ -87596,6 +88339,7 @@ tools:
         target_can_see_actor: '{_lite_weapon_target_sees}'
         fear_source_in_sight: '{fear_source_in_sight}'
         attack_kind: '{attack_mode}'
+        attack_ability: '{_actual_weapon_attack_ability}'
       export_context:
         _condition_advantage: _condition_advantage
         _condition_disadvantage: _condition_disadvantage
@@ -87705,6 +88449,11 @@ tools:
       - set:
           field: _attack_adjusted_total
           value: _attack_roll.total + _heroic_modifier
+    - call: read_srd_critical_range
+      params:
+        actor_state: '{_actor_state_id}'
+      export_context:
+        _critical_from: _critical_from
     - set:
         field: _attack_outcome
         value: miss
@@ -87720,7 +88469,8 @@ tools:
     - set:
         field: _attack_outcome
         value: critical_hit
-      condition: _attack_outcome == 'hit' and _condition_critical_hit == true
+      condition: _attack_outcome == 'hit' and (_condition_critical_hit == true or _attack_roll.total
+        >= _critical_from)
     - condition: lasting_state.has_wind_wall == true and attack_mode == 'ranged' and _equipped_weapon_info.ammunition_type
         != null
       on_true:
@@ -94591,6 +95341,149 @@ tools:
       resolve: entity
       model_hidden: true
     - param_time_stop_state_ffde41c75687f2dd
+  offer_srd_save_reroll:
+    description: A saving throw failed. While it fails and a feature the character has lets them roll it again,
+      asks whether to, spends the use and rolls. Exports the roll that stands, _saved_roll, what the feature adds
+      to it, _saved_bonus, and a note for the card, _reroll_note.
+    effects:
+    - set:
+        field: _saved_roll
+        value: roll
+    - set:
+        field: _saved_bonus
+        value: 0
+    - set:
+        field: _reroll_note
+        value: null
+    - set:
+        field: _reroll_kept
+        value: false
+    - set:
+        field: _reroll_tries
+        value: indices(3)
+    - for_each:
+        collection: _reroll_tries
+        as: _reroll_try
+        do:
+        - condition: _reroll_kept != true and ((naturals_decide == true and _saved_roll.total == 1) or ((naturals_decide
+            != true or _saved_roll.total != 20) and _saved_roll.total + total_modifier + _saved_bonus < target_number))
+          on_true:
+          - set:
+              field: _reroll_kept
+              value: true
+          - set:
+              field: _reroll_shown
+              value: _saved_roll.total + total_modifier + _saved_bonus
+          - moment:
+              name: test_failed
+              holder: actor_state
+              gives:
+                kind: "'saving_throw'"
+                ability: ability
+                skill: "''"
+                tool: "''"
+            store_as: _reroll_features
+          - for_each:
+              collection: _reroll_features.rerolls
+              as: _reroll_id
+              do:
+              - condition: _reroll_kept == true
+                on_true:
+                - set:
+                    field: _reroll_row
+                    value: definitions.srd_failed_save_rerolls[_reroll_id]
+                - request_choice:
+                    choice_id: srd-save-reroll
+                    prompt: 'The saving throw fails with {_reroll_shown}. {_reroll_row.question}'
+                    options:
+                    - id: use
+                      label: Roll it again
+                    - id: keep
+                      label: Let the roll stand
+                    decline: keep
+                  store_as: _reroll_choice
+                - condition: _reroll_choice == 'use'
+                  on_true:
+                  - set:
+                      field: _reroll_kept
+                      value: false
+                  - call: spend_srd_resource
+                    params:
+                      target: '{_actor_state_id}'
+                      resource: '{_reroll_row.resource}'
+                      amount: 1
+                  - call: reroll_srd_lowest_d20
+                    params:
+                      roll: '{_saved_roll}'
+                      advantage: '{advantage}'
+                      disadvantage: '{disadvantage}'
+                    export_context:
+                      _saved_roll: _rerolled_d20
+                  - set:
+                      field: _saved_bonus
+                      value: value_or(_reroll_features.reroll_bonus, 0)
+                  - set:
+                      field: _reroll_note
+                      value: "_reroll_row.used + ', +' + text(_saved_bonus) + '. Uses left: ' + text(actor_state.resources[_reroll_row.resource])"
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - name: ability
+      type: string
+      required: false
+    - name: advantage
+      type: boolean
+    - name: disadvantage
+      type: boolean
+    - name: total_modifier
+      type: integer
+    - name: target_number
+      type: integer
+    - name: naturals_decide
+      type: boolean
+  offer_srd_second_chance:
+    description: A roll failed, and a feature the character has can add a die to it. Asks the player whether to
+      roll it, after every failure and without a number, so neither tells how much it missed by. Spends nothing;
+      the roll that asked does.
+    effects:
+    - set:
+        field: _chance_taken
+        value: null
+    - set:
+        field: _chance_roll
+        value: 0
+    - set:
+        field: _chance
+        value: definitions.srd_second_chances[chance]
+    - request_choice:
+        choice_id: srd-second-chance
+        prompt: '{_chance.question}'
+        options:
+        - id: use
+          label: Roll it
+        - id: keep
+          label: Let the roll stand
+        decline: keep
+      store_as: _chance_choice
+    - condition: _chance_choice == 'use'
+      on_true:
+      - dice:
+          expression: d{_chance.die}
+        store_as: _chance_die
+      - set:
+          field: _chance_roll
+          value: _chance_die.total
+      - set:
+          field: _chance_taken
+          value: chance
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: chance
+      type: string
   resolve_srd_bardic_inspiration_die:
     description: A creature holding a Bardic Inspiration die failed a D20 Test by `shortfall`. An expired
       die is dropped. A player's character is asked whether to roll it; any other creature rolls it when
@@ -95276,6 +96169,20 @@ tools:
       visible_to_player: false
     parameters:
     - param_actor_state_d3c054b169a46c77
+  note_srd_attack_roll:
+    description: Remembers that a creature with uses of Rage made an attack roll on its own turn, for the choice it has
+      only before the first one.
+    effects:
+    - set:
+        field: actor_state.attack_roll_turn
+        value: actor_state.turns_started
+      condition: value_or(actor_state.resource_maxima.rage, 0) > 0 and combat.turn_active == true and combat.active_actor
+        == _actor_state_id and actor_state.turns_started != null
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
   qualify_srd_rage_damage:
     description: 'Rage Damage (SRD 5.2.1): a raging creature''s attack using Strength, with a weapon or an
       Unarmed Strike, deals its Rage Damage bonus more. Exports _rage_damage (0 when it doesn''t apply).'
@@ -95810,8 +96717,12 @@ tools:
       - tireless
       - natures_veil
       - magical_cunning
+      - innate_sorcery
+      - reckless_attack
+      - steady_aim
       - font_of_magic
       - font_of_magic_slot
+      - quickened_spell
       - sorcerous_restoration
       - dragon_wings
       - dismiss_dragon_wings
@@ -95824,6 +96735,8 @@ tools:
       - divine_sense
       - divine_sense_again
       - fiendish_resilience
+      - patient_defense
+      - step_of_the_wind
     - name: target_state
       kind: creature
       resolve: entity
@@ -95842,6 +96755,11 @@ tools:
       type: enum
       enum_values: [heal, radiant, necrotic]
       description: What Divine Spark does to the creature.
+      required: false
+    - name: focus_use
+      type: enum
+      enum_values: [free, spend]
+      description: Whether Patient Defense or Step of the Wind is used free or for 1 Focus Point.
       required: false
     - name: resistance_to
       type: enum
@@ -95896,6 +96814,122 @@ tools:
       required: false
       minimum: 1
       maximum: 4
+  ready_srd_spell_option:
+    description: Makes one spell option of caster_state's ready for the next spell of this turn, in place of any
+      other. An option that is ready already is taken back. Nothing is spent. Exports _spell_option_said.
+    effects:
+    - condition: caster_state.spell_option_ready == option and caster_state.spell_option_turn == caster_state.turns_started
+      on_true:
+      - set:
+          field: caster_state.spell_option_ready
+          value: null
+      - set:
+          field: caster_state.spell_option_turn
+          value: null
+      - set:
+          field: _spell_option_said
+          value: definitions.srd_spell_options[option].name + ' is no longer ready.'
+      on_false:
+      - set:
+          field: caster_state.spell_option_ready
+          value: option
+      - set:
+          field: caster_state.spell_option_turn
+          value: caster_state.turns_started
+      - set:
+          field: _spell_option_said
+          value: definitions.srd_spell_options[option].name + ' is ready for your next spell.'
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_caster_state_5310b8b23a525eea
+    - name: option
+      type: enum
+      enum_values:
+      - quickened_spell
+  count_srd_level_spell:
+    description: Remembers the turn caster_state casts a spell of level 1 or higher on, for one who can quicken spells,
+      and refuses it on a turn they quickened another.
+    effects:
+    - condition: combat.turn_active == true and combat.turn_sequence != null and spell_level >= 1
+      on_true:
+      - require:
+          condition: caster_state.quickened_spell_turn == null or caster_state.quickened_spell_turn != combat.turn_sequence
+          error: Quickened Spell was used this turn, so no other spell of level 1 or higher can be cast on it.
+      - set:
+          field: caster_state.level_spell_turn
+          value: combat.turn_sequence
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_caster_state_5310b8b23a525eea
+    - name: spell_level
+      type: integer
+  apply_srd_spell_option:
+    description: Uses the option caster_state made ready this turn on the spell being cast, and pays its Sorcery Points.
+      A spell cast as a Reaction or over a longer time leaves it ready. Exports _spell_option and what it changes in
+      the spell's record, _spell_option_patch; both are null for a spell without one.
+    effects:
+    - set:
+        field: _spell_option
+        value: null
+    - set:
+        field: _spell_option_patch
+        value: null
+    - set:
+        field: _spell_option
+        value: caster_state.spell_option_ready
+      condition: combat.turn_active == true and combat.active_actor == _caster_state_id and caster_state.spell_option_ready
+        != null and caster_state.spell_option_turn == caster_state.turns_started and (casting_time == 'action' or casting_time
+        == 'bonus_action')
+    - condition: _spell_option == 'quickened_spell'
+      on_true:
+      - require:
+          condition: casting_time == 'action'
+          error: Quickened Spell is ready, but this spell isn't cast with an action. Use the feature again to take it
+            back.
+      - require:
+          condition: caster_state.level_spell_turn == null or caster_state.level_spell_turn != combat.turn_sequence
+          error: Quickened Spell can't be used on a turn a spell of level 1 or higher was already cast on.
+      - set:
+          field: _spell_option_patch
+          value:
+            casting_time: "'bonus_action'"
+    - call: count_srd_level_spell
+      params:
+        caster_state: '{_caster_state_id}'
+        spell_level: '{spell_level}'
+    - condition: _spell_option != null
+      on_true:
+      - set:
+          field: caster_state.quickened_spell_turn
+          value: combat.turn_sequence
+        condition: _spell_option == 'quickened_spell'
+      - set:
+          field: _spell_option_cost
+          value: definitions.srd_spell_options[_spell_option].points
+      - call: spend_srd_resource
+        params:
+          target: '{_caster_state_id}'
+          resource: sorcery_point
+          amount: '{_spell_option_cost}'
+      - set:
+          field: caster_state.spell_option_ready
+          value: null
+      - set:
+          field: caster_state.spell_option_turn
+          value: null
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_caster_state_5310b8b23a525eea
+    - name: casting_time
+      type: string
+    - name: spell_level
+      type: integer
   end_srd_feature_condition:
     description: Ends one condition a class feature ends, whatever put it on the creature.
     effects:
@@ -102351,6 +103385,14 @@ tools:
     - set:
         field: lasting_state.turn_effects
         value: _remaining_attack_effects
+    - moment:
+        name: attacked
+        holder: target_state
+      store_as: _attacked_features
+    - set:
+        field: _turn_effect_attack_advantage
+        value: true
+      condition: _attacked_features.attacker_advantage == true
     metadata:
       category: internal
       visible_to_player: false
@@ -104960,6 +106002,26 @@ tools:
     - name: wizard_subclass
       required: false
       default: ''
+  read_srd_casting_features:
+    description: What a character's class features change for one casting, by the class the spell is cast from ('none'
+      for a feat's or a species' spell). Rolls, spends and saves nothing. Exports _casting_features.
+    effects:
+    - moment:
+        name: casting
+        holder: caster_state
+        gives:
+          spell: spell
+          casting_class: casting_class
+      store_as: _casting_features
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_caster_state_5310b8b23a525eea
+    - name: spell
+      type: string
+    - name: casting_class
+      type: string
   validate_srd_spell_grants:
     effects:
     - set:
@@ -105243,6 +106305,9 @@ tools:
           - set:
               field: _grant_ability
               value: _grant.ability
+          - set:
+              field: _grant_class
+              value: if(_grant_policy.class_id == '', 'none', _grant_policy.class_id)
           - set:
               field: _grant_focus
               value: _grant_policy.focus
@@ -105846,26 +106911,31 @@ tools:
       amount: 1
       holder: caster_state
       when: definitions.spells[if(spell in definitions.srd_lite_aliases, definitions.srd_lite_aliases[spell],
-        spell)].casting_time == 'action' and caster_state.pending_srd_completion_id == null and casting_mode
-        != 'ritual'
+        spell)].casting_time == if(caster_state.spell_option_ready == 'quickened_spell' and
+        caster_state.spell_option_turn == caster_state.turns_started, 'none', 'action') and
+        caster_state.pending_srd_completion_id == null and casting_mode != 'ritual'
     - resource: bonus_action
       amount: 1
       holder: caster_state
-      when: caster_state.spell_slow == true and caster_state.control_confusion_active != true and definitions.spells[if(spell
-        in definitions.srd_lite_aliases, definitions.srd_lite_aliases[spell], spell)].casting_time ==
-        'action' and caster_state.pending_srd_completion_id == null and casting_mode != 'ritual'
+      when: caster_state.spell_slow == true and caster_state.control_confusion_active != true and
+        definitions.spells[if(spell in definitions.srd_lite_aliases, definitions.srd_lite_aliases[spell],
+        spell)].casting_time == if(caster_state.spell_option_ready == 'quickened_spell' and
+        caster_state.spell_option_turn == caster_state.turns_started, 'none', 'action') and
+        caster_state.pending_srd_completion_id == null and casting_mode != 'ritual'
     - resource: bonus_action
       amount: 1
       holder: caster_state
       when: definitions.spells[if(spell in definitions.srd_lite_aliases, definitions.srd_lite_aliases[spell],
-        spell)].casting_time == 'bonus_action' and caster_state.pending_srd_completion_id == null and
-        casting_mode != 'ritual'
+        spell)].casting_time == if(caster_state.spell_option_ready == 'quickened_spell' and
+        caster_state.spell_option_turn == caster_state.turns_started, 'action', 'bonus_action') and
+        caster_state.pending_srd_completion_id == null and casting_mode != 'ritual'
     - resource: action
       amount: 1
       holder: caster_state
       when: caster_state.spell_slow == true and definitions.spells[if(spell in definitions.srd_lite_aliases,
-        definitions.srd_lite_aliases[spell], spell)].casting_time == 'bonus_action' and caster_state.pending_srd_completion_id
-        == null and casting_mode != 'ritual'
+        definitions.srd_lite_aliases[spell], spell)].casting_time == if(caster_state.spell_option_ready ==
+        'quickened_spell' and caster_state.spell_option_turn == caster_state.turns_started, 'action',
+        'bonus_action') and caster_state.pending_srd_completion_id == null and casting_mode != 'ritual'
     effects:
     - set:
         field: lasting_state.lasting_tick
@@ -107454,6 +108524,25 @@ tools:
         required: true
         exact_selector: false
       store_as: _spell_definition
+    - condition: caster_state.resource_maxima != null and caster_state.resource_maxima.sorcery_point != null
+      on_true:
+      - set:
+          field: _spell_option
+          value: null
+      - condition: caster_state.pending_srd_completion_id == null and casting_mode != 'ritual'
+        on_true:
+        - call: apply_srd_spell_option
+          params:
+            caster_state: '{_caster_state_id}'
+            casting_time: '{_spell_definition.casting_time}'
+            spell_level: '{_spell_definition.base_level}'
+          export_context:
+            _spell_option: _spell_option
+            _spell_option_patch: _spell_option_patch
+        - set:
+            field: _spell_definition
+            value: merge(_spell_definition, _spell_option_patch)
+          condition: _spell_option_patch != null
     - condition: _ms == 'misty_step'
       on_true:
       - require:
@@ -107557,6 +108646,7 @@ tools:
           ritual: '{_ritual_cast}'
         export_context:
           _casting_ability: _grant_ability
+          _casting_class: _grant_class
           _character_focus_kinds: _grant_focus
           _grant_slots_allowed: _grant_slots_allowed
           _grant_free_limit: _grant_free_limit
@@ -107567,8 +108657,8 @@ tools:
           condition: _ritual_book_required != true or spellbook_readable == true
           error: Ritual Adept requires reading the selected Wizard spell from its spellbook.
       - require:
-          condition: _casting_character_data.abilities[_casting_ability] >= 3 and _casting_character_data.abilities[_casting_ability]
-            <= 20
+          condition: _casting_character_data.abilities[_casting_ability] >= 1 and _casting_character_data.abilities[_casting_ability]
+            <= 30
           error: The character needs a valid spellcasting ability score.
       - set:
           field: _casting_modifier
@@ -107596,6 +108686,13 @@ tools:
           field: _concentration_modifier
           value: _concentration_modifier + _casting_proficiency
         condition: _casting_character_data.saving_throw_proficiencies != null and 'constitution' in _casting_character_data.saving_throw_proficiencies
+      - call: read_srd_casting_features
+        params:
+          caster_state: '{_caster_state_id}'
+          spell: '{_ms}'
+          casting_class: '{_casting_class}'
+        export_context:
+          _casting_features: _casting_features
       - set:
           field: _casting_profile
           value:
@@ -107603,7 +108700,7 @@ tools:
             modifier: _casting_modifier
             scaling_level: _casting_character_data.level
             attack_bonus: _casting_modifier + _casting_proficiency
-            save_dc: 8 + _casting_modifier + _casting_proficiency
+            save_dc: 8 + _casting_modifier + _casting_proficiency + _casting_features.save_dc
             concentration_save_modifier: _concentration_modifier
             proficiency_bonus: _casting_proficiency
       - condition: combat.encounter_active != true and _ms == 'thaumaturgy'
@@ -107782,6 +108879,9 @@ tools:
       - set:
           field: _casting_profile
           value: caster_state.spellcasting_profile
+      - set:
+          field: _casting_features
+          value: null
       - condition: combat.encounter_active != true and _ms == 'thaumaturgy'
         on_true:
         - call: qualify_srd_lite_exploration_thaumaturgy
@@ -108476,6 +109576,28 @@ tools:
         field: _spell_advantage
         value: advantage
       condition: advantage != null
+    - set:
+        field: _casting_advantage
+        value: _casting_features != null and _casting_features.attack_advantage == true
+    - set:
+        field: _one_attack_advantage
+        value: _spell_advantage == true or _casting_advantage == true
+    - condition: _casting_features != null and len(_casting_features.said) > 0
+      on_true:
+      - list_push:
+          list: _spell_detail_rows
+          value:
+            label: '''Advantage from'''
+            value: _casting_features.said
+        condition: _casting_advantage == true and (_spell_definition.family == 'spell_attack_damage' or _spell_definition.family
+          == 'multi_spell_attack_damage' or _spell_definition.family == 'instantaneous_attack_area_save_damage' or _spell_definition.family
+          == 'true_strike')
+      - list_push:
+          list: _spell_detail_rows
+          value:
+            label: '''Save DC raised by'''
+            value: _casting_features.said
+        condition: _casting_features.save_dc > 0 and _spell_definition.save_ability != null and _spell_definition.save_ability != 'none'
     - set:
         field: _spell_disadvantage
         value: false
@@ -109620,7 +110742,7 @@ tools:
               casting_ability: '{_casting_profile.ability}'
               casting_attack_bonus: '{_casting_profile.attack_bonus}'
               casting_scaling_level: '{_casting_profile.scaling_level}'
-              advantage: '{_spell_advantage}'
+              advantage: '{_one_attack_advantage}'
               disadvantage: '{_spell_disadvantage}'
               lasting_state: '{_lasting_state_id}'
               fire_bolt_object_facts: '{fire_bolt_object_facts}'
@@ -109689,7 +110811,7 @@ tools:
               requires_sight: '{_spell_definition.requires_sight}'
               target_distance: '{_cantrip_fact_target_distance}'
               caster_can_see_target: '{_caster_can_see_target}'
-              advantage: '{_spell_advantage}'
+              advantage: '{_one_attack_advantage}'
               disadvantage: '{_spell_disadvantage}'
               target_can_see_caster: '{_target_can_see_caster}'
               enemy_within_5_feet: '{_enemy_within_5_feet}'
@@ -109710,6 +110832,7 @@ tools:
               spell_cast_owner: '{_caster_state_id}'
               actual_spell_level: '{_slot_level}'
               orb_cast_id: '{_spell_source_cast_id}'
+              casting_advantage: '{_casting_advantage}'
             export_context:
               _spell_attack: _spell_attack
               _spell_attack_outcome: _spell_attack_outcome
@@ -109748,6 +110871,9 @@ tools:
                 value: _nested_spell_row
       - condition: _spell_cast_failed != true and (_spell_definition.family == 'multi_spell_attack_damage')
         on_true:
+        - require:
+            condition: _spell_advantage == false
+            error: Shared caller Advantage or Disadvantage cannot be copied across independent spell attacks.
         - call: cast_spell_multi_attack_damage
           params:
             spell: '{_ms}'
@@ -109784,7 +110910,7 @@ tools:
             scalar_caster_sight_supplied: '{_scalar_caster_sight_supplied}'
             scalar_target_can_see_caster: '{_target_can_see_caster}'
             scalar_cover: '{_spell_cover}'
-            scalar_advantage: '{_spell_advantage}'
+            scalar_advantage: '{_casting_advantage}'
             scalar_disadvantage: '{_spell_disadvantage}'
             casting_ability: '{_casting_profile.ability}'
             casting_modifier: '{_casting_profile.modifier}'
@@ -111456,6 +112582,7 @@ tools:
       - call: cast_srd_true_strike
         export_context: '*'
         params:
+          casting_advantage: '{_casting_advantage}'
           caster_state: '{_caster_state_id}'
           caster: '{_caster_id}'
           target: '{_instant_cast__target_id}'
@@ -111501,7 +112628,7 @@ tools:
           construct_save_disadvantage: '{_spell_definition.construct_save_disadvantage}'
           target_distance: '{target_distance}'
           caster_can_see_target: '{_caster_can_see_target}'
-          advantage: '{_spell_advantage}'
+          advantage: '{_one_attack_advantage}'
           disadvantage: '{_spell_disadvantage}'
           target_can_see_caster: '{_target_can_see_caster}'
           enemy_within_5_feet: '{_enemy_within_5_feet}'
@@ -112507,6 +113634,16 @@ tools:
                 value:
                   label: _ignition_object
                   value: '''Ordinary flame ignited.'''
+    - condition: caster_state.resource_maxima != null and caster_state.resource_maxima.sorcery_point != null
+      on_true:
+      - condition: _spell_option != null
+        on_true:
+        - list_push:
+            list: _spell_detail_rows
+            value:
+              label: definitions.srd_spell_options[_spell_option].name
+              value: text(definitions.srd_spell_options[_spell_option].points) + ' Sorcery Points spent, ' + text(caster_state.resources.sorcery_point)
+                + ' left'
     - call: settle_srd_fallen_feature_holders
       condition: state.has_turned_undead == true or state.has_divine_sense == true
     metadata:
@@ -112524,6 +113661,13 @@ tools:
             field: _alias_cast_time
             value: definitions.spells[definitions.srd_lite_aliases[spell]].casting_time
           condition: spell in definitions.srd_lite_aliases and definitions.srd_lite_aliases[spell] in definitions.spells
+        - set:
+            field: _cast_quickly
+            value: caster_state.spell_option_ready == 'quickened_spell' and caster_state.spell_option_turn == caster_state.turns_started
+        - set:
+            field: _cast_level
+            value: definitions.spells[if(spell in definitions.srd_lite_aliases, definitions.srd_lite_aliases[spell], spell)].base_level
+          condition: _cast_time != null or _alias_cast_time != null
         checks:
         - condition: combat.phase == "turn_active"
           reason: Only on your turn in combat.
@@ -112539,6 +113683,17 @@ tools:
             == 'bonus_action' or _cast_time == 'reaction' or _alias_cast_time == 'action' or _alias_cast_time
             == 'bonus_action' or _alias_cast_time == 'reaction'
           reason: That spell takes too long to cast in combat.
+        - condition: _cast_quickly != true or (_cast_time != 'bonus_action' and _alias_cast_time != 'bonus_action')
+          reason: Quickened Spell is ready, but this spell isn't cast with an action.
+        - condition: _cast_quickly != true or _cast_time == 'reaction' or _alias_cast_time == 'reaction' or caster_state.resources.sorcery_point
+            >= definitions.srd_spell_options.quickened_spell.points
+          reason: This takes 2 Sorcery Points.
+        - condition: _cast_quickly != true or _cast_time == 'reaction' or _alias_cast_time == 'reaction' or caster_state.level_spell_turn
+            == null or caster_state.level_spell_turn != combat.turn_sequence
+          reason: You have already cast a spell of level 1 or higher this turn.
+        - condition: _cast_level == null or _cast_level == 0 or caster_state.quickened_spell_turn == null or caster_state.quickened_spell_turn
+            != combat.turn_sequence
+          reason: You used Quickened Spell this turn, so you can't cast another spell of level 1 or higher.
         - condition: not (_cast_time == 'reaction' or _alias_cast_time == 'reaction') or caster_state.reaction_available
             == true
           reason: Reaction already used.
@@ -117652,6 +118807,9 @@ tools:
           attacker_id: '{_caster_state_id}'
         export_context:
           _turn_effect_attack_advantage: _turn_effect_attack_advantage
+      - call: note_srd_attack_roll
+        params:
+          actor_state: '{_caster_state_id}'
       - set:
           field: _spell_attack_advantage
           value: (advantage) or _turn_effect_attack_advantage == true
@@ -118887,6 +120045,9 @@ tools:
             - key: '''advantage'''
               missing: advantage == null
               value: advantage
+            - key: '''casting_advantage'''
+              missing: casting_advantage == null
+              value: casting_advantage
             - key: '''disadvantage'''
               missing: disadvantage == null
               value: disadvantage
@@ -119035,6 +120196,10 @@ tools:
     - param_actual_spell_level_93943fcd145370dd
     - param_spell_cast_owner_f05fc35da48cbe1f
     - param_orb_cast_id_383d9fe9ed0a1cb2
+    - name: casting_advantage
+      type: boolean
+      required: false
+      default: false
   validate_spell_multi_attack_subset_entry:
     pre_conditions:
     - condition: entry_id in attack_targets
@@ -119423,6 +120588,9 @@ tools:
           attacker_id: '{_caster_state_id}'
         export_context:
           _turn_effect_attack_advantage: _turn_effect_attack_advantage
+      - call: note_srd_attack_roll
+        params:
+          actor_state: '{_caster_state_id}'
       - set:
           field: _spell_attack_advantage
           value: (initial_advantage) or _turn_effect_attack_advantage == true
@@ -120163,7 +121331,7 @@ tools:
         == false and scalar_target_can_see_caster == true and scalar_cover == 'none'
       error: Independent spell attacks require their bounded list projections rather than scalar target
         facts.
-    - condition: scalar_advantage == false and scalar_disadvantage == false
+    - condition: scalar_disadvantage == false
       error: Shared caller Advantage or Disadvantage cannot be copied across independent spell attacks.
     - condition: targets_max_distance <= range_feet and all_attack_targets_have_clear_path == true
       error: Every declared spell-attack target must be in range and have a clear path.
@@ -120932,7 +122100,7 @@ tools:
                 caster_can_see_target: '{_multi_caster_can_see_target}'
                 target_can_see_caster: '{_multi_target_can_see_caster}'
                 target_within_5_feet: '{_multi_target_within_5_feet}'
-                initial_advantage: false
+                initial_advantage: '{scalar_advantage}'
                 initial_disadvantage: false
                 enemy_within_5_feet: '{enemy_within_5_feet}'
                 close_enemy_can_see_caster: '{close_enemy_can_see_caster}'
@@ -125256,31 +126424,8 @@ tools:
       visible_to_player: false
     parameters:
     - param_actor_state_d3c054b169a46c77
-  use_monk_focus_action:
-    description: Use Monk’s Focus as one Bonus Action, preserving the normal Action. Patient Defense grants
-      Disengage, plus Dodge for one Focus. Step of the Wind grants Dash, plus Disengage and doubled jump
-      distance this turn for one Focus. At Monk 10 a paid Patient Defense also rolls temporary HP; paid
-      Step may carry one willing nearby Large-or-smaller creature. Fixed benefits derive from saved class
-      data. Supply actual proximity and willingness; no armor restriction applies to these Focus features.
-    pre_conditions:
-    - condition: actor.validation_status == 'validated'
-      error: A quarantined Player Character cannot Disengage.
-    - condition: combat.turn_active == true and combat.active_actor == actor.participant_id
-      error: Only the active creature can take the Disengage action.
-    - condition: not ('incapacitated' in actor_state.conditions or 'paralyzed' in actor_state.conditions
-        or 'petrified' in actor_state.conditions or 'stunned' in actor_state.conditions or 'unconscious'
-        in actor_state.conditions)
-      error: The creature cannot take the Disengage action while incapacitated.
-    - condition: _actor_id == _actor_state_id
-      error: Use the acting Monk’s own saved state.
-    spends:
-    - resource: bonus_action
-      amount: 1
-      holder: actor_state
-    - resource: action
-      amount: 1
-      holder: actor_state
-      when: actor_state.spell_slow == true
+  apply_srd_monk_focus:
+    description: Patient Defense or Step of the Wind, once its Bonus Action is taken. The caller owns the time it takes.
     effects:
     - call: derive_srd_martial_arts
       params:
@@ -125391,6 +126536,89 @@ tools:
     - set:
         field: _focus_movement_remaining
         value: actor_state.movement_remaining
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_626cffaede114fb6
+    - param_actor_state_d3c054b169a46c77
+    - name: feature
+      type: enum
+      enum_values:
+      - patient_defense
+      - step_of_the_wind
+    - name: spend_focus
+      type: boolean
+    - name: temporary_hp_choice
+      type: enum
+      enum_values:
+      - higher
+      - new
+      - keep
+      required: false
+      default: higher
+    - name: companion
+      type: array
+      required: false
+      default: []
+      max_items: 1
+      items:
+        type: object
+        properties:
+          entity_id:
+            type: string
+          distance:
+            type: number
+            minimum: 0
+            maximum: 5
+          willing:
+            type: boolean
+        required:
+        - entity_id
+        - distance
+        - willing
+        additionalProperties: false
+  use_monk_focus_action:
+    description: Use Monk’s Focus as one Bonus Action, preserving the normal Action. Patient Defense grants
+      Disengage, plus Dodge for one Focus. Step of the Wind grants Dash, plus Disengage and doubled jump
+      distance this turn for one Focus. At Monk 10 a paid Patient Defense also rolls temporary HP; paid
+      Step may carry one willing nearby Large-or-smaller creature. Fixed benefits derive from saved class
+      data. Supply actual proximity and willingness; no armor restriction applies to these Focus features.
+    pre_conditions:
+    - condition: actor.validation_status == 'validated'
+      error: A quarantined Player Character cannot Disengage.
+    - condition: combat.turn_active == true and combat.active_actor == actor.participant_id
+      error: Only the active creature can take the Disengage action.
+    - condition: not ('incapacitated' in actor_state.conditions or 'paralyzed' in actor_state.conditions
+        or 'petrified' in actor_state.conditions or 'stunned' in actor_state.conditions or 'unconscious'
+        in actor_state.conditions)
+      error: The creature cannot take the Disengage action while incapacitated.
+    - condition: _actor_id == _actor_state_id
+      error: Use the acting Monk’s own saved state.
+    spends:
+    - resource: bonus_action
+      amount: 1
+      holder: actor_state
+    - resource: action
+      amount: 1
+      holder: actor_state
+      when: actor_state.spell_slow == true
+    effects:
+    - call: apply_srd_monk_focus
+      params:
+        actor: '{_actor_id}'
+        actor_state: '{_actor_state_id}'
+        feature: '{feature}'
+        spend_focus: '{spend_focus}'
+        temporary_hp_choice: '{temporary_hp_choice}'
+        companion: '{companion}'
+      export_context:
+        _focus_effect: _focus_effect
+        _focus_spent: _focus_spent
+        _focus_temp_hp_roll: _focus_temp_hp_roll
+        _focus_temp_hp_after: _focus_temp_hp_after
+        _focus_companion_name: _focus_companion_name
+        _focus_movement_remaining: _focus_movement_remaining
     metadata:
       category: combat
       model_behavior: resolves_player_intent
@@ -128297,6 +129525,7 @@ tools:
           ritual: '{_ritual_cast}'
         export_context:
           _casting_ability: _grant_ability
+          _casting_class: _grant_class
           _character_focus_kinds: _grant_focus
           _grant_slots_allowed: _grant_slots_allowed
           _grant_free_limit: _grant_free_limit
@@ -128307,8 +129536,8 @@ tools:
           condition: _ritual_book_required != true or spellbook_readable == true
           error: Ritual Adept requires reading the selected Wizard spell from its spellbook.
       - require:
-          condition: _casting_character_data.abilities[_casting_ability] >= 3 and _casting_character_data.abilities[_casting_ability]
-            <= 20
+          condition: _casting_character_data.abilities[_casting_ability] >= 1 and _casting_character_data.abilities[_casting_ability]
+            <= 30
           error: The character needs a valid spellcasting ability score.
       - set:
           field: _casting_modifier
@@ -128336,6 +129565,13 @@ tools:
           field: _concentration_modifier
           value: _concentration_modifier + _casting_proficiency
         condition: _casting_character_data.saving_throw_proficiencies != null and 'constitution' in _casting_character_data.saving_throw_proficiencies
+      - call: read_srd_casting_features
+        params:
+          caster_state: '{_caster_state_id}'
+          spell: '{spell}'
+          casting_class: '{_casting_class}'
+        export_context:
+          _casting_features: _casting_features
       - set:
           field: _casting_profile
           value:
@@ -128343,7 +129579,7 @@ tools:
             modifier: _casting_modifier
             scaling_level: _casting_character_data.level
             attack_bonus: _casting_modifier + _casting_proficiency
-            save_dc: 8 + _casting_modifier + _casting_proficiency
+            save_dc: 8 + _casting_modifier + _casting_proficiency + _casting_features.save_dc
             concentration_save_modifier: _concentration_modifier
             proficiency_bonus: _casting_proficiency
       - require:
@@ -134252,6 +135488,11 @@ tools:
         hand_existing_cover_bonus: '{_hand_existing_cover}'
       export_context:
         _effective_target_armor_class: _effective_armor_class
+    - call: read_srd_critical_range
+      params:
+        actor_state: '{_actor_state_id}'
+      export_context:
+        _critical_from: _critical_from
     - set:
         field: _attack_outcome
         value: '''miss'''
@@ -134267,7 +135508,8 @@ tools:
     - set:
         field: _attack_outcome
         value: '''critical_hit'''
-      condition: _attack_outcome == 'hit' and _condition_critical_hit == true
+      condition: _attack_outcome == 'hit' and (_condition_critical_hit == true or _attack_roll.total
+        >= _critical_from)
     - set:
         field: _attack_outcome
         value: '''miss'''
@@ -139006,23 +140248,28 @@ tools:
       amount: 1
       holder: caster_state
       when: definitions.spells[if(spell in definitions.srd_lite_aliases, definitions.srd_lite_aliases[spell],
-        spell)].casting_time == 'action'
+        spell)].casting_time == if(caster_state.spell_option_ready == 'quickened_spell' and
+        caster_state.spell_option_turn == caster_state.turns_started, 'none', 'action')
     - resource: bonus_action
       amount: 1
       holder: caster_state
-      when: caster_state.spell_slow == true and caster_state.control_confusion_active != true and definitions.spells[if(spell
-        in definitions.srd_lite_aliases, definitions.srd_lite_aliases[spell], spell)].casting_time ==
-        'action'
+      when: caster_state.spell_slow == true and caster_state.control_confusion_active != true and
+        definitions.spells[if(spell in definitions.srd_lite_aliases, definitions.srd_lite_aliases[spell],
+        spell)].casting_time == if(caster_state.spell_option_ready == 'quickened_spell' and
+        caster_state.spell_option_turn == caster_state.turns_started, 'none', 'action')
     - resource: bonus_action
       amount: 1
       holder: caster_state
       when: definitions.spells[if(spell in definitions.srd_lite_aliases, definitions.srd_lite_aliases[spell],
-        spell)].casting_time == 'bonus_action'
+        spell)].casting_time == if(caster_state.spell_option_ready == 'quickened_spell' and
+        caster_state.spell_option_turn == caster_state.turns_started, 'action', 'bonus_action')
     - resource: action
       amount: 1
       holder: caster_state
       when: caster_state.spell_slow == true and definitions.spells[if(spell in definitions.srd_lite_aliases,
-        definitions.srd_lite_aliases[spell], spell)].casting_time == 'bonus_action'
+        definitions.srd_lite_aliases[spell], spell)].casting_time == if(caster_state.spell_option_ready ==
+        'quickened_spell' and caster_state.spell_option_turn == caster_state.turns_started, 'action',
+        'bonus_action')
     effects:
     - call: initialize_srd_lite_constants_67df34cdeb2e
       export_context: '*'
@@ -140393,6 +141640,25 @@ tools:
         required: true
         exact_selector: false
       store_as: _spell_definition
+    - condition: caster_state.resource_maxima != null and caster_state.resource_maxima.sorcery_point != null
+      on_true:
+      - set:
+          field: _spell_option
+          value: null
+      - condition: caster_state.pending_srd_completion_id == null and casting_mode != 'ritual'
+        on_true:
+        - call: apply_srd_spell_option
+          params:
+            caster_state: '{_caster_state_id}'
+            casting_time: '{_spell_definition.casting_time}'
+            spell_level: '{_spell_definition.base_level}'
+          export_context:
+            _spell_option: _spell_option
+            _spell_option_patch: _spell_option_patch
+        - set:
+            field: _spell_definition
+            value: merge(_spell_definition, _spell_option_patch)
+          condition: _spell_option_patch != null
     - condition: _ms == 'misty_step'
       on_true:
       - require:
@@ -140494,6 +141760,7 @@ tools:
           ritual: '{_ritual_cast}'
         export_context:
           _casting_ability: _grant_ability
+          _casting_class: _grant_class
           _character_focus_kinds: _grant_focus
           _grant_slots_allowed: _grant_slots_allowed
           _grant_free_limit: _grant_free_limit
@@ -140504,8 +141771,8 @@ tools:
           condition: _ritual_book_required != true or spellbook_readable == true
           error: Ritual Adept requires reading the selected Wizard spell from its spellbook.
       - require:
-          condition: _casting_character_data.abilities[_casting_ability] >= 3 and _casting_character_data.abilities[_casting_ability]
-            <= 20
+          condition: _casting_character_data.abilities[_casting_ability] >= 1 and _casting_character_data.abilities[_casting_ability]
+            <= 30
           error: The character needs a valid spellcasting ability score.
       - set:
           field: _casting_modifier
@@ -140533,6 +141800,13 @@ tools:
           field: _concentration_modifier
           value: _concentration_modifier + _casting_proficiency
         condition: _casting_character_data.saving_throw_proficiencies != null and 'constitution' in _casting_character_data.saving_throw_proficiencies
+      - call: read_srd_casting_features
+        params:
+          caster_state: '{_caster_state_id}'
+          spell: '{_ms}'
+          casting_class: '{_casting_class}'
+        export_context:
+          _casting_features: _casting_features
       - set:
           field: _casting_profile
           value:
@@ -140540,7 +141814,7 @@ tools:
             modifier: _casting_modifier
             scaling_level: _casting_character_data.level
             attack_bonus: _casting_modifier + _casting_proficiency
-            save_dc: 8 + _casting_modifier + _casting_proficiency
+            save_dc: 8 + _casting_modifier + _casting_proficiency + _casting_features.save_dc
             concentration_save_modifier: _concentration_modifier
             proficiency_bonus: _casting_proficiency
       - condition: combat.encounter_active != true and _ms == 'thaumaturgy'
@@ -147801,6 +149075,7 @@ tools:
           target_can_see_actor: '{target_can_see_actor}'
           fear_source_in_sight: '{fear_source_in_sight}'
           attack_kind: '{attack_mode}'
+          attack_ability: '{_actual_weapon_attack_ability}'
         export_context:
           _condition_advantage: _condition_advantage
           _condition_disadvantage: _condition_disadvantage
@@ -147926,6 +149201,11 @@ tools:
         - set:
             field: _attack_adjusted_total
             value: _attack_roll.total + _heroic_modifier
+      - call: read_srd_critical_range
+        params:
+          actor_state: '{_actor_state_id}'
+        export_context:
+          _critical_from: _critical_from
       - set:
           field: _attack_outcome
           value: miss
@@ -147941,7 +149221,8 @@ tools:
       - set:
           field: _attack_outcome
           value: critical_hit
-        condition: _attack_outcome == 'hit' and _condition_critical_hit == true
+        condition: _attack_outcome == 'hit' and (_condition_critical_hit == true or _attack_roll.total
+          >= _critical_from)
       - condition: lasting_state.has_wind_wall == true and attack_mode == 'ranged' and weapon_info.ammunition_type
           != null
         on_true:
@@ -153434,10 +154715,14 @@ tools:
         field: _movement_speed
         value: _movement_speed // 2
       condition: actor_state.spell_slow == true and actor_state.spell_freedom_of_movement != true
+    - moment:
+        name: body
+        holder: actor_state
+      store_as: _speed_features
     - set:
         field: _movement_speed
         value: 0
-      condition: actor_state.haste_lethargy == true
+      condition: actor_state.haste_lethargy == true or _speed_features.speed_zero == true
     - set:
         field: _movement_speed
         value: _movement_speed // 2
@@ -156791,6 +158076,124 @@ tools:
       visible_to_player: false
     parameters:
     - param_actor_state_d3c054b169a46c77
+  read_srd_initiative_ally:
+    description: Whether a creature in Initiative is one a party member can swap with. Exports _initiative_ally.
+    effects:
+    - set:
+        field: _initiative_ally
+        value: creature_state.creature_kind == 'character' and creature_state.is_alive == true and (creature_state.conditions
+          == null or not ('incapacitated' in creature_state.conditions or 'paralyzed' in creature_state.conditions
+          or 'petrified' in creature_state.conditions or 'stunned' in creature_state.conditions or 'unconscious'
+          in creature_state.conditions))
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: creature_state
+      kind: creature
+      resolve: entity
+  offer_srd_initiative_swap:
+    description: Asks the player, for a character whose feature lets them, whether to swap the Initiative just rolled
+      with an ally's. Exports the rolled entries as they then stand, _swapped_entries.
+    effects:
+    - set:
+        field: _swapped_entries
+        value: entries
+    - moment:
+        name: initiative_rolled
+        holder: actor_state
+      store_as: _features
+    - condition: _features.swap == true
+      on_true:
+      - set:
+          field: _swap_own
+          value: null
+      - for_each:
+          collection: entries
+          as: _swap_entry
+          do:
+          - set:
+              field: _swap_own
+              value: _swap_entry
+            condition: _swap_entry.entity_id == _actor_state_id
+      - set:
+          field: _swap_options
+          value: []
+      - list_push:
+          list: _swap_options
+          value:
+            id: '''keep'''
+            label: '''Keep '' + text(_swap_own.initiative_result)'
+      - for_each:
+          collection: entries
+          as: _swap_entry
+          do:
+          - call: read_srd_initiative_ally
+            params:
+              creature_state: '{_swap_entry.entity_id}'
+            export_context:
+              _initiative_ally: _initiative_ally
+          - condition: _initiative_ally == true and _swap_entry.initiative_result != _swap_own.initiative_result
+            on_true:
+            - list_push:
+                list: _swap_options
+                value:
+                  id: _swap_entry.entity_id
+                  label: _swap_entry.label + ', ' + text(_swap_entry.initiative_result)
+      - condition: len(_swap_options) > 1
+        on_true:
+        - request_choice:
+            choice_id: srd-initiative-swap
+            prompt: '{actor_state.name} rolled {_swap_own.initiative_result} for Initiative. Swap with an ally?'
+            options: _swap_options
+            decline: keep
+          store_as: _swap_with
+        - condition: _swap_with != 'keep'
+          on_true:
+          - set:
+              field: _swap_other
+              value: null
+          - for_each:
+              collection: entries
+              as: _swap_entry
+              do:
+              - set:
+                  field: _swap_other
+                  value: _swap_entry
+                condition: _swap_entry.entity_id == _swap_with
+          - set:
+              field: _swapped_entries
+              value: []
+          - for_each:
+              collection: entries
+              as: _swap_entry
+              do:
+              - set:
+                  field: _swap_patch
+                  value: {}
+              - set:
+                  field: _swap_from
+                  value: if(_swap_entry.entity_id == _actor_state_id, _swap_other, _swap_own)
+              - condition: _swap_entry.entity_id == _actor_state_id or _swap_entry.entity_id == _swap_with
+                on_true:
+                - set:
+                    field: _swap_patch
+                    value:
+                      initiative_result: _swap_from.initiative_result
+                      initiative_rolled: if(_swap_entry.initiative_rolled == null, _swap_entry.initiative_result, _swap_entry.initiative_rolled)
+                      initiative_swapped_with: _swap_from.label
+              - list_push:
+                  list: _swapped_entries
+                  value: merge(_swap_entry, _swap_patch)
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - name: entries
+      type: array
+      items:
+        type: object
   resolve_srd_fire_shield_hit:
     effects:
     - set:
@@ -176875,6 +178278,22 @@ tools:
     - param_record_6f8a25da8bc52225
     - param_caster_state_5310b8b23a525eea
     - param_lasting_state_f791c68f01bb49c8
+  read_srd_critical_range:
+    description: The lowest number on the d20 that makes a hit with a weapon or an Unarmed Strike a Critical
+      Hit. Exports _critical_from, 20 for a creature no feature gives a lower one.
+    effects:
+    - moment:
+        name: strike
+        holder: actor_state
+      store_as: _strike_features
+    - set:
+        field: _critical_from
+        value: value_or(_strike_features.critical_from, 20)
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
   read_srd_unseen_feature:
     description: Whether a class feature makes a creature Invisible. An object has no features, so nothing asks
       this of one. Exports _feature_invisible.
@@ -215639,6 +217058,7 @@ tools:
           ritual: '{_ritual_cast}'
         export_context:
           _casting_ability: _grant_ability
+          _casting_class: _grant_class
           _character_focus_kinds: _grant_focus
           _grant_slots_allowed: _grant_slots_allowed
           _grant_free_limit: _grant_free_limit
@@ -215649,8 +217069,8 @@ tools:
           condition: _ritual_book_required != true or spellbook_readable == true
           error: Ritual Adept requires reading the selected Wizard spell from its spellbook.
       - require:
-          condition: caster.data.abilities[_casting_ability] >= 3 and caster.data.abilities[_casting_ability]
-            <= 20
+          condition: caster.data.abilities[_casting_ability] >= 1 and caster.data.abilities[_casting_ability]
+            <= 30
           error: The character needs a valid spellcasting ability score.
       - set:
           field: _casting_modifier
@@ -215678,6 +217098,13 @@ tools:
           field: _concentration_modifier
           value: _concentration_modifier + _casting_proficiency
         condition: caster.data.saving_throw_proficiencies != null and 'constitution' in caster.data.saving_throw_proficiencies
+      - call: read_srd_casting_features
+        params:
+          caster_state: '{_caster_state_id}'
+          spell: '{spell}'
+          casting_class: '{_casting_class}'
+        export_context:
+          _casting_features: _casting_features
       - set:
           field: _casting_profile
           value:
@@ -215685,7 +217112,7 @@ tools:
             modifier: _casting_modifier
             scaling_level: caster.data.level
             attack_bonus: _casting_modifier + _casting_proficiency
-            save_dc: 8 + _casting_modifier + _casting_proficiency
+            save_dc: 8 + _casting_modifier + _casting_proficiency + _casting_features.save_dc
             concentration_save_modifier: _concentration_modifier
             proficiency_bonus: _casting_proficiency
       - require:
@@ -325367,6 +326794,11 @@ tools:
         required: true
         exact_selector: false
       store_as: _spell_definition
+    - call: count_srd_level_spell
+      params:
+        caster_state: '{_caster_state_id}'
+        spell_level: '{_spell_definition.base_level}'
+      condition: caster_state.resource_maxima != null and caster_state.resource_maxima.sorcery_point != null
     - condition: caster_state.meld_stone_source_id != null
       on_true:
       - call: initialize_srd_lite_constants_99a5be8906b0
@@ -325473,6 +326905,7 @@ tools:
           ritual: '{_ritual_cast}'
         export_context:
           _casting_ability: _grant_ability
+          _casting_class: _grant_class
           _character_focus_kinds: _grant_focus
           _grant_slots_allowed: _grant_slots_allowed
           _grant_free_limit: _grant_free_limit
@@ -325483,8 +326916,8 @@ tools:
           condition: _ritual_book_required != true or spellbook_readable == true
           error: Ritual Adept requires reading the selected Wizard spell from its spellbook.
       - require:
-          condition: _casting_character_data.abilities[_casting_ability] >= 3 and _casting_character_data.abilities[_casting_ability]
-            <= 20
+          condition: _casting_character_data.abilities[_casting_ability] >= 1 and _casting_character_data.abilities[_casting_ability]
+            <= 30
           error: The character needs a valid spellcasting ability score.
       - set:
           field: _casting_modifier
@@ -325512,6 +326945,13 @@ tools:
           field: _concentration_modifier
           value: _concentration_modifier + _casting_proficiency
         condition: _casting_character_data.saving_throw_proficiencies != null and 'constitution' in _casting_character_data.saving_throw_proficiencies
+      - call: read_srd_casting_features
+        params:
+          caster_state: '{_caster_state_id}'
+          spell: '{_ms}'
+          casting_class: '{_casting_class}'
+        export_context:
+          _casting_features: _casting_features
       - set:
           field: _casting_profile
           value:
@@ -325519,7 +326959,7 @@ tools:
             modifier: _casting_modifier
             scaling_level: _casting_character_data.level
             attack_bonus: _casting_modifier + _casting_proficiency
-            save_dc: 8 + _casting_modifier + _casting_proficiency
+            save_dc: 8 + _casting_modifier + _casting_proficiency + _casting_features.save_dc
             concentration_save_modifier: _concentration_modifier
             proficiency_bonus: _casting_proficiency
       - require:
@@ -331581,6 +333021,7 @@ tools:
         target_can_see_actor: '{_lite_weapon_target_sees}'
         fear_source_in_sight: '{fear_source_in_sight}'
         attack_kind: '{attack_mode}'
+        attack_ability: '{_actual_weapon_attack_ability}'
       export_context:
         _condition_advantage: _condition_advantage
         _condition_disadvantage: _condition_disadvantage
@@ -331706,6 +333147,11 @@ tools:
       - set:
           field: _attack_adjusted_total
           value: _attack_roll.total + _heroic_modifier
+    - call: read_srd_critical_range
+      params:
+        actor_state: '{_actor_state_id}'
+      export_context:
+        _critical_from: _critical_from
     - set:
         field: _attack_outcome
         value: miss
@@ -331721,7 +333167,8 @@ tools:
     - set:
         field: _attack_outcome
         value: critical_hit
-      condition: _attack_outcome == 'hit' and _condition_critical_hit == true
+      condition: _attack_outcome == 'hit' and (_condition_critical_hit == true or _attack_roll.total
+        >= _critical_from)
     - condition: lasting_state.has_wind_wall == true and attack_mode == 'ranged' and _equipped_weapon_info.ammunition_type
         != null
       on_true:
@@ -332822,7 +334269,7 @@ tools:
         wielding_two_handed: '{wielding_two_handed}'
         mounted: false
         circumstantial_modifier: 0
-        advantage: false
+        advantage: '{casting_advantage}'
         disadvantage: '{_true_strike_nearby_disadvantage}'
         actor_can_see_target: '{_true_strike_can_see}'
         target_can_see_actor: '{_true_strike_target_can_see}'
@@ -332966,6 +334413,10 @@ tools:
       category: internal
       visible_to_player: false
     parameters:
+    - name: casting_advantage
+      type: boolean
+      required: false
+      default: false
     - param_caster_state_5310b8b23a525eea
     - param_caster_933551b622c76cdc
     - param_target_36c2c24d9d69fc48
@@ -333359,6 +334810,9 @@ tools:
           attacker_id: '{_caster_state_id}'
         export_context:
           _turn_effect_attack_advantage: _turn_effect_attack_advantage
+      - call: note_srd_attack_roll
+        params:
+          actor_state: '{_caster_state_id}'
       - set:
           field: _spell_attack_advantage
           value: (advantage) or _turn_effect_attack_advantage == true
@@ -334510,6 +335964,9 @@ tools:
       - set:
           field: _orb_source
           value: lasting_state.pending_srd_actions[pending_action_id].orb_source
+      - set:
+          field: _orb_casting_advantage
+          value: _orb_source.parameters.casting_advantage == true
       - call: resolve_srd_chromatic_orb_leap
         params:
           spell: '{_orb_source.parameters.spell}'
@@ -334553,7 +336010,7 @@ tools:
           requires_sight: '{_orb_source.parameters.requires_sight}'
           target_distance: '{_launch_orb_target_distance}'
           caster_can_see_target: '{_launch_orb_caster_can_see_target}'
-          advantage: false
+          advantage: '{_orb_casting_advantage}'
           disadvantage: false
           target_can_see_caster: '{_launch_orb_target_can_see_caster}'
           enemy_within_5_feet: '{_launch_orb_enemy_within_5_feet}'
@@ -343553,7 +345010,7 @@ tools:
         error: The character steed needs its actual original casting ability; recast an older steed.
     - require:
         condition: caster_character.data.level >= 1 and caster_character.data.level <= 20 and caster_character.data.abilities[steed_state.created_casting_ability]
-          >= 3 and caster_character.data.abilities[steed_state.created_casting_ability] <= 20
+          >= 1 and caster_character.data.abilities[steed_state.created_casting_ability] <= 30
         error: The summoner needs its authoritative current level and casting ability score.
     - set:
         field: _steed_casting_modifier
@@ -350406,9 +351863,9 @@ tools:
       error: The Player Character belongs to a different ruleset package.
     - condition: actor == null or (actor.data.level >= 1 and actor.data.level <= 20)
       error: This traced proficiency mapping supports official character levels 1 through 20.
-    - condition: actor == null or (actor.data.abilities[ability] >= 3 and actor.data.abilities[ability]
-        <= 20)
-      error: This traced character-creation modifier mapping supports ability scores 3 through 20.
+    - condition: actor == null or (actor.data.abilities[ability] >= 1 and actor.data.abilities[ability]
+        <= 30)
+      error: An ability score must be from 1 to 30.
     - condition: actor_state == null or actor_state.memory_unaware != true or kind != 'ability_check'
         or skill != 'perception'
       error: Modify Memory leaves this subject unaware of surrounding stimuli.
@@ -350587,6 +352044,18 @@ tools:
       - set:
           field: _modifier
           value: _form_test_modifier + circumstantial_modifier
+    - moment:
+        name: test_bonus
+        holder: actor_state
+        gives:
+          kind: kind
+          ability: ability
+          skill: skill
+          tool: tool
+      store_as: _bonus_features
+    - set:
+        field: _modifier
+        value: _modifier + _bonus_features.bonus
     - condition: actor_state.spell_slow == true and ability == 'dexterity' and kind == 'saving_throw'
       on_true:
       - set:
@@ -350945,6 +352414,8 @@ tools:
         field: _effective_advantage
         value: true
       condition: _features.advantage == true
+    - feature: {action: end, holder: actor_state, feature: steady_aimed}
+      condition: kind == 'attack_roll' and _features.next_attack_only == true
     - condition: actor_state != null and actor_state.rage_active == true and ability == 'strength' and (kind
         == 'ability_check' or kind == 'saving_throw')
       on_true:
@@ -357103,10 +358574,14 @@ tools:
           field: _movement_speed
           value: _movement_speed // 2
         condition: actor_state.spell_slow == true and actor_state.spell_freedom_of_movement != true
+      - moment:
+          name: body
+          holder: actor_state
+        store_as: _speed_features
       - set:
           field: _movement_speed
           value: 0
-        condition: actor_state.haste_lethargy == true
+        condition: actor_state.haste_lethargy == true or _speed_features.speed_zero == true
       - set:
           field: _movement_speed
           value: _movement_speed // 2
@@ -370848,6 +372323,18 @@ tools:
     - set:
         field: _end_turn_rows
         value: _turn_effect_rows
+    - moment:
+        name: turn_ends
+        holder: actor
+      store_as: _turn_end_features
+    - condition: _turn_end_features.ends_unused == true
+      on_true:
+      - feature: {action: end, holder: actor, feature: reckless_attack}
+      - list_push:
+          list: _end_turn_rows
+          value:
+            label: '''Reckless Attack ended'''
+            value: '''You made no attack roll'''
     - for_each:
         collection: _timed_condition_save_details
         as: _end_turn_save
@@ -376191,10 +377678,14 @@ tools:
         field: _movement_speed
         value: _movement_speed // 2
       condition: actor_state.spell_slow == true and actor_state.spell_freedom_of_movement != true
+    - moment:
+        name: body
+        holder: actor_state
+      store_as: _speed_features
     - set:
         field: _movement_speed
         value: 0
-      condition: actor_state.haste_lethargy == true
+      condition: actor_state.haste_lethargy == true or _speed_features.speed_zero == true
     - set:
         field: _movement_speed
         value: _movement_speed // 2
@@ -387090,9 +388581,10 @@ tools:
       error: The caster does not have the selected spell prepared.
     - condition: caster_state.is_alive == true
       error: A dead caster cannot gain Temporary Hit Points from this spell.
+    # Casting the spell has looked for the slot and spent it by now, so none being left is no fault.
     - condition: slot_resource == 'no_slot' or (slot_level >= base_level and caster_state.resources[slot_resource]
-        != null and caster_state.resources[slot_resource] > 0)
-      error: The selected spell requires an available slot at or above its base level.
+        != null)
+      error: The selected spell requires a slot at or above its base level.
     - condition: family == 'self_temporary_hit_points' and base_level == 1 and base_dice == 2 and temporary_hit_point_die
         == 'd4' and flat_bonus == 4 and temporary_hit_points_per_slot_level == 5 and range_kind == 'self'
         and range_feet == 0
@@ -395172,7 +396664,7 @@ tools:
                 caster_can_see_target: '{_multi_caster_can_see_target}'
                 target_can_see_caster: '{_multi_target_can_see_caster}'
                 target_within_5_feet: '{_multi_target_within_5_feet}'
-                initial_advantage: false
+                initial_advantage: '{scalar_advantage}'
                 initial_disadvantage: false
                 enemy_within_5_feet: '{enemy_within_5_feet}'
                 close_enemy_can_see_caster: '{close_enemy_can_see_caster}'
@@ -403317,6 +404809,7 @@ parameter_declarations:
     - focus_point
     - hit_die
     - indomitable
+    - innate_sorcery
     - lay_on_hands
     - rage
     - second_wind

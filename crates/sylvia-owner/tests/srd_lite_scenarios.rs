@@ -13538,11 +13538,9 @@ fn luma_with_true_strike() -> (J, J) {
     })
 }
 
-/// True Strike in a fight: Luma's dagger reaches the wolf beside her, so the spell begins and
-/// its attack lands. The range-and-reach check is one the engine can read.
-#[test]
-#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
-fn true_strike_begins_against_a_creature_in_reach() {
+/// Luma, her dagger in her hand, does `first` and then casts True Strike at the wolf beside her. `rolls` are
+/// the spell's.
+fn luma_strikes_true(id: &str, first: Vec<J>, rolls: Vec<J>, expect: J) {
     let (sorcerer, mut state) = luma_with_true_strike();
     // Start with the weapon already held, including the grasp the scene's anatomy check reads.
     state["held_items"] = json!(["dagger"]);
@@ -13552,31 +13550,70 @@ fn true_strike_begins_against_a_creature_in_reach() {
         "footprint": luma["footprint"], "height": luma["height"], "form_source_id": null,
         "held_items": ["dagger"], "worn_shield_inventory_item": null,
     });
+    let begins = vec![
+        sturdy_wolf(),
+        tool(
+            "start_combat_encounter_entities",
+            json!({
+            "first_actor": "luma", "second_actor": "wolf-1", "first_surprised": false,
+            "second_surprised": false, "tie_winner": "first",
+            "combat_scenes": [field(vec![luma, body("wolf-1", [5.0, 0.0, 0.0], "beast")])]}),
+        ),
+    ];
+    let strikes = vec![
+        tool(
+            "begin_srd_spell_action",
+            json!({
+            "spell": "true_strike", "caster": "luma", "caster_state": "luma", "target": "wolf-1",
+            "slot_resource": "cantrip",
+            "verbal_component_available": true, "somatic_component_available": true,
+            "material_component_available": true, "material_item_ids": ["dagger"],
+            "true_strike_weapon": "dagger", "true_strike_attack_mode": "melee",
+            "true_strike_damage_choice": "weapon", "true_strike_two_handed": false}),
+        ),
+        tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"})),
+    ];
+    let calls = [begins, first, strikes].concat();
+    let rolls = [vec![d20(15), d20(5)], rolls].concat();
     let result = play(json!({
-        "id": "true-strike-reach", "description": "The starter sorcerer casts True Strike with her dagger.",
+        "id": id, "description": "The starter sorcerer casts True Strike with her dagger.",
         "covers": [],
         "initial_state": [{"key": "entities", "value": {"luma": state}}],
         "participants": [sorcerer],
-        "rolls": [d20(15), d20(5), d20(14), {"sides": 4, "value": 3}],
-        "steps": [step("I guide my dagger into the wolf with True Strike.", vec![
-            sturdy_wolf(),
-            tool("start_combat_encounter_entities", json!({
-                "first_actor": "luma", "second_actor": "wolf-1", "first_surprised": false,
-                "second_surprised": false, "tie_winner": "first",
-                "combat_scenes": [field(vec![luma, body("wolf-1", [5.0, 0.0, 0.0], "beast")])]})),
-            tool("begin_srd_spell_action", json!({
-                "spell": "true_strike", "caster": "luma", "caster_state": "luma", "target": "wolf-1",
-                "slot_resource": "cantrip",
-                "verbal_component_available": true, "somatic_component_available": true,
-                "material_component_available": true, "material_item_ids": ["dagger"],
-                "true_strike_weapon": "dagger", "true_strike_attack_mode": "melee",
-                "true_strike_damage_choice": "weapon", "true_strike_two_handed": false})),
-            tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"})),
-        ], json!([committed(2), committed(3),
-            {"subject": "tool_results", "path": [3, "result", "result", "result_card", "details", 2],
-             "equals": {"label": "Target AC", "value": 12, "emphasis": false}}]))]
+        "rolls": rolls,
+        "steps": [step("I guide my dagger into the wolf with True Strike.", calls, expect)]
     }));
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// True Strike in a fight: Luma's dagger reaches the wolf beside her, so the spell begins and
+/// its attack lands. The range-and-reach check is one the engine can read.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn true_strike_begins_against_a_creature_in_reach() {
+    luma_strikes_true(
+        "true-strike-reach",
+        vec![],
+        vec![d20(14), json!({"sides": 4, "value": 3})],
+        json!([committed(2), committed(3),
+            {"subject": "tool_results", "path": [3, "result", "result", "result_card", "details", 2],
+             "equals": {"label": "Target AC", "value": 12, "emphasis": false}}]),
+    );
+}
+
+/// The attack True Strike makes is an attack roll of a Sorcerer spell, so Innate Sorcery gives it
+/// Advantage: the 3 would miss, and the 14 beside it lands.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_true_strike_has_the_advantage_of_innate_sorcery() {
+    luma_strikes_true(
+        "true-strike-innate-sorcery",
+        vec![tool("use_srd_feature", json!({"actor": "luma", "feature": "innate_sorcery"}))],
+        vec![d20(3), d20(14), json!({"sides": 4, "value": 3})],
+        json!([committed(2), committed(3), committed(4),
+            {"subject": "tool_results", "path": [4, "result", "result", "result_card", "details", 0],
+             "equals": {"label": "D20 results", "value": [14, 3], "emphasis": false}}]),
+    );
 }
 
 /// A feature tile on the Character panel, for `actor`.
@@ -14399,6 +14436,144 @@ fn fighter_of_level(level: i64) -> (J, J) {
     fighter["data"]["level"] = json!(level);
     fighter["data"]["classes"] = json!([{"id": "fighter", "level": level}]);
     (fighter, state)
+}
+
+/// A level 20 Barbarian has Strength 24 from Primal Champion: a check with it adds 7. The rules
+/// refused every check with a score above 20.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_strength_of_24_makes_a_check() {
+    let (mut barbarian, state) = starter("barbarian", "mara");
+    barbarian["data"]["level"] = json!(20);
+    barbarian["data"]["classes"] = json!([{"id": "barbarian", "level": 20}]);
+    barbarian["data"]["abilities"]["strength"] = json!(24);
+    let result = play(json!({
+        "id": "strength-24-check", "covers": [],
+        "description": "A level 20 Barbarian forces a door.",
+        "initial_state": [{"key": "entities", "value": {"mara": state}}],
+        "participants": [barbarian], "rolls": rolled(20, &[10]),
+        "steps": [step("I force the door.", vec![skill_check("mara", "strength", "athletics")], json!([
+            committed(0),
+            {"subject": "tool_results", "path": [0, "result", "result", "context", "_ability_modifier"], "equals": 7}
+        ]))]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A level 19 Bard whose Epic Boon raised Charisma to 21 casts, by `cast`. The save is against 19
+/// (8 + 6 + 5): the wolf's 17 + 1 fails. The rules refused every spell with a score above 20.
+fn a_charisma_of_21_casts(id: &str, cast: Vec<J>) {
+    let (mut bard, bard_state) = rift_member(0, "neri", None);
+    bard["data"]["level"] = json!(19);
+    bard["data"]["classes"] = json!([{"id": "bard", "level": 19}]);
+    bard["data"]["abilities"]["charisma"] = json!(21);
+    let mut replies = vec![
+        wolf(),
+        tool(
+            "start_combat_encounter_entities",
+            json!({
+            "first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+            "second_surprised": false, "tie_winner": "first",
+            "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
+                                         body("wolf-1", [10.0, 0.0, 0.0], "beast")])]}),
+        ),
+    ];
+    let last = replies.len() + cast.len() - 1;
+    replies.extend(cast);
+    let rolls = [rolled(20, &[15, 5, 17]), rolled(6, &[2, 3, 4])].concat();
+    let result = play(json!({
+        "id": id, "covers": [],
+        "description": "A level 19 Bard with Charisma 21 casts Dissonant Whispers.",
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+        "participants": [bard],
+        "rolls": rolls,
+        "steps": [step("I whisper the wolf's doom at it.", replies, json!([
+            committed(last),
+            {"subject": "state", "path": [ENTITIES, "wolf-1", "hp"], "equals": 2}
+        ]))]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_charisma_of_21_casts_in_two_steps() {
+    a_charisma_of_21_casts("charisma-21-begins", whispers_cast());
+}
+
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_charisma_of_21_casts_in_one_step() {
+    let cast = tool(
+        "cast_spell",
+        json!({"spell": "dissonant_whispers", "caster": "neri", "caster_state": "neri",
+               "slot_resource": "spell_slot_1", "verbal_component_available": true, "target": "wolf-1"}),
+    );
+    a_charisma_of_21_casts("charisma-21-one-step", vec![cast]);
+}
+
+/// A score can be above 20 for another reason than a level: as a Hippopotamus, by Polymorph, Bram has
+/// Strength 21 and his check adds 5. His own is 17.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_strength_of_21_from_a_spell_makes_a_check() {
+    let (mut bard, mut bard_state) = rift_member(0, "neri", None);
+    bard["data"]["level"] = json!(8);
+    bard["data"]["classes"] = json!([{"id": "bard", "level": 8}]);
+    for spells in [&mut bard["data"]["spellcasting_grants"][0]["spells"], &mut bard_state["prepared_spells"]]
+    {
+        spells.as_array_mut().unwrap().push(json!("polymorph"));
+    }
+    bard_state["resources"]["spell_slot_4"] = json!(1);
+    bard_state["resource_maxima"]["spell_slot_4"] = json!(1);
+    let (fighter, fighter_state) = fighter_of_level(8);
+    let polymorph = tool(
+        "cast_spell_outside_combat",
+        json!({"spell": "polymorph", "caster": "neri", "caster_state": "neri", "target": "bram",
+               "target_character": "bram", "targets": ["bram"], "target_distance": 10,
+               "slot_resource": "spell_slot_4",
+               "verbal_component_available": true,
+               "somatic_component_available": true, "material_component_available": true,
+               "material_item_ids": ["lute"], "targets_max_distance": 10, "caster_can_see_all_targets": true,
+               "all_targets_have_clear_path": true, "transformation_form": "hippopotamus",
+               "forego_save_targets": ["bram"]}),
+    );
+    let result = play(json!({
+        "id": "strength-21-by-a-spell", "covers": [],
+        "description": "Neri turns Bram into a Hippopotamus, and he forces a door.",
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state, "bram": fighter_state}}],
+        "participants": [bard, fighter], "rolls": rolled(20, &[10]),
+        "steps": [step("Bram, be a Hippopotamus. Now force that door.",
+                       vec![polymorph, skill_check("bram", "strength", "athletics")], json!([
+            committed(0), committed(1),
+            {"subject": "state", "path": [ENTITIES, "bram", "form_ability_scores", "strength"], "equals": 21},
+            {"subject": "tool_results", "path": [1, "result", "result", "context", "_ability_modifier"], "equals": 5}
+        ]))]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A score driven down to 2 still makes a check, with -4 (the book's table for 2 and 3). The sheet
+/// keeps his own Strength of 17; what lowered it is saved beside it.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_strength_lowered_to_2_makes_a_check() {
+    let (fighter, mut state) = fighter_of_level(5);
+    state["ability_scores"] = fighter["data"]["abilities"].clone();
+    state["ability_scores"]["strength"] = json!(2);
+    state["has_recovery_ability_reductions"] = json!(true);
+    state["recovery_ability_sources"] = json!([{"ability": "strength", "amount": 15}]);
+    let result = play(json!({
+        "id": "strength-2-check", "covers": [],
+        "description": "Bram's Strength is down to 2, and he forces a door.",
+        "initial_state": [{"key": "entities", "value": {"bram": state}}],
+        "participants": [fighter], "rolls": rolled(20, &[15]),
+        "steps": [step("I force the door.", vec![skill_check("bram", "strength", "athletics")], json!([
+            committed(0),
+            {"subject": "tool_results", "path": [0, "result", "result", "context", "_ability_modifier"], "equals": -4}
+        ]))]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
 /// Bram, his turn first, 5 ft from the sturdy wolf.
@@ -17654,35 +17829,39 @@ fn a_042_barbarian_chooses_the_mastery_level_4_never_asked_for() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
-/// A Sorcerer's level 2 gives Metamagic, and no option of it has a rule yet. The card doesn't ask for one, the
-/// level is taken without it, and no card asks for it afterwards. The pick stays owed until an option works.
+/// A Sorcerer's level 2 gives Metamagic. The card asks for the one option that has a rule, and with it saved the
+/// feature is hers: all that stops it here is that there is no fight.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
-fn a_sorcerers_level_2_is_taken_while_no_metamagic_option_works() {
+fn a_sorcerers_level_2_offers_the_metamagic_option_that_works() {
     let (luma, mut state) = starter("sorcerer", "luma");
     state["advancement_target"] = json!(2);
     let card = |picks: &J, missing: J| {
         json!({"kind": "level_up_card", "character": "luma", "picks": picks,
                "expect": [{"subject": "receipt", "path": ["missing"], "equals": missing}]})
     };
-    let open = json!({"class": "sorcerer", "hit_points": "fixed"});
-    let mut picks = open.clone();
-    picks["spell_learning"] = json!({"sorcerer_spells": ["burning_hands", "sleep"]});
-    let nothing = json!([{"subject": "level_up_offers", "path": [], "equals": []}]);
+    let mut picks = json!({"class": "sorcerer", "hit_points": "fixed",
+                           "spell_learning": {"sorcerer_spells": ["burning_hands", "sleep"]}});
+    let without = picks.clone();
+    picks["option_learning"] = json!({"metamagic": ["quickened_spell"]});
+    let uses = tool("use_srd_feature", json!({"actor": "luma", "feature": "quickened_spell"}));
     let result = play_then(
         json!({
-            "id": "sorcerer-2-no-metamagic", "description": "A Sorcerer's level 2 while no Metamagic option works.",
+            "id": "sorcerer-2-metamagic", "description": "A Sorcerer chooses Quickened Spell at level 2.",
             "covers": [],
             "initial_state": [{"key": "entities", "value": {"luma": state}},
                               {"key": "state", "value": rift_041_state()}],
             "participants": [luma], "rolls": [],
             "steps": [
-                card(&open, json!(["spell_learning.sorcerer_spells"])),
+                card(&without, json!(["option_learning.metamagic"])),
                 card(&picks, json!([])),
                 {"kind": "player_action", "source": {"kind": "level_up"},
                  "selection": {"character": "luma", "picks": picks},
                  "expect": [{"subject": "receipt", "path": ["status"], "equals": "committed"}]},
-                step("I warm my hands.", vec![], nothing)
+                step("I try to hurry a spell.", vec![uses], json!([
+                    refused(0, "There is no fight."),
+                    {"subject": "level_up_offers", "path": [], "equals": []}
+                ]))
             ]
         }),
         |directory| {
@@ -17690,7 +17869,9 @@ fn a_sorcerers_level_2_is_taken_while_no_metamagic_option_works() {
             assert_eq!(saved_sheet(directory, "luma")["level"], 2);
             let options = saved_state(directory, "luma")["class_options"].clone();
             let chosen = options.as_array().into_iter().flatten();
-            assert_eq!(chosen.filter(|option| option["set"] == "metamagic").count(), 0, "{options}");
+            let chosen: Vec<&J> =
+                chosen.filter(|option| option["set"] == "metamagic").map(|option| &option["id"]).collect();
+            assert_eq!(chosen, ["quickened_spell"], "{options}");
         },
     );
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());

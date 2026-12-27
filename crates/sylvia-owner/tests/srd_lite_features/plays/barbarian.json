@@ -598,5 +598,322 @@
         {"at": "did.1.status", "equals": "rejected", "book": "allowed"}
       ]}
     ]
+  },
+  "barbarian.reckless_attack/attack": {
+    "hero": {"level": 2, "abilities": {"strength": 16}, "pools": {"rage": [2, 2]}},
+    "fight": true,
+    "rolls": [[20, 4], [20, 13], [12, 5]],
+    "steps": [
+      {
+        "do": [
+          {"use": "reckless_attack"},
+          {"attacks": {"weapon": "greataxe", "ability": "strength", "mode": "melee"}}
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "did.1.context._attack_adjusted_total", "book": "total"},
+          {"at": "wolf.hp", "equals": 32}
+        ]
+      }
+    ]
+  },
+  "barbarian.reckless_attack/all-attacks": {
+    "hero": {
+      "level": 5,
+      "abilities": {"strength": 16},
+      "pools": {"rage": [2, 3]},
+      "holds": {"main_hand": "greatsword", "off_hand": "greatsword"}
+    },
+    "fight": true,
+    "wolf": {"hit_points": 200},
+    "rolls": [[20, 4], [20, 13], [6, 1], [6, 1], [20, 12], [20, 2], [6, 1], [6, 1]],
+    "steps": [
+      {
+        "do": [
+          {"use": "reckless_attack"},
+          {"attacks": {"weapon": "greatsword", "ability": "strength", "mode": "melee"}},
+          {"attacks": {"weapon": "greatsword", "ability": "strength", "mode": "melee"}}
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "did.2.status", "equals": "action_committed"},
+          {"at": "did.1.context._effective_advantage", "book": "first_has_advantage"},
+          {"at": "did.2.context._effective_advantage", "book": "second_has_advantage"}
+        ]
+      }
+    ]
+  },
+  "barbarian.reckless_attack/too-late": {
+    "hero": {
+      "level": 5,
+      "abilities": {"strength": 16},
+      "pools": {"rage": [2, 3]},
+      "holds": {"main_hand": "greatsword", "off_hand": "greatsword"}
+    },
+    "fight": true,
+    "wolf": {"hit_points": 200},
+    "rolls": [[20, 12], [6, 1], [6, 1], [20, 12], [6, 1], [6, 1]],
+    "steps": [
+      {
+        "do": [
+          {"attacks": {"weapon": "greatsword", "ability": "strength", "mode": "melee"}},
+          {"use": "reckless_attack"},
+          {"attacks": {"weapon": "greatsword", "ability": "strength", "mode": "melee"}}
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "rejected", "book": "allowed"},
+          {"at": "did.2.status", "equals": "action_committed"},
+          {"at": "did.2.context._effective_advantage", "equals": false}
+        ]
+      }
+    ]
+  },
+  "barbarian.reckless_attack/opportunity-attack": {
+    "hero": {"level": 2, "abilities": {"strength": 16}, "pools": {"rage": [2, 2]}},
+    "fight": true,
+    "before_the_fight": [{"record_srd_creature_relationship": {"actor_state": "hero", "toward_state": "wolf-1", "attitude": "hostile"}}],
+    "rolls": [[20, 1], [20, 2], [20, 3], [20, 15], [12, 5]],
+    "steps": [
+      {
+        "do": [
+          {"use": "reckless_attack"},
+          {"attacks": {"weapon": "greataxe", "ability": "strength", "mode": "melee"}},
+          {"ends_the_turn": true},
+          {"move_srd_scene_creature": {"actor_state": "wolf-1", "destination": [30, 0, 0]}}
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.3.status", "equals": "action_committed"},
+          {"at": "combat.opportunity_attack_pending", "equals": true}
+        ]
+      },
+      {
+        "do": [
+          {
+            "prepare_srd_coordinate_opportunity": {
+              "reactor_state": "hero",
+              "actor_can_see_target": true,
+              "target_can_see_actor": true,
+              "take_reaction": true,
+              "weapon": "greataxe",
+              "attack_ability": "strength"
+            }
+          },
+          {
+            "resolve_opportunity_attack": {
+              "target_is_charmer": false,
+              "fear_source_in_sight": false,
+              "advantage": false,
+              "disadvantage": false
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "saved.resolve_opportunity_attack.0.context._effective_advantage", "book": "has_advantage"},
+          {"at": "wolf.hp", "equals": 32}
+        ]
+      }
+    ]
+  },
+  "barbarian.reckless_attack/enemies": {
+    "hero": {"level": 2, "abilities": {"strength": 16}, "pools": {"rage": [2, 2]}},
+    "fight": true,
+    "rolls": [[20, 1], [20, 2], [20, 2], [20, 15], [4, 2]],
+    "steps": [
+      {
+        "do": [
+          {"use": "reckless_attack"},
+          {"attacks": {"weapon": "greataxe", "ability": "strength", "mode": "melee"}},
+          {"ends_the_turn": true},
+          {
+            "resolve_adjudicated_creature_attack": {
+              "target": "hero",
+              "attack_mode": "melee",
+              "normal_range": 5,
+              "long_range": 5,
+              "target_is_charmer": false,
+              "fear_source_in_sight": false,
+              "attack_name": "Bite",
+              "attack_modifier": 4,
+              "damage_expression": "d4",
+              "damage_modifier": 1,
+              "damage_type": "piercing",
+              "advantage": false,
+              "disadvantage": false
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.3.status", "equals": "action_committed"},
+          {"at": "saved.resolve_adjudicated_creature_attack.0.context._effective_advantage", "book": "enemy_has_advantage"}
+        ]
+      }
+    ]
+  },
+  "barbarian.reckless_attack/dexterity": {
+    "hero": {
+      "level": 2,
+      "abilities": {"strength": 16, "dexterity": 14},
+      "pools": {"rage": [2, 2]},
+      "holds": {"main_hand": "dagger", "off_hand": null}
+    },
+    "fight": true,
+    "rolls": [[20, 15], [4, 3], [20, 2], [20, 15], [4, 2]],
+    "steps": [
+      {
+        "do": [
+          {"use": "reckless_attack"},
+          {
+            "resolve_combat_attack": {
+              "actor": "hero",
+              "target": "wolf-1",
+              "weapon": "dagger",
+              "attack_sequence": "primary",
+              "use_graze_on_miss": false,
+              "attack_mode": "melee",
+              "attack_ability": "dexterity",
+              "circumstantial_modifier": 0,
+              "advantage": false,
+              "disadvantage": false,
+              "target_is_charmer": false,
+              "fear_source_in_sight": false,
+              "wielding_two_handed": false
+            }
+          },
+          {"ends_the_turn": true},
+          {
+            "resolve_adjudicated_creature_attack": {
+              "target": "hero",
+              "attack_mode": "melee",
+              "normal_range": 5,
+              "long_range": 5,
+              "target_is_charmer": false,
+              "fear_source_in_sight": false,
+              "attack_name": "Bite",
+              "attack_modifier": 4,
+              "damage_expression": "d4",
+              "damage_modifier": 1,
+              "damage_type": "piercing",
+              "advantage": false,
+              "disadvantage": false
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "did.3.status", "equals": "action_committed"},
+          {"at": "saved.resolve_combat_attack.0.context._effective_advantage", "book": "has_advantage"},
+          {"at": "saved.resolve_adjudicated_creature_attack.0.context._effective_advantage", "book": "enemy_has_advantage"}
+        ]
+      }
+    ]
+  },
+  "barbarian.reckless_attack/with-disadvantage": {
+    "hero": {
+      "level": 2,
+      "abilities": {"strength": 16},
+      "pools": {"rage": [2, 2]},
+      "state": {"conditions": ["poisoned"]}
+    },
+    "fight": true,
+    "rolls": [[20, 12], [12, 5]],
+    "steps": [
+      {
+        "do": [
+          {"use": "reckless_attack"},
+          {"attacks": {"weapon": "greataxe", "ability": "strength", "mode": "melee"}}
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "did.1.context._attack_roll.count", "book": "d20s_rolled"},
+          {"at": "did.1.context._condition_advantage", "equals": true},
+          {"at": "did.1.context._condition_disadvantage", "equals": true}
+        ]
+      }
+    ]
+  },
+  "barbarian.reckless_attack/own-advantage-ends": {
+    "hero": {"level": 2, "abilities": {"strength": 16}, "pools": {"rage": [2, 2]}},
+    "fight": true,
+    "rolls": [[20, 4], [20, 13], [12, 5], [20, 12], [12, 5]],
+    "steps": [
+      {
+        "do": [
+          {"use": "reckless_attack"},
+          {"attacks": {"weapon": "greataxe", "ability": "strength", "mode": "melee"}},
+          {"ends_the_turn": true},
+          {"ends_the_turn": true}
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "did.3.status", "equals": "action_committed"},
+          {"at": "did.1.context._effective_advantage", "equals": true}
+        ]
+      },
+      {
+        "do": [{"attacks": {"weapon": "greataxe", "ability": "strength", "mode": "melee"}}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.0.context._effective_advantage", "book": "has_advantage"}
+        ]
+      }
+    ]
+  },
+  "barbarian.reckless_attack/enemy-advantage-ends": {
+    "hero": {"level": 2, "abilities": {"strength": 16}, "pools": {"rage": [2, 2]}},
+    "fight": true,
+    "rolls": [[20, 4], [20, 13], [12, 5], [20, 12], [12, 5], [20, 15], [4, 2]],
+    "steps": [
+      {
+        "do": [
+          {"use": "reckless_attack"},
+          {"attacks": {"weapon": "greataxe", "ability": "strength", "mode": "melee"}},
+          {"ends_the_turn": true},
+          {"ends_the_turn": true}
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "did.3.status", "equals": "action_committed"}
+        ]
+      },
+      {
+        "do": [
+          {"attacks": {"weapon": "greataxe", "ability": "strength", "mode": "melee"}},
+          {"ends_the_turn": true},
+          {
+            "resolve_adjudicated_creature_attack": {
+              "target": "hero",
+              "attack_mode": "melee",
+              "normal_range": 5,
+              "long_range": 5,
+              "target_is_charmer": false,
+              "fear_source_in_sight": false,
+              "attack_name": "Bite",
+              "attack_modifier": 4,
+              "damage_expression": "d4",
+              "damage_modifier": 1,
+              "damage_type": "piercing",
+              "advantage": false,
+              "disadvantage": false
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.2.status", "equals": "action_committed"},
+          {"at": "saved.resolve_adjudicated_creature_attack.0.context._effective_advantage", "book": "enemy_has_advantage"}
+        ]
+      }
+    ]
   }
 }

@@ -505,5 +505,47 @@
     ]
   },
   "druid.wild_shape/merged": {"waits": "No rule applies a Cloak of Protection yet (#1585).", "steps": []},
-  "druid.wild_shape/worn": {"waits": "No rule applies a Cloak of Protection yet (#1585).", "steps": []}
+  "druid.wild_shape/worn": {"waits": "No rule applies a Cloak of Protection yet (#1585).", "steps": []},
+  "druid.primal_order/magician-cantrips": {
+    "feature": "magician",
+    "hero": {"level": 1, "data": {"druid_order": "magician"}},
+    "cantrips_counted": true
+  },
+  "druid.primal_order/nature": {
+    "feature": "magician",
+    "hero": {"level": 1, "abilities": {"intelligence": 12, "wisdom": 16}, "data": {"druid_order": "magician"}},
+    "rolls": [[20, 10]],
+    "steps": [
+      {"do": [{"checks": ["intelligence", "nature"]}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.context._adjusted_total", "book": "total"},
+        {"at": "did.0.card.details.1.label", "equals": "Bonus from"},
+        {"at": "did.0.card.details.1.value", "equals": ["Magician"]}
+      ]}
+    ]
+  },
+  "druid.primal_order/minimum": {
+    "feature": "magician",
+    "hero": {"level": 1, "abilities": {"intelligence": 12, "wisdom": 8}, "data": {"druid_order": "magician"}},
+    "rolls": [[20, 10]],
+    "steps": [
+      {"do": [{"checks": ["intelligence", "arcana"]}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.context._adjusted_total", "book": "total"},
+        {"at": "did.0.card.details.1.label", "equals": "Bonus from"},
+        {"at": "did.0.card.details.1.value", "equals": ["Magician"]}
+      ]}
+    ]
+  },
+  "druid.primal_order/religion": {
+    "feature": "magician",
+    "hero": {"level": 1, "abilities": {"intelligence": 12, "wisdom": 16}, "data": {"druid_order": "magician", "skill_proficiencies": ["insight", "arcana", "nature", "survival", "perception", "animal_handling", "medicine", "stealth"]}},
+    "rolls": [[20, 10]],
+    "steps": [
+      {"do": [{"checks": ["intelligence", "religion"]}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.context._adjusted_total", "book": "total"}
+      ]}
+    ]
+  }
 }
