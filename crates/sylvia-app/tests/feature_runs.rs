@@ -146,17 +146,25 @@ impl Night {
         parameters: &Json,
     ) -> Result<MechanicOutcome, MechanicFailure> {
         let declaration = installed.tools.iter().find(|declared| declared.name == tool).expect("a tool");
-        materialize_package_mechanic(NAMESPACE, "1.0.0", &"a".repeat(64), declaration, &installed.runtime)
-            .unwrap_or_else(|error| panic!("{tool} materializes: {error:?}"))
-            .execute(&MechanicContext {
-                campaign_id: "campaign".into(),
-                turn_id: "turn".into(),
-                action_id: "action".into(),
-                state: self.roots(),
-                parameters: parameters.as_object().expect("inputs").clone(),
-                participants: self.participants(),
-                choice_resolution: None,
-            })
+        materialize_package_mechanic(
+            NAMESPACE,
+            "1.0.0",
+            &"a".repeat(64),
+            declaration,
+            &installed.runtime,
+            &[],
+        )
+        .unwrap_or_else(|error| panic!("{tool} materializes: {error:?}"))
+        .execute(&MechanicContext {
+            campaign_id: "campaign".into(),
+            turn_id: "turn".into(),
+            action_id: "action".into(),
+            state: self.roots(),
+            parameters: parameters.as_object().expect("inputs").clone(),
+            participants: self.participants(),
+            choice_resolution: None,
+            by_player: false,
+        })
     }
 
     /// The night after a call that succeeds.
@@ -921,6 +929,7 @@ fn what_a_raised_moment_costs() {
             &"a".repeat(64),
             declaration,
             &installed.runtime,
+            &[],
         )
         .unwrap();
         let context = MechanicContext {
@@ -931,6 +940,7 @@ fn what_a_raised_moment_costs() {
             parameters: inputs.as_object().unwrap().clone(),
             participants: night.participants(),
             choice_resolution: None,
+            by_player: false,
         };
         let runs = 500;
         let started = std::time::Instant::now();
