@@ -74,7 +74,8 @@
 //! `plays/beside_the_book.json` holds plays of what the book has no number for, each with its
 //! `class` and `situation`. `"field"` there is the map: its size, `min` to `max`, its `walls`, its
 //! still `water` and the `hard` ground a spell leaves, each a box of the same two corners. `"lit": true`
-//! is daylight over all of it, for a spell that looks at the light of an empty space. With
+//! is daylight over all of it, for a spell that looks at the light of an empty space, and `"dark": true`
+//! is darkness where each creature stands. With
 //! `"not_on_the_map": true` the player's map doesn't show the other creature, nor one of the `others` that
 //! says so; then nothing a feature's own call keeps or sends the page may tell its name or its id.
 //! `{"fights_again": true}` starts the play's fight once more, with its `rolls` for Initiative.
@@ -607,6 +608,11 @@ fn played(class: &str, case: &J, play_of_it: &J) -> Result<Option<String>, Strin
                 stands_there["metadata"]["player"] = J::Null;
             }
             bodies.push(stands_there);
+        }
+        if play_of_it["field"]["dark"] == json!(true) {
+            for each in &mut bodies {
+                each["metadata"]["lighting"] = json!("darkness");
+            }
         }
         let mut scene = field(bodies);
         // Wide enough for what is just out of a feature's reach.

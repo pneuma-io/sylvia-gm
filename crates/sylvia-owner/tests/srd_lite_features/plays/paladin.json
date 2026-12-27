@@ -113,5 +113,175 @@
         {"at": "hero.resource_maxima.channel_divinity", "book": "uses_total"}
       ]}
     ]
+  },
+  "paladin.oath_of_devotion.sacred_weapon/attack": {
+    "hero": {"level": 3, "abilities": {"strength": 16, "charisma": 16}, "pools": {"channel_divinity": [2, 2]}},
+    "fight": true,
+    "rolls": [[20, 10], [8, 5]],
+    "steps": [
+      {"press": "sacred_weapon", "picks": {"imbued_hand": "main_hand"}, "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "answered.card.details.0", "equals": {"label": "Weapon", "value": "Longsword", "emphasis": false}},
+        {"at": "answered.card.details.1", "equals": {"label": "Attack rolls with it", "value": "+3", "emphasis": false}},
+        {"at": "hero.action", "equals": null},
+        {"at": "hero.resources.channel_divinity", "book": "uses_left"}
+      ]},
+      {"on_the_map": "attack-melee-strength", "with": {"target": "wolf-1"}, "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "answered.context._attack_adjusted_total", "above": 10, "book": "attack_bonus"},
+        {"at": "wolf.hp", "from": 35, "book": "damage_bonus", "why": "The die shows 5."},
+        {"at": "hero.features_in_effect.0.feature", "equals": "sacred_weapon"}
+      ]}
+    ]
+  },
+  "paladin.oath_of_devotion.sacred_weapon/minimum": {
+    "hero": {"level": 3, "abilities": {"strength": 16, "charisma": 10}, "pools": {"channel_divinity": [2, 2]}},
+    "fight": true,
+    "rolls": [[20, 10], [8, 5]],
+    "steps": [
+      {"press": "sacred_weapon", "picks": {"imbued_hand": "main_hand"}, "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "answered.card.details.1", "equals": {"label": "Attack rolls with it", "value": "+1", "emphasis": false}}
+      ]},
+      {"on_the_map": "attack-melee-strength", "with": {"target": "wolf-1"}, "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "answered.context._attack_adjusted_total", "above": 10, "book": "attack_bonus"}
+      ]}
+    ]
+  },
+  "paladin.oath_of_devotion.sacred_weapon/radiant": {
+    "hero": {"level": 3, "abilities": {"strength": 16, "charisma": 16}, "pools": {"channel_divinity": [2, 2]}},
+    "fight": true,
+    "wolf": {"damage_resistances": ["slashing"]},
+    "rolls": [[20, 10], [8, 8]],
+    "steps": [
+      {"press": "sacred_weapon", "picks": {"imbued_hand": "main_hand"}, "shows": [
+        {"at": "answered.status", "equals": "committed"}
+      ]},
+      {"press": "sacred_weapon_radiant", "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "answered.card.details.0", "equals": {"label": "Its hits deal", "value": "Radiant damage", "emphasis": false}}
+      ]},
+      {"on_the_map": "attack-melee-strength", "with": {"target": "wolf-1"}, "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "wolf.hp", "from": 40, "book": "damage_taken"}
+      ]}
+    ]
+  },
+  "paladin.oath_of_devotion.sacred_weapon/bow": {
+    "hero": {"level": 3, "abilities": {"strength": 16, "charisma": 16}, "pools": {"channel_divinity": [2, 2]}, "holds": {"main_hand": "longbow", "off_hand": "longbow"}},
+    "fight": true,
+    "at": 30,
+    "steps": [
+      {"press": "sacred_weapon", "picks": {"imbued_hand": "main_hand"}, "refused": true, "shows": [
+        {"at": "answered.refused", "equals": "Hold a Melee weapon first.", "book": "allowed"},
+        {"at": "hero.resources.channel_divinity", "equals": 2}
+      ]}
+    ]
+  },
+  "paladin.oath_of_devotion.sacred_weapon/dropped": {
+    "hero": {"level": 3, "abilities": {"strength": 16, "charisma": 16}, "pools": {"channel_divinity": [2, 2]}, "holds": {"main_hand": "javelin", "off_hand": null}},
+    "fight": true,
+    "at": 20,
+    "rolls": [[20, 10], [6, 1]],
+    "steps": [
+      {"press": "sacred_weapon", "picks": {"imbued_hand": "main_hand"}, "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "answered.card.details.0", "equals": {"label": "Weapon", "value": "Javelin", "emphasis": false}},
+        {"at": "hero.features_in_effect.0.feature", "equals": "sacred_weapon"}
+      ]},
+      {"on_the_map": "attack-thrown-strength", "with": {"target": "wolf-1"}, "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "answered.context._attack_adjusted_total", "equals": 18},
+        {"at": "hero.features_in_effect", "equals": [], "book": "active", "why": "Thrown, it is no longer carried, though five more Javelins are."}
+      ]}
+    ]
+  },
+  "paladin.oath_of_devotion.sacred_weapon/bonus-action": {
+    "hero": {"level": 3, "abilities": {"strength": 16, "charisma": 16}, "pools": {"channel_divinity": [2, 2]}, "state": {"bonus_action": 0}},
+    "fight": true,
+    "steps": [
+      {"press": "sacred_weapon", "picks": {"imbued_hand": "main_hand"}, "shows": [
+        {"at": "answered.status", "equals": "committed", "book": "can_use"},
+        {"at": "hero.features_in_effect.0.feature", "equals": "sacred_weapon"},
+        {"at": "hero.bonus_action", "equals": 0}
+      ]}
+    ]
+  },
+  "paladin.oath_of_devotion.sacred_weapon/light": {
+    "hero": {"level": 3, "abilities": {"strength": 16, "charisma": 16}, "pools": {"channel_divinity": [2, 2]}},
+    "fight": true,
+    "steps": [
+      {"press": "sacred_weapon", "picks": {"imbued_hand": "main_hand"}, "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "answered.card.details.2.value", "equals": "Bright for 20 feet, Dim for 20 feet beyond", "book": "bright_light"},
+        {"at": "answered.card.details.2.value", "equals": "Bright for 20 feet, Dim for 20 feet beyond", "book": "dim_light_beyond"}
+      ]}
+    ]
+  },
+  "paladin.oath_of_devotion.sacred_weapon/ten-minutes": {
+    "hero": {"level": 3, "abilities": {"strength": 16, "charisma": 16}, "pools": {"channel_divinity": [2, 2]}},
+    "fight": true,
+    "rolls": [[20, 1]],
+    "steps": [
+      {"press": "sacred_weapon", "picks": {"imbued_hand": "main_hand"}, "shows": [
+        {"at": "answered.status", "equals": "committed"}
+      ]},
+      {"on_the_map": "attack-melee-strength", "with": {"target": "wolf-1"}, "shows": [
+        {"at": "answered.status", "equals": "committed"}
+      ]},
+      {"do": [{"ends_the_fight": true}, {"rounds": 99}], "shows": [
+        {"at": "hero.features_in_effect.0.feature", "equals": "sacred_weapon"}
+      ]},
+      {"do": [{"rounds": 1}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "hero.features_in_effect", "equals": [], "book": "active"}
+      ]}
+    ]
+  },
+  "paladin.oath_of_devotion.sacred_weapon/again": {
+    "hero": {"level": 3, "abilities": {"strength": 16, "charisma": 16}, "pools": {"channel_divinity": [2, 2]}, "holds": {"main_hand": "shortsword", "off_hand": "scimitar"}},
+    "fight": true,
+    "rolls": [[20, 1], [20, 10], [6, 1]],
+    "steps": [
+      {"press": "sacred_weapon", "picks": {"imbued_hand": "main_hand"}, "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "answered.card.details.0", "equals": {"label": "Weapon", "value": "Shortsword", "emphasis": false}}
+      ]},
+      {"on_the_map": "attack-melee-strength", "with": {"target": "wolf-1"}, "shows": [
+        {"at": "answered.status", "equals": "committed"}
+      ]},
+      {"do": [{"ends_the_turn": true}, {"ends_the_turn": true}], "shows": [
+        {"at": "did.1.status", "equals": "action_committed"}
+      ]},
+      {"press": "sacred_weapon", "picks": {"imbued_hand": "off_hand"}, "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "hero.imbued_weapon.weapon", "equals": "scimitar", "book": "second_active"},
+        {"at": "hero.resources.channel_divinity", "equals": 0}
+      ]},
+      {"on_the_map": "attack-melee-strength", "with": {"target": "wolf-1"}, "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "answered.context._attack_adjusted_total", "equals": 15, "book": "first_active", "why": "10, Strength 3 and Proficiency 2: the Shortsword's bonus is gone."}
+      ]}
+    ]
+  },
+  "paladin.oath_of_devotion.sacred_weapon/end-early": {
+    "hero": {"level": 3, "abilities": {"strength": 16, "charisma": 16}, "pools": {"channel_divinity": [2, 2]}, "state": {"bonus_action": 0}},
+    "fight": true,
+    "rolls": [[20, 1]],
+    "steps": [
+      {"press": "sacred_weapon", "picks": {"imbued_hand": "main_hand"}, "shows": [
+        {"at": "answered.status", "equals": "committed"}
+      ]},
+      {"on_the_map": "attack-melee-strength", "with": {"target": "wolf-1"}, "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "hero.action", "equals": 0}
+      ]},
+      {"press": "end_sacred_weapon", "shows": [
+        {"at": "answered.status", "equals": "committed", "book": "allowed"},
+        {"at": "hero.features_in_effect", "equals": []},
+        {"at": "hero.imbued_weapon", "equals": null}
+      ]}
+    ]
   }
 }

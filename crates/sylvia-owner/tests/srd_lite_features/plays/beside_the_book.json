@@ -3663,5 +3663,203 @@
         {"at": "hero.resources.wild_shape", "equals": 2}
       ]}
     ]
+  },
+  "sacred_weapon/no-attack": {
+    "feature": "sacred_weapon",
+    "situation": "It is part of the Attack action: a turn that ends without an attack roll didn't use it, and its use is back.",
+    "class": "paladin",
+    "hero": {"level": 3, "abilities": {"strength": 16, "charisma": 16}, "pools": {"channel_divinity": [2, 2]}},
+    "fight": true,
+    "steps": [
+      {"press": "sacred_weapon", "picks": {"imbued_hand": "main_hand"}, "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "hero.resources.channel_divinity", "equals": 1}
+      ]},
+      {"do": [{"ends_the_turn": true}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "hero.features_in_effect", "equals": []},
+        {"at": "hero.resources.channel_divinity", "equals": 2},
+        {"at": "saved.end_combat_turn.0.card.details.0.label", "equals": "Sacred Weapon ended"},
+        {"at": "saved.end_combat_turn.0.card.details.0.value", "equals": "You made no attack roll, so its use is back"}
+      ]}
+    ]
+  },
+  "sacred_weapon/action-spent": {
+    "feature": "sacred_weapon",
+    "situation": "Once the Action is spent there is no Attack action left for it to be part of.",
+    "class": "paladin",
+    "hero": {"level": 3, "abilities": {"strength": 16, "charisma": 16}, "pools": {"channel_divinity": [2, 2]}, "state": {"action": 0}},
+    "fight": true,
+    "steps": [
+      {"press": "sacred_weapon", "picks": {"imbued_hand": "main_hand"}, "refused": true, "shows": [
+        {"at": "answered.refused", "equals": "This is part of the Attack action, and your Action is spent."},
+        {"at": "hero.resources.channel_divinity", "equals": 2}
+      ]}
+    ]
+  },
+  "sacred_weapon/later-turn": {
+    "feature": "sacred_weapon",
+    "situation": "On a later turn without an attack it stays, and its bonus with it.",
+    "class": "paladin",
+    "hero": {"level": 3, "abilities": {"strength": 16, "charisma": 16}, "pools": {"channel_divinity": [2, 2]}},
+    "fight": true,
+    "rolls": [[20, 1], [20, 10], [8, 1]],
+    "steps": [
+      {"press": "sacred_weapon", "picks": {"imbued_hand": "main_hand"}, "shows": [
+        {"at": "answered.status", "equals": "committed"}
+      ]},
+      {"on_the_map": "attack-melee-strength", "with": {"target": "wolf-1"}, "shows": [
+        {"at": "answered.status", "equals": "committed"}
+      ]},
+      {"do": [{"ends_the_turn": true}, {"ends_the_turn": true}, {"ends_the_turn": true}, {"ends_the_turn": true}], "shows": [
+        {"at": "hero.features_in_effect.0.feature", "equals": "sacred_weapon"},
+        {"at": "hero.resources.channel_divinity", "equals": 1}
+      ]},
+      {"on_the_map": "attack-melee-strength", "with": {"target": "wolf-1"}, "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "answered.context._attack_adjusted_total", "equals": 18}
+      ]}
+    ]
+  },
+  "sacred_weapon/normal-damage": {
+    "feature": "sacred_weapon",
+    "situation": "The hits deal the weapon's normal damage unless the player says Radiant, and can be changed back.",
+    "class": "paladin",
+    "hero": {"level": 3, "abilities": {"strength": 16, "charisma": 16}, "pools": {"channel_divinity": [2, 2]}},
+    "fight": true,
+    "wolf": {"damage_resistances": ["radiant"]},
+    "rolls": [[20, 10], [8, 8]],
+    "steps": [
+      {"press": "sacred_weapon", "picks": {"imbued_hand": "main_hand"}, "shows": [
+        {"at": "answered.status", "equals": "committed"}
+      ]},
+      {"press": "sacred_weapon_normal", "refused": true, "shows": [
+        {"at": "answered.refused", "equals": "The weapon already deals its normal damage."}
+      ]},
+      {"press": "sacred_weapon_radiant", "shows": [
+        {"at": "answered.status", "equals": "committed"}
+      ]},
+      {"press": "sacred_weapon_radiant", "refused": true, "shows": [
+        {"at": "answered.refused", "equals": "The weapon already deals Radiant damage."}
+      ]},
+      {"press": "sacred_weapon_normal", "shows": [
+        {"at": "answered.status", "equals": "committed"}
+      ]},
+      {"on_the_map": "attack-melee-strength", "with": {"target": "wolf-1"}, "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "wolf.hp", "equals": 29}
+      ]}
+    ]
+  },
+  "sacred_weapon/an-attack-in-two-steps": {
+    "feature": "sacred_weapon",
+    "situation": "An attack the Game Master begins and then completes has the bonus and the damage type too.",
+    "class": "paladin",
+    "hero": {"level": 3, "abilities": {"strength": 16, "charisma": 16}, "pools": {"channel_divinity": [2, 2]}},
+    "fight": true,
+    "wolf": {"damage_resistances": ["slashing"]},
+    "rolls": [[20, 10], [8, 8]],
+    "steps": [
+      {"press": "sacred_weapon", "picks": {"imbued_hand": "main_hand"}, "shows": [
+        {"at": "answered.status", "equals": "committed"}
+      ]},
+      {"press": "sacred_weapon_radiant", "shows": [
+        {"at": "answered.status", "equals": "committed"}
+      ]},
+      {"do": [{"begin_srd_character_attack": {"actor": "hero", "target": "wolf-1", "weapon": "longsword", "attack_sequence": "primary", "use_graze_on_miss": false, "attack_mode": "melee", "attack_ability": "strength", "mounted": false, "circumstantial_modifier": 0, "advantage": false, "disadvantage": false, "target_is_charmer": false, "fear_source_in_sight": false, "wielding_two_handed": false}}, {"complete_srd_pending_action": {"pending_action_id": "action-1"}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.1.status", "equals": "action_committed"},
+        {"at": "did.1.context._attack_adjusted_total", "equals": 18},
+        {"at": "wolf.hp", "equals": 29}
+      ]}
+    ]
+  },
+  "sacred_weapon/in-the-dark": {
+    "feature": "sacred_weapon",
+    "situation": "In the dark the weapon's light shows the enemy beside its bearer.",
+    "class": "paladin",
+    "hero": {"level": 3, "abilities": {"strength": 16, "charisma": 16}, "pools": {"channel_divinity": [2, 2]}},
+    "fight": true,
+    "field": {"dark": true},
+    "rolls": [[20, 1]],
+    "steps": [
+      {"press": "sacred_weapon", "picks": {"imbued_hand": "main_hand"}, "shows": [
+        {"at": "answered.status", "equals": "committed"}
+      ]},
+      {"on_the_map": "attack-melee-strength", "with": {"target": "wolf-1"}, "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "answered.context._lite_weapon_actor_sees", "equals": true}
+      ]}
+    ]
+  },
+  "sacred_weapon/dark-without-it": {
+    "feature": "sacred_weapon",
+    "situation": "Without it the enemy isn't seen.",
+    "class": "paladin",
+    "hero": {"level": 3, "abilities": {"strength": 16, "charisma": 16}, "pools": {"channel_divinity": [2, 2]}},
+    "fight": true,
+    "field": {"dark": true},
+    "rolls": [[20, 1]],
+    "steps": [
+      {"on_the_map": "attack-melee-strength", "with": {"target": "wolf-1"}, "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "answered.context._lite_weapon_actor_sees", "equals": false}
+      ]}
+    ]
+  },
+  "sacred_weapon/opportunity-attack": {
+    "feature": "sacred_weapon",
+    "situation": "An Opportunity Attack with the weapon has the bonus and the damage type: 10 and 5 miss Armor Class 17, and 18 hits.",
+    "class": "paladin",
+    "hero": {"level": 3, "abilities": {"strength": 16, "charisma": 16}, "pools": {"channel_divinity": [2, 2]}},
+    "fight": true,
+    "before_the_fight": [{"record_srd_creature_relationship": {"actor_state": "hero", "toward_state": "wolf-1", "attitude": "hostile"}}],
+    "wolf": {"armor_class": 17, "damage_resistances": ["slashing"]},
+    "rolls": [[20, 1], [20, 10], [8, 8]],
+    "steps": [
+      {"press": "sacred_weapon", "picks": {"imbued_hand": "main_hand"}, "shows": [
+        {"at": "answered.status", "equals": "committed"}
+      ]},
+      {"press": "sacred_weapon_radiant", "shows": [
+        {"at": "answered.status", "equals": "committed"}
+      ]},
+      {"on_the_map": "attack-melee-strength", "with": {"target": "wolf-1"}, "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "wolf.hp", "equals": 40}
+      ]},
+      {"do": [{"ends_the_turn": true}, {"move_srd_scene_creature": {"actor_state": "wolf-1", "destination": [30, 0, 0]}}], "shows": [
+        {"at": "did.1.status", "equals": "action_committed"},
+        {"at": "combat.opportunity_attack_pending", "equals": true}
+      ]},
+      {"do": [{"prepare_srd_coordinate_opportunity": {"reactor_state": "hero", "actor_can_see_target": true, "target_can_see_actor": true, "take_reaction": true, "weapon": "longsword", "attack_ability": "strength"}}, {"resolve_opportunity_attack": {"target_is_charmer": false, "fear_source_in_sight": false, "advantage": false, "disadvantage": false}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.1.status", "equals": "action_committed"},
+        {"at": "wolf.hp", "equals": 29}
+      ]}
+    ]
+  },
+  "sacred_weapon/true-strike": {
+    "feature": "sacred_weapon",
+    "situation": "True Strike's attack with the weapon has the bonus: 10 and 5 miss Armor Class 17, and 18 hits.",
+    "class": "paladin",
+    "hero": {"level": 3, "abilities": {"strength": 16, "charisma": 16}, "pools": {"channel_divinity": [2, 2]}, "holds": {"main_hand": "longsword", "off_hand": null}, "also": {"class": "sorcerer", "level": 1, "knows": {"sorcerer": ["true_strike"]}}},
+    "fight": true,
+    "wolf": {"armor_class": 17},
+    "rolls": [[20, 1], [20, 10], [8, 5]],
+    "steps": [
+      {"press": "sacred_weapon", "picks": {"imbued_hand": "main_hand"}, "shows": [
+        {"at": "answered.status", "equals": "committed"}
+      ]},
+      {"on_the_map": "attack-melee-strength", "with": {"target": "wolf-1"}, "shows": [
+        {"at": "answered.status", "equals": "committed"}
+      ]},
+      {"do": [{"ends_the_turn": true}, {"ends_the_turn": true}], "shows": [
+        {"at": "did.1.status", "equals": "action_committed"}
+      ]},
+      {"on_the_map": "cast-spell", "with": {"spell": "true_strike", "slot": "cantrip", "target": "wolf-1"}, "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "wolf.hp", "equals": 32}
+      ]}
+    ]
   }
 }

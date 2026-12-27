@@ -12321,6 +12321,9 @@ definitions:
     ways: [[free], [free, spend]]
     patient_defense: {free: Disengage, spend: 'Disengage and Dodge, for 1 Focus Point'}
     step_of_the_wind: {free: Dash, spend: 'Dash and Disengage, for 1 Focus Point'}
+  srd_weapon_hands:
+    main_hand: [[], [main_hand]]
+    off_hand: [[], [off_hand]]
   srd_sensed_types: {celestial: Celestial, fiend: Fiend, undead: Undead}
   srd_natures_ward:
     none: []
@@ -46860,6 +46863,7 @@ state_kinds:
       has_extradimensional_pending_returns: {type: boolean}
       has_extradimensional_sources: {type: boolean}
       has_find_path_sources: {type: boolean}
+      has_feature_light: {type: boolean}
       has_flaming_sphere: {type: boolean}
       has_floating_disk_sources: {type: boolean}
       has_foresight: {type: boolean}
@@ -51046,6 +51050,13 @@ state_kinds:
       light_unrestricted_source_weapons: {type: array}
       living_creature_type: {}
       mage_hand_source_id: {}
+      imbued_weapon:
+        type: [object, 'null']
+        properties:
+          weapon: {type: string}
+          copy: {type: [integer, 'null']}
+          turn: {type: [integer, 'null']}
+          radiant: {type: boolean}
       magic_items: {type: array, items: {type: object}}
       magic_items_to_tell: {type: array, items: {type: string}}
       magic_zone_source_id: {}
@@ -51978,7 +51989,15 @@ character_features:
         attacker_advantage: any
     turn_ends:
       changes:
-        ends_unused: any
+        ends_unused: list
+    # An attack with a weapon, before its roll. A copy of 0 is a weapon carried only once.
+    wielding:
+      gives:
+        weapon: text
+        copy: number
+      changes:
+        attack_bonus: sum
+        hit_type: list
     initiative_roll:
       changes:
         advantage: any
@@ -52006,6 +52025,8 @@ character_features:
         climbs: any
         jump_score: highest
         speed_zero: any
+        bright_light: highest
+        dim_light: highest
     pact_rite:
       changes:
         slots_back: highest
@@ -52093,7 +52114,7 @@ character_features:
       # The rule ties it to the turn's first attack roll, so a turn without one leaves nothing behind.
       - at: turn_ends
         when: actor_state.attack_roll_turn == null or actor_state.attack_roll_turn != actor_state.turns_started
-        changes: {ends_unused: true}
+        changes: {ends_unused: "'reckless_attack'"}
       use:
         needs:
         - condition: combat.encounter_active == true
@@ -53837,6 +53858,153 @@ character_features:
       answers:
         at: turning
         changes: {radiant_dice: 'max(1, (actor.data.abilities.wisdom - 10) // 2)'}
+    sacred_weapon:
+      label: Sacred Weapon
+      text: As part of the Attack action, spend a use of Channel Divinity to imbue a Melee weapon you hold for 10
+        minutes. You add your Charisma modifier, at least +1, to attack rolls with it, and its hits deal their normal
+        damage type or Radiant. It sheds Bright Light for 20 feet and Dim Light for 20 more. It ends if you no longer
+        carry the weapon.
+      held_by: {subclass: oath_of_devotion, level: 3}
+      answers:
+      - at: wielding
+        when: actor_state.imbued_weapon != null and weapon == actor_state.imbued_weapon.weapon and (copy == 0 or actor_state.imbued_weapon.copy == null or copy == actor_state.imbued_weapon.copy)
+        changes:
+          attack_bonus: max(1, (if(actor_state.has_recovery_ability_reductions == true, actor_state.ability_scores.charisma,
+            actor.data.abilities.charisma) - 10) // 2)
+      - at: wielding
+        when: actor_state.imbued_weapon != null and weapon == actor_state.imbued_weapon.weapon and (copy == 0 or actor_state.imbued_weapon.copy == null or copy == actor_state.imbued_weapon.copy) and actor_state.imbued_weapon.radiant == true
+        changes: {hit_type: "'radiant'"}
+      - at: body
+        when: actor_state.imbued_weapon != null and actor_state.imbued_weapon.weapon in actor_state.inventory
+        changes: {bright_light: 20, dim_light: 40}
+      # It comes with the Attack action, so a turn without an attack roll didn't use it.
+      - at: turn_ends
+        when: actor_state.imbued_weapon != null and actor_state.imbued_weapon.turn == actor_state.turns_started and
+          (actor_state.attack_roll_turn == null or actor_state.attack_roll_turn != actor_state.turns_started)
+        changes: {ends_unused: "'sacred_weapon'"}
+      use:
+        picks:
+          imbued_hand:
+            from: "definitions.srd_weapon_hands.main_hand[if(actor_state.weapon_sets != null and actor_state.weapon_sets.active_set != null and actor_state.weapon_sets[actor_state.weapon_sets.active_set].main_hand in definitions.weapons and definitions.weapons[actor_state.weapon_sets[actor_state.weapon_sets.active_set].main_hand].kind == 'melee', 1, 0)] + definitions.srd_weapon_hands.off_hand[if(actor_state.weapon_sets != null and actor_state.weapon_sets.active_set != null and actor_state.weapon_sets[actor_state.weapon_sets.active_set].off_hand in definitions.weapons and definitions.weapons[actor_state.weapon_sets[actor_state.weapon_sets.active_set].off_hand].kind == 'melee' and (actor_state.weapon_sets[actor_state.weapon_sets.active_set].off_hand != actor_state.weapon_sets[actor_state.weapon_sets.active_set].main_hand or 'light' in definitions.weapons[actor_state.weapon_sets[actor_state.weapon_sets.active_set].off_hand].properties), 1, 0)]"
+            label: definitions.srd_weapon_names[actor_state.weapon_sets[actor_state.weapon_sets.active_set][value]]
+        needs:
+        - condition: combat.encounter_active == true
+          reason: There is no fight.
+        - condition: actor_state.form_statistics_replaced != true
+          reason: You can't do that in this form.
+        - condition: (actor_state.weapon_sets != null and actor_state.weapon_sets.active_set != null and actor_state.weapon_sets[actor_state.weapon_sets.active_set].main_hand in definitions.weapons and definitions.weapons[actor_state.weapon_sets[actor_state.weapon_sets.active_set].main_hand].kind == 'melee') or (actor_state.weapon_sets != null and actor_state.weapon_sets.active_set != null and actor_state.weapon_sets[actor_state.weapon_sets.active_set].off_hand in definitions.weapons and definitions.weapons[actor_state.weapon_sets[actor_state.weapon_sets.active_set].off_hand].kind == 'melee' and (actor_state.weapon_sets[actor_state.weapon_sets.active_set].off_hand != actor_state.weapon_sets[actor_state.weapon_sets.active_set].main_hand or 'light' in definitions.weapons[actor_state.weapon_sets[actor_state.weapon_sets.active_set].off_hand].properties))
+          reason: Hold a Melee weapon first.
+        - condition: actor_state.resources.channel_divinity >= 1
+          reason: Channel Divinity is spent. One use comes back after a Short Rest, all after a Long Rest.
+        - condition: value_or(actor_state.action, 1) >= 1
+          reason: This is part of the Attack action, and your Action is spent.
+        - condition: (imbued_hand == 'main_hand' and actor_state.weapon_sets != null and actor_state.weapon_sets.active_set != null and actor_state.weapon_sets[actor_state.weapon_sets.active_set].main_hand in definitions.weapons and definitions.weapons[actor_state.weapon_sets[actor_state.weapon_sets.active_set].main_hand].kind == 'melee') or (imbued_hand == 'off_hand' and actor_state.weapon_sets != null and actor_state.weapon_sets.active_set != null and actor_state.weapon_sets[actor_state.weapon_sets.active_set].off_hand in definitions.weapons and definitions.weapons[actor_state.weapon_sets[actor_state.weapon_sets.active_set].off_hand].kind == 'melee' and (actor_state.weapon_sets[actor_state.weapon_sets.active_set].off_hand != actor_state.weapon_sets[actor_state.weapon_sets.active_set].main_hand or 'light' in definitions.weapons[actor_state.weapon_sets[actor_state.weapon_sets.active_set].off_hand].properties))
+          reason: Hold a Melee weapon first.
+          error: That hand holds no Melee weapon. Check input 'imbued_hand'.
+        lasts: {minutes: 10}
+        steps:
+        - set:
+            field: _imbued_set
+            value: actor_state.weapon_sets.active_set
+        - call: read_srd_prepared_copy_refs
+          params:
+            actor_state: '{_actor_state_id}'
+            set_name: '{_imbued_set}'
+          export_context:
+            _imbued_copies: _copy_refs
+        - set:
+            field: _imbued_name
+            value: actor_state.weapon_sets[_imbued_set][imbued_hand]
+        - set:
+            field: actor_state.imbued_weapon
+            value:
+              weapon: _imbued_name
+              copy: _imbued_copies[imbued_hand]
+              turn: actor_state.turns_started
+              radiant: false
+        - call: spend_srd_resource
+          params:
+            target: '{_actor_state_id}'
+            resource: channel_divinity
+            amount: 1
+        - set:
+            field: state.has_feature_light
+            value: true
+        - call: read_srd_wielding
+          params:
+            actor_state: '{_actor_state_id}'
+            weapon: '{_imbued_name}'
+          export_context:
+            _wielding_bonus: _wielding_bonus
+        - list_push:
+            list: _feature_rows
+            value: {label: "'Weapon'", value: "definitions.srd_weapon_names[_imbued_name]"}
+        - list_push:
+            list: _feature_rows
+            value: {label: "'Attack rolls with it'", value: "'+' + text(_wielding_bonus)"}
+        - list_push:
+            list: _feature_rows
+            value: {label: "'Light'", value: "'Bright for 20 feet, Dim for 20 feet beyond'"}
+        - publish:
+            fields:
+              _feature: _feature
+              _feature_rows: _feature_rows
+              actor: {data: {name: actor.data.name}}
+    sacred_weapon_radiant:
+      label: 'Sacred Weapon: Radiant damage'
+      text: While Sacred Weapon lasts, the weapon's hits deal Radiant damage instead of its normal type.
+      held_by: {while: sacred_weapon}
+      use:
+        needs:
+        - condition: actor_state.imbued_weapon != null and actor_state.imbued_weapon.radiant != true
+          reason: The weapon already deals Radiant damage.
+        steps:
+        - set:
+            field: actor_state.imbued_weapon.radiant
+            value: 'true'
+        - list_push:
+            list: _feature_rows
+            value: {label: "'Its hits deal'", value: "'Radiant damage'"}
+        - publish:
+            fields:
+              _feature: _feature
+              _feature_rows: _feature_rows
+              actor: {data: {name: actor.data.name}}
+    sacred_weapon_normal:
+      label: 'Sacred Weapon: normal damage'
+      text: While Sacred Weapon lasts, the weapon's hits deal its normal damage type.
+      held_by: {while: sacred_weapon}
+      use:
+        needs:
+        - condition: actor_state.imbued_weapon != null and actor_state.imbued_weapon.radiant != false
+          reason: The weapon already deals its normal damage.
+        steps:
+        - set:
+            field: actor_state.imbued_weapon.radiant
+            value: 'false'
+        - list_push:
+            list: _feature_rows
+            value: {label: "'Its hits deal'", value: "'Their normal damage type'"}
+        - publish:
+            fields:
+              _feature: _feature
+              _feature_rows: _feature_rows
+              actor: {data: {name: actor.data.name}}
+    end_sacred_weapon:
+      label: End Sacred Weapon
+      text: End Sacred Weapon before its 10 minutes are over. It takes no action.
+      held_by: {while: sacred_weapon}
+      use:
+        steps:
+        - feature: {action: end, holder: actor_state, feature: sacred_weapon}
+        - set:
+            field: actor_state.imbued_weapon
+            value: null
+        - publish:
+            fields:
+              _feature: _feature
+              _feature_rows: _feature_rows
+              actor: {data: {name: actor.data.name}}
     intimidating_presence:
       label: Intimidating Presence
       text: As a Bonus Action, frighten your enemies within 30 feet. Each makes a Wisdom save. One that fails
@@ -70217,6 +70385,9 @@ tools:
   drop_srd_lost_magic_items:
     description: Forget the magic of each weapon copy that has left the pack, so no later copy takes it on.
     effects:
+    - call: end_srd_lost_imbued_weapon
+      params:
+        actor_state: '{_actor_state_id}'
     - condition: actor_state.magic_items != null
       on_true:
       - set:
@@ -80011,6 +80182,24 @@ tools:
           field: _reaction_damage_expression
           value: _weapon_spell_die
         condition: _weapon_spell_die != null and use_martial_arts_die != true
+    - condition: reactor_state.creature_kind == 'character' and weapon != 'unarmed_strike' and _reaction_form_attack ==
+        null
+      on_true:
+      - call: read_srd_wielding
+        params:
+          actor_state: '{_reactor_state_id}'
+          weapon: '{_reaction_selected_weapon}'
+          weapon_copy_serial: '{_reaction_copy_serial}'
+        export_context:
+          _wielding_bonus: _wielding_bonus
+          _wielding_type: _wielding_type
+      - set:
+          field: _reaction_attack_modifier
+          value: _reaction_attack_modifier + _wielding_bonus
+      - set:
+          field: _reaction_damage_type
+          value: _wielding_type
+        condition: _wielding_type != null
     - set:
         field: combat.opportunity_attack_pending
         value: true
@@ -88501,9 +88690,21 @@ tools:
       - set:
           field: actor_state.light_attack_source_weapon
           value: null
+    - call: read_srd_wielding
+      params:
+        actor_state: '{_actor_state_id}'
+        weapon: '{_equipped_weapon}'
+        weapon_copy_serial: '{_equipped_copy_serial}'
+      export_context:
+        _wielding_bonus: _wielding_bonus
+        _wielding_type: _wielding_type
     - set:
         field: _attack_modifier
-        value: _attack_modifier + _weapon_spell_bonus
+        value: _attack_modifier + _weapon_spell_bonus + _wielding_bonus
+    - set:
+        field: _weapon_damage_type
+        value: _wielding_type
+      condition: _wielding_type != null
     - set:
         field: _damage_modifier
         value: _damage_modifier + _weapon_spell_bonus
@@ -96458,13 +96659,13 @@ tools:
     parameters:
     - param_actor_state_d3c054b169a46c77
   note_srd_attack_roll:
-    description: Remembers that a creature with uses of Rage made an attack roll on its own turn, for the choice it has
-      only before the first one.
+    description: Remembers that a creature with uses of Rage or an imbued weapon made an attack roll on its own turn, for what
+      it chooses only with the first one.
     effects:
     - set:
         field: actor_state.attack_roll_turn
         value: actor_state.turns_started
-      condition: value_or(actor_state.resource_maxima.rage, 0) > 0 and combat.turn_active == true and combat.active_actor
+      condition: (value_or(actor_state.resource_maxima.rage, 0) > 0 or actor_state.imbued_weapon != null) and combat.turn_active == true and combat.active_actor
         == _actor_state_id and actor_state.turns_started != null
     metadata:
       category: internal
@@ -97027,6 +97228,10 @@ tools:
       - preserve_life
       - lands_aid
       - lands_aid_heal
+      - sacred_weapon
+      - sacred_weapon_radiant
+      - sacred_weapon_normal
+      - end_sacred_weapon
       - intimidating_presence
       - restore_intimidating_presence
       - divine_sense
@@ -97068,6 +97273,11 @@ tools:
       type: enum
       enum_values: [heal, radiant, necrotic]
       description: What Divine Spark does to the creature.
+      required: false
+    - name: imbued_hand
+      type: enum
+      enum_values: [main_hand, off_hand]
+      description: Which hand holds the weapon Sacred Weapon imbues.
       required: false
     - name: focus_use
       type: enum
@@ -97375,6 +97585,99 @@ tools:
       visible_to_player: false
     parameters:
     - param_target_state_cb03a83d0b3e524f
+  read_srd_wielding:
+    description: What a character's features do to an attack with one weapon of theirs. Exports _wielding_bonus for the
+      attack roll, and _wielding_type, the damage type its hits deal instead of the weapon's own, or null.
+    effects:
+    - set:
+        field: _wielding_bonus
+        value: 0
+    - set:
+        field: _wielding_type
+        value: null
+    - condition: actor_state.features_in_effect != null and weapon != null and weapon != ''
+      on_true:
+      - moment:
+          name: wielding
+          holder: actor_state
+          gives:
+            weapon: weapon
+            copy: value_or(weapon_copy_serial, 0)
+        store_as: _wielding
+      - set:
+          field: _wielding_bonus
+          value: _wielding.attack_bonus
+      - set:
+          field: _wielding_type
+          value: _wielding.hit_type[0]
+        condition: len(_wielding.hit_type) > 0
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - name: weapon
+      required: false
+    - name: weapon_copy_serial
+      type: integer
+      required: false
+      minimum: 1
+  read_srd_feature_light:
+    description: The light a creature's features shed from it. Exports _feature_bright_light_feet and
+      _feature_dim_light_feet, each measured from the creature, 0 for none.
+    effects:
+    - set:
+        field: _feature_bright_light_feet
+        value: 0
+    - set:
+        field: _feature_dim_light_feet
+        value: 0
+    - condition: actor_state.features_in_effect != null
+      on_true:
+      - moment:
+          name: body
+          holder: actor_state
+        store_as: _light_features
+      - set:
+          field: _feature_bright_light_feet
+          value: value_or(_light_features.bright_light, 0)
+      - set:
+          field: _feature_dim_light_feet
+          value: value_or(_light_features.dim_light, 0)
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+  end_srd_lost_imbued_weapon:
+    description: Ends what a feature gave a weapon once its holder no longer carries that weapon.
+    effects:
+    - condition: actor_state.imbued_weapon != null
+      on_true:
+      - set:
+          field: _imbued_kept
+          value: actor_state.inventory != null and actor_state.imbued_weapon.weapon in actor_state.inventory
+      - condition: _imbued_kept == true and actor_state.imbued_weapon.copy != null and actor_state.inventory_weapon_copies
+          != null and actor_state.imbued_weapon.weapon in actor_state.inventory_weapon_copies
+        on_true:
+        - set:
+            field: _imbued_ledger
+            value: actor_state.inventory_weapon_copies[actor_state.imbued_weapon.weapon]
+        - set:
+            field: _imbued_kept
+            value: actor_state.imbued_weapon.copy >= _imbued_ledger.minimum and actor_state.imbued_weapon.copy
+              <= _imbued_ledger.maximum and actor_state.imbued_weapon.copy not in _imbued_ledger.removed
+      - condition: _imbued_kept != true
+        on_true:
+        - feature: {action: end, holder: actor_state, feature: sacred_weapon}
+        - set:
+            field: actor_state.imbued_weapon
+            value: null
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
   read_srd_ally:
     description: Whether other_state fights on actor_state's side or is recorded as their ally. Exports _is_ally.
     effects:
@@ -135653,9 +135956,21 @@ tools:
       - set:
           field: actor_state.light_attack_source_weapon
           value: null
+    - call: read_srd_wielding
+      params:
+        actor_state: '{_actor_state_id}'
+        weapon: '{_equipped_weapon}'
+        weapon_copy_serial: '{_equipped_copy_serial}'
+      export_context:
+        _wielding_bonus: _wielding_bonus
+        _wielding_type: _wielding_type
     - set:
         field: _attack_modifier
-        value: _attack_modifier + _weapon_spell_bonus
+        value: _attack_modifier + _weapon_spell_bonus + _wielding_bonus
+    - set:
+        field: _weapon_damage_type
+        value: _wielding_type
+      condition: _wielding_type != null
     - set:
         field: _damage_modifier
         value: _damage_modifier + _weapon_spell_bonus
@@ -151605,6 +151920,62 @@ tools:
                   field: _information_light
                   value: '''dim'''
                 condition: _information_light == 'darkness' and _light_distance <= _actor_spell_dim_light_feet
+    - condition: ambient != 'magical_darkness' and lasting_state.has_feature_light == true and lasting_state.actor_spell_projection_target_ids
+        != null
+      on_true:
+      - set:
+          field: _feature_light_holders
+          value: lasting_state.actor_spell_projection_target_ids
+      - for_each:
+          collection: _feature_light_holders
+          as: _feature_light_holder
+          do:
+          - call: read_srd_feature_light
+            params:
+              actor_state: '{_feature_light_holder}'
+            export_context:
+              _feature_bright_light_feet: _feature_bright_light_feet
+              _feature_dim_light_feet: _feature_dim_light_feet
+          - condition: _feature_dim_light_feet > 0
+            on_true:
+            - call: srd_information_scene_entity
+              params:
+                subject: '{_feature_light_holder}'
+              export_context:
+                _info_position: _info_position
+                _info_scene_entity: _info_scene_entity
+            - set:
+                field: _feature_light_origin
+                value: _info_position
+            - set:
+                field: _feature_light_same_plane
+                value: _info_scene_entity.metadata.plane == plane
+            - call: measure_srd_information_distance
+              params:
+                start: '{_feature_light_origin}'
+                end: '{point}'
+              export_context:
+                _scene_distance: _scene_distance
+            - set:
+                field: _feature_light_distance
+                value: _scene_distance
+            - call: srd_information_barriers
+              params:
+                start: '{_feature_light_origin}'
+                end: '{point}'
+                rule: light
+              export_context:
+                _information_blocked: _information_blocked
+            - condition: _feature_light_same_plane == true and _information_blocked != true
+              on_true:
+              - set:
+                  field: _information_light
+                  value: '''bright'''
+                condition: _feature_light_distance <= _feature_bright_light_feet
+              - set:
+                  field: _information_light
+                  value: '''dim'''
+                condition: _information_light == 'darkness' and _feature_light_distance <= _feature_dim_light_feet
     - condition: ambient != 'magical_darkness' and lasting_state.transformation_target_ids != null
       on_true:
       - set:
@@ -334249,9 +334620,21 @@ tools:
       - set:
           field: actor_state.light_attack_source_weapon
           value: null
+    - call: read_srd_wielding
+      params:
+        actor_state: '{_actor_state_id}'
+        weapon: '{_equipped_weapon}'
+        weapon_copy_serial: '{_equipped_copy_serial}'
+      export_context:
+        _wielding_bonus: _wielding_bonus
+        _wielding_type: _wielding_type
     - set:
         field: _attack_modifier
-        value: _attack_modifier + _weapon_spell_bonus
+        value: _attack_modifier + _weapon_spell_bonus + _wielding_bonus
+    - set:
+        field: _weapon_damage_type
+        value: _wielding_type
+      condition: _wielding_type != null
     - set:
         field: _damage_modifier
         value: _damage_modifier + _weapon_spell_bonus
@@ -364260,6 +364643,64 @@ tools:
                   field: _information_light
                   value: '''dim'''
                 condition: _information_light == 'darkness' and _light_distance <= _actor_spell_dim_light_feet
+    - condition: ambient != 'magical_darkness' and lasting_state.has_feature_light == true and lasting_state.actor_spell_projection_target_ids
+        != null
+      on_true:
+      - set:
+          field: _feature_light_holders
+          value: lasting_state.actor_spell_projection_target_ids
+      - for_each:
+          collection: _feature_light_holders
+          as: _feature_light_holder
+          do:
+          - call: read_srd_feature_light
+            params:
+              actor_state: '{_feature_light_holder}'
+            export_context:
+              _feature_bright_light_feet: _feature_bright_light_feet
+              _feature_dim_light_feet: _feature_dim_light_feet
+          - condition: _feature_dim_light_feet > 0
+            on_true:
+            - call: retained_spell_query_srd_information_scene_entity
+              params:
+                subject: '{_feature_light_holder}'
+                lasting_state: '{_lasting_state_id}'
+              export_context:
+                _info_position: _info_position
+                _info_scene_entity: _info_scene_entity
+            - set:
+                field: _feature_light_origin
+                value: _info_position
+            - set:
+                field: _feature_light_same_plane
+                value: _info_scene_entity.metadata.plane == plane
+            - call: measure_srd_information_distance
+              params:
+                start: '{_feature_light_origin}'
+                end: '{point}'
+              export_context:
+                _scene_distance: _scene_distance
+            - set:
+                field: _feature_light_distance
+                value: _scene_distance
+            - call: retained_spell_query_srd_information_barriers
+              params:
+                start: '{_feature_light_origin}'
+                end: '{point}'
+                rule: light
+                lasting_state: '{_lasting_state_id}'
+              export_context:
+                _information_blocked: _information_blocked
+            - condition: _feature_light_same_plane == true and _information_blocked != true
+              on_true:
+              - set:
+                  field: _information_light
+                  value: '''bright'''
+                condition: _feature_light_distance <= _feature_bright_light_feet
+              - set:
+                  field: _information_light
+                  value: '''dim'''
+                condition: _information_light == 'darkness' and _feature_light_distance <= _feature_dim_light_feet
     - condition: ambient != 'magical_darkness' and lasting_state.transformation_target_ids != null
       on_true:
       - set:
@@ -373601,7 +374042,23 @@ tools:
         name: turn_ends
         holder: actor
       store_as: _turn_end_features
-    - condition: _turn_end_features.ends_unused == true
+    - condition: "'sacred_weapon' in _turn_end_features.ends_unused"
+      on_true:
+      - feature: {action: end, holder: actor, feature: sacred_weapon}
+      - set:
+          field: actor.imbued_weapon
+          value: null
+      - call: restore_srd_resource
+        params:
+          target: '{_actor_id}'
+          resource: channel_divinity
+          amount: 1
+      - list_push:
+          list: _end_turn_rows
+          value:
+            label: '''Sacred Weapon ended'''
+            value: '''You made no attack roll, so its use is back'''
+    - condition: "'reckless_attack' in _turn_end_features.ends_unused"
       on_true:
       - feature: {action: end, holder: actor, feature: reckless_attack}
       - list_push:
