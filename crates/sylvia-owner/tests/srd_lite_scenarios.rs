@@ -7808,6 +7808,47 @@ fn a_level_card_closed_by_a_broken_rule_names_the_rule_privately() {
     assert_eq!(record["choice"], "hit_points");
 }
 
+/// Where the action that takes a level starts.
+const THE_LEVEL_BEGINS: &str = "    - set:\n        field: _prior\n        value: character.data\n    - set:\n        field: _prior_state\n        value: character_state\n    - set:\n        field: _choice_rows\n";
+
+/// A mistake that only shows once the level is taken closes the card when it refuses every answer to a choice,
+/// and the private record names that choice. When one answer goes through, the card stays open for it.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_level_whose_every_answer_meets_a_mistake_says_so() {
+    let fighter = || {
+        let (fighter, mut state) = starter("fighter", "bram");
+        state["advancement_target"] = json!(2);
+        (fighter, state)
+    };
+    let broken = |yaml: &str, condition: &str| {
+        assert_eq!(yaml.matches(THE_LEVEL_BEGINS).count(), 1);
+        let rule = format!("    - require:\n        condition: {condition}\n");
+        yaml.replace(THE_LEVEL_BEGINS, &format!("{rule}{THE_LEVEL_BEGINS}"))
+    };
+    let read = cards_on_broken_rules("level-card-every-answer", fighter(), |yaml| {
+        broken(yaml, "definitions.no_such_table[picks.hit_points] == 1")
+    });
+    if let Some((cards, records)) = read {
+        let card = &cards[0];
+        assert_eq!((&card["stage"], &card["open"]), (&json!("advancement"), &json!(false)), "{card}");
+        assert_eq!(card["reason"], "These rules have a mistake, so this level can't be taken.");
+        assert_eq!(card["choices"], json!([]));
+        assert!(!card.to_string().contains("no_such_table"), "{card}");
+        let [record] = records.as_slice() else { panic!("one record: {records:?}") };
+        assert_eq!(
+            (&record["kind"], &record["tool_name"], &record["choice"]),
+            (&json!("level_card_rule_failed"), &json!("level_up_character"), &json!("hit_points"))
+        );
+    }
+    let read = cards_on_broken_rules("level-card-one-answer", fighter(), |yaml| {
+        broken(yaml, "picks.hit_points != 'fixed' or definitions.no_such_table['fixed'] == 1")
+    });
+    if let Some((cards, _)) = read {
+        assert_eq!((&cards[0]["stage"], &cards[0]["open"]), (&json!("advancement"), &json!(true)), "{cards}");
+    }
+}
+
 /// `prepare_srd_creature`'s line for the player, chosen by the Ruleset, is shown with its result
 /// card, as a paragraph after the GM's narrated words; the GM is told it was shown, and still gets
 /// the guidance written for it, which the player never sees.
@@ -16898,7 +16939,8 @@ fn begins_without_a_companions_level(id: &str, at: &str, broken: &str, companion
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
-/// The rules don't let the companion take a level now, a mistake closes the card, or the action refuses it.
+/// The rules don't let the companion take a level now, a mistake closes the card, the action refuses it, or a
+/// mistake refuses every answer.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_starting_level_that_cannot_be_taken_does_not_hold_the_story_up() {
@@ -16921,6 +16963,12 @@ fn a_starting_level_that_cannot_be_taken_does_not_hold_the_story_up() {
         "    - require:\n        condition: len(_build.features) >= 1 and len(_build.features) <= 50\n",
         "    - require:\n        condition: character.data.party_role != 'companion'\n        error: Not on this road.\n",
         json!({"subject": "level_up_offers", "path": [0, "open"], "equals": true}),
+    );
+    begins_without_a_companions_level(
+        "level-start-companion-every-answer",
+        THE_LEVEL_BEGINS,
+        "    - require:\n        condition: character.data.party_role != 'companion' or definitions.no_such_table[picks.hit_points] == 1\n",
+        card("reason", "These rules have a mistake, so this level can't be taken."),
     );
 }
 

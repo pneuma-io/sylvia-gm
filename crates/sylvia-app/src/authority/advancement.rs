@@ -22,7 +22,8 @@
 //! changes nothing; its button runs that flow's own action, which nothing else can.
 //!
 //! A story opens once nobody has a starting level left ([`in_play`]). `holds_start` marks the cards it
-//! waits for, so the page and the Game Master's turn wait for the same ones.
+//! waits for, so the page and the Game Master's turn wait for the same ones. A level that a mistake in the
+//! rules keeps anybody from taking, whatever they choose, is closed and says so ([`tried`]).
 //!
 //! A campaign on rules from before that declaration has no card. When one of its characters has a
 //! level due, its offer says only that (`old_rules`), so the page can point to the rules update; the
@@ -143,14 +144,24 @@ pub(crate) fn offers_on(
             .chain(between.iter().map(|tool| (tool, Stage::BetweenLevels)))
             .filter(|(tool, _)| participant.package_id() == tool.package_id)
             .filter_map(|(tool, stage)| Some((tool, card_of(tool, stage, &state, id, &json!({}))?)));
-        for (tool, card) in cards {
+        for (tool, mut card) in cards {
             faults.extend(faults_of(tool, &card));
             if !due(&card) {
                 continue;
             }
+            let mut takes = false;
+            if card.offer.stage == Stage::Advancement {
+                match tried(tool, &state, id) {
+                    Tried::Taken => takes = true,
+                    Tried::NotNow => {}
+                    Tried::Mistaken(record) => {
+                        faults.push(record);
+                        card.close(mistaken(Stage::Advancement));
+                    }
+                }
+            }
             let mut offer = shown(tool, &state, id, players.contains(id), &card, faults);
-            let starting = card.offer.stage == Stage::Advancement && queued.contains(id);
-            offer.insert("holds_start".into(), (starting && can_be_taken(tool, &state, id)).into());
+            offer.insert("holds_start".into(), (takes && queued.contains(id)).into());
             offers.push(offer);
             // A level asks for what is missing too, so an open one goes first.
             if card.offer.open {
@@ -329,24 +340,84 @@ pub(super) fn in_play<'a>(
     let Some(tool) = action_for(store, &state.campaign_id, Stage::Advancement)? else {
         return Ok(Cow::Borrowed(state));
     };
-    held.retain(|character| !can_be_taken(&tool, state, character));
+    held.retain(|character| !matches!(tried(&tool, state, character), Tried::Taken));
     if held.is_empty() {
         return Ok(Cow::Borrowed(state));
     }
     Ok(Cow::Owned(decision_scope::without_queued(state, declared, &held)))
 }
 
-/// Whether `character`'s next level can be taken now: its card is open, no mistake in the rules closes it, and
-/// its action takes what the rules recommend. Where they leave a choice to the player, the open card is enough.
-fn can_be_taken(tool: &CatalogTool, state: &CampaignState, character: &str) -> bool {
+/// What trying a level on a copy says of it.
+enum Tried {
+    /// It can be taken now.
+    Taken,
+    /// Its card is closed, or its action refuses what the rules recommend.
+    NotNow,
+    /// A mistake in the rules refuses it whatever is chosen: the private record of that.
+    Mistaken(JsonMap),
+}
+
+/// How many other answers are tried once a mistake refuses the first ones. A level with more is left open, and
+/// nobody waits for it.
+const ANSWERS_TRIED: usize = 200;
+
+/// Whether `character`'s next level can be taken now. Its action runs once with every choice answered. When a
+/// mistake in the rules refuses that, each choice's other answers are tried, one choice at a time, until one
+/// goes through.
+fn tried(tool: &CatalogTool, state: &CampaignState, character: &str) -> Tried {
     let mut copy = read_context(state, JsonMap::new(), true);
-    let Some(level) = recommended_level(tool, &copy, character, &json!({})) else { return false };
-    let card = level.card;
-    if !card.offer.open || card.offer.findings.iter().any(|finding| finding.refuses()) {
-        return false;
+    let Some(rules) = tool.execute.level_rules() else { return Tried::NotNow };
+    let Ok(held) = rules.character_of(character, &copy.state, &copy.participants) else {
+        return Tried::NotNow;
+    };
+    let campaign = campaign_of(&tool.package_id, &copy.state);
+    let shown = rules.card(Stage::Advancement, &held, &json!({}), &campaign);
+    if !shown.offer.open || shown.offer.findings.iter().any(|finding| finding.refuses()) {
+        return Tried::NotNow;
     }
-    copy.parameters = action_parameters(character, &card.picks);
-    !card.ready || tool.execute.run(&tool.name, &copy, Some("level_up_card"), Rolls::Lowest).is_ok()
+    let recommended = rules.recommend(Stage::Advancement, &held, &json!({}), &campaign).card;
+    // `Err(None)` is the rules' own refusal, or answers that don't fit each other.
+    let mut run = |card: &Card| -> Result<(), Option<JsonMap>> {
+        if let Some(mistake) = faults_of(tool, card).pop() {
+            return Err(Some(mistake));
+        }
+        if !card.ready {
+            return Err(None);
+        }
+        copy.parameters = action_parameters(character, &card.picks);
+        match tool.execute.run(&tool.name, &copy, Some("level_up_card"), Rolls::Lowest) {
+            Ok(_) => Ok(()),
+            Err(MechanicFailure::Rejected(_)) => Err(None),
+            Err(failure) => Err(Some(failed(tool, &failure))),
+        }
+    };
+    let first = rules.answered(Stage::Advancement, &held, &json!({}), &campaign);
+    let mut mistake = match run(&first) {
+        Ok(()) => return Tried::Taken,
+        // Another answer of the player's may do, so the open card is enough.
+        Err(None) if !recommended.ready => return Tried::Taken,
+        Err(None) => return Tried::NotNow,
+        Err(Some(mistake)) => mistake,
+    };
+    // A choice whose answers change what goes wrong is one the mistake is about.
+    let mut about = BTreeSet::new();
+    for (count, (choice, picks)) in Rules::changed(&first).enumerate() {
+        if count == ANSWERS_TRIED {
+            return Tried::NotNow;
+        }
+        match run(&rules.answered(Stage::Advancement, &held, &picks, &campaign)) {
+            Ok(()) => return Tried::Taken,
+            Err(Some(other)) if other != mistake => about.insert(choice),
+            Err(_) => false,
+        };
+    }
+    if about.is_empty() {
+        about.extend(recommended.missing);
+    }
+    if !mistake.contains_key("choice") {
+        mistake.insert("choice".into(), about.into_iter().collect::<Vec<_>>().join(", ").into());
+    }
+    Tried::Mistaken(mistake)
 }
 
 /// Whether the rules give this character something to choose now, or once what holds it is over.
