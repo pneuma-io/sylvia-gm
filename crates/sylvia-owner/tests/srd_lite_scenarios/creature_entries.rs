@@ -499,7 +499,8 @@ fn a_boar_that_stands_up_or_crawls_has_not_charged() {
         ("boar-crawls", from(15.0), crawls, vec![d20(18), d20(18)]),
     ] {
         let mut rolls = attack;
-        rolls.push(d6(6));
+        // The charge's own die is thrown whether or not it counts.
+        rolls.extend([d6(6), d6(2)]);
         Fight { id: id.into(), prepared: vec![boar()], second: "neri", bodies, turn, rolls }.play(
             json!([committed(4), holds("neri", "hp", json!(33)), holds("neri", "conditions", json!([]))]),
             |directory| assert_eq!(all_beside(directory, WHAT_IT_DOES), [] as [J; 0]),
