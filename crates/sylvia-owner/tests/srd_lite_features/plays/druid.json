@@ -504,6 +504,8 @@
       ]}
     ]
   },
+  "druid.wild_shape/merged": {"waits": "No rule applies a Cloak of Protection yet (#1585).", "steps": []},
+  "druid.wild_shape/worn": {"waits": "No rule applies a Cloak of Protection yet (#1585).", "steps": []},
   "druid.primal_order/magician-cantrips": {
     "feature": "magician",
     "hero": {"level": 1, "data": {"druid_order": "magician"}},
@@ -545,7 +547,5 @@
         {"at": "did.0.context._adjusted_total", "book": "total"}
       ]}
     ]
-  },
-  "druid.wild_shape/merged": {"waits": "No rule applies a Cloak of Protection yet (#1585).", "steps": []},
-  "druid.wild_shape/worn": {"waits": "No rule applies a Cloak of Protection yet (#1585).", "steps": []}
+  }
 }

@@ -20436,7 +20436,7 @@ definitions:
     hunters_prey: []
     defensive_tactics: []
     elemental_affinity: []
-    metamagic: []
+    metamagic: [quickened_spell]
     weapon_mastery: [cleave, graze, push, sap, slow, topple, vex]
     class_option_sets: []
   srd_class_option_sets:
@@ -51978,6 +51978,11 @@ character_features:
         - list_push:
             list: _feature_rows
             value: {label: "'Attack rolls against you'", value: "'Have Advantage too'"}
+        - publish:
+            fields:
+              _feature: _feature
+              _feature_rows: _feature_rows
+              actor: {data: {name: actor.data.name}}
     feral_instinct:
       label: Feral Instinct
       text: You have Advantage on Initiative rolls.
@@ -52519,6 +52524,11 @@ character_features:
         - list_push:
             list: _feature_rows
             value: {label: "'Uses left'", value: actor_state.resources.innate_sorcery}
+        - publish:
+            fields:
+              _feature: _feature
+              _feature_rows: _feature_rows
+              actor: {data: {name: actor.data.name}}
     font_of_magic:
       label: "Font of Magic: Sorcery Points"
       text: Expend a spell slot to gain Sorcery Points equal to its level.
@@ -52646,6 +52656,11 @@ character_features:
         - list_push:
             list: _feature_rows
             value: {label: "'Now'", value: _spell_option_said}
+        - publish:
+            fields:
+              _feature: _feature
+              _feature_rows: _feature_rows
+              actor: {data: {name: actor.data.name}}
     sorcerous_restoration:
       label: Sorcerous Restoration
       text: As you finish a Short Rest, regain Sorcery Points, up to half your Sorcerer level.
@@ -53376,6 +53391,11 @@ character_features:
         - list_push:
             list: _feature_rows
             value: {label: "'Your Speed'", value: "'0 until this turn ends'"}
+        - publish:
+            fields:
+              _feature: _feature
+              _feature_rows: _feature_rows
+              actor: {data: {name: actor.data.name}}
     # The Advantage goes with the first attack roll; the Speed of 0 stays to the turn's end.
     steady_aimed:
       label: Steady Aim
@@ -53486,6 +53506,11 @@ character_features:
         - list_push:
             list: _feature_rows
             value: {label: "'Focus Points left'", value: actor_state.resources.focus_point}
+        - publish:
+            fields:
+              _feature: _feature
+              _feature_rows: _feature_rows
+              actor: {data: {name: actor.data.name}}
     step_of_the_wind:
       label: Step of the Wind
       text: As a Bonus Action, take the Dash action. For 1 Focus Point, take the Disengage action with it, and your
@@ -53525,6 +53550,11 @@ character_features:
         - list_push:
             list: _feature_rows
             value: {label: "'Focus Points left'", value: actor_state.resources.focus_point}
+        - publish:
+            fields:
+              _feature: _feature
+              _feature_rows: _feature_rows
+              actor: {data: {name: actor.data.name}}
 tools:
   prepare_srd_creature_space_route:
     pre_conditions:

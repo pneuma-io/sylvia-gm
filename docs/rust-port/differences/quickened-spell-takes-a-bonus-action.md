@@ -13,5 +13,5 @@ turn, and nothing is spent.
 No other spell of level 1 or higher can be cast on that turn, before or after, free ones and Reactions
 included. A spell that already takes a Bonus Action is refused while the option is ready.
 
-A creature keeps the options chosen for its classes in `class_options`. A character saved without
-the list has none, so nobody is offered the button until the level-up card writes it.
+A Sorcerer's level 2 offers it, and one who is past level 2 without it is asked on the "Choices to make"
+card (`a_sorcerers_level_2_offers_the_metamagic_option_that_works`).
