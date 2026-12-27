@@ -149,6 +149,53 @@
         "_mirror_redirected": false,
         "_mirror_remaining": 0,
         "_mirror_source_id": "",
+        "_parts_handed": [
+          {
+            "attack": {
+              "mode": "melee",
+              "reach": 5,
+              "to_hit": 4
+            },
+            "cost": "action",
+            "effects": [
+              {
+                "always": {
+                  "conditions": [
+                    {
+                      "condition": "prone",
+                      "ends": {}
+                    }
+                  ]
+                },
+                "only": {
+                  "max_size_rank": 2
+                }
+              }
+            ],
+            "hit": {
+              "damage": [
+                {
+                  "damage_type": "piercing",
+                  "dice": "d6",
+                  "modifier": 2
+                }
+              ]
+            },
+            "usable": true
+          }
+        ],
+        "_parts_left_out": null,
+        "_printed_attack": {
+          "damage_type": "piercing",
+          "dice": "d6",
+          "far": 5,
+          "mode": "melee",
+          "modifier": 2,
+          "name": "Bite",
+          "near": 5,
+          "to_hit": 4
+        },
+        "_printed_attack_note": null,
         "_scene_can_see": true,
         "_scene_distance": 5,
         "_scene_line_of_sight": true,
@@ -161,6 +208,14 @@
         "_steed_slam_target_ac": null,
         "_target_id": "neri",
         "_time_stop_state_id": "state",
+        "_used_attack_mode": "melee",
+        "_used_attack_modifier": 4,
+        "_used_attack_name": "Bite",
+        "_used_damage_expression": "d6",
+        "_used_damage_modifier": 2,
+        "_used_damage_type": "piercing",
+        "_used_long_range": 5,
+        "_used_normal_range": 5,
         "_visual_original_form_damage_roll": null,
         "_weapon": "Bite",
         "_weapon_damage_type": "piercing",
