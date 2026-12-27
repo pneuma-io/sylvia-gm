@@ -111,6 +111,8 @@ state_kinds:
       lent: {type: integer}
       candles: {type: integer, minimum: 0}
       matches: {type: integer, minimum: 0}
+      inventory: {type: array, items: {type: string}}
+      inventory_quantities: {type: object, additionalProperties: {type: integer}}
       chest: {type: object, additionalProperties: {type: integer}}
       stowed: {type: object, properties: {ropes: {type: integer}}, additionalProperties: false}
       pledged: {type: object, properties: {ropes: {type: integer}}, additionalProperties: false}
@@ -528,6 +530,49 @@ async fn what_a_character_should_have_had_is_added_to_what_they_have() {
     voyage.reopen().await;
     let kept = json!({"ropes": 1, "candles": 8, "matches": 23, "chest": chest});
     assert_eq!(voyage.member(COOK).await.1, kept);
+}
+
+/// SRD Lite's own correction for the arrows two of its characters never had counted (#1551), as it ships.
+/// Each of them gets the twenty with the ones they bought, once. A pack that counts none stays as it is,
+/// for that may be someone who has shot them all, and nobody else gets any.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_shipped_arrows_are_added_once() {
+    let file = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../rulesets/srd-lite/ui/character-corrections.json");
+    let shipped: Json = serde_json::from_slice(&std::fs::read(file).unwrap()).unwrap();
+    let arrows = |correction: &&Json| correction["values"][0]["field"] == "inventory_quantities.arrow";
+    let correction = shipped[0]["corrections"].as_array().unwrap().iter().find(arrows).unwrap();
+    let archers = [("a-debt-in-iron", "tavin-bell"), ("the-rift-awakening", "open-adventurer")];
+    let named = json!(archers.map(|(plan, id)| format!("{plan}/{id}")));
+    assert_eq!(correction["characters"], named, "each is played here");
+    let pack = |arrows: i64| json!({"ropes": 1, "inventory": ["arrow", "bow"], "inventory_quantities": {"arrow": arrows}});
+    let none = json!({"ropes": 1, "inventory": ["bow"]});
+    for (plan, id) in archers {
+        let party = [
+            sailor(COOK, id, 1, pack(20)),
+            sailor(MATE, id, 1, none.clone()),
+            sailor("participant-owl", id, 1, pack(0)),
+            sailor(GUEST, starter("ranger"), 1, pack(20)),
+        ];
+        let mut voyage = Voyage::sail(&format!("arrows-{id}"), plan, &party).await;
+        let first = entry("1.1.0", &json!([correction]));
+        let next = voyage.install("1.1.0", &json!([first])).await;
+        let listed = voyage.update(&next).await;
+        let names: Vec<_> =
+            listed.as_array().unwrap().iter().map(|item| (&item["name"], &item["applied"])).collect();
+        assert_eq!(names, [(&json!(COOK), &json!(true))], "{listed}");
+        let after = [(COOK, pack(40)), (MATE, none.clone()), ("participant-owl", pack(0)), (GUEST, pack(20))];
+        for (member, pack) in &after {
+            assert_eq!(voyage.member(member).await.1, *pack, "{id}: {member}");
+        }
+        let again = voyage.install("1.2.0", &json!([entry("1.2.0", &Json::Null), first])).await;
+        assert!(!voyage.preview(&again).await.contains_key("corrections"));
+        voyage.update(&again).await;
+        voyage.reopen().await;
+        for (member, pack) in &after {
+            assert_eq!(voyage.member(member).await.1, *pack, "{id}: {member}, a second time");
+        }
+    }
 }
 
 /// A character whose value is another one by now is left alone, and the player is told; one that

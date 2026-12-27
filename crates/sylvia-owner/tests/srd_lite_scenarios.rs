@@ -3192,6 +3192,7 @@ fn srd_lite_with_player_changes(folder: &Path, changes: &J) -> BundledSources {
     let declarations = "content/content-declarations.json";
     let mut value: J = serde_json::from_slice(&std::fs::read(root.join(declarations)).unwrap()).unwrap();
     let linked = value["inclusions"][0]["links"]["artifacts"].as_array_mut().unwrap();
+    linked.retain(|path| path != PLAYER_CHANGES_PATH);
     linked.push(PLAYER_CHANGES_PATH.into());
     linked.sort_by_key(|item| item.as_str().unwrap().to_owned());
     let declared = sylvia_domain::package_library::canonical_json_bytes(&value);
@@ -3199,7 +3200,7 @@ fn srd_lite_with_player_changes(folder: &Path, changes: &J) -> BundledSources {
     let record_path = root.join("package-record.json");
     let mut record: J = serde_json::from_slice(&std::fs::read(&record_path).unwrap()).unwrap();
     let files = record["files"].as_array_mut().unwrap();
-    files.retain(|file| file["path"] != declarations);
+    files.retain(|file| file["path"] != declarations && file["path"] != PLAYER_CHANGES_PATH);
     for (path, bytes) in [(PLAYER_CHANGES_PATH, &bytes), (declarations, &declared)] {
         let sha256 = sylvia_base::hash::sha256_hex(bytes);
         files.push(json!({"bytes": bytes.len(), "path": path, "sha256": sha256}));

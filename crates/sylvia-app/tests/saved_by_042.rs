@@ -6,22 +6,26 @@ use serde_json::json;
 use std::collections::BTreeMap;
 use std::io::Read;
 use std::path::{Path, PathBuf};
+use sylvia_app::authority::actions::{execute_action, ActionExecution};
 use sylvia_app::authority::campaign_rules_update::{
     adopt_campaign_rules_update, preview_campaign_rules_update, RulesUpdateAdoption,
 };
 use sylvia_app::authority::portable::{export_campaign, recover_campaign};
 use sylvia_app::authority::snapshots::snapshot;
-use sylvia_app::authority::turns::{current_open_turn, stop_turn};
+use sylvia_app::authority::turns::{complete_turn, current_open_turn, open_turn, stop_turn};
 use sylvia_app::bundled_packages::{BundledPackages, BundledSources};
 use sylvia_app::package_library::install_package_archive;
 use sylvia_app::package_materialization::{materialize_package_archive, NormalizedPackageDraft};
 use sylvia_app::package_snapshots::{rebind_ruleset_snapshot, retained_package_drafts};
 use sylvia_base::hash::sha256_hex;
-use sylvia_base::Json;
-use sylvia_domain::authority::Participant;
+use sylvia_base::{Json, JsonMap};
+use sylvia_domain::authority::{
+    ActionCommand, ActionStatus, MechanicOutcome, Participant, StateMutation, WriterRole,
+};
 use sylvia_domain::character_corrections::CHARACTER_CORRECTIONS_PATH;
 use sylvia_domain::package_library::canonical_json_bytes;
 use sylvia_domain::player_changes::PLAYER_CHANGES_PATH;
+use sylvia_store::actions::CommitAction;
 use sylvia_store::{AuthorityStore, StoreHandle, StoreThread};
 
 const RULES: &str = "sylvia.srd-lite.bg3";
@@ -195,6 +199,14 @@ fn next_rules(corrects: bool) -> Vec<NormalizedPackageDraft> {
     vec![rules, reference]
 }
 
+/// This checkout's SRD Lite as it ships, called `version`.
+fn shipped_rules(version: &str) -> Vec<NormalizedPackageDraft> {
+    let bundled = BundledPackages::new(BundledSources::from_repository_root(&repository()));
+    let (mut rules, reference) = bundled.srd_drafts().unwrap();
+    rules.record.insert("version".into(), version.into());
+    vec![rules, reference]
+}
+
 /// Stop Session, which an update asks for first.
 async fn stop(database: &Path, store: &StoreHandle, campaign: &str) {
     store.stop_agent_session(&session(database, campaign)).await.unwrap();
@@ -205,27 +217,39 @@ async fn stop(database: &Path, store: &StoreHandle, campaign: &str) {
 
 /// `rules` beside the campaign's own Settings, as the app offers an update.
 fn offered(store: &AuthorityStore, campaign: &str, rules: Vec<NormalizedPackageDraft>) -> String {
+    let install = format!("{}-{campaign}", rules[0].record["version"].as_str().unwrap());
     let current = store.current_package_lock(campaign).unwrap().closure_sha256;
     let candidates = store.package_candidates().unwrap();
     let source = candidates.iter().find(|candidate| candidate.closure_sha256() == current).unwrap();
     let own = retained_package_drafts(store, source.candidate_id(), true).unwrap();
     let drafts = rebind_ruleset_snapshot(&own, rules).unwrap();
     let archive = materialize_package_archive(&drafts).expect("the update's archive").archive;
-    let install = format!("next-rules-{campaign}");
     install_package_archive(store, &archive, &install).unwrap().candidate_id().to_owned()
 }
 
 /// Take [`next_rules`] in `campaign`. What the preview lists as corrected.
 async fn update(database: &Path, store: &StoreHandle, campaign: &str, corrects: bool) -> Json {
+    take(database, store, campaign, next_rules(corrects)).await
+}
+
+/// Take `rules` in `campaign`. What the preview lists as corrected.
+async fn take(
+    database: &Path,
+    store: &StoreHandle,
+    campaign: &str,
+    rules: Vec<NormalizedPackageDraft>,
+) -> Json {
     stop(database, store, campaign).await;
-    let (rules, id) = (next_rules(corrects), campaign.to_owned());
+    let id = campaign.to_owned();
     let candidate = store.call(move |store| Ok(offered(store, &id, rules))).await.unwrap();
     let shown = preview_campaign_rules_update(store, campaign, &candidate).await.unwrap();
     assert_eq!(shown["conflicts"], json!([]));
+    let left = shown.get("saved_values").map_or(&Json::Null, |saved| &saved["left"]);
+    assert!(left.is_null() || *left == json!([]), "nobody 0.4.2 saved is left behind: {left}");
     let adoption = RulesUpdateAdoption {
         campaign_id: campaign,
         candidate_id: &candidate,
-        activation_id: &format!("take-next-rules-{campaign}"),
+        activation_id: &format!("take-{candidate}"),
         expected_revision: shown["expected_revision"].as_i64().unwrap(),
         expected_lock_id: shown["expected_lock_id"].as_str().unwrap(),
         confirmation: shown["confirmation"].as_str().unwrap(),
@@ -306,6 +330,142 @@ async fn a_campaign_with_a_sequel_takes_the_corrections() {
 
     let (store, thread) = open(&database);
     assert_eq!(party(&store, WITH_A_SEQUEL).await, medium(before));
+    close(&database, store, thread).await;
+}
+
+/// Tavin Bell could always shoot twenty arrows, and 0.4.2 saved no count of anything in their pack. The
+/// correction is for arrows they bought, so it finds none here and tells the player nothing.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_0_4_2_pack_without_arrows_gets_none_from_the_correction() {
+    let database = save("arrows");
+    let (store, thread) = open(&database);
+    let expected = party(&store, WITH_A_SEQUEL).await;
+    let entity = &expected[0].1;
+    assert_eq!((&entity["ammunition"]["arrow"], &entity["inventory_quantities"]), (&json!(20), &Json::Null));
+    assert_eq!(take(&database, &store, WITH_A_SEQUEL, shipped_rules("0.3.42")).await, Json::Null);
+    assert_eq!(party(&store, WITH_A_SEQUEL).await, expected);
+    close(&database, store, thread).await;
+
+    let (store, thread) = open(&database);
+    assert_eq!(take(&database, &store, WITH_A_SEQUEL, shipped_rules("0.3.43")).await, Json::Null);
+    assert_eq!(party(&store, WITH_A_SEQUEL).await, expected);
+    close(&database, store, thread).await;
+}
+
+/// What the player's character has left to shoot, and how many arrows their pack counts.
+async fn arrows(store: &StoreHandle, campaign: &str) -> (Json, Json) {
+    let entity = party(store, campaign).await.swap_remove(0).1;
+    (entity["ammunition"]["arrow"].clone(), entity["inventory_quantities"]["arrow"].clone())
+}
+
+/// One turn in which the player's character's pack changes as the Game Master's `update_campaign_file`
+/// changes it, under the rules the campaign is on.
+async fn trade(store: &StoreHandle, campaign: &str, name: &str, fields: Json) {
+    open_turn(store, campaign, name).await.unwrap();
+    let state = snapshot(store, campaign).await.unwrap().state;
+    let hero = state.participants[0].participant_id();
+    let Json::Object(parameters) = json!({"updates": [{"participant_id": hero, "fields": fields}]}) else {
+        unreachable!()
+    };
+    let command = ActionCommand {
+        campaign_id: campaign.into(),
+        action_id: name.into(),
+        idempotency_key: name.into(),
+        owner_id: "owner".into(),
+        writer: WriterRole::Dm,
+        expected_revision: state.revision,
+        turn_id: name.into(),
+        package_id: RULES.into(),
+        tool_name: "update_srd_carried_inventory".into(),
+        parameters,
+        initiating_session_id: None,
+    };
+    let done = execute_action(store, "owner", &command).await.unwrap();
+    let ActionExecution::Receipt(receipt) = done else { panic!("a trade asks nothing") };
+    assert_eq!(receipt.status, ActionStatus::Committed, "{name}: {:?}", receipt.result);
+    complete_turn(store, campaign, name).await.unwrap();
+}
+
+/// One turn that leaves what `shots` arrows shot under 0.4.2 left: the shots, and those that can be
+/// picked up again. 0.4.2 never touched the pack.
+async fn shoot_under_0_4_2(store: &StoreHandle, campaign: &str, shots: i64) {
+    let turn = "shooting";
+    open_turn(store, campaign, turn).await.unwrap();
+    let state = snapshot(store, campaign).await.unwrap().state;
+    let mut entities = state.state[&format!("{RULES}.entities")].clone();
+    let hero = &mut entities[state.participants[0].participant_id()];
+    hero["ammunition"]["arrow"] = (hero["ammunition"]["arrow"].as_i64().unwrap() - shots).into();
+    hero["ammunition_expended"] = json!({"arrow": shots});
+    let campaign_id = campaign.to_owned();
+    let shot = move |store: &AuthorityStore| {
+        let lock = store.current_package_lock(&campaign_id)?;
+        let (package_id, version, sha256) = lock.primary().expect("the rules").identity();
+        let write = StateMutation { namespace: RULES.into(), key: "entities".into(), value: entities };
+        store.commit_action(&CommitAction {
+            campaign_id,
+            action_id: turn.into(),
+            idempotency_key: turn.into(),
+            payload_hash: sha256_hex(turn.as_bytes()),
+            expected_revision: state.revision,
+            writer: WriterRole::Dm,
+            turn_id: turn.into(),
+            package_id: package_id.into(),
+            package_version: version.into(),
+            package_sha256: sha256.into(),
+            tool_name: "resolve_combat_attack".into(),
+            parameters: JsonMap::new(),
+            outcome: MechanicOutcome { mutations: vec![write], ..MechanicOutcome::default() },
+            status: ActionStatus::Committed,
+            choice_resolution: None,
+            campaign_file_commands: Vec::new(),
+        })
+    };
+    let receipt = store.call(shot).await.unwrap();
+    assert_eq!(receipt.status, ActionStatus::Committed);
+    complete_turn(store, campaign, turn).await.unwrap();
+}
+
+/// Under 0.4.2 Tavin shot fifteen of their twenty arrows and bought twenty. The pack counted the twenty
+/// bought and never said that another twenty were there from the start. After the update Tavin has all
+/// twenty-five: the pack says so at the next trade, and taking a later update adds none.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn arrows_shot_and_bought_under_0_4_2_are_all_counted_after_the_update() {
+    let database = save("arrows-bought");
+    let (store, thread) = open(&database);
+    stop(&database, &store, WITH_A_SEQUEL).await;
+    shoot_under_0_4_2(&store, WITH_A_SEQUEL, 15).await;
+    let mut pack = party(&store, WITH_A_SEQUEL).await[0].1["inventory"].as_array().unwrap().clone();
+    assert!(!pack.contains(&json!("arrow")), "0.4.2 never listed them");
+    pack.push("arrow".into());
+    let bought =
+        json!({"inventory": pack, "inventory_quantities": [{"inventory_item": "arrow", "quantity": 20}]});
+    trade(&store, WITH_A_SEQUEL, "buying-arrows", bought).await;
+    assert_eq!(arrows(&store, WITH_A_SEQUEL).await, (5.into(), 20.into()));
+
+    let told = take(&database, &store, WITH_A_SEQUEL, shipped_rules("0.3.42")).await;
+    assert_eq!((&told[0]["name"], &told[0]["applied"]), (&json!("Tavin Bell"), &json!(true)), "{told}");
+    let rope = |name: &'static str| {
+        trade(&store, WITH_A_SEQUEL, name, json!({"received": [{"inventory_item": "rope", "quantity": 1}]}))
+    };
+    rope("buying-rope").await;
+    assert_eq!(arrows(&store, WITH_A_SEQUEL).await, (25.into(), 25.into()));
+
+    assert_eq!(take(&database, &store, WITH_A_SEQUEL, shipped_rules("0.3.43")).await, Json::Null);
+    rope("more-rope").await;
+    assert_eq!(arrows(&store, WITH_A_SEQUEL).await, (25.into(), 25.into()));
+    close(&database, store, thread).await;
+}
+
+/// The other two campaigns take the shipped update too, and nobody in them is named as left.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn every_0_4_2_campaign_takes_the_shipped_update() {
+    let database = save("shipped-update");
+    let (store, thread) = open(&database);
+    for campaign in [READY_MADE, THEIR_OWN] {
+        let listed = take(&database, &store, campaign, shipped_rules("0.3.42")).await;
+        let left = listed.as_array().into_iter().flatten().filter(|item| item["applied"] != true);
+        assert_eq!(left.count(), 0, "{listed}");
+    }
     close(&database, store, thread).await;
 }
 
