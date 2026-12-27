@@ -16986,10 +16986,10 @@ fn a_druid_learns_their_forms_and_gains_levels_as_a_wolf() {
                 card(&without, json!(["option_learning.wild_shape_forms"])),
                 card(&second, json!([])),
                 press(&second, vec![]),
-                step("I run the marsh as a wolf.", vec![tool("use_srd_feature", wolf_shape), award("marsh")],
+                step("I run the marsh as a wolf.", vec![tool("use_srd_feature", wolf_shape), award("ra-02-underroot-evidence")],
                      J::Array(in_the_form)),
                 press(&third, as_a_wolf(21, 5)),
-                step("I run on.", vec![award("fen")], json!([committed(0)])),
+                step("I run on.", vec![award("ra-03-thornwall-meal")], json!([committed(0)])),
                 press(&fourth, as_a_wolf(31, 6)),
                 {"kind": "resume", "expect": as_a_wolf(31, 6)},
                 step("I stand up again.", vec![tool("use_srd_feature", leaves)], json!([

@@ -695,7 +695,7 @@
               "verbal_component_available": true,
               "somatic_component_available": true,
               "target": "hero",
-              "target_willing": true
+              "target_willing": true, "selected_skill": "stealth"
             }
           },
           {"use": {"wild_shape": {"beast_form": "wolf"}}}

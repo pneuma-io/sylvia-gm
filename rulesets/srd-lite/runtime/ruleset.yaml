@@ -20833,6 +20833,7 @@ definitions:
           charm_monster, revivify, daylight, darkvision, longstrider, protection_from_evil_and_good, fog_cloud]
         primal_order: [warden]
         land: [arid, polar, tropical, temperate]
+        wild_shape_forms: [wolf, riding_horse, spider, rat, black_bear, ape, brown_bear, dire_wolf]
     fighter:
       choices:
         feat: [ability_score_improvement]
@@ -52846,6 +52847,7 @@ character_features:
         - call: check_srd_feature_form
           params:
             actor_state: '{_actor_state_id}'
+            lasting_state: '{_lasting_state_id}'
             feature: wild_shape
             beast_form: '{beast_form}'
           export_context:
@@ -52923,6 +52925,7 @@ character_features:
         - call: check_srd_feature_form
           params:
             actor_state: '{_actor_state_id}'
+            lasting_state: '{_lasting_state_id}'
             feature: leave_wild_shape
           export_context:
             _body_moved: _body_moved
@@ -166628,7 +166631,7 @@ tools:
       required: false
       default: ''
       description: What the player reads when it has nowhere to go; empty when it can't be refused.
-    - param_lasting_state_a0a632fef1e150e2
+    - param_lasting_state_f791c68f01bb49c8
   check_srd_feature_form:
     description: Whether there is room on the map for the form a class feature gives or ends, in words for the
       player, before anything is paid. Exports _body_moved, how far the change moves the character.
@@ -166678,7 +166681,7 @@ tools:
     - name: beast_form
       type: string
       required: false
-    - param_lasting_state_a0a632fef1e150e2
+    - param_lasting_state_f791c68f01bb49c8
   qualify_srd_form_attack:
     description: Whether an attack of the attacker's form can reach the target, in words for the player, before
       the attack is made. attack_srd_transformed_form decides every attack.
@@ -166714,7 +166717,7 @@ tools:
       type: number
       minimum: 0
       required: false
-    - param_lasting_state_a0a632fef1e150e2
+    - param_lasting_state_f791c68f01bb49c8
   validate_srd_transformation_form:
     effects:
     - set:
