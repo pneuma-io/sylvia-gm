@@ -161,10 +161,10 @@
        "class": "sorcerer",
        "spell_replacement": {
         "sorcerer_cantrip": [
-         "sorcerer_fire_bolt"
+         "fire_bolt"
         ],
         "sorcerer_spell": [
-         "sorcerer_shield"
+         "shield"
         ]
        },
        "spell_learning": {
@@ -227,7 +227,7 @@
        "class": "sorcerer",
        "spell_replacement": {
         "sorcerer_spell": [
-         "sorcerer_shield"
+         "shield"
         ]
        },
        "spell_learning": {
