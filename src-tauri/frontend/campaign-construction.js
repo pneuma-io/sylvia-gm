@@ -848,6 +848,7 @@
     const requests = $('construction-no-requests').checked
       ? 'No additional requests'
       : $('construction-premise').value.trim();
+    const [from, to] = window.SylviaPlanBrowser?.writtenForLevels(selectedCampaignPlan()) || [];
     return [
       `Ruleset: ${ruleset}`,
       ...($('construction-package').value
@@ -857,6 +858,7 @@
           ]
         : []),
       ...(isNoRuleset() ? [`Plan: ${$('construction-template').selectedOptions[0]?.textContent || ''}`] : []),
+      ...(from ? [`Written for: ${to ? `levels ${from} to ${to}` : `level ${from}`}`] : []),
       `Campaign: ${$('construction-name').value.trim()}`,
       ...(isNoRuleset()
         ? [`Player Character: ${noRulesetPartyName()}`, `Companions: ${chosenCompanionNames() || 'None'}`]
@@ -872,9 +874,20 @@
       .map((line) => `<div>${escapeHtml(line)}</div>`)
       .join('');
   }
+  /** The party step says the level the chosen Plan is written for, before a character is chosen. */
+  function renderWrittenFor() {
+    const [from, to] = window.SylviaPlanBrowser?.writtenForLevels(selectedCampaignPlan()) || [];
+    $('construction-written-for').hidden = !from;
+    $('construction-written-for').textContent = !from
+      ? ''
+      : to
+        ? `This adventure takes characters from level ${from} to level ${to}.`
+        : `This adventure is written for level ${from} characters.`;
+  }
   /** @param {number} page */
   function showConstructionStep(page) {
     applyNoRulesetPartyMode();
+    renderWrittenFor();
     const pages = constructionPages();
     $('construction-panel')
       .querySelectorAll('[data-construction-step]')
