@@ -335,6 +335,36 @@ pub fn project_player_control_scope(snapshot: &CampaignState, declared: &JsonMap
     Ok(scope)
 }
 
+/// The names of the characters the player controls, when every one of them is out of play: the
+/// Ruleset's `out_of_play` names the field of a character's state that says so, and the value it
+/// then has. Empty while one is in play, or when the Ruleset declares nothing.
+pub fn players_out_of_play(snapshot: &CampaignState, declared: &JsonMap) -> Vec<String> {
+    let Some(Json::Object(out)) = declared.get("out_of_play") else { return Vec::new() };
+    let players = player_viewer_ids(snapshot, Some(declared));
+    let entities = state_reference(&snapshot.state, field(declared, "actor_entities"));
+    let link = declared
+        .get("participant_control")
+        .and_then(|control| control.get("actor_participant_field"))
+        .and_then(Json::as_str);
+    let mut names = Vec::new();
+    for player in &players {
+        let mut characters = entities.as_object().into_iter().flatten().filter(|(id, character)| {
+            link.map_or(Some(id.as_str()), |link| character.get(link).and_then(Json::as_str))
+                == Some(player.as_str())
+        });
+        let gone = |character: &Json| {
+            let value = character.get(python_text(field(out, "field")));
+            value.is_some_and(|value| same_value(value, field(out, "equals")))
+        };
+        let Some((_, Json::Object(first))) = characters.next() else { return Vec::new() };
+        if !gone(&Json::Object(first.clone())) || !characters.all(|(_, character)| gone(character)) {
+            return Vec::new();
+        }
+        names.push(actor_name(player, first, &snapshot.participants));
+    }
+    names
+}
+
 /// The player's participants, whoever's turn it is.
 pub fn player_viewer_ids(
     snapshot: &CampaignState,

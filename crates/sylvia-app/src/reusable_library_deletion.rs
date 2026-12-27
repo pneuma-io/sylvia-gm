@@ -29,7 +29,12 @@ pub(crate) fn resolve(path: &Path) -> String {
 /// when the entry is missing.
 pub fn is_link_or_reparse(path: &Path) -> DomainResult<bool> {
     let metadata = std::fs::symlink_metadata(path).map_err(|error| os_error(&error, path))?;
-    Ok(metadata.file_type().is_symlink() || is_reparse_point(&metadata))
+    Ok(is_link(&metadata))
+}
+
+/// Whether these, read without following a link, are a link's own.
+pub(crate) fn is_link(metadata: &std::fs::Metadata) -> bool {
+    metadata.file_type().is_symlink() || is_reparse_point(metadata)
 }
 
 #[cfg(windows)]

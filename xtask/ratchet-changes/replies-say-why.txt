@@ -1,0 +1,9 @@
+# A failed action's saved payload, read to see whether the player pressed for it.
+json-maps crates/sylvia-app +1
+# A test's Retry step names the chat's model and whether the retry fails, read from the scripted step.
+json-maps crates/sylvia-agent +1
+# The provider that watches a connection's sign-in passes on requests, options and context records, which
+# are untyped maps in the `Provider` contract; the rest reads an account's status and a test's headers.
+json-maps crates/sylvia-owner +8
+# A test presses the button of its own made-up ruleset.
+ruleset-names crates/sylvia-owner +1

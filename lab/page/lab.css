@@ -45,6 +45,10 @@
 .lab [data-tutorial-offer='play'] {
   display: none;
 }
+/* The fight can end in the step before a turn that would wait: then no turn begins. */
+.lab-ended .whats-next-card {
+  display: none;
+}
 /* What is left of the message box is the line that says what is happening. */
 .lab .input-composer {
   min-height: 0;
