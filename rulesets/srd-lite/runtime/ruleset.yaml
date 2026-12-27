@@ -45305,6 +45305,7 @@ definitions:
     hold_monster: {"action": "cast-group", "limits": {"spell_slot_5": 1, "spell_slot_6": 2, "spell_slot_7": 3, "spell_slot_8": 4, "spell_slot_9": 5}}
     hold_person: {"action": "cast-group", "limits": {"spell_slot_2": 1, "spell_slot_3": 2, "spell_slot_4": 3, "spell_slot_5": 4, "spell_slot_6": 5, "spell_slot_7": 6, "spell_slot_8": 7, "spell_slot_9": 8}}
     hunters_mark: {"action": "cast-spell"}
+    ice_knife: {"action": "cast-spell", "shape": "sphere", "size": 5}
     ice_storm: {"action": "cast-point", "shape": "cylinder", "size": 20}
     lightning_bolt: {"action": "cast-direction", "shape": "line", "size": 100}
     longstrider: {"action": "cast-group", "limits": {"spell_slot_1": 1, "spell_slot_2": 2, "spell_slot_3": 3, "spell_slot_4": 4, "spell_slot_5": 5, "spell_slot_6": 6, "spell_slot_7": 7, "spell_slot_8": 8, "spell_slot_9": 9}}
@@ -45534,7 +45535,6 @@ definitions:
       - enhance_ability
       - hold_monster
       - hold_person
-      - ice_knife
       - longstrider
       - mass_cure_wounds
       - mass_healing_word
@@ -47638,6 +47638,7 @@ state_kinds:
                 memory_event_id: {}
                 memory_mode: {}
                 message_words: {}
+                meteor_swarm_points: {}
                 minor_color: {}
                 minor_cube_face: {}
                 minor_description: {}
@@ -106408,8 +106409,8 @@ tools:
       - set:
           field: _coord_spell
           value: definitions.srd_lite_aliases[spell]
-    - condition: combat.encounter_active == true and _flame_dispatch__target_id != null and _coord_spell
-        in definitions.srd_lite_scalar_geometry_spells
+    - condition: combat.encounter_active == true and _flame_dispatch__target_id != null and (_coord_spell
+        in definitions.srd_lite_scalar_geometry_spells or _coord_spell == 'ice_knife')
       on_true:
       - set:
           field: _coord_range
@@ -106552,6 +106553,51 @@ tools:
         - set:
             field: _instant_cast_three_quarters_cover_targets
             value: _instant_three_quarters
+    - require:
+        condition: spell != 'meteor_swarm' or combat.encounter_active != true or caster_state.pending_srd_completion_id
+          != null or (meteor_swarm_points != null and len(meteor_swarm_points) == 4)
+        error: Missing input 'meteor_swarm_points'. Choose the four points Meteor Swarm falls on; the map finds
+          the creatures in its spheres.
+    - condition: combat.encounter_active == true and (spell == 'ice_knife' or (spell == 'meteor_swarm' and
+        meteor_swarm_points != null and len(meteor_swarm_points) > 0))
+      on_true:
+      - condition: spell == 'ice_knife'
+        on_true:
+        - require:
+            condition: _instant_cast__target_id != null
+            error: Ice Knife needs the creature it is thrown at. Check input 'target'.
+        - call: collect_srd_ice_knife_burst
+          params:
+            caster_state: '{_caster_state_id}'
+            target_state: '{_instant_cast__target_id}'
+            burst_feet: '{definitions.spells.ice_knife.area_size_feet}'
+          export_context:
+            _instant_targets: _instant_targets
+            _instant_half_cover: _instant_half_cover
+            _instant_three_quarters: _instant_three_quarters
+            _instant_origin_distance: _instant_origin_distance
+        on_false:
+        - call: collect_srd_meteor_swarm
+          params:
+            caster_state: '{_caster_state_id}'
+            meteor_swarm_points: '{meteor_swarm_points}'
+          export_context:
+            _instant_targets: _instant_targets
+            _instant_half_cover: _instant_half_cover
+            _instant_three_quarters: _instant_three_quarters
+            _instant_origin_distance: _instant_origin_distance
+      - set:
+          field: _instant_cast_targets
+          value: _instant_targets
+      - set:
+          field: _instant_cast_half_cover_targets
+          value: _instant_half_cover
+      - set:
+          field: _instant_cast_three_quarters_cover_targets
+          value: _instant_three_quarters
+      - set:
+          field: _instant_cast_origin_distance
+          value: _instant_origin_distance
     - set:
         field: _ms
         value: spell
@@ -111030,7 +111076,7 @@ tools:
           family: '{_spell_definition.family}'
           caster_state: '{_caster_state_id}'
           target: '{_scalar_target_id}'
-          targets: '{targets}'
+          targets: '{_instant_cast_targets}'
           half_cover_targets: '{_half_cover_targets}'
           three_quarters_cover_targets: '{_three_quarters_cover_targets}'
           slot_resource: '{_cast_resource}'
@@ -111052,7 +111098,7 @@ tools:
           area_size_feet: '{_spell_definition.area_size_feet}'
           primary_must_be_affected: '{_spell_definition.primary_must_be_affected}'
           construct_save_disadvantage: '{_spell_definition.construct_save_disadvantage}'
-          target_distance: '{target_distance}'
+          target_distance: '{_cantrip_fact_target_distance}'
           caster_can_see_target: '{_caster_can_see_target}'
           advantage: '{_spell_advantage}'
           disadvantage: '{_spell_disadvantage}'
@@ -112660,6 +112706,7 @@ tools:
     - param_disintegrate_source_id_0946b56c4af4cc75
     - param_divination_contact_target_c9185b6df8590d6a
     - param_fire_storm_cubes_4ee536fedde24624
+    - param_meteor_swarm_points_51c0a7e2d94b6f38
     - param_environment_web_layer_205f8aeed8658d04
     - param_environment_web_anchor_ids_bc3401c98564d630
     - param_known_area_3dff5d014f012262
@@ -113570,6 +113617,7 @@ tools:
         disintegrate_source_id: '{disintegrate_source_id}'
         divination_contact_target: '{divination_contact_target}'
         fire_storm_cubes: '{fire_storm_cubes}'
+        meteor_swarm_points: '{meteor_swarm_points}'
         environment_web_layer: '{environment_web_layer}'
         environment_web_anchor_ids: '{environment_web_anchor_ids}'
         known_area: '{known_area}'
@@ -114325,6 +114373,7 @@ tools:
     - param_disintegrate_source_id_0946b56c4af4cc75
     - param_divination_contact_target_c9185b6df8590d6a
     - param_fire_storm_cubes_4ee536fedde24624
+    - param_meteor_swarm_points_51c0a7e2d94b6f38
     - param_environment_web_layer_205f8aeed8658d04
     - param_environment_web_anchor_ids_bc3401c98564d630
     - param_known_area_3dff5d014f012262
@@ -137485,6 +137534,7 @@ tools:
           disintegrate_source_kind: '{_pending_action.parameters.disintegrate_source_kind}'
           disintegrate_source_id: '{_pending_action.parameters.disintegrate_source_id}'
           fire_storm_cubes: '{_pending_action.parameters.fire_storm_cubes}'
+          meteor_swarm_points: '{_pending_action.parameters.meteor_swarm_points}'
           environment_web_layer: '{_pending_action.parameters.environment_web_layer}'
           environment_web_anchor_ids: '{_pending_action.parameters.environment_web_anchor_ids}'
           known_area: '{_map_pending_known}'
@@ -138540,10 +138590,9 @@ tools:
       error: Fire Shield affects its actual caster only.
     - condition: spell != 'fire_shield' or actor_spell_choice == 'warm' or actor_spell_choice == 'chill'
       error: Choose a warm or chill Fire Shield. Check input 'actor_spell_choice'.
-    - condition: spell != 'ice_knife' or combat.encounter_active != true or targets == null or len(targets)
-        == 0 or target_distance != null
-      error: Missing input 'target_distance'. Supply the current distance in feet to Ice Knife's attack
-        target, or omit targets so the saved scene measures it.
+    - condition: spell != 'meteor_swarm' or combat.encounter_active != true or len(meteor_swarm_points) == 4
+      error: Missing input 'meteor_swarm_points'. Choose the four points Meteor Swarm falls on; the map finds
+        the creatures in its spheres.
     - condition: spell != 'chain_lightning' or combat.encounter_active != true or caster_can_see_target
         == true
       error: Missing input 'caster_can_see_target'. Chain Lightning's primary target must be in the caster's
@@ -139413,8 +139462,8 @@ tools:
       - set:
           field: _coord_spell
           value: definitions.srd_lite_aliases[spell]
-    - condition: combat.encounter_active == true and _flame_dispatch__target_id != null and _coord_spell
-        in definitions.srd_lite_scalar_geometry_spells
+    - condition: combat.encounter_active == true and _flame_dispatch__target_id != null and (_coord_spell
+        in definitions.srd_lite_scalar_geometry_spells or _coord_spell == 'ice_knife')
       on_true:
       - set:
           field: _coord_range
@@ -139559,6 +139608,49 @@ tools:
         - set:
             field: _instant_cast_three_quarters_cover_targets
             value: _instant_three_quarters
+    - condition: combat.encounter_active == true and (spell == 'ice_knife' or (spell == 'meteor_swarm' and
+        meteor_swarm_points != null and len(meteor_swarm_points) > 0))
+      on_true:
+      - condition: spell == 'ice_knife'
+        on_true:
+        - require:
+            condition: _instant_cast__target_id != null
+            error: Ice Knife needs the creature it is thrown at. Check input 'target'.
+        - call: collect_srd_ice_knife_burst
+          params:
+            caster_state: '{_caster_state_id}'
+            target_state: '{_instant_cast__target_id}'
+            burst_feet: '{definitions.spells.ice_knife.area_size_feet}'
+          export_context:
+            _instant_targets: _instant_targets
+            _instant_half_cover: _instant_half_cover
+            _instant_three_quarters: _instant_three_quarters
+            _instant_origin_distance: _instant_origin_distance
+        on_false:
+        - call: collect_srd_meteor_swarm
+          params:
+            caster_state: '{_caster_state_id}'
+            meteor_swarm_points: '{meteor_swarm_points}'
+          export_context:
+            _instant_targets: _instant_targets
+            _instant_half_cover: _instant_half_cover
+            _instant_three_quarters: _instant_three_quarters
+            _instant_origin_distance: _instant_origin_distance
+            _lite_pending_area_shapes: _lite_pending_area_shapes
+            _lite_pending_area_scene_revision: _lite_pending_area_scene_revision
+            _lite_pending_area_map_id: _lite_pending_area_map_id
+      - set:
+          field: _instant_cast_targets
+          value: _instant_targets
+      - set:
+          field: _instant_cast_half_cover_targets
+          value: _instant_half_cover
+      - set:
+          field: _instant_cast_three_quarters_cover_targets
+          value: _instant_three_quarters
+      - set:
+          field: _instant_cast_origin_distance
+          value: _instant_origin_distance
     - set:
         field: _ms
         value: spell
@@ -142439,6 +142531,9 @@ tools:
         - key: '''fire_storm_cubes'''
           missing: fire_storm_cubes == null
           value: fire_storm_cubes
+        - key: '''meteor_swarm_points'''
+          missing: meteor_swarm_points == null
+          value: meteor_swarm_points
         - key: '''sunburst_plane'''
           missing: sunburst_plane == null
           value: sunburst_plane
@@ -143512,6 +143607,7 @@ tools:
     - param_disintegrate_source_kind_908fdfb141f1f1dd
     - param_disintegrate_source_id_0946b56c4af4cc75
     - param_fire_storm_cubes_4ee536fedde24624
+    - param_meteor_swarm_points_51c0a7e2d94b6f38
     - param_environment_web_layer_205f8aeed8658d04
     - param_environment_web_anchor_ids_bc3401c98564d630
     - param_known_area_3dff5d014f012262
@@ -372349,6 +372445,221 @@ tools:
     parameters:
     - param_area_id_e089c46d11628c06
     - param_lasting_state_f791c68f01bb49c8
+  collect_srd_ice_knife_burst:
+    description: Who Ice Knife's burst catches in a fight, its target first and then every creature 5 feet or
+      less from it, unless something solid stands between. Exports what
+      qualify_srd_lite_instant_combat_area does.
+    effects:
+    - set:
+        field: _instant_targets
+        value: []
+    - set:
+        field: _instant_half_cover
+        value: []
+    - set:
+        field: _instant_three_quarters
+        value: []
+    - set:
+        field: _instant_origin_distance
+        value: 0
+    - call: srd_information_scene_entity
+      params:
+        subject: '{_target_state_id}'
+      export_context:
+        _burst_center: _info_scene_entity
+    - set:
+        field: _burst_rows
+        value: lasting_state.spatial_scene.entities
+    - set:
+        field: _burst_near
+        value: []
+    - for_each:
+        collection: _burst_rows
+        as: _burst_row
+        do:
+        - condition: _burst_row.active == true and _burst_row.id != _burst_center.id and _burst_row.metadata.participant_ref
+            != null and _burst_row.metadata.is_object != true and _burst_row.metadata.creature_type != 'spell_force'
+            and _burst_row.metadata.plane == _burst_center.metadata.plane
+          on_true:
+          - set:
+              field: _burst_bodies
+              value:
+              - _burst_center
+              - _burst_row
+          - call: measure_srd_body_grid_distance
+            params:
+              bodies: '{_burst_bodies}'
+            export_context:
+              _burst_distance: _grid_distance
+          - condition: _burst_distance <= burst_feet
+            on_true:
+            - call: check_srd_cone_creature_actor
+              params:
+                target_state: '{_burst_row.metadata.participant_ref}'
+              export_context:
+                _cone_actual_creature: _cone_actual_creature
+            - list_push:
+                list: _burst_near
+                value: _burst_row.metadata.participant_ref
+              condition: _cone_actual_creature == true
+    - set:
+        field: _burst_origin
+        value:
+        - _burst_center.position[0]
+        - _burst_center.position[1]
+        - _burst_center.position[2] + _burst_center.height * 0.5
+    - list_push:
+        list: _instant_targets
+        value: _burst_center.metadata.participant_ref
+    - condition: len(_burst_near) > 0
+      on_true:
+      - call: collect_srd_sunburst_cover_targets
+        params:
+          source_state: '{_caster_state_id}'
+          targets: '{_burst_near}'
+          origin: '{_burst_origin}'
+        export_context:
+          _burst_open: _srd_area_targets
+          _instant_half_cover: _srd_area_half_cover
+          _instant_three_quarters: _srd_area_three_quarters
+      - for_each:
+          collection: _burst_open
+          as: _burst_caught
+          do:
+          - list_push:
+              list: _instant_targets
+              value: _burst_caught
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_caster_state_5310b8b23a525eea
+    - param_target_state_cb03a83d0b3e524f
+    - name: burst_feet
+      type: number
+      minimum: 0
+      maximum: 60
+    - param_lasting_state_7bff8d20c3cf7d0f
+  collect_srd_meteor_swarm:
+    description: Who Meteor Swarm catches in a fight, the creatures any part of whose circle is in one of its
+      four spheres. A creature in several is caught once, with the least Cover it has from them. Exports what
+      qualify_srd_lite_instant_combat_area does.
+    effects:
+    - set:
+        field: _instant_targets
+        value: []
+    - set:
+        field: _instant_half_cover
+        value: []
+    - set:
+        field: _instant_three_quarters
+        value: []
+    - set:
+        field: _instant_origin_distance
+        value: 0
+    - set:
+        field: _meteor_open
+        value: []
+    - set:
+        field: _meteor_half
+        value: []
+    - set:
+        field: _meteor_shapes
+        value: []
+    - set:
+        field: _meteor_seen
+        value: []
+    - set:
+        field: _meteor_points
+        value: meteor_swarm_points
+    - set:
+        field: _meteor_profile
+        value: definitions.spells.meteor_swarm
+    - require:
+        condition: len(_meteor_points) == _meteor_profile.area_point_count
+        error: Meteor Swarm falls on four points. Check input 'meteor_swarm_points'.
+    - for_each:
+        collection: _meteor_points
+        as: _meteor_point
+        do:
+        - require:
+            condition: len(_meteor_point) == 3 and _meteor_point not in _meteor_seen
+            error: Meteor Swarm needs four different points, each with three coordinates. Check input 'meteor_swarm_points'.
+        - list_push:
+            list: _meteor_seen
+            value: _meteor_point
+        - call: collect_srd_sunburst_creature_targets
+          params:
+            caster_state: '{_caster_state_id}'
+            sunburst_origin: '{_meteor_point}'
+            range_feet: '{_meteor_profile.range_feet}'
+            radius_feet: '{_meteor_profile.area_radius_feet}'
+          export_context:
+            _meteor_candidates: _sunburst_sphere_targets
+            _meteor_origin: _sunburst_origin
+            _meteor_distance: _sunburst_origin_distance
+            _meteor_sphere: _lite_pending_area_shapes
+            _lite_pending_area_scene_revision: _lite_pending_area_scene_revision
+            _lite_pending_area_map_id: _lite_pending_area_map_id
+        - list_push:
+            list: _meteor_shapes
+            value: _meteor_sphere[0]
+        - set:
+            field: _instant_origin_distance
+            value: max(_instant_origin_distance, _meteor_distance)
+        - condition: len(_meteor_candidates) > 0
+          on_true:
+          - call: collect_srd_sunburst_cover_targets
+            params:
+              source_state: '{_caster_state_id}'
+              targets: '{_meteor_candidates}'
+              origin: '{_meteor_origin}'
+            export_context:
+              _meteor_caught: _srd_area_targets
+              _meteor_caught_half: _srd_area_half_cover
+              _meteor_caught_three_quarters: _srd_area_three_quarters
+          - for_each:
+              collection: _meteor_caught
+              as: _meteor_body
+              do:
+              - list_push:
+                  list: _instant_targets
+                  value: _meteor_body
+                condition: _meteor_body not in _instant_targets
+              - list_push:
+                  list: _meteor_half
+                  value: _meteor_body
+                condition: _meteor_body in _meteor_caught_half and _meteor_body not in _meteor_half
+              - list_push:
+                  list: _meteor_open
+                  value: _meteor_body
+                condition: _meteor_body not in _meteor_caught_half and _meteor_body not in _meteor_caught_three_quarters
+                  and _meteor_body not in _meteor_open
+    - for_each:
+        collection: _instant_targets
+        as: _meteor_body
+        do:
+        - condition: _meteor_body not in _meteor_open
+          on_true:
+          - condition: _meteor_body in _meteor_half
+            on_true:
+            - list_push:
+                list: _instant_half_cover
+                value: _meteor_body
+            on_false:
+            - list_push:
+                list: _instant_three_quarters
+                value: _meteor_body
+    - set:
+        field: _lite_pending_area_shapes
+        value: _meteor_shapes
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_caster_state_5310b8b23a525eea
+    - param_meteor_swarm_points_51c0a7e2d94b6f38
+    - param_lasting_state_7bff8d20c3cf7d0f
   qualify_srd_lite_instant_combat_area:
     effects:
     - call: initialize_srd_lite_constants_67df34cdeb2e
@@ -398721,6 +399032,18 @@ parameter_declarations:
     description: Executable spells from the stat block. Each has its own X/day pool; 0 means at will.
       Omit casting_level for its lowest level. Set it only for an explicit stat-block exception; shared
       pools and other restrictions are not encoded by this list.
+  param_meteor_swarm_points_51c0a7e2d94b6f38:
+    name: meteor_swarm_points
+    type: array
+    required: false
+    default: []
+    max_items: 4
+    items:
+      type: array
+      items:
+        type: number
+    description: 'Meteor Swarm only, in a fight: the four points [x,y,z] it falls on. The map finds the
+      creatures in its spheres, so targets are not needed.'
   param_fire_storm_cubes_4ee536fedde24624:
     name: fire_storm_cubes
     type: array

@@ -25157,6 +25157,18 @@
             "type": "array",
             "x-sylvia-gm-role": "choice"
           },
+          "meteor_swarm_points": {
+            "description": "Meteor Swarm only, in a fight: the four points [x,y,z] it falls on. The map finds the creatures in its spheres, so targets are not needed.",
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "maxItems": 4,
+            "type": "array",
+            "x-sylvia-gm-role": "choice"
+          },
           "minor_color": {
             "type": "string",
             "x-sylvia-gm-role": "choice"
@@ -31020,6 +31032,18 @@
             "type": "array",
             "x-sylvia-gm-role": "choice"
           },
+          "meteor_swarm_points": {
+            "description": "Meteor Swarm only, in a fight: the four points [x,y,z] it falls on. The map finds the creatures in its spheres, so targets are not needed.",
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "maxItems": 4,
+            "type": "array",
+            "x-sylvia-gm-role": "choice"
+          },
           "minor_color": {
             "type": "string",
             "x-sylvia-gm-role": "choice"
@@ -36125,6 +36149,18 @@
             },
             "maxItems": 128,
             "minItems": 0,
+            "type": "array",
+            "x-sylvia-gm-role": "choice"
+          },
+          "meteor_swarm_points": {
+            "description": "Meteor Swarm only, in a fight: the four points [x,y,z] it falls on. The map finds the creatures in its spheres, so targets are not needed.",
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "maxItems": 4,
             "type": "array",
             "x-sylvia-gm-role": "choice"
           },
