@@ -1307,6 +1307,7 @@ pub async fn reconcile_tool_batch(
     }
     if round_has_any_commit {
         state.progress.any_commit_in_exchange = true;
+        state.progress.refused_step = None;
         if round_leaves_player_intent_pending {
             state.obligations.player_intent_pending = true;
         }
