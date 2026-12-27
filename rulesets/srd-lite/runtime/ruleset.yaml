@@ -19958,9 +19958,6 @@ definitions:
     warlock:
     - light
     wizard: []
-  srd_order_check_skills:
-    thaumaturge: [arcana, religion]
-    magician: [arcana, nature]
   srd_class_option_weapon_training:
     protector:
     - martial_weapons
@@ -71543,31 +71540,6 @@ tools:
       - set:
           field: _modifier
           value: _form_test_modifier + circumstantial_modifier
-    - set:
-        field: _order_check_bonus
-        value: 0
-    - condition: actor != null and kind == 'ability_check' and ability == 'intelligence' and skill != null
-        and (actor_state.form_statistics_replaced != true or actor_state.form_retain_proficiencies == true)
-      on_true:
-      - set:
-          field: _order_check_wisdom
-          value: actor.data.abilities.wisdom
-      - set:
-          field: _order_check_wisdom
-          value: actor_state.ability_scores.wisdom
-        condition: actor_state.has_recovery_ability_reductions == true
-      - set:
-          field: _order_check_wisdom
-          value: actor_state.form_ability_scores.wisdom
-        condition: actor_state.form_statistics_replaced == true
-      - set:
-          field: _order_check_bonus
-          value: max(1, (_order_check_wisdom - 10) // 2) * (if(actor.data.cleric_order == 'thaumaturge' and
-            skill in definitions.srd_order_check_skills.thaumaturge, 1, 0) + if(actor.data.druid_order ==
-            'magician' and skill in definitions.srd_order_check_skills.magician, 1, 0))
-      - set:
-          field: _modifier
-          value: _modifier + _order_check_bonus
     - condition: actor_state.spell_slow == true and ability == 'dexterity' and kind == 'saving_throw'
       on_true:
       - set:
@@ -72586,11 +72558,6 @@ tools:
               jack_of_all_trades: Jack of All Trades (half)
               expertise: Expertise (double)
           optional: true
-        - label: Divine or Primal Order
-          value:
-            path: context._order_check_bonus
-          omit_zero: true
-          optional: true
         - label: Original save total
           value:
             path: context._disciplined_original_total
@@ -72657,8 +72624,7 @@ tools:
       saved character. Relevant skill and tool proficiency together grant Advantage, never a second proficiency
       bonus. Use only for uncertain outcomes that matter. Use dedicated Hide, Search, Study, Influence
       or combat operations when their rules apply. The engine applies Jack of All Trades and recorded
-      Expertise itself, and a Divine or Primal Order's bonus to a skill; adjudicate other class features'
-      documented effects explicitly.
+      Expertise itself; adjudicate other class features' documented effects explicitly.
     effects:
     - set:
         field: _skill_proficient
@@ -72729,7 +72695,6 @@ tools:
         _ability_modifier: _ability_modifier
         _proficiency_modifier: _proficiency_modifier
         _d20_proficiency_source: _d20_proficiency_source
-        _order_check_bonus: _order_check_bonus
         _exhaustion_penalty: _exhaustion_penalty
         _guidance_bonus: _guidance_bonus
         _lasting_d20_modifier: _lasting_d20_modifier
@@ -72981,11 +72946,6 @@ tools:
             labels:
               jack_of_all_trades: Jack of All Trades (half)
               expertise: Expertise (double)
-          optional: true
-        - label: Divine or Primal Order
-          value:
-            path: context._order_check_bonus
-          omit_zero: true
           optional: true
         - label: Circumstantial modifier
           value:
@@ -84572,7 +84532,6 @@ tools:
         _ability_modifier: _ability_modifier
         _proficiency_modifier: _proficiency_modifier
         _d20_proficiency_source: _d20_proficiency_source
-        _order_check_bonus: _order_check_bonus
         _exhaustion_penalty: _exhaustion_penalty
         _guidance_bonus: _guidance_bonus
         _lasting_d20_modifier: _lasting_d20_modifier
@@ -84825,11 +84784,6 @@ tools:
             labels:
               jack_of_all_trades: Jack of All Trades (half)
               expertise: Expertise (double)
-          optional: true
-        - label: Divine or Primal Order
-          value:
-            path: context._order_check_bonus
-          omit_zero: true
           optional: true
         - label: Circumstantial modifier
           value:
@@ -350386,31 +350340,6 @@ tools:
       - set:
           field: _modifier
           value: _form_test_modifier + circumstantial_modifier
-    - set:
-        field: _order_check_bonus
-        value: 0
-    - condition: actor != null and kind == 'ability_check' and ability == 'intelligence' and skill != null
-        and (actor_state.form_statistics_replaced != true or actor_state.form_retain_proficiencies == true)
-      on_true:
-      - set:
-          field: _order_check_wisdom
-          value: actor.data.abilities.wisdom
-      - set:
-          field: _order_check_wisdom
-          value: actor_state.ability_scores.wisdom
-        condition: actor_state.has_recovery_ability_reductions == true
-      - set:
-          field: _order_check_wisdom
-          value: actor_state.form_ability_scores.wisdom
-        condition: actor_state.form_statistics_replaced == true
-      - set:
-          field: _order_check_bonus
-          value: max(1, (_order_check_wisdom - 10) // 2) * (if(actor.data.cleric_order == 'thaumaturge' and
-            skill in definitions.srd_order_check_skills.thaumaturge, 1, 0) + if(actor.data.druid_order ==
-            'magician' and skill in definitions.srd_order_check_skills.magician, 1, 0))
-      - set:
-          field: _modifier
-          value: _modifier + _order_check_bonus
     - condition: actor_state.spell_slow == true and ability == 'dexterity' and kind == 'saving_throw'
       on_true:
       - set:

@@ -2252,46 +2252,6 @@ fn skill_check(actor: &str, ability: &str, skill: &str) -> J {
     )
 }
 
-/// A Thaumaturge adds their Wisdom modifier to an Arcana check and the card says why. History isn't one of the
-/// skills the Order names. A Magician whose Wisdom gives nothing still adds 1 to Nature.
-#[test]
-#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
-fn an_order_adds_wisdom_to_the_checks_it_names() {
-    let (cleric, cleric_state) = starter_with("cleric", "ada", |data, _| {
-        data.insert("cleric_order".into(), json!("thaumaturge"));
-    });
-    let (druid, druid_state) = starter_with("druid", "wren", |data, _| {
-        data.insert("druid_order".into(), json!("magician"));
-        data["abilities"]["wisdom"] = json!(8);
-        data.insert("party_role".into(), json!("companion"));
-    });
-    let checks = |said: &str, who: &str, skill: &str, rows: &[(&str, J)]| {
-        let shown = [&[("D20 results", json!([10]))], rows].concat();
-        let shown: Vec<J> = shown
-            .iter()
-            .map(|(label, value)| json!({"label": label, "value": value, "emphasis": false}))
-            .collect();
-        step(
-            said,
-            vec![skill_check(who, "intelligence", skill)],
-            json!([committed(0), {"subject": "tool_results",
-                   "path": [0, "result", "result", "result_card", "details"], "equals": shown}]),
-        )
-    };
-    let (order, trained) = ("Divine or Primal Order", "Proficiency modifier");
-    let result = play(json!({
-        "id": "order-checks", "description": "A Thaumaturge and a Magician make checks their Order helps.",
-        "covers": [], "initial_state": [{"key": "entities", "value": {"ada": cleric_state, "wren": druid_state}}],
-        "participants": [cleric, druid], "rolls": [d20(10), d20(10), d20(10)],
-        "steps": [
-            checks("I read the glowing runes.", "ada", "arcana", &[(order, json!(3))]),
-            checks("I recall the old king's name.", "ada", "history", &[(trained, json!(2))]),
-            checks("Wren studies the odd toadstools.", "wren", "nature", &[(trained, json!(2)), (order, json!(1))])
-        ]
-    }));
-    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
-}
-
 fn record_expertise(character: &str, skills: J) -> J {
     tool(
         "record_srd_expertise",
