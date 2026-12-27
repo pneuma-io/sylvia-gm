@@ -17752,46 +17752,264 @@ fn a_player_drops_prone_crawls_and_stands_up() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
-/// A running jump needs 10 feet covered first this turn. Movement spent on standing up, or on 5.5 feet of
-/// Difficult Terrain, is no run-up. Any 10 feet are, to a tenth of a foot as the map tells every distance, and
-/// the jump goes the feet it says.
+/// `scene` is Bram at the map's middle with a wolf 30 feet off, after `edit`. His Strength of 17 jumps 17 feet
+/// after a run-up and 8.5 without. `steps` go on from the fight's start on his turn.
+fn bram_leaps(
+    id: &str,
+    edit: impl FnOnce(&mut J),
+    steps: Vec<J>,
+    rolls: Vec<J>,
+    saved: impl FnOnce(&Path),
+) -> JsonMap {
+    let (fighter, fighter_state) =
+        ready_member("the-cartographers-wake", 1, "bram", Some("player_character"));
+    let mut scene =
+        field(vec![body("bram", [0.0, 0.0, 0.0], "humanoid"), body("wolf-1", [0.0, 30.0, 0.0], "beast")]);
+    edit(&mut scene);
+    let start = tool(
+        "start_combat_encounter_entities",
+        json!({"first_actor": "bram", "second_actor": "wolf-1", "first_surprised": false,
+               "second_surprised": false, "tie_winner": "first", "combat_scenes": [scene]}),
+    );
+    let gathers = vec![sturdy_wolf(), hostile("wolf-1", "bram"), start];
+    let mut all = vec![step("I face the wolf.", gathers, json!([committed(2)]))];
+    all.extend(steps);
+    let mut all_rolls = vec![d20(20), d20(3)];
+    all_rolls.extend(rolls);
+    let scenario = json!({
+        "id": id, "description": "A character jumps on the map.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"bram": fighter_state}}],
+        "participants": [fighter], "rolls": all_rolls, "steps": all
+    });
+    play_then(scenario, saved)
+}
+
+/// The Game Master moves Bram along the x axis to `x`, on foot or in a jump.
+fn bram_goes(x: f64, mode: &str) -> J {
+    tool("move_srd_scene_creature", json!({"actor_state": "bram", "destination": [x, 0, 0], "mode": mode}))
+}
+
+fn bram_is_at(at: [f64; 3]) -> J {
+    json!({"subject": "state", "path": [LASTING, "spatial_scene", "entities", 0, "position"], "equals": at})
+}
+
+const TOO_FAR_TO_JUMP: &str =
+    "Too far to jump. After moving 10 feet this turn the longest jump is 17 feet, and \
+                               without that 8.5 feet.";
+
+/// Standing up, crawling and Difficult Terrain cost movement and are no run-up. The second run-up comes to
+/// 9.96875 feet, which counts as 10.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_running_jump_needs_ten_feet_really_covered() {
-    let goes = |feet: f64, difficult: bool| {
-        tool("spend_combat_movement", json!({"distance": feet, "difficult_terrain": difficult}))
-    };
-    let jumps = |feet: f64| {
-        tool(
-            "spend_combat_movement",
-            json!({"distance": feet, "difficult_terrain": false, "movement_kind": "long_jump",
-                   "running_start": true}),
-        )
-    };
-    let no_run_up =
-        "A running jump needs a run-up of 10 feet this turn, and only feet really covered count, not \
-                     what standing up, crawling or Difficult Terrain cost. Move that far first, or set \
-                     'running_start' to false.";
-    let gets_up = vec![takes_a_stance("bram", "prone"), takes_a_stance("bram", "standing")];
-    // The second run-up comes to 9.96875 feet.
-    for (id, first, run_up, feet, left) in
-        [("stood-up", gets_up, 10.0, 5.0, 0.0), ("waded", vec![goes(5.5, true)], 4.46875, 14.5, 0.03125)]
-    {
-        let at = first.len();
-        let result = bram_faces_the_wolf(
-            &format!("running-jump-{id}"),
+    let mut wades = bram_goes(5.5, "walk");
+    wades["arguments"]["difficult_terrain"] = json!(true);
+    let result = bram_leaps(
+        "running-jump-waded",
+        |_| {},
+        vec![step(
+            "I wade out and leap.",
+            vec![
+                wades,
+                bram_goes(15.0, "long_jump"),
+                bram_goes(9.96875, "walk"),
+                bram_goes(24.46875, "long_jump"),
+            ],
+            json!([
+                committed(0),
+                refused(1, TOO_FAR_TO_JUMP),
+                committed(2),
+                committed(3),
+                bram_is_at([24.46875, 0.0, 0.0]),
+                holds("bram", "movement_remaining", json!(0.03125))
+            ]),
+        )],
+        vec![],
+        |_| {},
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+
+    let result = bram_leaps(
+        "running-jump-stood-up",
+        |_| {},
+        vec![step(
+            "I get up and leap.",
+            vec![
+                takes_a_stance("bram", "prone"),
+                bram_goes(5.0, "long_jump"),
+                takes_a_stance("bram", "standing"),
+                bram_goes(9.0, "long_jump"),
+                bram_goes(8.0, "long_jump"),
+            ],
+            json!([
+                committed(0),
+                refused(1, "A Prone creature can't jump. Stand up first."),
+                committed(2),
+                refused(3, TOO_FAR_TO_JUMP),
+                committed(4),
+                holds("bram", "movement_remaining", json!(7))
+            ]),
+        )],
+        vec![],
+        |_| {},
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// The Game Master's own call for a jump sends it to the map, where the figure lands and every foot is spent
+/// once: 8 feet from standing, 10 on foot and 12 in a running jump.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_jump_on_the_map_moves_the_figure_and_spends_its_feet_once() {
+    let off_the_map = tool(
+        "spend_combat_movement",
+        json!({"distance": 8, "difficult_terrain": false, "movement_kind": "long_jump"}),
+    );
+    let result = bram_leaps(
+        "jump-on-the-map",
+        |_| {},
+        vec![step(
+            "I leap, run and leap again.",
+            vec![
+                off_the_map,
+                bram_goes(8.0, "long_jump"),
+                bram_goes(18.0, "walk"),
+                bram_goes(30.0, "long_jump"),
+            ],
+            json!([
+                refused(
+                    0,
+                    "This creature is on the map, so its jump has to move it there. Use move_srd_scene_creature \
+                     with mode long_jump and the place where it lands."
+                ),
+                committed(1),
+                {"subject": "tool_results", "path": [1, "result", "result", "result_card", "summary", 2],
+                 "equals": {"label": "Movement spent (feet)", "value": 8, "emphasis": false}},
+                {"subject": "tool_results", "path": [1, "result", "result", "result_card", "summary", 3],
+                 "equals": {"label": "Longest jump now (feet)", "value": 8.5, "emphasis": false}},
+                committed(2),
+                committed(3),
+                bram_is_at([30.0, 0.0, 0.0]),
+                holds("bram", "movement_remaining", json!(0))
+            ]),
+        )],
+        vec![],
+        passes_startup_check,
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// The Combat map's Jump does the same for the player.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn the_jump_button_lands_the_figure() {
+    let result = bram_leaps(
+        "jump-button",
+        |_| {},
+        vec![json!({
+            "kind": "player_action",
+            "source": {"kind": "panel", "surface_id": "srd-coordinate-map", "action_id": "move-jump"},
+            "selection": {"map_revision": 1, "actor": "bram", "aim_point": [8, 0, 0]},
+            "confirm": true,
+            "expect": [
+                {"subject": "receipt", "path": ["status"], "equals": "committed"},
+                bram_is_at([8.0, 0.0, 0.0]),
+                holds("bram", "movement_remaining", json!(22))
+            ]
+        })],
+        vec![],
+        |_| {},
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Mud and a table a foot and a half high lie on the way of an 8-foot jump: it crosses both for 8 feet, with
+/// no check. A wall stops it before anything is spent.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_jump_clears_a_low_table_and_mud_but_no_wall() {
+    let result = bram_leaps(
+        "jump-over-a-table",
+        |scene| {
+            scene["zones"] = mud(1);
+            scene["zones"][0]["shape"] = json!({"kind": "box", "min": [1, -60, 0], "max": [6, 60, 1]});
+            scene["geometry"] = json!([
+                yard_wall("table", [3.0, -3.0, 0.0], [4.0, 3.0, 1.5]),
+                yard_wall("wall", [12.0, -60.0, 0.0], [13.0, 60.0, 10.0])
+            ]);
+        },
+        vec![step(
+            "I leap over the table.",
+            vec![bram_goes(8.0, "long_jump"), bram_goes(15.0, "long_jump")],
+            json!([
+                committed(0),
+                refused(
+                    1,
+                    "Something is in the way of this jump. A jump clears what is no taller than a quarter of \
+                     its length."
+                ),
+                bram_is_at([8.0, 0.0, 0.0]),
+                holds("bram", "conditions", json!([])),
+                holds("bram", "movement_remaining", json!(22))
+            ]),
+        )],
+        vec![],
+        |_| {},
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Landing in Difficult Terrain asks for Acrobatics against DC 10. A failed check ends Prone.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_jump_into_mud_may_end_prone() {
+    for (id, face, conditions) in [("falls", 2, json!(["prone"])), ("stands", 19, json!([]))] {
+        let result = bram_leaps(
+            &format!("jump-into-mud-{id}"),
+            |scene| scene["zones"] = mud(1),
             vec![step(
-                "I run and leap.",
-                [first, vec![jumps(feet), goes(run_up, false), jumps(feet)]].concat(),
+                "I leap into the mud.",
+                vec![bram_goes(8.0, "long_jump")],
                 json!([
-                    committed(at - 1),
-                    refused(at, no_run_up),
-                    committed(at + 1),
-                    committed(at + 2),
-                    holds("bram", "movement_remaining", json!(left))
+                    committed(0),
+                    bram_is_at([8.0, 0.0, 0.0]),
+                    holds("bram", "conditions", conditions),
+                    holds("bram", "movement_remaining", json!(22))
                 ]),
             )],
-            vec![],
+            vec![d20(face)],
+            |_| {},
+        );
+        assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+    }
+}
+
+/// The wolf snaps as Bram jumps out of its reach. The jump goes on to where it was going, or he stops and is on
+/// the ground at the edge of the reach, not in the air.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_jump_out_of_reach_goes_on_or_ends_on_the_ground() {
+    for (id, goes_on) in [("goes-on", true), ("stops", false)] {
+        let result = bram_leaps(
+            &format!("jump-out-of-reach-{id}"),
+            |scene| scene["entities"][1]["position"] = json!([-5, 0, 0]),
+            vec![step(
+                "I leap away.",
+                [vec![bram_goes(8.0, "long_jump")], the_wolf_snaps(goes_on)].concat(),
+                (0..4).map(committed).collect(),
+            )],
+            vec![d20(1)],
+            move |directory| {
+                let bram = stored(directory, "entities")["bram"].clone();
+                let scene = stored(directory, "state")["spatial_scene"].clone();
+                let at: [f64; 3] = serde_json::from_value(scene["entities"][0]["position"].clone()).unwrap();
+                assert_eq!((at[1], at[2]), (0.0, 0.0), "{at:?}");
+                assert!(if goes_on { at[0] == 8.0 } else { at[0] < 8.0 }, "{at:?}");
+                assert!(
+                    (bram["movement_remaining"].as_f64().unwrap() - (30.0 - at[0])).abs() < 1e-6,
+                    "{at:?}"
+                );
+            },
         );
         assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
     }
