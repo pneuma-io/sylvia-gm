@@ -547,5 +547,751 @@
         {"at": "did.0.context._adjusted_total", "book": "total"}
       ]}
     ]
+  },
+  "druid.wild_shape/wolf": {
+    "hero": {
+      "level": 2,
+      "pools": {"wild_shape": [2, 2]},
+      "state": {
+        "class_options": [
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "wolf", "name": "Wolf"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "riding_horse", "name": "Riding Horse"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "weasel", "name": "Weasel"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "giant_rat", "name": "Giant Rat"}
+        ],
+        "hp": 15
+      },
+      "max_hp": 17
+    },
+    "fight": true,
+    "rolls": [[20, 10], [6, 3]],
+    "steps": [
+      {
+        "press": "wild_shape",
+        "picks": {"beast_form": "wolf"},
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "hero.form_appearance", "equals": "Wolf"},
+          {"at": "hero.hp", "book": "hp"},
+          {"at": "hero.temp_hp", "book": "temporary_hit_points"},
+          {"at": "hero.armor_class", "book": "ac"},
+          {"at": "hero.speed", "book": "speed"},
+          {"at": "answered.card.details.4.value", "equals": "1 hour", "book": "hours"}
+        ]
+      },
+      {
+        "on_the_map": "attack-form",
+        "with": {"target": "wolf-1", "choices": {"attack_name": "Bite"}},
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "answered.card.equation.modifier", "book": "attack_bonus"},
+          {"at": "wolf.hp", "equals": 35},
+          {"at": "hero.action", "equals": 0}
+        ]
+      }
+    ]
+  },
+  "druid.wild_shape/hours-odd": {
+    "hero": {
+      "level": 5,
+      "pools": {"wild_shape": [2, 2]},
+      "state": {
+        "class_options": [
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "wolf", "name": "Wolf"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "riding_horse", "name": "Riding Horse"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "weasel", "name": "Weasel"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "giant_rat", "name": "Giant Rat"}
+        ]
+      }
+    },
+    "steps": [
+      {
+        "press": "wild_shape",
+        "picks": {"beast_form": "wolf"},
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "answered.card.details.4.value", "equals": "2 hours", "book": "hours"}
+        ]
+      }
+    ]
+  },
+  "druid.wild_shape/own-skill-higher": {
+    "hero": {
+      "level": 5,
+      "pools": {"wild_shape": [2, 2]},
+      "state": {
+        "class_options": [
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "wolf", "name": "Wolf"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "riding_horse", "name": "Riding Horse"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "weasel", "name": "Weasel"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "giant_rat", "name": "Giant Rat"}
+        ]
+      },
+      "abilities": {"wisdom": 18}
+    },
+    "rolls": [[20, 10]],
+    "steps": [
+      {
+        "do": [{"use": {"wild_shape": {"beast_form": "wolf"}}}, {"checks": ["wisdom", "perception"]}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.context._adjusted_total", "book": "perception", "above": 10},
+          {"at": "hero.passive_perception", "equals": 17}
+        ]
+      }
+    ]
+  },
+  "druid.wild_shape/beast-skill-higher": {
+    "hero": {
+      "level": 2,
+      "pools": {"wild_shape": [2, 2]},
+      "state": {
+        "class_options": [
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "wolf", "name": "Wolf"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "riding_horse", "name": "Riding Horse"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "weasel", "name": "Weasel"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "giant_rat", "name": "Giant Rat"}
+        ]
+      },
+      "data": {
+        "skill_proficiencies": ["insight", "religion", "nature", "survival", "perception", "animal_handling", "medicine", "arcana"]
+      }
+    },
+    "rolls": [[20, 10]],
+    "steps": [
+      {
+        "do": [{"use": {"wild_shape": {"beast_form": "wolf"}}}, {"checks": ["dexterity", "stealth"]}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.context._adjusted_total", "book": "stealth", "above": 10}
+        ]
+      }
+    ]
+  },
+  "druid.wild_shape/concentration": {
+    "hero": {
+      "level": 2,
+      "pools": {"wild_shape": [2, 2]},
+      "state": {
+        "class_options": [
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "wolf", "name": "Wolf"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "riding_horse", "name": "Riding Horse"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "weasel", "name": "Weasel"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "giant_rat", "name": "Giant Rat"}
+        ]
+      }
+    },
+    "fight": true,
+    "steps": [
+      {
+        "do": [
+          {
+            "cast_spell": {
+              "spell": "guidance",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "druid",
+              "slot_resource": "cantrip",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "target": "hero",
+              "target_willing": true
+            }
+          },
+          {"use": {"wild_shape": {"beast_form": "wolf"}}}
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "hero.concentration_spell_id", "equals": "guidance", "book": "concentration"}
+        ]
+      },
+      {
+        "do": [
+          {"ends_the_turn": true},
+          {"ends_the_turn": true},
+          {
+            "cast_spell": {
+              "spell": "starry_wisp",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "druid",
+              "slot_resource": "cantrip",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "target": "wolf-1"
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "did.2.status", "equals": "rejected", "book": "can_cast"},
+          {"at": "did.2.reason", "equals": "No spells can be cast in this form."},
+          {"at": "hero.action", "equals": 1}
+        ]
+      }
+    ]
+  },
+  "druid.wild_shape/damage": {
+    "hero": {
+      "level": 2,
+      "pools": {"wild_shape": [2, 2]},
+      "state": {
+        "class_options": [
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "wolf", "name": "Wolf"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "riding_horse", "name": "Riding Horse"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "weasel", "name": "Weasel"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "giant_rat", "name": "Giant Rat"}
+        ],
+        "hp": 15
+      },
+      "max_hp": 17
+    },
+    "fight": true,
+    "rolls": [[20, 15], [4, 1]],
+    "steps": [
+      {
+        "do": [
+          {"use": {"wild_shape": {"beast_form": "wolf"}}},
+          {"ends_the_turn": true},
+          {
+            "resolve_adjudicated_creature_attack": {
+              "target": "hero",
+              "attack_mode": "melee",
+              "normal_range": 5,
+              "long_range": 5,
+              "target_is_charmer": false,
+              "fear_source_in_sight": false,
+              "attack_name": "Bite",
+              "attack_modifier": 20,
+              "damage_expression": "d4",
+              "damage_modifier": 8,
+              "damage_type": "piercing",
+              "advantage": false,
+              "disadvantage": false
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.2.status", "equals": "action_committed"},
+          {"at": "hero.hp", "book": "hp"},
+          {"at": "hero.temp_hp", "equals": 0},
+          {"at": "hero.form_appearance", "equals": "Wolf", "book": "still_in_form"}
+        ]
+      }
+    ]
+  },
+  "druid.wild_shape/drops-to-zero": {
+    "hero": {
+      "level": 2,
+      "pools": {"wild_shape": [2, 2]},
+      "state": {
+        "class_options": [
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "wolf", "name": "Wolf"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "riding_horse", "name": "Riding Horse"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "weasel", "name": "Weasel"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "giant_rat", "name": "Giant Rat"}
+        ],
+        "hp": 15
+      },
+      "max_hp": 17
+    },
+    "fight": true,
+    "rolls": [[20, 15], [4, 1]],
+    "steps": [
+      {
+        "do": [
+          {"use": {"wild_shape": {"beast_form": "wolf"}}},
+          {"ends_the_turn": true},
+          {
+            "resolve_adjudicated_creature_attack": {
+              "target": "hero",
+              "attack_mode": "melee",
+              "normal_range": 5,
+              "long_range": 5,
+              "target_is_charmer": false,
+              "fear_source_in_sight": false,
+              "attack_name": "Bite",
+              "attack_modifier": 20,
+              "damage_expression": "d4",
+              "damage_modifier": 18,
+              "damage_type": "piercing",
+              "advantage": false,
+              "disadvantage": false
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.2.status", "equals": "action_committed"},
+          {"at": "hero.hp", "equals": 0},
+          {"at": "hero.form_appearance", "equals": null, "book": "still_in_form"},
+          {"at": "hero.speed", "equals": 30}
+        ]
+      }
+    ]
+  },
+  "druid.wild_shape/dies": {
+    "hero": {
+      "level": 2,
+      "pools": {"wild_shape": [2, 2]},
+      "state": {
+        "class_options": [
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "wolf", "name": "Wolf"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "riding_horse", "name": "Riding Horse"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "weasel", "name": "Weasel"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "giant_rat", "name": "Giant Rat"}
+        ],
+        "hp": 15
+      },
+      "max_hp": 17
+    },
+    "fight": true,
+    "rolls": [[20, 15], [4, 1]],
+    "steps": [
+      {
+        "do": [
+          {"use": {"wild_shape": {"beast_form": "wolf"}}},
+          {"ends_the_turn": true},
+          {
+            "resolve_adjudicated_creature_attack": {
+              "target": "hero",
+              "attack_mode": "melee",
+              "normal_range": 5,
+              "long_range": 5,
+              "target_is_charmer": false,
+              "fear_source_in_sight": false,
+              "attack_name": "Bite",
+              "attack_modifier": 20,
+              "damage_expression": "d4",
+              "damage_modifier": 50,
+              "damage_type": "piercing",
+              "advantage": false,
+              "disadvantage": false
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.2.status", "equals": "action_committed"},
+          {"at": "hero.dead", "equals": true},
+          {"at": "hero.form_appearance", "equals": null, "book": "still_in_form"}
+        ]
+      }
+    ]
+  },
+  "druid.wild_shape/shift-again": {
+    "hero": {
+      "level": 5,
+      "pools": {"wild_shape": [2, 2]},
+      "state": {
+        "class_options": [
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "wolf", "name": "Wolf"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "riding_horse", "name": "Riding Horse"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "weasel", "name": "Weasel"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "giant_rat", "name": "Giant Rat"}
+        ],
+        "hp": 38
+      },
+      "max_hp": 38
+    },
+    "fight": true,
+    "rolls": [[20, 15], [4, 1]],
+    "steps": [
+      {
+        "do": [
+          {"use": {"wild_shape": {"beast_form": "wolf"}}},
+          {"ends_the_turn": true},
+          {
+            "resolve_adjudicated_creature_attack": {
+              "target": "hero",
+              "attack_mode": "melee",
+              "normal_range": 5,
+              "long_range": 5,
+              "target_is_charmer": false,
+              "fear_source_in_sight": false,
+              "attack_name": "Bite",
+              "attack_modifier": 20,
+              "damage_expression": "d4",
+              "damage_modifier": 1,
+              "damage_type": "piercing",
+              "advantage": false,
+              "disadvantage": false
+            }
+          },
+          {"ends_the_turn": true}
+        ],
+        "shows": [
+          {"at": "did.2.status", "equals": "action_committed"},
+          {"at": "hero.temp_hp", "equals": 3},
+          {"at": "hero.resources.wild_shape", "equals": 1}
+        ]
+      },
+      {
+        "press": "wild_shape",
+        "picks": {"beast_form": "giant_rat"},
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "hero.form_appearance", "equals": "Giant Rat"},
+          {"at": "hero.temp_hp", "book": "temporary_hit_points"},
+          {"at": "hero.resources.wild_shape", "book": "uses_spent", "from": 1},
+          {"at": "hero.armor_class", "equals": 13}
+        ]
+      }
+    ]
+  },
+  "druid.wild_shape/unknown-form": {
+    "hero": {
+      "level": 2,
+      "pools": {"wild_shape": [2, 2]},
+      "state": {
+        "class_options": [
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "wolf", "name": "Wolf"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "riding_horse", "name": "Riding Horse"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "weasel", "name": "Weasel"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "giant_rat", "name": "Giant Rat"}
+        ]
+      }
+    },
+    "steps": [
+      {
+        "do": [{"use": {"wild_shape": {"beast_form": "crab"}}}],
+        "shows": [
+          {"at": "did.0.status", "equals": "rejected", "book": "allowed"},
+          {"at": "hero.resources.wild_shape", "equals": 2},
+          {"at": "hero.form_appearance", "equals": null}
+        ]
+      }
+    ]
+  },
+  "druid.wild_shape/cr-half-at-3": {
+    "feature": "wild_shape",
+    "hero": {"level": 3},
+    "steps": [
+      {
+        "chooses": {"wild_shape_forms": ["wolf", "riding_horse", "weasel", "ape"]},
+        "refused": true,
+        "shows": [
+          {
+            "at": "answered.refused",
+            "equals": "Wild Shape forms: 'ape' isn't one of the options for Wild Shape forms.",
+            "book": "allowed"
+          }
+        ]
+      }
+    ]
+  },
+  "druid.wild_shape/fly-at-7": {
+    "feature": "wild_shape",
+    "hero": {"level": 7},
+    "steps": [
+      {
+        "chooses": {"wild_shape_forms": ["wolf", "riding_horse", "weasel", "ape", "black_bear", "giant_bat"]},
+        "refused": true,
+        "shows": [
+          {
+            "at": "answered.refused",
+            "equals": "Wild Shape forms: 'giant_bat' isn't one of the options for Wild Shape forms.",
+            "book": "allowed"
+          }
+        ]
+      }
+    ]
+  },
+  "druid.wild_shape/fly-at-8": {
+    "feature": "wild_shape",
+    "hero": {"level": 8},
+    "steps": [
+      {
+        "chooses": {
+          "wild_shape_forms": ["wolf", "riding_horse", "weasel", "ape", "black_bear", "giant_rat", "giant_bat", "brown_bear"]
+        },
+        "shows": [
+          {"at": "answered.status", "equals": "committed", "book": "allowed"},
+          {"at": "hero.class_options.0.set", "equals": "wild_shape_forms", "counts": "known_forms"},
+          {"at": "hero.class_options.1.set", "equals": "wild_shape_forms", "counts": "known_forms"},
+          {"at": "hero.class_options.2.set", "equals": "wild_shape_forms", "counts": "known_forms"},
+          {"at": "hero.class_options.3.set", "equals": "wild_shape_forms", "counts": "known_forms"},
+          {"at": "hero.class_options.4.set", "equals": "wild_shape_forms", "counts": "known_forms"},
+          {"at": "hero.class_options.5.set", "equals": "wild_shape_forms", "counts": "known_forms"},
+          {"at": "hero.class_options.6.set", "equals": "wild_shape_forms", "counts": "known_forms"},
+          {"at": "hero.class_options.7.set", "equals": "wild_shape_forms", "counts": "known_forms"}
+        ]
+      }
+    ]
+  },
+  "druid.wild_shape/forms-2": {
+    "feature": "wild_shape",
+    "hero": {"level": 2},
+    "steps": [
+      {
+        "chooses": {"wild_shape_forms": ["wolf", "riding_horse", "weasel", "ape"]},
+        "refused": true,
+        "shows": [
+          {
+            "at": "answered.refused",
+            "equals": "Wild Shape forms: 'ape' isn't one of the options for Wild Shape forms.",
+            "book": "highest_cr"
+          }
+        ]
+      },
+      {
+        "chooses": {"wild_shape_forms": ["wolf", "riding_horse", "weasel", "giant_rat"]},
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "hero.class_options.0.set", "equals": "wild_shape_forms", "counts": "known_forms"},
+          {"at": "hero.class_options.1.set", "equals": "wild_shape_forms", "counts": "known_forms"},
+          {"at": "hero.class_options.2.set", "equals": "wild_shape_forms", "counts": "known_forms"},
+          {"at": "hero.class_options.3.set", "equals": "wild_shape_forms", "counts": "known_forms"}
+        ]
+      }
+    ]
+  },
+  "druid.wild_shape/forms-4": {
+    "feature": "wild_shape",
+    "hero": {"level": 4},
+    "steps": [
+      {
+        "chooses": {"wild_shape_forms": ["wolf", "riding_horse", "weasel", "giant_rat", "ape", "brown_bear"]},
+        "refused": true,
+        "shows": [
+          {
+            "at": "answered.refused",
+            "equals": "Wild Shape forms: 'brown_bear' isn't one of the options for Wild Shape forms.",
+            "book": "highest_cr"
+          }
+        ]
+      },
+      {
+        "chooses": {"wild_shape_forms": ["wolf", "riding_horse", "weasel", "giant_rat", "ape", "black_bear"]},
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "hero.class_options.0.set", "equals": "wild_shape_forms", "counts": "known_forms"},
+          {"at": "hero.class_options.1.set", "equals": "wild_shape_forms", "counts": "known_forms"},
+          {"at": "hero.class_options.2.set", "equals": "wild_shape_forms", "counts": "known_forms"},
+          {"at": "hero.class_options.3.set", "equals": "wild_shape_forms", "counts": "known_forms"},
+          {"at": "hero.class_options.4.set", "equals": "wild_shape_forms", "counts": "known_forms"},
+          {"at": "hero.class_options.5.set", "equals": "wild_shape_forms", "counts": "known_forms"}
+        ]
+      }
+    ]
+  },
+  "druid.wild_shape/uses-level-2": {
+    "feature": "wild_shape",
+    "hero": {
+      "level": 2,
+      "state": {
+        "class_options": [
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "wolf", "name": "Wolf"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "riding_horse", "name": "Riding Horse"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "weasel", "name": "Weasel"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "giant_rat", "name": "Giant Rat"}
+        ]
+      }
+    },
+    "steps": [
+      {
+        "do": [{"rest": "long"}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "hero.resource_maxima.wild_shape", "book": "uses_total"},
+          {"at": "hero.resources.wild_shape", "equals": 2}
+        ]
+      }
+    ]
+  },
+  "druid.wild_shape/uses-level-6": {
+    "feature": "wild_shape",
+    "hero": {
+      "level": 6,
+      "state": {
+        "class_options": [
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "wolf", "name": "Wolf"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "riding_horse", "name": "Riding Horse"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "weasel", "name": "Weasel"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "giant_rat", "name": "Giant Rat"}
+        ]
+      }
+    },
+    "steps": [
+      {
+        "do": [{"rest": "long"}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "hero.resource_maxima.wild_shape", "book": "uses_total"},
+          {"at": "hero.resources.wild_shape", "equals": 3}
+        ]
+      }
+    ]
+  },
+  "druid.wild_shape/uses-level-17": {
+    "feature": "wild_shape",
+    "hero": {
+      "level": 17,
+      "state": {
+        "class_options": [
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "wolf", "name": "Wolf"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "riding_horse", "name": "Riding Horse"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "weasel", "name": "Weasel"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "giant_rat", "name": "Giant Rat"}
+        ]
+      }
+    },
+    "steps": [
+      {
+        "do": [{"rest": "long"}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "hero.resource_maxima.wild_shape", "book": "uses_total"},
+          {"at": "hero.resources.wild_shape", "equals": 4}
+        ]
+      }
+    ]
+  },
+  "druid.wild_shape/short-rest": {
+    "feature": "wild_shape",
+    "hero": {
+      "level": 2,
+      "pools": {"wild_shape": [0, 2]},
+      "state": {
+        "class_options": [
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "wolf", "name": "Wolf"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "riding_horse", "name": "Riding Horse"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "weasel", "name": "Weasel"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "giant_rat", "name": "Giant Rat"}
+        ]
+      }
+    },
+    "steps": [
+      {
+        "do": [{"rest": "short"}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "hero.resources.wild_shape", "book": "uses_left"}
+        ]
+      }
+    ]
+  },
+  "druid.wild_shape/long-rest": {
+    "feature": "wild_shape",
+    "hero": {
+      "level": 2,
+      "pools": {"wild_shape": [0, 2]},
+      "state": {
+        "class_options": [
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "wolf", "name": "Wolf"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "riding_horse", "name": "Riding Horse"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "weasel", "name": "Weasel"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "giant_rat", "name": "Giant Rat"}
+        ]
+      }
+    },
+    "steps": [
+      {
+        "do": [{"rest": "long"}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "hero.resources.wild_shape", "book": "uses_left"}
+        ]
+      }
+    ]
+  },
+  "druid.wild_shape/cost": {
+    "hero": {
+      "level": 2,
+      "pools": {"wild_shape": [2, 2]},
+      "state": {
+        "class_options": [
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "wolf", "name": "Wolf"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "riding_horse", "name": "Riding Horse"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "weasel", "name": "Weasel"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "giant_rat", "name": "Giant Rat"}
+        ]
+      }
+    },
+    "fight": true,
+    "steps": [
+      {
+        "press": "wild_shape",
+        "picks": {"beast_form": "wolf"},
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "hero.action", "equals": null, "book": "action_used"},
+          {"at": "hero.bonus_action", "equals": 0, "book": "bonus_action_used"},
+          {"at": "hero.reaction", "equals": null, "book": "reaction_used"},
+          {"at": "hero.resources.wild_shape", "book": "uses_left"}
+        ]
+      }
+    ]
+  },
+  "druid.wild_shape/leave": {
+    "hero": {
+      "level": 2,
+      "pools": {"wild_shape": [2, 2]},
+      "state": {
+        "class_options": [
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "wolf", "name": "Wolf"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "riding_horse", "name": "Riding Horse"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "weasel", "name": "Weasel"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "giant_rat", "name": "Giant Rat"}
+        ]
+      }
+    },
+    "fight": true,
+    "steps": [
+      {
+        "do": [{"use": {"wild_shape": {"beast_form": "wolf"}}}, {"ends_the_turn": true}, {"ends_the_turn": true}],
+        "shows": [
+          {"at": "did.2.status", "equals": "action_committed"},
+          {"at": "hero.form_appearance", "equals": "Wolf"}
+        ]
+      },
+      {
+        "press": "leave_wild_shape",
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "hero.action", "equals": 1, "book": "action_used"},
+          {"at": "hero.bonus_action", "equals": 0, "book": "bonus_action_used"},
+          {"at": "hero.reaction", "equals": 1, "book": "reaction_used"},
+          {"at": "hero.resources.wild_shape", "book": "uses_left"},
+          {"at": "hero.form_appearance", "equals": null, "book": "in_form"},
+          {"at": "hero.speed", "equals": 30},
+          {"at": "hero.armor_class", "equals": 15},
+          {"at": "hero.temp_hp", "equals": 2}
+        ]
+      }
+    ]
+  },
+  "druid.wild_shape/replace-form": {"waits": "A Druid can't replace a form on a Long Rest yet.", "steps": []},
+  "druid.wild_shape/equipment": {
+    "waits": "The Druid's gear always merges with the form. Letting it fall, or wearing it, comes later.",
+    "steps": []
+  },
+  "druid.wild_shape/keeps": {
+    "hero": {
+      "level": 2,
+      "pools": {"wild_shape": [2, 2]},
+      "state": {
+        "class_options": [
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "wolf", "name": "Wolf"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "riding_horse", "name": "Riding Horse"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "weasel", "name": "Weasel"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "giant_rat", "name": "Giant Rat"}
+        ],
+        "creature_type": "humanoid",
+        "languages": ["Common", "Druidic"]
+      }
+    },
+    "rolls": [[20, 10]],
+    "steps": [
+      {
+        "do": [{"use": {"wild_shape": {"beast_form": "wolf"}}}, {"checks": ["wisdom", "medicine"]}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "hero.creature_type", "equals": "humanoid", "book": "creature_type"},
+          {"at": "hero.form_keeps_features", "equals": true, "book": "class_features_kept"},
+          {"at": "hero.languages", "equals": ["Common", "Druidic"], "book": "languages_kept"},
+          {"at": "did.1.context._adjusted_total", "equals": 15, "book": "feats_kept"}
+        ]
+      }
+    ]
   }
 }

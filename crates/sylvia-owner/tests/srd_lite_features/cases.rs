@@ -46,7 +46,11 @@
 //! A feature used on somebody is given them as `"target_state": "wolf-1"`, or, beside `press`,
 //! `"on": "wolf-1"`: the player chooses them on the map.
 //! `{"on_the_map": "cast-spell", "with": {"spell": "fire_bolt", "slot": "cantrip", "target": "wolf-1"}}` is any
-//! other button of the map, with what the player picks for it. A play's fight is with a wolf, `at` so many
+//! other button of the map, with what the player picks for it.
+//! `{"chooses": {"metamagic": ["quickened_spell"]}}` is the card on which a player picks what their level
+//! already gave them. With `"refused": true` beside what the player presses, the game turns it down, and
+//! `answered.refused` is what it says.
+//! A play's fight is with a wolf, `at` so many
 //! feet, whose stat block `wolf` changes; `others` are more creatures, each with its `creature_id` and
 //! where it stands (`"at": [0, 20]`), and with `"others_fight": true` they have turns too, in the order
 //! `initiative` rolls. `"ally": {"class": "fighter", "level": 1, ...}`, said as the
@@ -678,7 +682,8 @@ fn played(class: &str, case: &J, play_of_it: &J) -> Result<Option<String>, Strin
                 json!({"subject": "tool_results", "path": [nth, "result", "status"], "equals": "action_committed"})
             })
             .collect();
-        if (one["press"].is_string() || one["on_the_map"].is_string()) && !replies.is_empty() {
+        let pressed = one["press"].is_string() || one["on_the_map"].is_string() || one["chooses"].is_object();
+        if pressed && !replies.is_empty() {
             steps.push(step(
                 "I'm ready.",
                 std::mem::take(&mut replies),
@@ -746,9 +751,24 @@ fn played(class: &str, case: &J, play_of_it: &J) -> Result<Option<String>, Strin
         if let Some(control) = one["on_the_map"].as_str() {
             let mut selection = json!({"map_revision": 1, "actor": HERO});
             selection.as_object_mut().unwrap().extend(one["with"].as_object().unwrap().clone());
-            steps.push(json!({"kind": "player_action", "confirm": true, "expect": expect,
+            let mut pressed = json!({"kind": "player_action", "confirm": true, "expect": expect,
                 "source": {"kind": "panel", "surface_id": "srd-coordinate-map", "action_id": control},
-                "selection": selection}));
+                "selection": selection});
+            if one["refused"] == json!(true) {
+                pressed["refused"] = json!(true);
+            }
+            steps.push(pressed);
+            continue;
+        }
+        if one["chooses"].is_object() {
+            let selection = json!({"character": HERO, "picks": {"class_options": one["chooses"]},
+                                   "between_levels": true});
+            let mut chooses = json!({"kind": "player_action", "source": {"kind": "level_up"},
+                                     "selection": selection, "expect": expect});
+            if one["refused"] == json!(true) {
+                chooses["refused"] = json!(true);
+            }
+            steps.push(chooses);
             continue;
         }
         steps.push(match one["answer"].as_str() {

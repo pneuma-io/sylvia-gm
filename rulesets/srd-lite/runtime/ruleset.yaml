@@ -50473,6 +50473,7 @@ state_kinds:
       form_hover: {type: boolean}
       form_keeps_features: {type: boolean}
       form_body_resized: {type: boolean}
+      form_own_melee_reach: {type: [integer, 'null']}
       form_melded_worn_armor: {}
       form_melded_worn_shield: {}
       form_natural_armor_class: {}
@@ -52875,6 +52876,14 @@ character_features:
             accept_temporary_hp: false
             target_character: '{_actor_id}'
             duration_ticks: '{_form_ticks}'
+        - condition: actor_state.multiattack_remaining != null
+          on_true:
+          - set:
+              field: actor_state.routine_attacks
+              value: 0
+          - set:
+              field: actor_state.multiattack_remaining
+              value: []
         - call: refresh_srd_movement_budget
           params:
             actor_state: '{_actor_state_id}'
@@ -52923,6 +52932,14 @@ character_features:
             source_id: '{actor_state.form_current_source_id}'
             lasting_state: '{_lasting_state_id}'
           condition: actor_state.form_keeps_features == true
+        - condition: actor_state.multiattack_remaining != null
+          on_true:
+          - set:
+              field: actor_state.routine_attacks
+              value: 0
+          - set:
+              field: actor_state.multiattack_remaining
+              value: []
         - call: refresh_srd_movement_budget
           params:
             actor_state: '{_actor_state_id}'
@@ -79310,7 +79327,8 @@ tools:
     description: Bind a visible leave-reach trigger. For characters select an owned melee weapon, ability
       and actual grip; attack and damage are derived from saved character data. Raw attack fields are
       used only for an NPC stat-block attack. Select weapon unarmed_strike for a character Unarmed Strike,
-      then use resolve_unarmed_opportunity_attack.
+      then use resolve_unarmed_opportunity_attack. A character in a Beast's form makes one of the form's own
+      attacks instead; name it in weapon, or leave weapon empty for its first.
     pre_conditions:
     - condition: combat.turn_active == true and combat.active_actor == _provoking_state_id
       error: An Opportunity Attack trigger must belong to the active creature's movement.
@@ -79399,7 +79417,34 @@ tools:
     - set:
         field: _reaction_ability
         value: null
-    - condition: reactor_state.creature_kind == 'character'
+    - set:
+        field: _reaction_form_attack
+        value: null
+    - call: read_srd_form_opportunity_attack
+      params:
+        actor_state: '{_reactor_state_id}'
+        attack_name: '{weapon}'
+        attack_distance: '{attack_distance}'
+      export_context:
+        _reaction_form_attack: _form_attack_name
+        _reaction_attack_modifier: _form_attack_modifier
+        _reaction_damage_expression: _form_attack_dice
+        _reaction_damage_modifier: _form_attack_damage_modifier
+        _reaction_damage_type: _form_attack_damage_type
+        _reaction_reach: _form_attack_reach
+      condition: reactor_state.form_keeps_features == true and weapon != 'unarmed_strike'
+    - condition: _reaction_form_attack != null
+      on_true:
+      - set:
+          field: _reaction_selected_weapon
+          value: ''''''
+      - set:
+          field: _reaction_damage_dice_count
+          value: 1
+      - set:
+          field: _reaction_damage_die_size
+          value: '''4'''
+    - condition: reactor_state.creature_kind == 'character' and _reaction_form_attack == null
       on_true:
       - require:
           condition: weapon != '' or reactor_state.weapon_sets.active_set != null
@@ -79463,9 +79508,9 @@ tools:
       condition: reactor_state.creature_kind != 'character'
     - set:
         field: _weapon_item_name
-        value: null
+        value: _reaction_form_attack
     - condition: (reactor_state.has_actor_weapon_modifiers == true or (reactor_state.magic_items != null
-        and _reaction_selected_weapon != '')) and weapon != 'unarmed_strike'
+        and _reaction_selected_weapon != '')) and weapon != 'unarmed_strike' and _reaction_form_attack == null
       on_true:
       - require:
           condition: _reaction_selected_weapon != ''
@@ -79762,10 +79807,14 @@ tools:
     - call: link_srd_creature_stat_block
       params:
         actor_state: '{_actor_state_id}'
+    - set:
+        field: _opportunity_form_attack
+        value: if(actor_state.form_keeps_features == true, value_or(_weapon_item_name, ''), '')
     - call: read_srd_creature_attack
       params:
         actor_state: '{_actor_state_id}'
         target_state: '{_target_state_id}'
+        attack_name: '{_opportunity_form_attack}'
         attack_mode: melee
         attack_modifier: '{attack_modifier}'
         damage_expression: '{damage_dice_count}d{damage_die_size}'
@@ -88965,6 +89014,10 @@ tools:
         value: actor_state.name
       condition: actor_state.stat_block == null
     - set:
+        field: _creature_block_name
+        value: actor_state.form_appearance
+      condition: actor_state.form_keeps_features == true
+    - set:
         field: _creature_block
         value: null
     - set:
@@ -90751,6 +90804,75 @@ tools:
     - param_actor_state_d3c054b169a46c77
     - param_target_state_cb03a83d0b3e524f
     - param_lasting_state_7bff8d20c3cf7d0f
+  read_srd_form_opportunity_attack:
+    description: The melee attack a character in a Beast's form makes as an Opportunity Attack, from the Beast's stat
+      block, the first one when none is named. Exports its name, attack modifier, damage and reach.
+    pre_conditions:
+    - condition: actor_state.form_appearance in definitions.creature_entries
+      error: This form has no attack.
+    effects:
+    - set:
+        field: _form_attack_block
+        value: definitions.creature_entries[actor_state.form_appearance]
+    - set:
+        field: _form_attack_name
+        value: null
+    - set:
+        field: _form_attacks_listed
+        value: _form_attack_block.attacks
+    - for_each:
+        collection: _form_attacks_listed
+        as: _form_attack_listed
+        do:
+        - set:
+            field: _form_attack_name
+            value: _form_attack_listed
+          condition: _form_attack_name == null and (attack_name == '' or attack_name == _form_attack_listed) and _form_attack_block.entries[_form_attack_listed].usable
+            == true and _form_attack_block.entries[_form_attack_listed].attack.mode != 'ranged'
+    - require:
+        condition: _form_attack_name != null or attack_name not in definitions.weapons
+        error: You can't use weapons in this form.
+    - require:
+        condition: _form_attack_name != null or attack_name == ''
+        error: This form has no such attack.
+    - require:
+        condition: _form_attack_name != null
+        error: This form has no attack.
+    - set:
+        field: _form_attack_reach
+        value: _form_attack_block.entries[_form_attack_name].attack.reach
+    - require:
+        condition: attack_distance <= _form_attack_reach
+        error: That creature is out of reach.
+    - set:
+        field: _form_attack_modifier
+        value: _form_attack_block.entries[_form_attack_name].attack.to_hit
+    - set:
+        field: _form_attack_damage_type
+        value: _form_attack_block.entries[_form_attack_name].hit.damage[0].damage_type
+    - set:
+        field: _form_attack_dice
+        value: _form_attack_block.entries[_form_attack_name].hit.damage[0].dice
+    - set:
+        field: _form_attack_damage_modifier
+        value: _form_attack_block.entries[_form_attack_name].hit.damage[0].modifier
+    - condition: _form_attack_dice == ''
+      on_true:
+      - set:
+          field: _form_attack_dice
+          value: '''fixed-1'''
+      - set:
+          field: _form_attack_damage_modifier
+          value: _form_attack_damage_modifier - 1
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - name: attack_name
+      type: string
+    - name: attack_distance
+      type: number
   read_srd_creature_attack:
     description: What a creature's stat block adds to one of its attacks, before the attack roll. Exports the entry, or
       null for an attack the stat block doesn't have, and whether the stat block gives the roll Advantage.
@@ -90773,9 +90895,10 @@ tools:
     - set:
         field: _creature_moved_feet
         value: 0
-    - condition: actor_state.creature_kind == 'monster' and actor_state.form_attack_in_progress != true and actor_state.form_statistics_replaced
+    - condition: (actor_state.creature_kind == 'monster' and actor_state.form_attack_in_progress != true and actor_state.form_statistics_replaced
         != true and actor_state.created_spell_id == null and actor_state.created_origin_kind == null and actor_state.summon_active
-        != true and actor_state.awakened_plant_form == null
+        != true and actor_state.awakened_plant_form == null) or (actor_state.form_keeps_features == true and actor_state.form_attack_in_progress
+        != true and attack_name != '')
       on_true:
       - call: read_srd_creature_entry
         params:
@@ -106586,7 +106709,7 @@ tools:
     - condition: caster == null or (casting_mode == 'ritual') == (slot_resource == 'ritual')
       error: A character Ritual uses the Ritual resource and no spell slot.
     - condition: caster_state.form_can_cast != false
-      error: This actual transformation cannot cast spells.
+      error: No spells can be cast in this form.
     - condition: caster_state.befuddled != true
       error: Befuddlement prevents this creature from casting spells.
     - condition: caster_state.resurrection_tax != true
@@ -114156,7 +114279,7 @@ tools:
     - condition: caster == null or (casting_mode == 'ritual') == (slot_resource == 'ritual')
       error: A character Ritual uses the Ritual resource and no spell slot.
     - condition: caster_state.form_can_cast != false
-      error: This actual transformation cannot cast spells.
+      error: No spells can be cast in this form.
     - condition: caster_state.befuddled != true
       error: Befuddlement prevents this creature from casting spells.
     - condition: caster_state.resurrection_tax != true
@@ -129076,7 +129199,7 @@ tools:
     - condition: caster == null or (casting_mode == 'ritual') == (slot_resource == 'ritual')
       error: A character Ritual uses the Ritual resource and no spell slot.
     - condition: caster_state.form_can_cast != false
-      error: This actual transformation cannot cast spells.
+      error: No spells can be cast in this form.
     - condition: caster_state.befuddled != true
       error: Befuddlement prevents this creature from casting spells.
     - condition: caster_state.resurrection_tax != true
@@ -139781,7 +139904,7 @@ tools:
     - condition: caster == null or (casting_mode == 'ritual') == (slot_resource == 'ritual')
       error: A character Ritual uses the Ritual resource and no spell slot.
     - condition: caster_state.form_can_cast != false
-      error: This actual transformation cannot cast spells.
+      error: No spells can be cast in this form.
     - condition: caster_state.befuddled != true
       error: Befuddlement prevents this creature from casting spells.
     - condition: caster_state.resurrection_tax != true
@@ -326869,7 +326992,7 @@ tools:
     - condition: caster == null or (casting_mode == 'ritual') == (slot_resource == 'ritual')
       error: A character Ritual uses the Ritual resource and no spell slot.
     - condition: caster_state.form_can_cast != false
-      error: This actual transformation cannot cast spells.
+      error: No spells can be cast in this form.
     - condition: caster_state.befuddled != true
       error: Befuddlement prevents this creature from casting spells.
     - condition: caster_state.resurrection_tax != true
@@ -385384,6 +385507,14 @@ tools:
           - set:
               field: '{_srd_factored_row.key}'
               value: _srd_factored_row.value
+    - condition: target_state.form_own_melee_reach != null
+      on_true:
+      - set:
+          field: target_state.melee_reach
+          value: target_state.form_own_melee_reach
+      - set:
+          field: target_state.form_own_melee_reach
+          value: null
     - set:
         field: target_state.form_current_source_id
         value: null
@@ -385961,6 +386092,20 @@ tools:
               value: 10 + ((target_state.form_ability_scores.wisdom - 10) // 2) + _form_perception_proficiency
         - condition: target_state.form_keeps_features == true
           on_true:
+          - set:
+              field: target_state.form_own_melee_reach
+              value: value_or(target_state.melee_reach, 5)
+          - set:
+              field: target_state.melee_reach
+              value: 5
+          - for_each:
+              collection: target_state.form_attack_names
+              as: _form_reaching_attack
+              do:
+              - set:
+                  field: target_state.melee_reach
+                  value: max(target_state.melee_reach, _projected_beast.attacks[_form_reaching_attack].normal_range)
+                condition: _projected_beast.attacks[_form_reaching_attack].kind == 'melee'
           - set:
               field: _form_mind_patch
               value:

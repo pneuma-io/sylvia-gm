@@ -529,6 +529,25 @@ fn a_druid_is_offered_the_forms_their_level_allows_and_sylvia_can_run() {
     }
 }
 
+/// The attacks the page offers in a form are those of its Beast that Sylvia can run, in the book's order.
+#[test]
+fn each_form_offers_the_attacks_of_its_beast() {
+    let rules = runtime_of(SRD_LITE);
+    let offered = rules["definitions"]["srd_beast_attack_names"].as_object().expect("the attacks by form");
+    for (form, beast) in rules["definitions"]["beast_forms"].as_object().expect("the Beasts") {
+        let attacks = beast["attacks"].as_object().expect("the attacks").iter();
+        let runs: Vec<&String> =
+            attacks.filter(|(_, attack)| attack["supported"] == true).map(|(name, _)| name).collect();
+        let listed: Vec<&str> = offered
+            .get(form)
+            .into_iter()
+            .flat_map(|names| names.as_array().unwrap())
+            .map(|name| name.as_str().unwrap())
+            .collect();
+        assert_eq!(listed, runs, "{form}");
+    }
+}
+
 /// A Druid saved before forms were on the sheet is asked only for the ones their levels don't name. A
 /// form is read by its whole name, and one that Sylvia can't run is asked again.
 #[test]

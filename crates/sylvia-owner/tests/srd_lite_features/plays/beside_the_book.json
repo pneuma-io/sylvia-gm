@@ -2568,5 +2568,597 @@
         {"at": "combat.order.2.entity_id", "equals": "hero"}
       ]}
     ]
+  },
+  "wild_shape/beside-a-wall": {
+    "feature": "wild_shape",
+    "situation": "A Riding Horse is Large. Its circle would overlap a wall 3 feet away, so the Druid is moved to the nearest spot where it fits, and the card says how far.",
+    "class": "druid",
+    "hero": {
+      "level": 2,
+      "pools": {"wild_shape": [2, 2]},
+      "state": {
+        "class_options": [
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "wolf", "name": "Wolf"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "riding_horse", "name": "Riding Horse"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "weasel", "name": "Weasel"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "giant_rat", "name": "Giant Rat"}
+        ]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "field": {"walls": [{"min": [3, -30, 0], "max": [4, 30, 20]}]},
+    "steps": [
+      {
+        "press": "wild_shape",
+        "picks": {"beast_form": "riding_horse"},
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "map.entities.0.position", "equals": [-2.0, 0.0, 0.0]},
+          {"at": "answered.card.details.6.label", "equals": "Moved to where the form fits"},
+          {"at": "answered.card.details.6.value", "equals": "2 feet"},
+          {"at": "hero.speed", "equals": 60}
+        ]
+      }
+    ]
+  },
+  "wild_shape/beside-a-creature": {
+    "feature": "wild_shape",
+    "situation": "A wolf stands 5 feet away. As a Riding Horse the Druid would overlap it, and is moved to the nearest spot beside it.",
+    "class": "druid",
+    "hero": {
+      "level": 2,
+      "pools": {"wild_shape": [2, 2]},
+      "state": {
+        "class_options": [
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "wolf", "name": "Wolf"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "riding_horse", "name": "Riding Horse"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "weasel", "name": "Weasel"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "giant_rat", "name": "Giant Rat"}
+        ]
+      }
+    },
+    "fight": true,
+    "steps": [
+      {
+        "press": "wild_shape",
+        "picks": {"beast_form": "riding_horse"},
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "map.entities.0.position", "equals": [-2.5, 0.0, 0.0]},
+          {"at": "map.entities.1.position", "equals": [5.0, 0.0, 0.0]},
+          {"at": "answered.card.details.6.value", "equals": "3 feet"}
+        ]
+      }
+    ]
+  },
+  "wild_shape/no-room": {
+    "feature": "wild_shape",
+    "situation": "A Druid between two walls has no room for a Riding Horse. The use isn't spent, nor the Bonus Action, and a Weasel fits.",
+    "class": "druid",
+    "hero": {
+      "level": 2,
+      "pools": {"wild_shape": [2, 2]},
+      "state": {
+        "class_options": [
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "wolf", "name": "Wolf"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "riding_horse", "name": "Riding Horse"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "weasel", "name": "Weasel"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "giant_rat", "name": "Giant Rat"}
+        ]
+      }
+    },
+    "fight": true,
+    "field": {"walls": [{"min": [-100, 3, 0], "max": [100, 4, 20]}, {"min": [-100, -4, 0], "max": [100, -3, 20]}]},
+    "steps": [
+      {
+        "do": [{"use": {"wild_shape": {"beast_form": "riding_horse"}}}],
+        "shows": [
+          {"at": "did.0.status", "equals": "rejected"},
+          {
+            "at": "did.0.reason",
+            "equals": "There is no room here for the Riding Horse. Move to a wider spot or choose a smaller form."
+          },
+          {"at": "hero.resources.wild_shape", "equals": 2},
+          {"at": "hero.bonus_action", "equals": null},
+          {"at": "hero.form_appearance", "equals": null}
+        ]
+      },
+      {
+        "press": "wild_shape",
+        "picks": {"beast_form": "weasel"},
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "hero.form_appearance", "equals": "Weasel"},
+          {"at": "map.entities.0.position", "equals": [0.0, 0.0, 0.0]}
+        ]
+      }
+    ]
+  },
+  "wild_shape/back-among-others": {
+    "feature": "wild_shape",
+    "situation": "A Druid who was a Weasel takes their own body back with a wolf 4 feet away, and is moved to where they fit.",
+    "class": "druid",
+    "hero": {
+      "level": 2,
+      "pools": {"wild_shape": [2, 2]},
+      "state": {
+        "class_options": [
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "wolf", "name": "Wolf"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "riding_horse", "name": "Riding Horse"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "weasel", "name": "Weasel"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "giant_rat", "name": "Giant Rat"}
+        ]
+      }
+    },
+    "fight": true,
+    "steps": [
+      {
+        "do": [
+          {"use": {"wild_shape": {"beast_form": "weasel"}}},
+          {"ends_the_turn": true},
+          {"move_srd_scene_creature": {"actor_state": "wolf-1", "destination": [4, 0, 0]}},
+          {"ends_the_turn": true}
+        ],
+        "shows": [
+          {"at": "did.2.status", "equals": "action_committed"},
+          {"at": "did.3.status", "equals": "action_committed"},
+          {"at": "map.entities.1.position", "equals": [4.0, 0.0, 0.0]}
+        ]
+      },
+      {
+        "press": "leave_wild_shape",
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "map.entities.0.position", "equals": [-1.0, 0.0, 0.0]},
+          {"at": "answered.card.details.3.label", "equals": "Moved to where you fit"},
+          {"at": "answered.card.details.3.value", "equals": "1 foot"}
+        ]
+      }
+    ]
+  },
+  "wild_shape/weapons-and-spells-off": {
+    "feature": "wild_shape",
+    "situation": "In a form the Druid can't use a weapon or cast a spell, on the map either. Each says so in one sentence, and End turn works.",
+    "class": "druid",
+    "hero": {
+      "level": 2,
+      "pools": {"wild_shape": [2, 2]},
+      "state": {
+        "class_options": [
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "wolf", "name": "Wolf"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "riding_horse", "name": "Riding Horse"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "weasel", "name": "Weasel"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "giant_rat", "name": "Giant Rat"}
+        ]
+      }
+    },
+    "fight": true,
+    "steps": [
+      {
+        "do": [
+          {"use": {"wild_shape": {"beast_form": "wolf"}}},
+          {"attacks": {"weapon": "quarterstaff", "mode": "melee", "ability": "strength"}}
+        ],
+        "shows": [
+          {"at": "did.1.status", "equals": "rejected"},
+          {"at": "did.1.reason", "equals": "You can't use weapons in this form."},
+          {"at": "hero.action", "equals": null}
+        ]
+      },
+      {
+        "on_the_map": "cast-spell",
+        "with": {"spell": "starry_wisp", "slot": "cantrip", "target": "wolf-1"},
+        "refused": true,
+        "shows": [
+          {"at": "answered.refused", "equals": "No spells can be cast in this form."},
+          {"at": "hero.action", "equals": null}
+        ]
+      },
+      {
+        "do": [{"ends_the_turn": true}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "combat.active_actor", "equals": "wolf-1"}
+        ]
+      }
+    ]
+  },
+  "wild_shape/short-rest": {
+    "feature": "wild_shape",
+    "situation": "A Druid of level 4 takes a Short Rest as a Wolf: an hour of the form's two goes, and one use comes back.",
+    "class": "druid",
+    "hero": {
+      "level": 4,
+      "pools": {"wild_shape": [2, 2]},
+      "state": {
+        "class_options": [
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "wolf", "name": "Wolf"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "riding_horse", "name": "Riding Horse"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "weasel", "name": "Weasel"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "giant_rat", "name": "Giant Rat"}
+        ]
+      }
+    },
+    "steps": [
+      {
+        "do": [{"use": {"wild_shape": {"beast_form": "wolf"}}}, {"rest": "short"}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "hero.form_appearance", "equals": "Wolf"},
+          {"at": "hero.speed", "equals": 40},
+          {"at": "hero.resources.wild_shape", "equals": 2}
+        ]
+      }
+    ]
+  },
+  "wild_shape/long-rest": {
+    "feature": "wild_shape",
+    "situation": "A Long Rest is longer than the form lasts: the Druid wakes in their own body with every use back.",
+    "class": "druid",
+    "hero": {
+      "level": 2,
+      "pools": {"wild_shape": [2, 2]},
+      "state": {
+        "class_options": [
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "wolf", "name": "Wolf"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "riding_horse", "name": "Riding Horse"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "weasel", "name": "Weasel"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "giant_rat", "name": "Giant Rat"}
+        ]
+      }
+    },
+    "steps": [
+      {
+        "do": [{"use": {"wild_shape": {"beast_form": "wolf"}}}, {"rest": "long"}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "hero.form_appearance", "equals": null},
+          {"at": "hero.speed", "equals": 30},
+          {"at": "hero.armor_class", "equals": 15},
+          {"at": "hero.resources.wild_shape", "equals": 2}
+        ]
+      }
+    ]
+  },
+  "wild_shape/time-runs-out": {
+    "feature": "wild_shape",
+    "situation": "At level 2 the form lasts an hour: the Druid is a Wolf still after 59 minutes, and themself after 60.",
+    "class": "druid",
+    "hero": {
+      "level": 2,
+      "pools": {"wild_shape": [2, 2]},
+      "state": {
+        "class_options": [
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "wolf", "name": "Wolf"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "riding_horse", "name": "Riding Horse"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "weasel", "name": "Weasel"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "giant_rat", "name": "Giant Rat"}
+        ]
+      }
+    },
+    "steps": [
+      {
+        "do": [{"use": {"wild_shape": {"beast_form": "wolf"}}}, {"minutes": 59}],
+        "shows": [
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "hero.form_appearance", "equals": "Wolf"}
+        ]
+      },
+      {
+        "do": [{"minutes": 1}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "hero.form_appearance", "equals": null},
+          {"at": "hero.speed", "equals": 30}
+        ]
+      }
+    ]
+  },
+  "wild_shape/the-fight-ends": {
+    "feature": "wild_shape",
+    "situation": "The fight ends while the Druid is a Wolf: they stay one, into the next fight, and can bite there.",
+    "class": "druid",
+    "hero": {
+      "level": 2,
+      "pools": {"wild_shape": [2, 2]},
+      "state": {
+        "class_options": [
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "wolf", "name": "Wolf"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "riding_horse", "name": "Riding Horse"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "weasel", "name": "Weasel"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "giant_rat", "name": "Giant Rat"}
+        ]
+      }
+    },
+    "fight": true,
+    "rolls": [[20, 19], [20, 1], [20, 10], [6, 3]],
+    "steps": [
+      {
+        "do": [{"use": {"wild_shape": {"beast_form": "wolf"}}}, {"ends_the_fight": true}],
+        "shows": [
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "hero.form_appearance", "equals": "Wolf"}
+        ]
+      },
+      {
+        "do": [{"fights_again": true}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "hero.form_appearance", "equals": "Wolf"},
+          {"at": "hero.speed", "equals": 40}
+        ]
+      },
+      {
+        "on_the_map": "attack-form",
+        "with": {"target": "wolf-1", "choices": {"attack_name": "Bite"}},
+        "shows": [{"at": "answered.status", "equals": "committed"}, {"at": "wolf.hp", "equals": 35}]
+      }
+    ]
+  },
+  "wild_shape/own-features-stay": {
+    "feature": "wild_shape",
+    "situation": "A Druid who is a Fighter too keeps their class features: Second Wind works as a Wolf.",
+    "class": "druid",
+    "hero": {
+      "level": 2,
+      "pools": {"wild_shape": [2, 2], "second_wind": [2, 2]},
+      "state": {
+        "class_options": [
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "wolf", "name": "Wolf"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "riding_horse", "name": "Riding Horse"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "weasel", "name": "Weasel"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "giant_rat", "name": "Giant Rat"}
+        ],
+        "hp": 5
+      },
+      "max_hp": 28,
+      "also": {"class": "fighter", "level": 1}
+    },
+    "rolls": [[10, 7]],
+    "steps": [
+      {
+        "do": [{"use": {"wild_shape": {"beast_form": "wolf"}}}, {"use_srd_second_wind": {"actor": "hero"}}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "hero.hp", "equals": 13},
+          {"at": "hero.form_appearance", "equals": "Wolf"},
+          {"at": "hero.resources.second_wind", "equals": 1}
+        ]
+      }
+    ]
+  },
+  "wild_shape/two-rends": {
+    "feature": "wild_shape",
+    "situation": "A Black Bear's Multiattack is two Rends: the second needs no other action, and a third is refused.",
+    "class": "druid",
+    "hero": {
+      "level": 4,
+      "pools": {"wild_shape": [2, 2]},
+      "state": {
+        "class_options": [
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "wolf", "name": "Wolf"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "riding_horse", "name": "Riding Horse"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "weasel", "name": "Weasel"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "giant_rat", "name": "Giant Rat"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "black_bear", "name": "Black Bear"}
+        ]
+      }
+    },
+    "fight": true,
+    "rolls": [[20, 10], [6, 3], [20, 10], [6, 4]],
+    "steps": [
+      {
+        "do": [{"use": {"wild_shape": {"beast_form": "black_bear"}}}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "hero.form_appearance", "equals": "Black Bear"}
+        ]
+      },
+      {
+        "on_the_map": "attack-form",
+        "with": {"target": "wolf-1", "choices": {"attack_name": "Rend"}},
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "wolf.hp", "equals": 35},
+          {"at": "hero.action", "equals": 0}
+        ]
+      },
+      {
+        "on_the_map": "attack-form",
+        "with": {"target": "wolf-1", "choices": {"attack_name": "Rend"}},
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "wolf.hp", "equals": 29},
+          {"at": "hero.action", "equals": 0}
+        ]
+      },
+      {
+        "on_the_map": "attack-form",
+        "with": {"target": "wolf-1", "choices": {"attack_name": "Rend"}},
+        "refused": true,
+        "shows": [{"at": "wolf.hp", "equals": 29}]
+      }
+    ]
+  },
+  "wild_shape/opportunity-attack": {
+    "feature": "wild_shape",
+    "situation": "A wolf walks away from a Druid in Wolf form: the Opportunity Attack is the form's own Bite, which knocks it Prone.",
+    "class": "druid",
+    "hero": {
+      "level": 2,
+      "pools": {"wild_shape": [2, 2]},
+      "state": {
+        "class_options": [
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "wolf", "name": "Wolf"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "riding_horse", "name": "Riding Horse"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "weasel", "name": "Weasel"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "giant_rat", "name": "Giant Rat"}
+        ]
+      }
+    },
+    "fight": true,
+    "before_the_fight": [
+      {
+        "record_srd_creature_relationship": {"actor_state": "hero", "toward_state": "wolf-1", "attitude": "hostile"}
+      }
+    ],
+    "rolls": [[20, 14], [6, 4]],
+    "steps": [
+      {
+        "do": [
+          {"use": {"wild_shape": {"beast_form": "wolf"}}},
+          {"ends_the_turn": true},
+          {"move_srd_scene_creature": {"actor_state": "wolf-1", "destination": [30, 0, 0]}},
+          {
+            "prepare_srd_coordinate_opportunity": {
+              "reactor_state": "hero",
+              "actor_can_see_target": true,
+              "target_can_see_actor": true,
+              "take_reaction": true
+            }
+          },
+          {
+            "resolve_opportunity_attack": {
+              "target_is_charmer": false,
+              "fear_source_in_sight": false,
+              "advantage": false,
+              "disadvantage": false
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.2.status", "equals": "action_committed"},
+          {"at": "did.3.status", "equals": "action_committed"},
+          {"at": "did.4.status", "equals": "action_committed"},
+          {"at": "wolf.hp", "equals": 34},
+          {"at": "wolf.conditions.0", "equals": "prone"},
+          {"at": "hero.reaction_available", "equals": false}
+        ]
+      }
+    ]
+  },
+  "wild_shape/opportunity-attack-staff": {
+    "feature": "wild_shape",
+    "situation": "The Game Master asks for a staff in the paws of a Druid in Wolf form: it is refused, and the Druid's Reaction is still there.",
+    "class": "druid",
+    "hero": {
+      "level": 2,
+      "pools": {"wild_shape": [2, 2]},
+      "state": {
+        "class_options": [
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "wolf", "name": "Wolf"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "riding_horse", "name": "Riding Horse"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "weasel", "name": "Weasel"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "giant_rat", "name": "Giant Rat"}
+        ]
+      }
+    },
+    "fight": true,
+    "before_the_fight": [
+      {
+        "record_srd_creature_relationship": {"actor_state": "hero", "toward_state": "wolf-1", "attitude": "hostile"}
+      }
+    ],
+    "steps": [
+      {
+        "do": [
+          {"use": {"wild_shape": {"beast_form": "wolf"}}},
+          {"ends_the_turn": true},
+          {"move_srd_scene_creature": {"actor_state": "wolf-1", "destination": [30, 0, 0]}},
+          {
+            "prepare_srd_coordinate_opportunity": {
+              "reactor_state": "hero",
+              "actor_can_see_target": true,
+              "target_can_see_actor": true,
+              "take_reaction": true,
+              "weapon": "quarterstaff"
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.2.status", "equals": "action_committed"},
+          {"at": "did.3.status", "equals": "rejected"},
+          {"at": "did.3.reason", "equals": "You can't use weapons in this form."},
+          {"at": "hero.reaction_available", "equals": true}
+        ]
+      }
+    ]
+  },
+  "wild_shape/initiative": {
+    "feature": "wild_shape",
+    "situation": "A Wolf's Initiative is its own +2. What Alert adds to the Druid's stays.",
+    "class": "druid",
+    "hero": {
+      "level": 2,
+      "pools": {"wild_shape": [2, 2]},
+      "state": {
+        "class_options": [
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "wolf", "name": "Wolf"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "riding_horse", "name": "Riding Horse"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "weasel", "name": "Weasel"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "giant_rat", "name": "Giant Rat"}
+        ]
+      },
+      "data": {
+        "origin_feats": ["magic_initiate", "alert"],
+        "skill_proficiencies": ["insight", "religion", "nature", "survival", "perception"]
+      }
+    },
+    "steps": [
+      {
+        "do": [{"use": {"wild_shape": {"beast_form": "wolf"}}}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "hero.initiative_modifier", "equals": 4}
+        ]
+      },
+      {
+        "do": [{"use": "leave_wild_shape"}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "hero.initiative_modifier", "equals": 4},
+          {"at": "hero.form_appearance", "equals": null}
+        ]
+      }
+    ]
+  },
+  "wild_shape/no-forms-chosen": {
+    "feature": "wild_shape",
+    "situation": "A Druid whose sheet names no forms is told to choose them first.",
+    "class": "druid",
+    "hero": {"level": 2, "pools": {"wild_shape": [2, 2]}},
+    "steps": [
+      {
+        "do": [{"use": {"wild_shape": {"beast_form": "wolf"}}}],
+        "shows": [{"at": "did.0.status", "equals": "rejected"}, {"at": "hero.resources.wild_shape", "equals": 2}]
+      }
+    ]
+  },
+  "wild_shape/not-in-a-form": {
+    "feature": "wild_shape",
+    "situation": "Outside a form there is nothing to leave.",
+    "class": "druid",
+    "hero": {
+      "level": 2,
+      "pools": {"wild_shape": [2, 2]},
+      "state": {
+        "class_options": [
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "wolf", "name": "Wolf"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "riding_horse", "name": "Riding Horse"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "weasel", "name": "Weasel"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "giant_rat", "name": "Giant Rat"}
+        ]
+      }
+    },
+    "steps": [
+      {
+        "do": [{"use": "leave_wild_shape"}],
+        "shows": [{"at": "did.0.status", "equals": "rejected"}, {"at": "hero.resources.wild_shape", "equals": 2}]
+      }
+    ]
   }
 }
