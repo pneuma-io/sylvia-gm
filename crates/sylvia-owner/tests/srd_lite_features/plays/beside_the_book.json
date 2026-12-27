@@ -3160,5 +3160,151 @@
         "shows": [{"at": "did.0.status", "equals": "rejected"}, {"at": "hero.resources.wild_shape", "equals": 2}]
       }
     ]
+  },
+  "wild_shape/reaction-open": {
+    "feature": "wild_shape",
+    "situation": "The Druid's Opportunity Attack as a Wolf is still open when the Game Master lets an hour go by: that is refused, so the form can't end under it, and the Bite is made.",
+    "class": "druid",
+    "hero": {
+      "level": 2,
+      "pools": {"wild_shape": [2, 2]},
+      "state": {
+        "class_options": [
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "wolf", "name": "Wolf"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "riding_horse", "name": "Riding Horse"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "weasel", "name": "Weasel"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "giant_rat", "name": "Giant Rat"}
+        ]
+      }
+    },
+    "fight": true,
+    "before_the_fight": [
+      {
+        "record_srd_creature_relationship": {"actor_state": "hero", "toward_state": "wolf-1", "attitude": "hostile"}
+      }
+    ],
+    "rolls": [[20, 14], [6, 4]],
+    "steps": [
+      {
+        "do": [
+          {"use": {"wild_shape": {"beast_form": "wolf"}}},
+          {"ends_the_turn": true},
+          {"move_srd_scene_creature": {"actor_state": "wolf-1", "destination": [30, 0, 0]}},
+          {
+            "prepare_srd_coordinate_opportunity": {
+              "reactor_state": "hero",
+              "actor_can_see_target": true,
+              "target_can_see_actor": true,
+              "take_reaction": true
+            }
+          },
+          {"minutes": 60},
+          {
+            "resolve_opportunity_attack": {
+              "target_is_charmer": false,
+              "fear_source_in_sight": false,
+              "advantage": false,
+              "disadvantage": false
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.3.status", "equals": "action_committed"},
+          {"at": "did.4.status", "equals": "rejected"},
+          {"at": "did.5.status", "equals": "action_committed"},
+          {"at": "hero.form_appearance", "equals": "Wolf"},
+          {"at": "wolf.hp", "equals": 34}
+        ]
+      }
+    ]
+  },
+  "wild_shape/question-open": {
+    "feature": "wild_shape",
+    "situation": "A Druid and Fighter fails an Athletics check as a Wolf and is asked about Tactical Mind. The answer counts, with the Wolf's Strength, and the form goes on.",
+    "class": "druid",
+    "hero": {
+      "level": 2,
+      "pools": {"wild_shape": [2, 2], "second_wind": [2, 2]},
+      "state": {
+        "class_options": [
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "wolf", "name": "Wolf"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "riding_horse", "name": "Riding Horse"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "weasel", "name": "Weasel"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "giant_rat", "name": "Giant Rat"}
+        ]
+      },
+      "also": {"class": "fighter", "level": 2}
+    },
+    "rolls": [[20, 5], [20, 5], [10, 6]],
+    "steps": [
+      {
+        "do": [{"use": {"wild_shape": {"beast_form": "wolf"}}}],
+        "shows": [{"at": "did.0.status", "equals": "action_committed"}]
+      },
+      {
+        "do": [{"checks": ["strength", "athletics"]}],
+        "asks": true,
+        "shows": [{"at": "answered.choice.choice_id", "equals": "srd-second-chance"}]
+      },
+      {
+        "answer": "use",
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "answered.context._adjusted_total", "equals": 13},
+          {"at": "answered.context._outcome", "equals": "success"},
+          {"at": "hero.form_appearance", "equals": "Wolf"}
+        ]
+      }
+    ]
+  },
+  "wild_shape/put-to-sleep": {
+    "feature": "wild_shape",
+    "situation": "Sleep leaves a Druid in Wolf form Incapacitated: the form ends at once.",
+    "class": "druid",
+    "hero": {
+      "level": 2,
+      "pools": {"wild_shape": [2, 2]},
+      "state": {
+        "class_options": [
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "wolf", "name": "Wolf"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "riding_horse", "name": "Riding Horse"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "weasel", "name": "Weasel"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "giant_rat", "name": "Giant Rat"}
+        ]
+      }
+    },
+    "ally": {"class": "bard", "level": 1, "knows": {"bard": ["sleep"]}},
+    "at": 20,
+    "fight": true,
+    "rolls": [[20, 1]],
+    "steps": [
+      {
+        "do": [
+          {"use": {"wild_shape": {"beast_form": "wolf"}}},
+          {"ends_the_turn": true},
+          {
+            "begin_srd_spell_action": {
+              "spell": "sleep",
+              "caster": "ally",
+              "caster_state": "ally",
+              "slot_resource": "spell_slot_1",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "material_component_available": true,
+              "material_item_ids": ["lute"],
+              "spell_arguments": {"environment_origin": [0, 0, 0]}
+            }
+          },
+          {"complete_srd_pending_action": {"pending_action_id": "action-1"}}
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.3.status", "equals": "action_committed"},
+          {"at": "hero.conditions", "equals": ["incapacitated"]},
+          {"at": "hero.form_appearance", "equals": null},
+          {"at": "hero.armor_class", "equals": 15}
+        ]
+      }
+    ]
   }
 }
