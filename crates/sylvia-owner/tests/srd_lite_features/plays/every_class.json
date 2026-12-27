@@ -1,0 +1,663 @@
+{
+  "classes": {
+    "bard": {
+      "spent": {"spell_slot_1": [0, 4], "spell_slot_2": [0, 2]},
+      "back": [{"at": "hero.resources.spell_slot_1", "book": "slots", "part": 0}, {"at": "hero.resources.spell_slot_2", "book": "slots", "part": 1}],
+      "still_spent": [{"at": "hero.resources.spell_slot_1", "book": "slots_regained"}, {"at": "hero.resources.spell_slot_2", "equals": 0}],
+      "seconds": [3, 3],
+      "knows": {"bard": ["cure_wounds", "healing_word", "longstrider"]},
+      "dice": [[8, 1], [8, 1]],
+      "more_dice": [[8, 1], [8, 1], [8, 1], [8, 1]],
+      "both_dice": [[8, 1], [8, 1], [4, 1], [4, 1]],
+      "cast": {
+        "cast_spell": {
+          "spell": "cure_wounds",
+          "caster": "hero",
+          "caster_state": "hero",
+          "spell_grant": "bard",
+          "slot_resource": "spell_slot_1",
+          "verbal_component_available": true,
+          "somatic_component_available": true,
+          "target": "ally"
+        }
+      },
+      "higher_cast": {
+        "cast_spell": {
+          "spell": "cure_wounds",
+          "caster": "hero",
+          "caster_state": "hero",
+          "spell_grant": "bard",
+          "slot_resource": "spell_slot_2",
+          "verbal_component_available": true,
+          "somatic_component_available": true,
+          "target": "ally"
+        }
+      },
+      "at": "ally.hp",
+      "comes_to": 8,
+      "bonus_cast": {
+        "cast_spell": {
+          "spell": "healing_word",
+          "caster": "hero",
+          "caster_state": "hero",
+          "spell_grant": "bard",
+          "slot_resource": "spell_slot_1",
+          "verbal_component_available": true,
+          "somatic_component_available": true,
+          "target": "ally"
+        }
+      },
+      "focus_cast": {
+        "cast_spell": {
+          "spell": "longstrider",
+          "caster": "hero",
+          "caster_state": "hero",
+          "spell_grant": "bard",
+          "slot_resource": "spell_slot_1",
+          "verbal_component_available": true,
+          "somatic_component_available": true,
+          "targets": ["hero"],
+          "material_component_available": true,
+          "material_item_ids": ["lute"]
+        }
+      },
+      "both_know": {"bard": ["cure_wounds", "healing_word", "longstrider"]},
+      "always": {"magical_discoveries": ["aid", "fly"]},
+      "focus_dice": []
+    },
+    "cleric": {
+      "spent": {"spell_slot_1": [0, 4], "spell_slot_2": [0, 2]},
+      "back": [{"at": "hero.resources.spell_slot_1", "book": "slots", "part": 0}, {"at": "hero.resources.spell_slot_2", "book": "slots", "part": 1}],
+      "still_spent": [{"at": "hero.resources.spell_slot_1", "book": "slots_regained"}, {"at": "hero.resources.spell_slot_2", "equals": 0}],
+      "seconds": [3, 3],
+      "knows": {"cleric": ["cure_wounds", "healing_word", "shield_of_faith"]},
+      "dice": [[8, 1], [8, 1]],
+      "more_dice": [[8, 1], [8, 1], [8, 1], [8, 1]],
+      "both_dice": [[8, 1], [8, 1], [4, 1], [4, 1]],
+      "cast": {
+        "cast_spell": {
+          "spell": "cure_wounds",
+          "caster": "hero",
+          "caster_state": "hero",
+          "spell_grant": "cleric",
+          "slot_resource": "spell_slot_1",
+          "verbal_component_available": true,
+          "somatic_component_available": true,
+          "target": "ally"
+        }
+      },
+      "higher_cast": {
+        "cast_spell": {
+          "spell": "cure_wounds",
+          "caster": "hero",
+          "caster_state": "hero",
+          "spell_grant": "cleric",
+          "slot_resource": "spell_slot_2",
+          "verbal_component_available": true,
+          "somatic_component_available": true,
+          "target": "ally"
+        }
+      },
+      "at": "ally.hp",
+      "comes_to": 12,
+      "bonus_cast": {
+        "cast_spell": {
+          "spell": "healing_word",
+          "caster": "hero",
+          "caster_state": "hero",
+          "spell_grant": "cleric",
+          "slot_resource": "spell_slot_1",
+          "verbal_component_available": true,
+          "somatic_component_available": true,
+          "target": "ally"
+        }
+      },
+      "focus_cast": {
+        "cast_spell": {
+          "spell": "shield_of_faith",
+          "caster": "hero",
+          "caster_state": "hero",
+          "spell_grant": "cleric",
+          "slot_resource": "spell_slot_1",
+          "verbal_component_available": true,
+          "somatic_component_available": true,
+          "target": "hero",
+          "material_component_available": true,
+          "material_item_ids": ["holy_symbol"]
+        }
+      },
+      "too_high": 3,
+      "both_know": {"cleric": ["cure_wounds", "healing_word", "shield_of_faith"]},
+      "always": {},
+      "focus_dice": []
+    },
+    "druid": {
+      "spent": {"spell_slot_1": [0, 4], "spell_slot_2": [0, 2]},
+      "back": [{"at": "hero.resources.spell_slot_1", "book": "slots", "part": 0}, {"at": "hero.resources.spell_slot_2", "book": "slots", "part": 1}],
+      "still_spent": [{"at": "hero.resources.spell_slot_1", "book": "slots_regained"}, {"at": "hero.resources.spell_slot_2", "equals": 0}],
+      "seconds": [3, 3],
+      "knows": {"druid": ["cure_wounds", "healing_word", "longstrider"]},
+      "dice": [[8, 1], [8, 1]],
+      "more_dice": [[8, 1], [8, 1], [8, 1], [8, 1]],
+      "both_dice": [[8, 1], [8, 1], [4, 1], [4, 1]],
+      "cast": {
+        "cast_spell": {
+          "spell": "cure_wounds",
+          "caster": "hero",
+          "caster_state": "hero",
+          "spell_grant": "druid",
+          "slot_resource": "spell_slot_1",
+          "verbal_component_available": true,
+          "somatic_component_available": true,
+          "target": "ally"
+        }
+      },
+      "higher_cast": {
+        "cast_spell": {
+          "spell": "cure_wounds",
+          "caster": "hero",
+          "caster_state": "hero",
+          "spell_grant": "druid",
+          "slot_resource": "spell_slot_2",
+          "verbal_component_available": true,
+          "somatic_component_available": true,
+          "target": "ally"
+        }
+      },
+      "at": "ally.hp",
+      "comes_to": 8,
+      "bonus_cast": {
+        "cast_spell": {
+          "spell": "healing_word",
+          "caster": "hero",
+          "caster_state": "hero",
+          "spell_grant": "druid",
+          "slot_resource": "spell_slot_1",
+          "verbal_component_available": true,
+          "somatic_component_available": true,
+          "target": "ally"
+        }
+      },
+      "focus_cast": {
+        "cast_spell": {
+          "spell": "longstrider",
+          "caster": "hero",
+          "caster_state": "hero",
+          "spell_grant": "druid",
+          "slot_resource": "spell_slot_1",
+          "verbal_component_available": true,
+          "somatic_component_available": true,
+          "targets": ["hero"],
+          "material_component_available": true,
+          "material_item_ids": ["druidic_focus"]
+        }
+      },
+      "too_high": 3,
+      "both_know": {"druid": ["cure_wounds", "healing_word", "longstrider"]},
+      "always": {},
+      "focus_dice": []
+    },
+    "paladin": {
+      "spent": {"spell_slot_1": [0, 3]},
+      "back": [{"at": "hero.resources.spell_slot_1", "book": "slots", "part": 0}],
+      "still_spent": [{"at": "hero.resources.spell_slot_1", "book": "slots_regained"}],
+      "seconds": [2, 2],
+      "knows": {"paladin": ["cure_wounds", "shield_of_faith"]},
+      "dice": [[8, 1], [8, 1]],
+      "more_dice": [[8, 1], [8, 1], [8, 1], [8, 1]],
+      "both_dice": [[8, 1], [8, 1]],
+      "cast": {
+        "cast_spell": {
+          "spell": "cure_wounds",
+          "caster": "hero",
+          "caster_state": "hero",
+          "spell_grant": "paladin",
+          "slot_resource": "spell_slot_1",
+          "verbal_component_available": true,
+          "somatic_component_available": true,
+          "target": "ally"
+        }
+      },
+      "higher_cast": {
+        "cast_spell": {
+          "spell": "cure_wounds",
+          "caster": "hero",
+          "caster_state": "hero",
+          "spell_grant": "paladin",
+          "slot_resource": "spell_slot_2",
+          "verbal_component_available": true,
+          "somatic_component_available": true,
+          "target": "ally"
+        }
+      },
+      "at": "ally.hp",
+      "comes_to": 7,
+      "bonus_cast": {
+        "cast_spell": {
+          "spell": "shield_of_faith",
+          "caster": "hero",
+          "caster_state": "hero",
+          "spell_grant": "paladin",
+          "slot_resource": "spell_slot_1",
+          "verbal_component_available": true,
+          "somatic_component_available": true,
+          "target": "hero",
+          "material_component_available": true,
+          "material_item_ids": ["holy_symbol"]
+        }
+      },
+      "focus_cast": {
+        "cast_spell": {
+          "spell": "shield_of_faith",
+          "caster": "hero",
+          "caster_state": "hero",
+          "spell_grant": "paladin",
+          "slot_resource": "spell_slot_1",
+          "verbal_component_available": true,
+          "somatic_component_available": true,
+          "target": "hero",
+          "material_component_available": true,
+          "material_item_ids": ["holy_symbol"]
+        }
+      },
+      "too_high": 2,
+      "both_know": {"paladin": ["cure_wounds", "shield_of_faith"]},
+      "always": {},
+      "focus_dice": []
+    },
+    "ranger": {
+      "spent": {"spell_slot_1": [0, 3]},
+      "back": [{"at": "hero.resources.spell_slot_1", "book": "slots", "part": 0}],
+      "still_spent": [{"at": "hero.resources.spell_slot_1", "book": "slots_regained"}],
+      "seconds": [2, 2],
+      "knows": {"ranger": ["cure_wounds", "longstrider"]},
+      "dice": [[8, 1], [8, 1]],
+      "more_dice": [[8, 1], [8, 1], [8, 1], [8, 1]],
+      "both_dice": [[8, 1], [8, 1]],
+      "cast": {
+        "cast_spell": {
+          "spell": "cure_wounds",
+          "caster": "hero",
+          "caster_state": "hero",
+          "spell_grant": "ranger",
+          "slot_resource": "spell_slot_1",
+          "verbal_component_available": true,
+          "somatic_component_available": true,
+          "target": "ally"
+        }
+      },
+      "higher_cast": {
+        "cast_spell": {
+          "spell": "cure_wounds",
+          "caster": "hero",
+          "caster_state": "hero",
+          "spell_grant": "ranger",
+          "slot_resource": "spell_slot_2",
+          "verbal_component_available": true,
+          "somatic_component_available": true,
+          "target": "ally"
+        }
+      },
+      "at": "ally.hp",
+      "comes_to": 7,
+      "bonus_cast": {
+        "cast_spell": {
+          "spell": "hunters_mark",
+          "caster": "hero",
+          "caster_state": "hero",
+          "spell_grant": "favored_enemy",
+          "slot_resource": "spell_slot_1",
+          "verbal_component_available": true,
+          "somatic_component_available": true,
+          "target": "ally"
+        }
+      },
+      "focus_cast": {
+        "cast_spell": {
+          "spell": "longstrider",
+          "caster": "hero",
+          "caster_state": "hero",
+          "spell_grant": "ranger",
+          "slot_resource": "spell_slot_1",
+          "verbal_component_available": true,
+          "somatic_component_available": true,
+          "targets": ["hero"],
+          "material_component_available": true,
+          "material_item_ids": ["druidic_focus"]
+        }
+      },
+      "too_high": 2,
+      "both_know": {"ranger": ["cure_wounds", "longstrider"]},
+      "always": {},
+      "focus_dice": []
+    },
+    "sorcerer": {
+      "spent": {"spell_slot_1": [0, 4], "spell_slot_2": [0, 2]},
+      "back": [{"at": "hero.resources.spell_slot_1", "book": "slots", "part": 0}, {"at": "hero.resources.spell_slot_2", "book": "slots", "part": 1}],
+      "still_spent": [{"at": "hero.resources.spell_slot_1", "book": "slots_regained"}, {"at": "hero.resources.spell_slot_2", "equals": 0}],
+      "seconds": [3, 3],
+      "knows": {"sorcerer": ["false_life"]},
+      "dice": [[4, 1], [4, 1]],
+      "more_dice": [[4, 1], [4, 1]],
+      "both_dice": [[4, 1], [4, 1]],
+      "cast": {
+        "cast_spell": {
+          "spell": "false_life",
+          "caster": "hero",
+          "caster_state": "hero",
+          "spell_grant": "sorcerer",
+          "slot_resource": "spell_slot_1",
+          "verbal_component_available": true,
+          "somatic_component_available": true,
+          "material_component_available": true,
+          "material_item_ids": ["arcane_focus"]
+        }
+      },
+      "higher_cast": {
+        "cast_spell": {
+          "spell": "false_life",
+          "caster": "hero",
+          "caster_state": "hero",
+          "spell_grant": "sorcerer",
+          "slot_resource": "spell_slot_2",
+          "verbal_component_available": true,
+          "somatic_component_available": true,
+          "material_component_available": true,
+          "material_item_ids": ["arcane_focus"]
+        }
+      },
+      "at": "hero.temp_hp",
+      "comes_to": 11,
+      "bonus_cast": {
+        "cast_spell": {
+          "spell": "misty_step",
+          "caster": "hero",
+          "caster_state": "hero",
+          "spell_grant": "sorcerer",
+          "slot_resource": "spell_slot_2",
+          "verbal_component_available": true,
+          "somatic_component_available": true,
+          "travel_destination": [10.0, 0.0, 0.0]
+        }
+      },
+      "focus_cast": {
+        "cast_spell": {
+          "spell": "false_life",
+          "caster": "hero",
+          "caster_state": "hero",
+          "spell_grant": "sorcerer",
+          "slot_resource": "spell_slot_1",
+          "verbal_component_available": true,
+          "somatic_component_available": true,
+          "material_component_available": true,
+          "material_item_ids": ["arcane_focus"]
+        }
+      },
+      "both_know": {"sorcerer": ["false_life", "misty_step"]},
+      "always": {},
+      "focus_dice": [[4, 1], [4, 1]]
+    },
+    "wizard": {
+      "spent": {"spell_slot_1": [0, 4], "spell_slot_2": [0, 2]},
+      "back": [{"at": "hero.resources.spell_slot_1", "book": "slots", "part": 0}, {"at": "hero.resources.spell_slot_2", "book": "slots", "part": 1}],
+      "still_spent": [{"at": "hero.resources.spell_slot_1", "book": "slots_regained"}, {"at": "hero.resources.spell_slot_2", "equals": 0}],
+      "seconds": [3, 3],
+      "knows": {"wizard": ["false_life"]},
+      "dice": [[4, 1], [4, 1]],
+      "more_dice": [[4, 1], [4, 1]],
+      "both_dice": [[4, 1], [4, 1]],
+      "cast": {
+        "cast_spell": {
+          "spell": "false_life",
+          "caster": "hero",
+          "caster_state": "hero",
+          "spell_grant": "wizard",
+          "slot_resource": "spell_slot_1",
+          "verbal_component_available": true,
+          "somatic_component_available": true,
+          "material_component_available": true,
+          "material_item_ids": ["arcane_focus"]
+        }
+      },
+      "higher_cast": {
+        "cast_spell": {
+          "spell": "false_life",
+          "caster": "hero",
+          "caster_state": "hero",
+          "spell_grant": "wizard",
+          "slot_resource": "spell_slot_2",
+          "verbal_component_available": true,
+          "somatic_component_available": true,
+          "material_component_available": true,
+          "material_item_ids": ["arcane_focus"]
+        }
+      },
+      "at": "hero.temp_hp",
+      "comes_to": 11,
+      "bonus_cast": {
+        "cast_spell": {
+          "spell": "misty_step",
+          "caster": "hero",
+          "caster_state": "hero",
+          "spell_grant": "wizard",
+          "slot_resource": "spell_slot_2",
+          "verbal_component_available": true,
+          "somatic_component_available": true,
+          "travel_destination": [10.0, 0.0, 0.0]
+        }
+      },
+      "focus_cast": {
+        "cast_spell": {
+          "spell": "false_life",
+          "caster": "hero",
+          "caster_state": "hero",
+          "spell_grant": "wizard",
+          "slot_resource": "spell_slot_1",
+          "verbal_component_available": true,
+          "somatic_component_available": true,
+          "material_component_available": true,
+          "material_item_ids": ["arcane_focus"]
+        }
+      },
+      "both_know": {"wizard": ["false_life", "misty_step"]},
+      "always": {},
+      "focus_dice": []
+    },
+    "warlock": {
+      "spent": {"spell_slot_3": [0, 2]},
+      "back": [{"at": "hero.resources.spell_slot_3", "book": "slots"}],
+      "knows": {"warlock": ["hex"]},
+      "dice": [],
+      "cast": {
+        "cast_spell": {
+          "spell": "hex",
+          "caster": "hero",
+          "caster_state": "hero",
+          "spell_grant": "warlock",
+          "slot_resource": "spell_slot_1",
+          "verbal_component_available": true,
+          "somatic_component_available": true,
+          "target": "ally",
+          "rider_ability": "strength",
+          "material_component_available": true,
+          "material_item_ids": ["arcane_focus"]
+        }
+      },
+      "focus_cast": {
+        "cast_spell": {
+          "spell": "hex",
+          "caster": "hero",
+          "caster_state": "hero",
+          "spell_grant": "warlock",
+          "slot_resource": "spell_slot_1",
+          "verbal_component_available": true,
+          "somatic_component_available": true,
+          "target": "ally",
+          "rider_ability": "strength",
+          "material_component_available": true,
+          "material_item_ids": ["arcane_focus"]
+        }
+      },
+      "always": {},
+      "focus_dice": []
+    }
+  },
+  "plays": {
+    "dc-and-attack": {
+      "classes": ["bard", "cleric", "druid", "paladin", "ranger", "sorcerer", "wizard", "warlock"],
+      "play": {
+        "hero": {"level": "$level", "abilities": "$abilities", "knows": "$knows"},
+        "ally": {"class": "fighter", "level": 1, "max_hp": 60, "state": {"hp": 1}},
+        "fight": true,
+        "rolls": "$dice",
+        "steps": [
+          {
+            "do": ["$cast"],
+            "shows": [
+              {"at": "did.0.status", "equals": "action_committed"},
+              {"at": "did.0.context._casting_profile.save_dc", "book": "save_dc"},
+              {"at": "did.0.context._casting_profile.attack_bonus", "book": "attack_bonus"}
+            ]
+          }
+        ]
+      }
+    },
+    "dc-level-9": {
+      "classes": ["bard", "cleric", "druid", "paladin", "ranger", "sorcerer", "wizard"],
+      "play": {
+        "hero": {"level": "$level", "abilities": "$abilities", "knows": "$knows"},
+        "ally": {"class": "fighter", "level": 1, "max_hp": 60, "state": {"hp": 1}},
+        "fight": true,
+        "rolls": "$dice",
+        "steps": [
+          {
+            "do": ["$cast"],
+            "shows": [
+              {"at": "did.0.status", "equals": "action_committed"},
+              {"at": "did.0.context._casting_profile.save_dc", "book": "save_dc"},
+              {"at": "did.0.context._casting_profile.attack_bonus", "book": "attack_bonus"}
+            ]
+          }
+        ]
+      }
+    },
+    "long-rest": {
+      "classes": ["bard", "cleric", "druid", "paladin", "ranger", "sorcerer", "wizard", "warlock"],
+      "play": {"hero": {"level": "$level", "pools": "$spent"}, "steps": [{"do": [{"rest": "long"}], "shows": "$back"}]}
+    },
+    "short-rest": {
+      "classes": ["bard", "cleric", "druid", "paladin", "ranger", "sorcerer", "wizard"],
+      "play": {"hero": {"level": "$level", "pools": "$spent"}, "steps": [{"do": [{"rest": "short"}], "shows": "$still_spent"}]}
+    },
+    "higher-slot": {
+      "classes": ["bard", "cleric", "druid", "paladin", "ranger", "sorcerer", "wizard"],
+      "play": {
+        "hero": {"level": "$level", "knows": "$knows", "pools": {"spell_slot_2": "$seconds"}},
+        "ally": {"class": "fighter", "level": 1, "max_hp": 60, "state": {"hp": 1}},
+        "fight": true,
+        "rolls": "$more_dice",
+        "steps": [
+          {
+            "do": ["$higher_cast"],
+            "shows": [
+              {"at": "did.0.status", "equals": "action_committed"},
+              {"at": "$at", "equals": "$comes_to", "book": "spell_counts_as_level"},
+              {"at": "hero.resources.spell_slot_2", "book": "level_2_slots_left"}
+            ]
+          }
+        ]
+      }
+    },
+    "two-slots-one-turn": {
+      "classes": ["bard", "cleric", "druid", "paladin", "ranger", "sorcerer", "wizard"],
+      "play": {
+        "hero": {"level": "$level", "knows": "$both_know", "pools": {"spell_slot_1": [4, 4], "spell_slot_2": [2, 2]}},
+        "ally": {"class": "fighter", "level": 1, "max_hp": 60, "state": {"hp": 1}},
+        "fight": true,
+        "field": {"lit": true},
+        "rolls": "$both_dice",
+        "steps": [
+          {
+            "do": ["$cast", "$bonus_cast"],
+            "shows": [{"at": "did.0.status", "equals": "action_committed"}, {"at": "did.1.status", "equals": "rejected", "book": "allowed"}]
+          },
+          {"do": [{"ends_the_turn": true}, {"ends_the_turn": true}, "$bonus_cast"], "shows": [{"at": "did.2.status", "equals": "action_committed"}]}
+        ]
+      }
+    },
+    "focus": {
+      "classes": ["bard", "cleric", "druid", "paladin", "ranger", "sorcerer", "warlock"],
+      "play": {
+        "hero": {"level": "$level", "knows": "$knows"},
+        "ally": {"class": "fighter", "level": 1, "max_hp": 60, "state": {"hp": 1}},
+        "fight": true,
+        "rolls": "$focus_dice",
+        "steps": [{"do": ["$focus_cast"], "shows": [{"at": "did.0.status", "equals": "action_committed", "book": "can_cast"}]}]
+      }
+    },
+    "always-prepared": {
+      "classes": ["bard", "cleric", "druid", "paladin", "ranger", "sorcerer", "warlock"],
+      "play": {"hero": {"level": "$level", "knows": "$always"}, "spells_counted": true, "steps": []}
+    },
+    "change-on-rest": {
+      "classes": ["bard", "sorcerer", "warlock"],
+      "play": {
+        "hero": {"level": "$level"},
+        "steps": [
+          {
+            "do": [{"rest": "long"}, {"prepares": {"spells": 1}}],
+            "shows": [{"at": "did.0.status", "equals": "action_committed"}, {"at": "did.1.status", "equals": "rejected", "book": "allowed"}]
+          }
+        ]
+      }
+    },
+    "change-all": {
+      "classes": ["cleric", "druid", "wizard"],
+      "play": {
+        "hero": {"level": "$level"},
+        "steps": [
+          {
+            "do": [{"rest": "long"}, {"prepares": {"spells": 6}}],
+            "shows": [{"at": "did.0.status", "equals": "action_committed"}, {"at": "did.1.status", "equals": "action_committed", "book": "allowed"}]
+          }
+        ]
+      }
+    },
+    "change-one": {
+      "classes": ["paladin", "ranger"],
+      "play": {
+        "hero": {"level": "$level"},
+        "steps": [
+          {
+            "do": [{"rest": "long"}, {"prepares": {"spells": 1}}],
+            "shows": [{"at": "did.0.status", "equals": "action_committed"}, {"at": "did.1.status", "equals": "action_committed", "book": "allowed"}]
+          }
+        ]
+      }
+    },
+    "change-two": {
+      "classes": ["paladin", "ranger"],
+      "play": {
+        "hero": {"level": "$level"},
+        "steps": [
+          {
+            "do": [{"rest": "long"}, {"prepares": {"spells": 2}}],
+            "shows": [{"at": "did.0.status", "equals": "action_committed"}, {"at": "did.1.status", "equals": "rejected", "book": "allowed"}]
+          }
+        ]
+      }
+    },
+    "prepare-too-high": {
+      "classes": ["cleric", "druid", "paladin", "ranger"],
+      "play": {
+        "hero": {"level": "$level"},
+        "steps": [
+          {
+            "do": [{"rest": "long"}, {"prepares": {"spells": 1, "of_level": "$too_high"}}],
+            "shows": [{"at": "did.0.status", "equals": "action_committed"}, {"at": "did.1.status", "equals": "rejected", "book": "allowed"}]
+          }
+        ]
+      }
+    }
+  }
+}

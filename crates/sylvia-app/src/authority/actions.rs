@@ -11,13 +11,14 @@
 //! [`ActionError::Store`], whose coded refusals carry their class.
 
 use crate::common::rejected_with;
-use crate::package_mechanic::RunNotes;
+use crate::package_mechanic::{ControlNames, RunNotes};
+use crate::ruleset_check::panel_characters::{CHARACTER_ROOTS, CHOICE_ROOTS};
 use sylvia_base::{CodedError, Json, JsonMap};
 use sylvia_domain::authority::{
     canonical_payload_is_safe, mechanic_outcome_is_safe, validate_authority_identity, ActionCommand,
-    ActionReceipt, ActionStatus, AwaitingChoiceReceipt, CampaignRecord, LifecycleState, MechanicContext,
-    MechanicOutcome, MechanicsChoiceAnswer, MechanicsChoiceResolution, PackageLock, PackageLockEntry,
-    Participant, PendingMechanicsAction, PlayerProjection, PlayerProjectionKind,
+    ActionReceipt, ActionStatus, AwaitingChoiceReceipt, CampaignRecord, CampaignState, LifecycleState,
+    MechanicContext, MechanicOutcome, MechanicsChoiceAnswer, MechanicsChoiceResolution, PackageLock,
+    PackageLockEntry, Participant, PendingMechanicsAction, PlayerProjection, PlayerProjectionKind,
     ResolveMechanicsChoiceCommand, TurnStatus,
 };
 use sylvia_domain::json_read::same_value;
@@ -157,6 +158,26 @@ pub(super) fn participant_context(participant: &Participant) -> Json {
     Json::Object(payload)
 }
 
+/// The names a control's own declarations read for a character, as the ruleset check reads them
+/// (`rules_controls`): its participant record and its entity, and for a choice the campaign's
+/// state and fight. `definitions` comes from the Ruleset itself, and `value` is a listed value.
+pub(super) fn character_names(
+    campaign: &CampaignState,
+    package_id: &str,
+    character: Option<&str>,
+) -> ControlNames {
+    let root = |key: &str| campaign.state.get(&format!("{package_id}.{key}")).cloned().unwrap_or(Json::Null);
+    let [record, entity] = CHARACTER_ROOTS;
+    let [state, combat, _, _] = CHOICE_ROOTS;
+    let mut names = ControlNames::from([state, combat].map(|key| (key.to_owned(), root(key))));
+    if let Some(character) = character {
+        let participant = campaign.participants.iter().find(|item| item.participant_id() == character);
+        names.insert(record.to_owned(), participant.map_or(Json::Null, participant_context));
+        names.insert(entity.to_owned(), root("entities").get(character).cloned().unwrap_or(Json::Null));
+    }
+    names
+}
+
 /// The checks on a typed outcome: identities of the state mutations, participant mutations and
 /// consequence kinds, and no authority-owned provenance. Each failure is the defect path's
 /// message.
@@ -210,7 +231,7 @@ fn safe_tool_failure_outcome() -> MechanicOutcome {
 }
 
 /// Why an action that declares `failed_values: refuse` was refused, for the player and the Game
-/// Master. A kept diagnostic names the value.
+/// Master; one that carries out the player's choices has words of its own. A kept diagnostic names the value.
 const NOTHING_CHANGED: &str = "This rule couldn't be worked out, so nothing has changed.";
 
 fn clipped(text: &str) -> String {
@@ -368,10 +389,11 @@ pub(crate) async fn execute_action_in_work(
         if let Some(preparation) = &boundary.preparation {
             let text = |key: &str| preparation.get(key).cloned().unwrap_or(Json::Null);
             let actor_parameter = sylvia_domain::json_read::python_text(&text("actor_parameter"));
-            let actor = parameters.get(&actor_parameter).cloned().unwrap_or(Json::Null);
+            let actor = parameters.get(&actor_parameter).and_then(Json::as_str);
+            // Each character's events are in order; whose come first is the player's to say.
             let normal_event = same_value(&Json::from(command.package_id.as_str()), &text("package_id"))
                 && same_value(&Json::from(command.tool_name.as_str()), &text("intent"))
-                && same_value(&actor, &boundary.actor_id.clone().map_or(Json::Null, Json::from));
+                && boundary.eligible_actors.iter().any(|waiting| Some(&*waiting.actor_id) == actor);
             // A Campaign File review that changes nothing is not play.
             let unchanged_review = options.campaign_file_update && options.campaign_file_commands.is_empty();
             if !normal_event && !unchanged_review {
@@ -503,6 +525,7 @@ fn measured_inputs(
         parameters: parameters.clone(),
         participants,
         choice_resolution: None,
+        by_player: false,
     };
     match crate::action_guarantees::measure_facts(&tool.execute, &tool.input_schema, &measuring) {
         Ok(measured) => Ok(measured),
@@ -555,6 +578,7 @@ fn execute_on(
         parameters: parameters.clone(),
         participants,
         choice_resolution: None,
+        by_player: player_action_origin.is_some(),
     };
     let key = (command.campaign_id.clone(), command.action_id.clone());
     let mut pending_payload = JsonMap::new();
@@ -739,7 +763,8 @@ fn run_mechanic(
             for failed in failed {
                 narration.record_mechanics_diagnostic(not_worked_out(failed, true));
             }
-            return Err(DomainError::ruleset_precondition_rejected(NOTHING_CHANGED, &[])?.into());
+            let reason = tool.execute.mistaken().unwrap_or(NOTHING_CHANGED);
+            return Err(DomainError::ruleset_precondition_rejected(reason, &[])?.into());
         }
         Err(MechanicFailure::Failed { message, cause, .. }) => {
             if let Some(refusal) = input_refusal(&message, cause.as_deref(), command) {
@@ -994,6 +1019,7 @@ fn resumed_on(
             })
             .collect(),
         choice_resolution: resolution,
+        by_player: pending.player_action_origin.is_some(),
     };
     Ok(Resumed { tool, context, derived_facts })
 }

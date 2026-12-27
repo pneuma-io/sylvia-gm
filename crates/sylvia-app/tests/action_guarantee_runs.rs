@@ -166,6 +166,7 @@ fn mechanic(name: &str) -> PackageMechanic {
         &"a".repeat(64),
         &declaration(name, inputs),
         RUNTIME.as_bytes(),
+        &[],
     )
     .unwrap_or_else(|error| panic!("{name} materializes: {error:?}"))
 }
@@ -181,6 +182,7 @@ fn context(state: &Json, parameters: Json) -> MechanicContext {
         parameters: parameters.as_object().unwrap().clone(),
         participants: JsonMap::new(),
         choice_resolution: None,
+        by_player: false,
     }
 }
 
@@ -351,7 +353,7 @@ fn a_runtime_without_the_section_is_unchanged() {
     let declaration =
         declaration("begin_cast", &[("pending_id", "string", true), ("valid", "boolean", false)]);
     let mechanic =
-        materialize_package_mechanic(NAMESPACE, "1.0.0", &"b".repeat(64), &declaration, bare.as_bytes())
+        materialize_package_mechanic(NAMESPACE, "1.0.0", &"b".repeat(64), &declaration, bare.as_bytes(), &[])
             .unwrap();
     let outcome = mechanic.execute(&context(&json!({}), json!({"pending_id": "a", "valid": false}))).unwrap();
     assert_eq!(state_after(&json!({}), &outcome)["pending"]["a"]["valid"], false);
@@ -426,6 +428,7 @@ fn measured(state: &Json, parameters: Json) -> Result<(JsonMap, Vec<Json>), Mech
         &"c".repeat(64),
         &declaration("throw", &inputs),
         FACTS_RUNTIME.as_bytes(),
+        &[],
     )
     .unwrap();
     sylvia_app::action_guarantees::measure_facts(&mechanic, &throw_schema(), &context(state, parameters))
@@ -490,6 +493,7 @@ fn measured_listed(state: &Json, parameters: Json) -> Result<(JsonMap, Vec<Json>
         &"c".repeat(64),
         &declaration("throw_either", &inputs),
         FACTS_RUNTIME.as_bytes(),
+        &[],
     )
     .unwrap();
     sylvia_app::action_guarantees::measure_facts(&mechanic, &listed_schema(), &context(state, parameters))
@@ -563,6 +567,7 @@ fn a_failed_measurement_keeps_the_gm_values_and_says_so() {
         &"c".repeat(64),
         &declaration("throw", &inputs),
         broken.as_bytes(),
+        &[],
     )
     .unwrap();
     let mapped = json!({"spots": {"bard": 0, "wolf": 25}});
@@ -609,6 +614,24 @@ fn the_package_check_names_each_problem() {
             "throw.thrower has no role: mark it x-sylvia-gm-fact, or x-sylvia-gm-role choice or ruling",
             "throw.target_distance is the fact 'sight', which the facts tool doesn't list",
             "throw.target_distance's fact to 'victim' is not an input of throw",
+            "throw.gear is a bare object; give its shape",
+        ]
+    );
+    // The answers to a level's choices are checked against what is on offer, so the action that takes
+    // the level may leave their shape open. No other input or tool may.
+    let answers = json!({"type": "object", "x-sylvia-gm-role": "choice"});
+    let with_answers = |name: &str| {
+        let mut tool = declaration(name, &[]);
+        tool.input_schema["properties"] = json!({"picks": answers, "gear": answers});
+        tool
+    };
+    let level = [with_answers("take_rank"), with_answers("throw")];
+    let declared = format!("{FACTS_RUNTIME}character_building: {{advancement: {{action: take_rank}}}}\n");
+    assert_eq!(
+        sylvia_app::action_guarantees::package_problems(NAMESPACE, &level, declared.as_bytes()),
+        [
+            "take_rank.gear is a bare object; give its shape",
+            "throw.picks is a bare object; give its shape",
             "throw.gear is a bare object; give its shape",
         ]
     );

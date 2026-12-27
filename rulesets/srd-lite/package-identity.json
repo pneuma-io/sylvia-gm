@@ -5,6 +5,7 @@
     "compatibility": {
       "host_contract": 1,
       "requires": [
+        "character_building.v1",
         "character_rule_results.v1",
         "entity_creation.v1",
         "participant_mutation.v1",

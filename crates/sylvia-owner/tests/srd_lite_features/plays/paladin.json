@@ -1,0 +1,117 @@
+{
+  "paladin.channel_divinity/sense": {
+    "hero": {"level": 3, "pools": {"channel_divinity": [2, 2]}},
+    "fight": true,
+    "wolf": {"name": "Zombie", "creature_type": "undead"},
+    "at": 50,
+    "others": [{"creature_id": "bandit", "name": "Bandit", "creature_type": "humanoid", "at": [0, 20]}],
+    "rolls": [],
+    "steps": [
+      {"do": [{"use": "divine_sense"}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "hero.resources.channel_divinity", "book": "uses_left"},
+        {"at": "did.0.card.details", "equals": [{"label": "Zombie", "value": "Undead, 50 feet", "emphasis": false}], "book": "finds"},
+        {"at": "did.0.card.details.0.value", "equals": "Undead, 50 feet", "book": "knows_type"}
+      ]}
+    ]
+  },
+  "paladin.channel_divinity/short-rest": {
+    "hero": {"level": 3, "pools": {"channel_divinity": [0, 2]}},
+    "steps": [
+      {"do": [{"rest": "short"}], "shows": [
+        {"at": "hero.resources.channel_divinity", "book": "uses_left"}
+      ]}
+    ]
+  },
+  "paladin.channel_divinity/long-rest": {
+    "hero": {"level": 3, "pools": {"channel_divinity": [0, 2]}},
+    "steps": [
+      {"do": [{"rest": "long"}], "shows": [
+        {"at": "hero.resources.channel_divinity", "book": "uses_left"}
+      ]}
+    ]
+  },
+  "paladin.channel_divinity/sense-cost": {
+    "hero": {"level": 3, "state": {"action": 1}, "pools": {"channel_divinity": [2, 2]}},
+    "fight": true,
+    "wolf": {"name": "Zombie", "creature_type": "undead"},
+    "rolls": [],
+    "steps": [
+      {"press": "divine_sense", "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "hero.action", "equals": 1, "book": "action_used"},
+        {"at": "hero.bonus_action", "equals": 0, "book": "bonus_action_used"},
+        {"at": "hero.reaction_available", "equals": true, "book": "reaction_used"},
+        {"at": "hero.resources.channel_divinity", "book": "uses_left"}
+      ]}
+    ]
+  },
+  "paladin.channel_divinity/sense-incapacitated": {
+    "hero": {"level": 3, "pools": {"channel_divinity": [2, 2]}},
+    "ally": {"class": "bard", "level": 15, "knows": {"bard": ["power_word_stun"]}, "pools": {"spell_slot_8": [1, 1]}},
+    "fight": true,
+    "wolf": {"name": "Zombie", "creature_type": "undead"},
+    "rolls": [],
+    "steps": [
+      {"do": [{"use": "divine_sense"}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "hero.features_in_effect.0.feature", "equals": "divine_sense"}
+      ]},
+      {"press": "divine_sense_again", "shows": [
+        {"at": "answered.status", "equals": "committed"}
+      ]},
+      {"do": [{"ends_the_turn": true}, {"cast_spell": {"spell": "power_word_stun", "caster": "ally", "caster_state": "ally", "spell_grant": "bard", "slot_resource": "spell_slot_8", "verbal_component_available": true, "target": "hero"}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.1.status", "equals": "action_committed"},
+        {"at": "hero.conditions", "equals": ["stunned"]},
+        {"at": "hero.features_in_effect", "equals": [], "book": "active"}
+      ]}
+    ]
+  },
+  "paladin.channel_divinity/sense-over": {
+    "hero": {"level": 3, "pools": {"channel_divinity": [2, 2]}},
+    "fight": true,
+    "wolf": {"name": "Zombie", "creature_type": "undead"},
+    "at": 20,
+    "rolls": [],
+    "steps": [
+      {"do": [{"use": "divine_sense"}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"}
+      ]},
+      {"do": [{"ends_the_fight": true}, {"minutes": 10}, {"use": "divine_sense_again"}], "shows": [
+        {"at": "did.2.status", "equals": "rejected", "book": "detected"}
+      ]}
+    ]
+  },
+  "paladin.channel_divinity/sense-far": {
+    "hero": {"level": 3, "pools": {"channel_divinity": [2, 2]}},
+    "fight": true,
+    "wolf": {"name": "Wolf", "creature_type": "beast"},
+    "others": [{"creature_id": "imp", "name": "Imp", "creature_type": "fiend", "at": [65, 0]}],
+    "rolls": [],
+    "steps": [
+      {"do": [{"use": "divine_sense"}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.card.details", "equals": [{"label": "Within 60 feet", "value": "No Celestial, Fiend or Undead", "emphasis": false}], "book": "finds"}
+      ]}
+    ]
+  },
+  "paladin.channel_divinity/level-10": {
+    "hero": {"level": 10},
+    "steps": [
+      {"do": [{"rest": "long"}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "hero.resource_maxima.channel_divinity", "book": "uses_total"}
+      ]}
+    ]
+  },
+  "paladin.channel_divinity/level-11": {
+    "hero": {"level": 11},
+    "steps": [
+      {"do": [{"rest": "long"}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "hero.resource_maxima.channel_divinity", "book": "uses_total"}
+      ]}
+    ]
+  }
+}

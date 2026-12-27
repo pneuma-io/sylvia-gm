@@ -69,8 +69,8 @@ pub(super) fn fill(
                 campaign.state.get(&format!("{package}.entities")).and_then(|all| all.get(&character));
             let [record, entity_name] = CHARACTER_ROOTS;
             let mut names = ControlNames::from([
-                (record, participant_context(participant)),
-                (entity_name, entity.cloned().unwrap_or(Json::Null)),
+                (record.to_owned(), participant_context(participant)),
+                (entity_name.to_owned(), entity.cloned().unwrap_or(Json::Null)),
             ]);
             let worked_out = groups
                 .iter()
@@ -104,7 +104,7 @@ fn worked_out(group: &LineGroup, checker: &PlayerActionChecker, names: &mut Cont
     let Some(Json::Array(values)) = checker.evaluate(&group.from, names) else { return None };
     let mut rows = Vec::new();
     for value in values {
-        names.insert(value_name, value);
+        names.insert(value_name.to_owned(), value);
         let read = |expression: &Option<String>| checker.evaluate(expression.as_deref()?, names);
         let words = |found: Option<Json>| {
             found.and_then(|found| found.as_str().map(str::to_owned)).filter(|text| !text.is_empty())

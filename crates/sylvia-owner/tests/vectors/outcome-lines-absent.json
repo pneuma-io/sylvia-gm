@@ -32,29 +32,108 @@
         "_conjure_minor_roll": null,
         "_conjure_minor_type": "fire",
         "_created_attack_cover_bonus": 0,
+        "_creature_attack_advantage": false,
         "_creature_attack_bane_roll": null,
         "_creature_attack_bless_roll": null,
+        "_creature_attack_entry": {
+          "attack": {
+            "mode": "melee",
+            "reach": 5,
+            "to_hit": 4
+          },
+          "cost": "action",
+          "effects": [
+            {
+              "always": {
+                "conditions": [
+                  {
+                    "condition": "prone",
+                    "ends": {}
+                  }
+                ]
+              },
+              "only": {
+                "max_size_rank": 2
+              }
+            }
+          ],
+          "hit": {
+            "damage": [
+              {
+                "damage_type": "piercing",
+                "dice": "d6",
+                "modifier": 2
+              }
+            ]
+          },
+          "usable": true
+        },
+        "_creature_attack_entry_name": "Bite",
         "_creature_attack_lasting_modifier": 0,
+        "_creature_damage_dice": "d6",
+        "_creature_had_advantage": false,
+        "_creature_hit_texts": [
+          "Prone"
+        ],
+        "_creature_modifier_shift": 0,
+        "_creature_moved_feet": 0,
+        "_creature_same_type": 0,
+        "_creature_second": null,
+        "_creature_second_dealt": null,
         "_critical_hit": false,
         "_damage_absorbed": 0,
         "_damage_applied": 7,
-        "_damage_expression": "2d4",
+        "_damage_expression": "d6",
         "_damage_hp_lost": 7,
         "_damage_incoming": 7,
         "_damage_modifier": 2,
         "_damage_roll": {
-          "count": 2,
+          "count": 1,
           "modifier": 0,
           "results": [
-            2,
-            3
+            5
           ],
-          "sides": 4,
+          "sides": 6,
           "total": 5
         },
         "_effective_advantage": false,
         "_effective_disadvantage": false,
         "_effective_target_armor_class": 13,
+        "_entry_handed": [
+          {
+            "attack": {
+              "mode": "melee",
+              "reach": 5,
+              "to_hit": 4
+            },
+            "cost": "action",
+            "effects": [
+              {
+                "always": {
+                  "conditions": [
+                    {
+                      "condition": "prone",
+                      "ends": {}
+                    }
+                  ]
+                },
+                "only": {
+                  "max_size_rank": 2
+                }
+              }
+            ],
+            "hit": {
+              "damage": [
+                {
+                  "damage_type": "piercing",
+                  "dice": "d6",
+                  "modifier": 2
+                }
+              ]
+            },
+            "usable": true
+          }
+        ],
         "_exhaustion_penalty": 0,
         "_hand_attack_origin": "wolf-1",
         "_hand_existing_cover": 0,
@@ -74,6 +153,9 @@
         "_scene_distance": 5,
         "_scene_line_of_sight": true,
         "_scene_same_plane": true,
+        "_second_handed": [
+          null
+        ],
         "_steed_slam_display_modifier": null,
         "_steed_slam_original_roll": null,
         "_steed_slam_target_ac": null,
@@ -117,6 +199,7 @@
           "death_successes": 0,
           "dodging": false,
           "exhaustion_level": 0,
+          "feet_moved": null,
           "fighting_actor_ids": [
             "neri"
           ],
@@ -170,6 +253,7 @@
           "spellcasting_profile": {},
           "stable": false,
           "stable_recovery_hours_remaining": 0,
+          "stat_block": "Wolf",
           "temp_hp": 0,
           "turn_bonus_actions": [],
           "turns_started": 1
@@ -374,7 +458,9 @@
           "available_bonus_actions": [],
           "bloodied": true,
           "climb_speed": 0,
-          "conditions": [],
+          "conditions": [
+            "prone"
+          ],
           "constitution_modifier": 1,
           "creature_kind": "character",
           "damage_immunities": [],
@@ -478,6 +564,7 @@
           "stable_recovery_hours_remaining": 0,
           "swim_speed": 0,
           "temp_hp": 0,
+          "timed_condition_unowned_prone": true,
           "weapon_sets": {
             "active_set": "melee",
             "format": 1,
@@ -746,8 +833,7 @@
             "emphasis": false,
             "label": "Damage dice",
             "value": [
-              2,
-              3
+              5
             ]
           },
           {
@@ -810,6 +896,13 @@
             "emphasis": true,
             "label": "Damage",
             "value": 7
+          },
+          {
+            "emphasis": false,
+            "label": "What the hit does",
+            "value": [
+              "Prone"
+            ]
           },
           {
             "emphasis": false,
@@ -970,6 +1063,7 @@
           "death_successes": 0,
           "dodging": false,
           "exhaustion_level": 0,
+          "feet_moved": null,
           "fighting_actor_ids": [
             "neri"
           ],
@@ -1023,6 +1117,7 @@
           "spellcasting_profile": {},
           "stable": false,
           "stable_recovery_hours_remaining": 0,
+          "stat_block": "Wolf",
           "temp_hp": 0,
           "turn_bonus_actions": [],
           "turns_started": 1

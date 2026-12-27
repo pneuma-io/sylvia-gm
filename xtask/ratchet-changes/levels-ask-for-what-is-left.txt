@@ -1,0 +1,6 @@
+# The joined level cards: the walks over every class and built subclass to level 20, the short spell lists and
+# the starting-level plays name classes, spells and tools. The story's wait for starting levels reads the
+# campaign's declared state and its characters as the untyped maps the reads around it use.
+json-maps crates/sylvia-app +8
+ruleset-names crates/sylvia-app +90
+ruleset-names crates/sylvia-owner +23

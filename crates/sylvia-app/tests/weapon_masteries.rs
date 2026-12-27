@@ -5,6 +5,7 @@
 //! weapons there are, and the mastery of each, come from the package.
 
 #[path = "table_play/mod.rs"]
+#[expect(dead_code, reason = "the tables of a creature's spells are for the other tests that play a rule")]
 mod table_play;
 
 #[path = "table_play/fight.rs"]

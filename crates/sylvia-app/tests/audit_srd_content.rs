@@ -372,10 +372,11 @@ fn calls(node: &Json, found: &mut Vec<(String, Option<String>)>) {
 fn every_saving_throw_at_the_end_of_a_turn_is_shown_by_one_rule() {
     const SHOW: &str = "show_srd_end_turn_save";
     // The rule that rolls, and the rule that shows its throw.
-    const SHOWN: [(&str, &str); 3] = [
+    const SHOWN: [(&str, &str); 4] = [
         ("resolve_srd_timed_condition_end_turn", "resolve_srd_timed_condition_end_turn"),
         ("resolve_srd_control_behavior_save", "end_srd_control_behavior_turn"),
         ("resolve_srd_environment_sphere_event", "resolve_srd_environment_hazard_end_turn"),
+        ("roll_srd_creature_save", "settle_srd_creature_condition"),
     ];
     // The rule that rolls, and the spells it rolls for at the end of a turn without showing it.
     const NOT_IN_LITE: [(&str, &[&str]); 17] = [
@@ -407,8 +408,9 @@ fn every_saving_throw_at_the_end_of_a_turn_is_shown_by_one_rule() {
         "resolve_srd_earthquake_collapse_save",
     ];
     // A throw that damage, a condition or a move brings is that event's own.
-    const OWN_EVENTS: [&str; 12] = [
+    const OWN_EVENTS: [&str; 13] = [
         "apply_srd_qualifying_damage",
+        "apply_srd_qualifying_composite_damage",
         "apply_srd_damage",
         "apply_srd_condition",
         "remove_srd_condition",

@@ -217,6 +217,8 @@ str_enum! {
         MechanicsChoice = "mechanics_choice",
         ToolCard = "tool_card",
         Retry = "retry",
+        /// What a finished reply told that the game hasn't saved yet.
+        UnsavedRecords = "unsaved_records",
     }
 }
 
@@ -612,6 +614,9 @@ pub struct MechanicContext {
     pub parameters: JsonMap,
     pub participants: JsonMap,
     pub choice_resolution: Option<MechanicsChoiceResolution>,
+    /// The player asked for this themselves, with a control or a card, rather than through the
+    /// Game Master.
+    pub by_player: bool,
 }
 
 /// One answer to a pending mechanics choice. Plain data; the owner checks it when it resolves

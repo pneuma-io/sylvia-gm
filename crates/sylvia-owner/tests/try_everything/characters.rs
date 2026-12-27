@@ -13,14 +13,14 @@
 //! climbs to the highest level those rules allow, and every level it reaches is built and
 //! checked. Every character-level the rules allow is counted; one nobody played at is owed.
 
-use crate::common::{at, read_json, repository, runtime_and_participants};
+use crate::common::{at, character_rules, read_json, repository, CharacterRules};
 use crate::levels::Levelling;
 use crate::report::{Finding, Place};
 use crate::roles::Roles;
 use serde_json::{json, Value as J};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
-use sylvia_app::character_building::{Character as Sheet, Rules, Unavailable};
+use sylvia_app::character_building::{Character as Sheet, Rules, Stage, Unavailable};
 use sylvia_app::initial_character_state::{
     initialize_campaign_character_state, materialize_initial_character_state,
 };
@@ -87,41 +87,34 @@ pub fn character_source(roles: &Roles, archive: &[u8], seed: u64) -> CharacterSo
 /// Every starting character up the levels its package's character rules allow, each level drawn
 /// from what the rules offer (see [`crate::levels`]).
 fn climb(roles: &Roles, archive: &[u8], seed: u64, source: &mut CharacterSource) {
-    // Said only where the ruleset allows a level above a starting one.
     let note = |source: &mut CharacterSource, why: String| {
-        if source.allowed.len() > source.characters.len() {
-            source.notes.push(format!("levels above the starting characters are not built: {why}"));
-        }
+        source.notes.push(format!("levels above the starting characters are not built: {why}"));
     };
-    let (runtime, declarations) = match runtime_and_participants(archive, &roles.package) {
-        Ok(Some(found)) => found,
-        Ok(None) => return note(source, "the package's runtime isn't in its archive".into()),
-        Err(error) => return note(source, format!("the archive doesn't read: {error}")),
-    };
-    let kind = match Rules::load(&roles.package, runtime.as_slice(), None) {
-        Ok(rules) => rules.declaration().participant_kind.clone(),
-        Err(Unavailable::NoCharacterBuilding) => {
-            return note(source, "the package declares no character rules (character_building)".into())
-        }
+    let CharacterRules { runtime, participants: declarations, campaign } =
+        match character_rules(archive, &roles.package) {
+            Ok(Some(found)) => found,
+            Ok(None) => return note(source, "the package's runtime isn't in its archive".into()),
+            Err(error) => return note(source, format!("the archive doesn't read: {error}")),
+        };
+    let rules = match Rules::of_package(&roles.package, runtime.as_slice(), &declarations) {
+        Ok(rules) => rules,
+        // Without character rules the package allows no level above a starting one.
+        Err(Unavailable::NoCharacterBuilding) => return,
         Err(Unavailable::Invalid(errors)) => {
             return note(source, format!("its character rules don't load: {}", errors.join("; ")))
         }
     };
-    let declaration = declarations.iter().find(|declaration| declaration.kind == kind);
-    let rules = match Rules::load(&roles.package, runtime.as_slice(), declaration) {
-        Ok(rules) => rules,
-        Err(unavailable) => return note(source, format!("its character rules don't load: {unavailable:?}")),
-    };
-    let entry = roles.get("characters");
-    let levelling = Levelling {
-        package: roles.package.clone(),
-        rules,
-        campaign: entry.map_or(json!({}), |entry| entry["campaign"].clone()),
-        level_due: entry.map_or(json!({}), |entry| entry["level_due"].clone()),
-    };
+    let kind = &rules.declaration().participant_kind;
+    let declaration = declarations.iter().find(|declaration| declaration.kind == *kind);
+    let levelling = Levelling { package: roles.package.clone(), rules, campaign };
     let mut defects: BTreeMap<String, usize> = BTreeMap::new();
     for start in source.characters.clone() {
         let mut sheet = start.sheet();
+        let offer = levelling.rules.offer(Stage::Advancement, &sheet, &json!({}), &levelling.campaign);
+        if let Some(maximum) = offer.maximum_level {
+            source.allowed.retain(|(label, _)| *label != start.label);
+            source.allowed.extend((1..=maximum).map(|level| (start.label.clone(), level)));
+        }
         // The starting character as a campaign holds it, which is where levels are taken.
         if let (Some(declaration), Some(state)) = (declaration, start.state.as_object()) {
             match initialize_campaign_character_state(
@@ -142,10 +135,6 @@ fn climb(roles: &Roles, archive: &[u8], seed: u64, source: &mut CharacterSource)
             }
         }
         let climbed = levelling.climb(&start.label, &sheet, start.level, seed);
-        if let Some(maximum) = climbed.maximum {
-            source.allowed.retain(|(label, _)| *label != start.label);
-            source.allowed.extend((1..=maximum).map(|level| (start.label.clone(), level)));
-        }
         for (level, built, _) in climbed.levels {
             source.built.insert((start.label.clone(), level));
             source.levels.push(Character {
@@ -196,9 +185,6 @@ fn starting_characters(roles: &Roles) -> CharacterSource {
         source.notes.push("no characters: the participant declaration can't be read".into());
         return source;
     };
-    let maximum = at(&declaration, entry["level_cap"].as_array().map(Vec::as_slice).unwrap_or_default())
-        .and_then(J::as_i64)
-        .unwrap_or(1);
     let calculations: Vec<J> =
         declaration["initial_state_calculations"].as_array().cloned().unwrap_or_default();
     let schema = declaration["entity_state_schema"].as_object().cloned().unwrap_or_default();
@@ -229,7 +215,7 @@ fn starting_characters(roles: &Roles) -> CharacterSource {
             }),
             Err(error) => source.notes.push(format!("{label}: the ruleset refused the character: {error:?}")),
         }
-        source.allowed.extend((1..=maximum.max(level)).map(|allowed| (label.clone(), allowed)));
+        source.allowed.extend((1..=level).map(|allowed| (label.clone(), allowed)));
     }
     source
 }

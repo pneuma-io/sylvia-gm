@@ -100,13 +100,17 @@
      "decrement",
      "defer",
      "dice",
+     "dry_run",
+     "feature",
      "for_each",
      "increment",
      "initiative",
      "list_pop",
      "list_push",
      "log",
+     "moment",
      "narrate",
+     "period",
      "play_effect",
      "publish",
      "random_table",
@@ -224,6 +228,22 @@
      "level",
      "message"
     ],
+    "moment": [
+     "name",
+     "holder",
+     "gives"
+    ],
+    "feature": [
+     "action",
+     "holder",
+     "feature",
+     "from",
+     "uses"
+    ],
+    "period": [
+     "name",
+     "holder"
+    ],
     "table_lookup": [
      "table",
      "key",
@@ -274,6 +294,10 @@
      "as",
      "do",
      "along_route"
+    ],
+    "dry_run": [
+     "do",
+     "on_refusal"
     ],
     "sort": [
      "collection",

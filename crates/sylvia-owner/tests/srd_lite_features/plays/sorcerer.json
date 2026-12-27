@@ -1,0 +1,373 @@
+{
+  "sorcerer.sorcerous_restoration/level-5": {
+    "hero": {"level": 5, "pools": {"sorcery_point": [0, 5]}},
+    "steps": [
+      {
+        "do": [{"rest": "short"}, {"use": "sorcerous_restoration"}],
+        "shows": [
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "hero.resources.sorcery_point", "book": "points"}
+        ]
+      }
+    ]
+  },
+  "sorcerer.sorcerous_restoration/nearly-full": {
+    "hero": {"level": 10, "pools": {"sorcery_point": [9, 10]}},
+    "steps": [
+      {
+        "do": [{"rest": "short"}, {"use": "sorcerous_restoration"}],
+        "shows": [
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "hero.resources.sorcery_point", "book": "points"}
+        ]
+      }
+    ]
+  },
+  "sorcerer.sorcerous_restoration/again": {
+    "hero": {"level": 5, "pools": {"sorcery_point": [0, 5]}},
+    "steps": [
+      {
+        "do": [{"rest": "short"}, {"use": "sorcerous_restoration"}],
+        "shows": [{"at": "did.1.status", "equals": "action_committed"}]
+      },
+      {
+        "do": [{"rest": "short"}, {"use": "sorcerous_restoration"}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "rejected", "book": "can_use"},
+          {"at": "hero.resources.sorcery_point", "equals": 2}
+        ]
+      }
+    ]
+  },
+  "sorcerer.draconic_sorcery.dragon_wings/fly": {
+    "hero": {"level": 14, "pools": {"sorcery_point": [14, 14]}},
+    "steps": [
+      {
+        "do": [{"use": "dragon_wings"}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "hero.spell_flying_speed", "book": "fly_speed"}
+        ]
+      },
+      {"do": [{"minutes": 59}], "shows": [{"at": "hero.spell_flying_speed", "equals": 60, "book": "hours"}]},
+      {"do": [{"minutes": 1}], "shows": [{"at": "hero.spell_flying_speed", "equals": 0}]}
+    ]
+  },
+  "sorcerer.draconic_sorcery.dragon_wings/restore": {
+    "hero": {"level": 14, "pools": {"sorcery_point": [14, 14]}},
+    "steps": [
+      {
+        "do": [{"use": "dragon_wings"}, {"use": "dragon_wings"}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "rejected"}
+        ]
+      },
+      {
+        "press": "restore_dragon_wings",
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "hero.resources.sorcery_point", "book": "points"}
+        ]
+      },
+      {
+        "do": [{"use": "dragon_wings"}],
+        "shows": [{"at": "did.0.status", "equals": "action_committed", "book": "can_use"}]
+      }
+    ]
+  },
+  "sorcerer.draconic_sorcery.dragon_wings/two-points": {
+    "hero": {"level": 14, "pools": {"sorcery_point": [2, 14]}},
+    "steps": [
+      {
+        "do": [{"use": "dragon_wings"}, {"use": "restore_dragon_wings"}, {"use": "dragon_wings"}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "rejected"},
+          {"at": "did.2.status", "equals": "rejected", "book": "can_use"},
+          {"at": "hero.resources.sorcery_point", "equals": 2}
+        ]
+      }
+    ]
+  },
+  "sorcerer.draconic_sorcery.dragon_wings/cost": {
+    "hero": {"level": 14, "pools": {"sorcery_point": [14, 14]}, "state": {"action": 1}},
+    "fight": true,
+    "steps": [
+      {
+        "press": "dragon_wings",
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "hero.action", "equals": 1, "book": "action_used"},
+          {"at": "hero.bonus_action", "equals": 0, "book": "bonus_action_used"},
+          {"at": "hero.reaction_available", "equals": true, "book": "reaction_used"}
+        ]
+      }
+    ]
+  },
+  "sorcerer.draconic_sorcery.dragon_wings/dismiss": {
+    "hero": {"level": 14, "pools": {"sorcery_point": [14, 14]}},
+    "fight": true,
+    "steps": [
+      {
+        "do": [{"take_dodge_action": {"actor": "hero"}}, {"use": "dragon_wings"}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "hero.action", "equals": 0},
+          {"at": "hero.bonus_action", "equals": 0},
+          {"at": "hero.spell_flying_speed", "equals": 60}
+        ]
+      },
+      {
+        "press": "dismiss_dragon_wings",
+        "shows": [
+          {"at": "answered.status", "equals": "committed", "book": "allowed"},
+          {"at": "hero.spell_flying_speed", "equals": 0}
+        ]
+      }
+    ]
+  },
+  "sorcerer.font_of_magic/slot-to-points": {
+    "hero": {"level": 5, "pools": {"sorcery_point": [1, 5], "spell_slot_3": [2, 2]}},
+    "fight": true,
+    "steps": [
+      {
+        "do": [{"use": {"font_of_magic": {"slot_level": 3}}}, {"take_dodge_action": {"actor": "hero"}}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "hero.resources.sorcery_point", "book": "points"},
+          {"at": "hero.resources.spell_slot_3", "equals": 1},
+          {"at": "did.1.status", "equals": "action_committed", "book": "action"}
+        ]
+      }
+    ]
+  },
+  "sorcerer.font_of_magic/over-the-top": {
+    "hero": {"level": 5, "pools": {"sorcery_point": [4, 5], "spell_slot_3": [2, 2]}},
+    "steps": [
+      {
+        "press": "font_of_magic",
+        "picks": {"slot_level": 3},
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "hero.resources.sorcery_point", "book": "points"},
+          {"at": "hero.resources.spell_slot_3", "equals": 1}
+        ]
+      }
+    ]
+  },
+  "sorcerer.font_of_magic/create-3": {
+    "hero": {"level": 5, "pools": {"sorcery_point": [5, 5], "spell_slot_3": [0, 1]}},
+    "fight": true,
+    "steps": [
+      {
+        "do": [{"use": {"font_of_magic_slot": {"created_slot": 3}}}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "hero.resources.sorcery_point", "book": "points"},
+          {"at": "hero.resources.spell_slot_3", "above": 0, "book": "level_3_slots_gained"},
+          {"at": "hero.bonus_action", "equals": 0, "book": "cost"}
+        ]
+      }
+    ]
+  },
+  "sorcerer.font_of_magic/too-low": {
+    "hero": {"level": 4, "pools": {"sorcery_point": [4, 4]}},
+    "steps": [
+      {
+        "do": [{"use": {"font_of_magic_slot": {"created_slot": 3}}}],
+        "shows": [
+          {"at": "did.0.status", "equals": "rejected", "book": "allowed"},
+          {"at": "hero.resources.sorcery_point", "equals": 4}
+        ]
+      }
+    ]
+  },
+  "sorcerer.font_of_magic/level-6": {
+    "hero": {"level": 20, "pools": {"sorcery_point": [20, 20]}},
+    "steps": [
+      {
+        "do": [{"use": {"font_of_magic_slot": {"created_slot": 6}}}],
+        "shows": [
+          {"at": "did.0.status", "equals": "rejected", "book": "allowed"},
+          {"at": "hero.resources.sorcery_point", "equals": 20}
+        ]
+      }
+    ]
+  },
+  "sorcerer.font_of_magic/create-level-2-early": {
+    "hero": {"level": 2, "pools": {"sorcery_point": [2, 2]}},
+    "steps": [
+      {
+        "do": [{"use": {"font_of_magic_slot": {"created_slot": 2}}}],
+        "shows": [
+          {"at": "did.0.status", "equals": "rejected", "book": "allowed"},
+          {"at": "hero.resources.sorcery_point", "equals": 2}
+        ]
+      }
+    ]
+  },
+  "sorcerer.font_of_magic/create-level-3-early": {
+    "hero": {"level": 4, "pools": {"sorcery_point": [4, 4]}},
+    "steps": [
+      {
+        "do": [{"use": {"font_of_magic_slot": {"created_slot": 3}}}],
+        "shows": [
+          {"at": "did.0.status", "equals": "rejected", "book": "allowed"},
+          {"at": "hero.resources.sorcery_point", "equals": 4}
+        ]
+      }
+    ]
+  },
+  "sorcerer.font_of_magic/create-level-4-early": {
+    "hero": {"level": 6, "pools": {"sorcery_point": [6, 6]}},
+    "steps": [
+      {
+        "do": [{"use": {"font_of_magic_slot": {"created_slot": 4}}}],
+        "shows": [
+          {"at": "did.0.status", "equals": "rejected", "book": "allowed"},
+          {"at": "hero.resources.sorcery_point", "equals": 6}
+        ]
+      }
+    ]
+  },
+  "sorcerer.font_of_magic/create-level-5-early": {
+    "hero": {"level": 8, "pools": {"sorcery_point": [8, 8]}},
+    "steps": [
+      {
+        "do": [{"use": {"font_of_magic_slot": {"created_slot": 5}}}],
+        "shows": [
+          {"at": "did.0.status", "equals": "rejected", "book": "allowed"},
+          {"at": "hero.resources.sorcery_point", "equals": 8}
+        ]
+      }
+    ]
+  },
+  "sorcerer.font_of_magic/extra-slot": {
+    "hero": {"level": 2, "pools": {"sorcery_point": [2, 2], "spell_slot_1": [3, 3]}},
+    "steps": [
+      {
+        "press": "font_of_magic_slot",
+        "picks": {"created_slot": 1},
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "hero.resources.spell_slot_1", "book": "level_1_slots"},
+          {"at": "hero.resources.sorcery_point", "book": "points"}
+        ]
+      }
+    ]
+  },
+  "sorcerer.font_of_magic/long-rest": {
+    "hero": {"level": 3, "pools": {"sorcery_point": [3, 3], "spell_slot_1": [4, 4]}},
+    "steps": [
+      {
+        "do": [{"use": {"font_of_magic_slot": {"created_slot": 1}}}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "hero.resources.spell_slot_1", "equals": 5}
+        ]
+      },
+      {
+        "do": [{"rest": "long"}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "hero.resources.spell_slot_1", "book": "level_1_slots"}
+        ]
+      }
+    ]
+  },
+  "sorcerer.font_of_magic/long-rest-points": {
+    "hero": {"level": 5, "pools": {"sorcery_point": [0, 5]}},
+    "steps": [
+      {
+        "do": [{"rest": "long"}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "hero.resources.sorcery_point", "book": "points"}
+        ]
+      }
+    ]
+  },
+  "sorcerer.font_of_magic/create-level-1": {
+    "hero": {"level": 2, "pools": {"sorcery_point": [2, 2], "spell_slot_1": [0, 1]}},
+    "steps": [
+      {
+        "do": [{"use": {"font_of_magic_slot": {"created_slot": 1}}}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "hero.resources.sorcery_point", "from": 2, "book": "cost"},
+          {"at": "hero.resources.sorcery_point", "book": "points"},
+          {"at": "hero.resources.spell_slot_1", "equals": 1}
+        ]
+      }
+    ]
+  },
+  "sorcerer.font_of_magic/create-level-2": {
+    "hero": {"level": 3, "pools": {"sorcery_point": [3, 3], "spell_slot_2": [0, 1]}},
+    "steps": [
+      {
+        "do": [{"use": {"font_of_magic_slot": {"created_slot": 2}}}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "hero.resources.sorcery_point", "from": 3, "book": "cost"},
+          {"at": "hero.resources.sorcery_point", "book": "points"},
+          {"at": "hero.resources.spell_slot_2", "equals": 1}
+        ]
+      }
+    ]
+  },
+  "sorcerer.font_of_magic/create-level-3": {
+    "hero": {"level": 5, "pools": {"sorcery_point": [5, 5], "spell_slot_3": [0, 1]}},
+    "steps": [
+      {
+        "do": [{"use": {"font_of_magic_slot": {"created_slot": 3}}}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "hero.resources.sorcery_point", "from": 5, "book": "cost"},
+          {"at": "hero.resources.sorcery_point", "book": "points"},
+          {"at": "hero.resources.spell_slot_3", "equals": 1}
+        ]
+      }
+    ]
+  },
+  "sorcerer.font_of_magic/create-level-4": {
+    "hero": {"level": 7, "pools": {"sorcery_point": [7, 7], "spell_slot_4": [0, 1]}},
+    "steps": [
+      {
+        "do": [{"use": {"font_of_magic_slot": {"created_slot": 4}}}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "hero.resources.sorcery_point", "from": 7, "book": "cost"},
+          {"at": "hero.resources.sorcery_point", "book": "points"},
+          {"at": "hero.resources.spell_slot_4", "equals": 1}
+        ]
+      }
+    ]
+  },
+  "sorcerer.font_of_magic/create-level-5": {
+    "hero": {"level": 9, "pools": {"sorcery_point": [9, 9], "spell_slot_5": [0, 1]}},
+    "steps": [
+      {
+        "do": [{"use": {"font_of_magic_slot": {"created_slot": 5}}}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "hero.resources.sorcery_point", "from": 9, "book": "cost"},
+          {"at": "hero.resources.sorcery_point", "book": "points"},
+          {"at": "hero.resources.spell_slot_5", "equals": 1}
+        ]
+      }
+    ]
+  },
+  "sorcerer.font_of_magic/two-classes": {
+    "hero": {"level": 4, "also": {"class": "bard", "level": 3}},
+    "steps": [
+      {"do": [{"rest": "long"}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "hero.resource_maxima.sorcery_point", "book": "points"},
+        {"at": "hero.resources.sorcery_point", "book": "points"}
+      ]}
+    ]
+  }
+}

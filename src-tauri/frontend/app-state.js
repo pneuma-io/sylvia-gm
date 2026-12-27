@@ -21,7 +21,7 @@
     archivingItems: new Set(),
     sessionDrafts: new Map(), // unsent compose text isolated by exact session identity
     builderQuestionDrafts: new Map(), // pending question fields isolated by Builder session
-    levelUpDrafts: new Map(), // unsent level-up card picks, by session, character and level
+    levelUpDrafts: new Map(), // the level-up cards' answers so far, by session, character and level
     desktopDrafts: null,
     sessionActivities: new Map(), // one stream/retry lifecycle record per exact session identity
     modelChoices: [], // safe owner-projected model metadata
@@ -86,6 +86,8 @@
     panelProjection: null,
     panelOptions: null, // the owner's answer for every control the panels offer, read with them
     panelActionChecks: new Map(),
+    // How often the buttons of unchanged panels were checked again; a panel window draws again when it moves.
+    panelChecksAgain: 0,
     panelCommitPending: false,
     panelIntentPending: null,
     queueDropNote: null, // what a refused queued step stopped, shown in the queue until the next queue change
