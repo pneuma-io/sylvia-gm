@@ -397397,9 +397397,6 @@ tools:
       - require:
           condition: continue_movement == true or _turner == null
           error: A turned creature keeps running. Continue its movement. Check input 'continue_movement'.
-    - set:
-        field: _coordinate_resumed_feet
-        value: 0
     - call: end_srd_halted_saved_movement
       params:
         lasting_state: '{_lasting_state_id}'
@@ -397477,9 +397474,6 @@ tools:
             told_by_caller: true
           export_context: '*'
         - set:
-            field: _coordinate_resumed_feet
-            value: _scene_movement_distance
-        - set:
             field: _opportunity_status
             value: '''Saved movement continued through the native movement owner'''
       - condition: continue_movement != true
@@ -397492,10 +397486,15 @@ tools:
             value: '''Remaining movement cancelled; committed movement retained'''
     - condition: state.has_turned_undead == true and state.pending_srd_movement == null
       on_true:
+      - call: read_srd_creature_feet_moved
+        params:
+          actor_state: '{combat.active_actor}'
+        export_context:
+          _creature_feet_moved: _creature_feet_moved
       - call: flee_srd_turned_creature
         params:
           target_state: '{combat.active_actor}'
-          run_before: '{_coordinate_resumed_feet}'
+          run_before: '{_creature_feet_moved}'
         export_context:
           _flee_row: _flee_row
           _flee_log: _flee_log
