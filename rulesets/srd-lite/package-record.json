@@ -57012,7 +57012,18 @@
               "restore_intimidating_presence",
               "divine_sense",
               "divine_sense_again",
-              "fiendish_resilience"
+              "fiendish_resilience",
+              "patient_defense",
+              "step_of_the_wind"
+            ],
+            "type": "string",
+            "x-sylvia-gm-role": "choice"
+          },
+          "focus_use": {
+            "description": "Whether Patient Defense or Step of the Wind is used free or for 1 Focus Point.",
+            "enum": [
+              "free",
+              "spend"
             ],
             "type": "string",
             "x-sylvia-gm-role": "choice"

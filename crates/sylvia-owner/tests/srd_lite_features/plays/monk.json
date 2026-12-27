@@ -221,9 +221,10 @@
     "before_the_fight": [{"record_srd_creature_relationship": {"actor_state": "wolf-1", "toward_state": "hero", "attitude": "hostile"}}],
     "rolls": [],
     "steps": [
-      {"do": [{"use_monk_focus_action": {"actor": "hero", "actor_state": "hero", "feature": "patient_defense", "spend_focus": true}}, {"use_monk_focus_action": {"actor": "hero", "actor_state": "hero", "feature": "patient_defense", "spend_focus": false}}], "shows": [
-        {"at": "did.0.status", "equals": "rejected"},
-        {"at": "did.1.status", "equals": "action_committed"},
+      {"do": [{"use_monk_focus_action": {"actor": "hero", "actor_state": "hero", "feature": "patient_defense", "spend_focus": true}}], "shows": [
+        {"at": "did.0.status", "equals": "rejected"}
+      ]},
+      {"press": "patient_defense", "picks": {"focus_use": "free"}, "shows": [
         {"at": "hero.dodging", "equals": false, "book": "dodge"},
         {"at": "hero.action", "equals": null},
         {"at": "hero.bonus_action", "equals": 0}
@@ -241,8 +242,7 @@
     "before_the_fight": [{"record_srd_creature_relationship": {"actor_state": "wolf-1", "toward_state": "hero", "attitude": "hostile"}}],
     "rolls": [],
     "steps": [
-      {"do": [{"use_monk_focus_action": {"actor": "hero", "actor_state": "hero", "feature": "patient_defense", "spend_focus": true}}], "shows": [
-        {"at": "did.0.status", "equals": "action_committed"},
+      {"press": "patient_defense", "picks": {"focus_use": "spend"}, "shows": [
         {"at": "hero.dodging", "equals": true, "book": "dodge"},
         {"at": "hero.resources.focus_point", "book": "points"}
       ]},
@@ -259,8 +259,7 @@
     "before_the_fight": [{"record_srd_creature_relationship": {"actor_state": "wolf-1", "toward_state": "hero", "attitude": "hostile"}}],
     "rolls": [],
     "steps": [
-      {"do": [{"use_monk_focus_action": {"actor": "hero", "actor_state": "hero", "feature": "step_of_the_wind", "spend_focus": false}}], "shows": [
-        {"at": "did.0.status", "equals": "action_committed"},
+      {"press": "step_of_the_wind", "picks": {"focus_use": "free"}, "shows": [
         {"at": "hero.movement_remaining", "equals": 80, "book": "dash"},
         {"at": "hero.action", "equals": null}
       ]},
@@ -276,8 +275,7 @@
     "before_the_fight": [{"record_srd_creature_relationship": {"actor_state": "wolf-1", "toward_state": "hero", "attitude": "hostile"}}],
     "rolls": [],
     "steps": [
-      {"do": [{"use_monk_focus_action": {"actor": "hero", "actor_state": "hero", "feature": "step_of_the_wind", "spend_focus": true}}], "shows": [
-        {"at": "did.0.status", "equals": "action_committed"},
+      {"press": "step_of_the_wind", "picks": {"focus_use": "spend"}, "shows": [
         {"at": "hero.movement_remaining", "book": "movement"},
         {"at": "hero.jump_distance_multiplier", "book": "jump_multiplier"},
         {"at": "hero.resources.focus_point", "equals": 2}
@@ -314,6 +312,30 @@
         {"at": "did.0.status", "equals": "action_committed"},
         {"at": "hero.resource_maxima.focus_point", "book": "points"},
         {"at": "hero.resources.focus_point", "book": "points"}
+      ]}
+    ]
+  },
+  "monk.heightened_focus/patient": {
+    "hero": {"level": 10, "pools": {"focus_point": [10, 10]}},
+    "fight": true,
+    "rolls": [[8, 5], [8, 7]],
+    "steps": [
+      {"press": "patient_defense", "picks": {"focus_use": "spend"}, "shows": [
+        {"at": "hero.temp_hp", "book": "temporary_hit_points"},
+        {"at": "hero.dodging", "equals": true},
+        {"at": "hero.resources.focus_point", "equals": 9}
+      ]}
+    ]
+  },
+  "monk.heightened_focus/patient-free": {
+    "hero": {"level": 10, "pools": {"focus_point": [10, 10]}},
+    "fight": true,
+    "rolls": [],
+    "steps": [
+      {"press": "patient_defense", "picks": {"focus_use": "free"}, "shows": [
+        {"at": "hero.temp_hp", "book": "temporary_hit_points"},
+        {"at": "hero.dodging", "equals": false},
+        {"at": "hero.resources.focus_point", "equals": 10}
       ]}
     ]
   }
