@@ -176,7 +176,7 @@ fn catalogue_matches_python_bytes() {
         ),
         (
             "ruleset_source",
-            "47d66f833e28b4cb7b0b4c267444b009da68f76aa0182faba6f6355883213c04",
+            "1486eafbeea4c3849c8a7dd49a5968e882458becc5265cbcbd054a093bb48662",
             "VD12, VD13, VD14: spell, slot, recipients and direction on a coordinate map (#607, #1089); a panel action may carry a cost or a message; \
              VD16: the play_effect step (#917); VD17: the effects section (#917); VD19: state kinds and a parameter's kind (#1152); \
              VD20: who has a control, where its choices come from, a participant's entity kind (#1152); \
@@ -191,7 +191,8 @@ fn catalogue_matches_python_bytes() {
              a tool may be refused whole (docs/rust-port/differences/action-refused-whole.md); \
              up to 32 controls on a panel (docs/rust-port/differences/a-panel-holds-32-controls.md); \
              ruleset-says-what-an-award-leaves: a starting state may carry an example (#1158); \
-             ruleset-source-makes-characters: the section on how characters are made (#1158)",
+             ruleset-source-makes-characters: the section on how characters are made (#1158); \
+             what a feature needs may open the card (docs/rust-port/differences/a-druid-takes-a-beasts-form.md)",
         ),
     ];
     for (name, expected) in hashes {
