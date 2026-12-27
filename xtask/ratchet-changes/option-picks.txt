@@ -3,4 +3,4 @@
 # check for a lost pick reads the picks, as the untyped maps the code around them uses.
 json-maps crates/sylvia-app +5
 ruleset-names crates/sylvia-app +17
-ruleset-names crates/sylvia-owner +36
+ruleset-names crates/sylvia-owner +32

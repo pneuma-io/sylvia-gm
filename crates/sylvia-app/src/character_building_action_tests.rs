@@ -450,20 +450,18 @@ fn a_choice_the_rules_would_not_save_is_refused_and_named() {
 
 /// The playable practice Ruleset, whose wanderers are asked outside a level for the oaths `most` counts.
 fn with_owed_oaths(most: &str) -> String {
-    let declared = format!(
-        "  between_levels:
+    let declared = "  between_levels:
     facts: survey_oaths
     choices:
     - id: oath
       label: Oaths
       pick: many
       when: facts.most > 0
-      count: {{min: '0', max: facts.most}}
-      options: {{from: definitions.oaths, label: option.name}}
+      count: {min: '0', max: facts.most}
+      options: {from: definitions.oaths, label: option.name}
     apply: swear_oaths
   derive:
-"
-    );
+";
     let tools = format!(
         "
   survey_oaths:
@@ -476,7 +474,7 @@ fn with_owed_oaths(most: &str) -> String {
     - set: {{field: character_state.oaths, value: picks.oath}}
 "
     );
-    format!("{}{tools}", playable().replacen("  derive:\n", &declared, 1))
+    format!("{}{tools}", playable().replacen("  derive:\n", declared, 1))
 }
 
 /// A level whose rules don't save one of its picks is refused and names it, however it was taken: by the player,
