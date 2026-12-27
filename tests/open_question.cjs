@@ -229,6 +229,8 @@ async function press(page, method, label) {
   await card.getByRole('button', { name: label, exact: true }).click();
   const answer = await (await done).json();
   await settled(page);
+  // An answer can start a reply. The app is closed after the last one: closed during it, the turn would be interrupted.
+  await page.locator('#stop-btn').waitFor({ state: 'hidden', timeout: 120000 });
   return answer;
 }
 

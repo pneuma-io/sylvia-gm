@@ -27,6 +27,7 @@
     ownerOption,
     panelActionAvailable,
     panelActionBlockedReason,
+    paidChangeNote,
     panelActionCheckKey,
     panelActionState,
     panelFeatureReason,
@@ -52,6 +53,7 @@
     wordsReason,
   } = window.SylviaGamePanels;
   const { weaponCardMarkup, weaponReloadPlan } = window.SylviaRigMotion;
+  const { creatureName } = window.SylviaCreatureNames;
   // Defined in scripts that load after this one: looked up when called.
   const { mapCastableSpells, tacticalPostureText } = lateBound('SylviaTacticalMap', [
     'mapCastableSpells',
@@ -324,7 +326,7 @@
         .map((/** @type {JsonRecord} */ item) => ({
           id: item.id,
           kind: '',
-          data: { name: data.entities[item.id].name || item.name || item.id },
+          data: { name: creatureName(item.id) || item.name || item.id },
         })),
     ];
     const entities = data && data.entities && typeof data.entities === 'object' ? data.entities : {};
@@ -475,14 +477,7 @@
         (acting === participant.id ? '<span class="panel-tag" data-tone="ally">Acting</span>' : '') +
         `</div>` +
         `<div class="roster-vitals">${hpPanelMarkup(entity)}${personalResourceMarkup(entity)}</div>` +
-        droneStatusMarkup(
-          entity,
-          (/** @type {string} */ id) =>
-            participants.find((/** @type {JsonRecord} */ member) => member.id === id)?.data?.name ||
-            entities[id]?.name ||
-            mapBodyForActor(id)?.display?.label ||
-            displayIdentifier(id),
-        ) +
+        droneStatusMarkup(entity, (/** @type {string} */ id) => creatureName(id) || displayIdentifier(id)) +
         conditionPanelMarkup(entity) +
         `<details class="roster-inspection" data-character-expansion="${escapeHtml(participant.id)}"${inspection.expanded.includes(participant.id) ? ' open' : ''}><summary aria-label="Details for ${escapeHtml(details.name || participant.id)}">Details</summary>` +
         (controlLabels.length
@@ -500,20 +495,27 @@
     });
     const drones = cards.filter((card) => card.drone);
     // Contacts: projected opposing bodies this roster already carries, read-only (no control or inspection).
-    // Only a projected side counts; a monster coloured hostile on the map without one is not a contact.
+    // Only a projected side counts; a monster coloured hostile on the map without one is not a contact, and
+    // one the Encounter panel lists is not repeated here.
+    const fighting = new Set(
+      (state.panelProjection?.surfaces || [])
+        .filter((/** @type {JsonRecord} */ item) => item.renderer === 'encounter')
+        .flatMap((/** @type {JsonRecord} */ item) => encounterOrder(item.data)),
+    );
     const contacts = Object.entries(entities)
       .filter(([id, entity]) => {
         if (!entity || typeof entity !== 'object') return false;
         if (participants.some((member) => member.id === id) || controlledActorIds?.has(id)) return false;
+        if (fighting.has(id)) return false;
         const display = mapBodyForActor(id)?.display || { side: entity.side };
         return Boolean(display.side) && entityTone(id, display) === 'hostile';
       })
       .map(([id, entity]) => {
-        const name = entity.name || mapBodyForActor(id)?.display?.label || displayIdentifier(id);
+        const name = creatureName(id) || displayIdentifier(id);
         return (
           `<div class="squad-card squad-contact${entity.downed ? ' down' : ''}" data-contact-entity="${escapeHtml(id)}">` +
           `<span class="panel-actor-token" data-tone="hostile" data-portrait-actor="${escapeHtml(id)}" aria-hidden="true">${escapeHtml(actorInitials(name))}</span>` +
-          `<span class="sq-main"><span class="sq-name"><strong>${escapeHtml(name)}</strong>` +
+          `<span class="sq-main"><span class="sq-name"><strong title="${escapeHtml(name)}">${escapeHtml(name)}</strong>` +
           `${entity.class_id ? `<small>${escapeHtml(panelIdentifierLabel(entity.class_id))}</small>` : ''}</span>` +
           `<span class="sq-bars">${
             suiteBar(entity.hp, entity.max_hp, 'hostile', 'HP') ||
@@ -651,10 +653,7 @@
     const participant = participants.find((/** @type {JsonRecord} */ item) => item.id === actorId);
     const entity = entities[actorId];
     const name =
-      participant?.data?.name ||
-      entity?.name ||
-      actors.find((/** @type {JsonRecord} */ item) => item.id === actorId)?.name ||
-      actorId;
+      creatureName(actorId) || actors.find((/** @type {JsonRecord} */ item) => item.id === actorId)?.name || actorId;
     if (!participant && !entity)
       return (
         characterPickerMarkup() +
@@ -669,7 +668,7 @@
   function characterDetailMarkup(surface, actorId, compact = false) {
     const participant = surface.data?.participants?.find((/** @type {JsonRecord} */ item) => item.id === actorId);
     const entity = surface.data?.entities?.[actorId] || {};
-    const name = participant?.data?.name || entity?.name || actorId;
+    const name = creatureName(actorId) || actorId;
     const details = participant?.data || {};
     const level = details.level ?? entity.level;
     const description = [
@@ -984,7 +983,7 @@
       featureTilesMarkup(surface, actorId, otherResources) +
       characterFeaturesMarkup(surface, actorId) +
       preparedSpellAskMarkup(entity, mapSpells, spellCards.length > 0, word, categories, summaries) +
-      proficiencyMarkup(details, entity, word) +
+      proficiencyMarkup(surface, actorId, details, entity, word) +
       characterActionMarkup(surface, actorId) +
       actionReadinessMarkup(entity || {}, actorId) +
       (!participant
@@ -1031,15 +1030,77 @@
     );
   }
   /**
+   * The groups of finished lines the Ruleset gives for this character, by group id. The page works
+   * out none of them. A group for every creature is no part of a character's sheet.
+   * @param {JsonRecord} surface @param {string} actorId
+   * @returns {[string, { label: string, rows: JsonRecord[] }][]}
+   */
+  function characterLineGroups(surface, actorId) {
+    const lines = surface.data?.character_lines;
+    if (!lines || !Object.hasOwn(lines, actorId)) return [];
+    return Object.entries(lines[actorId])
+      .filter(([, group]) => group?.creatures !== true)
+      .map(([id, group]) => [
+        id,
+        { label: String(group?.label ?? ''), rows: Array.isArray(group?.rows) ? group.rows : [] },
+      ]);
+  }
+  /**
+   * A row's name and number. `bonus` shows the number with its sign.
+   * @param {JsonRecord} row @param {boolean} bonus
+   */
+  function characterLineName(row, bonus) {
+    if (!Number.isFinite(row.number)) return `<b>${escapeHtml(row.text)}</b>`;
+    const number = bonus && row.number >= 0 ? `+${row.number}` : String(row.number).replace('-', '−');
+    return `<b>${escapeHtml(row.text)}</b> <span class="grim-line-number">${escapeHtml(number)}</span>`;
+  }
+  /**
+   * What the character's features do: each group the Ruleset gives under its own label, a row to a
+   * line. Those in `drawn` have a place of their own on the sheet.
+   * @param {JsonRecord} surface @param {string} actorId @param {string[]} [drawn]
+   */
+  function characterLinesMarkup(surface, actorId, drawn = []) {
+    return characterLineGroups(surface, actorId)
+      .filter(([id, group]) => group.rows.length && !drawn.includes(id))
+      .map(
+        ([id, group]) =>
+          `<section class="grim-lines" data-character-lines="${escapeHtml(id)}"><span class="grim-sec">${escapeHtml(group.label)}</span><ul>` +
+          group.rows
+            .map(
+              (row) =>
+                `<li${row.marked ? ' class="marked"' : ''}>${characterLineName(row, id === 'skill_proficiencies')}` +
+                `${row.note ? `<small>${escapeHtml(row.note)}</small>` : ''}</li>`,
+            )
+            .join('') +
+          '</ul></section>',
+      )
+      .join('');
+  }
+  /**
    * What the character is trained in and the feats they have, from the character's own record;
-   * its Expertise skills are kept with its current state.
+   * its Expertise skills are kept with its current state. When the Ruleset gives every skill with
+   * its bonus, those stand in for the record's list and the trained ones are marked.
+   * @param {JsonRecord} surface @param {string} actorId
    * @param {JsonRecord} details @param {JsonRecord | undefined} entity @param {(value: unknown) => string} word
    */
-  function proficiencyMarkup(details, entity, word) {
+  function proficiencyMarkup(surface, actorId, details, entity, word) {
     /** @type {JsonRecord} */
     const record = { ...details, expertise: entity?.expertise_skills };
+    const skillsField = 'skill_proficiencies';
+    const skills = characterLineGroups(surface, actorId).find(([id]) => id === skillsField)?.[1].rows || [];
+    const skillLines = skills.length
+      ? `<div class="grim-proficiency" data-proficiency="${skillsField}"><small>Skills</small><ul class="grim-skills">` +
+        skills
+          .map((row) =>
+            row.marked
+              ? `<li class="marked">${characterLineName(row, true)}<span class="visually-hidden"> proficient</span></li>`
+              : `<li>${characterLineName(row, true)}</li>`,
+          )
+          .join('') +
+        '</ul></div>'
+      : '';
     const groups = [
-      ['skill_proficiencies', 'Skills'],
+      [skillsField, 'Skills'],
       ['expertise', 'Expertise'],
       ['tool_proficiencies', 'Tools'],
       ['weapon_proficiencies', 'Weapons'],
@@ -1048,6 +1109,7 @@
       ['feats', 'Feats'],
     ]
       .map(([field, title]) => {
+        if (field === skillsField && skillLines) return skillLines;
         const items = Array.isArray(record[field])
           ? record[field].filter((/** @type {unknown} */ item) => typeof item === 'string' && item)
           : [];
@@ -1057,9 +1119,12 @@
           : '';
       })
       .join('');
-    return groups
-      ? `<section class="grim-proficiencies"><span class="grim-sec">Proficiencies</span>${groups}</section>`
-      : '';
+    return (
+      characterLinesMarkup(surface, actorId, [skillsField]) +
+      (groups
+        ? `<section class="grim-proficiencies"><span class="grim-sec">Proficiencies</span>${groups}</section>`
+        : '')
+    );
   }
   /** @param {JsonRecord} surface @param {string} actorId @param {SheetParts} parts */
   function operatorMarkup(surface, actorId, { participant, entity, name, details, level, values }) {
@@ -1253,9 +1318,30 @@
       (!participant
         ? '<p class="panel-unit-meta">Full character details are unavailable. These are the selected character’s current combat stats.</p>'
         : '') +
+      characterLinesMarkup(surface, actorId) +
       values +
       '</div>'
     );
+  }
+  // The creatures the Encounter panel lists, in turn order: none while no fight is on.
+  /** @param {JsonRecord} data @returns {string[]} */
+  function encounterOrder(data) {
+    const combat = data?.combat;
+    if (combat?.encounter_active !== true) return [];
+    const turnOrderIds = Array.isArray(combat.order)
+      ? combat.order
+          .map((/** @type {JsonRecord} */ entry) =>
+            typeof entry === 'string' ? entry : entry && (entry.entity_id || entry.id),
+          )
+          .filter(Boolean)
+      : [];
+    return [
+      ...new Set(
+        (turnOrderIds.length ? turnOrderIds : [combat.order_first, combat.order_second, combat.current_actor]).filter(
+          Boolean,
+        ),
+      ),
+    ];
   }
   /** @param {JsonRecord} data */
   function renderEncounterPanel(data) {
@@ -1264,26 +1350,10 @@
     const entities = data && data.entities && typeof data.entities === 'object' ? data.entities : {};
     const participants = data && Array.isArray(data.participants) ? data.participants : [];
     const names = Object.fromEntries([
-      ...Object.entries(entities).map(([id, entity]) => [id, entity?.name || id]),
-      ...participants.map((/** @type {JsonRecord} */ entry) => [
-        entry.id,
-        entry.data?.name || entities[entry.id]?.name || entry.id,
-      ]),
+      ...Object.keys(entities).map((id) => [id, creatureName(id) || id]),
+      ...participants.map((/** @type {JsonRecord} */ entry) => [entry.id, creatureName(entry.id) || entry.id]),
     ]);
-    const turnOrderIds = Array.isArray(combat.order)
-      ? combat.order
-          .map((/** @type {JsonRecord} */ entry) =>
-            typeof entry === 'string' ? entry : entry && (entry.entity_id || entry.id),
-          )
-          .filter(Boolean)
-      : [];
-    const orderedIds = [
-      ...new Set(
-        (turnOrderIds.length ? turnOrderIds : [combat.order_first, combat.order_second, combat.current_actor]).filter(
-          Boolean,
-        ),
-      ),
-    ];
+    const orderedIds = encounterOrder(data);
     const header =
       `<div class="ladder-head"><div class="ladder-seal" aria-hidden="true"><small>Round</small><b>${escapeHtml(combat.round || 1)}</b></div>` +
       `<div class="panel-unit-meta">Round ${escapeHtml(combat.round || 1)} · ` +
@@ -1294,9 +1364,22 @@
     const orderValue = (/** @type {string} */ id) => (Number.isFinite(orderValues[id]) ? orderValues[id] : null);
     const current = orderedIds.indexOf(combat.current_actor);
     const rotated = current < 0 ? orderedIds : [...orderedIds.slice(current), ...orderedIds.slice(0, current)];
-    const units = rotated.map((id, index) => {
+    // The dead have no turn to come. One is shown as dead only where the player can know it: a party member, a body
+    // the map shows, or a fight without a map. Any other is left out, and nothing says so.
+    const mapped = (state.panelProjection?.surfaces || []).some(
+      (/** @type {JsonRecord} */ item) =>
+        ['tactical_grid', 'coordinate_map'].includes(item.renderer) && item.data?.entities?.length > 0,
+    );
+    const dead = (/** @type {string} */ id) => entities[id]?.is_alive === false;
+    const knownDead = (/** @type {string} */ id) =>
+      dead(id) &&
+      (!mapped ||
+        participants.some((/** @type {JsonRecord} */ entry) => entry.id === id) ||
+        Boolean(mapBodyForActor(id)));
+    const card = (/** @type {string} */ id, /** @type {number} */ index) => {
       const entity = entities[id] || {};
       const now = id === combat.current_actor;
+      const fallen = knownDead(id);
       const participant = participants.find((/** @type {JsonRecord} */ entry) => entry.id === id)?.data || {};
       const classes = Array.isArray(participant.classes)
         ? participant.classes
@@ -1315,9 +1398,9 @@
       const medal = suiteMedal(id, names[id], entity, now ? 64 : 34);
       if (now)
         return (
-          `<section class="panel-unit ladder-now turn-current" data-panel-entity="${escapeHtml(id)}" data-tone="${tone}" aria-label="Acting now">` +
+          `<section class="panel-unit ladder-now turn-current${fallen ? ' down' : ''}" data-panel-entity="${escapeHtml(id)}" data-tone="${tone}" aria-label="Acting now">` +
           `${medal}<div class="ladder-now-text"><span class="ladder-now-tag">Acting now</span><strong>${escapeHtml(names[id] || id)}</strong>` +
-          `<span class="ladder-now-class">${escapeHtml(classes || panelIdentifierLabel(entity.creature_kind || 'creature'))} · Current turn</span>` +
+          `<span class="ladder-now-class">${escapeHtml(classes || panelIdentifierLabel(entity.creature_kind || 'creature'))} · ${fallen ? 'Dead' : 'Current turn'}</span>` +
           (vitals.length
             ? `<span class="ladder-vitals">${vitals.map((item) => `<span>${escapeHtml(item)}</span>`).join('')}</span>`
             : '') +
@@ -1325,11 +1408,13 @@
           '</div></section>'
         );
       return (
-        `<div class="panel-unit ladder-rung${entity.is_alive === false ? ' down' : ''}" data-panel-entity="${escapeHtml(id)}" data-tone="${tone}">` +
-        (orderValue(id) === null
-          ? `<span class="ladder-init" aria-label="Turn order ${place(id)}">${place(id)}</span>`
-          : `<span class="ladder-init has-value" data-order-value="${escapeHtml(orderValue(id))}" aria-label="Turn order ${place(id)}, order value ${escapeHtml(orderValue(id))}" ` +
-            `title="Turn order ${place(id)} · order value ${escapeHtml(orderValue(id))}">${escapeHtml(orderValue(id))}</span>`) +
+        `<div class="panel-unit ladder-rung${fallen ? ' down' : ''}" data-panel-entity="${escapeHtml(id)}" data-tone="${tone}">` +
+        (fallen
+          ? ''
+          : orderValue(id) === null
+            ? `<span class="ladder-init" aria-label="Turn order ${place(id)}">${place(id)}</span>`
+            : `<span class="ladder-init has-value" data-order-value="${escapeHtml(orderValue(id))}" aria-label="Turn order ${place(id)}, order value ${escapeHtml(orderValue(id))}" ` +
+              `title="Turn order ${place(id)} · order value ${escapeHtml(orderValue(id))}">${escapeHtml(orderValue(id))}</span>`) +
         medal +
         `<span class="ladder-name"><strong>${escapeHtml(names[id] || id)}</strong><small>${escapeHtml(
           [
@@ -1340,12 +1425,23 @@
           ]
             .filter(Boolean)
             .join(' · ') || panelIdentifierLabel(entity.creature_kind || 'creature'),
-        )}</small></span><span class="ladder-in">in ${index}</span>` +
+        )}</small></span>${fallen ? '' : `<span class="ladder-in">in ${index}</span>`}` +
         conditionPanelMarkup(entity) +
         '</div>'
       );
-    });
-    return `<div class="ladder">${header}${units[0] || ''}${units.length > 1 ? `<span class="ladder-sec">Up next</span><div class="ladder-list">${units.slice(1).join('')}</div>` : ''}</div>`;
+    };
+    const units = rotated.filter((id) => id === combat.current_actor || !dead(id)).map(card);
+    const fallenUnits = rotated.filter((id) => id !== combat.current_actor && knownDead(id)).map(card);
+    return (
+      `<div class="ladder">${header}${units[0] || ''}` +
+      (units.length > 1
+        ? `<span class="ladder-sec">Up next</span><div class="ladder-list">${units.slice(1).join('')}</div>`
+        : '') +
+      (fallenUnits.length
+        ? `<span class="ladder-sec">Dead (${fallenUnits.length})</span><div class="ladder-list ladder-dead">${fallenUnits.join('')}</div>`
+        : '') +
+      '</div>'
+    );
   }
   /** @param {unknown} data */
   function renderObjectivesPanel(data) {
@@ -1454,7 +1550,8 @@
             ? `<button type="button" class="btn btn-secondary btn-sm ruleset-panel-action" ` +
               `data-panel-action-id="${escapeHtml(action.id)}" data-panel-actor-id="${escapeHtml(participant.id)}" ` +
               `data-queue-note="${escapeHtml(note)}" ` +
-              `${panelActionState(surface, action, participant.id)}>${escapeHtml(label)}</button>`
+              `${panelActionState(surface, action, participant.id)}>${escapeHtml(label)}` +
+              `<small class="equipment-paid-change" data-paid-change>${escapeHtml(paidChangeNote(surface, action, participant.id))}</small></button>`
             : '',
         )
         .join('');

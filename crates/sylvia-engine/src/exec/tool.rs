@@ -897,8 +897,11 @@ pub fn execute_tool(
     match done {
         Ok(()) => {}
         Err(error) if error.passes_through() => return Err(error),
-        Err(ExecError::PreCondition { message, .. }) => {
-            return Ok(ToolResult::failure(tool_name, message, "precondition"));
+        Err(ExecError::PreCondition { message, unknown_references, .. }) => {
+            return Ok(ToolResult {
+                unknown_references,
+                ..ToolResult::failure(tool_name, message, "precondition")
+            });
         }
         Err(error) => {
             return failure_with_context(

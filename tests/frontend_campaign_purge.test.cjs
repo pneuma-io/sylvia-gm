@@ -9,9 +9,12 @@ const CAMPAIGN = 'a91c3b93-0a9b-4533-aadd-df20a88fba31';
 
 function purgeContext(answer, { switchTo = null } = {}) {
   const asked = [], purged = [], status = [];
+  const starts = { dm: { campaignId: CAMPAIGN }, other: { campaignId: 'another-campaign' } };
   const campaign = { campaign_id: CAMPAIGN, display_name: 'A Debt in Iron' };
   const context = {
-    asked, purged, status,
+    asked, purged, status, starts,
+    pendingCampaignStarts: () => context.starts,
+    savePendingCampaignStarts: (left) => { context.starts = left; },
     state: {
       activeCampaignId: CAMPAIGN, activeSessionId: 'dm', activeSessionRole: 'dm',
       activeSnapshot: { revision: 7 }, campaigns: [campaign],
@@ -49,6 +52,7 @@ test('Delete permanently asks for DELETE and sends the owner its own phrase', as
   assert.equal(revision, 7);
   assert.equal(confirmation, `permanently purge ${CAMPAIGN}`);
   assert.deepEqual(context.status.at(-1), ['Campaign permanently deleted', 'campaign-deletion']);
+  assert.deepEqual(Object.keys(context.starts), ['other'], 'its waiting start goes with it');
 });
 
 for (const answer of [null, 'delete', `permanently purge ${CAMPAIGN}`]) {
@@ -56,6 +60,7 @@ for (const answer of [null, 'delete', `permanently purge ${CAMPAIGN}`]) {
     const context = purgeContext(answer);
     await context.purgeSelectedCampaign();
     assert.deepEqual(context.purged, []);
+    assert.deepEqual(Object.keys(context.starts), ['dm', 'other']);
     assert.deepEqual(context.status, [['Permanent deletion cancelled', 'campaign-deletion']]);
   });
 }

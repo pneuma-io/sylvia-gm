@@ -64,16 +64,6 @@ async function withPage(run) {
             { title: 'Toll', text: 'Two coins.', keywords: [], on: false, always_on: false },
           ] };
         },
-        preview_character_card_file: async () => ({
-          status: 'preview', kind: 'lorebook', source_sha256: sha, name: 'New Lore', summary: 'About the marsh.',
-          entries: [{ title: '<b>Bell</b>', on: true, always_on: true }, { title: 'Toll', on: false, always_on: false }],
-          always_on_count: 20, always_on_with_room: 16, off_count: 1, patterns: ['/tid(e|al)/i'],
-          left_out: ['Entry "3" (no text)'], warnings: [],
-        }),
-        confirm_character_card_import: async (...chosen) => {
-          window.calls.push(chosen);
-          return { status: 'imported', lorebook: { id: 'lorebook-new', name: chosen[3] } };
-        },
       };
     }, SHA);
     await run(page);
@@ -82,36 +72,6 @@ async function withPage(run) {
     await browser.close();
   }
 }
-
-test('a lorebook file is previewed as text, named by the player and saved under that name', async () => {
-  await withPage(async (page) => {
-    await page.evaluate(() => window.loreTest.openSettings('packages'));
-    await page.locator('#import-character-card-btn').click();
-    await page.locator('#lorebook-preview').waitFor();
-    assert.equal(await page.locator('#character-card-preview').isVisible(), false);
-    assert.equal(await page.locator('#lorebook-preview-name').inputValue(), 'New Lore');
-    assert.equal(await page.locator('#lorebook-preview-counts').innerText(), '2 entries · 20 always on · 1 off');
-    assert.match(await page.locator('#lorebook-preview-room').innerText(), /^16 of the 20 entries always on fit into every turn/);
-    assert.equal(await page.locator('#lorebook-preview-patterns').innerText(), 'Trigger patterns not used: /tid(e|al)/i.');
-    assert.equal(await page.locator('#lorebook-preview-left-out').innerText(), 'Left out: Entry "3" (no text).');
-    await page.locator('#lorebook-preview-details > summary').click();
-    assert.deepEqual(await page.locator('#lorebook-preview-entries li').allInnerTexts(), ['<b>Bell</b> Always on', 'Toll Off']);
-    for (const width of [1280, 390]) {
-      await page.setViewportSize({ width, height: 900 });
-      const size = await page.locator('#lorebook-preview').evaluate((el) => [el.scrollWidth, el.clientWidth]);
-      assert(size[0] <= size[1] + 1, `the preview overflows at ${width}`);
-    }
-    await page.locator('#lorebook-preview-name').fill('  ');
-    await page.locator('#confirm-lorebook-btn').click();
-    assert.equal(await page.locator('#character-card-outcome').innerText(), 'Give this lorebook a name.');
-    assert.deepEqual(await page.evaluate(() => window.calls), []);
-    await page.locator('#lorebook-preview-name').fill('Marsh Lore');
-    await page.locator('#confirm-lorebook-btn').click();
-    await page.locator('#lorebook-preview').waitFor({ state: 'hidden' });
-    assert.deepEqual(await page.evaluate(() => window.calls), [[SHA, null, undefined, 'Marsh Lore']]);
-    assert.match(await page.locator('#character-card-outcome').innerText(), /^Saved Marsh Lore\./);
-  });
-});
 
 test('a saved lorebook opens to read and is deleted only after the question', async () => {
   await withPage(async (page) => {

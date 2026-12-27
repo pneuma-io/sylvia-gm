@@ -5,6 +5,7 @@
   // ---- Imports ----
   const { lateBound, state } = window.SylviaState;
   const { escapeHtml } = window.SylviaDom;
+  const { bodyName } = window.SylviaCreatureNames;
   const {
     actionBindsActor,
     actorInitials,
@@ -181,7 +182,7 @@
       } else if (isDown && chosen && !Object.values(chosen.bindings || {}).includes('target')) {
         selection.target = null;
         next.lost = '';
-      } else Object.assign(next, { target: body.id, name: tacticalBodyName(body), lost: '' });
+      } else Object.assign(next, { target: body.id, name: bodyName(body), lost: '' });
     }
     if (Array.isArray(selection.targets)) selection.targets = selection.targets.filter((id) => !fell(id));
     aimRecords.set(aimRecordKey(surface), next);
@@ -263,33 +264,6 @@
       `left:${minX * 32}px;top:${minY * 32}px;` +
       `width:${Math.max(0, maxX - minX) * 32}px;height:${Math.max(0, maxY - minY) * 32}px`
     );
-  }
-  // A body's public name: its scene label, unless the scene labels it with a party member's
-  // internal id, when the member's own name reads instead.
-  /** @param {JsonRecord | null | undefined} item */
-  function tacticalBodyName(item) {
-    const label =
-      typeof item?.display?.label === 'string' && item.display.label.trim() ? item.display.label.trim() : '';
-    const candidates = [label, item?.id, item?.participant_ref, item?.metadata?.participant_ref].filter(
-      (value) => typeof value === 'string' && value,
-    );
-    if (label && label !== item?.id && !/^participant-[0-9a-f]+$/i.test(label)) return label;
-    for (const surface of state.panelProjection?.surfaces || []) {
-      for (const member of surface.data?.participants || []) {
-        if (candidates.includes(member.id) && typeof member.data?.name === 'string' && member.data.name)
-          return member.data.name;
-      }
-    }
-    // A creature the Ruleset keeps by the same id, such as an encounter's monster, has its own name.
-    for (const surface of state.panelProjection?.surfaces || []) {
-      const records = surface.data?.entities;
-      if (!records || Array.isArray(records) || typeof records !== 'object') continue;
-      for (const id of candidates) {
-        const name = records[id]?.name;
-        if (typeof name === 'string' && name.trim()) return name.trim();
-      }
-    }
-    return label || item?.id || '';
   }
   /** @param {JsonRecord} item @param {JsonRecord} data */
   function tacticalGeometryInfo(item, data) {
@@ -565,7 +539,7 @@
       const items = kind === 'geometry' ? data.geometry : kind === 'entity' ? data.entities : [];
       const item = (items || []).find((/** @type {JsonRecord} */ entry) => entry.id === id);
       if (!item) return null;
-      if (kind === 'entity') return tacticalBodyName(item) || 'Unit';
+      if (kind === 'entity') return bodyName(item) || 'Unit';
       return typeof item.display?.label === 'string' && item.display.label.trim()
         ? item.display.label.trim()
         : kind === 'geometry'
@@ -609,12 +583,11 @@
     if (!selected.action) return 'No Ruleset map preview is available.';
     const guidance = tacticalSelectionGuidance(surface, selected.action);
     if (guidance) return `<div class="tactical-preview-guidance">${escapeHtml(guidance)}</div>`;
-    if (!selected.check || selected.check.pending) {
-      // While Sylvia is busy no check answers, even one already asked; say so rather than look stuck.
-      const gate = panelGateReason();
-      if (gate) return `<div class="tactical-preview-guidance">${escapeHtml(gate)}</div>`;
+    // While Sylvia is busy the line says so, even where the answer to an earlier check comes in late.
+    const gate = panelGateReason();
+    if (gate) return `<div class="tactical-preview-guidance">${escapeHtml(gate)}</div>`;
+    if (!selected.check || selected.check.pending)
       return `Checking ${escapeHtml(selected.action.label || selected.action.id)} preview…`;
-    }
     const preview = selected.check.map_preview;
     // A preview never changes state; the owner rechecks the action when it actually runs. A refused
     // preview shows only its reason: Queue and Commit are off with it.
@@ -1017,7 +990,7 @@
               state.crossSurfaceFocus &&
               state.crossSurfaceFocus.surfaceId === surfaceId &&
               state.crossSurfaceFocus.entityId === item.id;
-            const label = tacticalBodyName(item);
+            const label = bodyName(item);
             const space = item.occupied_space;
             const posture = [
               defeated ? 'dead' : down,
@@ -1062,7 +1035,7 @@
           .join('')
       : '';
     const entityLabel = (/** @type {string} */ id) =>
-      tacticalBodyName(data.entities.find((/** @type {JsonRecord} */ entity) => entity.id === id)) || id;
+      bodyName(data.entities.find((/** @type {JsonRecord} */ entity) => entity.id === id)) || id;
     const selectedEntityLabel = (/** @type {string} */ id) => {
       const entity = data.entities.find((/** @type {JsonRecord} */ item) => item.id === id);
       const posture = [
@@ -1071,7 +1044,7 @@
       ]
         .filter(Boolean)
         .join('; ');
-      return `${tacticalBodyName(entity) || id}${posture ? ` (${posture})` : ''}`;
+      return `${bodyName(entity) || id}${posture ? ` (${posture})` : ''}`;
     };
     const actorOptions = data.entities.filter((/** @type {JsonRecord} */ entity) =>
       tacticalControlsActor(surface, entity.id),
@@ -1133,9 +1106,8 @@
                     `<button type="button" class="btn btn-secondary btn-sm network-return" ` +
                     `data-network-return-surface="${escapeHtml(binding.surface_id)}" ` +
                     `data-network-return-node="${escapeHtml(binding.node_id)}" ` +
-                    `aria-label="Open linked network node for ${escapeHtml(
-                      (entity.display && entity.display.label) || entity.id,
-                    )}">Network: ${escapeHtml((entity.display && entity.display.label) || entity.id)}</button>`,
+                    `aria-label="Open linked network node for ${escapeHtml(bodyName(entity))}">` +
+                    `Network: ${escapeHtml(bodyName(entity))}</button>`,
                 )
               : [],
           )
@@ -1540,7 +1512,7 @@
         (a, b) => Number(creatureDefeated(a.item.id)) - Number(creatureDefeated(b.item.id)) || a.y - b.y || a.x - b.x,
       );
     for (const body of bodies) {
-      const full = Math.min(140, tacticalBodyName(body.item).length * 6 + 10);
+      const full = Math.min(140, bodyName(body.item).length * 6 + 10);
       /** @param {string} slot @param {number} width */
       const box = (slot, width) => {
         const top = slot === 'below' ? body.y + body.half + 3 : body.y - body.half - 17;
@@ -2104,7 +2076,6 @@
   // ---- Public API ----
   window.SylviaTacticalMap = {
     captureTacticalPreviewHeights,
-    tacticalBodyName,
     castTemplate,
     mapCastableSpells,
     tacticalCastChoice,
