@@ -4095,5 +4095,136 @@
         ]
       }
     ]
+  },
+  "reckless_attack/as-a-beast": {
+    "situation": "A Barbarian who is a Druid too attacks recklessly as a Wolf. The Bite uses Strength, so it has Advantage.",
+    "class": "druid",
+    "hero": {
+      "level": 2,
+      "pools": {"wild_shape": [2, 2], "rage": [2, 2]},
+      "state": {
+        "class_options": [
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "wolf", "name": "Wolf"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "riding_horse", "name": "Riding Horse"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "weasel", "name": "Weasel"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "giant_rat", "name": "Giant Rat"}
+        ]
+      },
+      "also": {"class": "barbarian", "level": 2}
+    },
+    "fight": true,
+    "rolls": [[20, 3], [20, 12], [6, 3]],
+    "steps": [
+      {
+        "do": [{"use": {"wild_shape": {"beast_form": "wolf"}}}, {"use": "reckless_attack"}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "action_committed"}
+        ]
+      },
+      {
+        "on_the_map": "attack-form",
+        "with": {"target": "wolf-1", "choices": {"attack_name": "Bite"}},
+        "shows": [{"at": "answered.status", "equals": "committed"}, {"at": "wolf.hp", "equals": 35}]
+      }
+    ]
+  },
+  "reckless_attack/as-a-beast-with-dexterity": {
+    "situation": "A Giant Rat bites with Dexterity, so attacking recklessly gives that Bite no Advantage.",
+    "class": "druid",
+    "hero": {
+      "level": 2,
+      "pools": {"wild_shape": [2, 2], "rage": [2, 2]},
+      "state": {
+        "class_options": [
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "wolf", "name": "Wolf"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "riding_horse", "name": "Riding Horse"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "weasel", "name": "Weasel"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "giant_rat", "name": "Giant Rat"}
+        ]
+      },
+      "also": {"class": "barbarian", "level": 2}
+    },
+    "fight": true,
+    "rolls": [[20, 12], [4, 2]],
+    "steps": [
+      {
+        "do": [{"use": {"wild_shape": {"beast_form": "giant_rat"}}}, {"use": "reckless_attack"}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "action_committed"}
+        ]
+      },
+      {
+        "on_the_map": "attack-form",
+        "with": {"target": "wolf-1", "choices": {"attack_name": "Bite"}},
+        "shows": [{"at": "answered.status", "equals": "committed"}, {"at": "wolf.hp", "equals": 35}]
+      }
+    ]
+  },
+  "reckless_attack/a-beasts-opportunity-attack": {
+    "situation": "The Wolf attacked recklessly on its turn, so its Opportunity Attack before the next one has Advantage too.",
+    "class": "druid",
+    "hero": {
+      "level": 2,
+      "pools": {"wild_shape": [2, 2], "rage": [2, 2]},
+      "state": {
+        "class_options": [
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "wolf", "name": "Wolf"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "riding_horse", "name": "Riding Horse"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "weasel", "name": "Weasel"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "giant_rat", "name": "Giant Rat"}
+        ]
+      },
+      "also": {"class": "barbarian", "level": 2}
+    },
+    "fight": true,
+    "before_the_fight": [
+      {
+        "record_srd_creature_relationship": {"actor_state": "hero", "toward_state": "wolf-1", "attitude": "hostile"}
+      }
+    ],
+    "rolls": [[20, 1], [20, 2], [20, 3], [20, 14], [6, 4]],
+    "steps": [
+      {
+        "do": [{"use": {"wild_shape": {"beast_form": "wolf"}}}, {"use": "reckless_attack"}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "action_committed"}
+        ]
+      },
+      {
+        "on_the_map": "attack-form",
+        "with": {"target": "wolf-1", "choices": {"attack_name": "Bite"}},
+        "shows": [{"at": "answered.status", "equals": "committed"}, {"at": "wolf.hp", "equals": 40}]
+      },
+      {
+        "do": [
+          {"ends_the_turn": true},
+          {"move_srd_scene_creature": {"actor_state": "wolf-1", "destination": [30, 0, 0]}},
+          {
+            "prepare_srd_coordinate_opportunity": {
+              "reactor_state": "hero",
+              "actor_can_see_target": true,
+              "target_can_see_actor": true,
+              "take_reaction": true
+            }
+          },
+          {
+            "resolve_opportunity_attack": {
+              "target_is_charmer": false,
+              "fear_source_in_sight": false,
+              "advantage": false,
+              "disadvantage": false
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "did.3.status", "equals": "action_committed"},
+          {"at": "wolf.hp", "equals": 34}
+        ]
+      }
+    ]
   }
 }
