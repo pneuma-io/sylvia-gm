@@ -21,8 +21,10 @@
     'playCommittedRigMotion',
   ]);
   const {
+    foldedActions,
     inventoryEquipmentSelection,
     personalResourceMarkup,
+    placeAnsweredActions,
     renderCharacterPanel,
     renderEncounterPanel,
     renderGenericInventoryPanel,
@@ -31,8 +33,10 @@
     renderObjectivesPanel,
     renderPartyPanel,
   } = lateBound('SylviaPanelCards', [
+    'foldedActions',
     'inventoryEquipmentSelection',
     'personalResourceMarkup',
+    'placeAnsweredActions',
     'renderCharacterPanel',
     'renderEncounterPanel',
     'renderGenericInventoryPanel',
@@ -1909,7 +1913,10 @@
         markSpellCard(card, reason);
       });
     const applyAll = () => {
+      // Read first: some browsers let go of a button that is switched off.
+      const keyboardOn = document.activeElement;
       apply();
+      placeAnsweredActions(container, projection, keyboardOn);
       applyCards();
     };
     const cardRequests = currentCards().filter(
@@ -1995,6 +2002,7 @@
         if (state.panelActionChecks.get(key) === pendingEntries.get(key)) {
           state.panelActionChecks.set(key, {
             available: false,
+            failed: true,
             reason: 'Could not check this action. Refresh the campaign to try again.',
           });
         }
@@ -3410,6 +3418,7 @@
       void portraits.update(projection);
     }
     if (globalThis.SylviaPanelLooks) globalThis.SylviaPanelLooks.apply(document.documentElement, panelLook());
+    state.foldedActions = sameCharacterScope ? foldedActions(container) : new Set();
     state.queuePreviousCards = new Set(
       Array.from(container.querySelectorAll('[data-sequence-step]'), (node) => node.dataset.sequenceStep),
     );

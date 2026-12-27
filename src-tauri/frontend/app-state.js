@@ -87,6 +87,7 @@
     panelProjection: null,
     panelOptions: null, // the owner's answer for every control the panels offer, read with them
     panelActionChecks: new Map(),
+    foldedActions: new Set(), // the actions folded under "unavailable now" when the panels were last drawn
     // How often the buttons of unchanged panels were checked again; a panel window draws again when it moves.
     panelChecksAgain: 0,
     panelCommitPending: false,
