@@ -4,3 +4,6 @@ ruleset-names crates/sylvia-owner +96
 # The tests of what an author may write read `actor_state`, as every control does; the browser tests press SRD Lite's sheet.
 ruleset-names crates/sylvia-app +4
 ruleset-names tests +2
+# Two lines of the rules update test's starting state, written as SRD Lite saves it. The room an earlier fall had left for
+# them is used by the level-up tests since the two were joined.
+ruleset-names crates/sylvia-app +2
