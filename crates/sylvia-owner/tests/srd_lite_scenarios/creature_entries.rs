@@ -42,6 +42,13 @@ impl Fight {
         self.play_with(40, vec![], expect, saved);
     }
 
+    /// With the fight still going on at the end, so that whoever is Prone still is: once it is over,
+    /// there is time to stand up.
+    fn play_on(self, expect: J, saved: impl FnOnce(&Path)) {
+        let result = self.result(40, vec![], expect, false, saved);
+        assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+    }
+
     /// With the bard at `hp` when the fight starts, and `after` it is over.
     fn play_with(self, hp: i64, after: Vec<J>, expect: J, saved: impl FnOnce(&Path)) {
         let result = self.result(hp, after, expect, true, saved);
@@ -142,7 +149,7 @@ fn a_wolfs_bite_knocks_its_target_down() {
         turn: vec![wolf_attacks(json!({"damage_expression": "d6"}))],
         rolls: vec![d20(15), d6(2)],
     };
-    fight.play(
+    fight.play_on(
         json!([committed(2), holds("neri", "hp", json!(36)), holds("neri", "conditions", json!(["prone"]))]),
         |directory| assert_eq!(all_beside(directory, WHAT_IT_DOES), [json!(["Prone"])]),
     );
@@ -163,7 +170,7 @@ fn a_wolfs_bite_in_two_steps_knocks_its_target_down() {
         ],
         rolls: vec![d20(15), d6(2)],
     };
-    fight.play(
+    fight.play_on(
         json!([
             committed(2),
             committed(3),
@@ -197,7 +204,7 @@ fn a_hill_giants_club_rolls_three_dice_and_knocks_its_target_down() {
             turn,
             rolls: vec![d20(12), d8(2), d8(3), d8(4)],
         }
-        .play(
+        .play_on(
             json!([
                 committed(1 + steps),
                 holds("neri", "hp", json!(26)),
@@ -918,8 +925,12 @@ fn damage_ends_the_fear_of_a_nalfeshnee() {
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_cockatrices_bite_turns_to_stone_at_the_second_failure() {
-    for (id, save, conditions) in
-        [("cockatrice-stone", 2, json!(["petrified"])), ("cockatrice-freed", 20, json!([]))]
+    let (stone, freed) = (
+        "Constitution saving throw · DC 11 · failure. Petrified",
+        "Constitution saving throw · DC 11 · success. No longer Restrained",
+    );
+    for (id, save, conditions, told) in
+        [("cockatrice-stone", 2, json!(["petrified"]), stone), ("cockatrice-freed", 20, json!([]), freed)]
     {
         let fight = Fight {
             id: id.into(),
@@ -933,7 +944,18 @@ fn a_cockatrices_bite_turns_to_stone_at_the_second_failure() {
             ],
             rolls: vec![d20(15), d4(1), d20(2), d20(save)],
         };
-        fight.play(json!([committed(2), committed(4), holds("neri", "conditions", conditions)]), |_| {});
+        let thrown = json!({"label": "Neri Vale · A creature's effect", "value": told, "emphasis": false,
+            "equation": {"die_sides": 20, "roll": save, "modifier": 1, "total": save + 1}});
+        fight.play(
+            json!([committed(2), committed(4), holds("neri", "conditions", conditions)]),
+            |directory| {
+                let ended = cards(directory).into_iter().filter(|card| card["title"] == "End of turn").last();
+                let ended = ended.expect("the throw stands on the End of turn card");
+                assert_eq!(ended["details"], json!([thrown]));
+                assert_eq!(beside(&ended, "Saving throws"), Some(json!(1)));
+                assert_eq!(beside(&ended, "Delayed spell effects"), None);
+            },
+        );
     }
 }
 
@@ -1184,7 +1206,9 @@ fn plays_wrong(block: &str, name: &str, entry: &J, way: Way) -> Option<String> {
         rolls: dice,
     };
     let mut unsaid = Vec::new();
-    let result = fight.result(start, vec![], json!(expect), way.turns != 1, |directory| {
+    // Once a fight is over there is time to stand up, so Prone is looked for while it goes on.
+    let ends = way.turns != 1 && !names.iter().any(|name| *name == "prone");
+    let result = fight.result(start, vec![], json!(expect), ends, |directory| {
         let cards = serde_json::to_string(&cards(directory)).unwrap();
         unsaid = told.into_iter().filter(|words| !cards.contains(words)).collect();
     });
