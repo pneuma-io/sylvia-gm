@@ -109352,7 +109352,6 @@ tools:
                 lasting_state: '{_lasting_state_id}'
               export_context:
                 _lite_attack_target_sees: _lite_attack_target_sees
-                _lite_attack_threatened: _lite_attack_threatened
             - condition: _allocation_caster_sees != true and _allocation_recipient not in _allocation_fact_caster_unseen_attack_targets
               on_true:
               - list_push:
@@ -109368,15 +109367,6 @@ tools:
               - list_push:
                   list: _allocation_fact_attack_targets_within_5_feet
                   value: _allocation_recipient
-            - set:
-                field: _allocation_fact_enemy_within_5_feet
-                value: _lite_attack_threatened
-            - set:
-                field: _allocation_fact_close_enemy_can_see_caster
-                value: true
-            - set:
-                field: _allocation_fact_close_enemy_incapacitated
-                value: false
       - condition: _allocation_profile.family == 'automatic_force_projectiles'
         on_true:
         - set:
@@ -120191,34 +120181,6 @@ tools:
           range_feet: '{_lite_cantrip_range}'
         export_context:
           _cantrip_combat_cover: _coord_fact_cover
-      - call: resolve_srd_lite_attack_facts
-        params:
-          caster_state: '{_caster_state_id}'
-          target_state: '{_target_id}'
-          lasting_state: state
-        export_context:
-          _lite_attack_distance: _lite_attack_distance
-          _lite_attack_caster_sees: _lite_attack_caster_sees
-          _lite_attack_target_sees: _lite_attack_target_sees
-          _lite_attack_threatened: _lite_attack_threatened
-      - set:
-          field: _cantrip_fact_target_distance
-          value: _lite_attack_distance
-      - set:
-          field: _cantrip_fact_caster_can_see_target
-          value: _lite_attack_caster_sees
-      - set:
-          field: _cantrip_fact_target_can_see_caster
-          value: _lite_attack_target_sees
-      - set:
-          field: _cantrip_fact_enemy_within_5_feet
-          value: _lite_attack_threatened
-      - set:
-          field: _cantrip_fact_close_enemy_can_see_caster
-          value: true
-      - set:
-          field: _cantrip_fact_close_enemy_incapacitated
-          value: false
     - condition: combat.encounter_active == true
       on_true:
       - call: resolve_srd_lite_attack_facts
@@ -120230,7 +120192,6 @@ tools:
           _lite_attack_distance: _lite_attack_distance
           _lite_attack_caster_sees: _lite_attack_caster_sees
           _lite_attack_target_sees: _lite_attack_target_sees
-          _lite_attack_threatened: _lite_attack_threatened
           _lite_attack_same_plane: _lite_attack_same_plane
           _lite_attack_line_of_sight: _lite_attack_line_of_sight
       - require:
@@ -120249,7 +120210,14 @@ tools:
           value: _lite_attack_target_sees
       - set:
           field: _cantrip_fact_enemy_within_5_feet
-          value: _lite_attack_threatened
+          value: false
+      - call: read_srd_enemy_beside
+        params:
+          actor_state: '{_caster_state_id}'
+          lasting_state: state
+        export_context:
+          _cantrip_fact_enemy_within_5_feet: _enemy_beside
+        condition: attack_kind == 'ranged'
       - set:
           field: _cantrip_fact_close_enemy_can_see_caster
           value: true
@@ -120293,15 +120261,13 @@ tools:
       - set:
           field: _retained_target_sees
           value: _scene_can_see
-      - call: retained_spell_query_resolve_srd_produce_flame_nearby_enemies
+      - call: read_srd_enemy_beside
         params:
-          caster_state: '{_caster_state_id}'
+          actor_state: '{_caster_state_id}'
           lasting_state: '{_lasting_state_id}'
         export_context:
-          _produce_nearby_disadvantage: _produce_nearby_disadvantage
-      - set:
-          field: _retained_environment_enemy_nearby
-          value: _produce_nearby_disadvantage
+          _retained_environment_enemy_nearby: _enemy_beside
+        condition: combat.encounter_active != true
       - set:
           field: _retained_environment_enemy_sees
           value: true
@@ -122172,7 +122138,6 @@ tools:
           _lite_attack_distance: _lite_attack_distance
           _lite_attack_caster_sees: _lite_attack_caster_sees
           _lite_attack_target_sees: _lite_attack_target_sees
-          _lite_attack_threatened: _lite_attack_threatened
       - set:
           field: _cantrip_fact_target_distance
           value: _lite_attack_distance
@@ -122182,9 +122147,12 @@ tools:
       - set:
           field: _cantrip_fact_target_can_see_caster
           value: _lite_attack_target_sees
-      - set:
-          field: _cantrip_fact_enemy_within_5_feet
-          value: _lite_attack_threatened
+      - call: read_srd_enemy_beside
+        params:
+          actor_state: '{_caster_state_id}'
+          lasting_state: state
+        export_context:
+          _cantrip_fact_enemy_within_5_feet: _enemy_beside
       - set:
           field: _cantrip_fact_close_enemy_can_see_caster
           value: true
@@ -122231,15 +122199,13 @@ tools:
       - set:
           field: _retained_target_sees
           value: _scene_can_see
-      - call: retained_spell_query_resolve_srd_produce_flame_nearby_enemies
+      - call: read_srd_enemy_beside
         params:
-          caster_state: '{_caster_state_id}'
+          actor_state: '{_caster_state_id}'
           lasting_state: '{_lasting_state_id}'
         export_context:
-          _produce_nearby_disadvantage: _produce_nearby_disadvantage
-      - set:
-          field: _retained_environment_enemy_nearby
-          value: _produce_nearby_disadvantage
+          _retained_environment_enemy_nearby: _enemy_beside
+        condition: combat.encounter_active != true
       - set:
           field: _retained_environment_enemy_sees
           value: true
@@ -142598,7 +142564,6 @@ tools:
                 lasting_state: '{_lasting_state_id}'
               export_context:
                 _lite_attack_target_sees: _lite_attack_target_sees
-                _lite_attack_threatened: _lite_attack_threatened
             - condition: _allocation_caster_sees != true and _allocation_recipient not in _allocation_fact_caster_unseen_attack_targets
               on_true:
               - list_push:
@@ -142614,15 +142579,6 @@ tools:
               - list_push:
                   list: _allocation_fact_attack_targets_within_5_feet
                   value: _allocation_recipient
-            - set:
-                field: _allocation_fact_enemy_within_5_feet
-                value: _lite_attack_threatened
-            - set:
-                field: _allocation_fact_close_enemy_can_see_caster
-                value: true
-            - set:
-                field: _allocation_fact_close_enemy_incapacitated
-                value: false
       - condition: _allocation_profile.family == 'automatic_force_projectiles'
         on_true:
         - set:
@@ -187702,20 +187658,18 @@ tools:
         field: _guardian_target_plane_matches
         value: _target.metadata.plane == _source.metadata.plane
     - set:
-        field: _guardian_distance_squared
-        value: (max(0, abs(_target.position[0] - _source.position[0]) - _source.footprint.half_extents[0]
-          - _target.footprint.half_extents[0])) ** 2 + (max(0, abs(_target.position[1] - _source.position[1])
-          - _source.footprint.half_extents[1] - _target.footprint.half_extents[1])) ** 2 + (max(0, _target.position[2]
-          - _source.position[2] - _source.height, _source.position[2] - _target.position[2] - _target.height))
-          ** 2
-      condition: _target.footprint.kind == 'box'
+        field: _guardian_bodies
+        value:
+        - _source
+        - _target
+    - call: measure_srd_body_grid_distance
+      params:
+        bodies: '{_guardian_bodies}'
+      export_context:
+        _guardian_distance: _grid_distance
     - set:
         field: _guardian_distance_squared
-        value: max(0, ((max(0, abs(_target.position[0] - _source.position[0]) - _source.footprint.half_extents[0]))
-          ** 2 + (max(0, abs(_target.position[1] - _source.position[1]) - _source.footprint.half_extents[1]))
-          ** 2) ** 0.5 - _target.footprint.radius) ** 2 + (max(0, _target.position[2] - _source.position[2]
-          - _source.height, _source.position[2] - _target.position[2] - _target.height)) ** 2
-      condition: _target.footprint.kind == 'circle'
+        value: _guardian_distance ** 2
     - set:
         field: _guardian_observer
         value:
@@ -192633,90 +192587,91 @@ tools:
     - param_magical_377d6d3e5b7fe8f2
     - param_materials_a4a4965fc028908e
     - param_lasting_state_7bff8d20c3cf7d0f
-  qualify_srd_produce_flame_close_enemy:
+  check_srd_enemy_beside:
+    description: Whether other_state hampers a ranged attack by actor_state from within 5 feet. Exports _enemy_beside,
+      true for a creature that can act and sees them.
     effects:
     - set:
-        field: _produce_enemy_qualifies
+        field: _enemy_beside
         value: false
-    - condition: enemy_state.is_alive == true and enemy_state.hp > 0 and not ('incapacitated' in enemy_state.conditions
-        or 'paralyzed' in enemy_state.conditions or 'petrified' in enemy_state.conditions or 'stunned'
-        in enemy_state.conditions or 'unconscious' in enemy_state.conditions)
+    - condition: other_state.is_alive == true and other_state.hp > 0 and not ('incapacitated' in other_state.conditions
+        or 'paralyzed' in other_state.conditions or 'petrified' in other_state.conditions or 'stunned'
+        in other_state.conditions or 'unconscious' in other_state.conditions)
       on_true:
-      - call: qualify_srd_scene_enemy
+      - call: measure_srd_body_grid_distance
         params:
-          caster_id: '{_caster_state_id}'
-          target_id: '{_enemy_state_id}'
+          bodies: '{bodies}'
+          lasting_state: '{_lasting_state_id}'
         export_context:
-          _scene_is_enemy: _scene_is_enemy
-      - condition: _scene_is_enemy == true
-        on_true:
-        - call: resolve_srd_scene_relation
-          params:
-            actor_state: '{_enemy_state_id}'
-            target_state: '{_caster_state_id}'
-          export_context:
-            _scene_distance: _scene_distance
-            _scene_same_plane: _scene_same_plane
-            _scene_can_see: _scene_can_see
-        - set:
-            field: _produce_enemy_qualifies
-            value: _scene_same_plane == true and _scene_distance <= 5 and _scene_can_see == true
+          _enemy_beside_distance: _grid_distance
+      - call: retained_spell_query_resolve_srd_scene_relation_node
+        params:
+          actor_state: '{_other_state_id}'
+          target_state: '{_actor_state_id}'
+          lasting_state: '{_lasting_state_id}'
+        export_context:
+          _enemy_beside: _scene_can_see
+        condition: _enemy_beside_distance <= 5
     metadata:
       category: internal
       visible_to_player: false
     parameters:
-    - param_caster_state_5310b8b23a525eea
-    - param_enemy_state_64677b5ca60a424e
-  resolve_srd_produce_flame_nearby_enemies:
+    - param_actor_state_d3c054b169a46c77
+    - name: other_state
+      kind: creature
+      resolve: entity
+    - name: bodies
+      type: array
+      items:
+        type: object
+      description: The attacker's body on the map and the other's.
+    - param_lasting_state_7bff8d20c3cf7d0f
+  read_srd_enemy_beside:
+    description: Whether an enemy within 5 feet hampers a ranged attack by actor_state, whatever it is made with and
+      whoever it is aimed at. One is enough, so it stops at the first. Ask it where the attack roll is made, since a
+      Reaction or a move before that can change the answer. Exports _enemy_beside.
     effects:
-    - call: srd_information_scene_entity
+    - call: retained_spell_query_srd_information_scene_entity
       params:
-        subject: '{_caster_state_id}'
+        subject: '{_actor_state_id}'
+        lasting_state: '{_lasting_state_id}'
       export_context:
-        _info_scene_entity: _info_scene_entity
-        _info_position: _info_position
+        _enemy_beside_own: _info_scene_entity
     - set:
-        field: _produce_nearby_origin
-        value: _info_position
-    - set:
-        field: _produce_nearby_plane
-        value: _info_scene_entity.metadata.plane
-    - set:
-        field: _produce_nearby_disadvantage
+        field: _enemy_beside
         value: false
     - set:
-        field: _produce_nearby_rows
+        field: _enemy_beside_bodies
         value: lasting_state.spatial_scene.entities
     - for_each:
-        collection: _produce_nearby_rows
-        as: _produce_nearby_row
+        collection: _enemy_beside_bodies
+        as: _enemy_beside_body
         do:
-        - condition: _produce_nearby_row.active == true and _produce_nearby_row.metadata.participant_ref
-            != null and _produce_nearby_row.metadata.participant_ref != _caster_state_id and _produce_nearby_row.metadata.plane
-            == _produce_nearby_plane
+        - condition: _enemy_beside == false and _enemy_beside_body.active == true and _enemy_beside_body.metadata.enemy_of
+            != null and _actor_state_id in _enemy_beside_body.metadata.enemy_of and _enemy_beside_body.metadata.participant_ref
+            != null and _enemy_beside_body.metadata.participant_ref != _actor_state_id and _enemy_beside_body.metadata.plane
+            == _enemy_beside_own.metadata.plane
           on_true:
           - set:
-              field: _produce_nearby_squared
-              value: (_produce_nearby_row.position[0] - _produce_nearby_origin[0]) ** 2 + (_produce_nearby_row.position[1]
-                - _produce_nearby_origin[1]) ** 2 + (_produce_nearby_row.position[2] - _produce_nearby_origin[2])
-                ** 2
-          - condition: _produce_nearby_squared <= 25
-            on_true:
-            - call: qualify_srd_produce_flame_close_enemy
-              params:
-                caster_state: '{_caster_state_id}'
-                enemy_state: '{_produce_nearby_row.metadata.participant_ref}'
-              export_context:
-                _produce_enemy_qualifies: _produce_enemy_qualifies
-            - set:
-                field: _produce_nearby_disadvantage
-                value: true
-              condition: _produce_enemy_qualifies == true
+              field: _enemy_beside_pair
+              value:
+              - _enemy_beside_own
+              - _enemy_beside_body
+          - call: check_srd_enemy_beside
+            params:
+              actor_state: '{_actor_state_id}'
+              other_state: '{_enemy_beside_body.metadata.participant_ref}'
+              bodies: '{_enemy_beside_pair}'
+              lasting_state: '{_lasting_state_id}'
+            export_context:
+              _enemy_beside: _enemy_beside
+            condition: (_enemy_beside_body.position[0] - _enemy_beside_own.position[0]) ** 2 + (_enemy_beside_body.position[1]
+              - _enemy_beside_own.position[1]) ** 2 <= 900
     metadata:
       category: internal
       visible_to_player: false
     parameters:
-    - param_caster_state_5310b8b23a525eea
+    - param_actor_state_d3c054b169a46c77
     - param_lasting_state_7bff8d20c3cf7d0f
   resolve_srd_form_condition_immunity:
     effects:
@@ -202944,18 +202899,16 @@ tools:
               condition: _hound_enemy_body.footprint.kind == 'box'
               error: Hound bite qualification currently needs actual enemy boxes.
           - set:
-              field: _hound_enemy_dx
-              value: max(abs(_hound_enemy_body.position[0] - _hound_bite_origin[0]) - _hound_enemy_body.footprint.half_extents[0],
-                0)
-          - set:
-              field: _hound_enemy_dy
-              value: max(abs(_hound_enemy_body.position[1] - _hound_bite_origin[1]) - _hound_enemy_body.footprint.half_extents[1],
-                0)
-          - set:
-              field: _hound_enemy_dz
-              value: max(_hound_enemy_body.position[2] - _hound_bite_origin[2], _hound_bite_origin[2]
-                - _hound_enemy_body.position[2] - _hound_enemy_body.height, 0)
-          - condition: _hound_enemy_dx ** 2 + _hound_enemy_dy ** 2 + _hound_enemy_dz ** 2 <= 25
+              field: _hound_enemy_bodies
+              value:
+              - _hound_enemy_body
+          - call: measure_srd_point_grid_distance
+            params:
+              bodies: '{_hound_enemy_bodies}'
+              point: '{_hound_bite_origin}'
+            export_context:
+              _hound_enemy_distance: _grid_distance
+          - condition: _hound_enemy_distance <= 5
             on_true:
             - call: qualify_srd_hound_bite_actor
               params:
@@ -282590,19 +282543,22 @@ tools:
         condition: _illumination_point_can_see == true
         error: This bounded Fey attack needs actual target sight of its visible spirit.
     - set:
-        field: _presence_nearest
+        field: _presence_attack_bodies
         value:
-        - max(_presence_attack_body.position[0] - _presence_attack_body.footprint.half_extents[0] - point[0]
-          - 2.5, point[0] - 2.5 - _presence_attack_body.position[0] - _presence_attack_body.footprint.half_extents[0],
-          0)
-        - max(_presence_attack_body.position[1] - _presence_attack_body.footprint.half_extents[1] - point[1]
-          - 2.5, point[1] - 2.5 - _presence_attack_body.position[1] - _presence_attack_body.footprint.half_extents[1],
-          0)
-        - max(_presence_attack_body.position[2] - point[2] - height, point[2] - _presence_attack_body.position[2]
-          - _presence_attack_body.height, 0)
+        - position: point
+          footprint:
+            kind: '''circle'''
+            radius: 2.5
+          height: height
+          metadata: {}
+        - _presence_attack_body
+    - call: measure_srd_body_grid_distance
+      params:
+        bodies: '{_presence_attack_bodies}'
+      export_context:
+        _presence_attack_distance: _grid_distance
     - require:
-        condition: _presence_nearest[0] ** 2 + _presence_nearest[1] ** 2 + _presence_nearest[2] ** 2 <=
-          25
+        condition: _presence_attack_distance <= 5
         error: Fey's target must actually be within5 feet.
     - call: srd_information_barriers
       params:
@@ -336123,14 +336079,11 @@ tools:
         value: false
     - condition: attack_mode != 'melee'
       on_true:
-      - call: resolve_srd_produce_flame_nearby_enemies
+      - call: read_srd_enemy_beside
         params:
-          caster_state: '{_caster_state_id}'
+          actor_state: '{_caster_state_id}'
         export_context:
-          _produce_nearby_disadvantage: _produce_nearby_disadvantage
-      - set:
-          field: _true_strike_nearby_disadvantage
-          value: _produce_nearby_disadvantage
+          _true_strike_nearby_disadvantage: _enemy_beside
     - set:
         field: _true_strike_extra_dice
         value: 0
@@ -336508,15 +336461,6 @@ tools:
       - set:
           field: _retained_target_sees
           value: _scene_can_see
-      - call: retained_spell_query_resolve_srd_produce_flame_nearby_enemies
-        params:
-          caster_state: '{_caster_state_id}'
-          lasting_state: '{_lasting_state_id}'
-        export_context:
-          _produce_nearby_disadvantage: _produce_nearby_disadvantage
-      - set:
-          field: _retained_environment_enemy_nearby
-          value: _produce_nearby_disadvantage
       - set:
           field: _retained_environment_enemy_sees
           value: true
@@ -337861,14 +337805,11 @@ tools:
         - set:
             field: _launch_orb_target_can_see_caster
             value: _illumination_target_can_see
-        - call: resolve_srd_produce_flame_nearby_enemies
+        - call: read_srd_enemy_beside
           params:
-            caster_state: '{_caster_state_id}'
+            actor_state: '{_caster_state_id}'
           export_context:
-            _produce_nearby_disadvantage: _produce_nearby_disadvantage
-        - set:
-            field: _launch_orb_enemy_within_5_feet
-            value: _produce_nearby_disadvantage
+            _launch_orb_enemy_within_5_feet: _enemy_beside
         - set:
             field: _launch_orb_close_enemy_can_see_caster
             value: true
@@ -349609,6 +349550,16 @@ tools:
                 _guardian_moving_body: _target
             - condition: _guardian_source_body.metadata.plane == _guardian_moving_body.metadata.plane
               on_true:
+              - set:
+                  field: _guardian_moving_bodies
+                  value:
+                  - _guardian_moving_body
+              - call: measure_srd_body_circle
+                params:
+                  bodies: '{_guardian_moving_bodies}'
+                  which: 0
+                export_context:
+                  _guardian_moving_radius: _circle_radius
               - spatial_query:
                   scene: state.spatial_scene
                   operation: body_proximity
@@ -349617,7 +349568,8 @@ tools:
                     moving_entity_id: '{_guardian_moving_body.id}'
                     fixed_entity_id: '{_guardian_source_body.id}'
                     destination: '{end}'
-                    radius: 10
+                    radius: 10.0499
+                    moving_radius: '{_guardian_moving_radius}'
                 store_as: _guardian_proximity
               - condition: _guardian_proximity.hit == true and _guardian_proximity.entry > 0.000000001
                   and (_owned_guardian.entry_epochs == null or _actor_state_id not in _owned_guardian.entry_epochs
@@ -358575,66 +358527,6 @@ tools:
     parameters:
     - param_actor_state_d3c054b169a46c77
     - param_lasting_state_7bff8d20c3cf7d0f
-  retained_spell_query_qualify_srd_produce_flame_close_enemy:
-    effects:
-    - set:
-        field: _produce_enemy_qualifies
-        value: false
-    - condition: enemy_state.is_alive == true and enemy_state.hp > 0 and not ('incapacitated' in enemy_state.conditions
-        or 'paralyzed' in enemy_state.conditions or 'petrified' in enemy_state.conditions or 'stunned'
-        in enemy_state.conditions or 'unconscious' in enemy_state.conditions)
-      on_true:
-      - call: retained_spell_query_qualify_srd_scene_enemy
-        params:
-          caster_id: '{_caster_state_id}'
-          target_id: '{_enemy_state_id}'
-          lasting_state: '{_lasting_state_id}'
-        export_context:
-          _scene_is_enemy: _scene_is_enemy
-      - condition: _scene_is_enemy == true
-        on_true:
-        - call: retained_spell_query_resolve_srd_scene_relation_node
-          params:
-            actor_state: '{_enemy_state_id}'
-            target_state: '{_caster_state_id}'
-            lasting_state: '{_lasting_state_id}'
-          export_context:
-            _scene_distance: _scene_distance
-            _scene_same_plane: _scene_same_plane
-            _scene_can_see: _scene_can_see
-        - set:
-            field: _produce_enemy_qualifies
-            value: _scene_same_plane == true and _scene_distance <= 5 and _scene_can_see == true
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_caster_state_5310b8b23a525eea
-    - param_enemy_state_64677b5ca60a424e
-    - param_lasting_state_7bff8d20c3cf7d0f
-  retained_spell_query_qualify_srd_scene_enemy:
-    effects:
-    - call: retained_spell_query_srd_information_scene_entity
-      params:
-        subject: '{target_id}'
-        lasting_state: '{_lasting_state_id}'
-      export_context:
-        _info_scene_entity: _info_scene_entity
-        _info_position: _info_position
-    - set:
-        field: _scene_is_enemy
-        value: false
-    - set:
-        field: _scene_is_enemy
-        value: caster_id in _info_scene_entity.metadata.enemy_of
-      condition: _info_scene_entity.metadata.enemy_of != null
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_caster_id_4f503644c31d7b6e
-    - param_target_id_2f903d791e4b6766
-    - param_lasting_state_7bff8d20c3cf7d0f
   retained_spell_query_qualify_srd_secure_area_point:
     effects:
     - require:
@@ -365321,59 +365213,6 @@ tools:
     parameters:
     - param_target_state_cb03a83d0b3e524f
     - param_lasting_state_7bff8d20c3cf7d0f
-  retained_spell_query_resolve_srd_produce_flame_nearby_enemies:
-    effects:
-    - call: retained_spell_query_srd_information_scene_entity
-      params:
-        subject: '{_caster_state_id}'
-        lasting_state: '{_lasting_state_id}'
-      export_context:
-        _info_scene_entity: _info_scene_entity
-        _info_position: _info_position
-    - set:
-        field: _produce_nearby_origin
-        value: _info_position
-    - set:
-        field: _produce_nearby_plane
-        value: _info_scene_entity.metadata.plane
-    - set:
-        field: _produce_nearby_disadvantage
-        value: false
-    - set:
-        field: _produce_nearby_rows
-        value: lasting_state.spatial_scene.entities
-    - for_each:
-        collection: _produce_nearby_rows
-        as: _produce_nearby_row
-        do:
-        - condition: _produce_nearby_row.active == true and _produce_nearby_row.metadata.participant_ref
-            != null and _produce_nearby_row.metadata.participant_ref != _caster_state_id and _produce_nearby_row.metadata.plane
-            == _produce_nearby_plane
-          on_true:
-          - set:
-              field: _produce_nearby_squared
-              value: (_produce_nearby_row.position[0] - _produce_nearby_origin[0]) ** 2 + (_produce_nearby_row.position[1]
-                - _produce_nearby_origin[1]) ** 2 + (_produce_nearby_row.position[2] - _produce_nearby_origin[2])
-                ** 2
-          - condition: _produce_nearby_squared <= 25
-            on_true:
-            - call: retained_spell_query_qualify_srd_produce_flame_close_enemy
-              params:
-                caster_state: '{_caster_state_id}'
-                enemy_state: '{_produce_nearby_row.metadata.participant_ref}'
-                lasting_state: '{_lasting_state_id}'
-              export_context:
-                _produce_enemy_qualifies: _produce_enemy_qualifies
-            - set:
-                field: _produce_nearby_disadvantage
-                value: true
-              condition: _produce_enemy_qualifies == true
-    metadata:
-      category: internal
-      visible_to_player: false
-    parameters:
-    - param_caster_state_5310b8b23a525eea
-    - param_lasting_state_7bff8d20c3cf7d0f
   retained_spell_query_resolve_srd_progressive_projection:
     effects:
     - call: initialize_srd_lite_constants_df122a2460de
@@ -371411,15 +371250,6 @@ tools:
     - set:
         field: _lite_attack_target_sees
         value: _scene_can_see
-    - call: resolve_srd_produce_flame_nearby_enemies
-      params:
-        caster_state: '{_caster_state_id}'
-        lasting_state: '{_lasting_state_id}'
-      export_context:
-        _produce_nearby_disadvantage: _produce_nearby_disadvantage
-    - set:
-        field: _lite_attack_threatened
-        value: _produce_nearby_disadvantage
     metadata:
       category: internal
       visible_to_player: false
@@ -378383,12 +378213,12 @@ tools:
           _object_faerie: _object_faerie
           _object_cover_bonus: _object_cover_bonus
           _object_effective_armor_class: _object_effective_armor_class
-      - call: resolve_srd_produce_flame_nearby_enemies
+      - call: read_srd_enemy_beside
         params:
-          caster_state: '{_caster_state_id}'
+          actor_state: '{_caster_state_id}'
           lasting_state: '{_lasting_state_id}'
         export_context:
-          _fire_object_enemy: _produce_nearby_disadvantage
+          _fire_object_enemy: _enemy_beside
       - set:
           field: _fire_object_place
           value: object_id
@@ -396444,7 +396274,7 @@ tools:
         value: null
     - set:
         field: _coordinate_reactor_reach
-        value: reactor_state.melee_reach + if(bodies[0].footprint.kind == 'circle', bodies[0].footprint.radius,
+        value: reactor_state.melee_reach + 20.05 + if(bodies[0].footprint.kind == 'circle', bodies[0].footprint.radius,
           bodies[0].footprint.half_extents[0] + bodies[0].footprint.half_extents[1]) + if(bodies[1].footprint.kind
           == 'circle', bodies[1].footprint.radius, bodies[1].footprint.half_extents[0] + bodies[1].footprint.half_extents[1])
       condition: reactor_state.melee_reach != null
@@ -396491,6 +396321,21 @@ tools:
           - set:
               field: _coordinate_reactor_entity
               value: bodies[1].id
+          - call: measure_srd_body_circle
+            params:
+              bodies: '{bodies}'
+              which: 0
+            export_context:
+              _coordinate_mover_radius: _circle_radius
+          - call: measure_srd_body_circle
+            params:
+              bodies: '{bodies}'
+              which: 1
+            export_context:
+              _coordinate_reactor_radius: _circle_radius
+          - set:
+              field: _coordinate_reactor_edge
+              value: reactor_state.melee_reach + 0.0499
           - spatial_query:
               scene: state.spatial_scene
               operation: body_proximity
@@ -396499,7 +396344,9 @@ tools:
                 moving_entity_id: '{_coordinate_mover_entity}'
                 fixed_entity_id: '{_coordinate_reactor_entity}'
                 destination: '{destination}'
-                radius: '{reactor_state.melee_reach}'
+                radius: '{_coordinate_reactor_edge}'
+                moving_radius: '{_coordinate_mover_radius}'
+                fixed_radius: '{_coordinate_reactor_radius}'
                 points: true
             store_as: _coordinate_reach
           - condition: _coordinate_reach.hit == true and _coordinate_reach.exit < 1
