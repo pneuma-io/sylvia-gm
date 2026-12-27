@@ -113651,6 +113651,24 @@ tools:
         lasting_state: '{_lasting_state_id}'
         known_spell_effect: '{known_spell_effect}'
       export_context: '*'
+    - set:
+        field: _player_cannot_see
+        value: false
+    - call: read_srd_player_sight
+      params:
+        actor_state: '{_actor_state_id}'
+        lasting_state: '{_lasting_state_id}'
+      export_context:
+        _player_cannot_see: _player_cannot_see
+      condition: actor_state.creature_kind != 'character'
+    - condition: _player_cannot_see == true
+      on_true:
+      - narrate:
+          text: The player can't see this creature and isn't shown this move. Its place, Hit Points and movement
+            left are in the current state.
+          style: system
+      - publish:
+          fields: {}
     metadata:
       category: combat
       visible_to_player: true
@@ -137318,6 +137336,24 @@ tools:
         lasting_state: '{_lasting_state_id}'
         known_spell_effect: '{known_spell_effect}'
       export_context: '*'
+    - set:
+        field: _player_cannot_see
+        value: false
+    - call: read_srd_player_sight
+      params:
+        actor_state: '{_actor_state_id}'
+        lasting_state: '{_lasting_state_id}'
+      export_context:
+        _player_cannot_see: _player_cannot_see
+      condition: actor_state.creature_kind != 'character'
+    - condition: _player_cannot_see == true
+      on_true:
+      - narrate:
+          text: The player can't see this creature and isn't shown this move. Its place, Hit Points and movement
+            left are in the current state.
+          style: system
+      - publish:
+          fields: {}
     metadata:
       category: combat
       visible_to_player: true
