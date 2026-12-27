@@ -16,7 +16,8 @@
 //!   state the boundary resolves is resolved by its boundary exit, last opened first, and each
 //!   state a fight end expires is ended by its abandon exit. One that can't be resolved is ended
 //!   by its abandon exit if it has one. The boundary call's result lists each resolution
-//!   (`resolved_first`). A resolution that would need a player's choice refuses the boundary.
+//!   (`resolved_first`), each with its own card, or with the Game Master's words when the player is
+//!   shown none. A resolution that would need a player's choice refuses the boundary.
 //! - **Resolve after.** A boundary call that itself opens a turn-bound state (a turn end that
 //!   drops a creature into a fall) resolves it in the same call, by the same exit, so the next
 //!   turn starts clean; the result lists each one (`resolved_after`). One that needs a player's
@@ -406,7 +407,14 @@ fn merged(
         if let Some(tool) = tool {
             let mut entry = JsonMap::new();
             entry.insert("tool".into(), tool.as_str().into());
-            entry.insert("result_card".into(), step.result.get("result_card").cloned().unwrap_or(Json::Null));
+            let card = step.result.get("result_card").cloned().unwrap_or(Json::Null);
+            // A step the player isn't shown still tells the Game Master what it did.
+            if let (Json::Null, Some(words)) = (&card, step.result.get("narrative_directives")) {
+                if words.as_array().is_some_and(|words| !words.is_empty()) {
+                    entry.insert("narrative_directives".into(), words.clone());
+                }
+            }
+            entry.insert("result_card".into(), card);
             if before { &mut first } else { &mut later }.push(Json::Object(entry));
         }
     }

@@ -138076,6 +138076,12 @@ tools:
             value: _mount_balance_pending_steed_name
     - call: refresh_srd_lite_pending_area_preview
       params: {}
+    - condition: _pending_action.kind == 'scene_fall'
+      on_true:
+      - condition: len(_scene_fall_summary_rows) == 0
+        on_true:
+        - publish:
+            fields: {}
     metadata:
       category: combat
       result_card:
@@ -155918,6 +155924,19 @@ tools:
     - set:
         field: lasting_state.reaction_retreat
         value: null
+    - call: read_srd_player_sight
+      params:
+        actor_state: '{_target_state_id}'
+        lasting_state: '{_lasting_state_id}'
+      export_context:
+        _player_cannot_see: _player_cannot_see
+    - condition: _player_cannot_see == true
+      on_true:
+      - narrate:
+          text: The player can't see this creature and isn't shown this. Its forced retreat ended where it is.
+          style: system
+      - publish:
+          fields: {}
     metadata:
       category: combat
       result_card:
@@ -265860,59 +265879,71 @@ tools:
             _scene_fall_prone_after: _scene_fall_prone_after
             _scene_fall_fiction_location: _scene_fall_fiction_location
             _scene_fall_remaining_height: _scene_fall_remaining_height
-        - call: record_srd_result_text
+        - call: read_srd_player_sight
           params:
-            text: '{_scene_fall_actor_name}: {_scene_fall_status}; damage {_fall_effective_damage}.'
+            actor_state: '{_resolve_fall_row.actor_id}'
           export_context:
-            _recorded_result_text: _recorded_result_text
-        - list_push:
-            list: _scene_fall_summary_rows
-            value:
-              label: _scene_fall_actor_name
-              value: _recorded_result_text
-        - list_push:
-            list: _scene_fall_detail_rows
-            value:
-              label: _scene_fall_actor_name
-              value: _recorded_result_text
-        - condition: _scene_fall_roll != null and len(_scene_fall_roll.results) > 0
+            _player_cannot_see: _player_cannot_see
+        - condition: _player_cannot_see == true
           on_true:
+          - narrate:
+              text: 'The player can''t see this creature and isn''t shown its fall. {_scene_fall_actor_name}: {_scene_fall_status};
+                damage {_fall_effective_damage}.'
+              style: system
+          on_false:
           - call: record_srd_result_text
             params:
-              text: Bludgeoning damage dice; applied {_fall_effective_damage} (HP {_fall_hp_lost}; temporary
-                HP {_fall_temp_hp_absorbed}).
+              text: '{_scene_fall_actor_name}: {_scene_fall_status}; damage {_fall_effective_damage}.'
             export_context:
-              _scene_fall_damage_caption: _recorded_result_text
+              _recorded_result_text: _recorded_result_text
+          - list_push:
+              list: _scene_fall_summary_rows
+              value:
+                label: _scene_fall_actor_name
+                value: _recorded_result_text
           - list_push:
               list: _scene_fall_detail_rows
               value:
                 label: _scene_fall_actor_name
-                value: _scene_fall_damage_caption
-                equation:
-                  die_sides: _scene_fall_roll.sides
-                  rolls: _scene_fall_roll.results
-                  roll: _scene_fall_roll.total
-                  modifier: 0
-                  total: _scene_fall_roll.total
-        - condition: _resolve_fall_row.mode == 'exploration_steed_loss'
-          on_true:
-          - condition: _scene_fall_status == 'landed' and _scene_fall_prone_after == true
+                value: _recorded_result_text
+          - condition: _scene_fall_roll != null and len(_scene_fall_roll.results) > 0
             on_true:
+            - call: record_srd_result_text
+              params:
+                text: Bludgeoning damage dice; applied {_fall_effective_damage} (HP {_fall_hp_lost}; temporary
+                  HP {_fall_temp_hp_absorbed}).
+              export_context:
+                _scene_fall_damage_caption: _recorded_result_text
             - list_push:
-                list: _scene_fall_summary_rows
+                list: _scene_fall_detail_rows
                 value:
                   label: _scene_fall_actor_name
-                  value: '''Prone'''
-          - call: record_srd_result_text
-            params:
-              text: '{_scene_fall_fiction_location}; remaining height {_scene_fall_remaining_height} feet.'
-            export_context:
-              _recorded_result_text: _recorded_result_text
-          - list_push:
-              list: _scene_fall_detail_rows
-              value:
-                label: '''Current location'''
-                value: _recorded_result_text
+                  value: _scene_fall_damage_caption
+                  equation:
+                    die_sides: _scene_fall_roll.sides
+                    rolls: _scene_fall_roll.results
+                    roll: _scene_fall_roll.total
+                    modifier: 0
+                    total: _scene_fall_roll.total
+          - condition: _resolve_fall_row.mode == 'exploration_steed_loss'
+            on_true:
+            - condition: _scene_fall_status == 'landed' and _scene_fall_prone_after == true
+              on_true:
+              - list_push:
+                  list: _scene_fall_summary_rows
+                  value:
+                    label: _scene_fall_actor_name
+                    value: '''Prone'''
+            - call: record_srd_result_text
+              params:
+                text: '{_scene_fall_fiction_location}; remaining height {_scene_fall_remaining_height} feet.'
+              export_context:
+                _recorded_result_text: _recorded_result_text
+            - list_push:
+                list: _scene_fall_detail_rows
+                value:
+                  label: '''Current location'''
+                  value: _recorded_result_text
     metadata:
       category: internal
       visible_to_player: false
