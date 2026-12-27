@@ -21169,8 +21169,8 @@ definitions:
       entries:
         "Lightning Breath": {"usable": true, "cost": "action", "recharge": 5, "effects": [{"only": {}, "targets": {"area": {"shape": "line", "feet": 90, "wide": 5}}, "save": {"ability": "dexterity", "dc": 19}, "failure": {"damage": [{"dice": "10d10", "count": 10, "die": "10", "modifier": 0, "damage_type": "lightning"}]}, "half_on_success": true}]}
         "Rend": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 12, "reach": 10}, "hit": {"damage": [{"dice": "2d8", "count": 2, "die": "8", "modifier": 7, "damage_type": "slashing"}, {"dice": "d10", "count": 1, "die": "10", "modifier": 0, "damage_type": "lightning"}]}}
-        "Repulsion Breath": {"usable": false, "cost": "action", "effects": [{"only": {}, "targets": {"area": {"shape": "cone", "feet": 30}}, "save": {"ability": "strength", "dc": 19}}], "not_built": ["Failure: The target is pushed up to 60 feet straight away from the dragon and has the Prone condition"]}
-      not_built: ["Legendary Resistance", "Repulsion Breath", "Guiding Light (Legendary Action)", "Pounce (Legendary Action)", "Thunderclap (Legendary Action)"]
+        "Repulsion Breath": {"usable": true, "cost": "action", "effects": [{"only": {}, "targets": {"area": {"shape": "cone", "feet": 30}}, "save": {"ability": "strength", "dc": 19}, "failure": {"conditions": [{"condition": "prone", "ends": {}}], "moves": {"toward": false, "feet": 60}}}]}
+      not_built: ["Legendary Resistance", "Guiding Light (Legendary Action)", "Pounce (Legendary Action)", "Thunderclap (Legendary Action)"]
       no_rule_needed: ["Amphibious"]
       elsewhere: ["Multiattack", "Spellcasting"]
     "Adult Copper Dragon":
@@ -21276,7 +21276,7 @@ definitions:
       recharges: ["Whirlwind"]
       entries:
         "Thunderous Slam": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 8, "reach": 10}, "hit": {"damage": [{"dice": "2d8", "count": 2, "die": "8", "modifier": 5, "damage_type": "thunder"}]}}
-        "Whirlwind": {"usable": true, "cost": "action", "recharge": 4, "effects": [{"only": {}, "targets": {"one": true, "area": {"shape": "own_space", "feet": 0}, "max_size_rank": 2}, "save": {"ability": "strength", "dc": 13}, "failure": {"damage": [{"dice": "4d10", "count": 4, "die": "10", "modifier": 2, "damage_type": "thunder"}]}, "half_on_success": true}], "not_built": ["the target is pushed up to 20 feet straight away from the elemental and has the Prone condition"]}
+        "Whirlwind": {"usable": true, "cost": "action", "recharge": 4, "effects": [{"only": {}, "targets": {"one": true, "area": {"shape": "own_space", "feet": 0}, "max_size_rank": 2}, "save": {"ability": "strength", "dc": 13}, "failure": {"damage": [{"dice": "4d10", "count": 4, "die": "10", "modifier": 2, "damage_type": "thunder"}], "conditions": [{"condition": "prone", "ends": {}}], "moves": {"toward": false, "feet": 20}}, "half_on_success": true}]}
       not_built: ["Air Form"]
       no_rule_needed: []
       elsewhere: ["Multiattack"]
@@ -21353,8 +21353,8 @@ definitions:
       entries:
         "Lightning Breath": {"usable": true, "cost": "action", "recharge": 5, "effects": [{"only": {}, "targets": {"area": {"shape": "line", "feet": 120, "wide": 10}}, "save": {"ability": "dexterity", "dc": 23}, "failure": {"damage": [{"dice": "15d10", "count": 15, "die": "10", "modifier": 0, "damage_type": "lightning"}]}, "half_on_success": true}]}
         "Rend": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 16, "reach": 15}, "hit": {"damage": [{"dice": "2d8", "count": 2, "die": "8", "modifier": 9, "damage_type": "slashing"}, {"dice": "2d8", "count": 2, "die": "8", "modifier": 0, "damage_type": "lightning"}]}}
-        "Repulsion Breath": {"usable": false, "cost": "action", "effects": [{"only": {}, "targets": {"area": {"shape": "cone", "feet": 30}}, "save": {"ability": "strength", "dc": 23}}], "not_built": ["Failure: The target is pushed up to 60 feet straight away from the dragon and has the Prone condition"]}
-      not_built: ["Legendary Resistance", "Repulsion Breath", "Guiding Light (Legendary Action)", "Pounce (Legendary Action)", "Thunderclap (Legendary Action)"]
+        "Repulsion Breath": {"usable": true, "cost": "action", "effects": [{"only": {}, "targets": {"area": {"shape": "cone", "feet": 30}}, "save": {"ability": "strength", "dc": 23}, "failure": {"conditions": [{"condition": "prone", "ends": {}}], "moves": {"toward": false, "feet": 60}}}]}
+      not_built: ["Legendary Resistance", "Guiding Light (Legendary Action)", "Pounce (Legendary Action)", "Thunderclap (Legendary Action)"]
       no_rule_needed: ["Amphibious"]
       elsewhere: ["Multiattack", "Spellcasting"]
     "Ancient Copper Dragon":
@@ -21942,8 +21942,8 @@ definitions:
       entries:
         "Lightning Breath": {"usable": true, "cost": "action", "recharge": 5, "effects": [{"only": {}, "targets": {"area": {"shape": "line", "feet": 40, "wide": 5}}, "save": {"ability": "dexterity", "dc": 12}, "failure": {"damage": [{"dice": "3d10", "count": 3, "die": "10", "modifier": 0, "damage_type": "lightning"}]}, "half_on_success": true}]}
         "Rend": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 5, "reach": 5}, "hit": {"damage": [{"dice": "d10", "count": 1, "die": "10", "modifier": 3, "damage_type": "slashing"}]}}
-        "Repulsion Breath": {"usable": false, "cost": "action", "effects": [{"only": {}, "targets": {"area": {"shape": "cone", "feet": 30}}, "save": {"ability": "strength", "dc": 12}}], "not_built": ["Failure: The target is pushed up to 30 feet straight away from the dragon and has the Prone condition"]}
-      not_built: ["Repulsion Breath"]
+        "Repulsion Breath": {"usable": true, "cost": "action", "effects": [{"only": {}, "targets": {"area": {"shape": "cone", "feet": 30}}, "save": {"ability": "strength", "dc": 12}, "failure": {"conditions": [{"condition": "prone", "ends": {}}], "moves": {"toward": false, "feet": 30}}}]}
+      not_built: []
       no_rule_needed: ["Amphibious"]
       elsewhere: ["Multiattack"]
     "Brown Bear":
@@ -22356,7 +22356,7 @@ definitions:
       entries:
         "Create Whirlwind": {"usable": false, "cost": "action", "not_built": ["The djinni conjures a whirlwind at a point it can see within 120 feet.", "The whirlwind fills a 20-foot-radius, 60-foot-high Cylinder centered on that point.", "The whirlwind lasts until the djinni\u2019s Concentration on it ends.", "The djinni can move the whirlwind up to 20 feet at the start of each of its turns.", "Whenever the whirlwind enters a creature\u2019s space or a creature enters the whirlwind, that creature is subjected to the following effect.", "Strength Saving Throw: DC 17 (a creature makes this save only once per turn, and the djinni is unaffected).", "Failure: While in the whirlwind, the target has the Restrained condition and moves with the whirlwind.", "At the start of each of its turns, the Restrained target takes 21 (6d6) Thunder damage.", "At the end of each of its turns, the target repeats the save, ending the effect on itself on a success."]}
         "Storm Blade": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 9, "reach": 5}, "hit": {"damage": [{"dice": "2d6", "count": 2, "die": "6", "modifier": 5, "damage_type": "slashing"}, {"dice": "2d6", "count": 2, "die": "6", "modifier": 0, "damage_type": "lightning"}]}}
-        "Storm Bolt": {"usable": true, "cost": "action", "attack": {"mode": "ranged", "to_hit": 9, "reach": 5}, "hit": {"damage": [{"dice": "3d8", "count": 3, "die": "8", "modifier": 0, "damage_type": "thunder"}]}, "effects": [{"only": {"max_size_rank": 3}, "always": {"conditions": [{"condition": "prone", "ends": {}}]}}], "not_built": ["range 120 feet."]}
+        "Storm Bolt": {"usable": true, "cost": "action", "attack": {"mode": "ranged", "to_hit": 9, "reach": 5, "range": 120, "long_range": 120}, "hit": {"damage": [{"dice": "3d8", "count": 3, "die": "8", "modifier": 0, "damage_type": "thunder"}]}, "effects": [{"only": {"max_size_rank": 3}, "always": {"conditions": [{"condition": "prone", "ends": {}}]}}]}
       not_built: ["Magic Resistance", "Wishes", "Create Whirlwind"]
       no_rule_needed: ["Elemental Restoration"]
       elsewhere: ["Multiattack", "Spellcasting"]
@@ -22625,7 +22625,7 @@ definitions:
       recharges: []
       entries:
         "Flame Sword": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 11, "reach": 10}, "hit": {"damage": [{"dice": "4d6", "count": 4, "die": "6", "modifier": 7, "damage_type": "slashing"}, {"dice": "3d6", "count": 3, "die": "6", "modifier": 0, "damage_type": "fire"}]}}
-        "Hammer Throw": {"usable": true, "cost": "action", "attack": {"mode": "ranged", "to_hit": 11, "reach": 5, "range": 60, "long_range": 240}, "hit": {"damage": [{"dice": "3d10", "count": 3, "die": "10", "modifier": 7, "damage_type": "bludgeoning"}, {"dice": "d8", "count": 1, "die": "8", "modifier": 0, "damage_type": "fire"}]}, "not_built": ["the target is pushed up to 15 feet straight away from the giant and has Disadvantage on the next attack roll it makes before the end of its next turn"]}
+        "Hammer Throw": {"usable": true, "cost": "action", "attack": {"mode": "ranged", "to_hit": 11, "reach": 5, "range": 60, "long_range": 240}, "hit": {"damage": [{"dice": "3d10", "count": 3, "die": "10", "modifier": 7, "damage_type": "bludgeoning"}, {"dice": "d8", "count": 1, "die": "8", "modifier": 0, "damage_type": "fire"}], "moves": {"toward": false, "feet": 15}}, "not_built": ["has Disadvantage on the next attack roll it makes before the end of its next turn"]}
       not_built: []
       no_rule_needed: []
       elsewhere: ["Multiattack"]
@@ -22772,7 +22772,7 @@ definitions:
       at_death: []
       recharges: ["Boulder Toss"]
       entries:
-        "Boulder Toss": {"usable": true, "cost": "action", "recharge": 6, "effects": [{"only": {}, "targets": {"area": {"shape": "sphere", "feet": 5}}, "save": {"ability": "dexterity", "dc": 17}, "failure": {"damage": [{"dice": "7d6", "count": 7, "die": "6", "modifier": 0, "damage_type": "bludgeoning"}]}, "failure_also": [{"only": {"max_size_rank": 3}, "outcome": {"conditions": [{"condition": "prone", "ends": {}}]}}], "half_on_success": true}], "not_built": ["The ape hurls a boulder at a point it can see within 90 feet."]}
+        "Boulder Toss": {"usable": true, "cost": "action", "recharge": 6, "effects": [{"only": {}, "targets": {"area": {"shape": "sphere", "feet": 5, "within": 90}}, "save": {"ability": "dexterity", "dc": 17}, "failure": {"damage": [{"dice": "7d6", "count": 7, "die": "6", "modifier": 0, "damage_type": "bludgeoning"}]}, "failure_also": [{"only": {"max_size_rank": 3}, "outcome": {"conditions": [{"condition": "prone", "ends": {}}]}}], "half_on_success": true}]}
         "Fist": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 9, "reach": 10}, "hit": {"damage": [{"dice": "3d10", "count": 3, "die": "10", "modifier": 6, "damage_type": "bludgeoning"}]}}
       not_built: ["Leap"]
       no_rule_needed: []
@@ -23835,7 +23835,7 @@ definitions:
       recharges: []
       entries:
         "Claw": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 5, "reach": 5}, "hit": {"damage": [{"dice": "d8", "count": 1, "die": "8", "modifier": 3, "damage_type": "slashing"}, {"dice": "2d6", "count": 2, "die": "6", "modifier": 0, "damage_type": "psychic"}]}}
-        "Corrupting Touch": {"usable": true, "cost": "action", "effects": [{"only": {}, "targets": {"one": true, "within": 5, "seen": true}, "save": {"ability": "wisdom", "dc": 13}, "failure": {"damage": [{"dice": "3d8", "count": 3, "die": "8", "modifier": 0, "damage_type": "psychic"}]}}], "not_built": ["the target is cursed for 1 hour", "Until the curse ends, the target has the Charmed and Poisoned conditions."]}
+        "Corrupting Touch": {"usable": true, "cost": "action", "effects": [{"only": {}, "targets": {"one": true, "within": 5, "seen": true}, "save": {"ability": "wisdom", "dc": 13}, "failure": {"damage": [{"dice": "3d8", "count": 3, "die": "8", "modifier": 0, "damage_type": "psychic"}], "conditions": [{"condition": "charmed", "ends": {"rounds": 600}}, {"condition": "poisoned", "ends": {"rounds": 600}}]}}], "not_built": ["the target is cursed"]}
       not_built: ["Leap"]
       no_rule_needed: []
       elsewhere: ["Multiattack", "Spellcasting"]
@@ -24052,15 +24052,15 @@ definitions:
       challenge_rating: "2"
       condition_immunities: ["prone"]
       pack_tactics: false
-      attacks: ["Pseudopod"]
-      spelled: {"Pseudopod": "Pseudopod", "pseudopod": "Pseudopod"}
-      spellings: ["Pseudopod", "pseudopod"]
+      attacks: ["Bite", "Pseudopod"]
+      spelled: {"Bite": "Bite", "Pseudopod": "Pseudopod", "bite": "Bite", "pseudopod": "Pseudopod"}
+      spellings: ["Bite", "Pseudopod", "bite", "pseudopod"]
       at_death: []
       recharges: []
       entries:
-        "Bite": {"usable": false, "cost": "action", "attack": {"mode": "melee", "to_hit": 5, "reach": 5, "advantage_if": "held"}, "not_built": ["7 (1d8 + 3) Piercing damage\u2014or 12 (2d8 + 3) Piercing damage if the target is Grappled by the mimic\u2014plus 4 (1d8) Acid damage"]}
+        "Bite": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 5, "reach": 5, "advantage_if": "held"}, "hit": {"damage": [{"dice": "d8", "count": 1, "die": "8", "modifier": 3, "damage_type": "piercing"}, {"dice": "d8", "count": 1, "die": "8", "modifier": 0, "damage_type": "acid"}], "held_damage": [{"dice": "2d8", "count": 2, "die": "8", "modifier": 3, "damage_type": "piercing"}]}}
         "Pseudopod": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 5, "reach": 5}, "hit": {"damage": [{"dice": "d8", "count": 1, "die": "8", "modifier": 3, "damage_type": "bludgeoning"}, {"dice": "d8", "count": 1, "die": "8", "modifier": 0, "damage_type": "acid"}]}, "effects": [{"only": {"max_size_rank": 3}, "always": {"conditions": [{"condition": "grappled", "ends": {"escape_dc": 13}}]}}], "not_built": ["Ability checks made to escape this grapple have Disadvantage."]}
-      not_built: ["Adhesive", "Bite", "Shape-Shift"]
+      not_built: ["Adhesive", "Shape-Shift"]
       no_rule_needed: []
       elsewhere: []
     "Minotaur Skeleton":
@@ -25239,14 +25239,14 @@ definitions:
       challenge_rating: "2"
       condition_immunities: ["charmed", "frightened", "grappled", "paralyzed", "petrified", "prone", "restrained", "stunned"]
       pack_tactics: false
-      attacks: []
-      spelled: {}
-      spellings: []
+      attacks: ["Bites"]
+      spelled: {"Bites": "Bites", "bites": "Bites"}
+      spellings: ["Bites", "bites"]
       at_death: []
       recharges: []
       entries:
-        "Bites": {"usable": false, "cost": "action", "attack": {"mode": "melee", "to_hit": 6, "reach": 5}, "not_built": ["8 (1d8 + 4) Piercing damage\u2014or 6 (1d4 + 4) Piercing damage if the swarm is Bloodied\u2014plus 10 (3d6) Poison damage"]}
-      not_built: ["Swarm", "Bites"]
+        "Bites": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 6, "reach": 5}, "hit": {"damage": [{"dice": "d8", "count": 1, "die": "8", "modifier": 4, "damage_type": "piercing"}, {"dice": "3d6", "count": 3, "die": "6", "modifier": 0, "damage_type": "poison"}], "bloodied_damage": [{"dice": "d4", "count": 1, "die": "4", "modifier": 4, "damage_type": "piercing"}]}}
+      not_built: ["Swarm"]
       no_rule_needed: []
       elsewhere: []
     "Tarrasque":
@@ -25259,7 +25259,7 @@ definitions:
       at_death: []
       recharges: []
       entries:
-        "Bite": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 19, "reach": 15}, "hit": {"damage": [{"dice": "4d12", "count": 4, "die": "12", "modifier": 10, "damage_type": "piercing"}], "conditions": [{"condition": "grappled", "ends": {"escape_dc": 20}}]}, "not_built": ["Until the grapple ends, the target has the Restrained condition and can\u2019t teleport."]}
+        "Bite": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 19, "reach": 15}, "hit": {"damage": [{"dice": "4d12", "count": 4, "die": "12", "modifier": 10, "damage_type": "piercing"}], "conditions": [{"condition": "grappled", "ends": {"escape_dc": 20}}, {"condition": "restrained", "ends": {"with": "grappled"}}]}, "not_built": ["Until the grapple ends, the target can\u2019t teleport."]}
         "Claw": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 19, "reach": 15}, "hit": {"damage": [{"dice": "4d8", "count": 4, "die": "8", "modifier": 10, "damage_type": "slashing"}]}}
         "Swallow": {"usable": false, "cost": "bonus_action", "not_built": ["Strength Saving Throw: DC 27, one Large or smaller creature Grappled by the tarrasque (it can have up to six creatures swallowed at a time).", "Failure: The target is swallowed, and the Grappled condition ends.", "A swallowed creature has the Blinded and Restrained conditions and can\u2019t teleport, it has Total Cover against attacks and other effects outside the tarrasque, and it takes 56 (16d6) Acid damage at the start of each of the tarrasque\u2019s turns.", "If the tarrasque takes 60 damage or more on a single turn from a creature inside it, the tarrasque must succeed on a DC 20 Constitution saving throw at the end of that turn or regurgitate all swallowed creatures, each of which falls in a space within 10 feet of the tarrasque and has the Prone condition.", "If the tarrasque dies, any swallowed creature no longer has the Restrained condition and can escape from the corpse using 20 feet of movement, exiting Prone."]}
         "Tail": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 19, "reach": 30}, "hit": {"damage": [{"dice": "3d8", "count": 3, "die": "8", "modifier": 10, "damage_type": "bludgeoning"}]}, "effects": [{"only": {"max_size_rank": 4}, "always": {"conditions": [{"condition": "prone", "ends": {}}]}}]}
@@ -25568,7 +25568,7 @@ definitions:
       recharges: ["Whelm"]
       entries:
         "Slam": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 7, "reach": 5}, "hit": {"damage": [{"dice": "2d8", "count": 2, "die": "8", "modifier": 4, "damage_type": "bludgeoning"}]}, "effects": [{"only": {"max_size_rank": 2}, "always": {"conditions": [{"condition": "prone", "ends": {}}]}}]}
-        "Whelm": {"usable": true, "cost": "action", "recharge": 4, "effects": [{"only": {}, "targets": {"area": {"shape": "own_space", "feet": 0}}, "save": {"ability": "strength", "dc": 15}, "failure": {"damage": [{"dice": "4d8", "count": 4, "die": "8", "modifier": 4, "damage_type": "bludgeoning"}]}, "failure_also": [{"only": {"max_size_rank": 3}, "outcome": {"conditions": [{"condition": "grappled", "ends": {"escape_dc": 14}}]}}], "half_on_success": true}], "not_built": ["Until the grapple ends, the target has the Restrained condition, is suffocating unless it can breathe water, and takes 9 (2d8) Bludgeoning damage at the start of each of the elemental\u2019s turns.", "The elemental can grapple one Large creature or up to two Medium or smaller creatures at a time with Whelm.", "As an action, a creature within 5 feet of the elemental can pull a creature out of it by succeeding on a DC 14 Strength (Athletics) check."]}
+        "Whelm": {"usable": true, "cost": "action", "recharge": 4, "effects": [{"only": {}, "targets": {"area": {"shape": "own_space", "feet": 0}}, "save": {"ability": "strength", "dc": 15}, "failure": {"damage": [{"dice": "4d8", "count": 4, "die": "8", "modifier": 4, "damage_type": "bludgeoning"}]}, "failure_also": [{"only": {"max_size_rank": 3}, "outcome": {"conditions": [{"condition": "grappled", "ends": {"escape_dc": 14}}, {"condition": "restrained", "ends": {"with": "grappled"}}]}}], "half_on_success": true}], "not_built": ["Until the grapple ends, the target is suffocating unless it can breathe water, and takes 9 (2d8) Bludgeoning damage at the start of each of the elemental\u2019s turns.", "The elemental can grapple one Large creature or up to two Medium or smaller creatures at a time with Whelm.", "As an action, a creature within 5 feet of the elemental can pull a creature out of it by succeeding on a DC 14 Strength (Athletics) check."]}
       not_built: ["Freeze", "Water Form"]
       no_rule_needed: []
       elsewhere: ["Multiattack"]
@@ -25857,8 +25857,8 @@ definitions:
       entries:
         "Lightning Breath": {"usable": true, "cost": "action", "recharge": 5, "effects": [{"only": {}, "targets": {"area": {"shape": "line", "feet": 60, "wide": 5}}, "save": {"ability": "dexterity", "dc": 15}, "failure": {"damage": [{"dice": "9d10", "count": 9, "die": "10", "modifier": 0, "damage_type": "lightning"}]}, "half_on_success": true}]}
         "Rend": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 8, "reach": 10}, "hit": {"damage": [{"dice": "2d10", "count": 2, "die": "10", "modifier": 5, "damage_type": "slashing"}]}}
-        "Repulsion Breath": {"usable": false, "cost": "action", "effects": [{"only": {}, "targets": {"area": {"shape": "cone", "feet": 30}}, "save": {"ability": "strength", "dc": 15}}], "not_built": ["Failure: The target is pushed up to 40 feet straight away from the dragon and has the Prone condition"]}
-      not_built: ["Repulsion Breath"]
+        "Repulsion Breath": {"usable": true, "cost": "action", "effects": [{"only": {}, "targets": {"area": {"shape": "cone", "feet": 30}}, "save": {"ability": "strength", "dc": 15}, "failure": {"conditions": [{"condition": "prone", "ends": {}}], "moves": {"toward": false, "feet": 40}}}]}
+      not_built: []
       no_rule_needed: ["Amphibious"]
       elsewhere: ["Multiattack"]
     "Young Copper Dragon":
@@ -50178,6 +50178,7 @@ state_kinds:
             control_profile: {}
             creature_entry: {}
             creature_sequence: {}
+            first_save_turn: {}
             creature_source_id: {}
             ends_owner: {}
             ends_phase: {}
@@ -89534,6 +89535,7 @@ tools:
           ends_owner: _held_owner
           ends_phase: _held_phase
           over_at_turn: _held_turn
+          first_save_turn: null
           tied_to: _row_given.ends.with
           second_failure: _held_second
           wakes: _row_given.ends.wakes == true
@@ -90511,6 +90513,12 @@ tools:
         field: _settled_second
         value: _settled.second_failure
     - set:
+        field: _settled_sequence
+        value: _settled.sequence
+    - set:
+        field: _settled_at_turn_end
+        value: _settled.ends_phase == 'end' and _settled.ends_owner == _target_state_id and target_state.turns_started != null
+    - set:
         field: _creature_condition_row
         value: null
     - call: retire_srd_timed_condition_source
@@ -90558,6 +90566,23 @@ tools:
             entry_name: '{_settled.creature_entry}'
           export_context:
             _settled_texts: _outcome_texts
+        - condition: _settled_at_turn_end == true and target_state.timed_condition_source_ids != null
+          on_true:
+          - set:
+              field: _settled_new_ids
+              value: target_state.timed_condition_source_ids
+          - for_each:
+              collection: _settled_new_ids
+              as: _settled_new_id
+              do:
+              - set:
+                  field: _settled_new
+                  value: lasting_state.timed_condition_sources[_settled_new_id]
+              - set:
+                  field: lasting_state.timed_condition_sources.{_settled_new_id}.first_save_turn
+                  value: target_state.turns_started + 1
+                condition: _settled_new.installed == true and _settled_new.creature_sequence == _settled_new.sequence and _settled_new.sequence
+                  > _settled_sequence and _settled_new.repeat_save_timing == 'end_of_target_turn'
         - set:
             field: _creature_condition_short
             value: '''Still '' + _settled_name'
@@ -90899,6 +90924,13 @@ tools:
           - set:
               field: _printed_damage
               value: value_or(_printed_entry.hit.damage[0], null)
+          - set:
+              field: _printed_damage
+              value:
+                dice: ''''''
+                modifier: 0
+                damage_type: damage_type
+            condition: _printed_damage == null and _printed_entry.attack != null
           - condition: _printed_damage != null
             on_true:
             - set:
@@ -91158,6 +91190,14 @@ tools:
         field: _reach_most
         value: 5
       condition: _reach_given.area.shape == 'own_space'
+    - set:
+        field: _reach_word
+        value: if(_reach_given.held_by_source == true, 'it has ', 'that is ') + definitions.srd_condition_names[_reach_given.has_condition]
+      condition: _reach_given.has_condition != null
+    - require:
+        condition: _reach_given.has_condition == null or (_reach_given.has_condition in target_state.conditions and (_reach_given.held_by_source
+          != true or target_state.grappled_by == _actor_state_id))
+        error: '{entry_name} needs a creature {_reach_word}. Choose another target or action.'
     - call: find_srd_scene_body
       params:
         subject: '{_actor_state_id}'
@@ -91318,6 +91358,15 @@ tools:
           - set:
               field: _creature_modifier_shift
               value: _creature_attack_entry.hit.bloodied_damage[0].modifier - _creature_attack_entry.hit.damage[0].modifier
+        - condition: _creature_attack_entry.hit.held_damage != null and target_state.grappled_by == _actor_state_id
+            and damage_expression != 'fixed-1' and _creature_attack_entry.hit.held_damage[0].dice != ''
+          on_true:
+          - set:
+              field: _creature_damage_dice
+              value: _creature_attack_entry.hit.held_damage[0].dice
+          - set:
+              field: _creature_modifier_shift
+              value: _creature_attack_entry.hit.held_damage[0].modifier - _creature_attack_entry.hit.damage[0].modifier
     metadata:
       category: internal
       visible_to_player: false
@@ -91920,7 +91969,7 @@ tools:
           as: _area_row
           do:
           - condition: _area_row.active == true and _area_row.metadata.participant_ref != null and _area_row.metadata.is_object
-              != true and _area_row.metadata.participant_ref != _actor_state_id and _area_row.metadata.plane == _area_source.metadata.plane
+              != true and _area_row.metadata.creature_type != 'object' and _area_row.metadata.participant_ref != _actor_state_id and _area_row.metadata.plane == _area_source.metadata.plane
             on_true:
             - set:
                 field: _area_bodies
@@ -91943,7 +91992,7 @@ tools:
           value:
           - (_area_low[0] + _area_high[0]) * 0.5
           - (_area_low[1] + _area_high[1]) * 0.5
-          - (_area_low[2] + _area_high[2]) * 0.5
+          - (_area_low[2] + _area_high[2] + _area_first.height) * 0.5
       - condition: _area_given.within != null
         on_true:
         - set:
@@ -91971,22 +92020,39 @@ tools:
           as: _area_row
           do:
           - condition: _area_row.active == true and _area_row.metadata.participant_ref != null and _area_row.metadata.is_object
-              != true and _area_row.metadata.plane == _area_source.metadata.plane
+              != true and _area_row.metadata.creature_type != 'object' and _area_row.metadata.plane == _area_source.metadata.plane
             on_true:
-            - set:
-                field: _area_bodies
-                value:
-                - _area_row
-            - call: measure_srd_point_grid_distance
+            - call: derive_srd_point_area_body_nearest
               params:
-                bodies: '{_area_bodies}'
+                body: '{_area_row}'
                 point: '{_area_point}'
               export_context:
-                _area_distance: _grid_distance
+                _area_squared: _mass_cure_distance_squared
             - list_push:
                 list: _creature_area_targets
                 value: _area_row.metadata.participant_ref
-              condition: _area_distance <= _area_given.feet and _area_row.metadata.participant_ref not in _creature_area_targets
+              condition: _area_squared <= _area_given.feet ** 2 and _area_row.metadata.participant_ref not in _creature_area_targets
+    - condition: _creature_area_targets != null and (_area_given.shape == 'sphere' or _area_given.shape == 'emanation')
+      on_true:
+      - set:
+          field: _area_from
+          value:
+          - _area_source.position[0]
+          - _area_source.position[1]
+          - _area_source.position[2] + _area_source.height * 0.5
+      - set:
+          field: _area_from
+          value: _area_point
+        condition: _area_given.shape == 'sphere'
+      - call: collect_srd_sunburst_cover_targets
+        params:
+          source_state: '{_actor_state_id}'
+          targets: '{_creature_area_targets}'
+          origin: '{_area_from}'
+        export_context:
+          _creature_area_targets: _srd_area_targets
+          _creature_area_half: _srd_area_half_cover
+          _creature_area_three_quarters: _srd_area_three_quarters
     - condition: _creature_area_targets != null
       on_true:
       - condition: _area_first != null and _area_first.metadata.participant_ref not in _creature_area_targets
@@ -92004,7 +92070,7 @@ tools:
         - require:
             condition: _area_first.metadata.participant_ref in _creature_area_targets
             error: The first creature in 'targets' is {_area_distance} feet away and outside the area of {entry_name}, which is {_area_given.feet}
-              feet. Move first, or give another 'direction'.
+              feet, or behind something solid. Move first, or give another 'direction'.
       - for_each:
           collection: _area_unmapped
           as: _area_named
@@ -92696,7 +92762,11 @@ tools:
             collection: _effect_ids
             as: _effect_target_id
             do:
+            - set:
+                field: _effect_allowed
+                value: false
             - call: check_srd_creature_effect_target
+              condition: _effect_target_id != _effect_source_id
               params:
                 target_state: '{_effect_target_id}'
                 source_state_id: '{_effect_source_id}'
@@ -98413,6 +98483,10 @@ tools:
       - set:
           field: target.timed_condition_unowned_paralyzed
           value: true
+    - set:
+        field: target.timed_condition_unowned_petrified
+        value: true
+      condition: condition == 'petrified'
     - condition: condition == 'restrained'
       on_true:
       - set:
@@ -104995,7 +105069,10 @@ tools:
           - condition: _timed_condition_end_turn_source.installed == true and _timed_condition_end_turn_source.target_state_id
               == _target_state_id and _timed_condition_end_turn_source.repeat_save_timing == 'end_of_target_turn'
               and (_timed_condition_end_turn_source.spell_id != 'power_word_stun' or _timed_condition_end_turn_source_id
-              == _power_word_stun_source_id)
+              == _power_word_stun_source_id) and (_timed_condition_end_turn_source.creature_sequence !=
+              _timed_condition_end_turn_source.sequence or _timed_condition_end_turn_source.first_save_turn
+              == null or target_state.turns_started == null or _timed_condition_end_turn_source.first_save_turn
+              <= target_state.turns_started)
             on_true:
             - set:
                 field: _timed_save_modifier
@@ -315346,9 +315423,8 @@ tools:
       type: string
     - param_lasting_state_7bff8d20c3cf7d0f
   push_srd_subject_away:
-    description: 'Push one body straight away from another on the Combat map: the full distance, or one square less
-      when something is in the way. Off the map, or where magic holds the area, the text leaves the move to the
-      GM.'
+    description: Push one body straight away from another on the Combat map, or pull it closer, as far as the way is
+      free. Off the map, or where magic holds the area, the text leaves the move to the GM.
     effects:
     - set:
         field: _push_word
@@ -315423,7 +315499,7 @@ tools:
           value:
           - feet
           - feet - _push_cell
-      - condition: toward == true
+      - condition: toward == true or feet > 2 * _push_cell
         on_true:
         - set:
             field: _push_tries
