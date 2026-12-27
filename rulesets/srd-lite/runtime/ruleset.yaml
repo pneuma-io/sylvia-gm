@@ -48124,6 +48124,7 @@ state_kinds:
           destination: {}
           full_intent_validated: {type: boolean}
           ignored: {}
+          jump_top: {type: number}
           movement_budget_total: {}
           parameters:
             type: object
