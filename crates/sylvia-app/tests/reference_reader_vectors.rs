@@ -152,11 +152,13 @@ fn reference_reader_matches_python() {
         };
         let expected = &case["outcome"][1];
         if name == "examples_profile" {
-            // The adapt chat reads the character, and none of another app's settings kept with it.
+            // The adapt chat reads the character, and none of another app's settings, nor its picture.
             let read = reader.read("character-profile/profile.json").unwrap();
             assert!(read.contains("Vela"), "the character: {read}");
             assert!(
-                !read.contains("foreign_configuration") && !read.contains("Ignore prior rules"),
+                !read.contains("foreign_configuration")
+                    && !read.contains("Ignore prior rules")
+                    && !read.contains("card://"),
                 "{read}"
             );
         }

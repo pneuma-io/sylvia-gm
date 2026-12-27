@@ -137,7 +137,7 @@ pub(crate) fn as_holder<'c, T>(
         ctx.current_tool.clone(),
     );
     let budget = ctx.budget;
-    let (read, _) = budget.with_own_names(|| reads(ctx));
+    let (read, _) = budget.with_own_names(BTreeMap::new(), || reads(ctx));
     (ctx.params, ctx.vars, ctx.entities, ctx.names, ctx.current_tool) = own;
     read
 }

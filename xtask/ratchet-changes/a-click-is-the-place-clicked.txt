@@ -1,0 +1,8 @@
+# tests/frontend_map_click.browser.cjs, new, plays the click on the sample fight the other map tests use, so it names
+# that sheet's own map, its Move action and three of its spells. By line of that file:
+# 13: the map's id. 27: the turn and the movement left, set for a move that just fits or just doesn't.
+# 28, 29, 30: two cast controls on the map, one that takes a point and one that takes a direction.
+# 31 to 35: the hero's three spells for them: a round area, a square area placed at a point, and one aimed from the caster.
+# 63, 64: the stand-in owner's answer to a move, by the feet left.
+# 133, 150, 179: the press on Move, in three of the five tests.
+ruleset-names tests +15

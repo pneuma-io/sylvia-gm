@@ -340,6 +340,9 @@ fn solids<'s>(scene: &'s CompiledScene, query: &JsonMap, moving: &str) -> Option
 }
 
 pub(crate) fn resolve_placement(scene: &CompiledScene, query: &JsonMap) -> JsonMap {
+    if query.contains_key("lattice") {
+        return super::lattice::resolve_lattice(scene, query);
+    }
     let result = with(
         provenance(scene, QueryKind::Placement),
         json!({

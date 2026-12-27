@@ -83,9 +83,17 @@ fn spatial_query_fields(operation: &str) -> Option<&'static [&'static str]> {
             "fixed_radius",
             "origin",
         ],
-        "body_proximity" => {
-            &["map_id", "moving_entity_id", "fixed_entity_id", "destination", "radius", "points", "start"]
-        }
+        "body_proximity" => &[
+            "map_id",
+            "moving_entity_id",
+            "fixed_entity_id",
+            "destination",
+            "radius",
+            "points",
+            "start",
+            "moving_radius",
+            "fixed_radius",
+        ],
         "sweep" => &[
             "map_id",
             "moving_entity_id",
@@ -103,6 +111,7 @@ fn spatial_query_fields(operation: &str) -> Option<&'static [&'static str]> {
             "max_candidates",
             "containing_zone_id",
             "reference_face",
+            "lattice",
         ],
         "ray" => &["map_id", "origin", "destination", "include", "max_intersections"],
         "exposure" => &["map_id", "observer", "target", "samples", "include", "metadata_filter"],
@@ -110,6 +119,12 @@ fn spatial_query_fields(operation: &str) -> Option<&'static [&'static str]> {
             "map_id",
             "start",
             "goal",
+            "away_from",
+            "max_cost",
+            "never_nearer",
+            "moving_radius",
+            "circles",
+            "exclude_entity_ids",
             "allow_diagonal",
             "corner_policy",
             "include_entities",
@@ -161,8 +176,54 @@ fn spatial_limit(
     }
 }
 
+/// A placement's `lattice`: a template, or the closed object its admission reads.
+fn lattice_ok(lattice: &Data) -> bool {
+    if template(Some(lattice)) {
+        return true;
+    }
+    let Data::Dict(pairs) = lattice else { return false };
+    let mut expected = vec!["step", "offset", "width", "reach", "taken"];
+    expected.extend(
+        ["toward", "surface", "height", "without_geometry", "from_inside"]
+            .iter()
+            .filter(|name| contains(pairs, name)),
+    );
+    let part = |name: &str| lattice.get_str(name);
+    keys_equal(pairs, &expected)
+        && ["step", "width"].iter().all(|name| positive_number_or_template(part(name)))
+        && (positive_number_or_template(part("reach")) || part("reach").and_then(finite_number) == Some(0.0))
+        && coordinate(part("offset"), 2, false)
+        && (part("toward").is_none() || coordinate(part("toward"), 2, false))
+        && part("surface").is_none_or(metadata_filter_ok)
+        && (part("from_inside").is_none() || bool_or_template(part("from_inside")))
+        && (part("height").is_none() || positive_number_or_template(part("height")))
+        && part("without_geometry")
+            .is_none_or(|ids| template(Some(ids)) || matches!(ids, Data::List(ids) if ids.len() <= 64))
+        && (template(part("taken"))
+            || matches!(part("taken"), Some(Data::List(rows)) if rows.len() <= 64
+                && rows.iter().all(|row| matches!(row, Data::Dict(pairs) if keys_equal(pairs, &["entity_id", "width"])))))
+}
+
 fn text_nonempty(value: Option<&Data>) -> bool {
     text(value).is_some_and(|t| !t.is_empty())
+}
+
+/// `exclude_entity_ids`: at most 64 ids, or a template.
+fn excluded_ok(excluded: Option<&Data>) -> bool {
+    template(excluded)
+        || matches!(excluded, Some(Data::List(items)) if items.len() <= 64 && items.iter().all(|item| matches!(item, Data::Str(_))))
+}
+
+/// `moving_radius` and `circles`: the mover's own space and other creatures' spaces.
+fn occupied_spaces(errors: &mut Errors, label: &str, radius: Option<&Data>, circles: Option<&Data>) {
+    if !template(radius) && !radius.and_then(finite_number).is_some_and(|r| r > 0.0) {
+        errors.push(format!("{label} moving_radius must be positive or a template"));
+    }
+    let circles_ok = template(circles)
+        || matches!(circles, Some(Data::List(rows)) if rows.len() <= 64 && rows.iter().all(|row| matches!(row, Data::Dict(pairs) if keys_equal(pairs, &["entity_id", "radius", "blocking"]))));
+    if !circles_ok {
+        errors.push(format!("{label} circles must be a bounded list or a template"));
+    }
 }
 
 #[expect(clippy::too_many_lines, reason = "one sequence of steps, not yet split into smaller functions")]
@@ -223,7 +284,7 @@ pub(super) fn validate_spatial_query_effect(
         drop(&mut expected, "origin");
     }
     if operation == "body_proximity" {
-        for name in ["points", "start"] {
+        for name in ["points", "start", "moving_radius", "fixed_radius"] {
             if !contains(query_pairs, name) {
                 drop(&mut expected, name);
             }
@@ -232,8 +293,24 @@ pub(super) fn validate_spatial_query_effect(
     if operation == "circle_route" && !contains(query_pairs, "edge_costs") {
         drop(&mut expected, "edge_costs");
     }
-    if operation == "path" && !contains(query_pairs, "moving_entity_id") {
-        drop(&mut expected, "moving_entity_id");
+    if operation == "path" {
+        if !contains(query_pairs, "moving_entity_id") {
+            drop(&mut expected, "moving_entity_id");
+        }
+        // A goal, or as far from a point as so much movement allows.
+        let flees = contains(query_pairs, "away_from");
+        for name in if flees { &["goal"][..] } else { &["away_from", "max_cost"] } {
+            drop(&mut expected, name);
+        }
+        for name in ["never_nearer", "exclude_entity_ids"] {
+            if !(flees && contains(query_pairs, name)) {
+                drop(&mut expected, name);
+            }
+        }
+        if !(flees && contains(query_pairs, "circles") && contains(query_pairs, "moving_entity_id")) {
+            drop(&mut expected, "moving_radius");
+            drop(&mut expected, "circles");
+        }
     }
     if matches!(operation, "path" | "exposure") && !contains(query_pairs, "metadata_filter") {
         drop(&mut expected, "metadata_filter");
@@ -246,7 +323,7 @@ pub(super) fn validate_spatial_query_effect(
         }
     }
     if operation == "placement" {
-        for name in ["containing_zone_id", "reference_face"] {
+        for name in ["containing_zone_id", "reference_face", "lattice"] {
             if !contains(query_pairs, name) {
                 drop(&mut expected, name);
             }
@@ -311,16 +388,7 @@ pub(super) fn validate_spatial_query_effect(
             if !text_nonempty(q("moving_entity_id")) {
                 errors.push(format!("{label} moving_entity_id must be text or a template"));
             }
-            let radius = q("moving_radius");
-            if !template(radius) && !radius.and_then(finite_number).is_some_and(|r| r > 0.0) {
-                errors.push(format!("{label} moving_radius must be positive or a template"));
-            }
-            let circles = q("circles");
-            let circles_ok = template(circles)
-                || matches!(circles, Some(Data::List(rows)) if rows.len() <= 64 && rows.iter().all(|row| matches!(row, Data::Dict(pairs) if keys_equal(pairs, &["entity_id", "radius", "blocking"]))));
-            if !circles_ok {
-                errors.push(format!("{label} circles must be a bounded list or a template"));
-            }
+            occupied_spaces(&mut errors, &label, q("moving_radius"), q("circles"));
             if !matches!(q("metadata_filter"), Some(Data::Dict(pairs)) if keys_equal(pairs, &["key", "value", "missing_matches"]))
             {
                 errors.push(format!("{label} metadata filter is invalid"));
@@ -351,13 +419,14 @@ pub(super) fn validate_spatial_query_effect(
             if contains(query_pairs, "points") && !matches!(q("points"), Some(Data::Bool(_))) {
                 errors.push(format!("{label} points must be true or false"));
             }
-            let names: &[&str] =
-                if operation == "body_proximity" { &["radius"] } else { &["moving_radius", "fixed_radius"] };
-            for name in names {
+            for name in ["radius", "moving_radius", "fixed_radius"] {
+                if !expected.contains(&name) {
+                    continue;
+                }
                 let radius = q(name);
                 let ok = template(radius)
                     || radius.and_then(finite_number).is_some_and(|r| {
-                        if *name == "radius" {
+                        if name == "radius" {
                             r >= 0.0
                         } else {
                             r > 0.0
@@ -417,6 +486,9 @@ pub(super) fn validate_spatial_query_effect(
                     _ => errors.push(format!("{label} reference_face is invalid")),
                 }
             }
+            if q("lattice").is_some_and(|lattice| !lattice_ok(lattice)) {
+                errors.push(format!("{label} lattice is invalid"));
+            }
             if contains(query_pairs, "containing_zone_id") && !text_nonempty(q("containing_zone_id")) {
                 errors.push(format!("{label} containing_zone_id must be text or a template"));
             }
@@ -426,10 +498,7 @@ pub(super) fn validate_spatial_query_effect(
             if !matches!(q("moving_entity_id"), Some(Data::Str(_))) {
                 errors.push(format!("{label} moving_entity_id must be text or a template"));
             }
-            let excluded = q("exclude_entity_ids");
-            let excluded_ok = template(excluded)
-                || matches!(excluded, Some(Data::List(items)) if items.len() <= 64 && items.iter().all(|item| matches!(item, Data::Str(_))));
-            if !excluded_ok {
+            if !excluded_ok(q("exclude_entity_ids")) {
                 errors.push(format!("{label} excluded entities are invalid"));
             }
             if !q("metadata_filter").is_some_and(metadata_filter_ok) {
@@ -443,9 +512,28 @@ pub(super) fn validate_spatial_query_effect(
                     errors.push(format!("{label} metadata filter is invalid"));
                 }
             }
-            for name in ["start", "goal"] {
+            let flees = q("away_from").is_some();
+            for name in if flees { &["start"][..] } else { &["start", "goal"] } {
                 if !coordinate(q(name), 2, true) {
                     errors.push(format!("{label} {name} must be a two-cell value"));
+                }
+            }
+            if flees {
+                if !coordinate(q("away_from"), 2, false) {
+                    errors.push(format!("{label} away_from must be a point, [x, y]"));
+                }
+                let cost = q("max_cost");
+                if !template(cost) && !cost.and_then(finite_number).is_some_and(|cost| cost >= 0.0) {
+                    errors.push(format!("{label} max_cost must be a number of cells, 0 or more"));
+                }
+                if q("never_nearer").is_some() && !bool_or_template(q("never_nearer")) {
+                    errors.push(format!("{label} never_nearer must be boolean"));
+                }
+                if q("exclude_entity_ids").is_some() && !excluded_ok(q("exclude_entity_ids")) {
+                    errors.push(format!("{label} excluded entities are invalid"));
+                }
+                if q("circles").is_some() {
+                    occupied_spaces(&mut errors, &label, q("moving_radius"), q("circles"));
                 }
             }
             if !bool_or_template(q("allow_diagonal")) {
