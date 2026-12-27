@@ -604,7 +604,7 @@
   "sorcerer.metamagic/quickened": {
     "hero": {
       "level": 5,
-      "pools": {"sorcery_point": [5, 5]},
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
       "knows": {"sorcerer": ["fireball"]},
       "state": {
         "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "quickened_spell", "name": "Quickened Spell"}]
@@ -660,7 +660,7 @@
   "sorcerer.metamagic/quickened-level-1": {
     "hero": {
       "level": 5,
-      "pools": {"sorcery_point": [5, 5]},
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
       "knows": {"sorcerer": ["fireball"]},
       "state": {
         "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "quickened_spell", "name": "Quickened Spell"}]
@@ -719,7 +719,7 @@
   "sorcerer.metamagic/quickened-after-spell": {
     "hero": {
       "level": 5,
-      "pools": {"sorcery_point": [5, 5]},
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [3, 3]},
       "also": {"class": "cleric", "level": 1, "knows": {"cleric": ["healing_word"]}, "why": "Healing Word, a level 1 spell cast with a Bonus Action, is a Cleric's."},
       "abilities": {"wisdom": 13},
       "state": {

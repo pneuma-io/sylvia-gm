@@ -2167,7 +2167,7 @@
     "class": "sorcerer",
     "hero": {
       "level": 5,
-      "pools": {"sorcery_point": [5, 5]},
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
       "knows": {"sorcerer": ["misty_step"]},
       "state": {
         "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "quickened_spell", "name": "Quickened Spell"}]
@@ -2249,7 +2249,7 @@
           {"at": "did.1.status", "equals": "action_committed"},
           {"at": "did.2.status", "equals": "action_committed"},
           {"at": "hero.action", "equals": 0},
-          {"at": "hero.bonus_action", "equals": 1},
+          {"at": "hero.bonus_action", "equals": null},
           {"at": "hero.resources.sorcery_point", "equals": 5}
         ]
       }
@@ -2323,7 +2323,7 @@
     "class": "sorcerer",
     "hero": {
       "level": 5,
-      "pools": {"sorcery_point": [5, 5]},
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
       "knows": {"sorcerer": ["fireball"]},
       "state": {
         "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "quickened_spell", "name": "Quickened Spell"}]
