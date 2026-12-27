@@ -54370,6 +54370,10 @@
       "input_schema": {
         "additionalProperties": false,
         "properties": {
+          "cost_counted": {
+            "type": "boolean",
+            "x-sylvia-gm-model-hidden": true
+          },
           "difficult_terrain": {
             "type": "boolean",
             "x-sylvia-gm-role": "ruling"
@@ -55768,6 +55772,59 @@
           "namespace": "sylvia.srd-lite.bg3"
         }
       ],
+      "turn_statuses": [
+        "open"
+      ],
+      "writers": [
+        "dm"
+      ]
+    },
+    {
+      "capability": "dnd.srd.5.2.1.combat-turn-core",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "actor": {
+            "description": "Exact authoritative entity ID of the creature taking this on its own turn, a character or any other creature; do not use its display name.",
+            "type": "string",
+            "x-sylvia-gm-reference": "entity",
+            "x-sylvia-gm-role": "choice"
+          },
+          "actor_state": {
+            "type": "string",
+            "x-sylvia-gm-derived": {
+              "kind": "copy",
+              "source": "actor"
+            },
+            "x-sylvia-gm-reference": "entity"
+          },
+          "known_spell_effect": {
+            "type": "boolean",
+            "x-sylvia-gm-role": "ruling"
+          },
+          "lasting_state": {
+            "type": "string",
+            "x-sylvia-gm-model-hidden": true,
+            "x-sylvia-gm-reference": "entity"
+          },
+          "stance": {
+            "enum": [
+              "standing",
+              "prone"
+            ],
+            "type": "string",
+            "x-sylvia-gm-role": "choice"
+          }
+        },
+        "required": [
+          "actor",
+          "actor_state",
+          "stance"
+        ],
+        "type": "object"
+      },
+      "name": "change_srd_posture",
+      "state_predicates": [],
       "turn_statuses": [
         "open"
       ],
@@ -60196,6 +60253,34 @@
             "material_component_available": true,
             "somatic_component_available": true,
             "verbal_component_available": true
+          }
+        },
+        {
+          "actor_reference": "participant_ref",
+          "bindings": {
+            "actor": "actor",
+            "actor_state": "actor"
+          },
+          "granted_when": "'prone' in actor_state.conditions",
+          "id": "stand-up",
+          "intent": "change_srd_posture",
+          "label": "Stand up",
+          "params": {
+            "stance": "standing"
+          }
+        },
+        {
+          "actor_reference": "participant_ref",
+          "bindings": {
+            "actor": "actor",
+            "actor_state": "actor"
+          },
+          "granted_when": "'prone' not in actor_state.conditions",
+          "id": "drop-prone",
+          "intent": "change_srd_posture",
+          "label": "Drop Prone",
+          "params": {
+            "stance": "prone"
           }
         },
         {

@@ -18588,6 +18588,48 @@ definitions:
     - - foresight
       - meteor_swarm
       - power_word_kill
+  srd_item_armor:
+    leather: leather_armor
+    studded_leather: studded_leather_armor
+  srd_plain_gear:
+  - "18_gp"
+  - arcane_focus
+  - arrow
+  - book_history
+  - book_occult_lore
+  - book_prayers
+  - burglars_pack
+  - calligraphers_supplies
+  - cp
+  - crowbar
+  - druidic_focus
+  - dungeoneers_pack
+  - entertainers_pack
+  - ep
+  - explorers_pack
+  - flute
+  - gaming_set_dice
+  - gp
+  - healers_kit
+  - herbalism_kit
+  - holy_symbol
+  - lodestones
+  - lute
+  - notebook
+  - parchment
+  - phosphorescent_moss
+  - pinch_of_dirt
+  - pouch
+  - pp
+  - priests_pack
+  - quiver
+  - robe
+  - scholars_pack
+  - sp
+  - spellbook
+  - thieves_tools
+  - travel_cloak
+  - travelers_clothes
   srd_armor:
     padded_armor:
       name: Padded Armor
@@ -47074,6 +47116,7 @@ state_kinds:
             source_id: {}
             target_state_id: {}
       progressive_target_ids: {}
+      prone_creature_ids: {}
       reaction_recovery_targets:
         type: array
         items: {}
@@ -48933,6 +48976,7 @@ state_kinds:
           plane: {}
           source_id: {}
           spell: {}
+      invisible_before_hiding: {type: boolean}
       information_world_place: {}
       information_world_plane: {}
       initial_advancement_queue: {type: array, items: {type: object}, maxItems: 19, uniqueItems: true}
@@ -58138,6 +58182,26 @@ tools:
     - require:
         condition: _equipment_changed.armor_type in definitions.srd_armor
         error: Select a supported SRD armor or shield type.
+    - condition: _equipment_new != null
+      on_true:
+      - set:
+          field: _equipment_known_type
+          value: null
+      - set:
+          field: _equipment_known_type
+          value: _equipment_new.inventory_item
+        condition: _equipment_new.inventory_item in definitions.srd_armor
+      - set:
+          field: _equipment_known_type
+          value: definitions.srd_item_armor[_equipment_new.inventory_item]
+        condition: _equipment_new.inventory_item in definitions.srd_item_armor
+      - require:
+          condition: _equipment_known_type == null or _equipment_known_type == _equipment_new.armor_type
+          error: That item is a different kind of armor. Wear it as what it is. Check input 'item'.
+      - require:
+          condition: _equipment_known_type != null or not (_equipment_new.inventory_item in definitions.weapons
+            or _equipment_new.inventory_item in definitions.srd_plain_gear)
+          error: That item isn't armor. Check input 'item'.
     - set:
         field: _equipment_record
         value: definitions.srd_armor[_equipment_changed.armor_type]
@@ -60098,6 +60162,9 @@ tools:
     - call: wake_srd_rest_sleeper
       params:
         target_state: '{_target_state_id}'
+    - call: raise_srd_prone_creature
+      params:
+        target: '{_target_state_id}'
     - set:
         field: target_state.rest_phase
         value: '''complete'''
@@ -67278,15 +67345,18 @@ tools:
         - apply_condition:
             target: target
             condition: unconscious
+        - call: lay_srd_creature_prone
+          params:
+            target: '{target}'
         - condition: target.superior_defense_expires_tick != null
           on_true:
           - set:
               field: target.superior_defense_expires_tick
               value: null
-          - call: end_srd_rage
-            params:
-              actor_state: '{target}'
-            condition: target.rage_active == true
+        - call: end_srd_rage
+          params:
+            actor_state: '{target}'
+          condition: target.rage_active == true
       - condition: _hp_before == 0 and _effective_damage > 0 and target.creature_kind == 'character' and
           target.is_alive == true
         on_true:
@@ -67575,6 +67645,14 @@ tools:
       - remove_condition:
           target: target
           condition: unconscious
+      - call: lay_srd_creature_prone
+        params:
+          target: '{target}'
+        condition: combat.encounter_active == true
+      - call: raise_srd_prone_creature
+        params:
+          target: '{target}'
+        condition: combat.encounter_active != true
       - set:
           field: target.death_successes
           value: 0
@@ -67939,6 +68017,9 @@ tools:
         - call: settle_srd_carried_ammunition
           params:
             actor_state: '{_setup_actor}'
+        - call: raise_srd_prone_creature
+          params:
+            target: '{_setup_actor}'
     - set:
         field: _initiative_combatants
         value:
@@ -68426,6 +68507,9 @@ tools:
         - call: settle_srd_carried_ammunition
           params:
             actor_state: '{_setup_actor}'
+        - call: raise_srd_prone_creature
+          params:
+            target: '{_setup_actor}'
     - set:
         field: _initiative_combatants
         value: combatants
@@ -68967,6 +69051,9 @@ tools:
     - set:
         field: creature.fighting_actor_ids
         value: []
+    - call: raise_srd_prone_creature
+      params:
+        target: '{_creature_id}'
     metadata:
       category: internal
       visible_to_player: false
@@ -69668,10 +69755,325 @@ tools:
     - param_attack_name_d37a22bd90dbc093
     - param_use_multiattack_3718c83b5bc75b9c
     - param_use_haste_action
+  change_srd_posture:
+    description: Stand a Prone creature up, or have one drop Prone. Use this whenever a player's character,
+      a companion or an enemy stands up, gets to its feet or lies down; only this ends Prone. Standing up
+      costs half the creature's Speed and is charged here, once, so record no other movement for it. If the
+      creature also moves, stand it up first. In a fight, only on the creature's own turn.
+    pre_conditions:
+    - condition: lasting_state.pending_srd_movement == null and (lasting_state.pending_srd_action_stack ==
+        null or len(lasting_state.pending_srd_action_stack) == 0)
+      error: Complete the pending action first.
+      reason: Finish what is already under way first.
+    - condition: combat.encounter_active != true or (combat.turn_active == true and combat.active_actor ==
+        _actor_id)
+      error: In a fight, a creature does this on its own turn. Check input 'actor'.
+      reason: Not this character's turn.
+    - condition: actor_state.is_alive == true and actor_state.hp > 0
+      error: This creature can't move.
+      reason: This character can't move.
+    - condition: stance == 'prone' or 'prone' in actor_state.conditions
+      error: The creature isn't Prone. Check input 'stance'.
+      reason: This character is already standing.
+    - condition: stance == 'standing' or 'prone' not in actor_state.conditions
+      error: The creature is already Prone. Check input 'stance'.
+      reason: This character is already Prone.
+    - condition: not ('grappled' in actor_state.conditions or 'paralyzed' in actor_state.conditions or 'petrified'
+        in actor_state.conditions or 'restrained' in actor_state.conditions or 'stunned' in actor_state.conditions
+        or 'unconscious' in actor_state.conditions)
+      error: The creature's Speed is 0 while this condition persists.
+      reason: This character's Speed is 0.
+    - condition: stance == 'prone' or actor_state.timed_control_cannot_stand != true
+      error: A spell keeps this creature from standing up. End the spell first.
+      reason: A spell keeps this character down.
+    - condition: stance == 'standing' or actor_state.flying_aloft != true
+      error: The creature is in the air. It lands first.
+      reason: This character has to land first.
+    - condition: stance == 'standing' or actor_state.condition_immunities == null or 'prone' not in actor_state.condition_immunities
+      error: This creature can't be Prone.
+      reason: This character can't be Prone.
+    effects:
+    - call: read_srd_posture_cost
+      params:
+        actor_state: '{_actor_state_id}'
+        stance: '{stance}'
+      export_context:
+        _posture_cost: _posture_cost
+        _posture_cost_text: _posture_cost_text
+    - condition: combat.encounter_active == true and _posture_cost > 0
+      on_true:
+      - set:
+          field: actor_state.movement_spent
+          value: actor_state.movement_spent + _posture_cost
+      - set:
+          field: actor_state.movement_remaining
+          value: actor_state.movement_remaining - _posture_cost
+    - condition: stance == 'standing'
+      on_true:
+      - call: remove_srd_condition
+        params:
+          target: '{_actor_state_id}'
+          condition: prone
+      - set:
+          field: _posture_name
+          value: '''Standing'''
+      on_false:
+      - call: apply_srd_condition
+        params:
+          target: '{_actor_state_id}'
+          condition: prone
+          known_spell_effect: '{known_spell_effect}'
+      - set:
+          field: _posture_name
+          value: '''Prone'''
+    - call: read_srd_player_sight
+      params:
+        actor_state: '{_actor_state_id}'
+        lasting_state: '{_lasting_state_id}'
+      export_context:
+        _player_cannot_see: _player_cannot_see
+    - condition: _player_cannot_see == true
+      on_true:
+      - narrate:
+          text: 'The player can''t see this creature and isn''t shown this. Now: {_posture_name}. Movement: {_posture_cost_text}'
+          style: system
+      - publish:
+          fields: {}
+      on_false:
+      - publish:
+          fields:
+            title: '''Posture'''
+            creature: actor_state.name
+            now: _posture_name
+            movement: _posture_cost_text
+    narrative:
+      on_success: The creature changes its posture.
+      on_failure: The creature stays as it is.
+    metadata:
+      model_behavior: resolves_player_intent
+      category: movement
+      player_controls:
+        confirmation: required
+        response: on_request
+        actor_parameter: actor
+        checks:
+        - condition: combat.phase == "turn_active"
+          reason: Only on this character's turn in a fight.
+        - condition: combat.active_actor_kind == "character"
+          reason: Not this character's turn.
+        preflight:
+        - read_srd_posture_cost
+        preview:
+          version: 1
+          footprint: compact
+          title: Posture
+          summary:
+          - label: Movement
+            value:
+              path: context._posture_cost_text
+      result_card:
+        version: 1
+        footprint: inline
+        title:
+          path: context.title
+        summary:
+        - label: Creature
+          value:
+            path: context.creature
+        - label: Now
+          value:
+            path: context.now
+        - label: Movement
+          value:
+            path: context.movement
+    parameters:
+    - param_actor_b9101c0b733d24e3
+    - param_actor_state_2caa955d2fa500f3
+    - name: stance
+      type: enum
+      enum_values:
+      - standing
+      - prone
+    - param_lasting_state_f791c68f01bb49c8
+    - param_known_spell_effect_c456f907323fe8b9
+  lay_srd_creature_prone:
+    description: Internal. A creature that falls Unconscious also falls Prone, and is still Prone when it wakes.
+    effects:
+    - condition: '''prone'' not in target.conditions and (target.condition_immunities == null or ''prone'' not
+        in target.condition_immunities)'
+      on_true:
+      - set:
+          field: target.timed_condition_unowned_prone
+          value: true
+      - apply_condition:
+          target: target
+          condition: prone
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_target_be55e922774f9bfc
+  raise_srd_prone_creature:
+    description: Internal. Outside a fight there is time to stand up, so a Prone creature that can stand does.
+    effects:
+    - set:
+        field: _creature_can_move
+        value: false
+    - condition: target.conditions != null and 'prone' in target.conditions
+      on_true:
+      - call: read_srd_creature_can_move
+        params:
+          creature_state: '{target}'
+        export_context:
+          _creature_can_move: _creature_can_move
+    - condition: _creature_can_move == true and target.timed_control_cannot_stand != true and 'incapacitated'
+        not in target.conditions and (target.speed == null or target.speed > 0)
+      on_true:
+      - call: remove_srd_condition
+        params:
+          target: '{target}'
+          condition: prone
+    - set:
+        field: _raise_is_prone
+        value: target.is_alive == true and target.conditions != null and 'prone' in target.conditions
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_target_be55e922774f9bfc
+  raise_srd_prone_creatures:
+    description: Internal. Once time has passed outside a fight, every creature on the map and every one that
+      was knocked down off it is up again, if it can stand. One that can't stays on the list for the next time.
+    effects:
+    - set:
+        field: _raise_ids
+        value: []
+    - set:
+        field: _raise_ids
+        value: lasting_state.prone_creature_ids
+      condition: lasting_state.prone_creature_ids != null
+    - set:
+        field: _raise_still_down
+        value: []
+    - for_each:
+        collection: _raise_ids
+        as: _raise_id
+        do:
+        - call: raise_srd_prone_creature
+          params:
+            target: '{_raise_id}'
+          export_context:
+            _raise_is_prone: _raise_is_prone
+        - list_push:
+            list: _raise_still_down
+            value: _raise_id
+          condition: _raise_is_prone == true
+    - set:
+        field: lasting_state.prone_creature_ids
+        value: _raise_still_down
+      condition: len(_raise_ids) > 0
+    - condition: lasting_state.spatial_scene != null
+      on_true:
+      - set:
+          field: _raise_bodies
+          value: lasting_state.spatial_scene.entities
+      - for_each:
+          collection: _raise_bodies
+          as: _raise_body
+          do:
+          - call: raise_srd_prone_creature
+            params:
+              target: '{_raise_body.metadata.participant_ref}'
+            condition: _raise_body.active == true and _raise_body.metadata.participant_ref != null and _raise_body.metadata.creature_type
+              != null and _raise_body.metadata.is_object != true
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_lasting_state_f791c68f01bb49c8
+  remember_srd_prone_creature:
+    description: Internal. Note a creature knocked down outside a fight, so that it's up again once time passes.
+    effects:
+    - set:
+        field: _prone_ids
+        value: []
+    - set:
+        field: _prone_ids
+        value: lasting_state.prone_creature_ids
+      condition: lasting_state.prone_creature_ids != null
+    - condition: _target_state_id not in _prone_ids
+      on_true:
+      - list_push:
+          list: _prone_ids
+          value: _target_state_id
+      - set:
+          field: lasting_state.prone_creature_ids
+          value: _prone_ids
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_target_state_cb03a83d0b3e524f
+    - param_lasting_state_f791c68f01bb49c8
+  read_srd_posture_cost:
+    description: Internal. The feet a creature's turn pays to stand up, or nothing to drop Prone. Refuses a
+      Speed of 0, and more feet than the turn has left.
+    effects:
+    - set:
+        field: _posture_cost
+        value: 0
+    - set:
+        field: _posture_cost_text
+        value: '''Free'''
+    - condition: combat.encounter_active == true
+      on_true:
+      - set:
+          field: combat.movement_mode
+          value: '''walk'''
+      - call: refresh_srd_movement_budget
+        params:
+          actor_state: '{_actor_state_id}'
+        export_context:
+          _movement_speed: _movement_speed
+      - require:
+          condition: _movement_speed > 0
+          error: No standing up or dropping Prone at Speed 0.
+      - condition: stance == 'standing'
+        on_true:
+        - set:
+            field: _posture_cost
+            value: floor(_movement_speed * 0.5)
+        - set:
+            field: _posture_feet
+            value: floor(actor_state.movement_remaining)
+        - require:
+            condition: _posture_feet >= _posture_cost
+            error: Standing up takes {_posture_cost} feet, half the Speed. This turn has {_posture_feet} left.
+        - set:
+            field: _posture_left
+            value: _posture_feet - _posture_cost
+        - call: format_srd_information_projection
+          params:
+            message: '{_posture_cost} feet, then {_posture_left} left'
+          export_context:
+            _posture_cost_text: _info_projection_message
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - name: stance
+      type: enum
+      enum_values:
+      - standing
+      - prone
+    - param_lasting_state_f791c68f01bb49c8
   spend_combat_movement:
     description: Spend a positive distance of normal or Difficult Terrain movement before or after the
       turn's action. Use this only when the active creature actually moves a declared distance; never
-      use it to end a turn or discard unused movement. Call end_combat_turn for that instead. For a character’s
+      use it to end a turn or discard unused movement. Call end_combat_turn for that instead. Standing up
+      from Prone is change_srd_posture, never this; a creature still Prone crawls, at 1 extra foot for each
+      foot. For a character’s
       unobstructed jump, choose long_jump or high_jump and declare the actual running start; the engine
       derives reach and spends each foot once. For long_jump, difficult_terrain means the landing requires
       its DC 10 Acrobatics check. Obstacle-clearance rulings are separate. For a Monk of level 9 or higher
@@ -69739,6 +70141,33 @@ tools:
         known_spell_effect: '{known_spell_effect}'
       export_context: '*'
     - set:
+        field: _crawl_text
+        value: null
+    - condition: cost_counted != true and movement_kind == 'walk' and 'prone' in actor_state.conditions
+      on_true:
+      - set:
+          field: _movement_cost
+          value: _movement_cost + distance
+      - require:
+          condition: _movement_cost <= actor_state.movement_remaining + 0.000000001
+          error: A Prone creature crawls, at 1 extra foot for each foot, and this turn has too little movement
+            left for that. To get up, use change_srd_posture instead.
+      - set:
+          field: _crawl_text
+          value: '''Prone: each foot costs 1 extra foot'''
+    - condition: _crawl_text != null
+      on_true:
+      - call: read_srd_player_sight
+        params:
+          actor_state: '{_actor_state_id}'
+          lasting_state: '{_lasting_state_id}'
+        export_context:
+          _player_cannot_see: _player_cannot_see
+      - set:
+          field: _crawl_text
+          value: null
+        condition: _player_cannot_see == true
+    - set:
         field: actor_state.movement_remaining
         value: actor_state.movement_remaining - _movement_cost
     - set:
@@ -69803,6 +70232,10 @@ tools:
         - label: Moved (feet)
           value:
             path: parameters.distance
+        - label: Crawling
+          value:
+            path: context._crawl_text
+          optional: true
         - label: Movement spent (feet)
           value:
             path: context._movement_cost
@@ -69879,6 +70312,11 @@ tools:
       required: false
       default: false
       description: Actual visible fear source, used for a Difficult Terrain landing check.
+    - name: cost_counted
+      type: boolean
+      required: false
+      default: false
+      model_hidden: true
     - name: lasting_state
       kind: state
       required: false
@@ -70028,7 +70466,6 @@ tools:
         actor_state: '{_actor_state_id}'
         enemy_states: '{enemy_states}'
         outside_enemy_line_of_sight: '{outside_enemy_line_of_sight}'
-        enemy_within_5_feet: '{enemy_within_5_feet}'
     - set:
         field: _hide_proficiency
         value: '''none'''
@@ -70107,6 +70544,10 @@ tools:
     - set:
         field: _success
         value: _d20_outcome == 'success'
+    - set:
+        field: actor_state.invisible_before_hiding
+        value: '''invisible'' in actor_state.conditions'
+      condition: _success == true and actor_state.hidden != true
     - call: apply_srd_condition
       params:
         target: '{_actor_state_id}'
@@ -70137,7 +70578,6 @@ tools:
       - three_quarters
       - total
     - param_outside_enemy_line_of_sight_acabc0b9623c488b
-    - param_enemy_within_5_feet_d4ad3b486715dc21
     - param_circumstantial_modifier_cace8f21d2bc2c8b
     - param_advantage_1bc980e86d23955c
     - param_disadvantage_55ed3fc7c0f2b749
@@ -70282,8 +70722,6 @@ tools:
       error: A Bonus Action that grants Hide needs the Hide inputs. Check input 'cover'.
     - condition: bonus_action != 'hide' or outside_enemy_line_of_sight != null
       error: A Bonus Action that grants Hide needs the Hide inputs. Check input 'outside_enemy_line_of_sight'.
-    - condition: bonus_action != 'hide' or enemy_within_5_feet != null
-      error: A Bonus Action that grants Hide needs the Hide inputs. Check input 'enemy_within_5_feet'.
     - condition: bonus_action != 'hide' or heavily_obscured == true or cover == 'three_quarters' or cover
         == 'total'
       error: Hide requires Heavy Obscurement, Three-Quarters Cover, or Total Cover.
@@ -70386,7 +70824,6 @@ tools:
         cover: '{cover}'
         enemy_states: '{enemy_states}'
         outside_enemy_line_of_sight: '{outside_enemy_line_of_sight}'
-        enemy_within_5_feet: '{enemy_within_5_feet}'
         circumstantial_modifier: '{circumstantial_modifier}'
         advantage: '{advantage}'
         disadvantage: '{disadvantage}'
@@ -74941,12 +75378,16 @@ tools:
       params:
         target: '{_actor_state_id}'
         condition: invisible
+      condition: actor_state.invisible_before_hiding != true
     - set:
         field: actor_state.hidden
         value: false
     - set:
         field: actor_state.hidden_check_total
         value: null
+    - set:
+        field: actor_state.invisible_before_hiding
+        value: false
     - set:
         field: _reveal_reason
         value: reason
@@ -75033,7 +75474,6 @@ tools:
         cover: '{cover}'
         enemy_states: '{enemy_states}'
         outside_enemy_line_of_sight: '{outside_enemy_line_of_sight}'
-        enemy_within_5_feet: '{enemy_within_5_feet}'
         circumstantial_modifier: '{circumstantial_modifier}'
         advantage: '{advantage}'
         disadvantage: '{disadvantage}'
@@ -75872,12 +76312,34 @@ tools:
     - set:
         field: _success
         value: _d20_outcome == 'success'
+    - set:
+        field: _search_shown_dc
+        value: _target_number
+    - set:
+        field: _search_shown_dc
+        value: null
+      condition: _success == false and actor.creature_kind == 'character'
     - call: record_srd_search_observation
       params:
         actor_state: '{_actor_state_id}'
         target_state: '{_target_state_id}'
         search_success: '{_success}'
       condition: target_state != null
+    - set:
+        field: _search_found_name
+        value: null
+    - condition: target_state != null and _success == true and target_state.hidden == true and not ((actor.creature_kind
+        == 'character' and target_state.creature_kind == 'character') or (target_state.ally_state_ids != null
+        and _actor_id in target_state.ally_state_ids))
+      on_true:
+      - set:
+          field: _search_found_name
+          value: target_state.name
+      - call: end_hidden_state
+        params:
+          actor_state: '{_target_state_id}'
+          reason: enemy_finds
+          known_spell_effect: '{known_spell_effect}'
     - call: finish_srd_shared_action_settlements
       params:
         lasting_state: '{_lasting_state_id}'
@@ -75990,7 +76452,12 @@ tools:
           emphasis: true
         - label: DC
           value:
-            path: context._target_number
+            path: context._search_shown_dc
+          optional: true
+        - label: Found
+          value:
+            path: context._search_found_name
+          optional: true
         - label: Actor
           value:
             path: context._actor_card_name
@@ -85748,9 +86215,13 @@ tools:
           value:
             path: context._end_turn_save_count
           omit_zero: true
+        - label: Ended
+          value:
+            path: context._end_turn_ended
+          optional: true
         - label: Creature
           value:
-            path: context.actor.name
+            path: context._end_turn_creature
           optional: true
         - label: Conditions after
           value:
@@ -85815,8 +86286,11 @@ tools:
         _turn_effect_count: _turn_effect_count
         _turn_effect_damage_applied: _turn_effect_damage_applied
         _end_turn_save_count: _end_turn_save_count
-        _end_turn_conditions: _end_turn_conditions
+        _end_turn_ended: _end_turn_ended
+        _end_turn_creature: _end_turn_creature
+        _end_turn_display_conditions: _end_turn_display_conditions
         _end_turn_card_title: _end_turn_card_title
+        _spell_featured_equations: _spell_featured_equations
     - call: finish_srd_shared_action_settlements
       params:
         lasting_state: '{_lasting_state_id}'
@@ -85849,16 +86323,23 @@ tools:
           value:
             path: context._end_turn_save_count
           omit_zero: true
+        - label: Ended
+          value:
+            path: context._end_turn_ended
+          optional: true
         - label: Creature
           value:
-            path: context.actor.name
+            path: context._end_turn_creature
           optional: true
         - label: Conditions after
           value:
-            path: context._end_turn_conditions
+            path: context._end_turn_display_conditions
           optional: true
         title:
           path: context._end_turn_card_title
+        equations:
+          path: context._spell_featured_equations
+        details_label: Saving throws and effects
     parameters:
     - param_actor_31b9797345489b71
     - param_witness_state_ids_2d1cb8e3e9d0894a
@@ -87356,6 +87837,10 @@ tools:
         params:
           actor_state: '{target}'
         condition: target.rage_active == true
+    - call: remember_srd_prone_creature
+      params:
+        target_state: '{target}'
+      condition: condition == 'prone' and combat.encounter_active != true
     - condition: _concentration_target_state_id != null and (condition == 'incapacitated' or condition
         == 'paralyzed' or condition == 'petrified' or condition == 'stunned' or condition == 'unconscious')
       on_true:
@@ -91445,6 +91930,7 @@ tools:
     - call: refresh_all_srd_timed_condition_targets
       params:
         lasting_state: state
+    - call: raise_srd_prone_creatures
     - call: clear_elapsed_srd_opportunity_blocks
       params:
         lasting_state: state
@@ -93789,6 +94275,103 @@ tools:
     - param_spell_cast_id_d28958f249bbf42c
     - param_spell_cast_owner_f05fc35da48cbe1f
     - param_time_stop_state_ffde41c75687f2dd
+  show_srd_end_turn_save:
+    effects:
+    - set:
+        field: _end_turn_save_spell
+        value: '''The effect'''
+    - set:
+        field: _end_turn_save_spell
+        value: definitions.srd_lite_spell_display_names[spell]
+      condition: spell in definitions.srd_lite_spell_display_names
+    - set:
+        field: _end_turn_save_name
+        value: definitions.srd_advancement_ability_names[ability]
+    - set:
+        field: _end_turn_save_after
+        value: ''''''
+    - set:
+        field: _end_turn_save_after
+        value: '''. '' + _end_turn_save_spell + '' continues.'''
+      condition: after == 'continues'
+    - set:
+        field: _end_turn_save_after
+        value: '''. '' + _end_turn_save_spell + '' ends.'''
+      condition: after == 'ends'
+    - set:
+        field: _end_turn_save_after
+        value: '''. Falls asleep.'''
+      condition: after == 'falls_asleep'
+    - set:
+        field: _end_turn_save_ended
+        value: null
+    - set:
+        field: _end_turn_save_ended
+        value: _end_turn_save_spell + ' (saving throw succeeded)'
+      condition: after == 'ends'
+    - set:
+        field: _end_turn_save_label
+        value: creature + ' · ' + _end_turn_save_spell
+    - condition: save_d20 == null
+      on_true:
+      - set:
+          field: _end_turn_save_unrolled
+          value: '''Automatic failure. No roll'''
+      - set:
+          field: _end_turn_save_unrolled
+          value: '''Automatic success. No roll'''
+        condition: save_outcome == 'success'
+      - set:
+          field: _end_turn_save_row
+          value:
+            label: _end_turn_save_label
+            value: _end_turn_save_unrolled + _end_turn_save_after
+      on_false:
+      - call: format_srd_information_projection
+        params:
+          message: '{_end_turn_save_name} saving throw · DC {save_dc} · {save_outcome}{_end_turn_save_after}'
+        export_context:
+          _end_turn_save_caption: _info_projection_message
+      - set:
+          field: _end_turn_save_row
+          value:
+            label: _end_turn_save_label
+            value: _end_turn_save_caption
+            equation:
+              die_sides: 20
+              roll: save_d20
+              modifier: save_modifier
+              total: save_total
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: creature
+      type: string
+    - name: spell
+      type: string
+    - name: ability
+      type: string
+    - name: save_dc
+      type: integer
+    - name: save_outcome
+      type: string
+    - name: save_d20
+      type: integer
+      required: false
+    - name: save_modifier
+      type: integer
+      required: false
+    - name: save_total
+      type: integer
+      required: false
+    - name: after
+      type: enum
+      enum_values:
+      - ends
+      - continues
+      - falls_asleep
+      - none
   record_srd_end_turn_save:
     effects:
     - set:
@@ -93808,11 +94391,20 @@ tools:
       params:
         target_state: '{_target_state_id}'
       condition: target_state.has_control_affliction_sources == true
-    - call: end_srd_control_order_turn
-      params:
-        target_state: '{_target_state_id}'
-        lasting_state: '{_lasting_state_id}'
-      condition: target_state.has_control_order_sources == true
+    - set:
+        field: _timed_condition_ended
+        value: []
+    - condition: target_state.has_control_order_sources == true
+      on_true:
+      - call: end_srd_control_order_turn
+        params:
+          target_state: '{_target_state_id}'
+          lasting_state: '{_lasting_state_id}'
+        export_context:
+          _orders_ended: _orders_ended
+      - set:
+          field: _timed_condition_ended
+          value: _orders_ended
     - set:
         field: _timed_condition_card_title
         value: null
@@ -93906,55 +94498,33 @@ tools:
                 source_id: '{_timed_condition_end_turn_source_id}'
               condition: _timed_condition_end_turn_outcome == 'success'
             - set:
-                field: _timed_condition_source_status
-                value: '''source remains'''
+                field: _timed_condition_after
+                value: '''continues'''
             - set:
-                field: _timed_condition_source_status
-                value: '''source ended'''
+                field: _timed_condition_after
+                value: '''ends'''
               condition: _timed_condition_end_turn_outcome == 'success'
-            - call: record_srd_end_turn_save
+            - call: show_srd_end_turn_save
               params:
-                label: '{_timed_condition_end_turn_source.save_ability} save ({_timed_condition_end_turn_source.condition})'
-                value: 'D20 {_timed_condition_end_turn_roll.total} + ({_timed_condition_save_modifier})
-                  = {_timed_condition_save_total} vs DC {_timed_condition_end_turn_source.save_dc}: {_timed_condition_end_turn_outcome};
-                  {_timed_condition_source_status}'
+                creature: '{target_state.name}'
+                spell: '{_timed_condition_end_turn_source.spell_id}'
+                ability: '{_timed_condition_end_turn_source.save_ability}'
+                save_dc: '{_timed_condition_end_turn_source.save_dc}'
+                save_outcome: '{_timed_condition_end_turn_outcome}'
+                save_d20: '{_timed_condition_end_turn_roll.total}'
+                save_modifier: '{_timed_condition_save_modifier}'
+                save_total: '{_timed_condition_save_total}'
+                after: '{_timed_condition_after}'
               export_context:
-                _timed_condition_save_row: _recorded_save_row
-            - condition: _timed_condition_end_turn_roll != null
-              on_true:
-              - set:
-                  field: _visual_repeat_spell_name
-                  value: _timed_condition_end_turn_source.spell_id
-              - condition: _visual_repeat_spell_name in definitions.srd_lite_spell_display_names
-                on_true:
-                - set:
-                    field: _visual_repeat_spell_name
-                    value: definitions.srd_lite_spell_display_names[_visual_repeat_spell_name]
-              - call: format_srd_information_projection
-                params:
-                  message: '{target_state.name} · {_visual_repeat_spell_name}'
-                export_context:
-                  _visual_repeat_label: _info_projection_message
-              - call: format_srd_information_projection
-                params:
-                  message: '{_timed_condition_end_turn_source.save_ability} saving throw · {_timed_condition_end_turn_source.condition}
-                    · DC {_timed_condition_end_turn_source.save_dc} · {_timed_condition_end_turn_outcome}
-                    · {_timed_condition_source_status}'
-                export_context:
-                  _visual_repeat_caption: _info_projection_message
-              - set:
-                  field: _timed_condition_save_row
-                  value:
-                    label: _visual_repeat_label
-                    value: _visual_repeat_caption
-                    equation:
-                      die_sides: 20
-                      roll: _timed_condition_end_turn_roll.total
-                      modifier: _timed_condition_save_modifier
-                      total: _timed_condition_save_total
+                _end_turn_save_row: _end_turn_save_row
+                _end_turn_save_ended: _end_turn_save_ended
             - list_push:
                 list: _timed_condition_save_details
-                value: _timed_condition_save_row
+                value: _end_turn_save_row
+            - list_push:
+                list: _timed_condition_ended
+                value: _end_turn_save_ended
+              condition: _end_turn_save_ended != null
             - set:
                 field: _timed_condition_card_title
                 value: '''End-turn saves'''
@@ -94006,6 +94576,10 @@ tools:
           lasting_state: '{_lasting_state_id}'
         export_context:
           _control_end_rows: _control_end_rows
+          _control_end_ended: _control_end_ended
+      - set:
+          field: _timed_condition_ended
+          value: _timed_condition_ended + _control_end_ended
       - for_each:
           collection: _control_end_rows
           as: _control_end_row
@@ -119443,6 +120017,12 @@ tools:
         field: _control_save_roll
         value: null
     - set:
+        field: _control_save_modifier
+        value: null
+    - set:
+        field: _control_save_total
+        value: null
+    - set:
         field: _control_save_outcome
         value: '''success'''
     - set:
@@ -119509,6 +120089,12 @@ tools:
       - set:
           field: _control_save_roll
           value: _d20_test
+      - set:
+          field: _control_save_modifier
+          value: _combined_modifier
+      - set:
+          field: _control_save_total
+          value: _adjusted_total
       - set:
           field: _control_save_outcome
           value: _outcome
@@ -120537,6 +121123,9 @@ tools:
     - set:
         field: _control_end_rows
         value: []
+    - set:
+        field: _control_end_ended
+        value: []
     - require:
         condition: target_state.control_confusion_pending != true
         error: Resolve the pending Confusion behavior before ending the turn.
@@ -120609,25 +121198,46 @@ tools:
                 _control_save_outcome: _control_save_outcome
                 _control_save_immune: _control_save_immune
                 _control_save_label: _control_save_label
-                _control_save_detail: _control_save_detail
-                _visual_order_save_row: _visual_order_save_row
+                _control_save_modifier: _control_save_modifier
+                _control_save_total: _control_save_total
             - set:
                 field: target_state.last_control_behavior_save
                 value: _control_save_roll
             - set:
                 field: target_state.last_control_behavior_outcome
                 value: _control_save_outcome
+            - set:
+                field: _control_end_after
+                value: '''continues'''
+            - set:
+                field: _control_end_after
+                value: '''falls_asleep'''
+              condition: _control_source.control_profile == 'sleep'
+            - set:
+                field: _control_end_after
+                value: '''ends'''
+              condition: _control_save_outcome == 'success'
+            - call: show_srd_end_turn_save
+              params:
+                creature: '{target_state.name}'
+                spell: '{_control_source.spell_id}'
+                ability: wisdom
+                save_dc: '{_control_source.save_dc}'
+                save_outcome: '{_control_save_outcome}'
+                save_d20: '{_control_save_roll.total}'
+                save_modifier: '{_control_save_modifier}'
+                save_total: '{_control_save_total}'
+                after: '{_control_end_after}'
+              export_context:
+                _end_turn_save_row: _end_turn_save_row
+                _end_turn_save_ended: _end_turn_save_ended
             - list_push:
                 list: _control_end_rows
-                value:
-                  label: _control_source.spell_id
-                  value: _control_save_detail
-            - condition: (_control_source.spell_id == 'fear' or _control_source.spell_id == 'sleep') and
-                _visual_order_save_row != null
-              on_true:
-              - list_push:
-                  list: _control_end_rows
-                  value: _visual_order_save_row
+                value: _end_turn_save_row
+            - list_push:
+                list: _control_end_ended
+                value: _end_turn_save_ended
+              condition: _end_turn_save_ended != null
             - condition: _control_save_outcome == 'success'
               on_true:
               - call: retire_srd_timed_condition_source
@@ -142614,7 +143224,9 @@ tools:
     - param_instance_id_423087afbc55012d
     - param_lasting_state_7bff8d20c3cf7d0f
   move_srd_scene_creature:
-    description: Combat only. Follow a legal creature-space route and consume its actual movement cost.
+    description: Combat only. Follow a legal creature-space route and consume its actual movement cost. A
+      Prone creature crawls at 1 extra foot for each foot; if it gets up first, call change_srd_posture before
+      this.
     effects:
     - call: qualify_srd_creature_space_route
       params:
@@ -142627,6 +143239,25 @@ tools:
         witness_state_ids: '{witness_state_ids}'
         known_spell_effect: '{known_spell_effect}'
       export_context: '*'
+    - set:
+        field: _crawl_text
+        value: null
+    - set:
+        field: _crawl_text
+        value: '''Prone: each foot costs 1 extra foot'''
+      condition: '''prone'' in actor_state.conditions'
+    - condition: _crawl_text != null
+      on_true:
+      - call: read_srd_player_sight
+        params:
+          actor_state: '{_actor_state_id}'
+          lasting_state: '{_lasting_state_id}'
+        export_context:
+          _player_cannot_see: _player_cannot_see
+      - set:
+          field: _crawl_text
+          value: null
+        condition: _player_cannot_see == true
     - set:
         field: _detour_walk_points
         value: _detour_route.points
@@ -142709,6 +143340,10 @@ tools:
         - label: Distance (feet)
           value:
             path: context._scene_movement_distance
+        - label: Crawling
+          value:
+            path: context._crawl_text
+          optional: true
         - label: Movement spent (feet)
           value:
             path: context._scene_movement_cost
@@ -144013,6 +144648,9 @@ tools:
   end_srd_control_order_turn:
     effects:
     - set:
+        field: _orders_ended
+        value: []
+    - set:
         field: _order_ids
         value: []
     - set:
@@ -144029,11 +144667,16 @@ tools:
         - require:
             condition: _order.order_pending != true
             error: Perform the active source-owned order before ending this turn.
-        - call: retire_srd_timed_condition_source
-          params:
-            lasting_state: '{_lasting_state_id}'
-            source_id: '{_order_id}'
-          condition: _order.control_profile == 'command' and target_state.turns_started >= _order.order_next_turn
+        - condition: _order.control_profile == 'command' and target_state.turns_started >= _order.order_next_turn
+          on_true:
+          - call: retire_srd_timed_condition_source
+            params:
+              lasting_state: '{_lasting_state_id}'
+              source_id: '{_order_id}'
+          - list_push:
+              list: _orders_ended
+              value: definitions.srd_lite_spell_display_names.command + ' (its time ran out)'
+            condition: _order.installed == true
     - call: refresh_srd_timed_condition_target
       params:
         target_state: '{_target_state_id}'
@@ -160640,9 +161283,6 @@ tools:
     - set:
         field: _hide_observer_sees
         value: false
-    - set:
-        field: _hide_observer_near
-        value: false
     - condition: observer_state.is_alive == true
       on_true:
       - call: resolve_srd_observer_visibility
@@ -160651,14 +161291,9 @@ tools:
           subject_state: '{_actor_state_id}'
         export_context:
           _observer_can_see_subject: _observer_can_see_subject
-          _scene_distance: _scene_distance
-          _scene_same_plane: _scene_same_plane
       - set:
           field: _hide_observer_sees
           value: _observer_can_see_subject
-      - set:
-          field: _hide_observer_near
-          value: _scene_same_plane == true and _scene_distance <= 5
     metadata:
       category: internal
       visible_to_player: false
@@ -160703,9 +161338,6 @@ tools:
     - set:
         field: _hide_actual_outside
         value: outside_enemy_line_of_sight
-    - set:
-        field: _hide_actual_near
-        value: enemy_within_5_feet
     - condition: lasting_state.has_divination_spells == true
       on_true:
       - call: collect_srd_mind_spike_observers
@@ -160744,9 +161376,6 @@ tools:
         - set:
             field: _hide_actual_outside
             value: true
-        - set:
-            field: _hide_actual_near
-            value: false
         - for_each:
             collection: _hide_divination_enemies
             as: _hide_divination_enemy
@@ -160760,18 +161389,13 @@ tools:
                 observer_state: '{_hide_divination_enemy}'
               export_context:
                 _hide_observer_sees: _hide_observer_sees
-                _hide_observer_near: _hide_observer_near
             - set:
                 field: _hide_actual_outside
                 value: false
               condition: _hide_observer_sees == true
-            - set:
-                field: _hide_actual_near
-                value: true
-              condition: _hide_observer_near == true
     - require:
-        condition: _hide_actual_outside == true and _hide_actual_near == false
-        error: Mind Spike Hide requires actual enemy sight and proximity checks.
+        condition: _hide_actual_outside == true
+        error: An enemy can see this creature here, so it can't Hide. Check input 'outside_enemy_line_of_sight'.
     metadata:
       category: internal
       visible_to_player: false
@@ -160783,7 +161407,6 @@ tools:
       resolve: entity_list
       max_items: 64
     - param_outside_enemy_line_of_sight_acabc0b9623c488b
-    - param_enemy_within_5_feet_d4ad3b486715dc21
     - param_lasting_state_7bff8d20c3cf7d0f
   record_srd_search_observation:
     effects:
@@ -161117,6 +161740,7 @@ tools:
         distance: '{amount}'
         difficult_terrain: false
         known_spell_effect: '{known_spell_effect}'
+        cost_counted: true
       condition: combat.encounter_active == true
     - condition: combat.encounter_active != true
       on_true:
@@ -172619,6 +173243,7 @@ tools:
             difficult_terrain: false
             movement_kind: '{_ordinary_swim_budget_mode}'
             known_spell_effect: '{known_spell_effect}'
+            cost_counted: true
       on_false:
       - require:
           condition: combat.encounter_active == true
@@ -184592,6 +185217,9 @@ tools:
     - param_lasting_state_f791c68f01bb49c8
   resolve_srd_environment_hazard_end_turn:
     effects:
+    - set:
+        field: _hazard_end_rows
+        value: []
     - call: initialize_srd_lite_constants_b0687c946dfe
       export_context: '*'
     - call: initialize_srd_lite_constants_f68db9f9b129
@@ -184618,6 +185246,9 @@ tools:
             condition: _environment_area.mode == 'woodland' or _environment_area.mode == 'animals'
           - call: initialize_srd_lite_constants_7eb4f21460ba
             export_context: '*'
+          - set:
+              field: _insect_damage_row
+              value: null
           - call: resolve_srd_environment_sphere_event
             params:
               target_state: '{_target_state_id}'
@@ -184630,6 +185261,32 @@ tools:
               _lite_insect_child_summary_rows: _lite_insect_summary_rows
               _lite_insect_child_detail_rows: _lite_insect_detail_rows
               _lite_insect_child_applied: _lite_insect_applied
+              _insect_damage_row: _lite_insect_damage_row
+              _insect_save_roll: _d20_test
+              _insect_save_outcome: _outcome
+              _insect_save_modifier: _lite_insect_save_modifier
+              _insect_save_total: _lite_insect_save_total
+          - condition: _environment_area.mode == 'insects' and _insect_damage_row != null
+            on_true:
+            - call: show_srd_end_turn_save
+              params:
+                creature: '{target_state.name}'
+                spell: '{_environment_area.spell}'
+                ability: constitution
+                save_dc: '{_environment_area.save_dc}'
+                save_outcome: '{_insect_save_outcome}'
+                save_d20: '{_insect_save_roll.total}'
+                save_modifier: '{_insect_save_modifier}'
+                save_total: '{_insect_save_total}'
+                after: none
+              export_context:
+                _end_turn_save_row: _end_turn_save_row
+            - list_push:
+                list: _hazard_end_rows
+                value: _end_turn_save_row
+            - list_push:
+                list: _hazard_end_rows
+                value: _insect_damage_row
           - set:
               field: _lite_insect_summary_rows
               value: _lite_insect_summary_rows + _lite_insect_child_summary_rows
@@ -221458,6 +222115,21 @@ tools:
       export_context:
         _environment_area_key: _info_projection_message
     - set:
+        field: _d20_test
+        value: null
+    - set:
+        field: _outcome
+        value: null
+    - set:
+        field: _lite_insect_damage_row
+        value: null
+    - set:
+        field: _lite_insect_save_modifier
+        value: null
+    - set:
+        field: _lite_insect_save_total
+        value: null
+    - set:
         field: _sphere_event_source
         value: lasting_state.persistent_spell_areas[_environment_area_key]
     - set:
@@ -221688,8 +222360,8 @@ tools:
                   after save and defenses
               export_context:
                 _info_projection_message: _info_projection_message
-            - list_push:
-                list: _lite_insect_detail_rows
+            - set:
+                field: _lite_insect_damage_row
                 value:
                   label: _spell_target_detail.label
                   value: _info_projection_message
@@ -221699,6 +222371,9 @@ tools:
                     roll: _sphere_damage_roll.total
                     modifier: 0
                     total: _sphere_damage_roll.total
+            - list_push:
+                list: _lite_insect_detail_rows
+                value: _lite_insect_damage_row
             - set:
                 field: _lite_insect_applied
                 value: _effective_damage
@@ -277989,7 +278664,7 @@ tools:
             on_true:
             - call: resolve_srd_hallow_benefits
               params:
-                target_state: '{target}'
+                target_state: '{_target_id}'
               export_context:
                 _hallow_resistances: _hallow_resistances
                 _hallow_vulnerabilities: _hallow_vulnerabilities
@@ -278170,13 +278845,16 @@ tools:
         - apply_condition:
             target: target
             condition: unconscious
+        - call: lay_srd_creature_prone
+          params:
+            target: '{_target_id}'
         - set:
             field: target.superior_defense_expires_tick
             value: null
           condition: target.superior_defense_expires_tick != null
         - call: end_srd_rage
           params:
-            actor_state: '{target}'
+            actor_state: '{_target_id}'
           condition: target.rage_active == true
       - condition: _hp_before == 0 and _effective_damage > 0 and target.creature_kind == 'character' and
           target.is_alive == true
@@ -287050,6 +287728,9 @@ tools:
         - apply_condition:
             target: target
             condition: unconscious
+        - call: lay_srd_creature_prone
+          params:
+            target: '{target}'
         - set:
             field: target.superior_defense_expires_tick
             value: null
@@ -287337,6 +288018,14 @@ tools:
       - remove_condition:
           target: target
           condition: unconscious
+      - call: lay_srd_creature_prone
+        params:
+          target: '{target}'
+        condition: combat.encounter_active == true
+      - call: raise_srd_prone_creature
+        params:
+          target: '{target}'
+        condition: combat.encounter_active != true
       - set:
           field: target.death_successes
           value: 0
@@ -292868,6 +293557,9 @@ tools:
         - apply_condition:
             target: target
             condition: unconscious
+        - call: lay_srd_creature_prone
+          params:
+            target: '{target}'
         - set:
             field: target.superior_defense_expires_tick
             value: null
@@ -293884,6 +294576,9 @@ tools:
         - apply_condition:
             target: target
             condition: unconscious
+        - call: lay_srd_creature_prone
+          params:
+            target: '{target}'
         - set:
             field: target.superior_defense_expires_tick
             value: null
@@ -297009,6 +297704,9 @@ tools:
         - apply_condition:
             target: target
             condition: unconscious
+        - call: lay_srd_creature_prone
+          params:
+            target: '{target}'
         - set:
             field: target.superior_defense_expires_tick
             value: null
@@ -299249,6 +299947,9 @@ tools:
         - apply_condition:
             target: target
             condition: unconscious
+        - call: lay_srd_creature_prone
+          params:
+            target: '{target}'
         - set:
             field: target.superior_defense_expires_tick
             value: null
@@ -309606,13 +310307,16 @@ tools:
         - apply_condition:
             target: target
             condition: unconscious
+        - call: lay_srd_creature_prone
+          params:
+            target: '{_target_id}'
         - set:
             field: target.superior_defense_expires_tick
             value: null
           condition: target.superior_defense_expires_tick != null
         - call: end_srd_rage
           params:
-            actor_state: '{target}'
+            actor_state: '{_target_id}'
           condition: target.rage_active == true
       - condition: _hp_before == 0 and _effective_damage > 0 and target.creature_kind == 'character' and
           target.is_alive == true
@@ -310471,13 +311175,16 @@ tools:
         - apply_condition:
             target: target
             condition: unconscious
+        - call: lay_srd_creature_prone
+          params:
+            target: '{_target_id}'
         - set:
             field: target.superior_defense_expires_tick
             value: null
           condition: target.superior_defense_expires_tick != null
         - call: end_srd_rage
           params:
-            actor_state: '{target}'
+            actor_state: '{_target_id}'
           condition: target.rage_active == true
       - condition: _hp_before == 0 and _effective_damage > 0 and target.creature_kind == 'character' and
           target.is_alive == true
@@ -334730,6 +335437,7 @@ tools:
           difficult_terrain: false
           movement_kind: walk
           known_spell_effect: '{known_spell_effect}'
+          cost_counted: true
       on_false:
       - call: derive_srd_scene_movement_budget
         params:
@@ -359971,6 +360679,7 @@ tools:
         _timed_condition_card_title: _timed_condition_card_title
         _timed_condition_save_details: _timed_condition_save_details
         _timed_condition_end_turn_rolls: _timed_condition_end_turn_rolls
+        _timed_condition_ended: _timed_condition_ended
     - set:
         field: _end_turn_rows
         value: _turn_effect_rows
@@ -360002,9 +360711,6 @@ tools:
           value:
             label: '''Self-Restoration removed'''
             value: _self_restoration_removed
-    - set:
-        field: _end_turn_save_count
-        value: len(_timed_condition_save_details)
     - call: resolve_srd_slow_end_turn
       params:
         target_state: '{_actor_id}'
@@ -360020,6 +360726,9 @@ tools:
       condition: lasting_state.has_spell_environments == true
     - call: initialize_srd_lite_constants_7eb4f21460ba
       export_context: '*'
+    - set:
+        field: _hazard_end_rows
+        value: []
     - call: resolve_srd_environment_hazard_end_turn
       params:
         target_state: '{_actor_id}'
@@ -360030,6 +360739,7 @@ tools:
         _lite_insect_child_summary_rows: _lite_insect_summary_rows
         _lite_insect_child_detail_rows: _lite_insect_detail_rows
         _lite_insect_child_applied: _lite_insect_applied
+        _hazard_end_rows: _hazard_end_rows
     - set:
         field: _lite_insect_summary_rows
         value: _lite_insect_summary_rows + _lite_insect_child_summary_rows
@@ -360046,7 +360756,7 @@ tools:
           value: []
     - set:
         field: _end_turn_rows
-        value: _end_turn_rows + _lite_insect_detail_rows
+        value: _end_turn_rows + _hazard_end_rows
     - condition: actor.rage_active == true and actor.rage_started_turn != _ending_turn and actor.rage_renewed_turn
         != _ending_turn
       on_true:
@@ -360127,19 +360837,46 @@ tools:
             list: _end_turn_rows
             value: _steed_end_row
     - set:
+        field: _end_turn_save_count
+        value: 0
+    - for_each:
+        collection: _end_turn_rows
+        as: _end_turn_thrown_row
+        do:
+        - set:
+            field: _end_turn_save_count
+            value: _end_turn_save_count + 1
+          condition: _end_turn_thrown_row.equation != null and _end_turn_thrown_row.equation.die_sides == 20
+    - set:
+        field: _end_turn_ended
+        value: null
+    - for_each:
+        collection: _timed_condition_ended
+        as: _end_turn_ended_effect
+        do:
+        - condition: _end_turn_ended == null
+          on_true:
+          - set:
+              field: _end_turn_ended
+              value: _end_turn_ended_effect
+          on_false:
+          - set:
+              field: _end_turn_ended
+              value: _end_turn_ended + ', ' + _end_turn_ended_effect
+    - set:
         field: _end_turn_card_title
         value: null
     - set:
         field: _end_turn_card_title
         value: '''End of turn'''
-      condition: len(_end_turn_rows) > 0
+      condition: len(_end_turn_rows) > 0 or _end_turn_ended != null
     - set:
         field: _end_turn_conditions
         value: null
     - set:
         field: _end_turn_conditions
         value: actor.conditions
-      condition: _end_turn_save_count > 0 or _self_restoration_removed != null
+      condition: _end_turn_save_count > 0 or _end_turn_ended != null or _self_restoration_removed != null
     - set:
         field: actor.flurry_attacks_remaining
         value: 0
@@ -360233,6 +360970,60 @@ tools:
       - set:
           field: _end_turn_display_conditions
           value: _end_turn_conditions
+    - set:
+        field: _end_turn_creature
+        value: actor.name
+    - set:
+        field: _player_cannot_see
+        value: false
+    - call: read_srd_player_sight
+      params:
+        actor_state: '{_actor_id}'
+        lasting_state: '{_lasting_state_id}'
+      export_context:
+        _player_cannot_see: _player_cannot_see
+      condition: _end_turn_card_title != null
+    - condition: _player_cannot_see == true
+      on_true:
+      - for_each:
+          collection: _end_turn_rows
+          as: _unseen_row
+          do:
+          - narrate:
+              text: 'The player can''t see this creature and isn''t shown this. {_unseen_row.label}: {_unseen_row.value}'
+              style: system
+      - condition: _end_turn_ended != null and len(_end_turn_rows) == 0
+        on_true:
+        - narrate:
+            text: 'The player can''t see this creature and isn''t shown this. Ended: {_end_turn_ended}'
+            style: system
+      - set:
+          field: _end_turn_rows
+          value: []
+      - set:
+          field: _spell_featured_equations
+          value: []
+      - set:
+          field: _end_turn_save_count
+          value: 0
+      - set:
+          field: _turn_effect_count
+          value: 0
+      - set:
+          field: _turn_effect_damage_applied
+          value: 0
+      - set:
+          field: _end_turn_ended
+          value: null
+      - set:
+          field: _end_turn_creature
+          value: null
+      - set:
+          field: _end_turn_display_conditions
+          value: null
+      - set:
+          field: _end_turn_card_title
+          value: null
     narrative:
       on_success: The package combat budget is closed.
       on_failure: The combat turn cannot end.
