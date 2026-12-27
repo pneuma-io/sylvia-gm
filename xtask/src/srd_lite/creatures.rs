@@ -85,6 +85,11 @@ const ELSEWHERE: &[&str] = &[
 struct Damage {
     /// "2d6", "d8", or "" for a flat amount, which is then the modifier.
     dice: String,
+    /// The 2 and the 6 of "2d6", for rules that take them apart. None for a flat amount.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    count: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    die: Option<String>,
     modifier: i64,
     #[serde(rename = "damage_type")]
     kind: String,
@@ -542,12 +547,13 @@ fn ends_here(rest: &str) -> bool {
 fn damage(found: &Captures) -> Damage {
     let kind = found[6].to_lowercase();
     if let Some(flat) = group(found, 5) {
-        return Damage { dice: String::new(), modifier: number(&flat), kind };
+        return Damage { dice: String::new(), count: None, die: None, modifier: number(&flat), kind };
     }
-    let dice =
-        if &found[1] == "1" { format!("d{}", &found[2]) } else { format!("{}d{}", &found[1], &found[2]) };
+    let (count, die) = (number(&found[1]), found[2].to_owned());
+    let dice = if count == 1 { format!("d{die}") } else { format!("{count}d{die}") };
     let sign = if group(found, 3).is_some_and(|sign| sign != "+") { -1 } else { 1 };
-    Damage { dice, modifier: sign * group(found, 4).map_or(0, |modifier| number(&modifier)), kind }
+    let modifier = sign * group(found, 4).map_or(0, |modifier| number(&modifier));
+    Damage { dice, count: Some(count), die: Some(die), modifier, kind }
 }
 
 /// The data in an outcome's words, and the words from the first clause this can't read.
@@ -1298,15 +1304,15 @@ mod tests {
             of(&hound, "Bite"),
             serde_json::json!({"usable": true, "cost": "action",
                 "attack": {"mode": "melee", "to_hit": 5, "reach": 5},
-                "hit": {"damage": [{"dice": "d8", "modifier": 3, "damage_type": "piercing"},
-                                   {"dice": "d6", "modifier": 0, "damage_type": "fire"}]}})
+                "hit": {"damage": [{"dice": "d8", "count": 1, "die": "8", "modifier": 3, "damage_type": "piercing"},
+                                   {"dice": "d6", "count": 1, "die": "6", "modifier": 0, "damage_type": "fire"}]}})
         );
         assert_eq!(
             of(&hound, "Fire Breath"),
             serde_json::json!({"usable": true, "cost": "action", "recharge": 5,
                 "effects": [{"only": {}, "targets": {"area": {"shape": "cone", "feet": 15}},
                     "save": {"ability": "dexterity", "dc": 12},
-                    "failure": {"damage": [{"dice": "5d6", "modifier": 0, "damage_type": "fire"}]},
+                    "failure": {"damage": [{"dice": "5d6", "count": 5, "die": "6", "modifier": 0, "damage_type": "fire"}]},
                     "half_on_success": true}]})
         );
     }
