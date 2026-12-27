@@ -1,0 +1,3 @@
+# The tests of a burst drawn around its target set what the page reads for it: the spells a creature can
+# cast from the map, the slot they take, and how wide the target's space is. The page itself names no more.
+ruleset-names tests +6
