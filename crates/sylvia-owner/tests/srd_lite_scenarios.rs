@@ -17750,7 +17750,7 @@ fn metamagic_chosen_in_042_is_saved_by_the_update() {
         let award = tool(
             "award_srd_advancement",
             json!({
-            "character": who, "character_state": who, "award_id": format!("ra-01-road-refuge-{who}"), "xp": 0,
+            "character": who, "character_state": who, "award_id": "ra-01-road-refuge", "xp": 0,
             "evidence": "The party reached the Road Refuge."}),
         );
         [
