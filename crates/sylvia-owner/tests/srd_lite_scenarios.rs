@@ -3549,7 +3549,7 @@ fn ending_the_turn_lands_an_unfinished_cantrip_that_hits() {
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn ending_the_turn_finishes_every_ray_of_an_unfinished_spell() {
     let neri = NeriCast::new("scorching_ray", "cast-spell", "spell_slot_2", json!({})).caster(None);
-    let result = play(ends_the_turn_unfinished(
+    let scenario = ends_the_turn_unfinished(
         "unfinished-scorching-ray",
         neri,
         WOLF_AWAY,
@@ -3563,7 +3563,8 @@ fn ending_the_turn_finishes_every_ray_of_an_unfinished_spell() {
             .concat()
             .into(),
         finished_first(2, 1),
-    ));
+    );
+    let result = play_then(scenario, |directory| the_page_test_draws(directory, "rays"));
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
