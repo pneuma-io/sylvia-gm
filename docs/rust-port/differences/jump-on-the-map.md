@@ -10,3 +10,6 @@ uses the same rule. The figure lands where the jump ends and each foot is spent 
 Terrain. A jump clears what is no taller than a quarter of its length. Landing in Difficult Terrain asks for
 the Acrobatics check. A jump that is too far, blocked, or longer than the movement left is refused before
 anything is spent. A high jump is still the Game Master's to call.
+
+A walk or jump that would end in another creature's space is now refused with "A move can't end there. Choose
+another spot." The old words told the player of a creature they may not have seen, and named a tool's input.

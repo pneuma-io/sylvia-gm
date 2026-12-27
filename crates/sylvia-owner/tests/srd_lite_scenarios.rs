@@ -7735,7 +7735,7 @@ fn a_move_cannot_end_in_a_dying_characters_space() {
             {"kind": "narration", "text": "Neri kneels beside Oren."}
         ], "expect": [
             {"subject": "tool_results", "path": [2, "result", "reason"],
-             "equals": "A willing move cannot end in another creature's occupied space. Check input 'destination'."},
+             "equals": "A move can't end there. Choose another spot."},
             {"subject": "state", "path": [LASTING, "spatial_scene", "entities", 0, "position"],
              "equals": [0.0, 0.0, 0.0]}
         ]}]
@@ -7762,7 +7762,7 @@ fn a_living_enemy_still_blocks_a_move() {
         json!([
             {"subject": "state", "path": [ENTITIES, "wolf-1", "is_alive"], "equals": true},
             {"subject": "tool_results", "path": [4, "result", "reason"],
-             "equals": "A willing move cannot end in another creature's occupied space. Check input 'destination'."}
+             "equals": "A move can't end there. Choose another spot."}
         ]),
     );
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
@@ -18958,8 +18958,9 @@ fn the_jump_button_lands_the_figure() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
-/// A wolf the player hasn't seen stands in the way. The map offers the jump and says nothing of it, and the
-/// jump is refused in the words a wall gets. One that is too far says how far he can go.
+/// A wolf the player hasn't seen stands in the way. The map offers the jump and says nothing of it. The jump
+/// over it is refused in the words a wall gets, and one that would end in its space names nobody. One that is
+/// too far says how far he can go.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_refused_jump_gives_no_hidden_creature_away() {
@@ -18971,10 +18972,14 @@ fn a_refused_jump_gives_no_hidden_creature_away() {
     let result = bram_leaps(
         "jump-past-an-unseen-wolf",
         |scene| {
-            scene["entities"][1]["position"] = json!([5, 0, 0]);
+            scene["entities"][1]["position"] = json!([4, 3.2, 0]);
             scene["entities"][1]["metadata"].as_object_mut().unwrap().remove("player");
         },
-        vec![presses("blocked", 8, NO_CLEAR_JUMP), presses("too-far", -9, TOO_FAR_TO_JUMP)],
+        vec![
+            presses("blocked", 8, NO_CLEAR_JUMP),
+            presses("into-it", 6, "A move can't end there. Choose another spot."),
+            presses("too-far", -9, TOO_FAR_TO_JUMP),
+        ],
         vec![],
         |directory| {
             let says = the_map_says(directory, jump_button(), lands_at(8));

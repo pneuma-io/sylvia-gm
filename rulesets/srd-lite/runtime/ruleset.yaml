@@ -54869,7 +54869,7 @@ tools:
                       blocking: _space_allowed != true
                 - require:
                     condition: endpoint != true or _space_overlap.ends_inside != true
-                    error: A willing move cannot end in another creature's occupied space. Check input 'destination'.
+                    error: A move can't end there. Choose another spot.
                 - require:
                     condition: passage != true or _space_overlap.hit != true or _space_allowed == true or
                       _space_overlap.starts_inside == true
