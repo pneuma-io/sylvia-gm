@@ -109,6 +109,34 @@ pub fn expand(ruleset: &mut Data) -> Origins {
         let authored = |key: &str| format!("{SECTION}.features.{name}.use.{key}");
         let (chosen, other) =
             (format!("{} == '{name}'", uses.feature), format!("{} != '{name}'", uses.feature));
+        let picked: Vec<&str> = ["picks", "chosen"]
+            .iter()
+            .filter_map(|key| used.get_str(key))
+            .filter_map(|inputs| if let Data::Dict(inputs) = inputs { Some(inputs) } else { None })
+            .flatten()
+            .filter_map(|(input, _)| if let Data::Str(input) = input { Some(&**input) } else { None })
+            .collect();
+        let needs = items(used.get_str("needs"));
+        let several = needs.len() > 1;
+        // What must be true whatever is picked is said first: there may be nothing to pick because of it.
+        let (mut first, mut then) = (Vec::new(), Vec::new());
+        for (index, mut need) in needs.into_iter().enumerate() {
+            let condition = need.get_str("condition").map(super::data_ops::to_str).unwrap_or_default();
+            let mut words = condition.split(|letter: char| !letter.is_alphanumeric() && letter != '_');
+            let list = if words.any(|word| picked.contains(&word)) { &mut then } else { &mut first };
+            set(&mut need, "condition", text(format!("{other} or ({condition})")));
+            if need.get_str("error").is_none() {
+                if let Some(reason) = need.get_str("reason").cloned() {
+                    set(&mut need, "error", reason);
+                }
+            }
+            let at = if several { format!("{}[{index}]", authored("needs")) } else { authored("needs") };
+            list.push((at, need));
+        }
+        for (at, need) in first {
+            origins.add(written("pre_conditions", conditions.len()), at);
+            conditions.push(need);
+        }
         // A pick is asked of whoever uses this feature, and of nobody who uses another.
         if let Some(Data::Dict(picks)) = used.get_str("picks") {
             for (input, _) in picks {
@@ -133,17 +161,7 @@ pub fn expand(ruleset: &mut Data) -> Origins {
                 ]));
             }
         }
-        let needs = items(used.get_str("needs"));
-        let several = needs.len() > 1;
-        for (index, mut need) in needs.into_iter().enumerate() {
-            let condition = need.get_str("condition").map(super::data_ops::to_str).unwrap_or_default();
-            set(&mut need, "condition", text(format!("{other} or ({condition})")));
-            if need.get_str("error").is_none() {
-                if let Some(reason) = need.get_str("reason").cloned() {
-                    set(&mut need, "error", reason);
-                }
-            }
-            let at = if several { format!("{}[{index}]", authored("needs")) } else { authored("needs") };
+        for (at, need) in then {
             origins.add(written("pre_conditions", conditions.len()), at);
             conditions.push(need);
         }
@@ -279,12 +297,25 @@ spends:
         let origins = expand(&mut ruleset);
         let tool = ruleset.get_str("tools").and_then(|tools| tools.get_str("use_knack")).expect("the tool");
         let Some(Data::List(conditions)) = tool.get_str("pre_conditions") else { panic!("conditions") };
+        // What it needs whatever is picked comes before the pick, and what reads the pick after it.
+        assert_eq!(json(conditions[1].get_str("condition")), "knack != 'flare' or (state.dark or state.fog)");
+        assert_eq!(json(conditions[2].get_str("condition")), "knack != 'flare' or street != null");
+        assert_eq!(json(conditions[2].get_str("error")), "'flare' needs street.");
+        for (written, authored) in [(1, "needs"), (2, "picks.street")] {
+            assert_eq!(
+                origins.restored(&format!("$.tools.use_knack.pre_conditions[{written}]")),
+                format!("$.character_features.features.flare.use.{authored}")
+            );
+        }
+        let mut ruleset = data(&RUNTIME.replace(
+            "        needs: {condition: state.dark or state.fog,",
+            "        picks: {street: {from: state.streets, label: value}}\n        needs: {condition: street in state.dark,",
+        ));
+        expand(&mut ruleset);
+        let tool = ruleset.get_str("tools").and_then(|tools| tools.get_str("use_knack")).expect("the tool");
+        let Some(Data::List(conditions)) = tool.get_str("pre_conditions") else { panic!("conditions") };
         assert_eq!(json(conditions[1].get_str("condition")), "knack != 'flare' or street != null");
-        assert_eq!(json(conditions[1].get_str("error")), "'flare' needs street.");
-        assert_eq!(
-            origins.restored("$.tools.use_knack.pre_conditions[1]"),
-            "$.character_features.features.flare.use.picks.street"
-        );
+        assert_eq!(json(conditions[2].get_str("condition")), "knack != 'flare' or (street in state.dark)");
     }
 
     #[test]

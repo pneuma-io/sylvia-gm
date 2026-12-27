@@ -955,8 +955,9 @@ A `use` holds any of these:
   creature on a map, each with the player's words for when nothing is chosen yet:
   `{friend: Choose who to shine it at first.}`. Like a pick, each is an optional input of the tool.
 - `needs`: what must be true, each a `condition` over the tool's inputs with the player's `reason`,
-  and the Game Master's `error` where that differs. `opens: between_levels` makes a press open the
-  character's card of choices, as in a tool's `pre_conditions`.
+  and the Game Master's `error` where that differs. One whose `condition` reads no pick is told before the
+  picks are asked for. `opens: between_levels` makes a press open the character's card of choices, as in a
+  tool's `pre_conditions`.
 - `spends`: what it costs, written as a tool's `spends`. The one who uses it pays.
 - `limit`: how many `times` `per` period. `times` is a number, or an expression over `actor`,
   `actor_state`, `level` and `definitions`.

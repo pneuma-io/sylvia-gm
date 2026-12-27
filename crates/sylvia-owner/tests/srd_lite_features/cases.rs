@@ -49,7 +49,7 @@
 //! other button of the map, with what the player picks for it.
 //! `{"chooses": {"metamagic": ["quickened_spell"]}}` is the card on which a player picks what their level
 //! already gave them. With `"refused": true` beside what the player presses, the game turns it down, and
-//! `answered.refused` is what it says.
+//! `answered.refused` is what it says. `answered.code` is `choices_missing` where a press opens the card.
 //! A play's fight is with a wolf, `at` so many
 //! feet, whose stat block `wolf` changes; `others` are more creatures, each with its `creature_id` and
 //! where it stands (`"at": [0, 20]`), and with `"others_fight": true` they have turns too, in the order
@@ -743,9 +743,13 @@ fn played(class: &str, case: &J, play_of_it: &J) -> Result<Option<String>, Strin
                 None => ("dnd-character", "feature"),
             };
             let looks = one["only_looks"] == json!(true);
-            steps.push(json!({"kind": "player_action", "confirm": !looks, "preview_only": looks, "expect": expect,
+            let mut pressed = json!({"kind": "player_action", "confirm": !looks, "preview_only": looks,
                 "source": {"kind": "panel", "surface_id": surface, "action_id": format!("{control}.{feature}")},
-                "selection": selection}));
+                "selection": selection, "expect": expect});
+            if one["refused"] == json!(true) {
+                pressed["refused"] = json!(true);
+            }
+            steps.push(pressed);
             continue;
         }
         if let Some(control) = one["on_the_map"].as_str() {

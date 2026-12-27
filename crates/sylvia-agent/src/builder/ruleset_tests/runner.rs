@@ -947,21 +947,32 @@ async fn play_action(
     };
     // `confirm` (Sylvia's own scenarios only, not the Ruleset test format): preview the action,
     // then confirm it with the preview's confirmation, as the player does.
+    let mut turned_down = None;
     if flag(step, "confirm") {
         let preview = PlayerActionRequest { preview_only: true, confirmation: None, ..request.clone() };
-        if let PlayerActionAnswer::Preview(answer) =
-            direct_actions::player_action(store, OWNER_ID, &preview).await?
-        {
-            request.confirmation = answer.get("confirmation").and_then(Json::as_str).map(str::to_owned);
+        match direct_actions::player_action(store, OWNER_ID, &preview).await {
+            Ok(PlayerActionAnswer::Preview(answer)) => {
+                request.confirmation = answer.get("confirmation").and_then(Json::as_str).map(str::to_owned);
+            }
+            Ok(_) => {}
+            Err(error) => turned_down = Some(error),
         }
     }
-    let answer = direct_actions::player_action(store, OWNER_ID, &request).await;
-    // `refused` (Sylvia's own scenarios): the action is refused, and the receipt says why.
+    let answer = match turned_down {
+        Some(error) => Err(error),
+        None => direct_actions::player_action(store, OWNER_ID, &request).await,
+    };
+    // `refused` (Sylvia's own scenarios): the action is refused, and the receipt says why, and by which
+    // code the page would know what answers it.
     if flag(step, "refused") {
         let Err(error) = answer else {
             return Err(ScenarioError::Script("The action ran; the script expected a refusal.".into()));
         };
-        played.receipt = Some(JsonMap::from_iter([("refused".into(), error.into_coded().message.into())]));
+        let error = error.into_coded();
+        played.receipt = Some(JsonMap::from_iter([
+            ("refused".into(), error.message.into()),
+            ("code".into(), error.code.into()),
+        ]));
         return Ok(());
     }
     let answer = answer?;

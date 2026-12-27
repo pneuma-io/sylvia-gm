@@ -3135,6 +3135,15 @@
       {
         "do": [{"use": {"wild_shape": {"beast_form": "wolf"}}}],
         "shows": [{"at": "did.0.status", "equals": "rejected"}, {"at": "hero.resources.wild_shape", "equals": 2}]
+      },
+      {
+        "press": "wild_shape",
+        "refused": true,
+        "shows": [
+          {"at": "answered.refused", "equals": "Choose your Wild Shape forms first."},
+          {"at": "answered.code", "equals": "choices_missing"},
+          {"at": "hero.resources.wild_shape", "equals": 2}
+        ]
       }
     ]
   },
