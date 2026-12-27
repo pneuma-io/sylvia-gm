@@ -9854,7 +9854,7 @@ fn an_orders_armor_is_worn(class: &str, armor: &str) {
     state["hp"] = json!(1);
     let mut opening = bram_meets_the_wolf();
     opening.push(json!({"kind": "narration", "text": "The wolf bares its teeth."}));
-    let rolls = [rolled(20, &[15, 5]), rolled(6, &[4])].concat();
+    let rolls = [rolled(20, &[15, 5]), rolled(4, &[2, 2])].concat();
     let result = play(json!({
         "id": format!("recommended-order-{class}"), "description": "A recommended Order's armor, worn to cast.",
         "covers": [], "initial_state": [{"key": "entities", "value": {"bram": state}}],
