@@ -8,9 +8,9 @@
 //! fresh materialization would give. The tools are `sylvia-app`'s `CatalogTool`s, held here as
 //! [`Arc<dyn Any + Send + Sync>`] because this crate cannot name them.
 //!
-//! The parsed tool declarations and manifests of the last 16 package identities read are kept
-//! the same way: an identity's stored rows never change, so a kept read is the one a fresh read
-//! would give.
+//! The parsed tool declarations and manifests of the last 16 package identities read are kept too,
+//! until their package's rules are let go: an identity's stored rows never change, so a kept read is
+//! the one a fresh read would give.
 
 use std::any::Any;
 use std::collections::{HashMap, VecDeque};
@@ -55,6 +55,8 @@ pub const PACKAGE_READS_KEPT: usize = 16;
 pub struct ToolCacheInner {
     /// The packages whose rules are kept, least recently used first.
     packages: Vec<KeptPackage>,
+    /// Packages just let go, which [`ToolCache::with`] frees once it has let go of the lock.
+    gone: Vec<KeptPackage>,
     /// Where each package's rules say a character's state is, by package identity: a few words, kept
     /// so that a list of characters on many versions doesn't read every version's rules each time.
     state_references: HashMap<PackageIdentity, StateReference>,
@@ -122,6 +124,7 @@ impl ToolCacheInner {
         for gone in let_go_of_oldest(&mut self.packages, |kept| kept.runtime.len()) {
             self.declarations.retain(|(known, _)| *known != gone.identity);
             self.manifests.retain(|(known, _)| *known != gone.identity);
+            self.gone.push(gone);
         }
     }
 
@@ -185,10 +188,14 @@ pub struct ToolCache {
 
 impl ToolCache {
     /// Run `f` under the lock, held through a whole materialization so a tool is built at most
-    /// once.
+    /// once. What `f` lets go of is freed after the lock: a package's parsed rules take a moment.
     pub fn with<R>(&self, f: impl FnOnce(&mut ToolCacheInner) -> R) -> R {
         let mut inner = self.inner.lock().unwrap_or_else(PoisonError::into_inner);
-        f(&mut inner)
+        let result = f(&mut inner);
+        let gone = std::mem::take(&mut inner.gone);
+        drop(inner);
+        drop(gone);
+        result
     }
 }
 
@@ -196,7 +203,7 @@ impl ToolCache {
 mod tests {
     use super::*;
 
-    const LARGEST: usize = 16 * 1024 * 1024;
+    const LARGE: usize = 16 * 1024 * 1024;
 
     fn package(version: usize) -> PackageIdentity {
         ("test.rules".into(), version.to_string(), "0".repeat(64))
@@ -215,33 +222,67 @@ mod tests {
     fn small_rules_are_kept_by_number_and_large_ones_by_size() {
         let mut small = vec![1_usize; KEPT_RULES_LIMIT + 3];
         assert_eq!(let_go_of_oldest(&mut small, |bytes| *bytes).len(), 3);
-        let mut large = vec![LARGEST; 6];
+        let mut large = vec![LARGE; 6];
         assert_eq!(let_go_of_oldest(&mut large, |bytes| *bytes).len(), 2);
     }
 
     #[test]
     fn a_package_goes_with_everything_kept_of_it() {
-        let mut cache = ToolCacheInner::default();
-        let runtime = Arc::new(vec![0_u8; LARGEST]);
+        let shared = ToolCache::default();
+        let runtime = Arc::new(vec![0_u8; LARGE]);
         let tool: Arc<dyn Any + Send + Sync> = Arc::new("a tool holding its rules");
         for version in 0..4 {
-            cache.keep_runtime_payload(package(version), Arc::clone(&runtime));
-            cache.keep_declarations(package(version), Arc::default());
-            cache.keep_tool(&package(version), "strike", Arc::clone(&tool));
+            shared.with(|cache| {
+                cache.keep_runtime_payload(package(version), Arc::clone(&runtime));
+                cache.keep_declarations(package(version), Arc::default());
+                cache.keep_tool(&package(version), "strike", Arc::clone(&tool));
+            });
         }
-        // Using the first again makes the second the one used longest ago.
-        assert!(cache.tool(&package(0), "strike").is_some());
-        cache.keep_runtime_payload(package(4), Arc::clone(&runtime));
-        assert_eq!((cache.kept_packages(), cache.kept_tools()), (4, 3));
-        assert!(cache.runtime_payload(&package(1)).is_none());
-        assert!(
-            cache.tool(&package(1), "strike").is_none() && cache.kept_declarations(&package(1)).is_none()
-        );
-        assert!(
-            cache.tool(&package(0), "strike").is_some() && cache.kept_declarations(&package(0)).is_some()
-        );
-        // A tool is never kept without its package, and nothing else holds the one let go.
-        cache.keep_tool(&package(1), "strike", Arc::clone(&tool));
-        assert_eq!((cache.kept_tools(), Arc::strong_count(&tool)), (3, 4));
+        shared.with(|cache| {
+            // Using the first again makes the second the one used longest ago.
+            assert!(cache.tool(&package(0), "strike").is_some());
+            cache.keep_runtime_payload(package(4), Arc::clone(&runtime));
+            assert_eq!((cache.kept_packages(), cache.kept_tools()), (4, 3));
+            assert!(cache.runtime_payload(&package(1)).is_none());
+            assert!(
+                cache.tool(&package(1), "strike").is_none() && cache.kept_declarations(&package(1)).is_none()
+            );
+            assert!(
+                cache.tool(&package(0), "strike").is_some() && cache.kept_declarations(&package(0)).is_some()
+            );
+            // A tool is never kept without its package.
+            cache.keep_tool(&package(1), "strike", Arc::clone(&tool));
+            assert_eq!(cache.kept_tools(), 3);
+        });
+        assert_eq!(Arc::strong_count(&tool), 4, "nothing else holds the one let go");
+    }
+
+    /// A tool that notes, as it is freed, whether the cache could be read then.
+    struct Freed {
+        cache: std::sync::Weak<ToolCache>,
+        readable: Arc<Mutex<Vec<bool>>>,
+    }
+
+    impl Drop for Freed {
+        fn drop(&mut self) {
+            if let Some(cache) = self.cache.upgrade() {
+                self.readable.lock().unwrap().push(cache.inner.try_lock().is_ok());
+            }
+        }
+    }
+
+    #[test]
+    fn a_package_is_freed_while_others_can_read() {
+        let cache = Arc::new(ToolCache::default());
+        let readable = Arc::new(Mutex::new(Vec::new()));
+        let runtime = Arc::new(vec![0_u8; KEPT_RULES_BYTE_BUDGET]);
+        let tool = Freed { cache: Arc::downgrade(&cache), readable: Arc::clone(&readable) };
+        cache.with(|cache| {
+            cache.keep_runtime_payload(package(0), Arc::clone(&runtime));
+            cache.keep_tool(&package(0), "strike", Arc::new(tool));
+        });
+        assert!(readable.lock().unwrap().is_empty());
+        cache.with(|cache| cache.keep_runtime_payload(package(1), runtime));
+        assert_eq!(*readable.lock().unwrap(), [true]);
     }
 }
