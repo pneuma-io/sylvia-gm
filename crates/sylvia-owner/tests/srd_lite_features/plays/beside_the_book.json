@@ -2643,5 +2643,63 @@
         {"at": "hero.resources.second_wind", "equals": 2}
       ]}
     ]
+  },
+  "turn_undead/straight-away": {
+    "situation": "A turned Zombie that stands at an angle to the Cleric runs straight away from them, 40 feet along that line.",
+    "class": "cleric",
+    "hero": {"level": 2, "abilities": {"wisdom": 16}, "pools": {"channel_divinity": [2, 2]}},
+    "fight": true,
+    "initiative": [19, 10, 1],
+    "others_fight": true,
+    "wolf": {"name": "Zombie", "creature_type": "undead", "wisdom_save": 0},
+    "at": 10,
+    "others": [
+      {
+        "creature_id": "zombie-2",
+        "at": [9, 12],
+        "name": "Zombie",
+        "creature_type": "undead",
+        "wisdom_save": 0
+      }
+    ],
+    "rolls": [[20, 2], [20, 2]],
+    "steps": [
+      {
+        "do": [{"use": "turn_undead"}, {"ends_the_turn": true}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "map.entities.1.position", "equals": [50.0, 0.0, 0.0]}
+        ]
+      },
+      {
+        "do": [{"ends_the_turn": true}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "map.entities.2.position", "equals": [33.0, 44.0, 0.0]},
+          {"at": "zombie-2.movement_remaining", "equals": 0, "feet": true}
+        ]
+      }
+    ]
+  },
+  "turn_undead/three-feet-to-the-wall": {
+    "situation": "A turned Zombie with 3 feet between it and the wall behind it goes those 3 feet.",
+    "class": "cleric",
+    "hero": {"level": 2, "abilities": {"wisdom": 16}, "pools": {"channel_divinity": [2, 2]}},
+    "fight": true,
+    "wolf": {"name": "Zombie", "creature_type": "undead", "wisdom_save": 0},
+    "at": 20,
+    "field": {"min": [-10, -2.5, 0], "max": [25.5, 2.5, 20]},
+    "rolls": [[20, 2]],
+    "steps": [
+      {
+        "do": [{"use": "turn_undead"}, {"ends_the_turn": true}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "saved.begin_combat_turn.1.card.details.0.value", "equals": "It runs 3 feet away."},
+          {"at": "map.entities.1.position", "equals": [23.0, 0.0, 0.0]}
+        ]
+      }
+    ]
   }
 }

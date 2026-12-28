@@ -55954,6 +55954,9 @@ tools:
         field: _space_route_circles
         value: []
     - set:
+        field: _space_route_spots
+        value: []
+    - set:
         field: _space_route_blocked
         value: false
     - call: read_srd_species_traits
@@ -56018,6 +56021,15 @@ tools:
                     value:
                       entity_id: _space_body.id
                       radius: _space_fixed_radius
+                      blocking: _space_allowed != true
+                - list_push:
+                    list: _space_route_spots
+                    value:
+                      x: _space_body.position[0]
+                      y: _space_body.position[1]
+                      low: _space_body.position[2]
+                      high: _space_body.position[2] + _space_body.height
+                      reach: _space_fixed_radius + _space_route_radius
                       blocking: _space_allowed != true
                 - require:
                     condition: endpoint != true or _space_overlap.ends_inside != true
@@ -99744,8 +99756,8 @@ tools:
       required: false
       default: 0
   run_srd_creature_away:
-    description: Moves a creature as far from another as the movement it has left allows, by a way the rules
-      pick. It is never nearer on the way while the creature is Frightened, and goes on foot or flying, whichever
+    description: Moves a creature as far from another as the movement it has left allows. It runs straight away,
+      and round what stops it when that gets it farther. It is never nearer on the way while the creature is Frightened, and goes on foot or flying, whichever
       is faster, or swimming when it is in water. It takes no Dash; a rule that gives one calls apply_srd_dash
       first. Exports _away_free (false when it can't move at all), _away_distance in feet and _away_from,
       the other creature's name.
@@ -99849,6 +99861,43 @@ tools:
           field: _flee_reach
           value: target_state.movement_remaining * if('prone' in target_state.conditions, 0.5, 1) * _flee_grid.cell_size
             ** -1
+      - set:
+          field: _flee_here
+          value: _flee_body.position
+      - call: find_srd_straight_flight
+        params:
+          target_state: '{_target_state_id}'
+          body: '{_flee_body}'
+          threat: '{_flee_threat}'
+          creatures: '{_flee_creatures}'
+          plane: '{_flee_plane}'
+          mode: '{_flee_mode}'
+          here: '{_flee_here}'
+        export_context:
+          _straight_place: _straight_place
+          _straight_full: _straight_full
+      - dry_run:
+          do:
+          - call: check_srd_flight_leg
+            params:
+              target_state: '{_target_state_id}'
+              threat: '{_flee_threat}'
+              destination: '{_straight_place}'
+              mode: '{_flee_mode}'
+          on_refusal:
+          - set:
+              field: _straight_place
+              value: null
+          - set:
+              field: _straight_full
+              value: false
+        condition: _straight_place != null
+      - set:
+          field: _flight_places
+          value: []
+      - set:
+          field: _flight_at
+          value: _flee_here
       - call: find_srd_flight_places
         params:
           target_state: '{_target_state_id}'
@@ -99860,15 +99909,34 @@ tools:
           reach: '{_flee_reach}'
         export_context:
           _flight_places: _flight_places
-        condition: _flee_reach >= 1
-      - condition: _flee_reach >= 1
+          _flight_at: _flight_at
+        condition: _flee_reach >= 1 and _straight_full != true
+      - set:
+          field: _flee_straight
+          value: _straight_place != null
+      - set:
+          field: _flee_straight
+          value: _straight_full == true or (_straight_place[0] - _flee_threat.position[0]) ** 2 + (_straight_place[1]
+            - _flee_threat.position[1]) ** 2 >= (_flight_at[0] - _flee_threat.position[0]) ** 2 + (_flight_at[1]
+            - _flee_threat.position[1]) ** 2 - 0.000001
+        condition: _flee_straight == true
+      - condition: _flee_straight == true
+        on_true:
+        - call: walk_srd_flight_leg
+          params:
+            target_state: '{_target_state_id}'
+            destination: '{_straight_place}'
+            mode: '{_flee_mode}'
+          export_context:
+            _flight_walked: _flight_walked
+        - set:
+            field: _flee_distance
+            value: _flee_distance + _flight_walked
+      - condition: _flee_straight != true and len(_flight_places) > 0
         on_true:
         - set:
             field: _flee_running
             value: true
-        - set:
-            field: _flee_here
-            value: _flee_body.position
         - set:
             field: _flee_at
             value: 0
@@ -99948,6 +100016,49 @@ tools:
                 - set:
                     field: _flee_running
                     value: _flight_arrived
+        - condition: (_flee_running == true or _flee_at == 0) and target_state.movement_remaining >= 0.5 and state.pending_srd_movement
+            == null and combat.opportunity_attack_pending != true
+          on_true:
+          - call: find_srd_straight_flight
+            params:
+              target_state: '{_target_state_id}'
+              body: '{_flee_body}'
+              threat: '{_flee_threat}'
+              creatures: '{_flee_creatures}'
+              plane: '{_flee_plane}'
+              mode: '{_flee_mode}'
+              here: '{_flee_here}'
+            export_context:
+              _straight_place: _straight_place
+              _straight_full: _straight_full
+          - dry_run:
+              do:
+              - call: check_srd_flight_leg
+                params:
+                  target_state: '{_target_state_id}'
+                  threat: '{_flee_threat}'
+                  destination: '{_straight_place}'
+                  mode: '{_flee_mode}'
+              on_refusal:
+              - set:
+                  field: _straight_place
+                  value: null
+              - set:
+                  field: _straight_full
+                  value: false
+            condition: _straight_place != null
+          - condition: _straight_place != null
+            on_true:
+            - call: walk_srd_flight_leg
+              params:
+                target_state: '{_target_state_id}'
+                destination: '{_straight_place}'
+                mode: '{_flee_mode}'
+              export_context:
+                _flight_walked: _flight_walked
+            - set:
+                field: _flee_distance
+                value: _flee_distance + _flight_walked
     - set:
         field: _away_free
         value: _flee_free
@@ -99960,6 +100071,293 @@ tools:
     parameters:
     - param_target_state_cb03a83d0b3e524f
     - param_source_state_cbad7fcd1a5c7410
+  find_srd_straight_flight:
+    description: The farthest a runner gets by going straight away from a threat, from where it is now. Its
+      movement ends the way, or something solid, the edge of the map or a creature it can't pass; and it never
+      stops in another creature's space. Exports _straight_place, null when it can't go half a foot that way,
+      and _straight_full, whether its movement alone ends the way.
+    effects:
+    - set:
+        field: _straight_place
+        value: null
+    - set:
+        field: _straight_full
+        value: false
+    - set:
+        field: _straight_x
+        value: here[0] - threat.position[0]
+    - set:
+        field: _straight_y
+        value: here[1] - threat.position[1]
+    - set:
+        field: _straight_apart
+        value: (_straight_x ** 2 + _straight_y ** 2) ** 0.5
+    - condition: _straight_apart > 0.000001 and target_state.movement_remaining > 0
+      on_true:
+      - set:
+          field: _straight_x
+          value: _straight_x * _straight_apart ** -1
+      - set:
+          field: _straight_y
+          value: _straight_y * _straight_apart ** -1
+      - set:
+          field: _straight_extra
+          value: if('prone' in target_state.conditions, 1, 0) + if(mode == 'swim' and (target_state.swim_speed
+            == null or target_state.swim_speed <= 0) and target_state.spell_freedom_of_movement != true, 1,
+            0)
+      - set:
+          field: _straight_most
+          value: target_state.movement_remaining * (1 + _straight_extra) ** -1
+      - set:
+          field: _straight_end
+          value: _straight_most
+      - set:
+          field: _straight_half
+          value:
+          - if(body.footprint.kind == 'circle', body.footprint.radius, body.footprint.half_extents[0])
+          - if(body.footprint.kind == 'circle', body.footprint.radius, body.footprint.half_extents[1])
+      - set:
+          field: _straight_bounds
+          value: state.spatial_scene.map.bounds
+      - set:
+          field: _straight_end
+          value: min(_straight_end, (if(_straight_x > 0, _straight_bounds.max[0] - _straight_half[0], _straight_bounds.min[0]
+            + _straight_half[0]) - here[0]) * _straight_x ** -1)
+        condition: _straight_x != 0
+      - set:
+          field: _straight_end
+          value: min(_straight_end, (if(_straight_y > 0, _straight_bounds.max[1] - _straight_half[1], _straight_bounds.min[1]
+            + _straight_half[1]) - here[1]) * _straight_y ** -1)
+        condition: _straight_y != 0
+      - call: collect_srd_creature_space_intervals
+        params:
+          actor_state: '{_target_state_id}'
+          destination: '{here}'
+          endpoint: false
+          passage: false
+          whole_map: true
+        export_context:
+          _space_route_spots: _space_route_spots
+      - set:
+          field: _straight_spans
+          value: []
+      - for_each:
+          collection: _space_route_spots
+          as: _straight_spot
+          do:
+          - set:
+              field: _straight_along
+              value: (_straight_spot.x - here[0]) * _straight_x + (_straight_spot.y - here[1]) * _straight_y
+          - set:
+              field: _straight_wide
+              value: _straight_spot.reach ** 2 - ((_straight_spot.x - here[0]) * _straight_y - (_straight_spot.y
+                - here[1]) * _straight_x) ** 2
+          - condition: _straight_wide > 0.0001 and _straight_spot.low < here[2] + body.height and _straight_spot.high
+              > here[2]
+            on_true:
+            - set:
+                field: _straight_in
+                value: _straight_along - _straight_wide ** 0.5
+            - set:
+                field: _straight_out
+                value: _straight_along + _straight_wide ** 0.5
+            - list_push:
+                list: _straight_spans
+                value:
+                  enter: _straight_in
+                  leave: _straight_out
+              condition: _straight_out > 0
+            - set:
+                field: _straight_end
+                value: min(_straight_end, _straight_in)
+              condition: _straight_spot.blocking == true and _straight_in > -0.000001
+      - set:
+          field: _straight_low
+          value: 0
+      - set:
+          field: _straight_high
+          value: max(0, _straight_end)
+      - set:
+          field: _straight_at
+          value: _straight_high
+      - set:
+          field: _straight_tries
+          value:
+          - 1
+          - 2
+          - 3
+          - 4
+          - 5
+          - 6
+          - 7
+          - 8
+          - 9
+          - 10
+      - set:
+          field: _straight_missing_plane
+          value: plane == 'material'
+      - for_each:
+          collection: _straight_tries
+          as: _straight_try
+          do:
+          - condition: _straight_high - _straight_low > 0.1
+            on_true:
+            - set:
+                field: _straight_point
+                value:
+                - here[0] + _straight_x * _straight_at
+                - here[1] + _straight_y * _straight_at
+                - here[2]
+            - spatial_query:
+                scene: state.spatial_scene
+                operation: sweep
+                query:
+                  map_id: '{state.spatial_scene.map.id}'
+                  moving_entity_id: '{body.id}'
+                  destination: '{_straight_point}'
+                  include_entities: true
+                  exclude_entity_ids: '{creatures}'
+                  metadata_filter:
+                    key: plane
+                    value: '{plane}'
+                    missing_matches: '{_straight_missing_plane}'
+              store_as: _straight_sweep
+            - set:
+                field: _straight_low
+                value: _straight_at
+              condition: _straight_sweep.clear == true
+            - set:
+                field: _straight_high
+                value: _straight_at
+              condition: _straight_sweep.clear != true
+            - set:
+                field: _straight_at
+                value: (_straight_low + _straight_high) * 0.5
+      - set:
+          field: _straight_high
+          value: _straight_low
+      - set:
+          field: _straight_at
+          value: _straight_low
+      - set:
+          field: _straight_low
+          value: 0
+      - set:
+          field: _straight_last
+          value: 0
+      - set:
+          field: _straight_last_price
+          value: 0
+      - for_each:
+          collection: _straight_tries
+          as: _straight_try
+          do:
+          - condition: _straight_high - _straight_low > 0.01
+            on_true:
+            - set:
+                field: _straight_point
+                value:
+                - here[0] + _straight_x * _straight_at
+                - here[1] + _straight_y * _straight_at
+                - here[2]
+            - call: srd_information_movement_cost
+              params:
+                start: '{here}'
+                end: '{_straight_point}'
+                base_difficult: false
+                plane: '{plane}'
+                actor_subject: '{_target_state_id}'
+                movement_mode: '{mode}'
+              export_context:
+                _route_cost: _route_cost
+                _route_distance: _route_distance
+            - set:
+                field: _straight_price
+                value: if(target_state.spell_freedom_of_movement == true, _route_distance, _route_cost) + _route_distance
+                  * _straight_extra
+            - set:
+                field: _straight_low
+                value: _straight_at
+              condition: _straight_price <= target_state.movement_remaining + 0.000001
+            - set:
+                field: _straight_high
+                value: _straight_at
+              condition: _straight_price > target_state.movement_remaining + 0.000001 or target_state.movement_remaining
+                - _straight_price <= 0.01
+            - set:
+                field: _straight_next
+                value: _straight_at + (target_state.movement_remaining - _straight_price) * (_straight_at -
+                  _straight_last) * (_straight_price - _straight_last_price) ** -1
+              condition: _straight_price != _straight_last_price
+            - set:
+                field: _straight_next
+                value: (_straight_low + _straight_high) * 0.5
+              condition: _straight_price == _straight_last_price or _straight_next <= _straight_low or _straight_next
+                >= _straight_high
+            - set:
+                field: _straight_last
+                value: _straight_at
+            - set:
+                field: _straight_last_price
+                value: _straight_price
+            - set:
+                field: _straight_at
+                value: _straight_next
+      - set:
+          field: _straight_full
+          value: _straight_low >= _straight_most - 0.01 or (_straight_last_price > 0 and target_state.movement_remaining
+            - _straight_last_price <= 0.01 and _straight_last_price <= target_state.movement_remaining + 0.000001)
+      - for_each:
+          collection: _straight_spans
+          as: _straight_turn
+          do:
+          - for_each:
+              collection: _straight_spans
+              as: _straight_span
+              do:
+              - condition: _straight_low > _straight_span.enter + 0.000001 and _straight_low < _straight_span.leave
+                  - 0.000001
+                on_true:
+                - set:
+                    field: _straight_low
+                    value: _straight_span.enter
+                - set:
+                    field: _straight_full
+                    value: false
+      - set:
+          field: _straight_place
+          value:
+          - here[0] + _straight_x * _straight_low
+          - here[1] + _straight_y * _straight_low
+          - here[2]
+        condition: _straight_low >= 0.5
+      - set:
+          field: _straight_full
+          value: false
+        condition: _straight_low < 0.5
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_target_state_cb03a83d0b3e524f
+    - name: body
+      type: object
+      from_state: state.spatial_scene
+    - name: threat
+      type: object
+      from_state: state.spatial_scene
+    - name: creatures
+      type: array
+      items:
+        type: string
+    - name: plane
+      type: string
+    - name: mode
+      type: string
+    - name: here
+      type: array
+      items:
+        type: number
   find_srd_flight_places:
     description: The way from a body to the farthest place its movement reaches from a threat, as the places
       it passes in order. Every step is priced as the creature will pay for it, and the way ends where its
