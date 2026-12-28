@@ -1,0 +1,2 @@
+# What the pull requests of this join count together beyond what each declared. Each was counted on its own branch, where the record still stood a few lines above the count; the batch had none left. The lines are plays that name the spells, creatures and fields they play: #1820 +10, #1807 +8, #1811 +3, #1812 +2, #1810 +1, less 7 lines the join took away.
+ruleset-names crates/sylvia-owner +17

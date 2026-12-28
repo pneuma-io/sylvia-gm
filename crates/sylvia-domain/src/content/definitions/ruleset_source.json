@@ -1099,6 +1099,10 @@
           ],
           "maxLength": 200
          },
+         "add": {
+          "type": "number",
+          "description": "Instead of was and now, for a count the character should have had more of: it is added to the one the character has by now. A missing value counts as 0; to leave a character without any alone, put a keep line with while before it."
+         },
          "keep": {
           "const": true,
           "description": "Instead of was and now: while the named fields hold, the value belongs to an effect and stays. Name the copy that comes back when the effect ends, so a character without that copy is left alone."

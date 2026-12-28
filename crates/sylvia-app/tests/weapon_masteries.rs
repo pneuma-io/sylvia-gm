@@ -63,21 +63,12 @@ fn filled(value: &J, with: &J) -> J {
 }
 
 /// How a weapon is used: its name, what it is, and what `$mode`, `$ability` and `$distance` stand
-/// for. `$nearer` is a step short of the target, `$reach_end` right behind it, where the reach ends, and
+/// for. `$nearer` is a little short of the target, `$reach_end` right behind it, where the reach ends, and
 /// `$farther` past that.
 struct Use {
     weapon: String,
     info: J,
     with: J,
-}
-
-impl Use {
-    /// The same use on `route`, which can fix where the target stands.
-    fn on(&self, route: &J) -> Use {
-        let mut with = self.with.clone();
-        extend(&mut with, &route["with"]);
-        Use { weapon: self.weapon.clone(), info: self.info.clone(), with }
-    }
 }
 
 /// Every weapon of the package in each way it can be used: as what it is, and thrown.
@@ -100,7 +91,7 @@ fn uses(game: &Game) -> Vec<Use> {
                 weapon: weapon.clone(),
                 info: info.clone(),
                 with: json!({"$weapon": weapon, "$mode": mode, "$ability": ability, "$distance": distance,
-                             "$nearer": distance - 5, "$reach_end": distance + 5,
+                             "$nearer": distance - 3, "$reach_end": distance + 5,
                              "$farther": distance + 10, "$size": 2}),
             });
         }
@@ -188,7 +179,8 @@ fn attack(game: &mut Game, used: &Use, route: &J, knows: bool, roll: &str) -> Re
     }
     let target = text(&game.table["target"]).to_owned();
     let (mut stood, had) = (place(game, &fight), fight.hit_points(&target));
-    // An Opportunity Attack is made where the creature's own steps have taken it.
+    // An Opportunity Attack is made where the creature's own steps have taken it: from where the weapon's
+    // other attacks find it to the end of the weapon's reach.
     stood[0] += route["walks"].as_f64().unwrap_or(0.0);
     shows(&[&dice[roll], &dice["fails_the_save"]]);
     take(game, &mut fight, &filled(&route["steps"], &used.with))?;
@@ -217,7 +209,6 @@ fn every_weapons_mastery_works_on_every_way_to_attack() {
             if !fits {
                 continue;
             }
-            let used = used.on(route);
             for (roll, says) in [("misses", "miss"), ("hits", "hit")] {
                 let nothing = if says == "miss" { json!(0) } else { game.table["nothing"].clone() };
                 let does = &game.table["does"][text(&used.info[text(&game.table["mastery"])])][says];
@@ -442,7 +433,6 @@ fn a_hit_goes_on_to_a_second_creature_when_the_weapon_lets_it() {
             if !rows(&route["modes"]).contains(&used.with["$mode"]) || !route["property"].is_null() {
                 continue;
             }
-            let used = used.on(route);
             for case in rows(&rule["cases"]) {
                 // An attack that asks for something of its own, or follows another in the turn, is
                 // one the wielder takes on their turn.
