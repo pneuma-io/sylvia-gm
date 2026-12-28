@@ -399,7 +399,7 @@
         { "value": "{action}", "is_not": 0 },
         { "value": "{hero_hp}", "above": 0 },
         { "value": { "gap": ["{foe_at}", "{hero_at}"] }, "above": 10 },
-        { "value": "{movement}", "above": 0 }
+        { "value": "{movement}", "above": 1 }
       ],
       "tool": "move_srd_scene_creature",
       "places": {

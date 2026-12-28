@@ -165,7 +165,7 @@ fn given<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Option<Jso
     Json::deserialize(deserializer).map(Some)
 }
 
-/// How many places a rule tries before it gives way to the next rule. The desktop app stops its Game
+/// How many places a rule tries, for all it is for, before it gives way to the next rule. The desktop app stops its Game
 /// Master at the third refused call in a row and asks the player what to do.
 const PLACES_TRIED: usize = 2;
 
@@ -308,7 +308,13 @@ impl<'a> Reading<'a> {
             let how_near = |reading: &Reading| reading.fill(nearest, None).as_f64().unwrap_or(f64::INFINITY);
             readings.sort_by(|a, b| how_near(a).total_cmp(&how_near(b)));
         }
-        readings.iter().flat_map(|reading| reading.calls(rule)).collect()
+        let offered: Vec<Vec<Call>> = readings.iter().map(|reading| reading.calls(rule)).collect();
+        if rule.places.is_none() {
+            return offered.into_iter().flatten().collect();
+        }
+        // The best place of each comes before anyone's second best.
+        let nth = |nth: usize| offered.iter().filter_map(move |calls| calls.get(nth).cloned());
+        (0..PLACES_TRIED).flat_map(nth).take(PLACES_TRIED).collect()
     }
 
     fn named(&self, name: &str) -> Json {
@@ -404,7 +410,7 @@ impl<'a> Reading<'a> {
         else {
             return Vec::new();
         };
-        let now = gap(from, toward);
+        let now = straight(from, toward);
         let taken: Vec<Point> = places.clear_of.iter().filter_map(read).filter(|at| *at != from).collect();
         let free = |place| taken.iter().all(|at| gap(place, *at) >= places.spacing);
         let facing = (from[1] - toward[1]).atan2(from[0] - toward[0]);
@@ -526,6 +532,28 @@ mod tests {
             !walks(&state).is_empty() && walks(&state).len() < 3,
             "the app takes two refusals, not three"
         );
+        // A step so short that it ends where it began isn't one.
+        state["made.up.round"]["steps"] = json!(0.004);
+        assert!(walks(&state).is_empty());
+    }
+
+    /// However many a rule is for, it tries two places in all: the best one for each first.
+    #[test]
+    fn two_places_are_tried_whoever_they_are_for() {
+        let mut file = fight();
+        file["cast"] = json!({"friend": ["ann", "ben"]});
+        file["names"]["friend_at"] = json!(["bodies", {"id": "{friend}"}, "at"]);
+        let walk = &mut file["turns"][1];
+        walk["each"] = json!(["friend"]);
+        walk["nearest"] = json!({"gap": ["{me}", "{friend_at}"]});
+        walk["places"]["toward"] = json!("{friend_at}");
+        let mut state = state("foe", [5, 0, 0], 9);
+        let bodies = state["made.up.bodies"].as_array_mut().unwrap();
+        bodies.extend([json!({"id": "ann", "at": [-4, 0, 0]}), json!({"id": "ben", "at": [11, 0, 0]})]);
+        let calls = read(&file).unwrap().at(&state).next_calls();
+        let walks: Vec<_> =
+            calls.iter().filter(|call| call.tool == "walk").map(|call| &call.parameters).collect();
+        assert_eq!(walks, [&json!({"to": [9.5, 0.0, 0.0]}), &json!({"to": [-2.5, 0.0, 0.0]})]);
     }
 
     /// Two of each side: the one whose turn it is goes for the nearest friend still standing.
