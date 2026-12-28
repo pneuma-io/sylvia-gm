@@ -8861,7 +8861,12 @@
         "shows": [
           {"at": "did.0.status", "equals": "action_committed"},
           {"at": "hero.swim_speed", "equals": 30},
-          {"at": "hero.movement_remaining", "equals": 0, "why": "Thirty feet of swimming cost thirty."},
+          {
+            "at": "hero.movement_remaining",
+            "equals": 0,
+            "why": "Thirty feet of swimming cost thirty.",
+            "feet": true
+          },
           {"at": "hero.respiration_native_water", "equals": true},
           {"at": "hero.respiration_breath_ticks", "equals": 40}
         ]
