@@ -1141,6 +1141,7 @@
   "barbarian.instinctive_pounce/move": {
     "hero": {"level": 7, "pools": {"rage": [2, 2]}, "state": {"speed": 40}},
     "fight": true,
+    "initiative": [19, 19, 1],
     "steps": [
       {
         "do": [{"use_srd_rage": {"actor": "hero"}}],
@@ -1164,6 +1165,7 @@
   "barbarian.instinctive_pounce/opportunity-attack": {
     "hero": {"level": 7, "pools": {"rage": [2, 2]}, "state": {"speed": 40}},
     "fight": true,
+    "initiative": [19, 19, 1],
     "before_the_fight": [
       {
         "record_srd_creature_relationship": {"actor_state": "wolf-1", "toward_state": "hero", "attitude": "hostile"}
@@ -1186,6 +1188,7 @@
   "barbarian.instinctive_pounce/extending": {
     "hero": {"level": 7, "pools": {"rage": [2, 2]}, "state": {"speed": 40}},
     "fight": true,
+    "initiative": [19, 19, 1],
     "steps": [
       {
         "do": [
