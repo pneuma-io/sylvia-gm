@@ -198,9 +198,13 @@ When a character that came with one of the Ruleset's Campaign Plans started with
 its file for new campaigns, and add `corrections` to this version's entry for the ones already being
 played: the `characters`, each as `plan-id/character-id`, a plain `reason`, and every place the value
 is kept, each with what it `was` and is `now`, or `keep: true` with the `while` in which an effect sets
-it. A character in any other state is left alone. Never correct a character the player made. Carry
-earlier corrections forward from `ui/character-corrections.json`: a version without them can't be taken
-as an update.
+it. For a count the character should have had more of, give the number to `add` instead. A character in any
+other state is left alone. Never correct a character the player made. Carry earlier corrections forward
+from `ui/character-corrections.json`: a version without them can't be taken as an update.
+
+When this version keeps something about a character in another place than the one before it, name an internal
+tool as `after_update` in the runtime's `character_building`. An update runs it once on every saved
+character. It must change nothing the second time.
 
 For a deliberately small Ruleset or advanced low-level control, the guarded direct-runtime layout
 (`package.json` plus `files/runtime/ruleset.yaml`) remains available. Treat it as the explicit

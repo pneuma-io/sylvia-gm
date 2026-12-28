@@ -209,11 +209,20 @@ pub(crate) async fn handle_preview_campaign_rules_update(
     ctx: &DispatchContext,
     p: PreviewCampaignRulesUpdate,
 ) -> CodedResult<Json> {
-    use sylvia_app::authority::campaign_rules_update::preview_campaign_rules_update;
-    preview_campaign_rules_update(&ctx.store, &p.campaign_id, &p.candidate_id)
-        .await
-        .map(Json::Object)
-        .map_err(sylvia_app::authority::actions::ActionError::into_coded)
+    use sylvia_app::authority::campaign_rules_update::{
+        preview_campaign_rules_update, rules_came_with_sylvia,
+    };
+    let previewed: Result<Json, sylvia_app::authority::actions::ActionError> = async {
+        let mut preview = preview_campaign_rules_update(&ctx.store, &p.campaign_id, &p.candidate_id).await?;
+        // Who can put right a character the new rules couldn't bring along: the Builder, or us.
+        if let Some(Json::Object(saved)) = preview.get_mut("saved_values") {
+            let shipped = rules_came_with_sylvia(&ctx.store, &ctx.bundled, &p.candidate_id).await?;
+            saved.insert("came_with_sylvia".into(), shipped.into());
+        }
+        Ok(Json::Object(preview))
+    }
+    .await;
+    previewed.map_err(sylvia_app::authority::actions::ActionError::into_coded)
 }
 
 params! {
