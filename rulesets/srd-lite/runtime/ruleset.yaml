@@ -17530,7 +17530,7 @@ definitions:
       record:
         barbarian: berserker
       name: Path of the Berserker
-      note: 'The only Barbarian subclass in these rules.'
+      note: 'Extra damage on your first Strength hit of a turn when you rage and attack recklessly.'
       choices: []
     bard:
     - id: college_of_lore
@@ -17609,7 +17609,7 @@ definitions:
       record:
         ranger: hunter
       name: Hunter
-      note: 'The only Ranger subclass in these rules.'
+      note: 'Extra damage to a hurt creature, or an attack on a second enemy beside the first. You choose which.'
       choices:
       - id: hunters_prey
         label: Hunter's Prey
@@ -17645,14 +17645,14 @@ definitions:
       record:
         warlock: fiend_patron
       name: Fiend Patron
-      note: 'Fiend spells, always prepared: Burning Hands, Command, Scorching Ray and Suggestion, and more at later levels.'
+      note: 'Temporary Hit Points when you drop an enemy. Fiend spells, always prepared: Burning Hands, Command, Scorching Ray and Suggestion, and more at later levels.'
       choices: []
     wizard:
     - id: evoker
       record:
         wizard: evoker
       name: Evoker
-      note: 'Two more Evocation spells for the spellbook.'
+      note: 'Two more Evocation spells for the spellbook. A cantrip still deals half its damage when it misses or the creature saves.'
       choices: []
   srd_advancement_fighting_style_feature:
     fighter: 1
@@ -18057,11 +18057,11 @@ definitions:
     - id: colossus_slayer
       name: Colossus Slayer
       min_level: 0
-      note: ''
+      note: 'Once a turn, your weapon hit deals 1d8 more to a creature that is missing Hit Points.'
     - id: horde_breaker
       name: Horde Breaker
       min_level: 0
-      note: ''
+      note: 'Once on each of your turns, attack another enemy within 5 feet of the first with the same weapon.'
     primal_order:
     - id: magician
       name: Magician
