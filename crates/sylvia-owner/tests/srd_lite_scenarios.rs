@@ -3212,6 +3212,7 @@ fn srd_lite_with_player_changes(folder: &Path, changes: &J) -> BundledSources {
     let declarations = "content/content-declarations.json";
     let mut value: J = serde_json::from_slice(&std::fs::read(root.join(declarations)).unwrap()).unwrap();
     let linked = value["inclusions"][0]["links"]["artifacts"].as_array_mut().unwrap();
+    linked.retain(|path| path != PLAYER_CHANGES_PATH);
     linked.push(PLAYER_CHANGES_PATH.into());
     linked.sort_by_key(|item| item.as_str().unwrap().to_owned());
     let declared = sylvia_domain::package_library::canonical_json_bytes(&value);
@@ -3219,7 +3220,7 @@ fn srd_lite_with_player_changes(folder: &Path, changes: &J) -> BundledSources {
     let record_path = root.join("package-record.json");
     let mut record: J = serde_json::from_slice(&std::fs::read(&record_path).unwrap()).unwrap();
     let files = record["files"].as_array_mut().unwrap();
-    files.retain(|file| file["path"] != declarations);
+    files.retain(|file| file["path"] != declarations && file["path"] != PLAYER_CHANGES_PATH);
     for (path, bytes) in [(PLAYER_CHANGES_PATH, &bytes), (declarations, &declared)] {
         let sha256 = sylvia_base::hash::sha256_hex(bytes);
         files.push(json!({"bytes": bytes.len(), "path": path, "sha256": sha256}));
@@ -18679,6 +18680,106 @@ fn a_sorcerers_level_2_gives_the_metamagic_picked() {
         }),
         srd_lite_with_two_metamagic_options,
         passes_startup_check,
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// `who`'s second Sorcerer level as 0.4.2's Game Master recorded it, with `metamagic` in words of its own.
+fn sorcerer_2_by_042(who: &str, metamagic: &str) -> J {
+    let mut level = neri_bard_2_by_042(&[]);
+    let arguments = level["arguments"].as_object_mut().unwrap();
+    arguments.remove("expertise");
+    for field in ["character", "character_state"] {
+        arguments[field] = json!(who);
+    }
+    arguments["class_id"] = json!("sorcerer");
+    arguments["choices_summary"] =
+        json!(format!("Sorcerer 2: Font of Magic, Metamagic ({metamagic}), two spells."));
+    let (sheet, state) = starter("sorcerer", who);
+    let build = &mut arguments["build"][0];
+    for field in [
+        "abilities",
+        "skill_proficiencies",
+        "tool_proficiencies",
+        "weapon_proficiencies",
+        "saving_throw_proficiencies",
+    ] {
+        build[field] = sheet["data"][field].clone();
+    }
+    build["armor_class"] = json!(12);
+    build["mechanical_sources"] = json!("SRD 5.2.1 Sorcerer class table, level 2.");
+    build["spellcasting"] = sheet["data"]["spellcasting_grants"].clone();
+    build["prepared_spells"] = state["prepared_spells"].clone();
+    let learned = [json!("burning_hands"), json!("sleep")];
+    build["spellcasting"][0]["spells"].as_array_mut().unwrap().extend(learned.clone());
+    build["prepared_spells"].as_array_mut().unwrap().extend(learned);
+    build["resources"] = json!([{"id": "sorcery_point", "maximum": 2, "source": "sorcerer"},
+                                {"id": "spell_slot_1", "maximum": 3, "source": "sorcerer"}]);
+    build["features"] = json!([{"id": "font_of_magic", "source": "sorcerer", "choice": "none"},
+                               {"id": "metamagic", "source": "sorcerer", "choice": metamagic}]);
+    level
+}
+
+/// Two Sorcerers, the player's and a companion, chose Metamagic on 0.4.2's rules, which kept it only in the
+/// record of the level. The update puts it in the list the rules read, so what needs an option finds it at once.
+/// No card asks for it again. A Fighter, whose levels chose none, isn't touched.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn metamagic_chosen_in_042_is_saved_by_the_update() {
+    let (luma, luma_state) = starter("sorcerer", "luma");
+    let (mut ash, ash_state) = starter("sorcerer", "ash");
+    let (mut bram, bram_state) = starter("fighter", "bram");
+    ash["data"]["name"] = json!("Ash Vell");
+    for companion in [&mut ash, &mut bram] {
+        companion["data"]["party_role"] = json!("companion");
+    }
+    let levels = |who: &str, metamagic: &str| {
+        let award = tool(
+            "award_srd_advancement",
+            json!({
+            "character": who, "character_state": who, "award_id": "ra-01-road-refuge", "xp": 0,
+            "evidence": "The party reached the Road Refuge."}),
+        );
+        [
+            step("We bar the door.", vec![award], json!([committed(0)])),
+            json!({"kind": "gm_turn", "message": "(OOC: Sorcerer again.)",
+                   "replies": [sorcerer_2_by_042(who, metamagic)],
+                   "expect": [{"subject": "receipt", "path": ["choice", "choice_id"], "equals": "srd-level-up"}]}),
+            json!({"kind": "resolve_choice", "option": "apply", "expect": [
+                {"subject": "receipt", "path": ["status"], "equals": "committed"}]}),
+        ]
+    };
+    let mut steps = levels("luma", "Quickened Spell and Subtle Spell").to_vec();
+    steps.extend(levels("ash", "quickened_spell, subtle_spell"));
+    steps.extend([
+        json!({"kind": "rules_update", "expect": [
+            {"subject": "receipt", "path": ["preview", "conflicts"], "equals": []},
+            {"subject": "receipt", "path": ["preview", "saved_values", "updated"], "equals": ["Ash Vell", "Luma Ash"]},
+            {"subject": "receipt", "path": ["adoption", "status"], "equals": "committed"}]}),
+        resumes(),
+        step("We rest our feet.", vec![], json!([{"subject": "level_up_offers", "path": [], "equals": []}])),
+    ]);
+    let result = play_updating(
+        "shipped-0.4.2",
+        json!({
+            "id": "metamagic-042-saved", "description": "Metamagic chosen in 0.4.2 is saved by the update.",
+            "covers": [],
+            "initial_state": [
+                {"key": "entities", "value": {"luma": luma_state, "ash": ash_state, "bram": bram_state}},
+                {"key": "state", "value": rift_state("shipped-0.4.2")}],
+            "participants": [luma, ash, bram], "rolls": [], "steps": steps
+        }),
+        |_| BundledSources::from_repository_root(&repository()),
+        |directory| {
+            passes_startup_check(directory);
+            let row = |id: &str, name: &str| json!({"class_id": "sorcerer", "set": "metamagic", "id": id, "name": name});
+            let chosen =
+                json!([row("quickened_spell", "Quickened Spell"), row("subtle_spell", "Subtle Spell")]);
+            for who in ["luma", "ash"] {
+                assert_eq!(saved_state(directory, who)["class_options"], chosen, "{who}");
+            }
+            assert_eq!(saved_state(directory, "bram").get("class_options"), None);
+        },
     );
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }

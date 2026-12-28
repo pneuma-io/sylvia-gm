@@ -46926,6 +46926,7 @@ action_guarantees:
     lifetime: turn_bound
 character_building:
   participant_kind: player_character
+  after_update: settle_srd_character
   advancement:
     level: character.data.level
     maximum_level: '20'
@@ -57821,6 +57822,38 @@ tools:
           - sleight_of_hand
           - stealth
           - survival
+  settle_srd_character:
+    description: What a rules update moves on a saved character - the class options its recorded levels chose go
+      into the list the rules read, so a feature that needs one works at once. A character that has the list, or
+      whose levels chose none, stays as it is.
+    effects:
+    - condition: character_state.class_options == null
+      on_true:
+      - call: read_srd_class_options
+        params:
+          character: '{_character_id}'
+          character_state: '{_character_state_id}'
+        export_context:
+          _held_options: _held_options
+      - call: split_srd_class_options
+        params:
+          options: '{_held_options}'
+        export_context:
+          _listed_options: _listed_options
+      - set:
+          field: '{_character_state_id}.class_options'
+          value: _listed_options
+        condition: len(_listed_options) > 0
+      on_false: []
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: character
+      resolve: participant
+    - name: character_state
+      kind: creature
+      resolve: entity
   record_srd_class_options:
     description: Record what a character's class levels already gave them when the sheet doesn't have it, such as
       an Eldritch Invocation, a Druid's Wild Shape forms or an Elf's spellcasting lineage. The player's card
@@ -61959,7 +61992,8 @@ tools:
                       - set:
                           field: _named
                           value: _named + _feature.choice + ' '
-                        condition: _feature.id == _option.id or (_feature.id == _set.id and _option.name in _feature.choice)
+                        condition: _feature.id == _option.id or (_feature.id == _set.id and (_option.name in _feature.choice
+                          or _option.id in _feature.choice))
                   - condition: _named != ''
                     on_true:
                     - set:
