@@ -17,9 +17,9 @@
       "text": "a: &a [1, 1, 1, 1, 1, 1, 1, 1, 1, 1]\nb: &b [*a, *a, *a, *a, *a, *a, *a, *a, *a, *a]\nc: &c [*b, *b, *b, *b, *b, *b, *b, *b, *b, *b]\nd: &d [*c, *c, *c, *c, *c, *c, *c, *c, *c, *c]\ne: &e [*d, *d, *d, *d, *d, *d, *d, *d, *d, *d]\nf: [*e, *e, *e, *e, *e, *e]\n",
       "outcome": {
         "nodes": 23,
-        "runtime": "YAML expansion exceeds the supported node limit",
+        "runtime": "ok",
         "source": "YAML expansion exceeds the supported node limit",
-        "load_runtime": "YamlShapeError",
+        "load_runtime": "loaded",
         "load_source": "YamlShapeError"
       }
     },

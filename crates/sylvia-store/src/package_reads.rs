@@ -162,8 +162,18 @@ impl PackageFileReader<'_> {
         if byte_count > maximum_bytes {
             return Err(rejected("Package file exceeds its consumer byte limit", "package_file_oversized"));
         }
+        let blob = stored_text(&row[1])?;
+        // The size above is what the file says of itself. Never load more than that.
+        let stored: i64 = self.connection.query_row(
+            "SELECT COALESCE(SUM(LENGTH(data)), 0) FROM package_blob_chunks WHERE blob_sha256 = ?",
+            [&blob],
+            |row| row.get(0),
+        )?;
+        if stored > byte_count {
+            return Err(rejected("Exact package blob is corrupt", "package_corrupt"));
+        }
         let value = {
-            let mut chunks = verify_blob(&self.connection, &stored_text(&row[1])?)?;
+            let mut chunks = verify_blob(&self.connection, &blob)?;
             if chunks.len() == 1 {
                 chunks.pop().expect("one chunk")
             } else {

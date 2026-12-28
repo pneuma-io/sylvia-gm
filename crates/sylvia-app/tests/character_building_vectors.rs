@@ -1950,3 +1950,152 @@ fn an_update_puts_the_options_a_level_names_in_the_list() {
         assert_eq!(update(&unchanged), unchanged);
     }
 }
+
+/// A class's Hit Point Die in the printed rules.
+fn hit_die(class: &str) -> i64 {
+    match class {
+        "barbarian" => 12,
+        "fighter" | "paladin" | "ranger" => 10,
+        "sorcerer" | "wizard" => 6,
+        _ => 8,
+    }
+}
+
+/// The maximum Hit Points the printed rules give a character who took the fixed value at every level: the first
+/// class's whole die, then half a die and 1, the Constitution modifier each time, and what features and traits add.
+fn printed_hit_points(sheet: &J) -> i64 {
+    let level = sheet["level"].as_i64().expect("a level");
+    let constitution = sheet["abilities"]["constitution"].as_i64().expect("a score");
+    let classes = sheet["classes"].as_array().expect("its classes");
+    let levels =
+        |class: &J| (class["id"].as_str().expect("an id").to_owned(), class["level"].as_i64().unwrap());
+    let first = hit_die(&levels(&classes[0]).0);
+    let mut most = first - (first / 2 + 1) + level * (constitution - 10).div_euclid(2);
+    for (class, taken) in classes.iter().map(levels) {
+        most += taken * (hit_die(&class) / 2 + 1);
+        // Draconic Resilience: 3 at Sorcerer level 3, and 1 at each Sorcerer level after it.
+        if sheet["subclasses"][&class] == "draconic_sorcery" {
+            most += taken;
+        }
+    }
+    // Dwarven Toughness: 1, and 1 again at every level.
+    most + if sheet["species"] == "Dwarf" { level } else { 0 }
+}
+
+/// `character` as a Dwarf, with the Hit Point their trait gives for each level they have.
+fn as_a_dwarf(character: &Character) -> Character {
+    let mut dwarf = character.clone();
+    dwarf.data["species"] = json!("Dwarf");
+    for field in ["max_hp", "hp"] {
+        let had = character.state[field].as_i64().expect("Hit Points");
+        dwarf.state[field] = json!(had + character.data["level"].as_i64().expect("a level"));
+    }
+    dwarf
+}
+
+/// What the Hit Points choice of `character`'s next level says for each way to take them.
+fn hit_points_offered(
+    table: &Table,
+    character: &Character,
+    class: &str,
+) -> Vec<(Option<String>, Option<String>)> {
+    let offer = table.rules.offer(Stage::Advancement, character, &json!({"class": class}), &table.campaign);
+    let choice = offer.choices.iter().find(|choice| choice.id == "hit_points").expect("they are asked");
+    choice.options.iter().map(|option| (option.detail.clone(), option.aside.clone())).collect()
+}
+
+/// Every character that comes with the game, as they are and as a Dwarf, has the printed rules' maximum Hit Points
+/// at every level to 5, with every subclass. Current Hit Points rise with it.
+#[test]
+fn a_ready_made_character_has_the_printed_hit_points_at_every_level_to_5() {
+    let table = srd_lite();
+    let saved = |file: &J| Character {
+        data: file["participant"].clone(),
+        state: file["entity_state"].clone(),
+        ..table.rules.blank_character()
+    };
+    let ready = read_json("app-data/campaign/ready-campaigns.json");
+    let party = ready["campaigns"].as_array().unwrap().iter().flat_map(|campaign| {
+        campaign["party"].as_array().unwrap().iter().filter_map(|member| member.get("character"))
+    });
+    let rift = read_json("app-data/campaign/the-rift-awakening.json");
+    let own = rift["player_archetypes"].as_array().unwrap().iter();
+    let mut characters: Vec<Character> = party.chain(own).map(saved).collect();
+    assert!(characters.len() > 8, "the ready campaigns bring their own");
+    for row in table.starters.as_array().unwrap() {
+        characters.push(table.starter(row["id"].as_str().unwrap(), &json!({})));
+    }
+    let subclasses = subclasses();
+    let mut wrong = Vec::new();
+    for character in characters.iter().flat_map(|character| [character.clone(), as_a_dwarf(character)]) {
+        let class = character.data["classes"][0]["id"].as_str().unwrap().to_owned();
+        for (_, subclass) in subclasses.iter().filter(|(of, _)| *of == class) {
+            let mut character = character.clone();
+            loop {
+                let level = character.data["level"].as_i64().unwrap();
+                let (has, printed) =
+                    (character.state["max_hp"].as_i64(), printed_hit_points(&character.data));
+                if has != Some(printed) || character.state["hp"].as_i64() != has {
+                    let who = [&character.data["name"], &character.data["species"]];
+                    wrong.push(format!("{who:?} {subclass} {level}: {has:?}, printed {printed}"));
+                }
+                if level == 5 {
+                    break;
+                }
+                let mut given = json!({"class": class, "hit_points": "fixed"});
+                if level == 2 {
+                    given["subclass"] = json!(subclass);
+                }
+                if level == 3 {
+                    given["feat"] = json!("ability_score_improvement");
+                    given["increase"] = json!({"constitution": 2});
+                }
+                character = next_level(&table, &character, &given).1;
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+/// Levels in another class add nothing for Draconic Resilience, and add 1 for Dwarven Toughness. The card names what
+/// each level adds before it is taken.
+#[test]
+fn a_second_class_adds_the_hit_points_its_level_gives() {
+    let table = srd_lite();
+    let able = json!({"abilities": {"strength": 13, "dexterity": 14, "constitution": 13, "intelligence": 10,
+                                    "wisdom": 10, "charisma": 17}});
+    let human = starting(&table, "sorcerer", &able);
+    let offered = |fixed: (&str, &str), roll: (&str, &str)| {
+        [fixed, roll].map(|(detail, aside)| (Some(detail.to_owned()), Some(aside.to_owned()))).to_vec()
+    };
+    let told = "When the level is applied";
+    let plain = offered(("4 + Con 1", "+5"), (told, "1d6 + 1"));
+    let fighter = offered(("6 + Con 1", "+7"), (told, "1d10 + 1"));
+    let resilient = offered(
+        ("4 + Con 1 + Draconic Resilience 1", "+6"),
+        (&format!("{told} + Draconic Resilience 1"), "1d6 + 1 + 1"),
+    );
+    let tough = |detail: &str, aside: &str, die: &str| {
+        offered((detail, aside), (&format!("{told} + Dwarven Toughness 1"), &format!("1d{die} + 1 + 1")))
+    };
+    let both = "Draconic Resilience 1 + Dwarven Toughness 1";
+    let runs = [
+        (human.clone(), [plain.clone(), plain, fighter, resilient]),
+        (
+            as_a_dwarf(&human),
+            [
+                tough("4 + Con 1 + Dwarven Toughness 1", "+6", "6"),
+                tough("4 + Con 1 + Dwarven Toughness 1", "+6", "6"),
+                tough("6 + Con 1 + Dwarven Toughness 1", "+8", "10"),
+                offered((&format!("4 + Con 1 + {both}"), "+7"), (&format!("{told} + {both}"), "1d6 + 1 + 2")),
+            ],
+        ),
+    ];
+    for (mut character, says) in runs {
+        for (class, says) in ["sorcerer", "sorcerer", "fighter", "sorcerer"].into_iter().zip(says) {
+            assert_eq!(hit_points_offered(&table, &due(&table, &character), class), says, "{class}");
+            character = next_level(&table, &character, &json!({"class": class, "hit_points": "fixed"})).1;
+            assert_eq!(character.state["max_hp"], printed_hit_points(&character.data), "{}", character.data);
+        }
+    }
+}

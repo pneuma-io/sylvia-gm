@@ -4835,5 +4835,91 @@
         ]
       }
     ]
+  },
+  "wild_shape/runs-and-jumps": {
+    "feature": "wild_shape",
+    "situation": "A Wolf's Strength is 14, whatever the Druid's own is: after a run of 10 feet it jumps 14 feet on the map, not 15.",
+    "class": "druid",
+    "hero": {
+      "level": 2,
+      "pools": {"wild_shape": [2, 2]},
+      "state": {
+        "class_options": [
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "wolf", "name": "Wolf"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "riding_horse", "name": "Riding Horse"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "weasel", "name": "Weasel"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "giant_rat", "name": "Giant Rat"}
+        ]
+      }
+    },
+    "fight": true,
+    "at": 60,
+    "steps": [
+      {
+        "do": [
+          {"use": {"wild_shape": {"beast_form": "wolf"}}},
+          {"move_srd_scene_creature": {"actor_state": "hero", "destination": [-10, 0, 0], "mode": "walk"}},
+          {
+            "move_srd_scene_creature": {"actor_state": "hero", "destination": [-25, 0, 0], "mode": "long_jump"}
+          },
+          {
+            "move_srd_scene_creature": {"actor_state": "hero", "destination": [-24, 0, 0], "mode": "long_jump"}
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "did.2.status", "equals": "rejected"},
+          {"at": "did.3.status", "equals": "action_committed"},
+          {"at": "map.entities.0.position", "equals": [-24.0, 0.0, 0.0]},
+          {"at": "hero.movement_spent", "equals": 24, "feet": true},
+          {"at": "hero.form_appearance", "equals": "Wolf"}
+        ]
+      }
+    ]
+  },
+  "wild_shape/jump-button": {
+    "feature": "wild_shape",
+    "situation": "As a Riding Horse, Strength 16, the player presses Jump on the map: 9 feet from standing is too far, 8 feet is not.",
+    "class": "druid",
+    "hero": {
+      "level": 2,
+      "pools": {"wild_shape": [2, 2]},
+      "state": {
+        "class_options": [
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "wolf", "name": "Wolf"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "riding_horse", "name": "Riding Horse"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "weasel", "name": "Weasel"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "giant_rat", "name": "Giant Rat"}
+        ]
+      }
+    },
+    "fight": true,
+    "at": 60,
+    "steps": [
+      {
+        "press": "wild_shape",
+        "picks": {"beast_form": "riding_horse"},
+        "shows": [{"at": "answered.status", "equals": "committed"}, {"at": "hero.speed", "equals": 60}]
+      },
+      {
+        "on_the_map": "move-jump",
+        "with": {"map_revision": 2, "aim_point": [-9, 0, 0]},
+        "refused": true,
+        "shows": [
+          {"at": "map.entities.0.position", "equals": [0.0, 0.0, 0.0]},
+          {"at": "hero.movement_remaining", "equals": 60}
+        ]
+      },
+      {
+        "on_the_map": "move-jump",
+        "with": {"map_revision": 2, "aim_point": [-8, 0, 0]},
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "map.entities.0.position", "equals": [-8.0, 0.0, 0.0]},
+          {"at": "hero.movement_remaining", "equals": 52, "feet": true}
+        ]
+      }
+    ]
   }
 }

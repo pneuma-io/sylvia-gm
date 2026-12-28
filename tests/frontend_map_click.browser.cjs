@@ -136,7 +136,7 @@ for (const [name, context, tap] of [
       const pressed = await press(page, spot, tap);
       there(pressed, `a move to ${spot}`);
       await go(map, ':enabled').waitFor({ timeout: 5000 });
-      assert.match(await map.locator('.map-commit-strip').innerText(), new RegExp(`Moves ${Math.round(feet(pressed.point))} ft`));
+      assert.match(await map.locator('.map-commit-strip').innerText(), new RegExp(`Moves ${Math.round(feet(pressed.point) * 10) / 10} ft `));
     }
     assert.deepEqual(errors, []);
   } finally { await browser.close(); }
