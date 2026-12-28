@@ -635,9 +635,9 @@
  "expression_owner": "runtime._expression_parser.parse_expression",
  "effect_owner": "runtime._effect_executor._EFFECT_HANDLERS",
  "limits": {
-  "bytes": 16777216,
+  "bytes": 33554432,
   "depth": 64,
-  "nodes": 500000,
+  "nodes": 1200000,
   "object_members": 25000
  },
  "required_descriptor_fields": [

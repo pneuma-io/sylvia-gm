@@ -137,7 +137,7 @@ fn catalogue_matches_python_bytes() {
         ),
         (
             "package_runtime",
-            "884c3c76f7a0466f9e8690723069c44ba7ffcc08cfb6586fac1ffce1d6cf27ef",
+            "9272cdc0a6b850f943f59dd5acce0259620065848e5a9d68677ad3b3ecb5670e",
             "VD11: a runtime may declare action_guarantees (#291); VD16: the play_effect step (#917); \
              VD18: a runtime may declare character_building (#1158); VD19: state kinds and a parameter's kind (#1152); \
              VD20: a precondition's reason (#1152); \
@@ -148,7 +148,8 @@ fn catalogue_matches_python_bytes() {
              features that are used (docs/rust-port/differences/features-can-be-used.md); \
              a tool may be refused whole, and value_or (docs/rust-port/differences/action-refused-whole.md, \
              formula-never-shown-as-text.md); \
-             a loop may price or walk a route (docs/rust-port/differences/a-crowd-is-walked-through.md)",
+             a loop may price or walk a route (docs/rust-port/differences/a-crowd-is-walked-through.md); \
+             32 MiB and 1,200,000 values (larger-rulesets-install.md)",
         ),
         (
             "package_archive",

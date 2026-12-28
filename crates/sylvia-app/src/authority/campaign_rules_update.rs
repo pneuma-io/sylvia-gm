@@ -1125,50 +1125,55 @@ fn keeps_fixed_inputs(anchor: Option<&Json>, action: Option<&Json>) -> bool {
 }
 
 /// The old panel with its fixed casts replaced by the new panel's cast template, when that is the
-/// change: every action that cast a fixed spell (`params.spell`) is gone, and in the first one's
-/// place is an action with the same intent that binds the spell and slot from the player's choice.
-/// The other actions are then compared as before (equal, leaving out measured inputs, or with
-/// actions added). A saved
+/// change: every action that cast a fixed spell (`params.spell`) is gone, and the new panel has
+/// exactly one action with the same intent that binds the spell and slot from the player's choice
+/// and may take each of those spells. The template stands wherever the new panel puts it, so an
+/// action added before it changes nothing. The other actions are then compared as before (equal,
+/// leaving out measured inputs, or with actions added). A saved
 /// button, pin or queued step that named a fixed cast finds no such action and is dropped as the
 /// panel's own missing actions are; the preview already requires a finished action sequence.
-fn casts_become_template(a: &SurfaceDeclaration, b: &SurfaceDeclaration) -> Option<SurfaceDeclaration> {
-    let fixed_spell =
-        |params: Option<&Json>| params.and_then(Json::as_object).is_some_and(|p| p.contains_key("spell"));
-    let old_fixed: Vec<bool> = a.actions.iter().map(|action| fixed_spell(action.get("params"))).collect();
-    let first = old_fixed.iter().position(|fixed| *fixed)?;
-    let intent = a.actions[first].get("intent");
-    let casts = old_fixed.iter().filter(|fixed| **fixed).count();
-    let template = b.actions.get(first)?;
-    let binds = |source: &str| {
-        template
-            .get("bindings")
-            .and_then(Json::as_object)
-            .is_some_and(|bindings| bindings.values().any(|value| value.as_str() == Some(source)))
-    };
-    let same_intent = a
-        .actions
-        .iter()
-        .zip(&old_fixed)
-        .filter(|(_, fixed)| **fixed)
-        .all(|(action, _)| action.get("intent") == intent);
-    if !same_intent
-        || b.actions.len() < a.actions.len() + 1 - casts
-        || template.get("intent") != intent
-        || fixed_spell(template.get("params"))
-        || !binds("spell")
-        || !binds("slot")
-    {
+fn casts_become_template(
+    a: &SurfaceDeclaration,
+    b: &SurfaceDeclaration,
+    tools: &[ToolDeclaration],
+) -> Option<SurfaceDeclaration> {
+    let fixed_spell = |params: Option<&Json>| params.and_then(|params| params.get("spell")).cloned();
+    let (casts, others): (Vec<_>, Vec<_>) =
+        a.actions.iter().cloned().partition(|action| fixed_spell(action.get("params")).is_some());
+    let intent = casts.first()?.get("intent");
+    if casts.iter().any(|cast| cast.get("intent") != intent) {
         return None;
     }
-    let mut replaced = a.clone();
-    replaced.actions = a
-        .actions
+    let mut templates = b.actions.iter().enumerate().filter(|(_, action)| {
+        let binds = |source: &str| {
+            action
+                .get("bindings")
+                .and_then(Json::as_object)
+                .is_some_and(|bindings| bindings.values().any(|value| value.as_str() == Some(source)))
+        };
+        action.get("intent") == intent
+            && fixed_spell(action.get("params")).is_none()
+            && binds("spell")
+            && binds("slot")
+    });
+    let (Some((place, template)), None) = (templates.next(), templates.next()) else { return None };
+    // A tool that lists its spells must still list each one the old panel cast.
+    let listed = tools
         .iter()
-        .zip(&old_fixed)
-        .filter(|(_, fixed)| !**fixed)
-        .map(|(action, _)| action.clone())
-        .collect();
-    replaced.actions.insert(first, template.clone());
+        .find(|tool| intent.and_then(Json::as_str) == Some(tool.name.as_str()))
+        .and_then(|tool| tool.input_schema.get("properties")?.get("spell")?.get("enum")?.as_array());
+    if listed.is_some_and(|listed| {
+        casts.iter().filter_map(|cast| fixed_spell(cast.get("params"))).any(|spell| !listed.contains(&spell))
+    }) {
+        return None;
+    }
+    let before = others
+        .iter()
+        .filter(|old| b.actions[..place].iter().any(|action| action.get("id") == old.get("id")))
+        .count();
+    let mut replaced = a.clone();
+    replaced.actions = others;
+    replaced.actions.insert(before, template.clone());
     Some(replaced)
 }
 
@@ -1375,7 +1380,7 @@ fn compare(
             }
             let other = comparable.as_ref().unwrap_or(other);
             // Fixed casts that became one cast template are compared as that template.
-            let templated = casts_become_template(surface, other);
+            let templated = casts_become_template(surface, other, &new.tools);
             if templated.is_some() {
                 reviewed.push("cast_template_replaces_fixed_casts");
             }
@@ -2697,12 +2702,76 @@ procedures:
             action("dodge", json!({}), json!({})),
             end,
         ];
-        let templated = casts_become_template(&before, &after).expect("the casts become one template");
+        let templated =
+            casts_become_template(&before, &after, &tools).expect("the casts become one template");
         assert_eq!(actions_kept(&templated, &after, &tools), Some((true, true)));
         let mut dropped = after.clone();
         dropped.actions.remove(0);
-        let templated = casts_become_template(&before, &dropped);
+        let templated = casts_become_template(&before, &dropped, &tools);
         assert!(templated.is_none_or(|surface| actions_kept(&surface, &dropped, &tools).is_none()));
+    }
+
+    /// An old panel's fixed casts of `a` and `b` between other actions, and whether a new panel keeps
+    /// it. An action is its id, its fixed inputs and its bindings.
+    #[test]
+    fn the_cast_template_may_stand_anywhere_in_a_panel_that_keeps_the_other_actions() {
+        let action = |id: &str, params: serde_json::Value, bindings: serde_json::Value| {
+            json!({"id": id, "intent": "cast", "label": id, "params": params, "bindings": bindings})
+                .as_object()
+                .unwrap()
+                .clone()
+        };
+        let plain = |id: &str| action(id, json!({"mode": id}), json!({"target": "target"}));
+        let fixed = |spell: &str| action(spell, json!({"spell": spell}), json!({"target": "target"}));
+        let cast = |id: &str| {
+            action(id, json!({}), json!({"target": "target", "spell": "spell", "slot_resource": "slot"}))
+        };
+        let holding = |actions: Vec<_>| {
+            let mut surface = panel(json!({}));
+            surface.actions = actions;
+            surface
+        };
+        let lists = |spells: serde_json::Value| [schema(json!({"spell": spells}), &[])];
+        let any_spell = lists(json!({"type": "string"}));
+        let before = holding(vec![plain("walk"), plain("strike"), fixed("a"), fixed("b"), plain("end")]);
+        let keeps = |actions: Vec<_>, tools: &[ToolDeclaration]| {
+            let after = holding(actions);
+            casts_become_template(&before, &after, tools)
+                .is_some_and(|old| actions_kept(&old, &after, tools).is_some())
+        };
+        let new = |added: &[usize]| {
+            let mut actions = vec![plain("walk"), plain("strike"), cast("cast"), plain("end")];
+            for at in added {
+                actions.insert(*at, plain(&format!("jump-{at}")));
+            }
+            actions
+        };
+        for added in [&[][..], &[0], &[1], &[2], &[3], &[4], &[1, 3, 6]] {
+            assert!(keeps(new(added), &any_spell), "actions added at {added:?}");
+        }
+        for order in [[2, 0, 1, 3], [0, 1, 3, 2]] {
+            let moved = order.iter().map(|at| new(&[])[*at].clone()).collect();
+            assert!(keeps(moved, &any_spell), "the template moved: {order:?}");
+        }
+
+        let refused = |change: &dyn Fn(&mut Vec<sylvia_base::JsonMap>)| {
+            let mut actions = new(&[1]);
+            change(&mut actions);
+            assert!(!keeps(actions, &any_spell));
+        };
+        // walk, jump-1, strike, cast, end
+        refused(&|actions| drop(actions.remove(0)));
+        refused(&|actions| drop(actions.remove(4)));
+        refused(&|actions| actions.swap(0, 2));
+        refused(&|actions| actions.swap(2, 4));
+        refused(&|actions| drop(actions.remove(3)));
+        refused(&|actions| actions[3] = fixed("a"));
+        refused(&|actions| actions.push(cast("cast-again")));
+        refused(&|actions| actions[2]["params"] = json!({"mode": "other"}));
+        refused(&|actions| actions[3]["intent"] = json!("another"));
+
+        assert!(keeps(new(&[1]), &lists(json!({"type": "string", "enum": ["a", "b", "c"]}))));
+        assert!(!keeps(new(&[1]), &lists(json!({"type": "string", "enum": ["a", "c"]}))));
     }
 
     #[test]
