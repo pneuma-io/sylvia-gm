@@ -892,6 +892,17 @@ pub(super) fn not_callable_reason(
     }
 }
 
+/// The bodies the player's map shows with the circles their rules declare. None where the map can't be
+/// drawn: the preview that asks says why.
+fn circles_on(surface: &JsonMap, data: &Json, state_paths: &crate::tactical_grid::StatePaths) -> Vec<Json> {
+    if Renderer::named(surface.get("renderer")) != Some(Renderer::CoordinateMap) {
+        return Vec::new();
+    }
+    crate::tactical_grid::coordinate_actor_reference(surface.get("actions").unwrap_or(&Json::Null))
+        .and_then(|actor| crate::tactical_grid::project_coordinate_map(data, actor.as_deref(), state_paths))
+        .map_or_else(|_| Vec::new(), |map| crate::map_segment_preview::bodies_with_circles(&map))
+}
+
 /// Display-only paths bound to the known geometry (a panel's segment preview), then the package's
 /// own preview; commitment keeps the full-scene parameters.
 pub(super) fn player_action_preview(
@@ -912,11 +923,12 @@ pub(super) fn player_action_preview(
         let action = surface.and_then(|surface| find_by_id(surface.get("actions"), action_id));
         if let (Some(surface), Some(action)) = (surface, action) {
             if action.get("spatial_preview").is_some_and(sylvia_domain::json_read::is_set) {
-                let data = crate::tactical_grid::resolve_surface_source(
+                let (data, state_paths) = crate::tactical_grid::resolve_surface_source_with_state_paths(
                     surface.get("source").unwrap_or(&Json::Null),
                     &snapshot.state.state,
                     &snapshot.state.participants,
                 )?;
+                let circles = circles_on(surface, &data, &state_paths);
                 let Json::Object(mut data) = data else {
                     return Err(DomainError::type_error("'NoneType' object is not subscriptable").into());
                 };
@@ -926,9 +938,13 @@ pub(super) fn player_action_preview(
                 data.insert("scene".into(), Json::Object(known));
                 let mut with_action = surface.clone();
                 with_action.insert("action".into(), Json::Object(action.clone()));
-                segment =
-                    crate::map_segment_preview::segment_preview(&with_action, &Json::Object(data), selection)
-                        .map_err(segment_failure)?;
+                segment = crate::map_segment_preview::segment_preview(
+                    &with_action,
+                    &Json::Object(data),
+                    selection,
+                    &circles,
+                )
+                .map_err(segment_failure)?;
                 if tool.player_controls.preflight.is_empty() || !tool.player_controls.has_own_preview() {
                     return Ok(segment);
                 }

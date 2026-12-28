@@ -188,6 +188,31 @@ test('the strip says how far the chosen target is, from circle to circle, when t
   assert.equal(detail(space(5),space(5),[0,0,9]),'Target: Grey Wolf, 3 ft from Neri','the height between them counts');
   assert.equal(detail({},space(5),[10,0,0]),'Target: Grey Wolf','no circle, no number of its own');
 });
+test('a queued step gives one distance to its target, from where the move queued before it ends',()=>{
+  const context = {window:{},document:{addEventListener(){}}};
+  runFrontend(context,{expose:{queueGapQA:['state','sequenceMarkup']}});
+  const api = context.window.queueGapQA;
+  const rows = (space,steps) => {
+    const body = {occupied_space:space,footprint:{kind:'box',half_extents:[0.4,0.4]},height:6};
+    const map = {id:'map',renderer:'coordinate_map',data:{map:{grid:{cell_size:5,unit:'ft'}},entities:[
+      {id:'hero',position:[0,0,0],...body},{id:'wolf',position:[24,7,0],...body}]}};
+    Object.assign(api.state,{activeSessionId:'gm',activeSessionRole:'dm',view:'session',
+      bridge:{compose_action_sequence(){}},panelProjection:{surfaces:[map]},actionSequence:{session_id:'gm',status:'ready',
+        steps:steps.map((step,index) => ({step_id:`s${index}`,label:'Act',status:'pending',...step}))}});
+    return [...api.sequenceMarkup().matchAll(/class="sequence-detail">([^<]*)</g)].map((match) => match[1]);
+  };
+  // The app's own row counts from where the hero stands now.
+  const preview = {summary:[{label:'Distance',value:'20 ft'},{label:'Movement cost',value:'5 ft'}]};
+  const hit = {source:{action_id:'attack'},selection:{actor:'hero',target:'wolf'},preview};
+  const walk = {source:{action_id:'move-walk'},selection:{actor:'hero',aim_point:[18,2,0]},preview};
+  const burst = {source:{action_id:'cast-point'},selection:{actor:'hero',aim_point:[24,7,0]},preview};
+  const five = {status:'declared',diameter:5};
+  assert.deepEqual(rows(five,[hit]),['Target: wolf · 20 ft away · Movement cost: 5 ft']);
+  assert.deepEqual(rows(five,[walk,hit,burst]),
+    ['Movement cost: 5 ft','Target: wolf · 2.8 ft away · Movement cost: 5 ft','Aimed 5.3 ft away · Movement cost: 5 ft']);
+  assert.deepEqual(rows({status:'unavailable'},[hit]),['Target: wolf · Distance: 20 ft · Movement cost: 5 ft'],
+    'without circles the app\'s row stays');
+});
 test('a step naming its actor by participant reference still reads in feet and names the spell',()=>{
   const context = {window:{},document:{addEventListener(){}}};
   runFrontend(context,{expose:{queueRefQA:['state','sequenceMarkup']}});

@@ -2231,14 +2231,16 @@
     return Math.max(space.diameter / 2, drawn, ...(footprint?.half_extents || []));
   }
   /**
-   * How far `point` is from a creature that stands at `from`, to a tenth. A move goes with its middle; anything
-   * else is measured from the edge of its circle.
+   * How far `point` is from a creature that stands at `from`, with a height between them, to a tenth. A move goes
+   * with its middle; anything else is measured from the edge of its circle.
    * @param {JsonRecord | undefined} entity @param {number[]} from @param {number[]} point @param {boolean} moving
    * @returns {number}
    */
   function mapSpan(entity, from, point, moving) {
-    const away = Math.hypot(point[0] - from[0], point[1] - from[1]) - (moving ? 0 : mapCircle(entity));
-    return Math.round(Math.max(0, away) * 10) / 10;
+    const across = Math.hypot(point[0] - from[0], point[1] - from[1]) - (moving ? 0 : mapCircle(entity));
+    const up = (point[2] || 0) - (from[2] || 0);
+    const climbed = moving ? up : Math.max(0, -up, up - (entity?.height || 0));
+    return Math.round(Math.hypot(Math.max(0, across), climbed) * 10) / 10;
   }
   /**
    * How far apart two creatures on the map are, from the edge of one circle to the edge of the other's and with a
@@ -2253,6 +2255,26 @@
     const gap = Math.hypot(Math.max(0, across), Math.max(0, up || 0));
     return Math.round(gap * 10) / 10;
   }
+  /**
+   * How far the commit strip's line says it is to what is chosen, for whatever stands beside it to leave out.
+   * Null when the line gives no distance.
+   * @param {JsonRecord} surface @param {JsonRecord} action @returns {string | null}
+   */
+  function mapSaidDistance(surface, action) {
+    const { actor: actorId, target: targetId, aim_point: point } = panelActionSelection(surface, action) || {};
+    const body = (/** @type {string} */ id) =>
+      surface.data.entities.find((/** @type {JsonRecord} */ item) => item.id === id);
+    const actor = body(actorId);
+    const aims = Object.values(action.bindings || {}).includes('aim_point');
+    const said = targetId
+      ? targetId === actorId
+        ? null
+        : mapGap(actor, body(targetId))
+      : aims && Array.isArray(point) && Array.isArray(actor?.position)
+        ? mapSpan(actor, actor.position, point, /^move-|^move$/.test(action.id))
+        : null;
+    return said === null ? null : `${said}${surface.data.map?.grid?.unit === 'ft' ? ' ft' : ''}`;
+  }
   // The commit strip's line under the action: the target by name, or how far a move goes.
   /** @param {JsonRecord} surface @param {JsonRecord} action */
   function mapCommitDetail(surface, action) {
@@ -2266,21 +2288,13 @@
       return `${selection.targets.length} selected`;
     const guidance = tacticalSelectionGuidance(surface, action);
     if (guidance) return guidance;
-    const actor = surface.data.entities.find((/** @type {JsonRecord} */ item) => item.id === selection.actor);
-    const unit = surface.data.map?.grid?.unit === 'ft' ? ' ft' : '';
+    const said = mapSaidDistance(surface, action);
     if (selection.target) {
-      const target = surface.data.entities.find((/** @type {JsonRecord} */ item) => item.id === selection.target);
-      const gap = target === actor ? null : mapGap(actor, target);
-      const away = gap ? `, ${gap}${unit} from ${named(selection.actor)}` : `, beside ${named(selection.actor)}`;
-      return `Target: ${named(selection.target)}${gap === null ? '' : away}`;
+      const away = said && Number.parseFloat(said) ? `${said} from` : 'beside';
+      return `Target: ${named(selection.target)}${said === null ? '' : `, ${away} ${named(selection.actor)}`}`;
     }
-    const values = Object.values(action.bindings || {});
-    const point = selection.aim_point;
-    if (values.includes('aim_point') && Array.isArray(point) && Array.isArray(actor?.position)) {
-      const moving = /^move-|^move$/.test(action.id);
-      const distance = mapSpan(actor, actor.position, point, moving);
-      return `${moving ? 'Moves' : 'Aimed'} ${distance}${unit} from ${named(actor.id)}`;
-    }
+    if (said !== null)
+      return `${/^move-|^move$/.test(action.id) ? 'Moves' : 'Aimed'} ${said} from ${named(selection.actor)}`;
     return 'Review the preview before committing.';
   }
   /** @param {string} text */
@@ -4289,6 +4303,8 @@
     mapStatusMarkup,
     mapTokenDecorations,
     messageAction,
+    mapGap,
+    mapSaidDistance,
     mapSpan,
     magicCopy,
     movementLeft,

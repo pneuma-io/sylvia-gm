@@ -15,6 +15,7 @@
     currentPanelRenderContext,
     entityTone,
     gamePanels,
+    mapSaidDistance,
     mapActionGroup,
     mapLegendMarkup,
     mapStatusMarkup,
@@ -652,9 +653,19 @@
     }
     if (Array.isArray(preview.crossed_zones) && preview.crossed_zones.length)
       parts.push(`Crosses ${preview.crossed_zones.length} ${preview.crossed_zones.length === 1 ? 'zone' : 'zones'}`);
-    const card = rulesetCardMarkup(selected.check.preview, '');
+    // The commit strip's line gives the distance already, so a row with that same one is left out.
+    const said = Number.parseFloat(mapSaidDistance(surface, selected.action) ?? '');
+    const { summary = [], details = [] } = selected.check.preview || {};
+    const rows = summary.filter(
+      (/** @type {JsonRecord} */ row) =>
+        row.label !== 'Distance' || Math.round(Number.parseFloat(row.value) * 10) / 10 !== said,
+    );
+    const repeats = rows.length < summary.length && !rows.length && !details.length;
+    const card = repeats
+      ? ''
+      : rulesetCardMarkup(selected.check.preview && { ...selected.check.preview, summary: rows }, '');
     // The preview area holds two lines, so the drawing is announced only when nothing else is said.
-    const facts = parts.map(escapeHtml).join(' · ') || (card ? '' : 'Map preview available.');
+    const facts = parts.map(escapeHtml).join(' · ') || (card || repeats ? '' : 'Map preview available.');
     return (
       unavailable +
       (card || '') +

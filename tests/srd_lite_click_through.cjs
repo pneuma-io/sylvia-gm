@@ -602,7 +602,10 @@ test('click-through basic play: a caster and a martial character each play a who
     await page.locator('[data-grimoire-spell="vicious_mockery"]').first().click();
     await token(page, WOLF).click();
     await comes(() => stripReady(page), /Vicious Mockery/, 'the commit strip names the spell');
-    await mapSays(page, /Distance\s+20 ft/);
+    // 20 ft between their middles is 15 between their circles, and the map says it once.
+    await mapSays(page, /Target: Grey Wolf, 15 ft from Neri Vale/);
+    await mapSays(page, /Firing line meets: Grey Wolf\./);
+    assert.doesNotMatch(await mapPanel(page).innerText(), /Distance/, 'one distance to one target');
     await shot(page, 'caster-distance');
     const castRow = await commit(page);
     if (castRow) {
