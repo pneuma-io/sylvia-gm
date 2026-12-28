@@ -17634,11 +17634,11 @@ definitions:
         - id: colossus_slayer
           name: Colossus Slayer
           min_level: 0
-          note: ''
+          note: 'Once a turn, your weapon hit deals 1d8 more to a creature that is missing Hit Points.'
         - id: horde_breaker
           name: Horde Breaker
           min_level: 0
-          note: ''
+          note: 'Once on each of your turns, attack another enemy within 5 feet of the first with the same weapon.'
         within: []
     rogue:
     - id: thief
@@ -21045,6 +21045,7 @@ definitions:
         increase: [dexterity, wisdom, constitution, charisma, intelligence, strength]
         fighting_style: [defense, great_weapon_fighting, two_weapon_fighting]
         fighting_style_by_dexterity: [defense, archery, two_weapon_fighting]
+        hunters_prey: [colossus_slayer, horde_breaker]
         spells: [freedom_of_movement, protection_from_energy, dispel_magic, aid, lesser_restoration,
           enhance_ability, cure_wounds, hunters_mark, greater_restoration, stoneskin, revivify, daylight,
           darkvision, longstrider, fog_cloud]
@@ -21089,7 +21090,8 @@ definitions:
           protection_from_evil_and_good]
         spells_left: [speak_with_animals, suggestion]
         eldritch_invocations: [agonizing_blast_eldritch_blast, eldritch_mind, lessons_of_the_first_ones_skilled,
-          lessons_of_the_first_ones_magic_initiate, lessons_of_the_first_ones_alert]
+          lessons_of_the_first_ones_magic_initiate, lessons_of_the_first_ones_alert, eldritch_spear_eldritch_blast,
+          agonizing_blast_chill_touch, agonizing_blast_poison_spray, eldritch_spear_poison_spray, agonizing_blast_true_strike]
         skilled: [perception, athletics, persuasion, stealth, insight, survival, investigation, intimidation,
           deception, acrobatics, history, arcana, medicine, nature, religion, animal_handling, sleight_of_hand,
           performance]
@@ -50589,6 +50591,7 @@ state_kinds:
             control_profile: {}
             creature_entry: {}
             creature_sequence: {}
+            feature_sequence: {}
             first_save_turn: {}
             creature_source_id: {}
             ends_owner: {}
@@ -55779,7 +55782,7 @@ character_features:
         picks:
           imbued_hand:
             from: "definitions.srd_weapon_hands.main_hand[if(actor_state.weapon_sets != null and actor_state.weapon_sets.active_set != null and actor_state.weapon_sets[actor_state.weapon_sets.active_set].main_hand in definitions.weapons and definitions.weapons[actor_state.weapon_sets[actor_state.weapon_sets.active_set].main_hand].kind == 'melee', 1, 0)] + definitions.srd_weapon_hands.off_hand[if(actor_state.weapon_sets != null and actor_state.weapon_sets.active_set != null and actor_state.weapon_sets[actor_state.weapon_sets.active_set].off_hand in definitions.weapons and definitions.weapons[actor_state.weapon_sets[actor_state.weapon_sets.active_set].off_hand].kind == 'melee' and (actor_state.weapon_sets[actor_state.weapon_sets.active_set].off_hand != actor_state.weapon_sets[actor_state.weapon_sets.active_set].main_hand or 'light' in definitions.weapons[actor_state.weapon_sets[actor_state.weapon_sets.active_set].off_hand].properties), 1, 0)]"
-            label: definitions.srd_weapon_names[actor_state.weapon_sets[actor_state.weapon_sets.active_set][value]]
+            label: definitions.srd_weapon_names[if(value == 'main_hand', actor_state.weapon_sets[actor_state.weapon_sets.active_set].main_hand, actor_state.weapon_sets[actor_state.weapon_sets.active_set].off_hand)]
         needs:
         - condition: combat.encounter_active == true
           reason: There is no fight.
@@ -55793,10 +55796,10 @@ character_features:
           reason: Channel Divinity is spent. One use comes back after a Short Rest, all after a Long Rest.
         - condition: value_or(actor_state.action, 1) >= 1
           reason: This is part of the Attack action, and your Action is spent.
-        - condition: actor_state.weapon_sets.active_set == null or (actor_state.weapon_sets[actor_state.weapon_sets.active_set][imbued_hand] in definitions.weapons and definitions.weapons[actor_state.weapon_sets[actor_state.weapon_sets.active_set][imbued_hand]].kind == 'melee')
+        - condition: imbued_hand == null or actor_state.weapon_sets.active_set == null or (if(imbued_hand == 'main_hand', actor_state.weapon_sets[actor_state.weapon_sets.active_set].main_hand, actor_state.weapon_sets[actor_state.weapon_sets.active_set].off_hand) in definitions.weapons and definitions.weapons[if(imbued_hand == 'main_hand', actor_state.weapon_sets[actor_state.weapon_sets.active_set].main_hand, actor_state.weapon_sets[actor_state.weapon_sets.active_set].off_hand)].kind == 'melee')
           reason: Hold a Melee weapon first.
           error: That hand holds no Melee weapon. Check input 'imbued_hand'.
-        - condition: actor_state.weapon_sets.active_set == null or imbued_hand == 'main_hand' or actor_state.weapon_sets[actor_state.weapon_sets.active_set].off_hand != actor_state.weapon_sets[actor_state.weapon_sets.active_set].main_hand or actor_state.weapon_sets[actor_state.weapon_sets.active_set].off_hand not in definitions.weapons or 'light' in definitions.weapons[actor_state.weapon_sets[actor_state.weapon_sets.active_set].off_hand].properties
+        - condition: imbued_hand == null or actor_state.weapon_sets.active_set == null or imbued_hand == 'main_hand' or actor_state.weapon_sets[actor_state.weapon_sets.active_set].off_hand != actor_state.weapon_sets[actor_state.weapon_sets.active_set].main_hand or actor_state.weapon_sets[actor_state.weapon_sets.active_set].off_hand not in definitions.weapons or 'light' in definitions.weapons[actor_state.weapon_sets[actor_state.weapon_sets.active_set].off_hand].properties
           reason: Hold a Melee weapon first.
           error: That hand holds no Melee weapon. Check input 'imbued_hand'.
         lasts: {minutes: 10}
@@ -55811,8 +55814,11 @@ character_features:
           export_context:
             _imbued_copies: _copy_refs
         - set:
+            field: _imbued_held
+            value: actor_state.weapon_sets[_imbued_set]
+        - set:
             field: _imbued_name
-            value: actor_state.weapon_sets[_imbued_set][imbued_hand]
+            value: _imbued_held[imbued_hand]
         - set:
             field: actor_state.imbued_weapon
             value:
@@ -94820,8 +94826,8 @@ tools:
     - param_target_state_cb03a83d0b3e524f
     - param_lasting_state_7bff8d20c3cf7d0f
   project_srd_creature_conditions:
-    description: Keep the Frightened, Poisoned and Unconscious conditions a stat block gave on a creature while their
-      sources last. The other timed conditions are kept by the rules for every source.
+    description: Keep the Frightened, Poisoned and Unconscious conditions a stat block or a class feature
+      gave on a creature while their sources last. The other timed conditions are kept by the rules for every source.
     effects:
     - set:
         field: _held_projected
@@ -94843,7 +94849,9 @@ tools:
         - set:
             field: _held
             value: lasting_state.timed_condition_sources[_held_id]
-        - condition: _held.installed == true and _held.creature_entry != null and _held.creature_sequence == _held.sequence
+        # A stat block's, or a class feature's.
+        - condition: _held.installed == true and ((_held.creature_entry != null and _held.creature_sequence == _held.sequence)
+            or (_held.feature_sequence != null and _held.feature_sequence == _held.sequence))
           on_true:
           - set:
               field: _held_any
@@ -103954,6 +103962,21 @@ tools:
                 repeat_save_timing: '{repeat_save_timing}'
                 caster_state: '{_actor_state_id}'
                 control_profile: '{control_profile}'
+              export_context:
+                _afflicted_source_id: _timed_condition_source_id
+            - condition: control_profile == 'none' and (_afflicted_condition == 'poisoned' or _afflicted_condition
+                == 'frightened' or _afflicted_condition == 'unconscious')
+              on_true:
+              - set:
+                  field: state.timed_condition_sources.{_afflicted_source_id}.feature_sequence
+                  value: state.timed_condition_sources[_afflicted_source_id].sequence
+              - set:
+                  field: target_state.has_creature_conditions
+                  value: true
+              - call: refresh_srd_timed_condition_target
+                params:
+                  target_state: '{_target_state_id}'
+                  lasting_state: state
             - set:
                 field: state.has_turned_undead
                 value: true
@@ -145318,6 +145341,8 @@ tools:
           _damage_hp_lost: _damage_hp_lost
           _mirror_redirected: _mirror_redirected
           _mastery_text: _mastery_text
+          _hit_extra_text: _hit_extra_text
+          _sneak_attack_note: _sneak_attack_note
           _weapon_damage_type: _weapon_damage_type
           _hit_rider_deferred: _hit_rider_deferred
           _hit_rider_receipts: _hit_rider_receipts
@@ -145380,6 +145405,18 @@ tools:
             value:
               label: '''Damage'''
               value: _recorded_result_text
+      - list_push:
+          list: _pending_card_details
+          value:
+            label: '''Added damage'''
+            value: _hit_extra_text
+        condition: _hit_extra_text != null
+      - list_push:
+          list: _pending_card_details
+          value:
+            label: '''Sneak Attack'''
+            value: _sneak_attack_note
+        condition: _sneak_attack_note != null and _attack_outcome != 'miss'
     - condition: _pending_action.owner_kind == 'creature_attack' and _pending_action.status == 'open'
         and _pending_action.stage == 'reaction'
       on_true:
@@ -146879,6 +146916,8 @@ tools:
           _damage_hp_lost: _damage_hp_lost
           _mirror_redirected: _mirror_redirected
           _mastery_text: _mastery_text
+          _hit_extra_text: _hit_extra_text
+          _sneak_attack_note: _sneak_attack_note
           _weapon_damage_type: _weapon_damage_type
           _hit_rider_deferred: _hit_rider_deferred
           _hit_rider_receipts: _hit_rider_receipts
@@ -146938,6 +146977,18 @@ tools:
             value:
               label: '''Damage'''
               value: _recorded_result_text
+      - list_push:
+          list: _pending_card_details
+          value:
+            label: '''Added damage'''
+            value: _hit_extra_text
+        condition: _hit_extra_text != null
+      - list_push:
+          list: _pending_card_details
+          value:
+            label: '''Sneak Attack'''
+            value: _sneak_attack_note
+        condition: _sneak_attack_note != null and _attack_outcome != 'miss'
     - condition: _pending_action.owner_kind == 'creature_attack' and _pending_action.stage == 'attack_hit_riders'
         and _hit_rider_deferred != true
       on_true:
@@ -330751,7 +330802,7 @@ tools:
     - call: tell_srd_fallen_creature
       params:
         target_state: '{_target_id}'
-        killer: '{source_state_id}'
+        killer: '{_source_state_id_id}'
       condition: target.hp == 0 and _hp_before > 0 and target.creature_kind == 'monster'
     - set:
         field: _conditions_after
@@ -331637,7 +331688,7 @@ tools:
     - call: tell_srd_fallen_creature
       params:
         target_state: '{_target_id}'
-        killer: '{source_state_id}'
+        killer: '{_source_state_id_id}'
       condition: target.hp == 0 and _hp_before > 0 and target.creature_kind == 'monster'
     - set:
         field: _conditions_after
@@ -332224,6 +332275,12 @@ tools:
     - set:
         field: _hit_extra_damage
         value: 0
+    - set:
+        field: _hit_extra_text
+        value: null
+    - set:
+        field: _sneak_attack_note
+        value: null
     - for_each:
         collection: _hit_suffix_context
         as: _retained_cast_tail_row

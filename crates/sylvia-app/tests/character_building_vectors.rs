@@ -1325,6 +1325,11 @@ fn the_recommended_lists_name_options_the_rules_have() {
     for table in ["option_sets", "class_levels", "multiclass_entry", "subclasses", "feats"] {
         ids(&tables[format!("srd_advancement_{table}")], &mut options);
     }
+    // An option picked for one of several cantrips is saved with the cantrip's id joined on.
+    for (option, cantrips) in tables["srd_class_option_cantrips"].as_object().expect("the cantrips") {
+        let cantrips = cantrips.as_array().into_iter().flatten().filter_map(J::as_str);
+        options.extend(cantrips.map(|cantrip| format!("{option}_{cantrip}")));
+    }
     // A choice may also be of the creatures a character takes the form of, those the rules play.
     let forms = tables["beast_forms"].as_object().expect("the forms");
     options.extend(

@@ -39,7 +39,7 @@
 //! fraction.
 //!
 //! A hero holds what the class's starter does, unless `"holds": {"main_hand": "rapier", "off_hand": null}`
-//! says otherwise, and wears what it does, unless `wears` names other armor.
+//! says otherwise (`"set": "ranged"` beside a bow), and wears what it does, unless `wears` names other armor.
 //! `data` replaces what the starter chose: their feats and the spells those give, say.
 //! `"also": {"class": "rogue", "level": 5}` is a second class of theirs, with its own `knows`.
 //!
@@ -226,11 +226,13 @@ fn owns(item: &J, state: &mut JsonMap) {
 
 /// What a hero has in each hand, in place of what the starter holds: a weapon, `"shield"` or nothing.
 fn holds(held: &J, state: &mut JsonMap) {
+    let mut held = held.clone();
+    let set = held.as_object_mut().unwrap().remove("set").unwrap_or_else(|| json!("melee"));
     for item in held.as_object().unwrap().values().filter(|item| !item.is_null()) {
         owns(item, state);
     }
-    state["weapon_sets"]["active_set"] = if held["main_hand"].is_null() { J::Null } else { json!("melee") };
-    state["weapon_sets"]["melee"] = held.clone();
+    state["weapon_sets"][set.as_str().unwrap()] = held.clone();
+    state["weapon_sets"]["active_set"] = if held["main_hand"].is_null() { J::Null } else { set };
     if held["off_hand"] == "shield" {
         let shield = json!({"armor_type": "shield", "inventory_item": "shield", "magic_bonus": 0});
         state.insert("worn_shield".into(), shield);
