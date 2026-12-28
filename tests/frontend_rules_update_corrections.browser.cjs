@@ -47,7 +47,10 @@ async function review(page, shown) {
       root: document.getElementById('root'),
       bridge: () => bridge,
       campaign: () => 'running',
-      adopted: async () => card.reset(),
+      adopted: async () => {
+        card.reset();
+        if (window.refreshFails) throw new Error('The display could not be refreshed.');
+      },
     });
     window.card = card;
   }, shown);
@@ -71,20 +74,51 @@ test('the review and the finished update say which characters are corrected', as
     );
     const at = await review(page, preview);
     const words = async (name) => (await at(name).innerText()).replace(/\s*\n\s*/g, '\n');
+    const oneWay = "After this update, your saved campaigns can't be opened in Sylvia 0.4.2.";
     const left = 'Left as it is\nOda: Cooks started with <b>one</b> rope too few. The value was changed in play.';
     const pim = 'Pim: Cooks started with <b>one</b> rope too few.\n';
     assert.ok((await words('review')).includes(`Will be corrected on your characters\n${pim}${left}`));
-    assert.match(await words('status'), /apart from the corrections listed/);
-    assert.match(await words('saved'), /apart from the corrections listed/);
+    assert.ok((await words('review')).includes(oneWay));
+    assert.match(await words('status'), /apart from the changes listed/);
+    assert.match(await words('saved'), /apart from the changes listed/);
     await at('adopt').click();
     await at('done').waitFor({ state: 'visible' });
     assert.equal(await words('done'), `Corrected on your characters\n${pim}${left}`);
+    assert.match(await words('saved'), /apart from the changes listed/);
     assert.equal(await at('review').isVisible(), false);
     await page.evaluate(() => window.card.reset());
     assert.equal(await at('done').isVisible(), false);
 
+    // The update is taken, but the campaign's display can't be refreshed: the card still says what changed.
+    const stale = await review(page, preview);
+    await page.evaluate(() => (window.refreshFails = true));
+    await stale('adopt').click();
+    await stale('done').waitFor({ state: 'visible' });
+    assert.match(await words('status'), /Reopen this campaign to refresh its display/);
+    assert.match(await words('saved'), /apart from the changes listed/);
+
+    const moved = { ...preview, corrections: undefined };
+    moved.saved_values = { updated: ['Pim', 'Tess'], left: [{ name: 'Oda', fault: 'state.ropes: no value' }] };
+    const update = 'The new rules also bring these characters up to date: Pim, Tess.\n';
+    const couldnt =
+      "Left as it is\nOda: The new rules couldn't bring this character up to date. Oda plays on as before. ";
+    const kept = `${couldnt}Ask the Builder to fix the ruleset; taking its next version tries again.`;
+    const step = await review(page, moved);
+    assert.ok((await words('review')).includes(update + kept));
+    assert.equal((await words('review')).includes('state.ropes'), false);
+    assert.ok((await words('review')).includes(oneWay));
+    assert.match(await words('status'), /apart from the changes listed/);
+    await step('adopt').click();
+    await step('done').waitFor({ state: 'visible' });
+    assert.equal(await words('done'), update + kept);
+
+    moved.saved_values.came_with_sylvia = true;
+    await review(page, moved);
+    assert.ok((await words('review')).includes(`${update}${couldnt}Use Report a problem.`));
+
     const plain = await review(page, { ...preview, corrections: undefined });
     assert.equal(await page.locator('[data-rules="review"] h4').count(), 1);
+    assert.equal((await plain('review').innerText()).includes('0.4.2'), false, 'nothing was changed on a character');
     assert.match(await plain('status').innerText(), /Compatible with unchanged saved values/);
     assert.equal(await plain('saved').innerText(), 'Saved progress stays unchanged.');
     await plain('adopt').click();
