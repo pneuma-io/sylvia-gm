@@ -534,6 +534,15 @@ async fn play(
     for (index, step) in all.iter().enumerate().take(until.unwrap_or(all.len())).skip(from) {
         let mut provider: Option<Arc<RulesetTestProvider>> = None;
         let entry = match play_step(&context, index, step, &mut provider, played).await {
+            // An action whose dice ran out of the script only says it couldn't be completed.
+            Ok(mut entry) if step["confirm"] == true => {
+                if let (Some(Json::Array(failures)), Some(why)) = (entry.get_mut("failures"), rolls.failure()) {
+                    if !failures.is_empty() {
+                        failures.push(json!({"message": why}));
+                    }
+                }
+                entry
+            }
             Ok(entry) => entry,
             Err(error) => {
                 // The exception that escaped the step: an owner refusal the scripted provider's
@@ -1006,7 +1015,15 @@ async fn play_action(
         ]));
         return Ok(());
     }
-    let answer = answer?;
+    // Sylvia's own scenarios tell a play that was refused by the words the player would read.
+    let answer = match answer {
+        Err(error) if flag(step, "confirm") && !step.contains_key("refused") => {
+            let error = error.into_coded();
+            let told = format!("The action was refused: {} ({})", error.message, error.code);
+            return Err(ScenarioError::Script(told));
+        }
+        answer => answer?,
+    };
     played.receipt = Some(plain::player_action(&answer));
     Ok(())
 }

@@ -55293,7 +55293,7 @@ character_features:
         picks:
           imbued_hand:
             from: "definitions.srd_weapon_hands.main_hand[if(actor_state.weapon_sets != null and actor_state.weapon_sets.active_set != null and actor_state.weapon_sets[actor_state.weapon_sets.active_set].main_hand in definitions.weapons and definitions.weapons[actor_state.weapon_sets[actor_state.weapon_sets.active_set].main_hand].kind == 'melee', 1, 0)] + definitions.srd_weapon_hands.off_hand[if(actor_state.weapon_sets != null and actor_state.weapon_sets.active_set != null and actor_state.weapon_sets[actor_state.weapon_sets.active_set].off_hand in definitions.weapons and definitions.weapons[actor_state.weapon_sets[actor_state.weapon_sets.active_set].off_hand].kind == 'melee' and (actor_state.weapon_sets[actor_state.weapon_sets.active_set].off_hand != actor_state.weapon_sets[actor_state.weapon_sets.active_set].main_hand or 'light' in definitions.weapons[actor_state.weapon_sets[actor_state.weapon_sets.active_set].off_hand].properties), 1, 0)]"
-            label: definitions.srd_weapon_names[actor_state.weapon_sets[actor_state.weapon_sets.active_set][value]]
+            label: definitions.srd_weapon_names[if(value == 'main_hand', actor_state.weapon_sets[actor_state.weapon_sets.active_set].main_hand, actor_state.weapon_sets[actor_state.weapon_sets.active_set].off_hand)]
         needs:
         - condition: combat.encounter_active == true
           reason: There is no fight.
@@ -55307,10 +55307,10 @@ character_features:
           reason: Channel Divinity is spent. One use comes back after a Short Rest, all after a Long Rest.
         - condition: value_or(actor_state.action, 1) >= 1
           reason: This is part of the Attack action, and your Action is spent.
-        - condition: actor_state.weapon_sets.active_set == null or (actor_state.weapon_sets[actor_state.weapon_sets.active_set][imbued_hand] in definitions.weapons and definitions.weapons[actor_state.weapon_sets[actor_state.weapon_sets.active_set][imbued_hand]].kind == 'melee')
+        - condition: imbued_hand == null or actor_state.weapon_sets.active_set == null or (if(imbued_hand == 'main_hand', actor_state.weapon_sets[actor_state.weapon_sets.active_set].main_hand, actor_state.weapon_sets[actor_state.weapon_sets.active_set].off_hand) in definitions.weapons and definitions.weapons[if(imbued_hand == 'main_hand', actor_state.weapon_sets[actor_state.weapon_sets.active_set].main_hand, actor_state.weapon_sets[actor_state.weapon_sets.active_set].off_hand)].kind == 'melee')
           reason: Hold a Melee weapon first.
           error: That hand holds no Melee weapon. Check input 'imbued_hand'.
-        - condition: actor_state.weapon_sets.active_set == null or imbued_hand == 'main_hand' or actor_state.weapon_sets[actor_state.weapon_sets.active_set].off_hand != actor_state.weapon_sets[actor_state.weapon_sets.active_set].main_hand or actor_state.weapon_sets[actor_state.weapon_sets.active_set].off_hand not in definitions.weapons or 'light' in definitions.weapons[actor_state.weapon_sets[actor_state.weapon_sets.active_set].off_hand].properties
+        - condition: imbued_hand == null or actor_state.weapon_sets.active_set == null or imbued_hand == 'main_hand' or actor_state.weapon_sets[actor_state.weapon_sets.active_set].off_hand != actor_state.weapon_sets[actor_state.weapon_sets.active_set].main_hand or actor_state.weapon_sets[actor_state.weapon_sets.active_set].off_hand not in definitions.weapons or 'light' in definitions.weapons[actor_state.weapon_sets[actor_state.weapon_sets.active_set].off_hand].properties
           reason: Hold a Melee weapon first.
           error: That hand holds no Melee weapon. Check input 'imbued_hand'.
         lasts: {minutes: 10}
@@ -55325,8 +55325,11 @@ character_features:
           export_context:
             _imbued_copies: _copy_refs
         - set:
+            field: _imbued_held
+            value: actor_state.weapon_sets[_imbued_set]
+        - set:
             field: _imbued_name
-            value: actor_state.weapon_sets[_imbued_set][imbued_hand]
+            value: _imbued_held[imbued_hand]
         - set:
             field: actor_state.imbued_weapon
             value:
