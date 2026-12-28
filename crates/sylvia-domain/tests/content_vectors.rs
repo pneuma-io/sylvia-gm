@@ -152,19 +152,21 @@ fn catalogue_matches_python_bytes() {
         ),
         (
             "package_archive",
-            "05b8eebe2e30aaef77bdbf278bc515253f96af0c71114ca4145008c1f513df39",
+            "355703849ca0756cae2c87aacadc074b94b1e9e0d045f275f0b6cb37f5d24240",
             "VD12, VD13, VD14: spell, slot, recipients and direction on a coordinate map (#607, #1089); a panel action may carry a cost or a message; \
              VD20: who has a control, where its choices come from, a participant's entity kind (#1152); \
              ruleset-says-what-an-award-leaves: a starting state may carry an example (#1158); \
+             a-new-character-has-the-rules-hit-points: a starting state may say which of a maker's values the rules replace (#1158); \
              a control asks for its picks (docs/rust-port/differences/a-button-asks-for-its-picks.md); \
              up to 32 controls on a panel (docs/rust-port/differences/a-panel-holds-32-controls.md)",
         ),
         (
             "package_draft_record",
-            "a5f94672ed35c72b50ab0d1478bcd3800bc314db7a17b25354375f9700ede452",
+            "0d6f87a7871cd7b653f47627b194fd53002d26ba84c3962fb4144060b305a044",
             "VD12, VD13, VD14: spell, slot, recipients and direction on a coordinate map (#607, #1089); a panel action may carry a cost or a message; \
              VD20: who has a control, where its choices come from, a participant's entity kind (#1152); \
              ruleset-says-what-an-award-leaves: a starting state may carry an example (#1158); \
+             a-new-character-has-the-rules-hit-points: a starting state may say which of a maker's values the rules replace (#1158); \
              a control asks for its picks (docs/rust-port/differences/a-button-asks-for-its-picks.md); \
              up to 32 controls on a panel (docs/rust-port/differences/a-panel-holds-32-controls.md)",
         ),
@@ -178,7 +180,7 @@ fn catalogue_matches_python_bytes() {
         ),
         (
             "ruleset_source",
-            "42217a1dc6e1b4dc577399654a1b4913fa533b546e050031de94495be611ad20",
+            "355f50d4c6927a41904887d96c201a9d42a619df32428125908f6e6d53b4bfe2",
             "VD12, VD13, VD14: spell, slot, recipients and direction on a coordinate map (#607, #1089); a panel action may carry a cost or a message; \
              VD16: the play_effect step (#917); VD17: the effects section (#917); VD19: state kinds and a parameter's kind (#1152); \
              VD20: who has a control, where its choices come from, a participant's entity kind (#1152); \
@@ -194,6 +196,7 @@ fn catalogue_matches_python_bytes() {
              values a version corrects on shipped characters (docs/rust-port/differences/update-corrects-shipped-characters.md); \
              up to 32 controls on a panel (docs/rust-port/differences/a-panel-holds-32-controls.md); \
              ruleset-says-what-an-award-leaves: a starting state may carry an example (#1158); \
+             a-new-character-has-the-rules-hit-points: a starting state may say which of a maker's values the rules replace (#1158); \
              ruleset-source-makes-characters: the section on how characters are made (#1158)",
         ),
     ];

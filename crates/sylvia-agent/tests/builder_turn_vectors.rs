@@ -267,9 +267,10 @@ fn stand_in_reader() -> sylvia_agent::builder::character_tools::ParticipantReade
 /// The loader's room rule and departure D43: the Ruleset skill's scenario paragraph says scenarios
 /// run without the tool loader, each request listing the tools offered so far and which can be
 /// called. A section before [`ADVANCED`] says what a revision must keep for saved campaigns
-/// to update, a paragraph says what a control's `choices` list, and a sentence says how what a
-/// creature does by itself never stops its turn. 0.4.1's recorded skill text gets all four, and its
-/// hash the new text's hash, wherever they appear.
+/// to update, a paragraph says what a control's `choices` list, a sentence says how what a
+/// creature does by itself never stops its turn, and another where the rules' value for a new
+/// character goes. 0.4.1's recorded skill text gets all five, and its hash the new text's hash,
+/// wherever they appear.
 fn with_later_skill_text(vectors: &mut Json) {
     const ADVANCED: &str =
         "For a deliberately small Ruleset or advanced low-level control, the guarded direct-runtime layout\n";
@@ -302,8 +303,18 @@ fn with_later_skill_text(vectors: &mut Json) {
         "belongs there; what can't be used now stays in the list and is refused with a `reason` in the\n",
         "action's `pre_conditions`.\n",
     );
-    type Edits<'a> = [(&'a str, &'a str); 4];
-    let edits: Edits<'_> = [(OLD, NEW), (ADVANCED, &revising), (MANIFEST, &by_itself), (LAYOUT, &choices)];
+    const AUTHORED: &str =
+        "authored. Missing required inputs are errors, never defaults. A Setting owns its characters and\n";
+    const REPLACES: &str = concat!(
+        "authored. Where a maker writes a value the rules know, such as a new character's most health, list it\n",
+        "under `replaces` in `initial_state_validation`: a `set` of that authored field, an optional\n",
+        "`condition`, and `from`, a text expression for what the value is made of. The Ruleset's value takes\n",
+        "the place of one that differs when a character is made, and saved characters keep theirs.\n",
+        "Missing required inputs are errors, never defaults. A Setting owns its characters and\n",
+    );
+    type Edits<'a> = [(&'a str, &'a str); 5];
+    let edits: Edits<'_> =
+        [(OLD, NEW), (ADVANCED, &revising), (MANIFEST, &by_itself), (LAYOUT, &choices), (AUTHORED, REPLACES)];
     fn hashes(value: &Json, edits: &Edits<'_>, found: &mut Vec<(String, String)>) {
         match value {
             Json::Object(map) => {

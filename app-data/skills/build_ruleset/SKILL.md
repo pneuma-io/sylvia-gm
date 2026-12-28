@@ -106,7 +106,8 @@ An empty calculation array is valid when the Ruleset deliberately makes every st
 authored. Where a maker writes a value the rules know, such as a new character's most health, list it
 under `replaces` in `initial_state_validation`: a `set` of that authored field, an optional
 `condition`, and `from`, a text expression for what the value is made of. The Ruleset's value takes
-the place of one that differs when a character is made, and saved characters keep theirs. Missing required inputs are errors, never defaults. A Setting owns its characters and
+the place of one that differs when a character is made, and saved characters keep theirs.
+Missing required inputs are errors, never defaults. A Setting owns its characters and
 uses this declaration from its contained Ruleset. Retrieve `get_content_definition` with name
 `ruleset_source` for the compact authoring container. Before authoring executable effects,
 expressions, procedures or calls, retrieve `get_content_definition` with `name: package_runtime`
