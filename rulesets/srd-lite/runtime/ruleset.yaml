@@ -12370,6 +12370,10 @@ definitions:
   srd_font_of_magic:
     levels: [2, 3, 5, 7, 9]
     points: [2, 3, 5, 6, 7]
+  # What a feature lets a Bonus Action do in place of the Action: the skills and tools of a check, and "utilize" for the
+  # Utilize action.
+  srd_quick_actions:
+    fast_hands: [sleight_of_hand, thieves_tools, utilize]
   # What a caster can make ready for the next spell of the turn, and what it costs when the spell is cast.
   srd_spell_options:
     quickened_spell: {name: Quickened Spell, points: 2}
@@ -17632,7 +17636,7 @@ definitions:
       record:
         rogue: thief
       name: Thief
-      note: 'The only Rogue subclass in these rules.'
+      note: 'As a Bonus Action, pick a lock, a pocket or use an object. You climb at your full Speed.'
       choices: []
     sorcerer:
     - id: draconic_sorcery
@@ -53028,6 +53032,9 @@ state_kinds:
       sneak_effects_due: {type: array, items: {type: string}}
       # For each feature that gave a move of its own, the turn it can be made on.
       own_move_turns: {type: object}
+      # A Bonus Action already spent on doing one thing without the Action: the turn it is for, and what it covers.
+      quick_action_turn: {type: [integer, 'null']}
+      quick_action_for: {type: array, items: {type: string}}
       creatures_attacked: {type: object}
       weapon_sets:
         type: [object, 'null']
@@ -55809,6 +55816,29 @@ character_features:
         at: test
         when: kind == 'attack_roll'
         changes: {advantage: true, next_attack_only: true}
+    fast_hands:
+      label: Fast Hands
+      text: Spend your Bonus Action to do one of these without your Action this turn. Pick a lock or disarm a trap with
+        Thieves' Tools, pick a pocket, use a Healer's Kit, put on or take off a Shield, or use another object.
+      held_by: {subclass: thief, level: 3}
+      use:
+        needs:
+        - condition: combat.encounter_active == true and combat.turn_active == true
+          reason: There is no fight.
+        spends:
+        - {resource: bonus_action, amount: 1}
+        - {resource: action, amount: 1, when: actor_state.spell_slow == true}
+        steps:
+        - set: {field: actor_state.quick_action_turn, value: actor_state.turns_started}
+        - set: {field: actor_state.quick_action_for, value: definitions.srd_quick_actions.fast_hands}
+        - list_push:
+            list: _feature_rows
+            value: {label: "'Without your Action'", value: "'One lock, trap, pocket or object this turn'"}
+        - publish:
+            fields:
+              _feature: _feature
+              _feature_rows: _feature_rows
+              actor: {data: {name: actor.data.name}}
     second_story_work:
       label: Second-Story Work
       text: You have a Climb Speed equal to your Speed, and your jumps go by your Dexterity where that is better.
@@ -68231,14 +68261,23 @@ tools:
       - resource: surged_action
         amount: 1
         holder: actor_state
+        when: not (actor_state.quick_action_turn != null and actor_state.quick_action_turn == actor_state.turns_started and slot == 'shield' and 'utilize' in actor_state.quick_action_for)
       - resource: action
         amount: 1
         holder: actor_state
+        when: not (actor_state.quick_action_turn != null and actor_state.quick_action_turn == actor_state.turns_started and slot == 'shield' and 'utilize' in actor_state.quick_action_for)
     - resource: bonus_action
       amount: 1
       holder: actor_state
-      when: actor_state.spell_slow == true and actor_state.control_confusion_active != true
+      when: actor_state.spell_slow == true and actor_state.control_confusion_active != true and not (actor_state.quick_action_turn != null and actor_state.quick_action_turn == actor_state.turns_started and slot == 'shield' and 'utilize' in actor_state.quick_action_for)
     effects:
+    - set:
+        field: _quick_shield
+        value: (actor_state.quick_action_turn != null and actor_state.quick_action_turn == actor_state.turns_started and slot == 'shield' and 'utilize' in actor_state.quick_action_for)
+    - set:
+        field: actor_state.quick_action_turn
+        value: null
+      condition: _quick_shield == true
     - require:
         condition: actor_state.form_equipment_melded != true and actor_state.form_no_objects != true
         error: Melded or cloud equipment cannot be donned or removed.
@@ -88077,7 +88116,8 @@ tools:
       fits. Forcing or breaking a door, picking a lock and anything done with a tool take the creature's
       Action, on its own turn. A climb or a jump that is part of a move, or something forced on the
       creature, is free, so set uses_action false. A creature with no Action left can't try the rest for
-      free and waits for its next turn. Hide, Search, Study, Influence, attacks, saving throws, shoves and
+      free and waits for its next turn, unless a class feature lets it do this as a Bonus Action. Use that feature
+      first with use_srd_feature. Hide, Search, Study, Influence, attacks, saving throws, shoves and
       escaping a grapple have actions of their own.
     pre_conditions:
     - condition: lasting_state.pending_srd_movement == null and (lasting_state.pending_srd_action_stack ==
@@ -88110,7 +88150,7 @@ tools:
       error: An incapacitated creature cannot take an Action. Tell that it can't try this, and make no
         check for it.
     - condition: uses_action == false or actor_state.action != 0 or (actor_state.surged_action != null and
-        actor_state.surged_action != 0)
+        actor_state.surged_action != 0) or (actor_state.quick_action_turn != null and actor_state.quick_action_turn == actor_state.turns_started and (skill in actor_state.quick_action_for or tool in actor_state.quick_action_for))
       error: This creature has no Action left. It can try this on its next turn. Until then, don't tell
         how it turns out, and don't make the check free.
     spends:
@@ -88118,18 +88158,29 @@ tools:
       - resource: surged_action
         amount: 1
         holder: actor_state
-        when: uses_action != false
+        when: uses_action != false and not (actor_state.quick_action_turn != null and actor_state.quick_action_turn == actor_state.turns_started and (skill in actor_state.quick_action_for or tool in actor_state.quick_action_for))
       - resource: action
         amount: 1
         holder: actor_state
-        when: uses_action != false
+        when: uses_action != false and not (actor_state.quick_action_turn != null and actor_state.quick_action_turn == actor_state.turns_started and (skill in actor_state.quick_action_for or tool in actor_state.quick_action_for))
     - resource: bonus_action
       amount: 1
       holder: actor_state
       when: uses_action != false and actor_state.spell_slow == true and actor_state.control_confusion_active
-        != true
+        != true and not (actor_state.quick_action_turn != null and actor_state.quick_action_turn == actor_state.turns_started and (skill in actor_state.quick_action_for or tool in actor_state.quick_action_for))
     effects:
-    - condition: uses_action != false
+    - set:
+        field: _quick
+        value: uses_action != false and (actor_state.quick_action_turn != null and actor_state.quick_action_turn == actor_state.turns_started and (skill in actor_state.quick_action_for or tool in actor_state.quick_action_for))
+    - condition: _quick == true
+      on_true:
+      - require:
+          condition: tool == null or tool in actor_state.inventory
+          error: This character doesn't carry that tool, so a Bonus Action can't use it. Check input 'tool'.
+      - set:
+          field: actor_state.quick_action_turn
+          value: null
+    - condition: uses_action != false and _quick != true
       on_true:
       - call: check_srd_turn_action
         params:
@@ -101261,6 +101312,7 @@ tools:
       - remarkable_athlete
       - tactical_shift
       - steady_aim
+      - fast_hands
       - font_of_magic
       - font_of_magic_slot
       - quickened_spell
@@ -398195,13 +398247,15 @@ tools:
       - resource: surged_action
         amount: 1
         holder: actor_state
+        when: not (actor_state.quick_action_turn != null and actor_state.quick_action_turn == actor_state.turns_started and 'utilize' in actor_state.quick_action_for)
       - resource: action
         amount: 1
         holder: actor_state
+        when: not (actor_state.quick_action_turn != null and actor_state.quick_action_turn == actor_state.turns_started and 'utilize' in actor_state.quick_action_for)
     - resource: bonus_action
       amount: 1
       holder: actor_state
-      when: actor_state.spell_slow == true and actor_state.control_confusion_active != true
+      when: actor_state.spell_slow == true and actor_state.control_confusion_active != true and not (actor_state.quick_action_turn != null and actor_state.quick_action_turn == actor_state.turns_started and 'utilize' in actor_state.quick_action_for)
     effects:
     - set:
         field: _shield_item
@@ -400564,20 +400618,20 @@ tools:
     - resource: haste_action
       amount: 1
       holder: actor_state
-      when: use_haste_action == true
+      when: use_haste_action == true and not (actor_state.quick_action_turn != null and actor_state.quick_action_turn == actor_state.turns_started and 'utilize' in actor_state.quick_action_for)
     - one_of:
       - resource: surged_action
         amount: 1
         holder: actor_state
-        when: use_haste_action != true
+        when: use_haste_action != true and not (actor_state.quick_action_turn != null and actor_state.quick_action_turn == actor_state.turns_started and 'utilize' in actor_state.quick_action_for)
       - resource: action
         amount: 1
         holder: actor_state
-        when: use_haste_action != true
+        when: use_haste_action != true and not (actor_state.quick_action_turn != null and actor_state.quick_action_turn == actor_state.turns_started and 'utilize' in actor_state.quick_action_for)
     - resource: bonus_action
       amount: 1
       holder: actor_state
-      when: actor_state.spell_slow == true and actor_state.control_confusion_active != true
+      when: actor_state.spell_slow == true and actor_state.control_confusion_active != true and not (actor_state.quick_action_turn != null and actor_state.quick_action_turn == actor_state.turns_started and 'utilize' in actor_state.quick_action_for)
     effects:
     - set:
         field: actor_state.healers_kit_uses
@@ -400590,6 +400644,10 @@ tools:
           actor_state: '{_actor_state_id}'
           magic_action: false
           control_action_kind: utilize
+    - set:
+        field: actor_state.quick_action_turn
+        value: null
+      condition: (actor_state.quick_action_turn != null and actor_state.quick_action_turn == actor_state.turns_started and 'utilize' in actor_state.quick_action_for)
     - decrement:
         field: actor_state.healers_kit_uses
         amount: 1

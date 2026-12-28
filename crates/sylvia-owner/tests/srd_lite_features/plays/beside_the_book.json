@@ -5366,5 +5366,218 @@
         ]
       }
     ]
+  },
+  "fast_hands/healers_kit": {
+    "situation": "A level 3 Thief uses a Healer's Kit on a dying friend with Fast Hands, and still has the Action.",
+    "class": "rogue",
+    "hero": {
+      "level": 3,
+      "abilities": {"dexterity": 17},
+      "data": {"skill_proficiencies": ["sleight_of_hand", "stealth", "perception", "acrobatics"]},
+      "state": {
+        "inventory": ["leather", "rapier", "shortbow", "arrow", "quiver", "thieves_tools", "healers_kit", "shield"],
+        "expertise_skills": ["sleight_of_hand"],
+        "inventory_quantities": {
+          "leather": 1,
+          "rapier": 1,
+          "shortbow": 1,
+          "arrow": 20,
+          "quiver": 1,
+          "thieves_tools": 1,
+          "healers_kit": 1,
+          "shield": 1
+        }
+      }
+    },
+    "fight": true,
+    "ally": {"class": "fighter", "level": 1, "max_hp": 20, "state": {"hp": 0, "conditions": ["unconscious"]}},
+    "steps": [
+      {
+        "press": "fast_hands",
+        "shows": [{"at": "answered.status", "equals": "committed"}, {"at": "hero.bonus_action", "equals": 0}]
+      },
+      {
+        "do": [{"use_srd_healers_kit": {"actor": "hero", "actor_state": "hero", "target_state": "ally"}}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "ally.stable", "equals": true},
+          {"at": "hero.healers_kit_uses", "equals": 9},
+          {"at": "hero.bonus_action", "equals": 0},
+          {"at": "hero.action", "equals": null}
+        ]
+      }
+    ]
+  },
+  "fast_hands/shield_off_and_on": {
+    "situation": "One use of Fast Hands takes a Shield off. Putting it back on takes the Action.",
+    "class": "rogue",
+    "hero": {
+      "level": 3,
+      "abilities": {"dexterity": 17},
+      "data": {"skill_proficiencies": ["sleight_of_hand", "stealth", "perception", "acrobatics"]},
+      "holds": {"main_hand": "rapier", "off_hand": "shield"},
+      "state": {
+        "inventory": ["leather", "rapier", "shortbow", "arrow", "quiver", "thieves_tools", "healers_kit", "shield"],
+        "expertise_skills": ["sleight_of_hand"],
+        "inventory_quantities": {
+          "leather": 1,
+          "rapier": 1,
+          "shortbow": 1,
+          "arrow": 20,
+          "quiver": 1,
+          "thieves_tools": 1,
+          "healers_kit": 1,
+          "shield": 1
+        }
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "steps": [
+      {
+        "press": "fast_hands",
+        "shows": [{"at": "answered.status", "equals": "committed"}, {"at": "hero.bonus_action", "equals": 0}]
+      },
+      {
+        "do": [
+          {"change_srd_character_shield": {"actor": "hero", "actor_state": "hero", "item": []}},
+          {
+            "change_srd_character_shield": {
+              "actor": "hero",
+              "actor_state": "hero",
+              "item": [{"inventory_item": "shield", "armor_type": "shield", "magic_bonus": 0}]
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "hero.action", "equals": 0},
+          {"at": "hero.worn_shield.armor_type", "equals": "shield"}
+        ]
+      }
+    ]
+  },
+  "fast_hands/other_check": {
+    "situation": "Fast Hands is ready, and the Thief climbs with Athletics instead. That check takes the Action, and the lock is still free.",
+    "class": "rogue",
+    "hero": {
+      "level": 3,
+      "abilities": {"dexterity": 17},
+      "data": {"skill_proficiencies": ["sleight_of_hand", "stealth", "perception", "acrobatics"]},
+      "state": {
+        "inventory": ["leather", "rapier", "shortbow", "arrow", "quiver", "thieves_tools", "healers_kit", "shield"],
+        "expertise_skills": ["sleight_of_hand"],
+        "inventory_quantities": {
+          "leather": 1,
+          "rapier": 1,
+          "shortbow": 1,
+          "arrow": 20,
+          "quiver": 1,
+          "thieves_tools": 1,
+          "healers_kit": 1,
+          "shield": 1
+        }
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [[20, 9], [20, 6], [20, 11]],
+    "steps": [
+      {
+        "press": "fast_hands",
+        "shows": [{"at": "answered.status", "equals": "committed"}, {"at": "hero.bonus_action", "equals": 0}]
+      },
+      {
+        "do": [
+          {
+            "make_srd_check_action": {
+              "actor": "hero",
+              "actor_state": "hero",
+              "ability": "strength",
+              "skill": "athletics",
+              "target_number": 10,
+              "uses_action": true,
+              "circumstantial_modifier": 0,
+              "advantage": false,
+              "disadvantage": false
+            }
+          },
+          {
+            "make_srd_check_action": {
+              "actor": "hero",
+              "actor_state": "hero",
+              "ability": "dexterity",
+              "skill": "sleight_of_hand",
+              "target_number": 15,
+              "uses_action": true,
+              "circumstantial_modifier": 0,
+              "advantage": false,
+              "disadvantage": false,
+              "tool": "thieves_tools"
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "hero.action", "equals": 0},
+          {"at": "hero.bonus_action", "equals": 0}
+        ]
+      }
+    ]
+  },
+  "fast_hands/next_turn": {
+    "situation": "Fast Hands is pressed and nothing is done with it. On the next turn a lock takes the Action again.",
+    "class": "rogue",
+    "hero": {
+      "level": 3,
+      "abilities": {"dexterity": 17},
+      "data": {"skill_proficiencies": ["sleight_of_hand", "stealth", "perception", "acrobatics"]},
+      "state": {
+        "inventory": ["leather", "rapier", "shortbow", "arrow", "quiver", "thieves_tools", "healers_kit", "shield"],
+        "expertise_skills": ["sleight_of_hand"],
+        "inventory_quantities": {
+          "leather": 1,
+          "rapier": 1,
+          "shortbow": 1,
+          "arrow": 20,
+          "quiver": 1,
+          "thieves_tools": 1,
+          "healers_kit": 1,
+          "shield": 1
+        }
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [[20, 6], [20, 11]],
+    "steps": [
+      {
+        "press": "fast_hands",
+        "shows": [{"at": "answered.status", "equals": "committed"}, {"at": "hero.bonus_action", "equals": 0}]
+      },
+      {
+        "do": [
+          {"ends_the_turn": true},
+          {"ends_the_turn": true},
+          {
+            "make_srd_check_action": {
+              "actor": "hero",
+              "actor_state": "hero",
+              "ability": "dexterity",
+              "skill": "sleight_of_hand",
+              "target_number": 15,
+              "uses_action": true,
+              "circumstantial_modifier": 0,
+              "advantage": false,
+              "disadvantage": false,
+              "tool": "thieves_tools"
+            }
+          }
+        ],
+        "shows": [{"at": "did.2.status", "equals": "action_committed"}, {"at": "hero.action", "equals": 0}]
+      }
+    ]
   }
 }

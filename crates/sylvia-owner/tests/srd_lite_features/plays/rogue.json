@@ -885,5 +885,378 @@
         ]
       }
     ]
-  }
+  },
+  "rogue.thief.fast_hands/lock": {
+    "hero": {
+      "level": 3,
+      "abilities": {"dexterity": 17},
+      "data": {"skill_proficiencies": ["sleight_of_hand", "stealth", "perception", "acrobatics"]},
+      "state": {
+        "inventory": ["leather", "rapier", "shortbow", "arrow", "quiver", "thieves_tools", "healers_kit", "shield"],
+        "expertise_skills": ["sleight_of_hand"],
+        "inventory_quantities": {
+          "leather": 1,
+          "rapier": 1,
+          "shortbow": 1,
+          "arrow": 20,
+          "quiver": 1,
+          "thieves_tools": 1,
+          "healers_kit": 1,
+          "shield": 1
+        }
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [[20, 2], [20, 6], [20, 11]],
+    "steps": [
+      {
+        "do": [{"attacks": {"weapon": "shortbow", "ability": "dexterity", "mode": "ranged"}}],
+        "shows": [{"at": "did.0.status", "equals": "action_committed"}, {"at": "hero.action", "equals": 0}]
+      },
+      {
+        "press": "fast_hands",
+        "shows": [{"at": "answered.status", "equals": "committed"}, {"at": "hero.bonus_action", "equals": 0}]
+      },
+      {
+        "do": [
+          {
+            "make_srd_check_action": {
+              "actor": "hero",
+              "actor_state": "hero",
+              "ability": "dexterity",
+              "skill": "sleight_of_hand",
+              "target_number": 15,
+              "uses_action": true,
+              "circumstantial_modifier": 0,
+              "advantage": false,
+              "disadvantage": false,
+              "tool": "thieves_tools"
+            }
+          },
+          {
+            "make_srd_check_action": {
+              "actor": "hero",
+              "actor_state": "hero",
+              "ability": "dexterity",
+              "skill": "sleight_of_hand",
+              "target_number": 15,
+              "uses_action": true,
+              "circumstantial_modifier": 0,
+              "advantage": false,
+              "disadvantage": false,
+              "tool": "thieves_tools"
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.0.context._effective_advantage", "book": "advantage"},
+          {"at": "did.0.context._adjusted_total", "book": "total"},
+          {"at": "did.0.context._outcome", "equals": "success", "book": "success"},
+          {"at": "did.1.status", "equals": "rejected", "why": "One thing for one Bonus Action."},
+          {"at": "hero.action", "equals": 0},
+          {"at": "hero.bonus_action", "equals": 0}
+        ]
+      }
+    ]
+  },
+  "rogue.thief.fast_hands/trap": {
+    "hero": {
+      "level": 3,
+      "abilities": {"dexterity": 17},
+      "data": {"skill_proficiencies": ["sleight_of_hand", "stealth", "perception", "acrobatics"]},
+      "state": {
+        "inventory": ["leather", "rapier", "shortbow", "arrow", "quiver", "thieves_tools", "healers_kit", "shield"],
+        "expertise_skills": ["sleight_of_hand"],
+        "inventory_quantities": {
+          "leather": 1,
+          "rapier": 1,
+          "shortbow": 1,
+          "arrow": 20,
+          "quiver": 1,
+          "thieves_tools": 1,
+          "healers_kit": 1,
+          "shield": 1
+        }
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [[20, 2], [20, 6], [20, 11]],
+    "steps": [
+      {
+        "do": [{"attacks": {"weapon": "shortbow", "ability": "dexterity", "mode": "ranged"}}],
+        "shows": [{"at": "did.0.status", "equals": "action_committed"}]
+      },
+      {
+        "press": "fast_hands",
+        "shows": [{"at": "answered.status", "equals": "committed"}, {"at": "hero.bonus_action", "equals": 0}]
+      },
+      {
+        "do": [
+          {
+            "make_srd_check_action": {
+              "actor": "hero",
+              "actor_state": "hero",
+              "ability": "dexterity",
+              "skill": "sleight_of_hand",
+              "target_number": 10,
+              "uses_action": true,
+              "circumstantial_modifier": 0,
+              "advantage": false,
+              "disadvantage": false,
+              "tool": "thieves_tools"
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.0.context._effective_advantage", "book": "advantage"},
+          {"at": "did.0.context._adjusted_total", "book": "total"},
+          {"at": "hero.action", "equals": 0},
+          {"at": "hero.bonus_action", "equals": 0}
+        ]
+      }
+    ]
+  },
+  "rogue.thief.fast_hands/pick-pocket": {
+    "hero": {
+      "level": 3,
+      "abilities": {"dexterity": 17},
+      "data": {"skill_proficiencies": ["sleight_of_hand", "stealth", "perception", "acrobatics"]},
+      "state": {
+        "inventory": ["leather", "rapier", "shortbow", "arrow", "quiver", "thieves_tools", "healers_kit", "shield"],
+        "expertise_skills": ["sleight_of_hand"],
+        "inventory_quantities": {
+          "leather": 1,
+          "rapier": 1,
+          "shortbow": 1,
+          "arrow": 20,
+          "quiver": 1,
+          "thieves_tools": 1,
+          "healers_kit": 1,
+          "shield": 1
+        }
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [[20, 2], [20, 9]],
+    "steps": [
+      {
+        "do": [{"attacks": {"weapon": "shortbow", "ability": "dexterity", "mode": "ranged"}}],
+        "shows": [{"at": "did.0.status", "equals": "action_committed"}]
+      },
+      {
+        "press": "fast_hands",
+        "shows": [{"at": "answered.status", "equals": "committed"}, {"at": "hero.bonus_action", "equals": 0}]
+      },
+      {
+        "do": [
+          {
+            "make_srd_check_action": {
+              "actor": "hero",
+              "actor_state": "hero",
+              "ability": "dexterity",
+              "skill": "sleight_of_hand",
+              "target_number": 14,
+              "uses_action": true,
+              "circumstantial_modifier": 0,
+              "advantage": false,
+              "disadvantage": false
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.0.context._adjusted_total", "book": "total"},
+          {"at": "did.0.context._outcome", "equals": "success", "book": "success"},
+          {"at": "hero.action", "equals": 0},
+          {"at": "hero.bonus_action", "equals": 0}
+        ]
+      }
+    ]
+  },
+  "rogue.thief.fast_hands/no-tools": {
+    "hero": {
+      "level": 3,
+      "abilities": {"dexterity": 17},
+      "data": {"skill_proficiencies": ["sleight_of_hand", "stealth", "perception", "acrobatics"]},
+      "state": {
+        "inventory": ["leather", "rapier", "shortbow", "arrow", "quiver", "healers_kit", "shield"],
+        "expertise_skills": ["sleight_of_hand"],
+        "inventory_quantities": {"leather": 1, "rapier": 1, "shortbow": 1, "arrow": 20, "quiver": 1, "healers_kit": 1, "shield": 1}
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "steps": [
+      {
+        "press": "fast_hands",
+        "shows": [{"at": "answered.status", "equals": "committed"}, {"at": "hero.bonus_action", "equals": 0}]
+      },
+      {
+        "do": [
+          {
+            "make_srd_check_action": {
+              "actor": "hero",
+              "actor_state": "hero",
+              "ability": "dexterity",
+              "skill": "sleight_of_hand",
+              "target_number": 15,
+              "uses_action": true,
+              "circumstantial_modifier": 0,
+              "advantage": false,
+              "disadvantage": false,
+              "tool": "thieves_tools"
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "rejected", "book": "can_use"},
+          {"at": "hero.action", "equals": null, "why": "The Action is still there."}
+        ]
+      }
+    ]
+  },
+  "rogue.thief.fast_hands/utilize": {
+    "hero": {
+      "level": 3,
+      "abilities": {"dexterity": 17},
+      "data": {"skill_proficiencies": ["sleight_of_hand", "stealth", "perception", "acrobatics"]},
+      "state": {
+        "inventory": ["leather", "rapier", "shortbow", "arrow", "quiver", "thieves_tools", "healers_kit", "shield"],
+        "expertise_skills": ["sleight_of_hand"],
+        "inventory_quantities": {
+          "leather": 1,
+          "rapier": 1,
+          "shortbow": 1,
+          "arrow": 20,
+          "quiver": 1,
+          "thieves_tools": 1,
+          "healers_kit": 1,
+          "shield": 1
+        }
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "steps": [
+      {
+        "press": "fast_hands",
+        "shows": [
+          {"at": "answered.status", "equals": "committed", "book": "allowed"},
+          {"at": "hero.bonus_action", "equals": 0, "book": "bonus_action_used"},
+          {"at": "hero.reaction", "equals": null, "book": "reaction_used"}
+        ]
+      },
+      {
+        "do": [
+          {
+            "change_srd_character_shield": {
+              "actor": "hero",
+              "actor_state": "hero",
+              "item": [{"inventory_item": "shield", "armor_type": "shield", "magic_bonus": 0}]
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "hero.worn_shield.armor_type", "equals": "shield"},
+          {
+            "at": "hero.action",
+            "equals": null,
+            "book": "action_used",
+            "why": "Putting on a Shield is the Utilize action."
+          }
+        ]
+      }
+    ]
+  },
+  "rogue.thief.fast_hands/with-cunning-action": {
+    "hero": {
+      "level": 3,
+      "abilities": {"dexterity": 17},
+      "data": {"skill_proficiencies": ["sleight_of_hand", "stealth", "perception", "acrobatics"]},
+      "state": {
+        "inventory": ["leather", "rapier", "shortbow", "arrow", "quiver", "thieves_tools", "healers_kit", "shield"],
+        "expertise_skills": ["sleight_of_hand"],
+        "inventory_quantities": {
+          "leather": 1,
+          "rapier": 1,
+          "shortbow": 1,
+          "arrow": 20,
+          "quiver": 1,
+          "thieves_tools": 1,
+          "healers_kit": 1,
+          "shield": 1
+        }
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "steps": [
+      {
+        "do": [{"spend_srd_bonus_action": {"actor": "hero", "bonus_action": "disengage"}}, {"use": "fast_hands"}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "rejected", "book": "can_use"}
+        ]
+      }
+    ]
+  },
+  "rogue.thief.fast_hands/cast-a-spell": {
+    "hero": {
+      "level": 3,
+      "abilities": {"dexterity": 17},
+      "data": {"skill_proficiencies": ["sleight_of_hand", "stealth", "perception", "acrobatics"]},
+      "also": {"class": "wizard", "level": 1},
+      "state": {
+        "inventory": ["leather", "rapier", "shortbow", "arrow", "quiver", "thieves_tools", "healers_kit", "shield"],
+        "expertise_skills": ["sleight_of_hand"],
+        "inventory_quantities": {
+          "leather": 1,
+          "rapier": 1,
+          "shortbow": 1,
+          "arrow": 20,
+          "quiver": 1,
+          "thieves_tools": 1,
+          "healers_kit": 1,
+          "shield": 1
+        }
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [[20, 2]],
+    "steps": [
+      {
+        "do": [{"attacks": {"weapon": "shortbow", "ability": "dexterity", "mode": "ranged"}}],
+        "shows": [{"at": "did.0.status", "equals": "action_committed"}]
+      },
+      {
+        "press": "fast_hands",
+        "shows": [{"at": "answered.status", "equals": "committed"}, {"at": "hero.bonus_action", "equals": 0}]
+      },
+      {
+        "do": [
+          {
+            "cast_spell": {
+              "spell": "fire_bolt",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "wizard",
+              "slot_resource": "cantrip",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "target": "wolf-1"
+            }
+          }
+        ],
+        "shows": [{"at": "did.0.status", "equals": "rejected", "book": "allowed"}]
+      }
+    ]
+  },
+  "rogue.thief.fast_hands/magic-item": {"waits": "No magic item in the rules is used with the Magic action yet."}
 }
