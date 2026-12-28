@@ -8966,19 +8966,20 @@ fn a_change_from_a_halberd_to_a_sword_changes_the_opportunity_attack() {
     );
 }
 
-/// An ogre whose own reach is 10 ft: the preview of the bard's walk names it only when she goes further,
+/// A brute whose own reach is 10 ft: the preview of the bard's walk names it only when she goes further,
 /// and it strikes her there, 10 ft away.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_creature_with_a_long_reach_strikes_the_player_where_it_ends() {
     let (bard, bard_state) = rift_member(0, "neri", None);
-    let mut ogre = wolf();
-    ogre["arguments"]["name"] = json!("Ogre");
-    ogre["arguments"]["melee_reach"] = json!(10);
+    // No creature of the book has this name, so the reach and the attack are the ones given here.
+    let mut brute = wolf();
+    brute["arguments"]["name"] = json!("Long-armed Brute");
+    brute["arguments"]["melee_reach"] = json!(10);
     let mut stands = body("wolf-1", [5.0, 0.0, 0.0], "giant");
-    stands["metadata"]["player"]["label"] = json!("Ogre");
+    stands["metadata"]["player"]["label"] = json!("Long-armed Brute");
     let begins = vec![
-        ogre,
+        brute,
         hostile("wolf-1", "neri"),
         tool(
             "start_combat_encounter_entities",
@@ -8992,7 +8993,7 @@ fn a_creature_with_a_long_reach_strikes_the_player_where_it_ends() {
     leaves.push(ends_the_fight());
     let mut stopped = None;
     let result = play_then(
-        json!({"id": "long-reach-opportunity", "description": "The bard walks away from an ogre.", "covers": [],
+        json!({"id": "long-reach-opportunity", "description": "The bard walks from a brute.", "covers": [],
         "initial_state": [{"key": "entities", "value": {"neri": bard_state}}], "participants": [bard],
         "rolls": rolled(20, &[15, 5, 1]),
         "steps": [
@@ -9001,7 +9002,7 @@ fn a_creature_with_a_long_reach_strikes_the_player_where_it_ends() {
             neri_moves(
                 [-20.0, 0.0, 0.0],
                 true,
-                move_rows(20.0, Some("Ogre may attack as you leave its reach")),
+                move_rows(20.0, Some("Long-armed Brute may attack as you leave its reach")),
             ),
             step("I back away.", leaves, json!([committed(0), committed(1), committed(2), committed(3),
                  holds("wolf-1", "last_reaction", json!("opportunity_attack"))]))
@@ -9011,7 +9012,7 @@ fn a_creature_with_a_long_reach_strikes_the_player_where_it_ends() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
     let Some(stopped) = stopped else { return }; // Played in another shard.
     let from_it = -stopped[0];
-    assert!((from_it - 10.0499).abs() <= 1e-9, "struck {from_it} ft from the ogre");
+    assert!((from_it - 10.0499).abs() <= 1e-9, "struck {from_it} ft from the brute");
 }
 
 /// The preview counts the weapon an enemy holds: the bard is warned of a hostile Fighter with a halberd
