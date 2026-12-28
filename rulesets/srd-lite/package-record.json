@@ -57242,6 +57242,8 @@
               "subtle_spell",
               "distant_spell",
               "extended_spell",
+              "careful_spell",
+              "heightened_spell",
               "transmuted_spell",
               "twinned_spell",
               "sorcerous_restoration",

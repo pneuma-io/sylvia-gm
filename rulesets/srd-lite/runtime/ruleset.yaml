@@ -12376,6 +12376,8 @@ definitions:
     distant_spell: {name: Distant Spell, points: 1}
     extended_spell: {name: Extended Spell, points: 1}
     subtle_spell: {name: Subtle Spell, points: 1}
+    careful_spell: {name: Careful Spell, points: 1}
+    heightened_spell: {name: Heightened Spell, points: 2}
     transmuted_spell: {name: Transmuted Spell, points: 1}
     twinned_spell: {name: Twinned Spell, points: 1}
     empowered_spell: {name: Empowered Spell, points: 1, beside: true}
@@ -20580,7 +20582,7 @@ definitions:
     hunters_prey: [colossus_slayer, horde_breaker]
     defensive_tactics: []
     elemental_affinity: []
-    metamagic: [distant_spell, empowered_spell, extended_spell, quickened_spell, seeking_spell, subtle_spell, transmuted_spell, twinned_spell]
+    metamagic: [careful_spell, distant_spell, empowered_spell, extended_spell, heightened_spell, quickened_spell, seeking_spell, subtle_spell, transmuted_spell, twinned_spell]
     weapon_mastery: [cleave, graze, push, sap, slow, topple, vex]
     class_option_sets: [wild_shape_forms]
   # The forms a class feature gives, by the name their record in `transformation_sources` has. Whoever takes one
@@ -48077,6 +48079,9 @@ state_kinds:
       has_extradimensional_sources: {type: boolean}
       has_find_path_sources: {type: boolean}
       has_feature_light: {type: boolean}
+      # Whose saves are changed by the caster of the spell they are now made against.
+      spell_saves_now: {type: [object, 'null']}
+      has_spell_save_rows: {type: boolean}
       # Rows for the card of the turn that is ending, of what a feature gave somebody during it.
       feature_notes: {type: array, items: {type: object}}
       has_flaming_sphere: {type: boolean}
@@ -52751,6 +52756,8 @@ state_kinds:
       spell_beside_ready: {type: [array, 'null'], items: {type: string}}
       spell_beside_turn: {type: [integer, 'null']}
       spell_option_cast: {type: [string, 'null']}
+      # Whose saves against a spell of theirs that lasts were changed as it was cast.
+      spell_save_rows: {type: [array, 'null'], items: {type: object}}
       # The damage type Transmuted Spell gives: the one that is ready, and the one of the spell that was cast.
       spell_option_type: {type: [string, 'null']}
       spell_cast_type: {type: [string, 'null']}
@@ -54303,6 +54310,54 @@ character_features:
           params:
             caster_state: '{_actor_state_id}'
             option: extended_spell
+          export_context:
+            _spell_option_said: _spell_option_said
+        - list_push:
+            list: _feature_rows
+            value: {label: "'Now'", value: _spell_option_said}
+        - publish:
+            fields:
+              _feature: _feature
+              _feature_rows: _feature_rows
+              actor: {data: {name: actor.data.name}}
+    careful_spell:
+      label: Careful Spell
+      text: For 1 Sorcery Point, you and your allies succeed on every save against your next spell, up to your Charisma modifier in
+        number, and take no damage where a success would mean half. Press it again to take it back.
+      held_by: {option: careful_spell}
+      use:
+        needs:
+        - condition: (actor_state.spell_option_ready == 'careful_spell' and actor_state.spell_option_turn == actor_state.turns_started) or actor_state.resources.sorcery_point >= definitions.srd_spell_options.careful_spell.points
+          reason: This takes 1 Sorcery Point.
+        steps:
+        - call: ready_srd_spell_option
+          params:
+            caster_state: '{_actor_state_id}'
+            option: careful_spell
+          export_context:
+            _spell_option_said: _spell_option_said
+        - list_push:
+            list: _feature_rows
+            value: {label: "'Now'", value: _spell_option_said}
+        - publish:
+            fields:
+              _feature: _feature
+              _feature_rows: _feature_rows
+              actor: {data: {name: actor.data.name}}
+    heightened_spell:
+      label: Heightened Spell
+      text: For 2 Sorcery Points, one creature has Disadvantage on every save against your next spell. Press it again to take
+        it back.
+      held_by: {option: heightened_spell}
+      use:
+        needs:
+        - condition: (actor_state.spell_option_ready == 'heightened_spell' and actor_state.spell_option_turn == actor_state.turns_started) or actor_state.resources.sorcery_point >= definitions.srd_spell_options.heightened_spell.points
+          reason: This takes 2 Sorcery Points.
+        steps:
+        - call: ready_srd_spell_option
+          params:
+            caster_state: '{_actor_state_id}'
+            option: heightened_spell
           export_context:
             _spell_option_said: _spell_option_said
         - list_push:
@@ -74841,6 +74896,22 @@ tools:
           - set:
               field: _effective_advantage
               value: true
+    - set:
+        field: _careful_save
+        value: false
+    - condition: kind == 'saving_throw' and actor_state != null and state.spell_saves_now != null
+      on_true:
+      - set:
+          field: _effective_disadvantage
+          value: true
+        condition: _actor_state_id in state.spell_saves_now.heightened
+      - set:
+          field: _careful_save
+          value: _actor_state_id in state.spell_saves_now.careful and forego_save != true
+      - set:
+          field: _automatic_failure_reason
+          value: '''none'''
+        condition: _careful_save == true
     - condition: forego_save == true or _automatic_failure_reason != 'none'
       on_true:
       - call: initialize_srd_lite_constants_85fc59faeda8
@@ -75009,6 +75080,15 @@ tools:
         - set:
             field: _adjusted_total
             value: _d20_test.total + _combined_modifier
+      # A creature the caster protects from the spell saves whatever the die shows.
+      - condition: _careful_save == true and _adjusted_total < target_number
+        on_true:
+        - set:
+            field: _adjusted_total
+            value: target_number
+        - set:
+            field: _total_said
+            value: one(definitions.srd_spell_options.careful_spell.name)
       - condition: kind == 'saving_throw' and _disciplined_save_proficient == true and _adjusted_total
           < target_number and actor_state.resources.focus_point >= 1
         on_true:
@@ -101124,6 +101204,8 @@ tools:
       - subtle_spell
       - distant_spell
       - extended_spell
+      - careful_spell
+      - heightened_spell
       - transmuted_spell
       - twinned_spell
       - sorcerous_restoration
@@ -101347,6 +101429,8 @@ tools:
       - subtle_spell
       - distant_spell
       - extended_spell
+      - careful_spell
+      - heightened_spell
       - transmuted_spell
       - twinned_spell
       - empowered_spell
@@ -101446,6 +101530,16 @@ tools:
       - require:
           condition: not (value_or(record.damage_type, '') == caster_state.spell_option_type or value_or(record.area_damage_type, '') == caster_state.spell_option_type or (value_or(record.component_1_damage_type, '') == caster_state.spell_option_type and value_or(record.component_2_damage_type, '') not in definitions.srd_transmuted_types) or (value_or(record.component_2_damage_type, '') == caster_state.spell_option_type and value_or(record.component_1_damage_type, '') not in definitions.srd_transmuted_types) or (caster_state.spell_option_type == 'acid' and record.damage_type_mode == 'fixed' and record.allows_acid == true) or (caster_state.spell_option_type == 'cold' and record.damage_type_mode == 'fixed' and record.allows_cold == true) or (caster_state.spell_option_type == 'fire' and record.damage_type_mode == 'fixed' and record.allows_fire == true) or (caster_state.spell_option_type == 'lightning' and record.damage_type_mode == 'fixed' and record.allows_lightning == true) or (caster_state.spell_option_type == 'poison' and record.damage_type_mode == 'fixed' and record.allows_poison == true) or (caster_state.spell_option_type == 'thunder' and record.damage_type_mode == 'fixed' and record.allows_thunder == true))
           error: Transmuted Spell is ready, but this spell deals that type of damage already. Use the feature again to choose another.
+    - condition: _spell_option == 'careful_spell'
+      on_true:
+      - require:
+          condition: value_or(record.save_ability, 'none') != 'none' and record.family != 'dragon_breath'
+          error: Careful Spell is ready, but this spell doesn't force a save when it's cast. Use the feature again to take it back.
+    - condition: _spell_option == 'heightened_spell'
+      on_true:
+      - require:
+          condition: value_or(record.save_ability, 'none') != 'none' and record.family != 'dragon_breath'
+          error: Heightened Spell is ready, but this spell doesn't force a save when it's cast. Use the feature again to take it back.
     - call: count_srd_level_spell
       params:
         caster_state: '{_caster_state_id}'
@@ -101620,6 +101714,318 @@ tools:
     - name: record
       type: object
       from_state: state.spatial_scene
+  open_srd_spell_saves:
+    description: The saves that follow, until state.spell_saves_now is cleared, are against a spell of caster_state's that lasts. Those
+      the caster chose for it as it was cast, spell_save_rows, make them as they made the first one.
+    effects:
+    - set:
+        field: _open_careful
+        value: []
+    - set:
+        field: _open_heightened
+        value: []
+    - condition: caster_state.spell_save_rows != null
+      on_true:
+      - set:
+          field: _open_rows
+          value: caster_state.spell_save_rows
+      - for_each:
+          collection: _open_rows
+          as: _open_row
+          do:
+          - list_push:
+              list: _open_careful
+              value: _open_row.creature
+            condition: _open_row.spell == spell and _open_row.way == 'careful_spell'
+          - list_push:
+              list: _open_heightened
+              value: _open_row.creature
+            condition: _open_row.spell == spell and _open_row.way == 'heightened_spell'
+    - set:
+        field: state.spell_saves_now
+        value:
+          careful: _open_careful
+          heightened: _open_heightened
+      condition: len(_open_careful) > 0 or len(_open_heightened) > 0
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_caster_state_5310b8b23a525eea
+    - name: spell
+      type: string
+  read_srd_spell_reached:
+    description: One creature a spell reaches, for whoever may choose among them. Exports _reached, null for one that is dead or no
+      creature, and otherwise its id, name, Hit Points and whether it is the caster or an ally of theirs.
+    effects:
+    - set:
+        field: _reached
+        value: null
+    - condition: other_state.is_alive == true and other_state.creature_kind != 'object'
+      on_true:
+      - set:
+          field: _is_ally
+          value: true
+      - call: read_srd_ally
+        params:
+          actor_state: '{_caster_state_id}'
+          other_state: '{_other_state_id}'
+          lasting_state: '{_lasting_state_id}'
+        export_context:
+          _is_ally: _is_ally
+        condition: _other_state_id != _caster_state_id
+      - call: read_srd_card_name
+        params:
+          subject_state: '{_other_state_id}'
+        export_context:
+          _reached_name: _card_name_first
+      - set:
+          field: _reached
+          value:
+            id: _other_state_id
+            name: _reached_name
+            hp: value_or(other_state.hp, 0)
+            ally: _is_ally
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_caster_state_5310b8b23a525eea
+    - name: other_state
+      kind: creature
+      resolve: entity
+    - param_lasting_state_f791c68f01bb49c8
+  choose_srd_spell_saves:
+    description: Whose saves against the spell being cast the caster changes, once it is known whom the spell reaches. Careful Spell protects
+      the caster and their allies, as many as the ability modifier allows, and Heightened Spell takes one other creature. The player is
+      asked when there are more than that; a caster the player doesn't play protects those with the fewest Hit Points left, and
+      takes the creature with the most. For a spell that lasts the choice is kept with it, in spell_save_rows.
+    effects:
+    - set:
+        field: _saves_way
+        value: caster_state.spell_option_cast
+    - set:
+        field: _saves_area
+        value: record.family == 'spell_environment'
+    - set:
+        field: _saves_reached
+        value: []
+    - condition: _saves_area == true
+      on_true:
+      - condition: lasting_state.spatial_scene != null
+        on_true:
+        - set:
+            field: _saves_bodies
+            value: lasting_state.spatial_scene.entities
+        - for_each:
+            collection: _saves_bodies
+            as: _saves_body
+            do:
+            - list_push:
+                list: _saves_reached
+                value: _saves_body.metadata.participant_ref
+              condition: _saves_body.active == true and _saves_body.metadata.participant_ref != null and _saves_body.metadata.is_object
+                != true and _saves_body.metadata.participant_ref not in _saves_reached
+      on_false:
+      - set:
+          field: _saves_reached
+          value: targets
+        condition: targets != null
+      - list_push:
+          list: _saves_reached
+          value: target
+        condition: target != null and target not in _saves_reached
+    # The spell's earlier choice goes with the spell it was made for.
+    - condition: caster_state.spell_save_rows != null
+      on_true:
+      - set:
+          field: _saves_old
+          value: caster_state.spell_save_rows
+      - set:
+          field: _saves_kept
+          value: []
+      - for_each:
+          collection: _saves_old
+          as: _saves_row
+          do:
+          - list_push:
+              list: _saves_kept
+              value: _saves_row
+            condition: _saves_row.spell != spell or (record.concentration != true and _saves_row.creature not in _saves_reached)
+      - set:
+          field: caster_state.spell_save_rows
+          value: _saves_kept
+    - condition: _saves_way == 'careful_spell' or _saves_way == 'heightened_spell'
+      on_true:
+      - set:
+          field: _saves_left
+          value: []
+      - for_each:
+          collection: _saves_reached
+          as: _saves_one
+          do:
+          - call: read_srd_spell_reached
+            params:
+              caster_state: '{_caster_state_id}'
+              other_state: '{_saves_one}'
+              lasting_state: '{_lasting_state_id}'
+            export_context:
+              _reached: _reached
+          - list_push:
+              list: _saves_left
+              value: _reached
+            condition: _reached != null and _reached.ally == (_saves_way == 'careful_spell')
+      - require:
+          condition: _saves_way != 'careful_spell' or len(_saves_left) > 0
+          error: Careful Spell is ready, but this spell reaches none of your allies. Use the feature again to take it back.
+      - require:
+          condition: _saves_way != 'heightened_spell' or len(_saves_left) > 0
+          error: Heightened Spell is ready, but this spell reaches nobody but you and your allies. Use the feature again to take it back.
+      - set:
+          field: _saves_most
+          value: if(_saves_way == 'careful_spell', max(1, ability_modifier), 1)
+      - condition: _saves_way == 'careful_spell'
+        on_true:
+        - sort:
+            collection: _saves_left
+            by: hp
+            direction: asc
+        on_false:
+        - sort:
+            collection: _saves_left
+            by: hp
+            direction: desc
+      - set:
+          field: _player_decides
+          value: false
+      - call: read_srd_player_decides
+        params:
+          actor: '{_caster_state_id}'
+        export_context:
+          _player_decides: _player_decides
+        condition: caster_state.creature_kind == 'character' and caster_state.created_spell_id == null
+      - set:
+          field: _saves_chosen
+          value: []
+      - set:
+          field: _saves_names
+          value: "''"
+      - set:
+          field: _saves_turns
+          value: _saves_left
+      - for_each:
+          collection: _saves_turns
+          as: _saves_turn
+          do:
+          - condition: len(_saves_chosen) < _saves_most and len(_saves_left) > 0
+            on_true:
+            - set:
+                field: _saves_pick
+                value: _saves_left[0].id
+            - condition: _player_decides == true and len(_saves_left) > _saves_most - len(_saves_chosen)
+              on_true:
+              - set:
+                  field: _saves_options
+                  value: []
+              - for_each:
+                  collection: _saves_left
+                  as: _saves_one
+                  do:
+                  - list_push:
+                      list: _saves_options
+                      value: {id: _saves_one.id, label: _saves_one.name}
+                    condition: len(_saves_options) < 16
+              - set:
+                  field: _saves_more
+                  value: _saves_most - len(_saves_chosen)
+              - condition: _saves_way == 'careful_spell'
+                on_true:
+                - request_choice:
+                    choice_id: srd-careful-spell
+                    prompt: 'Careful Spell can protect {_saves_more} more. Whom does it protect?'
+                    options: _saves_options
+                  store_as: _saves_pick
+                on_false:
+                - request_choice:
+                    choice_id: srd-heightened-spell
+                    prompt: 'Heightened Spell: who has Disadvantage on saves against this spell?'
+                    options: _saves_options
+                  store_as: _saves_pick
+            - set:
+                field: _saves_rest
+                value: []
+            - for_each:
+                collection: _saves_left
+                as: _saves_one
+                do:
+                - list_push:
+                    list: _saves_rest
+                    value: _saves_one
+                  condition: _saves_one.id != _saves_pick
+                - set:
+                    field: _saves_names
+                    value: _saves_names + if(len(_saves_chosen) > 0, ', ', '') + _saves_one.name
+                  condition: _saves_one.id == _saves_pick
+            - set:
+                field: _saves_left
+                value: _saves_rest
+            - list_push:
+                list: _saves_chosen
+                value: _saves_pick
+      - set:
+          field: _saves_nobody
+          value: []
+      - set:
+          field: state.spell_saves_now
+          value:
+            careful: if(_saves_way == 'careful_spell', _saves_chosen, _saves_nobody)
+            heightened: if(_saves_way == 'heightened_spell', _saves_chosen, _saves_nobody)
+      - condition: value_or(record.duration_rounds, 0) > 0
+        on_true:
+        - set:
+            field: caster_state.spell_save_rows
+            value: []
+          condition: caster_state.spell_save_rows == null
+        - for_each:
+            collection: _saves_chosen
+            as: _saves_one
+            do:
+            - list_push:
+                list: caster_state.spell_save_rows
+                value: {spell: spell, creature: _saves_one, way: _saves_way}
+        - set:
+            field: state.has_spell_save_rows
+            value: true
+      - set:
+          field: caster_state.spell_option_notes
+          value: []
+        condition: caster_state.spell_option_notes == null
+      - list_push:
+          list: caster_state.spell_option_notes
+          value:
+            label: definitions.srd_spell_options[_saves_way].name
+            value: "_saves_names + if(_saves_way == 'careful_spell', ': every save succeeds', ': Disadvantage on every save')"
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_caster_state_5310b8b23a525eea
+    - name: spell
+      type: string
+    - name: record
+      type: object
+      from_state: state.spatial_scene
+    - name: ability_modifier
+      type: integer
+    - name: targets
+      type: array
+      items:
+        type: string
+      required: false
+    - name: target
+      type: string
+      required: false
+    - param_lasting_state_f791c68f01bb49c8
   end_srd_feature_condition:
     description: Ends one condition a class feature ends, whatever put it on the creature.
     effects:
@@ -106951,6 +107357,14 @@ tools:
               value: true
             condition: _concentration_option.id == 'eldritch_mind'
         condition: _concentration_options != null
+      # This save isn't against the spell that dealt the damage.
+      - set:
+          field: _other_saves
+          value: state.spell_saves_now
+      - set:
+          field: state.spell_saves_now
+          value: null
+        condition: _other_saves != null
       - call: d20_test
         params:
           actor_state: '{_caster_state_id}'
@@ -106969,6 +107383,10 @@ tools:
           _concentration_save_outcome: _outcome
           _concentration_save_modifier: _combined_modifier
           _concentration_save_total: _adjusted_total
+      - set:
+          field: state.spell_saves_now
+          value: _other_saves
+        condition: _other_saves != null
       - call: end_srd_concentration_node
         params:
           source_state: '{_caster_state_id}'
@@ -110075,6 +110493,11 @@ tools:
                 source_state_id: '{_timed_condition_end_turn_source.caster_state_id}'
               export_context:
                 _condition_repeat_advantage: _source_condition_save_advantage
+            - call: open_srd_spell_saves
+              params:
+                caster_state: '{_timed_condition_end_turn_source.caster_state_id}'
+                spell: '{_timed_condition_end_turn_source.spell_id}'
+              condition: state.has_spell_save_rows == true and _timed_condition_end_turn_source.caster_state_id != null
             - call: d20_test
               params:
                 actor_state: '{_target_state_id}'
@@ -110094,6 +110517,10 @@ tools:
                 _timed_condition_end_turn_outcome: _outcome
                 _timed_condition_save_modifier: _combined_modifier
                 _timed_condition_save_total: _adjusted_total
+            - set:
+                field: state.spell_saves_now
+                value: null
+              condition: state.spell_saves_now != null
             - list_push:
                 list: _timed_condition_end_turn_rolls
                 value: _timed_condition_end_turn_roll
@@ -115256,6 +115683,18 @@ tools:
         - '''tsunami'''
         - '''ray_of_frost'''
         - '''vicious_mockery'''
+    - call: choose_srd_spell_saves
+      params:
+        caster_state: '{_caster_state_id}'
+        spell: '{_ms}'
+        record: '{_spell_definition}'
+        ability_modifier: '{_casting_profile.modifier}'
+        targets: '{_fire_dispatch_retained_ice_dispatch_targets}'
+        target: '{_scalar_target_id}'
+        lasting_state: '{_lasting_state_id}'
+      condition: _spell_cast_failed != true and _pending_spell_operation_lost != true and _spell_definition.casting_time != 'reaction'
+        and (caster_state.spell_option_cast == 'careful_spell' or caster_state.spell_option_cast == 'heightened_spell' or caster_state.spell_save_rows
+        != null)
     - call: begin_srd_spell_source_instance
       params:
         caster_state: '{_caster_state_id}'
@@ -119036,11 +119475,16 @@ tools:
           field: caster_state.spell_extended_until
           value: caster_state.concentration_expires_tick
         condition: caster_state.spell_option_cast == 'extended_spell' and _spell_definition.concentration == true
-      - set:
-          field: caster_state.spell_option_cast
-          value: null
-        condition: _spell_hit_window_deferred != true and (lasting_state.pending_srd_action_stack == null or len(lasting_state.pending_srd_action_stack)
+      - condition: _spell_hit_window_deferred != true and (lasting_state.pending_srd_action_stack == null or len(lasting_state.pending_srd_action_stack)
           == 0)
+        on_true:
+        - set:
+            field: caster_state.spell_option_cast
+            value: null
+        - set:
+            field: state.spell_saves_now
+            value: null
+          condition: state.spell_saves_now != null
     - call: settle_srd_fallen_feature_holders
       condition: state.has_turned_undead == true or state.has_divine_sense == true
     metadata:
@@ -119087,6 +119531,10 @@ tools:
             value: definitions.spells[if(spell in definitions.srd_lite_aliases, definitions.srd_lite_aliases[spell], spell)]
           condition: _cast_option == 'transmuted_spell'
         - set:
+            field: _cast_save_record
+            value: definitions.spells[if(spell in definitions.srd_lite_aliases, definitions.srd_lite_aliases[spell], spell)]
+          condition: _cast_option == 'careful_spell' or _cast_option == 'heightened_spell'
+        - set:
             field: _cast_level
             value: definitions.spells[if(spell in definitions.srd_lite_aliases, definitions.srd_lite_aliases[spell], spell)].base_level
           condition: _cast_time != null or _alias_cast_time != null
@@ -119127,8 +119575,14 @@ tools:
           reason: Transmuted Spell is ready, but this spell doesn't deal Acid, Cold, Fire, Lightning, Poison or Thunder damage when it's cast.
         - condition: _cast_record == null or not (value_or(_cast_record.damage_type, '') == caster_state.spell_option_type or value_or(_cast_record.area_damage_type, '') == caster_state.spell_option_type or (value_or(_cast_record.component_1_damage_type, '') == caster_state.spell_option_type and value_or(_cast_record.component_2_damage_type, '') not in definitions.srd_transmuted_types) or (value_or(_cast_record.component_2_damage_type, '') == caster_state.spell_option_type and value_or(_cast_record.component_1_damage_type, '') not in definitions.srd_transmuted_types) or (caster_state.spell_option_type == 'acid' and _cast_record.damage_type_mode == 'fixed' and _cast_record.allows_acid == true) or (caster_state.spell_option_type == 'cold' and _cast_record.damage_type_mode == 'fixed' and _cast_record.allows_cold == true) or (caster_state.spell_option_type == 'fire' and _cast_record.damage_type_mode == 'fixed' and _cast_record.allows_fire == true) or (caster_state.spell_option_type == 'lightning' and _cast_record.damage_type_mode == 'fixed' and _cast_record.allows_lightning == true) or (caster_state.spell_option_type == 'poison' and _cast_record.damage_type_mode == 'fixed' and _cast_record.allows_poison == true) or (caster_state.spell_option_type == 'thunder' and _cast_record.damage_type_mode == 'fixed' and _cast_record.allows_thunder == true))
           reason: Transmuted Spell is ready, but this spell deals that type of damage already.
+        - condition: _cast_save_record == null or _cast_option != 'careful_spell' or (value_or(_cast_save_record.save_ability, 'none') != 'none' and _cast_save_record.family != 'dragon_breath')
+          reason: Careful Spell is ready, but this spell doesn't force a save when it's cast.
+        - condition: _cast_save_record == null or _cast_option != 'heightened_spell' or (value_or(_cast_save_record.save_ability, 'none') != 'none' and _cast_save_record.family != 'dragon_breath')
+          reason: Heightened Spell is ready, but this spell doesn't force a save when it's cast.
         - condition: _cast_option == null or _cast_option == 'quickened_spell' or caster_state.resources.sorcery_point >= 1
           reason: This takes 1 Sorcery Point.
+        - condition: _cast_option != 'heightened_spell' or caster_state.resources.sorcery_point >= 2
+          reason: This takes 2 Sorcery Points.
         - condition: _cast_level == null or _cast_level == 0 or caster_state.quickened_spell_turn == null or caster_state.quickened_spell_turn
             != combat.turn_sequence
           reason: You used Quickened Spell this turn, so you can't cast another spell of level 1 or higher.
@@ -132498,6 +132952,14 @@ tools:
           field: _save_damage_amount
           value: damage_total // 2
         condition: save_outcome == 'failure'
+    - condition: save_outcome == 'success' and state.spell_saves_now != null and _target_state_id in state.spell_saves_now.careful
+      on_true:
+      - set:
+          field: _save_damage_amount
+          value: 0
+      - set:
+          field: _save_damage_note
+          value: definitions.srd_spell_options.careful_spell.name + ', so no damage.'
     metadata:
       category: internal
       visible_to_player: false
@@ -137797,6 +138259,11 @@ tools:
               >= _control_source.next_end_turn
           - condition: _control_end_save == true
             on_true:
+            - call: open_srd_spell_saves
+              params:
+                caster_state: '{_control_source.caster_state_id}'
+                spell: '{_control_source.spell_id}'
+              condition: state.has_spell_save_rows == true and _control_source.caster_state_id != null
             - call: resolve_srd_control_behavior_save
               params:
                 target_state: '{_target_state_id}'
@@ -137811,6 +138278,10 @@ tools:
                 _control_save_label: _control_save_label
                 _control_save_modifier: _control_save_modifier
                 _control_save_total: _control_save_total
+            - set:
+                field: state.spell_saves_now
+                value: null
+              condition: state.spell_saves_now != null
             - set:
                 field: target_state.last_control_behavior_save
                 value: _control_save_roll
@@ -171194,6 +171665,10 @@ tools:
           _mirror_dice: _mirror_dice
           _mirror_source_id: _mirror_source_id
           _mirror_remaining: _mirror_remaining
+      - set:
+          field: state.spell_saves_now
+          value: null
+        condition: state.spell_saves_now != null
       - condition: caster_state.spell_option_notes != null
         on_true:
         - set:
@@ -240649,6 +241124,11 @@ tools:
           - set:
               field: _sphere_save_modifier
               value: target_state.saving_throw_modifiers[_sphere_profile.save_ability]
+          - call: open_srd_spell_saves
+            params:
+              caster_state: '{_sphere_event_source.caster}'
+              spell: '{_sphere_event_source.spell}'
+            condition: state.has_spell_save_rows == true
           - call: d20_test
             params:
               actor_state: '{_target_state_id}'
@@ -240722,6 +241202,14 @@ tools:
           - set:
               field: _sphere_amount
               value: _sphere_amount // _sphere_roll_divisor
+          - set:
+              field: _sphere_amount
+              value: 0
+            condition: _outcome == 'success' and state.spell_saves_now != null and _target_state_id in state.spell_saves_now.careful
+          - set:
+              field: state.spell_saves_now
+              value: null
+            condition: state.spell_saves_now != null
           - list_push:
               list: _sphere_prior_targets
               value: _target_state_id
@@ -242869,6 +243357,11 @@ tools:
           - require:
               condition: target_state.saving_throw_modifiers.constitution != null
               error: Use this creature's actual Constitution save modifier.
+          - call: open_srd_spell_saves
+            params:
+              caster_state: '{_stinking_source.caster}'
+              spell: '{_stinking_source.spell}'
+            condition: state.has_spell_save_rows == true and _stinking_source.caster != null
           - call: d20_test
             params:
               actor_state: '{_target_state_id}'
@@ -242884,6 +243377,10 @@ tools:
             export_context:
               _d20_test: _d20_test
               _outcome: _outcome
+          - set:
+              field: state.spell_saves_now
+              value: null
+            condition: state.spell_saves_now != null
           - call: check_srd_target_condition_immunity
             params:
               target_state: '{_target_state_id}'
@@ -243156,6 +243653,11 @@ tools:
         _source_condition_immune: _source_condition_immune
         _source_condition_save_advantage: _source_condition_save_advantage
         _source_condition_needs_source: _source_condition_needs_source
+    - call: open_srd_spell_saves
+      params:
+        caster_state: '{_sleet_source.caster}'
+        spell: '{_sleet_source.spell}'
+      condition: state.has_spell_save_rows == true and _sleet_source.caster != null
     - call: d20_test
       params:
         actor_state: '{_target_state_id}'
@@ -243174,6 +243676,10 @@ tools:
         _outcome: _outcome
         _combined_modifier: _combined_modifier
         _adjusted_total: _adjusted_total
+    - set:
+        field: state.spell_saves_now
+        value: null
+      condition: state.spell_saves_now != null
     - set:
         field: _sleet_fell
         value: _outcome == 'failure' and _source_condition_immune != true
@@ -245384,6 +245890,10 @@ tools:
           - set:
               field: _sphere_amount
               value: _sphere_amount // _sphere_roll_divisor
+          - set:
+              field: _sphere_amount
+              value: 0
+            condition: _outcome == 'success' and state.spell_saves_now != null and _target_state_id in state.spell_saves_now.careful
           - list_push:
               list: _sphere_prior_targets
               value: _target_state_id
@@ -246287,6 +246797,11 @@ tools:
               _source_condition_immune: _source_condition_immune
               _source_condition_save_advantage: _source_condition_save_advantage
               _source_condition_needs_source: _source_condition_needs_source
+          - call: open_srd_spell_saves
+            params:
+              caster_state: '{_web_source.caster}'
+              spell: '{_web_source.spell}'
+            condition: state.has_spell_save_rows == true and _web_source.caster != null
           - call: d20_test
             params:
               actor_state: '{_target_state_id}'
@@ -246305,6 +246820,10 @@ tools:
               _outcome: _outcome
               _combined_modifier: _combined_modifier
               _adjusted_total: _adjusted_total
+          - set:
+              field: state.spell_saves_now
+              value: null
+            condition: state.spell_saves_now != null
           - set:
               field: _web_restrained
               value: _outcome == 'failure' and _source_condition_immune != true
