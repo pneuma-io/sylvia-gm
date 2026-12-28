@@ -14446,10 +14446,8 @@ definitions:
       attacks_per_action: 1
       features:
       - Wild Shape
-      - Wild Companion
       feature_ids:
       - wild_shape
-      - wild_companion
       ability_budget: 0
       ability_grants: {}
       ability_grant_maximum: 20

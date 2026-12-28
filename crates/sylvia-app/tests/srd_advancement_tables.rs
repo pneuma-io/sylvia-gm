@@ -317,8 +317,10 @@ fn the_class_and_subclass_features_are_the_printed_ones() {
                 .map(|(level, name)| (level, name.split(" (").next().unwrap_or_default().to_owned())),
         );
     }
-    let left_out: Vec<_> = printed.difference(&listed).collect();
-    assert!(left_out.is_empty(), "printed features no level names: {left_out:?}");
+    // A feature a player can't have yet isn't named to them: this one casts a spell no class here learns.
+    let unnamed = BTreeSet::from([(2, "Wild Companion".to_owned())]);
+    let left_out: BTreeSet<_> = printed.difference(&listed).cloned().collect();
+    assert_eq!(left_out, unnamed, "printed features no level names");
     let named: BTreeSet<String> =
         definitions["srd_advancement_subclass_features"].as_object().unwrap().keys().cloned().collect();
     assert_eq!(named, described, "every subclass on offer has its features");
