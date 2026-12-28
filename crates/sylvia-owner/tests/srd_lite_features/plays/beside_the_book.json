@@ -3266,7 +3266,7 @@
   },
   "wild_shape/reaction-open": {
     "feature": "wild_shape",
-    "situation": "The Druid's Opportunity Attack as a Wolf is still open when the Game Master lets an hour go by: that is refused, so the form can't end under it, and the Bite is made.",
+    "situation": "A wolf leaves the reach of a Druid in Wolf form. While that Reaction is open the Druid can't leave the form, and no hour can go by, before or after the Reaction is taken: the form can't end under it, and the Bite is made.",
     "class": "druid",
     "hero": {
       "level": 2,
@@ -3292,7 +3292,24 @@
         "do": [
           {"use": {"wild_shape": {"beast_form": "wolf"}}},
           {"ends_the_turn": true},
-          {"move_srd_scene_creature": {"actor_state": "wolf-1", "destination": [30, 0, 0]}},
+          {"move_srd_scene_creature": {"actor_state": "wolf-1", "destination": [30, 0, 0]}}
+        ],
+        "shows": [
+          {"at": "did.2.status", "equals": "action_committed"},
+          {"at": "combat.opportunity_attack_pending", "equals": true}
+        ]
+      },
+      {
+        "press": "leave_wild_shape",
+        "refused": true,
+        "shows": [
+          {"at": "answered.refused", "equals": "Use this on your turn."},
+          {"at": "hero.form_appearance", "equals": "Wolf"}
+        ]
+      },
+      {
+        "do": [
+          {"not_offered": {"advance_srd_lasting_time": {"elapsed_rounds": 600}}},
           {
             "prepare_srd_coordinate_opportunity": {
               "reactor_state": "hero",
@@ -3301,7 +3318,7 @@
               "take_reaction": true
             }
           },
-          {"minutes": 60},
+          {"not_offered": {"advance_srd_lasting_time": {"elapsed_rounds": 600}}},
           {
             "resolve_opportunity_attack": {
               "target_is_charmer": false,
@@ -3312,9 +3329,10 @@
           }
         ],
         "shows": [
+          {"at": "did.0.status", "equals": "rejected"},
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "did.2.status", "equals": "rejected"},
           {"at": "did.3.status", "equals": "action_committed"},
-          {"at": "did.4.status", "equals": "rejected"},
-          {"at": "did.5.status", "equals": "action_committed"},
           {"at": "hero.form_appearance", "equals": "Wolf"},
           {"at": "wolf.hp", "equals": 34}
         ]
