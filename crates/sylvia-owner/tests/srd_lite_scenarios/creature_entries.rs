@@ -1851,6 +1851,247 @@ fn a_ghasts_stench_comes_each_turn_until_a_save() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
+fn sings() -> J {
+    uses("wolf-1", "Luring Song", json!({}))
+}
+
+const LURED: [&str; 2] = ["charmed", "incapacitated"];
+
+/// A bard with a Speed of 30 feet hears a Harpy `feet` away, and then the turns of `turn` pass. The fight
+/// goes on.
+fn hears_a_harpy(id: &str, feet: f64, turn: Vec<J>, rolls: Vec<J>, expect: J, saved: impl FnOnce(&Path)) {
+    let turn = [vec![sings()], turn].concat();
+    let fight = near_the_bard(id, "Harpy", feet, turn, [vec![d20(2)], rolls].concat());
+    let result = fight.result(&json!({"hp": 40, "speed": 30}), vec![], expect, false, saved);
+    assert!(passed(&result), "{id}: {}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Where `id` stands on the Combat map.
+fn stands_at(directory: &Path, id: &str) -> [f64; 2] {
+    let connection = rusqlite::Connection::open(directory.join("campaign.sqlite3")).unwrap();
+    let state: String = connection
+        .query_row("SELECT value_json FROM campaign_state WHERE state_key = 'state'", [], |row| row.get(0))
+        .unwrap();
+    let state: J = serde_json::from_str(&state).unwrap();
+    let body = rows(&state["spatial_scene"]["entities"]).iter().find(|body| body["id"] == id).unwrap();
+    [0, 1].map(|axis| body["position"][axis].as_f64().unwrap())
+}
+
+/// A Harpy's song draws whoever fails the save to her side, turn by turn, until a save. Then that song is
+/// nothing to them for a day.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_harpys_song_draws_its_target_to_her() {
+    let turns = || (0..3).map(|_| ends_the_turn()).collect::<Vec<J>>();
+    let held = json!([committed(2), holds("neri", "conditions", json!(LURED))]);
+    hears_a_harpy("song-walks", 50.0, turns(), vec![d20(2)], held, |directory| {
+        let words = json!(["Walks 30 feet toward the song", "Walks 15 feet toward the song"]);
+        assert_eq!(json!(all_beside(directory, "Luring Song")), words);
+        assert_eq!(stands_at(directory, "neri"), [45.0, 0.0]);
+        let shown = serde_json::to_string(&cards(directory)).unwrap();
+        let caught =
+            "Charmed and Incapacitated until the song ends, with a save at the end of each of its turns";
+        assert!(shown.contains(caught), "{shown}");
+    });
+    let again = vec![ends_the_turn(), ends_the_turn(), sings(), ends_the_turn()];
+    let free = json!([committed(5), holds("neri", "conditions", json!([]))]);
+    hears_a_harpy("song-saved", 50.0, again, vec![d20(20)], free, |directory| {
+        assert_eq!(stands_at(directory, "neri"), [30.0, 0.0]);
+        let shown = serde_json::to_string(&cards(directory)).unwrap();
+        assert!(shown.contains("Saved against this in the last 24 hours"), "{shown}");
+    });
+}
+
+/// Something low and solid between the two is walked round.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_harpys_song_leads_round_a_wall() {
+    let turn = [vec![sings()], (0..5).map(|_| ends_the_turn()).collect()].concat();
+    let mut fight = near_the_bard("song-wall", "Harpy", 40.0, turn, vec![d20(2), d20(2), d20(2)]);
+    let mut scene = field(std::mem::take(&mut fight.bodies));
+    scene["geometry"] = json!([yard_wall("low-wall", [15.0, -10.0, 0.0], [16.0, 10.0, 2.5])]);
+    let (bard, state) = sturdy_bard(&json!({"hp": 40, "speed": 30}));
+    let mut replies = fight.prepared;
+    replies.push(tool(
+        "start_combat_encounter_entities",
+        json!({"first_actor": "wolf-1", "second_actor": "neri", "first_surprised": false,
+               "second_surprised": false, "tie_winner": "first", "combat_scenes": [scene]}),
+    ));
+    replies.extend(fight.turn);
+    let result = play_then(
+        json!({
+            "id": fight.id, "description": "A song from behind a low wall.", "covers": [],
+            "initial_state": [{"key": "entities", "value": {"neri": state}}], "participants": [bard],
+            "rolls": ([vec![d20(15), d20(5)], fight.rolls].concat()),
+            "steps": by_rounds("I listen.", replies, json!([committed(2)]))
+        }),
+        |directory| {
+            passes_startup_check(directory);
+            let [x, y] = stands_at(directory, "neri");
+            assert!((x - 40.0).hypot(y) <= 5.01, "{x} {y}: {:?}", all_beside(directory, "Luring Song"));
+        },
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Whatever else hurts the target brings another save. The Harpy's own claws don't.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_blow_from_anything_but_the_harpy_brings_a_save_against_her_song() {
+    let claw = wolf_attacks(json!({"attack_name": "Claw", "damage_expression": "2d4"}));
+    let clawed = vec![ends_the_turn(), ends_the_turn(), claw];
+    let claws = vec![d20(2), d20(15), d4(2), d4(2)];
+    let still = json!([committed(6), holds("neri", "conditions", json!(LURED))]);
+    let turn = [clawed.clone(), vec![ends_the_turn()]].concat();
+    hears_a_harpy("song-clawed", 5.0, turn, claws.clone(), still, |directory| {
+        assert_eq!(
+            json!(all_beside(directory, "Luring Song")),
+            json!(["Stays close to the song", "Stays close to the song"])
+        );
+    });
+    for (id, roll, left) in [("song-rock-free", 20, json!([])), ("song-rock-held", 2, json!(LURED))] {
+        let turn = [clawed.clone(), vec![falling_rock("neri"), ends_the_turn()]].concat();
+        let rolls = [claws.clone(), vec![d6(2), d6(2), d6(2), d6(2), d20(2), d20(roll)]].concat();
+        let expect = json!([committed(7), holds("neri", "conditions", left)]);
+        hears_a_harpy(id, 5.0, turn, rolls, expect, |_| {});
+    }
+}
+
+/// The song ends when the Harpy dies, and when a blow breaks her Concentration.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_harpys_song_ends_with_her_concentration() {
+    for (id, hit_points, more) in [("song-dies", 20, vec![]), ("song-broken", 60, vec![d20(2)])] {
+        let turn = vec![sings(), falling_rock("wolf-1"), ends_the_turn()];
+        let mut fight = near_the_bard(id, "Harpy", 20.0, turn, vec![d20(2)]);
+        fight.prepared[0]["arguments"]["hit_points"] = json!(hit_points);
+        fight.rolls.extend(rock_dice());
+        fight.rolls.extend(more);
+        let expect = json!([committed(4), holds("neri", "conditions", json!([]))]);
+        let result = fight.result(&json!({"hp": 40}), vec![], expect, false, |_| {});
+        assert!(passed(&result), "{id}: {}", serde_json::to_string_pretty(&result).unwrap());
+    }
+}
+
+/// Everything the Game Master was sent, as saved.
+fn all_sent(directory: &Path) -> String {
+    let connection = rusqlite::Connection::open(directory.join("campaign.sqlite3")).unwrap();
+    let mut messages = connection.prepare("SELECT content_json FROM agent_session_messages").unwrap();
+    let rows = messages.query_map([], |row| row.get::<_, String>(0)).unwrap();
+    rows.map(Result::unwrap).collect::<Vec<_>>().concat()
+}
+
+/// A fight of three in which a Harpy at one end sings to Bram at the other. With `swarm` the
+/// bard first lays an Insect Plague between them; `then` is what follows the start of Bram's, before it ends.
+fn sings_to_bram(id: &str, swarm: bool, then: Vec<J>, rolls: Vec<J>, guard: Vec<J>) -> ([f64; 2], String) {
+    let (bard, mut bard_state) =
+        NeriCast::new("insect_plague", "cast-point", "spell_slot_5", json!({})).caster(None);
+    bard_state["saving_throw_modifiers"]["wisdom"] = json!(10);
+    let (fighter, mut fighter_state) = rift_member(1, "bram", Some("companion"));
+    let made = json!({"max_hp": 60, "hp": 60, "speed": 30});
+    fighter_state.as_object_mut().unwrap().extend(made.as_object().unwrap().clone());
+    let mut bodies = vec![
+        body("wolf-1", [35.0, 0.0, 0.0], "monstrosity"),
+        body("neri", [0.0, -50.0, 0.0], "humanoid"),
+        body("bram", [-40.0, 0.0, 0.0], "humanoid"),
+    ];
+    let mut replies = vec![creature("wolf-1", "Ash Wing", json!({"stat_block": "Harpy"}))];
+    if !guard.is_empty() {
+        bodies.push(body("guard-1", [-35.0, 5.0, 0.0], "humanoid"));
+        replies.extend(guard);
+    }
+    replies.push(tool(
+        "start_group_combat_encounter",
+        json!({"combatants": ["neri", "wolf-1", "bram"], "combat_scenes": [field(bodies)]}),
+    ));
+    if swarm {
+        let aim = json!({"environment_origin": [-5, 0, 0], "material_item_ids": ["component_pouch"]});
+        replies.push(neri_casts("insect_plague", "spell_slot_5", aim));
+    }
+    replies.extend([ends_the_turn(), sings(), ends_the_turn()]);
+    replies.extend(then);
+    replies.push(ends_the_turn());
+    let mut stood = ([0.0; 2], String::new());
+    let result = play_then(
+        json!({
+            "id": id, "description": "A song draws Bram over the field.", "covers": [],
+            "initial_state": [{"key": "entities", "value": {"neri": bard_state, "bram": fighter_state}}],
+            "participants": [bard, fighter], "rolls": ([rolled(20, &[18, 12, 5]), rolls].concat()),
+            "steps": [step("I hold on.", replies, json!([committed(2)]))]
+        }),
+        |directory| {
+            passes_startup_check(directory);
+            stood = (stands_at(directory, "bram"), all_sent(directory));
+            println!("{id}: {:?} {:?}", stood.0, all_beside(directory, "Luring Song"));
+        },
+    );
+    assert!(passed(&result), "{id}: {}", serde_json::to_string_pretty(&result).unwrap());
+    stood
+}
+
+/// Before ground that would hurt it the target stops and saves. Held still, it walks on. What it then
+/// suffers brings the next save, and once that frees it, it goes no farther.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_harpys_target_saves_before_it_walks_into_a_swarm() {
+    let stops = |id: &str, rolls: Vec<J>, [from, to]: [f64; 2]| {
+        let ([x, _], _) = sings_to_bram(id, true, vec![], rolls, vec![]);
+        assert!(!in_this_shard(id) || (from..=to).contains(&x), "{id}: {x}");
+    };
+    stops("song-swarm-saved", rolled(20, &[20, 2, 20]), [-28.5, -27.9]);
+    let stung = |save: i64| [rolled(20, &[20, 2, 2, 2]), rolled(10, &[1; 4]), rolled(20, &[save])].concat();
+    stops("song-swarm-stung", stung(20), [-28.0, -27.0]);
+    // Held all the way: as far as its Speed takes it over the harder ground.
+    stops("song-swarm-held", [stung(2), vec![d20(20)]].concat(), [-26.5, -10.0]);
+}
+
+/// A move that ends less than half a foot inside an area is carried out, and the area takes hold.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_step_that_ends_just_inside_a_swarm_is_taken() {
+    let aim = json!({"environment_origin": [25, 0, 0], "material_item_ids": ["component_pouch"]});
+    let calls = vec![
+        neri_casts("insect_plague", "spell_slot_5", aim),
+        ends_the_turn(),
+        tool("move_srd_scene_creature", json!({"actor_state": "wolf-1", "destination": [47.2, 0, 0]})),
+        ends_the_turn(),
+    ];
+    let result = NeriCast::new("insect_plague", "cast-point", "spell_slot_5", json!({}))
+        .wolf_at(50.0)
+        .dice([rolled(20, &[2]), rolled(10, &[1; 4])].concat())
+        .play_steps(
+            "just-inside-a-swarm",
+            vec![step("I loose a plague.", calls, json!([committed(2), holds("wolf-1", "hp", json!(7))]))],
+        );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// An enemy's Opportunity Attack on the way holds the target up, not back: it walks on afterwards.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_harpys_target_walks_on_after_an_opportunity_attack() {
+    let guard = vec![
+        creature("guard-1", "Door Guard", json!({"creature_type": "humanoid"})),
+        hostile("guard-1", "bram"),
+    ];
+    let lets_go = vec![
+        tool(
+            "prepare_srd_coordinate_opportunity",
+            json!({"reactor_state": "guard-1", "actor_can_see_target": true, "target_can_see_actor": true,
+                   "take_reaction": false}),
+        ),
+        tool("complete_srd_coordinate_movement", json!({"continue_movement": true})),
+    ];
+    let (place, sent) =
+        sings_to_bram("song-past-a-guard", false, lets_go, rolled(20, &[20, 2, 20, 20]), guard);
+    if !in_this_shard("song-past-a-guard") {
+        return;
+    }
+    assert_eq!(place, [-10.0, 0.0]);
+    // The feet from before the attack count too.
+    assert!(sent.contains("Walks 30 feet toward the song"), "{sent}");
+}
+
 /// A Death Dog's poison outlasts the fight; each Long Rest ends with a save against it.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
@@ -2357,7 +2598,8 @@ fn plays_wrong(block: &str, name: &str, entry: &J, way: Way) -> Option<String> {
     }
     let before = [(way.held, "grappled"), (way.lying, "prone")];
     let names = before.into_iter().filter(|(is, _)| *is).map(|(_, name)| name.to_owned());
-    let names = names.chain(held.iter().map(|row| row["condition"].as_str().unwrap().to_owned()));
+    let sung = held.iter().any(|row| row["ends"]["song"] == true).then(|| "incapacitated".to_owned());
+    let names = names.chain(held.iter().map(|row| row["condition"].as_str().unwrap().to_owned())).chain(sung);
     let mut names = with_what_they_bring(names.collect());
     names.sort_unstable();
     turn.extend((0..way.turns).map(|_| ends_the_turn()));

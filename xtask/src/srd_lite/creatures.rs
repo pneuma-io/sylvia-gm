@@ -136,6 +136,10 @@ struct Ends {
     long_rest_save: Option<Save>,
     #[serde(skip_serializing_if = "Option::is_none")]
     destroyed: Option<Holding>,
+    /// It lasts while the creature concentrates on its song. Meanwhile the target is Incapacitated too, walks
+    /// to the creature on its turns, and saves again when something else hurts it.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    song: bool,
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
@@ -317,6 +321,9 @@ struct Entry {
     /// Not while the creature is Incapacitated.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     while_able: bool,
+    /// The creature concentrates on it.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    concentration: bool,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     returns_to_hand: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -498,6 +505,7 @@ enum Clause {
     Repeat,
     Instead,
     UntilDestroyed,
+    Song,
     Lasting,
     Pushed,
     Moves,
@@ -550,6 +558,12 @@ static CLAUSES: LazyLock<Vec<(Clause, Regex)>> = LazyLock::new(|| {
             Clause::UntilDestroyed,
             format!(
                 r"^{has} ({c}) condition until the ([a-z]+) is destroyed \(AC (\d+); HP (\d+); Vulnerability to ([A-Za-z, ]+) damage; Immunity to ([A-Za-z, ]+) damage\)"
+            ),
+        ),
+        (
+            Clause::Song,
+            format!(
+                r"^{has} ({c}) condition until the song ends and repeats the save at the end of each of its turns"
             ),
         ),
         (Clause::Lasting, format!(r"^{has} ({c}) condition")),
@@ -672,6 +686,9 @@ fn outcome(text: &str) -> (Outcome, String) {
                 let ends = Ends { destroyed: Some(holding), ..Ends::default() };
                 read.conditions.push(plain(named[0].clone(), ends));
             }
+            Clause::Song => read
+                .conditions
+                .push(plain(named[0].clone(), Ends { save_each_turn: true, song: true, ..Ends::default() })),
             Clause::Lasting => read.conditions.push(plain(named[0].clone(), Ends::default())),
             Clause::Pushed => read.moves = Some(Moves { toward: false, feet: number(&found[1]) }),
             Clause::Moves => {
@@ -711,7 +728,7 @@ fn size_rank(name: &str) -> usize {
 fn targets(text: &str) -> Option<Targets> {
     static WHO: LazyLock<Regex> = LazyLock::new(|| {
         regex(&format!(
-            r"^(each|one) (?:({SIZE}) or smaller )?(creature|enemy|Humanoid|Beast or Humanoid)( that isn’t currently affected by this breath)? (.*)$"
+            r"^(each|one) (?:({SIZE}) or smaller )?(creature|enemy|Humanoid and Giant|Humanoid|Beast or Humanoid)( that isn’t currently affected by this breath)? (.*)$"
         ))
     });
     static SEES: LazyLock<Regex> =
@@ -747,6 +764,9 @@ fn targets(text: &str) -> Option<Targets> {
     }
     if who[3].ends_with("Humanoid") {
         read.only.types.push("humanoid".into());
+    }
+    if &who[3] == "Humanoid and Giant" {
+        read.only.types.extend(["humanoid".into(), "giant".into()]);
     }
     read.not_while_affected = who.get(4).is_some();
     let mut rest = who[5].to_owned();
@@ -1173,6 +1193,18 @@ fn turn_start(text: &str) -> (String, bool, bool) {
     (text.replacen(&found[0], &whom, 1), true, false)
 }
 
+/// `text` without what every song of this kind does: it lasts while the creature concentrates on it, and
+/// whoever it holds is Incapacitated and walks to the creature. `None` when it isn't such a song.
+fn song(text: &str) -> Option<String> {
+    static SONG: LazyLock<Regex> = LazyLock::new(|| {
+        regex(&format!(
+            r"^The {IT} sings a magical melody, which lasts until the {IT}’s Concentration ends on it\. (.*?) when the song starts\. (Failure: [^.]*\.) While Charmed, the target has the Incapacitated condition and ignores the [A-Z][A-Za-z ]+ of other [a-z]+\. If the target is more than 5 feet from the {IT}, the target moves on its turn toward the {IT} by the most direct route, trying to get within 5 feet of the {IT}\. It doesn’t avoid Opportunity Attacks; however, before moving into damaging terrain \(such as lava or a pit\) and whenever it takes damage from a source other than the {IT}, the target repeats the save\. "
+        ))
+    });
+    let found = SONG.captures(text)?;
+    Some(text.replacen(&found[0], &format!("{}. {} ", &found[1], &found[2]), 1))
+}
+
 /// One entry's data, or `None` for one that is neither an attack nor a save.
 fn read_entry(section: &str, name: &str, text: &str) -> Option<Entry> {
     static USES: LazyLock<Regex> =
@@ -1215,6 +1247,10 @@ fn read_entry(section: &str, name: &str, text: &str) -> Option<Entry> {
     // Whoever starts a turn near the creature is each creature in an area around it, at that moment.
     let (text, at_turn_start, while_able) = turn_start(text);
     (reader.entry.at_turn_start, reader.entry.while_able) = (at_turn_start, while_able);
+    let sung = song(&text);
+    reader.entry.concentration = sung.is_some();
+    reader.main_effect_lost = sung.is_none() && text.contains("until the song ends");
+    let text = sung.unwrap_or(text);
     // A curse that is two conditions for a time is read as those; what else ends a curse is left out.
     let text = CURSED.replace(&text, "the target has the $2 conditions for $1.");
     if matches!(text, Cow::Owned(_)) {
@@ -1224,6 +1260,12 @@ fn read_entry(section: &str, name: &str, text: &str) -> Option<Entry> {
         reader.sentence(&sentence);
     }
     let mut entry = reader.entry;
+    if entry.concentration {
+        // Whom one of these songs holds doesn't hear another.
+        for whom in entry.effects.iter_mut().filter_map(|effect| effect.targets.as_mut()) {
+            whom.not_while_affected = true;
+        }
+    }
     entry.usable = match entry.attack {
         Some(_) => !entry.hit.is_empty(),
         None => !entry.effects.is_empty() && !reader.main_effect_lost,
@@ -1585,6 +1627,22 @@ mod tests {
         assert!(fiend.usable && fiend.at_turn_start && fiend.while_able && fiend.not_built.is_empty());
         let near = fiend.effects[0].targets.as_ref().unwrap();
         assert!(near.enemies && near.area.as_ref().unwrap().feet == 20);
+    }
+
+    #[test]
+    fn a_song_holds_whom_it_catches_while_the_creature_concentrates() {
+        let harpy = "The harpy sings a magical melody, which lasts until the harpy’s Concentration ends on it. Wisdom Saving Throw: DC 11, each Humanoid and Giant in a 300-foot Emanation originating from the harpy when the song starts. Failure: The target has the Charmed condition until the song ends and repeats the save at the end of each of its turns. While Charmed, the target has the Incapacitated condition and ignores the Luring Song of other harpies. If the target is more than 5 feet from the harpy, the target moves on its turn toward the harpy by the most direct route, trying to get within 5 feet of the harpy. It doesn’t avoid Opportunity Attacks; however, before moving into damaging terrain (such as lava or a pit) and whenever it takes damage from a source other than the harpy, the target repeats the save. Success: The target is immune to this harpy’s Luring Song for 24 hours.";
+        let song = read_entry("Actions", "Luring Song", harpy).unwrap();
+        assert!(song.usable && song.concentration && song.not_built.is_empty(), "{song:?}");
+        let effect = &song.effects[0];
+        let whom = effect.targets.as_ref().unwrap();
+        assert_eq!(whom.only.types, ["humanoid", "giant"]);
+        assert!(whom.not_while_affected && whom.area.as_ref().unwrap().feet == 300);
+        let ends = &effect.failure.conditions[0].ends;
+        assert!(ends.song && ends.save_each_turn && effect.immune_after_success);
+        // Any other words keep the whole entry with the Game Master.
+        let other = harpy.replace("by the most direct route", "at a run");
+        assert!(!read_entry("Actions", "Luring Song", &other).unwrap().usable);
     }
 
     /// An effect is never harsher than the book because the words that end it went unread.

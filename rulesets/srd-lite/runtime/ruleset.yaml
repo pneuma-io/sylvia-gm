@@ -23640,8 +23640,8 @@ definitions:
       recharges: []
       entries:
         "Claw": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 3, "reach": 5}, "hit": {"damage": [{"dice": "2d4", "count": 2, "die": "4", "modifier": 1, "damage_type": "slashing"}]}}
-        "Luring Song": {"usable": false, "cost": "action", "not_built": ["The harpy sings a magical melody, which lasts until the harpy\u2019s Concentration ends on it.", "Wisdom Saving Throw: DC 11, each Humanoid and Giant in a 300-foot Emanation originating from the harpy when the song starts.", "Failure: The target has the Charmed condition until the song ends and repeats the save at the end of each of its turns.", "While Charmed, the target has the Incapacitated condition and ignores the Luring Song of other harpies.", "If the target is more than 5 feet from the harpy, the target moves on its turn toward the harpy by the most direct route, trying to get within 5 feet of the harpy.", "It doesn\u2019t avoid Opportunity Attacks; however, before moving into damaging terrain (such as lava or a pit) and whenever it takes damage from a source other than the harpy, the target repeats the save.", "Success: The target is immune to this harpy\u2019s Luring Song for 24 hours."]}
-      not_built: ["Luring Song"]
+        "Luring Song": {"usable": true, "cost": "action", "concentration": true, "effects": [{"only": {}, "targets": {"area": {"shape": "emanation", "feet": 300}, "not_while_affected": true, "types": ["humanoid", "giant"]}, "save": {"ability": "wisdom", "dc": 11}, "failure": {"conditions": [{"condition": "charmed", "ends": {"save_each_turn": true, "song": true}}]}, "immune_after_success": true}]}
+      not_built: []
       no_rule_needed: []
       elsewhere: []
     "Hawk":
@@ -47978,6 +47978,7 @@ state_kinds:
       has_tsunami_pending_exits: {type: boolean}
       has_tsunami_sources: {type: boolean}
       has_turned_undead: {type: boolean}
+      has_creature_song: {type: boolean}
       has_wall_of_fire: {type: boolean}
       has_wall_of_ice: {type: boolean}
       has_web: {type: boolean}
@@ -50416,6 +50417,7 @@ state_kinds:
             over_at_turn: {}
             tied_to: {}
             held_by_object: {}
+            song: {type: boolean}
             second_failure: {}
             source_is_magical: {type: boolean}
             wakes: {type: boolean}
@@ -91633,6 +91635,7 @@ tools:
           first_save_turn: null
           tied_to: _row_given.ends.with
           held_by_object: null
+          song: _row_given.ends.song == true
           second_failure: _held_second
           wakes: _row_given.ends.wakes == true
           dispel_ongoing: false
@@ -91739,6 +91742,10 @@ tools:
         value: _held_name + ' until the ' + _row_given.ends.destroyed.name + ' is destroyed (Armor Class ' + text(_row_given.ends.destroyed.armor_class)
           + ', ' + text(_row_given.ends.destroyed.hit_points) + ' Hit Points)'
       condition: _row_given.ends.destroyed != null
+    - set:
+        field: _creature_condition_text
+        value: _held_name + ' and Incapacitated until the song ends'
+      condition: _row_given.ends.song == true
     - set:
         field: _creature_condition_text
         value: _creature_condition_text + ', with a save at the end of each of its turns'
@@ -92651,6 +92658,1099 @@ tools:
       visible_to_player: false
     parameters:
     - param_lasting_state_7bff8d20c3cf7d0f
+  ready_srd_runner:
+    description: Whether a creature can move by itself now, toward or away from another. Finds both bodies on the Combat
+      map, and readies its movement for the way it goes, on foot, flying or swimming.
+    effects:
+    - set:
+        field: _flee_body
+        value: null
+    - set:
+        field: _flee_threat
+        value: null
+    - set:
+        field: _flee_creatures
+        value: []
+    - for_each:
+        collection: state.spatial_scene.entities
+        as: _flee_entity
+        do:
+        - condition: _flee_entity.active == true and _flee_entity.metadata.participant_ref != null
+          on_true:
+          - list_push:
+              list: _flee_creatures
+              value: _flee_entity.id
+          - set:
+              field: _flee_body
+              value: _flee_entity
+            condition: _flee_entity.metadata.participant_ref == _target_state_id
+          - set:
+              field: _flee_threat
+              value: _flee_entity
+            condition: _flee_entity.metadata.participant_ref == _source_state_id
+    - set:
+        field: _flee_free
+        value: _flee_body != null and _flee_threat != null and target_state.size_rank != null and _flee_body.metadata.levitate_source_id
+          == null and _flee_body.metadata.telekinesis_source_id == null and target_state.meld_stone_source_id
+          == null and target_state.binding_waiting_at_origin != true and target_state.earthquake_buried
+          != true and target_state.form_cloud != true and target_state.spell_flight_fall_pending != true
+          and (target_state.timed_control_speed_zero
+          != true or target_state.spell_freedom_of_movement == true) and not ('grappled' in target_state.conditions
+          or 'paralyzed' in target_state.conditions or 'petrified' in target_state.conditions or 'restrained'
+          in target_state.conditions or 'stunned' in target_state.conditions or 'unconscious' in target_state.conditions)
+    - condition: _flee_free == true
+      on_true:
+      - set:
+          field: _flee_plane
+          value: if(_flee_body.metadata.plane == null, 'material', _flee_body.metadata.plane)
+      - set:
+          field: _flee_free
+          value: _flee_plane == if(_flee_threat.metadata.plane == null, 'material', _flee_threat.metadata.plane)
+      - for_each:
+          collection: state.spatial_scene.zones
+          as: _flee_zone
+          do:
+          - set:
+              field: _flee_free
+              value: false
+            condition: _flee_zone.metadata.plane == _flee_plane and (_flee_zone.metadata.kind == 'srd_demiplane_room'
+              or _flee_zone.metadata.kind == 'srd_dwelling_room')
+    - set:
+        field: _flee_reach
+        value: 0
+    - condition: _flee_free == true
+      on_true:
+      - set:
+          field: _flee_wings
+          value: max(if(target_state.flying_speed == null, 0, target_state.flying_speed), if(target_state.spell_flying_speed
+            == null, 0, target_state.spell_flying_speed))
+      - set:
+          field: _flee_mode
+          value: if('prone' not in target_state.conditions and _flee_wings > 0 and (_flee_wings > target_state.speed
+            or target_state.flying_aloft == true), 'fly', 'walk')
+      - dry_run:
+          do:
+          - call: resolve_srd_water_point
+            params:
+              point: '{_flee_body.position}'
+              plane: '{_flee_plane}'
+            export_context:
+              _water_present: _water_present
+          - set:
+              field: _flee_mode
+              value: '''swim'''
+            condition: _water_present == true
+        condition: _flee_mode == 'walk' and state.has_srd_water_body == true
+      - set:
+          field: combat.movement_mode
+          value: if(_flee_mode == 'swim' and (target_state.swim_speed == null or target_state.swim_speed <= 0)
+            and target_state.spell_freedom_of_movement != true, 'walk', _flee_mode)
+      - call: refresh_srd_movement_budget
+        params:
+          actor_state: '{_target_state_id}'
+      - set:
+          field: _flee_grid
+          value: state.spatial_scene.map.grid
+      - set:
+          field: _flee_reach
+          value: target_state.movement_remaining * if('prone' in target_state.conditions, 0.5, 1) * _flee_grid.cell_size
+            ** -1
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_target_state_cb03a83d0b3e524f
+    - param_source_state_cbad7fcd1a5c7410
+  walk_srd_flight_way:
+    description: Walks a runner along the places of its way, by legs the rules let it take. Exports _way_distance, the feet
+      it went. With a song, it saves before a place that would hurt it.
+    effects:
+    - set:
+        field: _way_distance
+        value: 0
+    - set:
+        field: _way_refused_at
+        value: null
+    - set:
+        field: _way_running
+        value: true
+    - set:
+        field: _way_here
+        value: body.position
+    - set:
+        field: _way_at
+        value: 0
+    - set:
+        field: _way_tries
+        value: indices(if(song == '', 4, 16))
+    - for_each:
+        collection: _way_tries
+        as: _way_try
+        do:
+        - set:
+            field: _way_limit
+            value: if(_way_refused_at == null, len(places), floor((_way_at + _way_refused_at)
+              * 0.5))
+        - condition: _way_running == true and _way_limit > _way_at
+          on_true:
+          - call: pick_srd_flight_leg
+            params:
+              target_state: '{_target_state_id}'
+              body: '{body}'
+              threat: '{threat}'
+              creatures: '{creatures}'
+              plane: '{plane}'
+              here: '{_way_here}'
+              places: '{places}'
+              after: '{_way_at}'
+              limit: '{_way_limit}'
+            export_context:
+              _flight_leg: _flight_leg
+              _flight_leg_at: _flight_leg_at
+          - set:
+              field: _way_running
+              value: _flight_leg != null
+          - set:
+              field: _way_clear
+              value: false
+          - dry_run:
+              do:
+              - call: check_srd_flight_leg
+                params:
+                  target_state: '{_target_state_id}'
+                  threat: '{threat}'
+                  destination: '{_flight_leg}'
+                  mode: '{mode}'
+              - set:
+                  field: _way_clear
+                  value: true
+              on_refusal:
+              - set:
+                  field: _way_refused_at
+                  value: _flight_leg_at
+            condition: _way_running == true
+          - condition: _way_clear == true and song != '' and state.has_spell_environments == true
+            on_true:
+            - call: brave_srd_song_leg
+              params:
+                target_state: '{_target_state_id}'
+                source_id: '{song}'
+                after: '{_way_at}'
+                leg: '{_flight_leg}'
+                leg_at: '{_flight_leg_at}'
+                mode: '{mode}'
+              export_context:
+                _flight_leg: _brave_leg
+                _flight_leg_at: _brave_leg_at
+                _way_free: _brave_free
+            - condition: _way_free == true
+              on_true:
+              - set:
+                  field: _way_clear
+                  value: false
+              - set:
+                  field: _way_running
+                  value: false
+          - condition: _way_clear == true
+            on_true:
+            - call: walk_srd_flight_leg
+              params:
+                target_state: '{_target_state_id}'
+                destination: '{_flight_leg}'
+                mode: '{mode}'
+              export_context:
+                _flight_walked: _flight_walked
+                _flight_here: _flight_here
+                _flight_arrived: _flight_arrived
+            - set:
+                field: _way_distance
+                value: _way_distance + _flight_walked
+            - set:
+                field: _way_here
+                value: _flight_here
+            - set:
+                field: _way_from
+                value: _way_at
+            - set:
+                field: _way_at
+                value: _flight_leg_at
+            - set:
+                field: _way_running
+                value: _flight_arrived
+            - condition: _flight_arrived != true and song != '' and _flight_walked > 0
+              on_true:
+              - call: read_srd_singer
+                params:
+                  target_state: '{_target_state_id}'
+                export_context:
+                  _way_singer: _singer
+              - set:
+                  field: _way_running
+                  value: _way_singer != null and state.pending_srd_movement == null and combat.opportunity_attack_pending !=
+                    true and (state.pending_srd_action_stack == null or len(state.pending_srd_action_stack) == 0)
+              - set:
+                  field: _way_at
+                  value: _way_from
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_target_state_cb03a83d0b3e524f
+    - name: body
+      type: object
+      from_state: state.spatial_scene
+    - name: threat
+      type: object
+      from_state: state.spatial_scene
+    - name: creatures
+      type: array
+      items:
+        type: string
+    - name: plane
+      type: string
+    - name: mode
+      type: string
+    - name: places
+      type: array
+      items:
+        type: array
+        items:
+          type: number
+    - name: song
+      type: string
+      required: false
+      default: ''
+  hold_srd_creature_song:
+    description: Whoever a creature's song has just caught stays caught while it concentrates on it.
+    effects:
+    - set:
+        field: _song_ids
+        value: []
+    - set:
+        field: _song_targets
+        value: []
+    - set:
+        field: _song_all_ids
+        value: []
+    - set:
+        field: _song_all_ids
+        value: lasting_state.creature_condition_source_ids
+      condition: lasting_state.creature_condition_source_ids != null
+    - for_each:
+        collection: _song_all_ids
+        as: _song_id
+        do:
+        - set:
+            field: _song_source
+            value: lasting_state.timed_condition_sources[_song_id]
+        - condition: _song_source.installed == true and _song_source.creature_sequence == _song_source.sequence and _song_source.song
+            == true and _song_source.creature_entry == entry_name and _song_source.creature_source_id == _actor_state_id
+          on_true:
+          - list_push:
+              list: _song_ids
+              value: _song_id
+          - list_push:
+              list: _song_targets
+              value: _song_source.target_state_id
+    - condition: len(_song_targets) > 0
+      on_true:
+      - set:
+          field: _song_steadiness
+          value: 0
+      - set:
+          field: _song_steadiness
+          value: actor_state.saving_throw_modifiers.constitution
+        condition: actor_state.saving_throw_modifiers != null and 'constitution' in actor_state.saving_throw_modifiers
+      - call: start_srd_condition_concentration
+        params:
+          caster_state: '{_actor_state_id}'
+          lasting_state: '{_lasting_state_id}'
+          targets: '{_song_targets}'
+          spell: '{entry_name}'
+          duration_rounds: 14400
+          save_modifier: '{_song_steadiness}'
+        export_context:
+          _song_sequence: _condition_concentration_sequence
+      - for_each:
+          collection: _song_ids
+          as: _song_id
+          do:
+          - set:
+              field: lasting_state.timed_condition_sources.{_song_id}.concentration_sequence
+              value: _song_sequence
+          - set:
+              field: lasting_state.timed_condition_sources.{_song_id}.caster_state_id
+              value: _actor_state_id
+      - for_each:
+          collection: _song_targets
+          as: _song_target
+          do:
+          - call: catch_srd_with_song
+            params:
+              target_state: '{_song_target}'
+              lasting_state: '{_lasting_state_id}'
+      - set:
+          field: state.has_creature_song
+          value: true
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - name: entry_name
+      type: string
+    - param_lasting_state_7bff8d20c3cf7d0f
+  catch_srd_with_song:
+    description: Whoever a song catches can't concentrate on anything of its own.
+    effects:
+    - call: refresh_srd_timed_condition_target
+      params:
+        target_state: '{_target_state_id}'
+        lasting_state: '{_lasting_state_id}'
+    - call: end_srd_concentration_node
+      params:
+        source_state: '{_target_state_id}'
+        target_state: '{target_state.concentration_target_state_id}'
+      condition: target_state.concentration_spell_id != null and 'incapacitated' in target_state.conditions
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_target_state_cb03a83d0b3e524f
+    - param_lasting_state_7bff8d20c3cf7d0f
+  read_srd_singer:
+    description: Whose song holds this creature. Exports _singer and _singer_source_id, null when none does.
+    effects:
+    - set:
+        field: _singer
+        value: null
+    - set:
+        field: _singer_source_id
+        value: null
+    - condition: target_state.is_alive == true and target_state.timed_condition_source_ids != null
+      on_true:
+      - for_each:
+          collection: target_state.timed_condition_source_ids
+          as: _singer_id
+          do:
+          - set:
+              field: _singer_source
+              value: state.timed_condition_sources[_singer_id]
+          - condition: _singer == null and _singer_source.installed == true and _singer_source.suppressed != true and
+              _singer_source.song == true
+            on_true:
+            - set:
+                field: _singer
+                value: _singer_source.creature_source_id
+            - set:
+                field: _singer_source_id
+                value: _singer_id
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_target_state_cb03a83d0b3e524f
+  remember_srd_creature_song_save:
+    description: Whoever saves against a song is safe from that singer's for 24 hours.
+    effects:
+    - set:
+        field: _song_saved
+        value: lasting_state.timed_condition_sources[source_id]
+    - set:
+        field: _song_saved_key
+        value: _song_saved.creature_source_id + '|' + _song_saved.creature_entry
+    - set:
+        field: target_state.creature_entry_immunities
+        value: {}
+      condition: target_state.creature_entry_immunities == null
+    - set:
+        field: target_state.creature_entry_immunities.{_song_saved_key}
+        value: value_or(lasting_state.lasting_tick, 0) + 28800
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_target_state_cb03a83d0b3e524f
+    - name: source_id
+      type: string
+    - param_lasting_state_7bff8d20c3cf7d0f
+  save_srd_against_song:
+    description: Another save against the song that holds a creature. Exports whether it is free of it.
+    effects:
+    - set:
+        field: _song_against
+        value: lasting_state.timed_condition_sources[source_id]
+    - call: roll_srd_creature_save
+      params:
+        target_state: '{_target_state_id}'
+        save_ability: '{_song_against.save_ability}'
+        save_dc: '{_song_against.save_dc}'
+        source_state_id: '{_song_against.creature_source_id}'
+      export_context:
+        _song_outcome: _creature_save_outcome
+        _song_total: _creature_save_total
+    - set:
+        field: _song_shaken_off
+        value: _song_outcome == 'success'
+    - call: read_srd_player_sight
+      params:
+        actor_state: '{_target_state_id}'
+      export_context:
+        _song_unseen: _player_cannot_see
+    - condition: _song_shaken_off == true
+      on_true:
+      - call: remember_srd_creature_song_save
+        params:
+          target_state: '{_target_state_id}'
+          source_id: '{source_id}'
+          lasting_state: '{_lasting_state_id}'
+      - call: retire_srd_timed_condition_source
+        params:
+          lasting_state: '{_lasting_state_id}'
+          source_id: '{source_id}'
+      - call: refresh_srd_timed_condition_target
+        params:
+          target_state: '{_target_state_id}'
+          lasting_state: '{_lasting_state_id}'
+    - log:
+        message: "{target_state.name} saves again against {_song_against.creature_entry}: {_song_total} against DC {_song_against.save_dc}, {_song_outcome}."
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_target_state_cb03a83d0b3e524f
+    - name: source_id
+      type: string
+    - param_lasting_state_7bff8d20c3cf7d0f
+  brave_srd_song_leg:
+    description: A leg of the way to a singer, cut where ground that hurts begins and where harm comes next. Before such ground
+      the creature stops and saves again; once hurt it saves by the ordinary rule, and goes no farther when that frees it. A
+      way that bends is taken one straight stretch at a time. Exports the leg to walk and whether a save set it free.
+    effects:
+    - set:
+        field: _brave_leg
+        value: leg
+    - set:
+        field: _brave_leg_at
+        value: leg_at
+    - set:
+        field: _brave_free
+        value: false
+    - set:
+        field: _brave_halted
+        value: false
+    - call: straighten_srd_song_leg
+      params:
+        target_state: '{_target_state_id}'
+        destination: '{leg}'
+        mode: '{mode}'
+      export_context:
+        _brave_turn: _leg_turn
+        _brave_straight: _leg_straight
+    - condition: _brave_straight != true and _brave_turn != null
+      on_true:
+      - call: straighten_srd_song_leg
+        params:
+          target_state: '{_target_state_id}'
+          destination: '{_brave_turn}'
+          mode: '{mode}'
+        export_context:
+          _brave_straight: _leg_straight
+      - condition: _brave_straight == true
+        on_true:
+        - set:
+            field: _brave_leg
+            value: _brave_turn
+        - set:
+            field: _brave_leg_at
+            value: after
+    - call: look_srd_song_leg
+      params:
+        target_state: '{_target_state_id}'
+        destination: '{_brave_leg}'
+      export_context:
+        _brave_from: _leg_from
+        _brave_length: _leg_length
+        _brave_harm: _leg_harm
+    - condition: _brave_harm != null
+      on_true:
+      - set:
+          field: _brave_part
+          value: _brave_harm - 0.5 * _brave_length ** -1
+      - condition: _brave_part > 0.000001
+        on_true:
+        - set:
+            field: _brave_place
+            value:
+            - _brave_from[0] + (_brave_leg[0] - _brave_from[0]) * _brave_part
+            - _brave_from[1] + (_brave_leg[1] - _brave_from[1]) * _brave_part
+            - _brave_from[2] + (_brave_leg[2] - _brave_from[2]) * _brave_part
+        - call: straighten_srd_song_leg
+          params:
+            target_state: '{_target_state_id}'
+            destination: '{_brave_place}'
+            mode: '{mode}'
+          export_context:
+            _brave_halted: _leg_straight
+      - condition: _brave_halted == true
+        on_true:
+        - set:
+            field: _brave_leg
+            value: _brave_place
+        - set:
+            field: _brave_leg_at
+            value: after
+        on_false:
+        - call: save_srd_against_song
+          params:
+            target_state: '{_target_state_id}'
+            source_id: '{source_id}'
+          export_context:
+            _brave_free: _song_shaken_off
+    - condition: _brave_harm != null and _brave_halted != true and _brave_free != true
+      on_true:
+      - set:
+          field: _brave_part
+          value: _brave_harm + 0.5 * _brave_length ** -1
+      - condition: _brave_part < 1
+        on_true:
+        - set:
+            field: _brave_place
+            value:
+            - _brave_from[0] + (_brave_leg[0] - _brave_from[0]) * _brave_part
+            - _brave_from[1] + (_brave_leg[1] - _brave_from[1]) * _brave_part
+            - _brave_from[2] + (_brave_leg[2] - _brave_from[2]) * _brave_part
+        - call: straighten_srd_song_leg
+          params:
+            target_state: '{_target_state_id}'
+            destination: '{_brave_place}'
+            mode: '{mode}'
+          export_context:
+            _brave_straight: _leg_straight
+        - condition: _brave_straight == true
+          on_true:
+          - set:
+              field: _brave_leg
+              value: _brave_place
+          - set:
+              field: _brave_leg_at
+              value: after
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_target_state_cb03a83d0b3e524f
+    - name: source_id
+      type: string
+    - name: after
+      type: integer
+    - name: leg
+      type: array
+      items:
+        type: number
+      min_items: 3
+      max_items: 3
+    - name: leg_at
+      type: integer
+    - name: mode
+      type: string
+  straighten_srd_song_leg:
+    description: Whether a creature gets straight to a place by the rules of movement. Exports _leg_straight, and _leg_turn,
+      where its way first bends round others, null when it can't get there. It changes nothing.
+    effects:
+    - set:
+        field: _leg_straight
+        value: false
+    - set:
+        field: _leg_turn
+        value: null
+    - dry_run:
+        do:
+        - call: qualify_srd_creature_space_route
+          params:
+            actor_state: '{_target_state_id}'
+            destination: '{destination}'
+            mode: '{mode}'
+          export_context:
+            _leg_route: _detour_route
+        - set:
+            field: _leg_turn
+            value: _leg_route.points[1]
+        - set:
+            field: _leg_straight
+            value: len(_leg_route.points) <= 2
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_target_state_cb03a83d0b3e524f
+    - name: destination
+      type: array
+      items:
+        type: number
+      min_items: 3
+      max_items: 3
+    - name: mode
+      type: string
+  look_srd_song_leg:
+    description: Where ground that hurts whoever enters it begins on a creature's straight way to a place. Exports _leg_harm, a part
+      of that way, null when there is none, _leg_from, where the creature is, and _leg_length. It changes nothing.
+    effects:
+    - set:
+        field: _leg_harm
+        value: null
+    - call: srd_information_scene_entity
+      params:
+        subject: '{_target_state_id}'
+      export_context:
+        _leg_from: _info_position
+    - set:
+        field: _leg_length
+        value: ((destination[0] - _leg_from[0]) ** 2 + (destination[1] - _leg_from[1]) ** 2 + (destination[2] - _leg_from[2])
+          ** 2) ** 0.5
+    - condition: _leg_length > 0.000001
+      on_true:
+      - call: resolve_srd_environment_hazard_entry
+        params:
+          actor_state: '{_target_state_id}'
+          destination: '{destination}'
+          only_what_hurts: true
+        export_context:
+          _leg_hazards: _hazard_entry_events
+          _leg_hazard_at: _hazard_entry_t
+      - condition: len(_leg_hazards) > 0 and _leg_hazard_at <= 1
+        on_true:
+        - set:
+            field: _leg_harm
+            value: _leg_hazard_at
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_target_state_cb03a83d0b3e524f
+    - name: destination
+      type: array
+      items:
+        type: number
+      min_items: 3
+      max_items: 3
+  lure_srd_creature:
+    description: Walks a creature a song holds toward the singer, at the start of its turn and again when a Reaction that
+      paused it is settled. Exports _lure_row, the turn card's row for it, or null when no song holds it or the player
+      can't see it, and _lure_log, the line for the action that calls this to log.
+    effects:
+    - set:
+        field: _lure_row
+        value: null
+    - set:
+        field: _lure_log
+        value: null
+    - call: read_srd_singer
+      params:
+        target_state: '{_target_state_id}'
+      export_context:
+        _singer: _singer
+        _singer_source_id: _singer_source_id
+    - condition: _singer != null and combat.turn_active == true and combat.active_actor == _target_state_id and combat.opportunity_attack_pending
+        != true and state.pending_srd_movement == null and state.reaction_retreat == null and (state.pending_srd_action_stack
+        == null or len(state.pending_srd_action_stack) == 0)
+      on_true:
+      - set:
+          field: _lure_name
+          value: state.timed_condition_sources[_singer_source_id].creature_entry
+      - set:
+          field: _lure_distance
+          value: 0
+      - set:
+          field: _lure_near
+          value: false
+      - call: walk_srd_creature_toward
+        params:
+          target_state: '{_target_state_id}'
+          source_state: '{_singer}'
+          song: '{_singer_source_id}'
+        export_context:
+          _lure_distance: _toward_distance
+          _lure_near: _toward_near
+        condition: target_state.control_dancing != true and target_state.control_fear_active != true and (target_state.control_confusion_active
+          != true or target_state.control_confusion_mode == 'free') and target_state.control_order_movement_pending != true
+          and target_state.affliction_movement_pending != true
+      - call: read_srd_singer
+        params:
+          target_state: '{_target_state_id}'
+        export_context:
+          _singer: _singer
+      - condition: _singer != null and state.pending_srd_movement == null and target_state.movement_remaining != null and
+          target_state.movement_remaining > 0
+        on_true:
+        - set:
+            field: target_state.movement_spent
+            value: if(target_state.movement_spent == null, 0, target_state.movement_spent) + target_state.movement_remaining
+        - set:
+            field: target_state.movement_remaining
+            value: 0
+      - call: read_srd_player_sight
+        params:
+          actor_state: '{_target_state_id}'
+        export_context:
+          _lure_unseen: _player_cannot_see
+      - set:
+          field: _lure_total
+          value: floor(run_before + _lure_distance + 0.5)
+      - set:
+          field: _lure_told
+          value: if(_lure_total > 1, 'Walks ' + text(_lure_total) + ' feet toward the song', if(_lure_total == 1, 'Walks
+            1 foot toward the song', if(_lure_near == true, 'Stays close to the song', 'Tries to reach the song, but the
+            way is blocked')))
+      - set:
+          field: _lure_told
+          value: '''Starts to walk toward the song'''
+        condition: state.pending_srd_movement != null
+      - set:
+          field: _lure_told
+          value: _lure_told + ', then saves and is free of it'
+        condition: _singer == null and target_state.is_alive == true
+      - set:
+          field: _lure_row
+          value:
+            label: _lure_name
+            value: _lure_told
+        condition: _lure_unseen != true
+      - set:
+          field: _lure_log
+          value: target_state.name + ', ' + _lure_name + '. ' + _lure_told + '.' + if(state.pending_srd_movement != null,
+            ' An Opportunity Attack holds it up; it walks on afterwards.', '') + if(_lure_unseen == true, ' The player can’t
+            see it.', '')
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_target_state_cb03a83d0b3e524f
+    - name: run_before
+      type: number
+      required: false
+      default: 0
+  walk_srd_creature_toward:
+    description: Walks a creature the straightest free way to another's side, as far as the movement it has left allows. Exports
+      _toward_distance in feet, and _toward_near when it already stands there.
+    effects:
+    - set:
+        field: _toward_distance
+        value: 0
+    - set:
+        field: _toward_near
+        value: false
+    - call: ready_srd_runner
+      params:
+        target_state: '{_target_state_id}'
+        source_state: '{_source_state_id}'
+      export_context: '*'
+    - condition: _flee_body != null and _flee_threat != null
+      on_true:
+      - set:
+          field: _toward_bodies
+          value:
+          - _flee_threat
+          - _flee_body
+      - call: measure_srd_body_grid_distance
+        params:
+          bodies: '{_toward_bodies}'
+        export_context:
+          _toward_gap: _grid_distance
+      - set:
+          field: _toward_near
+          value: _toward_gap <= 5
+    - condition: _flee_free == true and _toward_near != true and _flee_reach > 0 and source_state.size_rank != null
+      on_true:
+      - call: find_srd_toward_places
+        params:
+          target_state: '{_target_state_id}'
+          source_state: '{_source_state_id}'
+          body: '{_flee_body}'
+          threat: '{_flee_threat}'
+          creatures: '{_flee_creatures}'
+          plane: '{_flee_plane}'
+          mode: '{_flee_mode}'
+        export_context:
+          _toward_places: _toward_places
+      - call: walk_srd_flight_way
+        params:
+          target_state: '{_target_state_id}'
+          body: '{_flee_body}'
+          threat: '{_flee_threat}'
+          creatures: '{_flee_creatures}'
+          plane: '{_flee_plane}'
+          mode: '{_flee_mode}'
+          places: '{_toward_places}'
+          song: '{song}'
+        export_context:
+          _toward_distance: _way_distance
+        condition: len(_toward_places) > 0
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_target_state_cb03a83d0b3e524f
+    - param_source_state_cbad7fcd1a5c7410
+    - name: song
+      type: string
+      required: false
+      default: ''
+  find_srd_toward_places:
+    description: The way from a body to another's side, as the places it passes in order, as far as its movement goes. Straight
+      when nothing solid is between them, else round it. The other's own body may cover the square beside it.
+      Then the way leads to the next square out first. Exports _toward_places.
+    effects:
+    - set:
+        field: _toward_places
+        value: []
+    - call: read_srd_creature_space_width
+      params:
+        rank: '{source_state.size_rank}'
+      export_context:
+        _toward_apart: _space_width
+    - call: read_srd_creature_space_width
+      params:
+        rank: '{target_state.size_rank}'
+      export_context:
+        _toward_width: _space_width
+    - set:
+        field: _toward_apart
+        value: (_toward_apart + _toward_width) * 0.5
+    - set:
+        field: _toward_x
+        value: body.position[0] - threat.position[0]
+    - set:
+        field: _toward_y
+        value: body.position[1] - threat.position[1]
+    - set:
+        field: _toward_span
+        value: (_toward_x ** 2 + _toward_y ** 2) ** 0.5
+    - condition: _toward_span > _toward_apart
+      on_true:
+      - set:
+          field: _toward_x
+          value: _toward_x * _toward_span ** -1
+      - set:
+          field: _toward_y
+          value: _toward_y * _toward_span ** -1
+      - set:
+          field: _toward_end
+          value: null
+      - set:
+          field: _toward_sides
+          value:
+          - [1, 0]
+          - [0.707107, 0.707107]
+          - [0.707107, -0.707107]
+          - [0, 1]
+          - [0, -1]
+          - [-0.707107, 0.707107]
+          - [-0.707107, -0.707107]
+          - [-1, 0]
+      - for_each:
+          collection: _toward_sides
+          as: _toward_side
+          do:
+          - condition: _toward_end == null
+            on_true:
+            - set:
+                field: _toward_spot
+                value:
+                - threat.position[0] + (_toward_x * _toward_side[0] - _toward_y * _toward_side[1]) * _toward_apart
+                - threat.position[1] + (_toward_y * _toward_side[0] + _toward_x * _toward_side[1]) * _toward_apart
+                - body.position[2]
+            - set:
+                field: _toward_open
+                value: false
+            - dry_run:
+                do:
+                - call: qualify_srd_creature_space_endpoint
+                  params:
+                    actor_state: '{_target_state_id}'
+                    destination: '{_toward_spot}'
+                - set:
+                    field: _toward_open
+                    value: true
+                on_refusal:
+                - set:
+                    field: _toward_open
+                    value: false
+            - set:
+                field: _toward_end
+                value: _toward_spot
+              condition: _toward_open == true
+      - condition: _toward_end != null
+        on_true:
+        - set:
+            field: _toward_missing_plane
+            value: plane == 'material'
+        - spatial_query:
+            scene: state.spatial_scene
+            operation: sweep
+            query:
+              map_id: '{state.spatial_scene.map.id}'
+              moving_entity_id: '{body.id}'
+              destination: '{_toward_end}'
+              include_entities: true
+              exclude_entity_ids: '{creatures}'
+              metadata_filter:
+                key: plane
+                value: '{plane}'
+                missing_matches: '{_toward_missing_plane}'
+          store_as: _toward_sweep
+        - set:
+            field: _toward_way
+            value: []
+        - set:
+            field: _toward_grid
+            value: state.spatial_scene.map.grid
+        - condition: _toward_sweep.clear != true
+          on_true:
+          - set:
+              field: _toward_start
+              value:
+              - floor((body.position[0] - _toward_grid.origin[0]) * _toward_grid.cell_size ** -1)
+              - floor((body.position[1] - _toward_grid.origin[1]) * _toward_grid.cell_size ** -1)
+          - set:
+              field: _toward_found
+              value: false
+          - set:
+              field: _toward_outs
+              value:
+              - 0
+              - 1
+          - for_each:
+              collection: _toward_outs
+              as: _toward_out
+              do:
+              - condition: _toward_found != true
+                on_true:
+                - set:
+                    field: _toward_goal
+                    value:
+                    - floor((_toward_end[0] - _toward_grid.origin[0]) * _toward_grid.cell_size ** -1 + (_toward_end[0] - threat.position[0])
+                      * _toward_apart ** -1 * _toward_out)
+                    - floor((_toward_end[1] - _toward_grid.origin[1]) * _toward_grid.cell_size ** -1 + (_toward_end[1] - threat.position[1])
+                      * _toward_apart ** -1 * _toward_out)
+                - spatial_query:
+                    scene: state.spatial_scene
+                    operation: path
+                    query:
+                      map_id: '{state.spatial_scene.map.id}'
+                      start: '{_toward_start}'
+                      goal: '{_toward_goal}'
+                      allow_diagonal: true
+                      corner_policy: forbid_cutting
+                      include_entities: true
+                      moving_entity_id: '{body.id}'
+                      metadata_filter:
+                        key: plane
+                        value: '{plane}'
+                        missing_matches: '{_toward_missing_plane}'
+                      max_steps: 200000
+                  store_as: _toward_path
+                - set:
+                    field: _toward_found
+                    value: _toward_path.found == true
+          - condition: _toward_path.found == true
+            on_true:
+            - for_each:
+                collection: _toward_path.cells
+                as: _toward_cell
+                do:
+                - list_push:
+                    list: _toward_way
+                    value:
+                    - _toward_grid.origin[0] + (_toward_cell[0] + 0.5) * _toward_grid.cell_size
+                    - _toward_grid.origin[1] + (_toward_cell[1] + 0.5) * _toward_grid.cell_size
+                    - body.position[2]
+                  condition: _toward_cell[0] != _toward_start[0] or _toward_cell[1] != _toward_start[1]
+        - condition: len(_toward_way) == 0
+          on_true:
+          - set:
+              field: _toward_steps
+              value: indices(min(60, floor((_toward_span - _toward_apart) * _toward_grid.cell_size ** -1)))
+          - for_each:
+              collection: _toward_steps
+              as: _toward_step
+              do:
+              - list_push:
+                  list: _toward_way
+                  value:
+                  - body.position[0] - _toward_x * (_toward_step + 1) * _toward_grid.cell_size
+                  - body.position[1] - _toward_y * (_toward_step + 1) * _toward_grid.cell_size
+                  - body.position[2]
+        - list_push:
+            list: _toward_way
+            value: _toward_end
+        - set:
+            field: _toward_spent
+            value: 0
+        - set:
+            field: _toward_going
+            value: true
+        - set:
+            field: _toward_at
+            value: body.position
+        - for_each:
+            collection: _toward_way
+            as: _toward_place
+            do:
+            - condition: _toward_going == true and (abs(_toward_place[0] - _toward_at[0]) > 0.000001 or abs(_toward_place[1]
+                - _toward_at[1]) > 0.000001)
+              on_true:
+              - call: srd_information_movement_cost
+                params:
+                  start: '{_toward_at}'
+                  end: '{_toward_place}'
+                  base_difficult: false
+                  plane: '{plane}'
+                  actor_subject: '{_target_state_id}'
+                  movement_mode: '{mode}'
+                export_context:
+                  _route_cost: _route_cost
+                  _route_distance: _route_distance
+              - set:
+                  field: _route_cost
+                  value: _route_distance
+                condition: target_state.spell_freedom_of_movement == true
+              - set:
+                  field: _toward_spent
+                  value: _toward_spent + _route_cost + if('prone' in target_state.conditions, _route_distance, 0) + if(mode
+                    == 'swim' and (target_state.swim_speed == null or target_state.swim_speed <= 0) and target_state.spell_freedom_of_movement
+                    != true, _route_distance, 0)
+              - set:
+                  field: _toward_going
+                  value: _toward_spent <= target_state.movement_remaining + 0.000000001
+              - condition: _toward_going == true
+                on_true:
+                - list_push:
+                    list: _toward_places
+                    value: _toward_place
+                - set:
+                    field: _toward_at
+                    value: _toward_place
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_target_state_cb03a83d0b3e524f
+    - param_source_state_cbad7fcd1a5c7410
+    - name: body
+      type: object
+      from_state: state.spatial_scene
+    - name: threat
+      type: object
+      from_state: state.spatial_scene
+    - name: creatures
+      type: array
+      items:
+        type: string
+    - name: plane
+      type: string
+    - name: mode
+      type: string
   bring_srd_creature_auras:
     description: What the stat blocks of the fight's other creatures do to one that starts its turn near them, such as a Stench. Exports
       a row for the card for each save it made.
@@ -95699,6 +96799,12 @@ tools:
         field: _entry_handed
         value:
         - _effect_entry
+    - call: end_srd_concentration_node
+      params:
+        source_state: '{_actor_state_id}'
+        target_state: '{actor_state.concentration_target_state_id}'
+      condition: _effect_entry.concentration == true and actor_state != null and actor_state.concentration_spell_id
+        != null
     - call: touch_srd_creature_effect_targets
       params:
         source_state_id: '{_effect_source}'
@@ -95710,6 +96816,12 @@ tools:
       export_context:
         _creature_effect_rows: _creature_effect_rows
         _creature_effect_more: _creature_effect_more
+    - call: hold_srd_creature_song
+      params:
+        actor_state: '{_actor_state_id}'
+        entry_name: '{entry}'
+        lasting_state: '{_lasting_state_id}'
+      condition: _effect_entry.concentration == true and actor_state != null
     - call: finish_srd_shared_action_settlements
       params:
         lasting_state: '{_lasting_state_id}'
@@ -100946,101 +102058,15 @@ tools:
         field: _away_from
         value: source_state.name
     - set:
-        field: _flee_body
-        value: null
-    - set:
-        field: _flee_threat
-        value: null
-    - set:
-        field: _flee_creatures
-        value: []
-    - for_each:
-        collection: state.spatial_scene.entities
-        as: _flee_entity
-        do:
-        - condition: _flee_entity.active == true and _flee_entity.metadata.participant_ref != null
-          on_true:
-          - list_push:
-              list: _flee_creatures
-              value: _flee_entity.id
-          - set:
-              field: _flee_body
-              value: _flee_entity
-            condition: _flee_entity.metadata.participant_ref == _target_state_id
-          - set:
-              field: _flee_threat
-              value: _flee_entity
-            condition: _flee_entity.metadata.participant_ref == _source_state_id
-    - set:
-        field: _flee_free
-        value: _flee_body != null and _flee_threat != null and target_state.size_rank != null and _flee_body.metadata.levitate_source_id
-          == null and _flee_body.metadata.telekinesis_source_id == null and target_state.meld_stone_source_id
-          == null and target_state.binding_waiting_at_origin != true and target_state.earthquake_buried
-          != true and target_state.form_cloud != true and target_state.spell_flight_fall_pending != true
-          and (target_state.timed_control_speed_zero
-          != true or target_state.spell_freedom_of_movement == true) and not ('grappled' in target_state.conditions
-          or 'paralyzed' in target_state.conditions or 'petrified' in target_state.conditions or 'restrained'
-          in target_state.conditions or 'stunned' in target_state.conditions or 'unconscious' in target_state.conditions)
-    - condition: _flee_free == true
-      on_true:
-      - set:
-          field: _flee_plane
-          value: if(_flee_body.metadata.plane == null, 'material', _flee_body.metadata.plane)
-      - set:
-          field: _flee_free
-          value: _flee_plane == if(_flee_threat.metadata.plane == null, 'material', _flee_threat.metadata.plane)
-      - for_each:
-          collection: state.spatial_scene.zones
-          as: _flee_zone
-          do:
-          - set:
-              field: _flee_free
-              value: false
-            condition: _flee_zone.metadata.plane == _flee_plane and (_flee_zone.metadata.kind == 'srd_demiplane_room'
-              or _flee_zone.metadata.kind == 'srd_dwelling_room')
-    - set:
         field: _flee_distance
         value: 0
-    - set:
-        field: _flee_refused_at
-        value: null
+    - call: ready_srd_runner
+      params:
+        target_state: '{_target_state_id}'
+        source_state: '{_source_state_id}'
+      export_context: '*'
     - condition: _flee_free == true
       on_true:
-      - set:
-          field: _flee_wings
-          value: max(if(target_state.flying_speed == null, 0, target_state.flying_speed), if(target_state.spell_flying_speed
-            == null, 0, target_state.spell_flying_speed))
-      - set:
-          field: _flee_mode
-          value: if('prone' not in target_state.conditions and _flee_wings > 0 and (_flee_wings > target_state.speed
-            or target_state.flying_aloft == true), 'fly', 'walk')
-      - dry_run:
-          do:
-          - call: resolve_srd_water_point
-            params:
-              point: '{_flee_body.position}'
-              plane: '{_flee_plane}'
-            export_context:
-              _water_present: _water_present
-          - set:
-              field: _flee_mode
-              value: '''swim'''
-            condition: _water_present == true
-        condition: _flee_mode == 'walk' and state.has_srd_water_body == true
-      - set:
-          field: combat.movement_mode
-          value: if(_flee_mode == 'swim' and (target_state.swim_speed == null or target_state.swim_speed <= 0)
-            and target_state.spell_freedom_of_movement != true, 'walk', _flee_mode)
-      - call: refresh_srd_movement_budget
-        params:
-          actor_state: '{_target_state_id}'
-      - set:
-          field: _flee_grid
-          value: state.spatial_scene.map.grid
-      - set:
-          field: _flee_reach
-          value: target_state.movement_remaining * if('prone' in target_state.conditions, 0.5, 1) * _flee_grid.cell_size
-            ** -1
       - call: find_srd_flight_places
         params:
           target_state: '{_target_state_id}'
@@ -101055,91 +102081,17 @@ tools:
         condition: _flee_reach >= 1
       - condition: _flee_reach >= 1
         on_true:
-        - set:
-            field: _flee_running
-            value: true
-        - set:
-            field: _flee_here
-            value: _flee_body.position
-        - set:
-            field: _flee_at
-            value: 0
-        - set:
-            field: _flee_tries
-            value:
-            - 1
-            - 2
-            - 3
-            - 4
-        - for_each:
-            collection: _flee_tries
-            as: _flee_try
-            do:
-            - set:
-                field: _flee_limit
-                value: if(_flee_refused_at == null, len(_flight_places), floor((_flee_at + _flee_refused_at)
-                  * 0.5))
-            - condition: _flee_running == true and _flee_limit > _flee_at
-              on_true:
-              - call: pick_srd_flight_leg
-                params:
-                  target_state: '{_target_state_id}'
-                  body: '{_flee_body}'
-                  threat: '{_flee_threat}'
-                  creatures: '{_flee_creatures}'
-                  plane: '{_flee_plane}'
-                  here: '{_flee_here}'
-                  places: '{_flight_places}'
-                  after: '{_flee_at}'
-                  limit: '{_flee_limit}'
-                export_context:
-                  _flight_leg: _flight_leg
-                  _flight_leg_at: _flight_leg_at
-              - set:
-                  field: _flee_running
-                  value: _flight_leg != null
-              - set:
-                  field: _flee_clear
-                  value: false
-              - dry_run:
-                  do:
-                  - call: check_srd_flight_leg
-                    params:
-                      target_state: '{_target_state_id}'
-                      threat: '{_flee_threat}'
-                      destination: '{_flight_leg}'
-                      mode: '{_flee_mode}'
-                  - set:
-                      field: _flee_clear
-                      value: true
-                  on_refusal:
-                  - set:
-                      field: _flee_refused_at
-                      value: _flight_leg_at
-                condition: _flee_running == true
-              - condition: _flee_clear == true
-                on_true:
-                - call: walk_srd_flight_leg
-                  params:
-                    target_state: '{_target_state_id}'
-                    destination: '{_flight_leg}'
-                    mode: '{_flee_mode}'
-                  export_context:
-                    _flight_walked: _flight_walked
-                    _flight_here: _flight_here
-                    _flight_arrived: _flight_arrived
-                - set:
-                    field: _flee_distance
-                    value: _flee_distance + _flight_walked
-                - set:
-                    field: _flee_here
-                    value: _flight_here
-                - set:
-                    field: _flee_at
-                    value: _flight_leg_at
-                - set:
-                    field: _flee_running
-                    value: _flight_arrived
+        - call: walk_srd_flight_way
+          params:
+            target_state: '{_target_state_id}'
+            body: '{_flee_body}'
+            threat: '{_flee_threat}'
+            creatures: '{_flee_creatures}'
+            plane: '{_flee_plane}'
+            mode: '{_flee_mode}'
+            places: '{_flight_places}'
+          export_context:
+            _flee_distance: _way_distance
     - set:
         field: _away_free
         value: _flee_free
@@ -101460,9 +102412,14 @@ tools:
         target_state: '{_target_state_id}'
       export_context:
         _turner: _turner
+    - call: read_srd_singer
+      params:
+        target_state: '{_target_state_id}'
+      export_context:
+        _singer: _singer
     - set:
         field: _flight_arrived
-        value: _turner != null and state.pending_srd_movement == null and combat.opportunity_attack_pending
+        value: (_turner != null or _singer != null) and state.pending_srd_movement == null and combat.opportunity_attack_pending
           != true and (state.pending_srd_action_stack == null or len(state.pending_srd_action_stack) == 0)
           and abs(_flight_here[0] - destination[0]) <= 0.000001 and abs(_flight_here[1] - destination[1])
           <= 0.000001
@@ -107371,7 +108328,7 @@ tools:
                         list: _timed_charm_spell_ids
                         value: _timed_condition_source.spell_id
           - condition: _timed_condition_source.condition == 'incapacitated' or _timed_condition_source.control_profile
-              == 'hypnotic'
+              == 'hypnotic' or _timed_condition_source.song == true
             on_true:
             - set:
                 field: _timed_incapacitated
@@ -108334,6 +109291,13 @@ tools:
             - list_push:
                 list: _timed_condition_end_turn_outcomes
                 value: _timed_condition_end_turn_outcome
+            - call: remember_srd_creature_song_save
+              params:
+                target_state: '{_target_state_id}'
+                source_id: '{_timed_condition_end_turn_source_id}'
+                lasting_state: '{_lasting_state_id}'
+              condition: _timed_condition_end_turn_outcome == 'success' and _timed_condition_end_turn_source.song
+                == true
             - call: retire_srd_timed_condition_source
               params:
                 lasting_state: '{_lasting_state_id}'
@@ -131200,6 +132164,13 @@ tools:
             source_id: '{_control_damage_source_id}'
           condition: _control_damage_source.installed == true and (_control_damage_source.control_profile
             == 'hypnotic' or _control_damage_source.control_profile == 'turned')
+        - call: save_srd_against_song
+          params:
+            target_state: '{_target_state_id}'
+            source_id: '{_control_damage_source_id}'
+            lasting_state: state
+          condition: _control_damage_source.installed == true and _control_damage_source.song == true and source_state_id
+            != _control_damage_source.creature_source_id
         - condition: _control_damage_source.installed == true and _control_damage_source.control_profile
             == 'laughter'
           on_true:
@@ -199715,7 +200686,9 @@ tools:
             field: _environment_area
             value: lasting_state.persistent_spell_areas[_environment_id]
         - condition: _environment_area.profile == 'environment' and _environment_area.active == true and
-            lasting_state.lasting_tick < _environment_area.expires_tick
+            lasting_state.lasting_tick < _environment_area.expires_tick and (only_what_hurts != true or (_environment_area.mode
+            != 'sleet' and _environment_area.mode != 'web' and not (_environment_area.caster == _actor_state_id
+            and (_environment_area.mode == 'woodland' or _environment_area.mode == 'guardians'))))
           on_true:
           - condition: _environment_area.mode == 'woodland' or _environment_area.mode == 'animals' or
               _environment_area.mode == 'elemental' or _environment_area.mode == 'guardians'
@@ -200338,7 +201311,7 @@ tools:
                       area_id: _environment_id
                       target_id: _hazard_candidate
                   condition: abs(_body_entry - _hazard_entry_t) < 0.000000000001
-    - condition: lasting_state.has_guarded_web_sections == true
+    - condition: lasting_state.has_guarded_web_sections == true and only_what_hurts != true
       on_true:
       - call: resolve_srd_guards_wards_web_entry
         params:
@@ -200378,6 +201351,10 @@ tools:
     - param_actor_state_d3c054b169a46c77
     - param_destination_897e99fd4c074a9d
     - param_lasting_state_f791c68f01bb49c8
+    - name: only_what_hurts
+      type: boolean
+      required: false
+      default: false
   resolve_srd_environment_hazard_end_turn:
     effects:
     - set:
@@ -375698,6 +376675,25 @@ tools:
           value: _flee_row
         condition: _flee_row != null
     - set:
+        field: _lure_log
+        value: null
+    - condition: state.has_creature_song == true
+      on_true:
+      - call: lure_srd_creature
+        params:
+          target_state: '{_actor_id}'
+        export_context:
+          _lure_row: _lure_row
+          _lure_log: _lure_log
+      - set:
+          field: _turn_effect_rows
+          value: []
+        condition: _turn_effect_rows == null
+      - list_push:
+          list: _turn_effect_rows
+          value: _lure_row
+        condition: _lure_row != null
+    - set:
         field: _lite_daggers_event_count
         value: len(_lite_daggers_summary_rows)
     - condition: _turn_effect_rows == null
@@ -398696,6 +399692,16 @@ tools:
       - require:
           condition: continue_movement == true or _turner == null
           error: A turned creature keeps running. Continue its movement. Check input 'continue_movement'.
+    - condition: state.has_creature_song == true
+      on_true:
+      - call: read_srd_singer
+        params:
+          target_state: '{combat.active_actor}'
+        export_context:
+          _singer: _singer
+      - require:
+          condition: continue_movement == true or _singer == null
+          error: A creature under a song keeps walking. Continue its movement. Check input 'continue_movement'.
     - call: end_srd_halted_saved_movement
       params:
         lasting_state: '{_lasting_state_id}'
@@ -398800,6 +399806,23 @@ tools:
       - log:
           message: '{_flee_log}'
         condition: _flee_log != null
+    - condition: state.has_creature_song == true and state.pending_srd_movement == null
+      on_true:
+      - call: read_srd_creature_feet_moved
+        params:
+          actor_state: '{combat.active_actor}'
+        export_context:
+          _creature_feet_moved: _creature_feet_moved
+      - call: lure_srd_creature
+        params:
+          target_state: '{combat.active_actor}'
+          run_before: '{_creature_feet_moved}'
+        export_context:
+          _lure_row: _lure_row
+          _lure_log: _lure_log
+      - log:
+          message: '{_lure_log}'
+        condition: _lure_log != null
     - set:
         field: _player_cannot_see
         value: false
@@ -398834,6 +399857,10 @@ tools:
         - label: Turned
           value:
             path: context._flee_row.value
+          optional: true
+        - label: Song
+          value:
+            path: context._lure_row.value
           optional: true
     parameters:
     - name: continue_movement
