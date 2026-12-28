@@ -88129,10 +88129,18 @@ tools:
         value: if(target_unseen == true, null, absorbed)
     - set:
         field: _private_numbers
-        value: if(armor_class == null, '', 'This attack is against Armor Class ' + text(armor_class) + '. ')
+        value: ''''''
+    - set:
+        field: _private_numbers
+        value: '''This attack is against Armor Class '' + text(armor_class) + ''. '''
+      condition: armor_class != null
     - set:
         field: _private_lost
-        value: if(hp_lost == null, '', ' It lost ' + text(hp_lost) + ' Hit Points.')
+        value: ''''''
+    - set:
+        field: _private_lost
+        value: ''' It lost '' + text(hp_lost) + '' Hit Points.'''
+      condition: hp_lost != null
     - narrate:
         text: '{_private_numbers}The player cannot see the target, so the card says "An unseen target" and leaves out
           its name, Armor Class and Hit Points.{_private_lost} Do not tell the player any of this.'
@@ -88178,6 +88186,7 @@ tools:
     - name: outcome
       required: false
     - name: damage
+      type: integer
       required: false
     - name: armor_class
       type: integer
