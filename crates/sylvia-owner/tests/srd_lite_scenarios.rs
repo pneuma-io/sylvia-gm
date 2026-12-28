@@ -26,6 +26,8 @@ mod features;
 mod magic_items_plus_armor;
 #[path = "magic_items/plus_weapon.rs"]
 mod magic_items_plus_weapon;
+#[path = "srd_lite_scenarios/attack_cards.rs"]
+mod attack_cards;
 #[path = "srd_lite_scenarios/weapon_masteries.rs"]
 mod weapon_masteries;
 
