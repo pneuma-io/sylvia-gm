@@ -3969,8 +3969,8 @@ impl NeriCast {
             "mass_cure_wounds" | "flame_strike" | "commune" | "insect_plague" => ("cleric", 9, "wisdom"),
             "contact_other_plane" => ("warlock", 9, "charisma"),
             "cone_of_cold" => ("sorcerer", 9, "charisma"),
-            "fog_cloud" | "fire_bolt" | "ray_of_frost" | "magic_missile" | "shield" | "chromatic_orb"
-            | "thunderwave" | "burning_hands" => ("sorcerer", 1, "charisma"),
+            "ice_knife" | "fog_cloud" | "fire_bolt" | "ray_of_frost" | "magic_missile" | "shield"
+            | "chromatic_orb" | "thunderwave" | "burning_hands" => ("sorcerer", 1, "charisma"),
             "web" | "cloud_of_daggers" | "scorching_ray" | "dragons_breath" | "blur" | "hold_person"
             | "blindness_deafness" => ("sorcerer", 3, "charisma"),
             "lightning_bolt" | "fireball" | "fear" | "counterspell" | "sleet_storm" | "stinking_cloud" => {
@@ -3984,6 +3984,7 @@ impl NeriCast {
             "freezing_sphere" => ("sorcerer", 11, "charisma"),
             "finger_of_death" => ("sorcerer", 13, "charisma"),
             "sunburst" => ("sorcerer", 15, "charisma"),
+            "meteor_swarm" => ("sorcerer", 17, "charisma"),
             _ => panic!("no class grants {spell} here"),
         };
         Self {
@@ -23950,4 +23951,114 @@ fn a_042_fight_in_a_lasting_area_hits_nobody_twice() {
         );
         assert!(passed(&result), "{name}: {}", serde_json::to_string_pretty(&result).unwrap());
     }
+}
+
+/// Ice Knife from the map: whoever stands 5 ft or less from the creature it hits is in the burst, edge of
+/// circle to edge of circle, the caster too, and a wall between keeps them out of it.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn ice_knife_bursts_over_whoever_is_near_its_target() {
+    let throws = |saves: usize| {
+        [rolled(20, &[15]), rolled(10, &[1]), rolled(6, &[1, 1]), rolled(20, &vec![1; saves])].concat()
+    };
+    let knife = || NeriCast::new("ice_knife", "cast-spell", "spell_slot_1", json!({"target": "wolf-1"}));
+    for (name, x, wall, caught) in
+        [("near", 40.0, false, true), ("far", 40.2, false, false), ("behind-a-wall", 39.0, true, false)]
+    {
+        let mut cast = knife().wolf_at(30.0).with_bram([x, 0.0, 0.0]).dice(throws(1 + usize::from(caught)));
+        if wall {
+            cast = cast.wall(yard_wall("wall-1", [34.0, -10.0, 0.0], [35.0, 10.0, 20.0]));
+        }
+        let bram = if caught { 10 } else { 12 };
+        let thrown = cast.commits(json!([wolf_hp_is(8), bram_hp_is(bram)]));
+        let result = cast.play_steps_then(&format!("map-cast-ice-knife-{name}"), vec![thrown], |directory| {
+            passes_startup_check(directory);
+            // The map asks for the creature it is thrown at, and for no point or area.
+            let offers = &stored(directory, "state")["castable_spells"]["actors"]["neri"];
+            let knife =
+                offers.as_array().unwrap().iter().find(|offer| offer["spell"] == "ice_knife").unwrap();
+            assert_eq!(knife["targeting"], json!({"action": "cast-spell"}));
+        });
+        assert!(passed(&result), "{name}: {}", serde_json::to_string_pretty(&result).unwrap());
+    }
+    // Neri beside her own target.
+    for (name, x, caught) in [("herself", 10.0, true), ("not-herself", 10.2, false)] {
+        let cast = knife().wolf_at(x).dice(throws(1 + usize::from(caught)));
+        let hp = cast.caster(None).1["hp"].as_i64().unwrap() - if caught { 2 } else { 0 };
+        cast.passes(
+            &format!("map-cast-ice-knife-{name}"),
+            json!([wolf_hp_is(8), holds("neri", "hp", json!(hp))]),
+        );
+    }
+}
+
+/// The creatures the Game Master names for Ice Knife's burst in a fight don't count: the map says who is there.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn ice_knife_in_a_fight_ignores_a_list_of_targets() {
+    let neri = NeriCast::new("ice_knife", "cast-spell", "spell_slot_1", json!({}))
+        .wolf_at(30.0)
+        .with_bram([37.0, 0.0, 0.0])
+        .dice([rolled(20, &[15]), rolled(10, &[1]), rolled(6, &[1, 1]), rolled(20, &[1, 1])].concat());
+    let casts = neri_casts(
+        "ice_knife",
+        "spell_slot_1",
+        json!({"target": "wolf-1", "targets": ["wolf-1"], "target_distance": 10, "material_item_ids": ["component_pouch"]}),
+    );
+    let result = neri.play_steps(
+        "ice-knife-ignores-the-list",
+        vec![step("I throw a shard.", vec![casts], json!([committed(0), wolf_hp_is(8), bram_hp_is(10)]))],
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+fn meteor_points(points: J) -> J {
+    json!({"meteor_swarm_points": points, "material_item_ids": []})
+}
+
+/// Meteor Swarm falls on four points: a creature whose circle is in two of its spheres saves once, and one a
+/// fifth of a foot further off is out of all four.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn meteor_swarm_catches_a_creature_in_two_spheres_once() {
+    let falls = || meteor_points(json!([[40, 40, 0], [40, -40, 0], [-40, 40, 0], [-40, -40, 0]]));
+    for (name, x, left, saves) in [("in-two", 25.7, 0, vec![1]), ("in-none", 25.5, 11, vec![])] {
+        let neri = NeriCast::new("meteor_swarm", "cast-point", "spell_slot_9", json!({}))
+            .wolf_at(x)
+            .dice([rolled(6, &[1; 40]), rolled(20, &saves)].concat());
+        let result = neri.play_steps(
+            &format!("meteor-swarm-{name}"),
+            vec![step(
+                "Let it fall.",
+                vec![neri_casts("meteor_swarm", "spell_slot_9", falls())],
+                json!([committed(0), wolf_hp_is(left)]),
+            )],
+        );
+        assert!(passed(&result), "{name}: {}", serde_json::to_string_pretty(&result).unwrap());
+    }
+}
+
+/// In a fight Meteor Swarm needs its four points, all different; nothing is spent without them.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn meteor_swarm_in_a_fight_needs_four_points() {
+    let missing =
+        "Missing input 'meteor_swarm_points'. Choose the four points Meteor Swarm falls on; the map finds \
+                   the creatures in its spheres.";
+    let same = "Meteor Swarm needs four different points, each with three coordinates. Check input 'meteor_swarm_points'.";
+    let cast = |extra| neri_casts("meteor_swarm", "spell_slot_9", extra);
+    let neri = NeriCast::new("meteor_swarm", "cast-point", "spell_slot_9", json!({})).wolf_at(30.0);
+    let result = neri.play_steps(
+        "meteor-swarm-needs-points",
+        vec![step(
+            "Let it fall.",
+            vec![
+                cast(json!({"targets": ["wolf-1"], "origin_distance": 30})),
+                cast(meteor_points(json!([[30, 0, 0], [30, 30, 0], [-30, 30, 0], [30, 0, 0]]))),
+            ],
+            json!([refused(0, missing), refused(1, same), wolf_hp_is(11),
+                   {"subject": "state", "path": [ENTITIES, "neri", "resources", "spell_slot_9"], "equals": 2}]),
+        )],
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
