@@ -4069,6 +4069,11 @@ impl NeriCast {
 
     /// Play `id`: the fight starts, then `steps`.
     fn play_steps(&self, id: &str, steps: Vec<J>) -> JsonMap {
+        self.play_steps_then(id, steps, passes_startup_check)
+    }
+
+    /// [`Self::play_steps`], then `saved` reads the campaign.
+    fn play_steps_then(&self, id: &str, steps: Vec<J>, saved: impl FnOnce(&Path)) -> JsonMap {
         let (bard, bard_state) = self.caster(None);
         let mut entities = json!({"neri": bard_state});
         let mut bodies =
@@ -4091,9 +4096,10 @@ impl NeriCast {
                 {"kind":"narration","text":"The wolf snarls."}],
                 "expect":[{"subject":"receipt","path":["status"],"equals":"committed"}]})];
         played.extend(steps);
-        play(json!({"id":id,"description":"A bard casts from a Combat map spell card.","covers":[],
+        let scenario = json!({"id":id,"description":"A bard casts from a Combat map spell card.","covers":[],
             "initial_state":[{"key":"entities","value":entities}],"participants":participants,"rolls":rolls,
-            "steps":played}))
+            "steps":played});
+        play_then(scenario, saved)
     }
 
     /// Play `id` and require the cast to commit with `expect`.
@@ -20883,6 +20889,326 @@ fn a_queue_never_tells_what_the_player_does_not_know() {
         let ran = fight.ran(&queues[1]);
         assert_eq!((ran[0].0.as_str(), ran[1].0.as_str()), ("committed", "pending"));
     });
+}
+
+/// The player can't see the wolf: their map has no mark for it.
+fn unseen(scene: &mut J) {
+    scene["entities"][1]["metadata"].as_object_mut().unwrap().remove("player");
+}
+
+/// The cards of the calls after the fight started, in order.
+fn cards_since_the_start(directory: &Path) -> Vec<J> {
+    let connection = rusqlite::Connection::open(directory.join("campaign.sqlite3")).unwrap();
+    let mut statement = connection
+        .prepare("SELECT tool_name, result_json FROM actions WHERE status = 'committed' ORDER BY resulting_revision")
+        .unwrap();
+    let rows = statement.query_map([], |row| Ok((row.get(0)?, row.get(1)?))).unwrap();
+    rows.map(Result::unwrap)
+        .skip_while(|(tool, _): &(String, String)| tool != "start_combat_encounter_entities")
+        .skip(1)
+        .map(|(tool, text)| {
+            let result: J = serde_json::from_str(&text).unwrap();
+            json!({"tool": tool, "card": result["result_card"]})
+        })
+        .collect()
+}
+
+/// Neri casts `cast` with a wolf the player doesn't know of in its area, and again with the wolf at `out`, out
+/// of it. Both cast the same `dice`; the wolf in the area adds `caught`. `steps` gets what must hold of the
+/// wolf, `reached` or `spared`, and whether it's in the area. The player is shown the same cards both times,
+/// and no reply to the cast names a wolf.
+fn the_player_learns_nothing(
+    id: &str,
+    mut cast: NeriCast,
+    out: [f64; 3],
+    [dice, caught]: [Vec<J>; 2],
+    [reached, spared]: [J; 2],
+    steps: impl Fn(&NeriCast, J, bool) -> Vec<J>,
+) -> Vec<Vec<J>> {
+    let mut cards = Vec::new();
+    let plays = [("in", cast.wolf_at, caught, reached), ("out", out, vec![], spared)];
+    for (name, at, more, holds) in plays {
+        cast.wolf_at = at;
+        cast.dice = [dice.clone(), more].concat();
+        let result = cast.play_steps_then(
+            &format!("unseen-{id}-{name}"),
+            steps(&cast, holds, name == "in"),
+            |directory| {
+                for tool in ["cast_spell", "use_srd_dragon_breath", "resolve_srd_summon_breath"] {
+                    for sent in the_page_is_sent(directory, tool) {
+                        // What the reply shows and tells, without the rules' own working values and measurements.
+                        let mut told: J = serde_json::from_str(&sent).unwrap();
+                        let result = told["result"].as_object_mut().unwrap();
+                        for key in ["context", "spatial_evidence"] {
+                            result.remove(key);
+                        }
+                        assert!(!told.to_string().to_lowercase().contains("wolf"), "{id} {name}: {told}");
+                    }
+                }
+                cards.push(cards_since_the_start(directory));
+            },
+        );
+        assert!(passed(&result), "{id} {name}: {}", serde_json::to_string_pretty(&result).unwrap());
+    }
+    assert_eq!(cards.first(), cards.last(), "{id}: the cards give the wolf away");
+    cards
+}
+
+/// An area cast from the map catches a creature the player can't see. The card is the one that catches nobody.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn an_area_that_bursts_tells_nothing_of_a_creature_the_player_cannot_see() {
+    let near = json!({"aim_point": [40, 0, 0]});
+    let far = json!({"aim_point": [55, 55, 0]});
+    let plays = [
+        // The wolf dies of the first.
+        ("fireball", "spell_slot_3", &near, [40.0, 0.0, 0.0], rolled(6, &[6; 8]), 0),
+        ("vitriolic_sphere", "spell_slot_4", &near, [40.0, 0.0, 0.0], rolled(4, &[1; 10]), 1),
+        (
+            "ice_storm",
+            "spell_slot_4",
+            &near,
+            [40.0, 0.0, 0.0],
+            [rolled(10, &[1, 1]), rolled(6, &[1; 4])].concat(),
+            5,
+        ),
+        ("flame_strike", "spell_slot_5", &near, [40.0, 0.0, 0.0], rolled(6, &[1; 10]), 1),
+        ("freezing_sphere", "spell_slot_6", &far, [55.0, 0.0, 0.0], rolled(6, &[1; 10]), 1),
+        ("sunburst", "spell_slot_8", &far, [55.0, 0.0, 0.0], rolled(6, &[1; 12]), 0),
+    ];
+    for (spell, slot, aim, at, damage, left) in plays {
+        let mut cast = NeriCast::new(spell, "cast-point", slot, aim.clone()).stage(unseen);
+        cast.wolf_at = at;
+        the_player_learns_nothing(
+            spell,
+            cast,
+            [-40.0, 0.0, 0.0],
+            [damage, rolled(20, &[1])],
+            [wolf_hp_is(left), wolf_hp_is(11)],
+            |cast, holds, _| vec![cast.commits(json!([holds]))],
+        );
+    }
+}
+
+/// So does an area that starts at its caster: a Cone, a Line and a Cube, which also pushes. Fear hurts
+/// nobody, and says that it reached nobody.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn an_area_that_starts_at_its_caster_tells_nothing_of_a_creature_the_player_cannot_see() {
+    let ahead = || json!({"orientation": [1, 0]});
+    let plays: [(&str, &str, Vec<J>, i64); 4] = [
+        ("burning_hands", "spell_slot_1", rolled(6, &[1; 3]), 8),
+        ("thunderwave", "spell_slot_1", rolled(8, &[1, 2]), 8),
+        ("lightning_bolt", "spell_slot_3", rolled(6, &[1; 8]), 3),
+        ("cone_of_cold", "spell_slot_5", rolled(8, &[1; 8]), 3),
+    ];
+    for (spell, slot, damage, left) in plays {
+        the_player_learns_nothing(
+            spell,
+            NeriCast::new(spell, "cast-direction", slot, ahead()).stage(unseen),
+            [-40.0, 0.0, 0.0],
+            [damage, rolled(20, &[1])],
+            [wolf_hp_is(left), wolf_hp_is(11)],
+            |cast, holds, _| vec![cast.commits(json!([holds]))],
+        );
+    }
+    let fear =
+        NeriCast { spell: "fear", ..NeriCast::new("fireball", "cast-direction", "spell_slot_3", ahead()) };
+    let conditions = |held: J| holds("wolf-1", "conditions", held);
+    the_player_learns_nothing(
+        "fear",
+        fear.stage(unseen),
+        [-40.0, 0.0, 0.0],
+        [vec![], rolled(20, &[1])],
+        [conditions(json!(["frightened"])), conditions(json!([]))],
+        |cast, holds, _| vec![cast.commits(json!([holds]))],
+    );
+}
+
+/// So does an area the Game Master casts for the player, or a breath: Neri's own and a summoned dragon's.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_breath_tells_nothing_of_a_creature_the_player_cannot_see() {
+    let components = |mut call: J| {
+        for part in ["verbal", "somatic", "material"] {
+            call[format!("{part}_component_available")] = json!(true);
+        }
+        tool("begin_srd_spell_action", call)
+    };
+    let completes = || tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"}));
+    let conditions = |held: J| holds("wolf-1", "conditions", held);
+
+    let mut sleep = NeriCast::new("fireball", "", "spell_slot_3", json!({})).stage(unseen);
+    sleep.wolf_at = [30.0, 0.0, 0.0];
+    the_player_learns_nothing(
+        "sleep",
+        sleep,
+        [-40.0, 0.0, 0.0],
+        [vec![], rolled(20, &[1])],
+        [conditions(json!(["incapacitated"])), conditions(json!([]))],
+        |_, holds, _| {
+            let begins = components(json!({"spell": "sleep", "caster": "neri", "caster_state": "neri",
+                "slot_resource": "spell_slot_1", "material_item_ids": ["lute"],
+                "spell_arguments": {"environment_origin": [35, 0, 0]}}));
+            vec![step("I cast Sleep ahead of me.", vec![begins, completes()], json!([holds]))]
+        },
+    );
+
+    the_player_learns_nothing(
+        "dragons-breath",
+        NeriCast::new("dragons_breath", "", "spell_slot_2", json!({})).stage(unseen),
+        [-40.0, 0.0, 0.0],
+        [rolled(6, &[1; 3]), rolled(20, &[1])],
+        [wolf_hp_is(8), wolf_hp_is(11)],
+        |_, holds, _| {
+            let begins =
+                components(json!({"spell": "dragons_breath", "caster": "neri", "caster_state": "neri",
+                "target": "neri", "slot_resource": "spell_slot_2", "selected_damage_type": "fire"}));
+            let breathes = json!({"breather_state": "neri", "breath_direction": [1, 0, 0]});
+            let calls = vec![begins, completes(), tool("use_srd_dragon_breath", breathes)];
+            vec![step("I breathe fire ahead of me.", calls, json!([holds]))]
+        },
+    );
+
+    let mut dragon = NeriCast::new("summon_dragon", "", "spell_slot_5", json!({}))
+        .edit(|neri| carries_material(neri, "engraved_dragon", "summon_dragon.1", 50000))
+        .stage(|scene| {
+            unseen(scene);
+            scene["zones"] = json!([{"id": "daylight", "map_id": "field",
+                "shape": {"kind": "box", "min": [-60, -60, 0], "max": [60, 60, 20]},
+                "metadata": {"plane": "material", "lighting": "bright"}}]);
+        });
+    dragon.wolf_at = [10.0, 30.0, 0.0];
+    the_player_learns_nothing(
+        "summoned-breath",
+        dragon,
+        [-40.0, 30.0, 0.0],
+        [rolled(6, &[1, 3]), rolled(20, &[1])],
+        [wolf_hp_is(7), wolf_hp_is(11)],
+        |_, holds, _| {
+            let begins = components(
+                json!({"spell": "summon_dragon", "caster": "neri", "caster_state": "neri",
+                "slot_resource": "spell_slot_5", "selected_damage_type": "fire", "summon_id": "dragon-1",
+                "created_actor_placement": "In the open.", "created_actor_position": [0, 30, 0],
+                "created_actor_height": 8, "created_actor_distance": 30, "created_actor_space_unoccupied": true,
+                "created_actor_space_visible": true, "created_actor_clear_path": true}),
+            );
+            let commands = json!({"caster_state": "neri", "summon_state": "dragon-1", "command": "attack"});
+            let calls = vec![
+                begins,
+                completes(),
+                tool("command_srd_summoned_creature", commands),
+                ends_the_turn(),
+                tool("resolve_srd_summon_breath", json!({"breath_direction": [1, 0, 0]})),
+                ends_the_fight(),
+            ];
+            vec![step("I call a dragon, and it breathes fire ahead of it.", calls, json!([holds]))]
+        },
+    );
+}
+
+/// So does an area that lasts, when it's cast and at the turns after it.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn an_area_that_lasts_tells_nothing_of_a_creature_the_player_cannot_see() {
+    let mut daggers =
+        NeriCast::new("cloud_of_daggers", "cast-point", "spell_slot_2", json!({"aim_point": [30, 0, 0]}))
+            .stage(unseen);
+    daggers.wolf_at = [30.0, 0.0, 0.0];
+    the_player_learns_nothing(
+        "cloud-of-daggers",
+        daggers,
+        [-40.0, 0.0, 0.0],
+        [vec![], rolled(4, &[1, 2, 3, 4])],
+        [wolf_hp_is(1), wolf_hp_is(11)],
+        |cast, holds, _| vec![cast.commits(json!([holds]))],
+    );
+
+    let cast_then_two_turns = |spell: &'static str, slot: &'static str| {
+        move |_: &NeriCast, holds: J, _: bool| {
+            let there = json!({"environment_origin": [25, 0, 0], "material_item_ids": ["component_pouch"]});
+            let calls = vec![neri_casts(spell, slot, there), ends_the_turn(), ends_the_turn()];
+            vec![step("I cast it ahead of me.", calls, json!([holds]))]
+        }
+    };
+    let plague = [rolled(20, &[19]), rolled(10, &[1; 4])].concat();
+    the_player_learns_nothing(
+        "insect-plague",
+        NeriCast::new("insect_plague", "cast-point", "spell_slot_5", json!({})).stage(unseen),
+        [-40.0, 0.0, 0.0],
+        [vec![], [plague.clone(), plague].concat()],
+        [wolf_hp_is(7), wolf_hp_is(11)],
+        cast_then_two_turns("insect_plague", "spell_slot_5"),
+    );
+
+    let sleet = NeriCast {
+        spell: "sleet_storm",
+        ..NeriCast::new("fireball", "cast-point", "spell_slot_3", json!({}))
+    };
+    let conditions = |held: J| holds("wolf-1", "conditions", held);
+    the_player_learns_nothing(
+        "sleet-storm",
+        sleet.stage(unseen),
+        [-40.0, 0.0, 0.0],
+        [vec![], rolled(20, &[1])],
+        [conditions(json!(["prone"])), conditions(json!([]))],
+        cast_then_two_turns("sleet_storm", "spell_slot_3"),
+    );
+}
+
+/// Fire catches Bram, whom the player sees, and a wolf they don't. The card is the one that catches Bram alone.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn an_areas_card_names_only_the_creature_the_player_sees() {
+    let mut fire = NeriCast::new("fireball", "cast-point", "spell_slot_3", json!({"aim_point": [30, 0, 0]}))
+        .with_bram([40.0, 5.0, 0.0])
+        .stage(unseen);
+    fire.wolf_at = [30.0, 0.0, 0.0];
+    let cards = the_player_learns_nothing(
+        "beside-bram",
+        fire,
+        [-40.0, 0.0, 0.0],
+        [[rolled(6, &[1; 8]), rolled(20, &[1])].concat(), rolled(20, &[1])],
+        [wolf_hp_is(3), wolf_hp_is(11)],
+        |cast, holds, _| vec![cast.commits(json!([holds, bram_hp_is(4)]))],
+    );
+    for card in cards.iter().flatten().filter(|card| card["tool"] == "cast_spell") {
+        assert!(card["card"].to_string().contains("Bram"), "{card}");
+    }
+}
+
+/// A wolf on the player's map hides, so it's Invisible. Fire that catches it shows them nothing, and the Game
+/// Master is told what it did, and to keep it.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn an_areas_card_tells_nothing_of_an_invisible_creature_and_the_gm_is_told() {
+    the_player_learns_nothing(
+        "invisible",
+        NeriCast::new("fireball", "", "spell_slot_3", json!({})),
+        [-40.0, 0.0, 0.0],
+        [[rolled(20, &[18]), rolled(6, &[1; 8])].concat(), rolled(20, &[1])],
+        [wolf_hp_is(3), wolf_hp_is(11)],
+        |_, holds, caught| {
+            let hides = wolf_takes(
+                "hide_srd_action",
+                json!({"heavily_obscured": true, "cover": "none", "outside_enemy_line_of_sight": true,
+                       "enemy_within_5_feet": false, "circumstantial_modifier": 0, "advantage": false,
+                       "disadvantage": false}),
+            );
+            let fire = json!({"environment_origin": [25, 0, 0], "material_item_ids": ["component_pouch"]});
+            let secret =
+                ["The player can't see one creature this reached", "Do not tell the player. Saving throw"];
+            let ends = if caught { told(ends_the_fight(), &secret) } else { ends_the_fight() };
+            let calls = vec![
+                ends_the_turn(),
+                hides,
+                ends_the_turn(),
+                neri_casts("fireball", "spell_slot_3", fire),
+                ends,
+            ];
+            vec![step("Where did it go?", calls, json!([holds]))]
+        },
+    );
 }
 
 /// A spell cast by the GM's call for Neri, with every component at hand.

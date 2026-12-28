@@ -85034,6 +85034,49 @@ tools:
     parameters:
     - param_actor_state_d3c054b169a46c77
     - param_lasting_state_7bff8d20c3cf7d0f
+  keep_srd_area_rows:
+    description: 'What an area did to one creature, as its card may show it. Exports _kept_summary_rows and
+      _kept_detail_rows: the rows given, or none when the player can''t see the creature. The Game Master is then
+      told what they say, without a name, since the page is sent that line too.'
+    effects:
+    - set:
+        field: _kept_summary_rows
+        value: summary_rows
+    - set:
+        field: _kept_detail_rows
+        value: detail_rows
+    - condition: unseen == true
+      on_true:
+      - for_each:
+          collection: detail_rows
+          as: _unseen_area_row
+          do:
+          - narrate:
+              text: 'The player can''t see one creature this reached, and isn''t shown it. Do not tell the player. {_unseen_area_row.value}'
+              style: system
+            condition: _unseen_area_row.equation == null
+      - set:
+          field: _kept_summary_rows
+          value: []
+      - set:
+          field: _kept_detail_rows
+          value: []
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: unseen
+      type: boolean
+      required: false
+      default: false
+    - name: summary_rows
+      type: array
+      items:
+        type: object
+    - name: detail_rows
+      type: array
+      items:
+        type: object
   read_srd_shown_armor_class:
     description: 'The Armor Class an attack''s card may show. Exports _shown_armor_class: null when the player can''t
       see the target. The Game Master is then told the number instead.'
@@ -98367,6 +98410,11 @@ tools:
         collection: _srd_area_targets
         as: _breath_target
         do:
+        - call: read_srd_player_sight
+          params:
+            actor_state: '{_breath_target}'
+          export_context:
+            _area_unseen: _player_cannot_see
         - call: resolve_srd_dragon_breath_target
           params:
             spell: '{actor_state.summon_spell_id}'
@@ -98381,9 +98429,19 @@ tools:
             three_quarters_cover_targets: '{_srd_area_three_quarters}'
             source_state_id: '{_actor_state_id}'
             witness_state_ids: '{witness_state_ids}'
-            prior_rows: '{_summon_breath_rows}'
+            prior_rows: []
           export_context:
-            _summon_breath_rows: _spell_detail_rows
+            _breath_target_rows: _spell_detail_rows
+        - call: keep_srd_area_rows
+          params:
+            unseen: '{_area_unseen}'
+            summary_rows: []
+            detail_rows: '{_breath_target_rows}'
+          export_context:
+            _breath_target_rows: _kept_detail_rows
+        - set:
+            field: _summon_breath_rows
+            value: _summon_breath_rows + _breath_target_rows
     - call: finish_srd_shared_action_settlements
       params:
         lasting_state: '{_lasting_state_id}'
@@ -121366,6 +121424,11 @@ tools:
         != null
       error: The affected target lacks an authoritative saving-throw modifier.
     effects:
+    - call: read_srd_player_sight
+      params:
+        actor_state: '{_target_id}'
+      export_context:
+        _area_unseen: _player_cannot_see
     - set:
         field: _visual_damage_spell_name
         value: definitions.srd_lite_spell_display_names[spell]
@@ -121617,6 +121680,14 @@ tools:
               roll: _area_target_concentration_save_roll.total
               modifier: _area_target_concentration_save_modifier
               total: _area_concentration_total
+    - call: keep_srd_area_rows
+      params:
+        unseen: '{_area_unseen}'
+        summary_rows: '{_spell_summary_rows}'
+        detail_rows: '{_spell_detail_rows}'
+      export_context:
+        _spell_summary_rows: _kept_summary_rows
+        _spell_detail_rows: _kept_detail_rows
     narrative:
       on_success: The shared area damage is resolved for one affected creature.
       on_failure: The area spell cannot resolve this affected creature.
@@ -121885,6 +121956,7 @@ tools:
               _spell_area_last_damage_amount: _spell_damage_amount
               _nested_spell_summary_rows: _spell_summary_rows
               _nested_spell_detail_rows: _spell_detail_rows
+              _area_unseen: _area_unseen
               _spell_area_last_concentration_save_dc: _area_target_concentration_save_dc
               _spell_area_last_concentration_save_outcome: _area_target_concentration_save_outcome
               _spell_area_last_concentration_save_roll: _area_target_concentration_save_roll
@@ -121940,6 +122012,7 @@ tools:
                 value:
                   label: '''Effect'''
                   value: _area_effect_text
+              condition: _area_unseen != true
           - for_each:
               collection: _nested_spell_summary_rows
               as: _nested_spell_row
@@ -121966,6 +122039,11 @@ tools:
             - list_push:
                 list: _spell_detail_rows
                 value: _push_row
+              condition: _area_unseen != true
+            - narrate:
+                text: 'The player can''t see one creature this reached, and isn''t shown it. Do not tell the player. {_push_row.value}'
+                style: system
+              condition: _area_unseen == true
       on_false:
       - for_each:
           collection: targets
@@ -122104,6 +122182,11 @@ tools:
     - condition: target.conditions != null
       error: The condition-only area target needs authoritative conditions.
     effects:
+    - call: read_srd_player_sight
+      params:
+        actor_state: '{_target_id}'
+      export_context:
+        _area_unseen: _player_cannot_see
     - call: initialize_srd_lite_constants_edf6727b634f
       export_context: '*'
     - set:
@@ -122202,6 +122285,14 @@ tools:
               roll: _card_d20_roll.total
               modifier: _card_d20_modifier
               total: _card_d20_total
+    - call: keep_srd_area_rows
+      params:
+        unseen: '{_area_unseen}'
+        summary_rows: '{_spell_summary_rows}'
+        detail_rows: '{_spell_detail_rows}'
+      export_context:
+        _spell_summary_rows: _kept_summary_rows
+        _spell_detail_rows: _kept_detail_rows
     metadata:
       category: internal
       visible_to_player: false
@@ -122302,6 +122393,11 @@ tools:
     - condition: component_1_damage_type != component_2_damage_type
       error: Composite damage components must have distinct damage types.
     effects:
+    - call: read_srd_player_sight
+      params:
+        actor_state: '{_target_id}'
+      export_context:
+        _area_unseen: _player_cannot_see
     - call: initialize_srd_lite_constants_edf6727b634f
       export_context: '*'
     - set:
@@ -122418,6 +122514,14 @@ tools:
               roll: _card_d20_roll.total
               modifier: _card_d20_modifier
               total: _card_d20_total
+    - call: keep_srd_area_rows
+      params:
+        unseen: '{_area_unseen}'
+        summary_rows: '{_spell_summary_rows}'
+        detail_rows: '{_spell_detail_rows}'
+      export_context:
+        _spell_summary_rows: _kept_summary_rows
+        _spell_detail_rows: _kept_detail_rows
     narrative:
       on_success: Each component is save-adjusted before its own defenses and one life-cycle transition.
       on_failure: The composite area damage cannot resolve this target.
@@ -129443,6 +129547,11 @@ tools:
             field: _control_auto_success
             value: (_control_definition.behavior == 'sleep' and _control_target in sleepless_targets)
               or (_control_definition.behavior == 'enthrall' and _control_target in fighting_caster_targets)
+        - call: read_srd_player_sight
+          params:
+            actor_state: '{_control_target}'
+          export_context:
+            _area_unseen: _player_cannot_see
         - call: resolve_srd_control_actor_eligibility
           params:
             target_state: '{_control_target}'
@@ -129523,17 +129632,31 @@ tools:
             spell_cast_id: '{spell_cast_id}'
             spell_cast_owner: '{_spell_cast_owner_id}'
           condition: _control_install == true
-        - list_push:
-            list: _spell_summary_rows
+        - set:
+            field: _control_summary_rows
             value:
-              label: _control_save_label
+            - label: _control_save_label
               value: _control_save_outcome
-        - list_push:
-            list: _spell_detail_rows
+        - set:
+            field: _control_detail_rows
             value:
-              label: _control_save_label
+            - label: _control_save_label
               value: _control_save_detail
-    - condition: len(targets) == 0
+        - call: keep_srd_area_rows
+          params:
+            unseen: '{_area_unseen}'
+            summary_rows: '{_control_summary_rows}'
+            detail_rows: '{_control_detail_rows}'
+          export_context:
+            _control_summary_rows: _kept_summary_rows
+            _control_detail_rows: _kept_detail_rows
+        - set:
+            field: _spell_summary_rows
+            value: _spell_summary_rows + _control_summary_rows
+        - set:
+            field: _spell_detail_rows
+            value: _spell_detail_rows + _control_detail_rows
+    - condition: len(_spell_summary_rows) == 0
       on_true:
       - list_push:
           list: _spell_summary_rows
@@ -231661,6 +231784,11 @@ tools:
             _sphere_effect_applies: _sphere_effect_applies
         - condition: _sphere_effect_applies == true
           on_true:
+          - call: read_srd_player_sight
+            params:
+              actor_state: '{_target_state_id}'
+            export_context:
+              _area_unseen: _player_cannot_see
           - table_lookup:
               table: definitions.spells
               key: _sphere_event_source.spell
@@ -231856,9 +231984,17 @@ tools:
             - list_push:
                 list: _lite_insect_detail_rows
                 value: _lite_insect_damage_row
+            - call: keep_srd_area_rows
+              params:
+                unseen: '{_area_unseen}'
+                summary_rows: '{_lite_insect_summary_rows}'
+                detail_rows: '{_lite_insect_detail_rows}'
+              export_context:
+                _lite_insect_summary_rows: _kept_summary_rows
+                _lite_insect_detail_rows: _kept_detail_rows
             - set:
                 field: _lite_insect_applied
-                value: _effective_damage
+                value: if(_area_unseen, 0, _effective_damage)
     metadata:
       category: internal
       visible_to_player: false
@@ -234744,6 +234880,19 @@ tools:
               known_spell_effect: '{known_spell_effect}'
             export_context:
               _visual_sleet_save_row: _visual_sleet_save_row
+          - call: read_srd_player_sight
+            params:
+              actor_state: '{_target_state_id}'
+            export_context:
+              _area_unseen: _player_cannot_see
+          - condition: _area_unseen == true and _visual_sleet_save_row != null
+            on_true:
+            - narrate:
+                text: 'The player can''t see one creature this reached, and isn''t shown it. Do not tell the player. {_visual_sleet_save_row.value}'
+                style: system
+            - set:
+                field: _visual_sleet_save_row
+                value: null
     metadata:
       category: internal
       visible_to_player: false
@@ -287799,6 +287948,7 @@ tools:
               _spell_area_last_damage_amount: _spell_damage_amount
               _nested_spell_summary_rows: _spell_summary_rows
               _nested_spell_detail_rows: _spell_detail_rows
+              _area_unseen: _area_unseen
           - condition: failed_save_delayed_damage_dice > 0 and _spell_area_last_save_outcome == 'failure'
             on_true:
             - condition: spell == 'ray_of_frost' or spell == 'vicious_mockery'
@@ -287849,6 +287999,7 @@ tools:
                 value:
                   label: '''Effect'''
                   value: _area_effect_text
+              condition: _area_unseen != true
           - for_each:
               collection: _nested_spell_summary_rows
               as: _nested_spell_row
@@ -367172,6 +367323,11 @@ tools:
       - dice:
           expression: '{_lite_daggers_expression}'
         store_as: _lite_daggers_roll
+      - call: read_srd_player_sight
+        params:
+          actor_state: '{_target_state_id}'
+        export_context:
+          _area_unseen: _player_cannot_see
       - set:
           field: _lite_daggers_hp_before
           value: target_state.hp
@@ -367216,9 +367372,17 @@ tools:
               roll: _lite_daggers_roll.total
               modifier: 0
               total: _lite_daggers_roll.total
+      - call: keep_srd_area_rows
+        params:
+          unseen: '{_area_unseen}'
+          summary_rows: '{_lite_daggers_summary_rows}'
+          detail_rows: '{_lite_daggers_detail_rows}'
+        export_context:
+          _lite_daggers_summary_rows: _kept_summary_rows
+          _lite_daggers_detail_rows: _kept_detail_rows
       - set:
           field: _lite_daggers_applied
-          value: _effective_damage
+          value: if(_area_unseen, 0, _effective_damage)
     metadata:
       category: internal
       visible_to_player: false
