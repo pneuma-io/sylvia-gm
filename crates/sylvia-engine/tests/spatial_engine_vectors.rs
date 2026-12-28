@@ -11,7 +11,9 @@
 //! whole result.
 
 use serde_json::{json, Value as Json};
-use sylvia_engine::spatial::{admit_spatial_query, admit_spatial_scene, resolve_spatial_query};
+use sylvia_engine::spatial::{
+    admit_spatial_query, admit_spatial_scene, resolve_spatial_query, AdmittedSpatialScene,
+};
 
 #[cfg(windows)]
 const VECTORS: &str = include_str!("vectors/spatial_engine_vectors.windows.json");
@@ -77,6 +79,50 @@ impl NotSearched {
     }
 }
 
+/// 0.4.1 held a body that already stood in something solid there for good; the engine now lets it come
+/// out (difference `a-way-out-of-a-solid`). Whether that is all that is new in `result`. A sweep's
+/// answer is the recorded one again once the solids the body begins in are put back among its
+/// blockers. A route's recorded answer is "no way", from a body that begins in something solid.
+fn only_comes_out(
+    scene: &AdmittedSpatialScene,
+    query: &Json,
+    result: &Json,
+    wanted: &Json,
+    key: &str,
+) -> bool {
+    let mut entities = scene.payload()["entities"].as_array().unwrap().iter();
+    let mover = entities.find(|entity| entity["id"] == query["moving_entity_id"]).unwrap();
+    let route = query["kind"] == json!("circle_route");
+    let on_the_spot = json!({
+        "kind": "sweep", "map_id": query["map_id"], "moving_entity_id": query["moving_entity_id"],
+        "destination": mover["position"], "include_entities": !route && query["include_entities"] == json!(true),
+        "exclude_entity_ids": query.get("exclude_entity_ids").unwrap_or(&json!([])),
+        "metadata_filter": query["metadata_filter"]
+    });
+    let on_the_spot = resolve_spatial_query(scene, &admit_spatial_query(scene, &on_the_spot).unwrap());
+    let begins_in = on_the_spot.unwrap()["blockers"].as_array().unwrap().clone();
+    if begins_in.is_empty() {
+        return false;
+    }
+    let mut before = result.clone();
+    let recorded = |before: &Json| same(&hashed_like(json!({key: before}), wanted, key), wanted);
+    if route {
+        (before["found"], before["points"], before["distance"]) = (json!(false), json!([]), json!(null));
+        return [false, true].iter().any(|ran_out| {
+            before["truncated"] = json!(ran_out);
+            (0..=query["max_tests"].as_i64().unwrap()).any(|tests| {
+                before["tests"] = json!(tests);
+                recorded(&before)
+            })
+        });
+    }
+    let blockers = before["blockers"].as_array_mut().unwrap();
+    blockers.extend(begins_in.into_iter().filter(|solid| !blockers.contains(solid)).collect::<Vec<_>>());
+    blockers.sort_by_key(|solid| (solid["kind"].to_string(), solid["id"].to_string()));
+    (before["clear"], before["reason"]) = (json!(false), json!("blocked"));
+    recorded(&before)
+}
+
 #[test]
 fn engine_resolves_as_python() {
     let vectors: Json = serde_json::from_str(VECTORS).expect("valid JSON");
@@ -89,6 +135,7 @@ fn engine_resolves_as_python() {
     let cases = vectors["cases"].as_array().unwrap();
     assert!(cases.len() >= 7000);
     let (mut failures, mut not_searched) = (Vec::new(), NotSearched::default());
+    let mut come_out = [0; 2];
     for (index, case) in cases.iter().enumerate() {
         let scene = &scenes[case["scene"].as_u64().unwrap() as usize];
         let query = admit_spatial_query(scene, &case["query"]).expect("an admissible query");
@@ -117,6 +164,15 @@ fn engine_resolves_as_python() {
                 continue;
             }
         }
+        let (kind, result) = (&case["query"]["kind"], &actual["result"]);
+        if (*kind == json!("sweep") || *kind == json!("circle_route"))
+            && result.is_object()
+            && !same(&hashed, &wanted)
+            && only_comes_out(scene, &case["query"], result, &wanted, "result")
+        {
+            come_out[usize::from(*kind == json!("circle_route"))] += 1;
+            continue;
+        }
         let (actual, wanted) =
             (serde_json::to_string(&hashed).unwrap(), serde_json::to_string(&wanted).unwrap());
         if actual != wanted {
@@ -136,7 +192,8 @@ fn engine_resolves_as_python() {
         cases.len(),
         &failures[..failures.len().min(4)]
     );
-    assert_eq!(not_searched, NotSearched { no_way: 299, ran_out: 214 });
+    assert_eq!(not_searched, NotSearched { no_way: 293, ran_out: 213 });
+    assert_eq!(come_out, [73, 43], "sweeps and routes that come out of something solid");
 }
 
 fn error_record(error: &sylvia_engine::spatial::SpatialError) -> Json {

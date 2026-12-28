@@ -150,6 +150,44 @@ test('queued steps on a map measured in feet read as spells and distances, not c
   assert.match(html,/aria-label="Remove Cast Vicious Mockery"/);
   assert.doesNotMatch(html,/Map point|\[-10/);
 });
+test('a queued spell says how far its place is from the edge of the circle of its caster, a move how far its middle goes',()=>{
+  const context = {window:{},document:{addEventListener(){}}};
+  runFrontend(context,{expose:{queueSpanQA:['state','sequenceMarkup']}});
+  const api = context.window.queueSpanQA;
+  const bodies = {
+    'the space it controls':{occupied_space:{status:'declared',diameter:5},footprint:{kind:'box',half_extents:[0.4,0.4]}},
+    'the circle it is drawn as':{footprint:{kind:'circle',radius:2.5}}};
+  for (const [name,body] of Object.entries(bodies)) {
+    const map = {id:'map',renderer:'coordinate_map',data:{map:{grid:{cell_size:5,unit:'ft'}},entities:[{id:'hero',position:[0,0,0],...body}]}};
+    Object.assign(api.state,{activeSessionId:'gm',activeSessionRole:'dm',view:'session',
+      bridge:{compose_action_sequence(){}},panelProjection:{surfaces:[map]},actionSequence:{session_id:'gm',status:'ready',steps:[
+        {step_id:'aim',label:'Burst',status:'pending',source:{action_id:'cast-point'},selection:{actor:'hero',aim_point:[24,7,0]}},
+        {step_id:'walk',label:'Move',status:'pending',source:{action_id:'move-walk'},selection:{actor:'hero',aim_point:[3,4.1,0]}},
+        {step_id:'near',label:'Burst',status:'pending',source:{action_id:'cast-point'},selection:{actor:'hero',aim_point:[4,4.1,0]}}]}});
+    const html = api.sequenceMarkup();
+    assert.match(html,/Aimed 22\.5 ft away/,name);
+    assert.match(html,/>Move 5\.1 ft</,name);
+    assert.match(html,/Aimed 0 ft away/,'inside its own circle');
+  }
+});
+test('the strip says how far the chosen target is, from circle to circle, when the rules give creatures circles',()=>{
+  const context = {window:{},document:{addEventListener(){}}};
+  runFrontend(context,{expose:{commitDetailQA:['state','mapCommitDetail']}});
+  const {state,mapCommitDetail} = context.window.commitDetailQA;
+  const space = (diameter) => ({occupied_space:{status:'declared',diameter},footprint:{kind:'box',half_extents:[0.4,0.4]},height:6});
+  const detail = (hero,wolf,position) => {
+    const surface = {id:'map',renderer:'coordinate_map',data:{map_revision:1,map:{grid:{cell_size:5,unit:'ft'}},entities:[
+      {id:'hero',position:[0,0,0],display:{label:'Neri'},...hero},{id:'wolf',position,display:{label:'Grey Wolf'},...wolf}],
+      selection:{actor:'hero',target:'wolf'}}};
+    state.panelProjection = {surfaces:[surface]};
+    return mapCommitDetail(surface,{id:'attack',bindings:{actor:'actor',target:'target'}});
+  };
+  assert.equal(detail(space(5),space(5),[10,0,0]),'Target: Grey Wolf, 5 ft from Neri');
+  assert.equal(detail(space(5),space(10),[7.5,0,0]),'Target: Grey Wolf, beside Neri');
+  assert.equal(detail(space(5),space(5),[6,8.1,0]),'Target: Grey Wolf, 5.1 ft from Neri');
+  assert.equal(detail(space(5),space(5),[0,0,9]),'Target: Grey Wolf, 3 ft from Neri','the height between them counts');
+  assert.equal(detail({},space(5),[10,0,0]),'Target: Grey Wolf','no circle, no number of its own');
+});
 test('a step naming its actor by participant reference still reads in feet and names the spell',()=>{
   const context = {window:{},document:{addEventListener(){}}};
   runFrontend(context,{expose:{queueRefQA:['state','sequenceMarkup']}});

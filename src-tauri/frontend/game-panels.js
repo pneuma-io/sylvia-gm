@@ -123,7 +123,10 @@
     'sequenceModeActive',
     'wireSequence',
   ]);
-  const { campaignDisplayPending } = lateBound('SylviaSessionView', ['campaignDisplayPending']);
+  const { campaignDisplayPending, panelsReadAgain, panelsUnread, selectedCampaignOpening } = lateBound(
+    'SylviaSessionView',
+    ['campaignDisplayPending', 'panelsReadAgain', 'panelsUnread', 'selectedCampaignOpening'],
+  );
   const { renderCampaignRecordsPanel } = lateBound('SylviaCampaignRecords', ['renderCampaignRecordsPanel']);
   const { rulesetCardMarkup } = lateBound('SylviaResultCards', ['rulesetCardMarkup']);
   const { refreshSelectedCampaign } = lateBound('SylviaCampaignActions', ['refreshSelectedCampaign']);
@@ -2222,6 +2225,37 @@
     }
     return mapActionLabel(surface, action);
   }
+  // The radius of the circle a creature controls on the map, or 0 when its rules declare none.
+  /** @param {JsonRecord | undefined} entity @returns {number} */
+  function mapCircle(entity) {
+    const { occupied_space: space, footprint } = entity || {};
+    const drawn = footprint?.kind === 'circle' ? footprint.radius : 0;
+    if (space?.status !== 'declared') return drawn;
+    return Math.max(space.diameter / 2, drawn, ...(footprint?.half_extents || []));
+  }
+  /**
+   * How far `point` is from a creature that stands at `from`, to a tenth. A move goes with its middle; anything
+   * else is measured from the edge of its circle.
+   * @param {JsonRecord | undefined} entity @param {number[]} from @param {number[]} point @param {boolean} moving
+   * @returns {number}
+   */
+  function mapSpan(entity, from, point, moving) {
+    const away = Math.hypot(point[0] - from[0], point[1] - from[1]) - (moving ? 0 : mapCircle(entity));
+    return Math.round(Math.max(0, away) * 10) / 10;
+  }
+  /**
+   * How far apart two creatures on the map are, from the edge of one circle to the edge of the other's and with a
+   * height between them, to a tenth. Null when their rules declare no circles.
+   * @param {JsonRecord | undefined} one @param {JsonRecord | undefined} other @returns {number | null}
+   */
+  function mapGap(one, other) {
+    if (one?.occupied_space?.status !== 'declared' || other?.occupied_space?.status !== 'declared') return null;
+    const [a, b] = [one.position, other.position];
+    const across = Math.hypot(a[0] - b[0], a[1] - b[1]) - mapCircle(one) - mapCircle(other);
+    const up = Math.max(a[2] - b[2] - (other.height || 0), b[2] - a[2] - (one.height || 0));
+    const gap = Math.hypot(Math.max(0, across), Math.max(0, up || 0));
+    return Math.round(gap * 10) / 10;
+  }
   // The commit strip's line under the action: the target by name, or how far a move goes.
   /** @param {JsonRecord} surface @param {JsonRecord} action */
   function mapCommitDetail(surface, action) {
@@ -2235,14 +2269,20 @@
       return `${selection.targets.length} selected`;
     const guidance = tacticalSelectionGuidance(surface, action);
     if (guidance) return guidance;
-    if (selection.target) return `Target: ${named(selection.target)}`;
+    const actor = surface.data.entities.find((/** @type {JsonRecord} */ item) => item.id === selection.actor);
+    const unit = surface.data.map?.grid?.unit === 'ft' ? ' ft' : '';
+    if (selection.target) {
+      const target = surface.data.entities.find((/** @type {JsonRecord} */ item) => item.id === selection.target);
+      const gap = target === actor ? null : mapGap(actor, target);
+      const away = gap ? `, ${gap}${unit} from ${named(selection.actor)}` : `, beside ${named(selection.actor)}`;
+      return `Target: ${named(selection.target)}${gap === null ? '' : away}`;
+    }
     const values = Object.values(action.bindings || {});
     const point = selection.aim_point;
-    const actor = surface.data.entities.find((/** @type {JsonRecord} */ item) => item.id === selection.actor);
     if (values.includes('aim_point') && Array.isArray(point) && Array.isArray(actor?.position)) {
-      const unit = surface.data.map?.grid?.unit === 'ft' ? ' ft' : '';
-      const distance = Math.round(Math.hypot(point[0] - actor.position[0], point[1] - actor.position[1]));
-      return `${/^move-|^move$/.test(action.id) ? 'Moves' : 'Aimed'} ${distance}${unit} from ${named(actor.id)}`;
+      const moving = /^move-|^move$/.test(action.id);
+      const distance = mapSpan(actor, actor.position, point, moving);
+      return `${moving ? 'Moves' : 'Aimed'} ${distance}${unit} from ${named(actor.id)}`;
     }
     return 'Review the preview before committing.';
   }
@@ -2647,11 +2687,10 @@
           ]),
       typeof entity.reaction_available === 'boolean' ? `Reaction ${entity.reaction_available ? 'ready' : 'spent'}` : '',
       movement !== undefined
-        ? // On a map in feet the budget reads in whole feet, rounded down: a diagonal measured at its
-          // true length leaves a fraction no square can use, and the shown budget never promises more.
-          // It stays short enough for the narrowest panel column.
+        ? // On a map in feet the budget reads to a tenth, rounded down, so it never promises more than
+          // there is. It stays short enough for the narrowest panel column.
           mapFeet()
-          ? `${Math.floor(movement + 1e-6)} ft to move`
+          ? `${Math.floor(movement * 10 + 1e-6) / 10} ft to move`
           : `Move remaining ${presentBudget(movement)}`
         : '',
     ].filter(Boolean);
@@ -4004,6 +4043,13 @@
   /** @type {string | undefined} */
   let drawnAt;
   /**
+   * While the reads of an open campaign's panels fail: which campaign, session and opening, and since when.
+   * @type {{ scope: string, since: number, cleared: boolean } | null}
+   */
+  let panelsFailing = null;
+  // How long the reads may fail before the player is told and can press Retry. They go on behind that.
+  const PANELS_UNREAD_MS = 10_000;
+  /**
    * The owner's count of the changes a page shows, and whether it holds the campaign for work of its own.
    * It reads nothing of the campaign for this. Null when it can't be asked. A panel window asks nothing: it
    * is given what the main window draws.
@@ -4043,13 +4089,14 @@
     await panelChecks;
     while (open()) {
       const now = selectedSessionIsWorking() ? null : await ownerChanges(campaignId, sessionId);
-      if (now && open() && !selectedSessionIsWorking()) {
-        if (now.count !== drawnAt) {
+      if ((now || panelsFailing) && open() && !selectedSessionIsWorking()) {
+        // Panels that failed to load are read again even when the owner's count can't be asked.
+        if (!now || now.count !== drawnAt) {
+          drawnAt = now?.count;
           const drawn = await drawRulesetPanels(campaignId, false, null, readRulesetPanels(campaignId));
-          drawnAt = now.count;
           // Work that began and ended since the last read leaves the panels as they were, but the checks of
           // their buttons may have been refused meanwhile.
-          if (drawn === undefined && !now.busy && open()) checkRefusedButtonsAgain();
+          if (drawn === undefined && now && !now.busy && open()) checkRefusedButtonsAgain();
           await panelChecks;
         } else if (!now.busy) break;
       }
@@ -4131,6 +4178,28 @@
     renderRulesetPanelProjection(drawn);
   }
   /**
+   * The newest read of the panels failed. They are read again until they are drawn, even if nothing moves.
+   * An opening that waits for them says so at once; otherwise the panels are empty for a while first.
+   * @param {string} campaignId @param {string | null} sessionId
+   * @param {string | null} loadId the opening that asked for this read
+   */
+  function panelReadFailed(campaignId, sessionId, loadId) {
+    state.panelProjectionKey = null;
+    drawnAt = undefined;
+    const opening = selectedCampaignOpening();
+    const scope = JSON.stringify([campaignId, sessionId, opening?.id]);
+    if (panelsFailing?.scope !== scope) panelsFailing = { scope, since: Date.now(), cleared: false };
+    const waited = Date.now() - panelsFailing.since >= PANELS_UNREAD_MS;
+    if (sessionId && (loadId ? opening?.id === loadId : waited || opening?.panels === 'error') && panelsUnread()) {
+      if (state.panelProjection?.loading !== 'error')
+        renderRulesetPanelProjection(gamePanels().loading(campaignId, sessionId, 'error'));
+    } else if (!loadId && !panelsFailing.cleared) {
+      panelsFailing.cleared = true;
+      renderRulesetPanelProjection(null);
+    }
+    if (sessionId) void followButtons(campaignId, sessionId);
+  }
+  /**
    * @param {string} campaignId @param {boolean} [force] @param {string | null} [loadId]
    * @param {Promise<JsonRecord> | null} [read] a panel read already made, drawn in place of a new one
    * @returns {Promise<boolean | undefined>}
@@ -4201,6 +4270,10 @@
       if (!force && state.panelProjectionKey === key) return;
       state.panelProjectionKey = key;
       state.panelOptions = options;
+      if (panelsFailing) {
+        panelsFailing = null;
+        panelsReadAgain();
+      }
       renderRulesetPanelProjection(projection);
       if (projection && options && options.revision < projection.revision)
         void readAnswersBehind(campaignId, projection.revision);
@@ -4212,8 +4285,7 @@
         state.activeSessionId !== selectedSession
       )
         return;
-      state.panelProjectionKey = null;
-      if (!loadId) renderRulesetPanelProjection(null);
+      panelReadFailed(campaignId, selectedSession, loadId);
       return false;
     }
   }
@@ -4253,6 +4325,7 @@
     mapStatusMarkup,
     mapTokenDecorations,
     messageAction,
+    mapSpan,
     magicCopy,
     movementLeft,
     offHandCopy,
