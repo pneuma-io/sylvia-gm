@@ -1298,5 +1298,89 @@
         ]
       }
     ]
+  },
+  "sorcerer.metamagic/transmuted": {
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "knows": {"sorcerer": ["fireball"]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "transmuted_spell", "name": "Transmuted Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "wolf": {"damage_immunities": ["fire"]},
+    "rolls": [[6, 1], [6, 1], [6, 1], [6, 1], [6, 1], [6, 1], [6, 1], [6, 1], [20, 1]],
+    "steps": [
+      {
+        "do": [
+          {"use": {"transmuted_spell": {"new_damage_type": "cold"}}},
+          {
+            "cast_spell": {
+              "spell": "fireball",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "spell_slot_3",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "material_component_available": true,
+              "material_item_ids": ["arcane_focus"],
+              "environment_origin": [30, 0, 0]
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "action_committed", "book": "allowed"},
+          {"at": "wolf.hp", "equals": 32, "why": "Fire can't hurt it. The cold does."},
+          {"at": "hero.resources.sorcery_point", "from": 5, "book": "points_spent"}
+        ]
+      }
+    ]
+  },
+  "sorcerer.metamagic/transmuted-radiant": {
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "transmuted_spell", "name": "Transmuted Spell"}]
+      },
+      "also": {
+        "class": "cleric",
+        "level": 1,
+        "knows": {"cleric": ["guiding_bolt"]},
+        "why": "Guiding Bolt, a Radiant spell, is a Cleric's."
+      },
+      "abilities": {"wisdom": 13}
+    },
+    "fight": true,
+    "at": 30,
+    "steps": [
+      {
+        "do": [
+          {"use": {"transmuted_spell": {"new_damage_type": "fire"}}},
+          {
+            "cast_spell": {
+              "spell": "guiding_bolt",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "cleric",
+              "slot_resource": "spell_slot_1",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "target": "wolf-1"
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "rejected", "book": "allowed"},
+          {"at": "hero.resources.sorcery_point", "equals": 5},
+          {"at": "hero.resources.spell_slot_1", "equals": 4}
+        ]
+      }
+    ]
   }
 }

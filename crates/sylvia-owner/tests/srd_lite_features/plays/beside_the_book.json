@@ -7267,5 +7267,577 @@
         ]
       }
     ]
+  },
+  "transmuted_spell/pressed-then-cast-on-the-map": {
+    "situation": "The type is picked on the character sheet, is still ready once the campaign has been closed and opened again, and is used by a cast on the map.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "transmuted_spell", "name": "Transmuted Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "wolf": {"damage_immunities": ["fire"]},
+    "rolls": [[20, 15], [10, 4], [10, 4]],
+    "steps": [
+      {
+        "press": "transmuted_spell",
+        "picks": {"new_damage_type": "cold"},
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "hero.spell_option_ready", "equals": "transmuted_spell"},
+          {"at": "hero.spell_option_type", "equals": "cold"},
+          {"at": "hero.resources.sorcery_point", "equals": 5}
+        ]
+      },
+      {
+        "on_the_map": "cast-spell",
+        "with": {"spell": "fire_bolt", "slot": "cantrip", "target": "wolf-1"},
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "wolf.hp", "equals": 32},
+          {"at": "hero.resources.sorcery_point", "equals": 4},
+          {"at": "hero.spell_option_ready", "equals": null}
+        ]
+      }
+    ]
+  },
+  "transmuted_spell/the-old-type-is-gone": {
+    "situation": "A creature Cold can't hurt takes nothing from the changed Fire Bolt.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "transmuted_spell", "name": "Transmuted Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "wolf": {"damage_immunities": ["cold"]},
+    "rolls": [[20, 15], [10, 4], [10, 4]],
+    "steps": [
+      {
+        "do": [
+          {"use": {"transmuted_spell": {"new_damage_type": "cold"}}},
+          {
+            "cast_spell": {
+              "spell": "fire_bolt",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "cantrip",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "target": "wolf-1"
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "wolf.hp", "equals": 40},
+          {"at": "hero.resources.sorcery_point", "equals": 4}
+        ]
+      }
+    ]
+  },
+  "transmuted_spell/taken-back": {
+    "situation": "The same type again takes it back, and the next spell is as it was.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "transmuted_spell", "name": "Transmuted Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "wolf": {"damage_immunities": ["cold"]},
+    "rolls": [[20, 15], [10, 4], [10, 4]],
+    "steps": [
+      {
+        "do": [
+          {"use": {"transmuted_spell": {"new_damage_type": "cold"}}},
+          {"use": {"transmuted_spell": {"new_damage_type": "cold"}}},
+          {
+            "cast_spell": {
+              "spell": "fire_bolt",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "cantrip",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "target": "wolf-1"
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "did.2.status", "equals": "action_committed"},
+          {"at": "wolf.hp", "equals": 32},
+          {"at": "hero.resources.sorcery_point", "equals": 5},
+          {"at": "hero.spell_option_ready", "equals": null}
+        ]
+      }
+    ]
+  },
+  "transmuted_spell/another-type": {
+    "situation": "Another type takes the place of the first.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "transmuted_spell", "name": "Transmuted Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "wolf": {"damage_immunities": ["cold", "fire"]},
+    "rolls": [[20, 15], [10, 4], [10, 4]],
+    "steps": [
+      {
+        "do": [
+          {"use": {"transmuted_spell": {"new_damage_type": "cold"}}},
+          {"use": {"transmuted_spell": {"new_damage_type": "thunder"}}},
+          {
+            "cast_spell": {
+              "spell": "fire_bolt",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "cantrip",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "target": "wolf-1"
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "did.2.status", "equals": "action_committed"},
+          {"at": "wolf.hp", "equals": 32},
+          {"at": "hero.resources.sorcery_point", "equals": 4}
+        ]
+      }
+    ]
+  },
+  "transmuted_spell/only-that-spell": {
+    "situation": "The next Fire Bolt deals Fire damage again.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "transmuted_spell", "name": "Transmuted Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "wolf": {"damage_immunities": ["fire"]},
+    "rolls": [[20, 15], [10, 4], [10, 4], [20, 15], [10, 4], [10, 4]],
+    "steps": [
+      {
+        "do": [
+          {"use": {"transmuted_spell": {"new_damage_type": "cold"}}},
+          {
+            "cast_spell": {
+              "spell": "fire_bolt",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "cantrip",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "target": "wolf-1"
+            }
+          },
+          {"ends_the_turn": true},
+          {"ends_the_turn": true},
+          {
+            "cast_spell": {
+              "spell": "fire_bolt",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "cantrip",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "target": "wolf-1"
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "did.4.status", "equals": "action_committed"},
+          {"at": "wolf.hp", "equals": 32},
+          {"at": "hero.resources.sorcery_point", "equals": 4}
+        ]
+      }
+    ]
+  },
+  "transmuted_spell/the-type-it-has": {
+    "situation": "Fire Bolt can't be changed to Fire. The map says so.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "transmuted_spell", "name": "Transmuted Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [],
+    "steps": [
+      {
+        "press": "transmuted_spell",
+        "picks": {"new_damage_type": "fire"},
+        "shows": [{"at": "answered.status", "equals": "committed"}]
+      },
+      {
+        "on_the_map": "cast-spell",
+        "with": {"spell": "fire_bolt", "slot": "cantrip", "target": "wolf-1"},
+        "refused": true,
+        "shows": [
+          {
+            "at": "answered.refused",
+            "equals": "Transmuted Spell is ready, but this spell deals that type of damage already."
+          },
+          {"at": "hero.resources.sorcery_point", "equals": 5}
+        ]
+      }
+    ]
+  },
+  "transmuted_spell/another-damage": {
+    "situation": "Magic Missile's Force damage isn't on the list. The map says so.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "knows": {"sorcerer": ["magic_missile"]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "transmuted_spell", "name": "Transmuted Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [],
+    "steps": [
+      {
+        "press": "transmuted_spell",
+        "picks": {"new_damage_type": "cold"},
+        "shows": [{"at": "answered.status", "equals": "committed"}]
+      },
+      {
+        "on_the_map": "cast-spell",
+        "with": {"spell": "magic_missile", "slot": "spell_slot_1", "target": "wolf-1"},
+        "refused": true,
+        "shows": [
+          {
+            "at": "answered.refused",
+            "equals": "Transmuted Spell is ready, but this spell doesn't deal Acid, Cold, Fire, Lightning, Poison or Thunder damage when it's cast."
+          },
+          {"at": "hero.resources.sorcery_point", "equals": 5}
+        ]
+      }
+    ]
+  },
+  "transmuted_spell/chromatic-orb": {
+    "situation": "Chromatic Orb's caster picks its type anyway, so no point is spent on it.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "knows": {"sorcerer": ["chromatic_orb"]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "transmuted_spell", "name": "Transmuted Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [],
+    "steps": [
+      {
+        "press": "transmuted_spell",
+        "picks": {"new_damage_type": "cold"},
+        "shows": [{"at": "answered.status", "equals": "committed"}]
+      },
+      {
+        "on_the_map": "cast-spell",
+        "with": {"spell": "chromatic_orb", "slot": "spell_slot_1", "target": "wolf-1"},
+        "refused": true,
+        "shows": [
+          {
+            "at": "answered.refused",
+            "equals": "Transmuted Spell is ready, but you choose this spell's damage type yourself."
+          },
+          {"at": "hero.resources.sorcery_point", "equals": 5}
+        ]
+      }
+    ]
+  },
+  "transmuted_spell/begun-by-the-game-master": {
+    "situation": "Begun and finished in two steps, Fireball deals Cold damage and is paid once.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "knows": {"sorcerer": ["fireball"]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "transmuted_spell", "name": "Transmuted Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "wolf": {"damage_immunities": ["fire"]},
+    "rolls": [[6, 1], [6, 1], [6, 1], [6, 1], [6, 1], [6, 1], [6, 1], [6, 1], [20, 1]],
+    "steps": [
+      {
+        "do": [
+          {"use": {"transmuted_spell": {"new_damage_type": "cold"}}},
+          {
+            "begin_srd_spell_action": {
+              "spell": "fireball",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "spell_slot_3",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "material_component_available": true,
+              "material_item_ids": ["arcane_focus"],
+              "spell_arguments": {"environment_origin": [30, 0, 0]}
+            }
+          },
+          {"complete_srd_pending_action": {"pending_action_id": "action-1"}}
+        ],
+        "shows": [
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "did.2.status", "equals": "action_committed"},
+          {"at": "wolf.hp", "equals": 32},
+          {"at": "hero.resources.sorcery_point", "equals": 4}
+        ]
+      }
+    ]
+  },
+  "transmuted_spell/scorching-ray": {
+    "situation": "Every ray of Scorching Ray changes.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "knows": {"sorcerer": ["scorching_ray"]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "transmuted_spell", "name": "Transmuted Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "wolf": {"damage_immunities": ["fire"]},
+    "rolls": [[20, 15], [6, 2], [6, 2], [20, 15], [6, 2], [6, 2], [20, 15], [6, 2], [6, 2]],
+    "steps": [
+      {
+        "do": [
+          {"use": {"transmuted_spell": {"new_damage_type": "acid"}}},
+          {
+            "cast_spell": {
+              "spell": "scorching_ray",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "spell_slot_2",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "attack_targets": ["wolf-1", "wolf-1", "wolf-1"]
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "wolf.hp", "equals": 28},
+          {"at": "hero.resources.sorcery_point", "equals": 4}
+        ]
+      }
+    ]
+  },
+  "transmuted_spell/ice-knife": {
+    "situation": "Ice Knife's burst changes, and the shard stays Piercing.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "knows": {"sorcerer": ["ice_knife"]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "transmuted_spell", "name": "Transmuted Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "wolf": {"damage_immunities": ["cold"]},
+    "rolls": [[20, 15], [10, 4], [6, 3], [6, 3], [20, 1]],
+    "steps": [
+      {
+        "do": [
+          {"use": {"transmuted_spell": {"new_damage_type": "fire"}}},
+          {
+            "cast_spell": {
+              "spell": "ice_knife",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "spell_slot_1",
+              "verbal_component_available": false,
+              "somatic_component_available": true,
+              "material_component_available": true,
+              "material_item_ids": ["arcane_focus"],
+              "target": "wolf-1",
+              "targets": ["wolf-1"]
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "wolf.hp", "equals": 30},
+          {"at": "hero.resources.sorcery_point", "equals": 4}
+        ]
+      }
+    ]
+  },
+  "transmuted_spell/ice-storm": {
+    "situation": "Ice Storm's Cold damage changes, and its Bludgeoning damage stays.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 9,
+      "pools": {"sorcery_point": [5, 9], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "knows": {"sorcerer": ["ice_storm"]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "transmuted_spell", "name": "Transmuted Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "wolf": {"damage_immunities": ["cold"]},
+    "rolls": [[10, 1], [10, 1], [6, 1], [6, 1], [6, 1], [6, 1], [20, 1]],
+    "steps": [
+      {
+        "do": [
+          {"use": {"transmuted_spell": {"new_damage_type": "fire"}}},
+          {
+            "cast_spell": {
+              "spell": "ice_storm",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "spell_slot_4",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "material_component_available": true,
+              "material_item_ids": ["arcane_focus"],
+              "environment_origin": [30, 0, 0]
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "wolf.hp", "equals": 34},
+          {"at": "hero.resources.sorcery_point", "equals": 4}
+        ]
+      }
+    ]
+  },
+  "transmuted_spell/ray-of-frost": {
+    "situation": "Ray of Frost still slows a creature its new type hurts.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "knows": {"sorcerer": ["ray_of_frost"]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "transmuted_spell", "name": "Transmuted Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "wolf": {"damage_immunities": ["cold"]},
+    "rolls": [[20, 15], [8, 4], [8, 4]],
+    "steps": [
+      {
+        "do": [
+          {"use": {"transmuted_spell": {"new_damage_type": "lightning"}}},
+          {
+            "cast_spell": {
+              "spell": "ray_of_frost",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "cantrip",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "target": "wolf-1"
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "wolf.hp", "equals": 32},
+          {"at": "hero.resources.sorcery_point", "equals": 4}
+        ]
+      }
+    ]
+  },
+  "transmuted_spell/wall-of-fire": {
+    "situation": "Wall of Fire goes on dealing the new type: to the creature it appears on, and to the same creature as its turn ends there.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 9,
+      "pools": {"sorcery_point": [5, 9], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "knows": {"sorcerer": ["wall_of_fire"]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "transmuted_spell", "name": "Transmuted Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "wolf": {"damage_immunities": ["fire"]},
+    "rolls": [[8, 1], [8, 1], [8, 1], [8, 1], [8, 1], [20, 1], [8, 1], [8, 1], [8, 1], [8, 1], [8, 1]],
+    "steps": [
+      {
+        "do": [
+          {"use": {"transmuted_spell": {"new_damage_type": "cold"}}},
+          {
+            "cast_spell": {
+              "spell": "wall_of_fire",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "spell_slot_4",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "material_component_available": true,
+              "material_item_ids": ["arcane_focus"],
+              "environment_origin": [30, 0, 0],
+              "environment_wall_axis": "north_south",
+              "environment_fire_wall_length": 20,
+              "environment_fire_wall_side": "negative"
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "wolf.hp", "equals": 35},
+          {"at": "hero.resources.sorcery_point", "equals": 4}
+        ]
+      },
+      {
+        "do": [{"ends_the_turn": true}, {"ends_the_turn": true}],
+        "shows": [{"at": "did.1.status", "equals": "action_committed"}, {"at": "wolf.hp", "equals": 30}]
+      }
+    ]
   }
 }
