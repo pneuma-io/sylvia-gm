@@ -409,10 +409,6 @@
    "name": "an Opportunity Attack",
    "turn": "brute",
    "walks": 5,
-   "with": {
-    "$distance": 5,
-    "$nearer": 2
-   },
    "modes": [
     "melee"
    ],

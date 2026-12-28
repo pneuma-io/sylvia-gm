@@ -3,9 +3,9 @@
 Written by `cargo xtask srd-lite creatures` from the stat blocks the package carries. An entry in
 bold does nothing yet; one marked "in part" does the rest of what the book says.
 
-- Attacks and saves carried out whole: 452
-- Carried out in part: 79
-- Attacks and saves not carried out: 52
+- Attacks and saves carried out whole: 461
+- Carried out in part: 76
+- Attacks and saves not carried out: 46
 - Traits, reactions and other entries not carried out: 377
 
 ## Challenge Rating 0
@@ -91,7 +91,6 @@ bold does nothing yet; one marked "in part" does the rest of what the book says.
 - Azer Sentinel: **Fire Aura**; **Illumination**
 - Bandit Captain: **Parry**
 - Berserker: **Bloodied Frenzy**
-- Bronze Dragon Wyrmling: **Repulsion Breath**: Failure: The target is pushed up to 30 feet straight away from the dragon and has the Prone condition
 - Centaur Trooper: **Trampling Charge**: The centaur moves up to its Speed without provoking Opportunity Attacks and can move through the spaces of Medium or smaller creatures. Each creature whose space the centaur enters is targeted once by the following effect. Strength Saving Throw: DC 14. Failure: 7 (1d6 + 4) Bludgeoning damage, and the target has the Prone condition.
 - Cultist Fanatic: **Spiritual Weapon**
 - Ettercap: **Web Strand**: Failure: The target has the Restrained condition until the web is destroyed (AC 10; HP 5; Vulnerability to Fire damage; Immunity to Bludgeoning, Poison, and Psychic damage); **Web Walker**; **Reel**
@@ -100,12 +99,12 @@ bold does nothing yet; one marked "in part" does the rest of what the book says.
 - Ghast: **Stench**: Constitution Saving Throw: DC 10, any creature that starts its turn in a 5-foot Emanation originating from the ghast. Failure: The target has the Poisoned condition until the start of its next turn. Success: The target is immune to this ghast’s Stench for 24 hours.
 - Giant Boar: **Bloodied Fury**
 - Gibbering Mouther: Bite, in part: The target dies if it is reduced to 0 Hit Points by this attack. Its body is then absorbed into the mouther, leaving only equipment behind.; **Gibbering**: The mouther babbles incoherently while it doesn’t have the Incapacitated condition. Wisdom Saving Throw: DC 10, any creature that starts its turn within 20 feet of the mouther while it is babbling. Failure: The target rolls 1d8 to determine what it does during the current turn: 1–4. The target does nothing. 5–6. The target takes no action or Bonus Action and uses all its movement to move in a random direction. 7–8. The target makes a melee attack against a randomly determined creature within its reach or does nothing if it can’t make such an attack.; **Aberrant Ground**
-- Mimic: **Bite**: 7 (1d8 + 3) Piercing damage—or 12 (2d8 + 3) Piercing damage if the target is Grappled by the mimic—plus 4 (1d8) Acid damage; Pseudopod, in part: Ability checks made to escape this grapple have Disadvantage.; **Adhesive**; **Shape-Shift**
+- Mimic: Pseudopod, in part: Ability checks made to escape this grapple have Disadvantage.; **Adhesive**; **Shape-Shift**
 - Ochre Jelly: **Split**
 - Ogre Zombie: **Undead Fortitude**
 - Priest: **Divine Aid**
 - Sea Hag: **Death Glare**: Wisdom Saving Throw: DC 11, one Frightened creature the hag can see within 30 feet. Failure: If the target has 20 Hit Points or fewer, it drops to 0 Hit Points. Otherwise, the target takes 13 (3d8) Psychic damage.; **Vile Appearance**: Wisdom Saving Throw: DC 11, any Beast or Humanoid that starts its turn within 30 feet of the hag and can see the hag’s true form. Failure: The target has the Frightened condition until the start of its next turn. Success: The target is immune to this hag’s Vile Appearance for 24 hours.; **Coven Magic**; **Illusory Appearance**
-- Swarm of Venomous Snakes: **Bites**: 8 (1d8 + 4) Piercing damage—or 6 (1d4 + 4) Piercing damage if the swarm is Bloodied—plus 10 (3d6) Poison damage; **Swarm**
+- Swarm of Venomous Snakes: **Swarm**
 - Wererat: Bite, in part: (Rat or Hybrid Form Only) Failure: The target is cursed If the cursed target drops to 0 Hit Points, it instead becomes a Wererat under the GM’s control and has 10 Hit Points. Constitution Saving Throw: DC 11.; Hand Crossbow, in part: (Humanoid or Hybrid Form Only); **Shape-Shift**
 - White Dragon Wyrmling: **Ice Walk**
 - Will-o’-Wisp: **Consume Life**: Constitution Saving Throw: DC 10, one living creature the wisp can see within 5 feet that has 0 Hit Points. Failure: The target dies, and the wisp regains 10 (3d6) Hit Points.; **Ephemeral**; **Illumination**; **Incorporeal Movement**; **Vanish**
@@ -137,14 +136,14 @@ bold does nothing yet; one marked "in part" does the rest of what the book says.
 - Ettin: Morningstar, in part: the target has Disadvantage on the next attack roll it makes before the end of its next turn
 - Ghost: **Possession**: Failure: The target is possessed by the ghost; the ghost disappears, and the target has the Incapacitated condition and loses control of its body The ghost now controls the body, but the target retains awareness. The ghost can’t be targeted by any attack, spell, or other effect, except ones that specifically target Undead. The ghost’s game statistics are the same, except it uses the possessed target’s Speed, as well as the target’s Strength, Dexterity, and Constitution modifiers. The possession lasts until the body drops to 0 Hit Points or the ghost leaves as a Bonus Action. When the possession ends, the ghost appears in an unoccupied space within 5 feet of the target, and the target is immune to this ghost’s Possession for 24 hours.; **Ethereal Sight**; **Incorporeal Movement**; **Etherealness**
 - Incubus: **Nightmare**: Failure: If the target has 20 Hit Points or fewer, it has the Unconscious condition for 1 hour, until it takes damage, or until a creature within 5 feet of it takes an action to wake it Otherwise, the target takes 18 (4d8) Psychic damage.; Restless Touch, in part: the target is cursed for 24 hours or until the incubus dies Until the curse ends, the target gains no benefit from finishing Short Rests.; **Succubus Form**
-- Lamia: Corrupting Touch, in part: the target is cursed for 1 hour Until the curse ends, the target has the Charmed and Poisoned conditions.; **Leap**
+- Lamia: Corrupting Touch, in part: the target is cursed; **Leap**
 - Succubus: **Draining Kiss**: Constitution Saving Throw: DC 15, one creature Charmed by the succubus within 5 feet. Failure: 13 (3d8) Psychic damage. Success: Half damage. Failure or Success: The target’s Hit Point maximum decreases by an amount equal to the damage taken.; **Incubus Form**; **Charm**; **Shape-Shift**
 - Wereboar: Gore, in part: (Boar or Hybrid Form Only) Failure: The target is cursed If the cursed target drops to 0 Hit Points, it instead becomes a Wereboar under the GM’s control and has 10 Hit Points. Constitution Saving Throw: DC 12.; Javelin, in part: (Humanoid or Hybrid Form Only); Tusk, in part: (Boar or Hybrid Form Only); **Shape-Shift**
 - Weretiger: Bite, in part: (Tiger or Hybrid Form Only) Failure: The target is cursed If the cursed target drops to 0 Hit Points, it instead becomes a Weretiger under the GM’s control and has 10 Hit Points. Constitution Saving Throw: DC 13.; Longbow, in part: (Humanoid or Hybrid Form Only); **Prowl**; **Shape-Shift**
 
 ## Challenge Rating 5
 
-- Air Elemental: Whirlwind, in part: the target is pushed up to 20 feet straight away from the elemental and has the Prone condition; **Air Form**
+- Air Elemental: **Air Form**
 - Barbed Devil: Hurl Flame, in part: If the target is a flammable object that isn’t being worn or carried, it starts burning.; **Barbed Hide**; **Magic Resistance**
 - Bulette: **Deadly Leap**: The bulette spends 5 feet of movement to jump to a space within 15 feet that contains one or more Large or smaller creatures. Dexterity Saving Throw: DC 15, each creature in the bulette’s destination space. Failure: 19 (3d12) Bludgeoning damage, and the target has the Prone condition. Success: Half damage, and the target is pushed 5 feet straight away from the bulette.; **Leap**
 - Earth Elemental: **Earth Glide**; **Siege Monster**
@@ -161,7 +160,7 @@ bold does nothing yet; one marked "in part" does the rest of what the book says.
 - Troll: **Loathsome Limbs**; **Regeneration**; **Charge**
 - Unicorn: **Legendary Resistance**; **Magic Resistance**; **Unicorn’s Blessing**; **Charging Horn (Legendary Action)**; **Shimmering Shield (Legendary Action)**
 - Vampire Spawn: **Bite**: Constitution Saving Throw: DC 14, one creature within 5 feet that is willing or that has the Grappled, Incapacitated, or Restrained condition. Failure: 5 (1d4 + 3) Piercing damage plus 10 (3d6) Necrotic damage. The target’s Hit Point maximum decreases by an amount equal to the Necrotic damage taken, and the vampire regains Hit Points equal to that amount.; **Vampire Weakness**; **Running Water**; **Stake to the Heart**; **Sunlight**
-- Water Elemental: Whelm, in part: Until the grapple ends, the target has the Restrained condition, is suffocating unless it can breathe water, and takes 9 (2d8) Bludgeoning damage at the start of each of the elemental’s turns. The elemental can grapple one Large creature or up to two Medium or smaller creatures at a time with Whelm. As an action, a creature within 5 feet of the elemental can pull a creature out of it by succeeding on a DC 14 Strength (Athletics) check.; **Freeze**; **Water Form**
+- Water Elemental: Whelm, in part: Until the grapple ends, the target is suffocating unless it can breathe water, and takes 9 (2d8) Bludgeoning damage at the start of each of the elemental’s turns. The elemental can grapple one Large creature or up to two Medium or smaller creatures at a time with Whelm. As an action, a creature within 5 feet of the elemental can pull a creature out of it by succeeding on a DC 14 Strength (Athletics) check.; **Freeze**; **Water Form**
 - Werebear: Bite, in part: (Bear or Hybrid Form Only) Failure: The target is cursed If the cursed target drops to 0 Hit Points, it instead becomes a Werebear under the GM’s control and has 10 Hit Points. Constitution Saving Throw: DC 14.; Handaxe, in part: (Humanoid or Hybrid Form Only); Rend, in part: (Bear or Hybrid Form Only); **Shape-Shift**
 - Wraith: **Incorporeal Movement**; **Sunlight Sensitivity**; **Create Specter**
 - Xorn: **Earth Glide**; **Charge**
@@ -179,7 +178,7 @@ bold does nothing yet; one marked "in part" does the rest of what the book says.
 
 ## Challenge Rating 7
 
-- Giant Ape: Boulder Toss, in part: The ape hurls a boulder at a point it can see within 90 feet.; **Leap**
+- Giant Ape: **Leap**
 - Oni: **Regeneration**; **Shape-Shift**; **Invisibility**
 - Shield Guardian: **Bound**; **Regeneration**; **Spell Storing**; **Protection**
 - Stone Giant: Deflect Missile, in part: Trigger: The giant is hit by a ranged attack roll and takes Bludgeoning, Piercing, or Slashing damage from it. Response: The giant reduces the damage it takes from the attack by 11 (1d10 + 6), and if that damage is reduced to 0, the giant can redirect some of the attack’s force.
@@ -194,14 +193,13 @@ bold does nothing yet; one marked "in part" does the rest of what the book says.
 - Hezrou: **Stench**: Constitution Saving Throw: DC 16, any creature that starts its turn in a 10-foot Emanation originating from the hezrou. Failure: The target has the Poisoned condition until the start of its next turn.; **Magic Resistance**; **Leap**
 - Hydra: **Multiple Heads**; **Reactive Heads**
 - Tyrannosaurus Rex: Bite, in part: can’t be targeted by the tyrannosaurus’s Tail
-- Young Bronze Dragon: **Repulsion Breath**: Failure: The target is pushed up to 40 feet straight away from the dragon and has the Prone condition
 
 ## Challenge Rating 9
 
 - Bone Devil: Infernal Sting, in part: While Poisoned, the target can’t regain Hit Points.; **Magic Resistance**
 - Clay Golem: **Acid Absorption**; **Berserk**; **Immutable Form**; **Magic Resistance**; **Hasten**
 - Cloud Giant: **Misty Step**
-- Fire Giant: Hammer Throw, in part: the target is pushed up to 15 feet straight away from the giant and has Disadvantage on the next attack roll it makes before the end of its next turn
+- Fire Giant: Hammer Throw, in part: has Disadvantage on the next attack roll it makes before the end of its next turn
 - Glabrezu: **Magic Resistance**
 - Treant: **Siege Monster**; **Animate Trees**
 
@@ -215,7 +213,7 @@ bold does nothing yet; one marked "in part" does the rest of what the book says.
 ## Challenge Rating 11
 
 - Behir: **Swallow**: Dexterity Saving Throw: DC 18, one Large or smaller creature Grappled by the behir (the behir can have only one creature swallowed at a time). Failure: The behir swallows the target, which is no longer Grappled. While swallowed, a creature has the Blinded and Restrained conditions, has Total Cover against attacks and other effects outside the behir, and takes 21 (6d6) Acid damage at the start of each of the behir’s turns. If the behir takes 30 damage or more on a single turn from the swallowed creature, the behir must succeed on a DC 14 Constitution saving throw at the end of that turn or regurgitate the creature, which falls in a space within 10 feet of the behir and has the Prone condition. If the behir dies, a swallowed creature is no longer Restrained and can escape from the corpse by using 15 feet of movement, exiting Prone.
-- Djinni: **Create Whirlwind**: The djinni conjures a whirlwind at a point it can see within 120 feet. The whirlwind fills a 20-foot-radius, 60-foot-high Cylinder centered on that point. The whirlwind lasts until the djinni’s Concentration on it ends. The djinni can move the whirlwind up to 20 feet at the start of each of its turns. Whenever the whirlwind enters a creature’s space or a creature enters the whirlwind, that creature is subjected to the following effect. Strength Saving Throw: DC 17 (a creature makes this save only once per turn, and the djinni is unaffected). Failure: While in the whirlwind, the target has the Restrained condition and moves with the whirlwind. At the start of each of its turns, the Restrained target takes 21 (6d6) Thunder damage. At the end of each of its turns, the target repeats the save, ending the effect on itself on a success.; Storm Bolt, in part: range 120 feet.; **Magic Resistance**; **Wishes**
+- Djinni: **Create Whirlwind**: The djinni conjures a whirlwind at a point it can see within 120 feet. The whirlwind fills a 20-foot-radius, 60-foot-high Cylinder centered on that point. The whirlwind lasts until the djinni’s Concentration on it ends. The djinni can move the whirlwind up to 20 feet at the start of each of its turns. Whenever the whirlwind enters a creature’s space or a creature enters the whirlwind, that creature is subjected to the following effect. Strength Saving Throw: DC 17 (a creature makes this save only once per turn, and the djinni is unaffected). Failure: While in the whirlwind, the target has the Restrained condition and moves with the whirlwind. At the start of each of its turns, the Restrained target takes 21 (6d6) Thunder damage. At the end of each of its turns, the target repeats the save, ending the effect on itself on a success.; **Magic Resistance**; **Wishes**
 - Efreeti: **Magic Resistance**; **Wishes**
 - Horned Devil: Hurl Flame, in part: If the target is a flammable object that isn’t being worn or carried, it starts burning.; Infernal Tail, in part: the target receives an infernal wound if it doesn’t have one While wounded, the target loses 10 (3d6) Hit Points at the start of each of its turns. The wound closes after 1 minute, after a spell restores Hit Points to the target, or after the target or a creature within 5 feet of it takes an action to stanch the wound, doing so by succeeding on a DC 17 Wisdom (Medicine) check.; **Magic Resistance**
 - Remorhaz: **Swallow**: Strength Saving Throw: DC 19, one Large or smaller creature Grappled by the remorhaz (it can have up to two creatures swallowed at a time). Failure: The target is swallowed by the remorhaz, and the Grappled condition ends. A swallowed creature has the Blinded and Restrained conditions, it has Total Cover against attacks and other effects outside the remorhaz, and it takes 10 (3d6) Acid damage plus 10 (3d6) Fire damage at the start of each of the remorhaz’s turns. If the remorhaz takes 30 damage or more on a single turn from a creature inside it, the remorhaz must succeed on a DC 15 Constitution saving throw at the end of that turn or regurgitate all swallowed creatures, each of which falls in a space within 5 feet of the remorhaz and has the Prone condition. If the remorhaz dies, any swallowed creature no longer has the Restrained condition and can escape from the corpse by using 15 feet of movement, exiting Prone.; **Heat Aura**
@@ -244,7 +242,7 @@ bold does nothing yet; one marked "in part" does the rest of what the book says.
 
 ## Challenge Rating 15
 
-- Adult Bronze Dragon: **Repulsion Breath**: Failure: The target is pushed up to 60 feet straight away from the dragon and has the Prone condition; **Legendary Resistance**; **Guiding Light (Legendary Action)**; **Pounce (Legendary Action)**; **Thunderclap (Legendary Action)**
+- Adult Bronze Dragon: **Legendary Resistance**; **Guiding Light (Legendary Action)**; **Pounce (Legendary Action)**; **Thunderclap (Legendary Action)**
 - Adult Green Dragon: **Legendary Resistance**; **Mind Invasion (Legendary Action)**; **Noxious Miasma (Legendary Action)**; **Pounce (Legendary Action)**
 - Mummy Lord: Rotting Fist, in part: If the target is a creature, it is cursed While cursed, the target can’t regain Hit Points, it gains no benefit from finishing a Long Rest, and its Hit Point maximum decreases by 10 (3d6) every 24 hours that elapse. A creature dies and turns to dust if reduced to 0 Hit Points by this attack.; **Legendary Resistance**; **Magic Resistance**; **Whirlwind of Sand**; **Dread Command (Legendary Action)**; **Glare (Legendary Action)**; **Necrotic Strike (Legendary Action)**
 - Purple Worm: **Swallow**: Strength Saving Throw: DC 19, one Large or smaller creature Grappled by the worm (it can have up to three creatures swallowed at a time). Failure: The target is swallowed by the worm, and the Grappled condition ends. A swallowed creature has the Blinded and Restrained conditions, has Total Cover against attacks and other effects outside the worm, and takes 17 (5d6) Acid damage at the start of each of the worm’s turns. If the worm takes 30 damage or more on a single turn from a creature inside it, the worm must succeed on a DC 21 Constitution saving throw at the end of that turn or regurgitate all swallowed creatures, each of which falls in a space within 5 feet of the worm and has the Prone condition. If the worm dies, any swallowed creature no longer has the Restrained condition and can escape from the corpse using 20 feet of movement, exiting Prone.; **Tunneler**
@@ -283,7 +281,7 @@ bold does nothing yet; one marked "in part" does the rest of what the book says.
 
 ## Challenge Rating 22
 
-- Ancient Bronze Dragon: **Repulsion Breath**: Failure: The target is pushed up to 60 feet straight away from the dragon and has the Prone condition; **Legendary Resistance**; **Guiding Light (Legendary Action)**; **Pounce (Legendary Action)**; **Thunderclap (Legendary Action)**
+- Ancient Bronze Dragon: **Legendary Resistance**; **Guiding Light (Legendary Action)**; **Pounce (Legendary Action)**; **Thunderclap (Legendary Action)**
 - Ancient Green Dragon: **Legendary Resistance**; **Mind Invasion (Legendary Action)**; **Noxious Miasma (Legendary Action)**; **Pounce (Legendary Action)**
 
 ## Challenge Rating 23
@@ -299,4 +297,4 @@ bold does nothing yet; one marked "in part" does the rest of what the book says.
 
 ## Challenge Rating 30
 
-- Tarrasque: Bite, in part: Until the grapple ends, the target has the Restrained condition and can’t teleport.; **Swallow**: Strength Saving Throw: DC 27, one Large or smaller creature Grappled by the tarrasque (it can have up to six creatures swallowed at a time). Failure: The target is swallowed, and the Grappled condition ends. A swallowed creature has the Blinded and Restrained conditions and can’t teleport, it has Total Cover against attacks and other effects outside the tarrasque, and it takes 56 (16d6) Acid damage at the start of each of the tarrasque’s turns. If the tarrasque takes 60 damage or more on a single turn from a creature inside it, the tarrasque must succeed on a DC 20 Constitution saving throw at the end of that turn or regurgitate all swallowed creatures, each of which falls in a space within 10 feet of the tarrasque and has the Prone condition. If the tarrasque dies, any swallowed creature no longer has the Restrained condition and can escape from the corpse using 20 feet of movement, exiting Prone.; **Thunderous Bellow**: Constitution Saving Throw: DC 27, each creature and each object that isn’t being worn or carried in a 150-foot Cone. Failure: 78 (12d12) Thunder damage, and the target has the Deafened and Frightened conditions until the end of its next turn. Success: Half damage only.; **Legendary Resistance**; **Magic Resistance**; **Reflective Carapace**; **Siege Monster**; **Onslaught (Legendary Action)**; **World-Shaking Movement (Legendary Action)**
+- Tarrasque: Bite, in part: Until the grapple ends, the target can’t teleport.; **Swallow**: Strength Saving Throw: DC 27, one Large or smaller creature Grappled by the tarrasque (it can have up to six creatures swallowed at a time). Failure: The target is swallowed, and the Grappled condition ends. A swallowed creature has the Blinded and Restrained conditions and can’t teleport, it has Total Cover against attacks and other effects outside the tarrasque, and it takes 56 (16d6) Acid damage at the start of each of the tarrasque’s turns. If the tarrasque takes 60 damage or more on a single turn from a creature inside it, the tarrasque must succeed on a DC 20 Constitution saving throw at the end of that turn or regurgitate all swallowed creatures, each of which falls in a space within 10 feet of the tarrasque and has the Prone condition. If the tarrasque dies, any swallowed creature no longer has the Restrained condition and can escape from the corpse using 20 feet of movement, exiting Prone.; **Thunderous Bellow**: Constitution Saving Throw: DC 27, each creature and each object that isn’t being worn or carried in a 150-foot Cone. Failure: 78 (12d12) Thunder damage, and the target has the Deafened and Frightened conditions until the end of its next turn. Success: Half damage only.; **Legendary Resistance**; **Magic Resistance**; **Reflective Carapace**; **Siege Monster**; **Onslaught (Legendary Action)**; **World-Shaking Movement (Legendary Action)**

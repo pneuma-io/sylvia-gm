@@ -223,8 +223,10 @@
       if (state.activeSessionRole === 'dm') {
         const loaded = await renderRulesetPanels(campaignId, true, opening?.id);
         if (!stillSelected()) return;
-        updateCampaignOpening(opening, 'panels', loaded ? 'ready' : 'error');
-        if (!loaded && opening)
+        // No answer means a newer read overtook this one and draws the panels itself: nothing failed.
+        const failed = loaded === false;
+        updateCampaignOpening(opening, 'panels', failed ? 'error' : 'ready');
+        if (failed && opening)
           renderRulesetPanelProjection(gamePanels().loading(campaignId, openingSessionId, 'error'));
       }
     };

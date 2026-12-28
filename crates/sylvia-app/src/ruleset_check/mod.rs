@@ -104,7 +104,7 @@ pub const RULES: &[Rule] = &[
     Rule { code: "character_building_shape", requires: "each part of character_building is a mapping" },
     Rule { code: "character_building_unknown_key", requires: "character_building uses only the fields its format defines" },
     Rule { code: "character_building_field", requires: "each text field of character_building is non-empty text" },
-    Rule { code: "character_building_empty", requires: "character_building declares creation, advancement or both" },
+    Rule { code: "character_building_empty", requires: "character_building declares creation, advancement or after_update" },
     Rule { code: "character_building_choice_id", requires: "each choice has a usable id" },
     Rule { code: "character_building_pick", requires: "each choice is answered by a part that exists" },
     Rule { code: "character_building_expression_invalid", requires: "every character_building expression parses" },
