@@ -708,5 +708,182 @@
         {"at": "hero.sneak_effects_ready", "equals": [], "book": "allowed"}
       ]}
     ]
+  },
+  "rogue.cunning_strike/withdraw": {
+    "hero": {"level": 5, "abilities": {"dexterity": 18}, "holds": {"main_hand": "rapier", "off_hand": null}},
+    "fight": true,
+    "at": 35,
+    "before_the_fight": [
+      {
+        "record_srd_creature_relationship": {"actor_state": "wolf-1", "toward_state": "hero", "attitude": "hostile"}
+      }
+    ],
+    "others": [{"creature_id": "wolf-2", "at": [30, 5], "name": "Second Wolf"}],
+    "rolls": [[20, 15], [20, 2], [6, 4], [6, 6], [8, 5]],
+    "steps": [
+      {"press": "cunning_strike_withdraw", "shows": [{"at": "answered.status", "equals": "committed"}]},
+      {
+        "do": [
+          {"move_srd_scene_creature": {"actor_state": "hero", "destination": [30, 0, 0]}},
+          {
+            "resolve_combat_attack": {
+              "actor": "hero",
+              "target": "wolf-1",
+              "weapon": "rapier",
+              "attack_sequence": "primary",
+              "use_graze_on_miss": false,
+              "attack_mode": "melee",
+              "attack_ability": "dexterity",
+              "circumstantial_modifier": 0,
+              "advantage": true,
+              "disadvantage": false,
+              "target_is_charmer": false,
+              "fear_source_in_sight": false,
+              "wielding_two_handed": false
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "did.1.context._sneak_attack_note", "equals": "Withdraw: you can move now"},
+          {"at": "hero.movement_remaining", "equals": 0, "feet": true}
+        ]
+      },
+      {
+        "press": "withdraw_move",
+        "on": [15, 0, 3],
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "answered.context._own_moved", "equals": 15.0, "book": "extra_movement", "feet": true},
+          {"at": "state.pending_srd_movement", "equals": null, "book": "opportunity_attacks_provoked"},
+          {"at": "map.entities.0.position", "equals": [15.0, 0.0, 0.0]}
+        ]
+      }
+    ]
+  },
+  "rogue.cunning_strike/withdraw-odd": {
+    "hero": {
+      "level": 5,
+      "abilities": {"dexterity": 18},
+      "holds": {"main_hand": "rapier", "off_hand": null},
+      "state": {"speed": 25}
+    },
+    "fight": true,
+    "rolls": [[20, 15], [20, 2], [6, 4], [6, 6], [8, 5]],
+    "steps": [
+      {"press": "cunning_strike_withdraw", "shows": [{"at": "answered.status", "equals": "committed"}]},
+      {
+        "do": [
+          {
+            "resolve_combat_attack": {
+              "actor": "hero",
+              "target": "wolf-1",
+              "weapon": "rapier",
+              "attack_sequence": "primary",
+              "use_graze_on_miss": false,
+              "attack_mode": "melee",
+              "attack_ability": "dexterity",
+              "circumstantial_modifier": 0,
+              "advantage": true,
+              "disadvantage": false,
+              "target_is_charmer": false,
+              "fear_source_in_sight": false,
+              "wielding_two_handed": false
+            }
+          }
+        ],
+        "shows": [{"at": "did.0.status", "equals": "action_committed"}]
+      },
+      {
+        "press": "withdraw_move",
+        "on": [-12, 0, 3],
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "answered.context._own_most", "book": "extra_movement"},
+          {"at": "map.entities.0.position", "equals": [-12.0, 0.0, 0.0]}
+        ]
+      }
+    ]
+  },
+  "rogue.cunning_strike/two-effects": {
+    "hero": {"level": 5, "abilities": {"dexterity": 18}, "holds": {"main_hand": "rapier", "off_hand": null}},
+    "fight": true,
+    "steps": [
+      {"press": "cunning_strike_trip", "shows": [{"at": "answered.status", "equals": "committed"}]},
+      {
+        "press": "cunning_strike_withdraw",
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "hero.sneak_effects_ready", "equals": ["withdraw"], "book": "allowed"}
+        ]
+      }
+    ]
+  },
+  "rogue.cunning_strike/withdraw-cost": {
+    "hero": {"level": 5, "abilities": {"dexterity": 18}, "holds": {"main_hand": "rapier", "off_hand": null}},
+    "fight": true,
+    "rolls": [[20, 15], [20, 2], [6, 4], [6, 6], [8, 5]],
+    "steps": [
+      {"press": "cunning_strike_withdraw", "shows": [{"at": "answered.status", "equals": "committed"}]},
+      {
+        "do": [
+          {
+            "resolve_combat_attack": {
+              "actor": "hero",
+              "target": "wolf-1",
+              "weapon": "rapier",
+              "attack_sequence": "primary",
+              "use_graze_on_miss": false,
+              "attack_mode": "melee",
+              "attack_ability": "dexterity",
+              "circumstantial_modifier": 0,
+              "advantage": true,
+              "disadvantage": false,
+              "target_is_charmer": false,
+              "fear_source_in_sight": false,
+              "wielding_two_handed": false
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.0.context._sneak_attack_roll.count", "equals": 2, "book": "sneak_dice"}
+        ]
+      }
+    ]
+  },
+  "rogue.improved_cunning_strike/one-effect": {
+    "hero": {"level": 11, "abilities": {"dexterity": 20}, "holds": {"main_hand": "rapier", "off_hand": null}},
+    "fight": true,
+    "rolls": [[20, 15], [20, 2], [6, 1], [6, 1], [6, 1], [6, 1], [6, 1], [8, 1]],
+    "steps": [
+      {"press": "cunning_strike_withdraw", "shows": [{"at": "answered.status", "equals": "committed"}]},
+      {
+        "do": [
+          {
+            "resolve_combat_attack": {
+              "actor": "hero",
+              "target": "wolf-1",
+              "weapon": "rapier",
+              "attack_sequence": "primary",
+              "use_graze_on_miss": false,
+              "attack_mode": "melee",
+              "attack_ability": "dexterity",
+              "circumstantial_modifier": 0,
+              "advantage": true,
+              "disadvantage": false,
+              "target_is_charmer": false,
+              "fear_source_in_sight": false,
+              "wielding_two_handed": false
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.0.context._sneak_attack_roll.count", "equals": 5, "book": "sneak_dice"}
+        ]
+      }
+    ]
   }
 }

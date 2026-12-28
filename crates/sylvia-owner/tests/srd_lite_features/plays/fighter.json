@@ -862,5 +862,165 @@
         {"at": "answered.context._adjusted_total", "book": "total"}
       ]}
     ]
-  }
+  },
+  "fighter.tactical_shift/shift": {
+    "hero": {"level": 5, "pools": {"second_wind": [2, 2]}, "max_hp": 50, "state": {"hp": 20}},
+    "fight": true,
+    "at": 35,
+    "before_the_fight": [
+      {
+        "record_srd_creature_relationship": {"actor_state": "wolf-1", "toward_state": "hero", "attitude": "hostile"}
+      }
+    ],
+    "rolls": [[10, 7]],
+    "steps": [
+      {
+        "do": [
+          {"move_srd_scene_creature": {"actor_state": "hero", "destination": [30, 0, 0]}},
+          {"use_srd_second_wind": {"actor": "hero"}}
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "map.entities.0.position", "equals": [30.0, 0.0, 0.0]},
+          {"at": "hero.movement_remaining", "equals": 0, "feet": true}
+        ]
+      },
+      {
+        "press": "tactical_shift",
+        "on": [15, 0, 3],
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "answered.context._own_moved", "equals": 15.0, "book": "extra_movement", "feet": true},
+          {"at": "state.pending_srd_movement", "equals": null, "book": "opportunity_attacks_provoked"},
+          {"at": "map.entities.0.position", "equals": [15.0, 0.0, 0.0]},
+          {"at": "hero.movement_remaining", "equals": 0, "feet": true},
+          {"at": "wolf.reaction_available", "equals": true}
+        ]
+      },
+      {
+        "press": "tactical_shift",
+        "on": [10, 0, 3],
+        "refused": true,
+        "shows": [{"at": "answered.refused", "equals": "Use Second Wind first. You can then move this turn."}]
+      }
+    ]
+  },
+  "fighter.tactical_shift/odd-speed": {
+    "hero": {"level": 5, "pools": {"second_wind": [2, 2]}, "max_hp": 50, "state": {"hp": 20, "speed": 25}},
+    "fight": true,
+    "rolls": [[10, 7]],
+    "steps": [
+      {
+        "do": [{"use_srd_second_wind": {"actor": "hero"}}],
+        "shows": [{"at": "did.0.status", "equals": "action_committed"}]
+      },
+      {
+        "press": "tactical_shift",
+        "on": [-12, 0, 3],
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "answered.context._own_most", "book": "extra_movement"},
+          {"at": "map.entities.0.position", "equals": [-12.0, 0.0, 0.0]},
+          {"at": "hero.movement_remaining", "equals": 25, "feet": true}
+        ]
+      }
+    ]
+  },
+  "fighter.tactical_shift/tactical-mind": {
+    "hero": {"level": 5, "pools": {"second_wind": [2, 2]}, "max_hp": 50, "state": {"hp": 20}},
+    "fight": true,
+    "rolls": [[20, 2], [20, 2], [10, 6]],
+    "steps": [
+      {
+        "do": [
+          {
+            "study_srd_action": {
+              "actor": "hero",
+              "skill": "arcana",
+              "target_number": 10,
+              "circumstantial_modifier": 0,
+              "advantage": false,
+              "disadvantage": false
+            }
+          }
+        ],
+        "asks": true,
+        "shows": [{"at": "answered.choice.choice_id", "equals": "srd-second-chance"}]
+      },
+      {
+        "answer": "use",
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "hero.own_move_turns", "equals": null, "book": "extra_movement"}
+        ]
+      }
+    ]
+  },
+  "fighter.tactical_shift/level-4": {
+    "hero": {"level": 4, "pools": {"second_wind": [2, 2]}, "max_hp": 50, "state": {"hp": 20}},
+    "fight": true,
+    "rolls": [[10, 7]],
+    "steps": [
+      {
+        "do": [{"use_srd_second_wind": {"actor": "hero"}}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "hero.own_move_turns", "equals": null, "book": "extra_movement"}
+        ]
+      }
+    ]
+  },
+  "fighter.champion.remarkable_athlete/critical-move": {
+    "hero": {"level": 3, "abilities": {"strength": 16}},
+    "fight": true,
+    "initiative": [19, 18, 1],
+    "at": 35,
+    "before_the_fight": [
+      {
+        "record_srd_creature_relationship": {"actor_state": "wolf-1", "toward_state": "hero", "attitude": "hostile"}
+      }
+    ],
+    "rolls": [[20, 20], [6, 1], [6, 2], [6, 3], [6, 4]],
+    "steps": [
+      {
+        "do": [
+          {"move_srd_scene_creature": {"actor_state": "hero", "destination": [30, 0, 0]}},
+          {
+            "resolve_combat_attack": {
+              "actor": "hero",
+              "target": "wolf-1",
+              "weapon": "greatsword",
+              "attack_sequence": "primary",
+              "use_graze_on_miss": false,
+              "attack_mode": "melee",
+              "attack_ability": "strength",
+              "circumstantial_modifier": 0,
+              "advantage": false,
+              "disadvantage": false,
+              "target_is_charmer": false,
+              "fear_source_in_sight": false,
+              "wielding_two_handed": true
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "did.1.context._attack_outcome", "equals": "critical_hit"}
+        ]
+      },
+      {
+        "press": "remarkable_athlete",
+        "on": [15, 0, 3],
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "answered.context._own_moved", "equals": 15.0, "book": "extra_movement", "feet": true},
+          {"at": "state.pending_srd_movement", "equals": null, "book": "opportunity_attacks_provoked"},
+          {"at": "map.entities.0.position", "equals": [15.0, 0.0, 0.0]}
+        ]
+      }
+    ]
+  },
+  "fighter.champion.remarkable_athlete/critical-off-turn": {"waits": "The move after a Critical Hit made on somebody else's turn isn't there yet."}
 }

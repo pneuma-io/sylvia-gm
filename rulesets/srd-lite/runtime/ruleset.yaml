@@ -12354,6 +12354,7 @@ definitions:
   srd_sneak_effects:
     trip: {name: Trip, dice: 1}
     poison: {name: Poison, dice: 1}
+    withdraw: {name: Withdraw, dice: 1}
   srd_counts_in_words: [none, one, two, three, four, five, six, seven, eight, nine, ten]
   srd_slot_choices:
   - []
@@ -17588,7 +17589,7 @@ definitions:
       record:
         fighter: champion
       name: Champion
-      note: 'Critical Hits on a roll of 19 or 20. Advantage on Initiative rolls and Strength (Athletics) checks.'
+      note: 'Critical Hits on a roll of 19 or 20, and a move of its own after one. Advantage on Initiative rolls and Strength (Athletics) checks.'
       choices: []
     monk:
     - id: warrior_of_the_open_hand
@@ -53025,6 +53026,8 @@ state_kinds:
       sneak_effects_ready: {type: array, items: {type: string}}
       sneak_effects_turn: {type: [integer, 'null']}
       sneak_effects_due: {type: array, items: {type: string}}
+      # For each feature that gave a move of its own, the turn it can be made on.
+      own_move_turns: {type: object}
       creatures_attacked: {type: object}
       weapon_sets:
         type: [object, 'null']
@@ -53281,9 +53284,17 @@ character_features:
       changes:
         resistances: list
         condition_immunities: list
+    # Something the holder did on their own turn that can bring a move of its own. Each of `moves` names the feature
+    # whose button makes it, before the turn ends.
+    may_move:
+      gives:
+        after: [second_wind, critical_hit, withdraw]
+      changes:
+        moves: list
     rage_begins:
       changes:
         conditions_ended: list
+        half_speed_more: any
     heals:
       gives:
         by: [spell, class_feature]
@@ -53406,7 +53417,8 @@ character_features:
             actor.data.abilities.strength))
     remarkable_athlete:
       label: Remarkable Athlete
-      text: You have Advantage on Initiative rolls and Strength (Athletics) checks.
+      text: You have Advantage on Initiative rolls and Strength (Athletics) checks. After a Critical Hit on your turn, you
+        can move up to half your Speed without provoking Opportunity Attacks.
       held_by: {subclass: champion, level: 3}
       answers:
       - at: test
@@ -53414,6 +53426,80 @@ character_features:
         changes: {advantage: true}
       - at: initiative_roll
         changes: {advantage: true}
+      - at: may_move
+        when: after == 'critical_hit'
+        changes: {moves: "'remarkable_athlete'"}
+      use:
+        chosen: {feature_point: Choose a spot on the map first.}
+        needs:
+        - condition: combat.encounter_active == true and state.spatial_scene != null
+          reason: There is no fight.
+        - condition: combat.active_actor == _actor_state_id and value_or(actor_state.own_move_turns.remarkable_athlete, -1) == value_or(combat.turn_sequence,
+            -2)
+          reason: Score a Critical Hit first. You can then move this turn.
+        steps:
+        - call: take_srd_own_move
+          params:
+            actor_state: '{_actor_state_id}'
+            feature: remarkable_athlete
+            destination: '{feature_point}'
+          export_context:
+            _own_moved: _own_moved
+            _own_most: _own_most
+        - list_push:
+            list: _feature_rows
+            value: {label: "'Moved'", value: "text(floor(_own_moved + 0.5)) + ' of ' + text(_own_most) + ' feet'"}
+        - list_push:
+            list: _feature_rows
+            value: {label: "'Opportunity Attacks'", value: "'None'"}
+        - publish:
+            fields:
+              _feature: _feature
+              _feature_rows: _feature_rows
+              actor: {data: {name: actor.data.name}}
+    tactical_shift:
+      label: Tactical Shift
+      text: When you use Second Wind on your turn, you can move up to half your Speed without provoking Opportunity Attacks.
+      held_by: {class: fighter, level: 5}
+      answers:
+        at: may_move
+        when: after == 'second_wind'
+        changes: {moves: "'tactical_shift'"}
+      use:
+        chosen: {feature_point: Choose a spot on the map first.}
+        needs:
+        - condition: combat.encounter_active == true and state.spatial_scene != null
+          reason: There is no fight.
+        - condition: combat.active_actor == _actor_state_id and value_or(actor_state.own_move_turns.tactical_shift, -1) == value_or(combat.turn_sequence,
+            -2)
+          reason: Use Second Wind first. You can then move this turn.
+        steps:
+        - call: take_srd_own_move
+          params:
+            actor_state: '{_actor_state_id}'
+            feature: tactical_shift
+            destination: '{feature_point}'
+          export_context:
+            _own_moved: _own_moved
+            _own_most: _own_most
+        - list_push:
+            list: _feature_rows
+            value: {label: "'Moved'", value: "text(floor(_own_moved + 0.5)) + ' of ' + text(_own_most) + ' feet'"}
+        - list_push:
+            list: _feature_rows
+            value: {label: "'Opportunity Attacks'", value: "'None'"}
+        - publish:
+            fields:
+              _feature: _feature
+              _feature_rows: _feature_rows
+              actor: {data: {name: actor.data.name}}
+    instinctive_pounce:
+      label: Instinctive Pounce
+      text: When you enter your Rage in a fight, you can move up to half your Speed more this turn.
+      held_by: {class: barbarian, level: 7}
+      answers:
+        at: rage_begins
+        changes: {half_speed_more: true}
     improved_critical:
       label: Improved Critical
       text: A hit with a weapon or an Unarmed Strike is a Critical Hit on a roll of 19 or 20.
@@ -53487,6 +53573,70 @@ character_features:
         - list_push:
             list: _feature_rows
             value: {label: "'Now'", value: _sneak_effect_said}
+        - publish:
+            fields:
+              _feature: _feature
+              _feature_rows: _feature_rows
+              actor: {data: {name: actor.data.name}}
+    cunning_strike_withdraw:
+      label: 'Cunning Strike: Withdraw'
+      text: Give up one die of your next Sneak Attack this turn. After it hits, you can move up to half your Speed without
+        provoking Opportunity Attacks. Press it again to take it back.
+      held_by: {class: rogue, level: 5}
+      use:
+        # Nothing is given up until a Sneak Attack hits. Taking it back is always open.
+        needs:
+        - condition: combat.encounter_active == true and combat.turn_active == true
+          reason: There is no fight.
+        - condition: actor_state.sneak_attack_turn == null or actor_state.sneak_attack_turn != combat.turn_sequence
+          reason: You have already used Sneak Attack this turn.
+        steps:
+        - call: ready_srd_sneak_effect
+          params:
+            actor_state: '{_actor_state_id}'
+            effect: withdraw
+            level: '{_feature.level}'
+          export_context:
+            _sneak_effect_said: _sneak_effect_said
+        - list_push:
+            list: _feature_rows
+            value: {label: "'Now'", value: _sneak_effect_said}
+        - publish:
+            fields:
+              _feature: _feature
+              _feature_rows: _feature_rows
+              actor: {data: {name: actor.data.name}}
+    withdraw_move:
+      label: Withdraw
+      text: After a Sneak Attack that gave up a die for it, move up to half your Speed without provoking Opportunity Attacks.
+      held_by: {class: rogue, level: 5}
+      answers:
+        at: may_move
+        when: after == 'withdraw'
+        changes: {moves: "'withdraw_move'"}
+      use:
+        chosen: {feature_point: Choose a spot on the map first.}
+        needs:
+        - condition: combat.encounter_active == true and state.spatial_scene != null
+          reason: There is no fight.
+        - condition: combat.active_actor == _actor_state_id and value_or(actor_state.own_move_turns.withdraw_move, -1) == value_or(combat.turn_sequence,
+            -2)
+          reason: Make Withdraw ready and hit with a Sneak Attack first.
+        steps:
+        - call: take_srd_own_move
+          params:
+            actor_state: '{_actor_state_id}'
+            feature: withdraw_move
+            destination: '{feature_point}'
+          export_context:
+            _own_moved: _own_moved
+            _own_most: _own_most
+        - list_push:
+            list: _feature_rows
+            value: {label: "'Moved'", value: "text(floor(_own_moved + 0.5)) + ' of ' + text(_own_most) + ' feet'"}
+        - list_push:
+            list: _feature_rows
+            value: {label: "'Opportunity Attacks'", value: "'None'"}
         - publish:
             fields:
               _feature: _feature
@@ -99815,6 +99965,20 @@ tools:
               condition: '{_rage_condition}'
             condition: _rage_condition in actor_state.conditions
       - set:
+          field: _rage_move
+          value: null
+      - condition: _features.half_speed_more == true and combat.turn_active == true and combat.active_actor == _actor_state_id
+        on_true:
+        - call: add_srd_own_movement
+          params:
+            actor_state: '{_actor_state_id}'
+            only: false
+          export_context:
+            _own_most: _own_most
+        - set:
+            field: _rage_move
+            value: text(_own_most) + ' feet more this turn'
+      - set:
           field: _rage_concentration_ended
           value: null
       - condition: actor_state.concentration_spell_id != null
@@ -99861,6 +100025,10 @@ tools:
         - label: Rages left
           value:
             path: context._rage_uses_left
+        - label: Movement
+          value:
+            path: context._rage_move
+          optional: true
         details_label: While raging
         details:
         - label: Resistance
@@ -100070,6 +100238,11 @@ tools:
     - set:
         field: _hit_extra_text
         value: null
+    - call: grant_srd_own_moves
+      params:
+        actor_state: '{_actor_state_id}'
+        after: critical_hit
+      condition: actor_state.creature_kind == 'character' and critical_hit == true
     - condition: actor_state.creature_kind == 'character' and attack_ability != null
       on_true:
       - moment:
@@ -100398,9 +100571,166 @@ tools:
     - param_actor_state_d3c054b169a46c77
     - name: effect
       type: enum
-      enum_values: [trip, poison]
+      enum_values: [trip, poison, withdraw]
     - name: level
       type: integer
+  grant_srd_own_moves:
+    description: What actor_state just did on its own turn, named by `after`, can bring a move of its own. Each feature
+      that gives one is noted with this turn, and its button is on until the turn ends or the move is made.
+    effects:
+    - condition: combat.encounter_active == true and combat.turn_active == true and combat.active_actor == _actor_state_id
+        and combat.turn_sequence != null
+      on_true:
+      - moment:
+          name: may_move
+          holder: actor_state
+          gives:
+            after: after
+        store_as: _own_move_features
+      - set:
+          field: _own_moves
+          value: _own_move_features.moves
+      - set:
+          field: actor_state.own_move_turns
+          value: {}
+        condition: len(_own_moves) > 0 and actor_state.own_move_turns == null
+      - for_each:
+          collection: _own_moves
+          as: _own_move
+          do:
+          - set:
+              field: actor_state.own_move_turns.{_own_move}
+              value: combat.turn_sequence
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - name: after
+      type: enum
+      enum_values: [second_wind, critical_hit, withdraw]
+  add_srd_own_movement:
+    description: Half of actor_state's Speed, rounded down, on top of the movement it has this turn; or, with `only`,
+      in place of it. Exports _own_most, those feet, _own_mode, how it goes, and _own_spent, the movement it had spent.
+    effects:
+    - set:
+        field: _own_dashes
+        value: value_or(actor_state.dashes_taken, 0)
+    - set:
+        field: _own_spent
+        value: value_or(actor_state.movement_spent, 0)
+    - set:
+        field: actor_state.dashes_taken
+        value: 0
+    - set:
+        field: actor_state.movement_spent
+        value: 0
+    - set:
+        field: combat.movement_mode
+        value: '''walk'''
+    - call: refresh_srd_movement_budget
+      params:
+        actor_state: '{_actor_state_id}'
+    - set:
+        field: _own_most
+        value: actor_state.movement_remaining // 2
+    - set:
+        field: _own_mode
+        value: if(actor_state.flying_aloft == true, 'fly', 'walk')
+    - set:
+        field: combat.movement_mode
+        value: _own_mode
+    - set:
+        field: actor_state.dashes_taken
+        value: _own_dashes
+    - call: refresh_srd_movement_budget
+      params:
+        actor_state: '{_actor_state_id}'
+    # Speed lost since it was spent doesn't eat into this move.
+    - set:
+        field: _own_spent
+        value: min(_own_spent, actor_state.movement_remaining)
+    - set:
+        field: actor_state.movement_spent
+        value: if(only == true, actor_state.movement_remaining, _own_spent) - _own_most
+    - call: refresh_srd_movement_budget
+      params:
+        actor_state: '{_actor_state_id}'
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - name: only
+      type: boolean
+    - param_lasting_state_f791c68f01bb49c8
+  take_srd_own_move:
+    description: A move a feature gives, by the ordinary rules of movement, up to half the Speed and apart from the
+      turn's own movement. It provokes no Opportunity Attacks. Exports _own_moved, the feet it went, and _own_most.
+    effects:
+    - set:
+        field: actor_state.own_move_turns.{feature}
+        value: null
+    - call: add_srd_own_movement
+      params:
+        actor_state: '{_actor_state_id}'
+        only: true
+      export_context:
+        _own_most: _own_most
+        _own_mode: _own_mode
+        _own_spent: _own_spent
+    - require:
+        condition: _own_most > 0
+        error: Your Speed is 0, so you can't move.
+    # The spot is the one pointed at, on the level the character is on.
+    - call: srd_information_scene_entity
+      params:
+        subject: '{_actor_state_id}'
+      export_context:
+        _own_place: _info_position
+    - set:
+        field: _own_spot
+        value:
+        - destination[0]
+        - destination[1]
+        - _own_place[2]
+    - set:
+        field: _own_disengaged
+        value: combat.disengaged_actor
+    - set:
+        field: combat.disengaged_actor
+        value: _actor_state_id
+    - call: move_srd_scene_creature
+      params:
+        actor_state: '{_actor_state_id}'
+        destination: '{_own_spot}'
+        mode: '{_own_mode}'
+        told_by_caller: true
+      export_context:
+        _own_moved: _scene_movement_distance
+    - set:
+        field: combat.disengaged_actor
+        value: _own_disengaged
+    - set:
+        field: actor_state.movement_spent
+        value: _own_spent
+    - call: refresh_srd_movement_budget
+      params:
+        actor_state: '{_actor_state_id}'
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - name: feature
+      type: string
+    - name: destination
+      type: array
+      items:
+        type: number
+      min_items: 3
+      max_items: 3
+    - param_lasting_state_f791c68f01bb49c8
   settle_srd_sneak_effects:
     description: What a Sneak Attack does for the dice it gave up, once its damage is dealt. Exports _sneak_attack_note,
       a line for the attack's card, after what `note` said already.
@@ -100414,7 +100744,19 @@ tools:
     - set:
         field: actor_state.sneak_effects_due
         value: []
-    - condition: target_state.is_alive == true and target_state.hp > 0
+    - condition: "'withdraw' in _sneak_due"
+      on_true:
+      - call: grant_srd_own_moves
+        params:
+          actor_state: '{_actor_state_id}'
+          after: withdraw
+      - set:
+          field: _sneak_line
+          value: '''Withdraw: you can move now'''
+      - set:
+          field: _sneak_attack_note
+          value: if(_sneak_attack_note == null, _sneak_line, _sneak_attack_note + '; ' + _sneak_line)
+    - condition: target_state.is_alive == true and target_state.hp > 0 and ('trip' in _sneak_due or 'poison' in _sneak_due)
       on_true:
       - call: read_srd_character_sheet
         params:
@@ -100435,78 +100777,80 @@ tools:
           collection: _sneak_due
           as: _sneak_effect
           do:
-          - set:
-              field: _sneak_condition
-              value: if(_sneak_effect == 'trip', 'prone', 'poisoned')
-          - set:
-              field: _sneak_ability
-              value: if(_sneak_effect == 'trip', 'dexterity', 'constitution')
-          - call: check_srd_target_condition_immunity
-            params:
-              target_state: '{_target_state_id}'
-              condition: '{_sneak_condition}'
-              source_state_id: '{_actor_state_id}'
-              source_is_magical: false
-            export_context:
-              _sneak_immune: _source_condition_immune
-          - set:
-              field: _sneak_line
-              value: _card_name_first + if(_sneak_effect == 'trip', " can't be knocked Prone", " can't be Poisoned")
-          - condition: _sneak_immune != true
+          - condition: _sneak_effect != 'withdraw'
             on_true:
             - set:
-                field: _sneak_save_modifier
-                value: 0
+                field: _sneak_condition
+                value: if(_sneak_effect == 'trip', 'prone', 'poisoned')
             - set:
-                field: _sneak_save_modifier
-                value: target_state.saving_throw_modifiers[_sneak_ability]
-              condition: target_state.saving_throw_modifiers != null and target_state.saving_throw_modifiers[_sneak_ability] != null
-            - call: d20_test
+                field: _sneak_ability
+                value: if(_sneak_effect == 'trip', 'dexterity', 'constitution')
+            - call: check_srd_target_condition_immunity
               params:
-                actor_state: '{_target_state_id}'
-                ability: '{_sneak_ability}'
-                kind: saving_throw
-                proficiency_factor: none
-                circumstantial_modifier: 0
-                target_number: '{_sneak_dc}'
-                advantage: false
-                disadvantage: false
-                forego_save: false
-                ability_modifier: '{_sneak_save_modifier}'
-                proficiency_bonus: 0
-              export_context:
-                _sneak_save_total: _adjusted_total
-                _sneak_save_outcome: _outcome
-            - call: apply_srd_condition
-              params:
-                target: '{_target_state_id}'
-                condition: prone
-                source_state_id: '{_actor_state_id}'
-              condition: _sneak_save_outcome == 'failure' and _sneak_effect == 'trip'
-            - set:
-                field: _sneak_conditions
-                value: definitions.srd_feature_conditions.cunning_strike_poison
-            - call: afflict_srd_feature_target
-              params:
-                actor_state: '{_actor_state_id}'
                 target_state: '{_target_state_id}'
-                save_dc: '{_sneak_dc}'
-                save_ability: constitution
-                feature: cunning_strike_poison
-                conditions: '{_sneak_conditions}'
-                duration_rounds: 10
-                repeat_save_timing: end_of_target_turn
-                control_profile: none
-                magical: false
-              condition: _sneak_save_outcome == 'failure' and _sneak_effect == 'poison'
+                condition: '{_sneak_condition}'
+                source_state_id: '{_actor_state_id}'
+                source_is_magical: false
+              export_context:
+                _sneak_immune: _source_condition_immune
             - set:
                 field: _sneak_line
-                value: _card_name_first + if(_sneak_effect == 'trip', if(_sneak_save_outcome == 'failure', ' falls Prone', ' stays standing'), if(_sneak_save_outcome
-                  == 'failure', ' is Poisoned', ' is not Poisoned')) + if(_card_unseen == true, '', ' (' + if(_sneak_effect == 'trip', 'Trip, Dexterity', 'Poison, Constitution')
-                  + ' save ' + text(_sneak_save_total) + ' against ' + text(_sneak_dc) + ')')
-          - set:
-              field: _sneak_attack_note
-              value: if(_sneak_attack_note == null, _sneak_line, _sneak_attack_note + '; ' + _sneak_line)
+                value: _card_name_first + if(_sneak_effect == 'trip', " can't be knocked Prone", " can't be Poisoned")
+            - condition: _sneak_immune != true
+              on_true:
+              - set:
+                  field: _sneak_save_modifier
+                  value: 0
+              - set:
+                  field: _sneak_save_modifier
+                  value: target_state.saving_throw_modifiers[_sneak_ability]
+                condition: target_state.saving_throw_modifiers != null and target_state.saving_throw_modifiers[_sneak_ability] != null
+              - call: d20_test
+                params:
+                  actor_state: '{_target_state_id}'
+                  ability: '{_sneak_ability}'
+                  kind: saving_throw
+                  proficiency_factor: none
+                  circumstantial_modifier: 0
+                  target_number: '{_sneak_dc}'
+                  advantage: false
+                  disadvantage: false
+                  forego_save: false
+                  ability_modifier: '{_sneak_save_modifier}'
+                  proficiency_bonus: 0
+                export_context:
+                  _sneak_save_total: _adjusted_total
+                  _sneak_save_outcome: _outcome
+              - call: apply_srd_condition
+                params:
+                  target: '{_target_state_id}'
+                  condition: prone
+                  source_state_id: '{_actor_state_id}'
+                condition: _sneak_save_outcome == 'failure' and _sneak_effect == 'trip'
+              - set:
+                  field: _sneak_conditions
+                  value: definitions.srd_feature_conditions.cunning_strike_poison
+              - call: afflict_srd_feature_target
+                params:
+                  actor_state: '{_actor_state_id}'
+                  target_state: '{_target_state_id}'
+                  save_dc: '{_sneak_dc}'
+                  save_ability: constitution
+                  feature: cunning_strike_poison
+                  conditions: '{_sneak_conditions}'
+                  duration_rounds: 10
+                  repeat_save_timing: end_of_target_turn
+                  control_profile: none
+                  magical: false
+                condition: _sneak_save_outcome == 'failure' and _sneak_effect == 'poison'
+              - set:
+                  field: _sneak_line
+                  value: _card_name_first + if(_sneak_effect == 'trip', if(_sneak_save_outcome == 'failure', ' falls Prone', ' stays standing'), if(_sneak_save_outcome
+                    == 'failure', ' is Poisoned', ' is not Poisoned')) + if(_card_unseen == true, '', ' (' + if(_sneak_effect == 'trip', 'Trip, Dexterity', 'Poison, Constitution')
+                    + ' save ' + text(_sneak_save_total) + ' against ' + text(_sneak_dc) + ')')
+            - set:
+                field: _sneak_attack_note
+                value: if(_sneak_attack_note == null, _sneak_line, _sneak_attack_note + '; ' + _sneak_line)
     metadata:
       category: internal
       visible_to_player: false
@@ -100715,6 +101059,11 @@ tools:
         actor_state: '{_actor_state_id}'
         bonus_action: second_wind
       condition: combat.encounter_active == true
+    - call: grant_srd_own_moves
+      params:
+        actor_state: '{_actor_state_id}'
+        after: second_wind
+      condition: combat.encounter_active == true
     - dice:
         expression: 1d10
         modifier: actor_state.fighter_level
@@ -100875,6 +101224,8 @@ tools:
       - magical_cunning
       - innate_sorcery
       - reckless_attack
+      - remarkable_athlete
+      - tactical_shift
       - steady_aim
       - font_of_magic
       - font_of_magic_slot
@@ -100896,6 +101247,8 @@ tools:
       - sacred_weapon_normal
       - end_sacred_weapon
       - cunning_strike_trip
+      - cunning_strike_withdraw
+      - withdraw_move
       - cunning_strike_poison
       - intimidating_presence
       - restore_intimidating_presence
@@ -100932,7 +101285,7 @@ tools:
         type: number
       min_items: 3
       max_items: 3
-      description: The point on the map a feature with an area is centered on.
+      description: The point on the map a feature is used at, the middle of its area or where it takes the character.
       required: false
     - name: spark_as
       type: enum

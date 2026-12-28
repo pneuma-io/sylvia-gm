@@ -32,7 +32,7 @@
     ]
   },
   "remarkable_athlete": {
-    "book": "SRD 5.2.1, Fighter, Champion, level 3: Remarkable Athlete. You have Advantage on Initiative rolls and Strength (Athletics) checks. (The move after a Critical Hit isn't in the game yet.)",
+    "book": "SRD 5.2.1, Fighter, Champion, level 3: Remarkable Athlete. You have Advantage on Initiative rolls and Strength (Athletics) checks. Immediately after you score a Critical Hit, you can move up to half your Speed without provoking Opportunity Attacks. (A Critical Hit on somebody else's turn brings no move yet.)",
     "holder": {"class": "fighter", "subclass": "champion", "level": 3},
     "rolls": [
       {"check": "strength", "skill": "athletics", "advantage": true},

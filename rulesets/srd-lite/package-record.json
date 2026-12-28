@@ -57233,6 +57233,8 @@
               "magical_cunning",
               "innate_sorcery",
               "reckless_attack",
+              "remarkable_athlete",
+              "tactical_shift",
               "steady_aim",
               "font_of_magic",
               "font_of_magic_slot",
@@ -57254,6 +57256,8 @@
               "sacred_weapon_normal",
               "end_sacred_weapon",
               "cunning_strike_trip",
+              "cunning_strike_withdraw",
+              "withdraw_move",
               "cunning_strike_poison",
               "intimidating_presence",
               "restore_intimidating_presence",
@@ -57405,7 +57409,7 @@
             "x-sylvia-gm-role": "choice"
           },
           "feature_point": {
-            "description": "The point on the map a feature with an area is centered on.",
+            "description": "The point on the map a feature is used at, the middle of its area or where it takes the character.",
             "items": {
               "type": "number"
             },

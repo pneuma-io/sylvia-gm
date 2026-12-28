@@ -5206,5 +5206,130 @@
         ]
       }
     ]
+  },
+  "own_move/apart-from-the-turns-own": {
+    "situation": "A Fighter who has moved 10 feet uses Tactical Shift: the 20 feet of the turn's own movement are still there after it.",
+    "class": "fighter",
+    "hero": {"level": 5, "pools": {"second_wind": [2, 2]}, "max_hp": 50, "state": {"hp": 20}},
+    "fight": true,
+    "at": 40,
+    "rolls": [[10, 7]],
+    "steps": [
+      {
+        "do": [
+          {"move_srd_scene_creature": {"actor_state": "hero", "destination": [10, 0, 0]}},
+          {"use_srd_second_wind": {"actor": "hero"}}
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "action_committed"}
+        ]
+      },
+      {
+        "press": "tactical_shift",
+        "on": [10, 9, 3],
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "map.entities.0.position", "equals": [10.0, 9.0, 0.0]},
+          {"at": "hero.movement_remaining", "equals": 20, "feet": true}
+        ]
+      }
+    ]
+  },
+  "own_move/not-after-the-turn": {
+    "situation": "Tactical Shift is for the turn Second Wind was used on: a round later the button is off again.",
+    "class": "fighter",
+    "hero": {"level": 5, "pools": {"second_wind": [2, 2]}, "max_hp": 50, "state": {"hp": 20}},
+    "fight": true,
+    "rolls": [[10, 7]],
+    "steps": [
+      {
+        "do": [{"use_srd_second_wind": {"actor": "hero"}}, {"ends_the_turn": true}, {"ends_the_turn": true}],
+        "shows": [{"at": "did.0.status", "equals": "action_committed"}]
+      },
+      {
+        "press": "tactical_shift",
+        "on": [-10, 0, 3],
+        "refused": true,
+        "shows": [
+          {"at": "answered.refused", "equals": "Use Second Wind first. You can then move this turn."},
+          {"at": "map.entities.0.position", "equals": [0.0, 0.0, 0.0]}
+        ]
+      }
+    ]
+  },
+  "own_move/only-after-a-critical-hit": {
+    "situation": "A Champion's plain hit brings no move: the button says what does.",
+    "class": "fighter",
+    "hero": {"level": 3, "abilities": {"strength": 16}},
+    "fight": true,
+    "initiative": [19, 18, 1],
+    "rolls": [[20, 12], [6, 1], [6, 2]],
+    "steps": [
+      {
+        "do": [
+          {
+            "resolve_combat_attack": {
+              "actor": "hero",
+              "target": "wolf-1",
+              "weapon": "greatsword",
+              "attack_sequence": "primary",
+              "use_graze_on_miss": false,
+              "attack_mode": "melee",
+              "attack_ability": "strength",
+              "circumstantial_modifier": 0,
+              "advantage": false,
+              "disadvantage": false,
+              "target_is_charmer": false,
+              "fear_source_in_sight": false,
+              "wielding_two_handed": true
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.0.context._attack_outcome", "equals": "hit"}
+        ]
+      },
+      {
+        "press": "remarkable_athlete",
+        "on": [-10, 0, 3],
+        "refused": true,
+        "shows": [{"at": "answered.refused", "equals": "Score a Critical Hit first. You can then move this turn."}]
+      }
+    ]
+  },
+  "own_move/an-enemy-still-asks-later": {
+    "situation": "After Tactical Shift a Fighter walks past an enemy with their own movement, and the enemy gets its Opportunity Attack.",
+    "class": "fighter",
+    "hero": {"level": 5, "pools": {"second_wind": [2, 2]}, "max_hp": 50, "state": {"hp": 20}},
+    "fight": true,
+    "before_the_fight": [
+      {
+        "record_srd_creature_relationship": {"actor_state": "wolf-1", "toward_state": "hero", "attitude": "hostile"}
+      }
+    ],
+    "rolls": [[10, 7]],
+    "steps": [
+      {
+        "do": [{"use_srd_second_wind": {"actor": "hero"}}],
+        "shows": [{"at": "did.0.status", "equals": "action_committed"}]
+      },
+      {
+        "press": "tactical_shift",
+        "on": [0, 5, 3],
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "state.pending_srd_movement", "equals": null}
+        ]
+      },
+      {
+        "do": [{"move_srd_scene_creature": {"actor_state": "hero", "destination": [-15, 5, 0]}}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "combat.opportunity_attack_pending", "equals": true}
+        ]
+      }
+    ]
   }
 }
