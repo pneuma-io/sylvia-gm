@@ -4061,19 +4061,51 @@
     "feature": "horde_breaker",
     "situation": "With one arrow left there is none for the other attack, and the first goes on as always.",
     "class": "ranger",
-    "hero": {"level": 3, "abilities": {"dexterity": 16}, "state": {"class_options": [{"class_id": "ranger", "set": "hunters_prey", "id": "horde_breaker", "name": "Horde Breaker"}], "ammunition": {"arrow": 1}}, "holds": {"main_hand": "longbow", "off_hand": "longbow", "set": "ranged"}},
+    "hero": {
+      "level": 3,
+      "abilities": {"dexterity": 16},
+      "state": {
+        "class_options": [{"class_id": "ranger", "set": "hunters_prey", "id": "horde_breaker", "name": "Horde Breaker"}],
+        "ammunition": {"arrow": 1},
+        "inventory_quantities": {
+          "studded_leather": 1,
+          "scimitar": 1,
+          "shortsword": 1,
+          "longbow": 1,
+          "arrow": 1,
+          "quiver": 2,
+          "druidic_focus": 1,
+          "explorers_pack": 1,
+          "gp": 21,
+          "spear": 1,
+          "shortbow": 1,
+          "gaming_set_dice": 1,
+          "healers_kit": 1,
+          "travelers_clothes": 1
+        }
+      },
+      "holds": {"main_hand": "longbow", "off_hand": "longbow", "set": "ranged"}
+    },
     "fight": true,
     "at": 30,
     "others": [{"creature_id": "wolf-2", "name": "Wolf 2", "at": [30, 5]}],
-    "before_the_fight": [{"record_srd_creature_relationship": {"actor_state": "hero", "toward_state": "wolf-2", "attitude": "hostile"}}],
+    "before_the_fight": [
+      {
+        "record_srd_creature_relationship": {"actor_state": "hero", "toward_state": "wolf-2", "attitude": "hostile"}
+      }
+    ],
     "rolls": [[20, 15], [8, 1]],
     "steps": [
-      {"on_the_map": "attack-ranged-dexterity", "with": {"target": "wolf-1"}, "shows": [
-        {"at": "answered.status", "equals": "committed"},
-        {"at": "wolf.hp", "equals": 36},
-        {"at": "wolf-2.hp", "equals": 40},
-        {"at": "hero.ammunition.arrow", "equals": 0}
-      ]}
+      {
+        "on_the_map": "attack-ranged-dexterity",
+        "with": {"target": "wolf-1"},
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "wolf.hp", "equals": 36},
+          {"at": "wolf-2.hp", "equals": 40},
+          {"at": "hero.ammunition.arrow", "equals": 0}
+        ]
+      }
     ]
   },
   "horde_breaker/a-friend": {
