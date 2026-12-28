@@ -4226,5 +4226,71 @@
         ]
       }
     ]
+  },
+  "wild_shape/opportunity-attack-unarmed": {
+    "feature": "wild_shape",
+    "situation": "A wolf walks away from a Druid in Wolf form. An Unarmed Strike isn't one of the form's attacks: that is refused before the Reaction is spent, and the Bite is made.",
+    "class": "druid",
+    "hero": {
+      "level": 2,
+      "pools": {"wild_shape": [2, 2]},
+      "state": {
+        "class_options": [
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "wolf", "name": "Wolf"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "riding_horse", "name": "Riding Horse"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "weasel", "name": "Weasel"},
+          {"class_id": "druid", "set": "wild_shape_forms", "id": "giant_rat", "name": "Giant Rat"}
+        ]
+      }
+    },
+    "fight": true,
+    "before_the_fight": [
+      {
+        "record_srd_creature_relationship": {"actor_state": "hero", "toward_state": "wolf-1", "attitude": "hostile"}
+      }
+    ],
+    "rolls": [[20, 14], [6, 4]],
+    "steps": [
+      {
+        "do": [
+          {"use": {"wild_shape": {"beast_form": "wolf"}}},
+          {"ends_the_turn": true},
+          {"move_srd_scene_creature": {"actor_state": "wolf-1", "destination": [30, 0, 0]}},
+          {
+            "prepare_srd_coordinate_opportunity": {
+              "reactor_state": "hero",
+              "actor_can_see_target": true,
+              "target_can_see_actor": true,
+              "take_reaction": true,
+              "weapon": "unarmed_strike"
+            }
+          },
+          {
+            "prepare_srd_coordinate_opportunity": {
+              "reactor_state": "hero",
+              "actor_can_see_target": true,
+              "target_can_see_actor": true,
+              "take_reaction": true
+            }
+          },
+          {
+            "resolve_opportunity_attack": {
+              "target_is_charmer": false,
+              "fear_source_in_sight": false,
+              "advantage": false,
+              "disadvantage": false
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.3.status", "equals": "rejected"},
+          {"at": "did.3.reason", "equals": "This form has no such attack."},
+          {"at": "did.4.status", "equals": "action_committed"},
+          {"at": "did.5.status", "equals": "action_committed"},
+          {"at": "wolf.hp", "equals": 34},
+          {"at": "hero.reaction_available", "equals": false}
+        ]
+      }
+    ]
   }
 }
