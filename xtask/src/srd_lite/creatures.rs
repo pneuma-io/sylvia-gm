@@ -311,6 +311,12 @@ struct Entry {
     /// It happens when the creature dies.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     on_death: bool,
+    /// It happens by itself when another creature starts its turn near enough.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    at_turn_start: bool,
+    /// Not while the creature is Incapacitated.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    while_able: bool,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     returns_to_hand: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -705,7 +711,7 @@ fn size_rank(name: &str) -> usize {
 fn targets(text: &str) -> Option<Targets> {
     static WHO: LazyLock<Regex> = LazyLock::new(|| {
         regex(&format!(
-            r"^(each|one) (?:({SIZE}) or smaller )?(creature|enemy|Humanoid)( that isn’t currently affected by this breath)? (.*)$"
+            r"^(each|one) (?:({SIZE}) or smaller )?(creature|enemy|Humanoid|Beast or Humanoid)( that isn’t currently affected by this breath)? (.*)$"
         ))
     });
     static SEES: LazyLock<Regex> =
@@ -736,7 +742,10 @@ fn targets(text: &str) -> Option<Targets> {
     let mut read = Targets { one: &who[1] == "one", ..Targets::default() };
     read.only.max_size_rank = group(&who, 2).map(|size| size_rank(&size));
     read.enemies = &who[3] == "enemy";
-    if &who[3] == "Humanoid" {
+    if who[3].starts_with("Beast") {
+        read.only.types.push("beast".into());
+    }
+    if who[3].ends_with("Humanoid") {
         read.only.types.push("humanoid".into());
     }
     read.not_while_affected = who.get(4).is_some();
@@ -1134,6 +1143,36 @@ impl EntryReader {
     }
 }
 
+/// `text` with "any creature that starts its turn near this" as each creature in an emanation, whether it said
+/// so, and whether that is only while the creature can act.
+fn turn_start(text: &str) -> (String, bool, bool) {
+    static AURA: LazyLock<Regex> = LazyLock::new(|| {
+        regex(&format!(
+            r"^The ({IT}) emanates an aura in a (\d+)- ?foot Emanation while it doesn’t have the Incapacitated condition\. (.*)any enemy that starts its turn in the aura"
+        ))
+    });
+    static STARTS: LazyLock<Regex> = LazyLock::new(|| {
+        regex(&format!(
+            r"any (creature|Beast or Humanoid) that starts its turn (?:in a|within) (\d+)(?:-foot Emanation originating from| feet of) the ([a-z]+(?: [a-z]+)?)(?:( and can see the {IT}’s true form)|\.)"
+        ))
+    });
+    if let Some(found) = AURA.captures(text) {
+        let whom = format!(
+            "{}each enemy in a {}-foot Emanation originating from the {}",
+            &found[3], &found[2], &found[1]
+        );
+        return (text.replacen(&found[0], &whom, 1), true, true);
+    }
+    let Some(found) = STARTS.captures(text) else { return (text.to_owned(), false, false) };
+    let sees =
+        if found.get(4).is_some() { format!(" that can see the {}", &found[3]) } else { ".".to_owned() };
+    let whom = format!(
+        "each {} in a {}-foot Emanation originating from the {}{sees}",
+        &found[1], &found[2], &found[3]
+    );
+    (text.replacen(&found[0], &whom, 1), true, false)
+}
+
 /// One entry's data, or `None` for one that is neither an attack nor a save.
 fn read_entry(section: &str, name: &str, text: &str) -> Option<Entry> {
     static USES: LazyLock<Regex> =
@@ -1173,8 +1212,11 @@ fn read_entry(section: &str, name: &str, text: &str) -> Option<Entry> {
             None => reader.drop_words(format!("({note})")),
         }
     }
+    // Whoever starts a turn near the creature is each creature in an area around it, at that moment.
+    let (text, at_turn_start, while_able) = turn_start(text);
+    (reader.entry.at_turn_start, reader.entry.while_able) = (at_turn_start, while_able);
     // A curse that is two conditions for a time is read as those; what else ends a curse is left out.
-    let text = CURSED.replace(text, "the target has the $2 conditions for $1.");
+    let text = CURSED.replace(&text, "the target has the $2 conditions for $1.");
     if matches!(text, Cow::Owned(_)) {
         reader.drop_words("the target is cursed");
     }
@@ -1273,6 +1315,10 @@ fn definition(creatures: &BTreeMap<String, Creature>) -> Result<String> {
         // A rule goes over a list, never over a map's names.
         let _ = writeln!(text, "      spellings: {}", line(&spelled.keys().collect::<Vec<_>>())?);
         let _ = writeln!(text, "      at_death: {}", line(&creature.named(|entry| entry.on_death))?);
+        let at_turn_start = creature.named(|entry| entry.at_turn_start && entry.usable);
+        if !at_turn_start.is_empty() {
+            let _ = writeln!(text, "      at_turn_start: {}", line(&at_turn_start)?);
+        }
         let _ =
             writeln!(text, "      recharges: {}", line(&creature.named(|entry| entry.recharge.is_some()))?);
         if creature.entries.is_empty() {
@@ -1383,7 +1429,8 @@ pub(super) fn creatures(root: &Path, check: bool) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::{
-        creatures, read_creature, read_creatures, with_definition, Condition, Creature, Moves, Outcome,
+        creatures, read_creature, read_creatures, read_entry, with_definition, Condition, Creature, Moves,
+        Outcome,
     };
     use crate::util::root;
 
@@ -1521,6 +1568,23 @@ mod tests {
         let cursed = breath("Failure: 13 (3d8) Psychic damage, and the target is cursed for 1 hour. Until the curse ends, the target has the Charmed and Poisoned conditions.");
         assert_eq!(named(&cursed.effects[0].failure), [r#"charmed ("", 600)"#, r#"poisoned ("", 600)"#]);
         assert_eq!(cursed.not_built, ["the target is cursed"]);
+    }
+
+    #[test]
+    fn what_happens_as_a_turn_starts_is_an_area_around_the_creature() {
+        let traits = |text: &str| read_entry("Traits", "Stench", text).unwrap();
+        let ghast = traits("Constitution Saving Throw: DC 10, any creature that starts its turn in a 5-foot Emanation originating from the ghast. Failure: The target has the Poisoned condition until the start of its next turn. Success: The target is immune to this ghast’s Stench for 24 hours.");
+        assert!(ghast.usable && ghast.at_turn_start && !ghast.while_able);
+        assert_eq!(ghast.effects[0].targets.as_ref().unwrap().area.as_ref().unwrap().feet, 5);
+        assert!(ghast.effects[0].immune_after_success);
+        let hag = traits("Wisdom Saving Throw: DC 11, any Beast or Humanoid that starts its turn within 30 feet of the hag and can see the hag’s true form. Failure: The target has the Frightened condition until the start of its next turn.");
+        let seen = hag.effects[0].targets.as_ref().unwrap();
+        assert!(hag.at_turn_start && seen.must_see_source);
+        assert_eq!(seen.only.types, ["beast", "humanoid"]);
+        let fiend = traits("The pit fiend emanates an aura in a 20- foot Emanation while it doesn’t have the Incapacitated condition. Wisdom Saving Throw: DC 21, any enemy that starts its turn in the aura. Failure: The target has the Frightened condition until the start of its next turn.");
+        assert!(fiend.usable && fiend.at_turn_start && fiend.while_able && fiend.not_built.is_empty());
+        let near = fiend.effects[0].targets.as_ref().unwrap();
+        assert!(near.enemies && near.area.as_ref().unwrap().feet == 20);
     }
 
     /// An effect is never harsher than the book because the words that end it went unread.

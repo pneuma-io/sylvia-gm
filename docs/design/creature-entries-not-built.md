@@ -3,9 +3,9 @@
 Written by `cargo xtask srd-lite creatures` from the stat blocks the package carries. An entry in
 bold does nothing yet; one marked "in part" does the rest of what the book says.
 
-- Attacks and saves carried out whole: 463
+- Attacks and saves carried out whole: 467
 - Carried out in part: 76
-- Attacks and saves not carried out: 44
+- Attacks and saves not carried out: 40
 - Traits, reactions and other entries not carried out: 377
 
 ## Challenge Rating 0
@@ -96,14 +96,13 @@ bold does nothing yet; one marked "in part" does the rest of what the book says.
 - Ettercap: **Web Walker**; **Reel**
 - Gargoyle: **Flyby**
 - Gelatinous Cube: **Engulf**: The cube moves up to its Speed without provoking Opportunity Attacks. The cube can move through the spaces of Large or smaller creatures if it has room inside itself to contain them (see the Ooze Cube trait). Dexterity Saving Throw: DC 12, each creature whose space the cube enters for the first time during this move. Failure: 10 (3d6) Acid damage, and the target is engulfed. An engulfed target is suffocating, can’t cast spells with a Verbal component, has the Restrained condition, and takes 10 (3d6) Acid damage at the start of each of the cube’s turns. When the cube moves, the engulfed target moves with it. An engulfed target can try to escape by taking an action to make a DC 12 Strength (Athletics) check. On a successful check, the target escapes and enters the nearest unoccupied space. Success: Half damage, and the target moves to an unoccupied space within 5 feet of the cube. If there is no unoccupied space, the target fails the save instead.; **Ooze Cube**; **Transparent**
-- Ghast: **Stench**: Constitution Saving Throw: DC 10, any creature that starts its turn in a 5-foot Emanation originating from the ghast. Failure: The target has the Poisoned condition until the start of its next turn. Success: The target is immune to this ghast’s Stench for 24 hours.
 - Giant Boar: **Bloodied Fury**
 - Gibbering Mouther: Bite, in part: The target dies if it is reduced to 0 Hit Points by this attack. Its body is then absorbed into the mouther, leaving only equipment behind.; **Gibbering**: The mouther babbles incoherently while it doesn’t have the Incapacitated condition. Wisdom Saving Throw: DC 10, any creature that starts its turn within 20 feet of the mouther while it is babbling. Failure: The target rolls 1d8 to determine what it does during the current turn: 1–4. The target does nothing. 5–6. The target takes no action or Bonus Action and uses all its movement to move in a random direction. 7–8. The target makes a melee attack against a randomly determined creature within its reach or does nothing if it can’t make such an attack.; **Aberrant Ground**
 - Mimic: Pseudopod, in part: Ability checks made to escape this grapple have Disadvantage.; **Adhesive**; **Shape-Shift**
 - Ochre Jelly: **Split**
 - Ogre Zombie: **Undead Fortitude**
 - Priest: **Divine Aid**
-- Sea Hag: **Death Glare**: Wisdom Saving Throw: DC 11, one Frightened creature the hag can see within 30 feet. Failure: If the target has 20 Hit Points or fewer, it drops to 0 Hit Points. Otherwise, the target takes 13 (3d8) Psychic damage.; **Vile Appearance**: Wisdom Saving Throw: DC 11, any Beast or Humanoid that starts its turn within 30 feet of the hag and can see the hag’s true form. Failure: The target has the Frightened condition until the start of its next turn. Success: The target is immune to this hag’s Vile Appearance for 24 hours.; **Coven Magic**; **Illusory Appearance**
+- Sea Hag: **Death Glare**: Wisdom Saving Throw: DC 11, one Frightened creature the hag can see within 30 feet. Failure: If the target has 20 Hit Points or fewer, it drops to 0 Hit Points. Otherwise, the target takes 13 (3d8) Psychic damage.; **Coven Magic**; **Illusory Appearance**
 - Swarm of Venomous Snakes: **Swarm**
 - Wererat: Bite, in part: (Rat or Hybrid Form Only) Failure: The target is cursed If the cursed target drops to 0 Hit Points, it instead becomes a Wererat under the GM’s control and has 10 Hit Points. Constitution Saving Throw: DC 11.; Hand Crossbow, in part: (Humanoid or Hybrid Form Only); **Shape-Shift**
 - White Dragon Wyrmling: **Ice Walk**
@@ -190,7 +189,7 @@ bold does nothing yet; one marked "in part" does the rest of what the book says.
 - Chain Devil: Conjure Infernal Chain, in part: The devil conjures a fiery chain to bind a creature. at which point the chain disappears Success: The chain disappears.; **Unnerving Gaze**: Trigger: A creature the devil can see starts its turn within 30 feet of the devil and can see the devil. Response—Wisdom Saving Throw: DC 15, the triggering creature. Failure: The target has the Frightened condition until the end of its turn. Success: The target is immune to this devil’s Unnerving Gaze for 24 hours.; **Magic Resistance**
 - Cloaker: Attach, in part: If the target is a Large or smaller creature, the cloaker attaches to it While the cloaker is attached, the target has the Blinded condition, and the cloaker can’t make Attach attacks against other targets. In addition, the cloaker halves the damage it takes (round down), and the target takes the same amount of damage. The cloaker can detach itself by spending 5 feet of movement. The target or a creature within 5 feet of it can take an action to try to detach the cloaker, doing so by succeeding on a DC 14 Strength (Athletics) check.; **Light Sensitivity**; **Phantasms**
 - Frost Giant: Great Bow, in part: the target’s Speed decreases by 10 feet until the end of its next turn; **War Cry**
-- Hezrou: **Stench**: Constitution Saving Throw: DC 16, any creature that starts its turn in a 10-foot Emanation originating from the hezrou. Failure: The target has the Poisoned condition until the start of its next turn.; **Magic Resistance**; **Leap**
+- Hezrou: **Magic Resistance**; **Leap**
 - Hydra: **Multiple Heads**; **Reactive Heads**
 - Tyrannosaurus Rex: Bite, in part: can’t be targeted by the tyrannosaurus’s Tail
 
@@ -270,7 +269,7 @@ bold does nothing yet; one marked "in part" does the rest of what the book says.
 
 - Ancient Brass Dragon: **Legendary Resistance**; **Blazing Light (Legendary Action)**; **Pounce (Legendary Action)**; **Scorching Sands (Legendary Action)**
 - Ancient White Dragon: **Ice Walk**; **Legendary Resistance**; **Freezing Burst (Legendary Action)**; **Frightful Presence (Legendary Action)**; **Pounce (Legendary Action)**
-- Pit Fiend: Bite, in part: While Poisoned, the target can’t regain Hit Points and takes 21 (6d6) Poison damage at the start of each of its turns; **Fear Aura**: The pit fiend emanates an aura in a 20- foot Emanation while it doesn’t have the Incapacitated condition. Wisdom Saving Throw: DC 21, any enemy that starts its turn in the aura. Failure: The target has the Frightened condition until the start of its next turn. Success: The target is immune to this pit fiend’s aura for 24 hours.; **Legendary Resistance**; **Magic Resistance**; **Hellfire Spellcasting**
+- Pit Fiend: Bite, in part: While Poisoned, the target can’t regain Hit Points and takes 21 (6d6) Poison damage at the start of each of its turns; **Legendary Resistance**; **Magic Resistance**; **Hellfire Spellcasting**
 
 ## Challenge Rating 21
 

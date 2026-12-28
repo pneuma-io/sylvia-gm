@@ -1,0 +1,4 @@
+# The fights near a Ghast, a Hezrou, a Sea Hag and a Pit Fiend write tool names, inputs and stat block fields. The
+# reader and its test name the book's words for what happens as a turn starts.
+ruleset-names crates/sylvia-owner +5
+ruleset-names xtask +11

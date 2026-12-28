@@ -22896,12 +22896,13 @@ definitions:
       spelled: {"Bite": "Bite", "Claw": "Claw", "bite": "Bite", "claw": "Claw"}
       spellings: ["Bite", "Claw", "bite", "claw"]
       at_death: []
+      at_turn_start: ["Stench"]
       recharges: []
       entries:
         "Bite": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 5, "reach": 5}, "hit": {"damage": [{"dice": "d8", "count": 1, "die": "8", "modifier": 3, "damage_type": "piercing"}, {"dice": "2d8", "count": 2, "die": "8", "modifier": 0, "damage_type": "necrotic"}]}}
         "Claw": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 5, "reach": 5}, "hit": {"damage": [{"dice": "2d6", "count": 2, "die": "6", "modifier": 3, "damage_type": "slashing"}]}, "effects": [{"only": {"not_types": ["undead"]}, "save": {"ability": "constitution", "dc": 10}, "failure": {"conditions": [{"condition": "paralyzed", "ends": {"turn": "end", "whose": "target"}}]}}]}
-        "Stench": {"usable": false, "cost": "none", "not_built": ["Constitution Saving Throw: DC 10, any creature that starts its turn in a 5-foot Emanation originating from the ghast.", "Failure: The target has the Poisoned condition until the start of its next turn.", "Success: The target is immune to this ghast\u2019s Stench for 24 hours."]}
-      not_built: ["Stench"]
+        "Stench": {"usable": true, "cost": "none", "at_turn_start": true, "effects": [{"only": {}, "targets": {"area": {"shape": "emanation", "feet": 5}}, "save": {"ability": "constitution", "dc": 10}, "failure": {"conditions": [{"condition": "poisoned", "ends": {"turn": "start", "whose": "target"}}]}, "immune_after_success": true}]}
+      not_built: []
       no_rule_needed: []
       elsewhere: []
     "Ghost":
@@ -23680,11 +23681,12 @@ definitions:
       spelled: {"Rend": "Rend", "rend": "Rend"}
       spellings: ["Rend", "rend"]
       at_death: []
+      at_turn_start: ["Stench"]
       recharges: []
       entries:
         "Rend": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 7, "reach": 5}, "hit": {"damage": [{"dice": "d4", "count": 1, "die": "4", "modifier": 4, "damage_type": "slashing"}, {"dice": "2d8", "count": 2, "die": "8", "modifier": 0, "damage_type": "poison"}]}}
-        "Stench": {"usable": false, "cost": "none", "not_built": ["Constitution Saving Throw: DC 16, any creature that starts its turn in a 10-foot Emanation originating from the hezrou.", "Failure: The target has the Poisoned condition until the start of its next turn."]}
-      not_built: ["Magic Resistance", "Stench", "Leap"]
+        "Stench": {"usable": true, "cost": "none", "at_turn_start": true, "effects": [{"only": {}, "targets": {"area": {"shape": "emanation", "feet": 10}}, "save": {"ability": "constitution", "dc": 16}, "failure": {"conditions": [{"condition": "poisoned", "ends": {"turn": "start", "whose": "target"}}]}}]}
+      not_built: ["Magic Resistance", "Leap"]
       no_rule_needed: ["Demonic Restoration"]
       elsewhere: ["Multiattack"]
     "Hill Giant":
@@ -24579,13 +24581,14 @@ definitions:
       spelled: {"Bite": "Bite", "Devilish Claw": "Devilish Claw", "Devilish claw": "Devilish Claw", "Fiery Mace": "Fiery Mace", "Fiery mace": "Fiery Mace", "bite": "Bite", "devilish claw": "Devilish Claw", "fiery mace": "Fiery Mace"}
       spellings: ["Bite", "Devilish Claw", "Devilish claw", "Fiery Mace", "Fiery mace", "bite", "devilish claw", "fiery mace"]
       at_death: []
+      at_turn_start: ["Fear Aura"]
       recharges: []
       entries:
         "Bite": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 14, "reach": 10}, "hit": {"damage": [{"dice": "3d6", "count": 3, "die": "6", "modifier": 8, "damage_type": "piercing"}]}, "effects": [{"only": {}, "save": {"ability": "constitution", "dc": 21}, "failure": {"conditions": [{"condition": "poisoned", "ends": {"save_each_turn": true, "rounds": 10}}]}}], "not_built": ["While Poisoned, the target can\u2019t regain Hit Points and takes 21 (6d6) Poison damage at the start of each of its turns"]}
         "Devilish Claw": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 14, "reach": 10}, "hit": {"damage": [{"dice": "4d8", "count": 4, "die": "8", "modifier": 8, "damage_type": "necrotic"}]}}
-        "Fear Aura": {"usable": false, "cost": "none", "not_built": ["The pit fiend emanates an aura in a 20- foot Emanation while it doesn\u2019t have the Incapacitated condition.", "Wisdom Saving Throw: DC 21, any enemy that starts its turn in the aura.", "Failure: The target has the Frightened condition until the start of its next turn.", "Success: The target is immune to this pit fiend\u2019s aura for 24 hours."]}
+        "Fear Aura": {"usable": true, "cost": "none", "at_turn_start": true, "while_able": true, "effects": [{"only": {}, "targets": {"area": {"shape": "emanation", "feet": 20}, "enemies": true}, "save": {"ability": "wisdom", "dc": 21}, "failure": {"conditions": [{"condition": "frightened", "ends": {"turn": "start", "whose": "target"}}]}, "immune_after_success": true}]}
         "Fiery Mace": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 14, "reach": 10}, "hit": {"damage": [{"dice": "4d6", "count": 4, "die": "6", "modifier": 8, "damage_type": "force"}, {"dice": "6d6", "count": 6, "die": "6", "modifier": 0, "damage_type": "fire"}]}}
-      not_built: ["Fear Aura", "Legendary Resistance", "Magic Resistance", "Hellfire Spellcasting"]
+      not_built: ["Legendary Resistance", "Magic Resistance", "Hellfire Spellcasting"]
       no_rule_needed: ["Diabolical Restoration"]
       elsewhere: ["Multiattack"]
     "Planetar":
@@ -24990,12 +24993,13 @@ definitions:
       spelled: {"Claw": "Claw", "claw": "Claw"}
       spellings: ["Claw", "claw"]
       at_death: []
+      at_turn_start: ["Vile Appearance"]
       recharges: []
       entries:
         "Claw": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 5, "reach": 5}, "hit": {"damage": [{"dice": "2d6", "count": 2, "die": "6", "modifier": 3, "damage_type": "slashing"}]}}
         "Death Glare": {"usable": false, "cost": "action", "recharge": 5, "not_built": ["Wisdom Saving Throw: DC 11, one Frightened creature the hag can see within 30 feet.", "Failure: If the target has 20 Hit Points or fewer, it drops to 0 Hit Points.", "Otherwise, the target takes 13 (3d8) Psychic damage."]}
-        "Vile Appearance": {"usable": false, "cost": "none", "not_built": ["Wisdom Saving Throw: DC 11, any Beast or Humanoid that starts its turn within 30 feet of the hag and can see the hag\u2019s true form.", "Failure: The target has the Frightened condition until the start of its next turn.", "Success: The target is immune to this hag\u2019s Vile Appearance for 24 hours."]}
-      not_built: ["Coven Magic", "Vile Appearance", "Death Glare", "Illusory Appearance"]
+        "Vile Appearance": {"usable": true, "cost": "none", "at_turn_start": true, "effects": [{"only": {}, "targets": {"area": {"shape": "emanation", "feet": 30}, "must_see_source": true, "types": ["beast", "humanoid"]}, "save": {"ability": "wisdom", "dc": 11}, "failure": {"conditions": [{"condition": "frightened", "ends": {"turn": "start", "whose": "target"}}]}, "immune_after_success": true}]}
+      not_built: ["Coven Magic", "Death Glare", "Illusory Appearance"]
       no_rule_needed: ["Amphibious"]
       elsewhere: []
     "Seahorse":
@@ -92647,6 +92651,197 @@ tools:
       visible_to_player: false
     parameters:
     - param_lasting_state_7bff8d20c3cf7d0f
+  bring_srd_creature_auras:
+    description: What the stat blocks of the fight's other creatures do to one that starts its turn near them, such as a Stench. Exports
+      a row for the card for each save it made.
+    effects:
+    - set:
+        field: _aura_rows
+        value: []
+    - set:
+        field: _aura_sources
+        value: []
+    - condition: combat.group_order == true and combat.order != null
+      on_true:
+      - set:
+          field: _aura_order
+          value: combat.order
+      - for_each:
+          collection: _aura_order
+          as: _aura_place
+          do:
+          - list_push:
+              list: _aura_sources
+              value: _aura_place.entity_id
+            condition: _aura_place.entity_id != null
+      on_false:
+      - list_push:
+          list: _aura_sources
+          value: combat.order_first
+        condition: combat.order_first != null
+      - list_push:
+          list: _aura_sources
+          value: combat.order_second
+        condition: combat.order_second != null
+    - for_each:
+        collection: _aura_sources
+        as: _aura_source
+        do:
+        - condition: _aura_source != _target_state_id
+          on_true:
+          - call: read_srd_creature_auras
+            params:
+              actor_state: '{_aura_source}'
+            export_context:
+              _aura_names: _creature_auras
+          - for_each:
+              collection: _aura_names
+              as: _aura_name
+              do:
+              - call: bring_srd_creature_aura
+                params:
+                  actor_state: '{_aura_source}'
+                  target_state: '{_target_state_id}'
+                  entry_name: '{_aura_name}'
+                  lasting_state: '{_lasting_state_id}'
+                export_context:
+                  _aura_row: _creature_aura_row
+              - list_push:
+                  list: _aura_rows
+                  value: _aura_row
+                condition: _aura_row != null
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_target_state_cb03a83d0b3e524f
+    - param_lasting_state_7bff8d20c3cf7d0f
+  read_srd_creature_auras:
+    description: The entries of a creature's stat block that touch whoever starts a turn near it.
+    effects:
+    - set:
+        field: _creature_auras
+        value: []
+    - condition: actor_state.creature_kind == 'monster' and actor_state.is_alive == true and actor_state.form_statistics_replaced
+        != true and actor_state.created_spell_id == null
+      on_true:
+      - call: read_srd_creature_entry
+        params:
+          actor_state: '{_actor_state_id}'
+          entry_name: ''
+        export_context:
+          _aura_block: _creature_block
+      - set:
+          field: _creature_auras
+          value: _aura_block.at_turn_start
+        condition: _aura_block != null and _aura_block.at_turn_start != null
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+  bring_srd_creature_aura:
+    description: One such entry on the creature that starts its turn, when it reaches that creature. Exports a row for the
+      card when a save was made that the player may see.
+    effects:
+    - set:
+        field: _creature_aura_row
+        value: null
+    - call: read_srd_creature_entry
+      params:
+        actor_state: '{_actor_state_id}'
+        entry_name: '{entry_name}'
+      export_context:
+        _aura_entry: _creature_entry
+    - set:
+        field: _aura_parts
+        value: _aura_entry.effects
+    - set:
+        field: _aura_part
+        value: _aura_parts[0]
+    - set:
+        field: _aura_reach
+        value: _aura_part.targets
+    - set:
+        field: _aura_touches
+        value: false
+    - condition: _aura_entry.while_able != true or not ('incapacitated' in actor_state.conditions or 'paralyzed' in actor_state.conditions
+        or 'petrified' in actor_state.conditions or 'stunned' in actor_state.conditions or 'unconscious' in actor_state.conditions)
+      on_true:
+      - set:
+          field: _area_handed
+          value:
+          - _aura_reach.area
+      - call: collect_srd_creature_effect_targets
+        params:
+          actor_state: '{_actor_state_id}'
+          area: '{_area_handed}'
+          entry_name: '{entry_name}'
+        export_context:
+          _aura_found: _creature_area_targets
+      - condition: _aura_found != null and _target_state_id in _aura_found
+        on_true:
+        - call: check_srd_creature_effect_target
+          params:
+            target_state: '{_target_state_id}'
+            source_state_id: '{_actor_state_id}'
+            enemies: '{_aura_reach.enemies}'
+          export_context:
+            _aura_touches: _creature_target_allowed
+            _aura_shown: _creature_shown
+        - condition: _aura_touches == true and _aura_reach.must_see_source == true
+          on_true:
+          - call: resolve_srd_scene_relation_node
+            params:
+              actor_state: '{_target_state_id}'
+              target_state: '{_actor_state_id}'
+              lasting_state: '{_lasting_state_id}'
+            export_context:
+              _aura_seen: _scene_can_see
+          - set:
+              field: _aura_touches
+              value: _aura_seen == true and actor_state.hidden != true
+    - condition: _aura_touches == true
+      on_true:
+      - set:
+          field: _effect_handed
+          value:
+          - _aura_part
+      - call: roll_srd_creature_effect
+        params:
+          effect: '{_effect_handed}'
+        export_context:
+          _aura_rolls: _creature_effect_rolls
+      - set:
+          field: _rolls_handed
+          value:
+          - _aura_rolls
+      - call: affect_srd_creature_target
+        params:
+          target_state: '{_target_state_id}'
+          effect: '{_effect_handed}'
+          rolls: '{_rolls_handed}'
+          source_state_id: '{_actor_state_id}'
+          entry_name: '{entry_name}'
+        export_context:
+          _aura_told: _creature_effect_row
+      - condition: _aura_told != null and _aura_told.equation != null and _aura_shown == true
+        on_true:
+        - set:
+            field: _creature_aura_row
+            value:
+              label: entry_name
+              value: _aura_told.value
+              equation: _aura_told.equation
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - param_target_state_cb03a83d0b3e524f
+    - name: entry_name
+      type: string
+    - param_lasting_state_7bff8d20c3cf7d0f
   end_srd_creature_conditions:
     description: End, or save again against, the conditions a stat block gave that are due now. Exports a row for the
       card of each one that ended or went on.
@@ -95441,6 +95636,10 @@ tools:
         - require:
             condition: _effect_known.attack == null
             error: This entry is an attack roll. Use the creature's attack tool; what the hit does besides comes with it.
+        - require:
+            condition: _effect_known.at_turn_start != true or combat.encounter_active != true or lasting_state.spatial_scene == null
+            error: On the Combat map the rules do this by themselves when a creature starts its turn near enough. Choose another
+              of its actions.
         - set:
             field: _effect_entry
             value: _effect_known
@@ -375399,6 +375598,21 @@ tools:
           - list_push:
               list: _turn_effect_rows
               value: _ghast_stench_row
+    - condition: combat.encounter_active == true and lasting_state.spatial_scene != null
+      on_true:
+      - call: bring_srd_creature_auras
+        params:
+          target_state: '{_actor_id}'
+          lasting_state: '{_lasting_state_id}'
+        export_context:
+          _aura_rows: _aura_rows
+      - for_each:
+          collection: _aura_rows
+          as: _aura_row
+          do:
+          - list_push:
+              list: _turn_effect_rows
+              value: _aura_row
     - condition: lasting_state.has_control_water_waves == true
       on_true:
       - call: repeat_srd_control_water_waves

@@ -1799,6 +1799,58 @@ fn a_web_still_holds_when_the_campaign_is_opened_again() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
+/// `block` starts its fight `feet` from the bard, and then the turns of `turn` pass.
+fn near_the_bard(id: &str, block: &str, feet: f64, turn: Vec<J>, rolls: Vec<J>) -> Fight {
+    let mut bodies = wolf_and_bard();
+    bodies[0]["position"] = json!([feet, 0.0, 0.0]);
+    let prepared = vec![creature("wolf-1", "Stand-in", json!({"stat_block": block}))];
+    Fight { id: id.into(), prepared, second: "neri", bodies, turn, rolls }
+}
+
+/// Whoever starts a turn near enough to a Ghast, a Hezrou, a Sea Hag or a Pit Fiend makes a save by itself.
+/// Farther away nobody does.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_turn_that_starts_near_a_stench_or_a_fear_asks_for_a_save() {
+    for (block, entry, feet, condition) in [
+        ("Ghast", "Stench", 5.0, "poisoned"),
+        ("Hezrou", "Stench", 10.0, "poisoned"),
+        ("Sea Hag", "Vile Appearance", 30.0, "frightened"),
+        ("Pit Fiend", "Fear Aura", 20.0, "frightened"),
+    ] {
+        for (away, rolls, conditions) in [(0.0, vec![d20(2)], json!([condition])), (10.0, vec![], json!([]))]
+        {
+            let id = format!("near-{}-{away}", block.to_lowercase().replace(' ', "-"));
+            let fight = near_the_bard(&id, block, feet + away, vec![ends_the_turn()], rolls);
+            let expect = json!([committed(2), holds("neri", "conditions", conditions)]);
+            let result = fight.result(&json!({"hp": 40}), vec![], expect, false, |directory| {
+                assert_eq!(all_beside(directory, entry).len(), usize::from(away == 0.0), "{id}");
+            });
+            assert!(passed(&result), "{id}: {}", serde_json::to_string_pretty(&result).unwrap());
+        }
+    }
+}
+
+/// The poison of a Ghast's Stench ends as the next turn starts, when the save comes again. Who saves is
+/// safe from it for a day. Outside its reach and time the Game Master can't call for it.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_ghasts_stench_comes_each_turn_until_a_save() {
+    let called = uses("wolf-1", "Stench", json!({"targets": ["neri"]}));
+    let mut turn = vec![called];
+    turn.extend((0..5).map(|_| ends_the_turn()));
+    let fight = near_the_bard("stench-three-turns", "Ghast", 5.0, turn, vec![d20(2), d20(20)]);
+    let refusal = "On the Combat map the rules do this by themselves when a creature starts its turn near \
+                   enough. Choose another of its actions.";
+    let expect = json!([refused(2, refusal), committed(7), holds("neri", "conditions", json!([]))]);
+    let result = fight.result(&json!({"hp": 40}), vec![], expect, false, |directory| {
+        let told = serde_json::to_string(&all_beside(directory, "Stench")).unwrap();
+        assert!(told.contains("Failed the save") && told.contains("Saved"), "{told}");
+        assert_eq!(all_beside(directory, "Stench").len(), 2, "{told}");
+    });
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
 /// A Death Dog's poison outlasts the fight; each Long Rest ends with a save against it.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
@@ -2273,6 +2325,9 @@ fn plays_wrong(block: &str, name: &str, entry: &J, way: Way) -> Option<String> {
             told.push(format!("Hit Point maximum {} lower", start - hp));
         }
     }
+    if way.turns > 0 && !rows(&shipped_entries()[block]["at_turn_start"]).is_empty() {
+        dice.push(d20(20));
+    }
     let short_of_a_charge =
         !way.charges && rows(&entry["effects"]).iter().any(|effect| effect["only"]["charged_feet"].is_i64());
     let over = turns_held(entry) == Some(way.turns);
@@ -2386,7 +2441,8 @@ fn a_quarter_of_the_entries_play_by_the_book(over: f64, most: f64, part: usize) 
                 && rows(&hit["damage"]).len() == 1
                 && entry["attack"]["advantage_if"].is_null()
                 && entry["recharge"].is_null();
-            if entry["usable"] != true || plain {
+            // What comes by itself as a turn starts is played near its creature, in fights of its own.
+            if entry["usable"] != true || plain || entry["at_turn_start"] == true {
                 continue;
             }
             entries += 1;
