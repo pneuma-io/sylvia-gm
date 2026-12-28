@@ -1,0 +1,4 @@
+# Two scenes are compared field by field, in order; a scene is a JSON map wherever it is read.
+json-maps crates/sylvia-engine +2
+# A test's map ties each body to its creature under the scene format's own `participant_ref`.
+ruleset-names crates/sylvia-app +2
