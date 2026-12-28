@@ -7,6 +7,8 @@ use crate::json_text::{json_string, session_payload};
 use crate::rows::{named_rows, parse, stored_text, text_is, value_int, Named};
 use rusqlite::types::Value;
 use rusqlite::{Connection, OptionalExtension};
+use std::collections::BTreeMap;
+use std::sync::{Mutex, PoisonError};
 use sylvia_base::{text, Json, JsonMap};
 use sylvia_domain::authority::{
     validate_authority_identity, CampaignRecord, LifecycleState, PackageDependency, PackageLock,
@@ -68,6 +70,10 @@ pub(crate) fn shared_manifest_from_identity(
     connection: &Connection,
     identity: (&str, &str, &str),
 ) -> StoreResult<std::sync::Arc<PackageManifest>> {
+    manifest_from_json(&published_manifest_text(connection, identity)?)
+}
+
+fn published_manifest_text(connection: &Connection, identity: (&str, &str, &str)) -> StoreResult<String> {
     let row: Option<(Value, Value)> = connection
         .query_row(
             "SELECT canonical_json, status FROM package_manifests \
@@ -77,11 +83,45 @@ pub(crate) fn shared_manifest_from_identity(
         )
         .optional()?;
     match row {
-        Some((canonical, status)) if text_is(&status, "published") => {
-            manifest_from_json(&stored_text(&canonical)?)
-        }
+        Some((canonical, status)) if text_is(&status, "published") => stored_text(&canonical),
         _ => Err(rejected("Exact package manifest is unavailable", "package_unavailable")),
     }
+}
+
+/// What a campaign's lock says of a package, from its manifest: its dependencies and capabilities.
+type LockParts = (Vec<PackageDependency>, Vec<String>);
+
+/// The [`LockParts`] of a manifest's exact text, `read` once for each text and then kept by its
+/// SHA-256. They are a few lines, so every campaign on the list has its own kept, however many
+/// versions the campaigns use and however few whole manifests are kept.
+fn lock_parts(text: &str, read: impl FnOnce(&str) -> StoreResult<LockParts>) -> StoreResult<LockParts> {
+    static KEPT: Mutex<BTreeMap<String, LockParts>> = Mutex::new(BTreeMap::new());
+    let kept = || KEPT.lock().unwrap_or_else(PoisonError::into_inner);
+    let digest = sylvia_base::hash::sha256_hex(text.as_bytes());
+    if let Some(parts) = kept().get(&digest) {
+        return Ok(parts.clone());
+    }
+    let parts = read(text)?;
+    kept().insert(digest, parts.clone());
+    Ok(parts)
+}
+
+fn read_lock_parts(text: &str) -> StoreResult<LockParts> {
+    let manifest = manifest_from_json(text)?;
+    let dependencies = manifest
+        .dependencies
+        .iter()
+        .map(|dependency| {
+            PackageDependency::new(
+                dependency.package_id(),
+                dependency.version(),
+                dependency.content_sha256(),
+                dependency.kind(),
+                dependency.namespace(),
+            )
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok((dependencies, manifest.capabilities.clone()))
 }
 
 pub(crate) fn package_lock_from_memberships(
@@ -102,22 +142,8 @@ pub(crate) fn package_lock_from_memberships(
             .optional()?
             .is_some();
         let (dependencies, capabilities) = if published {
-            let manifest =
-                shared_manifest_from_identity(connection, (&identity.0, &identity.1, &identity.2))?;
-            let dependencies = manifest
-                .dependencies
-                .iter()
-                .map(|dependency| {
-                    PackageDependency::new(
-                        dependency.package_id(),
-                        dependency.version(),
-                        dependency.content_sha256(),
-                        dependency.kind(),
-                        dependency.namespace(),
-                    )
-                })
-                .collect::<Result<Vec<_>, _>>()?;
-            (dependencies, manifest.capabilities.clone())
+            let text = published_manifest_text(connection, (&identity.0, &identity.1, &identity.2))?;
+            lock_parts(&text, read_lock_parts)?
         } else {
             let capabilities_json: Value = connection.query_row(
                 "SELECT capabilities_json FROM packages WHERE package_id = ? AND version = ? AND sha256 = ?",
@@ -515,4 +541,23 @@ fn campaign_index_in(connection: &Connection) -> StoreResult<Vec<CampaignIndexRe
         });
     }
     Ok(records)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_list_of_campaigns_reads_each_versions_manifest_once() {
+        let refuse = |_: &str| Err(rejected("read again", "read_again"));
+        let texts: Vec<String> = (0..40).map(|version| format!("lock parts of version {version}")).collect();
+        for text in &texts {
+            assert!(lock_parts(text, refuse).is_err(), "a failure is never kept");
+            let read = |text: &str| Ok((Vec::new(), vec![text.to_owned()]));
+            assert_eq!(lock_parts(text, read).unwrap().1, [text.clone()]);
+        }
+        for text in &texts {
+            assert_eq!(lock_parts(text, refuse).unwrap().1, [text.clone()]);
+        }
+    }
 }
