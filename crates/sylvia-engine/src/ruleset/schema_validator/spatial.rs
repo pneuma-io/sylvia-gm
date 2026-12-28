@@ -102,6 +102,7 @@ fn spatial_query_fields(operation: &str) -> Option<&'static [&'static str]> {
             "include_entities",
             "exclude_entity_ids",
             "metadata_filter",
+            "start",
         ],
         "placement" => &[
             "map_id",
@@ -372,7 +373,7 @@ pub(super) fn validate_spatial_query_effect(
         drop(&mut expected, "metadata_filter");
     }
     if operation == "sweep" {
-        for name in ["metadata_filter", "exclude_entity_ids"] {
+        for name in ["metadata_filter", "exclude_entity_ids", "start"] {
             if !contains(query_pairs, name) {
                 drop(&mut expected, name);
             }
@@ -499,6 +500,9 @@ pub(super) fn validate_spatial_query_effect(
         "sweep" => {
             if !coordinate(q("destination"), 3, false) {
                 errors.push(format!("{label} destination must contain three coordinates"));
+            }
+            if contains(query_pairs, "start") && !coordinate(q("start"), 3, false) {
+                errors.push(format!("{label} start must contain three coordinates"));
             }
             if !text_nonempty(q("moving_entity_id")) {
                 errors.push(format!("{label} moving_entity_id must be text or a template"));

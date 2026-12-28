@@ -109,7 +109,8 @@ test('migrated results, historical checks and Builder controls fit normal and na
           });
         });
         for (const bound of bounds) {
-          assert(bound.left >= bound.parentLeft && bound.right <= bound.parentRight + 1);
+          assert(bound.left >= bound.parentLeft && bound.right <= bound.parentRight + 1,
+            `outside the chat at ${width}px, ${expanded ? 'open' : 'closed'}: ${JSON.stringify(bounds)}`);
           assert(bound.scroll <= bound.client + 1, `overflow at ${width}px: ${JSON.stringify(bound)}`);
         }
         // Settle until no finite animation is still running. A style change can cancel a
