@@ -189,7 +189,11 @@ pub fn rift_public_template(
     for participant in reusable_participants {
         let mut row = participant.catalog_payload();
         if participant.role == "player_character" {
-            row.insert("starter_preview".into(), Json::Object(participant.rift_source()));
+            let mut preview = participant.rift_source();
+            if let Some(made_of) = participant.made_of() {
+                preview.insert("made_of".into(), made_of);
+            }
+            row.insert("starter_preview".into(), Json::Object(preview));
             local_players.push(row);
         } else if participant.role == "companion" {
             local_companions.push(row);

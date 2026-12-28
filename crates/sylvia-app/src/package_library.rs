@@ -1,6 +1,7 @@
 //! Owner-invoked package workflows. This module creates no authority or connection; the store it
 //! installs into is a [`PackageStorePort`].
 
+use crate::character_rules::REPLACES;
 use crate::initial_character_state::validate_initial_character_contract;
 use crate::package_runtime::{
     load_authored_runtime_yaml, runtime_dot_less_write_diagnostics, validate_package_runtime,
@@ -18,7 +19,8 @@ use sylvia_domain::package_archive::{admit_package_archive, AdmittedPackageArchi
 use sylvia_domain::package_library::{
     campaign_setting_entries, canonical_json_bytes, PackageCandidate, PackageManifest,
     PackageSurfaceProjection, StatePredicate, SurfaceDeclaration, ToolDeclaration,
-    ENGINE_FEATURE_CHARACTER_FEATURES, ENGINE_FEATURE_DRY_RUN, ENGINE_FEATURE_SPATIAL_PATH_AWAY,
+    ENGINE_FEATURE_CHARACTER_FEATURES, ENGINE_FEATURE_CHARACTER_REPLACES, ENGINE_FEATURE_DRY_RUN,
+    ENGINE_FEATURE_SPATIAL_PATH_AWAY,
 };
 use sylvia_domain::value_ops::py_utf8_decode;
 use sylvia_engine::ruleset::character_features::SECTION;
@@ -119,6 +121,17 @@ pub fn validate_admitted_package_runtimes_except(
                     declaration.initial_state_calculations.iter().cloned().map(Json::Object).collect();
                 let validation = declaration.initial_state_validation.clone().map(Json::Object);
                 validate_initial_character_contract(schema, &calculations, validation.as_ref())?;
+                let feature = ENGINE_FEATURE_CHARACTER_REPLACES;
+                let replaces = validation.as_ref().is_some_and(|program| program.get(REPLACES).is_some());
+                if replaces && !needs(manifest, feature) {
+                    let use_of = "the starting-state validation uses replaces";
+                    return Err(runtime_rejected(vec![unsaid(
+                        manifest,
+                        use_of,
+                        feature,
+                        "package_record_invalid",
+                    )]));
+                }
             }
         }
         if published(manifest.identity()) {
@@ -227,28 +240,36 @@ fn holds(item: &Data, sought: fn(&Data) -> bool) -> bool {
 /// What a runtime uses that only newer engines know, in a package that doesn't say it needs one.
 /// An older app would call the runtime damaged instead of saying what it lacks.
 fn unsaid_need(manifest: &PackageManifest, runtime: &[u8]) -> Option<RulesetDiagnostic> {
-    let needs = manifest.compatibility.get("requires").and_then(Json::as_array);
-    let said =
-        |feature: &str| needs.is_some_and(|needs| needs.iter().any(|need| need.as_str() == Some(feature)));
     // Few packages write any of the words, and only those are read again.
     let text = std::str::from_utf8(runtime).ok()?;
-    let unsaid: Vec<&Newer> =
-        NEWER.iter().filter(|(word, feature, ..)| !said(feature) && text.contains(word)).collect();
-    if unsaid.is_empty() {
+    let unmet: Vec<&Newer> =
+        NEWER.iter().filter(|(word, feature, ..)| !needs(manifest, feature) && text.contains(word)).collect();
+    if unmet.is_empty() {
         return None;
     }
     let read = load_authored_runtime_yaml(runtime)?;
-    let (word, feature, code, _) = unsaid.into_iter().find(|(.., used)| used(&read))?;
-    Some(RulesetDiagnostic {
-        code: (*code).into(),
+    let (word, feature, code, _) = unmet.into_iter().find(|(.., used)| used(&read))?;
+    Some(unsaid(manifest, &format!("the runtime uses {word}"), feature, code))
+}
+
+/// Whether a package says it needs `feature`.
+fn needs(manifest: &PackageManifest, feature: &str) -> bool {
+    let needs = manifest.compatibility.get("requires").and_then(Json::as_array);
+    needs.is_some_and(|needs| needs.iter().any(|need| need.as_str() == Some(feature)))
+}
+
+/// The finding for a use of `feature` that the package doesn't say it needs.
+fn unsaid(manifest: &PackageManifest, use_of: &str, feature: &str, code: &str) -> RulesetDiagnostic {
+    RulesetDiagnostic {
+        code: code.into(),
         phase: "package_record".into(),
-        message: format!("the runtime uses {word}, and the package doesn't say it needs '{feature}'"),
+        message: format!("{use_of}, and the package doesn't say it needs '{feature}'"),
         file: Some(PACKAGE_RECORD_PATH.into()),
         path: Some("$.compatibility.requires".into()),
         package_id: Some(manifest.package_id.clone()),
         guidance: Some(format!("Add '{feature}' to compatibility.requires.")),
         ..Default::default()
-    })
+    }
 }
 
 /// The authoring corrections admission doesn't enforce, so packages already installed keep

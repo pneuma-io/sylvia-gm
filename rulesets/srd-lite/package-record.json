@@ -34,7 +34,8 @@
       "spatial_route_pricing.v1",
       "character_features.v1",
       "dry_run.v1",
-      "spatial_path_away.v1"
+      "spatial_path_away.v1",
+      "character_replaces.v1"
     ],
     "runtime_format": 1
   },

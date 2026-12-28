@@ -13,6 +13,7 @@ use crate::package_record_edits::apply_package_record_edits;
 use crate::package_snapshots::{retained_package_drafts, select_snapshot_sources};
 use crate::plan_snapshot::validate_plan_snapshot;
 use crate::plan_spatial_admission::plan_spatial_warnings;
+use crate::reusable_participants::ReusableParticipant;
 use std::collections::HashSet;
 use std::io::Read;
 use std::path::Path;
@@ -370,18 +371,19 @@ pub fn check_plan_draft<O: SelectionOwner, A: crate::library_sources::LibraryOwn
     let mut character_message = "Required Character Files pass the exact snapshot requirements.".to_owned();
     let plan_payload = Json::Object(materialized.plan.payload.clone());
     let policy = parse_starting_party_policy(member(&plan_payload, "starting_party")?)?;
-    if let Err(error) =
-        read_required_plan_characters(&sources, &policy, primary, &manifest.participant_artifacts, true)
-    {
-        if !is_command_rejected(&error.as_domain()) || require_complete_characters {
-            return Err(error.into());
+    let mut warnings = plan_spatial_warnings(&materialized.plan.payload, &manifest.ui_surfaces)?;
+    match read_required_plan_characters(&sources, &policy, primary, &manifest.participant_artifacts, true) {
+        Ok(characters) => warnings.extend(characters.iter().flat_map(ReusableParticipant::rules_warnings)),
+        Err(error) if !is_command_rejected(&error.as_domain()) || require_complete_characters => {
+            return Err(error.into())
         }
-        ready = false;
-        character_message = error.message().to_owned();
-        character_errors =
-            error.diagnostics().iter().take(16).map(|item| Json::Object(item.as_payload())).collect();
+        Err(error) => {
+            ready = false;
+            character_message = error.message().to_owned();
+            character_errors =
+                error.diagnostics().iter().take(16).map(|item| Json::Object(item.as_payload())).collect();
+        }
     }
-    let warnings = plan_spatial_warnings(&materialized.plan.payload, &manifest.ui_surfaces)?;
     let mut answer = JsonMap::new();
     answer.insert("published".into(), false.into());
     answer.insert("state_changed".into(), false.into());

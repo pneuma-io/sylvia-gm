@@ -83,6 +83,32 @@ fn a_ruleset_with_features_says_it_needs_an_engine_that_knows_them() {
     assert_eq!((&why.code, &why.message), (&unsaid[0].code, &unsaid[0].message));
 }
 
+/// The same for a Ruleset that works out a value its characters' makers write.
+#[test]
+fn a_ruleset_that_replaces_a_written_value_says_so_too() {
+    let source = SOURCE.replacen(
+        "  initial_state_calculations: []\n",
+        "  initial_state_calculations: []
+  initial_state_validation:
+    description: A courier starts with a full lamp.
+    definitions: {lamp: 6}
+    effects:
+    - {set: {field: _oil, value: definitions.lamp}}
+    replaces:
+    - {set: {field: oil, value: rules._oil}, from: \"'a full lamp'\"}
+",
+        1,
+    );
+    let install = |lacks: Option<&str>| {
+        crate::package_library::validate_admitted_package_runtimes(&admitted_lacking(&source, lacks))
+    };
+    install(None).expect("compiling it says what it needs");
+    let refused = install(Some("character_replaces.v1")).expect_err("it isn't installed");
+    let [why] = refused.diagnostics() else { panic!("one reason: {refused:?}") };
+    assert!(why.message.contains("'character_replaces.v1'"), "{why:?}");
+    assert_eq!(why.path.as_deref(), Some("$.compatibility.requires"));
+}
+
 /// The least a mistake in one feature costs is that feature, and the check says which it is.
 #[test]
 fn a_feature_that_cant_be_read_is_named() {

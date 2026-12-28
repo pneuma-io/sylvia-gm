@@ -13,6 +13,7 @@ use crate::campaign_library_selection::{
 use crate::common::rejected_with;
 use crate::compatible_character_copy::authored_character_state;
 use crate::decision_scope::project_campaign_preparation_scope;
+use crate::initial_character_state::keeping_written_values;
 use crate::package_materializer::{reject_reparse_chain, resolve};
 use crate::package_runtime::{
     package_model_decision_boundary, PACKAGE_RUNTIME_BYTE_LIMIT, PACKAGE_RUNTIME_PATH,
@@ -758,7 +759,7 @@ pub fn customize_ready_campaign(
     let (selection, party) =
         resolve_ready_campaign(&owner, bundled, storage_root, template_id, expected_content_sha256)?;
     let primary = primary_entry(selection.candidate.package_lock())?.clone();
-    let declaration = player_declaration(&owner, &primary)?;
+    let declaration = keeping_written_values(&player_declaration(&owner, &primary)?);
     let mut copies = Vec::new();
     for (index, item) in party.iter().enumerate() {
         let saved = save_reusable_participant(
