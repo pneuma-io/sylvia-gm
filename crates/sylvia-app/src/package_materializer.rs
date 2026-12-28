@@ -22,7 +22,11 @@ pub const RULESET_DRAFT_DESCRIPTOR: &str = "package.json";
 pub const RULESET_DRAFT_FILES_DIRECTORY: &str = "files";
 pub const RULESET_OUTPUT_DIRECTORY: &str = "output";
 
-const DESCRIPTOR_BYTE_LIMIT: usize = 2 * 1024 * 1024;
+/// The most bytes a package's record may hold as a file in the Builder's folder: the descriptor here,
+/// or a record in `package_record_edits`. The Builder keeps it with indents, about twice as long as in
+/// an archive's manifest.
+pub(crate) const RECORD_BYTE_LIMIT: usize = 8 * 1024 * 1024;
+const COMPACT_SOURCE_BYTE_LIMIT: usize = 2 * 1024 * 1024;
 /// All of a ruleset's files together, so more than its runtime alone may hold
 /// (`PACKAGE_RUNTIME_BYTE_LIMIT`).
 const PAYLOAD_BYTE_LIMIT: usize = 64 * 1024 * 1024;
@@ -30,7 +34,7 @@ const PAYLOAD_FILE_LIMIT: usize = 256;
 const PAYLOAD_ENTRY_LIMIT: usize = 1024;
 const PAYLOAD_PATH_DEPTH_LIMIT: usize = 12;
 const JSON_DEPTH_LIMIT: usize = 24;
-const JSON_NODE_LIMIT: usize = 100_000;
+pub(crate) const RECORD_NODE_LIMIT: usize = 100_000;
 #[cfg(windows)]
 const REPARSE_POINT: u32 = 0x400;
 
@@ -87,7 +91,7 @@ pub(crate) fn bounded_json_shape(value: &Json) -> DomainResult<()> {
             return Err(DomainError::value("Builder package descriptor is too deeply nested"));
         }
         nodes += 1;
-        if nodes > JSON_NODE_LIMIT {
+        if nodes > RECORD_NODE_LIMIT {
             return Err(DomainError::value("Builder package descriptor has too many values"));
         }
         match item {
@@ -102,14 +106,14 @@ pub(crate) fn bounded_json_shape(value: &Json) -> DomainResult<()> {
 /// The descriptor read: any failure is the descriptor's one rejection.
 fn descriptor_value(path: &Path) -> Result<JsonMap, ()> {
     let size = std::fs::metadata(path).map_err(drop)?.len();
-    if size > DESCRIPTOR_BYTE_LIMIT as u64 {
+    if size > RECORD_BYTE_LIMIT as u64 {
         return Err(());
     }
     let mut raw = Vec::new();
     std::fs::File::open(path)
-        .and_then(|file| file.take(DESCRIPTOR_BYTE_LIMIT as u64 + 1).read_to_end(&mut raw))
+        .and_then(|file| file.take(RECORD_BYTE_LIMIT as u64 + 1).read_to_end(&mut raw))
         .map_err(drop)?;
-    if raw.len() > DESCRIPTOR_BYTE_LIMIT {
+    if raw.len() > RECORD_BYTE_LIMIT {
         return Err(());
     }
     let text = std::str::from_utf8(&raw).map_err(drop)?;
@@ -288,7 +292,7 @@ fn materialize_draft(
         reject_reparse_chain(workspace, compact_source_path)?;
         let source =
             std::fs::read(compact_source_path).map_err(|error| os_error(&error, compact_source_path))?;
-        if source.len() > DESCRIPTOR_BYTE_LIMIT {
+        if source.len() > COMPACT_SOURCE_BYTE_LIMIT {
             return Err(rejected_with(
                 "Builder Ruleset source is too large",
                 "builder_ruleset_source_invalid",

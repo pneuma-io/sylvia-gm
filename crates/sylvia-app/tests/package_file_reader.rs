@@ -2,12 +2,13 @@
 //! `AuthorityStore::package_file_bytes` (a connection for each read, as 0.4.1's): on the bundled
 //! Rift closure installed through `installed_base`, every installed file is read both ways, and
 //! then the refusals are compared too: a missing path, a file over its byte bound, a negative
-//! bound, a corrupted chunk and a missing chunk.
+//! bound, a corrupted chunk, a missing chunk and a chunk longer than the file says.
 
 mod installed_base;
 
 use std::path::Path;
 use sylvia_app::bundled_packages::{BundledPackages, BundledSources};
+use sylvia_domain::package_archive::PACKAGE_MEMBER_BYTE_LIMIT;
 use sylvia_store::{AuthorityStore, StoreError, StoreHandle, StoreResult};
 
 type File = (String, String, String, String);
@@ -92,7 +93,7 @@ async fn one_reader_answers_as_a_connection_for_each_read() {
             }
         }
     };
-    let whole = both(&store, &files, 16 * 1024 * 1024);
+    let whole = both(&store, &files, PACKAGE_MEMBER_BYTE_LIMIT as i64);
     assert!(
         whole.iter().filter(|(each, _)| each.contains(" bytes ")).count() > 300,
         "the Rift files were read"
@@ -115,16 +116,25 @@ async fn one_reader_answers_as_a_connection_for_each_read() {
         )
         .unwrap();
     }
-    let corrupted = both(&store, &[several.clone(), single.clone()], 16 * 1024 * 1024);
+    let corrupted = both(&store, &[several.clone(), single.clone()], PACKAGE_MEMBER_BYTE_LIMIT as i64);
     assert!(corrupted.iter().all(|(each, _)| each.contains("package_corrupt")), "{corrupted:?}");
     check("corrupted", corrupted);
+    // More bytes stored than the file says it has.
+    raw.execute(
+        "UPDATE package_blob_chunks SET data = CAST(data || zeroblob(1000000) AS BLOB) WHERE blob_sha256 = ?",
+        [&single_blob],
+    )
+    .unwrap();
+    let longer = both(&store, &[single], PACKAGE_MEMBER_BYTE_LIMIT as i64);
+    assert!(longer[0].0.contains("package_corrupt"), "{}", longer[0].0);
+    check("longer than it says", longer);
     raw.execute(
         "DELETE FROM package_blob_chunks WHERE blob_sha256 = ? AND chunk_order = \
          (SELECT max(chunk_order) FROM package_blob_chunks WHERE blob_sha256 = ?)",
         [&several_blob, &several_blob],
     )
     .unwrap();
-    let missing = both(&store, &[several], 16 * 1024 * 1024);
+    let missing = both(&store, &[several], PACKAGE_MEMBER_BYTE_LIMIT as i64);
     assert!(missing[0].0.contains("package_corrupt"), "{}", missing[0].0);
     check("missing chunk", missing);
     assert!(failures.is_empty(), "{} reads differ:\n{}", failures.len(), failures.join("\n"));

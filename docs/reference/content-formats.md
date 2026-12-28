@@ -90,7 +90,10 @@ order rather than checking every outgoing edge before advancing. Every selected 
 continuous circle overlap, physical footprint clearance and map bounds. Intermediate
 endpoints also avoid passable creatures: a corner inside one moves straight out from the
 creature it goes round until it is clear. A goal where the body cannot stand is no way at
-once, without a search. Search is bounded to 16 blocking circles and
+once, without a search. A body that already overlaps something solid where
+it stands may leave it: that solid doesn't block a leg on which the overlap grows at no point, and one
+whose middle is inside comes out on the nearest side only. A `sweep` answers the same, and stays blocked
+for a move of no length, so it still tells whether a body fits where it is. Search is bounded to 16 blocking circles and
 16,384 edge tests; exhaustion is reported, and no continuous-space shortest-path claim is made.
 `spatial_route_pricing.v1` names what a package needs to price such a route and walk it: `thorough`
 and `along_route`, described here. A package that uses either requires it, so a Sylvia without them

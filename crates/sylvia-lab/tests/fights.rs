@@ -177,7 +177,7 @@ fn a_wolf_snaps_once_at_a_hero_who_walks_away() {
             {"value": {"gap": ["{foe_at}", "{hero_at}"]}, "at_most": 5}
         ],
         "tool": "move_srd_scene_creature",
-        "places": {"from": "{hero_at}", "toward": [0, 25, 0], "within": "{movement}", "spacing": 5},
+        "places": {"from": "{hero_at}", "toward": [0, 25, 0], "within": "{movement}", "beside": 5, "spacing": 5},
         "parameters": {"actor_state": "{hero}", "destination": "{place}", "mode": "walk"}
     });
     let ends_a_turn = fight.turns.len() - 1;
