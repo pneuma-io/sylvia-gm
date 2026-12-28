@@ -183,6 +183,36 @@ test('self, point and directional casts bind only their declared inputs and prev
   assert.match(api.panelMarkup(map), /data-cast-area="cube"/);
 });
 
+test('a spell thrown at a creature that bursts around it previews the burst from the edge of its circle', () => {
+  const { api, map, cast } = setup({ queueing: true });
+  const hero = map.data.entities.find((/** @type {any} */ item) => item.id === 'hero');
+  const target = map.data.entities.find((/** @type {any} */ item) => item.id !== 'hero');
+  hero.castable_spells = [
+    {
+      spell: 'shard',
+      label: 'Shard',
+      slots: ['spell_slot_1'],
+      targeting: { action: cast.id, shape: 'sphere', size: 5 },
+    },
+  ];
+  api.state.tacticalViews[map.id] = {
+    previewActionId: cast.id,
+    castChoice: { spell: 'shard', slot: 'spell_slot_1' },
+  };
+  assert.match(api.panelMarkup(map), /Choose a target · 5 \S+ around it<\//);
+  assert.doesNotMatch(api.panelMarkup(map), /data-cast-area/);
+  Object.assign(api.tacticalSelection(map), api.tacticalTargetSelection(map, target.id));
+  const radius = (/** @type {number} */ diameter) => {
+    target.occupied_space = { status: 'declared', diameter };
+    return Number(api.panelMarkup(map).match(/data-cast-area="around"[^>]* r="([\d.]+)"/)?.[1]);
+  };
+  // 2.5 ft of circle and 5 ft of burst, then 5 ft of circle: a third wider.
+  assert.ok(radius(5) > 0);
+  assert.ok(Math.abs(radius(10) / radius(5) - 10 / 7.5) < 1e-9);
+  assert.match(api.panelMarkup(map), /Target: [^·]+ · 5 \S+ around it<\//);
+  assert.equal(api.tacticalActionSelection(map, cast).target, target.id);
+});
+
 test('a cylinder previews its circle at the chosen point, and a line runs from the caster 5 feet wide', () => {
   const { api, map, cast } = setup({ queueing: true });
   const hero = map.data.entities.find((/** @type {any} */ item) => item.id === 'hero');
@@ -464,14 +494,7 @@ test('a step already queued for the creature turns off what needs the same actio
   assert.equal(api.panelActionBlockedReason(map, cast), held);
   const melee = map.actions.find((/** @type {any} */ a) => a.id === 'attack-melee-strength');
   assert.equal(api.panelActionBlockedReason(map, melee), held);
-  assert.equal(
-    api.spellCardBlockedReason(
-      map,
-      cast,
-      'hero',
-      { spell: 'healing_word', slot: 'spell_slot_1' }),
-    held,
-  );
+  assert.equal(api.spellCardBlockedReason(map, cast, 'hero', { spell: 'healing_word', slot: 'spell_slot_1' }), held);
   const html = api.panelMarkup(sheet);
   assert.match(html, /aria-disabled="true" title="Your action is already queued \(Cast Vicious Mockery\)\."/);
   // Movement is not the action: moving after the cast stays open once a destination is picked.
@@ -705,7 +728,16 @@ test('a panel read begun before a newer one never replaces it, even when it answ
  */
 function afterReply() {
   const { api, context, projection } = setup();
-  const owner = { held: false, busy: true, count: 1, reads: 0, asked: 0, fails: false, beginsAfterRead: false, briefAfterRead: false };
+  const owner = {
+    held: false,
+    busy: true,
+    count: 1,
+    reads: 0,
+    asked: 0,
+    fails: false,
+    beginsAfterRead: false,
+    briefAfterRead: false,
+  };
   /** @type {(() => void)[]} */
   let timers = [];
   context.drawn = [];
