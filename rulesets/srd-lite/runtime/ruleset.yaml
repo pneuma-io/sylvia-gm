@@ -54125,6 +54125,181 @@ tools:
       category: internal
       visible_to_player: false
       costs_action: false
+  preview_srd_creature_space_route:
+    description: The route a move takes, and the creatures on the player's map that may make an Opportunity
+      Attack on the way.
+    parameters:
+    - name: actor_state
+      kind: creature
+      resolve: entity
+      required: true
+      type: string
+    - name: destination
+      type: array
+      items:
+        type: number
+      min_items: 3
+      max_items: 3
+      required: true
+    - name: mode
+      type: enum
+      required: false
+      enum_values:
+      - walk
+      - fly
+      - climb
+      - swim
+      default: walk
+    - name: difficult_terrain
+      type: boolean
+      required: false
+      default: false
+    - name: lasting_state
+      kind: state
+      required: false
+      default: state
+      resolve: entity
+      model_hidden: true
+      type: string
+    - name: levitate_source_id
+      required: false
+      default: ''
+      model_hidden: true
+      type: string
+    - name: witness_state_ids
+      type: array
+      items:
+        type: string
+      required: false
+    - name: known_spell_effect
+      type: boolean
+      required: false
+      default: false
+    effects:
+    - call: qualify_srd_creature_space_route
+      params:
+        actor_state: '{_actor_state_id}'
+        destination: '{destination}'
+        mode: '{mode}'
+        difficult_terrain: '{difficult_terrain}'
+        lasting_state: '{_lasting_state_id}'
+        levitate_source_id: '{levitate_source_id}'
+        witness_state_ids: '{witness_state_ids}'
+        known_spell_effect: '{known_spell_effect}'
+      export_context: '*'
+    - set:
+        field: _reach_warning
+        value: null
+    - set:
+        field: _reach_names
+        value: []
+    - set:
+        field: _reach_left
+        value: []
+    - set:
+        field: _reach_bodies
+        value: []
+    - set:
+        field: _reach_scene_bodies
+        value: lasting_state.spatial_scene.entities
+    - for_each:
+        collection: _reach_scene_bodies
+        as: _reach_body
+        do:
+        - condition: _reach_body.active == true and _reach_body.metadata.player != null and _reach_body.metadata.participant_ref
+            != null and _reach_body.metadata.creature_type != null and _reach_body.metadata.participant_ref
+            != _actor_state_id
+          on_true:
+          - list_push:
+              list: _reach_bodies
+              value: _reach_body
+    - set:
+        field: _reach_places
+        value: _detour_route.points
+    - set:
+        field: _reach_from
+        value: _detour_route.points[0]
+    - for_each:
+        collection: _reach_places
+        as: _reach_to
+        do:
+        - condition: _reach_to[0] != _reach_from[0] or _reach_to[1] != _reach_from[1] or _reach_to[2] !=
+            _reach_from[2]
+          on_true:
+          - set:
+              field: _reach_mover
+              value:
+                id: _detour_mover.id
+                position: _reach_from
+                footprint: _detour_mover.footprint
+                metadata: _detour_mover.metadata
+          - for_each:
+              collection: _reach_bodies
+              as: _reach_body
+              do:
+              - condition: _reach_body.metadata.participant_ref not in _reach_left
+                on_true:
+                - set:
+                    field: _reach_pair
+                    value:
+                    - _reach_mover
+                    - _reach_body
+                - call: qualify_srd_coordinate_opportunity_reactor
+                  params:
+                    mover_state: '{_actor_state_id}'
+                    reactor_state: '{_reach_body.metadata.participant_ref}'
+                    destination: '{_reach_to}'
+                    bodies: '{_reach_pair}'
+                    as_shown: true
+                  export_context:
+                    _coordinate_reactor: _coordinate_reactor
+                - condition: _coordinate_reactor != null
+                  on_true:
+                  - list_push:
+                      list: _reach_left
+                      value: _reach_body.metadata.participant_ref
+                  - list_push:
+                      list: _reach_names
+                      value: _reach_body.metadata.player.label
+          - set:
+              field: _reach_from
+              value: _reach_to
+    - condition: len(_reach_names) > 0
+      on_true:
+      - set:
+          field: _reach_index
+          value: 0
+      - for_each:
+          collection: _reach_names
+          as: _reach_name
+          do:
+          - set:
+              field: _reach_index
+              value: _reach_index + 1
+          - set:
+              field: _reach_warning
+              value: _reach_warning + ', ' + _reach_name
+            condition: _reach_index > 1 and _reach_index < len(_reach_names)
+          - set:
+              field: _reach_warning
+              value: _reach_warning + ' and ' + _reach_name
+            condition: _reach_index > 1 and _reach_index == len(_reach_names)
+          - set:
+              field: _reach_warning
+              value: _reach_name
+            condition: _reach_index == 1
+      - set:
+          field: _reach_warning
+          value: _reach_warning + ' may attack as you leave its reach'
+        condition: len(_reach_names) == 1
+      - set:
+          field: _reach_warning
+          value: _reach_warning + ' may attack as you leave their reach'
+        condition: len(_reach_names) > 1
+    metadata:
+      category: internal
+      visible_to_player: false
+      costs_action: false
   plan_srd_creature_space_route:
     description: Select a bounded physical route around forbidden creature spaces.
     parameters:
@@ -152945,15 +153120,19 @@ tools:
       player_controls:
         confirmation: required
         preflight:
-        - qualify_srd_creature_space_route
+        - preview_srd_creature_space_route
         preview:
           version: 1
           footprint: compact
           title: Movement
           summary:
-          - label: Movement spent
+          - label: Movement spent (feet)
             value:
               path: context._route_cost
+          - label: Opportunity Attack
+            value:
+              path: context._reach_warning
+            optional: true
         preflight_path:
           scene: state.spatial_scene
           route: _detour_route
@@ -392394,6 +392573,12 @@ tools:
       items:
         type: string
       default: []
+    - name: as_shown
+      description: For a preview. It leaves out whether the Reaction is free and whether the reactor sees
+        the mover, which the player isn't shown.
+      type: boolean
+      required: false
+      default: false
     - param_lasting_state_7bff8d20c3cf7d0f
     effects:
     - set:
@@ -392417,9 +392602,9 @@ tools:
       on_true:
       - set:
           field: _coordinate_reactor_ready
-          value: reactor_state.is_alive == true and reactor_state.reaction_available == true and (reactor_state.creature_kind
-            == 'character' or (reactor_state.available_reactions != null and 'opportunity_attack' in reactor_state.available_reactions))
-            and reactor_state.opportunity_attacks_blocked
+          value: reactor_state.is_alive == true and (as_shown == true or reactor_state.reaction_available == true)
+            and (reactor_state.creature_kind == 'character' or (reactor_state.available_reactions != null
+            and 'opportunity_attack' in reactor_state.available_reactions)) and reactor_state.opportunity_attacks_blocked
             != true and reactor_state.melee_reach != null and reactor_state.melee_reach > 0 and _reactor_state_id
             != _mover_state_id and _reactor_state_id not in ignored and combat.disengaged_actor != _mover_state_id
       - set:
@@ -392443,11 +392628,11 @@ tools:
         - condition: bodies[0].metadata.plane == bodies[1].metadata.plane
           on_true:
           - set:
-              field: _coordinate_mover_entity
-              value: bodies[0].id
-          - set:
-              field: _coordinate_reactor_entity
-              value: bodies[1].id
+              field: _coordinate_pair
+              value:
+                mover: bodies[0].id
+                from: bodies[0].position
+                reactor: bodies[1].id
           - call: measure_srd_body_circle
             params:
               bodies: '{bodies}'
@@ -392468,8 +392653,9 @@ tools:
               operation: body_proximity
               query:
                 map_id: '{lasting_state.spatial_scene.map.id}'
-                moving_entity_id: '{_coordinate_mover_entity}'
-                fixed_entity_id: '{_coordinate_reactor_entity}'
+                moving_entity_id: '{_coordinate_pair.mover}'
+                fixed_entity_id: '{_coordinate_pair.reactor}'
+                start: '{_coordinate_pair.from}'
                 destination: '{destination}'
                 radius: '{_coordinate_reactor_edge}'
                 moving_radius: '{_coordinate_mover_radius}'
@@ -392485,7 +392671,8 @@ tools:
                 witness_state_ids: null
               export_context:
                 _observer_can_see_target: _observer_can_see_target
-            - condition: _observer_can_see_target == true
+              condition: as_shown != true
+            - condition: as_shown == true or _observer_can_see_target == true
               on_true:
               - set:
                   field: _coordinate_reactor
