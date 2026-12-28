@@ -274872,6 +274872,23 @@ tools:
     - param_target_state_cb03a83d0b3e524f
     - name: killer
       required: false
+  # An id a rule is given is read as the whole creature once that creature is loaded there, so ids are compared here, where none is.
+  read_srd_same_creature:
+    description: Whether two ids name the same creature. Exports _same_creature.
+    effects:
+    - set:
+        field: _same_creature
+        value: this_id != null and that_id != null and this_id == that_id
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: this_id
+      type: string
+      required: false
+    - name: that_id
+      type: string
+      required: false
   reward_srd_fallen_enemy:
     description: What one character's features give them for an enemy that has just fallen to 0 Hit Points.
     effects:
@@ -274890,9 +274907,15 @@ tools:
             lasting_state: state
           export_context:
             _is_enemy: _is_enemy
+        - call: read_srd_same_creature
+          params:
+            this_id: '{killer}'
+            that_id: '{_actor_state_id}'
+          export_context:
+            _same_creature: _same_creature
         - set:
             field: _fall_counts
-            value: _is_enemy == true and killer == _actor_state_id
+            value: _is_enemy == true and _same_creature == true
         - condition: _is_enemy == true and _fall_counts != true and _fall_features.within != null and state.spatial_scene
             != null and state.spatial_scene.entities != null
           on_true:

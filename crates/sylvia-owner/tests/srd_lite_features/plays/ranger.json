@@ -438,18 +438,33 @@
     ]
   },
   "ranger.hunter.hunters_prey/horde-far": {
-    "hero": {"level": 3, "abilities": {"dexterity": 16}, "state": {"class_options": [{"class_id": "ranger", "set": "hunters_prey", "id": "horde_breaker", "name": "Horde Breaker"}]}, "holds": {"main_hand": "longbow", "off_hand": "longbow", "set": "ranged"}},
+    "hero": {
+      "level": 3,
+      "abilities": {"dexterity": 16},
+      "state": {
+        "class_options": [{"class_id": "ranger", "set": "hunters_prey", "id": "horde_breaker", "name": "Horde Breaker"}]
+      },
+      "holds": {"main_hand": "longbow", "off_hand": "longbow", "set": "ranged"}
+    },
     "fight": true,
     "at": 30,
-    "others": [{"creature_id": "wolf-2", "name": "Wolf 2", "at": [30, 10]}],
-    "before_the_fight": [{"record_srd_creature_relationship": {"actor_state": "hero", "toward_state": "wolf-2", "attitude": "hostile"}}],
+    "others": [{"creature_id": "wolf-2", "name": "Wolf 2", "at": [30, 15]}],
+    "before_the_fight": [
+      {
+        "record_srd_creature_relationship": {"actor_state": "hero", "toward_state": "wolf-2", "attitude": "hostile"}
+      }
+    ],
     "rolls": [[20, 15], [8, 1]],
     "steps": [
-      {"on_the_map": "attack-ranged-dexterity", "with": {"target": "wolf-1"}, "shows": [
-        {"at": "answered.status", "equals": "committed"},
-        {"at": "wolf.hp", "equals": 36},
-        {"at": "wolf-2.hp", "equals": 40, "book": "allowed"}
-      ]}
+      {
+        "on_the_map": "attack-ranged-dexterity",
+        "with": {"target": "wolf-1"},
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "wolf.hp", "equals": 36},
+          {"at": "wolf-2.hp", "equals": 40, "book": "allowed"}
+        ]
+      }
     ]
   },
   "ranger.hunter.hunters_prey/horde-same": {
