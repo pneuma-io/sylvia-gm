@@ -11,6 +11,7 @@
 
 use super::actions::ActionError;
 use super::activation::Reviewed;
+use super::after_update::{settle_party, Settled};
 use super::character_corrections::{correct_party, corrections_due, keeps_corrections, Corrected, Fits};
 use crate::bundled_packages::BundledPackages;
 use crate::common::rejected_with;
@@ -25,8 +26,8 @@ use sylvia_base::hash::sha256_hex;
 use sylvia_base::yaml::{data_key_eq, Data};
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{
-    owned_payload, LifecycleState, MechanicOutcome, ModelToolBehavior, PackageLock, PackageRole, Participant,
-    ParticipantMutation, TurnStatus, WriterRole,
+    owned_payload, CampaignState, LifecycleState, MechanicOutcome, ModelToolBehavior, PackageLock,
+    PackageRole, Participant, ParticipantMutation, TurnStatus, WriterRole,
 };
 use sylvia_domain::character_corrections::CHARACTER_CORRECTIONS_PATH;
 use sylvia_domain::corrections::ValueCorrection;
@@ -1512,6 +1513,11 @@ impl Fits for SavedRecords<'_> {
     }
 }
 
+/// A campaign none of whose saved values change.
+fn uncorrected(campaign: &CampaignState) -> Corrected {
+    Corrected { state: campaign.state.clone(), ..Corrected::default() }
+}
+
 /// The preview, under the caller's lane.
 fn preview_on(store: &AuthorityStore, campaign_id: &str, candidate_id: &str) -> Outcome<JsonMap> {
     Ok(review(store, campaign_id, candidate_id)?.0)
@@ -1576,6 +1582,7 @@ fn review(
     let mut told: Vec<VersionChanges> = Vec::new();
     let records = SavedRecords { store, campaign_id, old: &old, new: &new };
     let mut corrected: Option<Corrected> = None;
+    let mut settled = Settled::default();
     let runtime_of = |manifest: &PackageManifest| -> Outcome<Option<Vec<u8>>> {
         let (a, b, c) = manifest.identity();
         Ok(store.package_file_bytes(a, b, c, PACKAGE_RUNTIME_PATH, PACKAGE_RUNTIME_BYTE_LIMIT as i64)?)
@@ -1677,6 +1684,16 @@ fn review(
                     report.report(&corrections, "The corrections to the game's own characters can't be read.")
                 }
             }
+            if let Some(runtime) = &new_raw {
+                let corrected = corrected.get_or_insert_with(|| uncorrected(state));
+                settled = settle_party(store, state, (prior, incoming), runtime, corrected, &records)?;
+                if let Some(fault) = &settled.unreadable {
+                    report.report(
+                        &format!("{package_id}.character_building"),
+                        &format!("The new version's rules for characters can't be read: {fault}"),
+                    );
+                }
+            }
         }
         for surface in &incoming.ui_surfaces {
             if surface.renderer.is_some() && !prior.ui_surfaces.iter().any(|x| x.identity == surface.identity)
@@ -1774,8 +1791,7 @@ fn review(
             }
         }
     }
-    let corrected =
-        corrected.unwrap_or_else(|| Corrected { state: state.state.clone(), ..Corrected::default() });
+    let corrected = corrected.unwrap_or_else(|| uncorrected(state));
     for (path, message) in records.state(&corrected.state)? {
         report.report(&path, &message);
     }
@@ -1847,6 +1863,14 @@ fn review(
     if !corrected.told.is_empty() {
         result.insert("corrections".into(), Json::Array(corrected.told));
     }
+    if !settled.updated.is_empty() || !settled.left.is_empty() {
+        let left: Vec<Json> = settled
+            .left
+            .iter()
+            .map(|(name, fault)| serde_json::json!({"name": name, "fault": fault}))
+            .collect();
+        result.insert("saved_values".into(), serde_json::json!({"updated": settled.updated, "left": left}));
+    }
     result.insert("tool_changes".into(), Json::Array(tool_changes.into_iter().map(Json::Object).collect()));
     result.insert("added_panels".into(), Json::Array(added_panels));
     result.insert("conflicts".into(), Json::Array(report.0.into_iter().map(Json::Object).collect()));
@@ -1877,6 +1901,30 @@ pub async fn preview_campaign_rules_update(
     let _lane = store.lanes().owner.acquire(campaign_id).await;
     let (campaign, candidate) = (campaign_id.to_owned(), candidate_id.to_owned());
     store.call(move |store| Ok(preview_on(store, &campaign, &candidate))).await?
+}
+
+/// Whether the rules `candidate_id` brings are the ones this Sylvia ships, unchanged. A Ruleset the
+/// Builder made or revised has other contents.
+pub async fn rules_came_with_sylvia(
+    store: &StoreHandle,
+    bundled: &Arc<BundledPackages>,
+    candidate_id: &str,
+) -> Outcome<bool> {
+    let _operation = store.operation()?;
+    let (bundled, id) = (Arc::clone(bundled), candidate_id.to_owned());
+    let shipped = move |store: &AuthorityStore| -> Outcome<bool> {
+        let candidate = store.package_candidate(&id)?;
+        for entry in candidate.package_lock().entries() {
+            let Some(raw) = bundled.bundled_ruleset_update_archive(entry.package_id())? else { continue };
+            let identity =
+                (entry.package_id().to_owned(), entry.version().to_owned(), entry.sha256().to_owned());
+            if archive_records(&raw)?.iter().any(|record| record_identity(record) == identity) {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    };
+    store.call(move |store| Ok(shipped(store))).await?
 }
 
 /// What an adoption names.

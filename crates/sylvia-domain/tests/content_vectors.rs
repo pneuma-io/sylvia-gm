@@ -166,7 +166,7 @@ fn catalogue_matches_python_bytes() {
         ),
         (
             "ruleset_source",
-            "fe086bac9b177647fae06782d237428c64a5703879f27ea13b50d5129c357f7b",
+            "0daf3ac76d6419e929f76c775d497fad5b0881d9f0366105d500a98e35809fcc",
             "VD12, VD13, VD14: spell, slot, recipients and direction on a coordinate map (#607, #1089); a panel action may carry a cost or a message; \
              VD16: the play_effect step (#917); VD17: the effects section (#917); VD19: state kinds and a parameter's kind (#1152); \
              VD20: who has a control, where its choices come from, a participant's entity kind (#1152); \

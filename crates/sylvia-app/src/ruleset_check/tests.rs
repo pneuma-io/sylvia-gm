@@ -612,6 +612,7 @@ state_kinds:
     properties:
       luck: {type: integer, minimum: 0}
       cursed: {type: boolean}
+      charm: {type: string}
 ";
     let source = SOURCE.replace("participant_artifacts: []\n", heroes);
     let found_on = |character: &str, values: Json, told: &str| {
@@ -630,7 +631,9 @@ state_kinds:
     while_cursed["while"] = serde_json::json!({"cursed": null});
     let mut kept =
         serde_json::json!({"in": "state", "field": "luck", "keep": true, "while": {"cursed": true}});
-    let good = serde_json::json!([value("sheet", "coins", 2.into()), while_cursed, kept]);
+    let add = |field: &str, more: Json| serde_json::json!({"in": "state", "field": field, "add": more});
+    let good =
+        serde_json::json!([value("sheet", "coins", 2.into()), while_cursed, kept, add("luck", 2.into())]);
     assert_eq!(found(good.clone(), "1.0.0"), Vec::new());
     let unnamed = found_on("gambler", good.clone(), "1.0.0");
     assert_eq!(unnamed.len(), 1, "{unnamed:#?}");
@@ -642,6 +645,7 @@ state_kinds:
         (serde_json::json!([value("sheet", "luck", 2.into())]), "1.0.0", "corrections[0].values[0].field"),
         (serde_json::json!([value("state", "luck", (-1).into())]), "1.0.0", "corrections[0].values[0].now"),
         (serde_json::json!([value("sheet", "coins", "two".into())]), "1.0.0", "corrections[0].values[0].now"),
+        (serde_json::json!([add("charm", 2.into())]), "1.0.0", "corrections[0].values[0].add"),
         (
             serde_json::json!([value("sheet", "coins", 2.into()), kept]),
             "1.0.0",

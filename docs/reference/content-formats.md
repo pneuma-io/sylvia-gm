@@ -326,6 +326,11 @@ player_changes:
     - {in: state, field: ropes, was: 2, now: 3, while: {borrowed: true, stowed: null}}
     - {in: state, field: stowed.ropes, was: 1, now: 2}
     - {in: state, field: ropes, keep: true, while: {stowed.ropes: 1}}
+  - characters: [stormy-crossing/cook]
+    reason: The cook's six candles weren't counted with the ones they bought.
+    values:
+    - {in: state, field: candles, keep: true, while: {candles: null}}
+    - {in: state, field: candles, add: 6}
 ```
 
 - **`characters`** names shipped characters by their files' ids: a Campaign Plan's id, a slash and its
@@ -342,12 +347,17 @@ player_changes:
   tell. A place the character doesn't have, such as the ropes of a storm that isn't blowing, is passed over.
 - **`while`** is for a value an effect is changing: up to four fields of the same record and what each must
   hold, where null also means the field is missing. In the example, a borrowed rope counts on top. When
-  several lines are about one place, the first whose `while` holds is the one that applies. The first value
-  of all has no `while`.
+  several lines are about one place, the first whose `while` holds is the one that applies. The place of
+  the first value of all needs a line without `while`.
 - **`keep: true`**, instead of `was` and `now`, says the value belongs to an effect while the `while` fields
   hold, so it stays. In the example a storm sets `ropes` to whatever it likes and puts the sailor's own in
   `stowed`. Name the copy that comes back when the effect ends, as `stowed.ropes: 1` does. A character
   whose copy is missing or different is then left alone, instead of being right only until the effect ends.
+- **`add`**, instead of `was` and `now`, is for a count the character should have had more of, when play has
+  changed it since and no `was` fits everyone. The number is added to the one the character has by now. A
+  missing value counts as 0, and the thing it is kept in is made when that is missing too. To leave a
+  character without any alone, put a `keep` line first, as the cook's candles do. If the character has
+  something else there, such as a text, nothing about that character changes and the player is told.
 - **`reason`** is one plain line the player reads in the preview, with the character's name. No model is
   given it.
 - **Limits:** at most 10 corrections in a version, 40 characters and 10 values in a correction, and 200
@@ -368,6 +378,22 @@ haven't had that version.
 
 Once a campaign has a corrected value, Sylvia 0.4.2 and earlier can't open that player's saved campaigns.
 They say the saved data is from a newer version.
+
+### Moving what an earlier version saved
+
+When a version keeps something in another place, every campaign's characters need it moved, also the ones a
+player made. Name an internal tool as `after_update` in the runtime's `character_building` section:
+
+```yaml
+character_building:
+  participant_kind: sailor
+  after_update: settle_sailor
+```
+
+Sylvia runs it once for each saved character when the campaign takes the update, after any corrections, and
+saves its result together with the new rules. The tool must change nothing when it runs again. What it may
+do, and what happens when it fails, is in [character building](character-building.md#after-a-rules-update).
+Sylvia 0.4.2 and earlier can't open the saved campaigns after it moved something, as with a correction.
 
 ## Who has a control, and where its choices come from
 
