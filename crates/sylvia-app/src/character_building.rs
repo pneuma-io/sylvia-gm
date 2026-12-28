@@ -337,6 +337,20 @@ impl Rules {
         })
     }
 
+    /// [`Rules::load`] with the declaration, among a package's `participants`, of the kind the
+    /// section builds.
+    pub fn of_package(
+        package_id: &str,
+        runtime_bytes: &(impl RuntimeBytes + ?Sized),
+        participants: &[ParticipantArtifactDeclaration],
+    ) -> Result<Self, Unavailable> {
+        let rules = Self::load(package_id, runtime_bytes, None)?;
+        match participants.iter().find(|item| item.kind == rules.building.participant_kind) {
+            Some(participant) => Self::load(package_id, runtime_bytes, Some(participant)),
+            None => Ok(rules),
+        }
+    }
+
     pub fn declaration(&self) -> &CharacterBuilding {
         &self.building
     }
