@@ -1,5 +1,8 @@
 //! Compare sylvia_app::package_record_edits with 0.4.1's `apply_package_record_edits`.
 //!
+//! The `too_large` record is one byte past Sylvia's own limit, 8 MiB (0.4.1's was 2 MiB); the refusal is the
+//! recorded one. `package_materializer_vectors` has the same for a descriptor.
+//!
 //! One file serves Windows and Linux: links are junctions on Windows and symbolic links elsewhere.
 
 mod intended;
