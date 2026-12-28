@@ -19866,7 +19866,8 @@ fn the_page_is_sent(directory: &Path, tool: &str) -> Vec<String> {
         StoreHandle::spawn(move || AuthorityStore::open_for_application_owner(&database, None)).unwrap();
     let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
     let sent = runtime.block_on(player_projection(&store, "scenario-campaign"));
-    let Ok(sent) = sent else { panic!("the page can't be read") };
+    let sent =
+        sent.unwrap_or_else(|error| panic!("the page can't be read, {}: {error:?}", directory.display()));
     let sent = sent.into_iter().map(|mut item| {
         item.safe_payload.remove("parameters");
         if let Some(result) = item.safe_payload.get_mut("result").and_then(J::as_object_mut) {
