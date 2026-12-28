@@ -100,7 +100,7 @@ fn run(case: &Json, documents: &Json) -> Json {
                 Err(e) => error(e.python_class(), e.to_string()),
             }
         }
-        "segment" => match segment_preview(object("surface"), arg("data"), arg("selection")) {
+        "segment" => match segment_preview(object("surface"), arg("data"), arg("selection"), &[]) {
             Ok(value) => ok(value),
             Err(e) => error(e.python_class(), e.to_string()),
         },

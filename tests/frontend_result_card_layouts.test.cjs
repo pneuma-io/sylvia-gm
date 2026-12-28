@@ -95,9 +95,14 @@ test('an inline card about no one is a band across Story; about a creature, one 
   assert.match(disengage, /<div class="result-card-line">.*Journey Hero.*<\/div><div class="result-card-row">/);
   const moved = show({ footprint: 'inline', title: 'Movement', summary: [row('Actor', 'Journey Hero'),
     row('Moved (feet)', 24.48), row('Movement remaining (feet)', 7.9710678)] });
-  assert.match(moved, /Moved<\/span><span class="result-card-value">24 ft</, 'a distance reads in whole feet');
-  assert.match(moved, /Movement remaining<\/span><span class="result-card-value">7 ft</,
+  assert.match(moved, /Moved<\/span><span class="result-card-value">24.5 ft</, 'a distance reads to a tenth');
+  assert.match(moved, /Movement remaining<\/span><span class="result-card-value">7.9 ft</,
     'what is left never reads as more than there is');
+  // A walk of 5.4 ft reads as the map's line does, on the card and in what it leaves.
+  const short = show({ footprint: 'compact', title: 'Scene movement', summary: [row('Distance (feet)', 5.4400000000001),
+    row('Movement spent (feet)', 5.4400000000001), row('Movement remaining (ft)', 24.5599999999999), row('Way (feet)', 5)] });
+  const feet = [...short.matchAll(/result-card-value">([^<]*)</g)].map((found) => found[1]);
+  assert.deepEqual(feet, ['5.4 ft', '5.4 ft', '24.5 ft', '5 ft']);
 });
 
 test('a bare engine identifier on a card reads as words', () => {

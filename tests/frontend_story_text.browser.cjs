@@ -1,6 +1,6 @@
 // What a player reads in Story and the panels after a night at an inn: the header names the world, the
 // GM's out-of-character note renders its emphasis, a party's rest is one card, engine identifiers read
-// as words, distances read in whole feet, and a second dagger is "Dagger (2nd)". The negative cases:
+// as words, distances read to a tenth of a foot, and a second dagger is "Dagger (2nd)". The negative cases:
 // two attacks stay two cards, and cards a story paragraph separates stay apart. The SRD Lite
 // projection and a saved history in the shipped shell with a synthetic bridge, at 1920x1032 in the
 // Balanced layout; not native or provider acceptance. STORY_TEXT_SHOTS=<folder> saves screenshots.
@@ -189,11 +189,11 @@ test('a night at the inn reads as a player expects', { timeout: TEST_TIMEOUT_MS 
     await shot(page, 'after-3-resources-recovered', recovered);
 
     // Negative cases: two attacks by different wolves stay two cards with their own rolls, and a
-    // distance reads in whole feet.
+    // distance reads to a tenth of a foot.
     assert.equal(await cards.nth(3).getAttribute('data-card-layout'), 'roll');
     assert.equal(await cards.nth(4).getAttribute('data-card-layout'), 'roll');
     const moved = await cards.nth(5).innerText();
-    assert.match(moved, /32 ft/);
+    assert.match(moved, /31\.6 ft/);
     assert.doesNotMatch(moved, /31\.62/);
     await shot(page, 'after-4-attacks-and-movement', cards.nth(5));
 
