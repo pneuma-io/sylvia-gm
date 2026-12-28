@@ -47,6 +47,7 @@ character_building:
     action: name_keepsakes            # optional: the public tool that records them in play
   derive:                             # optional: state computed after every apply
   - set: {field: max_vigor, value: '4 + character.data.attributes.grit * 2 + state.rank'}
+  after_update: settle_wanderer       # optional: run on saved characters by a rules update
 ```
 
 A package with this section lists `character_building.v1` in its `compatibility.requires`;
@@ -364,6 +365,53 @@ between_levels:
   level, the level isn't taken and the player reads that the rules have a mistake. The two choices are matched by
   their row's id, or by the choice's own id when neither has rows, so name them alike in both flows.
 
+## After a rules update
+
+A new version may keep something in another place than the one before it: one count becomes two, or a mark
+becomes a number. `after_update` names an internal tool, with the apply tool's two parameters, that moves
+what earlier versions saved. When a campaign takes the update, Sylvia runs it once for each character of
+`participant_kind`, whoever made them.
+
+```yaml
+character_building:
+  participant_kind: sailor
+  after_update: settle_sailor
+tools:
+  settle_sailor:                      # version 1 only marked that a rope was borrowed
+    parameters:
+    - {name: character, resolve: participant}
+    - {name: character_state, resolve: entity}
+    effects:
+    - condition: character_state.borrowed == true
+      on_true:
+      - set: {field: character_state.lent, value: '1'}
+      - set: {field: character_state.borrowed, value: 'false'}
+      on_false: []
+```
+
+- **It must change nothing the second time.** Every update runs it, and a campaign may skip versions or take
+  many. Test for the old shape, as the condition does. Sylvia runs it again on its own result, and one that
+  changes something more is a fault.
+- **One tool for all earlier versions.** Keep each version's move in it for as long as a campaign may still
+  come from that version.
+- **A pick is never made here.** What the player should have chosen is asked, not filled in.
+- **A fault leaves that character as it was**, whole, and the update goes on. The player reads the
+  character's name under "Left as it is", that they play on as before, and that the Builder can fix the
+  ruleset (for the rules Sylvia ships, to use Report a problem). A repaired version runs its step on that
+  character again. Faults are a refusal, a value that couldn't be worked out, a sheet or a state field the
+  rules don't allow, and a second run that changes something.
+- **Nobody is passed over in silence.** A character the campaign saves no state for is named under "Left as
+  it is" too. When this section can't be read at all, the update is refused, as nobody can tell whether it
+  has a step.
+- **Everything is saved together** with the new rules: an update that is cut off changes nobody.
+- **The player reads one line**, "The new rules also bring these characters up to date", with the names of
+  those whose values moved, before and after taking the update. It says nothing about what moved, so put what the player will notice in the version's
+  `player_changes`.
+- **Corrections come first.** The step reads a shipped character's corrected values (`corrections` in
+  [content formats](content-formats.md)).
+
+A Ruleset without creation or advancement may declare `after_update` alone.
+
 ## What refuses, and whose fault it is
 
 `check` returns every problem that stops `apply`, and `apply` checks first. Nothing changes
@@ -411,7 +459,7 @@ and what to change:
 | `character_building_choice_id` | an id that isn't one, or is used twice in a flow |
 | `character_building_expression_invalid` | an expression that doesn't parse |
 | `character_building_expression_root` | an expression reading a root not listed above, or `option`/`item` where there is none |
-| `character_building_apply_tool` | an `apply` or `facts` tool that is missing, isn't internal, or has the wrong parameters |
+| `character_building_apply_tool` | an `apply`, `facts` or `after_update` tool that is missing, isn't internal, or has the wrong parameters |
 | `character_building_action` | an `action` that is missing, isn't public, takes other inputs than the character and the picks, or never calls the apply tool with the checked answers |
 | `character_building_award_tool` | a tool in `awarded_by` that isn't declared |
 | `character_building_literal_id` | the apply tool or the declaration compares an answer or a row with a written-in id, such as `picks.path == 'warrior'`, instead of reading the option's data |
