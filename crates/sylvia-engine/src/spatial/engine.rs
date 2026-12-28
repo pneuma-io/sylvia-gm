@@ -1795,16 +1795,10 @@ fn sweep(scene: &CompiledScene, query: &SweepQuery<'_>, start: Option<V3>) -> Js
     let (offset_lower, offset_upper) = ([-half[0], -half[1], 0.0], [half[0], half[1], height]);
     let lower = [0, 1, 2].map(|i| scene.lower[i] - offset_lower[i]);
     let upper = [0, 1, 2].map(|i| scene.upper[i] - offset_upper[i]);
-    // A body already over the edge of the map may come back, and may go no further out. Standing
-    // still there is no place that fits.
-    let moves = dist(&origin, &destination) > EPSILON;
-    let out = |i: usize| {
-        let (from, to) = (origin[i], destination[i]);
-        let comes_back = (from < lower[i] && from <= to && to <= upper[i])
-            || (from > upper[i] && from >= to && to >= lower[i]);
-        !(lower[i] <= to && to <= upper[i]) && !(moves && comes_back)
-    };
-    if (0..3).any(out) {
+    if [origin, destination]
+        .iter()
+        .any(|point| (0..3).any(|i| !(lower[i] <= point[i] && point[i] <= upper[i])))
+    {
         return result;
     }
     let mut blockers: Vec<(ObjectKind, &str)> = selected

@@ -10,8 +10,7 @@ A solid thing that a body already overlaps no longer blocks a leg on which the o
 point: away from it, or along it. It still blocks a leg that leads deeper in or through. A body whose
 middle is inside comes out on the nearest side only, and of sides equally near always on the same one,
 so nobody ends up beyond a wall. Each solid thing is judged alone, and those the body doesn't overlap
-block as before. A body over the edge of the map may come back. A fight saved with a creature in such a
-place goes on without a change to what is saved.
+block as before. A fight saved with a creature in such a place goes on without a change to what is saved.
 
 The refusal of a move that something solid stops now names it, "In the way: Lever. Choose another
 spot.", when the player's map shows it, and says so when the place is past the edge of the map. For

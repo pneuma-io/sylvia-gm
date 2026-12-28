@@ -22562,7 +22562,7 @@ fn a_queue_never_tells_what_the_player_does_not_know() {
 
 /// Something solid, on the player's map as `label` or, without one, only on the Game Master's.
 fn standing(id: &str, label: Option<&str>, shape: J) -> J {
-    json!({"id": id, "map_id": "field", "active": true, "movement": "blocking", "visibility": "opaque",
+    json!({"id": id, "map_id": "field", "active": true, "movement": "blocking", "visibility": "opaque", "occupies_cells": true,
            "metadata": label.map_or(json!({}), |label| json!({"player": {"label": label, "kind": "object"}})),
            "volume": shape,
            "destroyed": {"active": false, "movement": "passable", "visibility": "clear"}})
@@ -22578,7 +22578,7 @@ fn block(min: [f64; 3], max: [f64; 3]) -> J {
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_creature_stuck_in_something_solid_walks_out_of_it() {
-    let post = json!({"kind": "cylinder", "center": [2.5, 0, 0], "radius": 0.5, "height": 8});
+    let post = block([2.0, -0.5, 0.0], [3.0, 0.5, 8.0]);
     // What he overlaps, where he can go and where he can't.
     let cases = [
         // A lever a foot wide, a foot into where he stands.

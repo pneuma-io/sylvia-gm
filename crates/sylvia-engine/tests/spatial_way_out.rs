@@ -7,16 +7,20 @@ use sylvia_engine::spatial::{
 };
 
 fn solid(id: &str, shape: Json) -> Json {
-    json!({"id": id, "map_id": "room", "shape": shape, "movement": "blocking", "visibility": "opaque",
-           "active": true, "metadata": {}})
+    json!({"id": id, "map_id": "room", "volume": shape, "movement": "blocking", "visibility": "opaque",
+           "active": true, "occupies_cells": true, "metadata": {},
+           "destroyed": {"active": false, "movement": "passable", "visibility": "clear"}})
 }
 
 fn block(id: &str, min: [f64; 3], max: [f64; 3]) -> Json {
     solid(id, json!({"kind": "box", "min": min, "max": max}))
 }
 
+/// Something round. Walls and the like are boxes; what is round on a map is a body.
 fn post(id: &str, center: [f64; 3], radius: f64) -> Json {
-    solid(id, json!({"kind": "cylinder", "center": center, "radius": radius, "height": 8}))
+    json!({"id": id, "map_id": "room", "position": center, "footprint": {"kind": "circle", "radius": radius},
+           "height": 8, "facing": [1, 0], "active": true, "movement": "blocking", "visibility": "opaque",
+           "metadata": {}})
 }
 
 const SQUARE: &str = "box";
@@ -29,15 +33,18 @@ fn room(body: &str, at: [f64; 3], solids: &[Json]) -> AdmittedSpatialScene {
     } else {
         json!({"kind": "box", "half_extents": [2.5, 2.5]})
     };
+    let (posts, solids): (Vec<&Json>, Vec<&Json>) =
+        solids.iter().partition(|solid| solid.get("footprint").is_some());
+    let mover = json!({"id": "mover", "map_id": "room", "position": at, "footprint": footprint, "height": 6,
+                       "facing": [1, 0], "active": true, "movement": "blocking", "visibility": "opaque",
+                       "metadata": {}});
     admit_spatial_scene(&json!({
         "format": 1,
         "map": {"id": "room", "revision": 1, "bounds": {"min": [0, 0, -5], "max": [40, 40, 20]},
                 "grid": {"cell_size": 5, "unit": "ft", "origin": [0, 0]},
                 "layers": [{"id": "ground", "min_elevation": -5, "max_elevation": 20}]},
         "geometry": solids,
-        "entities": [{"id": "mover", "map_id": "room", "position": at, "footprint": footprint, "height": 6,
-                      "facing": [1, 0], "active": true, "movement": "blocking", "visibility": "opaque",
-                      "metadata": {}}],
+        "entities": ([&[&mover], posts.as_slice()].concat()),
         "zones": [], "terrain": []
     }))
     .expect("an admissible scene")
@@ -52,7 +59,7 @@ fn sweep(scene: &AdmittedSpatialScene, to: [f64; 3]) -> Json {
     resolve(
         scene,
         json!({"kind": "sweep", "map_id": "room", "moving_entity_id": "mover", "destination": to,
-               "include_entities": false}),
+               "include_entities": true}),
     )
 }
 
@@ -102,8 +109,6 @@ fn a_creature_a_foot_into_a_lever_can_walk_away_from_it_and_not_through_it() {
 fn where_it_stands_is_still_no_place_that_fits() {
     let inside = room(SQUARE, [17.5, 22.5, 0.0], &[lever()]);
     assert!(!open(&inside, [17.5, 22.5, 0.0]));
-    let outside = room(SQUARE, [1.0, 20.0, 0.0], &[]);
-    assert!(!open(&outside, [1.0, 20.0, 0.0]));
 }
 
 #[test]
@@ -222,25 +227,6 @@ fn a_floor_drawn_a_little_high_holds_nobody_and_a_low_wall_is_not_crossed() {
     let low = block("low", [20.0, 0.0, 0.0], [21.0, 40.0, 2.0]);
     let scene = room(SQUARE, [20.3, 20.0, 0.0], &[low]);
     ways("a low wall", &scene, &[([10.0, 20.0, 0.0], true), ([30.0, 20.0, 0.0], false)]);
-}
-
-#[test]
-fn a_creature_over_the_edge_of_the_map_comes_back_and_goes_no_further_out() {
-    let scene = room(SQUARE, [1.0, 20.0, 0.0], &[]);
-    ways(
-        "over the edge",
-        &scene,
-        &[
-            ([10.0, 20.0, 0.0], true),
-            ([2.0, 20.0, 0.0], true),
-            ([1.0, 30.0, 0.0], true),
-            ([0.5, 20.0, 0.0], false),
-            ([10.0, 39.0, 0.0], false),
-        ],
-    );
-    assert_eq!(sweep(&scene, [0.5, 20.0, 0.0])["reason"], json!("out_of_bounds"));
-    let inside = room(SQUARE, [10.0, 20.0, 0.0], &[]);
-    ways("from inside", &inside, &[([1.0, 20.0, 0.0], false), ([2.5, 20.0, 0.0], true)]);
 }
 
 /// A route is made of the same moves: out of the lever, round a creature and on.
