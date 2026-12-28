@@ -415,7 +415,7 @@
     "fight": true,
     "rolls": [[20, 15], [4, 1]],
     "steps": [
-      {"do": [{"ends_the_turn": true}, {"resolve_adjudicated_creature_attack": {"target": "hero", "attack_mode": "melee", "normal_range": 5, "long_range": 5, "target_is_charmer": false, "fear_source_in_sight": false, "attack_name": "Bite", "attack_modifier": 20, "damage_expression": "d4", "damage_modifier": 24, "damage_type": "fire", "advantage": false, "disadvantage": false}}], "shows": [
+      {"do": [{"ends_the_turn": true}, {"resolve_adjudicated_creature_attack": {"target": "hero", "attack_mode": "melee", "normal_range": 5, "long_range": 5, "target_is_charmer": false, "fear_source_in_sight": false, "attack_name": "Gore", "attack_modifier": 20, "damage_expression": "d4", "damage_modifier": 24, "damage_type": "fire", "advantage": false, "disadvantage": false}}], "shows": [
         {"at": "did.1.status", "equals": "action_committed"},
         {"at": "hero.hp", "from": 100, "book": "damage_taken"}
       ]}
@@ -426,7 +426,7 @@
     "fight": true,
     "rolls": [[20, 15], [4, 1]],
     "steps": [
-      {"do": [{"ends_the_turn": true}, {"resolve_adjudicated_creature_attack": {"target": "hero", "attack_mode": "melee", "normal_range": 5, "long_range": 5, "target_is_charmer": false, "fear_source_in_sight": false, "attack_name": "Bite", "attack_modifier": 20, "damage_expression": "d4", "damage_modifier": 24, "damage_type": "fire", "advantage": false, "disadvantage": false}}], "shows": [
+      {"do": [{"ends_the_turn": true}, {"resolve_adjudicated_creature_attack": {"target": "hero", "attack_mode": "melee", "normal_range": 5, "long_range": 5, "target_is_charmer": false, "fear_source_in_sight": false, "attack_name": "Gore", "attack_modifier": 20, "damage_expression": "d4", "damage_modifier": 24, "damage_type": "fire", "advantage": false, "disadvantage": false}}], "shows": [
         {"at": "did.1.status", "equals": "action_committed"},
         {"at": "hero.hp", "from": 100, "book": "damage_taken"}
       ]}
@@ -437,7 +437,7 @@
     "fight": true,
     "rolls": [[20, 15], [4, 1]],
     "steps": [
-      {"do": [{"ends_the_turn": true}, {"resolve_adjudicated_creature_attack": {"target": "hero", "attack_mode": "melee", "normal_range": 5, "long_range": 5, "target_is_charmer": false, "fear_source_in_sight": false, "attack_name": "Bite", "attack_modifier": 20, "damage_expression": "d4", "damage_modifier": 24, "damage_type": "lightning", "advantage": false, "disadvantage": false}}], "shows": [
+      {"do": [{"ends_the_turn": true}, {"resolve_adjudicated_creature_attack": {"target": "hero", "attack_mode": "melee", "normal_range": 5, "long_range": 5, "target_is_charmer": false, "fear_source_in_sight": false, "attack_name": "Gore", "attack_modifier": 20, "damage_expression": "d4", "damage_modifier": 24, "damage_type": "lightning", "advantage": false, "disadvantage": false}}], "shows": [
         {"at": "did.1.status", "equals": "action_committed"},
         {"at": "hero.hp", "from": 100, "book": "damage_taken"}
       ]}
@@ -448,7 +448,7 @@
     "fight": true,
     "rolls": [[20, 15], [4, 1]],
     "steps": [
-      {"do": [{"ends_the_turn": true}, {"resolve_adjudicated_creature_attack": {"target": "hero", "attack_mode": "melee", "normal_range": 5, "long_range": 5, "target_is_charmer": false, "fear_source_in_sight": false, "attack_name": "Bite", "attack_modifier": 20, "damage_expression": "d4", "damage_modifier": 24, "damage_type": "poison", "advantage": false, "disadvantage": false}}], "shows": [
+      {"do": [{"ends_the_turn": true}, {"resolve_adjudicated_creature_attack": {"target": "hero", "attack_mode": "melee", "normal_range": 5, "long_range": 5, "target_is_charmer": false, "fear_source_in_sight": false, "attack_name": "Gore", "attack_modifier": 20, "damage_expression": "d4", "damage_modifier": 24, "damage_type": "poison", "advantage": false, "disadvantage": false}}], "shows": [
         {"at": "did.1.status", "equals": "action_committed"},
         {"at": "hero.hp", "from": 100, "book": "damage_taken"}
       ]}
@@ -459,7 +459,7 @@
     "fight": true,
     "rolls": [[20, 15], [4, 1]],
     "steps": [
-      {"do": [{"ends_the_turn": true}, {"resolve_adjudicated_creature_attack": {"target": "hero", "attack_mode": "melee", "normal_range": 5, "long_range": 5, "target_is_charmer": false, "fear_source_in_sight": false, "attack_name": "Bite", "attack_modifier": 20, "damage_expression": "d4", "damage_modifier": 9, "damage_type": "poison", "advantage": false, "disadvantage": false}}], "shows": [
+      {"do": [{"ends_the_turn": true}, {"resolve_adjudicated_creature_attack": {"target": "hero", "attack_mode": "melee", "normal_range": 5, "long_range": 5, "target_is_charmer": false, "fear_source_in_sight": false, "attack_name": "Gore", "attack_modifier": 20, "damage_expression": "d4", "damage_modifier": 9, "damage_type": "poison", "advantage": false, "disadvantage": false}}], "shows": [
         {"at": "did.1.status", "equals": "action_committed"},
         {"at": "hero.hp", "from": 100, "book": "damage_taken"}
       ]}

@@ -27,6 +27,18 @@ pub struct Card {
     pub ready: bool,
 }
 
+impl Card {
+    /// Closes the card, with `reason` for the player.
+    pub(crate) fn close(&mut self, reason: &str) {
+        self.offer.open = false;
+        self.offer.reason = Some(reason.to_owned());
+        self.offer.choices.clear();
+        self.picks = Json::Object(JsonMap::new());
+        self.missing.clear();
+        self.ready = false;
+    }
+}
+
 impl Rules {
     /// The card for `character` with the answers so far. Never fails: a closed offer says why.
     pub fn card(&self, stage: Stage, character: &Character, picks: &Json, campaign: &Json) -> Card {

@@ -51,7 +51,7 @@
   "cleric.channel_divinity/spark-far": {
     "hero": {"level": 2, "abilities": {"wisdom": 16}, "pools": {"channel_divinity": [2, 2]}},
     "fight": true,
-    "at": 35,
+    "at": 40,
     "steps": [
       {"do": [{"use": {"divine_spark": {"spark_as": "radiant", "target_state": "wolf-1"}}}], "shows": [
         {"at": "did.0.status", "equals": "rejected", "book": "allowed"},
@@ -356,7 +356,7 @@
     "hero": {"level": 2, "abilities": {"wisdom": 16}, "pools": {"channel_divinity": [2, 2]}},
     "fight": true,
     "wolf": {"name": "Zombie", "creature_type": "undead", "wisdom_save": 0},
-    "at": 35,
+    "at": 40,
     "rolls": [],
     "steps": [
       {"do": [{"use": "turn_undead"}], "shows": [

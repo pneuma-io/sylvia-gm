@@ -30,6 +30,7 @@ mod rules_features;
 mod rules_item_names;
 pub mod rules_map_sides;
 mod rules_resources;
+mod runtime_tools;
 mod shipped_characters;
 pub mod state_draft;
 

@@ -6,7 +6,8 @@
 pub mod shipped;
 
 use serde_json::{json, Value as Json};
-use sylvia_app::package_runtime::{materialize_package_mechanic, MechanicFailure, PackageRuntimeFailure};
+use sylvia_app::package_mechanic::{materialize_package_mechanic, MechanicFailure};
+use sylvia_app::package_runtime::PackageRuntimeFailure;
 use sylvia_domain::authority::{
     MechanicContext, MechanicOutcome, MechanicsChoiceAnswer, MechanicsChoiceOption, MechanicsChoiceRequest,
     MechanicsChoiceResolution,

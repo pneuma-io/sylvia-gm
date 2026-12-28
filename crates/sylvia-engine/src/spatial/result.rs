@@ -126,6 +126,28 @@ fn reference(value: &Json, scene_ids: &SceneIds, allowed: &[ObjectKind], path: &
     Ok(json!({"kind": kind, "id": id, "metadata": meta}))
 }
 
+/// A thing in an area. A creature whose move was followed has the parts of the move, from 0 to 1, at
+/// which it first and last touches the area.
+fn area_result(value: &Json, scene_ids: &SceneIds, path: &str) -> Admit<Json> {
+    let parts = ["entry", "exit"].map(|name| value.get(name).cloned());
+    let [Some(entry), Some(exit)] = parts else {
+        return reference(value, scene_ids, &ObjectKind::ALL, path);
+    };
+    let mut plain = value.clone();
+    for name in ["entry", "exit"] {
+        plain.as_object_mut().expect("an area result").remove(name);
+    }
+    let mut row = reference(&plain, scene_ids, &[ObjectKind::Entity], path)?;
+    let entry = number(&entry, Some(0.0), RESULT_INVALID, &format!("{path}.entry"))?;
+    let exit = number(&exit, Some(0.0), RESULT_INVALID, &format!("{path}.exit"))?;
+    if float(&entry) > float(&exit) || float(&exit) > 1.0 {
+        return reject("Area entry and exit must be parts of the move", RESULT_INVALID, path);
+    }
+    row["entry"] = entry;
+    row["exit"] = exit;
+    Ok(row)
+}
+
 fn text(value: &Json, key: &str) -> String {
     value[key].as_str().unwrap_or_default().to_owned()
 }
@@ -506,7 +528,7 @@ fn admit(scene: &AdmittedSpatialScene, value: &Json) -> Admit<AdmittedSpatialRes
             let input = array(&item["results"], 0, 4096, code, "$.results")?;
             let mut results = Vec::new();
             for (index, raw) in input.iter().enumerate() {
-                results.push(reference(raw, &scene_ids, &ObjectKind::ALL, &format!("$.results[{index}]"))?);
+                results.push(area_result(raw, &scene_ids, &format!("$.results[{index}]"))?);
             }
             sort_references(&mut results);
             let truncated = boolean(&item["truncated"], code, "$.truncated")?;

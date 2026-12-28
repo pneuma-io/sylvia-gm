@@ -46,6 +46,17 @@ pub fn automatic_step_left_message(aliases: &IndexMap<String, ModelMechanicsTool
     (!steps.is_empty()).then(|| control("automatic_step_left", &compact(&json!({"steps": steps}))))
 }
 
+/// The automatic step the rules refused, with the reason, now the GM's to make possible; `None` when
+/// this round does not offer it.
+pub fn automatic_step_refused_message(
+    aliases: &IndexMap<String, ModelMechanicsTool>,
+    refusal: &JsonMap,
+) -> Option<JsonMap> {
+    let steps = engine_steps(aliases);
+    (!steps.is_empty())
+        .then(|| control("automatic_step_refused", &compact(&json!({"steps": steps, "refusal": refusal}))))
+}
+
 /// The automatic steps this round's list has.
 fn engine_steps(aliases: &IndexMap<String, ModelMechanicsTool>) -> Vec<Json> {
     aliases

@@ -6,7 +6,7 @@
 //! apart), as it stands before any answer. [`character_offer`] gives one with the answers so far.
 //! Both are [`Rules::card`], so nothing here knows a class, a feature or a spell. The card's button is a
 //! direct player action ([`super::direct_actions`]) with the source `{kind: "level_up"}`:
-//! [`resolve_level_up`] turns it into the Ruleset's action with the character and the picks, and the
+//! `resolve_level_up` there turns it into the Ruleset's action with the character and the picks, and the
 //! level is taken in that one action, with nothing sent to the Game Master.
 //!
 //! Once the answers are complete the card also says what the level gives. The Ruleset's action runs
@@ -21,32 +21,33 @@
 //! the same kind for it, `stage: "between_levels"`, once no level of theirs is open. Leaving it alone
 //! changes nothing; its button runs that flow's own action, which nothing else can.
 //!
-//! A story opens once nobody has a starting level left ([`in_play`]). `holds_start` marks the cards it
-//! waits for, so the page and the Game Master's turn wait for the same ones.
+//! A story opens once nobody has a starting level left ([`super::level_trial::in_play`]). `holds_start`
+//! marks the cards it waits for, so the page and the Game Master's turn wait for the same ones. A level that
+//! a mistake in the rules keeps anybody from taking, whatever they choose, is closed and says so (`tried`, there).
 //!
 //! A campaign on rules from before that declaration has no card. When one of its characters has a
 //! level due, its offer says only that (`old_rules`), so the page can point to the rules update; the
 //! Game Master takes the level from what the player says, as those rules have it.
 
-use super::actions::{participant_context, ActionError};
+use super::actions::ActionError;
 use super::content_reads::CatalogTool;
-use super::direct_actions::ResolvedControl;
 use super::failure::Failure;
+use super::level_trial::{
+    action_for, action_parameters, failed, faults_of, participants, primary_tool, queued, read_context,
+    trial, Faults, Tried,
+};
 use crate::action_guarantees::applied;
 use crate::character_building::action::campaign_of;
 use crate::character_building::card::{mistaken, Card};
 use crate::character_building::recommend::Recommendation;
 use crate::character_building::{Rules, Stage};
 use crate::common::rejected;
-use crate::decision_scope;
 use crate::package_mechanic::{MechanicFailure, Rolls};
 use serde_json::json;
-use std::borrow::Cow;
 use std::collections::BTreeSet;
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{CampaignState, MechanicContext, MechanicOutcome, PackageRole, Participant};
 use sylvia_domain::json_read::python_text;
-use sylvia_engine::ruleset::character_building::ACTION_PARAMETERS;
 use sylvia_store::{AuthorityStore, StoreHandle, StoreResult};
 
 /// The old rules' own read of a character's next level: the export of their options tool.
@@ -55,13 +56,6 @@ const OLD_RULES_EXPORT: &str = "_advancement_options";
 /// The cards of a campaign, the player's own characters first: each member's level, or their choices outside
 /// one.
 pub type LevelUpOffers = Vec<JsonMap>;
-
-/// What the rules got wrong while a card was read: one private record for each. The player reads only that the
-/// rules have a mistake.
-pub(crate) type Faults = Vec<JsonMap>;
-
-/// The kind of those records.
-const CARD_RULE_FAILED: &str = "level_card_rule_failed";
 
 /// Everyone's next earned level, as the card first shows it.
 pub async fn level_up_offers(store: &StoreHandle, campaign_id: &str) -> Result<LevelUpOffers, ActionError> {
@@ -89,37 +83,11 @@ pub(crate) fn keep_faults(store: &StoreHandle, faults: Faults) {
     }
 }
 
-/// The rule that failed on `tool`'s card: the declaration's path or the tool's own failure, as `rule`.
-fn fault(tool: &CatalogTool, code: &str, rule: &str) -> JsonMap {
-    [
-        ("kind", CARD_RULE_FAILED),
-        ("package_id", &tool.package_id),
-        ("tool_name", &tool.name),
-        ("code", code),
-        ("rule", rule),
-    ]
-    .into_iter()
-    .map(|(key, value)| (key.to_owned(), value.into()))
-    .collect()
-}
-
 /// `state`'s participants in the order their cards are shown.
 fn own_first<'a>(state: &'a CampaignState, players: &BTreeSet<String>) -> Vec<&'a Participant> {
     let mut participants: Vec<_> = state.participants.iter().collect();
     participants.sort_by_key(|participant| !players.contains(participant.participant_id()));
     participants
-}
-
-/// The faults that close `card`.
-fn faults_of(tool: &CatalogTool, card: &Card) -> Faults {
-    let closing = card.offer.findings.iter().filter(|finding| finding.refuses());
-    closing
-        .map(|finding| {
-            let mut kept = fault(tool, finding.code, &finding.reason);
-            kept.insert("choice".into(), finding.choice.clone().into());
-            kept
-        })
-        .collect()
 }
 
 /// [`level_up_offers`] on an open store, and whether every read succeeded, so that the caller may
@@ -149,14 +117,24 @@ pub(crate) fn offers_on(
             .chain(between.iter().map(|tool| (tool, Stage::BetweenLevels)))
             .filter(|(tool, _)| participant.package_id() == tool.package_id)
             .filter_map(|(tool, stage)| Some((tool, card_of(tool, stage, &state, id, &json!({}))?)));
-        for (tool, card) in cards {
+        for (tool, mut card) in cards {
             faults.extend(faults_of(tool, &card));
             if !due(&card) {
                 continue;
             }
+            let mut takes = false;
+            if card.offer.stage == Stage::Advancement {
+                match trial(tool, &state, id) {
+                    Tried::Taken => takes = true,
+                    Tried::NotNow => {}
+                    Tried::Mistaken(record) => {
+                        faults.push(record);
+                        card.close(mistaken(Stage::Advancement));
+                    }
+                }
+            }
             let mut offer = shown(tool, &state, id, players.contains(id), &card, faults);
-            let starting = card.offer.stage == Stage::Advancement && queued.contains(id);
-            offer.insert("holds_start".into(), (starting && can_be_taken(tool, &state, id)).into());
+            offer.insert("holds_start".into(), (takes && queued.contains(id)).into());
             offers.push(offer);
             // A level asks for what is missing too, so an open one goes first.
             if card.offer.open {
@@ -312,119 +290,13 @@ fn recommended_level(
     })
 }
 
-/// The characters with a starting level queued.
-fn queued(state: &CampaignState, declared: &JsonMap) -> StoreResult<BTreeSet<String>> {
-    let scope = decision_scope::project_campaign_preparation_scope(state, declared)
-        .map_err(super::snapshots::projection_rejected)?;
-    let waiting = scope.into_iter().flat_map(|scope| scope.eligible_actors);
-    Ok(waiting.map(|actor| actor.actor_id).collect())
-}
-
-/// `state` as play reads it: no starting level is queued that the rules can't give now, so nobody waits
-/// for a level that no card can take. The saved campaign keeps it, and it can be taken once the rules allow it.
-pub(super) fn in_play<'a>(
-    store: &AuthorityStore,
-    state: &'a CampaignState,
-    declared: &JsonMap,
-) -> StoreResult<Cow<'a, CampaignState>> {
-    let mut held = queued(state, declared)?;
-    if held.is_empty() {
-        return Ok(Cow::Borrowed(state));
-    }
-    // Rules from before the card take their starting levels through the Game Master.
-    let Some(tool) = action_for(store, &state.campaign_id, Stage::Advancement)? else {
-        return Ok(Cow::Borrowed(state));
-    };
-    held.retain(|character| !can_be_taken(&tool, state, character));
-    if held.is_empty() {
-        return Ok(Cow::Borrowed(state));
-    }
-    Ok(Cow::Owned(decision_scope::without_queued(state, declared, &held)))
-}
-
-/// Whether `character`'s next level can be taken now: its card is open, no mistake in the rules closes it, and
-/// its action takes what the rules recommend. Where they leave a choice to the player, the open card is enough.
-fn can_be_taken(tool: &CatalogTool, state: &CampaignState, character: &str) -> bool {
-    let mut copy = read_context(state, JsonMap::new(), true);
-    let Some(level) = recommended_level(tool, &copy, character, &json!({})) else { return false };
-    let card = level.card;
-    if !card.offer.open || card.offer.findings.iter().any(|finding| finding.refuses()) {
-        return false;
-    }
-    copy.parameters = action_parameters(character, &card.picks);
-    !card.ready || tool.execute.run(&tool.name, &copy, Some("level_up_card"), Rolls::Lowest).is_ok()
-}
-
 /// Whether the rules give this character something to choose now, or once what holds it is over.
 fn due(card: &Card) -> bool {
     card.offer.open || card.offer.waiting
 }
 
-/// The card's button: the Ruleset's action, for the character and the picks in `selection`, which says
-/// `between_levels` for a choice outside a level. The action checks the picks itself.
-pub(super) fn resolve_level_up(
-    store: &AuthorityStore,
-    state: &CampaignState,
-    selection: &Json,
-) -> Result<ResolvedControl, Failure> {
-    let stage = match selection.get("between_levels") {
-        None => Stage::Advancement,
-        Some(_) => Stage::BetweenLevels,
-    };
-    let keys = if stage == Stage::BetweenLevels { 3 } else { 2 };
-    let named = selection.get("between_levels").is_none_or(|named| *named == json!(true));
-    let (Some(character), Some(picks @ Json::Object(_)), true) = (
-        selection.get("character").and_then(Json::as_str),
-        selection.get("picks"),
-        named && selection.as_object().is_some_and(|selection| selection.len() == keys),
-    ) else {
-        return Err(rejected("The level-up card sent something other than a character and picks"));
-    };
-    let tool = action_for(store, &state.campaign_id, stage)?.ok_or_else(unavailable)?;
-    let label = if stage == Stage::BetweenLevels { "Choose" } else { "Level up" };
-    let parameters = action_parameters(character, picks);
-    let actor_parameter = Some(ACTION_PARAMETERS[0].into());
-    Ok(ResolvedControl { tool, parameters, label: label.into(), actor_parameter })
-}
-
-/// The action's inputs for `character` and these picks.
-fn action_parameters(character: &str, picks: &Json) -> JsonMap {
-    let [id, state_id, given] = ACTION_PARAMETERS;
-    let mut parameters = JsonMap::new();
-    parameters.insert(id.into(), character.into());
-    parameters.insert(state_id.into(), character.into());
-    parameters.insert(given.into(), picks.clone());
-    parameters
-}
-
 fn unavailable() -> Failure {
     rejected("This card is unavailable")
-}
-
-/// The campaign's primary Ruleset's action that carries out `stage`, if it names one.
-fn action_for(store: &AuthorityStore, campaign_id: &str, stage: Stage) -> StoreResult<Option<CatalogTool>> {
-    primary_tool(store, campaign_id, |tool| tool.execute.rules_of(stage).is_some())
-}
-
-/// The first tool of an active campaign's primary package that `wanted` picks.
-fn primary_tool(
-    store: &AuthorityStore,
-    campaign_id: &str,
-    wanted: impl Fn(&CatalogTool) -> bool,
-) -> StoreResult<Option<CatalogTool>> {
-    let basis = store.package_catalog_basis(campaign_id)?;
-    if basis.lifecycle != "active" {
-        return Ok(None);
-    }
-    for (entry, declaration) in &basis.declarations {
-        if entry.role() != PackageRole::Primary {
-            continue;
-        }
-        if let Some(tool) = super::content_reads::package_tool(store, entry, declaration)?.filter(&wanted) {
-            return Ok(Some(tool));
-        }
-    }
-    Ok(None)
 }
 
 /// `character`'s card for `stage`; `None` when these rules don't build that kind of character.
@@ -438,11 +310,6 @@ fn card_of(
     let rules: &Rules = tool.execute.rules_of(stage)?;
     let held = rules.character_of(character, &state.state, &participants(state)).ok()?;
     Some(rules.card(stage, &held, picks, &campaign_of(&tool.package_id, &state.state)))
-}
-
-fn participants(state: &CampaignState) -> JsonMap {
-    let context = |participant| participant_context(participant);
-    state.participants.iter().map(|held| (held.participant_id().to_owned(), context(held))).collect()
 }
 
 /// The card as the page reads it, with who it is for and whether the player plays them, the campaign
@@ -517,21 +384,6 @@ fn gives(
     Ok((low.iter().filter_map(|row| either_roll(row, &high)).collect(), outcome))
 }
 
-/// The private record of a run that failed in the rules themselves.
-fn failed(tool: &CatalogTool, failure: &MechanicFailure) -> JsonMap {
-    match failure {
-        MechanicFailure::Failed { class, message, .. } => fault(tool, class, message),
-        MechanicFailure::NotWorkedOut(values) => {
-            let rules: Vec<_> = values
-                .iter()
-                .map(|value| format!("{}: {}: {}", value.rule, value.value, value.reason))
-                .collect();
-            fault(tool, "value_not_worked_out", &rules.join("; "))
-        }
-        MechanicFailure::Rejected(error) => fault(tool, "refused", error.message()),
-    }
-}
-
 /// A row of the lowest rolls as the player reads it before rolling: itself when `high` has it too,
 /// a range when both are numbers, and nothing otherwise.
 fn either_roll(low: &Json, high: &[Json]) -> Option<Json> {
@@ -547,21 +399,6 @@ fn either_roll(low: &Json, high: &[Json]) -> Option<Json> {
         Json::String(format!("{} to {}", least.as_i64()?, most.as_i64()?))
     };
     Some(json!({"label": label, "value": value}))
-}
-
-/// The campaign as a read of the rules sees it: a run on a copy, outside any turn or action.
-fn read_context(state: &CampaignState, parameters: JsonMap, by_player: bool) -> MechanicContext {
-    MechanicContext {
-        campaign_id: state.campaign_id.clone(),
-        campaign_revision: state.revision,
-        turn_id: String::new(),
-        action_id: String::new(),
-        state: state.state.clone(),
-        parameters,
-        participants: participants(state),
-        choice_resolution: None,
-        by_player,
-    }
 }
 
 fn name_of(state: &CampaignState, character: &str) -> String {
