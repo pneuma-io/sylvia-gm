@@ -5414,5 +5414,773 @@
         "shows": [{"at": "did.0.status", "equals": "rejected"}]
       }
     ]
+  },
+  "empowered_spell/pressed-then-cast-on-the-map": {
+    "situation": "Pressed on the character sheet, still ready once the campaign has been closed and opened again, and used by a cast the player makes on the map.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "abilities": {"charisma": 16},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "empowered_spell", "name": "Empowered Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [[20, 15], [10, 2], [10, 7], [10, 7]],
+    "steps": [
+      {
+        "press": "empowered_spell",
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "hero.spell_beside_ready", "equals": ["empowered_spell"]},
+          {"at": "hero.resources.sorcery_point", "equals": 5}
+        ]
+      },
+      {
+        "on_the_map": "cast-spell",
+        "with": {"spell": "fire_bolt", "slot": "cantrip", "target": "wolf-1"},
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "wolf.hp", "equals": 26, "why": "2 rolled again as 7, and 7."},
+          {"at": "hero.resources.sorcery_point", "equals": 4},
+          {"at": "hero.spell_beside_ready", "equals": []}
+        ]
+      }
+    ]
+  },
+  "empowered_spell/no-low-dice": {
+    "situation": "No die is below its average, so nothing is rolled again, no point goes, and it stays ready.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "abilities": {"charisma": 16},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "empowered_spell", "name": "Empowered Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [[20, 15], [10, 6], [10, 7]],
+    "steps": [
+      {
+        "do": [
+          {"use": "empowered_spell"},
+          {
+            "cast_spell": {
+              "spell": "fire_bolt",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "cantrip",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "target": "wolf-1"
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "wolf.hp", "equals": 27},
+          {"at": "hero.resources.sorcery_point", "equals": 5},
+          {"at": "hero.spell_beside_ready", "equals": ["empowered_spell"]}
+        ]
+      }
+    ]
+  },
+  "empowered_spell/low-charisma": {
+    "situation": "With a Charisma of 8 one die is still rolled again.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "abilities": {"charisma": 8},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "empowered_spell", "name": "Empowered Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [[20, 18], [10, 1], [10, 2], [10, 10]],
+    "steps": [
+      {
+        "do": [
+          {"use": "empowered_spell"},
+          {
+            "cast_spell": {
+              "spell": "fire_bolt",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "cantrip",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "target": "wolf-1"
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "wolf.hp", "equals": 28, "why": "1 rolled again as 10, and 2."},
+          {"at": "hero.resources.sorcery_point", "equals": 4}
+        ]
+      }
+    ]
+  },
+  "empowered_spell/taken-back": {
+    "situation": "Pressed a second time it's taken back: the low dice stand, and no point goes.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "abilities": {"charisma": 16},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "empowered_spell", "name": "Empowered Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [[20, 15], [10, 1], [10, 2]],
+    "steps": [
+      {"press": "empowered_spell", "shows": [{"at": "answered.status", "equals": "committed"}]},
+      {
+        "press": "empowered_spell",
+        "shows": [{"at": "answered.status", "equals": "committed"}, {"at": "hero.spell_beside_ready", "equals": []}]
+      },
+      {
+        "do": [
+          {
+            "cast_spell": {
+              "spell": "fire_bolt",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "cantrip",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "target": "wolf-1"
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "wolf.hp", "equals": 37},
+          {"at": "hero.resources.sorcery_point", "equals": 5}
+        ]
+      }
+    ]
+  },
+  "empowered_spell/lapses-with-the-turn": {
+    "situation": "Left unused, it's gone on the caster's next turn.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "abilities": {"charisma": 16},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "empowered_spell", "name": "Empowered Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [[20, 15], [10, 1], [10, 2]],
+    "steps": [
+      {"press": "empowered_spell", "shows": [{"at": "answered.status", "equals": "committed"}]},
+      {
+        "do": [
+          {"ends_the_turn": true},
+          {"ends_the_turn": true},
+          {
+            "cast_spell": {
+              "spell": "fire_bolt",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "cantrip",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "target": "wolf-1"
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.2.status", "equals": "action_committed"},
+          {"at": "wolf.hp", "equals": 37},
+          {"at": "hero.resources.sorcery_point", "equals": 5}
+        ]
+      }
+    ]
+  },
+  "empowered_spell/no-points": {
+    "situation": "With no Sorcery Points it can't be made ready.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [0, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "abilities": {"charisma": 16},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "empowered_spell", "name": "Empowered Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [],
+    "steps": [
+      {
+        "do": [{"use": "empowered_spell"}],
+        "shows": [
+          {"at": "did.0.status", "equals": "rejected"},
+          {"at": "did.0.reason", "equals": "This takes 1 Sorcery Point."}
+        ]
+      }
+    ]
+  },
+  "empowered_spell/magic-missile": {
+    "situation": "One of Magic Missile's darts is rolled again, in its place.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "abilities": {"charisma": 8},
+      "knows": {"sorcerer": ["magic_missile"]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "empowered_spell", "name": "Empowered Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [[4, 3], [4, 3], [4, 1], [4, 4]],
+    "steps": [
+      {
+        "do": [
+          {"use": "empowered_spell"},
+          {
+            "cast_spell": {
+              "spell": "magic_missile",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "spell_slot_1",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "projectile_targets": ["wolf-1", "wolf-1", "wolf-1"]
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.1.status", "equals": "action_committed"},
+          {
+            "at": "wolf.hp",
+            "equals": 27,
+            "why": "3, 3 and 1 with 1 more each is 10, and the 1 comes up 4: 13."
+          },
+          {"at": "hero.resources.sorcery_point", "equals": 4}
+        ]
+      }
+    ]
+  },
+  "empowered_spell/begun-by-the-game-master": {
+    "situation": "Fireball begun and finished in two steps is empowered when its damage is rolled, and paid once.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "abilities": {"charisma": 10},
+      "knows": {"sorcerer": ["fireball"]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "empowered_spell", "name": "Empowered Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [[6, 1], [6, 4], [6, 4], [6, 4], [6, 4], [6, 4], [6, 4], [6, 4], [6, 6], [20, 1]],
+    "steps": [
+      {
+        "do": [
+          {"use": "empowered_spell"},
+          {
+            "begin_srd_spell_action": {
+              "spell": "fireball",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "spell_slot_3",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "material_component_available": true,
+              "material_item_ids": ["arcane_focus"],
+              "spell_arguments": {"environment_origin": [30, 0, 0]}
+            }
+          },
+          {"complete_srd_pending_action": {"pending_action_id": "action-1"}}
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "did.2.status", "equals": "action_committed"},
+          {"at": "hero.resources.sorcery_point", "equals": 4},
+          {"at": "wolf.hp", "equals": 6}
+        ]
+      }
+    ]
+  },
+  "seeking_spell/on-the-map": {
+    "situation": "Pressed on the character sheet, still ready once the campaign has been closed and opened again, and used by a cast on the map that misses.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "seeking_spell", "name": "Seeking Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [[20, 2], [20, 15], [10, 4], [10, 4]],
+    "steps": [
+      {
+        "press": "seeking_spell",
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "hero.spell_beside_ready", "equals": ["seeking_spell"]}
+        ]
+      },
+      {
+        "on_the_map": "cast-spell",
+        "with": {"spell": "fire_bolt", "slot": "cantrip", "target": "wolf-1"},
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "wolf.hp", "equals": 32},
+          {"at": "hero.resources.sorcery_point", "equals": 4},
+          {"at": "hero.spell_beside_ready", "equals": []}
+        ]
+      }
+    ]
+  },
+  "seeking_spell/a-hit": {
+    "situation": "A hit rolls nothing again and costs nothing.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "seeking_spell", "name": "Seeking Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [[20, 15], [10, 4], [10, 4]],
+    "steps": [
+      {
+        "do": [
+          {"use": "seeking_spell"},
+          {
+            "cast_spell": {
+              "spell": "fire_bolt",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "cantrip",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "target": "wolf-1"
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "wolf.hp", "equals": 32},
+          {"at": "hero.resources.sorcery_point", "equals": 5},
+          {"at": "hero.spell_beside_ready", "equals": ["seeking_spell"]}
+        ]
+      }
+    ]
+  },
+  "seeking_spell/misses-again": {
+    "situation": "The second roll misses too: the point is gone.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "seeking_spell", "name": "Seeking Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [[20, 2], [20, 3]],
+    "steps": [
+      {
+        "do": [
+          {"use": "seeking_spell"},
+          {
+            "cast_spell": {
+              "spell": "fire_bolt",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "cantrip",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "target": "wolf-1"
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "wolf.hp", "equals": 40},
+          {"at": "hero.resources.sorcery_point", "equals": 4}
+        ]
+      }
+    ]
+  },
+  "seeking_spell/critical": {
+    "situation": "A 1 rolled again as a 20 is a Critical Hit.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "seeking_spell", "name": "Seeking Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [[20, 1], [20, 20], [10, 4], [10, 4], [10, 4], [10, 4]],
+    "steps": [
+      {
+        "do": [
+          {"use": "seeking_spell"},
+          {
+            "cast_spell": {
+              "spell": "fire_bolt",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "cantrip",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "target": "wolf-1"
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "wolf.hp", "equals": 24},
+          {"at": "hero.resources.sorcery_point", "equals": 4}
+        ]
+      }
+    ]
+  },
+  "seeking_spell/scorching-ray": {
+    "situation": "Of three rays the first that misses is rolled again, and the next miss stands.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "knows": {"sorcerer": ["scorching_ray"]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "seeking_spell", "name": "Seeking Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [[20, 2], [20, 15], [6, 4], [6, 4], [20, 2], [20, 3]],
+    "steps": [
+      {
+        "do": [
+          {"use": "seeking_spell"},
+          {
+            "cast_spell": {
+              "spell": "scorching_ray",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "spell_slot_2",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "attack_targets": ["wolf-1", "wolf-1", "wolf-1"]
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.1.status", "equals": "action_committed"},
+          {
+            "at": "wolf.hp",
+            "equals": 32,
+            "why": "The first ray, rolled again, hits for 8; the other two miss."
+          },
+          {"at": "hero.resources.sorcery_point", "equals": 4}
+        ]
+      }
+    ]
+  },
+  "seeking_spell/with-empowered": {
+    "situation": "Both are ready for one spell, and each is paid when it is used.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "abilities": {"charisma": 16},
+      "state": {
+        "class_options": [
+          {"class_id": "sorcerer", "set": "metamagic", "id": "empowered_spell", "name": "Empowered Spell"},
+          {"class_id": "sorcerer", "set": "metamagic", "id": "seeking_spell", "name": "Seeking Spell"}
+        ]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [[20, 2], [20, 15], [10, 1], [10, 6], [10, 10]],
+    "steps": [
+      {"press": "empowered_spell", "shows": [{"at": "answered.status", "equals": "committed"}]},
+      {
+        "press": "seeking_spell",
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "hero.spell_beside_ready", "equals": ["empowered_spell", "seeking_spell"]}
+        ]
+      },
+      {
+        "on_the_map": "cast-spell",
+        "with": {"spell": "fire_bolt", "slot": "cantrip", "target": "wolf-1"},
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "wolf.hp", "equals": 24},
+          {"at": "hero.resources.sorcery_point", "equals": 3}
+        ]
+      }
+    ]
+  },
+  "subtle_spell/pressed-then-cast-on-the-map": {
+    "situation": "Pressed on the character sheet, still ready once the campaign has been closed and opened again, and used by a cast on the map.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "subtle_spell", "name": "Subtle Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [[20, 15], [10, 4], [10, 4]],
+    "steps": [
+      {
+        "press": "subtle_spell",
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "hero.spell_option_ready", "equals": "subtle_spell"}
+        ]
+      },
+      {
+        "on_the_map": "cast-spell",
+        "with": {"spell": "fire_bolt", "slot": "cantrip", "target": "wolf-1"},
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "wolf.hp", "equals": 32},
+          {"at": "hero.resources.sorcery_point", "equals": 4},
+          {"at": "hero.action", "equals": 0},
+          {"at": "hero.spell_option_ready", "equals": null}
+        ]
+      }
+    ]
+  },
+  "subtle_spell/without-it": {
+    "situation": "Gagged, a caster without it can't cast the spell.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "state": {"class_options": []}
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [],
+    "steps": [
+      {
+        "do": [
+          {
+            "cast_spell": {
+              "spell": "fire_bolt",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "cantrip",
+              "verbal_component_available": false,
+              "somatic_component_available": true,
+              "target": "wolf-1"
+            }
+          }
+        ],
+        "shows": [{"at": "did.0.status", "equals": "rejected"}, {"at": "hero.action", "equals": null}]
+      }
+    ]
+  },
+  "subtle_spell/no-material": {
+    "situation": "Fireball needs no bat guano either.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "knows": {"sorcerer": ["fireball"]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "subtle_spell", "name": "Subtle Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [[6, 1], [6, 1], [6, 1], [6, 1], [6, 1], [6, 1], [6, 1], [6, 1], [20, 1]],
+    "steps": [
+      {
+        "do": [
+          {"use": "subtle_spell"},
+          {
+            "cast_spell": {
+              "spell": "fireball",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "spell_slot_3",
+              "verbal_component_available": false,
+              "somatic_component_available": false,
+              "material_component_available": false,
+              "environment_origin": [30, 0, 0]
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "wolf.hp", "equals": 32},
+          {"at": "hero.resources.sorcery_point", "equals": 4}
+        ]
+      }
+    ]
+  },
+  "subtle_spell/begun-by-the-game-master": {
+    "situation": "Fireball begun and finished in two steps by a caster who is gagged is paid once.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "knows": {"sorcerer": ["fireball"]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "subtle_spell", "name": "Subtle Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [[6, 1], [6, 1], [6, 1], [6, 1], [6, 1], [6, 1], [6, 1], [6, 1], [20, 1]],
+    "steps": [
+      {
+        "do": [
+          {"use": "subtle_spell"},
+          {
+            "begin_srd_spell_action": {
+              "spell": "fireball",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "spell_slot_3",
+              "verbal_component_available": false,
+              "somatic_component_available": false,
+              "material_component_available": false,
+              "spell_arguments": {"environment_origin": [30, 0, 0]}
+            }
+          },
+          {"complete_srd_pending_action": {"pending_action_id": "action-1"}}
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "did.2.status", "equals": "action_committed"},
+          {"at": "hero.resources.sorcery_point", "equals": 4},
+          {"at": "wolf.hp", "equals": 32}
+        ]
+      }
+    ]
+  },
+  "subtle_spell/instead-of-quickened": {
+    "situation": "Only one of the two can be ready: the second takes the first one's place, and the spell takes the action.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "state": {
+        "class_options": [
+          {"class_id": "sorcerer", "set": "metamagic", "id": "quickened_spell", "name": "Quickened Spell"},
+          {"class_id": "sorcerer", "set": "metamagic", "id": "subtle_spell", "name": "Subtle Spell"}
+        ]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [[20, 15], [10, 4], [10, 4]],
+    "steps": [
+      {"press": "quickened_spell", "shows": [{"at": "answered.status", "equals": "committed"}]},
+      {
+        "press": "subtle_spell",
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "hero.spell_option_ready", "equals": "subtle_spell"}
+        ]
+      },
+      {
+        "on_the_map": "cast-spell",
+        "with": {"spell": "fire_bolt", "slot": "cantrip", "target": "wolf-1"},
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "hero.action", "equals": 0},
+          {"at": "hero.bonus_action", "equals": null},
+          {"at": "hero.resources.sorcery_point", "equals": 4}
+        ]
+      }
+    ]
+  },
+  "subtle_spell/outside-a-fight": {
+    "situation": "Outside a fight it is ready until the next spell, and that spell pays for it.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "knows": {"sorcerer": ["mage_armor"]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "subtle_spell", "name": "Subtle Spell"}]
+      }
+    },
+    "steps": [
+      {
+        "press": "subtle_spell",
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "hero.spell_option_ready", "equals": "subtle_spell"}
+        ]
+      },
+      {
+        "do": [
+          {
+            "cast_spell_outside_combat": {
+              "spell": "mage_armor",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "spell_slot_1",
+              "verbal_component_available": false,
+              "somatic_component_available": false,
+              "material_component_available": false,
+              "target": "hero"
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "hero.resources.sorcery_point", "equals": 4},
+          {"at": "hero.resources.spell_slot_1", "equals": 3},
+          {"at": "hero.spell_option_ready", "equals": null}
+        ]
+      }
+    ]
   }
 }

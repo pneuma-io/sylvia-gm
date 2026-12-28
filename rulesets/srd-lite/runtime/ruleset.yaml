@@ -12370,8 +12370,13 @@ definitions:
     levels: [2, 3, 5, 7, 9]
     points: [2, 3, 5, 6, 7]
   # What a caster can make ready for the next spell of the turn, and what it costs when the spell is cast.
+  # One with `beside` may join another on the same spell. It costs nothing until it has something to do.
   srd_spell_options:
     quickened_spell: {name: Quickened Spell, points: 2}
+    subtle_spell: {name: Subtle Spell, points: 1}
+    empowered_spell: {name: Empowered Spell, points: 1, beside: true}
+    seeking_spell: {name: Seeking Spell, points: 1, beside: true}
+  srd_subtle_components: [verbal, somatic]
   srd_advancement_subclass_features:
     berserker:
     - level: 3
@@ -20568,7 +20573,7 @@ definitions:
     hunters_prey: [colossus_slayer, horde_breaker]
     defensive_tactics: []
     elemental_affinity: []
-    metamagic: [quickened_spell]
+    metamagic: [empowered_spell, quickened_spell, seeking_spell, subtle_spell]
     weapon_mastery: [cleave, graze, push, sap, slow, topple, vex]
     class_option_sets: [wild_shape_forms]
   # The forms a class feature gives, by the name their record in `transformation_sources` has. Whoever takes one
@@ -52734,6 +52739,12 @@ state_kinds:
       # The option ready for the next spell, and the caster's own turn it was made ready on: it lapses with that turn.
       spell_option_ready: {type: [string, 'null']}
       spell_option_turn: {type: [integer, 'null']}
+      # The options ready to join any spell of that turn, the option the spell now being cast has, and what the options
+      # did to it, for its card.
+      spell_beside_ready: {type: [array, 'null'], items: {type: string}}
+      spell_beside_turn: {type: [integer, 'null']}
+      spell_option_cast: {type: [string, 'null']}
+      spell_option_notes: {type: [array, 'null'], items: {type: object}}
       spell_slot_cast_this_turn: {type: boolean}
       spell_slot_turn_sequence: {}
       spell_slow: {}
@@ -53269,12 +53280,13 @@ character_features:
         spell: text
       changes:
         more_feet: sum
-    # What is added to every damage roll of a spell.
+    # What is added to every damage roll of a spell, and how many of its low dice are rolled again.
     spell_damage:
       gives:
         spell: text
       changes:
         every_roll: sum
+        dice_again: highest
     # A spell that misses, or whose target succeeds on its save. A cantrip's level is 0.
     spell_spares:
       gives:
@@ -54174,6 +54186,87 @@ character_features:
           params:
             caster_state: '{_actor_state_id}'
             option: quickened_spell
+          export_context:
+            _spell_option_said: _spell_option_said
+        - list_push:
+            list: _feature_rows
+            value: {label: "'Now'", value: _spell_option_said}
+        - publish:
+            fields:
+              _feature: _feature
+              _feature_rows: _feature_rows
+              actor: {data: {name: actor.data.name}}
+    empowered_spell:
+      label: Empowered Spell
+      text: For 1 Sorcery Point, the next low damage roll of your spells this turn is better. Up to as many of its low
+        dice as your Charisma modifier are rolled again, and the new rolls count. It can join another option. Press it again
+        to take it back.
+      held_by: {option: empowered_spell}
+      answers:
+        at: spell_damage
+        when: (actor_state.spell_beside_ready != null and actor_state.spell_beside_turn == actor_state.turns_started and 'empowered_spell' in actor_state.spell_beside_ready)
+        changes: {dice_again: "max(1, (if(actor_state.has_recovery_ability_reductions == true, actor_state.ability_scores.charisma, actor.data.abilities.charisma) - 10) // 2)"}
+      use:
+        needs:
+        - condition: combat.encounter_active == true
+          reason: There is no fight.
+        - condition: (actor_state.spell_beside_ready != null and actor_state.spell_beside_turn == actor_state.turns_started and 'empowered_spell' in actor_state.spell_beside_ready) or actor_state.resources.sorcery_point >= definitions.srd_spell_options.empowered_spell.points
+          reason: This takes 1 Sorcery Point.
+        steps:
+        - call: ready_srd_spell_option
+          params:
+            caster_state: '{_actor_state_id}'
+            option: empowered_spell
+          export_context:
+            _spell_option_said: _spell_option_said
+        - list_push:
+            list: _feature_rows
+            value: {label: "'Now'", value: _spell_option_said}
+        - publish:
+            fields:
+              _feature: _feature
+              _feature_rows: _feature_rows
+              actor: {data: {name: actor.data.name}}
+    seeking_spell:
+      label: Seeking Spell
+      text: For 1 Sorcery Point, the next attack roll of your spells that misses this turn is rolled again, and the new roll
+        counts. It can join another option. Press it again to take it back.
+      held_by: {option: seeking_spell}
+      use:
+        needs:
+        - condition: combat.encounter_active == true
+          reason: There is no fight.
+        - condition: (actor_state.spell_beside_ready != null and actor_state.spell_beside_turn == actor_state.turns_started and 'seeking_spell' in actor_state.spell_beside_ready) or actor_state.resources.sorcery_point >= definitions.srd_spell_options.seeking_spell.points
+          reason: This takes 1 Sorcery Point.
+        steps:
+        - call: ready_srd_spell_option
+          params:
+            caster_state: '{_actor_state_id}'
+            option: seeking_spell
+          export_context:
+            _spell_option_said: _spell_option_said
+        - list_push:
+            list: _feature_rows
+            value: {label: "'Now'", value: _spell_option_said}
+        - publish:
+            fields:
+              _feature: _feature
+              _feature_rows: _feature_rows
+              actor: {data: {name: actor.data.name}}
+    subtle_spell:
+      label: Subtle Spell
+      text: For 1 Sorcery Point, cast your next spell without words, gestures or materials. A material that has a price or
+        is used up is still needed. Press it again to take it back.
+      held_by: {option: subtle_spell}
+      use:
+        needs:
+        - condition: (actor_state.spell_option_ready == 'subtle_spell' and actor_state.spell_option_turn == actor_state.turns_started) or actor_state.resources.sorcery_point >= definitions.srd_spell_options.subtle_spell.points
+          reason: This takes 1 Sorcery Point.
+        steps:
+        - call: ready_srd_spell_option
+          params:
+            caster_state: '{_actor_state_id}'
+            option: subtle_spell
           export_context:
             _spell_option_said: _spell_option_said
         - list_push:
@@ -79502,13 +79595,19 @@ tools:
     - set:
         field: creature.spell_slot_cast_this_turn
         value: false
-    - condition: creature.spell_option_turn != null or creature.level_spell_turn != null
+    - condition: creature.spell_option_turn != null or creature.level_spell_turn != null or creature.spell_beside_turn != null
       on_true:
       - set:
           field: creature.spell_option_ready
           value: null
       - set:
           field: creature.spell_option_turn
+          value: null
+      - set:
+          field: creature.spell_beside_ready
+          value: null
+      - set:
+          field: creature.spell_beside_turn
           value: null
       - set:
           field: creature.level_spell_turn
@@ -100907,6 +101006,9 @@ tools:
       - font_of_magic
       - font_of_magic_slot
       - quickened_spell
+      - empowered_spell
+      - seeking_spell
+      - subtle_spell
       - sorcerous_restoration
       - wild_shape
       - leave_wild_shape
@@ -101036,29 +101138,65 @@ tools:
       maximum: 4
   ready_srd_spell_option:
     description: Makes one spell option of caster_state's ready for the next spell of this turn, in place of any
-      other. An option that is ready already is taken back. Nothing is spent. Exports _spell_option_said.
+      other. One that may join another stands beside it. An option that is ready already is taken back. Nothing is spent. Exports _spell_option_said.
     effects:
-    - condition: caster_state.spell_option_ready == option and caster_state.spell_option_turn == caster_state.turns_started
+    - condition: definitions.srd_spell_options[option].beside == true
       on_true:
       - set:
-          field: caster_state.spell_option_ready
-          value: null
+          field: _beside_ready
+          value: []
       - set:
-          field: caster_state.spell_option_turn
-          value: null
+          field: _beside_ready
+          value: caster_state.spell_beside_ready
+        condition: caster_state.spell_beside_ready != null and caster_state.spell_beside_turn == caster_state.turns_started
+      - condition: option in _beside_ready
+        on_true:
+        - set:
+            field: _beside_ready
+            value: without(_beside_ready, one(option))
+        - set:
+            field: _spell_option_said
+            value: definitions.srd_spell_options[option].name + ' is no longer ready.'
+        on_false:
+        - set:
+            field: _beside_ready
+            value: joined(_beside_ready, one(option))
+        - set:
+            field: _spell_option_said
+            value: definitions.srd_spell_options[option].name + ' is ready for your next spell.'
       - set:
-          field: _spell_option_said
-          value: definitions.srd_spell_options[option].name + ' is no longer ready.'
-      on_false:
+          field: caster_state.spell_beside_ready
+          value: _beside_ready
       - set:
-          field: caster_state.spell_option_ready
-          value: option
-      - set:
-          field: caster_state.spell_option_turn
+          field: caster_state.spell_beside_turn
           value: caster_state.turns_started
-      - set:
-          field: _spell_option_said
-          value: definitions.srd_spell_options[option].name + ' is ready for your next spell.'
+      on_false:
+      - condition: caster_state.spell_option_ready == option and caster_state.spell_option_turn == caster_state.turns_started
+        on_true:
+        - set:
+            field: caster_state.spell_option_ready
+            value: null
+        - set:
+            field: caster_state.spell_option_turn
+            value: null
+        - set:
+            field: _spell_option_said
+            value: definitions.srd_spell_options[option].name + ' is no longer ready.'
+        on_false:
+        - set:
+            field: _spell_option_said
+            value: definitions.srd_spell_options[option].name + ' is ready for your next spell.'
+        - set:
+            field: _spell_option_said
+            value: definitions.srd_spell_options[option].name + ' is ready for your next spell, instead of ' + definitions.srd_spell_options[caster_state.spell_option_ready].name
+              + '.'
+          condition: caster_state.spell_option_ready != null and caster_state.spell_option_turn == caster_state.turns_started
+        - set:
+            field: caster_state.spell_option_ready
+            value: option
+        - set:
+            field: caster_state.spell_option_turn
+            value: caster_state.turns_started
     metadata:
       category: internal
       visible_to_player: false
@@ -101068,6 +101206,9 @@ tools:
       type: enum
       enum_values:
       - quickened_spell
+      - subtle_spell
+      - empowered_spell
+      - seeking_spell
   count_srd_level_spell:
     description: Remembers the turn caster_state casts a spell of level 1 or higher on, for one who can quicken spells,
       and refuses it on a turn they quickened another.
@@ -101089,7 +101230,8 @@ tools:
       type: integer
   apply_srd_spell_option:
     description: Uses the option caster_state made ready this turn on the spell being cast, and pays its Sorcery Points.
-      A spell cast as a Reaction or over a longer time leaves it ready. Exports _spell_option and what it changes in
+      A spell cast as a Reaction leaves it ready, and so does one cast over a longer time in a fight. The spell keeps the
+      option until the next one is cast, for what is worked out later. Exports _spell_option and what it changes in
       the spell's record, _spell_option_patch; both are null for a spell without one.
     effects:
     - set:
@@ -101098,12 +101240,22 @@ tools:
     - set:
         field: _spell_option_patch
         value: null
+    - condition: casting_time != 'reaction'
+      on_true:
+      - set:
+          field: caster_state.spell_option_cast
+          value: null
+        condition: caster_state.spell_option_cast != null
+      - set:
+          field: caster_state.spell_option_notes
+          value: null
+        condition: caster_state.spell_option_notes != null
     - set:
         field: _spell_option
         value: caster_state.spell_option_ready
-      condition: combat.turn_active == true and combat.active_actor == _caster_state_id and caster_state.spell_option_ready
-        != null and caster_state.spell_option_turn == caster_state.turns_started and (casting_time == 'action' or casting_time
-        == 'bonus_action')
+      condition: caster_state.spell_option_ready != null and caster_state.spell_option_turn == caster_state.turns_started
+        and casting_time != 'reaction' and (combat.encounter_active != true or (combat.turn_active == true and combat.active_actor
+        == _caster_state_id and (casting_time == 'action' or casting_time == 'bonus_action')))
     - condition: _spell_option == 'quickened_spell'
       on_true:
       - require:
@@ -101135,6 +101287,9 @@ tools:
           target: '{_caster_state_id}'
           resource: sorcery_point
           amount: '{_spell_option_cost}'
+      - set:
+          field: caster_state.spell_option_cast
+          value: _spell_option
       - set:
           field: caster_state.spell_option_ready
           value: null
@@ -113368,6 +113523,16 @@ tools:
         value: caster_state.spellcasting_profile.component_exemptions
       condition: _casting_pc_actor != true and caster_state.spellcasting_profile.component_exemptions
         != null
+    - condition: caster_state.spell_option_cast == 'subtle_spell' and casting_mode != 'ritual' and (caster_state.pending_srd_completion_id
+        != null or _spell_option == 'subtle_spell')
+      on_true:
+      - set:
+          field: _component_exemptions
+          value: joined(_component_exemptions, definitions.srd_subtle_components)
+      - list_push:
+          list: _component_exemptions
+          value: '''material'''
+        condition: _casting_requirements.material_has_cost != true and _casting_requirements.material_consumed != true
     - condition: (lasting_state.has_spell_environments == true or lasting_state.has_storm_sources == true)
       on_true:
       - call: srd_information_scene_entity
@@ -118475,8 +118640,23 @@ tools:
             list: _spell_detail_rows
             value:
               label: definitions.srd_spell_options[_spell_option].name
-              value: text(definitions.srd_spell_options[_spell_option].points) + ' Sorcery Points spent, ' + text(caster_state.resources.sorcery_point)
-                + ' left'
+              value: text(definitions.srd_spell_options[_spell_option].points) + if(definitions.srd_spell_options[_spell_option].points
+                == 1, ' Sorcery Point', ' Sorcery Points') + ' spent, ' + text(caster_state.resources.sorcery_point) + ' left'
+      - condition: caster_state.spell_option_notes != null
+        on_true:
+        - set:
+            field: _option_notes
+            value: caster_state.spell_option_notes
+        - for_each:
+            collection: _option_notes
+            as: _option_note
+            do:
+            - list_push:
+                list: _spell_detail_rows
+                value: _option_note
+        - set:
+            field: caster_state.spell_option_notes
+            value: null
     - call: settle_srd_fallen_feature_holders
       condition: state.has_turned_undead == true or state.has_divine_sense == true
     metadata:
@@ -119172,12 +119352,12 @@ tools:
     - condition: spell not in definitions.spell_casting or 'verbal' not in definitions.spell_casting[spell].components
         or (caster == null and caster_state.spellcasting_profile.component_exemptions != null and 'verbal'
         in caster_state.spellcasting_profile.component_exemptions) or verbal_component_available == null
-        or verbal_component_available == true
+        or verbal_component_available == true or (caster_state.spell_option_ready == 'subtle_spell' and caster_state.spell_option_turn == caster_state.turns_started)
       error: Input 'verbal_component_available' is unavailable for this spell.
     - condition: spell not in definitions.spell_casting or 'somatic' not in definitions.spell_casting[spell].components
         or (caster == null and caster_state.spellcasting_profile.component_exemptions != null and 'somatic'
         in caster_state.spellcasting_profile.component_exemptions) or somatic_component_available == null
-        or somatic_component_available == true
+        or somatic_component_available == true or (caster_state.spell_option_ready == 'subtle_spell' and caster_state.spell_option_turn == caster_state.turns_started)
       error: Input 'somatic_component_available' is unavailable for this spell.
     - condition: spell not in definitions.spell_casting or 'material' not in definitions.spell_casting[spell].components
         or (caster == null and caster_state.spellcasting_profile.component_exemptions != null and 'material'
@@ -119188,7 +119368,7 @@ tools:
     - condition: spell not in definitions.spell_casting or 'material' not in definitions.spell_casting[spell].components
         or (caster == null and caster_state.spellcasting_profile.component_exemptions != null and 'material'
         in caster_state.spellcasting_profile.component_exemptions) or material_component_available ==
-        null or material_component_available == true
+        null or material_component_available == true or (caster_state.spell_option_ready == 'subtle_spell' and caster_state.spell_option_turn == caster_state.turns_started and definitions.spell_casting[spell].material_has_cost != true and definitions.spell_casting[spell].material_consumed != true)
       error: Input 'material_component_available' is unavailable for this spell.
     - condition: spell not in definitions.srd_lite_recipient_contracts.r0.spells or combat.encounter_active
         == true or not (not ((disintegrate_source_kind != 'creature'))) or (target != null)
@@ -122897,6 +123077,14 @@ tools:
     - dice:
         expression: '{_spell_projectiles}{damage_die}'
       store_as: _spell_damage
+    - call: roll_srd_spell_damage_again
+      params:
+        caster_state: '{_caster_state_id}'
+        spell: '{spell}'
+        roll: '{_spell_damage}'
+      export_context:
+        _spell_damage: _roll_again
+      condition: caster_state.spell_beside_ready != null
     - set:
         field: _visual_original_spell_damage
         value: _spell_damage
@@ -123694,6 +123882,21 @@ tools:
           _card_d20_roll: _d20_test
           _card_d20_modifier: _combined_modifier
           _card_d20_total: _adjusted_total
+      - call: roll_srd_spell_attack_again
+        params:
+          caster_state: '{_caster_state_id}'
+          roll: '{_spell_attack}'
+          total: '{_card_d20_total}'
+          armor_class: '{_spell_target_armor_class}'
+          disadvantage: '{_spell_attack_disadvantage}'
+        export_context:
+          _spell_attack: _roll_again
+          _card_d20_roll: _roll_again
+          _card_d20_total: _roll_again_total
+          _spell_attack_outcome: _roll_again_outcome
+          _spell_attack_kind: _roll_again_kind
+        condition: _spell_attack_outcome == 'failure' and caster_state.spell_beside_ready != null and 'seeking_spell' in
+          caster_state.spell_beside_ready
       - set:
           field: _spell_attack_kind
           value: critical_hit
@@ -124401,6 +124604,14 @@ tools:
                   explode_on: 8
                   max_explosions: _burst_extra_dice_limit
                 store_as: _spell_damage
+              - call: roll_srd_spell_damage_again
+                params:
+                  caster_state: '{_caster_state_id}'
+                  spell: '{spell}'
+                  roll: '{_spell_damage}'
+                export_context:
+                  _spell_damage: _roll_again
+                condition: caster_state.spell_beside_ready != null
               - set:
                   field: _visual_original_spell_damage
                   value: _spell_damage
@@ -125473,6 +125684,21 @@ tools:
           _card_d20_roll: _d20_test
           _card_d20_modifier: _combined_modifier
           _card_d20_total: _adjusted_total
+      - call: roll_srd_spell_attack_again
+        params:
+          caster_state: '{_caster_state_id}'
+          roll: '{_spell_attack}'
+          total: '{_card_d20_total}'
+          armor_class: '{_spell_target_armor_class}'
+          disadvantage: '{_spell_attack_disadvantage}'
+        export_context:
+          _spell_attack: _roll_again
+          _card_d20_roll: _roll_again
+          _card_d20_total: _roll_again_total
+          _spell_attack_outcome: _roll_again_outcome
+          _spell_attack_kind: _roll_again_kind
+        condition: _spell_attack_outcome == 'failure' and caster_state.spell_beside_ready != null and 'seeking_spell' in
+          caster_state.spell_beside_ready
       - set:
           field: _spell_attack_kind
           value: critical_hit
@@ -125910,6 +126136,14 @@ tools:
                 expression: '{dice_per_attack}{damage_die}'
                 critical: _spell_attack_kind == 'critical_hit'
               store_as: _spell_damage
+            - call: roll_srd_spell_damage_again
+              params:
+                caster_state: '{_caster_state_id}'
+                spell: '{spell}'
+                roll: '{_spell_damage}'
+              export_context:
+                _spell_damage: _roll_again
+              condition: caster_state.spell_beside_ready != null
             - set:
                 field: _visual_original_spell_damage
                 value: _spell_damage
@@ -125972,6 +126206,14 @@ tools:
           - dice:
               expression: '{dice_per_attack}{damage_die}'
             store_as: _spell_damage
+          - call: roll_srd_spell_damage_again
+            params:
+              caster_state: '{_caster_state_id}'
+              spell: '{spell}'
+              roll: '{_spell_damage}'
+            export_context:
+              _spell_damage: _roll_again
+            condition: caster_state.spell_beside_ready != null
           - set:
               field: _visual_original_spell_damage
               value: _spell_damage
@@ -127582,6 +127824,14 @@ tools:
         - dice:
             expression: '{_spell_damage_dice}{damage_die}'
           store_as: _spell_damage
+        - call: roll_srd_spell_damage_again
+          params:
+            caster_state: '{_caster_state_id}'
+            spell: '{spell}'
+            roll: '{_spell_damage}'
+          export_context:
+            _spell_damage: _roll_again
+          condition: caster_state.spell_beside_ready != null
         - set:
             field: _visual_original_spell_damage
             value: _spell_damage
@@ -128440,6 +128690,14 @@ tools:
       - dice:
           expression: '{_spell_damage_dice}{damage_die}'
         store_as: _spell_damage
+      - call: roll_srd_spell_damage_again
+        params:
+          caster_state: '{_caster_state_id}'
+          spell: '{spell}'
+          roll: '{_spell_damage}'
+        export_context:
+          _spell_damage: _roll_again
+        condition: caster_state.spell_beside_ready != null
       - set:
           field: _visual_original_spell_damage
           value: _spell_damage
@@ -129284,6 +129542,14 @@ tools:
     - dice:
         expression: '{_spell_component_1_damage_dice}{component_1_damage_die}'
       store_as: _spell_component_1_damage
+    - call: roll_srd_spell_damage_again
+      params:
+        caster_state: '{_caster_state_id}'
+        spell: '{spell}'
+        roll: '{_spell_component_1_damage}'
+      export_context:
+        _spell_component_1_damage: _roll_again
+      condition: caster_state.spell_beside_ready != null
     - set:
         field: _visual_original_spell_component_1_damage
         value: _spell_component_1_damage
@@ -129307,6 +129573,14 @@ tools:
     - dice:
         expression: '{_spell_component_2_damage_dice}{component_2_damage_die}'
       store_as: _spell_component_2_damage
+    - call: roll_srd_spell_damage_again
+      params:
+        caster_state: '{_caster_state_id}'
+        spell: '{spell}'
+        roll: '{_spell_component_2_damage}'
+      export_context:
+        _spell_component_2_damage: _roll_again
+      condition: caster_state.spell_beside_ready != null
     - set:
         field: _visual_original_spell_component_2_damage
         value: _spell_component_2_damage
@@ -145142,12 +145416,12 @@ tools:
     - condition: spell not in definitions.spell_casting or 'verbal' not in definitions.spell_casting[spell].components
         or (caster == null and caster_state.spellcasting_profile.component_exemptions != null and 'verbal'
         in caster_state.spellcasting_profile.component_exemptions) or verbal_component_available == null
-        or verbal_component_available == true
+        or verbal_component_available == true or (caster_state.spell_option_ready == 'subtle_spell' and caster_state.spell_option_turn == caster_state.turns_started)
       error: Input 'verbal_component_available' is unavailable for this spell.
     - condition: spell not in definitions.spell_casting or 'somatic' not in definitions.spell_casting[spell].components
         or (caster == null and caster_state.spellcasting_profile.component_exemptions != null and 'somatic'
         in caster_state.spellcasting_profile.component_exemptions) or somatic_component_available == null
-        or somatic_component_available == true
+        or somatic_component_available == true or (caster_state.spell_option_ready == 'subtle_spell' and caster_state.spell_option_turn == caster_state.turns_started)
       error: Input 'somatic_component_available' is unavailable for this spell.
     - condition: spell not in definitions.spell_casting or 'material' not in definitions.spell_casting[spell].components
         or (caster == null and caster_state.spellcasting_profile.component_exemptions != null and 'material'
@@ -145158,7 +145432,7 @@ tools:
     - condition: spell not in definitions.spell_casting or 'material' not in definitions.spell_casting[spell].components
         or (caster == null and caster_state.spellcasting_profile.component_exemptions != null and 'material'
         in caster_state.spellcasting_profile.component_exemptions) or material_component_available ==
-        null or material_component_available == true
+        null or material_component_available == true or (caster_state.spell_option_ready == 'subtle_spell' and caster_state.spell_option_turn == caster_state.turns_started and definitions.spell_casting[spell].material_has_cost != true and definitions.spell_casting[spell].material_consumed != true)
       error: Input 'material_component_available' is unavailable for this spell.
     - condition: spell not in definitions.srd_lite_recipient_contracts.r0.spells or combat.encounter_active
         == true or not (not ((disintegrate_source_kind != 'creature'))) or (target != null)
@@ -146799,6 +147073,16 @@ tools:
         value: caster_state.spellcasting_profile.component_exemptions
       condition: _casting_pc_actor != true and caster_state.spellcasting_profile.component_exemptions
         != null
+    - condition: caster_state.spell_option_cast == 'subtle_spell' and casting_mode != 'ritual' and (caster_state.pending_srd_completion_id
+        != null or _spell_option == 'subtle_spell')
+      on_true:
+      - set:
+          field: _component_exemptions
+          value: joined(_component_exemptions, definitions.srd_subtle_components)
+      - list_push:
+          list: _component_exemptions
+          value: '''material'''
+        condition: _casting_requirements.material_has_cost != true and _casting_requirements.material_consumed != true
     - condition: (lasting_state.has_spell_environments == true or lasting_state.has_storm_sources == true)
       on_true:
       - call: srd_information_scene_entity
@@ -169019,6 +169303,14 @@ tools:
                 explode_on: 8
                 max_explosions: _burst_extra_dice_limit
               store_as: _spell_damage
+            - call: roll_srd_spell_damage_again
+              params:
+                caster_state: '{_caster_state_id}'
+                spell: '{spell}'
+                roll: '{_spell_damage}'
+              export_context:
+                _spell_damage: _roll_again
+              condition: caster_state.spell_beside_ready != null
             - set:
                 field: _visual_original_spell_damage
                 value: _spell_damage
@@ -170324,6 +170616,21 @@ tools:
           _mirror_dice: _mirror_dice
           _mirror_source_id: _mirror_source_id
           _mirror_remaining: _mirror_remaining
+      - condition: caster_state.spell_option_notes != null
+        on_true:
+        - set:
+            field: _option_notes
+            value: caster_state.spell_option_notes
+        - for_each:
+            collection: _option_notes
+            as: _option_note
+            do:
+            - list_push:
+                list: _spell_detail_rows
+                value: _option_note
+        - set:
+            field: caster_state.spell_option_notes
+            value: null
       - for_each:
           collection: _spell_summary_rows
           as: _settled_attack_row
@@ -199328,6 +199635,14 @@ tools:
       - dice:
           expression: 12d6
         store_as: _spell_damage
+      - call: roll_srd_spell_damage_again
+        params:
+          caster_state: '{_caster_state_id}'
+          spell: '{spell}'
+          roll: '{_spell_damage}'
+        export_context:
+          _spell_damage: _roll_again
+        condition: caster_state.spell_beside_ready != null
       - set:
           field: _visual_original_spell_damage
           value: _spell_damage
@@ -295892,6 +296207,14 @@ tools:
       - dice:
           expression: '{_spell_damage_dice}{damage_die}'
         store_as: _spell_damage
+      - call: roll_srd_spell_damage_again
+        params:
+          caster_state: '{_caster_state_id}'
+          spell: '{spell}'
+          roll: '{_spell_damage}'
+        export_context:
+          _spell_damage: _roll_again
+        condition: caster_state.spell_beside_ready != null
       - set:
           field: _visual_original_spell_damage
           value: _spell_damage
@@ -341221,6 +341544,21 @@ tools:
           _card_d20_roll: _d20_test
           _card_d20_modifier: _combined_modifier
           _card_d20_total: _adjusted_total
+      - call: roll_srd_spell_attack_again
+        params:
+          caster_state: '{_caster_state_id}'
+          roll: '{_spell_attack}'
+          total: '{_card_d20_total}'
+          armor_class: '{_spell_target_armor_class}'
+          disadvantage: '{_spell_attack_disadvantage}'
+        export_context:
+          _spell_attack: _roll_again
+          _card_d20_roll: _roll_again
+          _card_d20_total: _roll_again_total
+          _spell_attack_outcome: _roll_again_outcome
+          _spell_attack_kind: _roll_again_kind
+        condition: _spell_attack_outcome == 'failure' and caster_state.spell_beside_ready != null and 'seeking_spell' in
+          caster_state.spell_beside_ready
       - set:
           field: _spell_attack_kind
           value: critical_hit
@@ -375886,6 +376224,266 @@ tools:
     - param_caster_state_5310b8b23a525eea
     - name: spell
       type: string
+  roll_srd_spell_damage_again:
+    description: Rolls the lowest dice of a spell's damage again for a caster who made that ready, only those below the
+      die's average, and pays for it. Without such dice it stays ready and costs nothing. Exports _roll_again, the roll as
+      it then stands.
+    effects:
+    - set:
+        field: _roll_again
+        value: roll
+    - set:
+        field: _again_dice
+        value: 0
+    - condition: caster_state.creature_kind == 'character' and caster_state.resources.sorcery_point != null and caster_state.resources.sorcery_point
+        >= definitions.srd_spell_options.empowered_spell.points and roll.results != null
+      on_true:
+      - moment:
+          name: spell_damage
+          holder: caster_state
+          gives:
+            spell: spell
+        store_as: _again_features
+      - set:
+          field: _again_dice
+          value: value_or(_again_features.dice_again, 0)
+    - set:
+        field: _low_dice
+        value: []
+    - condition: _again_dice > 0
+      on_true:
+      - set:
+          field: _rolled_dice
+          value: roll.results
+      - set:
+          field: _die_at
+          value: 0
+      - for_each:
+          collection: _rolled_dice
+          as: _rolled_die
+          do:
+          - list_push:
+              list: _low_dice
+              value:
+                at: _die_at
+                rolled: _rolled_die
+            condition: _rolled_die * 2 < roll.sides + 1
+          - set:
+              field: _die_at
+              value: _die_at + 1
+      - sort:
+          collection: _low_dice
+          by: rolled
+          direction: asc
+    - condition: len(_low_dice) > 0
+      on_true:
+      - set:
+          field: _again_dice
+          value: min(_again_dice, len(_low_dice))
+      - set:
+          field: _again_sides
+          value: roll.sides
+      - dice:
+          expression: '{_again_dice}d{_again_sides}'
+        store_as: _new_dice
+      - set:
+          field: _new_at
+          value: []
+      - set:
+          field: _die_at
+          value: 0
+      - set:
+          field: _said_before
+          value: ''''''
+      - set:
+          field: _said_after
+          value: ''''''
+      - set:
+          field: _again_total
+          value: roll.total
+      - for_each:
+          collection: _low_dice
+          as: _low_die
+          do:
+          - condition: _die_at < _again_dice
+            on_true:
+            - list_push:
+                list: _new_at
+                value: _low_die.at
+            - set:
+                field: _again_total
+                value: _again_total - _low_die.rolled + _new_dice.results[_die_at]
+            - set:
+                field: _said_before
+                value: _said_before + if(_die_at == 0, '', ', ') + text(_low_die.rolled)
+            - set:
+                field: _said_after
+                value: _said_after + if(_die_at == 0, '', ', ') + text(_new_dice.results[_die_at])
+          - set:
+              field: _die_at
+              value: _die_at + 1
+      - set:
+          field: _again_results
+          value: []
+      - set:
+          field: _die_at
+          value: 0
+      - for_each:
+          collection: _rolled_dice
+          as: _rolled_die
+          do:
+          - set:
+              field: _kept_die
+              value: _rolled_die
+          - set:
+              field: _new_index
+              value: 0
+          - for_each:
+              collection: _new_at
+              as: _new_die_at
+              do:
+              - set:
+                  field: _kept_die
+                  value: _new_dice.results[_new_index]
+                condition: _new_die_at == _die_at
+              - set:
+                  field: _new_index
+                  value: _new_index + 1
+          - list_push:
+              list: _again_results
+              value: _kept_die
+          - set:
+              field: _die_at
+              value: _die_at + 1
+      - set:
+          field: _roll_again
+          value:
+            sides: roll.sides
+            count: roll.count
+            results: _again_results
+            modifier: roll.modifier
+            total: _again_total
+      - set:
+          field: _again_cost
+          value: definitions.srd_spell_options.empowered_spell.points
+      - call: spend_srd_resource
+        params:
+          target: '{_caster_state_id}'
+          resource: sorcery_point
+          amount: '{_again_cost}'
+      - set:
+          field: caster_state.spell_beside_ready
+          value: without(caster_state.spell_beside_ready, one('empowered_spell'))
+      - set:
+          field: caster_state.spell_option_notes
+          value: []
+        condition: caster_state.spell_option_notes == null
+      - list_push:
+          list: caster_state.spell_option_notes
+          value:
+            label: definitions.srd_spell_options.empowered_spell.name
+            value: "'1 Sorcery Point: ' + _said_before + ' rolled again as ' + _said_after"
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_caster_state_5310b8b23a525eea
+    - name: spell
+      type: string
+    - name: roll
+      type: object
+      from_state: state.spatial_scene
+  roll_srd_spell_attack_again:
+    description: Rolls the d20 of a spell's missed attack again for a caster who made that ready, and pays for it. With
+      two dice it is the lower that is rolled again. Exports _roll_again, _roll_again_total, _roll_again_outcome and
+      _roll_again_kind, the attack as it then stands.
+    effects:
+    - set:
+        field: _roll_again
+        value: roll
+    - set:
+        field: _roll_again_total
+        value: total
+    - set:
+        field: _roll_again_outcome
+        value: '''failure'''
+    - set:
+        field: _roll_again_kind
+        value: if(roll.total == 1, 'critical_miss', 'normal')
+    - condition: caster_state.spell_beside_turn == caster_state.turns_started and caster_state.resources.sorcery_point >=
+        definitions.srd_spell_options.seeking_spell.points
+      on_true:
+      - dice:
+          expression: d20
+        store_as: _new_die
+      - set:
+          field: _again_results
+          value: one(_new_die.total)
+      - set:
+          field: _again_natural
+          value: _new_die.total
+      - condition: len(roll.results) > 1
+        on_true:
+        - set:
+            field: _kept_die
+            value: max(roll.results)
+        - list_push:
+            list: _again_results
+            value: _kept_die
+        - set:
+            field: _again_natural
+            value: if(disadvantage == true, min(_new_die.total, _kept_die), max(_new_die.total, _kept_die))
+      - set:
+          field: _roll_again
+          value:
+            sides: 20
+            count: roll.count
+            results: _again_results
+            modifier: roll.modifier
+            total: _again_natural
+      - set:
+          field: _roll_again_total
+          value: total - roll.total + _again_natural
+      - set:
+          field: _roll_again_kind
+          value: if(_again_natural == 20, 'critical_hit', if(_again_natural == 1, 'critical_miss', 'normal'))
+      - set:
+          field: _roll_again_outcome
+          value: '''success'''
+        condition: _again_natural == 20 or (_again_natural != 1 and _roll_again_total >= armor_class)
+      - set:
+          field: _again_cost
+          value: definitions.srd_spell_options.seeking_spell.points
+      - call: spend_srd_resource
+        params:
+          target: '{_caster_state_id}'
+          resource: sorcery_point
+          amount: '{_again_cost}'
+      - set:
+          field: caster_state.spell_beside_ready
+          value: without(caster_state.spell_beside_ready, one('seeking_spell'))
+      - set:
+          field: caster_state.spell_option_notes
+          value: []
+        condition: caster_state.spell_option_notes == null
+      - list_push:
+          list: caster_state.spell_option_notes
+          value:
+            label: definitions.srd_spell_options.seeking_spell.name
+            value: "'1 Sorcery Point: a d20 of ' + text(min(roll.results)) + ' rolled again as ' + text(_new_die.total)"
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_caster_state_5310b8b23a525eea
+    - name: roll
+      type: object
+      from_state: state.spatial_scene
+    - name: total
+      type: integer
+    - name: armor_class
+      type: integer
+    - param_disadvantage_fe58ae9892929990
   resolve_srd_lite_cantrip_range:
     effects:
     - set:
@@ -394925,6 +395523,14 @@ tools:
     - dice:
         expression: '{_spell_area_damage_dice}{area_damage_die}'
       store_as: _spell_area_damage
+    - call: roll_srd_spell_damage_again
+      params:
+        caster_state: '{_caster_state_id}'
+        spell: '{spell}'
+        roll: '{_spell_area_damage}'
+      export_context:
+        _spell_area_damage: _roll_again
+      condition: caster_state.spell_beside_ready != null
     - for_each:
         collection: targets
         as: _attack_area_target
@@ -402559,6 +403165,14 @@ tools:
               expression: '{dice_per_attack}{damage_die}'
               critical: _spell_attack_kind == 'critical_hit'
             store_as: _spell_damage
+          - call: roll_srd_spell_damage_again
+            params:
+              caster_state: '{_caster_state_id}'
+              spell: '{spell}'
+              roll: '{_spell_damage}'
+            export_context:
+              _spell_damage: _roll_again
+            condition: caster_state.spell_beside_ready != null
           - set:
               field: _visual_original_spell_damage
               value: _spell_damage
@@ -403356,6 +403970,23 @@ tools:
     - set:
         field: lasting_state.pending_srd_actions.{pending_action_id}.lite_scorching_ray_cursor.context._spell_detail_rows
         value: null
+    - condition: _spell_detail_rows != null
+      on_true:
+      - condition: caster_state.spell_option_notes != null
+        on_true:
+        - set:
+            field: _option_notes
+            value: caster_state.spell_option_notes
+        - for_each:
+            collection: _option_notes
+            as: _option_note
+            do:
+            - list_push:
+                list: _spell_detail_rows
+                value: _option_note
+        - set:
+            field: caster_state.spell_option_notes
+            value: null
     - condition: _spell_detail_rows != null
       on_true:
       - set:
