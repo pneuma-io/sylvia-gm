@@ -11,7 +11,7 @@
 //! may hold that field for something else. Nothing here names a ruleset, a tool or a resource.
 
 use super::finding::finding;
-use super::rules::runtime_tool;
+use super::runtime_tools::runtime_tool;
 use super::PACKAGE_RECORD_PATH;
 use crate::package_runtime::PACKAGE_RUNTIME_PATH;
 use std::collections::{BTreeMap, BTreeSet};

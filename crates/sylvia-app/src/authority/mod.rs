@@ -21,6 +21,7 @@ mod failure;
 mod feature_controls;
 pub mod guided;
 pub mod knowledge;
+mod level_trial;
 pub mod lifecycle;
 mod map_sides;
 pub mod narration;

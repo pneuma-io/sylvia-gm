@@ -1,5 +1,5 @@
 {
-  "purpose": "Port difference rows 112 and 263, and `docs/rust-port/differences/a-crowd-is-walked-through.md`. Row 112: SRD Lite's refusal of a willing move that ends in another creature's occupied space names the input that chose it (\"Check input 'destination'.\"). Row 263: a control its tool's own fixed pre-condition words turn off gives those words instead of the general ones. The third: a move whose way round is longer than the movement left is refused in plain words. Each record here replaces 0.4.1's recorded one for its identity, on every platform.",
+  "purpose": "Port difference rows 112 and 263, and `docs/rust-port/differences/a-crowd-is-walked-through.md`. Row 112: SRD Lite's refusal of a willing move that ends in another creature's occupied space names the input that chose it (\"Check input 'destination'.\"). Row 263: a control its tool's own fixed pre-condition words turn off gives those words instead of the general ones. The third: a move whose way round is longer than the movement left is refused in plain words. The fourth, `docs/rust-port/differences/one-distance-on-the-map.md`: a move that costs at most half a foot more than the movement left is allowed. Each record here replaces 0.4.1's recorded one for its identity, on every platform.",
   "rows": [
     112,
     263
@@ -18,13 +18,13 @@
       "reason": "The caster does not have this spell prepared or listed in its stat block."
     },
     "0d0c28a0769783a9aa3eee594ac2af75c05a6d658711c3a34bd37efb6a7321d8": {
-      "reason": "Not enough movement for the way there. Choose a nearer spot."
+      "reason": null
     },
     "220c1f701275b995e70bc217236c7f748b10c3ef37322b82abb32bf5809b082d": {
       "reason": "Not enough movement for the way there. Choose a nearer spot."
     },
     "2824b8655d709c9ef2f22fd061c9ad567460da72ea3736afa9f57c30b0d677dd": {
-      "reason": "Not enough movement for the way there. Choose a nearer spot."
+      "reason": null
     },
     "53615a4dc036881f8cf9e134f4df35af897b34ca1c2d41bcbc179a5f0a5c4f24": {
       "reason": "Not enough movement for the way there. Choose a nearer spot."
@@ -37,6 +37,98 @@
     },
     "9901073014fb191d2191f388fbe1aa2bc8ecf8cff05aa8347c8e82fb8713a985": {
       "reason": "Not enough movement for the way there. Choose a nearer spot."
+    },
+    "20435806510e342a457ffb0742f75be1ae5468a79af06296db589c02e15a8076": {
+      "reason": null
+    },
+    "7a70866e92c4a0b2c9d505cc8aa8164944239812938bca7086b5a57f96e336b0": {
+      "preview": {
+        "preview": {
+          "version": 1,
+          "summary": [
+            {
+              "label": "Movement spent",
+              "value": 15.5,
+              "emphasis": false
+            }
+          ],
+          "details": [],
+          "title": "Movement",
+          "footprint": "compact",
+          "actions": []
+        },
+        "map_preview": {
+          "notice": "Based on the visible map. The action rechecks current game state.",
+          "map_id": "lite",
+          "map_revision": 2,
+          "path": {
+            "found": true,
+            "truncated": false,
+            "points": [
+              [
+                0.0,
+                15.0,
+                0.0
+              ],
+              [
+                0,
+                30.5,
+                0
+              ]
+            ],
+            "cost": 15.5
+          }
+        }
+      }
+    },
+    "7adb78fa24a0c770f5cffb582251a9cf3764a6893fde79d401774d4508328b50": {
+      "reason": null
+    },
+    "862deddcec9bf0d75449c9a8e3190024e95ed161be8722da08684a9c9c3fa4fd": {
+      "preview": {
+        "preview": {
+          "version": 1,
+          "summary": [
+            {
+              "label": "Movement spent",
+              "value": 45.5,
+              "emphasis": false
+            }
+          ],
+          "details": [],
+          "title": "Movement",
+          "footprint": "compact",
+          "actions": []
+        },
+        "map_preview": {
+          "notice": "Based on the visible map. The action rechecks current game state.",
+          "map_id": "lite",
+          "map_revision": 2,
+          "path": {
+            "found": true,
+            "truncated": false,
+            "points": [
+              [
+                0.0,
+                15.0,
+                0.0
+              ],
+              [
+                0,
+                60.5,
+                0
+              ]
+            ],
+            "cost": 45.5
+          }
+        }
+      }
+    },
+    "b4110efe228884d857c986dca972df35b597a7df495ecb73bf1e60f0de900312": {
+      "reason": null
+    },
+    "ec7485aee3a3b668c3ad6a863671c9f54e88e2b8dc7bc30a985268468aa60d48": {
+      "reason": null
     }
   }
 }

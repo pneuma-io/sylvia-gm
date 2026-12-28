@@ -30,6 +30,16 @@ const CHANGED: &[(&str, &str, &str)] = &[
         "#1291: new, the step has not happened and Sylvia does not take it again by itself",
     ),
     (
+        "automatic_step_refused_prefix",
+        "5c60808aaa29daf4d52bd5990f150042bed3997a58ae387b2233c70708814eb7",
+        "#1292: new, names the control that hands over an automatic step the rules refused",
+    ),
+    (
+        "automatic_step_refused_suffix",
+        "8f26637d812d6b6fbfcb9c9e6c65774fe03d2ec50e50d082c062827183f4c0a6",
+        "#1292: new, the step has not happened, and Sylvia takes it again after another operation",
+    ),
+    (
         "gm_system_contract_version",
         "ad57366865126e55649ecb23ae1d48887544976efea46a48eb5d85a6eeb4d306",
         "#952: GM contract 97 to 98 for the paragraph below; #1029: 98 to 99, words beside calls \

@@ -11,8 +11,10 @@
 
 use super::actions::{execute_action_in_work, ActionError, ActionExecution, ExecuteOptions};
 use super::failure::Failure;
+use super::level_trial::{action_for, action_parameters};
 use super::picks;
 use super::queued_steps::{self, Queued, NOT_NOW};
+use crate::character_building::Stage;
 use crate::common::{rejected, rejected_with};
 use crate::package_mechanic::{PlayerActionChecker, Seen};
 use crate::player_actions::{Confirmation, ResponsePolicy};
@@ -21,7 +23,8 @@ use std::collections::BTreeSet;
 use sylvia_base::hash::sha256_hex;
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{
-    owned_payload, validate_authority_identity, ActionCommand, ActionReceipt, CampaignSnapshot, WriterRole,
+    owned_payload, validate_authority_identity, ActionCommand, ActionReceipt, CampaignSnapshot,
+    CampaignState, WriterRole,
 };
 use sylvia_domain::json_read::same_value;
 use sylvia_domain::package_library::canonical_json_bytes;
@@ -29,6 +32,7 @@ use sylvia_domain::package_library::Renderer;
 use sylvia_domain::player_actions::{control_kind, ControlKind};
 use sylvia_domain::DomainError;
 use sylvia_engine::exec::spending::{Cost, TurnCount};
+use sylvia_engine::ruleset::character_building::ACTION_PARAMETERS;
 use sylvia_engine::spatial::player_known;
 use sylvia_store::mechanics_choices::awaiting_receipt;
 use sylvia_store::{AuthorityStore, StoreError, StoreHandle};
@@ -214,7 +218,7 @@ fn prepare(
     let control = if panel {
         resolve_panel_control(store, &snapshot, &request.source, &request.selection, request.preview_only)?
     } else if level_up {
-        super::advancement::resolve_level_up(store, &snapshot.state, &request.selection)?
+        resolve_level_up(store, &snapshot.state, &request.selection)?
     } else {
         resolve_card_control(store, &snapshot, &request.source, &request.selection)?
     };
@@ -323,6 +327,35 @@ fn prepare(
     })
 }
 
+/// The card's button: the Ruleset's action, for the character and the picks in `selection`, which says
+/// `between_levels` for a choice outside a level. The action checks the picks itself.
+fn resolve_level_up(
+    store: &AuthorityStore,
+    state: &CampaignState,
+    selection: &Json,
+) -> Result<ResolvedControl, Failure> {
+    let stage = match selection.get("between_levels") {
+        None => Stage::Advancement,
+        Some(_) => Stage::BetweenLevels,
+    };
+    let keys = if stage == Stage::BetweenLevels { 3 } else { 2 };
+    let named = selection.get("between_levels").is_none_or(|named| *named == json!(true));
+    let (Some(character), Some(picks @ Json::Object(_)), true) = (
+        selection.get("character").and_then(Json::as_str),
+        selection.get("picks"),
+        named && selection.as_object().is_some_and(|selection| selection.len() == keys),
+    ) else {
+        return Err(rejected("The level-up card sent something other than a character and picks"));
+    };
+    let Some(tool) = action_for(store, &state.campaign_id, stage)? else {
+        return Err(rejected("This card is unavailable"));
+    };
+    let label = if stage == Stage::BetweenLevels { "Choose" } else { "Level up" };
+    let parameters = action_parameters(character, picks);
+    let actor_parameter = Some(ACTION_PARAMETERS[0].into());
+    Ok(ResolvedControl { tool, parameters, label: label.into(), actor_parameter })
+}
+
 /// An immutable saved button, validated against the current package.
 pub(super) fn resolve_card_control(
     store: &AuthorityStore,
@@ -391,10 +424,10 @@ pub(super) fn player_control_scope(
     let Some(declared) = super::content_reads::decision_scope_declaration(store, state)? else {
         return Ok(None);
     };
-    let state = super::advancement::in_play(store, state, &declared)?;
+    let state = super::level_trial::in_play(store, state, &declared)?;
     crate::decision_scope::project_player_control_scope(&state, &declared)
         .map(Some)
-        .map_err(|error| Failure::Store(super::snapshots::projection_rejected(error)))
+        .map_err(|error| Failure::Store(super::common::projection_rejected(error)))
 }
 
 /// The participants' context payloads, as the package checks read them.
@@ -403,7 +436,7 @@ fn participants(state: &sylvia_domain::authority::CampaignState) -> JsonMap {
         .participants
         .iter()
         .map(|participant| {
-            (participant.fields().participant_id.clone(), super::actions::participant_context(participant))
+            (participant.fields().participant_id.clone(), super::common::participant_context(participant))
         })
         .collect()
 }
@@ -431,7 +464,7 @@ pub(super) fn measured_parameters(
         .participants
         .iter()
         .map(|participant| {
-            (participant.fields().participant_id.clone(), super::actions::participant_context(participant))
+            (participant.fields().participant_id.clone(), super::common::participant_context(participant))
         })
         .collect();
     let context = sylvia_domain::authority::MechanicContext {

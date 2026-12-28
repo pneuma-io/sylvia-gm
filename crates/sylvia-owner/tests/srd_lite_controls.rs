@@ -4,8 +4,8 @@
 use serde_json::{json, Map, Value as Json};
 use std::collections::BTreeSet;
 use std::path::Path;
+use sylvia_app::package_mechanic::materialize_player_action_checker;
 use sylvia_app::package_mechanic::{PlayerActionChecker, Seen};
-use sylvia_app::package_runtime::materialize_player_action_checker;
 use sylvia_domain::package_library::ToolDeclaration;
 
 const PACKAGE: &str = "sylvia.srd-lite.bg3";

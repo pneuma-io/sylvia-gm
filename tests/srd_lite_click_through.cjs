@@ -318,31 +318,53 @@ async function castAtWolf(page, hero, spell, name) {
   return result;
 }
 
-/** Press the mouse on the map at the place [x, y] of the road, in feet: the place itself, since the mouse
- * stands on whole pixels. */
-async function clickMap(page, hero, [x, y]) {
-  // The map is drawn anew after a click on it: wait for both tokens and for open ground at the place.
-  const spot = await page.waitForFunction(
-    ([ids, x, y]) => {
-      const world = document.querySelector('.ruleset-map-panel .tactical-world');
-      const drawn = ids.every((id) => world?.querySelector(`[data-tactical-entity="${id}"]`)?.getBoundingClientRect().width);
-      const box = world?.getBoundingClientRect();
-      // The road runs from -30 to 40 ft east and from -30 to 30 ft south.
-      const at = drawn && {
-        x: Math.round(box.x + ((x + 30) / 70) * box.width),
-        y: Math.round(box.y + ((y + 30) / 60) * box.height),
-      };
-      return (
-        at &&
-        document.elementFromPoint(at.x, at.y) === world && {
-          ...at,
-          ground: [((at.x - box.x) / box.width) * 70 - 30, ((at.y - box.y) / box.height) * 60 - 30],
-        }
-      );
-    },
-    [[hero.id, WOLF], x, y],
+/** The place [x, y] in feet on the map as it is drawn now: where it lies on the screen, `ground` when it is open
+ * to a click, and `away`, how far the map has to scroll, when it lies outside the part in view. Nothing until both
+ * tokens are drawn. */
+function placeOnMap([ids, x, y]) {
+  const view = document.querySelector('.ruleset-map-panel .tactical-scroll');
+  const world = view?.querySelector('.tactical-world');
+  if (!ids.every((id) => world?.querySelector(`[data-tactical-entity="${id}"]`)?.getBoundingClientRect().width))
+    return null;
+  const [box, edge] = [world.getBoundingClientRect(), view.getBoundingClientRect()];
+  // The part in view, inside the map's border.
+  const [left, top] = [edge.left + view.clientLeft, edge.top + view.clientTop];
+  // The road runs from -30 to 40 ft east and from -30 to 30 ft south.
+  const at = {
+    x: Math.round(box.x + ((x + 30) / 70) * box.width),
+    y: Math.round(box.y + ((y + 30) / 60) * box.height),
+  };
+  const middle = { x: left + view.clientWidth / 2, y: top + view.clientHeight / 2 };
+  if (Math.abs(at.x - middle.x) > view.clientWidth / 2 - 2 || Math.abs(at.y - middle.y) > view.clientHeight / 2 - 2)
+    return { middle, away: [at.x - middle.x, at.y - middle.y], scrolled: [view.scrollLeft, view.scrollTop] };
+  return (
+    document.elementFromPoint(at.x, at.y) === world && {
+      ...at,
+      ground: [((at.x - box.x) / box.width) * 70 - 30, ((at.y - box.y) / box.height) * 60 - 30],
+    }
   );
-  const at = await spot.jsonValue();
+}
+
+/** Click the place [x, y] in feet on open ground; the ground clicked, to the pixel. */
+async function clickMap(page, hero, place) {
+  // The map is drawn anew after a click on it: wait for both tokens and for open ground at the place.
+  const find = async () => (await page.waitForFunction(placeOnMap, [[hero.id, WOLF], ...place])).jsonValue();
+  let at = await find();
+  // How the map is framed varies a little, and it is lower while a line stands under it: a place out of view is
+  // scrolled to with the wheel, as a player does.
+  for (let turns = 0; at.away && turns < 3; turns += 1) {
+    await page.mouse.move(at.middle.x, at.middle.y);
+    await page.mouse.wheel(...at.away);
+    await page.waitForFunction(
+      ([left, top]) => {
+        const view = document.querySelector('.ruleset-map-panel .tactical-scroll');
+        return view && (view.scrollLeft !== left || view.scrollTop !== top);
+      },
+      at.scrolled,
+    );
+    at = await find();
+  }
+  assert.ok(at.ground, `the wheel brings ${place} into view on the map`);
   await page.mouse.click(at.x, at.y);
   return at.ground;
 }

@@ -124,6 +124,45 @@ fn texts_of(place: &str, value: &J, out: &mut Vec<(String, String)>) {
     }
 }
 
+/// A control without the formulas its panel declares it with: who has it (`granted_when`) and what its
+/// picks are worked out from. The page is given the answers to those ([`pick_texts`]) and draws none of
+/// them. Only these fields are left out, whatever they hold: a formula anywhere else is read as words.
+fn without_formulas(action: &J) -> J {
+    let mut action = action.clone();
+    let forget = |declared: &mut J, fields: &[&str]| {
+        for field in fields {
+            if let Some(formula) = declared.get_mut(*field).filter(|formula| formula.is_string()) {
+                *formula = J::Null;
+            }
+        }
+    };
+    forget(&mut action, &["granted_when"]);
+    for choice in
+        action.get_mut("choices").and_then(J::as_object_mut).into_iter().flat_map(|all| all.values_mut())
+    {
+        forget(choice, &["from", "label", "where"]);
+        for (bounds, fields) in [("range", &["min", "max"][..]), ("text", &["max"][..])] {
+            if let Some(bounds) = choice.get_mut(bounds) {
+                forget(bounds, fields);
+            }
+        }
+    }
+    action
+}
+
+/// What the player reads on one pick of a control, from the owner's answer: each value's label, and why
+/// it can't be picked or what it costs. A pick that depends on another has its values for each of that one's.
+fn pick_texts(place: &str, pick: &J, out: &mut Vec<(String, String)>) {
+    for value in pick["values"].as_array().into_iter().flatten() {
+        let shown =
+            json!({"label": value["label"], "reason": value["reason"], "cost": value["cost"]["text"]});
+        texts_of(place, &shown, out);
+    }
+    for pick in pick["per"]["values"].as_object().into_iter().flat_map(|each| each.values()) {
+        pick_texts(place, pick, out);
+    }
+}
+
 /// The selections the page would build for one action: one per castable spell for a cast
 /// template, one per piece for a table of pieces, otherwise one. `Err` names what's missing.
 fn selections(
@@ -296,7 +335,7 @@ pub async fn offers(store: &StoreHandle, roles: &Roles, fixture: &Fixture) -> Of
         }
     };
     // Each control the projection lists for the character, or for no one, and whether it is
-    // offered now; its reason and cost are text the player reads.
+    // offered now; its reason and cost are text the player reads, and so are its picks.
     let mut decided: BTreeMap<(String, String), bool> = BTreeMap::new();
     let mine = options["characters"]
         .as_array()
@@ -315,6 +354,9 @@ pub async fn offers(store: &StoreHandle, roles: &Roles, fixture: &Fixture) -> Of
             &json!({"reason": option["reason"], "cost": option["cost"]["text"]}),
             &mut offered.texts,
         );
+        for (input, pick) in option["choices"].as_object().into_iter().flatten() {
+            pick_texts(&format!("{place} {input}"), pick, &mut offered.texts);
+        }
         decided.insert(key, option["available"] == true);
     }
     for surface in &offered.surfaces {
@@ -326,7 +368,7 @@ pub async fn offers(store: &StoreHandle, roles: &Roles, fixture: &Fixture) -> Of
         );
         for action in surface["actions"].as_array().into_iter().flatten() {
             let place = format!("{panel}/{}", action["id"].as_str().unwrap_or("?"));
-            texts_of(&place, action, &mut offered.texts);
+            texts_of(&place, &without_formulas(action), &mut offered.texts);
             if action.get("intent").is_none_or(J::is_null) {
                 offered.message_tiles += 1;
                 continue;
@@ -357,4 +399,68 @@ pub async fn offers(store: &StoreHandle, roles: &Roles, fixture: &Fixture) -> Of
         }
     }
     offered
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::verdict::engine_words;
+
+    const FORMULA: &str = "value_or(actor_state.resources.spell_slot_1, 0) > 0";
+
+    /// A control that declares a formula everywhere one is declared.
+    fn control() -> J {
+        json!({"id": "font", "label": "Font of Inspiration", "text": "Regain a use.", "granted_when": FORMULA,
+               "choices": {
+                   "slot": {"from": FORMULA, "label": FORMULA, "where": FORMULA},
+                   "uses": {"range": {"min": FORMULA, "max": FORMULA}, "label": FORMULA},
+                   "words": {"text": {"max": FORMULA}}}})
+    }
+
+    fn engine_words_read(control: &J) -> usize {
+        let mut texts = Vec::new();
+        texts_of("map/font", &without_formulas(control), &mut texts);
+        texts.iter().filter(|(_, text)| engine_words(text)).count()
+    }
+
+    #[test]
+    fn a_formula_is_words_everywhere_but_where_it_is_declared() {
+        assert_eq!(engine_words_read(&control()), 0);
+        let planted: [fn(&mut J) -> &mut J; 8] = [
+            |control| &mut control["label"],
+            |control| &mut control["text"],
+            |control| &mut control["reason"],
+            |control| &mut control["where"],
+            |control| &mut control["choices"]["slot"]["hint"],
+            |control| &mut control["choices"]["slot"]["per"],
+            |control| &mut control["choices"]["uses"]["range"]["label"],
+            |control| &mut control["choices"]["words"]["text"]["label"],
+        ];
+        for (index, place) in planted.iter().enumerate() {
+            let mut control = control();
+            *place(&mut control) = json!(FORMULA);
+            assert_eq!(engine_words_read(&control), 1, "planted place {index}");
+        }
+    }
+
+    #[test]
+    fn what_a_pick_offers_is_read() {
+        let values = json!([
+            {"value": 1, "label": "Level 1 slot", "available": true, "reason": null, "cost": {"text": "Costs 2 points"}},
+            {"value": 2, "label": "Level 2 slot", "available": false, "reason": "No slot of that level left.", "cost": null}
+        ]);
+        let expected = ["Level 1 slot", "Costs 2 points", "Level 2 slot", "No slot of that level left."];
+        for pick in [
+            json!({"values": values}),
+            json!({"per": {"input": "spell", "values": {"sleep": {"values": values}}}}),
+        ] {
+            let mut texts = Vec::new();
+            pick_texts("option map/font slot", &pick, &mut texts);
+            let mut read: Vec<&str> = texts.iter().map(|(_, text)| text.as_str()).collect();
+            read.sort_unstable();
+            let mut expected = expected;
+            expected.sort_unstable();
+            assert_eq!(read, expected);
+        }
+    }
 }

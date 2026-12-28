@@ -554,7 +554,7 @@
      },
      {
       "at": "saved.complete_srd_coordinate_movement.0.card.summary.1.value",
-      "equals": "It runs 39 feet away."
+      "equals": "It runs 40 feet away."
      },
      {
       "at": "map.entities.1.position",
@@ -1149,7 +1149,7 @@
     "fight": true,
     "rolls": [[20, 15], [4, 1]],
     "steps": [
-      {"do": [{"use_srd_rage": {"actor": "hero"}}, {"ends_the_turn": true}, {"resolve_adjudicated_creature_attack": {"target": "hero", "attack_mode": "melee", "normal_range": 5, "long_range": 5, "target_is_charmer": false, "fear_source_in_sight": false, "attack_name": "Bite", "attack_modifier": 20, "damage_expression": "d4", "damage_modifier": 5, "damage_type": "fire", "advantage": false, "disadvantage": false}}], "shows": [
+      {"do": [{"use_srd_rage": {"actor": "hero"}}, {"ends_the_turn": true}, {"resolve_adjudicated_creature_attack": {"target": "hero", "attack_mode": "melee", "normal_range": 5, "long_range": 5, "target_is_charmer": false, "fear_source_in_sight": false, "attack_name": "Gore", "attack_modifier": 20, "damage_expression": "d4", "damage_modifier": 5, "damage_type": "fire", "advantage": false, "disadvantage": false}}], "shows": [
         {"at": "did.2.status", "equals": "action_committed"},
         {"at": "hero.hp", "equals": 0},
         {"at": "hero.rage_active", "equals": false}
@@ -1336,11 +1336,11 @@
     "steps": [
       {"do": [{"use": "divine_sense"}], "shows": [
         {"at": "did.0.status", "equals": "action_committed"},
-        {"at": "did.0.card.details", "equals": [{"label": "Zombie", "value": "Undead, 20 feet", "emphasis": false}, {"label": "An unseen creature", "value": "Undead, 35 feet", "emphasis": false}]}
+        {"at": "did.0.card.details", "equals": [{"label": "Zombie", "value": "Undead, 15 feet", "emphasis": false}, {"label": "An unseen creature", "value": "Undead, 30 feet", "emphasis": false}]}
       ]},
       {"press": "divine_sense_again", "shows": [
         {"at": "answered.status", "equals": "committed"},
-        {"at": "answered.card.details.1", "equals": {"label": "An unseen creature", "value": "Undead, 35 feet", "emphasis": false}}
+        {"at": "answered.card.details.1", "equals": {"label": "An unseen creature", "value": "Undead, 30 feet", "emphasis": false}}
       ]}
     ]
   },
@@ -1890,7 +1890,7 @@
               "long_range": 5,
               "target_is_charmer": false,
               "fear_source_in_sight": false,
-              "attack_name": "Bite",
+              "attack_name": "Gore",
               "attack_modifier": 4,
               "damage_expression": "d4",
               "damage_modifier": 1,
@@ -1997,7 +1997,7 @@
         "do": [
           {"use": "reckless_attack"},
           {"ends_the_turn": true},
-          {"resolve_adjudicated_creature_attack": {"target": "hero", "attack_mode": "melee", "normal_range": 5, "long_range": 5, "target_is_charmer": false, "fear_source_in_sight": false, "attack_name": "Bite", "attack_modifier": 4, "damage_expression": "d4", "damage_modifier": 1, "damage_type": "piercing", "advantage": false, "disadvantage": false}}
+          {"resolve_adjudicated_creature_attack": {"target": "hero", "attack_mode": "melee", "normal_range": 5, "long_range": 5, "target_is_charmer": false, "fear_source_in_sight": false, "attack_name": "Gore", "attack_modifier": 4, "damage_expression": "d4", "damage_modifier": 1, "damage_type": "piercing", "advantage": false, "disadvantage": false}}
         ],
         "shows": [
           {"at": "did.0.status", "equals": "action_committed"},
