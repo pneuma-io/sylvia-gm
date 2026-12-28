@@ -5331,5 +5331,40 @@
         ]
       }
     ]
+  },
+  "primal_knowledge/dexterity-is-better": {
+    "situation": "A raging Barbarian with Dexterity 18 and Strength 8 tumbles with Dexterity: Primal Knowledge is for when Strength is better.",
+    "class": "barbarian",
+    "hero": {
+      "level": 3,
+      "abilities": {"strength": 8, "dexterity": 18},
+      "pools": {"rage": [3, 3]},
+      "data": {"skill_proficiencies": ["athletics", "perception"]}
+    },
+    "rolls": [[20, 12]],
+    "steps": [
+      {
+        "do": [
+          {"use_srd_rage": {"actor": "hero"}},
+          {
+            "ability_check": {
+              "actor": "hero",
+              "actor_state": "hero",
+              "ability": "dexterity",
+              "skill": "acrobatics",
+              "target_number": 10,
+              "circumstantial_modifier": 0,
+              "advantage": false,
+              "disadvantage": false
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "did.1.context._check_ability", "equals": "dexterity"},
+          {"at": "did.1.context._adjusted_total", "equals": 16}
+        ]
+      }
+    ]
   }
 }

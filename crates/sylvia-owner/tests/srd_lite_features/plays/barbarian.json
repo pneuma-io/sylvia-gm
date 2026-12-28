@@ -1199,5 +1199,137 @@
         ]
       }
     ]
+  },
+  "barbarian.primal_knowledge/raging-perception": {
+    "hero": {
+      "level": 3,
+      "abilities": {"strength": 16, "wisdom": 10},
+      "pools": {"rage": [3, 3]},
+      "data": {"skill_proficiencies": ["athletics", "perception"]}
+    },
+    "rolls": [[20, 9], [20, 12]],
+    "steps": [
+      {
+        "do": [
+          {"use_srd_rage": {"actor": "hero"}},
+          {
+            "ability_check": {
+              "actor": "hero",
+              "actor_state": "hero",
+              "ability": "wisdom",
+              "skill": "perception",
+              "target_number": 10,
+              "circumstantial_modifier": 0,
+              "advantage": false,
+              "disadvantage": false
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "did.1.context._adjusted_total", "book": "total"},
+          {"at": "did.1.context._check_ability", "equals": "strength"}
+        ]
+      }
+    ]
+  },
+  "barbarian.primal_knowledge/raging-stealth": {
+    "hero": {
+      "level": 3,
+      "abilities": {"strength": 16, "dexterity": 12},
+      "pools": {"rage": [3, 3]},
+      "data": {"skill_proficiencies": ["athletics", "perception"]}
+    },
+    "rolls": [[20, 9], [20, 12]],
+    "steps": [
+      {
+        "do": [
+          {"use_srd_rage": {"actor": "hero"}},
+          {
+            "ability_check": {
+              "actor": "hero",
+              "actor_state": "hero",
+              "ability": "dexterity",
+              "skill": "stealth",
+              "target_number": 10,
+              "circumstantial_modifier": 0,
+              "advantage": false,
+              "disadvantage": false
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "did.1.context._adjusted_total", "book": "total"},
+          {"at": "did.1.context._check_ability", "equals": "strength"}
+        ]
+      }
+    ]
+  },
+  "barbarian.primal_knowledge/not-raging": {
+    "hero": {
+      "level": 3,
+      "abilities": {"strength": 16, "wisdom": 10},
+      "pools": {"rage": [3, 3]},
+      "data": {"skill_proficiencies": ["athletics", "perception"]}
+    },
+    "rolls": [[20, 12]],
+    "steps": [
+      {
+        "do": [
+          {
+            "ability_check": {
+              "actor": "hero",
+              "actor_state": "hero",
+              "ability": "wisdom",
+              "skill": "perception",
+              "target_number": 10,
+              "circumstantial_modifier": 0,
+              "advantage": false,
+              "disadvantage": false
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.0.context._adjusted_total", "book": "total"},
+          {"at": "did.0.context._check_ability", "equals": "wisdom"}
+        ]
+      }
+    ]
+  },
+  "barbarian.primal_knowledge/other-skill": {
+    "hero": {
+      "level": 3,
+      "abilities": {"strength": 16, "intelligence": 10},
+      "pools": {"rage": [3, 3]},
+      "data": {"skill_proficiencies": ["athletics", "perception"]}
+    },
+    "rolls": [[20, 12]],
+    "steps": [
+      {
+        "do": [
+          {"use_srd_rage": {"actor": "hero"}},
+          {
+            "ability_check": {
+              "actor": "hero",
+              "actor_state": "hero",
+              "ability": "intelligence",
+              "skill": "nature",
+              "target_number": 10,
+              "circumstantial_modifier": 0,
+              "advantage": false,
+              "disadvantage": false
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "did.1.context._check_ability", "equals": "intelligence", "book": "can_use_strength"},
+          {"at": "did.1.context._adjusted_total", "equals": 12}
+        ]
+      }
+    ]
   }
 }

@@ -53156,6 +53156,13 @@ character_features:
       changes:
         advantage: any
         next_attack_only: any
+    # The ability of a check with a skill. The first one named here takes the place of the usual one.
+    test_ability:
+      gives:
+        ability: [strength, dexterity, constitution, intelligence, wisdom, charisma]
+        skill: text
+      changes:
+        instead: list
     test_bonus:
       gives:
         kind: [ability_check, saving_throw, attack_roll]
@@ -53493,6 +53500,17 @@ character_features:
               _feature: _feature
               _feature_rows: _feature_rows
               actor: {data: {name: actor.data.name}}
+    primal_knowledge:
+      label: Primal Knowledge
+      text: While your Rage is active, your Acrobatics, Intimidation, Perception, Stealth and Survival checks use Strength
+        when that is better.
+      held_by: {class: barbarian, level: 3}
+      answers:
+        at: test_ability
+        # Rage gives a Strength check Advantage, which is worth about 3 points: 6 of an ability score.
+        when: actor_state.rage_active == true and (skill == 'acrobatics' or skill == 'intimidation' or skill == 'perception' or skill
+          == 'stealth' or skill == 'survival') and actor.data.abilities.strength + 6 >= actor.data.abilities[ability]
+        changes: {instead: "'strength'"}
     instinctive_pounce:
       label: Instinctive Pounce
       text: When you enter your Rage in a fight, you can move up to half your Speed more this turn.
@@ -74076,6 +74094,22 @@ tools:
     - condition: finding_target == null or actor_state != null
       error: A finding check requires its actual checking creature's entity state.
     effects:
+    - set:
+        field: _test_ability
+        value: ability
+    - condition: kind == 'ability_check' and skill != null and actor != null and actor_state != null
+      on_true:
+      - moment:
+          name: test_ability
+          holder: actor_state
+          gives:
+            ability: ability
+            skill: skill
+        store_as: _ability_features
+      - set:
+          field: _test_ability
+          value: _ability_features.instead[0]
+        condition: len(_ability_features.instead) > 0
     - condition: actor_state != null and kind == 'attack_roll' and 'invisible' in actor_state.conditions
         and lasting_state.has_illumination_spells == true
       on_true:
@@ -74114,7 +74148,7 @@ tools:
         value: kind
     - set:
         field: _check_ability
-        value: ability
+        value: _test_ability
     - set:
         field: _check_tool
         value: tool
@@ -74131,17 +74165,17 @@ tools:
       on_true:
       - set:
           field: _ability_modifier
-          value: (actor.data.abilities[ability] - 10) // 2
+          value: (actor.data.abilities[_test_ability] - 10) // 2
       - condition: actor_state.has_recovery_ability_reductions == true
         on_true:
         - set:
             field: _ability_modifier
-            value: (actor_state.ability_scores[ability] - 10) // 2
+            value: (actor_state.ability_scores[_test_ability] - 10) // 2
       - condition: actor_state.form_statistics_replaced == true
         on_true:
         - set:
             field: _ability_modifier
-            value: (actor_state.form_ability_scores[ability] - 10) // 2
+            value: (actor_state.form_ability_scores[_test_ability] - 10) // 2
       - set:
           field: _proficiency_bonus
           value: 2 + ((actor.data.level - 1) // 4)
@@ -74198,7 +74232,7 @@ tools:
       - call: derive_srd_disciplined_save
         params:
           actor: '{_actor_state_id}'
-          ability: '{ability}'
+          ability: '{_test_ability}'
         export_context:
           _disciplined_save_bonus: _disciplined_save_bonus
           _disciplined_save_proficient: _disciplined_save_proficient
@@ -74210,7 +74244,7 @@ tools:
         - set:
             field: _disciplined_save_bonus
             value: 0
-    - condition: actor != null and actor_state.awakened_source != null and ability == 'intelligence' and
+    - condition: actor != null and actor_state.awakened_source != null and _test_ability == 'intelligence' and
         actor_state.form_statistics_replaced != true
       on_true:
       - set:
@@ -74236,13 +74270,13 @@ tools:
         on_true:
         - set:
             field: _form_test_modifier
-            value: actor_state.saving_throw_modifiers[ability]
+            value: actor_state.saving_throw_modifiers[_test_ability]
       - condition: kind == 'ability_check' and skill != null and skill in _d20_beast.skills
         on_true:
         - set:
             field: _form_test_modifier
             value: if(actor_state.form_keeps_features == true, _d20_beast.skills[skill], _d20_beast.skills[skill]
-              - ((_d20_beast.ability_scores[ability] - 10) // 2) + _ability_modifier)
+              - ((_d20_beast.ability_scores[_test_ability] - 10) // 2) + _ability_modifier)
       - condition: actor_state.form_retain_proficiencies == true
         on_true:
         - set:
@@ -74256,7 +74290,7 @@ tools:
         holder: actor_state
         gives:
           kind: kind
-          ability: ability
+          ability: _test_ability
           skill: skill
           tool: tool
       store_as: _bonus_features
@@ -74270,7 +74304,7 @@ tools:
         field: _bonus_said
         value: _bonus_features.said
       condition: len(_bonus_features.said) > 0
-    - condition: actor_state.spell_slow == true and ability == 'dexterity' and kind == 'saving_throw'
+    - condition: actor_state.spell_slow == true and _test_ability == 'dexterity' and kind == 'saving_throw'
       on_true:
       - set:
           field: _modifier
@@ -74278,7 +74312,7 @@ tools:
       - set:
           field: _slow_save_penalty
           value: 2
-    - condition: actor_state != null and kind == 'ability_check' and ability == 'wisdom' and skill ==
+    - condition: actor_state != null and kind == 'ability_check' and _test_ability == 'wisdom' and skill ==
         'perception' and actor_state.control_enthrall_penalty != null
       on_true:
       - set:
@@ -74286,16 +74320,16 @@ tools:
           value: _modifier - actor_state.control_enthrall_penalty
     - set:
         field: _condition_advantage
-        value: actor_state.form_physical_save_advantage == true and kind == 'saving_throw' and (ability
-          == 'strength' or ability == 'dexterity' or ability == 'constitution')
-    - condition: actor_state != null and kind == 'ability_check' and ability == 'charisma' and skill ==
+        value: actor_state.form_physical_save_advantage == true and kind == 'saving_throw' and (_test_ability
+          == 'strength' or _test_ability == 'dexterity' or _test_ability == 'constitution')
+    - condition: actor_state != null and kind == 'ability_check' and _test_ability == 'charisma' and skill ==
         'intimidation'
       on_true:
       - call: check_srd_minor_world_d20_advantage
         params:
           actor_state: '{_actor_state_id}'
           kind: '{kind}'
-          ability: '{ability}'
+          ability: '{_test_ability}'
           skill: '{skill}'
         export_context:
           _minor_world_advantage: _minor_world_advantage
@@ -74319,16 +74353,16 @@ tools:
       - set:
           field: _help_advantage
           value: true
-    - condition: actor_state != null and kind == 'ability_check' and ability != null
+    - condition: actor_state != null and kind == 'ability_check' and _test_ability != null
       on_true:
-      - condition: actor_state != null and kind == 'ability_check' and ability != null and actor_state.concentration_d20_modifier_source_ids
+      - condition: actor_state != null and kind == 'ability_check' and _test_ability != null and actor_state.concentration_d20_modifier_source_ids
           != null
         on_true:
         - call: resolve_srd_concentration_ability_advantage
           params:
             target_state: '{_actor_state_id}'
             lasting_state: state
-            ability: '{ability}'
+            ability: '{_test_ability}'
           export_context:
             _enhance_ability_advantage: _enhance_ability_advantage
         - condition: _enhance_ability_advantage == true
@@ -74336,7 +74370,7 @@ tools:
           - set:
               field: _condition_advantage
               value: true
-      - condition: ability == 'dexterity' and skill == 'stealth' and lasting_state.has_detection_masks
+      - condition: _test_ability == 'dexterity' and skill == 'stealth' and lasting_state.has_detection_masks
           == true
         on_true:
         - call: check_srd_pass_without_trace
@@ -74352,9 +74386,9 @@ tools:
     - set:
         field: _condition_disadvantage
         value: actor_state != null and actor_state.resurrection_tax == true
-    - condition: actor_state != null and ((actor_state.armor_untrained == true and (ability == 'strength'
-        or ability == 'dexterity')) or (actor_state.armor_stealth_disadvantage == true and kind == 'ability_check'
-        and ability == 'dexterity' and skill == 'stealth'))
+    - condition: actor_state != null and ((actor_state.armor_untrained == true and (_test_ability == 'strength'
+        or _test_ability == 'dexterity')) or (actor_state.armor_stealth_disadvantage == true and kind == 'ability_check'
+        and _test_ability == 'dexterity' and skill == 'stealth'))
       on_true:
       - call: initialize_srd_lite_constants_217db259757b
         export_context: '*'
@@ -74379,11 +74413,11 @@ tools:
             field: _card_title
             value: tool
         on_false:
-        - condition: ability != null
+        - condition: _test_ability != null
           on_true:
           - set:
               field: _card_title
-              value: ability
+              value: _test_ability
           on_false:
           - condition: kind == 'saving_throw'
             on_true:
@@ -74476,7 +74510,7 @@ tools:
             on_true:
             - call: initialize_srd_lite_constants_217db259757b
               export_context: '*'
-        - condition: kind == 'ability_check' and ability == 'wisdom' and skill == 'perception' and requires_hearing
+        - condition: kind == 'ability_check' and _test_ability == 'wisdom' and skill == 'perception' and requires_hearing
             == true and actor_state != null and actor_state.meld_stone_source_id != null
           on_true:
           - call: initialize_srd_lite_constants_217db259757b
@@ -74501,7 +74535,7 @@ tools:
               export_context: '*'
         - call: initialize_srd_lite_constants_73ddd7ad409a
           export_context: '*'
-        - condition: kind == 'ability_check' and ability != null and (actor_state.attack_rider_source_ids
+        - condition: kind == 'ability_check' and _test_ability != null and (actor_state.attack_rider_source_ids
             != null or actor_state.attack_rider_owned_ids != null)
           on_true:
           - set:
@@ -74524,7 +74558,7 @@ tools:
             params:
               actor_state: '{_actor_state_id}'
               kind: ability_check
-              ability: '{ability}'
+              ability: '{_test_ability}'
               skill: '{_rider_native_skill}'
               subject_state_id: '{_rider_native_subject}'
             export_context:
@@ -74536,18 +74570,18 @@ tools:
           - set:
               field: _condition_disadvantage
               value: _condition_disadvantage == true or _rider_check_disadvantage == true
-      - condition: '''restrained'' in actor_state.conditions and kind == ''saving_throw'' and ability
+      - condition: '''restrained'' in actor_state.conditions and kind == ''saving_throw'' and _test_ability
           == ''dexterity'''
         on_true:
         - call: initialize_srd_lite_constants_217db259757b
           export_context: '*'
-      - condition: actor_state.dodging == true and kind == 'saving_throw' and ability == 'dexterity'
+      - condition: actor_state.dodging == true and kind == 'saving_throw' and _test_ability == 'dexterity'
         on_true:
         - set:
             field: _dodge_speed_available
             value: actor_state.speed - actor_state.exhaustion_level * 5 > 0 and (actor_state.spell_speed_reduction
               == null or actor_state.speed - actor_state.exhaustion_level * 5 > actor_state.spell_speed_reduction)
-        - condition: actor_state.dodging == true and kind == 'saving_throw' and ability == 'dexterity'
+        - condition: actor_state.dodging == true and kind == 'saving_throw' and _test_ability == 'dexterity'
             and _dodge_speed_available == true and not ('grappled' in actor_state.conditions or 'incapacitated'
             in actor_state.conditions or 'paralyzed' in actor_state.conditions or 'petrified' in actor_state.conditions
             or 'restrained' in actor_state.conditions or 'stunned' in actor_state.conditions or 'unconscious'
@@ -74561,19 +74595,19 @@ tools:
         - set:
             field: _exhaustion_penalty
             value: actor_state.exhaustion_level * 2
-      - condition: (kind == 'saving_throw' and (ability == 'strength' or ability == 'dexterity') and ('paralyzed'
+      - condition: (kind == 'saving_throw' and (_test_ability == 'strength' or _test_ability == 'dexterity') and ('paralyzed'
           in actor_state.conditions or 'petrified' in actor_state.conditions or 'stunned' in actor_state.conditions
-          or 'unconscious' in actor_state.conditions)) or (kind == 'saving_throw' and ability == 'strength'
+          or 'unconscious' in actor_state.conditions)) or (kind == 'saving_throw' and _test_ability == 'strength'
           and lasting_state.has_spell_environments == true)
         on_true:
-        - condition: kind == 'saving_throw' and (ability == 'strength' or ability == 'dexterity') and
+        - condition: kind == 'saving_throw' and (_test_ability == 'strength' or _test_ability == 'dexterity') and
             ('paralyzed' in actor_state.conditions or 'petrified' in actor_state.conditions or 'stunned'
             in actor_state.conditions or 'unconscious' in actor_state.conditions)
           on_true:
           - set:
               field: _automatic_failure_reason
               value: condition_strength_dexterity_save
-        - condition: kind == 'saving_throw' and ability == 'strength' and lasting_state.has_spell_environments
+        - condition: kind == 'saving_throw' and _test_ability == 'strength' and lasting_state.has_spell_environments
             == true
           on_true:
           - call: qualify_srd_conjure_animals_strength
@@ -74606,14 +74640,14 @@ tools:
         value: advantage == true or _condition_advantage == true or (actor_state != null and kind == 'saving_throw'
           and save_avoids_condition != 'none' and actor_state.timed_condition_save_advantages != null
           and save_avoids_condition in actor_state.timed_condition_save_advantages) or actor_state.spell_foresight
-          == true or (actor_state.spell_d20_advantages != null and actor_state.spell_d20_advantages[ability].kinds[kind]
+          == true or (actor_state.spell_d20_advantages != null and actor_state.spell_d20_advantages[_test_ability].kinds[kind]
           == true)
     - moment:
         name: test
         holder: actor_state
         gives:
           kind: kind
-          ability: ability
+          ability: _test_ability
           skill: skill
           tool: tool
       store_as: _features
@@ -74636,7 +74670,7 @@ tools:
         field: _features_said
         value: _features.said
       condition: len(_features.said) > 0
-    - condition: actor_state != null and actor_state.rage_active == true and ability == 'strength' and (kind
+    - condition: actor_state != null and actor_state.rage_active == true and _test_ability == 'strength' and (kind
         == 'ability_check' or kind == 'saving_throw')
       on_true:
       - set:
@@ -74651,7 +74685,7 @@ tools:
           _species_traits: _species_traits
       - set:
           field: _effective_advantage
-          value: _effective_advantage == true or ability in _species_traits.save_abilities or save_avoids_condition
+          value: _effective_advantage == true or _test_ability in _species_traits.save_abilities or save_avoids_condition
             in _species_traits.condition_saves
     - condition: actor_state != null and state.has_conjured_fey_fear == true and 'frightened' in actor_state.conditions
         and (kind == 'ability_check' or kind == 'attack_roll')
@@ -74668,13 +74702,13 @@ tools:
     - set:
         field: _effective_disadvantage
         value: disadvantage == true or _condition_disadvantage == true or _turn_effect_attack_disadvantage
-          == true or (actor_state.spell_d20_disadvantages != null and actor_state.spell_d20_disadvantages[ability].kinds[kind]
+          == true or (actor_state.spell_d20_disadvantages != null and actor_state.spell_d20_disadvantages[_test_ability].kinds[kind]
           == true) or (actor_state.has_progressive_sources == true and kind == 'saving_throw' and actor_state.contagion_disadvantage_abilities
-          != null and ability in actor_state.contagion_disadvantage_abilities and 'poisoned' in actor_state.conditions)
+          != null and _test_ability in actor_state.contagion_disadvantage_abilities and 'poisoned' in actor_state.conditions)
     - condition: actor_state != null
       on_true:
       - condition: actor_state.control_dance_active == true and (kind == 'attack_roll' or (kind == 'saving_throw'
-          and ability == 'dexterity'))
+          and _test_ability == 'dexterity'))
         on_true:
         - set:
             field: _effective_disadvantage
@@ -74715,7 +74749,7 @@ tools:
         - set:
             field: _automatic_failure_reason
             value: '''blinded_sight'''
-      - condition: _environment_lightly_obscured == true and ability == 'wisdom' and skill == 'perception'
+      - condition: _environment_lightly_obscured == true and _test_ability == 'wisdom' and skill == 'perception'
         on_true:
         - set:
             field: _effective_disadvantage
@@ -74729,7 +74763,7 @@ tools:
           params:
             target_state: '{_actor_state_id}'
             kind: '{kind}'
-            ability: '{ability}'
+            ability: '{_test_ability}'
           export_context:
             _affliction_disadvantage: _affliction_disadvantage
         - set:
@@ -74786,7 +74820,7 @@ tools:
           holder: actor_state
           gives:
             kind: kind
-            ability: ability
+            ability: _test_ability
             skill: skill
             tool: tool
             proficient: _d20_proficiency_factor == 'normal' or _d20_proficiency_factor == 'double'
@@ -74806,7 +74840,7 @@ tools:
             field: _die_said
             value: _die_features.said
       - condition: actor_state != null and actor_state.spell_glibness == true and kind == 'ability_check'
-          and ability == 'charisma' and use_glibness == true and _d20_test.total < 15
+          and _test_ability == 'charisma' and use_glibness == true and _d20_test.total < 15
         on_true:
         - set:
             field: _glibness_original_number
@@ -74859,7 +74893,7 @@ tools:
           holder: actor_state
           gives:
             kind: kind
-            ability: ability
+            ability: _test_ability
             skill: skill
             tool: tool
             total: _adjusted_total
@@ -74893,7 +74927,7 @@ tools:
             holder: actor_state
             gives:
               kind: kind
-              ability: ability
+              ability: _test_ability
               skill: skill
               tool: tool
               proficient: _d20_proficiency_factor == 'normal' or _d20_proficiency_factor == 'double'
@@ -74920,7 +74954,7 @@ tools:
               results: _d20_test.results
               modifier: _d20_test.modifier
               total: 15
-          condition: actor_state.spell_glibness == true and kind == 'ability_check' and ability == 'charisma' and
+          condition: actor_state.spell_glibness == true and kind == 'ability_check' and _test_ability == 'charisma' and
             use_glibness == true and _d20_test.total < 15
         - set:
             field: _adjusted_total
@@ -74971,7 +75005,7 @@ tools:
           holder: actor_state
           gives:
             kind: kind
-            ability: ability
+            ability: _test_ability
             skill: skill
             tool: tool
             total: _adjusted_total
@@ -75032,7 +75066,7 @@ tools:
         - call: offer_srd_save_reroll
           params:
             actor_state: '{_actor_state_id}'
-            ability: '{ability}'
+            ability: '{_test_ability}'
             roll: '{_d20_test}'
             advantage: '{_effective_advantage}'
             disadvantage: '{_effective_disadvantage}'
@@ -75076,7 +75110,7 @@ tools:
             holder: actor_state
             gives:
               kind: kind
-              ability: ability
+              ability: _test_ability
               skill: skill
               tool: tool
           store_as: _chance_features
