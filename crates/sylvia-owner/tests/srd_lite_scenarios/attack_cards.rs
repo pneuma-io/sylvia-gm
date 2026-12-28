@@ -273,7 +273,7 @@ fn an_attack_half_seen_between_others_has_no_card() {
         vec![at("wolf-1", 10.0, false), at("wolf-2", 15.0, true)],
         vec![ends_the_turn(), wolf_attacks(json!({"target": "wolf-2"})), ends_the_fight()],
         vec![d20(15), json!({"sides": 6, "value": 1})],
-        json!([no_card(4), left_with("wolf-2", 8)]),
+        json!([no_card(4), holds("wolf-2", "hp", json!(8))]),
         |directory| {
             is_private(directory, "resolve_adjudicated_creature_attack", "The outcome is hit, with 3 damage");
         },
