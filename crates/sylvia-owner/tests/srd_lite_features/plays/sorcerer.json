@@ -1382,5 +1382,261 @@
         ]
       }
     ]
+  },
+  "sorcerer.metamagic/careful": {
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "abilities": {"charisma": 16},
+      "knows": {"sorcerer": ["fireball"]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "careful_spell", "name": "Careful Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "others": [
+      {"creature_id": "friend-1", "name": "Friend 1", "at": [30, 10]},
+      {"creature_id": "friend-2", "name": "Friend 2", "at": [30, -10]},
+      {"creature_id": "friend-3", "name": "Friend 3", "at": [20, 0]}
+    ],
+    "before_the_fight": [
+      {
+        "record_srd_creature_relationship": {"actor_state": "hero", "toward_state": "friend-1", "attitude": "friendly"}
+      },
+      {
+        "record_srd_creature_relationship": {"actor_state": "hero", "toward_state": "friend-2", "attitude": "friendly"}
+      },
+      {
+        "record_srd_creature_relationship": {"actor_state": "hero", "toward_state": "friend-3", "attitude": "friendly"}
+      }
+    ],
+    "rolls": [[6, 1], [6, 1], [6, 1], [6, 1], [6, 1], [6, 1], [6, 1], [6, 1], [20, 1], [20, 1], [20, 1], [20, 1]],
+    "steps": [
+      {
+        "do": [
+          {"use": "careful_spell"},
+          {
+            "cast_spell": {
+              "spell": "fireball",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "spell_slot_3",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "material_component_available": true,
+              "material_item_ids": ["arcane_focus"],
+              "environment_origin": [30, 0, 0]
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "friend-1.hp", "equals": 40, "counts": "protected"},
+          {"at": "friend-2.hp", "equals": 40, "counts": "protected"},
+          {"at": "friend-3.hp", "equals": 40, "counts": "protected"},
+          {"at": "friend-1.hp", "from": 40, "book": "ally_damage"},
+          {"at": "wolf.hp", "equals": 32},
+          {"at": "hero.resources.sorcery_point", "from": 5, "book": "points_spent"}
+        ]
+      }
+    ]
+  },
+  "sorcerer.metamagic/careful-minimum": {
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "abilities": {"charisma": 10},
+      "knows": {"sorcerer": ["fireball"]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "careful_spell", "name": "Careful Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "others": [
+      {"creature_id": "friend-1", "name": "Friend 1", "at": [30, 10]},
+      {"creature_id": "friend-2", "name": "Friend 2", "at": [30, -10]}
+    ],
+    "before_the_fight": [
+      {
+        "record_srd_creature_relationship": {"actor_state": "hero", "toward_state": "friend-1", "attitude": "friendly"}
+      },
+      {
+        "record_srd_creature_relationship": {"actor_state": "hero", "toward_state": "friend-2", "attitude": "friendly"}
+      }
+    ],
+    "rolls": [
+      [6, 1],
+      [6, 1],
+      [6, 1],
+      [6, 1],
+      [6, 1],
+      [6, 1],
+      [6, 1],
+      [6, 1],
+      [20, 1],
+      [20, 1],
+      [20, 1],
+      [20, 1],
+      [6, 1],
+      [6, 1],
+      [6, 1],
+      [6, 1],
+      [6, 1],
+      [6, 1],
+      [6, 1],
+      [6, 1],
+      [20, 1],
+      [20, 1],
+      [20, 1],
+      [20, 1]
+    ],
+    "steps": [
+      {
+        "do": [
+          {"use": "careful_spell"},
+          {
+            "cast_spell": {
+              "spell": "fireball",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "spell_slot_3",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "material_component_available": true,
+              "material_item_ids": ["arcane_focus"],
+              "environment_origin": [30, 0, 0]
+            }
+          }
+        ],
+        "asks": true,
+        "shows": [
+          {
+            "at": "answered.choice.prompt",
+            "equals": "Careful Spell can protect 1 more. Whom does it protect?"
+          },
+          {
+            "at": "answered.choice.options",
+            "equals": [{"option_id": "friend-1", "label": "Friend 1"}, {"option_id": "friend-2", "label": "Friend 2"}]
+          }
+        ]
+      },
+      {
+        "answer": "friend-2",
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "friend-1.hp", "equals": 32},
+          {"at": "friend-2.hp", "equals": 40, "counts": "protected"},
+          {"at": "hero.resources.sorcery_point", "equals": 4}
+        ]
+      }
+    ]
+  },
+  "sorcerer.metamagic/heightened": {
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "knows": {"sorcerer": ["hold_person"]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "heightened_spell", "name": "Heightened Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "wolf": {"name": "Bandit", "creature_type": "humanoid", "wisdom_save": 0},
+    "rolls": [[20, 19], [20, 2]],
+    "steps": [
+      {
+        "do": [
+          {"use": "heightened_spell"},
+          {
+            "cast_spell": {
+              "spell": "hold_person",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "spell_slot_2",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "material_component_available": true,
+              "material_item_ids": ["arcane_focus"],
+              "targets": ["wolf-1"]
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "action_committed"},
+          {
+            "at": "wolf.conditions",
+            "equals": ["paralyzed"],
+            "book": "save",
+            "why": "The d20s show 19 and 2, and the 2 counts."
+          },
+          {"at": "wolf.conditions", "equals": ["paralyzed"], "counts": "targets"},
+          {"at": "hero.resources.sorcery_point", "from": 5, "book": "points_spent"}
+        ]
+      }
+    ]
+  },
+  "sorcerer.metamagic/two-at-once": {
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "knows": {"sorcerer": ["hold_person"]},
+      "state": {
+        "class_options": [
+          {"class_id": "sorcerer", "set": "metamagic", "id": "quickened_spell", "name": "Quickened Spell"},
+          {"class_id": "sorcerer", "set": "metamagic", "id": "heightened_spell", "name": "Heightened Spell"}
+        ]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "wolf": {"name": "Bandit", "creature_type": "humanoid", "wisdom_save": 0},
+    "rolls": [[20, 19], [20, 2]],
+    "steps": [
+      {
+        "do": [{"use": "quickened_spell"}, {"use": "heightened_spell"}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "action_committed"},
+          {
+            "at": "hero.spell_option_ready",
+            "equals": "heightened_spell",
+            "book": "allowed",
+            "why": "Only one is ready at a time: Heightened Spell takes Quickened Spell's place."
+          }
+        ]
+      },
+      {
+        "do": [
+          {
+            "cast_spell": {
+              "spell": "hold_person",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "spell_slot_2",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "material_component_available": true,
+              "material_item_ids": ["arcane_focus"],
+              "targets": ["wolf-1"]
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "hero.action", "equals": 0, "why": "Not quickened: it takes the action."},
+          {"at": "wolf.conditions", "equals": ["paralyzed"]},
+          {"at": "hero.resources.sorcery_point", "equals": 3}
+        ]
+      }
+    ]
   }
 }
