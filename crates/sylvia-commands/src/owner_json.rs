@@ -51,6 +51,12 @@ fn with(mapping: &JsonMap, key: &str, value: Json) -> JsonMap {
     copy
 }
 
+/// What the rules asked of the map while an action ran, kept in its saved result for the audit. No
+/// reply carries it.
+const MAP_QUESTIONS: &str = "spatial_evidence";
+
+/// Saved data as a reply carries it. Every reply's saved data comes through here, so what a page may
+/// not be sent is left out here.
 fn mapping_value(value: &JsonMap) -> CodedResult<Json> {
     let kind = value.get("kind");
     let is = |name: &str| kind == Some(&Json::String(name.into()));
@@ -109,7 +115,7 @@ fn mapping_value(value: &JsonMap) -> CodedResult<Json> {
         return project_marker(native_marker(&value)?);
     }
     let mut projected = JsonMap::new();
-    for (key, item) in &value {
+    for (key, item) in value.iter().filter(|(key, _)| *key != MAP_QUESTIONS) {
         projected.insert(key.clone(), json_value(item)?);
     }
     Ok(Json::Object(projected))
@@ -124,7 +130,7 @@ fn project_marker(marker: JsonMap) -> CodedResult<Json> {
     Ok(Json::Object(projected))
 }
 
-/// A JSON value as strict reply JSON.
+/// A JSON value as strict reply JSON, each mapping through [`mapping_value`].
 pub fn json_value(value: &Json) -> CodedResult<Json> {
     Ok(match value {
         Json::Object(map) => mapping_value(map)?,

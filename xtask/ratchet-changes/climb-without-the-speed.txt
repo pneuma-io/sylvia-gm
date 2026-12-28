@@ -1,0 +1,4 @@
+# The map turns Climb off for a creature without a Climb Speed, in the field the map is sent. Its page tests set that
+# field and press the ways of moving by name.
+ruleset-names src-tauri/frontend +1
+ruleset-names tests +10

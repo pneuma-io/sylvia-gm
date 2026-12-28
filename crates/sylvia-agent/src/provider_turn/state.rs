@@ -26,8 +26,8 @@ pub struct TurnObligations {
     pub player_intent_pending: bool,
     /// This round must resolve the player's pending intention.
     pub player_intent_resolution_required: bool,
-    /// The next automatic step was dropped because the player set its question aside. The engine
-    /// does not take it again by itself: the GM decides whether play needs it.
+    /// The next automatic step is the GM's: the player set its question aside, or the rules refused
+    /// it ([`RefusedStep`]). The engine does not take it again by itself.
     pub automatic_step_left_to_gm: bool,
     /// The GM must review the current engine transition before continuing.
     pub engine_transition_review_pending: bool,
@@ -35,8 +35,29 @@ pub struct TurnObligations {
     pub provisional_tool_prose_pending: bool,
 }
 
+/// A GM-controlled actor's turn that has come up since the player last had a say.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NotedTurn {
+    pub actor: String,
+    /// The round it is in, where the engine keeps the order and it was seen live.
+    pub round: Option<i64>,
+    /// How many results the reply had when it came up: what ends it comes after them.
+    pub results: usize,
+}
+
+/// Automatic steps the rules refused in this reply. They are the GM's until another operation is
+/// carried out, because nothing changed meanwhile and they would be refused again.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct RefusedStep {
+    pub tools: Vec<String>,
+    /// What the GM is told of the refusal.
+    pub refusal: JsonMap,
+}
+
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct TurnProgress {
+    /// The automatic steps left to the GM because the rules refused them.
+    pub refused_step: Option<RefusedStep>,
     /// The current disposition is settled; new work can invalidate it.
     pub campaign_file_disposition_in_exchange: bool,
     /// This exchange has committed authoritative work.
@@ -51,6 +72,13 @@ pub struct TurnProgress {
     pub ruleset_failed: bool,
     /// A saved or current action sequence stopped before completing.
     pub sequence_execution_stopped: bool,
+    /// No further turn begins in this reply: the player is owed a say
+    /// ([`super::hand_back`]).
+    pub story_goes_back: bool,
+    /// The GM-controlled actors' turns that have come up since the player last had a say, in order.
+    pub turns_up: Vec<NotedTurn>,
+    /// The round whose calls were first answered as not run because the story goes back.
+    pub story_goes_back_told: Option<i64>,
 }
 
 /// A Campaign File change the Ruleset refused after the player had read the closing scene that
@@ -101,6 +129,8 @@ pub struct TurnLocals {
     pub basis_message_id: Option<String>,
     /// This reply's `narrate` blocks, projected for the player, in call order.
     pub beat_blocks: Vec<JsonMap>,
+    /// This reply's calls whose words are in `beat_blocks`: their results say whether they were shown.
+    pub narrated_calls: IndexSet<String>,
     /// Explicit narration on a loader mechanic, indexed by position in this reply only.
     pub mechanic_narration: IndexMap<usize, Json>,
     pub behavior: Option<ModelToolBehavior>,

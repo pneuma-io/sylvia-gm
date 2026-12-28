@@ -25,6 +25,7 @@ pub mod rules_character_lines;
 pub mod rules_controls;
 mod rules_corrections;
 mod rules_item_names;
+pub mod rules_map_sides;
 mod rules_resources;
 mod shipped_characters;
 pub mod state_draft;
@@ -92,6 +93,10 @@ pub const RULES: &[Rule] = &[
         requires: "a call passes every input the called tool requires, unless that input has a default or comes from state",
     },
     Rule { code: "action_guarantees_missing", requires: "the runtime declares its action guarantees" },
+    Rule {
+        code: "character_building_feature",
+        requires: "a package with a character_building section requires the engine feature that reads it",
+    },
     Rule { code: "character_building_shape", requires: "each part of character_building is a mapping" },
     Rule { code: "character_building_unknown_key", requires: "character_building uses only the fields its format defines" },
     Rule { code: "character_building_field", requires: "each text field of character_building is non-empty text" },
@@ -190,6 +195,10 @@ pub const RULES: &[Rule] = &[
     Rule {
         code: "character_lines_invalid",
         requires: "a panel's character lines are well formed and read only the character, the definitions and the row",
+    },
+    Rule {
+        code: "map_sides_invalid",
+        requires: "the rule a map names for its creatures' sides is one of the runtime's and needs no input",
     },
     Rule {
         code: "shipped_item_unnamed",

@@ -83,9 +83,17 @@ fn spatial_query_fields(operation: &str) -> Option<&'static [&'static str]> {
             "fixed_radius",
             "origin",
         ],
-        "body_proximity" => {
-            &["map_id", "moving_entity_id", "fixed_entity_id", "destination", "radius", "points", "start"]
-        }
+        "body_proximity" => &[
+            "map_id",
+            "moving_entity_id",
+            "fixed_entity_id",
+            "destination",
+            "radius",
+            "points",
+            "start",
+            "moving_radius",
+            "fixed_radius",
+        ],
         "sweep" => &[
             "map_id",
             "moving_entity_id",
@@ -103,6 +111,7 @@ fn spatial_query_fields(operation: &str) -> Option<&'static [&'static str]> {
             "max_candidates",
             "containing_zone_id",
             "reference_face",
+            "lattice",
         ],
         "ray" => &["map_id", "origin", "destination", "include", "max_intersections"],
         "exposure" => &["map_id", "observer", "target", "samples", "include", "metadata_filter"],
@@ -118,9 +127,54 @@ fn spatial_query_fields(operation: &str) -> Option<&'static [&'static str]> {
             "max_steps",
         ],
         "crossed_zones" => &["map_id", "path", "max_crossings"],
-        "area" => &["map_id", "shape", "include", "max_results"],
+        "area" => &["map_id", "shape", "shapes", "circles", "include", "max_results"],
         _ => return None,
     })
+}
+
+/// One of an area query's shapes: a literal object whose values may be templates.
+fn area_shape(errors: &mut Errors, label: &str, shape: &Data) {
+    let fields: &[(&str, &[&str])] = &[
+        ("box", &["kind", "min", "max"]),
+        ("cylinder", &["kind", "center", "radius", "height"]),
+        ("sphere", &["kind", "center", "radius"]),
+        ("cone", &["kind", "apex", "direction", "length", "radius"]),
+        ("prism", &["kind", "origin", "direction", "up", "length", "width", "height"]),
+    ];
+    let kind = text(shape.get_str("kind")).filter(|_| matches!(shape, Data::Dict(_)));
+    let entry = kind.and_then(|kind| fields.iter().find(|(name, _)| *name == kind));
+    let s = |name: &str| shape.get_str(name);
+    match (shape, entry) {
+        (Data::Dict(pairs), Some((kind, names))) => {
+            if !keys_equal(pairs, names) {
+                errors.push(format!("{label} area shape uses invalid fields"));
+            } else {
+                let invalid = match *kind {
+                    "box" => (!coordinate(s("min"), 3, false) || !coordinate(s("max"), 3, false))
+                        .then_some("area box coordinates are invalid"),
+                    "cylinder" => (!coordinate(s("center"), 3, false)
+                        || !positive_number_or_template(s("radius"))
+                        || !positive_number_or_template(s("height")))
+                    .then_some("area cylinder values are invalid"),
+                    "sphere" => (!coordinate(s("center"), 3, false)
+                        || !positive_number_or_template(s("radius")))
+                    .then_some("area sphere values are invalid"),
+                    "cone" => (!coordinate(s("apex"), 3, false)
+                        || !coordinate(s("direction"), 3, false)
+                        || !positive_number_or_template(s("length"))
+                        || !positive_number_or_template(s("radius")))
+                    .then_some("area cone values are invalid"),
+                    _ => (!["origin", "direction", "up"].iter().all(|f| coordinate(s(f), 3, false))
+                        || !["length", "width", "height"].iter().all(|f| positive_number_or_template(s(f))))
+                    .then_some("area prism values are invalid"),
+                };
+                if let Some(message) = invalid {
+                    errors.push(format!("{label} {message}"));
+                }
+            }
+        }
+        _ => errors.push(format!("{label} area shape is invalid")),
+    }
 }
 
 fn spatial_include(errors: &mut Errors, label: &str, value: Option<&Data>, allowed: &[&str]) {
@@ -159,6 +213,34 @@ fn spatial_limit(
     if !matches!(value, Some(Data::Int(n)) if (minimum..=maximum).contains(n)) {
         errors.push(format!("{label} {field} is outside bounds"));
     }
+}
+
+/// A placement's `lattice`: a template, or the closed object its admission reads.
+fn lattice_ok(lattice: &Data) -> bool {
+    if template(Some(lattice)) {
+        return true;
+    }
+    let Data::Dict(pairs) = lattice else { return false };
+    let mut expected = vec!["step", "offset", "width", "reach", "taken"];
+    expected.extend(
+        ["toward", "surface", "height", "without_geometry", "from_inside"]
+            .iter()
+            .filter(|name| contains(pairs, name)),
+    );
+    let part = |name: &str| lattice.get_str(name);
+    keys_equal(pairs, &expected)
+        && ["step", "width"].iter().all(|name| positive_number_or_template(part(name)))
+        && (positive_number_or_template(part("reach")) || part("reach").and_then(finite_number) == Some(0.0))
+        && coordinate(part("offset"), 2, false)
+        && (part("toward").is_none() || coordinate(part("toward"), 2, false))
+        && part("surface").is_none_or(metadata_filter_ok)
+        && (part("from_inside").is_none() || bool_or_template(part("from_inside")))
+        && (part("height").is_none() || positive_number_or_template(part("height")))
+        && part("without_geometry")
+            .is_none_or(|ids| template(Some(ids)) || matches!(ids, Data::List(ids) if ids.len() <= 64))
+        && (template(part("taken"))
+            || matches!(part("taken"), Some(Data::List(rows)) if rows.len() <= 64
+                && rows.iter().all(|row| matches!(row, Data::Dict(pairs) if keys_equal(pairs, &["entity_id", "width"])))))
 }
 
 fn text_nonempty(value: Option<&Data>) -> bool {
@@ -223,10 +305,16 @@ pub(super) fn validate_spatial_query_effect(
         drop(&mut expected, "origin");
     }
     if operation == "body_proximity" {
-        for name in ["points", "start"] {
+        for name in ["points", "start", "moving_radius", "fixed_radius"] {
             if !contains(query_pairs, name) {
                 drop(&mut expected, name);
             }
+        }
+    }
+    if operation == "area" {
+        drop(&mut expected, if contains(query_pairs, "shapes") { "shape" } else { "shapes" });
+        if !contains(query_pairs, "circles") {
+            drop(&mut expected, "circles");
         }
     }
     if operation == "circle_route" && !contains(query_pairs, "edge_costs") {
@@ -246,7 +334,7 @@ pub(super) fn validate_spatial_query_effect(
         }
     }
     if operation == "placement" {
-        for name in ["containing_zone_id", "reference_face"] {
+        for name in ["containing_zone_id", "reference_face", "lattice"] {
             if !contains(query_pairs, name) {
                 drop(&mut expected, name);
             }
@@ -351,13 +439,14 @@ pub(super) fn validate_spatial_query_effect(
             if contains(query_pairs, "points") && !matches!(q("points"), Some(Data::Bool(_))) {
                 errors.push(format!("{label} points must be true or false"));
             }
-            let names: &[&str] =
-                if operation == "body_proximity" { &["radius"] } else { &["moving_radius", "fixed_radius"] };
-            for name in names {
+            for name in ["radius", "moving_radius", "fixed_radius"] {
+                if !expected.contains(&name) {
+                    continue;
+                }
                 let radius = q(name);
                 let ok = template(radius)
                     || radius.and_then(finite_number).is_some_and(|r| {
-                        if *name == "radius" {
+                        if name == "radius" {
                             r >= 0.0
                         } else {
                             r > 0.0
@@ -416,6 +505,9 @@ pub(super) fn validate_spatial_query_effect(
                     }
                     _ => errors.push(format!("{label} reference_face is invalid")),
                 }
+            }
+            if q("lattice").is_some_and(|lattice| !lattice_ok(lattice)) {
+                errors.push(format!("{label} lattice is invalid"));
             }
             if contains(query_pairs, "containing_zone_id") && !text_nonempty(q("containing_zone_id")) {
                 errors.push(format!("{label} containing_zone_id must be text or a template"));
@@ -480,49 +572,26 @@ pub(super) fn validate_spatial_query_effect(
             spatial_limit(&mut errors, &label, q("max_crossings"), "max_crossings", 1, 4096);
         }
         _ => {
-            let shape = q("shape").cloned().unwrap_or(Data::None);
-            let fields: &[(&str, &[&str])] = &[
-                ("box", &["kind", "min", "max"]),
-                ("cylinder", &["kind", "center", "radius", "height"]),
-                ("sphere", &["kind", "center", "radius"]),
-                ("cone", &["kind", "apex", "direction", "length", "radius"]),
-                ("prism", &["kind", "origin", "direction", "up", "length", "width", "height"]),
-            ];
-            let kind = text(shape.get_str("kind")).filter(|_| matches!(shape, Data::Dict(_)));
-            let entry = kind.and_then(|kind| fields.iter().find(|(name, _)| *name == kind));
-            let s = |name: &str| shape.get_str(name);
-            match (&shape, entry) {
-                (Data::Dict(pairs), Some((kind, names))) => {
-                    if !keys_equal(pairs, names) {
-                        errors.push(format!("{label} area shape uses invalid fields"));
-                    } else {
-                        let invalid = match *kind {
-                            "box" => (!coordinate(s("min"), 3, false) || !coordinate(s("max"), 3, false))
-                                .then_some("area box coordinates are invalid"),
-                            "cylinder" => (!coordinate(s("center"), 3, false)
-                                || !positive_number_or_template(s("radius"))
-                                || !positive_number_or_template(s("height")))
-                            .then_some("area cylinder values are invalid"),
-                            "sphere" => (!coordinate(s("center"), 3, false)
-                                || !positive_number_or_template(s("radius")))
-                            .then_some("area sphere values are invalid"),
-                            "cone" => (!coordinate(s("apex"), 3, false)
-                                || !coordinate(s("direction"), 3, false)
-                                || !positive_number_or_template(s("length"))
-                                || !positive_number_or_template(s("radius")))
-                            .then_some("area cone values are invalid"),
-                            _ => (!["origin", "direction", "up"].iter().all(|f| coordinate(s(f), 3, false))
-                                || !["length", "width", "height"]
-                                    .iter()
-                                    .all(|f| positive_number_or_template(s(f))))
-                            .then_some("area prism values are invalid"),
-                        };
-                        if let Some(message) = invalid {
-                            errors.push(format!("{label} {message}"));
-                        }
-                    }
+            match q("shapes") {
+                Some(Data::List(shapes)) if (1..=64).contains(&shapes.len()) => {
+                    shapes.iter().for_each(|shape| area_shape(&mut errors, &label, shape));
                 }
-                _ => errors.push(format!("{label} area shape is invalid")),
+                Some(shapes) if template(Some(shapes)) => {}
+                Some(_) => errors.push(format!("{label} area shapes must be a bounded list or a template")),
+                None => area_shape(&mut errors, &label, q("shape").unwrap_or(&Data::None)),
+            }
+            let circle_ok = |row: &Data| {
+                let Data::Dict(pairs) = row else { return false };
+                let mut fields = vec!["entity_id", "radius"];
+                fields.extend(["start", "destination"].iter().filter(|name| contains(pairs, name)));
+                keys_equal(pairs, &fields)
+            };
+            let circles = q("circles");
+            let circles_ok = circles.is_none()
+                || template(circles)
+                || matches!(circles, Some(Data::List(rows)) if rows.len() <= 256 && rows.iter().all(circle_ok));
+            if !circles_ok {
+                errors.push(format!("{label} circles must be a bounded list or a template"));
             }
             spatial_include(&mut errors, &label, q("include"), &["geometry", "entities", "zones"]);
             spatial_limit(&mut errors, &label, q("max_results"), "max_results", 1, 4096);

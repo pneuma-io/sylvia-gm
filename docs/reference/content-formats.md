@@ -32,6 +32,17 @@ and endpoint occupancy, with ordinary spatial provenance. Horizontal tangency an
 body-face contact are clear. Vertical relevance uses the existing physical base Z and body
 height. It uses the shared engine's 1e-12 numerical tolerance, not a sampled physics loop.
 Packages require `spatial_circle_overlap.v1` to consume it.
+A `body_proximity` query takes the same two radii, `moving_radius` and `fixed_radius`, each on its own
+optional. With them the distance runs from the edge of one creature's circle to the edge of the other's,
+0 when they touch, and counts a height gap as part of the straight line. A radius left out, or null, means
+the drawn body, for a thing that controls no more than it fills.
+An `area` query takes up to 256 optional `circles`, each with an `entity_id` and a `radius`: those creatures are
+in the area when any part of their circle is, touching included, and everything else counts as it is drawn. With
+a `destination`, and a `start` when the move doesn't begin where the creature stands, its result adds `entry`
+and `exit`, the parts of the move from 0 to 1 at which it first and last touches the area. A move is followed
+through boxes, cylinders and spheres, and may leave the map: a moving area's creatures are told against it. An
+area may reach past the map's edge. In place of `shape` a query may give `shapes`, up to 64; being in any of them
+counts.
 An optional `origin` prices or checks a later segment without relocating the mover.
 Within an action, an identical explicit-origin overlap can reuse its first proof when
 the fixed position and both body heights are unchanged. Current body admission runs
@@ -40,6 +51,31 @@ queries and explicitly selected snapshots keep their exact snapshot identity. Th
 128-record evidence cap and shared operation budget remain in force.
 Equivalent finite numeric encodings, including signed zero, share overlap proof keys
 after admission. Admitted inputs, recorded queries and returned provenance remain intact.
+
+A `placement` query takes an optional `lattice`, which limits it to points a fixed step apart:
+`{step, offset, width, reach, taken}`. Places are `offset` plus whole steps, no farther than
+`reach` from `origin` on each axis. `width` is the side of the square space about a place that must
+be on the map and overlap no taken space, and `taken` lists up to 64 bodies, each
+`{entity_id, width}`, with the space each fills about where it stands, as high as that body. The nearest free place wins; equally near ones go by how near they
+are to an optional `toward` point, then by the higher first and second coordinate. The
+other blocking objects are tested against the body's own outline, not the whole space, so a wall may
+stand in part of the space. The way straight from `origin` to a place must cross none of them either.
+It is a line without width, so it may pass a gap the body wouldn't, but not a corner where two objects
+touch, nor a way that touches an object on each side; bodies in `taken` don't block it. A point exactly on such a corner is on both sides of it:
+with `toward`, the side of that point is meant, and without it a place on either side may be chosen.
+With an optional `surface` metadata selector, when the point lies on the top of such a geometry the
+middle of its place does too; a wide body may still stand partly over an edge. The
+result adds `blocked_by`: `null` when a place was found and only then, else what keeps the body from
+the nearest one (`bounds`, `geometry`, `entity` or `surface`), `origin` when the point itself is
+inside a blocking object (off the map it is `bounds`), `reach` when no place is that near, or `places` with
+`candidate_limit`, when there are more than `max_candidates`. It names nothing. A lattice takes no `containing_zone_id` and no `reference_face`. Three more optional parts: `from_inside`, `true` when a point
+inside a blocking object is no reason to stop: what the point is inside doesn't block the way out,
+everything else still does, and the place itself is clear of all of them; `height`,
+when what is placed is higher than the body itself (a mount with its rider), and
+`without_geometry`, up to 64 geometries to leave out as if they weren't there, as
+`exclude_entity_ids` does for bodies. An id the map doesn't hold is accepted, since a player's map
+leaves hidden geometry out: a preview and the action it shows can then choose the same
+place without telling what only the action knows.
 
 `spatial_circle_route.v1` adds the neutral `circle_route` query. Packages supply the
 moving entity and radius, destination, metadata selector, and up to 64 active entity
@@ -469,8 +505,32 @@ bonus or a trait with what it does. Its data (a source of kind `object`) declare
 A row without a name, a number or note that can't be worked out, and a group with no rows are left
 out: nothing is shown as zero for want of an answer. The ruleset check reports a malformed group, an
 expression that doesn't parse, one that reads another name and one that reads a field the
-character's kind doesn't declare, each with its line. A group whose id is the name of a list in
-the character's record stands in for that list on the character sheet.
+character's kind doesn't declare, each with its line.
+
+The character sheet shows each group under its label, a row to a line. The group
+`skill_proficiencies` stands in for the record's list of that name, among the character's
+proficiencies: its numbers are bonuses, shown with their sign, and a marked skill is one the
+character is trained in. All of it is shown as text.
+
+## Whose side a creature on a map is on
+
+A creature on a map can carry a side in `metadata.player.side`, and the map colours its token by it:
+`ally`, `hostile` or `neutral`. A ruleset whose rules work sides out themselves names the rule in the
+map's source, so the token shows the side the rules use:
+
+```json
+"sides": {"kind": "literal", "value": {
+  "rule": "tell_the_boats_apart", "ally": "_ours", "hostile": "_theirs"}}
+```
+
+- `rule` is a tool of the runtime that needs no input. It runs on a copy of the campaign each time
+  the panels are read, so it changes nothing. A roll, a question or any other effect that would
+  change something makes it fail.
+- `ally` and `hostile` name the two values it sets, each a list of creature ids: those on the player
+  characters' side, and those against them. A creature on the map in neither list is neutral.
+
+The rule's answer replaces what the body says. When the rule can't run, the map shows what is saved.
+The ruleset check reports a rule the runtime doesn't have and one that needs an input.
 
 ## What a tool costs: resources and spends
 
@@ -571,6 +631,45 @@ The ruleset check reports a resource refreshed at `turn_start` in a runtime that
 turn start, a turn start whose holder has no declared kind, a tool with a cost that another
 tool or a procedure calls, and a per-turn field another kind holds for itself.
 
+### Turn ends, and the player's say
+
+Sylvia stops a reply before another turn begins once the player is owed a say: when the rules pass
+the turn of a character the player controls, and when a creature the Game Master plays would take a
+second turn since the player last wrote or pressed something. For the first, a ruleset names the
+tools that end a turn:
+
+```yaml
+action_guarantees:
+  format: 1
+  boundaries:
+    turn_end: [end_watch_turn]
+```
+
+- **Say whose turn it is** with `model_decision_boundary` (`active_actor`, `actor_entities`,
+  `participant_control`). A turn is open while its actor is the active one and a tool in `turn_end`
+  is offered, so offer that tool only then.
+- **Say when a character is out of play for good** with `model_decision_boundary.out_of_play`:
+  `{field: afloat, equals: false, says: {one: is lost at sea, several: are lost at sea}}` names one field of the
+  character's own state, the plain value it then has, and what the page says of it after one name and after
+  several. Each is one line of at most 80 characters, with no full stop at its end. Once every character the
+  player controls is out of play, the page tells them so ("Ann is lost at sea."), and that they can write to the
+  Game Master or start another campaign from Home. Without it the page says nothing about it. Sylvia GM 0.4.2
+  and older refuse a Ruleset that has the field.
+- **When the rules decide a whole turn by themselves**, such as a roll for someone who can't act,
+  begin that turn like any other, then take the step as a required engine transition of its own.
+  Sylvia sees the open turn close and stops there.
+- **A turn passed inside the end of another's** is never open, so Sylvia sees it only when a turn
+  comes up again: the reply stops at the first creature whose turn returns. No reply passes one
+  character's turn twice, but it may go on to the creatures after them.
+- **A creature that acts inside another's turn**, such as one made to flee, has no turn of its own for
+  it while the engine keeps the turn order: name it as the active actor and leave the order as it is.
+  A creature has one turn a round, so a ruleset that keeps `combat.round` may also hand the turn itself
+  to another creature, such as a mount, and take it back: in the same round that is still one turn.
+- **A side that acts as one**, in the order the Game Master chooses, has no turn that returns.
+
+A ruleset that names no `turn_end` keeps the second stop only while the engine keeps the turn order
+(`advance_initiative`), and never has the first.
+
 ## Rich unbound profiles
 
 V1 and v2 have distinct published definitions. A v1 source keeps its original
@@ -661,6 +760,16 @@ Limits are five areas, 16 status values, 64 groups total, 256 pieces per group,
 within their group; area identities and positions are unique within the table.
 The synthetic `tests/fixtures/piece-table/signal-console.json` demonstrates a
 non-Mahjong composition with private programs and a public route.
+
+## The levels a Plan runs between
+
+A Ruleset may say where its starting state keeps the level a campaign starts at, and the highest its
+party can reach: `starting_level`, and `maximum_level` beside it, on one `state_schemas` entry. Each is a
+path of at most 16 segments inside that key's value, such as `["advancement", "starting_level"]`. New
+Campaign then shows the levels each Plan's own `initial_state` sets: "level 2", or "levels 1 to 8" where
+the highest is above the first. A Ruleset that doesn't declare them, and a Plan that sets no whole number
+there, show none. The paths aren't part of the state's schema, so adding them changes no saved
+campaign's contract.
 
 ## Private collections and public results
 
@@ -823,6 +932,12 @@ set:
   value: {ferry: _ferry, tide: _tide, passenger: _passenger}
   unset_names: empty
 ```
+
+When a rule calls another, the called rule checks its own `parameters`, and its refusal goes back to the
+Game Master. An input passed on whole, as `berth: '{port}'` or a field of an object input
+(`berth: '{cargo.place}'`), keeps the action's own name on the way: the refusal says that `port` is
+missing, not `berth`. That holds through every rule in between. A value the caller worked out has no such
+name, so check the input it came from first, with a `reason` in the action's `pre_conditions`.
 
 `collection_mechanics.v1` provides bounded pure value operations (`indices`, `portion`,
 `joined`, `replaced`, `without`, `occurrences`, `one`, `ordered`, `text`, `total`),

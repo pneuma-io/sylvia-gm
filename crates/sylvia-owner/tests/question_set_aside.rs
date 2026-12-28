@@ -1,6 +1,7 @@
 //! An open question from the rules (a "Choice required" card) and the player's way past it, played
 //! through the production session loop with scripted GM turns (`run_scenario`, the owner's
-//! `scenario_owner`) on a small made-up Ruleset.
+//! `scenario_owner`) on a small made-up Ruleset. Also a step the Ruleset takes by itself and its own
+//! rules refuse.
 
 use serde_json::{json, Value as J};
 use std::path::PathBuf;
@@ -84,6 +85,26 @@ fn tide(name: &str, limit: i64) -> J {
     action["description"] = "The tide passes over the player.".into();
     action["state_predicates"] =
         json!([{"namespace": "example.coin-bets", "key": "state.tide", "equals": 1, "negated": false}]);
+    action
+}
+
+/// Another automatic step, due while the tide stands at `tide`; it asks nothing.
+fn wave(name: &str, family: &str, tide: i64) -> J {
+    let mut action = signal(name, tide);
+    action["family"] = family.into();
+    action["configure"] = json!({});
+    action["description"] = "The water moves by itself.".into();
+    action["state_predicates"] =
+        json!([{"namespace": "example.coin-bets", "key": "state.tide", "equals": tide, "negated": false}]);
+    action
+}
+
+/// What the Game Master can do about the undertow.
+fn drop_stone() -> J {
+    let mut action = signal("drop_stone", 0);
+    action["family"] = "drop".into();
+    action["configure"] = json!({});
+    action["description"] = "Let the stone go.".into();
     action
 }
 
@@ -177,10 +198,37 @@ fn archive() -> Vec<u8> {
             ],
             "narrative": {"success": "The tide is past."},
             "metadata": {"model_behavior": "required_engine_transition"}
+        }, "undertow": {
+            "parameters": [], "pre_conditions": [],
+            "effects": [
+                {"require": {"condition": "state.stones == 0", "error": "The player still holds a stone."}},
+                {"set": {"field": "state.tide", "value": "0"}}
+            ],
+            "narrative": {"success": "The undertow is past."},
+            "metadata": {"model_behavior": "required_engine_transition"}
+        }, "whirlpool": {
+            "parameters": [], "pre_conditions": [],
+            "effects": [{"increment": {"field": "state.sky", "amount": 1}}],
+            "narrative": {"success": "The whirlpool is past."},
+            "metadata": {"model_behavior": "required_engine_transition"}
+        }, "riptide": {
+            "parameters": [{"name": "depth", "type": "integer", "source": "gm_judgment", "required": true}], "pre_conditions": [],
+            "effects": [{"set": {"field": "state.tide", "value": "depth"}}],
+            "narrative": {"success": "The riptide is past."},
+            "metadata": {"model_behavior": "required_engine_transition"}
+        }, "drop": {
+            "parameters": [], "pre_conditions": [],
+            "effects": [{"set": {"field": "state.stones", "value": "0"}}],
+            "narrative": {"success": "The stone falls."}
         }},
         "public_actions": [
             bet("place_bet", 6), bet("rigged_bet", 0), ferry(), throw("throw_die", 1), throw("rigged_throw", 0), blow("enemy_strikes", 10), blow("rigged_strike", -1),
-            signal("tide_comes", 1), signal("tide_goes", 0), tide("tide_turns", 1)
+            signal("tide_comes", 1), signal("tide_goes", 0), tide("tide_turns", 1),
+            drop_stone(),
+            signal("undertow_comes", 2), wave("undertow_turns", "undertow", 2),
+            signal("waves_cross", 3), wave("first_wave", "undertow", 3), wave("second_wave", "undertow", 3),
+            signal("whirlpool_comes", 4), wave("whirlpool_turns", "whirlpool", 4),
+            signal("riptide_comes", 5), wave("riptide_turns", "riptide", 5)
         ],
         "private_mechanics": [], "definitions": {}, "participant_artifacts": [],
         "state_schemas": [{"key": "state", "schema": {"type": "object"}, "references": []}],
@@ -208,11 +256,16 @@ static ONE_AT_A_TIME: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(())
 
 /// The scenario's steps played on three coins, one scripted die a bet; its whole result.
 async fn play(name: &str, rolls: J, steps: J) -> J {
+    play_saved(name, rolls, steps, |_| {}).await
+}
+
+/// The same, with a look at the saved campaign afterwards.
+async fn play_saved(name: &str, rolls: J, steps: J, look: impl FnOnce(&rusqlite::Connection)) -> J {
     let _one = ONE_AT_A_TIME.lock().await;
     let scratch = Scratch::new(name);
     let scenario = json!({
         "id": name, "description": name, "covers": [], "participants": [], "rolls": rolls,
-        "initial_state": [{"key": "state", "value": {"coins": 3, "health": 10, "guards": 1, "stones": 1, "tide": 0}}], "steps": steps
+        "initial_state": [{"key": "state", "value": {"coins": 3, "health": 10, "guards": 1, "stones": 1, "tide": 0, "sky": "grey"}}], "steps": steps
     });
     let result =
         J::Object(run_scenario(&archive(), scenario.as_object().unwrap(), &scratch.0, &scenario_owner).await);
@@ -221,6 +274,7 @@ async fn play(name: &str, rolls: J, steps: J) -> J {
     if let Err(error) = sylvia_store::stored::verify_stored_authority(&saved) {
         panic!("{name}: the saved campaign can't be opened again: {error:?}\n{result:#}");
     }
+    look(&saved);
     result
 }
 
@@ -292,7 +346,8 @@ async fn an_offer_can_be_declined_by_typing() {
              "replies": [sets_it_aside(),
                 {"kind": "narration", "text": "The blow lands.",
                  "expect_request": {"unavailable_tools": ["set_question_aside"], "contains": [
-                    "\"status\":\"committed\",\"tool\":\"enemy_strikes\"", "\"set_aside\":{\"action\":\"declined\""]}}],
+                    "\"status\":\"committed\",\"tool\":\"enemy_strikes\"", "\"set_aside\":{\"action\":\"declined\""],
+                    "omits": ["These are the saved game-control"]}}],
              "expect": [state("health", 6), state("guards", 1), state("stones", 1)]},
         ]),
     )
@@ -335,6 +390,109 @@ async fn an_automatic_step_set_aside_goes_to_the_game_master() {
     )
     .await;
     assert_eq!(result["status"], "passed", "{result:#}");
+}
+
+/// The rules refuse a step Sylvia takes by itself. The Game Master is told why and puts it right, and
+/// Sylvia then takes the step.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_refused_automatic_step_goes_to_the_game_master_with_the_reason() {
+    let result = play(
+        "refused-step",
+        json!([]),
+        json!([
+            {"kind": "gm_turn", "message": "I wade out.",
+             "replies": [
+                {"kind": "tool", "tool": "undertow_comes", "arguments": {}},
+                {"kind": "tool", "tool": "drop_stone", "arguments": {}, "expect_request": {
+                    "available_tools": ["undertow_turns", "drop_stone"],
+                    "contains": ["SYLVIA_GM_AUTOMATIC_STEP_REFUSED", "The player still holds a stone."]}},
+                says("You let the stone go, and the water lets you go.")],
+             "expect": [state("tide", 0), state("stones", 0)]},
+        ]),
+    )
+    .await;
+    assert_eq!(result["status"], "passed", "{result:#}");
+}
+
+/// How many of the saved session's records name an operation: its calls and its results.
+fn records_of(saved: &rusqlite::Connection, operation: &str) -> i64 {
+    let sql = "SELECT count(*) FROM agent_session_messages \
+               WHERE kind = 'canonical_reference' AND content_json LIKE '%\"' || ?1 || '\"%'";
+    saved.query_row(sql, [operation], |row| row.get(0)).unwrap()
+}
+
+/// Refused and not put right, the step doesn't stop the story: each of the player's messages is
+/// answered, also after the campaign is closed and opened again. Of two steps due at once Sylvia takes
+/// neither, and one that needs inputs is never taken with made-up ones: nothing of them is saved.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_refused_automatic_step_never_stops_the_answers() {
+    let never_taken: [(&str, &str, i64, &[&str]); 4] = [
+        ("refused-again", "undertow_comes", 2, &[]),
+        ("two-due", "waves_cross", 3, &["first_wave", "second_wave"]),
+        ("broken-step", "whirlpool_comes", 4, &[]),
+        ("needs-inputs", "riptide_comes", 5, &["riptide_turns"]),
+    ];
+    for (name, comes, tide, never) in never_taken {
+        let answer = |message: &str, text: &str| {
+            json!({"kind": "gm_turn", "message": message,
+             "replies": [{"kind": "narration", "text": text,
+                "expect_request": {"available_tools": ["drop_stone"],
+                    "contains": ["SYLVIA_GM_AUTOMATIC_STEP_REFUSED"]}}],
+             "expect": [state("stones", 1), state("tide", tide)]})
+        };
+        let result = play_saved(
+            name,
+            json!([]),
+            json!([
+                {"kind": "gm_turn", "message": "I wade out.",
+                 "replies": [{"kind": "tool", "tool": comes, "arguments": {}}, says("The water pulls.")],
+                 "expect": [state("stones", 1), state("tide", tide)]},
+                answer("I look for my boat.", "The boat is dry."),
+                {"kind": "reopen"},
+                answer("I call to the shore.", "Someone waves back."),
+            ]),
+            |saved| {
+                assert!(records_of(saved, comes) > 0, "{name}: {comes} was saved");
+                for step in never {
+                    assert_eq!(records_of(saved, step), 0, "{name}: {step} was never taken");
+                }
+            },
+        )
+        .await;
+        assert_eq!(result["status"], "passed", "{name}: {result:#}");
+    }
+}
+
+/// The two faults of a Ruleset are the Game Master's to settle: of two steps due at once they carry
+/// out the first, and a step that needs inputs gets them. Play goes on.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn the_game_master_carries_out_a_step_sylvia_cannot_take() {
+    let takes = |tool: &str, arguments: J, reason: &str| {
+        json!({"kind": "tool", "tool": tool, "arguments": arguments,
+               "expect_request": {"available_tools": [tool], "contains": ["SYLVIA_GM_AUTOMATIC_STEP_REFUSED", reason]}})
+    };
+    for (name, comes, step) in [
+        (
+            "first-of-two",
+            "waves_cross",
+            takes("first_wave", json!({}), "More than one automatic step is due."),
+        ),
+        ("gives-the-inputs", "riptide_comes", takes("riptide_turns", json!({"depth": 0}), "needs inputs")),
+    ] {
+        let drops = json!({"kind": "tool", "tool": "drop_stone", "arguments": {}});
+        let result = play(
+            name,
+            json!([]),
+            json!([
+                {"kind": "gm_turn", "message": "I wade out.",
+                 "replies": [drops, {"kind": "tool", "tool": comes, "arguments": {}}, step, says("The water is still.")],
+                 "expect": [state("tide", 0)]},
+                {"kind": "gm_turn", "message": "I swim back.", "replies": [says("You reach the shore.")], "expect": [state("tide", 0)]},
+            ]),
+        )
+        .await;
+        assert_eq!(result["status"], "passed", "{name}: {result:#}");
+    }
 }
 
 /// The player types instead of clicking, and the Game Master answers and saves a note.
@@ -645,4 +803,109 @@ async fn a_question_can_be_set_aside_after_a_typed_message() {
     )
     .await;
     assert_eq!(result["status"], "passed", "{result:#}");
+}
+
+/// The player asks for two bets in one message. The first bet's question ends the reply, so once it
+/// is answered Sylvia replies by herself, with the player's message and the answer's outcome in front
+/// of her, and the second bet is asked about without another word from the player. The last answer
+/// is replied to as well, and later requests keep the message without asking for it again.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_answer_is_replied_to_and_the_rest_of_the_message_goes_on() {
+    let four = json!({"sides": 6, "value": 4});
+    let asks = "I bet a coin, and when that's settled I bet another.";
+    let still_waits = "Go on with whatever else the player's last message asked for";
+    let answered = |left| json!({"kind": "resolve_choice", "option": "keep", "expect": [coins(left)]});
+    let result = play(
+        "both-bets",
+        json!([four, four, four, four]),
+        json!([
+            {"kind": "gm_turn", "message": asks,
+             "replies": [{"kind": "tool", "tool": "place_bet", "arguments": {}}], "expect": [asked(), coins(3)]},
+            answered(2),
+            {"kind": "player_action_response", "automatic": true,
+             "replies": [{"kind": "tool", "tool": "place_bet", "arguments": {}, "expect_request": {
+                "available_tools": ["place_bet"],
+                "contains": [asks, still_waits, "\"question\": \"You rolled 4. Keep it?\"",
+                             "\"answer\": \"Keep it\""]}}],
+             "expect": [asked(), coins(2)]},
+            answered(1),
+            {"kind": "player_action_response", "automatic": true,
+             "replies": [says("Both bets are settled.")], "expect": [coins(1)]},
+            {"kind": "gm_turn", "message": "I pocket the last coin.",
+             "replies": [{"kind": "narration", "text": "It's yours.",
+                "expect_request": {"contains": [asks], "new_omits": [still_waits]}}],
+             "expect": [coins(1)]},
+        ]),
+    )
+    .await;
+    assert_eq!(result["status"], "passed", "{result:#}");
+}
+
+/// One bet's die: thrown to ask the question, and read again when the answer is saved.
+fn thrown_and_kept() -> J {
+    let four = json!({"sides": 6, "value": 4});
+    json!([four, four])
+}
+
+/// A question answered, `then` what follows: the answer's reply, or something in its place.
+fn one_bet_then(then: Vec<J>) -> J {
+    let mut steps = vec![a_bet_is_asked_about(), answer_accepted("keep")];
+    steps.extend(then);
+    steps.into()
+}
+
+/// A second reply to the same answer, refused with `code`. Nothing changes.
+fn asked_for_again(code: &str) -> J {
+    json!({"kind": "player_action_response", "automatic": true, "again": true, "replies": [],
+           "refused": code, "expect": [coins(2)]})
+}
+
+/// An answer gets one reply, however often it is asked for.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_answer_gets_one_reply() {
+    let steps = one_bet_then(vec![
+        json!({"kind": "player_action_response", "automatic": true,
+               "replies": [says("The coin is spent.")], "expect": [coins(2)]}),
+        asked_for_again("player_action_response_started"),
+    ]);
+    let result = play("one-reply", thrown_and_kept(), steps).await;
+    assert_eq!(result["status"], "passed", "{result:#}");
+}
+
+/// The player's next message, sent before the reply starts, is answered in its place. It brings the
+/// answer's outcome with it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_message_sent_first_takes_the_place_of_the_reply() {
+    let steps = one_bet_then(vec![
+        json!({"kind": "gm_turn", "message": "I look for the exit.",
+               "replies": [{"kind": "narration", "text": "The coin is spent, and the door is behind you.",
+                   "expect_request": {"contains": [
+                       "I look for the exit.", "\"question\": \"You rolled 4. Keep it?\""]}}],
+               "expect": [coins(2)]}),
+        asked_for_again("command_rejected"),
+    ]);
+    let result = play("message-first", thrown_and_kept(), steps).await;
+    assert_eq!(result["status"], "passed", "{result:#}");
+}
+
+/// The reply to an answer fails: the answer stays saved, and the player can Retry it or leave it
+/// behind and send a message.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_failed_reply_keeps_the_answer_and_the_player_goes_on() {
+    let retried = json!({"kind": "gm_turn", "retry": true, "replies": [says("The coin is spent.")],
+        "expect": [receipt(json!(["retried"]), json!(true)), coins(2), state("shown", 4)]});
+    let left = json!({"kind": "gm_turn", "message": "I look for the exit.", "redirect": true, "discard": true,
+        "replies": [says("The door is behind you.")], "expect": [coins(2), state("shown", 4)]});
+    for (name, goes_on) in [("failed-then-retried", retried), ("failed-then-left", left)] {
+        let steps = one_bet_then(vec![
+            json!({"kind": "player_action_response", "automatic": true, "fails": true,
+                   "replies": [{"kind": "fail"}],
+                   "expect": [receipt(json!(["retry_offered"]), json!(true)), coins(2), state("shown", 4)]}),
+            goes_on,
+            json!({"kind": "gm_turn", "message": "I walk on.", "replies": [says("The street is quiet.")],
+                   "expect": [coins(2)]}),
+        ]);
+        let result = play(name, thrown_and_kept(), steps).await;
+        assert_eq!(result["status"], "passed", "{result:#}");
+    }
 }

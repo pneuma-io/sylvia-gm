@@ -332,6 +332,38 @@ fn a_character_building_section_that_declares_nothing_is_found() {
     assert_eq!(finding.file.as_deref(), Some(PACKAGE_RUNTIME_PATH));
 }
 
+/// The package's record with one more required engine feature.
+fn requiring(feature: &str) -> impl FnOnce(&mut JsonMap) + '_ {
+    move |record| {
+        record["compatibility"]["requires"].as_array_mut().expect("the features").push(feature.into());
+    }
+}
+
+/// A package with a `character_building` section that doesn't require the feature is found, with
+/// what to add. The one that requires it isn't, and neither is a package without the section.
+#[test]
+fn a_character_building_section_without_its_engine_feature_is_found() {
+    let section = |text: &str| format!("{text}character_building:\n  participant_kind: hero\n");
+    let finding = only(&findings_with(section, |_| {}), "character_building_feature");
+    assert_eq!(finding.path.as_deref(), Some("$.character_building"));
+    assert_eq!(finding.line, Some(line_of(section, "character_building:")));
+    assert_eq!(
+        finding.message,
+        "The Ruleset builds characters by its rules, but the package doesn't require \
+         'character_building.v1'. A Sylvia too old to read this section would play the Ruleset \
+         without it and say nothing."
+    );
+    assert_eq!(
+        finding.guidance.as_deref(),
+        Some("Add \"character_building.v1\" to the package's compatibility.requires.")
+    );
+    let named = |found: Vec<RulesetDiagnostic>| {
+        found.iter().filter(|finding| finding.code == "character_building_feature").count()
+    };
+    assert_eq!(named(findings_with(section, requiring("character_building.v1"))), 0);
+    assert_eq!(named(findings_with(|text| text.to_owned(), |_| {})), 0);
+}
+
 /// A runtime with a `character_building` section is admitted and checks clean, its apply tool
 /// reading the answers the engine passes it.
 #[test]
@@ -343,7 +375,7 @@ fn a_character_building_section_with_its_apply_tool_has_no_findings() {
         "state_kinds:\n  hero:\n    type: object\n    properties:\n      lucky_side: {type: string}\n";
     let edit =
         guaranteed(move |text: &str| format!("{}{section}{kinds}", runtime_edit("tools:\n", &tool)(text)));
-    let found = findings_with(edit, |_| {});
+    let found = findings_with(edit, requiring("character_building.v1"));
     assert_eq!(found, Vec::new());
 }
 

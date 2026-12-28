@@ -582,6 +582,97 @@ test('narrow windows switch between game panels and Story without horizontal ove
   } finally { await browser.close(); }
 });
 
+test('a press on a button that is drawn again before the release still counts once, or says why not', { timeout: TEST_TIMEOUT_MS }, async () => {
+  const browser = await chromium.launch({ headless: true, args: ['--disable-gpu'],
+    channel: process.env.SYLVIA_TEST_BROWSER_CHANNEL || (process.platform === 'win32' ? 'msedge' : undefined) });
+  try {
+    const { page, errors } = await open(browser, { width: 1600, height: 1000 });
+    await page.evaluate(() => {
+      const { state } = window.layoutTest;
+      let queue = state.actionSequence;
+      state.bridge.action_sequence = async () => queue;
+      // Each run saves nothing, and is a new version of the queue as every run is.
+      state.bridge.execute_action_sequence = async () => {
+        window.layoutCalls.execute += 1;
+        return (queue = { ...queue, version: queue.version + 1 });
+      };
+    });
+    const redraw = () => page.evaluate(() => window.layoutTest.renderRulesetPanelProjection(window.layoutTest.state.panelProjection));
+    const runs = () => page.evaluate(() => window.layoutCalls.execute);
+    const press = async (between) => {
+      const at = await box(page, '.sequence-execute');
+      await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
+      await page.mouse.down();
+      await between();
+      await page.mouse.up();
+      await page.waitForTimeout(300);
+    };
+    await press(async () => {});
+    assert.equal(await runs(), 1);
+    await press(redraw);
+    assert.equal(await runs(), 2, 'the button drawn again takes the press');
+    await press(async () => { await redraw(); await redraw(); });
+    assert.equal(await runs(), 3, 'once, however often it was drawn');
+    // Released over something else, it is no press.
+    const at = await box(page, '.sequence-execute');
+    await page.mouse.move(at.x + 5, at.y + 5);
+    await page.mouse.down();
+    await redraw();
+    await page.mouse.move(at.x - 300, at.y - 300);
+    await page.mouse.up();
+    assert.equal(await runs(), 3);
+    await press(() => page.evaluate(() => {
+      const api = window.layoutTest;
+      api.state.sessionActivities.get('layout-gm').phase = 'working';
+      api.renderRulesetPanelProjection(api.state.panelProjection);
+    }));
+    assert.equal(await runs(), 3);
+    assert.notEqual(await page.locator('#panel-action-status').innerText(), '', 'a button that went off says so');
+    assert.deepEqual(errors, []);
+  } finally { await browser.close(); }
+});
+
+test('every queued step can be read and changed beside Execute, however wide the panel is', { timeout: TEST_TIMEOUT_MS }, async () => {
+  const browser = await chromium.launch({ headless: true, args: ['--disable-gpu'],
+    channel: process.env.SYLVIA_TEST_BROWSER_CHANNEL || (process.platform === 'win32' ? 'msedge' : undefined) });
+  try {
+    // The last one has wider letters, as another system's fonts can: the buttons then need more room.
+    for (const [width, mode, letters] of [[1920, 'balanced'], [1920, 'board'], [1280, 'balanced'], [1024, 'story'],
+      [390, 'board'], [1280, 'balanced', '0.08em']]) {
+      const { page, errors } = await open(browser, { width, height: 1000 });
+      if (letters) await page.addStyleTag({ content: `.action-sequence .btn { letter-spacing: ${letters}; }` });
+      if (width > 760) await page.locator(`[data-view-mode="${mode}"]`).click();
+      for (const status of ['ready', 'failed']) {
+        await page.evaluate((status) => {
+          const api = window.layoutTest;
+          api.state.actionSequence = { ...api.state.actionSequence, status, version: api.state.actionSequence.version + 1,
+            error: status === 'failed' ? 'The door is shut.' : null,
+            steps: ['Spend a Hit Die', 'Spend a Hit Die', 'Second Wind'].map((label, index) => ({ step_id: 's' + index, label,
+              status: 'pending', actor: 'vesper', actor_name: 'Vesper', selection: {}, preview: { summary: [] } })) };
+          api.renderRulesetPanelProjection(api.state.panelProjection);
+        }, status);
+        await page.locator('#queue-badge').click();
+        const where = `${status} at ${width} ${mode}${letters ? ', wider letters' : ''}`;
+        const cards = await box(page, '.sequence-cards');
+        const step = await page.locator('.sequence-step').first().boundingBox();
+        const execute = await box(page, '.sequence-execute');
+        assert.ok(cards.width >= 200 && step.width >= 180 && step.height >= 30,
+          `the first step has room, ${where}: ${JSON.stringify([cards, step])}`);
+        assert.ok(step.x + step.width <= cards.x + cards.width + 1, `the first step isn't cut off, ${where}`);
+        const apart = (a, b) => a.x + a.width <= b.x + 1 || b.x + b.width <= a.x + 1 ||
+          a.y + a.height <= b.y + 1 || b.y + b.height <= a.y + 1;
+        assert.ok(apart(cards, execute), `Execute covers no step, ${where}`);
+        for (const index of [0, 1, 2])
+          await page.locator('[data-sequence-remove]').nth(index).click({ trial: true, timeout: 10000 });
+        if (process.env.SYLVIA_SHOTS)
+          await page.screenshot({ path: `${process.env.SYLVIA_SHOTS}/queue-${width}-${mode}-${status}${letters ? '-wide' : ''}.png` });
+      }
+      assert.deepEqual(errors, []);
+      await page.close();
+    }
+  } finally { await browser.close(); }
+});
+
 test('queue badge truth and reveal, initial framing, map overview and preview-only language', { timeout: TEST_TIMEOUT_MS }, async () => {
   const browser = await chromium.launch({ headless: true, args: ['--disable-gpu'],
     channel: process.env.SYLVIA_TEST_BROWSER_CHANNEL || (process.platform === 'win32' ? 'msedge' : undefined) });
@@ -612,6 +703,37 @@ test('queue badge truth and reveal, initial framing, map overview and preview-on
     await setSteps(['committed', 'pending'], 'failed');
     assert.equal(await page.locator('#queue-badge').getAttribute('aria-label'), '1 queued · needs review · show queue');
     assert.equal(await page.locator('.sequence-note').count(), 0, 'a stopped queue is not described as ready to run');
+    const badge = () => page.locator('#queue-badge').getAttribute('aria-label');
+    const run = (pending) => page.evaluate((pending) => {
+      const api = window.layoutTest;
+      api.state.sequencePending = pending;
+      api.renderRulesetPanelProjection(api.state.panelProjection);
+    }, pending);
+    await setSteps(['committed', 'pending', 'pending']);
+    await run({});
+    assert.equal(await badge(), '2 queued · running · show queue');
+    assert.match(await page.locator('.sequence-note').innerText(), /^Running now\./);
+    assert.deepEqual(await page.locator('.sequence-status').allInnerTexts(), ['COMMITTED', 'RUNNING']);
+    assert.equal((await page.locator('.sequence-step').nth(1).innerText()).match(/running/gi).length, 1);
+    await run(false);
+    assert.equal(await badge(), '2 queued · show queue');
+    assert.match(await page.locator('.sequence-note').innerText(), /^Not run yet\./);
+    // The rules stopped the run for the GM: while she settles it there is nothing to review.
+    const working = (phase) => page.evaluate((phase) => {
+      const api = window.layoutTest;
+      Object.assign(api.state.actionSequence, { pause_reason: 'Required Ruleset decision: settle_the_move' });
+      api.state.sessionActivities.get('layout-gm').phase = phase;
+      api.renderRulesetPanelProjection(api.state.panelProjection);
+    }, phase);
+    await setSteps(['committed', 'pending', 'pending'], 'paused');
+    await working('working');
+    assert.equal(await badge(), '2 queued · waiting for the GM · show queue');
+    assert.equal(await page.locator('#queue-badge').getAttribute('data-queue-state'), 'queued', 'not in the warning colour');
+    assert.equal(await page.locator('.sequence-waiting').isVisible(), true, 'the reason is read without opening anything');
+    assert.match(await page.locator('.sequence-waiting').innerText(), /^The GM is settling a rules decision first/);
+    await working('completed');
+    assert.equal(await badge(), '2 queued · needs review · show queue', 'then the player has Execute to press');
+    assert.match(await page.locator('.sequence-waiting').innerText(), /Press Execute to carry on\.$/);
     await setSteps(['committed']);
     assert.equal(await page.locator('#queue-badge').isVisible(), false, 'committed steps are not counted');
     await setSteps(['pending']);

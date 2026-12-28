@@ -201,6 +201,7 @@ async function page(browser, width) {
     const projectedSpellSummaries = () => (${JSON.stringify(SPELL_SUMMARIES)});
     // An in-play card: no campaign is waiting to start.
     const pendingCampaignStart = () => null;
+    const waitingSmallWindow = () => null;
     const startPendingCampaign = async () => {};
     // This page draws the story without updateChronology: nothing remembers what a card was drawn from.
     const forgetDrawnMarkup = () => {};

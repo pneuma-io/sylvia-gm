@@ -75,6 +75,9 @@
   "complete_srd_creature_attack": [
    "_actor_call_expression_1"
   ],
+  "complete_srd_spell_attack_hit": [
+   "_spell_target_armor_class"
+  ],
   "continue_srd_character_attack_targeting": [
    "_heroic_note"
   ],
