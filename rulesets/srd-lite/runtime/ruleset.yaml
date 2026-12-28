@@ -91019,6 +91019,8 @@ tools:
     - param_actor_state_d3c054b169a46c77
     - name: attack_name
       type: string
+      required: false
+      default: ''
     - name: attack_distance
       type: number
     - param_lasting_state_7bff8d20c3cf7d0f
