@@ -40,7 +40,7 @@
   },
   "content_declarations": "content/content-declarations.json",
   "content_kind": "ruleset",
-  "content_sha256": "b46788ba129af69e9d9becb797cbbf14c56d4dff8de220ff66277debb8301e3d",
+  "content_sha256": "44058c99e8802aefacb3d8fe49394a6f80130152fd8faa35a85aad16b326f259",
   "dependencies": [
     {
       "content_sha256": "a5af232e51e11302b02874c85a289031380c5c03ea967851f63f3f99a79d7ef3",
@@ -112,9 +112,9 @@
       "sha256": "b187be2db7ca92e9197cc49765132be100e7f03f8ee3f0d57b1b00ba69ddced1"
     },
     {
-      "bytes": 12441,
+      "bytes": 12498,
       "path": "content/content-declarations.json",
-      "sha256": "8875283344cfb775b6c12c7e77adf6eca745a3ba98d8723b639229d1bebcdf0b"
+      "sha256": "554eefc756fa2f2514eaa3a614634a1c66a95d9a48b27434a265423cc7a6a000"
     },
     {
       "bytes": 122286,
@@ -217,9 +217,9 @@
       "sha256": "e99cb13cdf36dca41c67b9041bf91a536c8b49c730bb27a8909eb4385a8908e3"
     },
     {
-      "bytes": 15797558,
+      "bytes": 15806404,
       "path": "runtime/ruleset.yaml",
-      "sha256": "5182966aaa1e26cf9741e47a933d82c847b0e1035e368e59bcd9254f4b13f61c"
+      "sha256": "60fb088dc4db9b4f4b46f415968f9df2e93b0c2daad2f066eefd2ebc151f055b"
     },
     {
       "bytes": 59661,
@@ -230,6 +230,16 @@
       "bytes": 272204,
       "path": "support/private-tool-descriptions.json",
       "sha256": "a2023f8a975e2b2bb98e2324b935defefd310b6ce61987d64cdf6da2885b34af"
+    },
+    {
+      "bytes": 730,
+      "path": "ui/character-corrections.json",
+      "sha256": "307df96c207db6842aff7aa855ef951294ccbe50fd838d689ef8de0e164bb059"
+    },
+    {
+      "bytes": 146,
+      "path": "ui/player-changes.json",
+      "sha256": "1d1db805e9d500593f62666dfba105d6cb0119dee1d34d4b959e8f51cb954330"
     }
   ],
   "id": "sylvia.srd-lite.bg3",
