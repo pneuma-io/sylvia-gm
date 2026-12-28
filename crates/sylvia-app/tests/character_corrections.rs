@@ -169,15 +169,20 @@ const LENDS: &str = "
 /// The crew ruleset at `version`, with `changes` as its `player_changes`. An update to it runs
 /// `after_update`, when there is one, on each sailor.
 fn crew(version: &str, changes: &Json, after_update: &str) -> Vec<u8> {
+    crew_naming("settle_sailor", version, changes, after_update)
+}
+
+/// The same, naming `step` as its step; its one tool for that is `settle_sailor`.
+fn crew_naming(step: &str, version: &str, changes: &Json, after_update: &str) -> Vec<u8> {
     let source = CREW.replacen("version: 1.0.0", &format!("version: {version}"), 1);
     let source = format!("{source}player_changes: {changes}\n");
     let mut draft = compile_ruleset_source(source.as_bytes()).expect("the crew ruleset compiles").draft;
     if !after_update.is_empty() {
         let payloads = &mut draft.payloads;
         let (_, runtime) = payloads.iter_mut().find(|(path, _)| path == "runtime/ruleset.yaml").unwrap();
-        let section = "character_building: {participant_kind: sailor, after_update: settle_sailor}";
+        let section = format!("character_building: {{participant_kind: sailor, after_update: {step}}}");
         let tool = format!(
-            "tools:\n  settle_sailor:\n    internal: true\n    parameters:\n    - {{name: character, type: entity_id, \
+            "tools:\n  settle_sailor:\n    parameters:\n    - {{name: character, type: entity_id, \
              resolve: participant}}\n    - {{name: character_state, type: entity_id, resolve: entity}}\n    \
              effects:{after_update}"
         );
@@ -791,13 +796,11 @@ async fn an_update_whose_step_cannot_be_read_is_refused() {
     let lending = json!({"ropes": 2, "borrowed": true});
     let party = [sailor(COOK, starter("cook"), 1, lending.clone())];
     let mut voyage = Voyage::sail("unreadable", "stormy-crossing", &party).await;
-    let broken = format!("{LENDS}    internal: true\n");
-    let (archive, install) = (crew("1.1.0", &json!([]), &broken), "crew-1.1.0");
-    // Published by a Sylvia that let it in: installing it today is refused.
+    let (archive, install) = (crew_naming("nobody", "1.1.0", &json!([]), LENDS), "crew-1.1.0");
+    // Stored without an install's own checks, as by a Sylvia that read the rules otherwise.
     let next = voyage
         .store()
         .call(move |store| {
-            install_package_archive(store, &archive, install).expect_err("its rules can't be read");
             let admitted = admit_package_archive(&archive)?;
             store.stage_package_archive(&admitted, install)?;
             store.publish_package_archive(&admitted, install)

@@ -174,7 +174,6 @@ character_building:
   after_update: settle_sailor
 tools:
   settle_sailor:                      # version 1 only marked that a rope was borrowed
-    internal: true
     parameters:
     - {name: character, resolve: participant}
     - {name: character_state, resolve: entity}
