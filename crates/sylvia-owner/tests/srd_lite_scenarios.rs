@@ -22986,6 +22986,90 @@ fn a_creature_stuck_in_something_solid_walks_out_of_it() {
     });
 }
 
+/// Bram, 5 ft wide, jumps out of something solid. As on foot, he may end still partly in what he began in,
+/// never deeper, never in anything else, and never past a wall he stood in. Anything else is refused in plain
+/// words, and he stays where he is.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_jump_out_of_something_solid_ends_no_deeper_in_it() {
+    let words = [NO_CLEAR_JUMP, "A move can't end there. Choose another spot."];
+    let lever = block([1.5, -0.5, 0.0], [2.5, 0.5, 4.0]);
+    let kerb = |x: f64| block([x, -0.5, 0.0], [x + 1.0, 0.5, 0.5]);
+    // What stands there, the jumps that land and those that can't.
+    let cases = [
+        // A lever a foot wide, a foot into where he stands. The last two hops end as deep in it, and less deep.
+        (
+            "Lever",
+            vec![lever.clone()],
+            vec![[-8.0, 0.0], [0.0, 8.0], [0.0, -8.0], [-5.0, 5.0], [0.0, 1.0], [-0.5, 0.0]],
+            vec![[8.0, 0.0], [3.0, 0.0], [0.5, 0.0]],
+        ),
+        // One taller than he is.
+        (
+            "Post",
+            vec![block([2.0, -0.5, 0.0], [3.0, 0.5, 8.0])],
+            vec![[-8.0, 0.0], [0.0, 8.0], [0.0, 1.0], [-0.25, 0.0]],
+            vec![[8.0, 0.0], [0.25, 0.0]],
+        ),
+        // One low enough to jump over, and not to come down on.
+        ("Kerb", vec![kerb(1.5)], vec![[-8.0, 0.0], [8.0, 0.0]], vec![[3.0, 0.0], [4.5, 0.0]]),
+        // He begins in one thing and would come down in another, or begins beside it.
+        ("Lever", vec![lever, kerb(-8.0)], vec![[0.0, 8.0]], vec![[-7.0, 0.0], [-5.0, 0.0]]),
+        ("Kerb", vec![kerb(4.0)], vec![[-8.0, 0.0]], vec![[5.0, 0.0], [7.0, 0.0], [3.0, 0.0]]),
+        // A wall a foot off his middle, and two he stands in, one of them low.
+        (
+            "Wall",
+            vec![block([1.0, -40.0, 0.0], [2.0, 40.0, 10.0])],
+            vec![[-8.0, 0.0], [-0.5, 0.0]],
+            vec![[8.0, 0.0], [5.0, 5.0], [0.5, 0.0]],
+        ),
+        (
+            "Inner wall",
+            vec![block([-0.4, -40.0, 0.0], [0.6, 40.0, 10.0])],
+            vec![],
+            vec![[8.0, 0.0], [5.0, 5.0], [1.0, 0.0]],
+        ),
+        ("Low wall", vec![block([-0.4, -40.0, 0.0], [0.6, 40.0, 0.5])], vec![], vec![[8.0, 0.0], [1.0, 0.0]]),
+    ];
+    let bram = ready_member("the-cartographers-wake", 1, "bram", Some("player_character"));
+    let far = [40.0, 0.0, 0.0];
+    in_a_saved_fight("jumps-out-of-a-solid", bram, far, vec![], vec![], vec![], |fight| {
+        let mut wrong = Vec::new();
+        for (label, shapes, free, shut) in cases {
+            let jumps = free.into_iter().map(|to| (to, true)).chain(shut.into_iter().map(|to| (to, false)));
+            for ([x, y], lands) in jumps {
+                let there = fight.copy(|connection| {
+                    change_saved(connection, "state", |state| {
+                        let scene = &mut state["spatial_scene"];
+                        scene["entities"][0]["footprint"] = square(2.5);
+                        for (index, shape) in shapes.iter().enumerate() {
+                            let solid = standing(&format!("solid-{index}"), Some(label), shape.clone());
+                            scene["geometry"].as_array_mut().unwrap().push(solid);
+                        }
+                    });
+                });
+                let queue = [on_the_map("move-jump", json!({"actor": "bram", "aim_point": [x, y, 0.0]}))];
+                let (status, told) = fight.ran_on(&there, &queue).remove(0);
+                let mut at = [0.0; 3];
+                let connection = rusqlite::Connection::open(&there.path).unwrap();
+                change_saved(&connection, "state", |state| {
+                    let place = &state["spatial_scene"]["entities"][0]["position"];
+                    at = [0, 1, 2].map(|axis| place[axis].as_f64().unwrap());
+                });
+                let holds = if lands {
+                    status == "committed" && at == [x, y, 0.0]
+                } else {
+                    status != "committed" && at == [0.0; 3] && words.contains(&told.as_str())
+                };
+                if !holds {
+                    wrong.push(format!("{label}, to {x}, {y}: {status} at {at:?}, told {told:?}"));
+                }
+            }
+        }
+        assert!(wrong.is_empty(), "{wrong:#?}");
+    });
+}
+
 /// The player can't see the wolf: their map has no mark for it.
 fn unseen(scene: &mut J) {
     scene["entities"][1]["metadata"].as_object_mut().unwrap().remove("player");
