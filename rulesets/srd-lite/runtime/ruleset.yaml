@@ -80096,7 +80096,7 @@ tools:
         _reaction_damage_modifier: _form_attack_damage_modifier
         _reaction_damage_type: _form_attack_damage_type
         _reaction_reach: _form_attack_reach
-      condition: reactor_state.form_keeps_features == true and weapon != 'unarmed_strike'
+      condition: reactor_state.form_keeps_features == true
     - condition: _reaction_form_attack != null
       on_true:
       - set:
@@ -80359,7 +80359,8 @@ tools:
       error: A Charmed creature cannot attack its charmer.
     - condition: damage_dice_count >= 1 and damage_dice_count <= 20
       error: Attack damage must use between 1 and 20 homogeneous dice.
-    - condition: actor_state.form_statistics_replaced != true and actor_state.form_cloud != true
+    - condition: actor_state.form_cloud != true and (actor_state.form_statistics_replaced != true or actor_state.form_keeps_features
+        == true)
       error: Use the actual transformed form's source-defined attacks and anatomy.
     effects:
     - condition: lasting_state.pending_srd_movement != null and (lasting_state.pending_srd_movement.stage
