@@ -41,7 +41,7 @@ pub struct ConfirmRequest<'a> {
 pub(super) fn participants_payload(participants: &[Participant]) -> Json {
     let mut sorted: Vec<&Participant> = participants.iter().collect();
     sorted.sort_by(|left, right| left.participant_id().cmp(right.participant_id()));
-    Json::Array(sorted.into_iter().map(super::actions::participant_context).collect())
+    Json::Array(sorted.into_iter().map(super::common::participant_context).collect())
 }
 
 /// The confirmation payload's `initial_state`: `{namespace, key, value}` by namespace and key.

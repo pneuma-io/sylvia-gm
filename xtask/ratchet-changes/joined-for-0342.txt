@@ -1,0 +1,4 @@
+# What the pull requests of this join count together beyond what each declared. Three of them (#1792, #1799, the small group) had used the same 8 lines the record stood above the count. The rest are a few lines of plays that name the ruleset's calls and inputs: two plays of `main`, and two lines of the joined tests.
+ruleset-names crates/sylvia-owner +28
+# The engine's own function `area_shape` has carried this name since before; the batch's rules now also have an input called `area_shape`, so its lines count.
+ruleset-names crates/sylvia-engine +4

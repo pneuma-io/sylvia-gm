@@ -310,11 +310,16 @@ async fn call(store: &StoreHandle, sequence: &mut usize, tool: &str, parameters:
 
 /// The fixture for one setting.
 async fn fixture(directory: &Path, setting: Setting) -> PathBuf {
-    fixture_of(directory, setting, rift_member(0, "neri")).await
+    fixture_of(directory, setting, rift_member(0, "neri"), 11).await
 }
 
-/// [`fixture`] with `bard` for its bard.
-async fn fixture_of(directory: &Path, setting: Setting, (bard, bard_state): (J, J)) -> PathBuf {
+/// [`fixture`] with `bard` for its bard, and wolves of `wolf_hit_points`.
+async fn fixture_of(
+    directory: &Path,
+    setting: Setting,
+    (bard, bard_state): (J, J),
+    wolf_hit_points: i64,
+) -> PathBuf {
     let bundled = BundledPackages::new(BundledSources::from_repository_root(&repository()));
     let archive = bundled.bundled_srd_archive().unwrap();
     let scenario = json!({
@@ -340,7 +345,7 @@ async fn fixture_of(directory: &Path, setting: Setting, (bard, bard_state): (J, 
         "entities": entities, "geometry": [], "zones": [], "terrain": []}]);
     let wolf = |id: &str| {
         json!({"creature_id": id, "name": "Wolf", "source": "SRD 5.2.1 Wolf stat block.",
-        "armor_class": 12, "hit_points": 11, "speed": 40, "size_rank": 2, "initiative_modifier": 2,
+        "armor_class": 12, "hit_points": wolf_hit_points, "speed": 40, "size_rank": 2, "initiative_modifier": 2,
         "creature_type": "beast", "strength_score": 14, "dexterity_score": 15, "constitution_score": 12,
         "intelligence_score": 3, "wisdom_score": 12, "charisma_score": 6})
     };
@@ -1054,7 +1059,10 @@ async fn wolf_after_unfinished(fixture: &Path, copy: &Path, spell: &str, refused
 fn an_unfinished_spell_keeps_its_rolls_after_a_refused_end() {
     let scratch = Scratch::new("same-rolls");
     let runtime = runtime();
-    let fixture = runtime.block_on(fixture(&scratch.0, Setting::Mapped));
+    // No roll of either spell fells this wolf, so the rules refuse to end the fight as won.
+    let wolf_hit_points = 60;
+    let neri = rift_member(0, "neri");
+    let fixture = runtime.block_on(fixture_of(&scratch.0, Setting::Mapped, neri, wolf_hit_points));
     let copy = scratch.0.join("play.sqlite3");
     let after = |refused_first| {
         ["vicious_mockery", "dissonant_whispers"]
@@ -1113,7 +1121,10 @@ async fn unfinished_cards(fixture: &Path, copy: &Path, spell: &J, refused_first:
     let mut cast = json!({"caster": "neri", "caster_state": "neri", "verbal_component_available": true,
         "somatic_component_available": true});
     cast.as_object_mut().unwrap().extend(spell.as_object().unwrap().clone());
-    for _ in 0..2 {
+    for each in 1..=2 {
+        // Initiative is rolled from the call's own number: a refused call in the fight before mustn't
+        // change who goes first in this one.
+        sequence = 1000 * each;
         carried_out(&store, &mut sequence, "start_combat_encounter_entities", fight.clone()).await;
         for _ in 0..4 {
             to_the_bard(&store, &mut sequence).await;
@@ -1188,7 +1199,7 @@ fn the_steps_of_an_unfinished_spell_roll_apart() {
     for slots in ["resources", "resource_maxima"] {
         state[slots]["spell_slot_2"] = json!(8);
     }
-    let fixture = runtime.block_on(fixture_of(&scratch.0, Setting::Mapped, (caster, state)));
+    let fixture = runtime.block_on(fixture_of(&scratch.0, Setting::Mapped, (caster, state), 11));
     let copy = scratch.0.join("play.sqlite3");
     let rays = json!({"spell": "scorching_ray", "slot_resource": "spell_slot_2",
         "attack_targets": ["bear-1", "bear-1", "bear-1"]});

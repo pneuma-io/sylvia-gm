@@ -369,5 +369,399 @@
         {"at": "hero.resources.sorcery_point", "book": "points"}
       ]}
     ]
+  },
+  "sorcerer.innate_sorcery/dc": {
+    "hero": {"level": 1, "abilities": {"charisma": 17}, "knows": {"sorcerer": ["ice_knife"]}},
+    "fight": true,
+    "at": 30,
+    "rolls": [[20, 3], [20, 15], [10, 4], [6, 3], [6, 3], [20, 11]],
+    "steps": [
+      {
+        "do": [
+          {"use": "innate_sorcery"},
+          {
+            "cast_spell": {
+              "spell": "ice_knife",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "spell_slot_1",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "target": "wolf-1",
+              "targets": ["wolf-1"],
+              "material_component_available": true,
+              "material_item_ids": ["arcane_focus"]
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "did.1.context._casting_profile.save_dc", "book": "save_dc"},
+          {"at": "did.1.context._casting_profile.attack_bonus", "book": "attack_bonus"},
+          {"at": "hero.resources.innate_sorcery", "book": "uses_left"},
+          {"at": "wolf.hp", "equals": 30}
+        ]
+      }
+    ]
+  },
+  "sorcerer.innate_sorcery/fire-bolt": {
+    "hero": {"level": 1},
+    "fight": true,
+    "at": 30,
+    "rolls": [[20, 3], [20, 15], [10, 4]],
+    "steps": [
+      {
+        "do": [
+          {"use": "innate_sorcery"},
+          {
+            "cast_spell": {
+              "spell": "fire_bolt",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "cantrip",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "target": "wolf-1"
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "did.1.context._spell_attack_advantage", "book": "advantage"},
+          {"at": "wolf.hp", "equals": 36}
+        ]
+      }
+    ]
+  },
+  "sorcerer.innate_sorcery/other-class": {
+    "hero": {
+      "level": 1,
+      "abilities": {"wisdom": 13, "charisma": 17},
+      "also": {"class": "cleric", "level": 1, "knows": {"cleric": ["guiding_bolt"]}}
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [[20, 15], [6, 1], [6, 1], [6, 1], [6, 1]],
+    "steps": [
+      {
+        "do": [
+          {"use": "innate_sorcery"},
+          {
+            "cast_spell": {
+              "spell": "guiding_bolt",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "cleric",
+              "slot_resource": "spell_slot_1",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "target": "wolf-1"
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "did.1.context._spell_attack_advantage", "book": "advantage"},
+          {"at": "did.1.context._casting_features.save_dc", "book": "dc_bonus"},
+          {"at": "did.1.context._casting_profile.save_dc", "equals": 11},
+          {"at": "wolf.hp", "equals": 36}
+        ]
+      }
+    ]
+  },
+  "sorcerer.innate_sorcery/third-use": {
+    "hero": {"level": 1, "pools": {"innate_sorcery": [0, 2]}},
+    "steps": [
+      {
+        "do": [{"rest": "short"}, {"use": "innate_sorcery"}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "rejected", "book": "can_use"},
+          {"at": "hero.resources.innate_sorcery", "equals": 0}
+        ]
+      },
+      {
+        "do": [{"rest": "long"}, {"use": "innate_sorcery"}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "hero.resources.innate_sorcery", "equals": 1}
+        ]
+      }
+    ]
+  },
+  "sorcerer.innate_sorcery/dagger": {
+    "hero": {"level": 1, "holds": {"main_hand": "dagger", "off_hand": null}},
+    "fight": true,
+    "rolls": [[20, 15], [4, 3]],
+    "steps": [
+      {
+        "do": [
+          {"use": "innate_sorcery"},
+          {
+            "resolve_combat_attack": {
+              "actor": "hero",
+              "target": "wolf-1",
+              "weapon": "dagger",
+              "attack_sequence": "primary",
+              "use_graze_on_miss": false,
+              "attack_mode": "melee",
+              "attack_ability": "dexterity",
+              "circumstantial_modifier": 0,
+              "advantage": false,
+              "disadvantage": false,
+              "target_is_charmer": false,
+              "fear_source_in_sight": false,
+              "wielding_two_handed": false
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "did.1.context._effective_advantage", "book": "advantage"},
+          {"at": "wolf.hp", "equals": 35}
+        ]
+      }
+    ]
+  },
+  "sorcerer.innate_sorcery/cost": {
+    "hero": {"level": 1, "state": {"action": 1}, "pools": {"innate_sorcery": [2, 2]}},
+    "fight": true,
+    "rolls": [],
+    "steps": [
+      {
+        "press": "innate_sorcery",
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "hero.action", "equals": 1, "book": "action_used"},
+          {"at": "hero.bonus_action", "equals": 0, "book": "bonus_action_used"},
+          {"at": "hero.reaction_available", "equals": true, "book": "reaction_used"},
+          {"at": "hero.resources.innate_sorcery", "book": "uses_left"}
+        ]
+      }
+    ]
+  },
+  "sorcerer.innate_sorcery/one-minute": {
+    "hero": {"level": 1, "knows": {"sorcerer": ["false_life"]}, "pools": {"spell_slot_1": [2, 2]}},
+    "rolls": [[4, 1], [4, 1], [4, 1], [4, 1], [4, 1], [4, 1]],
+    "steps": [
+      {
+        "do": [
+          {"use": "innate_sorcery"},
+          {"rounds": 9},
+          {
+            "cast_spell_outside_combat": {
+              "spell": "false_life",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "spell_slot_1",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "material_component_available": true,
+              "material_item_ids": ["arcane_focus"]
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "did.2.status", "equals": "action_committed"},
+          {"at": "did.2.context._casting_advantage", "equals": true}
+        ]
+      },
+      {
+        "do": [{"rounds": 1}],
+        "shows": [{"at": "did.0.status", "equals": "action_committed"}]
+      },
+      {
+        "do": [
+          {
+            "cast_spell_outside_combat": {
+              "spell": "false_life",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "spell_slot_1",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "material_component_available": true,
+              "material_item_ids": ["arcane_focus"]
+            }
+          }
+        ],
+        "asks": true,
+        "shows": [
+          {"at": "answered.choice.choice_id", "equals": "temporary-hit-point-replacement"}
+        ]
+      },
+      {
+        "answer": "take_new",
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "answered.context._casting_advantage", "book": "active"}
+        ]
+      }
+    ]
+  },
+  "sorcerer.metamagic/quickened": {
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "knows": {"sorcerer": ["fireball"]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "quickened_spell", "name": "Quickened Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [[6, 1], [6, 1], [6, 1], [6, 1], [6, 1], [6, 1], [6, 1], [6, 1], [20, 1], [20, 15], [10, 4], [10, 4]],
+    "steps": [
+      {
+        "do": [
+          {"use": "quickened_spell"},
+          {
+            "cast_spell": {
+              "spell": "fireball",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "spell_slot_3",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "environment_origin": [30, 0, 0],
+              "material_component_available": true,
+              "material_item_ids": ["arcane_focus"]
+            }
+          },
+          {
+            "cast_spell": {
+              "spell": "fire_bolt",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "cantrip",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "target": "wolf-1"
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "did.2.status", "equals": "action_committed", "book": "allowed"},
+          {"at": "hero.resources.sorcery_point", "from": 5, "book": "points_spent"},
+          {"at": "hero.bonus_action", "equals": 0},
+          {"at": "hero.action", "equals": 0},
+          {"at": "hero.resources.spell_slot_3", "equals": 1},
+          {"at": "wolf.hp", "equals": 24}
+        ]
+      }
+    ]
+  },
+  "sorcerer.metamagic/quickened-level-1": {
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "knows": {"sorcerer": ["fireball"]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "quickened_spell", "name": "Quickened Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [[20, 15], [10, 4], [10, 4]],
+    "steps": [
+      {
+        "do": [
+          {"use": "quickened_spell"},
+          {
+            "cast_spell": {
+              "spell": "fire_bolt",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "cantrip",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "target": "wolf-1"
+            }
+          },
+          {
+            "cast_spell": {
+              "spell": "fireball",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "spell_slot_3",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "environment_origin": [30, 0, 0],
+              "material_component_available": true,
+              "material_item_ids": ["arcane_focus"]
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "did.2.status", "equals": "rejected", "book": "allowed"},
+          {
+            "at": "did.2.reason",
+            "equals": "Quickened Spell was used this turn, so no other spell of level 1 or higher can be cast on it."
+          },
+          {"at": "hero.action", "equals": null},
+          {"at": "hero.bonus_action", "equals": 0},
+          {"at": "hero.resources.sorcery_point", "equals": 3},
+          {"at": "wolf.hp", "equals": 32}
+        ]
+      }
+    ]
+  },
+  "sorcerer.metamagic/quickened-after-spell": {
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [3, 3]},
+      "also": {"class": "cleric", "level": 1, "knows": {"cleric": ["healing_word"]}, "why": "Healing Word, a level 1 spell cast with a Bonus Action, is a Cleric's."},
+      "abilities": {"wisdom": 13},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "quickened_spell", "name": "Quickened Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [[4, 2], [4, 2]],
+    "steps": [
+      {
+        "do": [
+          {
+            "cast_spell": {
+              "spell": "healing_word",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "cleric",
+              "slot_resource": "spell_slot_1",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "target": "hero"
+            }
+          },
+          {"use": "quickened_spell"}
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "rejected", "book": "allowed"},
+          {"at": "did.1.reason", "equals": "You have already cast a spell of level 1 or higher this turn."},
+          {"at": "hero.resources.sorcery_point", "equals": 5}
+        ]
+      }
+    ]
   }
 }

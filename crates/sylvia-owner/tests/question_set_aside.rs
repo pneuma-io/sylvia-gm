@@ -1,6 +1,7 @@
 //! An open question from the rules (a "Choice required" card) and the player's way past it, played
 //! through the production session loop with scripted GM turns (`run_scenario`, the owner's
-//! `scenario_owner`) on a small made-up Ruleset.
+//! `scenario_owner`) on a small made-up Ruleset. Also a step the Ruleset takes by itself and its own
+//! rules refuse.
 
 use serde_json::{json, Value as J};
 use std::path::PathBuf;
@@ -84,6 +85,26 @@ fn tide(name: &str, limit: i64) -> J {
     action["description"] = "The tide passes over the player.".into();
     action["state_predicates"] =
         json!([{"namespace": "example.coin-bets", "key": "state.tide", "equals": 1, "negated": false}]);
+    action
+}
+
+/// Another automatic step, due while the tide stands at `tide`; it asks nothing.
+fn wave(name: &str, family: &str, tide: i64) -> J {
+    let mut action = signal(name, tide);
+    action["family"] = family.into();
+    action["configure"] = json!({});
+    action["description"] = "The water moves by itself.".into();
+    action["state_predicates"] =
+        json!([{"namespace": "example.coin-bets", "key": "state.tide", "equals": tide, "negated": false}]);
+    action
+}
+
+/// What the Game Master can do about the undertow.
+fn drop_stone() -> J {
+    let mut action = signal("drop_stone", 0);
+    action["family"] = "drop".into();
+    action["configure"] = json!({});
+    action["description"] = "Let the stone go.".into();
     action
 }
 
@@ -177,10 +198,37 @@ fn archive() -> Vec<u8> {
             ],
             "narrative": {"success": "The tide is past."},
             "metadata": {"model_behavior": "required_engine_transition"}
+        }, "undertow": {
+            "parameters": [], "pre_conditions": [],
+            "effects": [
+                {"require": {"condition": "state.stones == 0", "error": "The player still holds a stone."}},
+                {"set": {"field": "state.tide", "value": "0"}}
+            ],
+            "narrative": {"success": "The undertow is past."},
+            "metadata": {"model_behavior": "required_engine_transition"}
+        }, "whirlpool": {
+            "parameters": [], "pre_conditions": [],
+            "effects": [{"increment": {"field": "state.sky", "amount": 1}}],
+            "narrative": {"success": "The whirlpool is past."},
+            "metadata": {"model_behavior": "required_engine_transition"}
+        }, "riptide": {
+            "parameters": [{"name": "depth", "type": "integer", "source": "gm_judgment", "required": true}], "pre_conditions": [],
+            "effects": [{"set": {"field": "state.tide", "value": "depth"}}],
+            "narrative": {"success": "The riptide is past."},
+            "metadata": {"model_behavior": "required_engine_transition"}
+        }, "drop": {
+            "parameters": [], "pre_conditions": [],
+            "effects": [{"set": {"field": "state.stones", "value": "0"}}],
+            "narrative": {"success": "The stone falls."}
         }},
         "public_actions": [
             bet("place_bet", 6), bet("rigged_bet", 0), ferry(), throw("throw_die", 1), throw("rigged_throw", 0), blow("enemy_strikes", 10), blow("rigged_strike", -1),
-            signal("tide_comes", 1), signal("tide_goes", 0), tide("tide_turns", 1)
+            signal("tide_comes", 1), signal("tide_goes", 0), tide("tide_turns", 1),
+            drop_stone(),
+            signal("undertow_comes", 2), wave("undertow_turns", "undertow", 2),
+            signal("waves_cross", 3), wave("first_wave", "undertow", 3), wave("second_wave", "undertow", 3),
+            signal("whirlpool_comes", 4), wave("whirlpool_turns", "whirlpool", 4),
+            signal("riptide_comes", 5), wave("riptide_turns", "riptide", 5)
         ],
         "private_mechanics": [], "definitions": {}, "participant_artifacts": [],
         "state_schemas": [{"key": "state", "schema": {"type": "object"}, "references": []}],
@@ -208,11 +256,16 @@ static ONE_AT_A_TIME: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(())
 
 /// The scenario's steps played on three coins, one scripted die a bet; its whole result.
 async fn play(name: &str, rolls: J, steps: J) -> J {
+    play_saved(name, rolls, steps, |_| {}).await
+}
+
+/// The same, with a look at the saved campaign afterwards.
+async fn play_saved(name: &str, rolls: J, steps: J, look: impl FnOnce(&rusqlite::Connection)) -> J {
     let _one = ONE_AT_A_TIME.lock().await;
     let scratch = Scratch::new(name);
     let scenario = json!({
         "id": name, "description": name, "covers": [], "participants": [], "rolls": rolls,
-        "initial_state": [{"key": "state", "value": {"coins": 3, "health": 10, "guards": 1, "stones": 1, "tide": 0}}], "steps": steps
+        "initial_state": [{"key": "state", "value": {"coins": 3, "health": 10, "guards": 1, "stones": 1, "tide": 0, "sky": "grey"}}], "steps": steps
     });
     let result =
         J::Object(run_scenario(&archive(), scenario.as_object().unwrap(), &scratch.0, &scenario_owner).await);
@@ -221,6 +274,7 @@ async fn play(name: &str, rolls: J, steps: J) -> J {
     if let Err(error) = sylvia_store::stored::verify_stored_authority(&saved) {
         panic!("{name}: the saved campaign can't be opened again: {error:?}\n{result:#}");
     }
+    look(&saved);
     result
 }
 
@@ -336,6 +390,109 @@ async fn an_automatic_step_set_aside_goes_to_the_game_master() {
     )
     .await;
     assert_eq!(result["status"], "passed", "{result:#}");
+}
+
+/// The rules refuse a step Sylvia takes by itself. The Game Master is told why and puts it right, and
+/// Sylvia then takes the step.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_refused_automatic_step_goes_to_the_game_master_with_the_reason() {
+    let result = play(
+        "refused-step",
+        json!([]),
+        json!([
+            {"kind": "gm_turn", "message": "I wade out.",
+             "replies": [
+                {"kind": "tool", "tool": "undertow_comes", "arguments": {}},
+                {"kind": "tool", "tool": "drop_stone", "arguments": {}, "expect_request": {
+                    "available_tools": ["undertow_turns", "drop_stone"],
+                    "contains": ["SYLVIA_GM_AUTOMATIC_STEP_REFUSED", "The player still holds a stone."]}},
+                says("You let the stone go, and the water lets you go.")],
+             "expect": [state("tide", 0), state("stones", 0)]},
+        ]),
+    )
+    .await;
+    assert_eq!(result["status"], "passed", "{result:#}");
+}
+
+/// How many of the saved session's records name an operation: its calls and its results.
+fn records_of(saved: &rusqlite::Connection, operation: &str) -> i64 {
+    let sql = "SELECT count(*) FROM agent_session_messages \
+               WHERE kind = 'canonical_reference' AND content_json LIKE '%\"' || ?1 || '\"%'";
+    saved.query_row(sql, [operation], |row| row.get(0)).unwrap()
+}
+
+/// Refused and not put right, the step doesn't stop the story: each of the player's messages is
+/// answered, also after the campaign is closed and opened again. Of two steps due at once Sylvia takes
+/// neither, and one that needs inputs is never taken with made-up ones: nothing of them is saved.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_refused_automatic_step_never_stops_the_answers() {
+    let never_taken: [(&str, &str, i64, &[&str]); 4] = [
+        ("refused-again", "undertow_comes", 2, &[]),
+        ("two-due", "waves_cross", 3, &["first_wave", "second_wave"]),
+        ("broken-step", "whirlpool_comes", 4, &[]),
+        ("needs-inputs", "riptide_comes", 5, &["riptide_turns"]),
+    ];
+    for (name, comes, tide, never) in never_taken {
+        let answer = |message: &str, text: &str| {
+            json!({"kind": "gm_turn", "message": message,
+             "replies": [{"kind": "narration", "text": text,
+                "expect_request": {"available_tools": ["drop_stone"],
+                    "contains": ["SYLVIA_GM_AUTOMATIC_STEP_REFUSED"]}}],
+             "expect": [state("stones", 1), state("tide", tide)]})
+        };
+        let result = play_saved(
+            name,
+            json!([]),
+            json!([
+                {"kind": "gm_turn", "message": "I wade out.",
+                 "replies": [{"kind": "tool", "tool": comes, "arguments": {}}, says("The water pulls.")],
+                 "expect": [state("stones", 1), state("tide", tide)]},
+                answer("I look for my boat.", "The boat is dry."),
+                {"kind": "reopen"},
+                answer("I call to the shore.", "Someone waves back."),
+            ]),
+            |saved| {
+                assert!(records_of(saved, comes) > 0, "{name}: {comes} was saved");
+                for step in never {
+                    assert_eq!(records_of(saved, step), 0, "{name}: {step} was never taken");
+                }
+            },
+        )
+        .await;
+        assert_eq!(result["status"], "passed", "{name}: {result:#}");
+    }
+}
+
+/// The two faults of a Ruleset are the Game Master's to settle: of two steps due at once they carry
+/// out the first, and a step that needs inputs gets them. Play goes on.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn the_game_master_carries_out_a_step_sylvia_cannot_take() {
+    let takes = |tool: &str, arguments: J, reason: &str| {
+        json!({"kind": "tool", "tool": tool, "arguments": arguments,
+               "expect_request": {"available_tools": [tool], "contains": ["SYLVIA_GM_AUTOMATIC_STEP_REFUSED", reason]}})
+    };
+    for (name, comes, step) in [
+        (
+            "first-of-two",
+            "waves_cross",
+            takes("first_wave", json!({}), "More than one automatic step is due."),
+        ),
+        ("gives-the-inputs", "riptide_comes", takes("riptide_turns", json!({"depth": 0}), "needs inputs")),
+    ] {
+        let drops = json!({"kind": "tool", "tool": "drop_stone", "arguments": {}});
+        let result = play(
+            name,
+            json!([]),
+            json!([
+                {"kind": "gm_turn", "message": "I wade out.",
+                 "replies": [drops, {"kind": "tool", "tool": comes, "arguments": {}}, step, says("The water is still.")],
+                 "expect": [state("tide", 0)]},
+                {"kind": "gm_turn", "message": "I swim back.", "replies": [says("You reach the shore.")], "expect": [state("tide", 0)]},
+            ]),
+        )
+        .await;
+        assert_eq!(result["status"], "passed", "{name}: {result:#}");
+    }
 }
 
 /// The player types instead of clicking, and the Game Master answers and saves a note.

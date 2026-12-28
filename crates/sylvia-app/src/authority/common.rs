@@ -234,3 +234,30 @@ pub(super) async fn model_guidance_for_lock(
         .await?;
     Ok(ModelCapabilityRegistry::empty().assess(model_id, minimum.as_deref())?)
 }
+
+/// A character or creature as the rules read it: its record beside its state.
+pub(super) fn participant_context(participant: &Participant) -> Json {
+    let fields = participant.fields();
+    let text = |value: &Option<String>| value.as_deref().map_or(Json::Null, Json::from);
+    let mut payload = JsonMap::new();
+    payload.insert("participant_id".into(), fields.participant_id.as_str().into());
+    payload.insert("kind".into(), fields.kind.as_str().into());
+    payload.insert("package_id".into(), fields.package_id.as_str().into());
+    payload.insert("package_version".into(), fields.package_version.as_str().into());
+    payload.insert("package_sha256".into(), text(&fields.package_sha256));
+    payload.insert("schema_id".into(), text(&fields.schema_id));
+    payload.insert("schema_sha256".into(), text(&fields.schema_sha256));
+    payload.insert("validation_status".into(), fields.validation_status.as_str().into());
+    payload.insert("adaptation_id".into(), text(&fields.adaptation_id));
+    payload.insert("data".into(), Json::Object(fields.data.clone()));
+    Json::Object(payload)
+}
+
+pub(super) fn projection_rejected(error: sylvia_domain::DomainError) -> StoreError {
+    match &error {
+        sylvia_domain::DomainError::Diagnosed {
+            error_type: "DecisionScopeProjectionError", message, ..
+        } => sylvia_domain::DomainError::command_rejected(message.clone()).into(),
+        _ => error.into(),
+    }
+}

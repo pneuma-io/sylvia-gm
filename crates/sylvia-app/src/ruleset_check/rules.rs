@@ -1,6 +1,7 @@
 //! The rules of [`super::check_package`], one function each.
 
 use super::finding::finding;
+use super::runtime_tools::{runtime_tool, runtime_tools};
 use super::PACKAGE_RECORD_PATH;
 use crate::action_guarantees::package_problems_at;
 use crate::package_library::validate_admitted_package_runtimes;
@@ -458,24 +459,6 @@ fn guarantees_missing(id: &str, raw: &Data) -> Vec<RulesetDiagnostic> {
         "the runtime declares no action_guarantees section, so no action is checked before it is committed".into(),
         "Add an action_guarantees section: the measured facts, the turn and fight boundaries, and each pending state with its exits.",
     )]
-}
-
-/// The runtime's tools, by name, each parameter ID replaced by its pooled descriptor.
-fn runtime_tools(resolved: &Data) -> Vec<(String, &Data)> {
-    match resolved.get_str("tools") {
-        Some(Data::Dict(tools)) => tools
-            .iter()
-            .filter_map(|(name, tool)| match name {
-                Data::Str(name) => Some((name.clone(), tool)),
-                _ => None,
-            })
-            .collect(),
-        _ => Vec::new(),
-    }
-}
-
-pub(super) fn runtime_tool<'a>(runtime: &[(String, &'a Data)], name: &str) -> Option<&'a Data> {
-    runtime.iter().find(|(known, _)| known == name).map(|(_, tool)| *tool)
 }
 
 /// A runtime value as JSON, as the record writes it.

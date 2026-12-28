@@ -550,6 +550,7 @@
           : `${skill || ability || 'D20'} check`;
     return { version: 1, footprint: 'compact', title, summary, details, details_label: 'Calculation', actions: [] };
   }
+  const UNREADABLE_CARD = 'The saved Ruleset result cannot be displayed.';
   const PART_NOT_WORKED_OUT = 'Part of this rule couldn’t be worked out. The action went ahead.';
   /**
    * Whether an action went ahead with part of its rule left out.
@@ -564,8 +565,66 @@
     const aside = questionsSetAsideMarkup(content?.result, key);
     // An action that did not happen has no result of its own to show.
     if (content?.result?.set_aside?.action === 'dropped') return aside;
-    return aside + actionResultMarkup(content, key);
+    const result = content?.result;
+    return (
+      aside +
+      finishedStepsMarkup(result?.resolved_first, key) +
+      actionResultMarkup(content, key) +
+      finishedStepsMarkup(result?.resolved_after, key) +
+      stepsLeftOpenMarkup(result?.left_open, key)
+    );
   }
+  /**
+   * The steps the rules finished by themselves around an action, such as an attack still waiting when
+   * its turn ended: each one's own card, as the rules wrote it. A step without a card shows nothing,
+   * since its rules had nothing to tell the player. Buttons are left out: a pressed button is looked up on the
+   * action's own card.
+   * @param {unknown} steps
+   * @param {string} key
+   */
+  function finishedStepsMarkup(steps, key) {
+    return (Array.isArray(steps) ? steps : [])
+      .map((/** @type {JsonRecord} */ step) => step?.result_card)
+      .filter((card) => card !== null && card !== undefined)
+      .map(
+        (card) =>
+          rulesetCardMarkup({ ...card, actions: [] }, key) ??
+          applicationResultMarkup({ feedback: true, summary: UNREADABLE_CARD }, key),
+      )
+      .join('');
+  }
+  /**
+   * The steps an action began that wait for the player's choice. What they are is the Game Master's to say.
+   * One the rules refused is not told at all: it may be a creature's that the player can't see.
+   * @param {unknown} steps
+   * @param {string} key
+   */
+  function stepsLeftOpenMarkup(steps, key) {
+    const count = waitingForChoice(steps).length;
+    if (!count) return '';
+    const summary =
+      count === 1
+        ? 'Something that began here is still to be finished.'
+        : `${count} things that began here are still to be finished.`;
+    return applicationResultMarkup({ feedback: true, summary }, key);
+  }
+  /**
+   * The steps left open that wait for the player's choice.
+   * @param {unknown} steps
+   */
+  const waitingForChoice = (steps) =>
+    (Array.isArray(steps) ? steps : []).filter((/** @type {JsonRecord} */ step) => step?.waits_for_choice === true);
+  /**
+   * Whether a saved result has something of its own to show in the Story: a card, a step the rules
+   * finished around it, or one that waits for the player's choice.
+   * @param {JsonRecord | null | undefined} result
+   */
+  const showsResult = (result) => result?.result_card != null || showsSteps(result);
+  /** @param {JsonRecord | null | undefined} result */
+  const showsSteps = (result) =>
+    [result?.resolved_first, result?.resolved_after].some(
+      (steps) => Array.isArray(steps) && steps.some((/** @type {JsonRecord} */ step) => step?.result_card != null),
+    ) || waitingForChoice(result?.left_open).length > 0;
   /**
    * The Story's own entry for each question of an action the player set aside, never worded as an
    * answer. The saved result keeps the question, what became of the action and any dice that no
@@ -640,7 +699,7 @@
     const presentation = toolPresentation(content || {});
     if (presentation) return applicationResultMarkup(presentation, key);
     if (savedCard !== undefined && savedCard !== null)
-      return applicationResultMarkup({ feedback: true, summary: 'The saved Ruleset result cannot be displayed.' }, key);
+      return applicationResultMarkup({ feedback: true, summary: UNREADABLE_CARD }, key);
     return '';
   }
   /**
@@ -677,7 +736,7 @@
    * @returns {{ kind: string, name: string } | null}
    */
   function resultCardGroupMember(content) {
-    if (partNotWorkedOut(content)) return null;
+    if (partNotWorkedOut(content) || showsSteps(content?.result)) return null;
     const card = content?.result?.result_card;
     if (!resultCardValid(card) || card.equation || card.equations || card.actions.length) return null;
     if (['rejected', 'failed', 'error', 'pending'].includes(String(content?.status || ''))) return null;
@@ -1365,6 +1424,7 @@
     packageActivityLabel,
     partNotWorkedOut,
     resultCardGroupMember,
+    showsResult,
     rulesetCardMarkup,
     supersededCheckFailures,
     storyResultMarkup,

@@ -26,8 +26,8 @@ pub struct TurnObligations {
     pub player_intent_pending: bool,
     /// This round must resolve the player's pending intention.
     pub player_intent_resolution_required: bool,
-    /// The next automatic step was dropped because the player set its question aside. The engine
-    /// does not take it again by itself: the GM decides whether play needs it.
+    /// The next automatic step is the GM's: the player set its question aside, or the rules refused
+    /// it ([`RefusedStep`]). The engine does not take it again by itself.
     pub automatic_step_left_to_gm: bool,
     /// The GM must review the current engine transition before continuing.
     pub engine_transition_review_pending: bool,
@@ -45,8 +45,19 @@ pub struct NotedTurn {
     pub results: usize,
 }
 
+/// Automatic steps the rules refused in this reply. They are the GM's until another operation is
+/// carried out, because nothing changed meanwhile and they would be refused again.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct RefusedStep {
+    pub tools: Vec<String>,
+    /// What the GM is told of the refusal.
+    pub refusal: JsonMap,
+}
+
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct TurnProgress {
+    /// The automatic steps left to the GM because the rules refused them.
+    pub refused_step: Option<RefusedStep>,
     /// The current disposition is settled; new work can invalidate it.
     pub campaign_file_disposition_in_exchange: bool,
     /// This exchange has committed authoritative work.

@@ -95,7 +95,7 @@ impl CampaignReads {
     ) -> Result<advancement::LevelUpOffers, super::actions::ActionError> {
         let (offers, faults) = self
             .read(campaign_id, |store, id, last| {
-                let mut faults = advancement::Faults::new();
+                let mut faults = super::level_trial::Faults::new();
                 if let Some(offers) = &last.offers {
                     return Ok((offers.clone(), faults));
                 }
