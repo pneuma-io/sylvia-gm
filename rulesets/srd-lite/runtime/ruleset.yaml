@@ -113106,6 +113106,12 @@ tools:
           error: Allocate every Eldritch Blast beam before casting.
       - condition: combat.encounter_active == true
         on_true:
+        - call: resolve_srd_lite_cantrip_range
+          params:
+            caster_state: '{_caster_state_id}'
+            spell: '{_ms}'
+          export_context:
+            _lite_cantrip_range: _lite_cantrip_range
         - for_each:
             collection: attack_targets
             as: _lite_cantrip_beam_target
@@ -113115,7 +113121,7 @@ tools:
                 caster_state: '{_caster_state_id}'
                 target_state: '{_lite_cantrip_beam_target}'
                 lasting_state: '{_lasting_state_id}'
-                range_feet: 120
+                range_feet: '{_lite_cantrip_range}'
     - set:
         field: _fire_dispatch_area_object_targets
         value: _instant_cast_area_object_targets
@@ -146713,6 +146719,12 @@ tools:
           error: Allocate every Eldritch Blast beam before casting.
       - condition: combat.encounter_active == true
         on_true:
+        - call: resolve_srd_lite_cantrip_range
+          params:
+            caster_state: '{_caster_state_id}'
+            spell: '{_ms}'
+          export_context:
+            _lite_cantrip_range: _lite_cantrip_range
         - for_each:
             collection: attack_targets
             as: _lite_cantrip_beam_target
@@ -146722,7 +146734,7 @@ tools:
                 caster_state: '{_caster_state_id}'
                 target_state: '{_lite_cantrip_beam_target}'
                 lasting_state: '{_lasting_state_id}'
-                range_feet: 120
+                range_feet: '{_lite_cantrip_range}'
     - set:
         field: _fire_dispatch_area_object_targets
         value: _instant_cast_area_object_targets
