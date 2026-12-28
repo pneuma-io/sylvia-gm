@@ -25,6 +25,16 @@ pub struct StateSchema {
     pub required: bool,
     /// `"public"` (the default) or `"engine"`.
     pub visibility: String,
+    /// A made-up state of this shape for the checks to play; no campaign holds it.
+    pub example: Option<Json>,
+}
+
+impl StateSchema {
+    /// Whether a saved campaign meets the same declaration in both: all of it but the example.
+    pub fn same_contract(&self, other: &Self) -> bool {
+        let without = |schema: &Self| Self { example: None, ..schema.clone() };
+        without(self) == without(other)
+    }
 }
 
 /// Whether `part` is a binding: `\$[a-zA-Z_][a-zA-Z0-9_]{0,63}`, whole.
@@ -59,7 +69,45 @@ fn path(value: &Json) -> DomainResult<Vec<String>> {
     Ok(result)
 }
 
-const SCHEMA_FIELDS: &[&str] = &["key", "schema", "references", "required", "visibility"];
+const SCHEMA_FIELDS: &[&str] =
+    &["key", "schema", "references", "required", "visibility", "example", "starting_level", "maximum_level"];
+
+/// Where a Ruleset keeps the levels a campaign runs between: one of its declared starting-state keys,
+/// and the paths to the two numbers inside that key's value. The highest may be left out.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PlanLevelPaths {
+    pub key: String,
+    pub starting: Vec<String>,
+    pub maximum: Option<Vec<String>>,
+}
+
+/// The one declaration with `starting_level`, and `maximum_level` beside it, among those
+/// [`parse_state_schemas`] reads, or `None` when the Ruleset names neither.
+pub fn parse_plan_levels(value: &Json) -> DomainResult<Option<PlanLevelPaths>> {
+    let level = |declared: &Json| {
+        let path = path(declared)?;
+        if path.iter().any(|part| part.starts_with('$')) {
+            return Err(DomainError::value("A campaign's level requires a path without bindings"));
+        }
+        Ok(path)
+    };
+    let mut found = None;
+    for item in value.as_array().into_iter().flatten() {
+        let maximum = item.get("maximum_level").map(level).transpose()?;
+        let Some(starting) = item.get("starting_level").map(level).transpose()? else {
+            if maximum.is_some() {
+                return Err(DomainError::value("A campaign's maximum level requires its starting level"));
+            }
+            continue;
+        };
+        if found.is_some() {
+            return Err(DomainError::value("A campaign's levels are kept in one starting-state key"));
+        }
+        let key = validate_authority_identity_value(&item["key"], "Starting-state key", false)?.to_owned();
+        found = Some(PlanLevelPaths { key, starting, maximum });
+    }
+    Ok(found)
+}
 
 /// `parse_state_schemas(value)`: declarations whose keys and reference targets belong to their
 /// package namespace.
@@ -135,6 +183,7 @@ pub fn parse_state_schemas(value: &Json) -> DomainResult<Vec<StateSchema>> {
             references: parsed,
             required,
             visibility,
+            example: fields.get("example").map(owned_payload).transpose()?.map(Json::from),
         });
     }
     let mut keys: Vec<&str> = declarations.iter().map(|item| item.key.as_str()).collect();

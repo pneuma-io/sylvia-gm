@@ -25,7 +25,7 @@ pub const COOKIE: &str = "sylvia_webui";
 pub const REMOTE_COOKIE: &str = "__Host-sylvia_webui";
 pub const REMOTE_SESSION_SECONDS: u64 = 12 * 60 * 60;
 /// `OWNER_EXIT_TIMEOUT`, in seconds.
-pub const OWNER_EXIT_TIMEOUT: u64 = 15;
+pub const OWNER_EXIT_TIMEOUT: u64 = 25;
 
 /// `EXPORTS`: the path-taking export commands the host answers with a download instead.
 pub const EXPORTS: &[(&str, &str, &str)] = &[
@@ -246,7 +246,22 @@ pub fn is_valid_upload_name(name: &str) -> bool {
         && !name.is_empty()
         && !is_reserved_name(name)
         && name.chars().count() <= 180
-        && !name.chars().any(|c| "\\/:\x00<>|?*\"".contains(c) || (c as u32) < 32)
+        && !has_unusable_characters(name)
+}
+
+fn has_unusable_characters(name: &str) -> bool {
+    name.chars().any(|c| "\\/:\x00<>|?*\"".contains(c) || (c as u32) < 32)
+}
+
+/// What the player is told of a chosen file whose name can't be used.
+pub fn unusable_name(name: &str) -> &'static str {
+    if has_unusable_characters(name) {
+        "Its name has characters Sylvia can't use. Rename it, then choose it again."
+    } else if is_reserved_name(name) {
+        "Sylvia can't use a file with this name. Rename it, then choose it again."
+    } else {
+        "Its name is too long. Rename it, then choose it again."
+    }
 }
 
 #[cfg(test)]
@@ -288,6 +303,17 @@ mod tests {
             assert!(!is_valid_upload_name("CON"));
             assert!(!is_valid_upload_name("com1.txt"));
             assert!(is_valid_upload_name("COM10"));
+        }
+    }
+
+    #[test]
+    fn a_name_that_cannot_be_used_says_why() {
+        for name in ["Who?.json", "a:b.json", &format!("{}?", "a".repeat(200))] {
+            assert!(unusable_name(name).starts_with("Its name has characters"), "{name:?}");
+        }
+        assert!(unusable_name(&"a".repeat(181)).starts_with("Its name is too long"));
+        if cfg!(windows) {
+            assert!(unusable_name("CON.json").starts_with("Sylvia can't use a file with this name"));
         }
     }
 

@@ -106,7 +106,7 @@ tools:
       - {name: sailor, type: string, resolve: entity, kind: sailor}
       - {name: mark, type: string, resolve: entity}
     pre_conditions:
-      - {condition: sailor.nerve >= 1, error: The sailor is too shaken to aim.}
+      - {condition: sailor.nerve >= 1, error: The sailor is too shaken to aim., reason: Too shaken to aim., opens: between_levels}
       - {condition: mark.range <= 3, error: The mark is out of range.}
     spends:
       - {resource: shots, amount: 1, holder: sailor}
@@ -184,6 +184,7 @@ fn mechanic(name: &str) -> PackageMechanic {
         &"a".repeat(64),
         &declaration(name, properties, required),
         RUNTIME.as_bytes(),
+        &[],
     )
     .unwrap_or_else(|error| panic!("{name} materializes: {error:?}"))
 }
@@ -253,12 +254,14 @@ impl Watch {
     fn context(&self, parameters: Json) -> MechanicContext {
         MechanicContext {
             campaign_id: "campaign".into(),
+            campaign_revision: 1,
             turn_id: "turn".into(),
             action_id: "action".into(),
             state: self.roots(),
             parameters: parameters.as_object().unwrap().clone(),
             participants: JsonMap::new(),
             choice_resolution: None,
+            by_player: false,
         }
     }
 
@@ -486,6 +489,11 @@ fn price(resource: &str, label: &str, amount: i64) -> Price {
     Price { resource: resource.into(), label: label.into(), amount, key: None }
 }
 
+/// The cost of one payment that takes what it states.
+fn takes(price: Price) -> Cost {
+    Cost { alternatives: vec![price.clone()], takes: vec![price] }
+}
+
 #[test]
 fn the_players_check_gives_the_cost_as_data() {
     let watch = Watch::new(json!({"ann": {"shots": 2, "stamina": 3, "nerve": 1}})).running();
@@ -493,7 +501,10 @@ fn the_players_check_gives_the_cost_as_data() {
     assert_eq!(decision.reason, None);
     assert_eq!(
         decision.cost,
-        vec![Cost { alternatives: vec![price("nerve", "Nerve", 1), price("stamina", "Stamina", 2)] }]
+        vec![Cost {
+            alternatives: vec![price("nerve", "Nerve", 1), price("stamina", "Stamina", 2)],
+            takes: vec![price("nerve", "Nerve", 1)]
+        }]
     );
     assert_eq!(sylvia_engine::exec::spending::cost_text(&decision.cost), "1 Nerve or 2 Stamina");
 }
@@ -504,6 +515,7 @@ fn a_cost_the_player_cannot_pay_is_refused_in_the_engines_own_words() {
     let decision = watch.decide("steady", ann(), &[]);
     assert_eq!(decision.reason.as_deref(), Some("Not enough Nerve or Stamina left"));
     assert_eq!(decision.cost.len(), 1, "the refusing cost comes with it");
+    assert!(decision.cost[0].takes.is_empty());
 }
 
 #[test]
@@ -520,6 +532,7 @@ fn an_options_check_leaves_what_reads_an_input_still_to_pick_to_the_check_on_the
     // On the pick, the mark's precondition decides.
     let far = watch.decide("aim_shot", json!({"sailor": "ann", "mark": "far"}), &[]);
     assert!(far.reason.is_some_and(|reason| reason.contains("out of range")));
+    assert_eq!(far.opens, None, "only the condition that says so opens anything");
     let near = watch.decide("aim_shot", json!({"sailor": "ann", "mark": "near"}), &[]);
     assert_eq!(near.reason, None);
     // Without the mark and without it open, the check refuses as before.
@@ -530,10 +543,12 @@ fn an_options_check_leaves_what_reads_an_input_still_to_pick_to_the_check_on_the
 fn an_options_check_still_refuses_on_what_it_can_read_now() {
     let shaken = Watch::new(json!({"ann": {"shots": 1, "nerve": 0}})).running();
     let option = shaken.decide("aim_shot", ann(), &["mark"]);
-    assert!(option.reason.is_some_and(|reason| reason.contains("too shaken")));
+    assert_eq!(option.reason.as_deref(), Some("Too shaken to aim."));
+    assert_eq!(option.opens.as_deref(), Some("between_levels"));
     let unloaded = Watch::new(json!({"ann": {"shots": 0, "stamina": 0, "nerve": 1}})).running();
     let option = unloaded.decide("aim_shot", ann(), &["mark"]);
     assert_eq!(option.reason.as_deref(), Some("No Loaded shot left"));
+    assert_eq!(option.opens, None, "with the choice made, running out is an ordinary refusal");
 }
 
 #[test]
@@ -541,7 +556,7 @@ fn a_payment_whose_amount_is_still_to_pick_is_left_to_the_pick() {
     let watch = Watch::new(json!({"ann": {"stamina": 1, "nerve": 1}})).running();
     let option = watch.decide("heave", ann(), &["effort"]);
     assert_eq!(option.reason, None);
-    assert_eq!(option.cost, vec![Cost { alternatives: vec![price("stamina", "Stamina", 1)] }]);
+    assert_eq!(option.cost, vec![takes(price("stamina", "Stamina", 1))]);
     let picked = watch.decide("heave", json!({"sailor": "ann", "effort": 2}), &[]);
     assert_eq!(picked.reason.as_deref(), Some("Not enough Nerve left"));
     // An amount that works out to none is no part of the cost.
@@ -558,12 +573,12 @@ fn each_pick_of_an_option_shows_the_cost_that_applies_to_it() {
     assert_eq!((option.reason, option.cost), (None, Vec::new()));
     let both = watch.decide("climb", climb("both"), &[]);
     assert_eq!(both.reason.as_deref(), Some("Not enough Stamina left"));
-    assert_eq!(both.cost, vec![Cost { alternatives: vec![price("stamina", "Stamina", 2)] }]);
-    let bare = watch.decide("climb", climb("bare"), &[]);
     assert_eq!(
-        (bare.reason, bare.cost),
-        (None, vec![Cost { alternatives: vec![price("nerve", "Nerve", 1)] }])
+        both.cost,
+        vec![Cost { alternatives: vec![price("stamina", "Stamina", 2)], takes: Vec::new() }]
     );
+    let bare = watch.decide("climb", climb("bare"), &[]);
+    assert_eq!((bare.reason, bare.cost), (None, vec![takes(price("nerve", "Nerve", 1))]));
     let ladder = watch.decide("climb", climb("ladder"), &[]);
     assert_eq!((ladder.reason, ladder.cost), (None, Vec::new()));
 }

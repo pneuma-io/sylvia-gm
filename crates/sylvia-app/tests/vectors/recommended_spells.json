@@ -1,0 +1,40 @@
+{
+ "about": "What a spell the rules recommend for a companion needs named to be cast, beyond what first_spell_clock.json already gives.",
+ "table": "crates/sylvia-app/tests/vectors/first_spell_clock.json",
+ "recommended": "srd_recommended_choices",
+ "spells": ["spells", "spells_left", "magic_initiate"],
+ "about_lands": "A list of options that each bring spells: where an option's spells are.",
+ "lands": {"list": "land", "sources": "srd_advancement_land_sources", "spells": "srd_advancement_fixed_spells"},
+ "about_sheet": "Lists that only change what the sheet says: proficiencies, Expertise, languages, abilities.",
+ "sheet": ["feat", "increase", "increase_by_dexterity", "primal_knowledge", "expertise", "bonus_proficiencies", "multiclass_skill", "multiclass_instrument", "languages", "skilled", "scholar"],
+ "about_through": "Options that only open a choice whose own list is checked here.",
+ "through": ["lessons_of_the_first_ones_magic_initiate", "wizard"],
+ "about_played": "Options that change what a character can do. srd_lite_scenarios.rs, every_recommended_option_is_used, plays each.",
+ "played": ["defense", "archery", "great_weapon_fighting", "two_weapon_fighting", "protector", "warden", "eldritch_mind", "lessons_of_the_first_ones_skilled",
+  "lessons_of_the_first_ones_alert"],
+ "choices": {
+  "chain_lightning": {"target": "bandit", "targets": ["bandit"]},
+  "chromatic_orb": {"selected_damage_type": "fire"},
+  "cone_of_cold": {"origin_distance": 0},
+  "find_steed": {"created_individual_id": "steed", "created_creature_type": "celestial", "created_actor_placement": "Beside the caster.", "created_actor_distance": 10, "created_actor_position": [0, -10, 0], "created_actor_height": 5, "created_actor_lighting": "bright", "created_actor_space_unoccupied": true, "created_actor_space_visible": true, "created_actor_clear_path": true},
+  "fire_storm": {"origin_distance": 0, "fire_storm_cubes": [{"min": [-10, 20, 0], "origin": [0, 20, 0], "include_origin": true}, {"min": [0, 20, 0], "origin": [0, 20, 0], "include_origin": true}]},
+  "greater_restoration": {"recovery_choice": "exhaustion"},
+  "ice_knife": {"target": "bandit", "targets": ["bandit"]},
+  "ice_storm": {"origin_distance": 0, "environment_origin": [0, 40, 0]},
+  "lesser_restoration": {"selected_restoration_condition": "poisoned"},
+  "lightning_bolt": {"origin_distance": 0, "instant_area_height": 5},
+  "sunburst": {"origin_distance": 0, "sunburst_origin": [55, 55, 0], "sunburst_plane": "material"},
+  "thaumaturgy": {"minor_mode": "booming_voice"},
+  "thunderwave": {"origin_distance": 0}
+ },
+ "about_before": "What must be so of a creature before the spell can be cast on it.",
+ "before": {"greater_restoration": {"friend": {"exhaustion_level": 1, "conditions": ["exhaustion"]}}, "spare_the_dying": {"friend": {"hp": 0, "death_successes": 0, "death_failures": 0, "stable": false}}},
+ "about_answers": "Spells that answer something in a fight. srd_lite_scenarios.rs plays each, in the test named.",
+ "answers": {
+  "counterspell": "a_players_counterspell_stops_a_spell",
+  "divine_smite": "a_divine_smite_adds_its_dice_to_the_hit",
+  "shield": "shield_answers_before_the_mages_first_turn"
+ },
+ "about_removed": "Spells that belong on a list and can't be cast yet, each with its issue. One that can be cast again goes back.",
+ "removed": {}
+}

@@ -31,7 +31,7 @@ use crate::package_library::{
     ENGINE_FEATURE_PANEL_WORKSPACES, GAMEPLAY_SUPPORT_BYTE_LIMIT, GAMEPLAY_SUPPORT_PATH,
 };
 use crate::panel_layout::{parse_panel_layout, PANEL_LAYOUT_BYTE_LIMIT, PANEL_LAYOUT_PATH};
-use crate::schema_admission::validate_json_schema;
+use crate::schema_admission::{validate_json_schema, validate_json_value};
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
 use sylvia_base::{text, Json};
@@ -276,6 +276,10 @@ fn admit(source: &[u8]) -> Result<AdmittedPackageArchive, Fault> {
     for manifest in &manifests {
         for state_schema in &manifest.state_schemas {
             validate_json_schema(&state_schema.schema, "Starting-state schema")?;
+            if let Some(example) = &state_schema.example {
+                let label = format!("The example of state schema '{}'", state_schema.key);
+                validate_json_value(example, &state_schema.schema, &label)?;
+            }
         }
         for declaration in &manifest.participant_artifacts {
             validate_json_schema(&declaration.schema, &format!("Participant artifact {}", declaration.kind))?;

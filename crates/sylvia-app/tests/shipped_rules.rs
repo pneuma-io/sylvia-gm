@@ -38,17 +38,19 @@ fn plays((id, version, sha256): (&str, &str, &str), rule: &str, effects: Json) -
         writers: vec!["dm".into()],
     };
     let mechanic =
-        materialize_package_mechanic(id, version, sha256, &declaration, runtime.to_string().as_bytes())
+        materialize_package_mechanic(id, version, sha256, &declaration, runtime.to_string().as_bytes(), &[])
             .expect("the rule is ready");
     let state = ["state", "entities", "combat"].map(|key| (format!("{id}.{key}"), json!({})));
     let context = MechanicContext {
         campaign_id: "campaign".into(),
+        campaign_revision: 1,
         turn_id: "turn".into(),
         action_id: "action".into(),
         state: JsonMap::from_iter(state),
         parameters: JsonMap::new(),
         participants: JsonMap::new(),
         choice_resolution: None,
+        by_player: false,
     };
     mechanic.execute(&context).expect("the action goes ahead")
 }
@@ -118,7 +120,7 @@ fn one_listed_gap_stands_as_yes_in_the_shipped_packages_only() {
 fn the_list_is_for_two_published_packages_and_does_not_grow() {
     let releases: Vec<&str> = packages().iter().map(|package| package.release.as_str()).collect();
     assert_eq!(releases, ["0.4.1", "0.4.2"]);
-    assert_eq!(gaps().values().map(|values| values.len()).sum::<usize>(), 68);
+    assert_eq!(gaps().values().map(|values| values.len()).sum::<usize>(), 69);
     let repository = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     for package in packages() {
         let kept = repository.join(format!("tests/fixtures/shipped-{}", package.release));

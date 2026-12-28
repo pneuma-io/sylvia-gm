@@ -32,6 +32,7 @@ const SylviaGMFrontend = (() => {
   const {
     beginModelConnection,
     chatgptAccountSnapshot,
+    claudeAccountSnapshot,
     clearStaleDiscoveredProviderCapacity,
     closeSettings,
     continueModelConnection,
@@ -90,14 +91,10 @@ const SylviaGMFrontend = (() => {
   } = window.SylviaSettingsModels;
   const {
     compareRulesetCandidates,
-    confirmSelectedCharacterCard,
     exportRulesetCandidate,
     inspectSelectedRulesetCandidate,
     installSelectedPackage,
     previewRulesetFile,
-    previewSelectedCharacterCard,
-    editCharacterNote,
-    renderCharacterCardPreview,
     refreshRulesetBrowser,
     selectRulesetPackage,
     startImportRepair,
@@ -105,7 +102,17 @@ const SylviaGMFrontend = (() => {
   } = window.SylviaRulesetBrowser;
   const { initSavedCharacterControls } = window.SylviaSavedCharacters;
   const { initLorebookControls } = window.SylviaLorebooks;
-  const { openBuilderChat, refreshCampaignIndex, refreshNavigationIndexes, showHome } = window.SylviaCampaignIndex;
+  const { initWorldImport, openWorldImport } = window.SylviaWorldImport;
+  const {
+    discardConstructionDraft,
+    keepConstructionDraft,
+    openBuilderChat,
+    readStarterPlans,
+    refreshCampaignIndex,
+    refreshNavigationIndexes,
+    showHome,
+    showStarterPlans,
+  } = window.SylviaCampaignIndex;
   const { gamePanels, panelWindowBridge } = window.SylviaGamePanels;
   const { followStoryLatest, openCampaign } = window.SylviaSessionView;
   const { toolResultMarkup } = window.SylviaResultCards;
@@ -210,6 +217,7 @@ const SylviaGMFrontend = (() => {
     },
     { capture: true },
   );
+  /** @type {ReturnType<typeof window.SylviaCharacterChat.create> | null} */
   let characterChat = null;
 
   // The main window's bridge to the desktop host (or the local WebUI): host-commands.js.
@@ -484,19 +492,6 @@ const SylviaGMFrontend = (() => {
     $('install-package-btn').addEventListener('click', () => {
       void installSelectedPackage();
     });
-    $('import-character-card-btn').addEventListener('click', () => {
-      void previewSelectedCharacterCard();
-    });
-    $('character-card-preview-item').addEventListener('change', renderCharacterCardPreview);
-    $('character-card-preview-note-text').addEventListener('input', editCharacterNote);
-    $('confirm-character-card-btn').addEventListener('click', () => {
-      void confirmSelectedCharacterCard();
-    });
-    $('cancel-character-card-btn').addEventListener('click', () => {
-      if (state.characterCardBusy) return;
-      state.pendingCharacterCard = null;
-      $('character-card-preview').hidden = true;
-    });
     initSavedCharacterControls();
     initLorebookControls();
     $('repair-import-btn').addEventListener('click', () => {
@@ -759,7 +754,7 @@ const SylviaGMFrontend = (() => {
       void controllers.readyCampaigns?.open();
     });
     // Character chat is created on first use, so startup does no extra work.
-    $('home-character-chat-btn')?.addEventListener('click', () => {
+    const openCharacterChat = (/** @type {string} */ characterId = '') => {
       characterChat ||=
         window.SylviaCharacterChat?.create({
           document,
@@ -768,8 +763,21 @@ const SylviaGMFrontend = (() => {
           models: () => state.modelChoices,
           defaultModel: defaultModelChoice,
           error: friendlyCommandError,
+          bringIn: openWorldImport,
         }) || null;
-      void characterChat?.open();
+      void characterChat?.open(characterId);
+    };
+    $('home-character-chat-btn')?.addEventListener('click', () => openCharacterChat());
+    initWorldImport({
+      startCampaign: () => {
+        characterChat?.close();
+        closeSettings();
+        void startCampaignBuilder();
+      },
+      chatWith: (/** @type {string} */ characterId) => {
+        closeSettings();
+        openCharacterChat(characterId);
+      },
     });
     $('home-build-btn').addEventListener('click', () => {
       void startBuilderChat();
@@ -870,7 +878,12 @@ const SylviaGMFrontend = (() => {
     $('save-reusable-plan-btn').addEventListener('click', () => {
       void saveReusableCampaignPlan();
     });
-    $('cancel-construction-btn').addEventListener('click', showHome);
+    $('cancel-construction-btn').addEventListener('click', () => {
+      void keepConstructionDraft();
+    });
+    $('discard-construction-btn').addEventListener('click', () => {
+      void discardConstructionDraft();
+    });
     $('rename-campaign-btn').addEventListener('click', () => {
       void renameSelectedCampaign();
     });
@@ -1052,6 +1065,16 @@ const SylviaGMFrontend = (() => {
     });
   }
 
+  /** Whether a saved model comes from the kind of connection `preset`. @param {string} preset */
+  function savedModelOf(preset) {
+    return state.modelChoices.some((/** @type {{ provider_id: string }} */ choice) =>
+      state.providerSettings?.configured?.some(
+        (/** @type {{ provider_id: string, preset_id?: string }} */ provider) =>
+          provider.provider_id === choice.provider_id && provider.preset_id === preset,
+      ),
+    );
+  }
+
   // Tutorials observe safe projections and navigate existing pages; they own no application commands.
   function initTutorials() {
     if (controllers.tutorials || !window.SylviaTutorials) return;
@@ -1073,15 +1096,13 @@ const SylviaGMFrontend = (() => {
             state.activeCampaignId === state.constructionDraftId &&
             state.activeSessionRole === 'builder',
           builder: state.view === 'session' && state.activeSessionRole === 'builder' && !state.activeCampaignId,
+          starter: state.starterPlans.length > 0,
           modelReady: Boolean(defaultModelChoice()),
           hasModels: state.modelChoices.length > 0,
           signedIn: chatgptAccountSnapshot().signed_in === true,
-          subscriptionModel: state.modelChoices.some((/** @type {{ provider_id: string }} */ choice) =>
-            state.providerSettings?.configured?.some(
-              (/** @type {{ provider_id: string, preset_id?: string }} */ provider) =>
-                provider.provider_id === choice.provider_id && provider.preset_id === 'chatgpt_subscription',
-            ),
-          ),
+          claudeSignedIn: claudeAccountSnapshot().signed_in === true,
+          subscriptionModel: savedModelOf('chatgpt_subscription'),
+          claudeModel: savedModelOf('claude_runtime'),
           modelEditorReady: state.modelEditor.step === 'model',
           interviewStep:
             state.activeCampaignId && state.activeCampaignId === state.constructionDraftId
@@ -1091,6 +1112,7 @@ const SylviaGMFrontend = (() => {
           localRoute: state.modelEditor.route === 'local',
         };
       },
+      readStarters: readStarterPlans,
       navigate: async (/** @type {string} */ route) => {
         // The guide's own route keeps an open Ready dialog and the player's choices in it.
         if (route !== 'ready') controllers.readyCampaigns?.close();
@@ -1106,6 +1128,9 @@ const SylviaGMFrontend = (() => {
             state.activeSessionRole !== 'builder'
           )
             showHome();
+        } else if (route === 'starter') {
+          closeSettings();
+          await showStarterPlans();
         } else if (route === 'ready') {
           closeSettings();
           await controllers.readyCampaigns?.open();
@@ -1114,9 +1139,10 @@ const SylviaGMFrontend = (() => {
           // Retain an already-open editor and anything the player has entered.
           if ($('provider-editor').hidden || state.modelEditor.route !== route) beginModelConnection(route);
         } else {
-          // Account guides target the ChatGPT flow, so the switch shows it.
+          // The switch shows the account the guide is about.
           if (route === 'accounts') state.accountView = 'chatgpt';
-          openSettings(route);
+          if (route === 'claude') state.accountView = 'claude';
+          openSettings(route === 'claude' ? 'accounts' : route);
         }
       },
     });

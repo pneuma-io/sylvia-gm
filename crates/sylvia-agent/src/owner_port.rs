@@ -284,6 +284,32 @@ pub trait TurnOwner: OpeningReads {
         Box::pin(async { Ok(None) })
     }
 
+    /// The turn ends the campaign's Ruleset declares (`sylvia_app::authority::turn_end`).
+    fn turn_ends<'a>(&'a self, campaign_id: &'a str) -> BoxFuture<'a, CodedResult<Vec<String>>> {
+        let _ = campaign_id;
+        Box::pin(async { Ok(Vec::new()) })
+    }
+
+    /// The GM-controlled actor whose turn is up, in play that goes by turns
+    /// (`sylvia_app::authority::turn_end`).
+    fn gm_turn_up<'a>(
+        &'a self,
+        campaign_id: &'a str,
+    ) -> BoxFuture<'a, CodedResult<Option<sylvia_app::authority::turn_end::TurnUp>>> {
+        let _ = campaign_id;
+        Box::pin(async { Ok(None) })
+    }
+
+    /// The turn that is open now (`sylvia_app::authority::turn_end`). An owner without a declared
+    /// turn end has none.
+    fn open_turn<'a>(
+        &'a self,
+        campaign_id: &'a str,
+    ) -> BoxFuture<'a, CodedResult<Option<sylvia_app::authority::turn_end::OpenTurn>>> {
+        let _ = campaign_id;
+        Box::pin(async { Ok(None) })
+    }
+
     /// The saved attempt facts the activity indicator reads, without the conversation.
     fn session_activity_basis<'a>(
         &'a self,
@@ -373,19 +399,6 @@ pub trait TurnOwner: OpeningReads {
         message_id: &'a str,
         choice: &'a JsonMap,
     ) -> BoxFuture<'a, Result<String, AuthorityFailure>>;
-
-    /// The level-up card's choices as the player's OOC request, checked against the character's
-    /// current offer. An owner without level-up cards refuses them.
-    fn level_up_choice_text<'a>(
-        &'a self,
-        _session_id: &'a str,
-        _message_id: &'a str,
-        _choice: &'a JsonMap,
-    ) -> BoxFuture<'a, Result<String, AuthorityFailure>> {
-        Box::pin(async move {
-            Err(AuthorityFailure::Domain(DomainError::command_rejected("Level-up cards are unavailable")))
-        })
-    }
 
     fn player_action_response_basis<'a>(
         &'a self,

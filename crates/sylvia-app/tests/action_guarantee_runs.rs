@@ -12,7 +12,8 @@ const NAMESPACE: &str = "test.guarantees";
 
 /// Two pending kinds: `cast` windows, a mapping keyed by id, completed or released; and a
 /// `fall`, one at a time, which only landing ends (and which ending a turn can open, with a
-/// Feather Fall choice when it lands). Each opener writes what its completion checks.
+/// Feather Fall choice when it lands). A `volley` takes one completion for
+/// each arrow left, and may wait for another state. Each opener writes what its completion checks.
 const RUNTIME: &str = r"
 sylvia_gm_runtime:
   format: 1
@@ -37,6 +38,22 @@ action_guarantees:
       complete: {tool: land_fall, id_parameter: who}
       abandon: null
       no_abandon_reason: a fall always lands
+      lifetime: turn_bound
+    - kind: volley
+      collection: state.pending
+      kind_field: kind
+      open_when: {field: status, equals: open}
+      opened_by: [begin_volley, end_turn]
+      complete: {tool: loose_arrow, id_parameter: pending_id}
+      abandon: {tool: release_cast, id_parameter: pending_id}
+      lifetime: turn_bound
+    - kind: dart
+      collection: state.pending
+      kind_field: kind
+      open_when: {field: status, equals: open}
+      opened_by: [begin_cast]
+      complete: {tool: throw_dart, id_parameter: pending_id}
+      abandon: {tool: release_cast, id_parameter: pending_id}
       lifetime: turn_bound
     - kind: charge
       collection: state.charges
@@ -71,6 +88,46 @@ tools:
       - {name: pending_id, type: string}
     effects:
       - set: {field: 'state.pending.{pending_id}.status', value: '''released'''}
+  begin_volley:
+    parameters:
+      - {name: pending_id, type: string}
+      - {name: arrows, type: integer}
+      - {name: waits_for, type: string, required: false, default: ''}
+    effects:
+      - set:
+          field: 'state.pending.{pending_id}'
+          value: {kind: '''volley''', status: '''open''', arrows: arrows, waits_for: waits_for, stuck: false}
+  loose_arrow:
+    parameters:
+      - {name: pending_id, type: string}
+      - {name: pending, type: object, from_state: state.pending}
+    effects:
+      - require:
+          condition: pending[pending_id].waits_for == '' or pending[pending[pending_id].waits_for].status != 'open'
+          error: Another action comes first.
+      - condition: pending[pending_id].stuck == false
+        on_true:
+          - dice: {expression: 1d100}
+            store_as: _shot
+          - set: {field: _arrow, value: 'pending[pending_id].arrows'}
+          - set: {field: 'state.shots.{pending_id}.arrow_{_arrow}', value: _shot.total}
+          - set: {field: 'state.pending.{pending_id}.arrows', value: 'pending[pending_id].arrows - 1'}
+          - set: {field: 'state.pending.{pending_id}.status', value: '''completed'''}
+            condition: pending[pending_id].arrows == 1
+    metadata:
+      result_card: {version: 1, footprint: inline, title: Arrow loosed}
+  throw_dart:
+    parameters:
+      - {name: pending_id, type: string}
+    effects:
+      - dice: {expression: 1d100}
+        store_as: _throw
+      - set: {field: _dart, value: state.darts}
+      - set: {field: 'state.throws.dart_{_dart}', value: _throw.total}
+      - set: {field: state.darts, value: state.darts - 1}
+      - set: {field: 'state.pending.{pending_id}.left', value: state.darts}
+      - set: {field: 'state.pending.{pending_id}.status', value: '''completed'''}
+        condition: state.darts == 0
   sneaky_cast:
     parameters:
       - {name: pending_id, type: string}
@@ -93,6 +150,7 @@ tools:
       - {name: fall, type: object, from_state: state.fall}
     effects:
       - require: {condition: fall.lands == true, error: The fall has nowhere to land.}
+      - require: {condition: fall.clear_ground != true or state.shots == null, error: Arrows lie where it would land.}
       - condition: fall.feather == true
         on_true:
           - request_choice:
@@ -120,11 +178,19 @@ tools:
     parameters:
       - {name: drop, type: string, required: false, default: ''}
       - {name: feather, type: boolean, required: false, default: false}
+      - {name: clear_ground, type: boolean, required: false, default: false}
+      - {name: volley, type: integer, required: false, default: 0}
     effects:
       - set: {field: state.turn_ended, value: true}
+      - condition: volley > 0
+        on_true:
+          - set:
+              field: state.pending.late
+              value: {kind: '''volley''', status: '''open''', arrows: volley, waits_for: '''''', stuck: false}
       - condition: drop != ''
         on_true:
-          - set: {field: state.fall, value: {kind: '''fall''', who: drop, lands: true, feather: feather}}
+          - set: {field: state.fall, value: {kind: '''fall''', who: drop, lands: true, feather: feather,
+                                          clear_ground: clear_ground}}
   end_fight:
     parameters: []
     effects:
@@ -156,7 +222,15 @@ fn mechanic(name: &str) -> PackageMechanic {
         "begin_cast" => &[("pending_id", "string", true), ("valid", "boolean", false)],
         "begin_fall" => &[("who", "string", true), ("lands", "boolean", false)],
         "begin_charge" | "complete_charge" => &[("charge_id", "string", true)],
-        "end_turn" => &[("drop", "string", false), ("feather", "boolean", false)],
+        "begin_volley" => {
+            &[("pending_id", "string", true), ("arrows", "integer", true), ("waits_for", "string", false)]
+        }
+        "end_turn" => &[
+            ("drop", "string", false),
+            ("feather", "boolean", false),
+            ("clear_ground", "boolean", false),
+            ("volley", "integer", false),
+        ],
         "end_fight" => &[],
         _ => &[("pending_id", "string", true)],
     };
@@ -166,6 +240,7 @@ fn mechanic(name: &str) -> PackageMechanic {
         &"a".repeat(64),
         &declaration(name, inputs),
         RUNTIME.as_bytes(),
+        &[],
     )
     .unwrap_or_else(|error| panic!("{name} materializes: {error:?}"))
 }
@@ -175,12 +250,14 @@ fn context(state: &Json, parameters: Json) -> MechanicContext {
     roots.insert(format!("{NAMESPACE}.state"), state.clone());
     MechanicContext {
         campaign_id: "campaign".into(),
+        campaign_revision: 1,
         turn_id: "turn".into(),
         action_id: "action".into(),
         state: roots,
         parameters: parameters.as_object().unwrap().clone(),
         participants: JsonMap::new(),
         choice_resolution: None,
+        by_player: false,
     }
 }
 
@@ -258,6 +335,113 @@ fn ending_the_turn_resolves_open_casts_first() {
     assert_eq!(listed[0]["result_card"]["title"], "Cast resolved");
 }
 
+/// An action that takes several steps takes them all before the turn ends, however many there are,
+/// each with its own dice.
+#[test]
+fn ending_the_turn_finishes_an_action_of_any_number_of_steps() {
+    for arrows in [1, 2, 7, 60] {
+        let begun = call("begin_volley", &json!({}), json!({"pending_id": "a", "arrows": arrows})).unwrap();
+        let state = state_after(&json!({}), &begun);
+        for boundary in ["end_turn", "end_fight"] {
+            let outcome = call(boundary, &state, json!({})).unwrap();
+            let after = state_after(&state, &outcome);
+            assert_eq!(after["pending"]["a"]["status"], "completed", "{boundary}, {arrows} arrows");
+            assert_eq!(outcome.result["resolved_first"].as_array().unwrap().len(), arrows);
+            let shots: std::collections::BTreeSet<i64> = after["shots"]["a"]
+                .as_object()
+                .unwrap()
+                .values()
+                .map(|shot| shot.as_i64().unwrap())
+                .collect();
+            assert!(arrows < 7 || shots.len() > 1, "each arrow rolls for itself: {shots:?}");
+        }
+    }
+}
+
+/// So does one the turn end opens itself.
+#[test]
+fn an_action_the_turn_end_opens_takes_every_step_in_the_same_call() {
+    let outcome = call("end_turn", &json!({}), json!({"volley": 3})).unwrap();
+    assert_eq!(state_after(&json!({}), &outcome)["pending"]["late"]["status"], "completed");
+    assert_eq!(outcome.result["resolved_after"].as_array().unwrap().len(), 3);
+}
+
+/// Trying again rolls nothing again: a turn end that is refused and then repeated, in another call
+/// and another reply, gives the unfinished action the rolls it had.
+#[test]
+fn trying_to_end_the_turn_again_gives_the_same_rolls() {
+    let falls = |lands: bool| {
+        json!({"fall": {"kind": "fall", "who": "neri", "lands": lands},
+               "pending": {"a": {"kind": "volley", "status": "open", "arrows": 4, "waits_for": "", "stuck": false}}})
+    };
+    refusal(call("end_turn", &falls(false), json!({})));
+    let shots = |turn: &str, action: &str, campaign_revision: i64| {
+        let state = falls(true);
+        let (turn_id, action_id) = (turn.into(), action.into());
+        let again = MechanicContext { campaign_revision, turn_id, action_id, ..context(&state, json!({})) };
+        state_after(&state, &mechanic("end_turn").execute(&again).unwrap())["shots"]["a"].clone()
+    };
+    let first = shots("turn", "first-try", 5);
+    assert_eq!(first.as_object().unwrap().len(), 4, "{first}");
+    assert_eq!(first, shots("next-turn", "second-try", 5));
+    // The same action left open on a later occasion, with everything else as it was, rolls anew.
+    assert_ne!(first, shots("next-turn", "second-try", 9));
+}
+
+/// Two actions left open take as many steps as they need, however many that is together.
+#[test]
+fn two_long_actions_are_both_finished() {
+    let volley = json!({"kind": "volley", "status": "open", "arrows": 40, "waits_for": "", "stuck": false});
+    let state = json!({"pending": {"a": volley.clone(), "b": volley}});
+    let outcome = call("end_turn", &state, json!({})).unwrap();
+    assert_eq!(outcome.result["resolved_first"].as_array().unwrap().len(), 80);
+    let after = state_after(&state, &outcome);
+    assert_eq!(
+        (&after["pending"]["a"]["status"], &after["pending"]["b"]["status"]),
+        (&json!("completed"), &json!("completed"))
+    );
+}
+
+/// Each step has dice of its own, also when the exit is given nothing but the action's id.
+#[test]
+fn steps_that_see_only_the_action_roll_apart() {
+    let state = json!({"pending": {"a": {"kind": "dart", "status": "open"}}, "darts": 12});
+    let outcome = call("end_turn", &state, json!({})).unwrap();
+    let after = state_after(&state, &outcome);
+    let throws: std::collections::BTreeSet<String> =
+        after["throws"].as_object().unwrap().values().map(Json::to_string).collect();
+    assert!(throws.len() > 1, "each dart rolls for itself: {after}");
+}
+
+/// An action waiting for another one is finished after it, whichever was opened last, and isn't
+/// given up in the meantime.
+#[test]
+fn an_action_that_waits_for_another_is_finished_after_it() {
+    for (first, second) in [("a", "b"), ("b", "a")] {
+        let mut state = json!({});
+        for id in [first, second] {
+            let waits_for = if id == "b" { "a" } else { "" };
+            state["pending"][id] = json!({"kind": "volley", "status": "open", "arrows": 2, "waits_for": waits_for,
+                                          "stuck": false});
+        }
+        let after = state_after(&state, &call("end_turn", &state, json!({})).unwrap());
+        for id in ["a", "b"] {
+            assert_eq!(after["pending"][id]["status"], "completed", "{id}, opened {first} then {second}");
+        }
+    }
+}
+
+/// A step that changes nothing would never finish, so it is reported as the Ruleset's defect.
+#[test]
+fn a_step_that_leaves_the_action_as_it_was_is_a_defect() {
+    let state = json!({"pending": {"a": {"kind": "volley", "status": "open", "arrows": 1, "waits_for": "",
+                                         "stuck": true}}});
+    match call("end_turn", &state, json!({})) {
+        Err(MechanicFailure::Failed { cause, .. }) => assert_eq!(cause.as_deref(), Some("volley \"a\"")),
+        other => panic!("expected a defect, got {other:?}"),
+    }
+}
+
 /// A cast that cannot complete at the boundary is released by its abandon exit.
 #[test]
 fn a_cast_that_can_no_longer_complete_is_released_at_the_turn_end() {
@@ -332,6 +516,24 @@ fn a_fall_the_turn_end_opens_that_needs_a_choice_is_left_open() {
         (&json!("fall"), &json!("wolf"), &json!("land_fall"))
     );
     assert!(left["reason"].as_str().unwrap().contains("player's choice"), "{left}");
+    assert_eq!(left["waits_for_choice"], true);
+}
+
+/// A fall that could land when the turn end opened it, and can't after the arrow the same call looses,
+/// stays open too. It waits for nothing of the player's, and the result says so.
+#[test]
+fn a_fall_the_turn_end_opens_that_is_refused_waits_for_no_choice() {
+    let ends = json!({"drop": "wolf", "clear_ground": true, "volley": 1});
+    let outcome = call("end_turn", &json!({}), ends).unwrap();
+    let after = state_after(&json!({}), &outcome);
+    assert_eq!(after["turn_ended"], true);
+    assert_eq!(after["fall"]["who"], "wolf");
+    assert_eq!(outcome.result["resolved_after"][0]["tool"], "loose_arrow");
+    assert_eq!(
+        outcome.result["left_open"],
+        json!([{"kind": "fall", "id": "wolf", "exit": "land_fall",
+                "reason": "Arrows lie where it would land.", "waits_for_choice": false}])
+    );
 }
 
 /// Openers the declaration doesn't name still run; the outcome reports the gap.
@@ -351,7 +553,7 @@ fn a_runtime_without_the_section_is_unchanged() {
     let declaration =
         declaration("begin_cast", &[("pending_id", "string", true), ("valid", "boolean", false)]);
     let mechanic =
-        materialize_package_mechanic(NAMESPACE, "1.0.0", &"b".repeat(64), &declaration, bare.as_bytes())
+        materialize_package_mechanic(NAMESPACE, "1.0.0", &"b".repeat(64), &declaration, bare.as_bytes(), &[])
             .unwrap();
     let outcome = mechanic.execute(&context(&json!({}), json!({"pending_id": "a", "valid": false}))).unwrap();
     assert_eq!(state_after(&json!({}), &outcome)["pending"]["a"]["valid"], false);
@@ -426,6 +628,7 @@ fn measured(state: &Json, parameters: Json) -> Result<(JsonMap, Vec<Json>), Mech
         &"c".repeat(64),
         &declaration("throw", &inputs),
         FACTS_RUNTIME.as_bytes(),
+        &[],
     )
     .unwrap();
     sylvia_app::action_guarantees::measure_facts(&mechanic, &throw_schema(), &context(state, parameters))
@@ -490,6 +693,7 @@ fn measured_listed(state: &Json, parameters: Json) -> Result<(JsonMap, Vec<Json>
         &"c".repeat(64),
         &declaration("throw_either", &inputs),
         FACTS_RUNTIME.as_bytes(),
+        &[],
     )
     .unwrap();
     sylvia_app::action_guarantees::measure_facts(&mechanic, &listed_schema(), &context(state, parameters))
@@ -563,6 +767,7 @@ fn a_failed_measurement_keeps_the_gm_values_and_says_so() {
         &"c".repeat(64),
         &declaration("throw", &inputs),
         broken.as_bytes(),
+        &[],
     )
     .unwrap();
     let mapped = json!({"spots": {"bard": 0, "wolf": 25}});
@@ -609,6 +814,24 @@ fn the_package_check_names_each_problem() {
             "throw.thrower has no role: mark it x-sylvia-gm-fact, or x-sylvia-gm-role choice or ruling",
             "throw.target_distance is the fact 'sight', which the facts tool doesn't list",
             "throw.target_distance's fact to 'victim' is not an input of throw",
+            "throw.gear is a bare object; give its shape",
+        ]
+    );
+    // The answers to a level's choices are checked against what is on offer, so the action that takes
+    // the level may leave their shape open. No other input or tool may.
+    let answers = json!({"type": "object", "x-sylvia-gm-role": "choice"});
+    let with_answers = |name: &str| {
+        let mut tool = declaration(name, &[]);
+        tool.input_schema["properties"] = json!({"picks": answers, "gear": answers});
+        tool
+    };
+    let level = [with_answers("take_rank"), with_answers("throw")];
+    let declared = format!("{FACTS_RUNTIME}character_building: {{advancement: {{action: take_rank}}}}\n");
+    assert_eq!(
+        sylvia_app::action_guarantees::package_problems(NAMESPACE, &level, declared.as_bytes()),
+        [
+            "take_rank.gear is a bare object; give its shape",
+            "throw.picks is a bare object; give its shape",
             "throw.gear is a bare object; give its shape",
         ]
     );

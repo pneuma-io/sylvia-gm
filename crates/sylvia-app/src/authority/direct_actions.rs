@@ -3,13 +3,18 @@
 //!
 //! The action runs under the direct-action work (refused while GM work runs), is identified by
 //! its control (`player_control_origin`), previews or confirms the same visible intent, and
-//! executes as a GM action does, with its origin. A control is a saved result card's button or a
+//! executes as a GM action does, with its origin. A control is a saved result card's button, the
+//! level-up card ([`super::advancement`]) or a
 //! panel's action: an inventory, piece table, party or unit list, tactical grid, coordinate map or
 //! network graph surface. A panel's preview carries its segment preview, and a confirmation is
 //! checked again against the player-known map.
 
 use super::actions::{execute_action_in_work, ActionError, ActionExecution, ExecuteOptions};
+use super::failure::Failure;
+use super::level_trial::{action_for, action_parameters};
+use super::picks;
 use super::queued_steps::{self, Queued, NOT_NOW};
+use crate::character_building::Stage;
 use crate::common::{rejected, rejected_with};
 use crate::package_mechanic::{PlayerActionChecker, Seen};
 use crate::player_actions::{Confirmation, ResponsePolicy};
@@ -18,7 +23,8 @@ use std::collections::BTreeSet;
 use sylvia_base::hash::sha256_hex;
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{
-    owned_payload, validate_authority_identity, ActionCommand, ActionReceipt, CampaignSnapshot, WriterRole,
+    owned_payload, validate_authority_identity, ActionCommand, ActionReceipt, CampaignSnapshot,
+    CampaignState, WriterRole,
 };
 use sylvia_domain::json_read::same_value;
 use sylvia_domain::package_library::canonical_json_bytes;
@@ -26,6 +32,7 @@ use sylvia_domain::package_library::Renderer;
 use sylvia_domain::player_actions::{control_kind, ControlKind};
 use sylvia_domain::DomainError;
 use sylvia_engine::exec::spending::{Cost, TurnCount};
+use sylvia_engine::ruleset::character_building::ACTION_PARAMETERS;
 use sylvia_engine::spatial::player_known;
 use sylvia_store::mechanics_choices::awaiting_receipt;
 use sylvia_store::{AuthorityStore, StoreError, StoreHandle};
@@ -136,24 +143,6 @@ enum Prepared {
     },
 }
 
-/// A failure on the store thread: the domain's error unchanged, or a store failure.
-pub(super) enum Failure {
-    Domain(DomainError),
-    Store(StoreError),
-}
-
-impl From<DomainError> for Failure {
-    fn from(error: DomainError) -> Self {
-        Self::Domain(error)
-    }
-}
-
-impl From<StoreError> for Failure {
-    fn from(error: StoreError) -> Self {
-        Self::Store(error)
-    }
-}
-
 impl From<Failure> for ActionError {
     fn from(failure: Failure) -> Self {
         match failure {
@@ -223,9 +212,13 @@ fn prepare(
     if pending.is_some() {
         return Err(rejected("Resolve the pending mechanics choice first"));
     }
-    let panel = control_kind(&request.source) == Some(ControlKind::Panel);
+    let kind = control_kind(&request.source);
+    let panel = kind == Some(ControlKind::Panel);
+    let level_up = kind == Some(ControlKind::LevelUp);
     let control = if panel {
         resolve_panel_control(store, &snapshot, &request.source, &request.selection, request.preview_only)?
+    } else if level_up {
+        resolve_level_up(store, &snapshot.state, &request.selection)?
     } else {
         resolve_card_control(store, &snapshot, &request.source, &request.selection)?
     };
@@ -253,11 +246,15 @@ fn prepare(
         &participant_ids,
     )?;
     let control_scope = player_control_scope(store, &snapshot.state)?;
-    crate::player_actions::validate_player_control(
-        control_scope.as_ref(),
-        &control.parameters,
-        control.actor_parameter.as_deref(),
-    )?;
+    // A level is the player's to take outside their turns too, and before the adventure starts, when
+    // no other control is open. Its own rules say when it isn't.
+    if !level_up {
+        crate::player_actions::validate_player_control(
+            control_scope.as_ref(),
+            &control.parameters,
+            control.actor_parameter.as_deref(),
+        )?;
+    }
     check_player_action(&control.tool, &control.parameters, &snapshot.state, request.preview_only)?;
     // Confirm the same visible intent; execution keeps the independently bound full-scene route.
     // The confirmed identity is the player's own selection, never the measured facts: the preview
@@ -330,6 +327,35 @@ fn prepare(
     })
 }
 
+/// The card's button: the Ruleset's action, for the character and the picks in `selection`, which says
+/// `between_levels` for a choice outside a level. The action checks the picks itself.
+fn resolve_level_up(
+    store: &AuthorityStore,
+    state: &CampaignState,
+    selection: &Json,
+) -> Result<ResolvedControl, Failure> {
+    let stage = match selection.get("between_levels") {
+        None => Stage::Advancement,
+        Some(_) => Stage::BetweenLevels,
+    };
+    let keys = if stage == Stage::BetweenLevels { 3 } else { 2 };
+    let named = selection.get("between_levels").is_none_or(|named| *named == json!(true));
+    let (Some(character), Some(picks @ Json::Object(_)), true) = (
+        selection.get("character").and_then(Json::as_str),
+        selection.get("picks"),
+        named && selection.as_object().is_some_and(|selection| selection.len() == keys),
+    ) else {
+        return Err(rejected("The level-up card sent something other than a character and picks"));
+    };
+    let Some(tool) = action_for(store, &state.campaign_id, stage)? else {
+        return Err(rejected("This card is unavailable"));
+    };
+    let label = if stage == Stage::BetweenLevels { "Choose" } else { "Level up" };
+    let parameters = action_parameters(character, picks);
+    let actor_parameter = Some(ACTION_PARAMETERS[0].into());
+    Ok(ResolvedControl { tool, parameters, label: label.into(), actor_parameter })
+}
+
 /// An immutable saved button, validated against the current package.
 pub(super) fn resolve_card_control(
     store: &AuthorityStore,
@@ -341,6 +367,9 @@ pub(super) fn resolve_card_control(
         return Err(rejected("Result-card actions do not accept replacement parameters"));
     }
     let unavailable = || rejected("The saved card action is unavailable");
+    if control_kind(source) == Some(ControlKind::LevelUp) {
+        return Err(unavailable());
+    }
     let source_action = source.get("action_id").cloned().unwrap_or(Json::Null);
     let original = snapshot
         .actions
@@ -395,9 +424,10 @@ pub(super) fn player_control_scope(
     let Some(declared) = super::content_reads::decision_scope_declaration(store, state)? else {
         return Ok(None);
     };
-    crate::decision_scope::project_player_control_scope(state, &declared)
+    let state = super::level_trial::in_play(store, state, &declared)?;
+    crate::decision_scope::project_player_control_scope(&state, &declared)
         .map(Some)
-        .map_err(|error| Failure::Store(super::snapshots::projection_rejected(error)))
+        .map_err(|error| Failure::Store(super::common::projection_rejected(error)))
 }
 
 /// The participants' context payloads, as the package checks read them.
@@ -406,7 +436,7 @@ fn participants(state: &sylvia_domain::authority::CampaignState) -> JsonMap {
         .participants
         .iter()
         .map(|participant| {
-            (participant.fields().participant_id.clone(), super::actions::participant_context(participant))
+            (participant.fields().participant_id.clone(), super::common::participant_context(participant))
         })
         .collect()
 }
@@ -434,17 +464,19 @@ pub(super) fn measured_parameters(
         .participants
         .iter()
         .map(|participant| {
-            (participant.fields().participant_id.clone(), super::actions::participant_context(participant))
+            (participant.fields().participant_id.clone(), super::common::participant_context(participant))
         })
         .collect();
     let context = sylvia_domain::authority::MechanicContext {
         campaign_id: campaign.campaign_id.clone(),
+        campaign_revision: campaign.revision,
         turn_id: String::new(),
         action_id: String::new(),
         state: campaign.state.clone(),
         parameters: parameters.clone(),
         participants,
         choice_resolution: None,
+        by_player: true,
     };
     match crate::action_guarantees::measure_facts(&tool.execute, &tool.input_schema, &context) {
         Ok((measured, _)) => Ok(measured),
@@ -475,7 +507,10 @@ pub(super) fn check_player_action(
 
 /// The campaign's state and participants as a package check reads them: whole, or as the
 /// player's view, which sees only known geometry. Made once for every check of one read.
-fn seen_of(campaign: &sylvia_domain::authority::CampaignState, player_view: bool) -> Result<Seen, Failure> {
+pub(super) fn seen_of(
+    campaign: &sylvia_domain::authority::CampaignState,
+    player_view: bool,
+) -> Result<Seen, Failure> {
     let mut seen = Seen { state: campaign.state.clone(), participants: participants(campaign) };
     if player_view {
         let known = |value: JsonMap| -> Result<JsonMap, Failure> {
@@ -509,18 +544,33 @@ pub(super) fn decide_player_action(
     let decision = checker.decide(parameters, seen, open);
     match decision.reason {
         None => Ok(decision.cost),
+        Some(reason) if decision.opens.as_deref() == Some(OPENS) => {
+            Err(rejected_with(&reason, CHOICES_MISSING))
+        }
         Some(reason) => Err(rejected_with(&reason, "player_action_unavailable")),
     }
 }
 
-/// The current lock's player UI surfaces, projected with the lock's capabilities.
+/// The one card a precondition's `opens` can name: the character's choices outside a level.
+const OPENS: &str = "between_levels";
+/// The code of a refusal that card answers.
+const CHOICES_MISSING: &str = "choices_missing";
+
+/// Whether the character's card of choices outside a level answers this refusal.
+fn answered_by_choices(failure: &Failure) -> bool {
+    matches!(failure, Failure::Domain(DomainError::Rejected { code, .. }) if code == CHOICES_MISSING)
+}
+
+/// The current lock's player UI surfaces, projected with the lock's capabilities, with a control
+/// for each feature a character can use.
 pub(super) fn player_surfaces(store: &AuthorityStore, campaign_id: &str) -> Result<Vec<JsonMap>, Failure> {
     let lock = store.current_package_lock(campaign_id)?.package_lock;
     let capabilities: Vec<String> =
         lock.entries().iter().flat_map(|entry| entry.capabilities().iter().cloned()).collect();
     let (prompts, ui) = store.package_surfaces_for_current_lock(campaign_id)?;
     let surfaces = crate::package_library::project_surfaces(&prompts, &ui, &capabilities)?.ui_surfaces;
-    Ok(crate::launch_compatibility::player_ui_surfaces(&surfaces, &lock)?)
+    let surfaces = crate::launch_compatibility::player_ui_surfaces(&surfaces, &lock)?;
+    super::feature_controls::expanded(store, campaign_id, surfaces)
 }
 
 /// The first mapping in a list whose `id` is `wanted`.
@@ -625,6 +675,8 @@ pub(super) fn bind_panel_control(
         Err(_) => return Err(no_rule()),
     };
     let Some(Json::Object(fixed)) = action.get("params") else { return Err(invalid()) };
+    let (selection, picked) = picks::taken(selection)?;
+    let selection = &selection;
     let renderer = Renderer::named(surface.get("renderer"));
     let surface_source = surface.get("source").unwrap_or(&Json::Null);
     let (state, participants) = (&snapshot.state.state, &snapshot.state.participants);
@@ -632,7 +684,7 @@ pub(super) fn bind_panel_control(
         Ok(crate::tactical_grid::resolve_surface_source(surface_source, state, participants)?)
     };
     let bindings = action.get("bindings").filter(|bindings| !bindings.is_null());
-    let parameters = match (bindings, renderer) {
+    let mut parameters = match (bindings, renderer) {
         (None, _) => {
             if sylvia_domain::json_read::is_set(selection) {
                 return Err(invalid());
@@ -744,7 +796,17 @@ pub(super) fn bind_panel_control(
         }
         _ => None,
     };
-    let label = sylvia_domain::json_read::python_text(action.get("label").unwrap_or(&panel_action_id));
+    let mut label = sylvia_domain::json_read::python_text(action.get("label").unwrap_or(&panel_action_id));
+    if action.contains_key("choices") || !picked.is_empty() {
+        let character = binding_actor.as_ref().and_then(|input| parameters.get(input)).and_then(Json::as_str);
+        let names = super::actions::character_names(&snapshot.state, &tool.package_id, character);
+        let called =
+            picks::filled(action, tool.check_player_action.as_ref(), &names, picked, &mut parameters)?;
+        // Two presses that differ only in a pick read differently in the queue.
+        if !called.is_empty() {
+            label = format!("{label}: {}", called.join(", "));
+        }
+    }
     let actor_parameter = tool.player_controls.actor_parameter.clone().or(binding_actor);
     let mut control = ResolvedControl { tool, parameters, label, actor_parameter };
     fill_copied_inputs(&mut control);
@@ -1452,6 +1514,7 @@ fn availability_on(
         let mut reason = moment.closed().map(str::to_owned);
         let mut presentation = JsonMap::new();
         let mut cost = Vec::new();
+        let mut opens = false;
         if reason.is_none() {
             match check_one(
                 store,
@@ -1461,12 +1524,19 @@ fn availability_on(
                 request.as_object().expect("validated"),
             ) {
                 Ok((shown, paid)) => (presentation, cost) = (shown, paid),
-                Err(failure) => reason = Some(availability_reason(failure)?),
+                Err(failure) => {
+                    opens = answered_by_choices(&failure);
+                    reason = Some(availability_reason(failure)?);
+                }
             }
         }
         let mut result = JsonMap::new();
         result.insert("available".into(), reason.is_none().into());
         result.insert("reason".into(), reason.map_or(Json::Null, Json::from));
+        // Only a refusal that names the card has one to open.
+        if opens {
+            result.insert("opens".into(), OPENS.into());
+        }
         // Only a tool that declares a cost has one to show; a package without `spends` answers
         // as it always did.
         if let Some(cost) = ShownCost::of(cost) {

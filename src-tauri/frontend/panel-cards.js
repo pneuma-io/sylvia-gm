@@ -28,10 +28,12 @@
     ownerOption,
     panelActionAvailable,
     panelActionBlockedReason,
+    paidChangeNote,
     panelActionCheckKey,
     panelActionState,
     panelFeatureReason,
     panelIdentifierLabel,
+    panelPlayerReason,
     panelWidget,
     playerControlsActor,
     readySlot,
@@ -53,6 +55,7 @@
     wordsReason,
   } = window.SylviaGamePanels;
   const { weaponCardMarkup, weaponReloadPlan } = window.SylviaRigMotion;
+  const { creatureName } = window.SylviaCreatureNames;
   // Defined in scripts that load after this one: looked up when called.
   const { mapCastableSpells, tacticalPostureText } = lateBound('SylviaTacticalMap', [
     'mapCastableSpells',
@@ -63,6 +66,11 @@
   /**
    * The pieces of a character sheet that the detail view has already worked out.
    * @typedef {{ participant: JsonRecord | undefined, entity: JsonRecord, name: string, details: JsonRecord, level?: unknown, values: string }} SheetParts
+   * An element of the drawn panels; the elements found from it are panel elements too.
+   * @typedef {{ dataset: Record<string, string>, open: boolean,
+   *   querySelector(selectors: string): PanelElement | null,
+   *   querySelectorAll(selectors: string): NodeListOf<PanelElement>,
+   *   closest(selectors: string): PanelElement | null } & HTMLElement} PanelElement
    */
 
   // The resources a character has: a resource whose recorded maximum is 0 belongs to a feature the
@@ -325,7 +333,7 @@
         .map((/** @type {JsonRecord} */ item) => ({
           id: item.id,
           kind: '',
-          data: { name: data.entities[item.id].name || item.name || item.id },
+          data: { name: creatureName(item.id) || item.name || item.id },
         })),
     ];
     const entities = data && data.entities && typeof data.entities === 'object' ? data.entities : {};
@@ -476,14 +484,7 @@
         (acting === participant.id ? '<span class="panel-tag" data-tone="ally">Acting</span>' : '') +
         `</div>` +
         `<div class="roster-vitals">${hpPanelMarkup(entity)}${personalResourceMarkup(entity)}</div>` +
-        droneStatusMarkup(
-          entity,
-          (/** @type {string} */ id) =>
-            participants.find((/** @type {JsonRecord} */ member) => member.id === id)?.data?.name ||
-            entities[id]?.name ||
-            mapBodyForActor(id)?.display?.label ||
-            displayIdentifier(id),
-        ) +
+        droneStatusMarkup(entity, (/** @type {string} */ id) => creatureName(id) || displayIdentifier(id)) +
         conditionPanelMarkup(entity) +
         `<details class="roster-inspection" data-character-expansion="${escapeHtml(participant.id)}"${inspection.expanded.includes(participant.id) ? ' open' : ''}><summary aria-label="Details for ${escapeHtml(details.name || participant.id)}">Details</summary>` +
         (controlLabels.length
@@ -501,20 +502,27 @@
     });
     const drones = cards.filter((card) => card.drone);
     // Contacts: projected opposing bodies this roster already carries, read-only (no control or inspection).
-    // Only a projected side counts; a monster coloured hostile on the map without one is not a contact.
+    // Only a projected side counts; a monster coloured hostile on the map without one is not a contact, and
+    // one the Encounter panel lists is not repeated here.
+    const fighting = new Set(
+      (state.panelProjection?.surfaces || [])
+        .filter((/** @type {JsonRecord} */ item) => item.renderer === 'encounter')
+        .flatMap((/** @type {JsonRecord} */ item) => encounterOrder(item.data)),
+    );
     const contacts = Object.entries(entities)
       .filter(([id, entity]) => {
         if (!entity || typeof entity !== 'object') return false;
         if (participants.some((member) => member.id === id) || controlledActorIds?.has(id)) return false;
+        if (fighting.has(id)) return false;
         const display = mapBodyForActor(id)?.display || { side: entity.side };
         return Boolean(display.side) && entityTone(id, display) === 'hostile';
       })
       .map(([id, entity]) => {
-        const name = entity.name || mapBodyForActor(id)?.display?.label || displayIdentifier(id);
+        const name = creatureName(id) || displayIdentifier(id);
         return (
           `<div class="squad-card squad-contact${entity.downed ? ' down' : ''}" data-contact-entity="${escapeHtml(id)}">` +
           `<span class="panel-actor-token" data-tone="hostile" data-portrait-actor="${escapeHtml(id)}" aria-hidden="true">${escapeHtml(actorInitials(name))}</span>` +
-          `<span class="sq-main"><span class="sq-name"><strong>${escapeHtml(name)}</strong>` +
+          `<span class="sq-main"><span class="sq-name"><strong title="${escapeHtml(name)}">${escapeHtml(name)}</strong>` +
           `${entity.class_id ? `<small>${escapeHtml(panelIdentifierLabel(entity.class_id))}</small>` : ''}</span>` +
           `<span class="sq-bars">${
             suiteBar(entity.hp, entity.max_hp, 'hostile', 'HP') ||
@@ -579,6 +587,96 @@
           .join('')}</div>`
       : '';
   }
+  // Only a declared or checked refusal folds an action away. One whose answer is still to come stays where it
+  // was before the redraw, or in the open.
+  /** @param {JsonRecord} surface @param {JsonRecord} action @param {string} actorId */
+  function actionFolded(surface, action, actorId) {
+    if (notOffered(surface, action, actorId)) return true;
+    if (!action.checks_required) return false;
+    const answer = checkedAnswer(surface, action, actorId);
+    return answer
+      ? answer.available === false
+      : state.foldedActions.has(foldedActionKey(surface.id, actorId, action.id));
+  }
+  /** The rules' answer for this action, or null until there is one. @param {JsonRecord} surface @param {JsonRecord} action @param {string} actorId */
+  function checkedAnswer(surface, action, actorId) {
+    const check = state.panelActionChecks.get(panelActionCheckKey(surface, action, actorId));
+    return check && !check.pending && !check.failed ? check : null;
+  }
+  /** @param {unknown[]} place the panel, the character and the action */
+  function foldedActionKey(...place) {
+    return JSON.stringify(place);
+  }
+  /** Which actions are folded away in the panels drawn now. @param {PanelElement} container */
+  function foldedActions(container) {
+    return new Set(
+      Array.from(container.querySelectorAll('.character-handling [data-panel-action-id]'), (button) =>
+        foldedActionKey(
+          button.closest('[data-panel-id]')?.dataset.panelId,
+          button.dataset.panelActorId,
+          button.dataset.panelActionId,
+        ),
+      ),
+    );
+  }
+  const foldedCountText = (/** @type {number} */ count) => `${count} unavailable now`;
+  // Both places are always drawn, the empty one hidden, so an answer can move an action without a redraw.
+  /**
+   * @param {JsonRecord} surface @param {string} actorId @param {JsonRecord[]} actions
+   * @param {(actions: JsonRecord[]) => string} buttons @param {{ heading?: string, openClass?: string }} [looks]
+   */
+  function actionPlacesMarkup(surface, actorId, actions, buttons, { heading = 'Actions', openClass = '' } = {}) {
+    if (!actions.length) return '';
+    const folded = actions.filter((action) => actionFolded(surface, action, actorId));
+    const open = actions.filter((action) => !folded.includes(action));
+    return (
+      `<div class="character-ready-actions"${open.length ? '' : ' hidden'}><span>${heading}</span>` +
+      `<div class="ruleset-panel-actions${openClass}">${buttons(open)}</div></div>` +
+      `<details class="character-handling" data-character-stat="${escapeHtml(JSON.stringify([actorId, 'handling']))}"${folded.length ? '' : ' hidden'}>` +
+      `<summary>${foldedCountText(folded.length)}</summary><div class="ruleset-panel-actions">${buttons(folded)}</div></details>`
+    );
+  }
+  // Moves each answered action to where its answer puts it. The buttons themselves move, so what is wired to
+  // them and a fold the player opened are kept. The keyboard follows a button that comes into the open, and
+  // goes to the fold's own line when its button is folded away.
+  /**
+   * @param {PanelElement} container @param {JsonRecord} projection
+   * @param {Element | null} keyboardOn what the keyboard was on when the answers came, before they switched any button off
+   */
+  function placeAnsweredActions(container, projection, keyboardOn) {
+    container.querySelectorAll('.character-action-groups').forEach((/** @type {PanelElement} */ group) => {
+      const open = group.querySelector?.('.character-ready-actions');
+      const fold = group.querySelector?.('.character-handling');
+      const surface = projection.surfaces.find((/** @type {JsonRecord} */ item) => item.id === group.dataset.panelId);
+      if (!open || !fold || !surface) return;
+      const summary = fold.querySelector('summary');
+      const openList = open.querySelector('.ruleset-panel-actions');
+      const foldList = fold.querySelector('.ruleset-panel-actions');
+      if (!summary || !openList || !foldList) return;
+      const buttonsIn = (/** @type {PanelElement} */ list) => [...list.querySelectorAll('[data-panel-action-id]')];
+      const order = (/** @type {PanelElement} */ button) =>
+        surface.actions.findIndex((/** @type {JsonRecord} */ item) => item.id === button.dataset.panelActionId);
+      /** @type {PanelElement | null} */
+      let refocus = null;
+      for (const button of [...buttonsIn(openList), ...buttonsIn(foldList)]) {
+        const action = surface.actions[order(button)];
+        const actorId = button.dataset.panelActorId;
+        if (!action || (action.checks_required && !checkedAnswer(surface, action, actorId))) continue;
+        const list = actionFolded(surface, action, actorId) ? foldList : openList;
+        if (button.parentElement === list) continue;
+        const focused = keyboardOn === button;
+        const next = buttonsIn(list).find((item) => order(item) > order(button));
+        list.insertBefore(button, next || null);
+        if (focused) refocus = list === openList ? button : summary;
+      }
+      const count = foldList.children.length;
+      if (!count && keyboardOn === summary) refocus = openList.querySelector('button:not(:disabled)');
+      summary.textContent = foldedCountText(count);
+      open.hidden = !openList.children.length;
+      fold.hidden = !count;
+      refocus?.focus({ preventScroll: true });
+    });
+  }
   // Use the owning admitted surface so inventory shortcuts retain native bindings and checks.
   /** @param {JsonRecord} surface @param {string} actorId */
   function characterActionMarkup(surface, actorId, equipmentOnly = false) {
@@ -602,13 +700,6 @@
         .join('');
     const posture = actions.filter(postureAction);
     const handling = actions.filter((/** @type {JsonRecord} */ action) => !posture.includes(action));
-    // Only a declared or checked refusal folds an action away; transient busy states stay visible.
-    const refused = (/** @type {JsonRecord} */ action) =>
-      notOffered(surface, action, actorId) ||
-      (action.checks_required &&
-        state.panelActionChecks.get(panelActionCheckKey(surface, action, actorId))?.available === false);
-    const ready = handling.filter((/** @type {JsonRecord} */ action) => !refused(action));
-    const unavailable = handling.filter(refused);
     const plan = weaponReloadPlan(surface.data?.entities?.[actorId]?.weapon, surface.actions);
     // One Reload queues the declared steps this weapon needs; the individual actions stay available below.
     const reload =
@@ -624,12 +715,9 @@
       (posture.length
         ? `<div class="character-posture"><span>Posture</span><div class="ruleset-panel-actions posture-switch" role="group" aria-label="Posture">${buttons(posture)}</div></div>`
         : '') +
-      (ready.length
-        ? `<div class="character-ready-actions"><span>${equipmentOnly ? 'Equipment actions' : 'Actions'}</span><div class="ruleset-panel-actions">${buttons(ready)}</div></div>`
-        : '') +
-      (unavailable.length
-        ? `<details class="character-handling" data-character-stat="${escapeHtml(JSON.stringify([actorId, 'handling']))}"><summary>${unavailable.length} unavailable now</summary><div class="ruleset-panel-actions">${buttons(unavailable)}</div></details>`
-        : '') +
+      actionPlacesMarkup(surface, actorId, handling, buttons, {
+        heading: equipmentOnly ? 'Equipment actions' : 'Actions',
+      }) +
       '</div>'
     );
   }
@@ -652,10 +740,7 @@
     const participant = participants.find((/** @type {JsonRecord} */ item) => item.id === actorId);
     const entity = entities[actorId];
     const name =
-      participant?.data?.name ||
-      entity?.name ||
-      actors.find((/** @type {JsonRecord} */ item) => item.id === actorId)?.name ||
-      actorId;
+      creatureName(actorId) || actors.find((/** @type {JsonRecord} */ item) => item.id === actorId)?.name || actorId;
     if (!participant && !entity)
       return (
         characterPickerMarkup() +
@@ -670,7 +755,7 @@
   function characterDetailMarkup(surface, actorId, compact = false) {
     const participant = surface.data?.participants?.find((/** @type {JsonRecord} */ item) => item.id === actorId);
     const entity = surface.data?.entities?.[actorId] || {};
-    const name = participant?.data?.name || entity?.name || actorId;
+    const name = creatureName(actorId) || actorId;
     const details = participant?.data || {};
     const level = details.level ?? entity.level;
     const description = [
@@ -985,7 +1070,7 @@
       featureTilesMarkup(surface, actorId, otherResources) +
       characterFeaturesMarkup(surface, actorId) +
       preparedSpellAskMarkup(entity, mapSpells, spellCards.length > 0, word, categories, summaries) +
-      proficiencyMarkup(details, entity, word) +
+      proficiencyMarkup(surface, actorId, details, entity, word) +
       characterActionMarkup(surface, actorId) +
       actionReadinessMarkup(entity || {}, actorId) +
       (!participant
@@ -1032,15 +1117,77 @@
     );
   }
   /**
+   * The groups of finished lines the Ruleset gives for this character, by group id. The page works
+   * out none of them. A group for every creature is no part of a character's sheet.
+   * @param {JsonRecord} surface @param {string} actorId
+   * @returns {[string, { label: string, rows: JsonRecord[] }][]}
+   */
+  function characterLineGroups(surface, actorId) {
+    const lines = surface.data?.character_lines;
+    if (!lines || !Object.hasOwn(lines, actorId)) return [];
+    return Object.entries(lines[actorId])
+      .filter(([, group]) => group?.creatures !== true)
+      .map(([id, group]) => [
+        id,
+        { label: String(group?.label ?? ''), rows: Array.isArray(group?.rows) ? group.rows : [] },
+      ]);
+  }
+  /**
+   * A row's name and number. `bonus` shows the number with its sign.
+   * @param {JsonRecord} row @param {boolean} bonus
+   */
+  function characterLineName(row, bonus) {
+    if (!Number.isFinite(row.number)) return `<b>${escapeHtml(row.text)}</b>`;
+    const number = bonus && row.number >= 0 ? `+${row.number}` : String(row.number).replace('-', '−');
+    return `<b>${escapeHtml(row.text)}</b> <span class="grim-line-number">${escapeHtml(number)}</span>`;
+  }
+  /**
+   * What the character's features do: each group the Ruleset gives under its own label, a row to a
+   * line. Those in `drawn` have a place of their own on the sheet.
+   * @param {JsonRecord} surface @param {string} actorId @param {string[]} [drawn]
+   */
+  function characterLinesMarkup(surface, actorId, drawn = []) {
+    return characterLineGroups(surface, actorId)
+      .filter(([id, group]) => group.rows.length && !drawn.includes(id))
+      .map(
+        ([id, group]) =>
+          `<section class="grim-lines" data-character-lines="${escapeHtml(id)}"><span class="grim-sec">${escapeHtml(group.label)}</span><ul>` +
+          group.rows
+            .map(
+              (row) =>
+                `<li${row.marked ? ' class="marked"' : ''}>${characterLineName(row, id === 'skill_proficiencies')}` +
+                `${row.note ? `<small>${escapeHtml(row.note)}</small>` : ''}</li>`,
+            )
+            .join('') +
+          '</ul></section>',
+      )
+      .join('');
+  }
+  /**
    * What the character is trained in and the feats they have, from the character's own record;
-   * its Expertise skills are kept with its current state.
+   * its Expertise skills are kept with its current state. When the Ruleset gives every skill with
+   * its bonus, those stand in for the record's list and the trained ones are marked.
+   * @param {JsonRecord} surface @param {string} actorId
    * @param {JsonRecord} details @param {JsonRecord | undefined} entity @param {(value: unknown) => string} word
    */
-  function proficiencyMarkup(details, entity, word) {
+  function proficiencyMarkup(surface, actorId, details, entity, word) {
     /** @type {JsonRecord} */
     const record = { ...details, expertise: entity?.expertise_skills };
+    const skillsField = 'skill_proficiencies';
+    const skills = characterLineGroups(surface, actorId).find(([id]) => id === skillsField)?.[1].rows || [];
+    const skillLines = skills.length
+      ? `<div class="grim-proficiency" data-proficiency="${skillsField}"><small>Skills</small><ul class="grim-skills">` +
+        skills
+          .map((row) =>
+            row.marked
+              ? `<li class="marked">${characterLineName(row, true)}<span class="visually-hidden"> proficient</span></li>`
+              : `<li>${characterLineName(row, true)}</li>`,
+          )
+          .join('') +
+        '</ul></div>'
+      : '';
     const groups = [
-      ['skill_proficiencies', 'Skills'],
+      [skillsField, 'Skills'],
       ['expertise', 'Expertise'],
       ['tool_proficiencies', 'Tools'],
       ['weapon_proficiencies', 'Weapons'],
@@ -1049,6 +1196,7 @@
       ['feats', 'Feats'],
     ]
       .map(([field, title]) => {
+        if (field === skillsField && skillLines) return skillLines;
         const items = Array.isArray(record[field])
           ? record[field].filter((/** @type {unknown} */ item) => typeof item === 'string' && item)
           : [];
@@ -1058,9 +1206,12 @@
           : '';
       })
       .join('');
-    return groups
-      ? `<section class="grim-proficiencies"><span class="grim-sec">Proficiencies</span>${groups}</section>`
-      : '';
+    return (
+      characterLinesMarkup(surface, actorId, [skillsField]) +
+      (groups
+        ? `<section class="grim-proficiencies"><span class="grim-sec">Proficiencies</span>${groups}</section>`
+        : '')
+    );
   }
   /** @param {JsonRecord} surface @param {string} actorId @param {SheetParts} parts */
   function operatorMarkup(surface, actorId, { participant, entity, name, details, level, values }) {
@@ -1071,10 +1222,6 @@
     const actions = (surface.actions || []).filter(
       (/** @type {JsonRecord} */ action) => actionBindsActor(action) && !shownAsFeature(surface, action, actorId),
     );
-    const refused = (/** @type {JsonRecord} */ action) =>
-      notOffered(surface, action, actorId) ||
-      (action.checks_required &&
-        state.panelActionChecks.get(panelActionCheckKey(surface, action, actorId))?.available === false);
     const button = (/** @type {JsonRecord} */ action, /** @type {string} */ cls, label = action.label || action.id) =>
       `<button type="button" class="${cls} ruleset-panel-action" data-panel-action-id="${escapeHtml(action.id)}" ` +
       `data-panel-actor-id="${escapeHtml(actorId)}" ` +
@@ -1086,8 +1233,6 @@
     const weapon = entity.weapon && typeof entity.weapon === 'object' ? entity.weapon : null;
     const manip = weapon ? handling.filter(weaponStep) : [];
     const other = handling.filter((/** @type {JsonRecord} */ action) => !manip.includes(action));
-    const otherReady = other.filter((/** @type {JsonRecord} */ action) => !refused(action));
-    const otherRefused = other.filter(refused);
     const opSwitch = (() => {
       const choices = inspectableCharacters().filter((/** @type {JsonRecord} */ item) => playerControlsActor(item.id));
       if (choices.length < 2) return '';
@@ -1240,23 +1385,45 @@
       weaponSetMarkup(entity) +
       resources +
       characterFeaturesMarkup(surface, actorId) +
-      (otherReady.length || otherRefused.length
+      (other.length
         ? `<div class="character-action-groups" data-panel-id="${escapeHtml(surface.id)}">` +
-          (otherReady.length
-            ? `<div class="character-ready-actions"><span>Actions</span><div class="ruleset-panel-actions op-actions">${otherReady.map((/** @type {JsonRecord} */ action) => button(action, 'suite-act')).join('')}</div></div>`
-            : '') +
-          (otherRefused.length
-            ? `<details class="character-handling" data-character-stat="${escapeHtml(JSON.stringify([actorId, 'handling']))}"><summary>${otherRefused.length} unavailable now</summary><div class="ruleset-panel-actions">${otherRefused.map((/** @type {JsonRecord} */ action) => button(action, 'suite-act')).join('')}</div></details>`
-            : '') +
+          actionPlacesMarkup(
+            surface,
+            actorId,
+            other,
+            (actions) => actions.map((action) => button(action, 'suite-act')).join(''),
+            { openClass: ' op-actions' },
+          ) +
           '</div>'
         : '') +
       actionReadinessMarkup(entity || {}, actorId) +
       (!participant
         ? '<p class="panel-unit-meta">Full character details are unavailable. These are the selected character’s current combat stats.</p>'
         : '') +
+      characterLinesMarkup(surface, actorId) +
       values +
       '</div>'
     );
+  }
+  // The creatures the Encounter panel lists, in turn order: none while no fight is on.
+  /** @param {JsonRecord} data @returns {string[]} */
+  function encounterOrder(data) {
+    const combat = data?.combat;
+    if (combat?.encounter_active !== true) return [];
+    const turnOrderIds = Array.isArray(combat.order)
+      ? combat.order
+          .map((/** @type {JsonRecord} */ entry) =>
+            typeof entry === 'string' ? entry : entry && (entry.entity_id || entry.id),
+          )
+          .filter(Boolean)
+      : [];
+    return [
+      ...new Set(
+        (turnOrderIds.length ? turnOrderIds : [combat.order_first, combat.order_second, combat.current_actor]).filter(
+          Boolean,
+        ),
+      ),
+    ];
   }
   /** @param {JsonRecord} data */
   function renderEncounterPanel(data) {
@@ -1265,26 +1432,10 @@
     const entities = data && data.entities && typeof data.entities === 'object' ? data.entities : {};
     const participants = data && Array.isArray(data.participants) ? data.participants : [];
     const names = Object.fromEntries([
-      ...Object.entries(entities).map(([id, entity]) => [id, entity?.name || id]),
-      ...participants.map((/** @type {JsonRecord} */ entry) => [
-        entry.id,
-        entry.data?.name || entities[entry.id]?.name || entry.id,
-      ]),
+      ...Object.keys(entities).map((id) => [id, creatureName(id) || id]),
+      ...participants.map((/** @type {JsonRecord} */ entry) => [entry.id, creatureName(entry.id) || entry.id]),
     ]);
-    const turnOrderIds = Array.isArray(combat.order)
-      ? combat.order
-          .map((/** @type {JsonRecord} */ entry) =>
-            typeof entry === 'string' ? entry : entry && (entry.entity_id || entry.id),
-          )
-          .filter(Boolean)
-      : [];
-    const orderedIds = [
-      ...new Set(
-        (turnOrderIds.length ? turnOrderIds : [combat.order_first, combat.order_second, combat.current_actor]).filter(
-          Boolean,
-        ),
-      ),
-    ];
+    const orderedIds = encounterOrder(data);
     const header =
       `<div class="ladder-head"><div class="ladder-seal" aria-hidden="true"><small>Round</small><b>${escapeHtml(combat.round || 1)}</b></div>` +
       `<div class="panel-unit-meta">Round ${escapeHtml(combat.round || 1)} · ` +
@@ -1295,9 +1446,22 @@
     const orderValue = (/** @type {string} */ id) => (Number.isFinite(orderValues[id]) ? orderValues[id] : null);
     const current = orderedIds.indexOf(combat.current_actor);
     const rotated = current < 0 ? orderedIds : [...orderedIds.slice(current), ...orderedIds.slice(0, current)];
-    const units = rotated.map((id, index) => {
+    // The dead have no turn to come. One is shown as dead only where the player can know it: a party member, a body
+    // the map shows, or a fight without a map. Any other is left out, and nothing says so.
+    const mapped = (state.panelProjection?.surfaces || []).some(
+      (/** @type {JsonRecord} */ item) =>
+        ['tactical_grid', 'coordinate_map'].includes(item.renderer) && item.data?.entities?.length > 0,
+    );
+    const dead = (/** @type {string} */ id) => entities[id]?.is_alive === false;
+    const knownDead = (/** @type {string} */ id) =>
+      dead(id) &&
+      (!mapped ||
+        participants.some((/** @type {JsonRecord} */ entry) => entry.id === id) ||
+        Boolean(mapBodyForActor(id)));
+    const card = (/** @type {string} */ id, /** @type {number} */ index) => {
       const entity = entities[id] || {};
       const now = id === combat.current_actor;
+      const fallen = knownDead(id);
       const participant = participants.find((/** @type {JsonRecord} */ entry) => entry.id === id)?.data || {};
       const classes = Array.isArray(participant.classes)
         ? participant.classes
@@ -1316,9 +1480,9 @@
       const medal = suiteMedal(id, names[id], entity, now ? 64 : 34);
       if (now)
         return (
-          `<section class="panel-unit ladder-now turn-current" data-panel-entity="${escapeHtml(id)}" data-tone="${tone}" aria-label="Acting now">` +
+          `<section class="panel-unit ladder-now turn-current${fallen ? ' down' : ''}" data-panel-entity="${escapeHtml(id)}" data-tone="${tone}" aria-label="Acting now">` +
           `${medal}<div class="ladder-now-text"><span class="ladder-now-tag">Acting now</span><strong>${escapeHtml(names[id] || id)}</strong>` +
-          `<span class="ladder-now-class">${escapeHtml(classes || panelIdentifierLabel(entity.creature_kind || 'creature'))} · Current turn</span>` +
+          `<span class="ladder-now-class">${escapeHtml(classes || panelIdentifierLabel(entity.creature_kind || 'creature'))} · ${fallen ? 'Dead' : 'Current turn'}</span>` +
           (vitals.length
             ? `<span class="ladder-vitals">${vitals.map((item) => `<span>${escapeHtml(item)}</span>`).join('')}</span>`
             : '') +
@@ -1326,11 +1490,13 @@
           '</div></section>'
         );
       return (
-        `<div class="panel-unit ladder-rung${entity.is_alive === false ? ' down' : ''}" data-panel-entity="${escapeHtml(id)}" data-tone="${tone}">` +
-        (orderValue(id) === null
-          ? `<span class="ladder-init" aria-label="Turn order ${place(id)}">${place(id)}</span>`
-          : `<span class="ladder-init has-value" data-order-value="${escapeHtml(orderValue(id))}" aria-label="Turn order ${place(id)}, order value ${escapeHtml(orderValue(id))}" ` +
-            `title="Turn order ${place(id)} · order value ${escapeHtml(orderValue(id))}">${escapeHtml(orderValue(id))}</span>`) +
+        `<div class="panel-unit ladder-rung${fallen ? ' down' : ''}" data-panel-entity="${escapeHtml(id)}" data-tone="${tone}">` +
+        (fallen
+          ? ''
+          : orderValue(id) === null
+            ? `<span class="ladder-init" aria-label="Turn order ${place(id)}">${place(id)}</span>`
+            : `<span class="ladder-init has-value" data-order-value="${escapeHtml(orderValue(id))}" aria-label="Turn order ${place(id)}, order value ${escapeHtml(orderValue(id))}" ` +
+              `title="Turn order ${place(id)} · order value ${escapeHtml(orderValue(id))}">${escapeHtml(orderValue(id))}</span>`) +
         medal +
         `<span class="ladder-name"><strong>${escapeHtml(names[id] || id)}</strong><small>${escapeHtml(
           [
@@ -1341,12 +1507,23 @@
           ]
             .filter(Boolean)
             .join(' · ') || panelIdentifierLabel(entity.creature_kind || 'creature'),
-        )}</small></span><span class="ladder-in">in ${index}</span>` +
+        )}</small></span>${fallen ? '' : `<span class="ladder-in">in ${index}</span>`}` +
         conditionPanelMarkup(entity) +
         '</div>'
       );
-    });
-    return `<div class="ladder">${header}${units[0] || ''}${units.length > 1 ? `<span class="ladder-sec">Up next</span><div class="ladder-list">${units.slice(1).join('')}</div>` : ''}</div>`;
+    };
+    const units = rotated.filter((id) => id === combat.current_actor || !dead(id)).map(card);
+    const fallenUnits = rotated.filter((id) => id !== combat.current_actor && knownDead(id)).map(card);
+    return (
+      `<div class="ladder">${header}${units[0] || ''}` +
+      (units.length > 1
+        ? `<span class="ladder-sec">Up next</span><div class="ladder-list">${units.slice(1).join('')}</div>`
+        : '') +
+      (fallenUnits.length
+        ? `<span class="ladder-sec">Dead (${fallenUnits.length})</span><div class="ladder-list ladder-dead">${fallenUnits.join('')}</div>`
+        : '') +
+      '</div>'
+    );
   }
   /** @param {unknown} data */
   function renderObjectivesPanel(data) {
@@ -1475,14 +1652,22 @@
         [unchanged ? null : prepareAction, policy.prepare_label || 'Equip', `Queued the new ${set.label} weapons`],
         [sets.active_set === set.id ? null : switchAction, 'Use this set', `Queued a switch to the ${set.label} set`],
       ]
-        .map(([action, label, note]) =>
-          action && controlOffered(surface, action, participant.id)
-            ? `<button type="button" class="btn btn-secondary btn-sm ruleset-panel-action" ` +
-              `data-panel-action-id="${escapeHtml(action.id)}" data-panel-actor-id="${escapeHtml(participant.id)}" ` +
-              `data-queue-note="${escapeHtml(note)}" ` +
-              `${panelActionState(surface, action, participant.id)}>${escapeHtml(label)}</button>`
-            : '',
-        )
+        .map(([action, label, note]) => {
+          if (!action || !controlOffered(surface, action, participant.id)) return '';
+          // An empty set says beside its button why it can't be used: a tooltip alone is easy to miss.
+          const answer =
+            action === switchAction && !saved.main_hand ? ownerOption(surface, action, participant.id) : {};
+          const why =
+            answer.available === false && !/^Checking/.test(answer.reason) ? panelPlayerReason(answer.reason) : '';
+          return (
+            `<button type="button" class="btn btn-secondary btn-sm ruleset-panel-action" ` +
+            `data-panel-action-id="${escapeHtml(action.id)}" data-panel-actor-id="${escapeHtml(participant.id)}" ` +
+            `data-queue-note="${escapeHtml(note)}" ` +
+            `${panelActionState(surface, action, participant.id)}>${escapeHtml(label)}` +
+            `<small class="equipment-paid-change" data-paid-change>${escapeHtml(paidChangeNote(surface, action, participant.id))}</small></button>` +
+            (why ? `<small class="equipment-why">${escapeHtml(why)}</small>` : '')
+          );
+        })
         .join('');
       const offControl =
         main?.hands === 2
@@ -1857,9 +2042,11 @@
   // ---- Public API ----
   window.SylviaPanelCards = {
     carriedItemText,
+    foldedActions,
     inventoryEquipmentSelection,
     inventoryItemLabel,
     personalResourceMarkup,
+    placeAnsweredActions,
     projectedSpellSummaries,
     renderCharacterPanel,
     renderEncounterPanel,

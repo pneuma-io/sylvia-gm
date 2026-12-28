@@ -6,7 +6,7 @@ mod intended;
 use serde_json::{json, Value as Json};
 use sylvia_app::actor_decisions::{project_actor_decision, public_actor_observation, ActorDecisionRequest};
 use sylvia_app::decision_scope::{
-    player_viewer_ids, project_campaign_preparation_scope, project_model_decision_scope,
+    player_viewer_ids, players_out_of_play, project_campaign_preparation_scope, project_model_decision_scope,
     project_player_control_scope,
 };
 use sylvia_domain::authority::{
@@ -154,4 +154,72 @@ fn decision_scopes_project_as_python() {
         &failures[..failures.len().min(5)]
     );
     intended::assert_all_met("decision_scope", 0);
+}
+
+/// An event saved under an action the rules have since replaced is shown with the declared action,
+/// the only one the scope admits. What the campaign saved stays as it is.
+#[test]
+fn a_queued_event_names_the_action_the_declaration_admits() {
+    let mut snapshot = campaign(&json!({
+        "campaign_id": "campaign-1",
+        "participants": [{"participant_id": "ash", "kind": "wanderer", "package_id": "test.rules", "data": {"name": "Ash"}}],
+        "package_lock": [{"package_id": "test.rules", "version": "1.0.0", "sha256": "0".repeat(64)}],
+        "state": {},
+        "revision": 1,
+    }));
+    let saved = json!({"ash": {"queue": [
+        {"from_level": 1, "target_level": 2, "intent": "take_level_by_hand"},
+        {"from_level": 2, "target_level": 3},
+    ]}});
+    snapshot.state.insert("test.rules.entities".into(), saved.clone());
+    let declared = json!({
+        "actor_entities": {"namespace": "test.rules", "key": "entities"},
+        "preparation": {"queue_field": "queue", "intent": "take_level", "actor_parameter": "character"},
+    });
+    let scope =
+        project_campaign_preparation_scope(&snapshot, declared.as_object().unwrap()).unwrap().unwrap();
+    let preparation = scope.preparation.unwrap();
+    assert_eq!(
+        preparation["events"][0]["events"],
+        json!([
+            {"from_level": 1, "target_level": 2, "intent": "take_level"},
+            {"from_level": 2, "target_level": 3},
+        ])
+    );
+    assert_eq!(snapshot.state["test.rules.entities"], saved);
+}
+
+/// Every character the player controls must be out of play; a Ruleset links a character to its
+/// participant by id, or by the field it names.
+#[test]
+fn players_are_out_of_play_only_when_all_of_them_are() {
+    let person = |id: &str, name: &str, control: &str| {
+        json!({"participant_id": id, "kind": "rower", "package_id": "example.rowing",
+               "data": {"name": name, "control": control}})
+    };
+    let out = |link: Option<&str>, entities: Json| {
+        let state = campaign(&json!({
+            "campaign_id": "longboat", "revision": 1, "package_lock": [],
+            "state": {"example.rowing.entities": entities},
+            "participants": [person("ann", "Ann", "player"), person("bo", "Bo", "player"),
+                             person("cy", "Cy", "gm")],
+        }));
+        let mut declared = json!({
+            "actor_entities": {"namespace": "example.rowing", "key": "entities"},
+            "participant_control": {"field": "control", "player_values": ["player"]},
+            "out_of_play": {"field": "place", "equals": "ashore"},
+        });
+        if let Some(link) = link {
+            declared["participant_control"]["actor_participant_field"] = json!(link);
+        }
+        players_out_of_play(&state, declared.as_object().unwrap())
+    };
+    let (ashore, aboard) = (json!({"place": "ashore"}), json!({"place": "aboard"}));
+    assert_eq!(out(None, json!({"ann": ashore, "bo": ashore, "cy": aboard})), ["Ann", "Bo"]);
+    assert!(out(None, json!({"ann": ashore, "bo": aboard, "cy": ashore})).is_empty());
+    assert!(out(None, json!({"ann": ashore})).is_empty(), "nothing is known of Bo");
+    let (first, second) = (json!({"who": "ann", "place": "ashore"}), json!({"who": "bo", "place": "ashore"}));
+    assert_eq!(out(Some("who"), json!({"seat-1": first, "seat-2": second})), ["Ann", "Bo"]);
+    let still = json!({"who": "bo", "place": "aboard"});
+    assert!(out(Some("who"), json!({"seat-1": first, "seat-2": second, "seat-3": still})).is_empty());
 }

@@ -4,7 +4,7 @@
   'use strict';
   // ---- Imports ----
   const { lateBound, state } = window.SylviaState;
-  const { $, escapeHtml, friendlyCommandError, narrationProjectionIdentity, renderNarrationMarkdown } =
+  const { $, escapeHtml, friendlyCommandError, narrationProjectionIdentity, renderNarrationMarkdown, whenText } =
     window.SylviaDom;
   const {
     activityIsWorking,
@@ -16,7 +16,7 @@
     selectedStatus,
     setInlineStatus,
   } = window.SylviaSessionActivity;
-  const { refreshBuilderChats } = window.SylviaCampaignIndex;
+  const { refreshBuilderChats, showHome } = window.SylviaCampaignIndex;
   const { refreshQueuePresentation } = window.SylviaActionQueue;
   const { gmCreatureTurn, panelPlayerReason, readRulesetPanels, renderRulesetPanelProjection, renderRulesetPanels } =
     window.SylviaGamePanels;
@@ -26,8 +26,8 @@
     builderQuestionFormMarkup,
     builderQuestionFromEvidence,
     chronologyKeyAttribute,
-    forgetDrawnMarkup,
     openCampaign,
+    readStoryFrom,
     renderSessionModelState,
     replaceClickHandler,
     selectedCampaignOpening,
@@ -40,24 +40,36 @@
     packageActivityLabel,
     partNotWorkedOut,
     resultCardGroupMember,
+    showsResult,
+    storyResultMarkup,
     supersededCheckFailures,
     toolResultMarkup,
     wireBuilderResultActions,
     wireResultCardActions,
   } = window.SylviaResultCards;
+  const { levelUpJumpMarkup, wireLevelUpCards, withLevelUpCards } = window.SylviaLevelUpCard;
   // Defined in scripts that load after this one: looked up when called.
   const { returnCreationSubflow, updateCampaignReturnControl } = lateBound('SylviaCampaignConstruction', [
     'returnCreationSubflow',
     'updateCampaignReturnControl',
   ]);
-  const { pendingCampaignStart, refreshSessionInputAdmission, settlePendingCampaignStart, startPendingCampaign } =
-    lateBound('SylviaCampaignActions', [
-      'pendingCampaignStart',
-      'refreshSessionInputAdmission',
-      'settlePendingCampaignStart',
-      'startPendingCampaign',
-    ]);
-  const { projectedSpellSummaries } = lateBound('SylviaPanelCards', ['projectedSpellSummaries']);
+  const {
+    checkWaitingStart,
+    refreshSessionInputAdmission,
+    settlePendingCampaignStart,
+    startPendingCampaign,
+    waitingSmallWindow,
+  } = lateBound('SylviaCampaignActions', [
+    'checkWaitingStart',
+    'refreshSessionInputAdmission',
+    'settlePendingCampaignStart',
+    'startPendingCampaign',
+    'waitingSmallWindow',
+  ]);
+  const { openConnectionSettings, openSettings } = lateBound('SylviaSettingsProviders', [
+    'openConnectionSettings',
+    'openSettings',
+  ]);
   const { clearAcceptedInput, renderResponseBlocks, respondToPlayerAction, retry, submitInput } = lateBound(
     'SylviaPlayLoop',
     ['clearAcceptedInput', 'renderResponseBlocks', 'respondToPlayerAction', 'retry', 'submitInput'],
@@ -457,6 +469,7 @@
       } else if (activityTerminal(content)) {
         group.status = activityTerminal(content);
         group.timing = content.activity_timing;
+        group.reason = failureReason(content);
         if (content.kind === 'gm_turn_activity') hidden.add(index);
       } else if (content.kind === 'provider_tool_results') {
         for (const result of content.results || []) {
@@ -503,7 +516,7 @@
         if (stage && status === 'Done') group.lastStage = stage;
         if (label) {
           group.entries.push({ key: message.message_id, label, status, order: correlation?.source_order ?? index });
-          if (routine && !failed && result.result_card == null && !partNotWorkedOut(content)) hidden.add(index);
+          if (routine && !failed && !showsResult(result) && !partNotWorkedOut(content)) hidden.add(index);
         }
       }
     });
@@ -643,7 +656,7 @@
             ? `No new activity for ${escapeHtml(quiet)}. Last observed: ${escapeHtml(
                 operations[progress?.last_operation] || phases[phase] || 'Working',
               )}.`
-            : ''
+            : escapeHtml((phase === 'failed' && group.reason) || '')
         }</p>` +
         `${entries
           .sort((/** @type {JsonRecord} */ a, /** @type {JsonRecord} */ b) => a.order - b.order)
@@ -1373,6 +1386,22 @@
   const narrationNotices = new Map();
   const narrationNoticeKey = (/** @type {string} */ sessionId, /** @type {string} */ actionId) =>
     JSON.stringify([sessionId, actionId]);
+  /**
+   * The labels of the buttons the player pressed, by the id each pressed action was carried out under.
+   * A step that was saved without its button's label carries the action's id there, which is no name.
+   * @param {JsonRecord[]} messages
+   * @returns {Map<string, string>}
+   */
+  function pressedLabels(messages) {
+    const labels = new Map();
+    for (const { kind, content } of messages) {
+      if (kind !== 'evidence' || content?.kind !== 'action_sequence' || !Array.isArray(content.steps)) continue;
+      for (const step of content.steps)
+        if (step.operation_id && step.label && step.label !== step.source?.action_id)
+          labels.set(step.operation_id, String(step.label));
+    }
+    return labels;
+  }
   // Turn saved queue snapshots into durable Story outcomes. Commits accumulate through a run and
   // are reported once when it stops; a failed/stale run reports the owner's reason; a step still
   // `executing` in the newest snapshot is unconfirmed. Nothing here sends or repeats an action.
@@ -1492,6 +1521,62 @@
       );
     return cards.length ? `<div class="action-outcomes"${key}>${cards.join('')}</div>` : '';
   }
+  /**
+   * The words of this reply that the story does not hold yet, though they are written: saved ones the
+   * chat's history has still to be given, and ones that were on the page as they came in and are being
+   * saved now. They stay where they are until the history has them.
+   * @param {SessionActivity} activity
+   * @param {JsonRecord[]} messages
+   * @param {JsonRecord[]} projections
+   * @param {Map<unknown, JsonRecord>} projectionsBySequence
+   * @returns {JsonRecord[]}
+   */
+  function wordsBeingSaved(activity, messages, projections, projectionsBySequence) {
+    const words = (/** @type {JsonRecord | string | null | undefined} */ of) =>
+      String((typeof of === 'string' ? of : of?.text) || '')
+        .replace(/\s+/g, ' ')
+        .trim();
+    const talk = projections.filter((projection) => projection.kind === 'talk');
+    const live = talk.filter((projection) => projection.provisional);
+    const held = (activity.liveWords || []).filter((shown) => shown.attempt_id === activity.attemptId);
+    for (const shown of live) {
+      // Words still coming in are the ones already held, with more after them.
+      const latest = held.at(-1);
+      if (latest && words(shown).startsWith(words(latest))) held.pop();
+      if (words(shown)) held.push(shown);
+    }
+    const inHistory = messages
+      .filter((message) => message.kind === 'canonical_reference' && message.content?.event_type === 'talk')
+      .map((message) => ({ sequence: message.canonical_sequence, text: words(message.content.safe_payload) }));
+    const waiting = talk.filter(
+      (projection) =>
+        !projection.provisional &&
+        activity.attemptId &&
+        projection.attempt_id === activity.attemptId &&
+        projection.sequence > activity.acknowledgedSequence &&
+        !inHistory.some((saved) => saved.sequence === projection.sequence),
+    );
+    const saved = [...inHistory.map((message) => message.text), ...waiting.map(words)];
+    // A reply that was stopped or cut off is shown as what was saved of it.
+    activity.liveWords = ['working', 'completed'].includes(activity.phase)
+      ? held.filter((shown) => live.includes(shown) || !saved.some((text) => text.includes(words(shown))))
+      : [];
+    const repeated = repeatedReplies(
+      [
+        ...messages,
+        ...waiting.map((projection) => ({
+          kind: 'canonical_reference',
+          canonical_sequence: projection.sequence,
+          content: { event_type: 'talk', safe_payload: { text: projection.text } },
+        })),
+      ],
+      projectionsBySequence,
+    );
+    return [
+      ...waiting.filter((projection) => !repeated.has(projection.sequence)),
+      ...activity.liveWords.filter((shown) => !live.includes(shown)),
+    ];
+  }
   // Stopgap: the owner can save a GM reply's words a second time under the same attempt, straight
   // after them: the words its narrate calls showed, again when the turn settles, either as one reply
   // repeated or as the turn's earlier replies joined into one. A saved reply that is, apart from the
@@ -1571,7 +1656,10 @@
         )
         .map((message) => [message.content.attempt_id, message.content]),
     );
+    const pressed = pressedLabels(messages);
     projections = (Array.isArray(projections) ? projections : []).map((projection) => {
+      const pressed_label = projection.safe_payload?.player_action && pressed.get(projection.safe_payload.action_id);
+      if (pressed_label) return { ...projection, safe_payload: { ...projection.safe_payload, pressed_label } };
       if (projection.kind !== 'retry') return projection;
       const terminal =
         terminalsByAttempt.get(projection.safe_payload && projection.safe_payload.failed_attempt_id) || {};
@@ -1651,13 +1739,14 @@
           String(content.kind || '').startsWith('provider_')
         )
           return '';
-        // The authoritative retry projection owns this notice; evidence only enriches it.
-        if (content.kind === 'session_attempt_terminal') return '';
+        // The projections own these notices; the evidence only enriches them.
+        if (['session_attempt_terminal', 'reply_records_unsaved', 'reply_records_saved'].includes(content.kind))
+          return '';
         if (content.kind === 'action_sequence') {
           return actionOutcomeMarkup(sequenceOutcomes.get(messageIndex), key, activity.sessionId);
         }
         cardContents[messageIndex] = content;
-        return toolResultMarkup(content, key);
+        return storyResultMarkup(content, key);
       }
       if (message.kind === 'canonical_reference') {
         const eventType = String(content.event_type || '');
@@ -1686,11 +1775,15 @@
           `${messages[index].kind}-${messages[index].canonical_sequence ?? ''}-${messages[index].content?.text || ''}`,
       ),
     );
-    const live = (Array.isArray(projections) ? projections : [])
-      .filter(
-        (projection) => projection.provisional || projection.kind === 'retry' || projection.kind === 'mechanics_choice',
-      )
-      .map((projection) => renderProjection(projection, activity));
+    const live = [
+      ...(displayStatus === 'error'
+        ? []
+        : wordsBeingSaved(/** @type {SessionActivity} */ (activity), messages, projections, projectionsBySequence)),
+      ...(Array.isArray(projections) ? projections : []).filter(
+        (projection) =>
+          projection.provisional || ['retry', 'mechanics_choice', 'unsaved_records'].includes(projection.kind),
+      ),
+    ].map((projection) => renderProjection(projection, activity));
     if (activity.pendingInput && messages.some((message) => message.message_id === activity.pendingInput.messageId)) {
       clearAcceptedInput(activity);
     }
@@ -1705,38 +1798,37 @@
           '<button type="button" class="btn btn-secondary btn-sm" data-retry-display>Retry loading</button></div>'
         : '';
     const busy = activityIsWorking(activity) || Boolean(activity.retryBasis);
+    const choicePending = (Array.isArray(projections) ? projections : []).some(
+      (projection) => projection.kind === 'mechanics_choice',
+    );
     const levelUpOffers = Array.isArray(context?.level_up_offers) ? context.level_up_offers : [];
+    const smallWindow = busy ? null : waitingSmallWindow(activity.sessionId);
+    const story = withCampaignEnding(
+      messages,
+      withActMarkers(
+        messages,
+        groupedAgentActivity(messages, committed, context, 'dm', activity),
+        (context?.act_markers || []).filter(
+          (/** @type {JsonRecord} */ marker) =>
+            !context?.campaign_ending ||
+            marker.status !== 'complete' ||
+            marker.act_number !== context.campaign_ending.act_number,
+        ),
+      ),
+      context?.campaign_endings?.length ? context.campaign_endings : context?.campaign_ending,
+      busy,
+    );
     const cards = [
       levelUpOffers.length ? levelUpJumpMarkup() : '',
       historyLoaderMarkup(),
       notice,
-      ...withLevelUpCards(
-        messages,
-        withCampaignEnding(
-          messages,
-          withActMarkers(
-            messages,
-            groupedAgentActivity(messages, committed, context, 'dm', activity),
-            (context?.act_markers || []).filter(
-              (/** @type {JsonRecord} */ marker) =>
-                !context?.campaign_ending ||
-                marker.status !== 'complete' ||
-                marker.act_number !== context.campaign_ending.act_number,
-            ),
-          ),
-          context?.campaign_endings?.length ? context.campaign_endings : context?.campaign_ending,
-          busy,
-        ),
-        levelUpOffers,
-        {
-          sessionId: activity.sessionId,
-          busy,
-          choicePending: (Array.isArray(projections) ? projections : []).some(
-            (projection) => projection.kind === 'mechanics_choice',
-          ),
-        },
-      ),
+      ...(smallWindow
+        ? [...story, smallWindowCardMarkup(smallWindow)]
+        : withLevelUpCards(messages, story, levelUpOffers, { sessionId: activity.sessionId, busy, choicePending })),
       ...live,
+      busy || choicePending || (context?.campaign_ending && context.campaign_ending.choice !== 'continue')
+        ? ''
+        : whatsNextMarkup(context?.whats_next),
     ].filter(Boolean);
     if (!cards.length) {
       const message =
@@ -1754,6 +1846,7 @@
       });
       wireRetryCard(container, activity, campaignId);
       wireMechanicsChoiceControls(container);
+      wireWhatsNext(container);
       container.querySelectorAll('[data-campaign-ending-choice]').forEach((/** @type {SessionElement} */ button) => {
         replaceClickHandler(button, () => {
           if (!button.disabled)
@@ -1767,6 +1860,7 @@
       });
       wireResultCardActions(container);
       wireLevelUpCards(container);
+      wireSmallWindowCard(container);
     });
     const history = state.displayHistory;
     if (history?.sessionId === activity.sessionId) history.projections = projections;
@@ -2041,6 +2135,44 @@
     abandoned_correction: 'it did not correct a rejected tool call',
     tool_syntax_as_text: 'it wrote a tool call as text instead of making it',
   };
+  // What ended a turn and what the player can do about it, by the `failure_category` its end is saved with.
+  /** @type {Record<string, string>} */
+  const FAILURE_REASONS = {
+    // Only a turn whose end doesn't say which connection it was.
+    auth_failure:
+      'The provider didn’t accept this connection’s sign-in or API key. ' +
+      'Sign in again or check the key in Settings, then retry.',
+    rate_limit:
+      'The provider reported a rate or usage limit. Wait a little or choose another model for this chat, then retry.',
+    output_limit: 'The model’s reply reached its length limit. Retry, or choose another model for this chat.',
+    provider_unavailable:
+      'The provider couldn’t be reached or couldn’t finish the reply. ' +
+      'Retry, or choose another model for this chat.',
+    transient: 'The provider took too long to answer. Retry, or choose another model for this chat.',
+    invalid_request:
+      'The provider refused the request or its answer couldn’t be used. ' +
+      'Retry; if it happens again, choose another model for this chat.',
+  };
+  /**
+   * Why a saved turn ended and what to do about it, from its terminal; empty when that says nothing more.
+   * @param {JsonRecord | null | undefined} terminal
+   */
+  function failureReason(terminal) {
+    const used = terminal?.allowance_used;
+    // The owner's own words for a connection that needs a sign-in or a new key, or one refused request.
+    const told = terminal?.sign_in || terminal?.request_refused;
+    if (told) return told.says;
+    if (!used) return [FAILURE_REASONS[terminal?.failure_category], terminal?.also_check].filter(Boolean).join(' ');
+    const spent = 'Your allowance with this provider is used up.';
+    const another = 'or choose another model for this chat to play on now.';
+    if (!Number.isFinite(used.resets_at))
+      return (
+        `${spent} The provider didn’t say when it resets; your account page with the provider can show it. ` +
+        `Retry after that, ${another}`
+      );
+    if (used.resets_at * 1000 <= Date.now()) return `${spent} It should have reset by now, so you can retry.`;
+    return `${spent} It resets ${whenText(used.resets_at * 1000)}. Retry then, ${another}`;
+  }
   /**
    * The interrupted turn's own question and choices.
    * @param {JsonRecord} payload
@@ -2064,25 +2196,33 @@
         buttons: button('manual-retry', 'Retry instead'),
       };
     const unfinished = creature ? `${creature}’s turn` : null;
-    const interrupted =
+    const reason = failureReason(payload);
+    const settings =
+      payload.failure_category === 'auth_failure'
+        ? `<button class="btn btn-secondary btn-sm" data-action="open-connection-settings" ` +
+          `data-provider-id="${escapeHtml(payload.sign_in?.provider_id)}">Open Settings</button>`
+        : '';
+    const ended =
       payload.recovery_kind === 'opening'
         ? 'Campaign opening narration was interrupted. The campaign is saved; retry the opening.'
         : payload.saved_changes === true
           ? `Game changes were saved, but Sylvia couldn't finish ${unfinished || 'the narration'}.`
           : `No game changes were saved for this turn. Sylvia couldn't finish ${unfinished || 'the response'}.`;
+    const interrupted = reason ? `${ended} ${reason}` : ended;
     if (choice?.kind === 'held')
       return creature
         ? {
             message: `${interrupted} Your message is waiting: retry the turn, or end ${creature}’s turn here and send your message.`,
-            buttons: button('manual-retry', 'Retry') + button('discard-and-send', 'End its turn and send', true),
+            buttons:
+              button('manual-retry', 'Retry') + button('discard-and-send', 'End its turn and send', true) + settings,
           }
         : {
             message: `${interrupted} Your message is waiting: retry this turn first, or discard it and send your message.`,
-            buttons: button('manual-retry', 'Retry') + button('discard-and-send', 'Discard and send', true),
+            buttons: button('manual-retry', 'Retry') + button('discard-and-send', 'Discard and send', true) + settings,
           };
     if (payload.failure_category === 'provider_turn_needs_player') {
-      const reason = MISTAKES[payload.mistake];
-      const last = reason ? `, the last time because ${reason}` : '';
+      const mistake = MISTAKES[payload.mistake];
+      const last = mistake ? `, the last time because ${mistake}` : '';
       const ruleset =
         payload.mistake === 'ruleset_failure' ? ' Trying again may fail the same way, so you may prefer to stop.' : '';
       const stop = creature
@@ -2095,7 +2235,7 @@
         buttons: button('manual-retry', 'Keep trying') + button('leave-interrupted-turn', 'Stop here'),
       };
     }
-    return { message: interrupted, buttons: button('manual-retry', 'Manual Retry') };
+    return { message: interrupted, buttons: button('manual-retry', 'Manual Retry') + settings };
   }
   /**
    * Retry, stop at, or discard the interrupted turn from its card.
@@ -2109,6 +2249,10 @@
         if (activity?.interruptChoice?.kind === 'held') activity.interruptChoice = null;
         void retry();
       });
+    });
+    container.querySelectorAll('[data-action="open-connection-settings"]').forEach((button) => {
+      const providerId = button.dataset.providerId;
+      replaceClickHandler(button, () => (providerId ? openConnectionSettings(providerId) : openSettings('models')));
     });
     container.querySelectorAll('[data-action="leave-interrupted-turn"]').forEach((button) => {
       replaceClickHandler(button, () => {
@@ -2181,11 +2325,11 @@
         payload.status === 'committed' &&
         result.status === 'committed' &&
         result.success !== false &&
-        result.result_card == null &&
+        !showsResult(result) &&
         !partNotWorkedOut(payload)
       )
         return '';
-      return toolResultMarkup(p.safe_payload || {}, key);
+      return storyResultMarkup(p.safe_payload || {}, key);
     }
     if (kind === 'mechanics_choice') {
       const options = Array.isArray(payload.options) ? payload.options : [];
@@ -2217,6 +2361,9 @@
         `<div class="mechanics-choice-aside">${aside}</div></div>`
       );
     }
+    if (kind === 'unsaved_records') {
+      return `<div class="story-card" role="status"${key}>${escapeHtml(p.text || '')}</div>`;
+    }
     if (kind === 'retry') {
       const working = activityIsWorking(activity);
       if (activity)
@@ -2240,768 +2387,123 @@
     return '';
   }
 
-  // ---- The level-up card ----
-  // A player character's earned, unapplied level, chosen in the story. Every option comes from the
-  // Ruleset (`level_up_offers` on the history page). The card sends only the player's picks as
-  // `level_up_choice`; the app checks them and writes the turn, and the engine's own confirmation
-  // follows. The words the card shows are the Ruleset's too (the offer's `labels`). Its look lives in
-  // app.css under "The level-up card", in one place.
-
+  // ---- A start that waits on a small model ----
   /**
-   * The Ruleset's wording for `key`, with its `{field}`s filled in; empty when it gives none.
-   * @param {JsonRecord} offer @param {string} key @param {Record<string, unknown>} [fields]
+   * The card a start waits on when its opening is larger than the model's context window. It has
+   * the level-up card's look, and always both ways on.
+   * @param {{ sentence: string, unread?: boolean }} smallWindow
    */
-  function levelUpWords(offer, key, fields = {}) {
-    const text = offer.labels && typeof offer.labels[key] === 'string' ? offer.labels[key] : '';
-    return text.replace(/\{(\w+)\}/g, (/** @type {string} */ whole, /** @type {string} */ name) =>
-      name in fields ? String(fields[name]) : whole,
-    );
-  }
-
-  /** @param {unknown} value @returns {JsonRecord[]} */
-  function levelUpList(value) {
-    return Array.isArray(value) ? value.filter((item) => item && typeof item === 'object') : [];
-  }
-  /** @param {unknown} value @returns {string[]} */
-  function levelUpStrings(value) {
-    return Array.isArray(value) ? value.filter((item) => typeof item === 'string') : [];
-  }
-  /** `snake_case` as words: `blessed_warrior` is `Blessed Warrior`. @param {unknown} identifier */
-  function levelUpTitle(identifier) {
-    return String(identifier || '')
-      .split('_')
-      .map((word, index) =>
-        index > 0 && ['of', 'the', 'and', 'with'].includes(word) ? word : word.charAt(0).toUpperCase() + word.slice(1),
-      )
-      .join(' ');
-  }
-  /** Spells by level, then name, so the list reads the same each time and none looks suggested. @param {JsonRecord[]} options */
-  function levelUpSpellOrder(options) {
-    const name = (/** @type {JsonRecord} */ item) => String(item.name || levelUpTitle(item.id));
-    return [...options].sort(
-      (left, right) =>
-        Number(left.level || 0) - Number(right.level || 0) || name(left).localeCompare(name(right), 'en'),
-    );
-  }
-  /** @param {number} value */
-  function levelUpSigned(value) {
-    return value < 0 ? `− ${-value}` : `+ ${value}`;
-  }
-  /** @param {string} sessionId @param {JsonRecord} offer */
-  function levelUpDraftKey(sessionId, offer) {
-    return JSON.stringify([sessionId, offer.character, offer.next_level]);
-  }
-  /** @param {string} classId @returns {JsonRecord} */
-  function levelUpFreshDraft(classId) {
-    return {
-      class_id: classId,
-      hp_method: 'fixed',
-      subclass: '',
-      subclass_choices: {},
-      fighting_style: '',
-      feat: '',
-      feat_choices: {},
-      increases: {},
-      choices: {},
-      spells: {},
-    };
-  }
-  /** The page's unsent picks for this card, kept for the session. @param {string} sessionId @param {JsonRecord} offer */
-  function levelUpDraft(sessionId, offer) {
-    const key = levelUpDraftKey(sessionId, offer);
-    let draft = state.levelUpDrafts.get(key);
-    if (!draft) {
-      const continuing = levelUpList(offer.classes).find((item) => item.eligible === true && !item.multiclass);
-      draft = levelUpFreshDraft(continuing ? String(continuing.id) : '');
-      state.levelUpDrafts.set(key, draft);
-    }
-    return draft;
-  }
-  /** @param {JsonRecord} offer @param {JsonRecord} draft */
-  function levelUpClass(offer, draft) {
-    return levelUpList(offer.classes).find((item) => item.id === draft.class_id && item.eligible === true) || null;
-  }
-  /** The spell sources this class level grows, given the picks so far. @param {JsonRecord} level @param {JsonRecord} draft */
-  function levelUpSources(level, draft) {
-    const style = level.fighting_style && typeof level.fighting_style === 'object' ? level.fighting_style : null;
-    return levelUpList(level.spells).filter((source) => {
-      const gate = String(source.choice || '');
-      if (!gate) return true;
-      if (gate === 'fighting_style')
-        return (
-          Boolean(style?.alternative) &&
-          draft.fighting_style === style?.alternative &&
-          style?.alternative === source.source
-        );
-      return levelUpStrings(draft.choices[gate]).includes(String(source.source));
-    });
-  }
-  /** @param {JsonRecord} source @param {JsonRecord} picks */
-  function levelUpPreparable(source, picks) {
-    const options = levelUpList(source.spell_options);
-    const added = [...levelUpStrings(picks.spellbook), ...levelUpStrings(picks.savant)];
-    return [...levelUpList(source.prepare_options), ...options.filter((item) => added.includes(String(item.id)))];
-  }
-  /** Whether a feat's ability increases follow its rule. @param {JsonRecord} offer @param {JsonRecord} level @param {JsonRecord} feat @param {JsonRecord} draft */
-  function levelUpIncreasesDone(offer, level, feat, draft) {
-    const rule = feat.increase && typeof feat.increase === 'object' ? feat.increase : {};
-    const amount = Number(rule.amount || 0);
-    if (!amount) return true;
-    const picked = Object.entries(draft.increases).filter(([, value]) => Number(value) > 0);
-    const total = picked.reduce((sum, [, value]) => sum + Number(value), 0);
-    const fits = picked.every(
-      ([ability, value]) => Number(offer.abilities?.[ability] ?? 0) + Number(value) <= Number(rule.maximum || 20),
-    );
+  function smallWindowCardMarkup(smallWindow) {
+    const title = smallWindow.unread
+      ? "This model's context window couldn't be read"
+      : 'This model is too small for this campaign';
     return (
-      total === amount && total <= Number(level.ability_budget || amount) && (rule.split || picked.length <= 1) && fits
-    );
-  }
-  /** @param {JsonRecord} source @param {JsonRecord} picks */
-  function levelUpSpellsDone(source, picks) {
-    const count = (/** @type {string} */ key) => levelUpStrings(picks[key]).length;
-    if (count('cantrips') !== Number(source.cantrips || 0)) return false;
-    if (source.book === true)
-      return (
-        count('spellbook') === Number(source.spellbook || 0) &&
-        count('savant') === Number(source.savant || 0) &&
-        count('prepare') === Number(source.spells || 0)
-      );
-    return count('spells') === Number(source.spells || 0);
-  }
-
-  /**
-   * What the card sends: the player's picks for exactly the sections this level has.
-   * @param {JsonRecord} offer @param {JsonRecord} draft @returns {JsonRecord | null}
-   */
-  function levelUpChoice(offer, draft) {
-    const level = levelUpClass(offer, draft);
-    if (!level) return null;
-    /** @type {JsonRecord} */
-    const choice = {
-      character: offer.character,
-      level: offer.next_level,
-      class_id: level.id,
-      hp_method: draft.hp_method === 'roll' ? 'roll' : 'fixed',
-    };
-    const subclasses = levelUpList(level.subclasses);
-    if (subclasses.length) {
-      choice.subclass = draft.subclass || null;
-      const chosen = subclasses.find((item) => item.id === draft.subclass);
-      const ids = levelUpList(chosen?.choices).map((item) => item.id);
-      choice.subclass_choices = Object.fromEntries(ids.map((id) => [id, levelUpStrings(draft.subclass_choices[id])]));
-    }
-    if (level.fighting_style && typeof level.fighting_style === 'object')
-      choice.fighting_style = draft.fighting_style || null;
-    const feats = levelUpList(level.feats);
-    if (feats.length) {
-      const feat = feats.find((item) => item.id === draft.feat);
-      const ids = levelUpList(feat?.choices).map((item) => item.id);
-      choice.feat = draft.feat
-        ? { id: draft.feat, choices: Object.fromEntries(ids.map((id) => [id, levelUpStrings(draft.feat_choices[id])])) }
-        : null;
-      const increases = Object.fromEntries(
-        Object.entries(draft.increases).filter(
-          ([ability, value]) => levelUpStrings(feat?.increase?.abilities).includes(ability) && Number(value) > 0,
-        ),
-      );
-      if (Object.keys(increases).length) choice.increases = increases;
-    }
-    const descriptors = levelUpList(level.choices);
-    if (descriptors.length)
-      choice.choices = Object.fromEntries(
-        descriptors.map((item) => [item.id, levelUpStrings(draft.choices[item.id]).map((text) => text.trim())]),
-      );
-    const spells = levelUpSources(level, draft).map((source) => {
-      const picks = draft.spells[source.source] || {};
-      /** @type {JsonRecord} */
-      const answer = { source: source.source };
-      for (const key of ['cantrips', 'spells', 'spellbook', 'savant', 'prepare']) {
-        const list = levelUpStrings(picks[key]);
-        if (list.length) answer[key] = list;
-      }
-      const replace = ['cantrip', 'spell']
-        .map((kind) => picks[`swap_${kind}`])
-        .filter((swap) => swap && swap.from && swap.to)
-        .map((swap) => ({ from: swap.from, to: swap.to }));
-      if (replace.length) answer.replace = replace;
-      return answer;
-    });
-    if (spells.length) choice.spells = spells;
-    return choice;
-  }
-
-  /**
-   * The card's sections and whether each is complete, for the selected class level.
-   * @param {JsonRecord} offer @param {JsonRecord} draft
-   * @returns {{ sections: string[], complete: boolean }}
-   */
-  function levelUpSections(offer, draft) {
-    const name = String(offer.name || 'This character');
-    const classes = levelUpList(offer.classes);
-    const level = levelUpClass(offer, draft);
-    const say = (/** @type {string} */ key, /** @type {Record<string, unknown>} */ fields = {}) =>
-      levelUpWords(offer, key, fields);
-    /** @type {string[]} */
-    const sections = [];
-    let complete = true;
-    /** @param {string} title @param {boolean} done @param {string} body @param {string} [progress] */
-    const section = (title, done, body, progress = '') => {
-      complete = complete && done;
-      sections.push(
-        `<div class="lu-section"><div class="lu-section-head"><b>${escapeHtml(title)}</b>` +
-          `<span class="lu-state ${done ? 'done' : 'need'}">${escapeHtml(progress || (done ? 'Done' : 'Needed'))}</span></div>` +
-          `${body}</div>`,
-      );
-    };
-    /** @param {string} field @param {string} value @param {boolean} selected @param {string} label @param {string} small @param {string} number */
-    const option = (field, value, selected, label, small, number) =>
-      `<button type="button" class="lu-option${selected ? ' selected' : ''}" aria-pressed="${selected}" ` +
-      `data-lu-pick="${escapeHtml(field)}" data-lu-value="${escapeHtml(value)}"><span class="dot" aria-hidden="true"></span>` +
-      `<span>${escapeHtml(label)}${small ? `<small>${escapeHtml(small)}</small>` : ''}</span>` +
-      (number ? `<span class="lu-num">${escapeHtml(number)}</span>` : '') +
-      '</button>';
-    /**
-     * @param {string} path @param {JsonRecord[]} options @param {string[]} picked @param {number} limit
-     * @param {Record<string, unknown>} [lines] a one-line summary by option id, shown under its name
-     */
-    const chips = (path, options, picked, limit, lines = {}) => {
-      const described = options.some((item) => typeof lines[String(item.id)] === 'string');
-      return (
-        `<div class="lu-chips${described ? ' lu-described' : ''}">` +
-        options
-          .map((item) => {
-            const selected = picked.includes(String(item.id));
-            const note = item.note ? ` title="${escapeHtml(item.note)}"` : '';
-            const line = lines[String(item.id)];
-            return (
-              `<button type="button" class="lu-chip${selected ? ' selected' : ''}" aria-pressed="${selected}"${note} ` +
-              `data-lu-toggle="${escapeHtml(path)}" data-lu-value="${escapeHtml(item.id)}" data-lu-limit="${limit}">` +
-              `${escapeHtml(item.name || levelUpTitle(item.id))}` +
-              (typeof line === 'string' && line.trim() ? `<small>${escapeHtml(line.trim())}</small>` : '') +
-              '</button>'
-            );
-          })
-          .join('') +
-        '</div>'
-      );
-    };
-    /** @param {string} path @param {JsonRecord[]} descriptors @param {JsonRecord} answers */
-    const descriptorSections = (path, descriptors, answers) => {
-      for (const descriptor of descriptors) {
-        const choose = Number(descriptor.choose || 0);
-        const picked = levelUpStrings(answers[descriptor.id]);
-        const filled = picked.filter((item) => item.trim()).length;
-        const options = levelUpList(descriptor.options);
-        let body;
-        let progress = `${filled} of ${choose}`;
-        if (descriptor.kind !== 'language' && !options.length) {
-          body = `<p class="lu-note">There's nothing left on this list for ${escapeHtml(name)}. The level goes ahead without it.</p>`;
-          progress = 'Nothing left';
-        } else if (descriptor.kind === 'language') {
-          body =
-            '<div class="lu-texts">' +
-            Array.from(
-              { length: choose },
-              (_, index) =>
-                `<input type="text" class="lu-text" maxlength="80" aria-label="${escapeHtml(descriptor.label)} ${index + 1}" ` +
-                `data-lu-text="${escapeHtml(`${path}:${descriptor.id}`)}" data-lu-index="${index}" ` +
-                `value="${escapeHtml(picked[index] || '')}">`,
-            ).join('') +
-            '</div>';
-        } else {
-          body = chips(`${path}:${descriptor.id}`, options, picked, choose);
-        }
-        section(String(descriptor.label || levelUpTitle(descriptor.id)), filled === choose, body, progress);
-      }
-    };
-
-    // Class: continue a class, or multiclass; locked classes fold away with the Ruleset's reasons.
-    const open = classes.filter((item) => item.eligible === true);
-    const locked = classes.filter((item) => item.eligible !== true);
-    const classOptions = open
-      .map((item) =>
-        option(
-          'class_id',
-          String(item.id),
-          item.id === draft.class_id,
-          `${item.name} ${item.class_level}`,
-          item.multiclass ? say('multiclass') : levelUpStrings(item.features).join(' · '),
-          item.hit_die ? `d${item.hit_die}` : '',
-        ),
-      )
-      .join('');
-    const lockedMarkup = locked.length
-      ? `<details class="lu-locked" data-disclosure-key="${escapeHtml(`level-up-locked-${offer.character}`)}">` +
-        `<summary>${escapeHtml(say(locked.length === 1 ? 'locked_one' : 'locked_many', { count: locked.length, name }))}</summary><ul>` +
-        locked
-          .map(
-            (item) => `<li>${escapeHtml(item.name)}: <span>${escapeHtml(item.reason || 'Not available')}</span></li>`,
-          )
-          .join('') +
-        '</ul></details>'
-      : '';
-    section(say('class'), Boolean(level), `<div class="lu-options">${classOptions}</div>${lockedMarkup}`);
-    if (!level) return { sections, complete: false };
-
-    // The gain at this level: fixed, or a roll the engine makes when the level is applied.
-    const constitution = Number(offer.constitution_modifier || 0);
-    const fixed = Number(level.hp_fixed || 0);
-    section(
-      say('hit_points'),
-      true,
-      '<div class="lu-options">' +
-        option(
-          'hp_method',
-          'fixed',
-          draft.hp_method !== 'roll',
-          say('fixed'),
-          `${fixed} ${levelUpSigned(constitution).replace(' ', ` ${say('bonus')} `)}`,
-          `+${Math.max(1, fixed + constitution)}`,
-        ) +
-        option(
-          'hp_method',
-          'roll',
-          draft.hp_method === 'roll',
-          say('roll'),
-          say('roll_note'),
-          `1d${level.hit_die} ${levelUpSigned(constitution)}`,
-        ) +
-        '</div>',
-    );
-
-    const subclasses = levelUpList(level.subclasses);
-    if (subclasses.length) {
-      section(
-        say('subclass'),
-        subclasses.some((item) => item.id === draft.subclass),
-        `<div class="lu-options">${subclasses
-          .map((item) => option('subclass', String(item.id), item.id === draft.subclass, String(item.name), '', ''))
-          .join('')}</div>`,
-      );
-      const chosen = subclasses.find((item) => item.id === draft.subclass);
-      if (chosen) descriptorSections('subclass_choices', levelUpList(chosen.choices), draft.subclass_choices);
-    }
-
-    const style = level.fighting_style && typeof level.fighting_style === 'object' ? level.fighting_style : null;
-    if (style) {
-      const styles = levelUpList(style.options);
-      const alternative = String(style.alternative || '');
-      const body =
-        '<div class="lu-options">' +
-        styles
-          .map((item) =>
-            option('fighting_style', String(item.id), item.id === draft.fighting_style, String(item.name), '', ''),
-          )
-          .join('') +
-        (alternative
-          ? option(
-              'fighting_style',
-              alternative,
-              draft.fighting_style === alternative,
-              levelUpTitle(alternative),
-              say('style_alternative'),
-              '',
-            )
-          : '') +
-        '</div>';
-      const done =
-        styles.some((item) => item.id === draft.fighting_style) ||
-        (Boolean(alternative) && draft.fighting_style === alternative);
-      section(say('fighting_style'), done, body);
-    }
-
-    const feats = levelUpList(level.feats);
-    if (feats.length) {
-      const feat = feats.find((item) => item.id === draft.feat) || null;
-      let body = chips('feat', feats, draft.feat ? [String(draft.feat)] : [], 1);
-      const rule = feat?.increase && typeof feat.increase === 'object' ? feat.increase : null;
-      const amount = Number(rule?.amount || 0);
-      if (feat && rule && amount) {
-        const allowed = levelUpStrings(rule.abilities);
-        body +=
-          `<p class="lu-note">${escapeHtml(
-            `${say(rule.split ? 'increase_split' : 'increase_one', { amount })} ${say('increase_maximum', { maximum: rule.maximum })}`,
-          )}</p><div class="lu-chips">` +
-          allowed
-            .map((ability) => {
-              const raised = Number(draft.increases[ability] || 0);
-              const score = Number(offer.abilities?.[ability] ?? 0);
-              return (
-                `<button type="button" class="lu-chip${raised ? ' selected' : ''}" aria-pressed="${raised > 0}" ` +
-                `data-lu-increase="${ability}" data-lu-amount="${amount}">` +
-                `${escapeHtml(levelUpTitle(ability))} ${score}${raised ? ` → ${score + raised}` : ''}</button>`
-              );
-            })
-            .join('') +
-          '</div>';
-      }
-      section(say('feat'), Boolean(feat) && levelUpIncreasesDone(offer, level, feat || {}, draft), body);
-      if (feat) descriptorSections('feat_choices', levelUpList(feat.choices), draft.feat_choices);
-    }
-
-    descriptorSections('choices', levelUpList(level.choices), draft.choices);
-
-    // The Ruleset's one-line spell summaries, from the character panel, by spell id.
-    const summaries = projectedSpellSummaries(null);
-    /** @type {Record<string, unknown>} */
-    const spellLines = summaries && typeof summaries === 'object' && !Array.isArray(summaries) ? summaries : {};
-    for (const source of levelUpSources(level, draft)) {
-      const id = String(source.source);
-      const picks = draft.spells[id] || {};
-      const label = say('spells', { source: source.name || levelUpTitle(id) });
-      /** @type {string[]} */
-      const parts = [];
-      let wanted = 0;
-      let chosen = 0;
-      /** @param {string} key @param {string} title @param {JsonRecord[]} options @param {number} count */
-      const group = (key, title, options, count) => {
-        if (!count) return;
-        const picked = levelUpStrings(picks[key]);
-        wanted += count;
-        chosen += Math.min(count, picked.length);
-        parts.push(
-          `<p class="lu-note">${escapeHtml(title)}: choose ${count}.</p>` +
-            chips(`spells:${id}:${key}`, levelUpSpellOrder(options), picked, count, spellLines),
-        );
-      };
-      group('cantrips', say('cantrips'), levelUpList(source.cantrip_options), Number(source.cantrips || 0));
-      if (source.book === true) {
-        const options = levelUpList(source.spell_options);
-        group('spellbook', say('spellbook'), options, Number(source.spellbook || 0));
-        group(
-          'savant',
-          say('savant'),
-          options.filter((item) => item.school === 'evocation'),
-          Number(source.savant || 0),
-        );
-        group('prepare', say('prepare'), levelUpPreparable(source, picks), Number(source.spells || 0));
-      } else {
-        group(
-          'spells',
-          say('new_spells', { max_level: source.max_level || 1 }),
-          levelUpList(source.spell_options),
-          Number(source.spells || 0),
-        );
-      }
-      const knownNames = new Map(levelUpList(source.known_names).map((item) => [String(item.id), String(item.name)]));
-      const known = levelUpStrings(source.known);
-      for (const [kind, count, options] of /** @type {[string, number, JsonRecord[]][]} */ ([
-        ['cantrip', Number(source.cantrip_swaps || 0), levelUpList(source.cantrip_options)],
-        ['spell', Number(source.spell_swaps || 0), levelUpList(source.spell_options)],
-      ])) {
-        if (!count || !known.length || !options.length) continue;
-        const swap = picks[`swap_${kind}`] || {};
-        const select = (
-          /** @type {string} */ end,
-          /** @type {[string, string][]} */ items,
-          /** @type {string} */ empty,
-        ) =>
-          `<select class="lu-select" data-lu-swap="${escapeHtml(`${id}:${kind}:${end}`)}" aria-label="${escapeHtml(`${say(`swap_${kind}`)}: ${end}`)}">` +
-          `<option value="">${escapeHtml(empty)}</option>` +
-          items
-            .map(
-              ([value, text]) =>
-                `<option value="${escapeHtml(value)}"${swap[end] === value ? ' selected' : ''}>${escapeHtml(text)}</option>`,
-            )
-            .join('') +
-          '</select>';
-        parts.push(
-          `<div class="lu-swap"><span>${escapeHtml(say(`swap_${kind}`))}</span>` +
-            select(
-              'from',
-              known.map((item) => [item, knownNames.get(item) || levelUpTitle(item)]),
-              say('keep_all'),
-            ) +
-            '<span aria-hidden="true">→</span>' +
-            select(
-              'to',
-              levelUpSpellOrder(options).map((item) => [String(item.id), String(item.name || levelUpTitle(item.id))]),
-              say('choose'),
-            ) +
-            '</div>',
-        );
-      }
-      if (!parts.length) continue;
-      section(label, levelUpSpellsDone(source, picks), parts.join(''), wanted ? `${chosen} of ${wanted}` : '');
-    }
-    return { sections, complete };
-  }
-
-  /**
-   * One open card: the level's choices and the button that sends them.
-   * @param {string} sessionId @param {JsonRecord} offer @param {boolean} busy
-   */
-  function levelUpCardMarkup(sessionId, offer, busy) {
-    const draft = levelUpDraft(sessionId, offer);
-    const level = levelUpClass(offer, draft);
-    const name = String(offer.name || 'This character');
-    const { sections, complete } = levelUpSections(offer, draft);
-    const fighting = offer.blocked === 'combat';
-    // Before the opening, the card's choices start the adventure.
-    const starting = !busy && Boolean(pendingCampaignStart(sessionId));
-    const reason = fighting
-      ? 'Finish the fight before choosing the new level.'
-      : busy
-        ? 'Sylvia is working. You can send these when the turn ends.'
-        : complete
-          ? starting
-            ? 'Sylvia applies these as the adventure starts. You confirm the result before anything changes.'
-            : 'Sylvia applies these. You confirm the result before anything changes.'
-          : starting
-            ? 'Make each needed choice to start.'
-            : 'Make each needed choice to send.';
-    const disabled = fighting || busy || !complete ? ' disabled' : '';
-    const kicker = starting
-      ? levelUpWords(offer, 'starting_level_kicker', { level: offer.next_level }) ||
-        `Starts at level ${offer.next_level}`
-      : `Level ${offer.next_level} earned`;
-    return (
-      `<section class="level-up-card" data-chronology-key="${escapeHtml(`level-up-${offer.character}-${offer.next_level}`)}" ` +
-      `data-level-up-card="${escapeHtml(offer.character)}" data-level-up-key="${escapeHtml(levelUpDraftKey(sessionId, offer))}" ` +
-      `aria-label="${escapeHtml(`Level up ${name}`)}">` +
-      `<div class="level-up-kicker">✦ ${escapeHtml(kicker)}</div>` +
-      `<div class="level-up-head"><h3>${escapeHtml(name)}: level ${escapeHtml(offer.level)} → ${escapeHtml(offer.next_level)}</h3>` +
-      `<span>${level ? escapeHtml(`${level.name} ${level.class_level}`) : ''}</span></div>` +
-      sections.join('') +
-      `<div class="lu-footer"><p data-lu-reason>${escapeHtml(reason)}</p>` +
-      `<button type="button" class="btn btn-primary" data-level-up-send data-busy="${busy}"${disabled}>${starting ? 'Start the adventure' : 'Send to Sylvia'}</button></div>` +
+      '<section class="level-up-card" data-chronology-key="small-window" data-small-window-card ' +
+      `aria-label="${title}">` +
+      '<div class="level-up-kicker">Before the adventure starts</div>' +
+      '<div class="level-up-head"><h3>' +
+      `${title}</h3></div>` +
+      `<p>${escapeHtml(smallWindow.sentence)}</p>` +
+      '<div class="lu-footer"><p>Your campaign is saved. Nothing has been sent to the model.</p>' +
+      '<button type="button" class="btn btn-secondary" data-small-window-check>Check again</button>' +
+      '<button type="button" class="btn btn-secondary" data-small-window-start>Start anyway</button>' +
+      '<button type="button" class="btn btn-primary" data-small-window-model>Choose another model</button></div>' +
       '</section>'
     );
   }
+  /** @param {SessionElement} container */
+  function wireSmallWindowCard(container) {
+    const card = container.querySelector('[data-small-window-card]');
+    if (!card) return;
+    // Its first line says what the choice is about, so Story starts there on a small window too.
+    if (!card.dataset.shown) {
+      card.dataset.shown = 'true';
+      readStoryFrom(/** @type {HTMLElement} */ (card));
+    }
+    replaceClickHandler(card, (/** @type {MouseEvent} */ event) => {
+      const target = /** @type {HTMLElement} */ (event.target);
+      const sessionId = state.activeSessionId || '';
+      const check = /** @type {HTMLButtonElement | null} */ (target.closest('[data-small-window-check]'));
+      if (check && !check.disabled) {
+        check.disabled = true;
+        check.textContent = 'Checking…';
+        void Promise.resolve(checkWaitingStart(sessionId)).finally(() => {
+          check.disabled = false;
+          check.textContent = 'Check again';
+        });
+      }
+      const start = /** @type {HTMLButtonElement | null} */ (target.closest('[data-small-window-start]'));
+      if (start && !start.disabled) {
+        start.disabled = true;
+        void Promise.resolve(startPendingCampaign(sessionId, { anyway: true })).finally(() => {
+          start.disabled = false;
+        });
+      } else if (target.closest('[data-small-window-model]')) {
+        // The page closes an open picker on a click outside it, this one included.
+        setTimeout(() => {
+          const picker = $('chat-model-picker-btn');
+          if ($('chat-model-popover').hidden) picker.click();
+          picker.focus();
+        });
+      }
+    });
+  }
 
-  /** The card's choices a message sent: the player's own, or the campaign start's. @param {JsonRecord} message */
-  function levelUpSent(message) {
-    const sending = message.kind === 'user' || message.content?.kind === 'campaign_start';
-    return sending ? message.content?.level_up_choice : null;
-  }
-  /** @param {JsonRecord} message */
-  function levelUpResultCard(message) {
-    const card = message.kind === 'evidence' ? message.content?.result?.result_card : null;
-    return card && typeof card === 'object' ? card : null;
-  }
-  /** @param {JsonRecord} card @param {string} label */
-  function levelUpRow(card, label) {
-    return levelUpList(card.summary).find((row) => row.label === label)?.value;
-  }
+  // ---- What the player can do now ----
+  // The story has left the player no turn of their own to take (`whats_next` on the history page).
+  /** What the page says once every character the player controls is out of play. What became of them is the
+   * Ruleset's to say. @param {string[]} names @param {string} says */
+  const outOfPlayWords = (names, says) => ({
+    lead: `${[names.slice(0, -1).join(', '), ...names.slice(-1)].filter(Boolean).join(' and ')} ${says}.`,
+    rest: 'The story can still go on: tell the Game Master what happens next. Your campaign is saved, and you can start another from Home.',
+  });
+  const NEXT_TURN_WAITS = 'The next turn waits for you.';
+  const SAY_OR_BEGIN = 'Say something, or let it begin.';
+  /** What letting the next turn begin says in the story, as the player's own message. */
+  const GO_ON = 'Go on.';
 
-  /**
-   * The level-up cards in the story, each after the award that earned it (or the choices last sent
-   * for it), or at the end; with a marker where choices were sent and where a sent level applied.
-   * @param {JsonRecord[]} messages @param {string[]} cards @param {unknown} offers
-   * @param {{ sessionId?: string, busy?: boolean, choicePending?: boolean }} [options]
-   * @returns {string[]}
-   */
-  function withLevelUpCards(messages, cards, offers, { sessionId = '', busy = false, choicePending = false } = {}) {
-    const result = [...cards];
-    const list = levelUpList(offers).filter(
-      (offer) => typeof offer.character === 'string' && Number.isInteger(offer.next_level),
-    );
-    messages.forEach((message, index) => {
-      const sent = levelUpSent(message);
-      if (!sent || typeof sent !== 'object') return;
-      const offer = list.find((item) => item.character === sent.character);
-      const match = /^Level-up choices for (.+), character level (\d+):/.exec(
-        String(message.content?.ooc_text || message.content?.starting_level_text || ''),
+  /** A host with no Game Master has nobody to write to, so there only the next turn can begin.
+   * @param {JsonRecord | null | undefined} next */
+  function whatsNextMarkup(next) {
+    const alone = Boolean(state.applicationInfo?.no_game_master_note);
+    /** @type {(action: string, label: string, primary?: boolean) => string} */
+    const button = (action, label, primary = false) =>
+      `<button type="button" class="btn ${primary ? 'btn-primary' : 'btn-secondary'} btn-sm" data-whats-next="${action}">${label}</button>`;
+    /** @type {(kind: string, words: string, buttons: string) => string} */
+    const card = (kind, words, buttons) =>
+      `<div class="story-card whats-next-card" data-chronology-key="whats-next-${kind}" role="status">` +
+      `<div>${words}</div><div class="retry-card-choices">${buttons}</div></div>`;
+    if (next?.kind === 'out_of_play' && !alone) {
+      const { lead, rest } = outOfPlayWords((next.names || []).map(String), String(next.says));
+      return card(
+        'out-of-play',
+        `<strong>${escapeHtml(lead)}</strong> ${escapeHtml(rest)}`,
+        button('write', 'Write to the Game Master', true) + button('home', 'Go to Home'),
       );
-      const name = String(offer?.name || match?.[1] || 'The character');
-      result[index] =
-        `<div class="level-up-marker" data-chronology-key="${escapeHtml(`level-up-sent-${message.message_id}`)}">` +
-        `✦ ${escapeHtml(name)}'s level ${escapeHtml(sent.level ?? match?.[2] ?? '')} choices sent</div>` +
-        (result[index] || '');
-    });
-    /** @type {string[]} */
-    const atEnd = [];
-    // Before the opening, one card starts the adventure: the first open offer, which the start waits on.
-    // Any other character's offer stays and shows in play once the adventure has started.
-    const startCard = !busy && pendingCampaignStart(sessionId) ? list.find((offer) => !offer.blocked) : null;
-    for (const offer of startCard ? [startCard] : list) {
-      const awardTitle = levelUpWords(offer, 'award_title');
-      let sentAt = -1;
-      let awardAt = -1;
-      messages.forEach((message, index) => {
-        const sent = levelUpSent(message);
-        if (sent && sent.character === offer.character && sent.level === offer.next_level) sentAt = index;
-        const card = levelUpResultCard(message);
-        if (card && card.title === awardTitle && levelUpRow(card, 'Character') === offer.name) awardAt = index;
-      });
-      // Sent: the turn applies them, or the engine's confirmation is waiting; Keep opens the card again.
-      if (sentAt >= 0 && (busy || choicePending)) continue;
-      const markup = levelUpCardMarkup(sessionId, offer, busy);
-      const anchor = Math.max(sentAt, awardAt);
-      if (anchor >= 0) result[anchor] = (result[anchor] || '') + markup;
-      else atEnd.push(markup);
     }
-    return [...result, ...atEnd];
+    if (next?.kind !== 'next_turn') return '';
+    const words = alone ? NEXT_TURN_WAITS : `${NEXT_TURN_WAITS} ${SAY_OR_BEGIN}`;
+    return card('next-turn', words, button('go-on', 'Go on', true));
   }
-
-  /** Wire the level-up cards and the jump back to one scrolled past. @param {SessionElement} container */
-  function wireLevelUpCards(container) {
-    const rerender = (/** @type {SessionElement} */ card) => {
-      const offers = levelUpList(state.displayHistory?.context?.level_up_offers);
-      const key = card.dataset.levelUpKey;
-      const offer = offers.find((item) => levelUpDraftKey(state.activeSessionId || '', item) === key);
-      if (!offer) return;
-      const template = document.createElement('template');
-      const busy = card.querySelector('[data-level-up-send]')?.dataset.busy === 'true';
-      template.innerHTML = levelUpCardMarkup(state.activeSessionId || '', offer, busy);
-      const next = /** @type {SessionElement | null} */ (template.content.firstElementChild);
-      if (!next) return;
-      const open = card.querySelector('details')?.open;
-      card.innerHTML = next.innerHTML;
-      const details = card.querySelector('details');
-      if (details && open) details.open = true;
-      // The page's own redraw rebuilds the story from the drafts; its cached markup is stale now.
-      delete container.dataset.chronologyHtml;
-      forgetDrawnMarkup(card);
-    };
-    container.querySelectorAll('[data-level-up-card]').forEach((/** @type {SessionElement} */ card) => {
-      const draft = state.levelUpDrafts.get(card.dataset.levelUpKey);
-      if (!draft) return;
-      const offer = () =>
-        levelUpList(state.displayHistory?.context?.level_up_offers).find(
-          (item) => levelUpDraftKey(state.activeSessionId || '', item) === card.dataset.levelUpKey,
-        );
-      replaceClickHandler(card, (/** @type {MouseEvent} */ event) => {
-        const target = /** @type {SessionElement | null} */ (
-          /** @type {HTMLElement} */ (event.target).closest(
-            '[data-lu-pick],[data-lu-toggle],[data-lu-increase],[data-level-up-send]',
-          )
-        );
-        if (!target || /** @type {HTMLButtonElement} */ (/** @type {unknown} */ (target)).disabled) return;
-        if (target.matches('[data-level-up-send]')) {
-          const current = offer();
-          const choice = current ? levelUpChoice(current, draft) : null;
-          const sessionId = state.activeSessionId || '';
-          if (choice && pendingCampaignStart(sessionId)) {
-            const send = /** @type {HTMLButtonElement} */ (/** @type {unknown} */ (target));
-            // Held while the opening runs; a card the opening didn't change gets its button back.
-            send.disabled = true;
-            void Promise.resolve(startPendingCampaign(sessionId, choice)).finally(() => {
-              send.disabled = false;
-            });
-          } else if (choice) void submitInput('', { levelUpChoice: choice });
-          return;
-        }
-        if (target.dataset.luPick) {
-          const field = target.dataset.luPick;
-          const value = target.dataset.luValue || '';
-          if (field === 'class_id' && draft.class_id !== value) {
-            Object.assign(draft, levelUpFreshDraft(value), { hp_method: draft.hp_method });
-          } else if (field === 'subclass' && draft.subclass !== value) {
-            draft.subclass = value;
-            draft.subclass_choices = {};
-          } else {
-            draft[field] = value;
-          }
-        } else if (target.dataset.luIncrease) {
-          const ability = target.dataset.luIncrease;
-          const amount = Number(target.dataset.luAmount || 0);
-          const now = Number(draft.increases[ability] || 0);
-          const next = now >= Math.min(2, amount) ? 0 : now + 1;
-          draft.increases = { ...draft.increases, [ability]: next };
-          if (!next) delete draft.increases[ability];
-        } else if (target.dataset.luToggle) {
-          const [group, ...rest] = target.dataset.luToggle.split(':');
-          const value = target.dataset.luValue || '';
-          const limit = Number(target.dataset.luLimit || 1);
-          if (group === 'feat') {
-            draft.feat = draft.feat === value ? '' : value;
-            draft.feat_choices = {};
-            draft.increases = {};
-          } else {
-            const holder =
-              group === 'spells'
-                ? (draft.spells[rest[0]] = draft.spells[rest[0]] || {})
-                : /** @type {JsonRecord} */ (draft[group]);
-            const field = group === 'spells' ? rest[1] : rest[0];
-            const picked = levelUpStrings(holder[field]);
-            holder[field] = picked.includes(value)
-              ? picked.filter((item) => item !== value)
-              : limit === 1
-                ? [value]
-                : picked.length < limit
-                  ? [...picked, value]
-                  : picked;
-            if (group === 'choices') {
-              // A choice that gates a spell source (a Pact Boon's book) drops that source's picks.
-              Object.keys(draft.spells).forEach((source) => {
-                if (!levelUpStrings(draft.choices[field]).includes(source) && picked.includes(source))
-                  delete draft.spells[source];
-              });
-            }
-          }
-        } else return;
-        rerender(card);
-      });
-      // Selects and text fields are wired on the card, so a redraw of its contents keeps them.
-      card.onchange = (event) => {
-        const field = /** @type {HTMLInputElement} */ (event.target);
-        if (field.dataset.luSwap) {
-          const [source, kind, end] = field.dataset.luSwap.split(':');
-          const picks = (draft.spells[source] = draft.spells[source] || {});
-          picks[`swap_${kind}`] = { ...(picks[`swap_${kind}`] || {}), [end]: field.value };
-          rerender(card);
-        } else if (field.dataset.luText) rerender(card);
-      };
-      // Typing keeps focus: only the button follows each key; the card redraws on leaving the field.
-      card.oninput = (event) => {
-        const input = /** @type {HTMLInputElement} */ (event.target);
-        if (!input.dataset.luText) return;
-        const [group, id] = input.dataset.luText.split(':');
-        const answers = /** @type {JsonRecord} */ (draft[group]);
-        const list = [...levelUpStrings(answers[id])];
-        list[Number(input.dataset.luIndex || 0)] = input.value;
-        answers[id] = Array.from(list, (item) => item || '');
-        const current = offer();
-        if (!current) return;
-        const ready = levelUpSections(current, draft).complete;
-        const send = /** @type {HTMLButtonElement | null} */ (card.querySelector('[data-level-up-send]'));
-        if (send && current.blocked !== 'combat' && send.dataset.busy !== 'true') send.disabled = !ready;
-      };
-    });
-    wireLevelUpJump(container);
-  }
-
-  /** The jump pill's place at the top of the story, shown while an open card is scrolled past. */
-  function levelUpJumpMarkup() {
-    return (
-      '<div class="level-up-jump-wrap" data-chronology-key="level-up-jump">' +
-      '<button type="button" class="level-up-jump" data-level-up-jump hidden></button></div>'
-    );
-  }
-  /** A small "Level n earned" pill at the top of the story while an open card is scrolled past. @param {SessionElement} container */
-  function wireLevelUpJump(container) {
-    const previous = /** @type {{ sylviaLevelUpObserver?: IntersectionObserver }} */ (container).sylviaLevelUpObserver;
-    previous?.disconnect();
-    const pill = /** @type {HTMLButtonElement | null} */ (container.querySelector('[data-level-up-jump]'));
-    const cards = Array.from(container.querySelectorAll('[data-level-up-card]'));
-    if (!pill) return;
-    if (!cards.length || typeof IntersectionObserver !== 'function') {
-      pill.hidden = true;
-      return;
-    }
-    /** @type {Set<Element>} */
-    const above = new Set();
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          const passed = !entry.isIntersecting && entry.boundingClientRect.bottom <= (entry.rootBounds?.top ?? 0);
-          if (passed) above.add(entry.target);
-          else above.delete(entry.target);
-        }
-        const target = /** @type {SessionElement | undefined} */ (cards.filter((card) => above.has(card)).pop());
-        pill.hidden = !target;
-        if (target) {
-          pill.textContent = `↑ ${target.querySelector('.level-up-kicker')?.textContent?.replace('✦ ', '') || 'Level earned'}`;
-          pill.onclick = () => target.scrollIntoView({ block: 'start', behavior: 'smooth' });
-        }
+  /** @param {SessionElement} container */
+  function wireWhatsNext(container) {
+    /** @type {Record<string, () => void>} */
+    const does = {
+      write: () => $('player-input').focus(),
+      home: () => showHome(),
+      // One press, one message: a second would wait its turn and let another turn begin unasked. A
+      // note the player is still writing stays in its box.
+      'go-on': () => {
+        const activity = selectedActivity();
+        if (!activityIsWorking(activity) && !activity?.queuedSend) void submitInput(GO_ON, { withNote: false });
       },
-      { root: container },
-    );
-    cards.forEach((card) => observer.observe(card));
-    /** @type {{ sylviaLevelUpObserver?: IntersectionObserver }} */ (container).sylviaLevelUpObserver = observer;
+    };
+    container.querySelectorAll('[data-whats-next]').forEach((button) => {
+      replaceClickHandler(button, () => does[button.dataset.whatsNext]?.());
+    });
+    // A card just drawn shows only while the message box is open.
+    refreshSessionInputAdmission();
   }
-
   // ---- Public API ----
   /**
    * Move a running turn's time on between reads, so a slow or skipped read never stops the clock.
@@ -3025,7 +2527,7 @@
     tickActivityTime,
     wireThinkingInspection,
     withActMarkers,
+    whatsNextMarkup,
     withCampaignEnding,
-    withLevelUpCards,
   };
 })();

@@ -66,19 +66,27 @@ fn call(name: &str, state: &Json, pending_id: &str) -> Json {
         turn_statuses: vec!["open".into()],
         writers: vec!["dm".into()],
     };
-    let mechanic =
-        materialize_package_mechanic(NAMESPACE, "1.0.0", &"d".repeat(64), &declaration, RUNTIME.as_bytes())
-            .unwrap();
+    let mechanic = materialize_package_mechanic(
+        NAMESPACE,
+        "1.0.0",
+        &"d".repeat(64),
+        &declaration,
+        RUNTIME.as_bytes(),
+        &[],
+    )
+    .unwrap();
     let mut roots = JsonMap::new();
     roots.insert(format!("{NAMESPACE}.state"), state.clone());
     let context = MechanicContext {
         campaign_id: "campaign".into(),
+        campaign_revision: 1,
         turn_id: "turn".into(),
         action_id: "action".into(),
         state: roots,
         parameters: json!({"pending_id": pending_id}).as_object().unwrap().clone(),
         participants: JsonMap::new(),
         choice_resolution: None,
+        by_player: false,
     };
     let outcome = mechanic.execute(&context).unwrap();
     outcome

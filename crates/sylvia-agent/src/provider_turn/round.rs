@@ -5,7 +5,9 @@ use super::decisions as d;
 use super::state::{ProviderTurnState, ShownRefusal, ToolCallAssembly};
 use crate::json_map::truthy;
 use crate::provider_session::context::{ProviderSessionAdapter, SessionProviderInput};
-use crate::provider_session::control_texts::{automatic_step_left_message, engine_turn_control_message};
+use crate::provider_session::control_texts::{
+    automatic_step_left_message, automatic_step_refused_message, engine_turn_control_message,
+};
 use crate::provider_session::tagged::Tagged;
 use crate::provider_session::tools::{
     guidance_value, provider_tools, ToolAliases, CAMPAIGN_FILE_REVISED_NARRATION_ARGUMENT,
@@ -40,18 +42,27 @@ pub enum ResponseArgument {
     /// The closing scene is shown and the rules refused a change it tells: the update may add a
     /// passage after it.
     FollowOn,
+    /// The closing scene is shown and the player's out-of-character message has no answer yet: the
+    /// update may add one after the scene.
+    Answer,
     /// The closing scene is shown: the update can't revise what the player has read.
     Withheld,
 }
 
 impl ResponseArgument {
+    /// What the update may add after a shown closing scene: what [`d::words_check`] accepts there.
+    pub fn after_the_scene(refusal: ShownRefusal, answer_owed: bool) -> Self {
+        match refusal {
+            ShownRefusal::Untold => Self::FollowOn,
+            _ if answer_owed => Self::Answer,
+            _ => Self::Withheld,
+        }
+    }
+
     pub fn of(state: &ProviderTurnState) -> Self {
         let locals = &state.locals;
         if locals.closing_words_shown {
-            return match locals.shown_refusal {
-                ShownRefusal::Untold => Self::FollowOn,
-                _ => Self::Withheld,
-            };
+            return Self::after_the_scene(locals.shown_refusal, d::ooc_answer_is_owed(state));
         }
         if locals.buffered_narration.is_some() || locals.buffered_raw_response_blocks.is_some() {
             return Self::Optional;
@@ -82,9 +93,13 @@ pub fn require_checked_campaign_file_narration(
                 ResponseArgument::Withheld => {
                     properties.shift_remove(CAMPAIGN_FILE_REVISED_NARRATION_ARGUMENT);
                 }
-                ResponseArgument::FollowOn => {
+                ResponseArgument::FollowOn | ResponseArgument::Answer => {
+                    let description = match response {
+                        ResponseArgument::Answer => "campaign_file_ooc_answer_description",
+                        _ => "campaign_file_follow_on_description",
+                    };
                     if let Some(argument) = properties.get_mut(CAMPAIGN_FILE_REVISED_NARRATION_ARGUMENT) {
-                        argument["description"] = guidance_value("campaign_file_follow_on_description");
+                        argument["description"] = guidance_value(description);
                     }
                 }
                 ResponseArgument::Required | ResponseArgument::Optional => {}
@@ -161,8 +176,9 @@ pub async fn prepare_round_catalog(
     state.obligations.automatic_step_left_to_gm = if required.is_empty() {
         false
     } else {
-        let dropped = owner.dropped_last(&state.locals.campaign_id).await?;
-        dropped.is_some_and(|dropped| required.iter().any(|tool| tool.name == dropped))
+        let due = |name: &str| required.iter().any(|tool| tool.name == name);
+        state.progress.refused_step.as_ref().is_some_and(|step| step.tools.iter().any(|name| due(name)))
+            || owner.dropped_last(&state.locals.campaign_id).await?.is_some_and(|dropped| due(&dropped))
     };
     state.locals.required_transitions = required;
     if !state.locals.required_transitions.is_empty()
@@ -224,6 +240,10 @@ pub async fn prepare_provider_round(
 ) -> CodedResult<()> {
     let owner = adapter.turn_owner()?;
     let mut model_catalog: Vec<ModelMechanicsTool> = state.locals.current_catalog.clone();
+    if d::story_goes_back(state) {
+        // What is left is to tell what happened: the next turn, and any act in it, waits for the player.
+        model_catalog.retain(|tool| matches!(tool.category.as_str(), "reference" | "narrative_state"));
+    }
     let opening_update_required = d::opening_needs_campaign_file_update(state);
     let supported = state.locals.current_catalog.iter().any(|tool| {
         is_campaign_file_update(tool) && !tool.input_schema.get("minProperties").is_some_and(truthy)
@@ -317,9 +337,14 @@ pub async fn prepare_provider_round(
                 }
             }
             assign_tools(state, &selected)?;
+        } else if d::story_goes_back(state) {
+            // Whoever the fight is at, the reply closes as it does at the player's own turn. What the
+            // player declared can't be carried out in the turn that has passed.
+            state.decisions.player_boundary_narration = true;
+            state.obligations.player_intent_pending = false;
         } else if boundary.owner == ModelDecisionOwner::Player {
             state.decisions.player_boundary_narration = true;
-            if d::player_intent_remains_pending(state) {
+            if d::player_intent_remains_pending(state) && !d::refused_step_is_due(state) {
                 state.obligations.player_intent_resolution_required = true;
                 state.obligations.force_campaign_file_update = false;
                 let selected: Vec<ModelMechanicsTool> = state
@@ -356,7 +381,7 @@ pub async fn prepare_provider_round(
                 }
                 assign_tools(state, &selected)?;
             }
-        } else {
+        } else if !d::refused_step_is_due(state) {
             state.decisions.gm_boundary_decision = true;
             // A Campaign File disposition is terminal for this provider exchange. Keep it
             // unavailable until Ruleset control reaches the player, or prose can strand an
@@ -408,6 +433,7 @@ pub async fn prepare_provider_round(
     state.locals.local_tool_results = IndexMap::new();
     state.locals.local_tool_failures = IndexSet::new();
     state.locals.beat_blocks = Vec::new();
+    state.locals.narrated_calls = IndexSet::new();
     state.locals.sequence_narration_facts = Vec::new();
     state.locals.assistant_text = Vec::new();
     state.locals.assistant_reasoning = Vec::new();
@@ -428,7 +454,10 @@ pub async fn prepare_provider_round(
     let control = if d::engine_transition_needs_review(state) {
         engine_turn_control_message(&state.locals.aliases)
     } else if state.obligations.automatic_step_left_to_gm {
-        automatic_step_left_message(&state.locals.aliases)
+        match &state.progress.refused_step {
+            Some(step) => automatic_step_refused_message(&state.locals.aliases, &step.refusal),
+            None => automatic_step_left_message(&state.locals.aliases),
+        }
     } else {
         None
     };
@@ -467,6 +496,7 @@ pub async fn stream_provider_round(
     use crate::provider_session::control_texts::{
         campaign_file_disposition_message, campaign_file_updated_narration_message,
         campaign_preparation_message, gm_decision_control_message, player_boundary_narration_message,
+        story_goes_back_message,
     };
     use crate::provider_session::request::{
         forced_single_tool_call_from_json, native_content_for_text_operation,
@@ -475,7 +505,8 @@ pub async fn stream_provider_round(
     use crate::session_loop::ProviderEvent;
     use sylvia_base::json::{self, Dump};
 
-    if !state.locals.pending_narration_facts.is_empty() {
+    let answering = state.locals.answering_ooc;
+    if !state.locals.pending_narration_facts.is_empty() && !answering {
         let facts =
             Json::Array(state.locals.pending_narration_facts.clone().into_iter().map(Json::Object).collect());
         let data = json::dumps(&facts, Dump::CANONICAL);
@@ -508,7 +539,10 @@ pub async fn stream_provider_round(
     }
     let controls = std::mem::take(&mut state.locals.current_application_controls);
     state.locals.inference_messages.extend(controls.into_iter().map(Tagged::plain));
-    if d::campaign_file_needs_narration(state) {
+    if answering {
+        // The controls below ask for the scene, and the player has it.
+        state.locals.decision_boundary = None;
+    } else if d::campaign_file_needs_narration(state) {
         let message = campaign_file_updated_narration_message(
             state.locals.opening_footing.as_ref(),
             state.locals.current_player_action.as_deref(),
@@ -525,6 +559,8 @@ pub async fn stream_provider_round(
     if let Some(boundary) = state.locals.decision_boundary.clone() {
         let message = if boundary.preparation.is_some() {
             campaign_preparation_message(&boundary)
+        } else if d::story_goes_back(state) {
+            story_goes_back_message(&boundary, state.locals.current_player_action.as_deref())
         } else if d::round_is_at_player_boundary(state) {
             let committed: Vec<String> = state
                 .locals

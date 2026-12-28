@@ -1,14 +1,18 @@
 //! Explicit, value-preserving adoption of an installed campaign snapshot: the options, the
 //! preview and the adoption.
 //!
-//! This path never transforms saved values or resolves conflicts: adoption re-runs the preview
-//! inside the activation (its migration), refuses on any conflict or a changed preview, and
-//! otherwise returns the state unchanged through `activate_package_reviewed`.
+//! This path resolves no conflicts and transforms no saved values but the ones the new version
+//! corrects on shipped characters (`character_corrections`): adoption re-runs the preview inside the
+//! activation (its migration), refuses on any conflict or a changed preview, and otherwise hands the
+//! state and those corrections to `activate_package_reviewed`.
 //!
 //! JSON is compared with `py_eq` (`1 == 1.0 == true`) where the module compares JSON (schemas,
 //! panel sources and actions); declarations without JSON compare by their own fields.
 
 use super::actions::ActionError;
+use super::activation::Reviewed;
+use super::after_update::{settle_party, Settled};
+use super::character_corrections::{correct_party, corrections_due, keeps_corrections, Corrected, Fits};
 use crate::bundled_packages::BundledPackages;
 use crate::common::rejected_with;
 use crate::interview_content::ARCHIVED_RULESET_IDS;
@@ -22,9 +26,11 @@ use sylvia_base::hash::sha256_hex;
 use sylvia_base::yaml::{data_key_eq, Data};
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{
-    owned_payload, LifecycleState, MechanicOutcome, ModelToolBehavior, PackageLock, PackageRole,
-    ParticipantMutation, TurnStatus, WriterRole,
+    owned_payload, CampaignState, LifecycleState, MechanicOutcome, ModelToolBehavior, PackageLock,
+    PackageRole, Participant, ParticipantMutation, TurnStatus, WriterRole,
 };
+use sylvia_domain::character_corrections::CHARACTER_CORRECTIONS_PATH;
+use sylvia_domain::corrections::ValueCorrection;
 use sylvia_domain::json_read::{same_optional_object, same_value};
 use sylvia_domain::package_library::Renderer;
 use sylvia_domain::package_library::{
@@ -979,6 +985,18 @@ fn ease_choices(before: &mut JsonMap, after: &mut JsonMap, classes: &mut Vec<&'s
     Some(())
 }
 
+/// The same question for a number: one that took whole numbers may take any number. Its limits are
+/// compared whole. The other way round stops the update, since an earlier call may hold a fraction.
+fn ease_number(before: &JsonMap, after: &mut JsonMap, classes: &mut Vec<&'static str>) {
+    let is = |schema: &JsonMap, kind: &str| schema.get("type").and_then(Json::as_str) == Some(kind);
+    if is(before, "integer") && is(after, "number") {
+        after.insert("type".into(), "integer".into());
+        if !classes.contains(&"widened_number_inputs") {
+            classes.push("widened_number_inputs");
+        }
+    }
+}
+
 /// Whether every source document stays: its id, its document, its media type and its licence. Its
 /// version and hash say which text of the document a version was made from, and a Ruleset compiled
 /// from `ruleset-source.yaml` names that file here and a Setting names its own files, so both change
@@ -991,8 +1009,8 @@ fn keeps_source_documents(before: &[ContentSourceAuthority], after: &[ContentSou
 }
 
 /// Takes out of an input what the review accepts, at every depth: its description, which tells the
-/// model what to pass and never decides whether a call is valid, its first type, its choices, and
-/// `ease_inputs` for every object inside it. It goes through an object's `properties` and an
+/// model what to pass and never decides whether a call is valid, its first type, its choices, a whole
+/// number that became any number, and `ease_inputs` for every object inside it. It goes through an object's `properties` and an
 /// array's `items`, and nowhere else. Whatever it leaves is compared whole.
 fn ease_inside(before: &mut JsonMap, after: &mut JsonMap, classes: &mut Vec<&'static str>) -> Option<()> {
     for schema in [&mut *before, &mut *after] {
@@ -1002,6 +1020,7 @@ fn ease_inside(before: &mut JsonMap, after: &mut JsonMap, classes: &mut Vec<&'st
     }
     ease_first_type(before, after, classes);
     ease_choices(before, after, classes)?;
+    ease_number(before, after, classes);
     if [&*before, &*after].iter().all(|schema| schema.get("properties").and_then(Json::as_object).is_some()) {
         let closed = before.get("additionalProperties") == Some(&Json::Bool(false))
             && !before.contains_key("patternProperties");
@@ -1106,50 +1125,55 @@ fn keeps_fixed_inputs(anchor: Option<&Json>, action: Option<&Json>) -> bool {
 }
 
 /// The old panel with its fixed casts replaced by the new panel's cast template, when that is the
-/// change: every action that cast a fixed spell (`params.spell`) is gone, and in the first one's
-/// place is an action with the same intent that binds the spell and slot from the player's choice.
-/// The other actions are then compared as before (equal, leaving out measured inputs, or with
-/// actions added). A saved
+/// change: every action that cast a fixed spell (`params.spell`) is gone, and the new panel has
+/// exactly one action with the same intent that binds the spell and slot from the player's choice
+/// and may take each of those spells. The template stands wherever the new panel puts it, so an
+/// action added before it changes nothing. The other actions are then compared as before (equal,
+/// leaving out measured inputs, or with actions added). A saved
 /// button, pin or queued step that named a fixed cast finds no such action and is dropped as the
 /// panel's own missing actions are; the preview already requires a finished action sequence.
-fn casts_become_template(a: &SurfaceDeclaration, b: &SurfaceDeclaration) -> Option<SurfaceDeclaration> {
-    let fixed_spell =
-        |params: Option<&Json>| params.and_then(Json::as_object).is_some_and(|p| p.contains_key("spell"));
-    let old_fixed: Vec<bool> = a.actions.iter().map(|action| fixed_spell(action.get("params"))).collect();
-    let first = old_fixed.iter().position(|fixed| *fixed)?;
-    let intent = a.actions[first].get("intent");
-    let casts = old_fixed.iter().filter(|fixed| **fixed).count();
-    let template = b.actions.get(first)?;
-    let binds = |source: &str| {
-        template
-            .get("bindings")
-            .and_then(Json::as_object)
-            .is_some_and(|bindings| bindings.values().any(|value| value.as_str() == Some(source)))
-    };
-    let same_intent = a
-        .actions
-        .iter()
-        .zip(&old_fixed)
-        .filter(|(_, fixed)| **fixed)
-        .all(|(action, _)| action.get("intent") == intent);
-    if !same_intent
-        || b.actions.len() < a.actions.len() + 1 - casts
-        || template.get("intent") != intent
-        || fixed_spell(template.get("params"))
-        || !binds("spell")
-        || !binds("slot")
-    {
+fn casts_become_template(
+    a: &SurfaceDeclaration,
+    b: &SurfaceDeclaration,
+    tools: &[ToolDeclaration],
+) -> Option<SurfaceDeclaration> {
+    let fixed_spell = |params: Option<&Json>| params.and_then(|params| params.get("spell")).cloned();
+    let (casts, others): (Vec<_>, Vec<_>) =
+        a.actions.iter().cloned().partition(|action| fixed_spell(action.get("params")).is_some());
+    let intent = casts.first()?.get("intent");
+    if casts.iter().any(|cast| cast.get("intent") != intent) {
         return None;
     }
-    let mut replaced = a.clone();
-    replaced.actions = a
-        .actions
+    let mut templates = b.actions.iter().enumerate().filter(|(_, action)| {
+        let binds = |source: &str| {
+            action
+                .get("bindings")
+                .and_then(Json::as_object)
+                .is_some_and(|bindings| bindings.values().any(|value| value.as_str() == Some(source)))
+        };
+        action.get("intent") == intent
+            && fixed_spell(action.get("params")).is_none()
+            && binds("spell")
+            && binds("slot")
+    });
+    let (Some((place, template)), None) = (templates.next(), templates.next()) else { return None };
+    // A tool that lists its spells must still list each one the old panel cast.
+    let listed = tools
         .iter()
-        .zip(&old_fixed)
-        .filter(|(_, fixed)| !**fixed)
-        .map(|(action, _)| action.clone())
-        .collect();
-    replaced.actions.insert(first, template.clone());
+        .find(|tool| intent.and_then(Json::as_str) == Some(tool.name.as_str()))
+        .and_then(|tool| tool.input_schema.get("properties")?.get("spell")?.get("enum")?.as_array());
+    if listed.is_some_and(|listed| {
+        casts.iter().filter_map(|cast| fixed_spell(cast.get("params"))).any(|spell| !listed.contains(&spell))
+    }) {
+        return None;
+    }
+    let before = others
+        .iter()
+        .filter(|old| b.actions[..place].iter().any(|action| action.get("id") == old.get("id")))
+        .count();
+    let mut replaced = a.clone();
+    replaced.actions = others;
+    replaced.actions.insert(before, template.clone());
     Some(replaced)
 }
 
@@ -1308,7 +1332,8 @@ fn compare(
         report.report(&format!("{path}.tools.{}", prior.name), contract_changed);
     }
     for prior in &old.state_schemas {
-        if new.state_schemas.iter().rev().find(|item| item.key == prior.key) != Some(prior) {
+        let other = new.state_schemas.iter().rev().find(|item| item.key == prior.key);
+        if !other.is_some_and(|other| prior.same_contract(other)) {
             report.report(&format!("{path}.state_schemas.{}", prior.key), contract_changed);
         }
     }
@@ -1355,7 +1380,7 @@ fn compare(
             }
             let other = comparable.as_ref().unwrap_or(other);
             // Fixed casts that became one cast template are compared as that template.
-            let templated = casts_become_template(surface, other);
+            let templated = casts_become_template(surface, other, &new.tools);
             if templated.is_some() {
                 reviewed.push("cast_template_replaces_fixed_casts");
             }
@@ -1428,8 +1453,88 @@ fn player_changes(
     changes_since(&lines(incoming), &prior.version, &lines(prior)).to_vec()
 }
 
+/// How a campaign's saved records are held to the packages of an update.
+struct SavedRecords<'a> {
+    store: &'a AuthorityStore,
+    campaign_id: &'a str,
+    old: &'a [(String, PackageManifest)],
+    new: &'a [(String, PackageManifest)],
+}
+
+impl Fits for SavedRecords<'_> {
+    fn sheet(&self, participant: &Participant, data: &JsonMap) -> Outcome<bool> {
+        let Some(manifest) = find(self.old, participant.package_id()) else { return Ok(false) };
+        Ok(self.store.mechanic_mutations_are_owned(
+            self.campaign_id,
+            &manifest.package_id,
+            &manifest.version,
+            &manifest.content_sha256,
+            &MechanicOutcome {
+                result: JsonMap::new(),
+                mutations: Vec::new(),
+                consequences: Vec::new(),
+                choice: None,
+                participant_mutations: vec![ParticipantMutation {
+                    participant_id: participant.participant_id().to_owned(),
+                    data: data.clone(),
+                }],
+            },
+        )?)
+    }
+
+    /// Current values and references, without recalculating creation-time outputs.
+    fn state(&self, state: &JsonMap) -> Outcome<Vec<(String, String)>> {
+        let mut faults = Vec::new();
+        for (_, manifest) in self.new {
+            let mechanics: Vec<Json> = manifest
+                .state_schemas
+                .iter()
+                .filter_map(|declaration| {
+                    let identity = format!("{}.{}", manifest.package_id, declaration.key);
+                    state.get(&identity).map(|value| {
+                        serde_json::json!({"namespace": manifest.package_id, "key": declaration.key, "value": value})
+                    })
+                })
+                .collect();
+            let payload = serde_json::json!({"initial_state": {"mechanics": mechanics}});
+            let Json::Object(payload) = payload else { unreachable!() };
+            match crate::plan_state_admission::validate_starting_declarations(
+                &payload,
+                &manifest.package_id,
+                &manifest.version,
+                &manifest.state_schemas,
+            ) {
+                Ok(()) => {}
+                Err(DomainError::Diagnosed { error_type: "ContentShapeError", diagnostics, .. }) => {
+                    faults.extend(diagnostics.into_iter().map(|diagnostic| {
+                        let path = diagnostic.path.clone().unwrap_or_else(|| "None".into());
+                        let message = diagnostic.message.replace("Starting field", "Saved field");
+                        (format!("{}:{path}", manifest.package_id), message)
+                    }));
+                }
+                Err(error) => return Err(error.into()),
+            }
+        }
+        Ok(faults)
+    }
+}
+
+/// A campaign none of whose saved values change.
+fn uncorrected(campaign: &CampaignState) -> Corrected {
+    Corrected { state: campaign.state.clone(), ..Corrected::default() }
+}
+
 /// The preview, under the caller's lane.
 fn preview_on(store: &AuthorityStore, campaign_id: &str, candidate_id: &str) -> Outcome<JsonMap> {
+    Ok(review(store, campaign_id, candidate_id)?.0)
+}
+
+/// The preview, and the saved values the update corrects, under the caller's lane.
+fn review(
+    store: &AuthorityStore,
+    campaign_id: &str,
+    candidate_id: &str,
+) -> Outcome<(JsonMap, Vec<ValueCorrection>)> {
     let snapshot = store.snapshot(campaign_id)?;
     let current = store.current_package_lock(campaign_id)?;
     let candidate = store.package_candidate(candidate_id)?;
@@ -1439,14 +1544,17 @@ fn preview_on(store: &AuthorityStore, campaign_id: &str, candidate_id: &str) -> 
     if state.lifecycle != LifecycleState::Active || state.writer != WriterRole::Dm {
         report.report("campaign", "Select an active, playable campaign.");
     }
-    if store.current_open_turn(campaign_id)?.is_some()
+    // A waiting choice keeps the session open, so it is the one thing to put right first.
+    if store.pending_mechanics_action(campaign_id)?.is_some() {
+        report.report(
+            "session",
+            "A choice is still waiting for your answer in the story. Answer it, then update.",
+        );
+    } else if store.current_open_turn(campaign_id)?.is_some()
         || !snapshot.turns.iter().any(|(_, status)| *status == TurnStatus::Completed)
     {
         report
             .report("session", "Use Stop Session to reach a completed TURN checkpoint, then preview again.");
-    }
-    if store.pending_mechanics_action(campaign_id)?.is_some() {
-        report.report("session", "Resolve the pending rules decision before updating.");
     }
     for context in store.campaign_session_contexts(campaign_id, &[])? {
         let queue = context.messages.iter().rev().find(|message| {
@@ -1481,6 +1589,9 @@ fn preview_on(store: &AuthorityStore, campaign_id: &str, candidate_id: &str) -> 
     let mut added_fields: Vec<String> = Vec::new();
     let ruleset = ownership(&current.package_lock).0;
     let mut told: Vec<VersionChanges> = Vec::new();
+    let records = SavedRecords { store, campaign_id, old: &old, new: &new };
+    let mut corrected: Option<Corrected> = None;
+    let mut settled = Settled::default();
     let runtime_of = |manifest: &PackageManifest| -> Outcome<Option<Vec<u8>>> {
         let (a, b, c) = manifest.identity();
         Ok(store.package_file_bytes(a, b, c, PACKAGE_RUNTIME_PATH, PACKAGE_RUNTIME_BYTE_LIMIT as i64)?)
@@ -1569,6 +1680,29 @@ fn preview_on(store: &AuthorityStore, campaign_id: &str, candidate_id: &str) -> 
         }
         if ruleset.as_ref() == Some(package_id) {
             told = player_changes(store, prior, incoming);
+            let corrections = format!("{package_id}.{CHARACTER_CORRECTIONS_PATH}");
+            match corrections_due(store, incoming, &told) {
+                Some(due) if keeps_corrections(store, prior, incoming) => {
+                    corrected = Some(correct_party(store, state, prior, &due, &records)?);
+                }
+                Some(_) => report.report(
+                    &corrections,
+                    "An earlier version's correction to the game's own characters is removed.",
+                ),
+                None => {
+                    report.report(&corrections, "The corrections to the game's own characters can't be read.")
+                }
+            }
+            if let Some(runtime) = &new_raw {
+                let corrected = corrected.get_or_insert_with(|| uncorrected(state));
+                settled = settle_party(store, state, (prior, incoming), runtime, corrected, &records)?;
+                if let Some(fault) = &settled.unreadable {
+                    report.report(
+                        &format!("{package_id}.character_building"),
+                        &format!("The new version's rules for characters can't be read: {fault}"),
+                    );
+                }
+            }
         }
         for surface in &incoming.ui_surfaces {
             if surface.renderer.is_some() && !prior.ui_surfaces.iter().any(|x| x.identity == surface.identity)
@@ -1607,26 +1741,7 @@ fn preview_on(store: &AuthorityStore, campaign_id: &str, candidate_id: &str) -> 
         report.report(package_id, "Adding a package requires an explicit ownership migration.");
     }
     for participant in &state.participants {
-        let owned = match find(&old, participant.package_id()) {
-            None => false,
-            Some(manifest) => store.mechanic_mutations_are_owned(
-                campaign_id,
-                &manifest.package_id,
-                &manifest.version,
-                &manifest.content_sha256,
-                &MechanicOutcome {
-                    result: JsonMap::new(),
-                    mutations: Vec::new(),
-                    consequences: Vec::new(),
-                    choice: None,
-                    participant_mutations: vec![ParticipantMutation {
-                        participant_id: participant.participant_id().to_owned(),
-                        data: participant.data().clone(),
-                    }],
-                },
-            )?,
-        };
-        if !owned {
+        if !records.sheet(participant, participant.data())? {
             report.report(
                 &format!("characters.{}", participant.participant_id()),
                 "Existing character ownership or saved data requires explicit adaptation.",
@@ -1685,38 +1800,9 @@ fn preview_on(store: &AuthorityStore, campaign_id: &str, candidate_id: &str) -> 
             }
         }
     }
-    // Validate current values and references without recalculating creation-time outputs.
-    for (_, manifest) in &new {
-        let mechanics: Vec<Json> = manifest
-            .state_schemas
-            .iter()
-            .filter_map(|declaration| {
-                let identity = format!("{}.{}", manifest.package_id, declaration.key);
-                state.state.get(&identity).map(|value| {
-                    serde_json::json!({"namespace": manifest.package_id, "key": declaration.key, "value": value})
-                })
-            })
-            .collect();
-        let payload = serde_json::json!({"initial_state": {"mechanics": mechanics}});
-        let Json::Object(payload) = payload else { unreachable!() };
-        match crate::plan_state_admission::validate_starting_declarations(
-            &payload,
-            &manifest.package_id,
-            &manifest.version,
-            &manifest.state_schemas,
-        ) {
-            Ok(()) => {}
-            Err(DomainError::Diagnosed { error_type: "ContentShapeError", diagnostics, .. }) => {
-                for diagnostic in diagnostics {
-                    let path = diagnostic.path.clone().unwrap_or_else(|| "None".into());
-                    report.report(
-                        &format!("{}:{path}", manifest.package_id),
-                        &diagnostic.message.replace("Starting field", "Saved field"),
-                    );
-                }
-            }
-            Err(error) => return Err(error.into()),
-        }
+    let corrected = corrected.unwrap_or_else(|| uncorrected(state));
+    for (path, message) in records.state(&corrected.state)? {
+        report.report(&path, &message);
     }
     let flag = |key: &str| {
         tool_changes.iter().any(|change| change.get(key).is_some_and(|count| count != &Json::from(0)))
@@ -1729,6 +1815,9 @@ fn preview_on(store: &AuthorityStore, campaign_id: &str, candidate_id: &str) -> 
         notice.push_str(
             "Actions describe their inputs more fully, and some can be left for Sylvia to work out. ",
         );
+    }
+    if flag("widened_number_inputs") {
+        notice.push_str("Some actions take fractions where they took whole numbers. ");
     }
     if flag("retired_unavailable_actions") {
         notice.push_str("Actions that always refused are removed. ");
@@ -1780,6 +1869,17 @@ fn preview_on(store: &AuthorityStore, campaign_id: &str, candidate_id: &str) -> 
     if !told.is_empty() {
         result.insert("player_changes".into(), serde_json::json!(told));
     }
+    if !corrected.told.is_empty() {
+        result.insert("corrections".into(), Json::Array(corrected.told));
+    }
+    if !settled.updated.is_empty() || !settled.left.is_empty() {
+        let left: Vec<Json> = settled
+            .left
+            .iter()
+            .map(|(name, fault)| serde_json::json!({"name": name, "fault": fault}))
+            .collect();
+        result.insert("saved_values".into(), serde_json::json!({"updated": settled.updated, "left": left}));
+    }
     result.insert("tool_changes".into(), Json::Array(tool_changes.into_iter().map(Json::Object).collect()));
     result.insert("added_panels".into(), Json::Array(added_panels));
     result.insert("conflicts".into(), Json::Array(report.0.into_iter().map(Json::Object).collect()));
@@ -1795,7 +1895,7 @@ fn preview_on(store: &AuthorityStore, campaign_id: &str, candidate_id: &str) -> 
     );
     let confirmation = sha256_hex(canonical_json_bytes(&Json::Object(result.clone())));
     result.insert("confirmation".into(), confirmation.into());
-    Ok(owned_payload(&Json::Object(result))?)
+    Ok((owned_payload(&Json::Object(result))?, corrected.corrections))
 }
 
 /// The reviewed changes and conflicts, under the campaign's transition reservation and lane,
@@ -1810,6 +1910,30 @@ pub async fn preview_campaign_rules_update(
     let _lane = store.lanes().owner.acquire(campaign_id).await;
     let (campaign, candidate) = (campaign_id.to_owned(), candidate_id.to_owned());
     store.call(move |store| Ok(preview_on(store, &campaign, &candidate))).await?
+}
+
+/// Whether the rules `candidate_id` brings are the ones this Sylvia ships, unchanged. A Ruleset the
+/// Builder made or revised has other contents.
+pub async fn rules_came_with_sylvia(
+    store: &StoreHandle,
+    bundled: &Arc<BundledPackages>,
+    candidate_id: &str,
+) -> Outcome<bool> {
+    let _operation = store.operation()?;
+    let (bundled, id) = (Arc::clone(bundled), candidate_id.to_owned());
+    let shipped = move |store: &AuthorityStore| -> Outcome<bool> {
+        let candidate = store.package_candidate(&id)?;
+        for entry in candidate.package_lock().entries() {
+            let Some(raw) = bundled.bundled_ruleset_update_archive(entry.package_id())? else { continue };
+            let identity =
+                (entry.package_id().to_owned(), entry.version().to_owned(), entry.sha256().to_owned());
+            if archive_records(&raw)?.iter().any(|record| record_identity(record) == identity) {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    };
+    store.call(move |store| Ok(shipped(store))).await?
 }
 
 /// What an adoption names.
@@ -1846,7 +1970,8 @@ pub async fn adopt_campaign_rules_update(
     let (campaign, candidate, reviewed_confirmation) =
         (adoption.campaign_id.to_owned(), adoption.candidate_id.to_owned(), confirmation.to_owned());
     let preserve = move |state: JsonMap| async move {
-        let reviewed = store.call(move |store| Ok(preview_on(store, &campaign, &candidate))).await??;
+        let (reviewed, corrections) =
+            store.call(move |store| Ok(review(store, &campaign, &candidate))).await??;
         if reviewed.get("compatible") != Some(&Json::Bool(true)) {
             return Err(rejected_with(
                 "This update has conflicts. Preview again; no rules changed.",
@@ -1859,7 +1984,7 @@ pub async fn adopt_campaign_rules_update(
                 "rules_update_stale_preview",
             ));
         }
-        Ok(Json::Object(state))
+        Ok(Reviewed { state: Json::Object(state), corrections })
     };
     super::activation::activate_package_reviewed(store, &command, preserve).await
 }
@@ -2034,6 +2159,27 @@ mod tests {
             }
             let first_list = tool_input_change(&open[at], &before[at], None);
             assert_eq!(first_list.unwrap(), ["changed_input_choices"], "{at}");
+        }
+    }
+
+    /// A whole number may become any number, in an input and inside one, with its limits as they were.
+    /// Any number that must now be whole stops the update, and so does a limit that changes with it.
+    #[test]
+    fn a_whole_number_may_become_any_number() {
+        let shapes = |tons: serde_json::Value| {
+            let [object, list] = inside(json!({"tons": tons}), None);
+            [schema(json!({"tons": tons}), &["tons"]), object, list]
+        };
+        let whole = shapes(json!({"type": "integer", "minimum": 0, "maximum": 5}));
+        let any = shapes(json!({"type": "number", "minimum": 0, "maximum": 5}));
+        let less = shapes(json!({"type": "number", "minimum": 0, "maximum": 4}));
+        let text = shapes(json!({"type": "string"}));
+        for at in 0..3 {
+            let change = tool_input_change(&whole[at], &any[at], None);
+            assert_eq!(change.unwrap(), ["widened_number_inputs"], "{at}");
+            for (before, after) in [(&any, &whole), (&whole, &less), (&whole, &text)] {
+                assert!(tool_input_change(&before[at], &after[at], None).is_none(), "{at}");
+            }
         }
     }
 
@@ -2556,12 +2702,76 @@ procedures:
             action("dodge", json!({}), json!({})),
             end,
         ];
-        let templated = casts_become_template(&before, &after).expect("the casts become one template");
+        let templated =
+            casts_become_template(&before, &after, &tools).expect("the casts become one template");
         assert_eq!(actions_kept(&templated, &after, &tools), Some((true, true)));
         let mut dropped = after.clone();
         dropped.actions.remove(0);
-        let templated = casts_become_template(&before, &dropped);
+        let templated = casts_become_template(&before, &dropped, &tools);
         assert!(templated.is_none_or(|surface| actions_kept(&surface, &dropped, &tools).is_none()));
+    }
+
+    /// An old panel's fixed casts of `a` and `b` between other actions, and whether a new panel keeps
+    /// it. An action is its id, its fixed inputs and its bindings.
+    #[test]
+    fn the_cast_template_may_stand_anywhere_in_a_panel_that_keeps_the_other_actions() {
+        let action = |id: &str, params: serde_json::Value, bindings: serde_json::Value| {
+            json!({"id": id, "intent": "cast", "label": id, "params": params, "bindings": bindings})
+                .as_object()
+                .unwrap()
+                .clone()
+        };
+        let plain = |id: &str| action(id, json!({"mode": id}), json!({"target": "target"}));
+        let fixed = |spell: &str| action(spell, json!({"spell": spell}), json!({"target": "target"}));
+        let cast = |id: &str| {
+            action(id, json!({}), json!({"target": "target", "spell": "spell", "slot_resource": "slot"}))
+        };
+        let holding = |actions: Vec<_>| {
+            let mut surface = panel(json!({}));
+            surface.actions = actions;
+            surface
+        };
+        let lists = |spells: serde_json::Value| [schema(json!({"spell": spells}), &[])];
+        let any_spell = lists(json!({"type": "string"}));
+        let before = holding(vec![plain("walk"), plain("strike"), fixed("a"), fixed("b"), plain("end")]);
+        let keeps = |actions: Vec<_>, tools: &[ToolDeclaration]| {
+            let after = holding(actions);
+            casts_become_template(&before, &after, tools)
+                .is_some_and(|old| actions_kept(&old, &after, tools).is_some())
+        };
+        let new = |added: &[usize]| {
+            let mut actions = vec![plain("walk"), plain("strike"), cast("cast"), plain("end")];
+            for at in added {
+                actions.insert(*at, plain(&format!("jump-{at}")));
+            }
+            actions
+        };
+        for added in [&[][..], &[0], &[1], &[2], &[3], &[4], &[1, 3, 6]] {
+            assert!(keeps(new(added), &any_spell), "actions added at {added:?}");
+        }
+        for order in [[2, 0, 1, 3], [0, 1, 3, 2]] {
+            let moved = order.iter().map(|at| new(&[])[*at].clone()).collect();
+            assert!(keeps(moved, &any_spell), "the template moved: {order:?}");
+        }
+
+        let refused = |change: &dyn Fn(&mut Vec<sylvia_base::JsonMap>)| {
+            let mut actions = new(&[1]);
+            change(&mut actions);
+            assert!(!keeps(actions, &any_spell));
+        };
+        // walk, jump-1, strike, cast, end
+        refused(&|actions| drop(actions.remove(0)));
+        refused(&|actions| drop(actions.remove(4)));
+        refused(&|actions| actions.swap(0, 2));
+        refused(&|actions| actions.swap(2, 4));
+        refused(&|actions| drop(actions.remove(3)));
+        refused(&|actions| actions[3] = fixed("a"));
+        refused(&|actions| actions.push(cast("cast-again")));
+        refused(&|actions| actions[2]["params"] = json!({"mode": "other"}));
+        refused(&|actions| actions[3]["intent"] = json!("another"));
+
+        assert!(keeps(new(&[1]), &lists(json!({"type": "string", "enum": ["a", "b", "c"]}))));
+        assert!(!keeps(new(&[1]), &lists(json!({"type": "string", "enum": ["a", "c"]}))));
     }
 
     #[test]

@@ -450,6 +450,11 @@ fn scan_private(value: &Json, path: &str) -> DomainResult<()> {
     Ok(())
 }
 
+/// The field that offers a Plan to a new player. It is for the pages that list adventures; the Game
+/// Master never reads it ([`game_master_plan`]).
+pub const STARTER_FIELD: &str = "starter";
+const STARTER_PITCH_LENGTH: usize = 160;
+
 const PLAN_FIELDS: [&str; 23] = [
     "bindings",
     "boundaries",
@@ -493,6 +498,15 @@ fn unique(values: &[String]) -> bool {
     set.len() == values.len()
 }
 
+/// The Plan as the Game Master reads it: without the line that offers it to a new player.
+pub fn game_master_plan(plan: &Json) -> Json {
+    let mut plan = plan.clone();
+    if let Some(fields) = plan.as_object_mut() {
+        fields.shift_remove(STARTER_FIELD);
+    }
+    plan
+}
+
 fn ongoing_ending(plan: &JsonMap) -> bool {
     matches!(plan.get("ending"), Some(Json::Object(ending)) if ending.get("mode").is_some_and(|mode| mode.as_str() == Some("ongoing")))
 }
@@ -506,7 +520,7 @@ pub fn validate_campaign_plan(
     expected: CampaignPlanExpectations<'_>,
 ) -> DomainResult<ValidatedCampaignPlan> {
     let plan = object(payload, "Campaign Plan")?;
-    exact(plan, &PLAN_FIELDS, "Campaign Plan", &["opening_direction", "ending"], Some("$"))?;
+    exact(plan, &PLAN_FIELDS, "Campaign Plan", &["opening_direction", "ending", STARTER_FIELD], Some("$"))?;
     if plan["format_id"] != CAMPAIGN_PLAN_FORMAT_ID || plan["format_version"] != CAMPAIGN_PLAN_FORMAT_VERSION
     {
         return Err(value_error(format!(
@@ -528,6 +542,14 @@ pub fn validate_campaign_plan(
     text(&plan["intended_player_experience"], "Campaign Plan intended experience", 20_000)?;
     if let Some(opening) = plan.get("opening_direction") {
         text(opening, "Campaign Plan opening direction", 4_000)?;
+    }
+    if let Some(starter) = plan.get(STARTER_FIELD) {
+        let starter = object(starter, "Campaign Plan starter")?;
+        exact(starter, &["pitch"], "Campaign Plan starter", &[], Some("$.starter"))?;
+        let pitch = text(&starter["pitch"], "Campaign Plan starter pitch", STARTER_PITCH_LENGTH)?;
+        if pitch.chars().any(char::is_control) {
+            return Err(value_error("Campaign Plan starter pitch must be one line"));
+        }
     }
 
     let bindings = object(&plan["bindings"], "Campaign Plan bindings")?;

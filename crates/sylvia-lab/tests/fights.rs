@@ -7,8 +7,13 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Mutex, PoisonError};
 use sylvia_app::bundled_packages::{BundledPackages, BundledSources};
+use sylvia_base::Json;
 use sylvia_lab::fight::{Fight, Rule, Test};
 use sylvia_lab::make::{make, SAVED};
+use sylvia_lab::Lab;
+
+/// The made fight's session, as `make` names it.
+const SESSION: &str = "combat-lab-session";
 
 fn repository() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -44,23 +49,62 @@ impl Case {
         Self { folder, fight, archive, scratch }
     }
 
-    /// The tools the enemies' rules called until the fight stopped, in order.
+    /// The tools the enemies' rules called until the fight stopped, in order. The player only presses Go on,
+    /// each time a creature's second turn waits for them.
     fn plays(&self, fight: &Fight) -> Result<Vec<String>, String> {
         // One fight at a time: the dice it rolls are the whole process's.
         static DICE: Mutex<()> = Mutex::new(());
         let _dice = DICE.lock().unwrap_or_else(PoisonError::into_inner);
         let _ = std::fs::remove_dir_all(&self.scratch.0);
         make(fight, &self.folder, &self.archive, &self.scratch.0)?;
+        self.goes_on(fight)?;
         let saved = rusqlite::Connection::open(self.scratch.0.join(SAVED)).unwrap();
-        // `setup-<n>-<option>` is a rule's call; the fight's own setup and the engine's steps have other names.
+        // `setup-<n>-<option>` and `again<n>-<n>-<option>` are a rule's calls; the fight's own setup and the
+        // engine's steps have other names.
         let mut calls = saved
             .prepare(
-                "SELECT tool_name FROM actions WHERE action_id GLOB 'setup-[0-9]*-[0-9]*' \
-                 AND status = 'committed' ORDER BY rowid",
+                "SELECT tool_name FROM actions WHERE status = 'committed' AND \
+                 (action_id GLOB 'setup-[0-9]*-[0-9]*' OR action_id GLOB 'again[0-9]*-[0-9]*-[0-9]*') \
+                 ORDER BY rowid",
             )
             .unwrap();
         let calls = calls.query_map([], |row| row.get(0)).unwrap().collect::<Result<_, _>>().unwrap();
         Ok(calls)
+    }
+
+    /// Press Go on in the made fight until it ends, as the page does.
+    fn goes_on(&self, fight: &Fight) -> Result<(), String> {
+        let path = self.scratch.0.join(SAVED);
+        let (campaign, turn): (String, String) = rusqlite::Connection::open(&path)
+            .unwrap()
+            .query_row("SELECT campaign_id, turn_id FROM turns WHERE status = 'open'", [], |row| {
+                Ok((row.get(0)?, row.get(1)?))
+            })
+            .unwrap();
+        let mut lab = Lab::open(&path, fight.clone(), &repository(), Some(i128::from(fight.dice)))?;
+        let mut call = |method: &str, params: Json| {
+            let reply = lab.call(method, &params);
+            if reply["ok"] == true {
+                Ok(reply["result"].clone())
+            } else {
+                Err(format!("{method}: {}", reply["error"]["message"]))
+            }
+        };
+        let mut pressed = 0;
+        while call("fight_ending", json!({"campaignId": campaign}))?.is_null() {
+            pressed += 1;
+            let attempt = format!("again{pressed}");
+            let message = format!("{attempt}-message");
+            call(
+                "submit_session_input",
+                json!({
+                    "sessionId": SESSION, "turnId": turn, "attemptId": attempt, "messageId": message,
+                    "userText": "Go on.", "playerActionId": null, "automaticResponse": false
+                }),
+            )?;
+            while call("response_step", json!({}))?["running"] == true {}
+        }
+        Ok(())
     }
 }
 
@@ -133,7 +177,7 @@ fn a_wolf_snaps_once_at_a_hero_who_walks_away() {
             {"value": {"gap": ["{foe_at}", "{hero_at}"]}, "at_most": 5}
         ],
         "tool": "move_srd_scene_creature",
-        "places": {"from": "{hero_at}", "toward": [0, 25, 0], "within": "{movement}", "spacing": 5},
+        "places": {"from": "{hero_at}", "toward": [0, 25, 0], "within": "{movement}", "beside": 5, "spacing": 5},
         "parameters": {"actor_state": "{hero}", "destination": "{place}", "mode": "walk"}
     });
     let ends_a_turn = fight.turns.len() - 1;

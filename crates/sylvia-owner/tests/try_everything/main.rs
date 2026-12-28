@@ -42,6 +42,7 @@ mod common;
 mod levels;
 mod offers;
 mod ratchet;
+mod refusals;
 mod report;
 mod roles;
 mod run;
@@ -229,7 +230,7 @@ fn levels_to_play(
 }
 
 /// One level-up from the state the fight left: the character's state as the campaign holds it
-/// after the fight, in the campaign as it stands then (over the data file's campaign settings).
+/// after the fight, in the campaign as it stands then (over the package's example state).
 /// What it finds is placed at the level played, in this situation.
 async fn level_up_after_fight(job: &Job, store: &StoreHandle, result: &mut JobResult) {
     let (Some(levelling), Some(hero), Some(place)) = (&job.levelling, &job.hero, result.place.clone()) else {
@@ -259,12 +260,11 @@ async fn level_up_after_fight(job: &Job, store: &StoreHandle, result: &mut JobRe
     let campaign = J::Object(campaign);
     let mut sheet = hero.sheet();
     sheet.state = entity.clone();
-    let due = levelling.due(&sheet, hero.level + 1);
     let tag = format!("{}/{}/{}/after the fight", job.roles.package, hero.label, hero.level);
     let mut seeded = Seeded::new(job.config.seed, &tag);
     let mut found = Vec::new();
     result.coverage.after_fight_level_ups += 1;
-    match levelling.level(&campaign, &due, &json!({}), &mut seeded, &tag, &hero.label, &mut found) {
+    match levelling.level(&campaign, &sheet, &json!({}), &mut seeded, &tag, &hero.label, &mut found) {
         Step::Applied { level, picks, .. } => {
             println!("levels: {tag} seed {}: level {level} picks {picks}", job.config.seed);
         }

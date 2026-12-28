@@ -1,0 +1,4 @@
+# The fights that show a creature attacks with its stat block's own numbers, reach and areas write
+# tool names, inputs and stat block fields, and the reader writes one more field.
+ruleset-names crates/sylvia-owner +47
+ruleset-names xtask +1

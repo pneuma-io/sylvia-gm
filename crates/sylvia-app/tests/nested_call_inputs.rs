@@ -67,6 +67,7 @@ fn thrown(call: &str) -> Option<Json> {
         &"a".repeat(64),
         &declaration,
         runtime(call).as_bytes(),
+        &[],
     )
     .ok()?;
     let mut roots = JsonMap::new();
@@ -81,12 +82,14 @@ fn thrown(call: &str) -> Option<Json> {
     let outcome = mechanic
         .execute(&MechanicContext {
             campaign_id: "campaign".into(),
+            campaign_revision: 1,
             turn_id: "turn".into(),
             action_id: "action".into(),
             state: roots,
             parameters: JsonMap::new(),
             participants: JsonMap::new(),
             choice_resolution: None,
+            by_player: false,
         })
         .ok()?;
     let state = outcome.mutations.iter().find(|mutation| mutation.key == "state")?;

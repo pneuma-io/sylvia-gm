@@ -307,6 +307,24 @@ impl TurnOwner for OwnerReads {
         )
     }
 
+    fn turn_ends<'a>(&'a self, campaign_id: &'a str) -> BoxFuture<'a, CodedResult<Vec<String>>> {
+        Box::pin(async move { turn_end::turn_ends(self.store(), campaign_id).await.map_err(store_error) })
+    }
+
+    fn gm_turn_up<'a>(
+        &'a self,
+        campaign_id: &'a str,
+    ) -> BoxFuture<'a, CodedResult<Option<turn_end::TurnUp>>> {
+        Box::pin(async move { turn_end::gm_turn_up(self.store(), campaign_id).await.map_err(store_error) })
+    }
+
+    fn open_turn<'a>(
+        &'a self,
+        campaign_id: &'a str,
+    ) -> BoxFuture<'a, CodedResult<Option<turn_end::OpenTurn>>> {
+        Box::pin(async move { turn_end::open_turn(self.store(), campaign_id).await.map_err(store_error) })
+    }
+
     fn campaign_narrative_options<'a>(&'a self, session_id: &'a str) -> BoxFuture<'a, CodedResult<JsonMap>> {
         Box::pin(async move {
             turn_reads::campaign_narrative_options(self.store(), session_id).await.map_err(store_error)
@@ -495,24 +513,6 @@ impl TurnOwner for OwnerReads {
             narration::campaign_ending_choice_text(self.store(), session_id, message_id, choice)
                 .await
                 .map_err(authority_failure)
-        })
-    }
-
-    fn level_up_choice_text<'a>(
-        &'a self,
-        session_id: &'a str,
-        message_id: &'a str,
-        choice: &'a JsonMap,
-    ) -> BoxFuture<'a, Result<String, AuthorityFailure>> {
-        Box::pin(async move {
-            sylvia_app::authority::advancement::level_up_choice_text(
-                self.store(),
-                session_id,
-                message_id,
-                choice,
-            )
-            .await
-            .map_err(authority_failure)
         })
     }
 

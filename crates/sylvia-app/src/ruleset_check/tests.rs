@@ -209,6 +209,63 @@ fn a_name_a_call_asks_for_that_its_tool_never_sets_is_found() {
     assert!(finding.line.is_some(), "{finding:?}");
 }
 
+/// The coin ruleset's Builder source with `steps` after its flip.
+fn source_with(steps: &str) -> String {
+    let flip = "      store_as: _result\n";
+    assert_eq!(SOURCE.matches(flip).count(), 1, "one flip");
+    SOURCE.replacen(flip, &format!("{flip}{steps}"), 1)
+}
+
+/// An app that doesn't know a step or a question names what it lacks only if the package says it
+/// needs it. Builder says so by itself; a package written by hand isn't installed until it does.
+#[test]
+fn a_ruleset_says_which_newer_steps_it_uses() {
+    let step =
+        "    - dry_run:\n        do:\n        - set:\n            field: _clear\n            value: true\n";
+    let way = "    - spatial_query:\n        scene: state.scene\n        operation: path\n        query:\n          \
+               map_id: hall\n          start: [0, 0]\n          away_from: [3, 3]\n          max_cost: 2\n          \
+               allow_diagonal: true\n          corner_policy: forbid_cutting\n          \
+               include_entities: false\n          max_steps: 100\n      store_as: _way\n";
+    let word_only = "    - set:\n        field: _dry_run\n        value: 1\n";
+    for (steps, word, needs) in [
+        (step, "dry_run", Some("dry_run.v1")),
+        (way, "away_from", Some("spatial_path_away.v1")),
+        (word_only, "", None),
+    ] {
+        let compiled = compile_ruleset_source(source_with(steps).as_bytes()).expect("it compiles");
+        let said = |draft: &JsonMap| -> Vec<String> {
+            let requires = draft["compatibility"]["requires"].as_array().expect("what it needs");
+            requires.iter().map(|need| need.as_str().unwrap().to_owned()).collect()
+        };
+        let newer = ["dry_run.v1", "spatial_path_away.v1"];
+        let mut named = said(&compiled.draft.record);
+        named.retain(|need| newer.contains(&need.as_str()));
+        assert_eq!(named, Vec::from_iter(needs.map(str::to_owned)), "what Builder says for {steps}");
+
+        let admitted = |lacks: Option<&str>| {
+            let mut draft = compiled.draft.clone();
+            let requires = draft.record["compatibility"]["requires"].as_array_mut().unwrap();
+            requires.retain(|need| need.as_str() != lacks);
+            let archive = materialize_package_archive(&[draft]).expect("it archives");
+            admit_package_archive(&archive.archive).expect("the archive admits")
+        };
+        let install = |lacks: Option<&str>| {
+            crate::package_library::validate_admitted_package_runtimes(&admitted(lacks))
+        };
+        install(None).expect("it installs");
+        let Some(needs) = needs else { continue };
+        let refused = install(Some(needs)).expect_err("it isn't installed");
+        let [why] = refused.diagnostics() else { panic!("one reason: {refused:?}") };
+        assert_eq!(why.path.as_deref(), Some("$.compatibility.requires"));
+        assert_eq!(
+            why.message,
+            format!("the runtime uses {word}, and the package doesn't say it needs '{needs}'")
+        );
+        let checked = check_package(&admitted(Some(needs)));
+        assert!(checked.iter().any(|finding| finding.message == why.message), "{checked:#?}");
+    }
+}
+
 /// The coin flip asks another tool to count, without saying what.
 #[test]
 fn a_required_input_a_call_leaves_out_is_found() {
@@ -332,6 +389,38 @@ fn a_character_building_section_that_declares_nothing_is_found() {
     assert_eq!(finding.file.as_deref(), Some(PACKAGE_RUNTIME_PATH));
 }
 
+/// The package's record with one more required engine feature.
+fn requiring(feature: &str) -> impl FnOnce(&mut JsonMap) + '_ {
+    move |record| {
+        record["compatibility"]["requires"].as_array_mut().expect("the features").push(feature.into());
+    }
+}
+
+/// A package with a `character_building` section that doesn't require the feature is found, with
+/// what to add. The one that requires it isn't, and neither is a package without the section.
+#[test]
+fn a_character_building_section_without_its_engine_feature_is_found() {
+    let section = |text: &str| format!("{text}character_building:\n  participant_kind: hero\n");
+    let finding = only(&findings_with(section, |_| {}), "character_building_feature");
+    assert_eq!(finding.path.as_deref(), Some("$.character_building"));
+    assert_eq!(finding.line, Some(line_of(section, "character_building:")));
+    assert_eq!(
+        finding.message,
+        "The Ruleset builds characters by its rules, but the package doesn't require \
+         'character_building.v1'. A Sylvia too old to read this section would play the Ruleset \
+         without it and say nothing."
+    );
+    assert_eq!(
+        finding.guidance.as_deref(),
+        Some("Add \"character_building.v1\" to the package's compatibility.requires.")
+    );
+    let named = |found: Vec<RulesetDiagnostic>| {
+        found.iter().filter(|finding| finding.code == "character_building_feature").count()
+    };
+    assert_eq!(named(findings_with(section, requiring("character_building.v1"))), 0);
+    assert_eq!(named(findings_with(|text| text.to_owned(), |_| {})), 0);
+}
+
 /// A runtime with a `character_building` section is admitted and checks clean, its apply tool
 /// reading the answers the engine passes it.
 #[test]
@@ -343,7 +432,7 @@ fn a_character_building_section_with_its_apply_tool_has_no_findings() {
         "state_kinds:\n  hero:\n    type: object\n    properties:\n      lucky_side: {type: string}\n";
     let edit =
         guaranteed(move |text: &str| format!("{}{section}{kinds}", runtime_edit("tools:\n", &tool)(text)));
-    let found = findings_with(edit, |_| {});
+    let found = findings_with(edit, requiring("character_building.v1"));
     assert_eq!(found, Vec::new());
 }
 
@@ -517,13 +606,20 @@ fn a_finding_admission_names_no_package_for_is_listed_once_under_its_package() {
 
 /// The coin ruleset with `file` as its lines for the player.
 fn with_player_changes(file: &[u8]) -> Vec<RulesetDiagnostic> {
-    let mut draft = compile_ruleset_source(SOURCE.as_bytes()).expect("the coin ruleset compiles").draft;
+    with_files(SOURCE, &[(PLAYER_CHANGES_PATH, file)])
+}
+
+/// The ruleset `source` makes, with more `files`, in path order.
+fn with_files(source: &str, files: &[(&str, &[u8])]) -> Vec<RulesetDiagnostic> {
+    let mut draft = compile_ruleset_source(source.as_bytes()).expect("the ruleset compiles").draft;
     let declarations = "content/content-declarations.json";
     let (_, declared) = draft.payloads.iter_mut().find(|(path, _)| path == declarations).unwrap();
     let mut value: Json = serde_json::from_slice(declared).unwrap();
-    value["inclusions"][0]["links"]["artifacts"].as_array_mut().unwrap().push(PLAYER_CHANGES_PATH.into());
+    let linked = value["inclusions"][0]["links"]["artifacts"].as_array_mut().unwrap();
+    linked.extend(files.iter().map(|(path, _)| Json::from(*path)));
+    linked.sort_by_key(|item| item.as_str().unwrap().to_owned());
     *declared = sylvia_domain::package_library::canonical_json_bytes(&value);
-    draft.payloads.push((PLAYER_CHANGES_PATH.into(), file.to_vec()));
+    draft.payloads.extend(files.iter().map(|(path, bytes)| ((*path).to_owned(), bytes.to_vec())));
     let archive = materialize_package_archive(&[draft]).expect("the edited ruleset archives");
     check_package(&admit_package_archive(&archive.archive).expect("the archive admits"))
 }
@@ -544,4 +640,83 @@ fn lines_for_the_player_past_their_limits_are_found() {
     let finding = only(&with_player_changes(late), "player_changes_invalid");
     assert_eq!(finding.path.as_deref(), Some("$[1].version"));
     only(&with_player_changes(b"Heads wins."), "player_changes_invalid");
+}
+
+/// Corrections name a Plan's heroes and fields they have, with values they can hold, in versions the
+/// player is told about. A finished package's file is held to that whether or not a source made it.
+#[test]
+fn corrections_a_hero_cant_take_are_found() {
+    let heroes = "participant_artifacts:
+- kind: hero
+  schema_id: example.coin-rules.hero.v1
+  schema:
+    $id: example.coin-rules.hero.v1
+    type: object
+    properties:
+      coins: {type: integer, minimum: 0}
+    additionalProperties: false
+  entity_kind: hero
+  entity_state_schema:
+    type: object
+    properties:
+      luck: {type: integer, minimum: 0}
+    required: [luck]
+    additionalProperties: false
+  initial_state_calculations: []
+state_kinds:
+  hero:
+    type: object
+    properties:
+      luck: {type: integer, minimum: 0}
+      cursed: {type: boolean}
+      charm: {type: string}
+";
+    let source = SOURCE.replace("participant_artifacts: []\n", heroes);
+    let found_on = |character: &str, values: Json, told: &str| {
+        let lines = format!(r#"[{{"version": "{told}", "lines": ["Heroes have more luck."]}}]"#);
+        let corrections = serde_json::json!([{"version": "1.0.0", "corrections": [
+            {"characters": [character], "reason": "The gambler starts with two coins.", "values": values}]}]);
+        let file = serde_json::to_vec(&corrections).unwrap();
+        let files = [(CHARACTER_CORRECTIONS_PATH, &file[..]), (PLAYER_CHANGES_PATH, lines.as_bytes())];
+        let mut found = with_files(&source, &files);
+        found.retain(|finding| finding.code == "character_corrections_invalid");
+        found
+    };
+    let found = |values, told| found_on("first-night/gambler", values, told);
+    let value = |place: &str, field: &str, now: Json| serde_json::json!({"in": place, "field": field, "was": 1, "now": now});
+    let mut while_cursed = value("state", "luck", 2.into());
+    while_cursed["while"] = serde_json::json!({"cursed": null});
+    let mut kept =
+        serde_json::json!({"in": "state", "field": "luck", "keep": true, "while": {"cursed": true}});
+    let add = |field: &str, more: Json| serde_json::json!({"in": "state", "field": field, "add": more});
+    let good =
+        serde_json::json!([value("sheet", "coins", 2.into()), while_cursed, kept, add("luck", 2.into())]);
+    assert_eq!(found(good.clone(), "1.0.0"), Vec::new());
+    let unnamed = found_on("gambler", good.clone(), "1.0.0");
+    assert_eq!(unnamed.len(), 1, "{unnamed:#?}");
+    assert_eq!(unnamed[0].path.as_deref(), Some("$[0].corrections[0].characters[0]"));
+    kept["field"] = "fate".into();
+    while_cursed["while"] = serde_json::json!({"blessed": true});
+    for (values, told, path) in [
+        (good, "0.9.0", "version"),
+        (serde_json::json!([value("sheet", "luck", 2.into())]), "1.0.0", "corrections[0].values[0].field"),
+        (serde_json::json!([value("state", "luck", (-1).into())]), "1.0.0", "corrections[0].values[0].now"),
+        (serde_json::json!([value("sheet", "coins", "two".into())]), "1.0.0", "corrections[0].values[0].now"),
+        (serde_json::json!([add("charm", 2.into())]), "1.0.0", "corrections[0].values[0].add"),
+        (
+            serde_json::json!([value("sheet", "coins", 2.into()), kept]),
+            "1.0.0",
+            "corrections[0].values[1].field",
+        ),
+        (
+            serde_json::json!([value("sheet", "coins", 2.into()), while_cursed]),
+            "1.0.0",
+            "corrections[0].values[1].while.blessed",
+        ),
+    ] {
+        let found = found(values, told);
+        let paths: Vec<_> = found.iter().filter_map(|finding| finding.path.as_deref()).collect();
+        assert_eq!(paths, [format!("$[0].{path}")], "{found:#?}");
+        assert_eq!(found[0].file.as_deref(), Some(CHARACTER_CORRECTIONS_PATH));
+    }
 }

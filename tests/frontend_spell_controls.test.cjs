@@ -39,6 +39,9 @@ function setup({ queueing = false } = {}) {
       SylviaPanelHost: {
         create: () => ({
           snapshot: () => null,
+          publish: async () => {
+            context.published = (context.published || 0) + 1;
+          },
           choose() {},
           effectRevision: () => null,
           effects: { preferences: () => ({ visual: 'off', volume: 0, muted: true }) },
@@ -66,6 +69,7 @@ function setup({ queueing = false } = {}) {
         'tacticalSelectionGuidance',
         'panelActionCheckKey',
         'characterInspection',
+        'actionReadinessMarkup',
       ],
     },
     // The real renderRulesetPanels is kept for the read-order test; drawing only records.
@@ -73,7 +77,8 @@ function setup({ queueing = false } = {}) {
       [
         'renderRulesetPanels',
         'window.spellQA = { renderRulesetPanels, readRulesetPanels }; ' +
-          'renderRulesetPanelProjection = (projection) => { (globalThis.drawn ||= []).push(projection); };',
+          'renderRulesetPanelProjection = (projection) => { (globalThis.drawn ||= []).push(projection); }; ' +
+          'checkButtons = async () => { globalThis.checked = (globalThis.checked || 0) + 1; };',
       ],
     ],
   });
@@ -609,6 +614,32 @@ test('a control the owner says the character has is still held to its hint where
   assert.equal(why({ cost_declared: false, available: false, reason }), reason);
 });
 
+test('a creature whose Speed is 0 is told why, and one that has walked its Speed that none is left', () => {
+  const { api, map, combat } = setup();
+  const walk = map.actions.find((/** @type {any} */ a) => a.id === 'move-walk');
+  walk.cost = { economy: 'movement', when: 'own_turn' };
+  recorded(api).movement_remaining = 30;
+  const why = () => {
+    ownerAnswers(api, [{ action: walk.id, cost_declared: false, available: false }]);
+    return api.panelActionBlockedReason(map, walk);
+  };
+  // The rules name the condition; a spell that stops a creature without one leaves only the Speed to say.
+  for (const [stopped, said] of [
+    ['Grappled', 'Grappled: Speed is 0.'],
+    ['Restrained', 'Restrained: Speed is 0.'],
+    [true, 'Speed is 0.'],
+  ]) {
+    combat.active_actor_speed_zero = stopped;
+    assert.equal(why(), said);
+    assert.match(api.actionReadinessMarkup(recorded(api), 'hero'), />0 ft to move</);
+  }
+  // Let go of, it has the movement it had.
+  combat.active_actor_speed_zero = false;
+  assert.match(api.actionReadinessMarkup(recorded(api), 'hero'), />30 ft to move</);
+  recorded(api).movement_remaining = 0;
+  assert.equal(why(), 'No movement left.');
+});
+
 test('in a fight the Character panel opens on the player’s creature whose turn begins; a choice lasts the turn', () => {
   const { api, sheet, combat } = setup();
   api.state.panelProjection.player_control.actors.push({ id: 'ally', name: 'Ally' });
@@ -629,7 +660,7 @@ test('the Queue button is off with a reason while Sylvia is responding, never si
   assert.equal(api.panelActionBlockedReason(map, cast), 'Sending your last action…');
   api.state.panelIntentPending = null;
   api.state.sequencePending = true;
-  assert.equal(api.panelActionBlockedReason(map, cast), 'Finishing queued actions.');
+  assert.equal(api.panelActionBlockedReason(map, cast), 'Sylvia is running your queued actions.');
   api.state.sequencePending = false;
   // Withdrawing the tool clears checks_required. A map preview still supplies its refusal.
   Object.assign(cast, { available: false, checks_required: false, map_preview_enabled: true });
@@ -667,26 +698,147 @@ test('a panel read begun before a newer one never replaces it, even when it answ
   assert.equal(context.drawn[0], live);
 });
 
-test('a finished reply rechecks controls if the owner still held them at the final read', async () => {
+/**
+ * A chat after its reply, with an owner that may still hold the campaign for work of its own: `held` turns
+ * every button off, and the count moves whenever it changes. `busy` is false where they are off for another
+ * reason, such as another creature's turn. `wait` lets that many half seconds pass.
+ */
+function afterReply() {
   const { api, context, projection } = setup();
+  const owner = { held: false, busy: true, count: 1, reads: 0, asked: 0, fails: false, beginsAfterRead: false, briefAfterRead: false };
+  /** @type {(() => void)[]} */
+  let timers = [];
   context.drawn = [];
-  context.setTimeout = (/** @type {() => void} */ callback) => callback();
-  let reads = 0;
-  const busy = { ...projection, direct_actions_available: false };
-  const live = { ...projection, direct_actions_available: true };
-  api.state.bridge = { campaign_panels: async () => (++reads === 1 ? busy : live) };
-  await api.renderRulesetPanels(projection.campaign_id);
-  assert.equal(reads, 2);
-  assert.equal(context.drawn.at(-1), live);
-  // A real refusal remains off. There is no polling loop.
-  reads = 0;
-  api.state.bridge.campaign_panels = async () => {
-    reads++;
-    return busy;
+  context.setTimeout = (/** @type {() => void} */ callback) => timers.push(callback);
+  Object.assign(api.state, { activeCampaignId: projection.campaign_id, activeSessionId: 'gm' });
+  api.state.bridge = {
+    campaign_panels: async () => {
+      owner.reads++;
+      const read = { ...projection, direct_actions_available: !owner.held };
+      if (owner.beginsAfterRead) Object.assign(owner, { beginsAfterRead: false, held: true, count: owner.count + 1 });
+      if (owner.briefAfterRead) Object.assign(owner, { briefAfterRead: false, count: owner.count + 2 });
+      return read;
+    },
+    display_changes: async () => {
+      owner.asked++;
+      if (owner.fails) throw new Error('The owner did not answer');
+      return { epoch: 1, campaign: owner.count, gated: 0, messages: 0, busy: owner.held && owner.busy };
+    },
   };
-  await api.renderRulesetPanels(projection.campaign_id);
-  assert.equal(reads, 2);
-  assert.equal(context.drawn.at(-1), busy);
+  return {
+    api,
+    context,
+    owner,
+    finish: () => api.renderRulesetPanels(projection.campaign_id),
+    hold: (/** @type {boolean} */ held) => Object.assign(owner, { held, count: owner.count + 1 }),
+    on: () => context.drawn.at(-1).direct_actions_available,
+    wait: async (/** @type {number} */ times) => {
+      for (let n = 0; n < times; n++) {
+        const due = timers;
+        timers = [];
+        due.forEach((callback) => callback());
+        await new Promise((resolve) => setImmediate(resolve));
+      }
+    },
+    waiting: () => timers.length > 0,
+  };
+}
+
+for (const [time, halfSeconds] of /** @type {[string, number][]} */ ([
+  ['ten seconds', 20],
+  ['a minute', 120],
+]))
+  test(`buttons the owner still holds for ${time} after a reply come back by themselves`, async () => {
+    const chat = afterReply();
+    chat.hold(true);
+    await chat.finish();
+    assert.equal(chat.on(), false);
+    await chat.wait(halfSeconds);
+    assert.equal(chat.on(), false);
+    assert.equal(chat.owner.reads, 1, 'the panels are not read again while nothing moved');
+    // Asking can fail for a moment without ending the wait.
+    chat.owner.fails = true;
+    await chat.wait(3);
+    chat.owner.fails = false;
+    chat.hold(false);
+    await chat.wait(2);
+    assert.equal(chat.on(), true);
+    assert.equal(chat.owner.reads, 2);
+    // With the buttons on and nothing moved, it stops asking.
+    await chat.wait(3);
+    const { asked } = chat.owner;
+    await chat.wait(20);
+    assert.equal(chat.owner.asked, asked);
+    assert.equal(chat.waiting(), false);
+  });
+
+test('work that begins just after the panels were read cannot leave a button off for good', async () => {
+  const chat = afterReply();
+  chat.owner.beginsAfterRead = true;
+  await chat.finish();
+  await chat.wait(2);
+  assert.equal(chat.on(), false);
+  chat.hold(false);
+  await chat.wait(2);
+  assert.equal(chat.on(), true);
+});
+
+for (const seen of ['by the wait', 'when the panels are asked for again'])
+  test(`checks refused by work that is over already are asked again though the panels look the same, ${seen}`, async () => {
+    const chat = afterReply();
+    const { state } = chat.api;
+    const refused = { available: false, reason: 'Sylvia is responding' };
+    state.panelActionChecks = new Map(Object.entries({ attack: refused, move: { available: true } }));
+    if (seen === 'by the wait') {
+      // It begins and ends between the read of the panels and the first look.
+      chat.owner.briefAfterRead = true;
+      await chat.finish();
+    } else {
+      await chat.finish();
+      await chat.wait(3);
+      chat.hold(true);
+      chat.hold(false);
+      await chat.finish();
+    }
+    await chat.wait(3);
+    assert.equal(chat.waiting(), false);
+    assert.deepEqual([...state.panelActionChecks.keys()], ['move']);
+    assert.deepEqual([chat.context.checked, chat.context.drawn.length], [1, 1]);
+    // The panel windows ask again too.
+    assert.deepEqual([state.panelChecksAgain, chat.context.published], [1, 1]);
+    // Nothing moved since, so nothing is asked again.
+    await chat.wait(5);
+    assert.equal(chat.context.checked, 1);
+  });
+
+test('buttons that are off for a reason that lasts are not asked about without end', async () => {
+  const chat = afterReply();
+  chat.owner.busy = false;
+  chat.hold(true);
+  await chat.finish();
+  await chat.wait(3);
+  assert.deepEqual([chat.on(), chat.waiting(), chat.owner.reads], [false, false, 1]);
+});
+
+test('the wait for the buttons asks nothing during a reply, goes on after it and ends with the chat', async () => {
+  const chat = afterReply();
+  chat.hold(true);
+  await chat.finish();
+  await chat.wait(2);
+  const { asked, reads } = chat.owner;
+  chat.api.state.sessionActivities.set('gm', { sessionId: 'gm', phase: 'working' });
+  chat.hold(true);
+  await chat.wait(10);
+  assert.deepEqual([chat.owner.asked, chat.owner.reads], [asked, reads]);
+  chat.api.state.sessionActivities.delete('gm');
+  await chat.wait(1);
+  assert.equal(chat.owner.reads, reads + 1);
+  chat.api.state.activeCampaignId = null;
+  await chat.wait(2);
+  assert.equal(chat.waiting(), false);
+  chat.hold(false);
+  await chat.wait(5);
+  assert.equal(chat.owner.reads, reads + 1);
 });
 
 test('a queued Character panel action on its creature’s own turn says what the turn has spent', () => {
@@ -798,10 +950,58 @@ test('Fly and a ranged attack are off when the acting creature has no Fly Speed 
   assert.equal(api.panelActionBlockedReason(map, action('move-fly')) === 'No Fly Speed.', false);
 });
 
+test('Climb is off before a point is chosen when the acting creature has no Climb Speed', () => {
+  const { api, map, projection } = setup({ queueing: true });
+  const climb = map.actions.find((/** @type {any} */ item) => item.id === 'move-climb');
+  const hero = (/** @type {Record<string, unknown>} */ fields) =>
+    projection.surfaces
+      .filter((/** @type {any} */ surface) => surface.data?.entities?.hero && !Array.isArray(surface.data.entities))
+      .forEach((/** @type {any} */ surface) => Object.assign(surface.data.entities.hero, fields));
+  const off = () => {
+    assert.equal(api.panelActionBlockedReason(map, climb), 'No Climb Speed.');
+    assert.match(
+      api.panelMarkup(map),
+      /data-tactical-action="move-climb" aria-pressed="false" title="Climb: No Climb Speed\." disabled aria-description="No Climb Speed\."/,
+    );
+  };
+  const on = () => {
+    assert.notEqual(api.panelActionBlockedReason(map, climb), 'No Climb Speed.');
+    assert.doesNotMatch(api.panelMarkup(map), /data-tactical-action="move-climb"[^>]* disabled/);
+  };
+  off();
+  assert.match(api.panelMarkup(map), /data-tactical-action="move-walk" aria-pressed="true" title="Move">/);
+  // A move waiting in the queue doesn't bring it back.
+  api.state.actionSequence = {
+    session_id: api.state.activeSessionId,
+    status: 'ready',
+    steps: [
+      {
+        step_id: 'walk',
+        status: 'pending',
+        actor: 'hero',
+        source: { kind: 'panel', surface_id: map.id, action_id: 'move-walk' },
+        selection: { aim_point: [5, 0, 0] },
+      },
+    ],
+  };
+  off();
+  api.state.actionSequence = null;
+  // A Climb Speed or the Spider Climb spell makes Climb a choice.
+  hero({ climb_speed: 30 });
+  on();
+  hero({ climb_speed: 0 });
+  off();
+  hero({ climb_speed: null, spell_spider_climb: true });
+  on();
+  // A creature whose record gives no Speed is left to the rules.
+  hero({ speed: undefined, climb_speed: undefined, spell_spider_climb: undefined });
+  on();
+});
+
 test('a ranged attack is off while another weapon set is in hand, unless a switch to it is queued', () => {
   const { api, map, projection } = setup();
   const ranged = map.actions.find((/** @type {any} */ item) => item.id === 'attack-ranged-dexterity');
-  const reason = 'Your ranged set isn’t in hand. Use it from Inventory first.';
+  const reason = 'Shortbow isn’t in hand. Use its weapon set first.';
   const hero = (/** @type {Record<string, unknown>} */ fields) =>
     projection.surfaces
       .filter((/** @type {any} */ surface) => surface.data?.entities?.hero && !Array.isArray(surface.data.entities))
@@ -817,7 +1017,7 @@ test('a ranged attack is off while another weapon set is in hand, unless a switc
   assert.equal(api.panelActionBlockedReason(map, ranged), reason);
   assert.match(
     api.panelMarkup(map),
-    /data-tactical-action="attack-ranged-dexterity"[^>]* disabled aria-description="Your ranged set isn’t in hand\. Use it from Inventory first\."/,
+    /data-tactical-action="attack-ranged-dexterity"[^>]* disabled aria-description="Shortbow isn’t in hand\. Use its weapon set first\."/,
   );
   // With the ranged set in hand it is a choice again.
   hero({ weapon_sets: sets('ranged') });

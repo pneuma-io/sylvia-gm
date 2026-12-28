@@ -1,0 +1,3258 @@
+{
+  "turn_undead/room-to-run": {
+  "situation": "A turned Zombie with open ground behind it runs on each of its turns.",
+  "class": "cleric",
+  "hero": {
+   "level": 2,
+   "abilities": {
+    "wisdom": 16
+   },
+   "pools": {
+    "channel_divinity": [
+     2,
+     2
+    ]
+   }
+  },
+  "fight": true,
+  "wolf": {
+   "name": "Zombie",
+   "creature_type": "undead",
+   "wisdom_save": 0
+  },
+  "at": 10,
+  "rolls": [
+   [
+    20,
+    2
+   ]
+  ],
+  "steps": [
+   {
+    "do": [
+     {
+      "use": "turn_undead"
+     },
+     {
+      "ends_the_turn": true
+     }
+    ],
+    "shows": [
+     {
+      "at": "did.0.status",
+      "equals": "action_committed"
+     },
+     {
+      "at": "wolf.conditions",
+      "equals": [
+       "incapacitated",
+       "frightened"
+      ]
+     },
+     {
+      "at": "saved.begin_combat_turn.1.card.details.0.label",
+      "equals": "Turned"
+     },
+     {
+      "at": "saved.begin_combat_turn.1.card.details.0.value",
+      "equals": "It runs 40 feet away."
+     },
+     {
+      "at": "saved.begin_combat_turn.1.logs.0.message",
+      "equals": "Zombie is Turned by Oren Reed. It runs 40 feet away. Its turn isn’t over."
+     },
+     {
+      "at": "map.entities.1.position",
+      "equals": [
+       50.0,
+       0.0,
+       0.0
+      ]
+     },
+     {
+      "at": "wolf.movement_remaining",
+      "equals": 0,
+      "feet": true
+     }
+    ]
+   },
+   {
+    "do": [
+     {
+      "ends_the_turn": true
+     },
+     {
+      "ends_the_turn": true
+     }
+    ],
+    "shows": [
+     {
+      "at": "map.entities.1.position",
+      "equals": [
+       90.0,
+       0.0,
+       0.0
+      ]
+     }
+    ]
+   }
+  ]
+ },
+  "turn_undead/not-on-the-map": {
+  "situation": "The player's map doesn't show a turned Zombie: it runs all the same, and no card says so.",
+  "class": "cleric",
+  "hero": {
+   "level": 2,
+   "abilities": {
+    "wisdom": 16
+   },
+   "pools": {
+    "channel_divinity": [
+     2,
+     2
+    ]
+   }
+  },
+  "fight": true,
+  "not_on_the_map": true,
+  "wolf": {
+   "name": "Zombie",
+   "creature_type": "undead",
+   "wisdom_save": 0
+  },
+  "at": 10,
+  "rolls": [
+   [
+    20,
+    2
+   ]
+  ],
+  "steps": [
+   {
+    "do": [
+     {
+      "use": "turn_undead"
+     },
+     {
+      "ends_the_turn": true
+     }
+    ],
+    "shows": [
+     {
+      "at": "did.0.status",
+      "equals": "action_committed"
+     },
+     {
+      "at": "wolf.conditions",
+      "equals": [
+       "incapacitated",
+       "frightened"
+      ]
+     },
+     {
+      "at": "saved.begin_combat_turn.1.context._turn_effect_rows",
+      "equals": []
+     },
+     {
+      "at": "saved.begin_combat_turn.1.logs.0.message",
+      "equals": "Zombie is Turned by Oren Reed. It runs 40 feet away. Its turn isn’t over. The player can’t see it."
+     },
+     {
+      "at": "map.entities.1.position",
+      "equals": [
+       50.0,
+       0.0,
+       0.0
+      ]
+     },
+     {
+      "at": "wolf.movement_remaining",
+      "equals": 0,
+      "feet": true
+     }
+    ]
+   },
+   {
+    "do": [
+     {
+      "ends_the_turn": true
+     },
+     {
+      "ends_the_turn": true
+     }
+    ],
+    "shows": [
+     {
+      "at": "map.entities.1.position",
+      "equals": [
+       90.0,
+       0.0,
+       0.0
+      ]
+     }
+    ]
+   }
+  ]
+ },
+  "turn_undead/cornered": {
+  "situation": "A turned Zombie at the end of a passage has nowhere farther to go, and stays.",
+  "class": "cleric",
+  "hero": {
+   "level": 2,
+   "abilities": {
+    "wisdom": 16
+   },
+   "pools": {
+    "channel_divinity": [
+     2,
+     2
+    ]
+   }
+  },
+  "fight": true,
+  "wolf": {
+   "name": "Zombie",
+   "creature_type": "undead",
+   "wisdom_save": 0
+  },
+  "at": 20,
+  "field": {
+   "min": [
+    -10,
+    -2.5,
+    0
+   ],
+   "max": [
+    22.5,
+    2.5,
+    20
+   ]
+  },
+  "rolls": [
+   [
+    20,
+    2
+   ]
+  ],
+  "steps": [
+   {
+    "do": [
+     {
+      "use": "turn_undead"
+     },
+     {
+      "ends_the_turn": true
+     }
+    ],
+    "shows": [
+     {
+      "at": "did.0.status",
+      "equals": "action_committed"
+     },
+     {
+      "at": "wolf.conditions",
+      "equals": [
+       "incapacitated",
+       "frightened"
+      ]
+     },
+     {
+      "at": "saved.begin_combat_turn.1.card.details.0.label",
+      "equals": "Turned"
+     },
+     {
+      "at": "saved.begin_combat_turn.1.card.details.0.value",
+      "equals": "It has nowhere farther to run."
+     },
+     {
+      "at": "map.entities.1.position",
+      "equals": [
+       20.0,
+       0.0,
+       0.0
+      ]
+     },
+     {
+      "at": "wolf.movement_remaining",
+      "equals": 0
+     },
+     {
+      "at": "combat.active_actor",
+      "equals": "wolf-1"
+     }
+    ]
+   },
+   {
+    "do": [
+     {
+      "ends_the_turn": true
+     }
+    ],
+    "shows": [
+     {
+      "at": "did.0.status",
+      "equals": "action_committed"
+     },
+     {
+      "at": "combat.active_actor",
+      "equals": "hero"
+     }
+    ]
+   }
+  ]
+ },
+  "turn_undead/held-fast": {
+  "situation": "A turned Zombie that the Cleric holds can't move, and its turn goes on.",
+  "class": "cleric",
+  "hero": {
+   "level": 2,
+   "abilities": {
+    "wisdom": 16
+   },
+   "pools": {
+    "channel_divinity": [
+     2,
+     2
+    ]
+   },
+   "holds": {
+    "main_hand": null,
+    "off_hand": null
+   }
+  },
+  "fight": true,
+  "wolf": {
+   "name": "Zombie",
+   "creature_type": "undead",
+   "wisdom_save": 0
+  },
+  "at": 5,
+  "rolls": [
+   [
+    20,
+    1
+   ],
+   [
+    20,
+    2
+   ]
+  ],
+  "steps": [
+   {
+    "do": [
+     {
+      "resolve_unarmed_strike": {
+       "actor": "hero",
+       "actor_state": "hero",
+       "target_state": "wolf-1",
+       "effect": "grapple",
+       "attack_ability": "strength",
+       "use_martial_arts_die": false,
+       "advantage": false,
+       "disadvantage": false,
+       "actor_can_see_target": true,
+       "target_can_see_actor": true,
+       "target_is_charmer": false,
+       "fear_source_in_sight": false,
+       "target_save_ability": "strength",
+       "hand_free": true
+      }
+     },
+     {
+      "ends_the_turn": true
+     },
+     {
+      "ends_the_turn": true
+     },
+     {
+      "use": "turn_undead"
+     }
+    ],
+    "shows": [
+     {
+      "at": "did.0.status",
+      "equals": "action_committed"
+     },
+     {
+      "at": "did.3.status",
+      "equals": "action_committed"
+     },
+     {
+      "at": "wolf.conditions",
+      "equals": [
+       "grappled",
+       "incapacitated",
+       "frightened"
+      ]
+     }
+    ]
+   },
+   {
+    "do": [
+     {
+      "ends_the_turn": true
+     }
+    ],
+    "shows": [
+     {
+      "at": "did.0.status",
+      "equals": "action_committed"
+     },
+     {
+      "at": "combat.active_actor",
+      "equals": "wolf-1"
+     },
+     {
+      "at": "saved.begin_combat_turn.3.card.details.0.label",
+      "equals": "Turned"
+     },
+     {
+      "at": "saved.begin_combat_turn.3.card.details.0.value",
+      "equals": "It tries to run, but can’t move."
+     },
+     {
+      "at": "map.entities.1.position",
+      "equals": [
+       5.0,
+       0.0,
+       0.0
+      ]
+     }
+    ]
+   },
+   {
+    "do": [
+     {
+      "ends_the_turn": true
+     }
+    ],
+    "shows": [
+     {
+      "at": "combat.active_actor",
+      "equals": "hero"
+     }
+    ]
+   }
+  ]
+ },
+  "turn_undead/runs-on-past-a-miss": {
+  "situation": "A turned Zombie beside the Cleric runs. The Opportunity Attack misses, and it runs on whatever the Game Master says.",
+  "class": "cleric",
+  "hero": {
+   "level": 2,
+   "abilities": {
+    "wisdom": 16
+   },
+   "pools": {
+    "channel_divinity": [
+     2,
+     2
+    ]
+   }
+  },
+  "fight": true,
+  "before_the_fight": [
+   {
+    "record_srd_creature_relationship": {
+     "actor_state": "hero",
+     "toward_state": "wolf-1",
+     "attitude": "hostile"
+    }
+   }
+  ],
+  "wolf": {
+   "name": "Zombie",
+   "creature_type": "undead",
+   "wisdom_save": 0
+  },
+  "at": 5,
+  "rolls": [
+   [
+    20,
+    2
+   ],
+   [
+    20,
+    2
+   ]
+  ],
+  "steps": [
+   {
+    "do": [
+     {
+      "use": "turn_undead"
+     },
+     {
+      "ends_the_turn": true
+     }
+    ],
+    "shows": [
+     {
+      "at": "did.1.status",
+      "equals": "action_committed"
+     },
+     {
+      "at": "saved.begin_combat_turn.1.card.details.0.label",
+      "equals": "Turned"
+     },
+     {
+      "at": "saved.begin_combat_turn.1.card.details.0.value",
+      "equals": "It starts to run."
+     },
+     {
+      "at": "saved.begin_combat_turn.1.logs.0.message",
+      "equals": "Zombie is Turned by Oren Reed. It starts to run. An Opportunity Attack holds it up; it runs on afterwards. Its turn isn’t over."
+     },
+     {
+      "at": "combat.opportunity_attack_pending",
+      "equals": true
+     }
+    ]
+   },
+   {
+    "do": [
+     {
+      "prepare_srd_coordinate_opportunity": {
+       "reactor_state": "hero",
+       "actor_can_see_target": true,
+       "target_can_see_actor": true,
+       "take_reaction": true,
+       "weapon": "mace"
+      }
+     },
+     {
+      "resolve_opportunity_attack": {
+       "target_is_charmer": false,
+       "fear_source_in_sight": false,
+       "advantage": false,
+       "disadvantage": false
+      }
+     },
+     {
+      "complete_srd_coordinate_movement": {
+       "continue_movement": false
+      }
+     },
+     {
+      "complete_srd_coordinate_movement": {
+       "continue_movement": true
+      }
+     }
+    ],
+    "shows": [
+     {
+      "at": "did.2.status",
+      "equals": "rejected"
+     },
+     {
+      "at": "did.3.status",
+      "equals": "action_committed"
+     },
+     {
+      "at": "saved.complete_srd_coordinate_movement.0.card.summary.1.label",
+      "equals": "Turned"
+     },
+     {
+      "at": "saved.complete_srd_coordinate_movement.0.card.summary.1.value",
+      "equals": "It runs 40 feet away."
+     },
+     {
+      "at": "map.entities.1.position",
+      "equals": [
+       45.0,
+       0.0,
+       0.0
+      ]
+     },
+     {
+      "at": "wolf.movement_remaining",
+      "equals": 0
+     }
+    ]
+   }
+  ]
+ },
+  "turn_undead/a-hit-ends-the-run": {
+  "situation": "The Opportunity Attack hits the running Zombie: it takes damage, so it isn't turned any more.",
+  "class": "cleric",
+  "hero": {
+   "level": 2,
+   "abilities": {
+    "wisdom": 16
+   },
+   "pools": {
+    "channel_divinity": [
+     2,
+     2
+    ]
+   }
+  },
+  "fight": true,
+  "before_the_fight": [
+   {
+    "record_srd_creature_relationship": {
+     "actor_state": "hero",
+     "toward_state": "wolf-1",
+     "attitude": "hostile"
+    }
+   }
+  ],
+  "wolf": {
+   "name": "Zombie",
+   "creature_type": "undead",
+   "wisdom_save": 0
+  },
+  "at": 5,
+  "rolls": [
+   [
+    20,
+    2
+   ],
+   [
+    20,
+    15
+   ],
+   [
+    6,
+    3
+   ]
+  ],
+  "steps": [
+   {
+    "do": [
+     {
+      "use": "turn_undead"
+     },
+     {
+      "ends_the_turn": true
+     }
+    ],
+    "shows": [
+     {
+      "at": "combat.opportunity_attack_pending",
+      "equals": true
+     }
+    ]
+   },
+   {
+    "do": [
+     {
+      "prepare_srd_coordinate_opportunity": {
+       "reactor_state": "hero",
+       "actor_can_see_target": true,
+       "target_can_see_actor": true,
+       "take_reaction": true,
+       "weapon": "mace"
+      }
+     },
+     {
+      "resolve_opportunity_attack": {
+       "target_is_charmer": false,
+       "fear_source_in_sight": false,
+       "advantage": false,
+       "disadvantage": false
+      }
+     },
+     {
+      "complete_srd_coordinate_movement": {
+       "continue_movement": false
+      }
+     }
+    ],
+    "shows": [
+     {
+      "at": "did.1.status",
+      "equals": "action_committed"
+     },
+     {
+      "at": "did.2.status",
+      "equals": "action_committed"
+     },
+     {
+      "at": "wolf.conditions",
+      "equals": []
+     },
+     {
+      "at": "state.pending_srd_movement",
+      "equals": null
+     }
+    ]
+   }
+  ]
+ },
+  "turn_undead/through-hard-ground": {
+  "situation": "A spell's Difficult Terrain lies across a turned Zombie's way: each foot in it costs two, so it gets less far.",
+  "class": "cleric",
+  "hero": {
+   "level": 2,
+   "abilities": {
+    "wisdom": 16
+   },
+   "pools": {
+    "channel_divinity": [
+     2,
+     2
+    ]
+   }
+  },
+  "fight": true,
+  "wolf": {
+   "name": "Zombie",
+   "creature_type": "undead",
+   "wisdom_save": 0
+  },
+  "at": 10,
+  "field": {
+   "hard": [
+    {
+     "min": [
+      20,
+      -100,
+      0
+     ],
+     "max": [
+      30,
+      100,
+      20
+     ]
+    }
+   ]
+  },
+  "rolls": [
+   [
+    20,
+    2
+   ]
+  ],
+  "steps": [
+   {
+    "do": [
+     {
+      "use": "turn_undead"
+     },
+     {
+      "ends_the_turn": true
+     }
+    ],
+    "shows": [
+     {
+      "at": "did.0.status",
+      "equals": "action_committed"
+     },
+     {
+      "at": "did.1.status",
+      "equals": "action_committed"
+     },
+     {
+      "at": "map.entities.1.position",
+      "equals": [
+       40.0,
+       0.0,
+       0.0
+      ]
+     },
+     {
+      "at": "wolf.movement_remaining",
+      "equals": 0,
+      "feet": true
+     },
+     {
+      "at": "combat.active_actor",
+      "equals": "wolf-1"
+     }
+    ]
+   }
+  ]
+ },
+  "turn_undead/round-a-wall": {
+  "situation": "A wall stands behind a turned Zombie: it runs round the end of it.",
+  "class": "cleric",
+  "hero": {
+   "level": 2,
+   "abilities": {
+    "wisdom": 16
+   },
+   "pools": {
+    "channel_divinity": [
+     2,
+     2
+    ]
+   }
+  },
+  "fight": true,
+  "wolf": {
+   "name": "Zombie",
+   "creature_type": "undead",
+   "wisdom_save": 0
+  },
+  "at": 10,
+  "field": {
+   "walls": [
+    {
+     "min": [
+      20,
+      -30,
+      0
+     ],
+     "max": [
+      31,
+      14.5,
+      20
+     ]
+    }
+   ]
+  },
+  "rolls": [
+   [
+    20,
+    2
+   ]
+  ],
+  "steps": [
+   {
+    "do": [
+     {
+      "use": "turn_undead"
+     },
+     {
+      "ends_the_turn": true
+     }
+    ],
+    "shows": [
+     {
+      "at": "did.0.status",
+      "equals": "action_committed"
+     },
+     {
+      "at": "did.1.status",
+      "equals": "action_committed"
+     },
+     {
+      "at": "map.entities.1.position",
+      "equals": [
+       30.0,
+       30.0,
+       0.0
+      ]
+     },
+     {
+      "at": "wolf.movement_remaining",
+      "equals": 0
+     },
+     {
+      "at": "combat.active_actor",
+      "equals": "wolf-1"
+     }
+    ]
+   }
+  ]
+ },
+  "turn_undead/in-water": {
+  "situation": "A turned Zombie standing in still water swims away. It has no Swim Speed, so each foot costs two.",
+  "class": "cleric",
+  "hero": {
+   "level": 2,
+   "abilities": {
+    "wisdom": 16
+   },
+   "pools": {
+    "channel_divinity": [
+     2,
+     2
+    ]
+   }
+  },
+  "fight": true,
+  "wolf": {
+   "name": "Zombie",
+   "creature_type": "undead",
+   "wisdom_save": 0
+  },
+  "at": 10,
+  "field": {
+   "water": [
+    {
+     "min": [
+      5,
+      -100,
+      0
+     ],
+     "max": [
+      100,
+      100,
+      10
+     ]
+    }
+   ]
+  },
+  "rolls": [
+   [
+    20,
+    2
+   ]
+  ],
+  "steps": [
+   {
+    "do": [
+     {
+      "use": "turn_undead"
+     },
+     {
+      "ends_the_turn": true
+     }
+    ],
+    "shows": [
+     {
+      "at": "did.0.status",
+      "equals": "action_committed"
+     },
+     {
+      "at": "did.1.status",
+      "equals": "action_committed"
+     },
+     {
+      "at": "map.entities.1.position",
+      "equals": [
+       30.0,
+       0.0,
+       0.0
+      ]
+     },
+     {
+      "at": "wolf.movement_remaining",
+      "equals": 0,
+      "feet": true
+     },
+     {
+      "at": "combat.active_actor",
+      "equals": "wolf-1"
+     }
+    ]
+   }
+  ]
+ },
+  "turn_undead/in-each-others-way": {
+  "situation": "Two turned Zombies in a passage with one way out of it: the first runs past the second to the far end, and the second stops beside it.",
+  "class": "cleric",
+  "hero": {
+   "level": 2,
+   "abilities": {
+    "wisdom": 16
+   },
+   "pools": {
+    "channel_divinity": [
+     2,
+     2
+    ]
+   }
+  },
+  "fight": true,
+  "initiative": [
+   19,
+   10,
+   1
+  ],
+  "others_fight": true,
+  "wolf": {
+   "name": "Zombie",
+   "creature_type": "undead",
+   "wisdom_save": 0
+  },
+  "at": 10,
+  "others": [
+   {
+    "creature_id": "zombie-2",
+    "at": [
+     20,
+     0
+    ],
+    "name": "Zombie",
+    "creature_type": "undead",
+    "wisdom_save": 0
+   }
+  ],
+  "field": {
+   "min": [
+    -10,
+    -2.5,
+    0
+   ],
+   "max": [
+    32.5,
+    2.5,
+    20
+   ]
+  },
+  "rolls": [
+   [
+    20,
+    2
+   ],
+   [
+    20,
+    2
+   ]
+  ],
+  "steps": [
+   {
+    "do": [
+     {
+      "use": "turn_undead"
+     },
+     {
+      "ends_the_turn": true
+     }
+    ],
+    "shows": [
+     {
+      "at": "did.0.status",
+      "equals": "action_committed"
+     },
+     {
+      "at": "did.1.status",
+      "equals": "action_committed"
+     },
+     {
+      "at": "wolf.conditions",
+      "equals": [
+       "incapacitated",
+       "frightened"
+      ]
+     },
+     {
+      "at": "zombie-2.conditions",
+      "equals": [
+       "incapacitated",
+       "frightened"
+      ]
+     },
+     {
+      "at": "map.entities.1.position",
+      "equals": [
+       30.0,
+       0.0,
+       0.0
+      ]
+     },
+     {
+      "at": "map.entities.2.position",
+      "equals": [
+       20.0,
+       0.0,
+       0.0
+      ]
+     },
+     {
+      "at": "combat.active_actor",
+      "equals": "wolf-1"
+     }
+    ]
+   },
+   {
+    "do": [
+     {
+      "ends_the_turn": true
+     }
+    ],
+    "shows": [
+     {
+      "at": "did.0.status",
+      "equals": "action_committed"
+     },
+     {
+      "at": "map.entities.1.position",
+      "equals": [
+       30.0,
+       0.0,
+       0.0
+      ]
+     },
+     {
+      "at": "map.entities.2.position",
+      "equals": [
+       25.0,
+       0.0,
+       0.0
+      ]
+     },
+     {
+      "at": "zombie-2.movement_remaining",
+      "equals": 0
+     },
+     {
+      "at": "combat.active_actor",
+      "equals": "zombie-2"
+     }
+    ]
+   }
+  ]
+ },
+  "rage/held": {
+    "situation": "Hold Person paralyzes a raging Barbarian: the Rage ends at once.",
+    "class": "barbarian",
+    "hero": {"level": 1, "state": {"creature_type": "humanoid"}},
+    "ally": {"class": "bard", "level": 3, "pools": {"spell_slot_2": [2, 2]}, "knows": {"bard": ["hold_person"]}},
+    "at": 20,
+    "fight": true,
+    "rolls": [[20, 1]],
+    "steps": [
+      {"do": [{"use_srd_rage": {"actor": "hero"}}, {"ends_the_turn": true}, {"cast_spell": {"spell": "hold_person", "caster": "ally", "caster_state": "ally", "spell_grant": "bard", "slot_resource": "spell_slot_2", "verbal_component_available": true, "somatic_component_available": true, "material_component_available": true, "material_item_ids": ["lute"], "targets": ["hero"]}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.2.status", "equals": "action_committed"},
+        {"at": "hero.conditions", "equals": ["paralyzed"]},
+        {"at": "hero.rage_active", "equals": false},
+        {"at": "hero.damage_resistances", "equals": []}
+      ]}
+    ]
+  },
+  "rage/put-to-sleep": {
+    "situation": "Sleep leaves a raging Barbarian Incapacitated: the Rage ends at once, and the card of the next turn says why.",
+    "class": "barbarian",
+    "hero": {"level": 1},
+    "ally": {"class": "bard", "level": 1, "knows": {"bard": ["sleep"]}},
+    "at": 20,
+    "fight": true,
+    "rolls": [[20, 1]],
+    "steps": [
+      {"do": [{"use_srd_rage": {"actor": "hero"}}, {"ends_the_turn": true}, {"begin_srd_spell_action": {"spell": "sleep", "caster": "ally", "caster_state": "ally", "slot_resource": "spell_slot_1", "verbal_component_available": true, "somatic_component_available": true, "material_component_available": true, "material_item_ids": ["lute"], "spell_arguments": {"environment_origin": [0, 0, 0]}}}, {"complete_srd_pending_action": {"pending_action_id": "action-1"}}, {"ends_the_turn": true}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.3.status", "equals": "action_committed"},
+        {"at": "hero.conditions", "equals": ["incapacitated"]},
+        {"at": "hero.rage_active", "equals": false},
+        {"at": "hero.damage_resistances", "equals": []},
+        {"at": "saved.begin_combat_turn.2.card.details.0.label", "equals": "Rage ended"},
+        {"at": "saved.begin_combat_turn.2.card.details.0.value", "equals": "Being Incapacitated ended it"}
+      ]}
+    ]
+  },
+  "superior_defense/put-to-sleep": {
+    "situation": "Sleep leaves a Monk Incapacitated: their Superior Defense ends at once.",
+    "class": "monk",
+    "hero": {"level": 1, "state": {"superior_defense_expires_tick": 10}},
+    "ally": {"class": "bard", "level": 1, "knows": {"bard": ["sleep"]}},
+    "at": 20,
+    "fight": true,
+    "rolls": [[20, 1]],
+    "steps": [
+      {"do": [{"ends_the_turn": true}, {"begin_srd_spell_action": {"spell": "sleep", "caster": "ally", "caster_state": "ally", "slot_resource": "spell_slot_1", "verbal_component_available": true, "somatic_component_available": true, "material_component_available": true, "material_item_ids": ["lute"], "spell_arguments": {"environment_origin": [0, 0, 0]}}}, {"complete_srd_pending_action": {"pending_action_id": "action-1"}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.2.status", "equals": "action_committed"},
+        {"at": "hero.conditions", "equals": ["incapacitated"]},
+        {"at": "hero.superior_defense_expires_tick", "equals": null}
+      ]}
+    ]
+  },
+  "rage/falls": {
+    "situation": "A raging Barbarian drops to 0 Hit Points: the Rage ends.",
+    "class": "barbarian",
+    "hero": {"level": 1, "max_hp": 14, "state": {"hp": 3}},
+    "fight": true,
+    "rolls": [[20, 15], [4, 1]],
+    "steps": [
+      {"do": [{"use_srd_rage": {"actor": "hero"}}, {"ends_the_turn": true}, {"resolve_adjudicated_creature_attack": {"target": "hero", "attack_mode": "melee", "normal_range": 5, "long_range": 5, "target_is_charmer": false, "fear_source_in_sight": false, "attack_name": "Gore", "attack_modifier": 20, "damage_expression": "d4", "damage_modifier": 5, "damage_type": "fire", "advantage": false, "disadvantage": false}}], "shows": [
+        {"at": "did.2.status", "equals": "action_committed"},
+        {"at": "hero.hp", "equals": 0},
+        {"at": "hero.rage_active", "equals": false}
+      ]}
+    ]
+  },
+  "turn_undead/in-a-crowd": {
+    "situation": "A turned Zombie runs down a lane between sixteen villagers, with ten patches of hard ground beyond them: the longest look the rules take before a run.",
+    "class": "cleric",
+    "hero": {"level": 2, "abilities": {"wisdom": 16}, "pools": {"channel_divinity": [2, 2]}},
+    "fight": true,
+    "wolf": {"name": "Zombie", "creature_type": "undead", "wisdom_save": 0},
+    "at": 10,
+    "others": [
+      {"creature_id": "villager-1", "name": "Villager", "at": [15, -10]},
+      {"creature_id": "villager-2", "name": "Villager", "at": [15, 10]},
+      {"creature_id": "villager-3", "name": "Villager", "at": [20, -10]},
+      {"creature_id": "villager-4", "name": "Villager", "at": [20, 10]},
+      {"creature_id": "villager-5", "name": "Villager", "at": [25, -10]},
+      {"creature_id": "villager-6", "name": "Villager", "at": [25, 10]},
+      {"creature_id": "villager-7", "name": "Villager", "at": [30, -10]},
+      {"creature_id": "villager-8", "name": "Villager", "at": [30, 10]},
+      {"creature_id": "villager-9", "name": "Villager", "at": [35, -10]},
+      {"creature_id": "villager-10", "name": "Villager", "at": [35, 10]},
+      {"creature_id": "villager-11", "name": "Villager", "at": [40, -10]},
+      {"creature_id": "villager-12", "name": "Villager", "at": [40, 10]},
+      {"creature_id": "villager-13", "name": "Villager", "at": [45, -10]},
+      {"creature_id": "villager-14", "name": "Villager", "at": [45, 10]},
+      {"creature_id": "villager-15", "name": "Villager", "at": [50, -10]},
+      {"creature_id": "villager-16", "name": "Villager", "at": [50, 10]}
+    ],
+    "field": {"hard": [
+      {"min": [15, 15, 0], "max": [20, 20, 20]},
+      {"min": [20, 15, 0], "max": [25, 20, 20]},
+      {"min": [25, 15, 0], "max": [30, 20, 20]},
+      {"min": [30, 15, 0], "max": [35, 20, 20]},
+      {"min": [35, 15, 0], "max": [40, 20, 20]},
+      {"min": [15, -20, 0], "max": [20, -15, 20]},
+      {"min": [20, -20, 0], "max": [25, -15, 20]},
+      {"min": [25, -20, 0], "max": [30, -15, 20]},
+      {"min": [30, -20, 0], "max": [35, -15, 20]},
+      {"min": [35, -20, 0], "max": [40, -15, 20]}
+    ]},
+    "rolls": [[20, 2]],
+    "steps": [
+      {"do": [{"use": "turn_undead"}, {"ends_the_turn": true}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.1.status", "equals": "action_committed"},
+        {"at": "wolf.conditions", "equals": ["incapacitated", "frightened"]},
+        {"at": "map.entities.17.position", "equals": [50.0, 0.0, 0.0]},
+        {"at": "wolf.movement_remaining", "feet": true, "equals": 0}
+      ]}
+    ]
+  },
+  "martial_arts/only-the-dagger-named": {
+    "situation": "A Monk has a Longsword and a Dagger in hand, and the call names only the Dagger. The Longsword still counts: no Martial Arts die and no free strike.",
+    "class": "monk",
+    "hero": {"level": 1, "holds": {"main_hand": "longsword", "off_hand": "dagger"}},
+    "fight": true,
+    "rolls": [],
+    "steps": [
+      {"do": [{"resolve_unarmed_strike": {"actor": "hero", "actor_state": "hero", "target_state": "wolf-1", "effect": "damage", "attack_ability": "dexterity", "use_martial_arts_die": true, "other_wielded_weapons": ["dagger"], "advantage": false, "disadvantage": false, "actor_can_see_target": true, "target_can_see_actor": true, "target_is_charmer": false, "fear_source_in_sight": false}}, {"resolve_monk_bonus_strike": {"actor": "hero", "actor_state": "hero", "target_state": "wolf-1", "effect": "damage", "attack_ability": "dexterity", "use_martial_arts_die": false, "other_wielded_weapons": ["dagger"], "advantage": false, "disadvantage": false, "actor_can_see_target": true, "target_can_see_actor": true, "target_is_charmer": false, "fear_source_in_sight": false, "sequence": "martial_arts"}}], "shows": [
+        {"at": "did.0.status", "equals": "rejected"},
+        {"at": "did.1.status", "equals": "rejected"},
+        {"at": "wolf.hp", "equals": 40}
+      ]}
+    ]
+  },
+  "turn_undead/one-unseen": {
+    "situation": "Turn Undead reaches a Zombie the player sees and a Ghoul they can't: both are Turned and take the damage, and only the Zombie is on the card.",
+    "class": "cleric",
+    "hero": {"level": 5, "abilities": {"wisdom": 16}, "pools": {"channel_divinity": [2, 2]}},
+    "fight": true,
+    "before_the_fight": [{"record_srd_creature_relationship": {"actor_state": "hero", "toward_state": "ghoul-1", "attitude": "hostile"}}],
+    "wolf": {"name": "Zombie", "creature_type": "undead", "wisdom_save": 0},
+    "at": 10,
+    "others": [{"creature_id": "ghoul-1", "at": [0, 15], "name": "Ghoul", "creature_type": "undead", "wisdom_save": 0, "not_on_the_map": true}],
+    "rolls": [[20, 2], [20, 3], [8, 1], [8, 1], [8, 1]],
+    "steps": [
+      {"do": [{"use": "turn_undead"}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.card.details", "equals": [{"label": "Save DC", "value": 14, "emphasis": false}, {"label": "Zombie", "value": "2: turned", "emphasis": false}, {"label": "Radiant damage", "value": 3, "emphasis": false}]},
+        {"at": "did.0.result.narrative_directives.0.text", "equals": "The player can't see everything this reached, and isn't shown it. Reached unseen: 1. Which of them are Turned is saved on them."},
+        {"at": "wolf.conditions", "equals": ["incapacitated", "frightened"]},
+        {"at": "ghoul-1.conditions", "equals": ["incapacitated", "frightened"]},
+        {"at": "wolf.hp", "equals": 37},
+        {"at": "ghoul-1.hp", "equals": 37}
+      ]}
+    ]
+  },
+  "turn_undead/only-unseen": {
+    "situation": "Turn Undead reaches only a Ghoul the player can't see: the card says it reached none, and no damage.",
+    "class": "cleric",
+    "hero": {"level": 5, "abilities": {"wisdom": 16}, "pools": {"channel_divinity": [2, 2]}},
+    "fight": true,
+    "before_the_fight": [{"record_srd_creature_relationship": {"actor_state": "hero", "toward_state": "ghoul-1", "attitude": "hostile"}}],
+    "wolf": {"name": "Bandit", "creature_type": "humanoid", "wisdom_save": 0},
+    "at": 10,
+    "others": [{"creature_id": "ghoul-1", "at": [0, 15], "name": "Ghoul", "creature_type": "undead", "wisdom_save": 0, "not_on_the_map": true}],
+    "rolls": [[20, 3], [8, 1], [8, 1], [8, 1]],
+    "steps": [
+      {"press": "turn_undead", "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "answered.card.details", "equals": [{"label": "Save DC", "value": 14, "emphasis": false}, {"label": "Undead within 30 feet", "value": "None", "emphasis": false}]},
+        {"at": "ghoul-1.conditions", "equals": ["incapacitated", "frightened"]},
+        {"at": "ghoul-1.hp", "equals": 37}
+      ]}
+    ]
+  },
+  "turn_undead/invisible": {
+    "situation": "A Zombie on the player's map hides, so it is Invisible. It is Turned and runs, and no card says so.",
+    "class": "cleric",
+    "hero": {"level": 2, "abilities": {"wisdom": 16}, "pools": {"channel_divinity": [2, 2]}},
+    "fight": true,
+    "wolf": {"name": "Zombie", "creature_type": "undead", "wisdom_save": 0},
+    "at": 10,
+    "rolls": [[20, 19], [20, 2]],
+    "steps": [
+      {"do": [
+        {"ends_the_turn": true},
+        {"hide_srd_action": {"actor": "wolf-1", "heavily_obscured": true, "cover": "none", "outside_enemy_line_of_sight": true, "enemy_within_5_feet": false, "circumstantial_modifier": 0, "advantage": false, "disadvantage": false}},
+        {"ends_the_turn": true},
+        {"use": "turn_undead"},
+        {"ends_the_turn": true}
+      ], "shows": [
+        {"at": "did.3.status", "equals": "action_committed"},
+        {"at": "did.3.card.details", "equals": [{"label": "Save DC", "value": 13, "emphasis": false}, {"label": "Undead within 30 feet", "value": "None", "emphasis": false}]},
+        {"at": "wolf.conditions", "equals": ["invisible", "incapacitated", "frightened"]},
+        {"at": "saved.begin_combat_turn.3.context._turn_effect_rows", "equals": []},
+        {"at": "map.entities.1.position", "equals": [50.0, 0.0, 0.0]}
+      ]}
+    ]
+  },
+  "turn_undead/bystanders": {
+    "situation": "Turn Undead leaves alone an Undead that is indifferent to the Cleric and one that has nothing to do with the fight.",
+    "class": "cleric",
+    "hero": {"level": 2, "abilities": {"wisdom": 16}, "pools": {"channel_divinity": [2, 2]}},
+    "fight": true,
+    "before_the_fight": [{"record_srd_creature_relationship": {"actor_state": "hero", "toward_state": "servant-1", "attitude": "indifferent"}}],
+    "wolf": {"name": "Zombie", "creature_type": "undead", "wisdom_save": 0},
+    "at": 10,
+    "others": [{"creature_id": "servant-1", "at": [0, 10], "name": "Skeleton Servant", "creature_type": "undead", "wisdom_save": 0}, {"creature_id": "servant-2", "at": [0, -10], "name": "Skeleton Servant", "creature_type": "undead", "wisdom_save": 0}],
+    "rolls": [[20, 2]],
+    "steps": [
+      {"do": [{"use": "turn_undead"}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.card.details", "equals": [{"label": "Save DC", "value": 13, "emphasis": false}, {"label": "Zombie", "value": "2: turned", "emphasis": false}]},
+        {"at": "servant-1.conditions", "equals": []},
+        {"at": "servant-2.conditions", "equals": []}
+      ]}
+    ]
+  },
+  "intimidating_presence/unseen-and-bystander": {
+    "situation": "Intimidating Presence frightens a Bandit and an enemy the player can't see, who isn't on the card, and leaves a villager alone.",
+    "class": "barbarian",
+    "hero": {"level": 14, "abilities": {"strength": 18}, "pools": {"rage": [5, 5]}},
+    "fight": true,
+    "initiative": [19, 19, 1],
+    "before_the_fight": [{"record_srd_creature_relationship": {"actor_state": "hero", "toward_state": "ghoul-1", "attitude": "hostile"}}],
+    "wolf": {"name": "Bandit", "creature_type": "humanoid", "wisdom_save": 0},
+    "at": 10,
+    "others": [{"creature_id": "ghoul-1", "at": [0, 15], "name": "Ghoul", "creature_type": "undead", "wisdom_save": 0, "not_on_the_map": true}, {"creature_id": "villager-1", "at": [0, -10], "name": "Villager", "creature_type": "humanoid", "wisdom_save": 0}],
+    "rolls": [[20, 1], [20, 2]],
+    "steps": [
+      {"do": [{"use": "intimidating_presence"}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.card.details", "equals": [{"label": "Save DC", "value": 17, "emphasis": false}, {"label": "Bandit", "value": "1: Frightened", "emphasis": false}]},
+        {"at": "did.0.result.narrative_directives.0.text", "equals": "The player can't see everything this reached, and isn't shown it. Reached unseen: 1. Which of them are Frightened is saved on them."},
+        {"at": "wolf.conditions", "equals": ["frightened"]},
+        {"at": "ghoul-1.conditions", "equals": ["frightened"]},
+        {"at": "villager-1.conditions", "equals": []}
+      ]}
+    ]
+  },
+  "divine_sense/unseen": {
+    "situation": "Divine Sense tells where a Ghoul the player can't see is, and that it is Undead, but not its name.",
+    "class": "paladin",
+    "hero": {"level": 3, "pools": {"channel_divinity": [2, 2]}},
+    "fight": true,
+    "wolf": {"name": "Zombie", "creature_type": "undead", "wisdom_save": 0},
+    "at": 20,
+    "others": [{"creature_id": "ghoul-1", "at": [0, 35], "name": "Ghoul", "creature_type": "undead", "wisdom_save": 0, "not_on_the_map": true}],
+    "rolls": [],
+    "steps": [
+      {"do": [{"use": "divine_sense"}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.card.details", "equals": [{"label": "Zombie", "value": "Undead, 15 feet", "emphasis": false}, {"label": "An unseen creature", "value": "Undead, 30 feet", "emphasis": false}]}
+      ]},
+      {"press": "divine_sense_again", "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "answered.card.details.1", "equals": {"label": "An unseen creature", "value": "Undead, 30 feet", "emphasis": false}}
+      ]}
+    ]
+  },
+  "natures_veil/next-fight": {
+    "situation": "Nature's Veil ends with the fight it was used in, and isn't back when another fight starts two hours later.",
+    "class": "ranger",
+    "hero": {"level": 14},
+    "fight": true,
+    "rolls": [[20, 19], [20, 1]],
+    "steps": [
+      {"do": [{"use": "natures_veil"}, {"ends_the_turn": true}, {"ends_the_turn": true}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "hero.conditions", "equals": ["invisible"]}
+      ]},
+      {"do": [{"ends_the_fight": true}, {"minutes": 120}], "shows": [
+        {"at": "did.1.status", "equals": "action_committed"},
+        {"at": "hero.conditions", "equals": []},
+        {"at": "hero.features_in_effect", "equals": []}
+      ]},
+      {"do": [{"fights_again": true}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "combat.turn_active", "equals": true},
+        {"at": "hero.conditions", "equals": []},
+        {"at": "hero.features_in_effect", "equals": []}
+      ]}
+    ]
+  },
+  "natures_veil/found": {
+    "situation": "A Ranger hides, then uses Nature's Veil. Found when they attack, they stay Invisible until the Veil ends, and not after.",
+    "class": "ranger",
+    "hero": {"level": 14},
+    "fight": true,
+    "at": 30,
+    "rolls": [[20, 19], [20, 2], [20, 3]],
+    "steps": [
+      {"do": [{"hide_srd_action": {"actor": "hero", "heavily_obscured": true, "cover": "none", "outside_enemy_line_of_sight": true, "enemy_within_5_feet": false, "circumstantial_modifier": 0, "advantage": false, "disadvantage": false}}, {"use": "natures_veil"}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.1.status", "equals": "action_committed"},
+        {"at": "hero.hidden", "equals": true},
+        {"at": "hero.conditions", "equals": ["invisible"]}
+      ]},
+      {"do": [{"ends_the_turn": true}, {"ends_the_turn": true}, {"attacks": {"weapon": "longbow", "ability": "dexterity", "mode": "ranged"}}], "shows": [
+        {"at": "did.2.status", "equals": "action_committed"},
+        {"at": "hero.hidden", "equals": false},
+        {"at": "hero.conditions", "equals": ["invisible"]}
+      ]},
+      {"do": [{"ends_the_turn": true}], "shows": [
+        {"at": "hero.conditions", "equals": []}
+      ]}
+    ]
+  },
+  "natures_veil/still-hidden": {
+    "situation": "Nature's Veil ends on a Ranger who hid under it and hasn't been found: hidden, they are Invisible still.",
+    "class": "ranger",
+    "hero": {"level": 14},
+    "fight": true,
+    "at": 30,
+    "rolls": [[20, 19]],
+    "steps": [
+      {"do": [{"use": "natures_veil"}, {"hide_srd_action": {"actor": "hero", "heavily_obscured": true, "cover": "none", "outside_enemy_line_of_sight": true, "enemy_within_5_feet": false, "circumstantial_modifier": 0, "advantage": false, "disadvantage": false}}, {"ends_the_turn": true}, {"ends_the_turn": true}, {"ends_the_turn": true}], "shows": [
+        {"at": "did.1.status", "equals": "action_committed"},
+        {"at": "hero.illumination_has_invisibility", "equals": false},
+        {"at": "hero.hidden", "equals": true},
+        {"at": "hero.conditions", "equals": ["invisible"]}
+      ]}
+    ]
+  },
+  "natures_veil/found-later": {
+    "situation": "A Ranger hides under Nature's Veil and is found only after it has ended. The Veil isn't back: they are seen again, and their next attack has no Advantage.",
+    "class": "ranger",
+    "hero": {"level": 14},
+    "fight": true,
+    "at": 30,
+    "rolls": [[20, 19], [20, 2], [20, 3], [20, 2]],
+    "steps": [
+      {"do": [{"use": "natures_veil"}, {"hide_srd_action": {"actor": "hero", "heavily_obscured": true, "cover": "none", "outside_enemy_line_of_sight": true, "enemy_within_5_feet": false, "circumstantial_modifier": 0, "advantage": false, "disadvantage": false}}, {"ends_the_turn": true}, {"ends_the_turn": true}, {"ends_the_turn": true}], "shows": [
+        {"at": "did.1.status", "equals": "action_committed"},
+        {"at": "hero.illumination_has_invisibility", "equals": false},
+        {"at": "hero.hidden", "equals": true}
+      ]},
+      {"do": [{"ends_the_turn": true}, {"attacks": {"weapon": "longbow", "ability": "dexterity", "mode": "ranged"}}], "shows": [
+        {"at": "did.1.status", "equals": "action_committed"},
+        {"at": "did.1.context._effective_advantage", "equals": true},
+        {"at": "hero.hidden", "equals": false},
+        {"at": "hero.conditions", "equals": []}
+      ]},
+      {"do": [{"ends_the_turn": true}, {"ends_the_turn": true}, {"attacks": {"weapon": "longbow", "ability": "dexterity", "mode": "ranged"}}], "shows": [
+        {"at": "did.2.status", "equals": "action_committed"},
+        {"at": "did.2.context._effective_advantage", "equals": false},
+        {"at": "hero.conditions", "equals": []}
+      ]}
+    ]
+  },
+  "arcane_recovery/in-words": {
+    "situation": "Arcane Recovery's button says in words which spell slots were picked, in the queue and in the story.",
+    "class": "wizard",
+    "hero": {"level": 6, "pools": {"spell_slot_1": [0, 4], "spell_slot_2": [0, 3], "spell_slot_3": [0, 3]}},
+    "steps": [
+      {"do": [{"rest": "short"}], "shows": [{"at": "did.0.status", "equals": "action_committed"}]},
+      {"press": "arcane_recovery", "only_looks": true, "picks": {"level_1_slots": 2, "level_2_slots": 0, "level_3_slots": 0, "level_4_slots": 0, "level_5_slots": 0}, "shows": [
+        {"at": "answered.label", "equals": "Arcane Recovery: two level 1 slots"}
+      ]},
+      {"press": "arcane_recovery", "only_looks": true, "picks": {"level_1_slots": 1, "level_2_slots": 1, "level_3_slots": 0, "level_4_slots": 0, "level_5_slots": 0}, "shows": [
+        {"at": "answered.label", "equals": "Arcane Recovery: one level 1 slot, one level 2 slot"}
+      ]}
+    ]
+  },
+  "innate_sorcery/every-ray": {
+    "situation": "Each of Scorching Ray's three rays is an attack roll of a Sorcerer spell: each has Advantage.",
+    "class": "sorcerer",
+    "hero": {"level": 3, "pools": {"spell_slot_2": [2, 2]}, "abilities": {"charisma": 17}, "knows": {"sorcerer": ["scorching_ray"]}},
+    "fight": true,
+    "at": 30,
+    "rolls": [[20, 3], [20, 15], [6, 3], [6, 3], [20, 2], [20, 4], [20, 15], [20, 3], [6, 2], [6, 2]],
+    "steps": [
+      {
+        "do": [
+          {"use": "innate_sorcery"},
+          {
+            "cast_spell": {
+              "spell": "scorching_ray",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "spell_slot_2",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "attack_targets": ["wolf-1", "wolf-1", "wolf-1"]
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "wolf.hp", "equals": 30}
+        ]
+      }
+    ]
+  },
+  "innate_sorcery/the-orb-leaps": {
+    "situation": "Chromatic Orb leaps to a second wolf: the leap's attack roll has Advantage too, after the campaign was closed and opened again.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 1,
+      "abilities": {"charisma": 17},
+      "knows": {"sorcerer": ["chromatic_orb"]},
+      "state": {
+        "inventory": ["spear", "dagger", "diamond"],
+        "inventory_quantities": {"spear": 1, "dagger": 1, "diamond": 1},
+        "spell_materials": [
+          {
+            "id": "diamond",
+            "inventory_item": "diamond",
+            "kind": "specific",
+            "components": ["chromatic_orb.1"],
+            "quantity": 1,
+            "value_cp": 5000
+          }
+        ]
+      }
+    },
+    "others": [{"creature_id": "wolf-2", "name": "Second Wolf", "at": [30, 10]}],
+    "fight": true,
+    "at": 30,
+    "rolls": [[20, 3], [20, 15], [8, 5], [8, 5], [8, 2], [20, 4], [20, 16], [8, 1], [8, 2], [8, 3]],
+    "steps": [
+      {
+        "do": [
+          {"use": "innate_sorcery"},
+          {
+            "cast_spell": {
+              "spell": "chromatic_orb",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "spell_slot_1",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "target": "wolf-1",
+              "selected_damage_type": "acid",
+              "material_component_available": true,
+              "material_item_ids": ["diamond"]
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "wolf.hp", "equals": 28}
+        ]
+      },
+      {
+        "do": [
+          {
+            "choose_srd_chromatic_orb_leap": {
+              "caster_state": "hero",
+              "pending_action_id": "action-1",
+              "target": "wolf-2"
+            }
+          }, {"complete_srd_pending_action": {"pending_action_id": "action-1"}}
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "wolf-2.hp", "equals": 34}
+        ]
+      }
+    ]
+  },
+  "innate_sorcery/a-feats-spell": {
+    "situation": "Magic Initiate's Sacred Flame isn't a Sorcerer spell, though it uses Charisma: its save number stays 13.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 1,
+      "abilities": {"charisma": 17},
+      "data": {
+        "spellcasting_grants": [
+          {
+            "source": "sorcerer",
+            "ability": "charisma",
+            "spells": ["fire_bolt", "ray_of_frost", "mage_hand", "light", "magic_missile", "shield"]
+          },
+          {
+            "source": "magic_initiate_cleric",
+            "ability": "charisma",
+            "spells": ["guidance", "sacred_flame", "healing_word"]
+          }
+        ]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [[20, 1], [8, 5]],
+    "steps": [
+      {
+        "do": [
+          {"use": "innate_sorcery"},
+          {
+            "cast_spell": {
+              "spell": "sacred_flame",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "magic_initiate_cleric",
+              "slot_resource": "cantrip",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "target": "wolf-1"
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "did.1.context._casting_profile.save_dc", "equals": 13},
+          {"at": "did.1.context._casting_features.save_dc", "equals": 0},
+          {"at": "wolf.hp", "equals": 35}
+        ]
+      }
+    ]
+  },
+  "innate_sorcery/without-it": {
+    "situation": "A Sorcerer who hasn't used Innate Sorcery casts as before: one d20, and a save number of 13.",
+    "class": "sorcerer",
+    "hero": {"level": 1, "abilities": {"charisma": 17}},
+    "fight": true,
+    "at": 30,
+    "rolls": [[20, 15], [10, 4]],
+    "steps": [
+      {
+        "do": [
+          {
+            "cast_spell": {
+              "spell": "fire_bolt",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "cantrip",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "target": "wolf-1"
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.0.context._casting_profile.save_dc", "equals": 13},
+          {"at": "did.0.context._spell_attack_advantage", "equals": false},
+          {"at": "wolf.hp", "equals": 36}
+        ]
+      }
+    ]
+  },
+  "innate_sorcery/pressed-then-reopened": {
+    "situation": "Pressed on the Character panel, and still in effect once the campaign has been closed and opened again.",
+    "class": "sorcerer",
+    "hero": {"level": 1, "abilities": {"charisma": 17}},
+    "fight": true,
+    "at": 30,
+    "rolls": [[20, 3], [20, 15], [10, 4]],
+    "steps": [
+      {
+        "press": "innate_sorcery",
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "hero.resources.innate_sorcery", "equals": 1},
+          {"at": "hero.resource_maxima.innate_sorcery", "equals": 2}
+        ]
+      },
+      {
+        "do": [
+          {
+            "cast_spell": {
+              "spell": "fire_bolt",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "cantrip",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "target": "wolf-1"
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.0.context._casting_features.said", "equals": ["Innate Sorcery"]},
+          {"at": "wolf.hp", "equals": 36}
+        ]
+      }
+    ]
+  },
+  "innate_sorcery/uses-never-counted": {
+    "situation": "A Sorcerer saved without a count of Innate Sorcery's uses has both, and gets both back from a Long Rest.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 1,
+      "state": {
+        "resources": {"hit_die": 1, "spell_slot_1": 2},
+        "resource_maxima": {"hit_die": 1, "spell_slot_1": 2}
+      }
+    },
+    "steps": [
+      {
+        "do": [{"use": "innate_sorcery"}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "hero.resources.innate_sorcery", "equals": 1},
+          {"at": "hero.resource_maxima.innate_sorcery", "equals": 2}
+        ]
+      },
+      {
+        "do": [{"rest": "long"}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "hero.resources.innate_sorcery", "equals": 2}
+        ]
+      }
+    ]
+  },
+  "tactical_mind/let-it-stand": {
+    "situation": "The Fighter lets the failed check stand: no die is rolled and nothing is used.",
+    "class": "fighter",
+    "hero": {"level": 2, "abilities": {"strength": 16}, "pools": {"second_wind": [2, 2]}},
+    "rolls": [[20, 8], [20, 8]],
+    "steps": [
+      {
+        "do": [
+          {
+            "ability_check": {
+              "actor": "hero",
+              "actor_state": "hero",
+              "ability": "strength",
+              "target_number": 15,
+              "circumstantial_modifier": 0,
+              "advantage": false,
+              "disadvantage": false
+            }
+          }
+        ],
+        "asks": true,
+        "shows": [{"at": "answered.choice.choice_id", "equals": "srd-second-chance"}, {"at": "answered.choice.prompt", "equals": "The check failed. Roll 1d10 for Tactical Mind and add it? A Second Wind is used only if the check then succeeds."}]
+      },
+      {
+        "answer": "keep",
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "answered.context._adjusted_total", "equals": 11},
+          {"at": "answered.context._outcome", "equals": "failure"},
+          {"at": "hero.resources.second_wind", "equals": 2}
+        ]
+      }
+    ]
+  },
+  "tactical_mind/a-look": {
+    "situation": "A failed Perception check asks in the same words as any other.",
+    "class": "fighter",
+    "hero": {"level": 2, "abilities": {"wisdom": 10}, "pools": {"second_wind": [2, 2]}},
+    "rolls": [[20, 8], [20, 8], [10, 9]],
+    "steps": [
+      {"do": [{"ability_check": {"actor": "hero", "actor_state": "hero", "ability": "wisdom", "skill": "perception", "target_number": 15, "circumstantial_modifier": 0, "advantage": false, "disadvantage": false}}],
+       "asks": true,
+       "shows": [{"at": "answered.choice.choice_id", "equals": "srd-second-chance"},
+                 {"at": "answered.choice.prompt", "equals": "The check failed. Roll 1d10 for Tactical Mind and add it? A Second Wind is used only if the check then succeeds."}]},
+      {"answer": "use",
+       "shows": [{"at": "answered.status", "equals": "committed"},
+                 {"at": "answered.context._outcome", "equals": "success"},
+                 {"at": "hero.resources.second_wind", "equals": 1}]}
+    ]
+  },
+  "tactical_mind/out-of-reach-asks-too": {
+    "situation": "A check that a d10 can't save asks in the same words, so neither the question nor its absence tells how much it missed by. Rolling costs nothing.",
+    "class": "fighter",
+    "hero": {"level": 2, "abilities": {"wisdom": 10}, "pools": {"second_wind": [2, 2]}},
+    "rolls": [[20, 8], [20, 8], [10, 9]],
+    "steps": [
+      {"do": [{"ability_check": {"actor": "hero", "actor_state": "hero", "ability": "wisdom", "skill": "perception", "target_number": 30, "circumstantial_modifier": 0, "advantage": false, "disadvantage": false}}],
+       "asks": true,
+       "shows": [{"at": "answered.choice.choice_id", "equals": "srd-second-chance"},
+                 {"at": "answered.choice.prompt", "equals": "The check failed. Roll 1d10 for Tactical Mind and add it? A Second Wind is used only if the check then succeeds."}]},
+      {"answer": "use",
+       "shows": [{"at": "answered.status", "equals": "committed"},
+                 {"at": "answered.context._outcome", "equals": "failure"},
+                 {"at": "hero.resources.second_wind", "equals": 2}]}
+    ]
+  },
+  "tactical_mind/with-bardic-inspiration": {
+    "situation": "The d10 isn't enough, and a Bardic Inspiration die on top of it is: both are used.",
+    "class": "fighter",
+    "hero": {
+      "level": 2,
+      "abilities": {"strength": 16},
+      "pools": {"second_wind": [2, 2]},
+      "state": {"bardic_inspiration_die": {"sides": 6, "source": "neri", "expires_tick": 600}}
+    },
+    "rolls": [[20, 8], [20, 8], [10, 2], [20, 8], [10, 2], [6, 3]],
+    "steps": [
+      {
+        "do": [
+          {
+            "ability_check": {
+              "actor": "hero",
+              "actor_state": "hero",
+              "ability": "strength",
+              "target_number": 15,
+              "circumstantial_modifier": 0,
+              "advantage": false,
+              "disadvantage": false
+            }
+          }
+        ],
+        "asks": true,
+        "shows": [{"at": "answered.choice.choice_id", "equals": "srd-second-chance"}]
+      },
+      {
+        "answer": "use",
+        "asks": true,
+        "shows": [{"at": "answered.choice.choice_id", "equals": "srd-bardic-inspiration"}]
+      },
+      {
+        "answer": "use",
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "answered.context._adjusted_total", "equals": 16},
+          {"at": "answered.context._outcome", "equals": "success"},
+          {"at": "hero.resources.second_wind", "equals": 1},
+          {"at": "hero.bardic_inspiration_die", "equals": null},
+          {
+            "at": "answered.context._chance_note",
+            "equals": "2 from Tactical Mind. One Second Wind used."
+          }
+        ]
+      }
+    ]
+  },
+  "tactical_mind/a-skill-check-reopened": {
+    "situation": "A failed Athletics check from the skill list asks too, and the use is still gone once the campaign is closed and opened again.",
+    "class": "fighter",
+    "hero": {"level": 2, "abilities": {"strength": 16}, "pools": {"second_wind": [2, 2]}},
+    "rolls": [[20, 3], [20, 3], [10, 6], [20, 18]],
+    "steps": [
+      {
+        "do": [{"checks": ["strength", "athletics"]}],
+        "asks": true,
+        "shows": [{"at": "answered.choice.choice_id", "equals": "srd-second-chance"}]
+      },
+      {
+        "answer": "use",
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "answered.context._outcome", "equals": "success"},
+          {"at": "hero.resources.second_wind", "equals": 1}
+        ]
+      },
+      {
+        "do": [{"checks": ["strength", "athletics"]}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "hero.resources.second_wind", "equals": 1}
+        ]
+      }
+    ]
+  },
+  "reckless_attack/pressed-then-reopened": {
+    "situation": "Pressed on the Character panel, and still in effect once the campaign has been closed and opened again. After that attack it can't be used again this turn.",
+    "class": "barbarian",
+    "hero": {"level": 2, "abilities": {"strength": 16}, "pools": {"rage": [2, 2]}},
+    "fight": true,
+    "rolls": [[20, 4], [20, 13], [12, 5]],
+    "steps": [
+      {
+        "press": "reckless_attack",
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "hero.action", "equals": null},
+          {"at": "hero.bonus_action", "equals": null}
+        ]
+      },
+      {
+        "do": [
+          {"attacks": {"weapon": "greataxe", "ability": "strength", "mode": "melee"}},
+          {"use": "reckless_attack"}
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.0.context._effective_advantage", "equals": true},
+          {"at": "did.1.status", "equals": "rejected"},
+          {"at": "wolf.hp", "equals": 32}
+        ]
+      }
+    ]
+  },
+  "reckless_attack/without-it": {
+    "situation": "A Barbarian who doesn't use it rolls one d20, and so does the enemy.",
+    "class": "barbarian",
+    "hero": {"level": 2, "abilities": {"strength": 16}, "pools": {"rage": [2, 2]}},
+    "fight": true,
+    "rolls": [[20, 12], [12, 5], [20, 15], [4, 2]],
+    "steps": [
+      {
+        "do": [
+          {"attacks": {"weapon": "greataxe", "ability": "strength", "mode": "melee"}},
+          {"ends_the_turn": true},
+          {
+            "resolve_adjudicated_creature_attack": {
+              "target": "hero",
+              "attack_mode": "melee",
+              "normal_range": 5,
+              "long_range": 5,
+              "target_is_charmer": false,
+              "fear_source_in_sight": false,
+              "attack_name": "Gore",
+              "attack_modifier": 4,
+              "damage_expression": "d4",
+              "damage_modifier": 1,
+              "damage_type": "piercing",
+              "advantage": false,
+              "disadvantage": false
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.2.status", "equals": "action_committed"},
+          {"at": "saved.resolve_combat_attack.0.context._effective_advantage", "equals": false},
+          {"at": "saved.resolve_adjudicated_creature_attack.0.context._effective_advantage", "equals": false}
+        ]
+      }
+    ]
+  },
+  "reckless_attack/an-unarmed-strike": {
+    "situation": "An Unarmed Strike with Strength is an attack roll using Strength: it has Advantage.",
+    "class": "barbarian",
+    "hero": {
+      "level": 2,
+      "abilities": {"strength": 16},
+      "pools": {"rage": [2, 2]},
+      "holds": {"main_hand": null, "off_hand": null}
+    },
+    "fight": true,
+    "rolls": [[20, 3], [20, 15]],
+    "steps": [
+      {
+        "do": [
+          {"use": "reckless_attack"},
+          {
+            "resolve_unarmed_strike": {
+              "actor": "hero",
+              "actor_state": "hero",
+              "target_state": "wolf-1",
+              "effect": "damage",
+              "attack_ability": "strength",
+              "use_martial_arts_die": false,
+              "advantage": false,
+              "disadvantage": false,
+              "actor_can_see_target": true,
+              "target_can_see_actor": true,
+              "target_is_charmer": false,
+              "fear_source_in_sight": false
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "wolf.hp", "equals": 36}
+        ]
+      }
+    ]
+  },
+  "reckless_attack/a-spell-at-the-barbarian": {
+    "situation": "The attack roll of a spell aimed at the Barbarian has Advantage as well.",
+    "class": "barbarian",
+    "hero": {"level": 2, "abilities": {"strength": 16}, "pools": {"rage": [2, 2]}, "max_hp": 30},
+    "ally": {"class": "sorcerer", "level": 1},
+    "others": [{"creature_id": "wolf-1", "name": "Wolf", "at": [0, 5]}],
+    "at": 20,
+    "fight": true,
+    "rolls": [[20, 1], [20, 2], [20, 3], [20, 15], [10, 4]],
+    "steps": [
+      {
+        "do": [
+          {"use": "reckless_attack"},
+          {"attacks": {"weapon": "greataxe", "ability": "strength", "mode": "melee"}},
+          {"ends_the_turn": true},
+          {
+            "cast_spell": {
+              "spell": "fire_bolt",
+              "caster": "ally",
+              "caster_state": "ally",
+              "spell_grant": "sorcerer",
+              "slot_resource": "cantrip",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "target": "hero"
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.3.status", "equals": "action_committed"},
+          {"at": "did.3.context._spell_attack_advantage", "equals": true},
+          {"at": "hero.hp", "equals": 26}
+        ]
+      }
+    ]
+  },
+  "reckless_attack/no-attack-after-it": {
+    "situation": "Pressed, and the turn ends without an attack roll: it ends there, the turn's card says so, and the wolf attacks without Advantage.",
+    "class": "barbarian",
+    "hero": {"level": 2, "abilities": {"strength": 16}, "pools": {"rage": [2, 2]}},
+    "fight": true,
+    "rolls": [[20, 15], [4, 2]],
+    "steps": [
+      {
+        "do": [
+          {"use": "reckless_attack"},
+          {"ends_the_turn": true},
+          {"resolve_adjudicated_creature_attack": {"target": "hero", "attack_mode": "melee", "normal_range": 5, "long_range": 5, "target_is_charmer": false, "fear_source_in_sight": false, "attack_name": "Gore", "attack_modifier": 4, "damage_expression": "d4", "damage_modifier": 1, "damage_type": "piercing", "advantage": false, "disadvantage": false}}
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "saved.end_combat_turn.0.card.details.0.label", "equals": "Reckless Attack ended"},
+          {"at": "saved.end_combat_turn.0.card.details.0.value", "equals": "You made no attack roll"},
+          {"at": "did.2.status", "equals": "action_committed"},
+          {"at": "saved.resolve_adjudicated_creature_attack.0.context._effective_advantage", "equals": false}
+        ]
+      }
+    ]
+  },
+  "reckless_attack/a-spell-first": {
+    "situation": "The first attack roll of the turn was a Fire Bolt's: it is too late to attack recklessly.",
+    "class": "barbarian",
+    "hero": {
+      "level": 2,
+      "abilities": {"strength": 16},
+      "pools": {"rage": [2, 2]},
+      "also": {"class": "sorcerer", "level": 1}
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [[20, 15], [10, 4]],
+    "steps": [
+      {
+        "do": [
+          {
+            "cast_spell": {
+              "spell": "fire_bolt",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "cantrip",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "target": "wolf-1"
+            }
+          },
+          {"use": "reckless_attack"}
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "rejected"},
+          {"at": "wolf.hp", "equals": 36}
+        ]
+      }
+    ]
+  },
+  "reckless_attack/not-your-turn": {
+    "situation": "It can't be used on somebody else's turn, or outside a fight.",
+    "class": "barbarian",
+    "hero": {"level": 2, "abilities": {"strength": 16}, "pools": {"rage": [2, 2]}},
+    "fight": true,
+    "rolls": [],
+    "steps": [
+      {
+        "do": [{"ends_the_turn": true}, {"use": "reckless_attack"}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "rejected"}
+        ]
+      },
+      {
+        "do": [{"ends_the_fight": true}, {"use": "reckless_attack"}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "rejected"}
+        ]
+      }
+    ]
+  },
+  "quickened_spell/pressed-then-cast-on-the-map": {
+    "situation": "Pressed on the character sheet, still ready once the campaign has been closed and opened again, and used by a cast the player makes on the map: the Bonus Action goes, not the action.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "quickened_spell", "name": "Quickened Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [[20, 15], [10, 4], [10, 4]],
+    "steps": [
+      {
+        "press": "quickened_spell",
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "hero.spell_option_ready", "equals": "quickened_spell"},
+          {"at": "hero.resources.sorcery_point", "equals": 5},
+          {"at": "hero.bonus_action", "equals": null}
+        ]
+      },
+      {
+        "on_the_map": "cast-spell",
+        "with": {"spell": "fire_bolt", "slot": "cantrip", "target": "wolf-1"},
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "hero.bonus_action", "equals": 0},
+          {"at": "hero.action", "equals": null},
+          {"at": "hero.resources.sorcery_point", "equals": 3},
+          {"at": "hero.spell_option_ready", "equals": null},
+          {"at": "wolf.hp", "equals": 32}
+        ]
+      }
+    ]
+  },
+  "quickened_spell/taken-back": {
+    "situation": "Pressed a second time it's taken back: the next spell takes the action, and no points go.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "quickened_spell", "name": "Quickened Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [[20, 15], [10, 4], [10, 4]],
+    "steps": [
+      {
+        "press": "quickened_spell",
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "hero.spell_option_ready", "equals": "quickened_spell"},
+          {"at": "hero.resources.sorcery_point", "equals": 5},
+          {"at": "hero.bonus_action", "equals": null}
+        ]
+      },
+      {
+        "press": "quickened_spell",
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "hero.spell_option_ready", "equals": null},
+          {"at": "hero.resources.sorcery_point", "equals": 5}
+        ]
+      },
+      {
+        "do": [
+          {
+            "cast_spell": {
+              "spell": "fire_bolt",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "cantrip",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "target": "wolf-1"
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "hero.action", "equals": 0},
+          {"at": "hero.bonus_action", "equals": null},
+          {"at": "hero.resources.sorcery_point", "equals": 5}
+        ]
+      }
+    ]
+  },
+  "quickened_spell/not-an-action": {
+    "situation": "Misty Step takes a Bonus Action already, so it's refused while Quickened Spell is ready, and nothing is spent.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "knows": {"sorcerer": ["misty_step"]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "quickened_spell", "name": "Quickened Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [],
+    "steps": [
+      {
+        "do": [
+          {"use": "quickened_spell"},
+          {
+            "cast_spell": {
+              "spell": "misty_step",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "spell_slot_2",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "travel_destination": [0, 10, 0]
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "rejected"},
+          {"at": "hero.spell_option_ready", "equals": "quickened_spell"},
+          {"at": "hero.resources.sorcery_point", "equals": 5},
+          {"at": "hero.bonus_action", "equals": null},
+          {"at": "hero.resources.spell_slot_2", "equals": 3}
+        ]
+      }
+    ]
+  },
+  "quickened_spell/lapses-with-the-turn": {
+    "situation": "Left unused, it's gone on the caster's next turn: the spell takes the action, and no points go.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "quickened_spell", "name": "Quickened Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [[20, 15], [10, 4], [10, 4]],
+    "steps": [
+      {
+        "press": "quickened_spell",
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "hero.spell_option_ready", "equals": "quickened_spell"},
+          {"at": "hero.resources.sorcery_point", "equals": 5},
+          {"at": "hero.bonus_action", "equals": null}
+        ]
+      },
+      {
+        "do": [
+          {"ends_the_turn": true},
+          {"ends_the_turn": true},
+          {
+            "cast_spell": {
+              "spell": "fire_bolt",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "cantrip",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "target": "wolf-1"
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "did.2.status", "equals": "action_committed"},
+          {"at": "hero.action", "equals": 0},
+          {"at": "hero.bonus_action", "equals": null},
+          {"at": "hero.resources.sorcery_point", "equals": 5}
+        ]
+      }
+    ]
+  },
+  "quickened_spell/one-point": {
+    "situation": "With 1 Sorcery Point it can't be made ready.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [1, 5]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "quickened_spell", "name": "Quickened Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [],
+    "steps": [
+      {
+        "do": [{"use": "quickened_spell"}],
+        "shows": [
+          {"at": "did.0.status", "equals": "rejected"},
+          {"at": "did.0.reason", "equals": "This takes 2 Sorcery Points."},
+          {"at": "hero.resources.sorcery_point", "equals": 1}
+        ]
+      }
+    ]
+  },
+  "quickened_spell/bonus-action-gone": {
+    "situation": "With the Bonus Action used already it can't be made ready.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "quickened_spell", "name": "Quickened Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [],
+    "steps": [
+      {
+        "do": [{"use": "innate_sorcery"}, {"use": "quickened_spell"}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "rejected"},
+          {"at": "did.1.reason", "equals": "No Bonus Action left."},
+          {"at": "hero.resources.sorcery_point", "equals": 5}
+        ]
+      }
+    ]
+  },
+  "quickened_spell/not-chosen": {
+    "situation": "A Sorcerer who chose other Metamagic options can't use it.",
+    "class": "sorcerer",
+    "hero": {"level": 5, "pools": {"sorcery_point": [5, 5]}},
+    "fight": true,
+    "at": 30,
+    "rolls": [],
+    "steps": [
+      {
+        "do": [{"use": "quickened_spell"}],
+        "shows": [{"at": "did.0.status", "equals": "rejected"}, {"at": "hero.resources.sorcery_point", "equals": 5}]
+      }
+    ]
+  },
+  "quickened_spell/begun-by-the-game-master": {
+    "situation": "Fireball begun and finished in two steps is quickened when it is begun, and paid once.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "knows": {"sorcerer": ["fireball"]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "quickened_spell", "name": "Quickened Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [[6, 1], [6, 1], [6, 1], [6, 1], [6, 1], [6, 1], [6, 1], [6, 1], [20, 1]],
+    "steps": [
+      {
+        "do": [
+          {"use": "quickened_spell"},
+          {
+            "begin_srd_spell_action": {
+              "spell": "fireball",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "spell_slot_3",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "material_component_available": true,
+              "material_item_ids": ["arcane_focus"],
+              "spell_arguments": {"environment_origin": [30, 0, 0]}
+            }
+          },
+          {"complete_srd_pending_action": {"pending_action_id": "action-1"}}
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "did.2.status", "equals": "action_committed"},
+          {"at": "hero.bonus_action", "equals": 0},
+          {"at": "hero.action", "equals": null},
+          {"at": "hero.resources.sorcery_point", "equals": 3},
+          {"at": "hero.resources.spell_slot_3", "equals": 1},
+          {"at": "wolf.hp", "equals": 32}
+        ]
+      }
+    ]
+  },
+  "quickened_spell/outside-a-fight": {
+    "situation": "Outside a fight a turn has no Bonus Action to save, so it can't be made ready.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "quickened_spell", "name": "Quickened Spell"}]
+      }
+    },
+    "steps": [
+      {
+        "do": [{"use": "quickened_spell"}],
+        "shows": [
+          {"at": "did.0.status", "equals": "rejected"},
+          {"at": "did.0.reason", "equals": "There is no fight."},
+          {"at": "hero.resources.sorcery_point", "equals": 5}
+        ]
+      }
+    ]
+  },
+  "indomitable/then-inspiration": {
+    "situation": "A saving throw rolled again still fails, so the Bardic Inspiration die is offered for the new roll and is added to it.",
+    "class": "fighter",
+    "hero": {"level": 9, "abilities": {"wisdom": 12}, "pools": {"indomitable": [1, 1]},
+      "state": {"bardic_inspiration_die": {"sides": 8, "source": "hero", "expires_tick": 1200}}},
+    "rolls": [[20, 5], [20, 5], [20, 2], [20, 5], [20, 2], [8, 8]],
+    "steps": [
+      {"do": [{"resolve_srd_condition_saving_throw": {"target": "hero", "ability": "wisdom", "condition": "paralyzed", "source_save_dc": 20, "circumstantial_modifier": 0, "disadvantage": false}}], "asks": true, "shows": [
+        {"at": "answered.choice.choice_id", "equals": "srd-save-reroll"}
+      ]},
+      {"answer": "use", "asks": true, "shows": [
+        {"at": "answered.choice.choice_id", "equals": "srd-bardic-inspiration"}
+      ]},
+      {"answer": "use", "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "answered.context._adjusted_total", "equals": 20},
+        {"at": "answered.context._outcome", "equals": "success"},
+        {"at": "answered.card.equation.roll", "equals": 2},
+        {"at": "answered.card.summary.0.value", "equals": "Success"},
+        {"at": "hero.resources.indomitable", "equals": 0},
+        {"at": "hero.bardic_inspiration_die", "equals": null}
+      ]}
+    ]
+  },
+  "indomitable/keeps": {
+    "situation": "A Fighter lets a failed saving throw stand: no use of Indomitable goes, and nobody asks again.",
+    "class": "fighter",
+    "hero": {"level": 13, "abilities": {"wisdom": 12}, "pools": {"indomitable": [2, 2]}},
+    "rolls": [[20, 5], [20, 5]],
+    "steps": [
+      {"do": [{"resolve_srd_condition_saving_throw": {"target": "hero", "ability": "wisdom", "condition": "paralyzed", "source_save_dc": 16, "circumstantial_modifier": 0, "disadvantage": false}}], "asks": true, "shows": [{"at": "answered.choice.choice_id", "equals": "srd-save-reroll"}]},
+      {"answer": "keep", "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "answered.context._outcome", "equals": "failure"},
+        {"at": "hero.resources.indomitable", "equals": 2}
+      ]}
+    ]
+  },
+  "indomitable/none-left": {
+    "situation": "A Fighter with no uses of Indomitable left isn't asked.",
+    "class": "fighter",
+    "hero": {"level": 9, "abilities": {"wisdom": 12}, "pools": {"indomitable": [0, 1]}},
+    "rolls": [[20, 5]],
+    "steps": [
+      {"do": [{"resolve_srd_condition_saving_throw": {"target": "hero", "ability": "wisdom", "condition": "paralyzed", "source_save_dc": 16, "circumstantial_modifier": 0, "disadvantage": false}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.context._outcome", "equals": "failure"}
+      ]}
+    ]
+  },
+  "indomitable/death-save": {
+    "situation": "A Death Saving Throw is a saving throw: a 1 is rolled again with the Fighter level, and is a success.",
+    "class": "fighter",
+    "hero": {"level": 9, "pools": {"indomitable": [1, 1]}, "state": {"hp": 0, "bloodied": true, "conditions": ["unconscious", "prone"]}},
+    "fight": true,
+    "initiative": [1, 2, 19],
+    "rolls": [[20, 1], [20, 1], [20, 4]],
+    "steps": [
+      {"do": [{"ends_the_turn": true}], "asks": true, "shows": [{"at": "answered.choice.choice_id", "equals": "srd-save-reroll"}]},
+      {"answer": "use", "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "hero.death_successes", "equals": 1},
+        {"at": "hero.death_failures", "equals": 0},
+        {"at": "hero.resources.indomitable", "equals": 0}
+      ]}
+    ]
+  },
+  "alert/swaps": {
+    "feature": "initiative_swap",
+    "situation": "A character with Alert who rolls low takes an ally's place in Initiative, and the ally takes theirs. Only allies in the fight are offered, and the card says it for both.",
+    "class": "rogue",
+    "hero": {"level": 1, "data": {"origin_feats": ["alert"]}},
+    "ally": {"class": "fighter", "level": 1},
+    "elsewhere": {"class": "cleric", "level": 1},
+    "others": [{"creature_id": "wolf-2", "at": [40, 0]}],
+    "others_fight": true,
+    "at": 20,
+    "fight": true,
+    "initiative": [1, 20, 10],
+    "rolls": [[20, 1], [20, 20], [20, 10]],
+    "steps": [
+      {"do": [], "asks": true, "shows": [
+        {"at": "answered.choice.choice_id", "equals": "srd-initiative-swap"},
+        {"at": "answered.choice.options", "equals": [
+          {"option_id": "keep", "label": "Keep 6"},
+          {"option_id": "ally", "label": "Bram Alder, 22"}
+        ]}
+      ]},
+      {"answer": "ally", "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "combat.order.0.entity_id", "equals": "hero"},
+        {"at": "combat.order.1.entity_id", "equals": "wolf-2"},
+        {"at": "combat.order.2.entity_id", "equals": "ally"},
+        {"at": "combat.order.0.roll.total", "equals": 1},
+        {"at": "combat.order.2.roll.total", "equals": 20},
+        {"at": "answered.card.summary.0.label", "equals": "Pip Venn"},
+        {"at": "answered.card.summary.0.value", "equals": 22},
+        {"at": "answered.card.summary.2.label", "equals": "Bram Alder"},
+        {"at": "answered.card.summary.2.value", "equals": 6},
+        {"at": "answered.card.details.3.value", "equals": 6},
+        {"at": "answered.card.details.4.label", "equals": "Swapped with Bram Alder"},
+        {"at": "answered.card.details.4.value", "equals": 22},
+        {"at": "answered.card.details.12.value", "equals": 22},
+        {"at": "answered.card.details.13.label", "equals": "Swapped with Pip Venn"},
+        {"at": "answered.card.details.13.value", "equals": 6}
+      ]}
+    ]
+  },
+  "alert/keeps": {
+    "situation": "A character with Alert may keep their own Initiative.",
+    "class": "rogue",
+    "hero": {"level": 1, "data": {"origin_feats": ["alert"]}},
+    "ally": {"class": "fighter", "level": 1},
+    "others": [{"creature_id": "wolf-2", "at": [40, 0]}],
+    "others_fight": true,
+    "at": 20,
+    "fight": true,
+    "initiative": [1, 20, 10],
+    "rolls": [[20, 1], [20, 20], [20, 10]],
+    "steps": [
+      {"do": [], "asks": true, "shows": [{"at": "answered.choice.choice_id", "equals": "srd-initiative-swap"}]},
+      {"answer": "keep", "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "combat.order.0.entity_id", "equals": "ally"},
+        {"at": "combat.order.1.entity_id", "equals": "wolf-2"},
+        {"at": "combat.order.2.entity_id", "equals": "hero"}
+      ]}
+    ]
+  },
+  "alert/ally-stunned": {
+    "situation": "An ally who is Stunned is Incapacitated, so nobody is asked to swap with them.",
+    "class": "rogue",
+    "hero": {"level": 1, "data": {"origin_feats": ["alert"]}},
+    "ally": {"class": "fighter", "level": 1, "state": {"conditions": ["stunned"]}},
+    "others": [{"creature_id": "wolf-2", "at": [40, 0]}],
+    "others_fight": true,
+    "at": 20,
+    "fight": true,
+    "initiative": [1, 20, 10],
+    "steps": [
+      {"do": [], "shows": [
+        {"at": "combat.order.0.entity_id", "equals": "ally"},
+        {"at": "combat.order.1.entity_id", "equals": "wolf-2"},
+        {"at": "combat.order.2.entity_id", "equals": "hero"}
+      ]}
+    ]
+  },
+  "alert/stunned": {
+    "situation": "A character with Alert who is Stunned is Incapacitated, so they can't swap.",
+    "class": "rogue",
+    "hero": {"level": 1, "data": {"origin_feats": ["alert"]}, "state": {"conditions": ["stunned"]}},
+    "ally": {"class": "fighter", "level": 1},
+    "others": [{"creature_id": "wolf-2", "at": [40, 0]}],
+    "others_fight": true,
+    "at": 20,
+    "fight": true,
+    "initiative": [1, 20, 10],
+    "steps": [
+      {"do": [], "shows": [
+        {"at": "combat.order.0.entity_id", "equals": "ally"},
+        {"at": "combat.order.1.entity_id", "equals": "wolf-2"},
+        {"at": "combat.order.2.entity_id", "equals": "hero"}
+      ]}
+    ]
+  },
+  "alert/without": {
+    "situation": "A character without Alert isn't asked about Initiative.",
+    "class": "rogue",
+    "hero": {"level": 1, "data": {"origin_feats": ["skilled"]}},
+    "ally": {"class": "fighter", "level": 1},
+    "others": [{"creature_id": "wolf-2", "at": [40, 0]}],
+    "others_fight": true,
+    "at": 20,
+    "fight": true,
+    "initiative": [1, 20, 10],
+    "steps": [
+      {"do": [], "shows": [
+        {"at": "combat.order.0.entity_id", "equals": "ally"},
+        {"at": "combat.order.1.entity_id", "equals": "wolf-2"},
+        {"at": "combat.order.2.entity_id", "equals": "hero"}
+      ]}
+    ]
+  },
+  "thaumaturge/lowered-wisdom": {
+    "situation": "While something has lowered a Thaumaturge's Wisdom from 16 to 12, the bonus is that of 12.",
+    "class": "cleric",
+    "hero": {"level": 1, "abilities": {"intelligence": 10, "wisdom": 16}, "data": {"cleric_order": "thaumaturge"},
+      "state": {
+        "ability_scores": {"strength": 10, "dexterity": 10, "constitution": 10, "intelligence": 10, "wisdom": 12, "charisma": 10},
+        "has_recovery_ability_reductions": true,
+        "recovery_ability_sources": [{"ability": "wisdom", "amount": 4}]
+      }},
+    "rolls": [[20, 10]],
+    "steps": [
+      {"do": [{"checks": ["intelligence", "arcana"]}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.context._adjusted_total", "equals": 11},
+        {"at": "did.0.card.details.1.label", "equals": "Bonus from"},
+        {"at": "did.0.card.details.1.value", "equals": ["Thaumaturge"]}
+      ]}
+    ]
+  },
+  "thaumaturge/no-skill": {
+    "situation": "An Intelligence check that uses no skill gets nothing from the Order.",
+    "class": "cleric",
+    "hero": {"level": 1, "abilities": {"intelligence": 10, "wisdom": 16}, "data": {"cleric_order": "thaumaturge"}},
+    "rolls": [[20, 10]],
+    "steps": [
+      {"do": [{"ability_check": {"actor": "hero", "actor_state": "hero", "ability": "intelligence", "target_number": 10,
+        "circumstantial_modifier": 0, "advantage": false, "disadvantage": false}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.context._adjusted_total", "equals": 10}
+      ]}
+    ]
+  },
+  "thaumaturge/as-a-beast": {
+    "situation": "Polymorph puts a Riding Horse's statistics in place of the Cleric's: the Order adds nothing, and the card names no feature.",
+    "class": "cleric",
+    "hero": {"level": 1, "abilities": {"intelligence": 10, "wisdom": 16}, "data": {"cleric_order": "thaumaturge"}},
+    "ally": {"class": "bard", "level": 7, "knows": {"bard": ["polymorph"]}, "pools": {"spell_slot_4": [1, 1]}},
+    "rolls": [[20, 10]],
+    "steps": [
+      {"do": [{"cast_spell_outside_combat": {"spell": "polymorph", "caster": "ally", "caster_state": "ally", "target": "hero",
+        "target_character": "hero", "targets": ["hero"], "target_distance": 10, "slot_resource": "spell_slot_4",
+        "verbal_component_available": true, "somatic_component_available": true, "material_component_available": true,
+        "material_item_ids": ["lute"], "targets_max_distance": 10, "caster_can_see_all_targets": true,
+        "all_targets_have_clear_path": true, "transformation_form": "riding_horse", "forego_save_targets": ["hero"]}}, {"checks": ["intelligence", "arcana"]}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "hero.form_ability_scores.wisdom", "equals": 11},
+        {"at": "did.1.status", "equals": "action_committed"},
+        {"at": "did.1.context._adjusted_total", "equals": 6},
+        {"at": "did.1.card.details", "equals": [
+          {"label": "D20 results", "value": [10], "emphasis": false},
+          {"label": "Ability modifier", "value": -4, "emphasis": false}
+        ]}
+      ]}
+    ]
+  },
+  "tactical_mind/as-a-beast": {
+    "situation": "A Fighter whom Polymorph turned into a Riding Horse has no Tactical Mind: a failed check asks nothing.",
+    "class": "fighter",
+    "hero": {"level": 2, "pools": {"second_wind": [2, 2]}},
+    "ally": {"class": "bard", "level": 7, "knows": {"bard": ["polymorph"]}, "pools": {"spell_slot_4": [1, 1]}},
+    "rolls": [[20, 2]],
+    "steps": [
+      {"do": [{"cast_spell_outside_combat": {"spell": "polymorph", "caster": "ally", "caster_state": "ally", "target": "hero",
+        "target_character": "hero", "targets": ["hero"], "target_distance": 10, "slot_resource": "spell_slot_4",
+        "verbal_component_available": true, "somatic_component_available": true, "material_component_available": true,
+        "material_item_ids": ["lute"], "targets_max_distance": 10, "caster_can_see_all_targets": true,
+        "all_targets_have_clear_path": true, "transformation_form": "riding_horse", "forego_save_targets": ["hero"]}}, {"ability_check": {"actor": "hero", "actor_state": "hero", "ability": "wisdom",
+        "target_number": 15, "circumstantial_modifier": 0, "advantage": false, "disadvantage": false}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.1.status", "equals": "action_committed"},
+        {"at": "did.1.context._outcome", "equals": "failure"},
+        {"at": "hero.resources.second_wind", "equals": 2}
+      ]}
+    ]
+  },
+  "companion/second-chance": {
+    "situation": "A companion who fails a check rolls the d10 of Tactical Mind by themselves. Nobody is asked, and the reply runs on. The card says it as for the player's own character.",
+    "class": "fighter",
+    "hero": {
+      "level": 2,
+      "data": {"party_role": "companion"},
+      "abilities": {"strength": 16},
+      "pools": {"second_wind": [2, 2]}
+    },
+    "rolls": [[20, 8], [10, 6], [20, 15]],
+    "steps": [
+      {
+        "do": [
+          {
+            "ability_check": {
+              "actor": "hero",
+              "actor_state": "hero",
+              "ability": "strength",
+              "target_number": 15,
+              "circumstantial_modifier": 0,
+              "advantage": false,
+              "disadvantage": false
+            }
+          },
+          {
+            "ability_check": {
+              "actor": "hero",
+              "actor_state": "hero",
+              "ability": "strength",
+              "target_number": 5,
+              "circumstantial_modifier": 0,
+              "advantage": false,
+              "disadvantage": false
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.0.context._outcome", "equals": "success"},
+          {"at": "did.0.context._adjusted_total", "equals": 17},
+          {"at": "did.0.card.details.1.label", "equals": "Extra die"},
+          {"at": "did.0.card.details.1.value", "equals": "6 from Tactical Mind. One Second Wind used."},
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "hero.resources.second_wind", "equals": 1}
+        ]
+      }
+    ]
+  },
+  "companion/second-chance-out-of-reach": {
+    "situation": "A companion rolls the d10 of Tactical Mind after every failed check, so whether they do never tells how much it missed by. A use goes only for a success.",
+    "class": "fighter",
+    "hero": {
+      "level": 2,
+      "data": {"party_role": "companion"},
+      "abilities": {"strength": 16},
+      "pools": {"second_wind": [2, 2]}
+    },
+    "rolls": [[20, 8], [10, 9]],
+    "steps": [
+      {
+        "do": [
+          {
+            "ability_check": {
+              "actor": "hero",
+              "actor_state": "hero",
+              "ability": "strength",
+              "target_number": 30,
+              "circumstantial_modifier": 0,
+              "advantage": false,
+              "disadvantage": false
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.0.context._outcome", "equals": "failure"},
+          {"at": "did.0.context._chance_note", "equals": "9 from Tactical Mind. Second Wind kept."},
+          {"at": "hero.resources.second_wind", "equals": 2}
+        ]
+      }
+    ]
+  },
+  "companion/bardic-die": {
+    "situation": "A companion who misses a check by 4 rolls their Bardic Inspiration die by themselves, and the reply runs on.",
+    "class": "fighter",
+    "hero": {
+      "level": 1,
+      "data": {"party_role": "companion"},
+      "abilities": {"strength": 16},
+      "state": {"bardic_inspiration_die": {"sides": 6, "source": "neri", "expires_tick": 600}}
+    },
+    "rolls": [[20, 8], [6, 5], [20, 15]],
+    "steps": [
+      {
+        "do": [
+          {
+            "ability_check": {
+              "actor": "hero",
+              "actor_state": "hero",
+              "ability": "strength",
+              "target_number": 15,
+              "circumstantial_modifier": 0,
+              "advantage": false,
+              "disadvantage": false
+            }
+          },
+          {
+            "ability_check": {
+              "actor": "hero",
+              "actor_state": "hero",
+              "ability": "strength",
+              "target_number": 5,
+              "circumstantial_modifier": 0,
+              "advantage": false,
+              "disadvantage": false
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.0.context._outcome", "equals": "success"},
+          {"at": "did.0.context._adjusted_total", "equals": 16},
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "hero.bardic_inspiration_die", "equals": null}
+        ]
+      }
+    ]
+  },
+  "companion/bardic-die-kept": {
+    "situation": "A companion keeps a Bardic Inspiration die that can't be enough, and nothing is said of it.",
+    "class": "fighter",
+    "hero": {
+      "level": 1,
+      "data": {"party_role": "companion"},
+      "abilities": {"strength": 16},
+      "state": {"bardic_inspiration_die": {"sides": 6, "source": "neri", "expires_tick": 600}}
+    },
+    "rolls": [[20, 8]],
+    "steps": [
+      {
+        "do": [
+          {
+            "ability_check": {
+              "actor": "hero",
+              "actor_state": "hero",
+              "ability": "strength",
+              "target_number": 18,
+              "circumstantial_modifier": 0,
+              "advantage": false,
+              "disadvantage": false
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.0.context._outcome", "equals": "failure"},
+          {"at": "did.0.context._adjusted_total", "equals": 11},
+          {
+            "at": "hero.bardic_inspiration_die",
+            "equals": {"sides": 6, "source": "neri", "expires_tick": 600}
+          }
+        ]
+      }
+    ]
+  },
+  "companion/heroic-inspiration": {
+    "situation": "A companion who fails a check spends Heroic Inspiration by themselves when the new roll could be enough, and the reply runs on.",
+    "class": "fighter",
+    "hero": {
+      "level": 1,
+      "data": {"party_role": "companion"},
+      "abilities": {"strength": 16},
+      "state": {"heroic_inspiration": true}
+    },
+    "rolls": [[20, 4], [20, 14], [20, 15]],
+    "steps": [
+      {
+        "do": [
+          {
+            "ability_check": {
+              "actor": "hero",
+              "actor_state": "hero",
+              "ability": "strength",
+              "target_number": 15,
+              "circumstantial_modifier": 0,
+              "advantage": false,
+              "disadvantage": false
+            }
+          },
+          {
+            "ability_check": {
+              "actor": "hero",
+              "actor_state": "hero",
+              "ability": "strength",
+              "target_number": 5,
+              "circumstantial_modifier": 0,
+              "advantage": false,
+              "disadvantage": false
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.0.context._outcome", "equals": "success"},
+          {"at": "did.0.card.details.1.label", "equals": "Heroic Inspiration"},
+          {"at": "did.0.card.details.1.value", "equals": "Spent to roll the d20 again"},
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "hero.heroic_inspiration", "equals": false}
+        ]
+      }
+    ]
+  },
+  "companion/heroic-inspiration-kept": {
+    "situation": "A companion keeps Heroic Inspiration when no roll would be enough, and nothing is said of it.",
+    "class": "fighter",
+    "hero": {
+      "level": 1,
+      "data": {"party_role": "companion"},
+      "abilities": {"strength": 16},
+      "state": {"heroic_inspiration": true}
+    },
+    "rolls": [[20, 4]],
+    "steps": [
+      {
+        "do": [
+          {
+            "ability_check": {
+              "actor": "hero",
+              "actor_state": "hero",
+              "ability": "strength",
+              "target_number": 25,
+              "circumstantial_modifier": 0,
+              "advantage": false,
+              "disadvantage": false
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.0.context._outcome", "equals": "failure"},
+          {"at": "did.0.context._heroic_note", "equals": null},
+          {"at": "hero.heroic_inspiration", "equals": true}
+        ]
+      }
+    ]
+  },
+  "companion/heroic-inspiration-disadvantage": {
+    "situation": "With Disadvantage only the lower die is rolled again and the other one still counts. A companion spends Heroic Inspiration when that die is enough.",
+    "class": "fighter",
+    "hero": {
+      "level": 1,
+      "data": {"party_role": "companion"},
+      "abilities": {"strength": 16},
+      "state": {"heroic_inspiration": true}
+    },
+    "rolls": [[20, 4], [20, 13], [20, 18]],
+    "steps": [
+      {
+        "do": [
+          {
+            "ability_check": {
+              "actor": "hero",
+              "actor_state": "hero",
+              "ability": "strength",
+              "target_number": 15,
+              "circumstantial_modifier": 0,
+              "advantage": false,
+              "disadvantage": true
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.0.context._outcome", "equals": "success"},
+          {"at": "did.0.context._adjusted_total", "equals": 16},
+          {"at": "hero.heroic_inspiration", "equals": false}
+        ]
+      }
+    ]
+  },
+  "companion/heroic-inspiration-disadvantage-kept": {
+    "situation": "With Disadvantage, and the higher die not enough either, a companion keeps Heroic Inspiration.",
+    "class": "fighter",
+    "hero": {
+      "level": 1,
+      "data": {"party_role": "companion"},
+      "abilities": {"strength": 16},
+      "state": {"heroic_inspiration": true}
+    },
+    "rolls": [[20, 4], [20, 9]],
+    "steps": [
+      {
+        "do": [
+          {
+            "ability_check": {
+              "actor": "hero",
+              "actor_state": "hero",
+              "ability": "strength",
+              "target_number": 15,
+              "circumstantial_modifier": 0,
+              "advantage": false,
+              "disadvantage": true
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.0.context._outcome", "equals": "failure"},
+          {"at": "hero.heroic_inspiration", "equals": true}
+        ]
+      }
+    ]
+  },
+  "companion/heroic-inspiration-attack": {
+    "situation": "A companion who misses with an attack spends Heroic Inspiration by themselves, and the attack goes on to its damage.",
+    "class": "fighter",
+    "hero": {
+      "level": 1,
+      "data": {"party_role": "companion"},
+      "abilities": {"strength": 16},
+      "state": {"heroic_inspiration": true}
+    },
+    "fight": true,
+    "rolls": [[20, 2], [20, 18], [6, 3], [6, 4]],
+    "steps": [
+      {
+        "do": [{"attacks": {"weapon": "greatsword", "ability": "strength", "mode": "melee"}}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "hero.heroic_inspiration", "equals": false}
+        ]
+      }
+    ]
+  },
+  "companion/save-again": {
+    "situation": "A companion who fails a saving throw rolls it again with Indomitable by themselves, and the reply runs on. The card shows the new roll and says what was used.",
+    "class": "fighter",
+    "hero": {
+      "level": 9,
+      "data": {"party_role": "companion"},
+      "abilities": {"wisdom": 12},
+      "pools": {"indomitable": [1, 1]}
+    },
+    "rolls": [[20, 5], [20, 8], [20, 15]],
+    "steps": [
+      {
+        "do": [
+          {
+            "resolve_srd_condition_saving_throw": {
+              "target": "hero",
+              "ability": "wisdom",
+              "condition": "paralyzed",
+              "source_save_dc": 16,
+              "circumstantial_modifier": 0,
+              "disadvantage": false
+            }
+          },
+          {
+            "ability_check": {
+              "actor": "hero",
+              "actor_state": "hero",
+              "ability": "strength",
+              "target_number": 5,
+              "circumstantial_modifier": 0,
+              "advantage": false,
+              "disadvantage": false
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.0.card.summary.0.value", "equals": "Success"},
+          {"at": "did.0.card.equation.total", "equals": 18},
+          {"at": "did.0.card.details.1.label", "equals": "Rolled again"},
+          {"at": "did.0.card.details.1.value", "equals": "Indomitable, +9. Uses left: 0"},
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "hero.resources.indomitable", "equals": 0}
+        ]
+      }
+    ]
+  },
+  "companion/death-save": {
+    "situation": "A companion's Death Saving Throw, made as their turn begins, is rolled again without stopping the fight.",
+    "class": "fighter",
+    "hero": {
+      "level": 9,
+      "data": {"party_role": "companion"},
+      "pools": {"indomitable": [1, 1]},
+      "state": {"hp": 0, "bloodied": true, "conditions": ["unconscious", "prone"]}
+    },
+    "fight": true,
+    "initiative": [1, 2, 19],
+    "rolls": [[20, 1], [20, 4]],
+    "steps": [
+      {
+        "do": [{"ends_the_turn": true}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "hero.death_successes", "equals": 1},
+          {"at": "hero.death_failures", "equals": 0},
+          {"at": "hero.resources.indomitable", "equals": 0}
+        ]
+      }
+    ]
+  },
+  "companion/player-plays-both": {
+    "situation": "The player plays both characters, so they are asked for each of them.",
+    "class": "fighter",
+    "hero": {"level": 2, "abilities": {"strength": 16}, "pools": {"second_wind": [2, 2]}},
+    "ally": {"class": "fighter", "level": 2, "abilities": {"strength": 16}, "pools": {"second_wind": [2, 2]}},
+    "rolls": [[20, 8], [20, 8], [10, 6], [20, 7], [20, 7], [10, 7]],
+    "steps": [
+      {
+        "do": [
+          {
+            "ability_check": {
+              "actor": "hero",
+              "actor_state": "hero",
+              "ability": "strength",
+              "target_number": 15,
+              "circumstantial_modifier": 0,
+              "advantage": false,
+              "disadvantage": false
+            }
+          }
+        ],
+        "asks": true,
+        "shows": [{"at": "answered.choice.choice_id", "equals": "srd-second-chance"}]
+      },
+      {
+        "answer": "use",
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "hero.resources.second_wind", "equals": 1}
+        ]
+      },
+      {
+        "do": [
+          {
+            "ability_check": {
+              "actor": "ally",
+              "actor_state": "ally",
+              "ability": "strength",
+              "target_number": 15,
+              "circumstantial_modifier": 0,
+              "advantage": false,
+              "disadvantage": false
+            }
+          }
+        ],
+        "asks": true,
+        "shows": [{"at": "answered.choice.choice_id", "equals": "srd-second-chance"}]
+      },
+      {
+        "answer": "use",
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "ally.resources.second_wind", "equals": 1}
+        ]
+      }
+    ]
+  },
+  "companion/own-and-companion": {
+    "situation": "The player is asked for their own character and not for the companion beside them.",
+    "class": "fighter",
+    "hero": {"level": 2, "abilities": {"strength": 16}, "pools": {"second_wind": [2, 2]}},
+    "ally": {
+      "class": "fighter",
+      "level": 2,
+      "data": {"party_role": "companion"},
+      "abilities": {"strength": 16},
+      "pools": {"second_wind": [2, 2]}
+    },
+    "rolls": [[20, 7], [10, 8], [20, 8], [20, 8], [10, 6]],
+    "steps": [
+      {
+        "do": [
+          {
+            "ability_check": {
+              "actor": "ally",
+              "actor_state": "ally",
+              "ability": "strength",
+              "target_number": 15,
+              "circumstantial_modifier": 0,
+              "advantage": false,
+              "disadvantage": false
+            }
+          },
+          {
+            "ability_check": {
+              "actor": "hero",
+              "actor_state": "hero",
+              "ability": "strength",
+              "target_number": 15,
+              "circumstantial_modifier": 0,
+              "advantage": false,
+              "disadvantage": false
+            }
+          }
+        ],
+        "asks": true,
+        "shows": [
+          {"at": "answered.choice.choice_id", "equals": "srd-second-chance"},
+          {"at": "ally.resources.second_wind", "equals": 1}
+        ]
+      },
+      {
+        "answer": "use",
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "hero.resources.second_wind", "equals": 1}
+        ]
+      }
+    ]
+  },
+  "companion/temporary-hit-points": {
+    "situation": "A companion who has Temporary Hit Points takes the higher number that False Life rolls, and the reply runs on.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 1,
+      "data": {"party_role": "companion"},
+      "knows": {"sorcerer": ["false_life"]},
+      "pools": {"spell_slot_1": [2, 2]},
+      "state": {"temp_hp": 3}
+    },
+    "rolls": [[4, 3], [4, 2], [20, 15]],
+    "steps": [
+      {
+        "do": [
+          {
+            "cast_spell_outside_combat": {
+              "spell": "false_life",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "spell_slot_1",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "material_component_available": true,
+              "material_item_ids": ["arcane_focus"]
+            }
+          },
+          {
+            "ability_check": {
+              "actor": "hero",
+              "actor_state": "hero",
+              "ability": "strength",
+              "target_number": 5,
+              "circumstantial_modifier": 0,
+              "advantage": false,
+              "disadvantage": false
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "hero.temp_hp", "equals": 9},
+          {"at": "hero.resources.spell_slot_1", "equals": 1}
+        ]
+      }
+    ]
+  },
+  "companion/temporary-hit-points-kept": {
+    "situation": "A companion keeps their Temporary Hit Points when False Life rolls fewer.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 1,
+      "data": {"party_role": "companion"},
+      "knows": {"sorcerer": ["false_life"]},
+      "pools": {"spell_slot_1": [2, 2]},
+      "state": {"temp_hp": 12}
+    },
+    "rolls": [[4, 3], [4, 2], [20, 15]],
+    "steps": [
+      {
+        "do": [
+          {
+            "cast_spell_outside_combat": {
+              "spell": "false_life",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "spell_slot_1",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "material_component_available": true,
+              "material_item_ids": ["arcane_focus"]
+            }
+          },
+          {
+            "ability_check": {
+              "actor": "hero",
+              "actor_state": "hero",
+              "ability": "strength",
+              "target_number": 5,
+              "circumstantial_modifier": 0,
+              "advantage": false,
+              "disadvantage": false
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "hero.temp_hp", "equals": 12},
+          {"at": "hero.resources.spell_slot_1", "equals": 1}
+        ]
+      }
+    ]
+  }
+}

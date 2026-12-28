@@ -52,7 +52,7 @@ pub(crate) struct Shape {
 }
 
 impl Shape {
-    fn bounds(kind: ShapeKind, lower: V3, upper: V3) -> Self {
+    pub(crate) fn bounds(kind: ShapeKind, lower: V3, upper: V3) -> Self {
         Self {
             kind,
             lower,
@@ -219,7 +219,11 @@ fn entity_shape(value: &Json) -> Shape {
             [position[0] + half_x, position[1] + half_y, position[2] + height],
         );
     }
-    let radius = num(&footprint["radius"]);
+    circle_shape(position, num(&footprint["radius"]), height)
+}
+
+/// A round body whose base is at `position`.
+fn circle_shape(position: V3, radius: f64, height: f64) -> Shape {
     Shape {
         center: Some(position),
         radius: Some(radius),
@@ -737,6 +741,7 @@ fn blocked_cells(
     scene: &CompiledScene,
     include_entities: bool,
     moving: Option<&str>,
+    excluded: &[&str],
     selector: Option<&Json>,
 ) -> HashSet<Cell> {
     let mut blocked = HashSet::new();
@@ -745,7 +750,8 @@ fn blocked_cells(
             || !item.blocks_movement
             || !item.occupies_cells
             || (item.kind == ObjectKind::Entity && !include_entities)
-            || (item.kind == ObjectKind::Entity && Some(item.id.as_str()) == moving)
+            || (item.kind == ObjectKind::Entity
+                && (Some(item.id.as_str()) == moving || excluded.contains(&item.id.as_str())))
             || !matches_metadata(item, selector)
         {
             continue;
@@ -755,6 +761,52 @@ fn blocked_cells(
     blocked
 }
 
+/// Another creature's space on a mover's way: the mover's centre keeps `reach` from `center`.
+struct Space {
+    center: V2,
+    reach: f64,
+    blocking: bool,
+}
+
+impl Space {
+    fn holds(&self, point: V2) -> bool {
+        self.meets(point, point)
+    }
+
+    /// Whether a straight step from `first` to `second` leads through this space.
+    fn meets(&self, first: V2, second: V2) -> bool {
+        let delta = [second[0] - first[0], second[1] - first[1]];
+        let offset = [first[0] - self.center[0], first[1] - self.center[1]];
+        let length = delta[0] * delta[0] + delta[1] * delta[1];
+        let along = -(offset[0] * delta[0] + offset[1] * delta[1]);
+        let nearest = if length <= EPSILON * EPSILON { 0.0 } else { (along / length).clamp(0.0, 1.0) };
+        hypot(&[offset[0] + delta[0] * nearest, offset[1] + delta[1] * nearest]) < self.reach - TOUCH
+    }
+}
+
+/// The spaces of a path query's `circles` at the mover's height, each widened by the mover's `radius`.
+fn path_spaces(
+    scene: &CompiledScene,
+    circles: Option<&Json>,
+    radius: f64,
+    moving: Option<&SpatialObject>,
+) -> Vec<Space> {
+    let (Some(circles), Some(moving)) = (circles.and_then(Json::as_array), moving) else {
+        return Vec::new();
+    };
+    circles
+        .iter()
+        .filter_map(|circle| {
+            let other = find(scene, ObjectKind::Entity, circle["entity_id"].as_str().unwrap())?;
+            let level = moving.shape.upper[2] > other.shape.lower[2] + EPSILON
+                && moving.shape.lower[2] < other.shape.upper[2] - EPSILON;
+            let center = [0, 1].map(|axis| (other.shape.upper[axis] + other.shape.lower[axis]) / 2.0);
+            let reach = radius + num(&circle["radius"]);
+            level.then(|| Space { center, reach, blocking: circle["blocking"] == json!(true) })
+        })
+        .collect()
+}
+
 /// A path's clearance: barriers indexed once, the mover's footprint swept per step.
 struct Clearance<'s> {
     scene: &'s CompiledScene,
@@ -762,9 +814,20 @@ struct Clearance<'s> {
     half: V2,
     radius: Option<f64>,
     start_point: Option<V2>,
+    /// Every cell is entered where the mover stands in its own, not at its centre.
+    in_step: bool,
     start: Cell,
     edge_cells: HashMap<Cell, Vec<usize>>,
     edge_shapes: Vec<Shape>,
+}
+
+impl PathEnd {
+    /// Whether a step from `first` to `second` is one step too far, or leads nearer where none may.
+    fn forbids(self, first: V2, second: V2, cost: f64) -> bool {
+        let Self::AwayFrom { point, max_cost, never_nearer } = self else { return false };
+        let distance = |at: V2| hypot(&[at[0] - point[0], at[1] - point[1]]);
+        cost > max_cost + EPSILON || (never_nearer && distance(second) < distance(first) - TOUCH)
+    }
 }
 
 impl<'s> Clearance<'s> {
@@ -773,6 +836,7 @@ impl<'s> Clearance<'s> {
         blocked: &'s HashSet<Cell>,
         moving: Option<&SpatialObject>,
         start: Cell,
+        in_step: bool,
         selector: Option<&Json>,
     ) -> Self {
         let (half, radius, start_point) = match moving {
@@ -810,16 +874,19 @@ impl<'s> Clearance<'s> {
                 edge_cells.entry(cell).or_default().push(index);
             }
         }
-        Self { scene, blocked, half, radius, start_point, start, edge_cells, edge_shapes }
+        Self { scene, blocked, half, radius, start_point, in_step, start, edge_cells, edge_shapes }
     }
 
     fn point(&self, cell: Cell) -> V2 {
-        if cell == self.start {
+        let scene = self.scene;
+        if cell == self.start || self.in_step {
             if let Some(point) = self.start_point {
-                return point;
+                return [
+                    point[0] + (cell.0 - self.start.0) as f64 * scene.cell_size,
+                    point[1] + (cell.1 - self.start.1) as f64 * scene.cell_size,
+                ];
             }
         }
-        let scene = self.scene;
         [
             scene.origin[0] + (cell.0 as f64 + 0.5) * scene.cell_size,
             scene.origin[1] + (cell.1 as f64 + 0.5) * scene.cell_size,
@@ -916,9 +983,23 @@ fn path_not_found(scene: &CompiledScene, expanded: i64, truncated: bool) -> Json
     )
 }
 
+/// Where a path leads: to a cell, or as far from a point as so much movement allows.
+#[derive(Clone, Copy)]
+enum PathEnd {
+    At(Cell),
+    AwayFrom { point: V2, max_cost: f64, never_nearer: bool },
+}
+
 fn resolve_path(scene: &CompiledScene, query: &JsonMap) -> Resolved {
     let start = (int(&query["start"][0]), int(&query["start"][1]));
-    let goal = (int(&query["goal"][0]), int(&query["goal"][1]));
+    let end = match query.get("goal") {
+        Some(goal) => PathEnd::At((int(&goal[0]), int(&goal[1]))),
+        None => PathEnd::AwayFrom {
+            point: [num(&query["away_from"][0]), num(&query["away_from"][1])],
+            max_cost: num(&query["max_cost"]),
+            never_nearer: query.get("never_nearer") == Some(&json!(true)),
+        },
+    };
     let allow_diagonal = query["allow_diagonal"] == json!(true);
     let forbid_cutting = query["corner_policy"] == json!("forbid_cutting");
     let moving_id = query.get("moving_entity_id").and_then(Json::as_str);
@@ -943,13 +1024,15 @@ fn resolve_path(scene: &CompiledScene, query: &JsonMap) -> Resolved {
         moving = Some(entity);
     }
     let selector = query.get("metadata_filter");
-    let blocked = blocked_cells(scene, query["include_entities"] == json!(true), moving_id, selector);
-    let clearance = Clearance::new(scene, &blocked, moving, start, selector);
-    if blocked.contains(&start)
-        || blocked.contains(&goal)
-        || !clearance.clear(start, start)
-        || !clearance.clear(goal, goal)
-    {
+    let excluded = query.get("exclude_entity_ids").map(strings).unwrap_or_default();
+    let include_entities = query["include_entities"] == json!(true);
+    let blocked = blocked_cells(scene, include_entities, moving_id, &excluded, selector);
+    let flees = matches!(end, PathEnd::AwayFrom { .. });
+    let clearance = Clearance::new(scene, &blocked, moving, start, flees, selector);
+    let radius = query.get("moving_radius").map_or(0.0, num);
+    let spaces = path_spaces(scene, query.get("circles"), radius, moving);
+    let stands = |cell: Cell| !blocked.contains(&cell) && clearance.clear(cell, cell);
+    if !stands(start) || matches!(end, PathEnd::At(goal) if !stands(goal)) {
         return Ok(path_not_found(scene, 0, false));
     }
     let mut directions: Vec<(i64, i64, f64)> = vec![(-1, 0, 1.0), (0, -1, 1.0), (1, 0, 1.0), (0, 1, 1.0)];
@@ -957,15 +1040,16 @@ fn resolve_path(scene: &CompiledScene, query: &JsonMap) -> Resolved {
         directions.extend([(-1, -1, SQRT_TWO), (1, -1, SQRT_TWO), (-1, 1, SQRT_TWO), (1, 1, SQRT_TWO)]);
     }
     let minimum_cost = min_first(std::iter::once(1.0).chain(scene.terrain_costs.iter().copied()));
+    let ahead = |cell: Cell| match end {
+        PathEnd::At(goal) => heuristic(cell, goal, allow_diagonal, minimum_cost),
+        PathEnd::AwayFrom { .. } => 0.0,
+    };
+    // The farthest cell so far. Cells come cheapest first, so of two as far the cheaper one stays.
+    let mut farthest = (start, f64::NEG_INFINITY);
     let mut costs: HashMap<Cell, f64> = HashMap::from([(start, 0.0)]);
     let mut parents: HashMap<Cell, Cell> = HashMap::new();
     let mut frontier = BinaryHeap::new();
-    frontier.push(Reverse((
-        Key(heuristic(start, goal, allow_diagonal, minimum_cost)),
-        Key(0.0),
-        start.1,
-        start.0,
-    )));
+    frontier.push(Reverse((Key(ahead(start)), Key(0.0), start.1, start.0)));
     let mut expanded = 0i64;
     let maximum = int(&query["max_steps"]);
     let mut found = false;
@@ -976,40 +1060,67 @@ fn resolve_path(scene: &CompiledScene, query: &JsonMap) -> Resolved {
             continue;
         }
         expanded += 1;
-        if current == goal {
-            found = true;
-            break;
+        match end {
+            PathEnd::At(goal) if current == goal => {
+                found = true;
+                break;
+            }
+            PathEnd::At(_) => {}
+            PathEnd::AwayFrom { point, .. } => {
+                let at = clearance.point(current);
+                let distance = hypot(&[at[0] - point[0], at[1] - point[1]]);
+                if distance > farthest.1 + EPSILON {
+                    farthest = (current, distance);
+                }
+            }
         }
+        // A space the mover already stands in never holds it back.
+        let origin = clearance.point(current);
+        let blocks = |space: &&Space| space.blocking && !(current == start && space.holds(origin));
         for &(delta_x, delta_y, step_cost) in &directions {
-            let neighbor = (current.0 + delta_x, current.1 + delta_y);
-            if !in_cells(scene, neighbor) || blocked.contains(&neighbor) {
-                continue;
-            }
-            if !clearance.clear(current, neighbor) {
-                continue;
-            }
-            if delta_x != 0
-                && delta_y != 0
-                && forbid_cutting
-                && (blocked.contains(&(current.0 + delta_x, current.1))
-                    || blocked.contains(&(current.0, current.1 + delta_y)))
-            {
-                continue;
-            }
-            let candidate = cost + step_cost * scene.terrain.get(&neighbor).copied().unwrap_or(1.0);
+            let (mut last, mut candidate) = (current, cost);
+            // One step, or several straight on through a creature the mover may pass but not stop in.
+            let neighbor = loop {
+                let next = (last.0 + delta_x, last.1 + delta_y);
+                if !in_cells(scene, next) || blocked.contains(&next) || !clearance.clear(last, next) {
+                    break None;
+                }
+                if delta_x != 0
+                    && delta_y != 0
+                    && forbid_cutting
+                    && (blocked.contains(&(last.0 + delta_x, last.1))
+                        || blocked.contains(&(last.0, last.1 + delta_y)))
+                {
+                    break None;
+                }
+                candidate += step_cost * scene.terrain.get(&next).copied().unwrap_or(1.0);
+                let point = clearance.point(next);
+                if end.forbids(clearance.point(last), point, candidate)
+                    || spaces.iter().filter(blocks).any(|space| space.meets(origin, point))
+                {
+                    break None;
+                }
+                if !spaces.iter().any(|space| space.holds(point)) {
+                    break Some(next);
+                }
+                last = next;
+            };
+            let Some(neighbor) = neighbor else { continue };
             if candidate + EPSILON >= costs.get(&neighbor).copied().unwrap_or(f64::INFINITY) {
                 continue;
             }
             costs.insert(neighbor, candidate);
             parents.insert(neighbor, current);
-            let priority = candidate + heuristic(neighbor, goal, allow_diagonal, minimum_cost);
+            let priority = candidate + ahead(neighbor);
             frontier.push(Reverse((Key(priority), Key(candidate), neighbor.1, neighbor.0)));
         }
     }
-    if !found {
-        let truncated = !frontier.is_empty() && expanded >= maximum;
-        return Ok(path_not_found(scene, expanded, truncated));
-    }
+    let truncated = !found && !frontier.is_empty() && expanded >= maximum;
+    let goal = match end {
+        PathEnd::At(goal) if found => goal,
+        PathEnd::AwayFrom { .. } if !truncated => farthest.0,
+        _ => return Ok(path_not_found(scene, expanded, truncated)),
+    };
     let mut retained = vec![goal];
     while *retained.last().unwrap() != start {
         retained.push(parents[retained.last().unwrap()]);
@@ -1293,19 +1404,116 @@ fn overlap(first: &Shape, second: &Shape) -> Result<bool, SpatialValidationError
     })
 }
 
+/// How far outside `area` a creature's circle at `at` is: 0 or less when it touches or overlaps. The
+/// value is not a distance, but it falls and then rises along any straight move.
+fn outside_area(area: &Shape, at: V3, radius: f64, height: f64) -> f64 {
+    let vertical = |lower: f64, upper: f64| max_first([lower - (at[2] + height), at[2] - upper]);
+    match area.kind {
+        ShapeKind::Sphere => {
+            let center = area.center();
+            let across = max_first([hypot(&[at[0] - center[0], at[1] - center[1]]) - radius, 0.0]);
+            hypot(&[across, max_first([vertical(center[2], center[2]), 0.0])]) - area.radius()
+        }
+        ShapeKind::Cylinder => {
+            let center = area.center();
+            let across = hypot(&[at[0] - center[0], at[1] - center[1]]) - area.radius() - radius;
+            max_first([across, vertical(area.lower[2], area.upper[2])])
+        }
+        _ => {
+            let gaps = [0, 1].map(|i| max_first([area.lower[i] - at[i], at[i] - area.upper[i], 0.0]));
+            max_first([hypot(&gaps) - radius, vertical(area.lower[2], area.upper[2])])
+        }
+    }
+}
+
+/// Where along a straight move from `start` to `destination` a creature's circle first and last touches
+/// `area`, as parts of the move, or `None` when it never does.
+fn area_crossing(area: &Shape, start: V3, destination: V3, radius: f64, height: f64) -> Option<(f64, f64)> {
+    let at = |t: f64| [0, 1, 2].map(|i| start[i] + t * (destination[i] - start[i]));
+    let touches = |t: f64| outside_area(area, at(t), radius, height) <= EPSILON;
+    // The nearest point of the move: the value falls and then rises, so a third of the way is cut each time.
+    let (mut low, mut high) = (0.0f64, 1.0f64);
+    let mut inside = [0.0, 1.0].into_iter().find(|t| touches(*t));
+    for _ in 0..128 {
+        if inside.is_some() {
+            break;
+        }
+        let (first, second) = (low + (high - low) / 3.0, high - (high - low) / 3.0);
+        inside = [first, second].into_iter().find(|t| touches(*t));
+        if outside_area(area, at(first), radius, height) <= outside_area(area, at(second), radius, height) {
+            high = second;
+        } else {
+            low = first;
+        }
+    }
+    let inside = inside?;
+    // From a point outside to one inside, down to neighbouring numbers; the one inside is the answer.
+    let edge = |mut outside: f64, mut inside: f64| {
+        for _ in 0..128 {
+            let middle = outside + (inside - outside) * 0.5;
+            if touches(middle) {
+                inside = middle;
+            } else {
+                outside = middle;
+            }
+        }
+        inside
+    };
+    let entry = if touches(0.0) { 0.0 } else { edge(0.0, inside) };
+    let exit = if touches(1.0) { 1.0 } else { edge(1.0, inside) };
+    Some((entry, exit))
+}
+
 fn resolve_area(scene: &CompiledScene, query: &JsonMap) -> Resolved {
-    let area = shape_from_payload(&query["shape"]);
+    let areas: Vec<Shape> = match query.get("shapes") {
+        Some(shapes) => shapes.as_array().expect("area shapes").iter().map(shape_from_payload).collect(),
+        None => vec![shape_from_payload(&query["shape"])],
+    };
+    let none = Vec::new();
+    let circles = query.get("circles").and_then(Json::as_array).unwrap_or(&none);
     let include = strings(&query["include"]);
     let mut retained = Vec::new();
     for item in scene.objects.iter().chain(&scene.zones) {
-        if !include.contains(&item.kind.collection()) || !item.active || !overlap(&area, &item.shape)? {
+        if !include.contains(&item.kind.collection()) || !item.active {
             continue;
         }
-        retained.push((
-            item.kind,
-            item.id.clone(),
-            json!({"kind": item.kind, "id": item.id, "metadata": item.metadata}),
-        ));
+        let mut row = json!({"kind": item.kind, "id": item.id, "metadata": item.metadata});
+        let circle = circles
+            .iter()
+            .find(|circle| item.kind == ObjectKind::Entity && circle["entity_id"].as_str() == Some(&item.id));
+        let mut touched = false;
+        if let Some(circle) = circle {
+            let body = entity_row(scene, &item.id);
+            let (radius, height) = (num(&circle["radius"]), num(&body["height"]));
+            let at = vec3(circle.get("start").unwrap_or(&body["position"]));
+            if let Some(destination) = circle.get("destination") {
+                let destination = vec3(destination);
+                let mut parts = None;
+                for area in &areas {
+                    if let Some((entry, exit)) = area_crossing(area, at, destination, radius, height) {
+                        let (first, last) = parts.unwrap_or((entry, exit));
+                        parts = Some((min_first([first, entry]), max_first([last, exit])));
+                    }
+                }
+                if let Some((entry, exit)) = parts {
+                    touched = true;
+                    row["entry"] = json!(entry);
+                    row["exit"] = json!(exit);
+                }
+            } else {
+                let circle = circle_shape(at, radius, height);
+                for area in &areas {
+                    touched = touched || overlap(area, &circle)?;
+                }
+            }
+        } else {
+            for area in &areas {
+                touched = touched || overlap(area, &item.shape)?;
+            }
+        }
+        if touched {
+            retained.push((item.kind, item.id.clone(), row));
+        }
     }
     retained.sort_by(|a, b| (a.0, &a.1).cmp(&(b.0, &b.1)));
     let maximum = int(&query["max_results"]) as usize;
@@ -1341,7 +1549,7 @@ fn segment_enters_solid_box(origin: V3, destination: V3, lower: V3, upper: V3) -
     near < far
 }
 
-fn sweep_enters_solid(
+pub(crate) fn sweep_enters_solid(
     mover: &Shape,
     solid: &Shape,
     origin: V3,
@@ -1374,21 +1582,80 @@ fn sweep_enters_solid(
     }
     let start = [0, 1].map(|i| origin[i] + near * (destination[i] - origin[i]));
     let end = [0, 1].map(|i| origin[i] + far * (destination[i] - origin[i]));
-    let (lower, upper, radius) = if solid.kind == ShapeKind::Box {
-        ([solid.lower[0], solid.lower[1]], [solid.upper[0], solid.upper[1]], mover.radius())
+    let (lower, upper, radius) = kept_out_of(mover, solid, half);
+    swept_footprint_hits_box(start, end, lower, upper, [0.0, 0.0], Some(radius))
+}
+
+/// Where the mover's middle can't be without its body entering `solid`, seen from above: a box, and
+/// everything nearer to it than the radius.
+fn kept_out_of(mover: &Shape, solid: &Shape, half: V2) -> (V2, V2, f64) {
+    let round = |shape: &Shape| if shape.kind == ShapeKind::Box { 0.0 } else { shape.radius() };
+    let (lower, upper) = if solid.kind == ShapeKind::Box {
+        ([solid.lower[0], solid.lower[1]], [solid.upper[0], solid.upper[1]])
     } else {
         let center = solid.center();
-        if mover.kind == ShapeKind::Box {
-            (
-                [center[0] - half[0], center[1] - half[1]],
-                [center[0] + half[0], center[1] + half[1]],
-                solid.radius(),
-            )
-        } else {
-            ([center[0], center[1]], [center[0], center[1]], solid.radius() + mover.radius())
-        }
+        ([center[0], center[1]], [center[0], center[1]])
     };
-    swept_footprint_hits_box(start, end, lower, upper, [0.0, 0.0], Some(radius))
+    let half = if mover.kind == ShapeKind::Box { half } else { [0.0, 0.0] };
+    (
+        [0, 1].map(|axis| lower[axis] - half[axis]),
+        [0, 1].map(|axis| upper[axis] + half[axis]),
+        round(solid) + round(mover),
+    )
+}
+
+/// Whether a body that already overlaps `solid` where it is only comes out of it on this way: the
+/// overlap grows at no point of it. How far a body is from the nearest way out of a convex solid can't
+/// first shrink and then grow along a straight line, so how the way begins tells the whole of it.
+///
+/// A body whose middle is inside comes out on the nearest side only; of sides equally near it is the
+/// first of west, east, south and north. Up or down is a way out only of something at least as wide as
+/// the body, such as a floor drawn a little high: nobody crosses a low wall by standing in it.
+fn only_comes_out(mover: &Shape, solid: &Shape, origin: V3, destination: V3, half: V2, height: f64) -> bool {
+    let way = [0, 1, 2].map(|axis| destination[axis] - origin[axis]);
+    let (rise, drop) = (solid.upper[2] - origin[2], origin[2] + height - solid.lower[2]);
+    let (lower, upper, radius) = kept_out_of(mover, solid, half);
+    let nearest = [0, 1].map(|axis| origin[axis].clamp(lower[axis], upper[axis]));
+    let off = [0, 1].map(|axis| origin[axis] - nearest[axis]);
+    let gap = hypot(&off);
+    // Each side it may come out on: how far that is, and which way.
+    let sides: Vec<(f64, V2)> = if gap > 0.0 {
+        vec![(radius - gap, off.map(|part| part / gap))]
+    } else {
+        vec![
+            (radius + origin[0] - lower[0], [-1.0, 0.0]),
+            (radius + upper[0] - origin[0], [1.0, 0.0]),
+            (radius + origin[1] - lower[1], [0.0, -1.0]),
+            (radius + upper[1] - origin[1], [0.0, 1.0]),
+        ]
+    };
+    let least = min_first(sides.iter().map(|(depth, _)| *depth));
+    if hypot(&way) <= EPSILON || least <= 0.0 || rise <= 0.0 || drop <= 0.0 {
+        return false;
+    }
+    if min_first([rise, drop]) < least - TOUCH {
+        let worse = if rise <= drop { way[2] < -TOUCH } else { way[2] > TOUCH };
+        if worse {
+            return false;
+        }
+        if (0..2).all(|axis| solid.upper[axis] - solid.lower[axis] >= 2.0 * half[axis] - TOUCH) {
+            return true;
+        }
+    }
+    let along = |side: &V2| way[0] * side[0] + way[1] * side[1];
+    let middle_inside = if solid.kind == ShapeKind::Box {
+        (0..2)
+            .all(|axis| solid.lower[axis] + TOUCH < origin[axis] && origin[axis] < solid.upper[axis] - TOUCH)
+    } else {
+        let center = solid.center();
+        hypot(&[origin[0] - center[0], origin[1] - center[1]]) < solid.radius() - TOUCH
+    };
+    let mut near = sides.iter().filter(|(depth, _)| *depth <= least + TOUCH).map(|(_, side)| along(side));
+    if middle_inside {
+        near.next().is_some_and(|on| on > TOUCH)
+    } else {
+        near.any(|on| on >= -TOUCH)
+    }
 }
 
 fn entity_row<'p>(scene: &'p CompiledScene, id: &str) -> &'p Json {
@@ -1408,9 +1675,12 @@ fn resolve_body_proximity(scene: &CompiledScene, query: &JsonMap) -> JsonMap {
     let (destination, center) = (vec3(&query["destination"]), vec3(&fixed["position"]));
     let mut half = [0.0, 0.0];
     let mut rounding = 0.0;
-    for row in [moving, fixed] {
+    for (row, space) in [(moving, "moving_radius"), (fixed, "fixed_radius")] {
         let footprint = &row["footprint"];
-        if kind_of(footprint) == "circle" {
+        // A radius the query gives is the space the creature controls; without one, the drawn body.
+        if let Some(radius) = query.get(space) {
+            rounding += num(radius);
+        } else if kind_of(footprint) == "circle" {
             rounding += num(&footprint["radius"]);
         } else {
             half = [0, 1].map(|i| half[i] + num(&footprint["half_extents"][i]));
@@ -1617,7 +1887,10 @@ fn sweep(scene: &CompiledScene, query: &SweepQuery<'_>, start: Option<V3>) -> Js
     }
     let mut blockers: Vec<(ObjectKind, &str)> = selected
         .iter()
-        .filter(|item| sweep_enters_solid(&mover.shape, &item.shape, origin, destination, half, height))
+        .filter(|item| {
+            sweep_enters_solid(&mover.shape, &item.shape, origin, destination, half, height)
+                && !only_comes_out(&mover.shape, &item.shape, origin, destination, half, height)
+        })
         .map(|item| (item.kind, item.id.as_str()))
         .collect();
     blockers.sort();
@@ -1642,7 +1915,7 @@ fn resolve_sweep(scene: &CompiledScene, query: &JsonMap) -> JsonMap {
             excluded: strings(&query["exclude_entity_ids"]),
             selector: &query["metadata_filter"],
         },
-        None,
+        query.get("start").map(vec3),
     )
 }
 

@@ -1,0 +1,2 @@
+# A control's `replaces` names another control of the record, a JSON map there; both have to be used for a character, or neither.
+json-maps crates/sylvia-app +1

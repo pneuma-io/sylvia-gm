@@ -131,6 +131,10 @@ async function combat(page, campaignId) {
 async function settled(page) {
   // The message box can stay open while Sylvia narrates, and a saved action is followed by its narration
   // after a short gap, so the page must stay quiet for a while, not just for one look.
+  // The quiet counts from this look on: the last look may have been before the message was sent.
+  await page.evaluate(() => {
+    window.__journeyQuietSince = 0;
+  });
   await page.waitForFunction(
     () => {
       const text = document.body.innerText;
@@ -314,21 +318,81 @@ async function castAtWolf(page, hero, spell, name) {
   return result;
 }
 
-/** Click a map point `feet` ft east of the hero's token (negative: west). */
-async function clickMapEast(page, hero, feet) {
-  // The map is drawn anew after a click on it: wait for both tokens, and read them in one go.
-  const boxes = await page.waitForFunction(
-    (ids) => {
-      const found = ids.map((id) =>
-        document.querySelector(`.ruleset-map-panel [data-tactical-entity="${id}"]`)?.getBoundingClientRect(),
-      );
-      return found.every((box) => box?.width) && found.map(({ x, y, width, height }) => ({ x, y, width, height }));
-    },
-    [hero.id, WOLF],
+/** The place [x, y] in feet on the map as it is drawn now: where it lies on the screen, `ground` when it is open
+ * to a click, and `away`, how far the map has to scroll, when it lies outside the part in view. Nothing until both
+ * tokens are drawn. */
+function placeOnMap([ids, x, y]) {
+  const view = document.querySelector('.ruleset-map-panel .tactical-scroll');
+  const world = view?.querySelector('.tactical-world');
+  if (!ids.every((id) => world?.querySelector(`[data-tactical-entity="${id}"]`)?.getBoundingClientRect().width))
+    return null;
+  const [box, edge] = [world.getBoundingClientRect(), view.getBoundingClientRect()];
+  // The part in view, inside the map's border.
+  const [left, top] = [edge.left + view.clientLeft, edge.top + view.clientTop];
+  // The road runs from -30 to 40 ft east and from -30 to 30 ft south.
+  const at = {
+    x: Math.round(box.x + ((x + 30) / 70) * box.width),
+    y: Math.round(box.y + ((y + 30) / 60) * box.height),
+  };
+  const middle = { x: left + view.clientWidth / 2, y: top + view.clientHeight / 2 };
+  if (Math.abs(at.x - middle.x) > view.clientWidth / 2 - 2 || Math.abs(at.y - middle.y) > view.clientHeight / 2 - 2)
+    return { middle, away: [at.x - middle.x, at.y - middle.y], scrolled: [view.scrollLeft, view.scrollTop] };
+  return (
+    document.elementFromPoint(at.x, at.y) === world && {
+      ...at,
+      ground: [((at.x - box.x) / box.width) * 70 - 30, ((at.y - box.y) / box.height) * 60 - 30],
+    }
   );
-  const [own, foe] = await boxes.jsonValue();
-  const perFoot = (foe.x - own.x) / hero.wolfDistance;
-  await page.mouse.click(own.x + own.width / 2 + perFoot * feet, own.y + own.height / 2);
+}
+
+/** Click the place [x, y] in feet on open ground; the ground clicked, to the pixel. */
+async function clickMap(page, hero, place) {
+  // The map is drawn anew after a click on it: wait for both tokens and for open ground at the place.
+  const find = async () => (await page.waitForFunction(placeOnMap, [[hero.id, WOLF], ...place])).jsonValue();
+  let at = await find();
+  // How the map is framed varies a little, and it is lower while a line stands under it: a place out of view is
+  // scrolled to with the wheel, as a player does.
+  for (let turns = 0; at.away && turns < 3; turns += 1) {
+    await page.mouse.move(at.middle.x, at.middle.y);
+    await page.mouse.wheel(...at.away);
+    await page.waitForFunction(
+      ([left, top]) => {
+        const view = document.querySelector('.ruleset-map-panel .tactical-scroll');
+        return view && (view.scrollLeft !== left || view.scrollTop !== top);
+      },
+      at.scrolled,
+    );
+    at = await find();
+  }
+  assert.ok(at.ground, `the wheel brings ${place} into view on the map`);
+  await page.mouse.click(at.x, at.y);
+  return at.ground;
+}
+
+/** Where the hero's body stands on the saved map. */
+async function standsAt(page, hero) {
+  const bodies = JSON.parse(await mapBodies(page, hero.campaign)).flatMap((map) => map.bodies);
+  return bodies.find((body) => [body.id, body.actor_ref, body.participant_ref].includes(hero.id))?.position;
+}
+
+/** Choose Move, click the place [x, y] and commit: the hero then stands on that very place, and the feet
+ * spent are the feet to there. The queued row's text. */
+async function moveTo(page, hero, place) {
+  const movement = async () => (await combat(page, hero.campaign)).movement_remaining;
+  const [before, from] = [await movement(), await standsAt(page, hero)];
+  await mapPanel(page).locator('[data-tactical-action="move-walk"]').click();
+  const ground = await clickMap(page, hero, place);
+  await stripReady(page);
+  const row = await commit(page);
+  await until(page, hero, (state) => state.movement_remaining < before, `the move to ${place}`);
+  await settled(page);
+  const stands = await standsAt(page, hero);
+  const off = Math.hypot(stands[0] - ground[0], stands[1] - ground[1]);
+  assert.ok(off < 0.1, `${hero.name} stands at ${stands}, clicked ${ground}`);
+  const feet = Math.hypot(stands[0] - from[0], stands[1] - from[1]);
+  const spent = before - (await movement());
+  assert.ok(Math.abs(spent - feet) < 0.01, `${feet} ft cost ${spent}`);
+  return row;
 }
 
 /** The campaign's player character, read from its party panel. */
@@ -570,10 +634,8 @@ test('click-through basic play: a caster and a martial character each play a who
       await comes(() => mapWhispers.first().getAttribute('aria-disabled'), /^true$/, 'the map card is off too');
     await shot(page, 'caster-action-spent');
 
-    await mapPanel(page).locator('[data-tactical-action="move-walk"]').click();
-    await clickMapEast(page, caster, -10);
-    await stripReady(page);
-    const moveRow = await commit(page);
+    // Off every line of the map's grid, then a few feet on, at an angle.
+    const moveRow = await moveTo(page, caster, [-11.3, 3.8]);
     if (moveRow) {
       assert.match(
         moveRow,
@@ -582,8 +644,7 @@ test('click-through basic play: a caster and a martial character each play a who
       );
       assert.doesNotMatch(moveRow, /\[/, 'no raw coordinates');
     }
-    await until(page, caster, (state) => state.movement_spent > 0 || state.movement_remaining < 30, 'the move');
-    await settled(page);
+    await moveTo(page, caster, [-14.6, 8.9]);
     await comes(
       () => mapPanel(page).innerText(),
       (text) => !/remaining \d+\.\d/.test(text),
@@ -602,12 +663,7 @@ test('click-through basic play: a caster and a martial character each play a who
     await characterPanelShows(page, martial);
     await shot(page, 'martial-turn');
 
-    await mapPanel(page).locator('[data-tactical-action="move-walk"]').click();
-    await clickMapEast(page, martial, 5);
-    await stripReady(page);
-    await commit(page);
-    await until(page, martial, (state) => state.movement_spent > 0 || state.movement_remaining < 30, 'the step in');
-    await settled(page);
+    await moveTo(page, martial, [4.6, 0]);
 
     // Inventory: the set in hand offers nothing; switching sets queues one step, says so, and can't be queued twice.
     await page.locator('[role="tab"]', { hasText: 'Inventory' }).first().click();
@@ -659,7 +715,7 @@ test('click-through basic play: a caster and a martial character each play a who
     await page.waitForFunction(() => document.querySelector('[data-tactical-action="attack-ranged-dexterity"]')?.disabled);
     await comes(
       () => ranged.getAttribute('aria-description'),
-      /^Your ranged set isn’t in hand\. Use it from Inventory first\.$/,
+      /^Shortbow isn’t in hand\. Use its weapon set first\.$/,
       'Ranged says what to do',
     );
     const fly = mapPanel(page).locator('[data-tactical-action="move-fly"]');
@@ -689,9 +745,8 @@ test('click-through basic play: a caster and a martial character each play a who
     // decision. The GM's answer to the move leaves it unsettled, so the rest of the queue waits with
     // one sentence and Execute on; the player asks in the message box, the GM settles it, and Execute
     // ends the turn. The player never needs Clear queue to get the turn back.
-    martial.wolfDistance = 5;
     await mapPanel(page).locator('[data-tactical-action="move-walk"]').click();
-    await clickMapEast(page, martial, -10);
+    await clickMap(page, martial, [-5.4, 0]);
     await comes(() => stripReady(page), /^Queue\b/, 'the step away can be queued');
     await strip(page).click();
     await mapPanel(page).getByRole('button', { name: 'Show queue' }).waitFor();

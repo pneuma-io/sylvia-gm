@@ -1,0 +1,5 @@
+# The page works out how far apart two creatures are from the width of the space each controls, which the
+# app sends with them (occupied_space). The map already draws its circles from it. The tests set the same
+# field, and the places and spells a player aims at.
+ruleset-names src-tauri/frontend +2
+ruleset-names tests +5

@@ -37,11 +37,23 @@
    * @typedef {{ display_name?: string, session?: IndexSession }} BuilderChat
    * @typedef {HTMLElement & { dataset: Record<string, string> }} DataButton
    */
-  const { hideConstructionPanel, updateCampaignReturnControl } = lateBound('SylviaCampaignConstruction', [
+  const {
+    forgetUnsavedConstructions,
+    hideConstructionPanel,
+    keepUnsavedConstruction,
+    unsavedConstructions,
+    updateCampaignReturnControl,
+  } = lateBound('SylviaCampaignConstruction', [
+    'forgetUnsavedConstructions',
     'hideConstructionPanel',
+    'keepUnsavedConstruction',
+    'unsavedConstructions',
     'updateCampaignReturnControl',
   ]);
-  const { refreshSessionInputAdmission } = lateBound('SylviaCampaignActions', ['refreshSessionInputAdmission']);
+  const { refreshSessionInputAdmission, startCampaignWithPlan } = lateBound('SylviaCampaignActions', [
+    'refreshSessionInputAdmission',
+    'startCampaignWithPlan',
+  ]);
   const {
     persistDisconnectedActivities,
     renderResponseBlocks,
@@ -91,6 +103,8 @@
     $('campaign-loading-status').hidden = true;
     $('session-frame').classList.add('home-active');
     $('home-view').hidden = false;
+    startersRead = null;
+    state.startersRequested = false;
     renderBuilderChatRail();
     renderSidebarState();
     renderHome();
@@ -299,6 +313,84 @@
       });
     });
   }
+  /** @type {Promise<void> | null} */
+  let startersRead = null;
+  /**
+   * Reads which adventures offer themselves to a new player: Sylvia's own, then the player's. Read
+   * once each time Home opens, so a Plan saved or deleted since is right.
+   */
+  function readStarterPlans() {
+    startersRead ||= (async () => {
+      try {
+        const catalog = (await state.bridge?.campaign_creation_catalog?.(false)) || [];
+        const plans = catalog.filter(
+          (/** @type {JsonRecord} */ item) => item.kind === 'campaign_plan' && item.starter?.pitch,
+        );
+        state.starterPlans = [
+          ...plans.filter((/** @type {JsonRecord} */ plan) => !plan.reusable),
+          ...plans.filter((/** @type {JsonRecord} */ plan) => plan.reusable),
+        ];
+      } catch {
+        // New Campaign explains an unreadable library; Home only goes without the suggestion.
+        state.starterPlans = [];
+      }
+    })();
+    return startersRead;
+  }
+  /** Home as the guide opens it: with the first adventures shown, whatever the player has already. */
+  async function showStarterPlans() {
+    showHome();
+    state.startersRequested = true;
+    await readStarterPlans();
+    if (state.view === 'home') renderHome();
+  }
+  // A player with no campaign is offered up to three adventures to begin with. One put away in the Archived
+  // list, as a discarded draft is, isn't a campaign they are playing.
+  function renderStarterPlans() {
+    const section = $('home-starters');
+    const playing = state.campaigns.some((/** @type {IndexCampaign} */ campaign) => campaign.lifecycle === 'active');
+    const wanted = state.startersRequested || (state.campaignIndexStatus === 'ready' && !playing);
+    if (wanted && !startersRead && state.bridge) {
+      void readStarterPlans().then(() => {
+        if (state.view === 'home') renderStarterPlans();
+      });
+    }
+    const plans = wanted ? state.starterPlans.slice(0, 3) : [];
+    section.hidden = !plans.length;
+    // The live index renders Home again and again: an unchanged offer keeps its button and the focus on it.
+    const offered = JSON.stringify(plans.map((/** @type {JsonRecord} */ plan) => [plan.id, plan.title, plan.starter]));
+    if ((section.dataset.offered || '[]') === offered) return;
+    section.dataset.offered = offered;
+    section.replaceChildren();
+    if (!plans.length) return;
+    const add = (/** @type {Element} */ parent, /** @type {string} */ tag, className = '', text = '') => {
+      const child = document.createElement(tag);
+      child.className = className;
+      // Authors write these lines, so they are only ever text.
+      child.textContent = text;
+      parent.append(child);
+      return child;
+    };
+    add(section, 'h2', 'home-recent-kicker', 'New here? Start with').id = 'home-starters-title';
+    for (const plan of plans) {
+      const row = add(section, 'div', 'home-starter');
+      const copy = add(row, 'div', 'home-starter-copy');
+      add(copy, 'h3', '', plan.title);
+      add(copy, 'p', '', plan.starter.pitch);
+      const start = /** @type {HTMLButtonElement} */ (add(row, 'button', 'btn btn-primary home-continue', 'Start'));
+      start.type = 'button';
+      start.setAttribute('aria-label', `Start ${plan.title}`);
+      start.addEventListener('click', async () => {
+        if (start.disabled) return;
+        start.disabled = true;
+        try {
+          await startCampaignWithPlan(plan.id);
+        } finally {
+          start.disabled = false;
+        }
+      });
+    }
+  }
   // Keep keyboard navigation on the same Home control when the live index replaces its markup.
   function renderHome() {
     const focused = document.activeElement;
@@ -326,6 +418,7 @@
   }
   function renderHomeContents() {
     renderArchivedItems();
+    renderStarterPlans();
     const campaigns = state.campaigns.filter(
       (/** @type {IndexCampaign} */ campaign) => campaign.lifecycle === 'active',
     );
@@ -673,6 +766,41 @@
       refreshSessionInputAdmission();
     }
   }
+  // New Campaign's two ways out: keep the draft, or archive it, which the Archived list can undo.
+  async function keepConstructionDraft() {
+    if (!keepUnsavedConstruction()) {
+      setInlineStatus(
+        'What you typed on this page couldn’t be kept, so the page is still open. Press Continue to save it.',
+        'construction',
+      );
+      return;
+    }
+    showHome();
+    // The draft's name may have been given since the list was last read.
+    await refreshCampaignIndex();
+  }
+  async function discardConstructionDraft() {
+    const campaignId = state.activeCampaignId;
+    if (!campaignId || state.archivingItems.has(campaignId)) return;
+    const buttons = [$('discard-construction-btn'), $('cancel-construction-btn')];
+    buttons.forEach((button) => (button.disabled = true));
+    try {
+      // Each finished step moved the draft on, so the list is read again before the draft is archived.
+      await refreshCampaignIndex();
+      await setCampaignArchived(campaignId, true);
+      if (state.activeCampaignId === campaignId) {
+        // Said here, where the player is, and not again on Home later.
+        archiveStatus('archive-action-status', '');
+        setInlineStatus(
+          'The draft wasn’t discarded and is still saved. If Builder is working on it, wait or stop it, ' +
+            'then press Discard draft again.',
+          'construction',
+        );
+      }
+    } finally {
+      buttons.forEach((button) => (button.disabled = false));
+    }
+  }
   /** @param {string} campaignId @param {boolean} archived */
   async function setCampaignArchived(campaignId, archived) {
     const campaign = state.campaigns.find((/** @type {IndexCampaign} */ entry) => entry.campaign_id === campaignId);
@@ -898,10 +1026,18 @@
     renderHome();
     let pending = (state.campaignIndexRefresh = (async () => {
       try {
+        // Kept before the list was asked for, so a draft made meanwhile is never taken for a deleted one.
+        const kept = Object.keys(unsavedConstructions());
         const projection = await state.bridge.campaign_index();
         if (requestId !== state.campaignIndexRequestId) return;
         state.campaigns = Array.isArray(projection) ? projection : [];
         state.campaignIndexStatus = 'ready';
+        // A draft deleted for good, or begun, has no form for its words to come back to.
+        const drafts = state.campaigns.filter(
+          (/** @type {IndexCampaign} */ campaign) => campaign.availability !== 'available',
+        );
+        const ids = drafts.map((/** @type {IndexCampaign} */ campaign) => campaign.campaign_id);
+        if (Array.isArray(projection)) forgetUnsavedConstructions(kept.filter((id) => !ids.includes(id)));
       } catch (e) {
         if (requestId !== state.campaignIndexRequestId) return;
         state.campaignIndexStatus = 'error';
@@ -922,14 +1058,18 @@
   window.SylviaCampaignIndex = {
     campaignOpenSession,
     concisePackageLabel,
+    discardConstructionDraft,
+    keepConstructionDraft,
     openBuilderChat,
     recentCampaign,
     refreshBuilderChats,
     refreshCampaignIndex,
     refreshNavigationIndexes,
     renderBuilderChatRail,
+    readStarterPlans,
     renderHome,
     showHome,
+    showStarterPlans,
     showSessionView,
     updateCampaignSetupControl,
   };

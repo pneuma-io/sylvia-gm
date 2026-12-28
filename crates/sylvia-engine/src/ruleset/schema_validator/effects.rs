@@ -2,7 +2,9 @@
 //! procedures.
 
 use crate::error::EngineResult;
-use crate::ruleset::data_ops::{contains, declared, has_keys, keys_equal, keys_except, repr, sorted, to_str};
+use crate::ruleset::data_ops::{
+    contains, declared, get, has_keys, keys_equal, keys_except, repr, sorted, to_str,
+};
 use sylvia_base::yaml::Data;
 
 use super::common::*;
@@ -95,7 +97,9 @@ fn validate_single_effect(tool_name: &str, effect: &Data, path: &str) -> EngineR
         }
     }
     let body = body.expect("one handler");
-    if matches!(handler, "shot_effect" | "play_effect") && !matches!(body, Data::Dict(_)) {
+    if matches!(handler, "shot_effect" | "play_effect" | "moment" | "feature" | "period")
+        && !matches!(body, Data::Dict(_))
+    {
         errors.push(format!("Tool '{tool_name}': {path} {handler} must be an object"));
     }
     if let Data::Dict(body_pairs) = &body {
@@ -140,6 +144,27 @@ fn validate_single_effect(tool_name: &str, effect: &Data, path: &str) -> EngineR
                     || !valid_play_effect(&body) =>
             {
                 errors.push(format!("Tool '{tool_name}': {path} invalid play_effect declaration"));
+            }
+            "moment"
+                if !keys_except(effect_pairs, &["moment", "store_as", "condition"]).is_empty()
+                    || !text(effect.get_str("store_as")).is_some_and(is_private_identifier)
+                    || !valid_moment(&body) =>
+            {
+                errors.push(format!(
+                    "Tool '{tool_name}': {path} invalid moment declaration: it takes name (the moment), holder (an \
+                     input of the tool), gives (a mapping) and a private store_as"
+                ));
+            }
+            "feature" if !valid_feature_step(&body) => {
+                errors.push(format!(
+                    "Tool '{tool_name}': {path} invalid feature step: it takes action (start, end or give_back), \
+                     holder and feature, with from for start and end or uses for give_back"
+                ));
+            }
+            "period" if !named_only(&body, &["name", "holder"], &[]) => {
+                errors.push(format!(
+                    "Tool '{tool_name}': {path} invalid period step: it takes name and holder"
+                ));
             }
             _ => {}
         }
@@ -222,6 +247,97 @@ fn validate_request_choice_effect(
     Ok(errors)
 }
 
+// ── Dry runs ───────────────────────────────────────────────────────────────────
+
+/// Each step of `effects` and of the steps inside them: its kind and what it says.
+fn each_step<'a>(effects: &'a Data, visit: &mut dyn FnMut(EffectKind, &'a Data)) {
+    let Data::List(steps) = effects else { return };
+    for step in steps {
+        let Data::Dict(pairs) = step else { continue };
+        for branch in BRANCHES {
+            if let Some(inner) = step.get_str(branch) {
+                each_step(inner, visit);
+            }
+        }
+        for (key, body) in pairs {
+            let Some(kind) = text(Some(key)).and_then(EffectKind::parse) else { continue };
+            visit(kind, body);
+            for branch in BRANCHES {
+                if let Some(inner) = get(body, branch) {
+                    each_step(inner, visit);
+                }
+            }
+        }
+    }
+}
+
+/// The tool a `call` step names, when it is written out.
+fn called(body: &Data) -> Option<&str> {
+    text(Some(body)).or_else(|| text(get(body, "call").or_else(|| get(body, "name"))))
+}
+
+/// The first step that does more than look among those `tool` runs whatever happens, and the tool that
+/// has it.
+fn always_does<'a>(
+    tool: &'a str,
+    tools: &'a [(Data, Data)],
+    seen: &mut Vec<&'a str>,
+) -> Option<(&'a str, EffectKind)> {
+    if seen.contains(&tool) {
+        return None;
+    }
+    seen.push(tool);
+    let (_, definition) = tools.iter().find(|(name, _)| text(Some(name)) == Some(tool))?;
+    let Some(Data::List(steps)) = get(definition, "effects") else { return None };
+    for step in steps {
+        let Data::Dict(pairs) = step else { continue };
+        if get(step, "condition").is_some() {
+            continue;
+        }
+        for (key, body) in pairs {
+            match text(Some(key)).and_then(EffectKind::parse) {
+                Some(EffectKind::Call) => {
+                    if let Some(found) = called(body).and_then(|name| always_does(name, tools, seen)) {
+                        return Some(found);
+                    }
+                }
+                Some(kind) if !kind.only_looks() => return Some((tool, kind)),
+                _ => {}
+            }
+        }
+    }
+    None
+}
+
+/// The `do` steps of each `dry_run` in `effects` that do more than look. One that a called tool only
+/// sometimes runs is refused as it runs.
+pub(super) fn validate_dry_runs(owner: &str, effects: &Data, tools: &[(Data, Data)]) -> Errors {
+    let mut errors = Errors::new();
+    each_step(effects, &mut |kind, body| {
+        let Some(tried) = get(body, "do").filter(|_| kind == EffectKind::DryRun) else { return };
+        each_step(tried, &mut |kind, body| {
+            if !kind.only_looks() {
+                errors.push(format!(
+                    "{owner}: a dry run can't run '{}'. Its 'do' steps may only look; do it after the dry run",
+                    kind.name()
+                ));
+            } else if kind == EffectKind::Call {
+                if let Some((tool, found)) =
+                    called(body).and_then(|name| always_does(name, tools, &mut Vec::new()))
+                {
+                    errors.push(format!(
+                        "{owner}: a dry run can't call '{}', because '{tool}' always runs '{}'. Its 'do' \
+                         steps may only look; call it after the dry run",
+                        called(body).unwrap_or_default(),
+                        found.name()
+                    ));
+                }
+            }
+        });
+    });
+    errors
+}
+
 // ── Procedures ─────────────────────────────────────────────────────────────────
 
 pub(super) fn validate_procedures(
@@ -272,9 +388,17 @@ fn validate_procedure(proc_name: &Data, proc_def: &Data, all_tool_names: &[Data]
                 let mut found = Vec::new();
                 iter_effects(&Data::List(vec![step.clone()]), &mut found);
                 let spatial = found.iter().any(|effect| {
-                    ["spatial_query", "spatial_mutation", "shot_effect", "play_effect"]
-                        .iter()
-                        .any(|key| effect.get_str(key).is_some())
+                    [
+                        "spatial_query",
+                        "spatial_mutation",
+                        "shot_effect",
+                        "play_effect",
+                        "moment",
+                        "feature",
+                        "period",
+                    ]
+                    .iter()
+                    .any(|key| effect.get_str(key).is_some())
                 });
                 if spatial {
                     errors.extend(validate_single_effect(
@@ -296,6 +420,35 @@ fn validate_procedure(proc_name: &Data, proc_def: &Data, all_tool_names: &[Data]
         }
     }
     Ok(errors)
+}
+
+/// A `moment` body: the moment's name, the input that holds the features, and what it gives them.
+/// Whether they exist is the Ruleset check's.
+fn valid_moment(body: &Data) -> bool {
+    let Data::Dict(pairs) = body else { return false };
+    let named =
+        |key: &str| text(body.get_str(key)).is_some_and(|name| !name.is_empty() && !name.contains('{'));
+    keys_except(pairs, &["name", "holder", "gives"]).is_empty()
+        && named("name")
+        && named("holder")
+        && matches!(body.get_str("gives"), None | Some(Data::Dict(_)))
+}
+
+/// Whether a body holds text at each of `needed` and no key besides those and `optional`.
+fn named_only(body: &Data, needed: &[&str], optional: &[&str]) -> bool {
+    let Data::Dict(pairs) = body else { return false };
+    needed.iter().all(|key| text(body.get_str(key)).is_some_and(|name| !name.is_empty()))
+        && keys_except(pairs, &[needed, optional].concat()).is_empty()
+}
+
+/// A `feature` body. Whether the feature exists is the Ruleset check's.
+fn valid_feature_step(body: &Data) -> bool {
+    let needed = ["action", "holder", "feature"];
+    match text(body.get_str("action")) {
+        Some("start" | "end") => named_only(body, &needed, &["from"]),
+        Some("give_back") => named_only(body, &needed, &["uses"]),
+        _ => false,
+    }
 }
 
 /// A `play_effect` body: its scene and snapshot, a recipe, optional anchors, and at most eight
@@ -337,4 +490,58 @@ fn valid_play_effect(body: &Data) -> bool {
         && text(body.get_str("recipe")).is_some_and(|recipe| !recipe.is_empty())
         && params
         && path
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The errors of one step written as YAML.
+    fn errors(step: &str) -> Vec<String> {
+        let step =
+            sylvia_base::yaml::safe_load(step).expect("YAML").to_data().expect("data").expect("a step");
+        validate_single_effect("ring_bell", &step, "effects[0]").expect("the step is read")
+    }
+
+    #[test]
+    fn a_step_about_features_names_what_it_needs() {
+        assert_eq!(errors("{moment: {name: rung, holder: ringer}, store_as: _heard}"), Vec::<String>::new());
+        assert_eq!(
+            errors("{moment: {name: rung, holder: ringer, gives: {loud: 'true'}}, store_as: _heard, condition: loud}"),
+            Vec::<String>::new()
+        );
+        for right in [
+            "{feature: {action: start, holder: ringer, feature: peal, from: helper}}",
+            "{feature: {action: end, holder: ringer, feature: peal}}",
+            "{feature: {action: give_back, holder: ringer, feature: peal, uses: 2}}",
+            "{period: {name: night, holder: ringer}}",
+        ] {
+            assert_eq!(errors(right), Vec::<String>::new(), "{right}");
+        }
+        for wrong in [
+            "{feature: {action: stop, holder: ringer, feature: peal}}",
+            "{feature: {action: end, feature: peal}}",
+            "{feature: {action: end, holder: ringer, feature: peal, uses: 2}}",
+            "{feature: peal}",
+            "{period: {name: night}}",
+            "{period: night}",
+        ] {
+            assert!(!errors(wrong).is_empty(), "{wrong}");
+        }
+        for wrong in [
+            "{moment: {name: rung, holder: ringer}}",
+            "{moment: {name: rung, holder: ringer}, store_as: heard}",
+            "{moment: {name: rung}, store_as: _heard}",
+            "{moment: {holder: ringer}, store_as: _heard}",
+            "{moment: {name: rung, holder: '{ringer}'}, store_as: _heard}",
+            "{moment: {name: rung, holder: ringer, gives: loud}, store_as: _heard}",
+            "{moment: {name: rung, holder: ringer, given: {}}, store_as: _heard}",
+        ] {
+            let found = errors(wrong);
+            assert!(
+                found.iter().any(|error| error.contains("invalid moment declaration")),
+                "{wrong}: {found:?}"
+            );
+        }
+    }
 }

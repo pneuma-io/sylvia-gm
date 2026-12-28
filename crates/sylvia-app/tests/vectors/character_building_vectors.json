@@ -5,15 +5,6 @@
   "runtime": "rulesets/srd-lite/runtime/ruleset.yaml",
   "kind": "player_character",
   "starters": "app-data/campaign/srd-starters.json",
-  "level_due": "advancement_target",
-  "campaign": {
-   "advancement": {
-    "method": "milestone",
-    "starting_level": 1,
-    "maximum_level": 20,
-    "recipients": "per_character"
-   }
-  },
   "cases": [
    {
     "name": "A Monk who takes a Cleric level records the Divine Order, and Thaumaturge's extra cantrip",
@@ -125,6 +116,19 @@
      {
       "at": [
        "data",
+       "weapon_proficiencies"
+      ],
+      "items": [
+       "simple_weapons",
+       "hand_crossbow",
+       "scimitar",
+       "shortsword",
+       "martial_weapons"
+      ]
+     },
+     {
+      "at": [
+       "data",
        "spellcasting_grants",
        {
         "source": "druidic"
@@ -157,10 +161,10 @@
        "class": "sorcerer",
        "spell_replacement": {
         "sorcerer_cantrip": [
-         "sorcerer_fire_bolt"
+         "fire_bolt"
         ],
         "sorcerer_spell": [
-         "sorcerer_shield"
+         "shield"
         ]
        },
        "spell_learning": {
@@ -223,7 +227,7 @@
        "class": "sorcerer",
        "spell_replacement": {
         "sorcerer_spell": [
-         "sorcerer_shield"
+         "shield"
         ]
        },
        "spell_learning": {
@@ -1060,6 +1064,909 @@
        "spells"
       ],
       "length": 2
+     }
+    ]
+   },
+   {
+    "name": "A Warlock chooses the cantrip Agonizing Blast applies to, and adds the invocation missing from the sheet",
+    "starter": "warlock",
+    "levels": [
+     {
+      "picks": {
+       "class": "warlock",
+       "option_learning": {
+        "eldritch_invocations": [
+         "agonizing_blast_eldritch_blast",
+         "armor_of_shadows"
+        ]
+       },
+       "option_recorded": {
+        "eldritch_invocations": [
+         "eldritch_mind"
+        ]
+       }
+      },
+      "forget": [
+       "class_options"
+      ]
+     }
+    ],
+    "expect": [
+     {
+      "at": [
+       "state",
+       "class_options"
+      ],
+      "items": [
+       {
+        "class_id": "warlock",
+        "set": "eldritch_invocations",
+        "id": "eldritch_mind",
+        "name": "Eldritch Mind"
+       },
+       {
+        "class_id": "warlock",
+        "set": "eldritch_invocations",
+        "id": "agonizing_blast_eldritch_blast",
+        "name": "Agonizing Blast (Eldritch Blast)"
+       },
+       {
+        "class_id": "warlock",
+        "set": "eldritch_invocations",
+        "id": "armor_of_shadows",
+        "name": "Armor of Shadows"
+       }
+      ]
+     },
+     {
+      "at": [
+       "data",
+       "advancements",
+       {
+        "level": 2
+       },
+       "features",
+       {
+        "id": "eldritch_invocations"
+       }
+      ],
+      "is": {
+       "id": "eldritch_invocations",
+       "source": "warlock",
+       "choice": "Agonizing Blast (Eldritch Blast), Armor of Shadows"
+      }
+     }
+    ]
+   },
+   {
+    "name": "The ready-made Warlock's Eldritch Mind is on the sheet from the start",
+    "starter": "warlock",
+    "levels": [
+     {
+      "picks": {
+       "class": "warlock"
+      },
+      "unasked": [
+       "option_recorded.eldritch_invocations"
+      ]
+     }
+    ],
+    "expect": [
+     {
+      "at": [
+       "state",
+       "class_options"
+      ],
+      "has": {
+       "class_id": "warlock",
+       "set": "eldritch_invocations",
+       "id": "eldritch_mind",
+       "name": "Eldritch Mind"
+      }
+     },
+     {
+      "at": [
+       "state",
+       "class_options"
+      ],
+      "length": 3
+     }
+    ]
+   },
+   {
+    "name": "Agonizing Blast needs a cantrip the Warlock knows",
+    "starter": "warlock",
+    "levels": [
+     {
+      "picks": {
+       "class": "warlock",
+       "option_learning": {
+        "eldritch_invocations": [
+         "agonizing_blast_poison_spray",
+         "armor_of_shadows"
+        ]
+       }
+      }
+     }
+    ],
+    "refused": {
+     "code": "option_unavailable",
+     "choice": "option_learning.eldritch_invocations",
+     "reason": "Veya Quill doesn't know Poison Spray."
+    }
+   },
+   {
+    "name": "An invocation can't be put on the sheet for a cantrip the Warlock doesn't know",
+    "starter": "warlock",
+    "levels": [
+     {
+      "picks": {
+       "class": "warlock",
+       "option_recorded": {
+        "eldritch_invocations": [
+         "agonizing_blast_poison_spray"
+        ]
+       }
+      },
+      "forget": [
+       "class_options"
+      ]
+     }
+    ],
+    "refused": {
+     "code": "option_unknown",
+     "choice": "option_recorded.eldritch_invocations"
+    }
+   },
+   {
+    "name": "Lessons of the First Ones can't be put on the sheet for a feat that isn't there",
+    "starter": "warlock",
+    "levels": [
+     {
+      "picks": {
+       "class": "warlock",
+       "option_recorded": {
+        "eldritch_invocations": [
+         "lessons_of_the_first_ones_alert"
+        ]
+       }
+      },
+      "forget": [
+       "class_options"
+      ]
+     }
+    ],
+    "refused": {
+     "code": "option_unknown",
+     "choice": "option_recorded.eldritch_invocations"
+    }
+   },
+   {
+    "name": "A Warlock replaces one invocation with another",
+    "starter": "warlock",
+    "levels": [
+     {
+      "picks": {
+       "class": "warlock",
+       "option_learning": {
+        "eldritch_invocations": [
+         "agonizing_blast_eldritch_blast",
+         "armor_of_shadows"
+        ]
+       },
+       "option_recorded": {
+        "eldritch_invocations": [
+         "eldritch_mind"
+        ]
+       }
+      },
+      "forget": [
+       "class_options"
+      ]
+     },
+     {
+      "picks": {
+       "class": "warlock",
+       "option_learning": {
+        "eldritch_invocations": [
+         "fiendish_vigor"
+        ]
+       },
+       "option_replacement": {
+        "eldritch_invocations": [
+         "armor_of_shadows"
+        ]
+       }
+      },
+      "unasked": [
+       "option_recorded.eldritch_invocations"
+      ]
+     }
+    ],
+    "expect": [
+     {
+      "at": [
+       "state",
+       "class_options"
+      ],
+      "items": [
+       {
+        "class_id": "warlock",
+        "set": "eldritch_invocations",
+        "id": "eldritch_mind",
+        "name": "Eldritch Mind"
+       },
+       {
+        "class_id": "warlock",
+        "set": "eldritch_invocations",
+        "id": "agonizing_blast_eldritch_blast",
+        "name": "Agonizing Blast (Eldritch Blast)"
+       },
+       {
+        "class_id": "warlock",
+        "set": "eldritch_invocations",
+        "id": "fiendish_vigor",
+        "name": "Fiendish Vigor"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "name": "A Warlock who replaces an invocation must learn another",
+    "starter": "warlock",
+    "levels": [
+     {
+      "picks": {
+       "class": "warlock",
+       "option_learning": {
+        "eldritch_invocations": [
+         "agonizing_blast_eldritch_blast",
+         "armor_of_shadows"
+        ]
+       }
+      }
+     },
+     {
+      "picks": {
+       "class": "warlock",
+       "option_replacement": {
+        "eldritch_invocations": [
+         "armor_of_shadows"
+        ]
+       },
+       "option_learning": {
+        "eldritch_invocations": []
+       }
+      }
+     }
+    ],
+    "refused": {
+     "code": "count_wrong",
+     "choice": "option_learning.eldritch_invocations"
+    }
+   },
+   {
+    "name": "An invocation another one needs can't be replaced",
+    "starter": "warlock",
+    "levels": [
+     {
+      "picks": {
+       "class": "warlock",
+       "option_learning": {
+        "eldritch_invocations": [
+         "pact_of_the_blade",
+         "armor_of_shadows"
+        ]
+       }
+      }
+     },
+     {
+      "times": 2,
+      "picks": {
+       "class": "warlock"
+      }
+     },
+     {
+      "picks": {
+       "class": "warlock",
+       "option_learning": {
+        "eldritch_invocations": [
+         "thirsting_blade",
+         "fiendish_vigor"
+        ]
+       }
+      }
+     },
+     {
+      "picks": {
+       "class": "warlock",
+       "option_replacement": {
+        "eldritch_invocations": [
+         "pact_of_the_blade"
+        ]
+       }
+      }
+     }
+    ],
+    "refused": {
+     "code": "option_unavailable",
+     "choice": "option_replacement.eldritch_invocations",
+     "reason": "Thirsting Blade needs it."
+    }
+   },
+   {
+    "name": "Two invocations where one needs the other are taken together",
+    "starter": "warlock",
+    "levels": [
+     {
+      "times": 3,
+      "picks": {
+       "class": "warlock"
+      }
+     },
+     {
+      "picks": {
+       "class": "warlock",
+       "option_learning": {
+        "eldritch_invocations": [
+         "thirsting_blade",
+         "pact_of_the_blade"
+        ]
+       }
+      }
+     }
+    ],
+    "expect": [
+     {
+      "at": [
+       "state",
+       "class_options"
+      ],
+      "has": {
+       "class_id": "warlock",
+       "set": "eldritch_invocations",
+       "id": "thirsting_blade",
+       "name": "Thirsting Blade"
+      }
+     },
+     {
+      "at": [
+       "state",
+       "class_options"
+      ],
+      "has": {
+       "class_id": "warlock",
+       "set": "eldritch_invocations",
+       "id": "pact_of_the_blade",
+       "name": "Pact of the Blade"
+      }
+     }
+    ]
+   },
+   {
+    "name": "Thirsting Blade without Pact of the Blade is refused",
+    "starter": "warlock",
+    "levels": [
+     {
+      "times": 3,
+      "picks": {
+       "class": "warlock"
+      }
+     },
+     {
+      "picks": {
+       "class": "warlock",
+       "option_learning": {
+        "eldritch_invocations": [
+         "thirsting_blade",
+         "fiendish_vigor"
+        ]
+       }
+      }
+     }
+    ],
+    "refused": {
+     "code": "option_needs",
+     "choice": "option_learning.eldritch_invocations",
+     "reason": "Thirsting Blade needs Pact of the Blade too."
+    }
+   },
+   {
+    "name": "Lessons of the First Ones brings its feat's own choices, skills and tools alike",
+    "starter": "warlock",
+    "levels": [
+     {
+      "picks": {
+       "class": "warlock",
+       "option_learning": {
+        "eldritch_invocations": [
+         "lessons_of_the_first_ones_skilled",
+         "lessons_of_the_first_ones_alert"
+        ]
+       },
+       "option_feat_choice": {
+        "skilled": [
+         "athletics",
+         "smiths_tools",
+         "thieves_tools"
+        ]
+       }
+      }
+     }
+    ],
+    "expect": [
+     {
+      "at": [
+       "data",
+       "skill_proficiencies"
+      ],
+      "has": "athletics"
+     },
+     {
+      "at": [
+       "data",
+       "tool_proficiencies"
+      ],
+      "items": [
+       "calligraphers_supplies",
+       "smiths_tools",
+       "thieves_tools"
+      ]
+     },
+     {
+      "at": [
+       "data",
+       "origin_feats"
+      ],
+      "items": [
+       "magic_initiate",
+       "skilled",
+       "skilled",
+       "alert"
+      ]
+     },
+     {
+      "at": [
+       "state",
+       "initiative_modifier"
+      ],
+      "is": 4
+     }
+    ]
+   },
+   {
+    "name": "Lessons of the First Ones can bring Magic Initiate, its spells and their ability",
+    "starter": "warlock",
+    "levels": [
+     {
+      "picks": {
+       "class": "warlock",
+       "option_learning": {
+        "eldritch_invocations": [
+         "lessons_of_the_first_ones_magic_initiate",
+         "armor_of_shadows"
+        ]
+       },
+       "option_feat_choice": {
+        "spell_list": [
+         "druid"
+        ]
+       },
+       "option_feat_cantrips": [
+        "starry_wisp",
+        "shillelagh"
+       ],
+       "option_feat_spells": [
+        "cure_wounds"
+       ],
+       "option_feat_ability": "wisdom"
+      }
+     }
+    ],
+    "expect": [
+     {
+      "at": [
+       "data",
+       "spellcasting_grants",
+       {
+        "source": "magic_initiate_druid"
+       }
+      ],
+      "is": {
+       "source": "magic_initiate_druid",
+       "ability": "wisdom",
+       "spells": [
+        "starry_wisp",
+        "shillelagh",
+        "cure_wounds"
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "name": "What Lessons of the First Ones taught isn't given back",
+    "starter": "warlock",
+    "levels": [
+     {
+      "picks": {
+       "class": "warlock",
+       "option_learning": {
+        "eldritch_invocations": [
+         "lessons_of_the_first_ones_alert",
+         "armor_of_shadows"
+        ]
+       }
+      }
+     },
+     {
+      "picks": {
+       "class": "warlock",
+       "option_replacement": {
+        "eldritch_invocations": [
+         "lessons_of_the_first_ones_alert"
+        ]
+       }
+      }
+     }
+    ],
+    "refused": {
+     "code": "option_unavailable",
+     "choice": "option_replacement.eldritch_invocations",
+     "reason": "You keep what Lessons of the First Ones (Alert) taught you, so it can't be replaced."
+    }
+   },
+   {
+    "name": "Invocations an earlier level recorded in its features are the Warlock's to replace",
+    "starter": "warlock",
+    "levels": [
+     {
+      "times": 2,
+      "picks": {
+       "class": "warlock"
+      }
+     },
+     {
+      "saved": {
+       "advancements": [
+        {
+         "level": 2,
+         "class_id": "warlock",
+         "features": [
+          {
+           "id": "eldritch_invocations",
+           "source": "warlock",
+           "choice": "Agonizing Blast on Eldritch Blast"
+          },
+          {
+           "id": "devils_sight",
+           "source": "warlock",
+           "choice": "Devil's Sight"
+          }
+         ],
+         "summary": "Warlock 2."
+        }
+       ]
+      },
+      "forget": [
+       "class_options"
+      ],
+      "picks": {
+       "class": "warlock",
+       "option_learning": {
+        "eldritch_invocations": [
+         "fiendish_vigor"
+        ]
+       },
+       "option_replacement": {
+        "eldritch_invocations": [
+         "devils_sight"
+        ]
+       }
+      }
+     }
+    ],
+    "expect": [
+     {
+      "at": [
+       "state",
+       "class_options"
+      ],
+      "items": [
+       {
+        "class_id": "warlock",
+        "set": "eldritch_invocations",
+        "id": "agonizing_blast_eldritch_blast",
+        "name": "Agonizing Blast (Eldritch Blast)"
+       },
+       {
+        "class_id": "warlock",
+        "set": "eldritch_invocations",
+        "id": "fiendish_vigor",
+        "name": "Fiendish Vigor"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "name": "An invocation saved without the one it needs is named on the card and stays",
+    "starter": "warlock",
+    "levels": [
+     {
+      "times": 4,
+      "picks": {
+       "class": "warlock"
+      }
+     },
+     {
+      "saved": {
+       "advancements": [
+        {
+         "level": 5,
+         "class_id": "warlock",
+         "features": [
+          {
+           "id": "eldritch_invocations",
+           "source": "warlock",
+           "choice": "Thirsting Blade"
+          }
+         ],
+         "summary": "Warlock 5."
+        }
+       ]
+      },
+      "forget": [
+       "class_options"
+      ],
+      "picks": {
+       "class": "warlock"
+      },
+      "labels": {
+       "option_replacement.eldritch_invocations": "Replace an Eldritch Invocation. Thirsting Blade needs Pact of the Blade, which isn't on the sheet"
+      }
+     }
+    ],
+    "expect": [
+     {
+      "at": [
+       "state",
+       "class_options"
+      ],
+      "has": {
+       "class_id": "warlock",
+       "set": "eldritch_invocations",
+       "id": "thirsting_blade",
+       "name": "Thirsting Blade"
+      }
+     }
+    ]
+   },
+   {
+    "name": "A Sorcerer replaces a Metamagic option",
+    "starter": "sorcerer",
+    "levels": [
+     {
+      "picks": {
+       "class": "sorcerer",
+       "option_learning": {
+        "metamagic": [
+         "careful_spell",
+         "distant_spell"
+        ]
+       }
+      }
+     },
+     {
+      "picks": {
+       "class": "sorcerer",
+       "option_replacement": {
+        "metamagic": [
+         "careful_spell"
+        ]
+       },
+       "option_learning": {
+        "metamagic": [
+         "subtle_spell"
+        ]
+       }
+      }
+     }
+    ],
+    "expect": [
+     {
+      "at": [
+       "state",
+       "class_options"
+      ],
+      "items": [
+       {
+        "class_id": "sorcerer",
+        "set": "metamagic",
+        "id": "distant_spell",
+        "name": "Distant Spell"
+       },
+       {
+        "class_id": "sorcerer",
+        "set": "metamagic",
+        "id": "subtle_spell",
+        "name": "Subtle Spell"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "name": "A Fighter replaces the Defense style, and its Armor Class follows",
+    "starter": "fighter",
+    "levels": [
+     {
+      "picks": {
+       "class": "fighter",
+       "style_replacement": [
+        "archery"
+       ]
+      }
+     }
+    ],
+    "expect": [
+     {
+      "at": [
+       "data",
+       "fighting_styles"
+      ],
+      "is": [
+       {
+        "source": "fighter",
+        "style": "archery"
+       }
+      ]
+     },
+     {
+      "at": [
+       "state",
+       "armor_class"
+      ],
+      "is": 16
+     }
+    ]
+   },
+   {
+    "name": "A Barbarian swaps a weapon mastery while learning another",
+    "starter": "barbarian",
+    "levels": [
+     {
+      "times": 2,
+      "picks": {
+       "class": "barbarian"
+      }
+     },
+     {
+      "picks": {
+       "class": "barbarian",
+       "option_replacement": {
+        "weapon_mastery": [
+         "handaxe"
+        ]
+       },
+       "choice": {
+        "weapon_mastery": [
+         "maul",
+         "trident"
+        ]
+       }
+      }
+     }
+    ],
+    "expect": [
+     {
+      "at": [
+       "data",
+       "weapon_masteries"
+      ],
+      "items": [
+       "greataxe",
+       "maul",
+       "trident"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "A Druid knows no flying form before level 8",
+    "starter": "druid",
+    "levels": [
+     {
+      "picks": {
+       "class": "druid",
+       "option_learning": {
+        "wild_shape_forms": [
+         "giant_rat",
+         "riding_horse",
+         "mastiff",
+         "bat"
+        ]
+       }
+      }
+     }
+    ],
+    "refused": {
+     "code": "option_unknown",
+     "choice": "option_learning.wild_shape_forms"
+    }
+   },
+   {
+    "name": "A Druid's four forms are on the sheet",
+    "starter": "druid",
+    "levels": [
+     {
+      "picks": {
+       "class": "druid",
+       "option_learning": {
+        "wild_shape_forms": [
+         "giant_rat",
+         "riding_horse",
+         "mastiff",
+         "wolf"
+        ]
+       }
+      }
+     }
+    ],
+    "expect": [
+     {
+      "at": [
+       "state",
+       "class_options"
+      ],
+      "length": 4
+     },
+     {
+      "at": [
+       "state",
+       "class_options"
+      ],
+      "has": {
+       "class_id": "druid",
+       "set": "wild_shape_forms",
+       "id": "riding_horse",
+       "name": "Riding Horse"
+      }
+     }
+    ]
+   },
+   {
+    "name": "Alert taken as a level 4 feat adds the Proficiency Bonus to Initiative",
+    "starter": "fighter",
+    "levels": [
+     {
+      "times": 2,
+      "picks": {
+       "class": "fighter"
+      }
+     },
+     {
+      "picks": {
+       "class": "fighter",
+       "feat": "alert"
+      }
+     }
+    ],
+    "expect": [
+     {
+      "at": [
+       "state",
+       "initiative_modifier"
+      ],
+      "is": 4
+     },
+     {
+      "at": [
+       "data",
+       "origin_feats"
+      ],
+      "has": "alert"
      }
     ]
    }

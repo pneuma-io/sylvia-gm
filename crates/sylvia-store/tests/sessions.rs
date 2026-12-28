@@ -13,7 +13,7 @@ use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::WriterRole;
 use sylvia_domain::session::{
     BuilderChatRecord, SessionContext, SessionMessage, SessionMessageKind, SessionRecord,
-    SessionRecordFields, SessionStatus,
+    SessionRecordFields, SessionStatus, RECORDS_SAVED_ID, RECORDS_UNSAVED_ID,
 };
 use sylvia_store::{AuthorityStore, StoreResult};
 
@@ -171,4 +171,37 @@ fn every_session_run_matches_python() {
         let differences = sylvia_compare::diff::compare(&reference, &candidate, 20);
         assert!(differences.is_empty(), "{name}: database differs from Python's: {differences:#?}");
     }
+}
+
+/// Every finished reply whose records weren't saved is found, whatever its identity begins with,
+/// until the evidence that they were saved follows; evidence of other kinds is left out.
+#[test]
+fn unsaved_records_are_found_for_every_reply_identity() {
+    let folder = common::work_folder("sessions-unsaved-records");
+    let database = folder.join("authority.sqlite3");
+    std::fs::write(&database, gunzip("seed")).unwrap();
+    let store = AuthorityStore::open_for_application_owner(&database, None).unwrap();
+    let session = json!({
+        "session_id": "dm-1", "campaign_id": "campaign-sessions", "role": "dm",
+        "provider_id": "synthetic.provider", "model_id": "synthetic.provider/model",
+        "status": "active", "scope": [],
+    });
+    store.create_agent_session(&record(&json!({ "record": session })).unwrap()).unwrap();
+    let append = |message_id: String, content: Json| {
+        let content = content.as_object().unwrap();
+        store.append_agent_message("dm-1", &message_id, SessionMessageKind::Evidence, content, None).unwrap();
+    };
+    let replies = ["0", "a", "z", "zz-9", "~", "\u{e9}", "\u{10ffff}"];
+    for reply in replies {
+        append(
+            format!("{RECORDS_UNSAVED_ID}{reply}"),
+            json!({"kind": "reply_records_unsaved", "unsaved": [reply]}),
+        );
+        append(format!("reply-records-{reply}"), json!({"kind": "other", "unsaved": ["other"]}));
+    }
+    assert_eq!(store.unsaved_records("campaign-sessions").unwrap(), replies);
+    for reply in replies {
+        append(format!("{RECORDS_SAVED_ID}{reply}"), json!({"kind": "reply_records_saved"}));
+    }
+    assert!(store.unsaved_records("campaign-sessions").unwrap().is_empty());
 }

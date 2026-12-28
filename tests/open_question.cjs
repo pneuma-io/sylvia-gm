@@ -44,72 +44,16 @@ const award = (id) =>
     evidence: 'The party drove off the wolves and reached the refuge.',
   });
 
-/**
- * The GM proposes the character's next level, everything they have now kept and `gains` added.
- * @param {string} id @param {number} index the character's place in the ready party
- * @param {Record<string, unknown>} gains
- */
-const propose = (id, index, gains) => {
-  const { participant, entity_state: state } = party[index].character;
-  const cls = participant.classes[0].id;
-  return call('level_up_srd_character', {
-    character: id,
-    character_state: id,
-    class_id: cls,
-    hp_method: 'fixed',
-    choices_summary: `${participant.name} takes the next ${cls} level.`,
-    ...(gains.expertise ? { expertise: gains.expertise } : {}),
-    build: [
-      {
-        abilities: participant.abilities,
-        skill_proficiencies: participant.skill_proficiencies,
-        tool_proficiencies: participant.tool_proficiencies,
-        weapon_proficiencies: participant.weapon_proficiencies,
-        weapon_masteries: participant.weapon_masteries ?? [],
-        saving_throw_proficiencies: participant.saving_throw_proficiencies,
-        armor_class: gains.armor_class,
-        speed: 30,
-        feature_hp_gain: 0,
-        mechanical_sources: `SRD 5.2.1 ${cls} class table, level 2.`,
-        spellcasting: gains.spellcasting,
-        resources: gains.resources,
-        prepared_spells: gains.prepared_spells ?? state.prepared_spells,
-        features: gains.features,
-      },
-    ],
-  });
-};
-
-const BARD = ['vicious_mockery', 'mage_hand', 'cure_wounds', 'dissonant_whispers', 'sleep', 'thunderwave', 'bane'];
-const CLERIC = ['guidance', 'light', 'healing_word'];
+/** The GM proposes the character's next level with these choices. @param {string} id @param {object} picks */
+const propose = (id, picks) => call('level_up_character', { character: id, character_state: id, picks });
 const proposeToPlayer = (/** @type {string} */ id) =>
-  propose(id, 0, {
-    armor_class: 13,
-    expertise: ['performance', 'persuasion'],
-    spellcasting: [
-      { source: 'bard', ability: 'charisma', spells: BARD },
-      { source: 'magic_initiate_cleric', ability: 'charisma', spells: CLERIC },
-    ],
-    resources: [
-      { id: 'bardic_inspiration', maximum: 3, source: 'bard' },
-      { id: 'spell_slot_1', maximum: 3, source: 'bard' },
-    ],
-    prepared_spells: [...BARD, ...CLERIC],
-    features: [
-      { id: 'expertise', source: 'bard', choice: 'performance, persuasion' },
-      { id: 'jack_of_all_trades', source: 'bard', choice: 'none' },
-    ],
+  propose(id, {
+    class: 'bard',
+    hit_points: 'fixed',
+    choice: { expertise: ['performance', 'persuasion'] },
+    spell_learning: { bard_spells: ['bane'] },
   });
-const proposeToCompanion = (/** @type {string} */ id) =>
-  propose(id, 1, {
-    armor_class: 17,
-    spellcasting: [],
-    resources: [{ id: 'action_surge', maximum: 1, source: 'fighter' }],
-    features: [
-      { id: 'action_surge', source: 'fighter', choice: 'none' },
-      { id: 'tactical_mind', source: 'fighter', choice: 'none' },
-    ],
-  });
+const proposeToCompanion = (/** @type {string} */ id) => propose(id, { class: 'fighter', hit_points: 'fixed' });
 /** The player's bard gives the companion a die, and the companion fails a check it could add it to. */
 const rollsAndIsAsked = (/** @type {{player: string, companion: string}} */ { player, companion }) =>
   call('use_srd_bardic_inspiration', {
@@ -229,6 +173,8 @@ async function press(page, method, label) {
   await card.getByRole('button', { name: label, exact: true }).click();
   const answer = await (await done).json();
   await settled(page);
+  // An answer can start a reply. The app is closed after the last one: closed during it, the turn would be interrupted.
+  await page.locator('#stop-btn').waitFor({ state: 'hidden', timeout: 120000 });
   return answer;
 }
 
@@ -303,14 +249,20 @@ test('a question is answered after typing, and set aside from the card and in wo
     assert.ok(box && box.x >= 0 && box.x + box.width <= 390, `the button is on the screen: ${JSON.stringify(box)}`);
     assert.match(await card.innerText(), /The action that asked does not happen, and nothing is spent\./);
     await shot(page, '4-phone-asked');
-    const turns = page.waitForRequest(
-      (request) => request.postDataJSON?.()?.method === 'respond_to_player_action',
-      { timeout: 4000 },
-    );
+    /** @type {string[]} */
+    const replies = [];
+    const watch = (/** @type {import('playwright').Request} */ request) => {
+      if (new URL(request.url()).pathname !== '/api/command') return;
+      const method = request.postDataJSON()?.method;
+      if (method === 'submit_session_input') replies.push(method);
+    };
+    page.on('request', watch);
     const aside = await press(page, 'set_mechanics_choice_aside', 'Set aside');
     assert.equal(aside.ok, true, JSON.stringify(aside).slice(0, 600));
     await page.locator(CARD).waitFor({ state: 'detached' });
-    await assert.rejects(turns, 'an action that did not happen starts no reply');
+    await page.waitForTimeout(4000);
+    page.off('request', watch);
+    assert.deepEqual(replies, [], 'an action that did not happen starts no reply');
     assert.equal(await page.locator(ENTRY).count(), 1);
     const entry = await page.locator(ENTRY).innerText();
     assert.match(entry, /Question set aside/);
@@ -353,12 +305,23 @@ test('a question is answered after typing, and set aside from the card and in wo
 test('after the app is closed and opened again', { skip: phase !== 'reopened' }, async () => {
   await inTheApp(async (page, ids) => {
     assert.equal(await page.locator(CARD).count(), 0, 'no question is open');
-    // The Story opens at its latest part; the rest is loaded when it is asked for.
-    const older = page.locator('[data-load-older]');
-    while ((await page.locator(ENTRY).count()) < 2 && (await older.count())) {
-      await older.click();
-      await settled(page);
-    }
+    // The Story opens at its latest part. The page loads the rest when its button is pressed and also when
+    // the top is reached, so finding the button and pressing it are one step.
+    const loaded = await page.waitForFunction(
+      (entry) => {
+        const older = document.querySelector('#chronology [data-chronology-key="older-history"]');
+        if (!older || document.querySelectorAll(entry).length >= 2) return 'loaded';
+        const button = /** @type {HTMLButtonElement | null} */ (older.querySelector('[data-load-older]'));
+        if (!button) return false;
+        if (/Could not/.test(button.innerText)) return 'refused';
+        button.click();
+        return false;
+      },
+      ENTRY,
+      { timeout: 60000, polling: 100 },
+    );
+    assert.equal(await loaded.jsonValue(), 'loaded', 'the page loads its older messages');
+    await settled(page);
     assert.equal(await page.locator(ENTRY).count(), 2, 'both entries are still told');
     const before = await levels(page);
     assert.deepEqual([before[PLAYER], before[COMPANION]], [2, 1]);

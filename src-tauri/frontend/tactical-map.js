@@ -5,17 +5,21 @@
   // ---- Imports ----
   const { lateBound, state } = window.SylviaState;
   const { escapeHtml } = window.SylviaDom;
+  const { bodyName } = window.SylviaCreatureNames;
   const {
     actionBindsActor,
     actorInitials,
     controlOffered,
     creatureDefeated,
+    creatureDownText,
     currentPanelRenderContext,
     entityTone,
     gamePanels,
+    mapActionGroup,
     mapLegendMarkup,
     mapStatusMarkup,
     mapTokenDecorations,
+    movementLeft,
     noActorReason,
     panelActionBlockedReason,
     panelActionCheckKey,
@@ -42,6 +46,12 @@
    *   querySelector(selectors: string): MapElement | null,
    *   querySelectorAll(selectors: string): NodeListOf<MapElement> } & HTMLElement} MapElement
    */
+
+  // At the corner of a figure: a small lying figure for a creature that is down, a cross for a dead one.
+  const BODY_MARKS = {
+    down: '<circle cx="4" cy="8" r="2"/><path d="M8 9h5M2.5 12.5h11"/>',
+    dead: '<path d="M4 4l8 8M12 4l-8 8"/>',
+  };
 
   /** @param {JsonRecord} data */
   function tacticalDimensions(data, continuous = false) {
@@ -174,7 +184,7 @@
       } else if (isDown && chosen && !Object.values(chosen.bindings || {}).includes('target')) {
         selection.target = null;
         next.lost = '';
-      } else Object.assign(next, { target: body.id, name: tacticalBodyName(body), lost: '' });
+      } else Object.assign(next, { target: body.id, name: bodyName(body), lost: '' });
     }
     if (Array.isArray(selection.targets)) selection.targets = selection.targets.filter((id) => !fell(id));
     aimRecords.set(aimRecordKey(surface), next);
@@ -256,33 +266,6 @@
       `left:${minX * 32}px;top:${minY * 32}px;` +
       `width:${Math.max(0, maxX - minX) * 32}px;height:${Math.max(0, maxY - minY) * 32}px`
     );
-  }
-  // A body's public name: its scene label, unless the scene labels it with a party member's
-  // internal id, when the member's own name reads instead.
-  /** @param {JsonRecord | null | undefined} item */
-  function tacticalBodyName(item) {
-    const label =
-      typeof item?.display?.label === 'string' && item.display.label.trim() ? item.display.label.trim() : '';
-    const candidates = [label, item?.id, item?.participant_ref, item?.metadata?.participant_ref].filter(
-      (value) => typeof value === 'string' && value,
-    );
-    if (label && label !== item?.id && !/^participant-[0-9a-f]+$/i.test(label)) return label;
-    for (const surface of state.panelProjection?.surfaces || []) {
-      for (const member of surface.data?.participants || []) {
-        if (candidates.includes(member.id) && typeof member.data?.name === 'string' && member.data.name)
-          return member.data.name;
-      }
-    }
-    // A creature the Ruleset keeps by the same id, such as an encounter's monster, has its own name.
-    for (const surface of state.panelProjection?.surfaces || []) {
-      const records = surface.data?.entities;
-      if (!records || Array.isArray(records) || typeof records !== 'object') continue;
-      for (const id of candidates) {
-        const name = records[id]?.name;
-        if (typeof name === 'string' && name.trim()) return name.trim();
-      }
-    }
-    return label || item?.id || '';
   }
   /** @param {JsonRecord} item @param {JsonRecord} data */
   function tacticalGeometryInfo(item, data) {
@@ -383,7 +366,10 @@
     const aim = tacticalCastChoices(surface, actor).find(
       (/** @type {JsonRecord} */ item) => item.spell === choice.spell,
     )?.targeting;
-    return aim && aim.action === view?.previewActionId ? aim : null;
+    if (!aim || aim.action !== view?.previewActionId) return null;
+    // Some areas grow with the slot: `sizes` gives the size for each.
+    const size = Object.hasOwn(aim.sizes || {}, choice.slot) ? aim.sizes[choice.slot] : aim.size;
+    return { ...aim, size };
   }
   /** @param {JsonRecord} surface @param {JsonRecord} selection */
   function castDirection(surface, selection) {
@@ -394,6 +380,16 @@
     const length = Math.hypot(x, y);
     return length > 0 && Number.isFinite(length) ? [x / length, y / length] : null;
   }
+  // How wide the aimed area is when the chosen point is its middle, in the map's unit. An area aimed in a
+  // direction from the caster has no such width.
+  /** @param {JsonRecord} surface */
+  function castAreaWidth(surface) {
+    const aim = selectedCastAim(surface);
+    if (!aim?.shape || !(aim.size > 0)) return 0;
+    if (['sphere', 'cylinder'].includes(aim.shape)) return aim.size * 2;
+    const action = surface.actions.find((/** @type {JsonRecord} */ item) => item.id === aim.action);
+    return Object.values(action?.bindings || {}).includes('orientation') ? 0 : aim.size;
+  }
   // The overlay describes the intended footprint. Only the saved scene can establish hits and cover.
   /** @param {JsonRecord} surface @param {JsonRecord} selection @param {Dimensions} dimensions */
   function castAreaOverlay(surface, selection, dimensions) {
@@ -403,11 +399,14 @@
     const size = aim.size * scale;
     const style =
       'fill="rgba(90, 205, 239, .21)" stroke="#83e4ff" stroke-width="2" stroke-dasharray="6 3" pointer-events="none"';
-    // Seen from above, a cylinder's footprint is its circle.
-    if (aim.shape === 'sphere' || aim.shape === 'cylinder') {
+    // Seen from above, a cylinder's footprint is its circle, and a cube's is its square.
+    const width = castAreaWidth(surface) * scale;
+    if (width) {
       const x = (selection.aim_point[0] - dimensions.lower[0]) * scale;
       const y = (selection.aim_point[1] - dimensions.lower[1]) * scale;
-      return `<circle data-cast-area="${aim.shape}" cx="${x}" cy="${y}" r="${size}" ${style}/>`;
+      return aim.shape === 'sphere' || aim.shape === 'cylinder'
+        ? `<circle data-cast-area="${aim.shape}" cx="${x}" cy="${y}" r="${size}" ${style}/>`
+        : `<rect data-cast-area="${aim.shape}" x="${x - width / 2}" y="${y - width / 2}" width="${width}" height="${width}" ${style}/>`;
     }
     const dir = castDirection(surface, selection);
     if (!dir || !['cube', 'cone', 'line'].includes(aim.shape)) return '';
@@ -558,7 +557,7 @@
       const items = kind === 'geometry' ? data.geometry : kind === 'entity' ? data.entities : [];
       const item = (items || []).find((/** @type {JsonRecord} */ entry) => entry.id === id);
       if (!item) return null;
-      if (kind === 'entity') return tacticalBodyName(item) || 'Unit';
+      if (kind === 'entity') return bodyName(item) || 'Unit';
       return typeof item.display?.label === 'string' && item.display.label.trim()
         ? item.display.label.trim()
         : kind === 'geometry'
@@ -602,12 +601,11 @@
     if (!selected.action) return 'No Ruleset map preview is available.';
     const guidance = tacticalSelectionGuidance(surface, selected.action);
     if (guidance) return `<div class="tactical-preview-guidance">${escapeHtml(guidance)}</div>`;
-    if (!selected.check || selected.check.pending) {
-      // While Sylvia is busy no check answers, even one already asked; say so rather than look stuck.
-      const gate = panelGateReason();
-      if (gate) return `<div class="tactical-preview-guidance">${escapeHtml(gate)}</div>`;
+    // While Sylvia is busy the line says so, even where the answer to an earlier check comes in late.
+    const gate = panelGateReason();
+    if (gate) return `<div class="tactical-preview-guidance">${escapeHtml(gate)}</div>`;
+    if (!selected.check || selected.check.pending)
       return `Checking ${escapeHtml(selected.action.label || selected.action.id)} preview…`;
-    }
     const preview = selected.check.map_preview;
     // A preview never changes state; the owner rechecks the action when it actually runs. A refused
     // preview shows only its reason: Queue and Commit are off with it.
@@ -997,10 +995,12 @@
     const chosenTargets = limit ? selection.targets || [] : [];
     const nameSlots =
       continuous && Array.isArray(data.entities) ? tacticalNameSlots(data.entities, dimensions) : new Map();
+    const spots = continuous && Array.isArray(data.entities) ? sharedSpots(data.entities, dimensions) : new Map();
     const entities = Array.isArray(data.entities)
       ? data.entities
           .map((item) => {
             const defeated = creatureDefeated(item.id);
+            const down = creatureDownText(item.id);
             const nameSlot = nameSlots.get(item.id);
             const actor = selection.actor === item.id;
             const target = limit ? chosenTargets.includes(item.id) : selection.target === item.id;
@@ -1008,10 +1008,10 @@
               state.crossSurfaceFocus &&
               state.crossSurfaceFocus.surfaceId === surfaceId &&
               state.crossSurfaceFocus.entityId === item.id;
-            const label = tacticalBodyName(item);
+            const label = bodyName(item);
             const space = item.occupied_space;
             const posture = [
-              defeated ? 'defeated' : '',
+              defeated ? 'dead' : down,
               tacticalPostureText(item, data),
               continuous ? `at ${item.position.join(', ')} ${data.map.grid.unit}` : '',
               continuous && space
@@ -1028,6 +1028,7 @@
               `data-tactical-entity="${escapeHtml(item.id)}" data-portrait-actor="${escapeHtml(item.id)}" data-tone="${entityTone(item.id, item.display)}" ` +
               `data-token-kind="${escapeHtml(item.display?.kind || 'unit')}" ` +
               (defeated ? 'data-defeated="" ' : '') +
+              (down ? 'data-down="" ' : '') +
               (nameSlot && nameSlot.slot !== 'below' ? `data-name-slot="${nameSlot.slot}" ` : '') +
               (continuous ? `data-space-state="${space?.status || 'physical'}" ` : '') +
               `aria-label="${escapeHtml(label)}${posture ? `, ${escapeHtml(posture)}` : ''}" ` +
@@ -1036,7 +1037,7 @@
                 item.position,
                 dimensions,
                 continuous ? null : undefined,
-              )}${continuous ? coordinateBodyStyle(item, dimensions, view.zoom) : ''}">${mapTokenDecorations(surface, item)}<span class="map-token-label" aria-hidden="true">${escapeHtml(actorInitials(label))}</span>` +
+              )}${continuous ? coordinateBodyStyle(item, dimensions, view.zoom, spots.get(item.id)) : ''}">${mapTokenDecorations(surface, item)}<span class="map-token-label" aria-hidden="true">${escapeHtml(actorInitials(label))}</span>` +
               `<span class="map-name-label" aria-hidden="true"${nameSlot?.width ? ` style="--name-room:${nameSlot.width}px"` : ''}>` +
               `${escapeHtml(label)}</span>` +
               (continuous && space?.status === 'unavailable'
@@ -1052,7 +1053,7 @@
           .join('')
       : '';
     const entityLabel = (/** @type {string} */ id) =>
-      tacticalBodyName(data.entities.find((/** @type {JsonRecord} */ entity) => entity.id === id)) || id;
+      bodyName(data.entities.find((/** @type {JsonRecord} */ entity) => entity.id === id)) || id;
     const selectedEntityLabel = (/** @type {string} */ id) => {
       const entity = data.entities.find((/** @type {JsonRecord} */ item) => item.id === id);
       const posture = [
@@ -1061,7 +1062,7 @@
       ]
         .filter(Boolean)
         .join('; ');
-      return `${tacticalBodyName(entity) || id}${posture ? ` (${posture})` : ''}`;
+      return `${bodyName(entity) || id}${posture ? ` (${posture})` : ''}`;
     };
     const actorOptions = data.entities.filter((/** @type {JsonRecord} */ entity) =>
       tacticalControlsActor(surface, entity.id),
@@ -1123,9 +1124,8 @@
                     `<button type="button" class="btn btn-secondary btn-sm network-return" ` +
                     `data-network-return-surface="${escapeHtml(binding.surface_id)}" ` +
                     `data-network-return-node="${escapeHtml(binding.node_id)}" ` +
-                    `aria-label="Open linked network node for ${escapeHtml(
-                      (entity.display && entity.display.label) || entity.id,
-                    )}">Network: ${escapeHtml((entity.display && entity.display.label) || entity.id)}</button>`,
+                    `aria-label="Open linked network node for ${escapeHtml(bodyName(entity))}">` +
+                    `Network: ${escapeHtml(bodyName(entity))}</button>`,
                 )
               : [],
           )
@@ -1174,7 +1174,7 @@
       (limit
         ? `<div class="tactical-selection-summary" aria-live="polite">Targets · ${chosenTargets.length} of ${limit} · ${escapeHtml(chosenTargets.map(entityLabel).join(', ') || 'Choose creatures on the map')}. Select again to remove.</div>`
         : aim?.shape
-          ? `<div class="tactical-selection-summary" aria-live="polite">${escapeHtml(aim.shape === 'sphere' || aim.shape === 'cylinder' ? 'Choose a center' : 'Choose a direction')} · ${escapeHtml(aim.size)} ${escapeHtml(data.map.grid.unit)} ${escapeHtml(aim.shape)} preview</div>`
+          ? `<div class="tactical-selection-summary" aria-live="polite">${escapeHtml(castAreaWidth(surface) ? 'Choose a center' : 'Choose a direction')} · ${escapeHtml(aim.size)} ${escapeHtml(data.map.grid.unit)} ${escapeHtml(aim.shape)} preview</div>`
           : selectedText
             ? `<div class="tactical-selection-summary" aria-live="polite">${escapeHtml('Target: ' + entityLabel(selection.target))}</div>`
             : '') +
@@ -1189,6 +1189,7 @@
       geometry +
       objectives +
       entities +
+      (Array.isArray(data.entities) ? tacticalBodyMarks(data.entities, dimensions, continuous, spots) : '') +
       (continuous && Array.isArray(selection.aim_point)
         ? `<span class="coordinate-point-marker" ` +
           `style="${tacticalPositionStyle(selection.aim_point, dimensions, 0.35)}" aria-hidden="true">+</span>`
@@ -1215,22 +1216,159 @@
         '</div></details>',
     );
   }
-  // Occupied space uses the owner's declared diameter; physical clearance remains separate.
-  /** @param {JsonRecord} entity @param {Dimensions} dimensions */
-  function coordinateBodyStyle(entity, dimensions, zoom = 1) {
-    const space = entity.occupied_space;
-    const interaction = `;--coordinate-hit-size:${28 / zoom}px`;
-    if (space) {
-      const size = space.status === 'declared' ? (space.diameter * 32) / dimensions.cellSize : 18;
-      return `;width:${size}px;height:${size}px;border-radius:50%;transform:translate(-50%, -50%)${interaction}`;
-    }
-    const footprint = entity.footprint;
+  // The marks of the dead and the downed lie over every figure's name, so a crowd doesn't hide them. A mark goes
+  // with its figure as it is drawn, on the outer side of one drawn beside another. Only where somebody else's
+  // living figure still lies over its own does it go beneath: that one would seem to be dead.
+  /**
+   * @param {JsonRecord[]} entities @param {Dimensions} dimensions @param {boolean} continuous
+   * @param {ReturnType<typeof sharedSpots>} spots
+   */
+  function tacticalBodyMarks(entities, dimensions, continuous, spots) {
+    const bodies = entities.map((item) => {
+      const spot = spots.get(item.id);
+      const [right, below] = spot?.shift || [0, 0];
+      return {
+        id: item.id,
+        dead: creatureDefeated(item.id),
+        over: Boolean(spot?.over),
+        x: ((item.position[0] - dimensions.lower[0]) / dimensions.cellSize) * 32 + right,
+        y: ((item.position[1] - dimensions.lower[1]) / dimensions.cellSize) * 32 + below,
+        side: [right < 0 ? -1 : 1, below < 0 ? -1 : 1],
+        half: (continuous ? tacticalBodyHalf(item, dimensions) : 0.36 * 32) * (spot?.scale || 1),
+      };
+    });
+    return bodies
+      .filter((body) => body.dead || creatureDownText(body.id))
+      .map((body) => {
+        const [x, y] = [body.x + body.side[0] * body.half * 0.9, body.y + body.side[1] * body.half * 0.66];
+        const beneath =
+          !body.over &&
+          bodies.some(
+            (other) =>
+              other !== body &&
+              !other.dead &&
+              // A much smaller figure over this one leaves its corner in view.
+              other.half * 1.5 > body.half &&
+              Math.hypot(other.x - body.x, other.y - body.y) < Math.max(other.half, body.half),
+          );
+        const kind = body.dead ? 'dead' : 'down';
+        return (
+          `<svg class="map-body-mark${beneath ? ' beneath' : ''}" data-body-mark="${kind}" ` +
+          `data-mark-of="${escapeHtml(body.id)}" viewBox="0 0 16 16" aria-hidden="true" ` +
+          `style="left:${x}px;top:${y}px;--mark-size:${(body.half * 2) / 3}px">${BODY_MARKS[kind]}</svg>`
+        );
+      })
+      .join('');
+  }
+  // Half a figure's height on the map, in world pixels.
+  /** @param {JsonRecord} item @param {Dimensions} dimensions @returns {number} */
+  function tacticalBodyHalf(item, dimensions) {
     const scale = 32 / dimensions.cellSize;
-    const width = footprint.kind === 'circle' ? footprint.radius * 2 : footprint.half_extents[0] * 2;
-    const depth = footprint.kind === 'circle' ? footprint.radius * 2 : footprint.half_extents[1] * 2;
+    if (item.occupied_space?.status === 'declared') return (item.occupied_space.diameter * scale) / 2;
+    if (item.footprint?.kind === 'circle') return item.footprint.radius * scale;
+    return Array.isArray(item.footprint?.half_extents) ? item.footprint.half_extents[1] * scale : 9;
+  }
+  // Occupied space uses the owner's declared diameter; physical clearance remains separate.
+  /**
+   * @param {JsonRecord} entity @param {Dimensions} dimensions @param {number} [zoom]
+   * @param {{ shift?: number[], scale?: number, reach?: number, over?: boolean } | null} [spot]
+   */
+  function coordinateBodyStyle(entity, dimensions, zoom = 1, spot = null) {
+    const [width, depth] = coordinateBodySize(entity, dimensions).map((side) => side * (spot?.scale || 1));
+    const round = entity.occupied_space || entity.footprint.kind === 'circle';
+    const [x, y] = spot?.shift || [0, 0];
+    const place = x || y ? `translate(calc(-50% + ${x}px), calc(-50% + ${y}px))` : 'translate(-50%, -50%)';
     return (
-      `;width:${width * scale}px;height:${depth * scale}px;` +
-      `border-radius:${footprint.kind === 'circle' ? '50%' : '3px'};transform:translate(-50%, -50%)${interaction}`
+      `;width:${width}px;height:${depth}px;border-radius:${round ? '50%' : '3px'};transform:${place}` +
+      `;--coordinate-hit-size:${Math.min(28 / zoom, spot?.reach || Infinity)}px${spot?.over ? ';z-index:9' : ''}`
+    );
+  }
+  /** @param {JsonRecord} entity @param {Dimensions} dimensions @returns {[number, number]} */
+  function coordinateBodySize(entity, dimensions) {
+    const scale = 32 / dimensions.cellSize;
+    const space = entity.occupied_space;
+    if (space) return space.status === 'declared' ? [space.diameter * scale, space.diameter * scale] : [18, 18];
+    const footprint = entity.footprint;
+    if (footprint.kind === 'circle') return [footprint.radius * 2 * scale, footprint.radius * 2 * scale];
+    return [footprint.half_extents[0] * 2 * scale, footprint.half_extents[1] * 2 * scale];
+  }
+  /**
+   * How to draw the figures that stand on one spot, so that each can be seen and picked: those of about
+   * one size smaller and side by side, and a small one over a much larger one. Only the drawing moves:
+   * every distance, line and label still goes by the saved place. A figure alone on its spot has no entry.
+   * @param {JsonRecord[]} entities @param {Dimensions} dimensions
+   * @returns {Map<string, { shift?: number[], scale?: number, reach?: number, over?: boolean }>}
+   */
+  function sharedSpots(entities, dimensions) {
+    const spots = new Map();
+    const bodies = entities
+      .filter((item) => Array.isArray(item.position) && item.position.slice(0, 2).every(Number.isFinite))
+      .map((item) => ({
+        id: item.id,
+        size: Math.min(...coordinateBodySize(item, dimensions)),
+        x: (item.position[0] * 32) / dimensions.cellSize,
+        y: (item.position[1] * 32) / dimensions.cellSize,
+        down: Number(creatureDefeated(item.id)),
+      }))
+      // The larger first; among equals a defeated one last, so the living keep their place in a group.
+      .sort((a, b) => b.size - a.size || a.down - b.down);
+    /** @type {(typeof bodies)[]} */
+    const groups = [];
+    for (const body of bodies) {
+      const away = (/** @type {(typeof bodies)[0]} */ other) => Math.hypot(body.x - other.x, body.y - other.y);
+      const group = groups.find(([first]) => first.size < body.size * 1.5 && away(first) < body.size * 0.4);
+      if (group) group.push(body);
+      else groups.push([body]);
+      if (bodies.some((other) => other.size >= body.size * 1.5 && away(other) < other.size / 2))
+        spots.set(body.id, { over: true });
+    }
+    for (const group of groups.filter((all) => all.length > 1)) {
+      const size = group[0].size;
+      const out = size * 0.4;
+      // Neighbours about the middle are this far apart, so no figure's place to press covers another's.
+      const reach = 2 * out * Math.sin(Math.PI / group.length);
+      group.forEach((body, index) => {
+        const angle = Math.PI / 4 + (index * 2 * Math.PI) / group.length;
+        const shift = [Math.cos(angle), Math.sin(angle)].map((part) => Math.round(part * out * 100) / 100);
+        spots.set(body.id, { ...spots.get(body.id), shift, scale: 0.6, reach: Math.max(reach, size * 0.6) });
+      });
+    }
+    return spots;
+  }
+  /**
+   * The point a click on open ground chooses: the place clicked, to a tenth of a foot, which is finer than
+   * the mouse. For a move, the creature stays whole on the map, and a place that reads as the last foot it
+   * has left is that foot: "30 ft" is never refused with 30 ft to move.
+   * @param {JsonRecord} surface @param {JsonRecord} view @param {Dimensions} dimensions @param {number[]} clicked
+   */
+  function tacticalGroundPoint(surface, view, dimensions, clicked) {
+    const { actor: chosen } = tacticalSelection(surface);
+    const actor = surface.data.entities.find((/** @type {JsonRecord} */ item) => item.id === chosen);
+    const moving = mapActionGroup(tacticalPreviewState(surface, view).action || {}) === 'move';
+    const body = moving && actor?.footprint;
+    const half = body?.half_extents || (body?.radius ? [body.radius, body.radius] : [0, 0]);
+    const tenths = dimensions.cellSize / 50;
+    /** @param {number[]} point @param {(value: number, axis: number) => number} round */
+    const placed = (point, round) =>
+      point.map((value, axis) => {
+        if (axis === 2) return value;
+        const [least, most] = [dimensions.lower[axis] + half[axis], dimensions.upper[axis] - half[axis]];
+        const near = Number((round(value / tenths, axis) * tenths).toFixed(4)) + 0;
+        return least > most ? near : Math.max(least, Math.min(most, near));
+      });
+    const point = placed(clicked, Math.round);
+    const fight = state.panelProjection?.surfaces?.find(
+      (/** @type {JsonRecord} */ item) => item.renderer === 'encounter',
+    );
+    const left = moving ? movementLeft(fight?.data?.combat) : undefined;
+    if (left === undefined || !actor?.position) return point;
+    const way = [point[0] - actor.position[0], point[1] - actor.position[1]];
+    const far = Math.hypot(way[0], way[1]);
+    if (far <= left || far - left >= 0.5) return point;
+    // Rounded towards the creature, so that rounding never adds a tenth to the way.
+    return placed(
+      [actor.position[0] + (way[0] * left) / far, actor.position[1] + (way[1] * left) / far, point[2]],
+      (value, axis) => (way[axis] > 0 ? Math.floor(value + 1e-6) : Math.ceil(value - 1e-6)),
     );
   }
   // Coordinate fields provide precise and keyboard-accessible 3D intent without grid snapping.
@@ -1421,21 +1559,14 @@
         item,
         x: ((item.position[0] - dimensions.lower[0]) / dimensions.cellSize) * 32,
         y: ((item.position[1] - dimensions.lower[1]) / dimensions.cellSize) * 32,
-        half:
-          item.occupied_space?.status === 'declared'
-            ? (item.occupied_space.diameter * 16) / dimensions.cellSize
-            : item.footprint?.kind === 'circle'
-              ? (item.footprint.radius * 32) / dimensions.cellSize
-              : Array.isArray(item.footprint?.half_extents)
-                ? (item.footprint.half_extents[1] * 32) / dimensions.cellSize
-                : 9,
+        half: tacticalBodyHalf(item, dimensions),
       }))
       // Living bodies, then the rest, so a defeated body's name gives way.
       .sort(
         (a, b) => Number(creatureDefeated(a.item.id)) - Number(creatureDefeated(b.item.id)) || a.y - b.y || a.x - b.x,
       );
     for (const body of bodies) {
-      const full = Math.min(140, tacticalBodyName(body.item).length * 6 + 10);
+      const full = Math.min(140, bodyName(body.item).length * 6 + 10);
       /** @param {string} slot @param {number} width */
       const box = (slot, width) => {
         const top = slot === 'below' ? body.y + body.half + 3 : body.y - body.half - 17;
@@ -1880,34 +2011,16 @@
           const actor = surface.data.entities.find(
             (/** @type {JsonRecord} */ item) => item.id === tacticalSelection(surface).actor,
           );
-          // A ground click lands on the nearest grid point at the acting character's own height, so a
-          // move covers whole squares and never inherits a target's aim height.
-          const gridOrigin = surface.data.map.grid?.origin;
-          const origin =
-            Array.isArray(gridOrigin) && gridOrigin.length >= 2 && gridOrigin.slice(0, 2).every(Number.isFinite)
-              ? gridOrigin
-              : dimensions.lower;
-          const snap = (/** @type {number} */ value, /** @type {number} */ axis) =>
-            Math.min(
-              dimensions.upper[axis],
-              Math.max(
-                dimensions.lower[axis],
-                origin[axis] + Math.round((value - origin[axis]) / dimensions.cellSize) * dimensions.cellSize,
-              ),
-            );
-          selectPoint([
-            snap(
+          selectPoint(
+            tacticalGroundPoint(surface, view, dimensions, [
               dimensions.lower[0] +
                 ((event.clientX - rect.left) / rect.width) * (dimensions.upper[0] - dimensions.lower[0]),
-              0,
-            ),
-            snap(
               dimensions.lower[1] +
                 ((event.clientY - rect.top) / rect.height) * (dimensions.upper[1] - dimensions.lower[1]),
-              1,
-            ),
-            actor?.position[2] ?? dimensions.lower[2],
-          ]);
+              // At the acting character's own height, never a target's aim height.
+              actor?.position[2] ?? dimensions.lower[2],
+            ]),
+          );
         });
       }
       panel.querySelectorAll('[data-tactical-cell]').forEach((button) => {
@@ -1999,7 +2112,6 @@
   // ---- Public API ----
   window.SylviaTacticalMap = {
     captureTacticalPreviewHeights,
-    tacticalBodyName,
     castTemplate,
     mapCastableSpells,
     tacticalCastChoice,

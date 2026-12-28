@@ -1,0 +1,2 @@
+# The trial of a level moved out of the level card's file, and the new file names the untyped map it already used.
+json-maps crates/sylvia-app +1

@@ -7,7 +7,8 @@
 //! The numbers come from the Ruleset, so no page works out a bonus. What can't be worked out is
 //! left out, never shown as nothing or zero.
 
-use super::actions::{participant_context, ActionError};
+use super::actions::ActionError;
+use super::common::participant_context;
 use super::content_reads::{catalog_on, CatalogTool};
 use crate::package_mechanic::{ControlNames, PlayerActionChecker};
 use crate::ruleset_check::panel_characters::{CHARACTER_ROOTS, CHOICE_ROOTS};
@@ -48,9 +49,9 @@ pub(super) fn fill(
         let Some(declared) = surface.get("source").and_then(declared_lines) else { continue };
         let groups: BTreeMap<String, LineGroup> =
             serde_json::from_value(declared.clone()).unwrap_or_default();
-        let Some(data) = surface.get_mut("data") else { continue };
+        let Some(data) = surface.get_mut("data").and_then(Json::as_object_mut) else { continue };
         let mut lines: BTreeMap<String, BTreeMap<&str, Group>> = BTreeMap::new();
-        for character in shown(data) {
+        for character in shown(data.values()) {
             let Some(participant) =
                 campaign.participants.iter().find(|item| item.participant_id() == character)
             else {
@@ -78,14 +79,14 @@ pub(super) fn fill(
                 .collect();
             lines.insert(character, worked_out);
         }
-        data[CHARACTER_LINES] = serde_json::to_value(lines).unwrap_or(Json::Null);
+        data.insert(CHARACTER_LINES.into(), serde_json::to_value(lines).unwrap_or(Json::Null));
     }
     Ok(())
 }
 
 /// The characters a panel may show: every id in the lists of its data. Only a participant's is used.
-fn shown(data: &Json) -> Vec<String> {
-    let lists = data.as_object().into_iter().flat_map(|fields| fields.values()).filter_map(Json::as_array);
+fn shown<'a>(data: impl Iterator<Item = &'a Json>) -> Vec<String> {
+    let lists = data.filter_map(Json::as_array);
     let mut ids: Vec<String> =
         lists.flatten().filter_map(|item| item["id"].as_str().map(str::to_owned)).collect();
     ids.sort_unstable();
@@ -104,7 +105,7 @@ fn worked_out(group: &LineGroup, checker: &PlayerActionChecker, names: &mut Cont
     let Some(Json::Array(values)) = checker.evaluate(&group.from, names) else { return None };
     let mut rows = Vec::new();
     for value in values {
-        names.insert(value_name, value);
+        names.insert(value_name, &value);
         let read = |expression: &Option<String>| checker.evaluate(expression.as_deref()?, names);
         let words = |found: Option<Json>| {
             found.and_then(|found| found.as_str().map(str::to_owned)).filter(|text| !text.is_empty())

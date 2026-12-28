@@ -475,7 +475,7 @@ fn open_main_window(
                         api.prevent_close();
                         if error == OWNER_CLOSE_PENDING || error == OWNER_CLOSE_PIPE_CLOSED {
                             if let Some(window) = panel_app.get_webview_window("main") {
-                                let _ = window.set_title("Sylvia GM - waiting for owner cleanup");
+                                let _ = window.set_title(exports::FINISHING_TITLE);
                             }
                         } else {
                             if error != OWNER_CLOSE_NO_ACK { owner.close_requested.store(false, Ordering::Release); }
@@ -565,12 +565,14 @@ fn invoke_handler() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + 
         commands::panels::execute_panel_action,
         commands::panels::preview_panel_action,
         commands::panels::panel_action_receipt,
+        commands::panels::character_offer,
         commands::panels::execute_player_action,
         commands::panels::preview_player_action,
         commands::panels::resolve_mechanics_choice,
         commands::panels::set_mechanics_choice_aside,
         commands::sessions::session_context,
         commands::sessions::session_history_page,
+        commands::sessions::opening_size,
         commands::sessions::inspect_provider_thinking,
         commands::sessions::steer_session,
         commands::packages::package_candidates,
@@ -616,8 +618,10 @@ fn invoke_handler() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + 
         commands::providers::set_chat_defaults,
         commands::packages::install_package,
         commands::packages::install_package_file,
-        commands::builder::preview_character_card_file,
-        commands::builder::confirm_character_card_import,
+        commands::builder::open_import_review,
+        commands::builder::read_import_review,
+        commands::builder::save_import_review_item,
+        commands::builder::close_import_review,
         commands::builder::start_import_repair,
         commands::builder::ingest_builder_sources,
         commands::campaigns::campaign_party_options,
@@ -686,7 +690,7 @@ fn on_run_event(app: &tauri::AppHandle, event: tauri::RunEvent) {
             if let Err(error) = result {
                 if error == OWNER_CLOSE_PENDING || error == OWNER_CLOSE_PIPE_CLOSED {
                     if let Some(window) = app.get_webview_window("main") {
-                        let _ = window.set_title("Sylvia GM - waiting for owner cleanup");
+                        let _ = window.set_title(exports::FINISHING_TITLE);
                     }
                 } else {
                     if error != OWNER_CLOSE_NO_ACK {

@@ -72,6 +72,7 @@ fn declarations(specs: &Json) -> Vec<StateSchema> {
                     target: strings(&reference[2]),
                 })
                 .collect(),
+            example: None,
             required: item["required"].as_bool().unwrap(),
             visibility: "public".into(),
         })

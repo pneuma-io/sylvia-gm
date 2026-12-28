@@ -6,12 +6,17 @@ use serde_json::{json, Value as J};
 use std::path::{Path, PathBuf};
 use sylvia_agent::builder::ruleset_tests::{prepare_campaign, run_scenario};
 use sylvia_app::authority::actions::set_aside::set_mechanics_choice_aside;
-use sylvia_app::authority::actions::{execute_action, ActionError, ActionExecution};
+use sylvia_app::authority::actions::{
+    execute_action, resolve_mechanics_choice, ActionError, ActionExecution,
+};
 use sylvia_app::authority::campaign_creation::create_campaign;
 use sylvia_app::authority::snapshots;
 use sylvia_app::package_materialization::materialize_package_archive;
 use sylvia_app::ruleset_source::compile_ruleset_source;
-use sylvia_domain::authority::{ActionCommand, CampaignSnapshot, SetMechanicsChoiceAsideCommand, WriterRole};
+use sylvia_domain::authority::{
+    ActionCommand, CampaignSnapshot, ResolveMechanicsChoiceCommand, SetMechanicsChoiceAsideCommand,
+    WriterRole,
+};
 use sylvia_domain::DomainError;
 use sylvia_owner::ruleset_test_worker::scenario_owner;
 use sylvia_store::{AuthorityStore, StoreHandle, StoreThread};
@@ -21,7 +26,8 @@ const PACKAGE: &str = "example.ferry";
 const OWNER: &str = "ferry-owner";
 
 /// `log_crossing` and `swear_in` meet the same mistake: no toll is posted for the port of Heron.
-/// Only `swear_in` says that it must be right or not happen. `walk_deck` has another: in the `part` of
+/// Only `swear_in` says that it must be right or not happen, and `pledge_crossing`, which asks the player
+/// first. `walk_deck` has another: in the `part` of
 /// the walk it is told, it goes over a list that grows with every step.
 const SOURCE: &str = "format: 1
 id: example.ferry
@@ -45,6 +51,22 @@ mechanic_families:
     effects:
     - set: {field: state.port, value: port}
     - set: {field: state.toll, value: 'definitions.tolls[port]'}
+    narrative: {}
+  pledge:
+    parameters:
+    - {name: port, type: string, source: choice}
+    pre_conditions: []
+    failed_values: refuse
+    effects:
+    - request_choice:
+        choice_id: pledge
+        prompt: Pledge the crossing?
+        options: [{id: pledge, label: Pledge it}, {id: keep, label: Not yet}]
+      store_as: _answer
+    - condition: _answer == 'pledge'
+      on_true:
+      - set: {field: state.toll, value: 'definitions.tolls[port]'}
+      on_false: []
     narrative: {}
   walk:
     parameters:
@@ -104,6 +126,10 @@ public_actions:
    reference_availability: included, gameplay_resolution: engine_family, deterministic_part: null,
    gm_part: null}
 - {name: log_crossing, family: crossing, description: Log a crossing., configure: {},
+   capability: example.ferry.log, state_predicates: [], turn_statuses: [open], writers: [dm],
+   reference_availability: included, gameplay_resolution: engine_family, deterministic_part: null,
+   gm_part: null}
+- {name: pledge_crossing, family: pledge, description: Pledge a crossing., configure: {},
    capability: example.ferry.log, state_predicates: [], turn_statuses: [open], writers: [dm],
    reference_availability: included, gameplay_resolution: engine_family, deterministic_part: null,
    gm_part: null}
@@ -240,6 +266,52 @@ async fn an_action_that_must_be_right_is_refused_whole() {
     let [record] = &kept[..] else { panic!("one record, not {kept:?}") };
     assert_eq!((&record["rule"], &record["value"]), (&json!("swear_in"), &json!("definitions.tolls[port]")));
     assert_eq!(record["refused"], true);
+    drop(store);
+    tokio::task::spawn_blocking(move || thread.join()).await.unwrap();
+}
+
+/// The player says yes, and the rules can't work the rest out. They are told that nothing changed, the question
+/// stays open, and the private record names the rule and the value. A no needs neither.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_yes_the_rules_cannot_carry_out_leaves_a_record_of_the_rule() {
+    let folder = Scratch::new("pledged");
+    let (store, thread) = ferry(&folder.0, json!({"port": "Gull", "toll": 3})).await;
+    let Ok(ActionExecution::AwaitingChoice(_)) =
+        call(&store, "pledge_crossing", json!({"port": "Heron"})).await
+    else {
+        panic!("the player is asked")
+    };
+    let answer = async |option: &str| {
+        let pending = store.call(|store| store.pending_mechanics_action(CAMPAIGN)).await.unwrap().unwrap();
+        let command = ResolveMechanicsChoiceCommand {
+            campaign_id: CAMPAIGN.into(),
+            action_id: pending.action_id.clone(),
+            resolution_id: format!("answer-{option}"),
+            owner_id: OWNER.into(),
+            expected_revision: pending.basis_revision,
+            choice_id: pending.choice.choice_id.clone(),
+            option_id: option.into(),
+            session_id: None,
+            choice_sequence: 0,
+        };
+        resolve_mechanics_choice(&store, OWNER, &command).await
+    };
+    let Err(refused) = answer("pledge").await else { panic!("the pledge is refused") };
+    assert_eq!(
+        refused.into_coded().message,
+        "Sylvia could not carry it out, so nothing changed and the choice is still open"
+    );
+    assert_eq!(log(&snapshot(&store).await), json!({"port": "Gull", "toll": 3}));
+    let named = |kept: &[J]| {
+        let [record] = kept else { panic!("one record, not {kept:?}") };
+        assert_eq!(
+            (&record["rule"], &record["value"], &record["refused"]),
+            (&json!("pledge_crossing"), &json!("definitions.tolls[port]"), &json!(true))
+        );
+    };
+    named(&store.narration().mechanics_diagnostics());
+    assert!(matches!(answer("keep").await, Ok(ActionExecution::Receipt(_))));
+    named(&store.narration().mechanics_diagnostics());
     drop(store);
     tokio::task::spawn_blocking(move || thread.join()).await.unwrap();
 }

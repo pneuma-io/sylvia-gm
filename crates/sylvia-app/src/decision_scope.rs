@@ -3,6 +3,7 @@
 //! Every projection reads a campaign's state, participants and revision, so it takes the
 //! [`CampaignState`] that both `CampaignSnapshot` and `CampaignDisplaySnapshot` hold.
 
+use std::collections::BTreeSet;
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{
     CampaignState, ModelDecisionActor, ModelDecisionBoundary, ModelDecisionOwner, Participant,
@@ -46,6 +47,19 @@ fn state_reference(state: &JsonMap, reference: &Json) -> Json {
         };
     }
     current
+}
+
+/// The value [`state_reference`] finds, to change it.
+fn state_reference_mut<'a>(state: &'a mut JsonMap, reference: &Json) -> Option<&'a mut Json> {
+    let namespace = python_text(&reference["namespace"]);
+    let key = python_text(&reference["key"]);
+    let whole = format!("{namespace}.{key}");
+    if state.contains_key(&whole) {
+        return state.get_mut(&whole);
+    }
+    let mut steps = key.split('.');
+    let root = state.get_mut(&format!("{namespace}.{}", steps.next()?))?;
+    steps.try_fold(root, |value, step| value.as_object_mut()?.get_mut(step))
 }
 
 fn has_text(value: Option<&Json>) -> Option<&str> {
@@ -205,6 +219,18 @@ fn project_legacy_actor_boundary(
     }))
 }
 
+/// `queue` with each event's `intent` as the declaration's own. A campaign that took newer rules
+/// keeps the action name its events were saved with, and only the declared action is admitted.
+fn named_events(queue: &[Json], intent: &Json) -> Vec<Json> {
+    let mut events = queue.to_vec();
+    if intent.is_string() {
+        for saved in events.iter_mut().filter_map(|event| event.get_mut("intent")) {
+            *saved = intent.clone();
+        }
+    }
+    events
+}
+
 /// Pending package-owned character events, before ordinary play decisions.
 pub fn project_campaign_preparation_scope(
     snapshot: &CampaignState,
@@ -234,7 +260,7 @@ pub fn project_campaign_preparation_scope(
         let mut entry = JsonMap::new();
         entry.insert("actor_id".into(), Json::String(actor.actor_id.clone()));
         entry.insert("actor_name".into(), Json::String(actor.actor_name.clone()));
-        entry.insert("events".into(), Json::Array(queue.clone()));
+        entry.insert("events".into(), Json::Array(named_events(queue, field(preparation, "intent"))));
         events.push(Json::Object(entry));
         actors.push(actor);
     }
@@ -253,6 +279,24 @@ pub fn project_campaign_preparation_scope(
         eligible_actors: actors,
         preparation: Some(projected),
     }))
+}
+
+/// `snapshot` with nothing queued for these characters.
+pub(crate) fn without_queued(
+    snapshot: &CampaignState,
+    declared: &JsonMap,
+    characters: &BTreeSet<String>,
+) -> CampaignState {
+    let mut state = snapshot.clone();
+    let reference = field(declared, "actor_entities");
+    let queue_field = python_text(&field(declared, "preparation")["queue_field"]);
+    let Some(Json::Object(entities)) = state_reference_mut(&mut state.state, reference) else { return state };
+    for character in characters {
+        if let Some(Json::Object(entity)) = entities.get_mut(character) {
+            entity.insert(queue_field.clone(), Json::Array(Vec::new()));
+        }
+    }
+    state
 }
 
 /// The preparation scope, the side scope or its legacy actor form.
@@ -333,6 +377,36 @@ pub fn project_player_control_scope(snapshot: &CampaignState, declared: &JsonMap
     scope.insert("focused_actor_id".into(), Json::Null);
     scope.insert("actors".into(), Json::Array(Vec::new()));
     Ok(scope)
+}
+
+/// The names of the characters the player controls, when every one of them is out of play: the
+/// Ruleset's `out_of_play` names the field of a character's state that says so, and the value it
+/// then has. Empty while one is in play, or when the Ruleset declares nothing.
+pub fn players_out_of_play(snapshot: &CampaignState, declared: &JsonMap) -> Vec<String> {
+    let Some(Json::Object(out)) = declared.get("out_of_play") else { return Vec::new() };
+    let players = player_viewer_ids(snapshot, Some(declared));
+    let entities = state_reference(&snapshot.state, field(declared, "actor_entities"));
+    let link = declared
+        .get("participant_control")
+        .and_then(|control| control.get("actor_participant_field"))
+        .and_then(Json::as_str);
+    let mut names = Vec::new();
+    for player in &players {
+        let mut characters = entities.as_object().into_iter().flatten().filter(|(id, character)| {
+            link.map_or(Some(id.as_str()), |link| character.get(link).and_then(Json::as_str))
+                == Some(player.as_str())
+        });
+        let gone = |character: &Json| {
+            let value = character.get(python_text(field(out, "field")));
+            value.is_some_and(|value| same_value(value, field(out, "equals")))
+        };
+        let Some((_, Json::Object(first))) = characters.next() else { return Vec::new() };
+        if !gone(&Json::Object(first.clone())) || !characters.all(|(_, character)| gone(character)) {
+            return Vec::new();
+        }
+        names.push(actor_name(player, first, &snapshot.participants));
+    }
+    names
 }
 
 /// The player's participants, whoever's turn it is.

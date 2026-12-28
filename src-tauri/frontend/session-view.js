@@ -28,10 +28,19 @@
     'hideConstructionPanel',
     'resumeGuidedCampaignDraft',
   ]);
-  const { refreshSessionInputAdmission, selectedIndexEntry, selectedSessionEntry } = lateBound(
-    'SylviaCampaignActions',
-    ['refreshSessionInputAdmission', 'selectedIndexEntry', 'selectedSessionEntry'],
-  );
+  const {
+    forgetMeasuredStart,
+    recheckWaitingStart,
+    refreshSessionInputAdmission,
+    selectedIndexEntry,
+    selectedSessionEntry,
+  } = lateBound('SylviaCampaignActions', [
+    'forgetMeasuredStart',
+    'recheckWaitingStart',
+    'refreshSessionInputAdmission',
+    'selectedIndexEntry',
+    'selectedSessionEntry',
+  ]);
   const { restoreSelectedSessionDraft, saveSelectedSessionDraft, submitInput } = lateBound('SylviaPlayLoop', [
     'restoreSelectedSessionDraft',
     'saveSelectedSessionDraft',
@@ -91,6 +100,30 @@
       if (selectedCampaignOpening() === opening) void openCampaign(opening.campaignId, opening.sessionId);
     });
     refreshSessionInputAdmission();
+  }
+  /**
+   * Say that the open campaign's panels can't be read, with Retry, as an opening that fails does. A chat that
+   * was only refreshed has no opening, so it gets one here. False when no campaign's chat is open.
+   */
+  function panelsUnread() {
+    if (window.__sylviaPanelContext || state.view !== 'session' || state.activeSessionRole !== 'dm') return false;
+    if (!selectedCampaignOpening())
+      state.campaignOpening = {
+        id: crypto.randomUUID(),
+        campaignId: state.activeCampaignId,
+        sessionId: state.activeSessionId,
+        history: 'ready',
+        snapshot: 'ready',
+        panels: 'ready',
+      };
+    const opening = selectedCampaignOpening();
+    if (opening?.panels !== 'error') updateCampaignOpening(opening, 'panels', 'error');
+    return true;
+  }
+  /** The panels that couldn't be read are drawn after all. */
+  function panelsReadAgain() {
+    const opening = selectedCampaignOpening();
+    if (opening?.panels === 'error') updateCampaignOpening(opening, 'panels', 'ready');
   }
   // ---- Open a campaign session and render its authoritative projection ----
   /** @param {string} campaignId @param {string | null} [sessionId] */
@@ -155,6 +188,7 @@
     state.campaignOpening = opening;
     $('campaign-loading-status').hidden = true;
     if (openingSelection) {
+      forgetMeasuredStart(state.activeSessionId);
       const openingName = indexEntry?.display_name || 'Campaign';
       $('session-title').textContent = openingName;
       updateChronology(
@@ -201,6 +235,7 @@
         $('session-title').textContent = displayName || 'Campaign';
         updateLifecycleControls(indexEntry, snap);
         updateCampaignOpening(opening, 'snapshot', 'ready');
+        void recheckWaitingStart();
       } catch {
         if (!stillSelected()) return;
         updateCampaignOpening(opening, 'snapshot', 'error');
@@ -212,9 +247,9 @@
       if (state.activeSessionRole === 'dm') {
         const loaded = await renderRulesetPanels(campaignId, true, opening?.id);
         if (!stillSelected()) return;
-        updateCampaignOpening(opening, 'panels', loaded ? 'ready' : 'error');
-        if (!loaded && opening)
-          renderRulesetPanelProjection(gamePanels().loading(campaignId, openingSessionId, 'error'));
+        // No answer means a newer read overtook this one and draws the panels itself: nothing failed.
+        // A read that failed has said so already.
+        if (loaded !== false) updateCampaignOpening(opening, 'panels', 'ready');
       }
     };
     await Promise.all([
@@ -436,6 +471,7 @@
       'wheel',
       (/** @type {Event} */ event) => {
         gesture();
+        if (chronologyHoldsForm(container)) return;
         // Upward wheel at the bottom: the player is leaving, even before the scroll lands.
         if (/** @type {WheelEvent} */ (event).deltaY < 0 && container.scrollTop > 0) follow.latest = false;
       },
@@ -460,6 +496,10 @@
       'scroll',
       () => {
         if (!container.clientHeight) return;
+        if (chronologyHoldsForm(container)) {
+          settleChronology(container);
+          return;
+        }
         // Story's own writes (pinning to the newest reply, keeping a reader's card in place) are
         // not the player's choice, and neither is the browser clamping the view when Story's box
         // changes size. In a steady box, a scroll is the player's; while the text grows or
@@ -552,6 +592,13 @@
   function settleChronology(container) {
     const follow = chronologyFollow(container);
     if (!container.clientHeight) return;
+    if (chronologyHoldsForm(container)) {
+      // The Story that takes the form's place opens at its newest reply.
+      follow.latest = true;
+      follow.anchor = null;
+      updateStoryJump(container);
+      return;
+    }
     follow.resize?.observe(container);
     for (const card of Array.from(container.children)) follow.resize?.observe(card);
     if (follow.latest && !storySelecting(container, follow)) {
@@ -577,6 +624,27 @@
     follow.content = container.scrollHeight;
     updateStoryJump(container);
   }
+  // A card to be read from its top, such as one the player must answer: Story shows its first line
+  // even where the whole card doesn't fit, and holds it there until the player scrolls.
+  /** @param {HTMLElement} card */
+  function readStoryFrom(card) {
+    const container = /** @type {HTMLElement} */ (card.parentElement);
+    const follow = chronologyFollow(container);
+    follow.latest = false;
+    follow.anchor = { card, key: card.dataset.chronologyKey || '', offset: 20 };
+    settleChronology(container);
+  }
+
+  // Whether a form (marked `data-story-form`) is showing in Story's place. A form has no newest reply
+  // to follow or jump to: it scrolls only where the player takes it. A hidden one changes nothing.
+  /** @param {Element} container */
+  function chronologyHoldsForm(container) {
+    return Array.from(container.children).some(
+      (child) =>
+        /** @type {HTMLElement} */ (child).dataset?.storyForm !== undefined &&
+        !(/** @type {HTMLElement} */ (child).hidden),
+    );
+  }
   // "Jump to latest" shows while the newest reply is out of view and Story isn't following it.
   /** @param {Element} container */
   function updateStoryJump(container) {
@@ -586,6 +654,7 @@
     const away = Boolean(
       follow &&
       container.clientHeight &&
+      !chronologyHoldsForm(container) &&
       (!follow.latest || storySelecting(container, follow)) &&
       container.scrollHeight - container.scrollTop - container.clientHeight > STORY_LATEST_SLACK,
     );
@@ -674,6 +743,13 @@
           if (syncActivityRow(currentCard, nextCard)) return;
         }
         if (currentCard.className !== nextCard.className) currentCard.className = nextCard.className;
+        // What a card says about itself, such as whether a reply is running, is on its root.
+        for (const { name, value } of nextCard.attributes) {
+          if (name !== 'class' && currentCard.getAttribute(name) !== value) currentCard.setAttribute(name, value);
+        }
+        for (const name of currentCard.getAttributeNames()) {
+          if (!nextCard.hasAttribute(name)) currentCard.removeAttribute(name);
+        }
         if ((drawnFrom.get(currentCard) ?? currentCard.innerHTML) !== nextCard.innerHTML) {
           currentCard.innerHTML = nextCard.innerHTML;
         }
@@ -1053,8 +1129,11 @@
     chronologyKeyAttribute,
     clearCampaignFrame,
     followStoryLatest,
+    readStoryFrom,
     forgetDrawnMarkup,
     openCampaign,
+    panelsReadAgain,
+    panelsUnread,
     participantRejectionDetail,
     readableToolName,
     renderSessionModelState,

@@ -116,6 +116,7 @@
       'selection?',
       'confirmation?',
     ],
+    character_offer: ['campaignId', 'character', 'picks', 'recommended?', 'betweenLevels?'],
     preview_player_action: ['campaignId', 'sessionId', 'operationId', 'expectedRevision', 'source', 'selection?'],
     resolve_mechanics_choice: [
       'campaignId',
@@ -130,6 +131,7 @@
     set_mechanics_choice_aside: ['campaignId', 'actionId', 'requestId', 'choiceId', 'choiceSequence', 'sessionId?'],
     session_context: ['sessionId'],
     session_history_page: ['sessionId', 'beforeSequence?', 'limit?'],
+    opening_size: ['campaignId', 'sessionId'],
     inspect_provider_thinking: ['sessionId', 'attemptId', 'responseId'],
     steer_session: ['sessionId', 'messageId', 'text'],
     package_candidates: [],
@@ -162,7 +164,6 @@
       'redirectInterruptionId?',
       'discardInterruption?',
       'campaignEndingChoice?',
-      'levelUpChoice?',
       'builderQuestionAnswers?',
     ],
     interrupt_stream: ['campaignId', 'attemptId'],
@@ -232,8 +233,10 @@
     set_chat_defaults: ['providerId', 'modelId', 'reasoningEffort?', 'speed?'],
     install_package: ['installId', 'archiveBase64'],
     install_package_file: ['installId'],
-    preview_character_card_file: [],
-    confirm_character_card_import: ['sourceSha256', 'item?', 'characterNote?', 'lorebookName?'],
+    open_import_review: ['folder'],
+    read_import_review: ['reviewId'],
+    save_import_review_item: ['reviewId', 'sourceSha256', 'item?', 'name?', 'characterNote?', 'lorebook'],
+    close_import_review: ['reviewId'],
     start_import_repair: ['repairId', 'operationId', 'providerId?', 'modelId?', 'reasoningEffort?', 'speed?'],
     ingest_builder_sources: ['sessionId', 'ingestionId'],
     campaign_party_options: ['rulesetSelection', 'settingId', 'planId'],
@@ -322,7 +325,7 @@
     confirm_new_campaign: ['operationId', 'displayName', 'candidateId?', 'turnId', 'providerId', 'modelId'],
     begin_campaign_construction: ['operationId', 'campaignId', 'lane', 'expectedRevision', 'canonicalInput'],
     finalize_campaign_construction: ['campaignId', 'dmProviderId', 'dmModelId', 'reasoningEffort?', 'speed?'],
-    start_dm_session: ['campaignId', 'sessionId', 'turnId', 'levelUpChoice?'],
+    start_dm_session: ['campaignId', 'sessionId', 'turnId'],
     catalog: ['campaignId'],
     stop_agent_session: ['sessionId'],
     resume_agent_session: ['sessionId'],
@@ -654,7 +657,6 @@
    * @property {string | null} [redirect_interruption_id]
    * @property {boolean | null} [discard_interruption]
    * @property {unknown} [campaign_ending_choice]
-   * @property {unknown} [level_up_choice]
    * @property {unknown} [builder_question_answers]
    */
 
@@ -1048,6 +1050,18 @@
           confirmation: command.confirmation || null,
         }),
       /**
+       * The level-up card of `character` with the answers so far or, when `recommended`, every level
+       * waiting for them with the choices the rules recommend. `picks` then holds the player's own
+       * answers by level. `betweenLevels` asks for the card of the choices open outside a level.
+       * @param {string} campaignId
+       * @param {string} character
+       * @param {Record<string, unknown>} picks
+       * @param {boolean} [recommended]
+       * @param {boolean} [betweenLevels]
+       */
+      character_offer: (campaignId, character, picks, recommended, betweenLevels) =>
+        invoke('character_offer', { campaignId, character, picks, recommended, betweenLevels }),
+      /**
        * @param {PreviewPlayerActionCommand} command
        */
       preview_player_action: (command) =>
@@ -1085,6 +1099,11 @@
        */
       session_history_page: (sessionId, beforeSequence = null, limit = 50) =>
         invoke('session_history_page', { sessionId, beforeSequence, limit }),
+      /**
+       * @param {string} campaignId
+       * @param {string} sessionId
+       */
+      opening_size: (campaignId, sessionId) => invoke('opening_size', { campaignId, sessionId }),
       /**
        * @param {string} sessionId
        * @param {string} messageId
@@ -1377,22 +1396,15 @@
           redirectInterruptionId: command.redirect_interruption_id || null,
           discardInterruption: Boolean(command.discard_interruption),
           campaignEndingChoice: command.campaign_ending_choice || null,
-          ...(command.level_up_choice ? { levelUpChoice: command.level_up_choice } : {}),
           ...(command.builder_question_answers ? { builderQuestionAnswers: command.builder_question_answers } : {}),
         }),
       /**
        * @param {string} campaignId
        * @param {string} sessionId
        * @param {string} turnId
-       * @param {unknown} [levelUpChoice] the level-up card's choices before the start
        */
-      start_dm_session: (campaignId, sessionId, turnId, levelUpChoice = null) =>
-        invoke('start_dm_session', {
-          campaignId,
-          sessionId,
-          turnId,
-          ...(levelUpChoice ? { levelUpChoice } : {}),
-        }),
+      start_dm_session: (campaignId, sessionId, turnId) =>
+        invoke('start_dm_session', { campaignId, sessionId, turnId }),
       /**
        * @param {string} sessionId
        * @param {string} ingestionId
@@ -1504,15 +1516,32 @@
        * @param {string} installId
        */
       install_package_file: (installId) => invoke('install_package_file', { installId }),
-      preview_character_card_file: () => invoke('preview_character_card_file'),
       /**
-       * @param {string} digest
-       * @param {number | null} [item] which of a file's several characters
-       * @param {string} [characterNote] the character's note as the player left it, when the file has one
-       * @param {string} [lorebookName] the lorebook's name, when the file is one
+       * @param {boolean} folder whether the player chooses a folder instead of files
        */
-      confirm_character_card_import: (digest, item = null, characterNote = undefined, lorebookName = undefined) =>
-        invoke('confirm_character_card_import', { sourceSha256: digest, item, characterNote, lorebookName }),
+      open_import_review: (folder) => invoke('open_import_review', { folder }),
+      /**
+       * @param {string} reviewId
+       */
+      read_import_review: (reviewId) => invoke('read_import_review', { reviewId }),
+      /**
+       * One item saved as the player left it: which of its file's several, its name, and its note.
+       * @param {{ review_id: string, source_sha256: string, item: number | null, name: string,
+       *   character_note?: string, lorebook: boolean }} command
+       */
+      save_import_review_item: (command) =>
+        invoke('save_import_review_item', {
+          reviewId: command.review_id,
+          sourceSha256: command.source_sha256,
+          item: command.item,
+          name: command.name,
+          characterNote: command.character_note,
+          lorebook: command.lorebook,
+        }),
+      /**
+       * @param {string} reviewId
+       */
+      close_import_review: (reviewId) => invoke('close_import_review', { reviewId }),
       /**
        * @param {StartImportRepairCommand} command
        */

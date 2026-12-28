@@ -9268,7 +9268,7 @@
    "outcome": {
     "error": {
      "class": "TokenLimitError",
-     "message": "Context cannot be shortened further: instructions, tools or the latest exchange are too large. Saved work is intact; use a larger context model or a bounded source read."
+     "message": "Nothing in this chat can be shortened yet. Everything is saved."
     }
    },
    "calls": [],

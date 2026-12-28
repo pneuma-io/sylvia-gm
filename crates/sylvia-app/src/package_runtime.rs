@@ -10,6 +10,7 @@
 
 use crate::player_actions::{parse_player_controls, PlayerControls};
 use crate::result_card_admission::{validate_activity_label, validate_result_card_declaration};
+use std::borrow::Cow;
 use std::collections::HashSet;
 use std::sync::{Mutex, OnceLock, PoisonError};
 use sylvia_base::yaml::{self, Data, Keys, Options};
@@ -22,7 +23,9 @@ use sylvia_domain::yaml_bounds::{validate_yaml_graph, YamlGraphLimits};
 use sylvia_engine::ruleset::authoring_shape::{
     runtime_authoring_shape_errors, runtime_dot_less_writes, runtime_unparsed_expressions,
 };
+use sylvia_engine::ruleset::character_features::SECTION;
 use sylvia_engine::ruleset::data_ops::{declared, str_is_alnum};
+use sylvia_engine::ruleset::feature_uses::{self, Origins};
 use sylvia_engine::ruleset::model::{check_ruleset_file, ModelRefusal};
 use sylvia_engine::ruleset::parameter_declarations::{resolve_parameter_declarations_with, ResolveError};
 use sylvia_engine::ruleset::runtime_tables::{load_runtime_tables, RuntimeTables, ToolDef};
@@ -30,13 +33,16 @@ use sylvia_engine::ruleset::{validate_parameter_declarations, validate_ruleset_d
 use sylvia_engine::{EngineError, ErrorKind};
 
 pub const PACKAGE_RUNTIME_PATH: &str = "runtime/ruleset.yaml";
-pub const PACKAGE_RUNTIME_BYTE_LIMIT: usize = 16 * 1024 * 1024;
+/// The most bytes a runtime file may hold. What the file passes on its way has to hold more: the
+/// Builder's payload (`package_materializer`), an archive's members (`sylvia_domain::package_archive`)
+/// and a portable campaign (`sylvia_store::campaign_archive`).
+pub const PACKAGE_RUNTIME_BYTE_LIMIT: usize = 32 * 1024 * 1024;
 const RUNTIME_FORMAT: i64 = 1;
 const MAX_RUNTIME_DEPTH: usize = 64;
 /// The most nodes a runtime may hold, before and after its parameter declarations are expanded.
-/// SRD Lite needs more than 501,000. The engine's cap on a new entity's state
-/// (`sylvia_engine::exec::shape`) is separate.
-const MAX_RUNTIME_NODES: usize = 600_000;
+/// The engine's cap on a new entity's state (`sylvia_engine::exec::shape`) is separate. The rulesets
+/// that come with Sylvia have to leave room below both limits (`package_runtime_room_tests.rs`).
+const MAX_RUNTIME_NODES: usize = 1_200_000;
 const MAX_OBJECT_MEMBERS: usize = 25_000;
 
 /// An admitted package's executable bytes are invalid or inconsistent.
@@ -106,6 +112,17 @@ pub(crate) fn load_authored_runtime_yaml(runtime_bytes: &[u8]) -> Option<Data> {
     load_yaml(runtime_bytes, true).ok()
 }
 
+/// A runtime as its author wrote it, with its features' uses written into the tool that uses them
+/// (`feature_uses`), so a rule about tools sees them; and where each came from.
+pub(crate) fn with_feature_uses(raw: &Data) -> (Cow<'_, Data>, Origins) {
+    if raw.get_str(SECTION).and_then(|section| section.get_str("uses")).is_none() {
+        return (Cow::Borrowed(raw), Origins::default());
+    }
+    let mut expanded = raw.clone();
+    let origins = feature_uses::expand(&mut expanded);
+    (Cow::Owned(expanded), origins)
+}
+
 /// Read a runtime's YAML: its node graph is checked against [`GRAPH_LIMITS`] before any alias
 /// expands, and when `authoring`, every key a mapping is written with must be unique text. A
 /// graph over the limits is refused with the limit's message; any other YAML failure is refused
@@ -135,8 +152,8 @@ fn load_yaml(runtime_bytes: &[u8], authoring: bool) -> Outcome<Data> {
 }
 
 /// Depth, node count, member count, text keys and JSON values; each key is checked just before
-/// its value is visited.
-fn validate_shape(value: &Data) -> Result<(), PackageRuntimeError> {
+/// its value is visited. Returns the node count.
+fn validate_shape(value: &Data) -> Result<usize, PackageRuntimeError> {
     fn visit(item: &Data, depth: usize, nodes: &mut usize) -> Result<(), PackageRuntimeError> {
         if depth > MAX_RUNTIME_DEPTH {
             return Err(PackageRuntimeError::new("Package runtime nesting is too deep"));
@@ -172,7 +189,9 @@ fn validate_shape(value: &Data) -> Result<(), PackageRuntimeError> {
             }
         }
     }
-    visit(value, 1, &mut 0)
+    let mut nodes = 0;
+    visit(value, 1, &mut nodes)?;
+    Ok(nodes)
 }
 
 /// A value already known to be JSON (it passed [`validate_shape`]).
@@ -263,7 +282,7 @@ fn linked_names(
             if !matches!(body, Data::Dict(_)) {
                 continue;
             }
-            for branch in ["on_true", "on_false", "do", "consequence"] {
+            for branch in ["on_true", "on_false", "do", "consequence", "on_refusal"] {
                 if let Some(nested) = mapping_list(body.get_str(branch)) {
                     linked_names(nested, handler, keys, alnum, invalid, sink)?;
                 }
@@ -615,7 +634,8 @@ fn load_runtime_with(
     if authoring {
         validate_content_shape("package_runtime", &json_of(&raw), Some(PACKAGE_RUNTIME_PATH))
             .map_err(|error| shape_error("Package runtime fields are invalid", error))?;
-        let executable_errors = runtime_authoring_shape_errors(&raw)?;
+        let (expanded, origins) = with_feature_uses(&raw);
+        let executable_errors = runtime_authoring_shape_errors(&expanded)?;
         if !executable_errors.is_empty() {
             let diagnostics = executable_errors
                 .into_iter()
@@ -624,7 +644,7 @@ fn load_runtime_with(
                     phase: "runtime".into(),
                     message,
                     file: Some(PACKAGE_RUNTIME_PATH.into()),
-                    path: Some(path),
+                    path: Some(origins.restored(&path)),
                     line: None,
                     package_id: None,
                     item_id: None,
@@ -641,13 +661,15 @@ fn load_runtime_with(
     if !validate_parameter_declarations(raw_pairs)?.is_empty() {
         return reject("Package runtime parameter declarations are invalid");
     }
-    let resolved =
-        match resolve_parameter_declarations_with(raw_pairs, &mut |value: &Data| validate_shape(value)) {
-            Ok(resolved) => resolved,
-            Err(ResolveError::Declaration(error)) => return reject(error.message),
-            Err(ResolveError::Shape(error)) => return Err(error.into()),
-        };
-    let resolved_data = Data::Dict(resolved.clone());
+    let resolved = match resolve_parameter_declarations_with(raw_pairs, &mut |value: &Data| {
+        validate_shape(value).map(drop)
+    }) {
+        Ok(resolved) => resolved,
+        Err(ResolveError::Declaration(error)) => return reject(error.message),
+        Err(ResolveError::Shape(error)) => return Err(error.into()),
+    };
+    let mut resolved_data = Data::Dict(resolved);
+    feature_uses::expand(&mut resolved_data);
     let descriptor_ok = matches!(resolved_data.get_str("sylvia_gm_runtime"), Some(Data::Dict(pairs))
         if pairs.len() == 2
         && resolved_data.get_str("sylvia_gm_runtime").and_then(|d| d.get_str("format")).is_some()
@@ -676,6 +698,7 @@ fn load_runtime_with(
             return reject("Package runtime executable layer is invalid");
         }
     }
+    let Data::Dict(resolved) = resolved_data else { unreachable!("built as a mapping above") };
     let runtime = match load_runtime_tables(&resolved) {
         Ok(runtime) => runtime,
         Err(error)
@@ -697,6 +720,7 @@ fn load_runtime_with(
 /// reports why.
 pub fn runtime_dot_less_write_diagnostics(package_id: &str, runtime_bytes: &[u8]) -> Vec<RulesetDiagnostic> {
     let Ok(raw) = load_yaml(runtime_bytes, true) else { return Vec::new() };
+    let (raw, origins) = with_feature_uses(&raw);
     let Ok(writes) = runtime_dot_less_writes(&raw) else { return Vec::new() };
     writes
         .into_iter()
@@ -705,7 +729,7 @@ pub fn runtime_dot_less_write_diagnostics(package_id: &str, runtime_bytes: &[u8]
             phase: "runtime".into(),
             message,
             file: Some(PACKAGE_RUNTIME_PATH.into()),
-            path: Some(path),
+            path: Some(origins.restored(&path)),
             package_id: Some(package_id.to_owned()),
             guidance: Some(
                 "Store a working value in a '_' variable, or write a field of an entity or of combat.".into(),
@@ -723,6 +747,7 @@ pub fn runtime_unparsed_expression_diagnostics(
     runtime_bytes: &[u8],
 ) -> Vec<RulesetDiagnostic> {
     let Ok(raw) = load_yaml(runtime_bytes, true) else { return Vec::new() };
+    let (raw, origins) = with_feature_uses(&raw);
     let Ok(values) = runtime_unparsed_expressions(&raw) else { return Vec::new() };
     values
         .into_iter()
@@ -731,7 +756,7 @@ pub fn runtime_unparsed_expression_diagnostics(
             phase: "runtime".into(),
             message,
             file: Some(PACKAGE_RUNTIME_PATH.into()),
-            path: Some(path),
+            path: Some(origins.restored(&path)),
             package_id: Some(package_id.to_owned()),
             guidance: Some(
                 "Correct the expression, or write literal text as a quoted string ('text').".into(),
@@ -1321,11 +1346,6 @@ pub(crate) fn rejection(message: &str) -> PackageRuntimeFailure {
 pub(crate) fn tool_metadata_of(runtime: &RuntimeTables, name: &str) -> Outcome<JsonMap> {
     tool_metadata(runtime_tool(runtime, name)?)
 }
-
-pub use crate::package_mechanic::{
-    materialize_package_mechanic, materialize_player_action_checker, materialize_player_action_previewer,
-    MechanicFailure, PackageMechanic, PlayerActionChecker, PlayerActionPreviewer,
-};
 
 #[cfg(test)]
 mod trust_tests {
@@ -1938,3 +1958,7 @@ mod state_declaration_tests {
         assert!(declared > 0, "a repository runtime declares its state");
     }
 }
+
+#[cfg(test)]
+#[path = "package_runtime_room_tests.rs"]
+mod room_tests;
