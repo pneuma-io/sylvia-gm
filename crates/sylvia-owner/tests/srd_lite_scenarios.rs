@@ -3957,7 +3957,7 @@ impl NeriCast {
             "eldritch_blast" | "hex" => ("warlock", 1, "charisma"),
             "hunters_mark" => ("ranger", 1, "wisdom"),
             "beacon_of_hope" => ("cleric", 5, "wisdom"),
-            "freedom_of_movement" => ("cleric", 7, "wisdom"),
+            "freedom_of_movement" | "aura_of_life" => ("cleric", 7, "wisdom"),
             "power_word_heal" => ("cleric", 17, "wisdom"),
             "zone_of_truth" => ("cleric", 3, "wisdom"),
             "arcane_eye" => ("wizard", 7, "intelligence"),
@@ -3973,8 +3973,12 @@ impl NeriCast {
             | "thunderwave" | "burning_hands" => ("sorcerer", 1, "charisma"),
             "web" | "cloud_of_daggers" | "scorching_ray" | "dragons_breath" | "blur" | "hold_person"
             | "blindness_deafness" => ("sorcerer", 3, "charisma"),
-            "lightning_bolt" | "fireball" | "fear" | "counterspell" => ("sorcerer", 5, "charisma"),
-            "fly" | "vitriolic_sphere" | "ice_storm" | "fire_shield" => ("sorcerer", 7, "charisma"),
+            "lightning_bolt" | "fireball" | "fear" | "counterspell" | "sleet_storm" | "stinking_cloud" => {
+                ("sorcerer", 5, "charisma")
+            }
+            "fly" | "vitriolic_sphere" | "ice_storm" | "fire_shield" | "wall_of_fire" => {
+                ("sorcerer", 7, "charisma")
+            }
             "misty_step" => ("sorcerer", 3, "charisma"),
             "summon_dragon" => ("wizard", 9, "intelligence"),
             "freezing_sphere" => ("sorcerer", 11, "charisma"),
@@ -23628,4 +23632,322 @@ fn a_hidden_creature_at_an_areas_edge_is_not_given_away() {
         assert!(passed(&result), "{name}: {}", serde_json::to_string_pretty(&result).unwrap());
     }
     assert_eq!(cards.first(), cards.last(), "the card gives the wolf away");
+}
+
+/// Neri at 40 ft west casts `spell` so that its area lies around the middle of the map; the wolf starts at
+/// `from`, and `then` are the calls after the cast, the first of them call 3.
+fn beside_a_lasting_area(
+    id: &str,
+    (spell, slot, aim): (&'static str, &'static str, J),
+    from: [f64; 3],
+    then: Vec<J>,
+    dice: Vec<J>,
+    expect: Vec<J>,
+) {
+    let (bard, bard_state) = NeriCast::new(spell, "cast-point", slot, json!({})).caster(None);
+    let scene =
+        on_solid_ground(vec![body("neri", [-40.0, 0.0, 0.0], "humanoid"), body("wolf-1", from, "beast")]);
+    let mut extra = json!({"environment_origin": [0, 0, 0], "material_item_ids": ["component_pouch"]});
+    extra.as_object_mut().unwrap().extend(aim.as_object().unwrap().clone());
+    let mut calls = vec![
+        wolf(),
+        tool(
+            "start_combat_encounter_entities",
+            json!({"first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+                   "second_surprised": false, "tie_winner": "first", "combat_scenes": [scene]}),
+        ),
+        neri_casts(spell, slot, extra),
+    ];
+    let mut checks: Vec<J> = (2..3 + then.len()).map(committed).collect();
+    checks.extend(expect);
+    calls.extend(then);
+    let result = play(json!({
+        "id": id, "description": "A wolf at the edge of a lasting area.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+        "participants": [bard], "rolls": ([rolled(20, &[15, 5]), dice].concat()),
+        "steps": [step("I hold the middle.", calls, J::Array(checks))]
+    }));
+    assert!(passed(&result), "{id}: {}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// The field with a slab of ground under it, which a wall stands on.
+fn on_solid_ground(bodies: Vec<J>) -> J {
+    let mut scene = field(bodies);
+    scene["map"]["bounds"]["min"][2] = json!(-2);
+    scene["map"]["layers"][0]["min_elevation"] = json!(-2);
+    scene["geometry"] = json!([{"id": "ground", "map_id": "field", "active": true, "movement": "blocking",
+        "visibility": "opaque", "occupies_cells": false,
+        "volume": {"kind": "box", "min": [-60.0, -60.0, -1.0], "max": [60.0, 60.0, 0.0]},
+        "metadata": {"ground": true, "plane": "material"},
+        "destroyed": {"active": false, "movement": "passable", "visibility": "clear"}}]);
+    scene
+}
+
+/// A wolf that walks up to an area is in it when its circle touches, 2.5 ft before its middle: a fifth of a
+/// foot further off nothing happens, and no die is rolled.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn walking_into_a_lasting_area_counts_from_the_circles_edge() {
+    let hp = |hp: i64| wolf_hp_is(hp);
+    let is = |condition: &str| holds("wolf-1", "conditions", json!([condition]));
+    let free = || holds("wolf-1", "conditions", json!([]));
+    let wall = json!({"environment_wall_axis": "north_south", "environment_fire_wall_side": "negative"});
+    // The area, where the wolf's middle is when its circle touches, the dice, and the wolf in it and out of it.
+    let areas = [
+        (
+            ("insect_plague", "spell_slot_5", json!({})),
+            22.5,
+            [rolled(20, &[1]), rolled(10, &[1; 4])].concat(),
+            hp(7),
+            hp(11),
+        ),
+        (("sleet_storm", "spell_slot_3", json!({})), 22.5, rolled(20, &[1]), is("prone"), free()),
+        (("web", "spell_slot_2", json!({})), 12.5, rolled(20, &[1]), is("restrained"), free()),
+        // It burns as it enters, and again as it ends its turn there.
+        (("wall_of_fire", "spell_slot_4", wall), 3.0, rolled(8, &[1; 10]), hp(1), hp(11)),
+        (
+            ("zone_of_truth", "spell_slot_2", json!({})),
+            17.5,
+            rolled(20, &[1]),
+            told_the_truth(true),
+            told_the_truth(false),
+        ),
+    ];
+    for (area, touches, dice, caught, missed) in areas {
+        for (name, x, dice, expect) in
+            [("in", touches - 0.2, dice, caught), ("out", touches + 0.2, vec![], missed)]
+        {
+            let id = format!("walks-into-{}-{name}", area.0);
+            beside_a_lasting_area(
+                &id,
+                area.clone(),
+                [40.0, 0.0, 0.0],
+                vec![ends_the_turn(), wolf_moves_to(x), ends_the_turn()],
+                dice,
+                vec![expect],
+            );
+        }
+    }
+}
+
+/// Whether the wolf failed its throw against the Zone of Truth.
+fn told_the_truth(failed: bool) -> J {
+    let names = if failed { json!(["wolf-1"]) } else { json!([]) };
+    json!({"subject": "state", "path": [LASTING, "timed_condition_sources", "tc01", "truth_failed_ids"], "equals": names})
+}
+
+/// Standing in an area that appears, starting a turn in it and ending one beside it count from the circle too.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn standing_in_a_lasting_area_counts_from_the_circles_edge() {
+    let fire = |more: J| {
+        let mut aim = json!({"environment_wall_axis": "north_south"});
+        aim.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+        ("wall_of_fire", "spell_slot_4", aim)
+    };
+    let ring =
+        |side: &str| fire(json!({"environment_fire_wall_shape": "ring", "environment_fire_wall_side": side}));
+    let burns = || rolled(8, &[1; 5]);
+    let turns = |count: usize| vec![ends_the_turn(); count];
+    let plague = [rolled(20, &[1]), rolled(10, &[1; 4])].concat();
+    // What it is, the area, the turns that end, the wolf's place caught and missed, the dice, its hit points caught.
+    let areas = [
+        ("appears", ("insect_plague", "spell_slot_5", json!({})), 0, [22.4, 22.6], plague, 7),
+        // The heat of a wall's side reaches 10 ft from its face, half a foot from the middle.
+        ("heat", fire(json!({})), 2, [13.0, 13.2], burns(), 6),
+        // The ring is 9 to 10 ft from its middle: from 6.5 ft on a wolf touches it from within.
+        ("ring", ring("positive"), 0, [6.6, 6.4], [burns(), rolled(20, &[1])].concat(), 6),
+        ("ring-heat", ring("positive"), 2, [22.5, 22.7], burns(), 6),
+        ("ring-heat-within", ring("negative"), 2, [0.0, 12.6], burns(), 6),
+    ];
+    for (name, area, count, places, dice, left) in areas {
+        for (caught, x) in [true, false].into_iter().zip(places) {
+            let id = format!("stands-{name}-{caught}");
+            let (dice, hp) = if caught { (dice.clone(), left) } else { (vec![], 11) };
+            beside_a_lasting_area(&id, area.clone(), [x, 0.0, 0.0], turns(count), dice, vec![wolf_hp_is(hp)]);
+        }
+    }
+    // Stinking Cloud asks at the start of a turn. A play fails with a die left over as with one too few.
+    for (name, x, dice) in [("in", 22.4, rolled(20, &[1])), ("out", 22.6, vec![])] {
+        let area = ("stinking_cloud", "spell_slot_3", json!({}));
+        beside_a_lasting_area(&format!("stands-cloud-{name}"), area, [x, 0.0, 0.0], turns(2), dice, vec![]);
+    }
+}
+
+/// The rules split a walk where the circle meets an area's edge, 17.5 ft from the middle of a Zone of Truth. A
+/// piece of a quarter of a foot, after the edge or before it, is walked and paid for once like any other. The
+/// whole walk was refused: "Parameter 'distance' must be at least 0.5".
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_walk_split_close_to_an_areas_edge_is_paid_for_once() {
+    for (name, from, to) in [("after", 40.0, 17.25), ("before", 17.75, 10.0)] {
+        let zone = NeriCast::new("zone_of_truth", "cast-point", "spell_slot_2", json!({}));
+        let (bard, bard_state) = zone.caster(None);
+        let bodies =
+            vec![body("neri", [-40.0, 0.0, 0.0], "humanoid"), body("wolf-1", [from, 0.0, 0.0], "beast")];
+        let start = json!({"first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+            "second_surprised": false, "tie_winner": "first", "combat_scenes": [on_solid_ground(bodies)]});
+        let result = play_then(
+            json!({
+                "id": format!("walk-split-{name}-the-edge"), "description": "A wolf walks into a zone.", "covers": [],
+                "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+                "participants": [bard], "rolls": rolled(20, &[15, 5, 1]),
+                "steps": [step("I ask for the truth.", vec![
+                    wolf(), tool("start_combat_encounter_entities", start),
+                    neri_casts("zone_of_truth", "spell_slot_2", json!({"environment_origin": [0, 0, 0],
+                        "material_item_ids": ["component_pouch"]})),
+                    ends_the_turn(), wolf_moves_to(to), ends_the_turn()
+                ], json!([committed(2), committed(4), told_the_truth(true)]))]
+            }),
+            |directory| {
+                let (moved, spent) = movement(directory);
+                let left = stored(directory, "entities")["wolf-1"]["movement_remaining"].as_f64().unwrap();
+                for (what, feet) in [("moved", moved), ("spent", spent), ("gone", 40.0 - left)] {
+                    assert!((feet - (from - to)).abs() < 1e-6, "{name}: {what} {feet} of {}", from - to);
+                }
+                assert_eq!(walked(directory).last(), Some(&[to, 0.0]), "{name}");
+            },
+        );
+        assert!(passed(&result), "{name}: {}", serde_json::to_string_pretty(&result).unwrap());
+    }
+}
+
+/// An area that lasts, over a crowd of 18: it catches those it touches as it appears, and a wolf that walks up
+/// to it afterwards, within what one action may cost.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_lasting_area_over_a_crowd_catches_those_it_touches() {
+    let (bard, bard_state) =
+        NeriCast::new("insect_plague", "cast-point", "spell_slot_5", json!({})).caster(None);
+    let (mut gather, mut names) = (Vec::new(), vec!["neri".to_owned()]);
+    let mut bodies = vec![body("neri", [-20.0, 0.0, 0.0], "humanoid")];
+    // The rows a Fireball is cast into, but the first wolf stands apart. The swarm ends 20 ft from its middle.
+    for index in 0..18usize {
+        let name = format!("wolf-{}", index + 1);
+        let mut prepared = wolf();
+        prepared["arguments"]["creature_id"] = json!(name);
+        gather.push(prepared);
+        let at = [30.0 + (index / 3) as f64 * 5.0, (index % 3) as f64 * 5.0 - 5.0, 0.0];
+        bodies.push(body(&name, if index == 0 { [28.0, 40.0, 0.0] } else { at }, "beast"));
+        names.push(name);
+    }
+    names.truncate(16);
+    let mut initiative = vec![20];
+    initiative.resize(names.len(), 2);
+    let throw = || [rolled(20, &[1]), rolled(10, &[1; 4])].concat();
+    let dice = [rolled(20, &initiative), (0..13).flat_map(|_| throw()).collect()].concat();
+    let hp = |wolf: usize, hp: i64| holds(&format!("wolf-{wolf}"), "hp", json!(hp));
+    let result = play(json!({
+        "id": "a-lasting-area-over-a-crowd", "description": "A pack in rows.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+        "participants": [bard], "rolls": dice,
+        "steps": [
+            step("They gather.", gather, json!([])),
+            step("I hold them.", vec![
+                tool("start_group_combat_encounter",
+                     json!({"combatants": names, "combat_scenes": [on_solid_ground(bodies)]})),
+                neri_casts("insect_plague", "spell_slot_5", json!({"environment_origin": [28, 0, 0],
+                    "material_item_ids": ["component_pouch"]})),
+                ends_the_turn(),
+                tool("move_srd_scene_creature", json!({"actor_state": "wolf-1", "destination": [28, 22, 0]})),
+                ends_the_fight()
+            ], json!([committed(0), committed(1), committed(3), hp(1, 7), hp(12, 7), hp(13, 11), hp(14, 7),
+                      hp(18, 11)]))
+        ]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Aura of Life wakes an ally at the start of their turn when their circle is 30 ft or less from the caster's.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn aura_of_life_reaches_an_ally_whose_circle_is_near() {
+    for (name, x, hp, dice) in [("near", 35.0, 1, vec![]), ("far", 35.2, 0, rolled(20, &[10]))] {
+        let (bard, mut bard_state) =
+            NeriCast::new("aura_of_life", "cast-spell", "spell_slot_4", json!({})).caster(None);
+        bard_state["ally_state_ids"] = json!(["bram"]);
+        let (bram, mut bram_state) = rift_member(1, "bram", Some("companion"));
+        bram_state["hp"] = json!(0);
+        bram_state["conditions"] = json!(["unconscious"]);
+        let scene = field(vec![
+            body("neri", [0.0, 0.0, 0.0], "humanoid"),
+            body("bram", [x, 0.0, 0.0], "humanoid"),
+            body("wolf-1", [0.0, 50.0, 0.0], "beast"),
+        ]);
+        let result = play(json!({
+            "id": format!("aura-of-life-{name}"), "description": "Bram lies at the aura's edge.", "covers": [],
+            "initial_state": [{"key": "entities", "value": {"neri": bard_state, "bram": bram_state}}],
+            "participants": [bard, bram], "rolls": ([rolled(20, &[18, 12, 2]), dice].concat()),
+            "steps": [step("I will not let him go.", vec![
+                wolf(),
+                tool("start_group_combat_encounter",
+                     json!({"combatants": ["neri", "bram", "wolf-1"], "combat_scenes": [scene]})),
+                neri_casts("aura_of_life", "spell_slot_4", json!({})),
+                ends_the_turn(), ends_the_turn(), ends_the_turn()
+            ], json!([committed(1), committed(2), committed(3), bram_hp_is(hp)]))]
+        }));
+        assert!(passed(&result), "{name}: {}", serde_json::to_string_pretty(&result).unwrap());
+    }
+}
+
+/// Insect Plague was cast on 0.4.2's rules, which measured from the drawn body. After the rules update nobody
+/// is hit again because the measure changed: a wolf whose circle already touched the swarm is in it and doesn't
+/// enter it, and one that stood in it by a drawn corner only is out of it, and enters it once.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_042_fight_in_a_lasting_area_hits_nobody_twice() {
+    let bites = || [rolled(20, &[1]), rolled(10, &[1; 4])].concat();
+    // Half the wolf's drawn width, where it stands, whether 0.4.2 caught it, where it walks, and its hit points
+    // after its turn.
+    let fights = [
+        ("circle", 0.4, [21.5, 0.0, 0.0], false, [15.0, 0.0, 0.0], 7),
+        ("corner", 4.0, [17.5, 17.5, 0.0], true, [15.0, 15.0, 0.0], 3),
+    ];
+    for (name, half, from, before, to, left) in fights {
+        let (bard, bard_state) =
+            NeriCast::new("insect_plague", "cast-point", "spell_slot_5", json!({})).caster(None);
+        let mut drawn = body("wolf-1", from, "beast");
+        drawn["footprint"]["half_extents"] = json!([half, half]);
+        let start = json!({"first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+            "second_surprised": false, "tie_winner": "first",
+            "combat_scenes": [field(vec![body("neri", [-40.0, 0.0, 0.0], "humanoid"), drawn])]});
+        let casts = neri_casts(
+            "insect_plague",
+            "spell_slot_5",
+            json!({"environment_origin": [0, 0, 0], "material_item_ids": ["component_pouch"]}),
+        );
+        let walks = tool("move_srd_scene_creature", json!({"actor_state": "wolf-1", "destination": to}));
+        // Each wolf is hit once on its own turn: as it ends it, or as it walks in.
+        let rolls = [rolled(20, &[15, 5]), if before { bites() } else { vec![] }, bites()].concat();
+        let result = play_updating(
+            "shipped-0.4.2",
+            json!({
+                "id": format!("update-042-lasting-area-{name}"), "covers": [],
+                "description": "A saved fight with a swarm in it takes the rules update.",
+                "initial_state": [{"key": "entities", "value": {"neri": bard_state}},
+                                  {"key": "state", "value": rift_state("shipped-0.4.2")}],
+                "participants": [bard], "rolls": rolls,
+                "steps": [
+                    step("I call them down.", vec![wolf(), tool("start_combat_encounter_entities", start), casts],
+                         json!([committed(1), committed(2), wolf_hp_is(if before { 7 } else { 11 })])),
+                    {"kind": "rules_update", "expect": [
+                        {"subject": "receipt", "path": ["preview", "compatible"], "equals": true},
+                        {"subject": "receipt", "path": ["adoption", "status"], "equals": "committed"},
+                        {"subject": "receipt", "path": ["state_kept"], "equals": true}]},
+                    {"kind": "resume", "expect": []},
+                    step("Your move.", vec![ends_the_turn(), walks, ends_the_turn()],
+                         json!([committed(1), committed(2), wolf_hp_is(left)]))
+                ]
+            }),
+            |_| BundledSources::from_repository_root(&repository()),
+            |directory| {
+                passes_startup_check(directory);
+                // The walk hits only the wolf that enters the swarm. The other is hit as its turn ends.
+                let walk = saved_results(directory, &["move_srd_scene_creature"]);
+                let card = walk[0]["result"]["result_card"].to_string();
+                assert_eq!(card.contains("Insect Plague"), before, "{name}: {card}");
+            },
+        );
+        assert!(passed(&result), "{name}: {}", serde_json::to_string_pretty(&result).unwrap());
+    }
 }
