@@ -8933,7 +8933,8 @@ fn the_wolf_runs_from_a_fighter(
         },
     );
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
-    let from_him = stopped.unwrap()[0] - 5.0;
+    let Some(stopped) = stopped else { return }; // Played in another shard.
+    let from_him = stopped[0] - 5.0;
     assert!((from_him - gap - 0.0499).abs() <= 1e-9, "struck {from_him} ft from the Fighter, not {gap}");
 }
 
@@ -9008,7 +9009,8 @@ fn a_creature_with_a_long_reach_strikes_the_player_where_it_ends() {
         |directory| stopped = Some(bard_position(directory)),
     );
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
-    let from_it = -stopped.unwrap()[0];
+    let Some(stopped) = stopped else { return }; // Played in another shard.
+    let from_it = -stopped[0];
     assert!((from_it - 10.0499).abs() <= 1e-9, "struck {from_it} ft from the ogre");
 }
 
