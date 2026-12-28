@@ -23155,7 +23155,7 @@ fn every_way_to_take_a_level_gives(
             StoreHandle::spawn(move || AuthorityStore::open_for_application_owner(&database, None)).unwrap();
         let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
         let plan = advancement::recommended_levels(&store, "scenario-campaign", "wren", json!({}));
-        recommended = runtime.block_on(plan).unwrap();
+        recommended = J::Object(runtime.block_on(plan).unwrap());
     });
     assert!(passed(&waiting), "{}", serde_json::to_string_pretty(&waiting).unwrap());
     if recommended.is_null() {
