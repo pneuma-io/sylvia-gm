@@ -51540,6 +51540,10 @@
             "type": "boolean",
             "x-sylvia-gm-role": "ruling"
           },
+          "attack_ability": {
+            "type": "string",
+            "x-sylvia-gm-model-hidden": true
+          },
           "attack_distance": {
             "description": "Actual distance to this target in feet.",
             "minimum": 0,
