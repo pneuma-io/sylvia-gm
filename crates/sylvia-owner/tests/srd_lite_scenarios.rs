@@ -21197,7 +21197,7 @@ fn an_unseen_creature_crosses_the_worst_crowd_among_its_enemies() {
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_creature_attacked_half_way_through_the_worst_crowd_still_gets_there() {
     let crowd = Crowd { walls: WALLS.to_vec(), attacker: Some(7), ..Crowd::new(&AMONG_WALLS) };
-    crowd.crosses_to("crowd-attacked", [40.0, 0.0], 42, |_, _| ());
+    crowd.crosses_to("crowd-attacked", [40.0, 0.0], 38, |_, _| ());
 }
 
 /// The same way, by a creature that isn't on the player's map: neither its move nor the rest of it after the
