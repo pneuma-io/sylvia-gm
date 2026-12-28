@@ -7,4 +7,5 @@
 In a fight Ice Knife's burst catches its target and every creature five feet or less from it, edge of circle to edge
 of circle, and Meteor Swarm every creature whose circle touches one of its four spheres, once. Walls and Cover count
 as they do for Fireball. The Game Master gives Meteor Swarm's four points. Away from a fight the Game Master still
-says who is caught, and a cast that was already under way on the older rules keeps the creatures it named.
+says who is caught. A cast that was already under way on the older rules: Ice Knife takes the map's answer too, and
+Meteor Swarm, which has no points saved, keeps the creatures it named.

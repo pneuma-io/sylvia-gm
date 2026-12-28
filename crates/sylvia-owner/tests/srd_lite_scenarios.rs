@@ -22870,7 +22870,16 @@ fn ice_knife_bursts_over_whoever_is_near_its_target() {
             cast = cast.wall(yard_wall("wall-1", [34.0, -10.0, 0.0], [35.0, 10.0, 20.0]));
         }
         let bram = if caught { 10 } else { 12 };
-        cast.passes(&format!("map-cast-ice-knife-{name}"), json!([wolf_hp_is(8), bram_hp_is(bram)]));
+        let thrown = cast.commits(json!([wolf_hp_is(8), bram_hp_is(bram)]));
+        let result = cast.play_steps_then(&format!("map-cast-ice-knife-{name}"), vec![thrown], |directory| {
+            passes_startup_check(directory);
+            // The map asks for the creature it is thrown at, and for no point or area.
+            let offers = &stored(directory, "state")["castable_spells"]["actors"]["neri"];
+            let knife =
+                offers.as_array().unwrap().iter().find(|offer| offer["spell"] == "ice_knife").unwrap();
+            assert_eq!(knife["targeting"], json!({"action": "cast-spell"}));
+        });
+        assert!(passed(&result), "{name}: {}", serde_json::to_string_pretty(&result).unwrap());
     }
     // Neri beside her own target.
     for (name, x, caught) in [("herself", 10.0, true), ("not-herself", 10.2, false)] {

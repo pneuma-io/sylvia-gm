@@ -1,2 +1,2 @@
 # Plays of Ice Knife and Meteor Swarm, which name both spells and who is near them.
-ruleset-names crates/sylvia-owner +19
+ruleset-names crates/sylvia-owner +22
