@@ -80454,11 +80454,23 @@ tools:
     - require:
         condition: use_martial_arts_die == false or _martial_arts_available == true
         error: The Martial Arts die requires eligible Monk weapons and equipment.
+    - set:
+        field: _reaction_ability
+        value: attack_ability
+    - condition: attack_ability == null
+      on_true:
+      - set:
+          field: _reaction_ability
+          value: '''strength'''
+      - set:
+          field: _reaction_ability
+          value: '''dexterity'''
+        condition: '''finesse'' in _reaction_weapon.properties and actor.data.abilities.dexterity > actor.data.abilities.strength'
     - require:
         condition: _reaction_weapon.kind == 'melee'
         error: Opportunity Attacks require a melee weapon or Unarmed Strike.
     - require:
-        condition: attack_ability == 'strength' or 'finesse' in _reaction_weapon.properties or _martial_arts_available
+        condition: _reaction_ability == 'strength' or 'finesse' in _reaction_weapon.properties or _martial_arts_available
           == true
         error: The selected ability is not permitted for this melee weapon.
     - require:
@@ -80487,7 +80499,7 @@ tools:
         error: The target is beyond the selected melee weapon reach.
     - set:
         field: _reaction_damage_modifier
-        value: (actor.data.abilities[attack_ability] - 10) // 2
+        value: (actor.data.abilities[_reaction_ability] - 10) // 2
     - set:
         field: _reaction_attack_modifier
         value: _reaction_damage_modifier
@@ -80578,7 +80590,7 @@ tools:
     - param_actor_626cffaede114fb6
     - param_actor_state_d3c054b169a46c77
     - param_weapon_89b37172fdc4f2e0
-    - param_attack_ability_330c0afbf2c03c87
+    - param_reaction_ability
     - param_wielding_two_handed_f53d4dfc9bb53322
     - param_mounted_e0805b7f3bfbffd0
     - param_attack_distance_a9b18bc4db9a5e35
@@ -80747,10 +80759,12 @@ tools:
           _reaction_reach: _reaction_reach
           _reaction_selected_weapon: _equipped_weapon
           _reaction_copy_serial: _equipped_copy_serial
+          _reaction_ability: _reaction_ability
         condition: weapon != 'unarmed_strike'
       - set:
           field: _reaction_ability
-          value: attack_ability
+          value: if(attack_ability == null, 'strength', attack_ability)
+        condition: weapon == 'unarmed_strike'
       - condition: weapon == 'unarmed_strike'
         on_true:
         - require:
@@ -80911,7 +80925,7 @@ tools:
     - param_damage_modifier_17e437c8721e194f
     - param_damage_type_697172271986b589
     - param_weapon_89b37172fdc4f2e0
-    - param_attack_ability_330c0afbf2c03c87
+    - param_reaction_ability
     - param_wielding_two_handed_f53d4dfc9bb53322
     - param_mounted_e0805b7f3bfbffd0
     - param_use_martial_arts_die_f2a44e4492283adb
@@ -397328,13 +397342,7 @@ tools:
     - name: weapon
       required: false
       default: ''
-    - name: attack_ability
-      type: enum
-      required: false
-      default: strength
-      enum_values:
-      - strength
-      - dexterity
+    - param_reaction_ability
     - name: wielding_two_handed
       type: boolean
       required: false
@@ -401521,6 +401529,13 @@ parameter_declarations:
     - intelligence
     - wisdom
     - charisma
+  param_reaction_ability:
+    name: attack_ability
+    type: enum
+    required: false
+    enum_values:
+    - strength
+    - dexterity
   param_attack_ability_330c0afbf2c03c87:
     name: attack_ability
     type: enum
