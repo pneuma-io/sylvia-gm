@@ -47953,6 +47953,14 @@ state_kinds:
       has_spell_wards: {type: boolean}
       has_spike_growth: {type: boolean}
       has_spirit_guardians: {type: boolean}
+      death_entries_due:
+        type: array
+        items:
+          type: object
+          properties:
+            creature: {type: string}
+            entry: {type: string}
+      death_entry_due: {type: boolean}
       has_srd_water_body: {type: boolean}
       has_steed_glare_sources: {type: boolean}
       has_storm_sources: {type: boolean}
@@ -75813,7 +75821,13 @@ tools:
       on_failure: The Death Saving Throw cannot be resolved.
     metadata:
       category: recovery
-      model_behavior: required_engine_transition
+      model_behavior:
+        kind: required_engine_transition
+        state_predicates:
+        - namespace: sylvia.srd-lite.bg3
+          key: state.death_entry_due
+          equals: true
+          negated: true
       result_card:
         version: 1
         footprint: compact
@@ -78393,7 +78407,13 @@ tools:
       activity_label:
         path: context._routine_activity_label
       category: combat
-      model_behavior: required_engine_transition
+      model_behavior:
+        kind: required_engine_transition
+        state_predicates:
+        - namespace: sylvia.srd-lite.bg3
+          key: state.death_entry_due
+          equals: true
+          negated: true
       result_card:
         version: 1
         footprint: compact
@@ -78525,7 +78545,13 @@ tools:
       activity_label:
         path: context._routine_activity_label
       category: combat
-      model_behavior: required_engine_transition
+      model_behavior:
+        kind: required_engine_transition
+        state_predicates:
+        - namespace: sylvia.srd-lite.bg3
+          key: state.death_entry_due
+          equals: true
+          negated: true
       result_card:
         version: 1
         footprint: compact
@@ -78642,6 +78668,10 @@ tools:
     - condition: self_restoration == null or self_restoration == 'none' or combat.turn_active == true
       error: Self-Restoration can be selected only when this operation ends an active turn.
     effects:
+    - call: leave_srd_creature_death_entries
+      params:
+        lasting_state: '{_lasting_state_id}'
+      condition: lasting_state.death_entry_due == true
     - condition: lasting_state.pending_srd_movement != null
       on_true:
       - call: check_srd_saved_movement_is_over
@@ -79021,7 +79051,13 @@ tools:
     metadata:
       activity_label: Start combat turn
       category: combat
-      model_behavior: required_engine_transition
+      model_behavior:
+        kind: required_engine_transition
+        state_predicates:
+        - namespace: sylvia.srd-lite.bg3
+          key: state.death_entry_due
+          equals: true
+          negated: true
       result_card:
         version: 1
         footprint: compact
@@ -93214,16 +93250,304 @@ tools:
               field: _death_name
               value: _death_row
             condition: actor_state.spent_entries == null or _death_row not in actor_state.spent_entries
-      - set:
-          field: actor_state.due_at_death
-          value: _death_name + ' happens when this creature dies. Carry it out now with resolve_srd_creature_effect, and narrate
-            it only then.'
-        condition: _death_name != null
+      - condition: _death_name != null
+        on_true:
+        - call: find_srd_scene_body
+          params:
+            subject: '{_actor_state_id}'
+          export_context:
+            _death_body: _scene_body
+        - condition: _death_body != null
+          on_true:
+          - set:
+              field: _death_due
+              value: []
+          - set:
+              field: _death_due
+              value: lasting_state.death_entries_due
+            condition: lasting_state.death_entries_due != null
+          - set:
+              field: _death_new
+              value:
+                creature: _actor_state_id
+                entry: _death_name
+          - list_push:
+              list: _death_due
+              value: _death_new
+          - set:
+              field: lasting_state.death_entries_due
+              value: _death_due
+          - set:
+              field: lasting_state.death_entry_due
+              value: true
+          on_false:
+          - call: leave_srd_creature_death_entry
+            params:
+              actor_state: '{_actor_state_id}'
+              entry_name: '{_death_name}'
     metadata:
       category: internal
       visible_to_player: false
     parameters:
     - param_actor_state_d3c054b169a46c77
+    - param_lasting_state_7bff8d20c3cf7d0f
+  leave_srd_creature_death_entry:
+    description: Leave what a creature's stat block does at its death to the Game Master, with a word on the creature.
+    effects:
+    - set:
+        field: actor_state.due_at_death
+        value: entry_name + ' happens when this creature dies. Carry it out now with resolve_srd_creature_effect, and narrate it
+          only then.'
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - name: entry_name
+      type: string
+  leave_srd_creature_death_entries:
+    description: Leave every entry at a death that the rules haven't carried out to the Game Master, so none of them holds a
+      turn or a fight open.
+    effects:
+    - set:
+        field: _left_due
+        value: lasting_state.death_entries_due
+    - for_each:
+        collection: _left_due
+        as: _left_one
+        do:
+        - set:
+            field: _left_creature
+            value: _left_one.creature
+        - set:
+            field: _left_entry
+            value: _left_one.entry
+        - call: leave_srd_creature_death_entry
+          params:
+            actor_state: '{_left_creature}'
+            entry_name: '{_left_entry}'
+    - set:
+        field: lasting_state.death_entries_due
+        value: []
+    - set:
+        field: lasting_state.death_entry_due
+        value: false
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_lasting_state_7bff8d20c3cf7d0f
+  drop_srd_creature_death_entry:
+    description: Take one creature out of those whose entry at death is still to be carried out.
+    effects:
+    - set:
+        field: _drop_due
+        value: lasting_state.death_entries_due
+    - set:
+        field: _drop_kept
+        value: []
+    - for_each:
+        collection: _drop_due
+        as: _drop_one
+        do:
+        - list_push:
+            list: _drop_kept
+            value: _drop_one
+          condition: _drop_one.creature != creature
+    - set:
+        field: lasting_state.death_entries_due
+        value: _drop_kept
+    - set:
+        field: lasting_state.death_entry_due
+        value: len(_drop_kept) > 0
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: creature
+      type: string
+    - param_lasting_state_7bff8d20c3cf7d0f
+  check_srd_creature_death_entry:
+    description: Refuse when an entry at a death can't be carried out by the rules alone. It only looks.
+    effects:
+    - call: read_srd_creature_entry
+      params:
+        actor_state: '{_actor_state_id}'
+        entry_name: '{entry_name}'
+      export_context:
+        _dying_entry: _creature_entry
+    - require:
+        condition: _dying_entry != null and _dying_entry.usable == true and _dying_entry.on_death == true
+        error: The rules can't carry this out yet.
+    - set:
+        field: _dying_parts
+        value: _dying_entry.effects
+    - set:
+        field: _dying_first
+        value: _dying_parts[0]
+    - require:
+        condition: _dying_first.targets.area != null
+        error: The Game Master has to name who this touches.
+    - set:
+        field: _area_handed
+        value:
+        - _dying_first.targets.area
+    - call: collect_srd_creature_effect_targets
+      params:
+        actor_state: '{_actor_state_id}'
+        area: '{_area_handed}'
+        entry_name: '{entry_name}'
+      export_context:
+        _dying_found: _creature_area_targets
+    - require:
+        condition: _dying_found != null
+        error: The Game Master has to name who this touches.
+    - for_each:
+        collection: _dying_found
+        as: _dying_target
+        do:
+        - call: check_srd_creature_effect_target
+          params:
+            target_state: '{_dying_target}'
+            source_state_id: '{_actor_state_id}'
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - name: entry_name
+      type: string
+    - param_lasting_state_7bff8d20c3cf7d0f
+  resolve_srd_creature_death_entry:
+    description: Automatically carry out what a creature's stat block does when it dies, such as a Death Burst, straight
+      after the death and before anything else happens. The engine supplies the creature; no model choice is required.
+    pre_conditions:
+    - condition: lasting_state.death_entry_due == true
+      error: No creature that died has anything left to do.
+    effects:
+    - set:
+        field: _creature_effect_rows
+        value: []
+    - set:
+        field: _creature_effect_more
+        value: []
+    - set:
+        field: _death_card_title
+        value: null
+    - set:
+        field: _death_due
+        value: lasting_state.death_entries_due
+    - set:
+        field: _death_ready
+        value: false
+    - condition: _death_due != null and len(_death_due) > 0
+      on_true:
+      - set:
+          field: _death_first
+          value: _death_due[0]
+      - set:
+          field: _death_creature
+          value: _death_first.creature
+      - set:
+          field: _death_entry
+          value: _death_first.entry
+      - call: drop_srd_creature_death_entry
+        params:
+          creature: '{_death_creature}'
+          lasting_state: '{_lasting_state_id}'
+      - dry_run:
+          do:
+          - call: check_srd_creature_death_entry
+            params:
+              actor_state: '{_death_creature}'
+              entry_name: '{_death_entry}'
+              lasting_state: '{_lasting_state_id}'
+          - set:
+              field: _death_ready
+              value: true
+        condition: leave_to_gm != true
+      - condition: _death_ready == true
+        on_true:
+        - set:
+            field: _death_card_title
+            value: _death_entry
+        - call: read_srd_creature_entry
+          params:
+            actor_state: '{_death_creature}'
+            entry_name: '{_death_entry}'
+          export_context:
+            _death_given: _creature_entry
+        - set:
+            field: _death_handed
+            value:
+            - _death_given
+        - call: spend_srd_creature_entry
+          params:
+            actor_state: '{_death_creature}'
+            entry: '{_death_handed}'
+            entry_name: '{_death_entry}'
+            lasting_state: '{_lasting_state_id}'
+        - call: touch_srd_creature_effect_targets
+          params:
+            source_state_id: '{_death_creature}'
+            entry: '{_death_handed}'
+            entry_name: '{_death_entry}'
+            lasting_state: '{_lasting_state_id}'
+          export_context:
+            _creature_effect_rows: _creature_effect_rows
+            _creature_effect_more: _creature_effect_more
+        - call: finish_srd_shared_action_settlements
+          params:
+            lasting_state: '{_lasting_state_id}'
+          export_context: '*'
+        - publish:
+            fields:
+              _death_card_title: _death_card_title
+              _creature_effect_rows: _creature_effect_rows
+              _creature_effect_more: _creature_effect_more
+        on_false:
+        - call: leave_srd_creature_death_entry
+          params:
+            actor_state: '{_death_creature}'
+            entry_name: '{_death_entry}'
+        - log:
+            message: The rules left {_death_entry} of {_death_creature} to the Game Master, because they couldn't tell
+              who it touches.
+        - narrate:
+            text: '{_death_entry} of {_death_creature} hasn''t happened yet, because the rules couldn''t tell who it touches.
+              Carry it out now with resolve_srd_creature_effect and its targets, and narrate it only then.'
+            style: system
+      on_false:
+      - set:
+          field: lasting_state.death_entry_due
+          value: false
+    metadata:
+      activity_label: Creature effect
+      category: combat
+      model_behavior:
+        kind: required_engine_transition
+        state_predicates:
+        - namespace: sylvia.srd-lite.bg3
+          key: state.death_entry_due
+          equals: true
+      result_card:
+        version: 1
+        footprint: compact
+        title:
+          path: context._death_card_title
+        summary:
+          path: context._creature_effect_rows
+        details_label: Dice
+        details:
+          path: context._creature_effect_more
+    parameters:
+    - name: leave_to_gm
+      type: boolean
+      required: false
+      default: false
+      description: Give true only after the rules refused this step. The entry is then yours to carry out with
+        resolve_srd_creature_effect.
+    - param_lasting_state_f791c68f01bb49c8
   check_srd_creature_effect_reach:
     description: Refuse a creature that stands farther away than an entry reaches, or that the entry's creature can't see,
       when the Combat map shows both.
@@ -94241,6 +94565,11 @@ tools:
           field: actor_state.due_at_death
           value: null
         condition: _entry_given.on_death == true and actor_state.due_at_death != null
+      - call: drop_srd_creature_death_entry
+        params:
+          creature: '{_actor_state_id}'
+          lasting_state: '{_lasting_state_id}'
+        condition: _entry_given.on_death == true and lasting_state.death_entry_due == true
       - set:
           field: actor_state.spent_entries.{entry_name}
           value:
@@ -94538,6 +94867,242 @@ tools:
       type: array
       items:
         type: object
+  touch_srd_creature_effect_targets:
+    description: Carry out one entry of a creature's stat block on every creature it touches. Exports the card's rows and its
+      dice. An empty source is a trap or a hazard.
+    effects:
+    - set:
+        field: _creature_effect_rows
+        value: []
+    - set:
+        field: _creature_effect_more
+        value: []
+    - set:
+        field: _creature_effect_dice
+        value: []
+    - set:
+        field: _effect_entry
+        value: value_or(entry[0], null)
+    - set:
+        field: _effect_turns
+        value: 0
+    - set:
+        field: _effect_moved
+        value: 0
+    - condition: source_state_id != ''
+      on_true:
+      - call: read_srd_creature_turns
+        params:
+          actor_state: '{source_state_id}'
+        export_context:
+          _effect_turns: _creature_turns
+      - call: read_srd_creature_feet_moved
+        params:
+          actor_state: '{source_state_id}'
+        export_context:
+          _effect_moved: _creature_feet_moved
+    - set:
+        field: _effect_parts
+        value: _effect_entry.effects
+    - require:
+        condition: _effect_parts != null and len(_effect_parts) > 0
+        error: The rules can't carry this out yet. Choose another of its actions and don't narrate this one's effect.
+    - set:
+        field: _effect_first
+        value: _effect_parts[0]
+    - set:
+        field: _effect_reach
+        value: _effect_first.targets
+    - set:
+        field: _effect_ids
+        value: targets
+    - set:
+        field: _effect_half
+        value: []
+    - set:
+        field: _effect_three_quarters
+        value: []
+    - condition: _effect_reach != null and _effect_reach.area != null and _effect_reach.area.shape != 'own_space' and source_state_id
+        != ''
+      on_true:
+      - set:
+          field: _area_handed
+          value:
+          - _effect_reach.area
+      - call: collect_srd_creature_effect_targets
+        params:
+          actor_state: '{source_state_id}'
+          area: '{_area_handed}'
+          direction: '{direction}'
+          named: '{targets}'
+          entry_name: '{entry_name}'
+        export_context:
+          _effect_found: _creature_area_targets
+          _effect_half: _creature_area_half
+          _effect_three_quarters: _creature_area_three_quarters
+      - set:
+          field: _effect_ids
+          value: _effect_found
+        condition: _effect_found != null
+      - require:
+          condition: _effect_found != null or len(targets) > 0
+          error: Name every creature the effect touches in 'targets'.
+      on_false:
+      - require:
+          condition: len(targets) > 0
+          error: Name every creature the effect touches in 'targets'.
+      - require:
+          condition: _effect_reach.one != true or len(targets) == 1
+          error: This entry touches one creature. Give one in 'targets'.
+      - condition: source_state_id != '' and _effect_reach != null
+        on_true:
+        - set:
+            field: _reach_handed
+            value:
+            - _effect_reach
+        - for_each:
+            collection: targets
+            as: _effect_named
+            do:
+            - call: check_srd_creature_effect_reach
+              params:
+                actor_state: '{source_state_id}'
+                target_state: '{_effect_named}'
+                reach: '{_reach_handed}'
+                entry_name: '{entry_name}'
+              condition: _effect_named != source_state_id
+    - set:
+        field: _effect_done
+        value: []
+    - for_each:
+        collection: _effect_parts
+        as: _effect_part
+        do:
+        - set:
+            field: _effect_handed
+            value:
+            - _effect_part
+        - call: roll_srd_creature_effect
+          params:
+            effect: '{_effect_handed}'
+          export_context:
+            _effect_rolls: _creature_effect_rolls
+            _effect_roll_rows: _creature_effect_roll_rows
+        - for_each:
+            collection: _effect_roll_rows
+            as: _effect_roll_row
+            do:
+            - list_push:
+                list: _creature_effect_dice
+                value: _effect_roll_row
+        - for_each:
+            collection: _effect_ids
+            as: _effect_target_id
+            do:
+            - set:
+                field: _effect_allowed
+                value: false
+            - call: check_srd_creature_effect_target
+              condition: _effect_target_id != source_state_id
+              params:
+                target_state: '{_effect_target_id}'
+                source_state_id: '{source_state_id}'
+                enemies: '{_effect_reach.enemies}'
+              export_context:
+                _effect_allowed: _creature_target_allowed
+                _effect_same_side: _creature_same_side
+                _effect_shown: _creature_shown
+            - condition: _effect_allowed == true
+              on_true:
+              - set:
+                  field: _effect_cover
+                  value: 0
+              - set:
+                  field: _effect_cover
+                  value: 2
+                condition: _effect_target_id in _effect_half
+              - set:
+                  field: _effect_cover
+                  value: 5
+                condition: _effect_target_id in _effect_three_quarters
+              - set:
+                  field: _effect_handed
+                  value:
+                  - _effect_part
+              - set:
+                  field: _rolls_handed
+                  value:
+                  - _effect_rolls
+              - call: affect_srd_creature_target
+                params:
+                  target_state: '{_effect_target_id}'
+                  effect: '{_effect_handed}'
+                  rolls: '{_rolls_handed}'
+                  source_state_id: '{source_state_id}'
+                  source_turns: '{_effect_turns}'
+                  moved_feet: '{_effect_moved}'
+                  cover_bonus: '{_effect_cover}'
+                  entry_name: '{entry_name}'
+                export_context:
+                  _effect_row: _creature_effect_row
+              - condition: source_state_id != '' and (_effect_reach.one == true or _effect_same_side != true)
+                on_true:
+                - call: record_srd_hostile_actor_pair
+                  params:
+                    actor_state: '{source_state_id}'
+                    target_state: '{_effect_target_id}'
+              - condition: _effect_row != null and _effect_shown == true
+                on_true:
+                - condition: len(_creature_effect_rows) < 15
+                  on_true:
+                  - list_push:
+                      list: _creature_effect_rows
+                      value: _effect_row
+                  on_false:
+                  - list_push:
+                      list: _creature_effect_more
+                      value: _effect_row
+    - condition: len(_creature_effect_rows) == 0
+      on_true:
+      - list_push:
+          list: _creature_effect_rows
+          value:
+            label: '''Result'''
+            value: '''Nobody in sight is affected'''
+    - for_each:
+        collection: _creature_effect_dice
+        as: _effect_dice_row
+        do:
+        - list_push:
+            list: _creature_effect_more
+            value: _effect_dice_row
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: source_state_id
+      type: string
+      required: false
+      default: ''
+    - name: entry
+      type: array
+      items:
+        type: object
+    - name: entry_name
+      type: string
+    - name: targets
+      type: array
+      required: false
+      default: []
+      items:
+        type: string
+    - name: direction
+      type: array
+      required: false
+      default: []
+      items:
+        type: number
+    - param_lasting_state_7bff8d20c3cf7d0f
   resolve_srd_creature_effect:
     description: Carry out one entry of a creature's stat block that isn't an attack roll, such as a breath, a roar or a
       gaze, on every creature it touches. The rules know the entry's save, damage, conditions and how they end; give only
@@ -94583,20 +95148,8 @@ tools:
         field: _creature_effect_more
         value: []
     - set:
-        field: _creature_effect_dice
-        value: []
-    - set:
         field: _effect_entry
         value: null
-    - set:
-        field: _effect_source_id
-        value: ''''''
-    - set:
-        field: _effect_turns
-        value: 0
-    - set:
-        field: _effect_moved
-        value: 0
     - condition: len(effect) > 0
       on_true:
       - set:
@@ -94610,9 +95163,6 @@ tools:
           _effect_entry: _given_entry
     - condition: actor_state != null
       on_true:
-      - set:
-          field: _effect_source_id
-          value: _actor_state_id
       - call: link_srd_creature_stat_block
         params:
           actor_state: '{_actor_state_id}'
@@ -94702,191 +95252,28 @@ tools:
           actor_state: '{_actor_state_id}'
           entry: '{_entry_handed}'
           entry_name: '{entry}'
-      - call: read_srd_creature_turns
-        params:
-          actor_state: '{_actor_state_id}'
-        export_context:
-          _effect_turns: _creature_turns
-      - call: read_srd_creature_feet_moved
-        params:
-          actor_state: '{_actor_state_id}'
-        export_context:
-          _effect_moved: _creature_feet_moved
     - set:
-        field: _effect_parts
-        value: _effect_entry.effects
-    - require:
-        condition: _effect_parts != null and len(_effect_parts) > 0
-        error: The rules can't carry this out yet. Choose another of its actions and don't narrate this one's effect.
+        field: _effect_source
+        value: ''''''
     - set:
-        field: _effect_first
-        value: _effect_parts[0]
+        field: _effect_source
+        value: _actor_state_id
+      condition: actor_state != null
     - set:
-        field: _effect_reach
-        value: _effect_first.targets
-    - set:
-        field: _effect_ids
-        value: targets
-    - set:
-        field: _effect_half
-        value: []
-    - set:
-        field: _effect_three_quarters
-        value: []
-    - condition: _effect_reach != null and _effect_reach.area != null and _effect_reach.area.shape != 'own_space' and actor_state
-        != null
-      on_true:
-      - set:
-          field: _area_handed
-          value:
-          - _effect_reach.area
-      - call: collect_srd_creature_effect_targets
-        params:
-          actor_state: '{_actor_state_id}'
-          area: '{_area_handed}'
-          direction: '{direction}'
-          named: '{targets}'
-          entry_name: '{entry}'
-        export_context:
-          _effect_found: _creature_area_targets
-          _effect_half: _creature_area_half
-          _effect_three_quarters: _creature_area_three_quarters
-      - set:
-          field: _effect_ids
-          value: _effect_found
-        condition: _effect_found != null
-      - require:
-          condition: _effect_found != null or len(targets) > 0
-          error: Name every creature the effect touches in 'targets'.
-      on_false:
-      - require:
-          condition: len(targets) > 0
-          error: Name every creature the effect touches in 'targets'.
-      - require:
-          condition: _effect_reach.one != true or len(targets) == 1
-          error: This entry touches one creature. Give one in 'targets'.
-      - condition: actor_state != null and _effect_reach != null
-        on_true:
-        - set:
-            field: _reach_handed
-            value:
-            - _effect_reach
-        - for_each:
-            collection: targets
-            as: _effect_named
-            do:
-            - call: check_srd_creature_effect_reach
-              params:
-                actor_state: '{_actor_state_id}'
-                target_state: '{_effect_named}'
-                reach: '{_reach_handed}'
-                entry_name: '{entry}'
-              condition: _effect_named != _actor_state_id
-    - set:
-        field: _effect_done
-        value: []
-    - for_each:
-        collection: _effect_parts
-        as: _effect_part
-        do:
-        - set:
-            field: _effect_handed
-            value:
-            - _effect_part
-        - call: roll_srd_creature_effect
-          params:
-            effect: '{_effect_handed}'
-          export_context:
-            _effect_rolls: _creature_effect_rolls
-            _effect_roll_rows: _creature_effect_roll_rows
-        - for_each:
-            collection: _effect_roll_rows
-            as: _effect_roll_row
-            do:
-            - list_push:
-                list: _creature_effect_dice
-                value: _effect_roll_row
-        - for_each:
-            collection: _effect_ids
-            as: _effect_target_id
-            do:
-            - set:
-                field: _effect_allowed
-                value: false
-            - call: check_srd_creature_effect_target
-              condition: _effect_target_id != _effect_source_id
-              params:
-                target_state: '{_effect_target_id}'
-                source_state_id: '{_effect_source_id}'
-                enemies: '{_effect_reach.enemies}'
-              export_context:
-                _effect_allowed: _creature_target_allowed
-                _effect_same_side: _creature_same_side
-                _effect_shown: _creature_shown
-            - condition: _effect_allowed == true
-              on_true:
-              - set:
-                  field: _effect_cover
-                  value: 0
-              - set:
-                  field: _effect_cover
-                  value: 2
-                condition: _effect_target_id in _effect_half
-              - set:
-                  field: _effect_cover
-                  value: 5
-                condition: _effect_target_id in _effect_three_quarters
-              - set:
-                  field: _effect_handed
-                  value:
-                  - _effect_part
-              - set:
-                  field: _rolls_handed
-                  value:
-                  - _effect_rolls
-              - call: affect_srd_creature_target
-                params:
-                  target_state: '{_effect_target_id}'
-                  effect: '{_effect_handed}'
-                  rolls: '{_rolls_handed}'
-                  source_state_id: '{_effect_source_id}'
-                  source_turns: '{_effect_turns}'
-                  moved_feet: '{_effect_moved}'
-                  cover_bonus: '{_effect_cover}'
-                  entry_name: '{entry}'
-                export_context:
-                  _effect_row: _creature_effect_row
-              - condition: actor_state != null and (_effect_reach.one == true or _effect_same_side != true)
-                on_true:
-                - call: record_srd_hostile_actor_pair
-                  params:
-                    actor_state: '{_actor_state_id}'
-                    target_state: '{_effect_target_id}'
-              - condition: _effect_row != null and _effect_shown == true
-                on_true:
-                - condition: len(_creature_effect_rows) < 15
-                  on_true:
-                  - list_push:
-                      list: _creature_effect_rows
-                      value: _effect_row
-                  on_false:
-                  - list_push:
-                      list: _creature_effect_more
-                      value: _effect_row
-    - condition: len(_creature_effect_rows) == 0
-      on_true:
-      - list_push:
-          list: _creature_effect_rows
-          value:
-            label: '''Result'''
-            value: '''Nobody in sight is affected'''
-    - for_each:
-        collection: _creature_effect_dice
-        as: _effect_dice_row
-        do:
-        - list_push:
-            list: _creature_effect_more
-            value: _effect_dice_row
+        field: _entry_handed
+        value:
+        - _effect_entry
+    - call: touch_srd_creature_effect_targets
+      params:
+        source_state_id: '{_effect_source}'
+        entry: '{_entry_handed}'
+        entry_name: '{entry}'
+        targets: '{targets}'
+        direction: '{direction}'
+        lasting_state: '{_lasting_state_id}'
+      export_context:
+        _creature_effect_rows: _creature_effect_rows
+        _creature_effect_more: _creature_effect_more
     - call: finish_srd_shared_action_settlements
       params:
         lasting_state: '{_lasting_state_id}'
@@ -97398,6 +97785,10 @@ tools:
       error: Finish the forced Dissonant Whispers retreat (begin_srd_reaction_retreat, then finish_srd_reaction_retreat)
         before ending the turn.
     effects:
+    - call: leave_srd_creature_death_entries
+      params:
+        lasting_state: '{_lasting_state_id}'
+      condition: lasting_state.death_entry_due == true
     - condition: lasting_state.pending_srd_movement != null
       on_true:
       - call: check_srd_saved_movement_is_over
@@ -97569,6 +97960,10 @@ tools:
         - namespace: sylvia.srd-lite.bg3
           key: state.pending_srd_action_stack
           equals: []
+        - namespace: sylvia.srd-lite.bg3
+          key: state.death_entry_due
+          equals: true
+          negated: true
       result_card:
         version: 1
         footprint: compact
@@ -171994,6 +172389,7 @@ tools:
       - call: remember_srd_creature_death_entry
         params:
           actor_state: '{_target_state_id}'
+          lasting_state: '{_lasting_state_id}'
         condition: target_state.creature_kind == 'monster'
       - condition: target_state.cursed_items != null
         on_true:

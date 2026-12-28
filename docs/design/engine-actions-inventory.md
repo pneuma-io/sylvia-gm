@@ -23,13 +23,13 @@ Inputs the host fills are counted, not listed.
 
 ## Summary
 
-200 public tools. Model-visible inputs, each spell's own inputs included:
+201 public tools. Model-visible inputs, each spell's own inputs included:
 
 | After | Inputs |
 |---|---|
 | theatre of the mind only | 295 |
 | derived when saved | 16 |
-| always (caller) | 2477 |
+| always (caller) | 2478 |
 | always (GM rules) | 958 |
 
 ## Tools
@@ -2668,6 +2668,14 @@ Inputs the host fills are counted, not listed.
 | `source_id` | required | always (caller) | C1 |
 
 2 more filled by the host and never shown to the model.
+
+### `resolve_srd_creature_death_entry`
+
+| Input | Today | After | Why |
+|---|---|---|---|
+| `leave_to_gm` | optional | always (caller) | C1 |
+
+1 more filled by the host and never shown to the model.
 
 ### `resolve_srd_creature_effect`
 

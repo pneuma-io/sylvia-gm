@@ -57,7 +57,25 @@ impl Fight {
         assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
     }
 
+    /// The turn waits for the player, who says `message`; `calls` answer it.
+    fn then(self, message: &str, calls: Vec<J>, expect: J, saved: impl FnOnce(&Path)) {
+        let mut scenario = self.scenario(&json!({"hp": 40}), vec![], json!([]), false);
+        scenario["steps"].as_array_mut().unwrap().push(step(message, calls, expect));
+        let result = play_then(scenario, |directory| {
+            passes_startup_check(directory);
+            saved(directory);
+        });
+        assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+    }
+
     fn result(self, start: &J, after: Vec<J>, expect: J, ends: bool, saved: impl FnOnce(&Path)) -> JsonMap {
+        play_then(self.scenario(start, after, expect, ends), |directory| {
+            passes_startup_check(directory);
+            saved(directory);
+        })
+    }
+
+    fn scenario(self, start: &J, after: Vec<J>, expect: J, ends: bool) -> J {
         let (bard, state) = sturdy_bard(start);
         let first = self.prepared[0]["arguments"]["creature_id"].clone();
         let mut replies = self.prepared;
@@ -73,17 +91,11 @@ impl Fight {
         replies.extend(after);
         let mut rolls = vec![d20(15), d20(5)];
         rolls.extend(self.rolls);
-        play_then(
-            json!({
-                "id": self.id, "description": "A creature uses what its stat block gives it.", "covers": [],
-                "initial_state": [{"key": "entities", "value": {"neri": state}}],
-                "participants": [bard], "rolls": rolls, "steps": by_rounds("I stand my ground.", replies, expect)
-            }),
-            |directory| {
-                passes_startup_check(directory);
-                saved(directory);
-            },
-        )
+        json!({
+            "id": self.id, "description": "A creature uses what its stat block gives it.", "covers": [],
+            "initial_state": [{"key": "entities", "value": {"neri": state}}],
+            "participants": [bard], "rolls": rolls, "steps": by_rounds("I stand my ground.", replies, expect)
+        })
     }
 }
 
@@ -1014,61 +1026,310 @@ fn a_cloud_stops_at_a_wall() {
     an_area_touches("cloud-wall", dretch, bodies, wall, cloud, vec![d20(2)], &["Door Guard"]);
 }
 
-/// A mephit that dies leaves word for the Game Master that its Death Burst comes now, and the burst takes
-/// the word away. Nothing the player reads tells of it before, least of all for one never seen.
+/// The rock that kills a creature with 20 Hit Points or fewer, and its dice.
+fn falling_rock(on: &str) -> J {
+    tool(
+        "resolve_srd_creature_effect",
+        json!({
+        "entry": "Falling Rock", "targets": [on], "effect": [{
+            "cost": "none", "save_ability": "dexterity", "save_dc": 30,
+            "damage": [{"dice": "4d6", "damage_type": "force"}]}]}),
+    )
+}
+
+fn rock_dice() -> Vec<J> {
+    vec![d6(6), d6(6), d6(6), d6(6), d20(2)]
+}
+
+/// A burst's 2d4, and a failed save of each creature it touches.
+fn burst_dice(touched: usize) -> Vec<J> {
+    let mut dice = vec![d4(2), d4(2)];
+    dice.extend((0..touched).map(|_| d20(2)));
+    dice
+}
+
+fn hot_wisp(id: &str) -> J {
+    creature(id, "Hot Wisp", json!({"stat_block": "Steam Mephit", "hit_points": 20}))
+}
+
+const BURST: &str = "resolve_srd_creature_death_entry";
+const LEFT: &str =
+    "Death Burst happens when this creature dies. Carry it out now with resolve_srd_creature_effect, \
+                    and narrate it only then.";
+
+/// Everything carried out in the campaign, in order.
+fn carried_out(directory: &Path) -> Vec<String> {
+    let connection = rusqlite::Connection::open(directory.join("campaign.sqlite3")).unwrap();
+    let mut actions = connection
+        .prepare("SELECT tool_name FROM actions WHERE status = 'committed' ORDER BY resulting_revision")
+        .unwrap();
+    let names = actions.query_map([], |row| row.get(0)).unwrap();
+    names.collect::<Result<_, _>>().unwrap()
+}
+
+/// How often the words `Death Burst` head a card of the story.
+fn bursts_shown(directory: &Path) -> usize {
+    cards(directory).iter().filter(|card| card["title"] == "Death Burst").count()
+}
+
+/// A mephit that dies bursts by itself, right after its death and before anything else, on its own turn and
+/// on the player's. The player reads who the burst touched, and never the name of a mephit they can't see.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
-fn a_death_reminds_the_game_master_of_the_burst() {
-    let word =
-        "Death Burst happens when this creature dies. Carry it out now with resolve_srd_creature_effect, \
-                and narrate it only then.";
-    for (id, seen, bursts) in
-        [("mephit-dies", true, false), ("mephit-dies-unseen", false, false), ("mephit-has-burst", true, true)]
+fn a_burst_comes_by_itself_right_after_the_death() {
+    for (id, seen, players_turn) in
+        [("burst-own-turn", true, false), ("burst-players-turn", true, true), ("burst-unseen", false, false)]
     {
         let mut bodies = wolf_and_bard();
         if !seen {
             bodies[0]["metadata"].as_object_mut().unwrap().remove("player");
         }
-        let mut turn = vec![tool(
-            "resolve_srd_creature_effect",
+        let next = if players_turn { ends_the_fight() } else { ends_the_turn() };
+        let calls = vec![falling_rock("wolf-1"), next.clone()];
+        let rolls = [rock_dice(), burst_dice(1)].concat();
+        let expect = json!([
+            holds("wolf-1", "is_alive", json!(false)),
+            holds("neri", "hp", json!(36)),
+            {"subject": "state", "path": [LASTING, "death_entries_due"], "equals": []}
+        ]);
+        let saved = |directory: &Path| {
+            assert!(saved_state(directory, "wolf-1")["due_at_death"].is_null());
+            let done = carried_out(directory);
+            let rock = done.iter().position(|name| name == "resolve_srd_creature_effect").unwrap();
+            assert_eq!(done[rock + 1], BURST, "{done:?}");
+            assert_eq!(done[rock + 2], next["tool"], "{done:?}");
+            assert_eq!(bursts_shown(directory), 1);
+            // The Initiative card names everyone in the fight.
+            let mut shown = cards(directory);
+            shown.retain(|card| card["title"] != "Initiative");
+            let shown = serde_json::to_string(&shown).unwrap();
+            assert_eq!(shown.contains("Hot Wisp"), seen, "{shown}");
+            assert!(shown.contains("Failed the save"), "{shown}");
+        };
+        let turn = if players_turn { vec![ends_the_turn()] } else { calls.clone() };
+        let fight =
+            Fight { id: id.into(), prepared: vec![hot_wisp("wolf-1")], second: "neri", bodies, turn, rolls };
+        if players_turn {
+            fight.then("I look up.", calls, expect, saved);
+        } else {
+            fight.play(expect, saved);
+        }
+    }
+}
+
+/// A burst that kills a second mephit makes that one burst too, before anything else.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_burst_that_kills_a_second_mephit_makes_it_burst_too() {
+    let mut frail = hot_wisp("wisp-2");
+    frail["arguments"]["hit_points"] = json!(3);
+    let mut bodies = wolf_and_bard();
+    bodies.push(body("wisp-2", [0.0, 5.0, 0.0], "elemental"));
+    let mut rolls = rock_dice();
+    rolls.extend(burst_dice(2));
+    rolls.extend(burst_dice(1));
+    let fight = Fight {
+        id: "burst-chain".into(),
+        prepared: vec![hot_wisp("wolf-1"), frail],
+        second: "neri",
+        bodies,
+        turn: vec![falling_rock("wolf-1"), ends_the_turn()],
+        rolls,
+    };
+    fight.play(
+        json!([
+            holds("wisp-2", "is_alive", json!(false)),
+            holds("neri", "hp", json!(32)),
+            {"subject": "state", "path": [LASTING, "death_entry_due"], "equals": false}
+        ]),
+        |directory| {
+            let done = carried_out(directory);
+            let rock = done.iter().position(|name| name == "resolve_srd_creature_effect").unwrap();
+            assert_eq!(done[rock + 1..rock + 4], [BURST, BURST, "end_combat_turn"], "{done:?}");
+            assert_eq!(bursts_shown(directory), 2);
+        },
+    );
+}
+
+/// The last enemy's burst still comes before the fight ends, and it can bring the character to 0.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn the_last_enemys_burst_brings_a_character_down_before_the_fight_ends() {
+    let mut rolls = rock_dice();
+    rolls.extend(burst_dice(1));
+    let fight = Fight {
+        id: "burst-last-enemy".into(),
+        prepared: vec![hot_wisp("wolf-1")],
+        second: "neri",
+        bodies: wolf_and_bard(),
+        turn: vec![falling_rock("wolf-1")],
+        rolls,
+    };
+    fight.play_with(
+        3,
+        vec![],
+        json!([holds("neri", "hp", json!(0)), holds("neri", "is_alive", json!(true))]),
+        |directory| {
+            let done = carried_out(directory);
+            assert_eq!(done[done.len() - 2..], [BURST, "end_combat_encounter"], "{done:?}");
+        },
+    );
+}
+
+/// Outside a fight no map shows who stands in the burst. The Game Master gets word of it on the creature and
+/// carries it out; nothing the player reads tells of it before.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn without_a_map_the_game_master_is_reminded_of_the_burst() {
+    let (bard, state) = sturdy_bard(&json!({}));
+    let mut rolls = rock_dice();
+    let burst = uses("wolf-1", "Death Burst", json!({"targets": ["neri"]}));
+    rolls.extend(burst_dice(1));
+    let result = play_then(
+        json!({
+            "id": "burst-no-fight", "description": "A mephit dies where no map shows who is near.", "covers": [],
+            "initial_state": [{"key": "entities", "value": {"neri": state}}],
+            "participants": [bard], "rolls": rolls, "steps": [
+                step("I watch the ceiling.", vec![hot_wisp("wolf-1"), falling_rock("wolf-1")], json!([
+                    holds("wolf-1", "due_at_death", json!(LEFT)), holds("neri", "hp", json!(40))])),
+                step("I shield my face.", vec![burst], json!([
+                    committed(0), holds("wolf-1", "due_at_death", J::Null), holds("neri", "hp", json!(36))]))
+            ]
+        }),
+        |directory| {
+            passes_startup_check(directory);
+            assert!(!carried_out(directory).iter().any(|name| name == BURST));
+            assert_eq!(bursts_shown(directory), 1);
+        },
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// When the rules can't tell who an entry at a death touches, the turn goes on: the Game Master gets word of
+/// it, the private record says so, and the player is shown nothing.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn an_entry_at_a_death_the_rules_cannot_carry_out_holds_no_turn_open() {
+    let (bard, state) = sturdy_bard(&json!({}));
+    let mut start = vec![hot_wisp("wolf-1")];
+    start.push(tool(
+        "start_combat_encounter_entities",
+        json!({"first_actor": "wolf-1", "second_actor": "neri", "first_surprised": false,
+               "second_surprised": false, "tie_winner": "first", "combat_scenes": [field(wolf_and_bard())]}),
+    ));
+    start.push(ends_the_turn());
+    // Saved so before the fight: a creature that has left the map, with its burst still to come.
+    let gone =
+        json!({"death_entries_due": [{"creature": "neri", "entry": "Death Burst"}], "death_entry_due": true});
+    let result = play_then(
+        json!({
+            "id": "burst-left", "description": "An entry at a death that can't be carried out.", "covers": [],
+            "initial_state": [{"key": "entities", "value": {"neri": state}}, {"key": "state", "value": gone}],
+            "participants": [bard], "rolls": [d20(15), d20(5)], "steps": [
+                step("I stand my ground.", start, json!([
+                    {"subject": "state", "path": [LASTING, "death_entry_due"], "equals": false},
+                    {"subject": "state", "path": [COMBAT, "active_actor"], "equals": "neri"}]))
+            ]
+        }),
+        |directory| {
+            assert_eq!(bursts_shown(directory), 0);
+            let done = carried_out(directory);
+            assert_eq!(done.iter().filter(|name| *name == BURST).count(), 1, "{done:?}");
+        },
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Fights saved by 0.4.2 in the middle of a turn take the rules update, and then every step the app takes by
+/// itself still comes: a turn begins, a monster's ends, the order goes on in a fight of two and of three, and a
+/// character at 0 rolls their Death Saving Throw.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_042_fight_takes_every_automatic_step_after_the_rules_update() {
+    let mut still = wolf();
+    still["arguments"]["speed"] = json!(0);
+    let bites = |target: &str| wolf_attacks(json!({"target": target}));
+    let bodies = || {
+        vec![
+            body("wolf-1", [5.0, 0.0, 0.0], "beast"),
+            body("neri", [0.0, 0.0, 0.0], "humanoid"),
+            body("bram", [0.0, 5.0, 0.0], "humanoid"),
+        ]
+    };
+    let two = tool(
+        "start_combat_encounter_entities",
+        json!({"first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+               "second_surprised": false, "tie_winner": "first", "combat_scenes": [field(bodies())]}),
+    );
+    let three = tool(
+        "start_group_combat_encounter",
+        json!({"combatants": ["bram", "wolf-1", "neri"], "combat_scenes": [field(bodies())]}),
+    );
+    for (id, start, order, hp, then, steps) in [
+        (
+            "update-042-two",
+            two,
+            vec![15, 5],
+            40,
+            vec![ends_the_turn(), bites("neri")],
+            vec!["advance_combat_encounter_turn", "begin_combat_turn", "finish_srd_monster_turn"],
+        ),
+        (
+            "update-042-three",
+            three,
+            vec![18, 12, 5],
+            0,
+            vec![ends_the_turn(), bites("bram")],
+            vec![
+                "advance_group_combat_encounter_turn",
+                "begin_combat_turn",
+                "finish_srd_monster_turn",
+                "death_saving_throw",
+            ],
+        ),
+    ] {
+        // Whoever acts first is the player's.
+        let (bards, fighters) =
+            if hp == 0 { ("companion", "player_character") } else { ("player_character", "companion") };
+        let (mut bard, mut bard_state) = sturdy_bard(&json!({"hp": hp}));
+        bard["data"]["party_role"] = json!(bards);
+        if hp == 0 {
+            bard_state["conditions"] = json!(["unconscious", "prone"]);
+        }
+        let (fighter, fighter_state) = rift_member(1, "bram", Some(fighters));
+        let mut rolls = rolled(20, &order);
+        // The bite misses. Only the fallen bard rolls after it.
+        rolls.push(d20(2));
+        rolls.extend((hp == 0).then(|| d20(12)));
+        let result = play_updating(
+            "shipped-0.4.2",
             json!({
-            "entry": "Falling Rock", "targets": ["wolf-1"], "effect": [{
-                "cost": "none", "save_ability": "dexterity", "save_dc": 30,
-                "damage": [{"dice": "4d6", "damage_type": "force"}]}]}),
-        )];
-        let mut rolls = vec![d6(6), d6(6), d6(6), d6(6), d20(2)];
-        if bursts {
-            turn.push(uses("wolf-1", "Death Burst", json!({})));
-            rolls.extend([d4(2), d4(2), d20(2)]);
-        }
-        Fight {
-            id: id.into(),
-            prepared: vec![creature(
-                "wolf-1",
-                "Hot Wisp",
-                json!({"stat_block": "Steam Mephit", "hit_points": 20}),
-            )],
-            second: "neri",
-            bodies,
-            turn,
-            rolls,
-        }
-        .play(
-            json!([
-                committed(2),
-                holds("wolf-1", "is_alive", json!(false)),
-                holds("wolf-1", "due_at_death", if bursts { J::Null } else { json!(word) }),
-                holds("neri", "hp", json!(if bursts { 36 } else { 40 }))
-            ]),
+                "id": id, "description": "A saved fight takes the rules update.", "covers": [],
+                "initial_state": [{"key": "entities", "value": {"neri": bard_state, "bram": fighter_state}},
+                                  {"key": "state", "value": rift_state("shipped-0.4.2")}],
+                "participants": [bard, fighter], "rolls": rolls,
+                "steps": [
+                    step("I wait.", vec![still.clone(), start], json!([committed(1)])),
+                    {"kind": "rules_update", "expect": [
+                        {"subject": "receipt", "path": ["preview", "compatible"], "equals": true},
+                        {"subject": "receipt", "path": ["adoption", "status"], "equals": "committed"},
+                        {"subject": "receipt", "path": ["state_kept"], "equals": true}]},
+                    {"kind": "resume", "expect": []},
+                    step("I look for cover.", then, json!([committed(0), committed(1)])),
+                    step("And now?", vec![the_fight_stops()], json!([committed(0)]))
+                ]
+            }),
+            |_| BundledSources::from_repository_root(&repository()),
             |directory| {
-                // The Initiative card names everyone in the fight.
-                let mut shown = cards(directory);
-                shown.retain(|card| card["title"] != "Initiative");
-                let shown = serde_json::to_string(&shown).unwrap();
-                assert_eq!(shown.contains("Death Burst"), bursts, "{shown}");
-                assert_eq!(shown.contains("Hot Wisp"), seen, "{shown}");
+                passes_startup_check(directory);
+                let done = carried_out(directory);
+                let first_end = done.iter().position(|name| name == "end_combat_turn").unwrap();
+                for step in &steps {
+                    assert!(done[first_end..].iter().any(|name| name == step), "{step}: {done:?}");
+                }
             },
         );
+        assert!(passed(&result), "{id}: {}", serde_json::to_string_pretty(&result).unwrap());
     }
 }
 
@@ -1861,7 +2122,9 @@ fn plays_wrong(block: &str, name: &str, entry: &J, way: Way) -> Option<String> {
             Some("emanation") => {}
             _ => aim["targets"] = json!(["neri"]),
         }
-        turn.push(uses("wolf-1", name, aim));
+        if !dies {
+            turn.push(uses("wolf-1", name, aim));
+        }
     }
     let called = 1 + turn.len();
     let mut told = lowered;
@@ -2164,13 +2427,6 @@ fn the_strongest_creatures_entries_play_by_the_book_4() {
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_death_burst_comes_once_with_the_death() {
     let burst = || uses("wolf-1", "Death Burst", json!({"targets": ["neri"]}));
-    let rock = tool(
-        "resolve_srd_creature_effect",
-        json!({
-        "entry": "Falling Rock", "targets": ["wolf-1"], "effect": [{
-            "cost": "none", "save_ability": "dexterity", "save_dc": 30,
-            "damage": [{"dice": "4d6", "damage_type": "force"}]}]}),
-    );
     let fight = Fight {
         id: "mephit-bursts-once".into(),
         prepared: vec![creature(
@@ -2180,15 +2436,14 @@ fn a_death_burst_comes_once_with_the_death() {
         )],
         second: "neri",
         bodies: wolf_and_bard(),
-        turn: vec![burst(), rock, burst(), burst()],
+        turn: vec![burst(), falling_rock("wolf-1"), burst()],
         rolls: vec![d6(6), d6(6), d6(6), d6(6), d20(2), d4(2), d4(2), d20(2)],
     };
     fight.play(
         json!([
             refused(2, "It does this when it dies."),
             committed(3),
-            committed(4),
-            refused(5, "It has already done this."),
+            refused(4, "It has already done this."),
             holds("neri", "hp", json!(36))
         ]),
         |_| {},

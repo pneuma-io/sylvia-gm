@@ -1,0 +1,3 @@
+# The fights in which a creature bursts as it dies write tool names, inputs and saved fields: on anyone's turn, one
+# burst after another, the last enemy's, an unseen creature's, and fights saved by 0.4.2.
+ruleset-names crates/sylvia-owner +35

@@ -5,8 +5,8 @@
   Game Master sent, and an ability reached whoever the Game Master named, whatever the Combat map showed.
 - Test: `a_book_attack_has_the_books_own_numbers`,
   `an_entry_reaches_only_as_far_as_the_book_says_and_only_what_it_sees`,
-  `a_breath_with_names_burns_what_stands_in_it`, `a_death_reminds_the_game_master_of_the_burst` and the
-  others in `crates/sylvia-owner/tests/srd_lite_scenarios/creature_entries.rs`.
+  `a_breath_with_names_burns_what_stands_in_it`, `without_a_map_the_game_master_is_reminded_of_the_burst`
+  and the others in `crates/sylvia-owner/tests/srd_lite_scenarios/creature_entries.rs`.
 
 - An attack that is an entry of the creature's stat block takes its to-hit, damage dice, damage type and
   reach from the entry, on its own turn and for an Opportunity Attack. When the numbers sent were
@@ -20,5 +20,5 @@
 - An ability that touches only enemies leaves out an ally when the map doesn't show the side of one of
   the two: it asks who is fighting whom, as Pack Tactics does.
 - The Game Master is told, never the player: which of a prepared creature's entries the rules can't
-  carry out, which part of an entry was left out when it is used, and that an entry happens now that
-  the creature has died.
+  carry out, which part of an entry was left out when it is used, and, where the rules can't carry it
+  out themselves, that an entry happens now that the creature has died.

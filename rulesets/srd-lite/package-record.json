@@ -52208,6 +52208,34 @@
       ]
     },
     {
+      "capability": "dnd.srd.5.2.1.damage-healing-core",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "lasting_state": {
+            "type": "string",
+            "x-sylvia-gm-model-hidden": true,
+            "x-sylvia-gm-reference": "entity"
+          },
+          "leave_to_gm": {
+            "description": "Give true only after the rules refused this step. The entry is then yours to carry out with resolve_srd_creature_effect.",
+            "type": "boolean",
+            "x-sylvia-gm-role": "choice"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "name": "resolve_srd_creature_death_entry",
+      "state_predicates": [],
+      "turn_statuses": [
+        "open"
+      ],
+      "writers": [
+        "dm"
+      ]
+    },
+    {
       "capability": "dnd.srd.5.2.1.weapons.base-attacks",
       "input_schema": {
         "additionalProperties": false,
