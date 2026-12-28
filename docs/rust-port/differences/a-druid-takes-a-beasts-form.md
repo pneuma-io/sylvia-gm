@@ -24,3 +24,5 @@ dies. Their gear merges into the form; letting it fall or wearing it can't be ch
 
 A Druid who hasn't chosen their forms sees the button off, with "Choose your Wild Shape forms first."; a press
 opens the card. For that, a feature's `needs` takes `opens: between_levels`, as a tool's `pre_conditions` do.
+
+The card of Druid level 2 no longer names Wild Companion, which no rule carries out.
