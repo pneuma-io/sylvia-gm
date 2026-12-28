@@ -773,7 +773,7 @@ test('click-through basic play: a caster and a martial character each play a who
     await gm(page, `I ask whether the wolf lets Bram go. ${reactionMarkers()}`);
     await comes(
       () => page.locator('#chronology').innerText(),
-      /Saved movement completion/i,
+      /Scene movement[\s\S]*Scene movement/i,
       'the GM settled the Reaction and the move finished',
     );
     const execute = page.locator('[data-sequence-run]').first();
