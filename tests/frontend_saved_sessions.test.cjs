@@ -2618,6 +2618,43 @@ test("a newer panel read that overtakes the opening's own is no failure, and the
   assert.equal(h.node('send-btn').disabled, false);
 });
 
+for (const order of ['before', 'after'])
+  test(`panels come back by themselves when the newer read fails ${order} the opening gives way to it`, async () => {
+    const h = harness();
+    configureGM(h);
+    const projection = { campaign_id: 'campaign', ruleset_id: 'test', revision: 1, surfaces: [] };
+    let read = async () => projection;
+    h.state.bridge.campaign_panels = () => read();
+    // Nothing moves in this campaign, so only the failed read itself can ask for the next one.
+    h.state.bridge.display_changes = async () => ({ epoch: 7, campaign: 0, gated: 0, busy: false });
+    await h.openCampaign('campaign', 'gm');
+    await h.flush();
+    const reads = [];
+    read = () => { reads.push(deferred()); return reads.at(-1).promise; };
+    const opening = h.openCampaign('campaign', 'gm');
+    for (let n = 0; n < 5; n++) await h.flush();
+    const newer = h.window.SylviaGamePanels.renderRulesetPanels('campaign', true);
+    for (let n = 0; n < 5; n++) await h.flush();
+    assert.equal(reads.length, 2);
+    // The next two reads fail as well, and the one after them answers.
+    let failures = 2;
+    read = async () => { if (failures-- > 0) throw new Error('unavailable'); return projection; };
+    const steps = [() => reads[1].reject(new Error('unavailable')), () => reads[0].resolve(projection)];
+    for (const step of order === 'before' ? steps : steps.reverse()) {
+      step();
+      await h.flush();
+    }
+    assert.equal(await newer, false);
+    await opening;
+    assert.equal(h.node('send-btn').disabled, false);
+    for (let n = 0; n < 8 && !h.state.panelProjection; n++) {
+      for (const timer of [...h.timers.values()]) if (timer.ms === 500) timer.fn();
+      for (let i = 0; i < 5; i++) await h.flush();
+    }
+    assert.equal(h.state.panelProjection?.revision, 1, 'the panels are drawn again');
+    assert.equal(failures, -1, 'and are not read again after that');
+  });
+
 test('leaving while snapshot loads skips its remaining panel work and preserves the new selection', async () => {
   const h = harness();
   configureGM(h);

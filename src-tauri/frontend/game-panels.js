@@ -4045,8 +4045,8 @@
       const now = selectedSessionIsWorking() ? null : await ownerChanges(campaignId, sessionId);
       if (now && open() && !selectedSessionIsWorking()) {
         if (now.count !== drawnAt) {
-          const drawn = await drawRulesetPanels(campaignId, false, null, readRulesetPanels(campaignId));
           drawnAt = now.count;
+          const drawn = await drawRulesetPanels(campaignId, false, null, readRulesetPanels(campaignId));
           // Work that began and ended since the last read leaves the panels as they were, but the checks of
           // their buttons may have been refused meanwhile.
           if (drawn === undefined && !now.busy && open()) checkRefusedButtonsAgain();
@@ -4214,6 +4214,9 @@
         return;
       state.panelProjectionKey = null;
       if (!loadId) renderRulesetPanelProjection(null);
+      // Nothing is drawn, so no count stands: the panels are read again until they are, even if nothing moves.
+      drawnAt = undefined;
+      if (selectedSession) void followButtons(campaignId, selectedSession);
       return false;
     }
   }
