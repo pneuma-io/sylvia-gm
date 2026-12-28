@@ -536,7 +536,8 @@ async fn play(
         let entry = match play_step(&context, index, step, &mut provider, played).await {
             // An action whose dice ran out of the script only says it couldn't be completed.
             Ok(mut entry) if step["confirm"] == true => {
-                if let (Some(Json::Array(failures)), Some(why)) = (entry.get_mut("failures"), rolls.failure()) {
+                if let (Some(Json::Array(failures)), Some(why)) = (entry.get_mut("failures"), rolls.failure())
+                {
                     if !failures.is_empty() {
                         failures.push(json!({"message": why}));
                     }
