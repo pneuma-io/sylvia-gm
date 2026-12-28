@@ -53171,15 +53171,16 @@ resources:
     kind: creature
     field: attack
     refresh: {at: turn_start, to: 0}
+    # The 2 is srd_pact_attacks' own: a count here reads nothing but its holder.
     refill:
     - from: surged_action
       spend: 1
       gives: if(actor_state.spell_slow == true or actor_state.form_statistics_replaced == true, 1, max(value_or(actor_state.attacks_per_action, 1),
-        if(actor_state.pact_weapon == null, 1, if(lookup(actor_state.class_options, 'id', 'thirsting_blade', 'id', '') == '', 1, definitions.srd_pact_attacks.thirsting_blade))))
+        if(actor_state.pact_weapon == null, 1, if(lookup(actor_state.class_options, 'id', 'thirsting_blade', 'id', '') == '', 1, 2))))
     - from: action
       spend: 1
       gives: if(actor_state.spell_slow == true or actor_state.form_statistics_replaced == true, 1, max(value_or(actor_state.attacks_per_action, 1),
-        if(actor_state.pact_weapon == null, 1, if(lookup(actor_state.class_options, 'id', 'thirsting_blade', 'id', '') == '', 1, definitions.srd_pact_attacks.thirsting_blade))))
+        if(actor_state.pact_weapon == null, 1, if(lookup(actor_state.class_options, 'id', 'thirsting_blade', 'id', '') == '', 1, 2))))
     granted_by:
     - count_srd_pact_attack
     - finish_srd_control_attack
@@ -102649,6 +102650,9 @@ tools:
         - set:
             field: caster_state.spell_option_turn
             value: caster_state.turns_started
+      - call: refresh_srd_castable_spells
+        params:
+          combatant_state: '{_caster_state_id}'
     metadata:
       category: internal
       visible_to_player: false
@@ -102806,6 +102810,10 @@ tools:
       - set:
           field: caster_state.spell_option_turn
           value: null
+      - call: refresh_srd_castable_spells
+        params:
+          combatant_state: '{_caster_state_id}'
+        condition: _spell_option == 'twinned_spell'
     metadata:
       category: internal
       visible_to_player: false
@@ -103066,7 +103074,7 @@ tools:
       - list_push:
           list: _saves_reached
           value: target
-        condition: target != null and target not in _saves_reached
+        condition: value_or(target, '') != '' and target not in _saves_reached
     # The spell's earlier choice goes with the spell it was made for.
     - condition: caster_state.spell_save_rows != null
       on_true:
@@ -106201,7 +106209,7 @@ tools:
     - param_charisma_targets_9fab24b836d7c4f6
     - param_lasting_state_a0a632fef1e150e2
     - param_spell_9eaf3c9176dc7d28
-    - param_duration_rounds_f9ea95f1645e6908
+    - param_duration_rounds_36043b970e76e928
     - param_actual_spell_level_93943fcd145370dd
   classify_srd_concentration_ability_advantage_source:
     effects:
@@ -108337,7 +108345,7 @@ tools:
     - param_lasting_state_a0a632fef1e150e2
     - param_spell_9eaf3c9176dc7d28
     - param_selected_damage_type_01a6a8dd9c5d9414
-    - param_duration_rounds_f9ea95f1645e6908
+    - param_duration_rounds_36043b970e76e928
     - param_actual_spell_level_93943fcd145370dd
     - param_time_stop_state_ffde41c75687f2dd
   identify_srd_concentration_spell_head:
@@ -121217,11 +121225,11 @@ tools:
           condition: _cast_option == 'twinned_spell'
         - set:
             field: _cast_record
-            value: definitions.spells[if(spell in definitions.srd_lite_aliases, definitions.srd_lite_aliases[spell], spell)]
+            value: if(spell in definitions.srd_lite_aliases, definitions.srd_lite_aliases[spell], spell)
           condition: _cast_option == 'transmuted_spell'
         - set:
             field: _cast_save_record
-            value: definitions.spells[if(spell in definitions.srd_lite_aliases, definitions.srd_lite_aliases[spell], spell)]
+            value: if(spell in definitions.srd_lite_aliases, definitions.srd_lite_aliases[spell], spell)
           condition: _cast_option == 'careful_spell' or _cast_option == 'heightened_spell'
         - set:
             field: _cast_level
@@ -121258,15 +121266,15 @@ tools:
           reason: Twinned Spell is ready, but a higher slot doesn't add a creature to this spell.
         - condition: _cast_more_creatures == null or slot_resource != 'spell_slot_9'
           reason: Twinned Spell can't raise a level 9 slot.
-        - condition: _cast_record == null or not (_cast_record.damage_type_mode == 'selected' or _cast_record.family == 'dragon_breath')
+        - condition: _cast_record == null or not (definitions.spells[_cast_record].damage_type_mode == 'selected' or definitions.spells[_cast_record].family == 'dragon_breath')
           reason: Transmuted Spell is ready, but you choose this spell's damage type yourself.
-        - condition: _cast_record == null or (value_or(_cast_record.damage_type, '') in definitions.srd_transmuted_types or value_or(_cast_record.component_1_damage_type, '') in definitions.srd_transmuted_types or value_or(_cast_record.component_2_damage_type, '') in definitions.srd_transmuted_types or value_or(_cast_record.area_damage_type, '') in definitions.srd_transmuted_types or (_cast_record.damage_type_mode == 'fixed' and (_cast_record.allows_acid == true or _cast_record.allows_cold == true or _cast_record.allows_fire == true or _cast_record.allows_lightning == true or _cast_record.allows_poison == true or _cast_record.allows_thunder == true)))
+        - condition: _cast_record == null or (value_or(definitions.spells[_cast_record].damage_type, '') in definitions.srd_transmuted_types or value_or(definitions.spells[_cast_record].component_1_damage_type, '') in definitions.srd_transmuted_types or value_or(definitions.spells[_cast_record].component_2_damage_type, '') in definitions.srd_transmuted_types or value_or(definitions.spells[_cast_record].area_damage_type, '') in definitions.srd_transmuted_types or (definitions.spells[_cast_record].damage_type_mode == 'fixed' and (definitions.spells[_cast_record].allows_acid == true or definitions.spells[_cast_record].allows_cold == true or definitions.spells[_cast_record].allows_fire == true or definitions.spells[_cast_record].allows_lightning == true or definitions.spells[_cast_record].allows_poison == true or definitions.spells[_cast_record].allows_thunder == true)))
           reason: Transmuted Spell is ready, but this spell doesn't deal Acid, Cold, Fire, Lightning, Poison or Thunder damage when it's cast.
-        - condition: _cast_record == null or not (value_or(_cast_record.damage_type, '') == caster_state.spell_option_type or value_or(_cast_record.area_damage_type, '') == caster_state.spell_option_type or (value_or(_cast_record.component_1_damage_type, '') == caster_state.spell_option_type and value_or(_cast_record.component_2_damage_type, '') not in definitions.srd_transmuted_types) or (value_or(_cast_record.component_2_damage_type, '') == caster_state.spell_option_type and value_or(_cast_record.component_1_damage_type, '') not in definitions.srd_transmuted_types) or (caster_state.spell_option_type == 'acid' and _cast_record.damage_type_mode == 'fixed' and _cast_record.allows_acid == true) or (caster_state.spell_option_type == 'cold' and _cast_record.damage_type_mode == 'fixed' and _cast_record.allows_cold == true) or (caster_state.spell_option_type == 'fire' and _cast_record.damage_type_mode == 'fixed' and _cast_record.allows_fire == true) or (caster_state.spell_option_type == 'lightning' and _cast_record.damage_type_mode == 'fixed' and _cast_record.allows_lightning == true) or (caster_state.spell_option_type == 'poison' and _cast_record.damage_type_mode == 'fixed' and _cast_record.allows_poison == true) or (caster_state.spell_option_type == 'thunder' and _cast_record.damage_type_mode == 'fixed' and _cast_record.allows_thunder == true))
+        - condition: _cast_record == null or not (value_or(definitions.spells[_cast_record].damage_type, '') == caster_state.spell_option_type or value_or(definitions.spells[_cast_record].area_damage_type, '') == caster_state.spell_option_type or (value_or(definitions.spells[_cast_record].component_1_damage_type, '') == caster_state.spell_option_type and value_or(definitions.spells[_cast_record].component_2_damage_type, '') not in definitions.srd_transmuted_types) or (value_or(definitions.spells[_cast_record].component_2_damage_type, '') == caster_state.spell_option_type and value_or(definitions.spells[_cast_record].component_1_damage_type, '') not in definitions.srd_transmuted_types) or (caster_state.spell_option_type == 'acid' and definitions.spells[_cast_record].damage_type_mode == 'fixed' and definitions.spells[_cast_record].allows_acid == true) or (caster_state.spell_option_type == 'cold' and definitions.spells[_cast_record].damage_type_mode == 'fixed' and definitions.spells[_cast_record].allows_cold == true) or (caster_state.spell_option_type == 'fire' and definitions.spells[_cast_record].damage_type_mode == 'fixed' and definitions.spells[_cast_record].allows_fire == true) or (caster_state.spell_option_type == 'lightning' and definitions.spells[_cast_record].damage_type_mode == 'fixed' and definitions.spells[_cast_record].allows_lightning == true) or (caster_state.spell_option_type == 'poison' and definitions.spells[_cast_record].damage_type_mode == 'fixed' and definitions.spells[_cast_record].allows_poison == true) or (caster_state.spell_option_type == 'thunder' and definitions.spells[_cast_record].damage_type_mode == 'fixed' and definitions.spells[_cast_record].allows_thunder == true))
           reason: Transmuted Spell is ready, but this spell deals that type of damage already.
-        - condition: _cast_save_record == null or _cast_option != 'careful_spell' or (value_or(_cast_save_record.save_ability, 'none') != 'none' and _cast_save_record.family != 'dragon_breath')
+        - condition: _cast_save_record == null or _cast_option != 'careful_spell' or (value_or(definitions.spells[_cast_save_record].save_ability, 'none') != 'none' and definitions.spells[_cast_save_record].family != 'dragon_breath')
           reason: Careful Spell is ready, but this spell doesn't force a save when it's cast.
-        - condition: _cast_save_record == null or _cast_option != 'heightened_spell' or (value_or(_cast_save_record.save_ability, 'none') != 'none' and _cast_save_record.family != 'dragon_breath')
+        - condition: _cast_save_record == null or _cast_option != 'heightened_spell' or (value_or(definitions.spells[_cast_save_record].save_ability, 'none') != 'none' and definitions.spells[_cast_save_record].family != 'dragon_breath')
           reason: Heightened Spell is ready, but this spell doesn't force a save when it's cast.
         - condition: _cast_option == null or _cast_option == 'quickened_spell' or caster_state.resources.sorcery_point >= 1
           reason: This takes 1 Sorcery Point.
@@ -124436,7 +124444,7 @@ tools:
     - param_range_kind_26f45163e1d11868
     - param_range_feet_f7650612d19da920
     - param_requires_willing_e76d410a49ac2d85
-    - param_duration_rounds_7b971a846965ef0b
+    - param_duration_rounds_36043b970e76e928
     - param_concentration_849c6542cdfa17bd
     - param_selection_68d69faa461265eb
     - param_resists_acid_82975c969eb21f21
@@ -125672,7 +125680,10 @@ tools:
       params:
         caster_state: '{_caster_state_id}'
         spell: '{spell}'
-        roll: '{_spell_damage}'
+        rolled: '{_spell_damage.results}'
+        sides: '{_spell_damage.sides}'
+        modifier: '{_spell_damage.modifier}'
+        natural: '{_spell_damage.total}'
       export_context:
         _spell_damage: _roll_again
       condition: caster_state.spell_beside_ready != null
@@ -126476,7 +126487,10 @@ tools:
       - call: roll_srd_spell_attack_again
         params:
           caster_state: '{_caster_state_id}'
-          roll: '{_spell_attack}'
+          rolled: '{_spell_attack.results}'
+          sides: '{_spell_attack.sides}'
+          modifier: '{_spell_attack.modifier}'
+          natural: '{_spell_attack.total}'
           total: '{_card_d20_total}'
           armor_class: '{_spell_target_armor_class}'
           disadvantage: '{_spell_attack_disadvantage}'
@@ -127199,7 +127213,10 @@ tools:
                 params:
                   caster_state: '{_caster_state_id}'
                   spell: '{spell}'
-                  roll: '{_spell_damage}'
+                  rolled: '{_spell_damage.results}'
+                  sides: '{_spell_damage.sides}'
+                  modifier: '{_spell_damage.modifier}'
+                  natural: '{_spell_damage.total}'
                 export_context:
                   _spell_damage: _roll_again
                 condition: caster_state.spell_beside_ready != null
@@ -128278,7 +128295,10 @@ tools:
       - call: roll_srd_spell_attack_again
         params:
           caster_state: '{_caster_state_id}'
-          roll: '{_spell_attack}'
+          rolled: '{_spell_attack.results}'
+          sides: '{_spell_attack.sides}'
+          modifier: '{_spell_attack.modifier}'
+          natural: '{_spell_attack.total}'
           total: '{_card_d20_total}'
           armor_class: '{_spell_target_armor_class}'
           disadvantage: '{_spell_attack_disadvantage}'
@@ -128731,7 +128751,10 @@ tools:
               params:
                 caster_state: '{_caster_state_id}'
                 spell: '{spell}'
-                roll: '{_spell_damage}'
+                rolled: '{_spell_damage.results}'
+                sides: '{_spell_damage.sides}'
+                modifier: '{_spell_damage.modifier}'
+                natural: '{_spell_damage.total}'
               export_context:
                 _spell_damage: _roll_again
               condition: caster_state.spell_beside_ready != null
@@ -128801,7 +128824,10 @@ tools:
             params:
               caster_state: '{_caster_state_id}'
               spell: '{spell}'
-              roll: '{_spell_damage}'
+              rolled: '{_spell_damage.results}'
+              sides: '{_spell_damage.sides}'
+              modifier: '{_spell_damage.modifier}'
+              natural: '{_spell_damage.total}'
             export_context:
               _spell_damage: _roll_again
             condition: caster_state.spell_beside_ready != null
@@ -130419,7 +130445,10 @@ tools:
           params:
             caster_state: '{_caster_state_id}'
             spell: '{spell}'
-            roll: '{_spell_damage}'
+            rolled: '{_spell_damage.results}'
+            sides: '{_spell_damage.sides}'
+            modifier: '{_spell_damage.modifier}'
+            natural: '{_spell_damage.total}'
           export_context:
             _spell_damage: _roll_again
           condition: caster_state.spell_beside_ready != null
@@ -131298,7 +131327,10 @@ tools:
         params:
           caster_state: '{_caster_state_id}'
           spell: '{spell}'
-          roll: '{_spell_damage}'
+          rolled: '{_spell_damage.results}'
+          sides: '{_spell_damage.sides}'
+          modifier: '{_spell_damage.modifier}'
+          natural: '{_spell_damage.total}'
         export_context:
           _spell_damage: _roll_again
         condition: caster_state.spell_beside_ready != null
@@ -132183,7 +132215,10 @@ tools:
       params:
         caster_state: '{_caster_state_id}'
         spell: '{spell}'
-        roll: '{_spell_component_1_damage}'
+        rolled: '{_spell_component_1_damage.results}'
+        sides: '{_spell_component_1_damage.sides}'
+        modifier: '{_spell_component_1_damage.modifier}'
+        natural: '{_spell_component_1_damage.total}'
       export_context:
         _spell_component_1_damage: _roll_again
       condition: caster_state.spell_beside_ready != null
@@ -132214,7 +132249,10 @@ tools:
       params:
         caster_state: '{_caster_state_id}'
         spell: '{spell}'
-        roll: '{_spell_component_2_damage}'
+        rolled: '{_spell_component_2_damage.results}'
+        sides: '{_spell_component_2_damage.sides}'
+        modifier: '{_spell_component_2_damage.modifier}'
+        natural: '{_spell_component_2_damage.total}'
       export_context:
         _spell_component_2_damage: _roll_again
       condition: caster_state.spell_beside_ready != null
@@ -138946,6 +138984,9 @@ tools:
         field: target_state.timed_condition_unowned_unconscious
         value: '''unconscious'' in target_state.conditions'
       condition: target_state.timed_condition_unowned_unconscious == null
+    - set:
+        field: _control_rounds
+        value: 10 * if(caster_state.spell_option_cast == 'extended_spell', 2, 1)
     - call: install_srd_timed_condition_source
       params:
         target_state: '{_target_state_id}'
@@ -138954,7 +138995,7 @@ tools:
         spell: '{spell}'
         condition: '{condition}'
         save_dc: '{save_dc}'
-        duration_rounds: 10
+        duration_rounds: '{_control_rounds}'
         repeat_save_timing: none
         save_ability: wisdom
         control_profile: '{behavior}'
@@ -139059,13 +139100,16 @@ tools:
             target_state: '{_control_target}'
             save_ability: wisdom
             required_creature_type: any
+    - set:
+        field: _control_rounds
+        value: 10 * if(caster_state.spell_option_cast == 'extended_spell', 2, 1)
     - call: start_srd_condition_concentration
       params:
         caster_state: '{_caster_state_id}'
         lasting_state: '{_lasting_state_id}'
         targets: '{targets}'
         spell: '{spell}'
-        duration_rounds: 10
+        duration_rounds: '{_control_rounds}'
         save_modifier: '{concentration_save_modifier}'
         spell_cast_id: '{spell_cast_id}'
         spell_cast_owner: '{_spell_cast_owner_id}'
@@ -172235,7 +172279,10 @@ tools:
               params:
                 caster_state: '{_caster_state_id}'
                 spell: '{spell}'
-                roll: '{_spell_damage}'
+                rolled: '{_spell_damage.results}'
+                sides: '{_spell_damage.sides}'
+                modifier: '{_spell_damage.modifier}'
+                natural: '{_spell_damage.total}'
               export_context:
                 _spell_damage: _roll_again
               condition: caster_state.spell_beside_ready != null
@@ -182917,7 +182964,7 @@ tools:
         - set:
             field: caster_state.tree_stride
             value:
-              expires_tick: lasting_state.lasting_tick + 20
+              expires_tick: lasting_state.lasting_tick + 20 * if(caster_state.spell_option_cast == 'extended_spell', 2, 1)
               last_turn: -1
               started_tick: lasting_state.lasting_tick
         - set:
@@ -202643,7 +202690,10 @@ tools:
         params:
           caster_state: '{_caster_state_id}'
           spell: '{spell}'
-          roll: '{_spell_damage}'
+          rolled: '{_spell_damage.results}'
+          sides: '{_spell_damage.sides}'
+          modifier: '{_spell_damage.modifier}'
+          natural: '{_spell_damage.total}'
         export_context:
           _spell_damage: _roll_again
         condition: caster_state.spell_beside_ready != null
@@ -207551,7 +207601,7 @@ tools:
               error: Choose a printed flame appearance change.
           - set:
               field: _minor_expires_tick
-              value: _object_now + 10 * 2
+              value: _object_now + 10 * 2 * if(caster_state.spell_option_cast == 'extended_spell', 2, 1)
           - set:
               field: _minor_expiry_turn
               value: 2147483647
@@ -208660,7 +208710,7 @@ tools:
         on_true:
         - set:
             field: _minor_expires_tick
-            value: _object_now + 10 * 2
+            value: _object_now + 10 * 2 * if(caster_state.spell_option_cast == 'extended_spell', 2, 1)
         - set:
             field: _minor_expiry_turn
             value: 2147483647
@@ -275261,6 +275311,23 @@ tools:
     - param_target_state_cb03a83d0b3e524f
     - name: killer
       required: false
+  # An id a rule is given is read as the whole creature once that creature is loaded there, so ids are compared here, where none is.
+  read_srd_same_creature:
+    description: Whether two ids name the same creature. Exports _same_creature.
+    effects:
+    - set:
+        field: _same_creature
+        value: this_id != null and that_id != null and this_id == that_id
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: this_id
+      type: string
+      required: false
+    - name: that_id
+      type: string
+      required: false
   reward_srd_fallen_enemy:
     description: What one character's features give them for an enemy that has just fallen to 0 Hit Points.
     effects:
@@ -275279,9 +275346,15 @@ tools:
             lasting_state: state
           export_context:
             _is_enemy: _is_enemy
+        - call: read_srd_same_creature
+          params:
+            this_id: '{killer}'
+            that_id: '{_actor_state_id}'
+          export_context:
+            _same_creature: _same_creature
         - set:
             field: _fall_counts
-            value: _is_enemy == true and killer == _actor_state_id
+            value: _is_enemy == true and _same_creature == true
         - condition: _is_enemy == true and _fall_counts != true and _fall_features.within != null and state.spatial_scene
             != null and state.spatial_scene.entities != null
           on_true:
@@ -281985,7 +282058,7 @@ tools:
           serial: lasting_state.lasting_serial
           installed: true
           started_tick: lasting_state.lasting_tick
-          expires_tick: lasting_state.lasting_tick + 200
+          expires_tick: lasting_state.lasting_tick + 200 * if(caster_state.spell_option_cast == 'extended_spell', 2, 1)
           plane: _solid_wall_plane
           axis: axis
           panel_ids: []
@@ -282137,7 +282210,7 @@ tools:
         value: lasting_state.lasting_tick
     - set:
         field: caster_state.concentration_expires_tick
-        value: lasting_state.lasting_tick + 200
+        value: lasting_state.lasting_tick + 200 * if(caster_state.spell_option_cast == 'extended_spell', 2, 1)
     - set:
         field: caster_state.concentration_started_round
         value: combat.round
@@ -298998,7 +299071,10 @@ tools:
         params:
           caster_state: '{_caster_state_id}'
           spell: '{spell}'
-          roll: '{_spell_damage}'
+          rolled: '{_spell_damage.results}'
+          sides: '{_spell_damage.sides}'
+          modifier: '{_spell_damage.modifier}'
+          natural: '{_spell_damage.total}'
         export_context:
           _spell_damage: _roll_again
         condition: caster_state.spell_beside_ready != null
@@ -344375,7 +344451,10 @@ tools:
       - call: roll_srd_spell_attack_again
         params:
           caster_state: '{_caster_state_id}'
-          roll: '{_spell_attack}'
+          rolled: '{_spell_attack.results}'
+          sides: '{_spell_attack.sides}'
+          modifier: '{_spell_attack.modifier}'
+          natural: '{_spell_attack.total}'
           total: '{_card_d20_total}'
           armor_class: '{_spell_target_armor_class}'
           disadvantage: '{_spell_attack_disadvantage}'
@@ -379254,12 +379333,21 @@ tools:
     effects:
     - set:
         field: _roll_again
-        value: roll
+        value: null
+    - set:
+        field: _roll_again
+        value:
+          sides: sides
+          count: len(rolled)
+          results: rolled
+          modifier: modifier
+          total: natural
+      condition: rolled != null
     - set:
         field: _again_dice
         value: 0
     - condition: caster_state.creature_kind == 'character' and caster_state.resources.sorcery_point != null and caster_state.resources.sorcery_point
-        >= definitions.srd_spell_options.empowered_spell.points and roll.results != null
+        >= definitions.srd_spell_options.empowered_spell.points and rolled != null
       on_true:
       - moment:
           name: spell_damage
@@ -379277,7 +379365,7 @@ tools:
       on_true:
       - set:
           field: _rolled_dice
-          value: roll.results
+          value: rolled
       - set:
           field: _die_at
           value: 0
@@ -379290,7 +379378,7 @@ tools:
               value:
                 at: _die_at
                 rolled: _rolled_die
-            condition: _rolled_die * 2 < roll.sides + 1
+            condition: _rolled_die * 2 < sides + 1
           - set:
               field: _die_at
               value: _die_at + 1
@@ -379305,7 +379393,7 @@ tools:
           value: min(_again_dice, len(_low_dice))
       - set:
           field: _again_sides
-          value: roll.sides
+          value: sides
       - dice:
           expression: '{_again_dice}d{_again_sides}'
         store_as: _new_dice
@@ -379323,7 +379411,7 @@ tools:
           value: ''''''
       - set:
           field: _again_total
-          value: roll.total
+          value: natural
       - for_each:
           collection: _low_dice
           as: _low_die
@@ -379381,10 +379469,10 @@ tools:
       - set:
           field: _roll_again
           value:
-            sides: roll.sides
-            count: roll.count
+            sides: sides
+            count: len(rolled)
             results: _again_results
-            modifier: roll.modifier
+            modifier: modifier
             total: _again_total
       - set:
           field: _again_cost
@@ -379413,9 +379501,20 @@ tools:
     - param_caster_state_5310b8b23a525eea
     - name: spell
       type: string
-    - name: roll
-      type: object
-      from_state: state.spatial_scene
+    - name: rolled
+      type: array
+      items:
+        type: integer
+      required: false
+    - name: sides
+      type: integer
+      required: false
+    - name: modifier
+      type: integer
+      required: false
+    - name: natural
+      type: integer
+      required: false
   roll_srd_spell_attack_again:
     description: Rolls the d20 of a spell's missed attack again for a caster who made that ready, and pays for it. With
       two dice it is the lower that is rolled again. Exports _roll_again, _roll_again_total, _roll_again_outcome and
@@ -379423,7 +379522,16 @@ tools:
     effects:
     - set:
         field: _roll_again
-        value: roll
+        value: null
+    - set:
+        field: _roll_again
+        value:
+          sides: sides
+          count: len(rolled)
+          results: rolled
+          modifier: modifier
+          total: natural
+      condition: rolled != null
     - set:
         field: _roll_again_total
         value: total
@@ -379432,7 +379540,7 @@ tools:
         value: '''failure'''
     - set:
         field: _roll_again_kind
-        value: if(roll.total == 1, 'critical_miss', 'normal')
+        value: if(natural == 1, 'critical_miss', 'normal')
     - condition: caster_state.spell_beside_turn == caster_state.turns_started and caster_state.resources.sorcery_point >=
         definitions.srd_spell_options.seeking_spell.points
       on_true:
@@ -379445,11 +379553,11 @@ tools:
       - set:
           field: _again_natural
           value: _new_die.total
-      - condition: len(roll.results) > 1
+      - condition: len(rolled) > 1
         on_true:
         - set:
             field: _kept_die
-            value: max(roll.results)
+            value: max(rolled)
         - list_push:
             list: _again_results
             value: _kept_die
@@ -379460,13 +379568,13 @@ tools:
           field: _roll_again
           value:
             sides: 20
-            count: roll.count
+            count: len(rolled)
             results: _again_results
-            modifier: roll.modifier
+            modifier: modifier
             total: _again_natural
       - set:
           field: _roll_again_total
-          value: total - roll.total + _again_natural
+          value: total - natural + _again_natural
       - set:
           field: _roll_again_kind
           value: if(_again_natural == 20, 'critical_hit', if(_again_natural == 1, 'critical_miss', 'normal'))
@@ -379493,15 +379601,26 @@ tools:
           list: caster_state.spell_option_notes
           value:
             label: definitions.srd_spell_options.seeking_spell.name
-            value: "'1 Sorcery Point: a d20 of ' + text(min(roll.results)) + ' rolled again as ' + text(_new_die.total)"
+            value: "'1 Sorcery Point: a d20 of ' + text(min(rolled)) + ' rolled again as ' + text(_new_die.total)"
     metadata:
       category: internal
       visible_to_player: false
     parameters:
     - param_caster_state_5310b8b23a525eea
-    - name: roll
-      type: object
-      from_state: state.spatial_scene
+    - name: rolled
+      type: array
+      items:
+        type: integer
+      required: false
+    - name: sides
+      type: integer
+      required: false
+    - name: modifier
+      type: integer
+      required: false
+    - name: natural
+      type: integer
+      required: false
     - name: total
       type: integer
     - name: armor_class
@@ -380623,6 +380742,10 @@ tools:
     - set:
         field: _castable_list
         value: []
+    - set:
+        field: _castable_raised
+        value: combat.turn_active == true and combat.active_actor == _combatant_state_id and combatant_state.spell_option_ready == 'twinned_spell'
+          and combatant_state.spell_option_turn == combatant_state.turns_started
     - condition: combatant_state.creature_kind == 'character' and combatant_state.prepared_spells != null
       on_true:
       - set:
@@ -380713,6 +380836,26 @@ tools:
               - set:
                   field: _castable_targeting
                   value: definitions.srd_map_cast_choices[_castable_spell]
+              - condition: _castable_raised == true and value_or(_castable_definition.targets_per_slot_level, 0) > 0 and _castable_targeting.limits
+                  != null
+                on_true:
+                - set:
+                    field: _castable_limits
+                    value: _castable_targeting.limits
+                - for_each:
+                    collection: _castable_slots
+                    as: _castable_slot_id
+                    do:
+                    - set:
+                        field: _castable_limits.{_castable_slot_id}
+                        value: _castable_limits[_castable_slot_id] + _castable_definition.targets_per_slot_level
+                - set:
+                    field: _castable_change
+                    value:
+                      limits: _castable_limits
+                - set:
+                    field: _castable_targeting
+                    value: merge(_castable_targeting, _castable_change)
             - condition: len(_castable_slots) > 0
               on_true:
               - list_push:
@@ -380723,6 +380866,29 @@ tools:
                     slots: _castable_slots
                     targeting: _castable_targeting
                 store_as: _castable_list
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: combatant_state
+      kind: creature
+      resolve: entity
+      required: true
+      type: string
+  refresh_srd_castable_spells:
+    description: Works out again what the map lets one creature of the fight cast, once something has changed how many recipients a
+      spell of theirs takes.
+    effects:
+    - condition: combat.encounter_active == true and state.castable_spells.actors != null and _combatant_state_id in state.castable_spells.actors
+      on_true:
+      - call: record_srd_castable_spells
+        params:
+          combatant_state: '{_combatant_state_id}'
+        export_context:
+          _castable_list: _castable_list
+      - set:
+          field: state.castable_spells.actors.{_combatant_state_id}
+          value: _castable_list
     metadata:
       category: internal
       visible_to_player: false
@@ -390125,7 +390291,7 @@ tools:
           value: _lite_object_ids
       - set:
           field: _minor_expires_tick
-          value: _object_now + 10 * 2
+          value: _object_now + 10 * 2 * if(caster_state.spell_option_cast == 'extended_spell', 2, 1)
       - set:
           field: _minor_expiry_turn
           value: 2147483647
@@ -390182,7 +390348,7 @@ tools:
       on_true:
       - set:
           field: _minor_expires_tick
-          value: _object_now + 10 * 2
+          value: _object_now + 10 * 2 * if(caster_state.spell_option_cast == 'extended_spell', 2, 1)
       - set:
           field: _minor_expiry_turn
           value: 2147483647
@@ -398448,7 +398614,7 @@ tools:
     - param_range_kind_26f45163e1d11868
     - param_range_feet_f7650612d19da920
     - param_requires_willing_e76d410a49ac2d85
-    - param_duration_rounds_f9ea95f1645e6908
+    - param_duration_rounds_36043b970e76e928
     - param_concentration_849c6542cdfa17bd
     - param_base_targets_737f3a4d20637093
     - param_targets_per_slot_level_4955326ad4af654a
@@ -398591,7 +398757,10 @@ tools:
       params:
         caster_state: '{_caster_state_id}'
         spell: '{spell}'
-        roll: '{_spell_area_damage}'
+        rolled: '{_spell_area_damage.results}'
+        sides: '{_spell_area_damage.sides}'
+        modifier: '{_spell_area_damage.modifier}'
+        natural: '{_spell_area_damage.total}'
       export_context:
         _spell_area_damage: _roll_again
       condition: caster_state.spell_beside_ready != null
@@ -406281,7 +406450,10 @@ tools:
             params:
               caster_state: '{_caster_state_id}'
               spell: '{spell}'
-              roll: '{_spell_damage}'
+              rolled: '{_spell_damage.results}'
+              sides: '{_spell_damage.sides}'
+              modifier: '{_spell_damage.modifier}'
+              natural: '{_spell_damage.total}'
             export_context:
               _spell_damage: _roll_again
             condition: caster_state.spell_beside_ready != null

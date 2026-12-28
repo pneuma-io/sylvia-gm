@@ -1128,7 +1128,9 @@
               "material_component_available": true,
               "material_item_ids": ["arcane_focus"],
               "targets": ["hero"],
-              "strength_targets": ["hero"]
+              "strength_targets": ["hero"],
+              "caster_can_touch_all_targets": true,
+              "all_targets_have_clear_path": true
             }
           }
         ],

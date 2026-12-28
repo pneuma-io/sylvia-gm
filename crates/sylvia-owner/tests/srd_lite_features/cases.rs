@@ -237,8 +237,11 @@ fn holds(held: &J, state: &mut JsonMap) {
         let shield = json!({"armor_type": "shield", "inventory_item": "shield", "magic_bonus": 0});
         state.insert("worn_shield".into(), shield);
     } else {
-        // The starter's own shield would be worn with nothing holding it.
+        // The starter's own shield would be worn with nothing holding it, or held and not worn.
         state.insert("worn_shield".into(), J::Null);
+        if state["weapon_sets"]["melee"]["off_hand"] == "shield" {
+            state["weapon_sets"]["melee"]["off_hand"] = J::Null;
+        }
     }
 }
 

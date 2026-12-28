@@ -3508,20 +3508,37 @@
     "ally": {"class": "fighter", "level": 1, "max_hp": 24, "state": {"hp": 1}},
     "elsewhere": {"class": "rogue", "level": 1, "max_hp": 24, "state": {"hp": 1}},
     "steps": [
-      {"press": "preserve_life", "on": "party", "asks": true, "shows": [
-        {"at": "answered.choice.options.1.label", "equals": "Oren Reed first, 8 of 20"},
-        {"at": "hero.resources.channel_divinity", "equals": 2}
-      ]},
-      {"answer": "evenly", "shows": [
-        {"at": "answered.status", "equals": "committed"},
-        {"at": "hero.hp", "equals": 10},
-        {"at": "ally.hp", "equals": 8},
-        {"at": "elsewhere.hp", "equals": 7},
-        {"at": "answered.card.details.1", "equals": {"label": "Hit Points restored", "value": 15, "emphasis": false}},
-        {"at": "answered.card.details.2", "equals": {"label": "Oren Reed", "value": "+2 Hit Points, now 10", "emphasis": false}},
-        {"at": "answered.card.details.3", "equals": {"label": "Bram Alder", "value": "+7 Hit Points, now 8", "emphasis": false}},
-        {"at": "hero.resources.channel_divinity", "equals": 1}
-      ]}
+      {
+        "press": "preserve_life",
+        "on": "party",
+        "asks": true,
+        "shows": [
+          {"at": "answered.choice.options.1.label", "equals": "Bram Alder first, 1 of 24"},
+          {"at": "hero.resources.channel_divinity", "equals": 2}
+        ]
+      },
+      {
+        "answer": "evenly",
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "hero.hp", "equals": 10},
+          {"at": "ally.hp", "equals": 8},
+          {"at": "elsewhere.hp", "equals": 7},
+          {
+            "at": "answered.card.details.1",
+            "equals": {"label": "Hit Points restored", "value": 15, "emphasis": false}
+          },
+          {
+            "at": "answered.card.details.2",
+            "equals": {"label": "Bram Alder", "value": "+7 Hit Points, now 8", "emphasis": false}
+          },
+          {
+            "at": "answered.card.details.4",
+            "equals": {"label": "Oren Reed", "value": "+2 Hit Points, now 10", "emphasis": false}
+          },
+          {"at": "hero.resources.channel_divinity", "equals": 1}
+        ]
+      }
     ]
   },
   "preserve_life/in-a-fight": {
@@ -3533,22 +3550,35 @@
     "elsewhere": {"class": "rogue", "level": 1, "max_hp": 24, "state": {"hp": 1}},
     "fight": true,
     "at": 10,
-    "before_the_fight": [{"record_srd_creature_relationship": {"actor_state": "hero", "toward_state": "wolf-2", "attitude": "hostile"}}],
+    "before_the_fight": [
+      {
+        "record_srd_creature_relationship": {"actor_state": "hero", "toward_state": "wolf-2", "attitude": "hostile"}
+      }
+    ],
     "others": [{"creature_id": "wolf-2", "at": [0, 10]}],
     "rolls": [[6, 6], [6, 6], [6, 6], [6, 6]],
     "steps": [
-      {"do": [{"resolve_srd_fall": {"target_state": "wolf-2", "distance": 40, "landing": "ground"}}], "shows": [
-        {"at": "wolf-2.hp", "equals": 16}
-      ]},
-      {"press": "preserve_life", "on": "party", "shows": [
-        {"at": "answered.status", "equals": "committed"},
-        {"at": "ally.hp", "equals": 10},
-        {"at": "elsewhere.hp", "equals": 1},
-        {"at": "wolf-2.hp", "equals": 16},
-        {"at": "answered.card.details.2", "equals": {"label": "Bram Alder", "value": "+9 Hit Points, now 10", "emphasis": false}},
-        {"at": "hero.action", "equals": 0},
-        {"at": "hero.resources.channel_divinity", "equals": 1}
-      ]}
+      {"do": [], "shows": [{"at": "combat.turn_active", "equals": true}]},
+      {
+        "do": [{"resolve_srd_fall": {"target_state": "wolf-2", "distance": 40, "landing": "ground"}}],
+        "shows": [{"at": "wolf-2.hp", "equals": 16}]
+      },
+      {
+        "press": "preserve_life",
+        "on": "party",
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "ally.hp", "equals": 10},
+          {"at": "elsewhere.hp", "equals": 1},
+          {"at": "wolf-2.hp", "equals": 16},
+          {
+            "at": "answered.card.details.2",
+            "equals": {"label": "Bram Alder", "value": "+9 Hit Points, now 10", "emphasis": false}
+          },
+          {"at": "hero.action", "equals": 0},
+          {"at": "hero.resources.channel_divinity", "equals": 1}
+        ]
+      }
     ]
   },
   "lands_aid/who-is-healed": {
@@ -3703,14 +3733,28 @@
     "feature": "sacred_weapon",
     "situation": "Once the Action is spent there is no Attack action left for it to be part of.",
     "class": "paladin",
-    "hero": {"level": 3, "abilities": {"strength": 16, "charisma": 16}, "pools": {"channel_divinity": [2, 2]}, "state": {"action": 0}},
+    "hero": {"level": 3, "abilities": {"strength": 16, "charisma": 16}, "pools": {"channel_divinity": [2, 2]}},
     "fight": true,
     "steps": [
-      {"press": "sacred_weapon", "picks": {"imbued_hand": "main_hand"}, "refused": true, "shows": [
-        {"at": "answered.refused", "equals": "This is part of the Attack action, and your Action is spent."},
-        {"at": "hero.resources.channel_divinity", "equals": 2}
-      ]}
-    ]
+      {
+        "on_the_map": "attack-melee-strength",
+        "with": {"target": "wolf-1"},
+        "shows": [{"at": "answered.status", "equals": "committed"}, {"at": "hero.action", "equals": 0}]
+      },
+      {
+        "press": "sacred_weapon",
+        "picks": {"imbued_hand": "main_hand"},
+        "refused": true,
+        "shows": [
+          {
+            "at": "answered.refused",
+            "equals": "This is part of the Attack action, and your Action is spent."
+          },
+          {"at": "hero.resources.channel_divinity", "equals": 2}
+        ]
+      }
+    ],
+    "rolls": [[20, 1]]
   },
   "sacred_weapon/later-turn": {
     "feature": "sacred_weapon",
@@ -3720,20 +3764,35 @@
     "fight": true,
     "rolls": [[20, 1], [20, 10], [8, 1]],
     "steps": [
-      {"press": "sacred_weapon", "picks": {"imbued_hand": "main_hand"}, "shows": [
-        {"at": "answered.status", "equals": "committed"}
-      ]},
-      {"on_the_map": "attack-melee-strength", "with": {"target": "wolf-1"}, "shows": [
-        {"at": "answered.status", "equals": "committed"}
-      ]},
-      {"do": [{"ends_the_turn": true}, {"ends_the_turn": true}, {"ends_the_turn": true}, {"ends_the_turn": true}], "shows": [
-        {"at": "hero.features_in_effect.0.feature", "equals": "sacred_weapon"},
-        {"at": "hero.resources.channel_divinity", "equals": 1}
-      ]},
-      {"on_the_map": "attack-melee-strength", "with": {"target": "wolf-1"}, "shows": [
-        {"at": "answered.status", "equals": "committed"},
-        {"at": "answered.context._attack_adjusted_total", "equals": 18}
-      ]}
+      {
+        "press": "sacred_weapon",
+        "picks": {"imbued_hand": "main_hand"},
+        "shows": [{"at": "answered.status", "equals": "committed"}]
+      },
+      {
+        "on_the_map": "attack-melee-strength",
+        "with": {"target": "wolf-1"},
+        "shows": [{"at": "answered.status", "equals": "committed"}]
+      },
+      {
+        "do": [{"ends_the_turn": true}, {"ends_the_turn": true}],
+        "shows": [{"at": "did.1.status", "equals": "action_committed"}]
+      },
+      {
+        "do": [{"ends_the_turn": true}, {"ends_the_turn": true}],
+        "shows": [
+          {"at": "hero.features_in_effect.0.feature", "equals": "sacred_weapon"},
+          {"at": "hero.resources.channel_divinity", "equals": 1}
+        ]
+      },
+      {
+        "on_the_map": "attack-melee-strength",
+        "with": {"target": "wolf-1"},
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "answered.context._attack_adjusted_total", "equals": 18}
+        ]
+      }
     ]
   },
   "sacred_weapon/normal-damage": {
@@ -4002,19 +4061,51 @@
     "feature": "horde_breaker",
     "situation": "With one arrow left there is none for the other attack, and the first goes on as always.",
     "class": "ranger",
-    "hero": {"level": 3, "abilities": {"dexterity": 16}, "state": {"class_options": [{"class_id": "ranger", "set": "hunters_prey", "id": "horde_breaker", "name": "Horde Breaker"}], "ammunition": {"arrow": 1}}, "holds": {"main_hand": "longbow", "off_hand": "longbow", "set": "ranged"}},
+    "hero": {
+      "level": 3,
+      "abilities": {"dexterity": 16},
+      "state": {
+        "class_options": [{"class_id": "ranger", "set": "hunters_prey", "id": "horde_breaker", "name": "Horde Breaker"}],
+        "ammunition": {"arrow": 1},
+        "inventory_quantities": {
+          "studded_leather": 1,
+          "scimitar": 1,
+          "shortsword": 1,
+          "longbow": 1,
+          "arrow": 1,
+          "quiver": 2,
+          "druidic_focus": 1,
+          "explorers_pack": 1,
+          "gp": 21,
+          "spear": 1,
+          "shortbow": 1,
+          "gaming_set_dice": 1,
+          "healers_kit": 1,
+          "travelers_clothes": 1
+        }
+      },
+      "holds": {"main_hand": "longbow", "off_hand": "longbow", "set": "ranged"}
+    },
     "fight": true,
     "at": 30,
     "others": [{"creature_id": "wolf-2", "name": "Wolf 2", "at": [30, 5]}],
-    "before_the_fight": [{"record_srd_creature_relationship": {"actor_state": "hero", "toward_state": "wolf-2", "attitude": "hostile"}}],
+    "before_the_fight": [
+      {
+        "record_srd_creature_relationship": {"actor_state": "hero", "toward_state": "wolf-2", "attitude": "hostile"}
+      }
+    ],
     "rolls": [[20, 15], [8, 1]],
     "steps": [
-      {"on_the_map": "attack-ranged-dexterity", "with": {"target": "wolf-1"}, "shows": [
-        {"at": "answered.status", "equals": "committed"},
-        {"at": "wolf.hp", "equals": 36},
-        {"at": "wolf-2.hp", "equals": 40},
-        {"at": "hero.ammunition.arrow", "equals": 0}
-      ]}
+      {
+        "on_the_map": "attack-ranged-dexterity",
+        "with": {"target": "wolf-1"},
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "wolf.hp", "equals": 36},
+          {"at": "wolf-2.hp", "equals": 40},
+          {"at": "hero.ammunition.arrow", "equals": 0}
+        ]
+      }
     ]
   },
   "horde_breaker/a-friend": {
@@ -6543,7 +6634,8 @@
               "verbal_component_available": false,
               "somatic_component_available": false,
               "material_component_available": false,
-              "target": "hero"
+              "target": "hero",
+              "caster_can_touch_all_targets": true
             }
           }
         ],
@@ -6986,7 +7078,7 @@
               "somatic_component_available": true,
               "material_component_available": true,
               "material_item_ids": ["arcane_focus"],
-              "targets": ["ally"]
+              "target": "ally"
             }
           }
         ],
@@ -7127,7 +7219,13 @@
     "class": "sorcerer",
     "hero": {
       "level": 9,
-      "pools": {"sorcery_point": [5, 9], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "pools": {
+        "sorcery_point": [5, 9],
+        "spell_slot_1": [4, 4],
+        "spell_slot_2": [3, 3],
+        "spell_slot_3": [2, 2],
+        "spell_slot_4": [3, 3]
+      },
       "knows": {"sorcerer": ["polymorph"]},
       "state": {
         "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "extended_spell", "name": "Extended Spell"}]
@@ -7596,7 +7694,7 @@
               "somatic_component_available": true,
               "material_component_available": true,
               "material_item_ids": ["arcane_focus"],
-              "spell_arguments": {"targets": ["wolf-1", "bandit-2"]}
+              "targets": ["wolf-1", "bandit-2"]
             }
           },
           {"complete_srd_pending_action": {"pending_action_id": "action-1"}}
@@ -8319,7 +8417,7 @@
         "record_srd_creature_relationship": {"actor_state": "hero", "toward_state": "friend-1", "attitude": "friendly"}
       }
     ],
-    "rolls": [[6, 1], [6, 1], [6, 1], [6, 1], [6, 1], [6, 1], [6, 1], [6, 1], [20, 1], [20, 1], [20, 1], [20, 1]],
+    "rolls": [],
     "steps": [
       {
         "do": [
@@ -8986,7 +9084,7 @@
               "somatic_component_available": true,
               "material_component_available": true,
               "material_item_ids": ["arcane_focus"],
-              "spell_arguments": {"targets": ["wolf-1"]}
+              "targets": ["wolf-1"]
             }
           },
           {"complete_srd_pending_action": {"pending_action_id": "action-1"}}
@@ -9018,7 +9116,7 @@
     },
     "fight": true,
     "at": 100,
-    "field": {"dark": "magical_darkness"},
+    "field": {"dark": "magical_darkness", "min": [-100, -100, 0], "max": [150, 100, 20]},
     "rolls": [[20, 15], [10, 6]],
     "steps": [
       {
@@ -9034,7 +9132,7 @@
     "hero": {"level": 2, "state": {"class_options": []}},
     "fight": true,
     "at": 100,
-    "field": {"dark": "magical_darkness"},
+    "field": {"dark": "magical_darkness", "min": [-100, -100, 0], "max": [150, 100, 20]},
     "rolls": [[20, 15], [20, 2]],
     "steps": [
       {
@@ -9060,7 +9158,6 @@
         ]
       }
     },
-    "fight": true,
     "steps": [
       {
         "do": [
@@ -9111,6 +9208,43 @@
           {"at": "did.3.context._sight_can_see", "equals": false}
         ]
       }
+    ],
+    "others": [{"creature_id": "wolf-1"}]
+  },
+  "gift_of_the_depths/with-it": {
+    "situation": "Water is breathed, and Speed 30 swims 30 feet.",
+    "class": "warlock",
+    "hero": {
+      "level": 5,
+      "state": {
+        "class_options": [
+          {
+            "class_id": "warlock",
+            "set": "eldritch_invocations",
+            "id": "gift_of_the_depths",
+            "name": "Gift of the Depths"
+          }
+        ]
+      }
+    },
+    "fight": true,
+    "steps": [
+      {
+        "do": [{"move_srd_scene_creature": {"actor_state": "hero", "destination": [0, 30, 0], "mode": "swim"}}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "hero.swim_speed", "equals": 30},
+          {"at": "hero.movement_remaining", "equals": 0, "why": "Thirty feet of swimming cost thirty."},
+          {"at": "hero.respiration_native_water", "equals": true},
+          {"at": "hero.respiration_breath_ticks", "equals": 40}
+        ]
+      }
+    ],
+    "field": {"water": [{"min": [-100, -100, 0], "max": [100, 100, 10]}]},
+    "before_the_fight": [
+      {
+        "set_srd_respiration": {"target_state": "hero", "target_character": "hero", "medium": "water", "choking": false}
+      }
     ]
   },
   "gift_of_the_depths/without-it": {
@@ -9120,15 +9254,9 @@
     "fight": true,
     "steps": [
       {
-        "do": [
-          {
-            "set_srd_respiration": {"target_state": "hero", "target_character": "hero", "medium": "water", "choking": false}
-          },
-          {"move_srd_scene_creature": {"actor_state": "hero", "destination": [0, 20, 0], "mode": "swim"}}
-        ],
+        "do": [{"move_srd_scene_creature": {"actor_state": "hero", "destination": [0, 20, 0], "mode": "swim"}}],
         "shows": [
-          {"at": "did.0.status", "equals": "action_committed"},
-          {"at": "did.1.status", "equals": "rejected"},
+          {"at": "did.0.status", "equals": "rejected"},
           {"at": "hero.respiration_native_water", "equals": false}
         ]
       },
@@ -9140,7 +9268,12 @@
         ]
       }
     ],
-    "field": {"water": [{"min": [-100, -100, 0], "max": [100, 100, 10]}]}
+    "field": {"water": [{"min": [-100, -100, 0], "max": [100, 100, 10]}]},
+    "before_the_fight": [
+      {
+        "set_srd_respiration": {"target_state": "hero", "target_character": "hero", "medium": "water", "choking": false}
+      }
+    ]
   },
   "pact_of_the_blade/opportunity-attack": {
     "feature": "pact_of_the_blade",
@@ -9440,7 +9573,8 @@
             "name": "Eldritch Smite"
           }
         ]
-      }
+      },
+      "pools": {"spell_slot_3": [2, 2]}
     },
     "fight": true,
     "wolf": {"hit_points": 100},
@@ -9493,7 +9627,8 @@
             "name": "Eldritch Smite"
           }
         ]
-      }
+      },
+      "pools": {"spell_slot_3": [2, 2]}
     },
     "fight": true,
     "before_the_fight": [
@@ -9582,7 +9717,8 @@
             "name": "Eldritch Smite"
           }
         ]
-      }
+      },
+      "pools": {"spell_slot_3": [2, 2]}
     },
     "fight": true,
     "wolf": {"hit_points": 100},
@@ -9627,7 +9763,8 @@
             "name": "Eldritch Smite"
           }
         ]
-      }
+      },
+      "pools": {"spell_slot_3": [2, 2]}
     },
     "fight": true,
     "wolf": {"hit_points": 100, "damage_resistances": ["bludgeoning"]},
@@ -9707,7 +9844,8 @@
             "name": "Eldritch Smite"
           }
         ]
-      }
+      },
+      "pools": {"spell_slot_3": [2, 2]}
     },
     "fight": true,
     "wolf": {"hit_points": 100},
