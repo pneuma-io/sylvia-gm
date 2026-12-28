@@ -171,10 +171,10 @@
     "hero": {"level": 3, "abilities": {"charisma": 16}},
     "ally": {"class": "fighter", "level": 1, "abilities": {"strength": 16}, "holds": {"main_hand": "longsword", "off_hand": null}},
     "fight": true,
-    "at": 10,
+    "at": 15,
     "others_fight": true,
     "initiative": [19, 10, 1],
-    "others": [{"creature_id": "wolf-2", "name": "Wolf 2", "at": [15, 0], "hit_points": 3}],
+    "others": [{"creature_id": "wolf-2", "name": "Wolf 2", "at": [20, 0], "hit_points": 3}],
     "rolls": [[20, 15], [8, 5]],
     "steps": [
       {"do": [{"ends_the_turn": true}, {"resolve_combat_attack": {"actor": "ally", "target": "wolf-2", "weapon": "longsword", "attack_sequence": "primary", "use_graze_on_miss": false, "attack_mode": "melee", "attack_ability": "strength", "circumstantial_modifier": 0, "advantage": false, "disadvantage": false, "target_is_charmer": false, "fear_source_in_sight": false, "wielding_two_handed": false}}], "shows": [
@@ -883,6 +883,7 @@
       }
     },
     "fight": true,
+    "at": 7.5,
     "wolf": {"hit_points": 100, "size_rank": 3},
     "rolls": [[20, 15], [8, 5], [8, 5], [8, 5], [8, 5], [8, 4]],
     "steps": [
@@ -913,7 +914,7 @@
           {"at": "answered.status", "equals": "committed"},
           {
             "at": "answered.context._mark_damage_text",
-            "equals": "Eldritch Smite dice [5, 5, 5, 5]; 20 force.",
+            "equals": "Eldritch Smite dice 5, 5, 5, 5; 20 force.",
             "book": "type"
           },
           {"at": "wolf.hp", "equals": 73, "book": "extra", "why": "Four d8 of 5 and a 4 with 3 from 100."},
@@ -1011,6 +1012,7 @@
       }
     },
     "fight": true,
+    "at": 12.5,
     "wolf": {"hit_points": 100, "size_rank": 5},
     "rolls": [[20, 15], [8, 5], [8, 5], [8, 5], [8, 5], [8, 4]],
     "steps": [
@@ -1028,7 +1030,7 @@
           {"at": "wolf.hp", "equals": 73},
           {
             "at": "answered.context._mark_damage_text",
-            "equals": "Eldritch Smite dice [5, 5, 5, 5]; 20 force.",
+            "equals": "Eldritch Smite dice 5, 5, 5, 5; 20 force.",
             "book": "damage"
           },
           {"at": "wolf.conditions", "equals": [], "book": "prone"}

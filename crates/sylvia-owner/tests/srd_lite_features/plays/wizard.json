@@ -297,12 +297,12 @@
     ]
   },
   "wizard.evoker.potent_cantrip/level-1-spell": {
-    "hero": {"level": 3, "abilities": {"intelligence": 16}, "knows": {"wizard": ["chromatic_orb"]}, "pools": {"spell_slot_1": [4, 4]}},
+    "hero": {"level": 3, "abilities": {"intelligence": 16}, "knows": {"wizard": ["chromatic_orb"]}, "pools": {"spell_slot_1": [4, 4]}, "state": {"inventory": ["quarterstaff", "robe", "spellbook", "diamond"], "inventory_quantities": {"quarterstaff": 1, "robe": 1, "spellbook": 1, "diamond": 1}, "spell_materials": [{"id": "diamond", "inventory_item": "diamond", "kind": "specific", "components": ["chromatic_orb.1"], "quantity": 1, "value_cp": 5000}]}},
     "fight": true,
     "at": 30,
     "rolls": [[20, 2]],
     "steps": [
-      {"do": [{"cast_spell": {"spell": "chromatic_orb", "caster": "hero", "caster_state": "hero", "spell_grant": "wizard", "slot_resource": "spell_slot_1", "verbal_component_available": true, "somatic_component_available": true, "material_component_available": true, "material_item_ids": ["diamond_50gp"], "target": "wolf-1", "damage_type": "acid"}}], "shows": [
+      {"do": [{"cast_spell": {"spell": "chromatic_orb", "caster": "hero", "caster_state": "hero", "spell_grant": "wizard", "slot_resource": "spell_slot_1", "verbal_component_available": true, "somatic_component_available": true, "material_component_available": true, "material_item_ids": ["diamond"], "target": "wolf-1", "selected_damage_type": "acid"}}], "shows": [
         {"at": "did.0.status", "equals": "action_committed"},
         {"at": "wolf.hp", "equals": 40, "book": "damage"}
       ]}
