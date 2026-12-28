@@ -55890,6 +55890,58 @@ tools:
       category: internal
       visible_to_player: false
       costs_action: false
+  say_srd_what_is_in_the_way:
+    description: The refusal of a move that something solid stops, from the sweep that found it. It names
+      only what the player's map shows; of anything else it says no more than that there is no way.
+    parameters:
+    - name: blockers
+      type: array
+      items:
+        type: object
+    - name: reason
+      type: string
+    - name: lasting_state
+      kind: state
+      resolve: entity
+      required: false
+      default: state
+    effects:
+    - set:
+        field: _way_count
+        value: 0
+    - set:
+        field: _way_names
+        value: ''''''
+    - for_each:
+        collection: blockers
+        as: _way_blocker
+        do:
+        - set:
+            field: _way_solid
+            value: lookup(lasting_state.spatial_scene.geometry, 'id', _way_blocker.id, 'metadata', null)
+        - condition: _way_solid.player.label != null and _way_count < 3
+          on_true:
+          - set:
+              field: _way_names
+              value: if(_way_names == '', _way_solid.player.label, _way_names + ', ' + _way_solid.player.label)
+          - set:
+              field: _way_count
+              value: _way_count + 1
+    - set:
+        field: _way_refused
+        value: '"The rules can''t find a way there. Choose a nearer spot."'
+    - set:
+        field: _way_refused
+        value: '"That would be past the edge of the map. Choose a nearer spot."'
+      condition: reason == 'out_of_bounds'
+    - set:
+        field: _way_refused
+        value: '''In the way: '' + _way_names + ''. Choose another spot.'''
+      condition: _way_names != ''
+    metadata:
+      category: internal
+      visible_to_player: false
+      costs_action: false
   plan_srd_creature_space_route:
     description: Select a bounded physical route around forbidden creature spaces.
     parameters:
@@ -55970,12 +56022,30 @@ tools:
           found: true
           truncated: false
       condition: _space_route_blocked != true
-    - require:
-        condition: _detour_route.truncated != true
-        error: The rules can't find a way there. Choose a nearer spot.
-    - require:
-        condition: _detour_route.found == true
-        error: The rules can't find a way there. Choose a nearer spot.
+    - condition: _detour_route.found != true
+      on_true:
+      - spatial_query:
+          scene: state.spatial_scene
+          operation: sweep
+          query:
+            map_id: '{lasting_state.spatial_scene.map.id}'
+            moving_entity_id: '{_detour_mover.id}'
+            destination: '{destination}'
+            include_entities: false
+            metadata_filter:
+              key: plane
+              value: '{_detour_plane}'
+              missing_matches: '{_detour_missing_plane}'
+        store_as: _detour_sweep
+      - call: say_srd_what_is_in_the_way
+        params:
+          blockers: '{_detour_sweep.blockers}'
+          reason: '{_detour_sweep.reason}'
+        export_context:
+          _way_refused: _way_refused
+      - require:
+          condition: _detour_route.found == true
+          error: '{_way_refused}'
     metadata:
       category: internal
       visible_to_player: false
@@ -390291,9 +390361,17 @@ tools:
       - require:
           condition: _travel_movement_sweep.supported == true
           error: Exact movement footprint clearance is unsupported for selected curved geometry.
-      - require:
-          condition: _travel_movement_sweep.clear == true
-          error: A solid barrier or map boundary blocks this creature's movement footprint.
+      - condition: _travel_movement_sweep.clear != true
+        on_true:
+        - call: say_srd_what_is_in_the_way
+          params:
+            blockers: '{_travel_movement_sweep.blockers}'
+            reason: '{_travel_movement_sweep.reason}'
+          export_context:
+            _way_refused: _way_refused
+        - require:
+            condition: _travel_movement_sweep.clear == true
+            error: '{_way_refused}'
     - set:
         field: _levitate_grip_budget_mode
         value: _srd_factored_choice_mode
