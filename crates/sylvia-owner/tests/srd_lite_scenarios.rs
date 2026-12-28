@@ -8454,6 +8454,11 @@ fn bookkeeping_words_beside_completing_a_pending_action_are_never_shown() {
 
 /// Where the bard ends a move she started at `destination`, read from the saved scene.
 fn bard_position(directory: &Path) -> [f64; 3] {
+    position_of(directory, "neri")
+}
+
+/// Where `who` stands in the campaign saved in `directory`.
+fn position_of(directory: &Path, who: &str) -> [f64; 3] {
     passes_startup_check(directory);
     let connection = rusqlite::Connection::open(directory.join("campaign.sqlite3")).unwrap();
     let state: String = connection
@@ -8461,8 +8466,8 @@ fn bard_position(directory: &Path) -> [f64; 3] {
         .unwrap();
     let state: J = serde_json::from_str(&state).unwrap();
     let bodies = state["spatial_scene"]["entities"].as_array().unwrap();
-    let bard = bodies.iter().find(|body| body["id"] == "neri").unwrap();
-    [0, 1, 2].map(|i| bard["position"][i].as_f64().unwrap())
+    let stands = bodies.iter().find(|body| body["id"] == who).unwrap();
+    [0, 1, 2].map(|i| stands["position"][i].as_f64().unwrap())
 }
 
 /// The bard steps diagonally out of the wolf's reach; the wolf's Opportunity Attack misses, and
@@ -8518,6 +8523,91 @@ fn an_opportunity_move_stops_on_the_reach_boundary() {
     assert!((gap - 5.0499).abs() <= 1e-12, "the bard stopped {gap} ft from the wolf, at {x}, {y}, {z}");
     // On the move's own line, short of its end.
     assert!((x * destination[1] - y * destination[0]).abs() <= 1e-9 && z == 0.0 && x > destination[0]);
+}
+
+/// The player's bard asks what a walk to `to` would do (`preview_only`), or takes it.
+fn neri_moves(to: [f64; 3], preview: bool, expect: J) -> J {
+    neri_moves_on(1, to, preview, expect)
+}
+
+/// [`neri_moves`] on the map's `revision`, which every move raises.
+fn neri_moves_on(revision: i64, to: [f64; 3], preview: bool, expect: J) -> J {
+    let mut walk = json!({"kind": "player_action",
+        "source": {"kind": "panel", "surface_id": "srd-coordinate-map", "action_id": "move-walk"},
+        "selection": {"map_revision": revision, "actor": "neri", "aim_point": to}, "expect": expect});
+    walk[if preview { "preview_only" } else { "confirm" }] = json!(true);
+    walk
+}
+
+/// The rows the preview of a move shows: the feet it takes and, with one, its warning.
+fn move_rows(feet: f64, warning: Option<&str>) -> J {
+    let mut rows = vec![json!({"label": "Movement spent (feet)", "value": feet, "emphasis": false})];
+    if let Some(warning) = warning {
+        rows.push(json!({"label": "Opportunity Attack", "value": warning, "emphasis": false}));
+    }
+    json!([{"subject": "receipt", "path": ["preview", "summary"], "equals": rows}])
+}
+
+/// The player's bard, on her turn, among `beasts` (id, name, place, and whether the player's map shows
+/// it), all hostile to her. `replies` follow in the same message, then the player's `steps`.
+fn the_bard_among_beasts(
+    id: &str,
+    beasts: &[(&str, &str, [f64; 3], bool)],
+    replies: Vec<J>,
+    steps: Vec<J>,
+    rolls: Vec<J>,
+) {
+    the_bard_and_others(id, beasts, |_, _| {}, replies, steps, rolls);
+}
+
+/// [`the_bard_among_beasts`], once `change` has had the party (each member with their saved state) and
+/// the map, whose first body is the bard's.
+fn the_bard_and_others(
+    id: &str,
+    beasts: &[(&str, &str, [f64; 3], bool)],
+    change: impl FnOnce(&mut Vec<(J, J)>, &mut J),
+    replies: Vec<J>,
+    steps: Vec<J>,
+    rolls: Vec<J>,
+) {
+    let mut party = vec![rift_member(0, "neri", None)];
+    let mut bodies = vec![body("neri", [0.0, 0.0, 0.0], "humanoid")];
+    let mut start = Vec::new();
+    for (beast, name, at, shown) in beasts {
+        let mut prepared = wolf();
+        prepared["arguments"]["creature_id"] = json!(beast);
+        prepared["arguments"]["name"] = json!(name);
+        start.extend([prepared, hostile(beast, "neri")]);
+        let mut placed = body(beast, *at, "beast");
+        placed["metadata"]["player"]["label"] = json!(name);
+        if !shown {
+            placed["metadata"].as_object_mut().unwrap().remove("player");
+        }
+        bodies.push(placed);
+    }
+    let mut scene = field(bodies);
+    change(&mut party, &mut scene);
+    start.push(tool(
+        "start_combat_encounter_entities",
+        json!({"first_actor": "neri", "second_actor": beasts[0].0, "first_surprised": false,
+               "second_surprised": false, "tie_winner": "first", "combat_scenes": [scene]}),
+    ));
+    let fight = start.len() - 1;
+    start.extend(replies);
+    let mut played = vec![step("I face them.", start, json!([committed(fight)]))];
+    played.extend(steps);
+    let entities: serde_json::Map<String, J> = party
+        .iter()
+        .map(|(member, state)| (member["id"].as_str().unwrap().to_owned(), state.clone()))
+        .collect();
+    let participants: Vec<J> = party.into_iter().map(|(member, _)| member).collect();
+    let rolls = [rolled(20, &[15, 5]), rolls].concat();
+    let result = play(json!({
+        "id": id, "description": "What a move's preview says before the player takes it.", "covers": [],
+        "initial_state": [{"key": "entities", "value": entities}], "participants": participants,
+        "rolls": rolls, "steps": played
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
 /// A wall across the yard, `height` feet tall, that stands on the ground from `at` to 1 ft east of it.
@@ -8677,6 +8767,402 @@ fn a_creature_with_a_feeling_about_somebody_else_still_takes_its_opportunity_att
         ]}]
     }));
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Before a move is taken its preview names each enemy that may make an Opportunity Attack on the way:
+/// both, one, or none while the bard stays in reach, and none once she has Disengaged. A hostile
+/// creature the player's map doesn't show is never named.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_move_preview_names_the_enemies_whose_reach_it_leaves() {
+    let away = [-20.0, 0.0, 0.0];
+    the_bard_among_beasts(
+        "move-preview-names",
+        &[
+            ("wolf-1", "Wolf", [5.0, 0.0, 0.0], true),
+            ("wolf-2", "Worg", [0.0, 5.0, 0.0], true),
+            ("wolf-3", "Lurker", [4.0, -4.0, 0.0], false),
+        ],
+        vec![],
+        vec![
+            neri_moves(
+                away,
+                true,
+                move_rows(20.0, Some("Wolf and Worg may attack as you leave their reach")),
+            ),
+            neri_moves(
+                [0.0, -6.0, 0.0],
+                true,
+                move_rows(6.0, Some("Worg may attack as you leave its reach")),
+            ),
+            neri_moves([-0.5, 0.0, 0.0], true, move_rows(0.5, None)),
+            json!({"kind": "player_action", "confirm": true,
+                   "source": {"kind": "panel", "surface_id": "srd-coordinate-map", "action_id": "disengage"},
+                   "selection": {"map_revision": 1, "actor": "neri"},
+                   "expect": [{"subject": "receipt", "path": ["status"], "equals": "committed"}]}),
+            neri_moves(away, true, move_rows(20.0, None)),
+        ],
+        vec![],
+    );
+}
+
+/// The player isn't shown whether an enemy's Reaction is spent, so the preview doesn't tell: it says
+/// the wolf may attack although it already has, and the move then goes through.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_move_preview_does_not_tell_that_a_reaction_is_spent() {
+    let walk =
+        |to: [f64; 3]| tool("move_srd_scene_creature", json!({"actor_state": "neri", "destination": to}));
+    let mut replies = vec![walk([-7.0, 0.0, 0.0])];
+    replies.extend(the_wolf_snaps(true));
+    replies.push(walk([0.0, 0.0, 0.0]));
+    let away = [-10.0, 0.0, 0.0];
+    the_bard_among_beasts(
+        "move-preview-spent-reaction",
+        &[("wolf-1", "Wolf", [5.0, 0.0, 0.0], true)],
+        replies,
+        vec![
+            neri_moves_on(4, away, true, move_rows(10.0, Some("Wolf may attack as you leave its reach"))),
+            neri_moves_on(
+                4,
+                away,
+                false,
+                json!([
+                    {"subject": "receipt", "path": ["status"], "equals": "committed"},
+                    {"subject": "state", "path": [ENTITIES, "wolf-1", "reaction_available"], "equals": false},
+                    {"subject": "state", "path": [LASTING, "pending_srd_movement"], "equals": null},
+                    {"subject": "state", "path": [LASTING, "spatial_scene", "entities", 0, "position"],
+                     "equals": away}
+                ]),
+            ),
+        ],
+        rolled(20, &[1]),
+    );
+}
+
+/// A friend beside the bard isn't named, though he has a recorded attitude to the wolf and none to her;
+/// once he is hostile to her, he is.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_move_preview_names_no_friend() {
+    let away = [-20.0, 0.0, 0.0];
+    for (id, foe, warning) in [
+        ("move-preview-friend", "wolf-1", "Wolf may attack as you leave its reach"),
+        ("move-preview-turned", "neri", "Bram and Wolf may attack as you leave their reach"),
+    ] {
+        the_bard_and_others(
+            id,
+            &[("wolf-1", "Wolf", [5.0, 0.0, 0.0], true)],
+            |party, scene| {
+                let (member, mut state) = rift_member(1, "bram", Some("companion"));
+                state["attitudes"] = json!({foe: "hostile"});
+                party.push((member, state));
+                let mut bram = body("bram", [0.0, 5.0, 0.0], "humanoid");
+                bram["metadata"]["player"]["label"] = json!("Bram");
+                scene["entities"].as_array_mut().unwrap().push(bram);
+            },
+            vec![],
+            vec![neri_moves(away, true, move_rows(20.0, Some(warning)))],
+            vec![],
+        );
+    }
+}
+
+/// The player's starter Fighter with `held` in both hands, and a greatsword and a halberd on him.
+fn a_fighter_who_holds(held: &str) -> (J, J) {
+    starter_with("fighter", "bram", |_, state| {
+        state["inventory"].as_array_mut().unwrap().push(json!("halberd"));
+        state["inventory_quantities"]["halberd"] = json!(1);
+        state["weapon_sets"]["melee"] = json!({"main_hand": held, "off_hand": held});
+    })
+}
+
+/// The wolf beside the Fighter walks 5 ft away on its turn, which draws nothing, and then runs. He
+/// strikes it as it leaves the reach of the weapon he holds, and it stops there, `gap` ft from him.
+/// `first` is what he does before that, on his own turn.
+fn the_wolf_runs_from_a_fighter(
+    id: &str,
+    held: &str,
+    first: Vec<J>,
+    strikes_with: &str,
+    gap: f64,
+    dice: Vec<J>,
+) {
+    let (fighter, state) = a_fighter_who_holds(held);
+    let mut replies = vec![
+        wolf(),
+        hostile("bram", "wolf-1"),
+        tool(
+            "start_combat_encounter_entities",
+            json!({"first_actor": "bram", "second_actor": "wolf-1", "first_surprised": false,
+                   "second_surprised": false, "tie_winner": "first",
+                   "combat_scenes": [field(vec![body("bram", [0.0, 0.0, 0.0], "humanoid"),
+                                                body("wolf-1", [5.0, 0.0, 0.0], "beast")])]}),
+        ),
+    ];
+    replies.extend(first);
+    replies.push(ends_the_turn());
+    replies.extend([
+        wolf_moves_to(10.0),
+        wolf_moves_to(30.0),
+        tool(
+            "prepare_srd_coordinate_opportunity",
+            json!({"reactor_state": "bram", "actor_can_see_target": true, "target_can_see_actor": true,
+                   "take_reaction": true, "weapon": strikes_with, "attack_ability": "strength"}),
+        ),
+        tool(
+            "resolve_opportunity_attack",
+            json!({"target_is_charmer": false, "fear_source_in_sight": false, "advantage": false,
+                   "disadvantage": false}),
+        ),
+        tool("complete_srd_coordinate_movement", json!({"continue_movement": false})),
+        ends_the_fight(),
+    ]);
+    let committed = (0..replies.len()).map(committed).collect();
+    let rolls = [rolled(20, &[15, 5, 15]), dice].concat();
+    let mut stopped = None;
+    let result = play_then(
+        json!({"id": id, "description": "A wolf runs from a Fighter with a weapon in hand.", "covers": [],
+               "initial_state": [{"key": "entities", "value": {"bram": state}}], "participants": [fighter],
+               "rolls": rolls,
+               "steps": [step("I hold my ground.", replies, committed)]}),
+        |directory| {
+            stopped = Some(position_of(directory, "wolf-1"));
+        },
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+    let from_him = stopped.unwrap()[0] - 5.0;
+    assert!((from_him - gap - 0.0499).abs() <= 1e-9, "struck {from_him} ft from the Fighter, not {gap}");
+}
+
+/// A halberd reaches 10 ft, for an Opportunity Attack too: a wolf that steps from beside the Fighter to
+/// 5 ft away draws nothing, and he strikes it 10 ft away. It was struck at 5 ft.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_halberds_opportunity_attack_comes_ten_feet_away() {
+    the_wolf_runs_from_a_fighter("halberd-opportunity", "halberd", vec![], "halberd", 10.0, rolled(10, &[2]));
+}
+
+/// The weapon that counts is the one in hand now: the Fighter puts the halberd away for a greatsword on
+/// his turn, and strikes the wolf 5 ft away.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_change_from_a_halberd_to_a_sword_changes_the_opportunity_attack() {
+    let changes = tool(
+        "prepare_srd_weapon_set",
+        json!({"actor_state": "bram",
+               "loadout": [{"set_name": "melee", "main_hand": "greatsword", "off_hand": "greatsword"}]}),
+    );
+    the_wolf_runs_from_a_fighter(
+        "halberd-put-away",
+        "halberd",
+        vec![changes],
+        "greatsword",
+        5.0,
+        rolled(6, &[1, 2]),
+    );
+}
+
+/// An ogre whose own reach is 10 ft: the preview of the bard's walk names it only when she goes further,
+/// and it strikes her there, 10 ft away.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_creature_with_a_long_reach_strikes_the_player_where_it_ends() {
+    let (bard, bard_state) = rift_member(0, "neri", None);
+    let mut ogre = wolf();
+    ogre["arguments"]["name"] = json!("Ogre");
+    ogre["arguments"]["melee_reach"] = json!(10);
+    let mut stands = body("wolf-1", [5.0, 0.0, 0.0], "giant");
+    stands["metadata"]["player"]["label"] = json!("Ogre");
+    let begins = vec![
+        ogre,
+        hostile("wolf-1", "neri"),
+        tool(
+            "start_combat_encounter_entities",
+            json!({"first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+                   "second_surprised": false, "tie_winner": "first",
+                   "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"), stands])]}),
+        ),
+    ];
+    let mut leaves = vec![the_players_bard_backs_away()];
+    leaves.extend(the_wolf_snaps(false));
+    leaves.push(ends_the_fight());
+    let mut stopped = None;
+    let result = play_then(
+        json!({"id": "long-reach-opportunity", "description": "The bard walks away from an ogre.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state}}], "participants": [bard],
+        "rolls": rolled(20, &[15, 5, 1]),
+        "steps": [
+            step("I face it.", begins, json!([committed(2)])),
+            neri_moves([-9.0, 0.0, 0.0], true, move_rows(9.0, None)),
+            neri_moves(
+                [-20.0, 0.0, 0.0],
+                true,
+                move_rows(20.0, Some("Ogre may attack as you leave its reach")),
+            ),
+            step("I back away.", leaves, json!([committed(0), committed(1), committed(2), committed(3),
+                 holds("wolf-1", "last_reaction", json!("opportunity_attack"))]))
+        ]}),
+        |directory| stopped = Some(bard_position(directory)),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+    let from_it = -stopped.unwrap()[0];
+    assert!((from_it - 10.0499).abs() <= 1e-9, "struck {from_it} ft from the ogre");
+}
+
+/// The preview counts the weapon an enemy holds: the bard is warned of a hostile Fighter with a halberd
+/// only when she goes further than 10 ft from him. When the player's map doesn't show him, the same walks
+/// say nothing but their feet: no name, and no hint that somebody would answer.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_move_preview_counts_the_weapon_an_enemy_holds() {
+    for (id, shown) in [("move-preview-halberd", true), ("move-preview-hidden-halberd", false)] {
+        let warning = shown.then_some("Bram may attack as you leave its reach");
+        the_bard_and_others(
+            id,
+            // Too far to be left behind by either walk.
+            &[("wolf-1", "Wolf", [0.0, -20.0, 0.0], true)],
+            |party, scene| {
+                let (mut fighter, mut state) = a_fighter_who_holds("halberd");
+                fighter["data"]["party_role"] = json!("companion");
+                state["attitudes"] = json!({"neri": "hostile"});
+                party.push((fighter, state));
+                let mut bram = body("bram", [0.0, 5.0, 0.0], "humanoid");
+                bram["metadata"]["player"]["label"] = json!("Bram");
+                if !shown {
+                    bram["metadata"].as_object_mut().unwrap().remove("player");
+                }
+                scene["entities"].as_array_mut().unwrap().push(bram);
+            },
+            vec![],
+            vec![
+                neri_moves([0.0, -9.0, 0.0], true, move_rows(9.0, None)),
+                neri_moves([0.0, -12.0, 0.0], true, move_rows(12.0, warning)),
+            ],
+            vec![],
+        );
+    }
+}
+
+/// The preview doesn't ask whether the enemy sees the mover, which the player isn't told: it says the
+/// wolf may attack the Invisible bard. The move does ask, so she walks away and the wolf does nothing.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_move_preview_does_not_tell_that_the_enemy_cannot_see_you() {
+    let away = [-20.0, 0.0, 0.0];
+    the_bard_and_others(
+        "move-preview-unseen",
+        &[("wolf-1", "Wolf", [5.0, 0.0, 0.0], true)],
+        |party, scene| {
+            party[0].1["conditions"].as_array_mut().unwrap().push(json!("invisible"));
+            scene["entities"][0]["metadata"]["invisible"] = json!(true);
+        },
+        vec![],
+        vec![
+            neri_moves(away, true, move_rows(20.0, Some("Wolf may attack as you leave its reach"))),
+            neri_moves(
+                away,
+                false,
+                json!([
+                    {"subject": "receipt", "path": ["status"], "equals": "committed"},
+                    holds("wolf-1", "reaction_available", json!(true)),
+                    {"subject": "state", "path": [LASTING, "pending_srd_movement"], "equals": null},
+                    {"subject": "state", "path": [LASTING, "spatial_scene", "entities", 0, "position"],
+                     "equals": away}
+                ]),
+            ),
+        ],
+        // Invisible, she rolls Initiative with Advantage: two dice, then the wolf's.
+        rolled(20, &[5]),
+    );
+}
+
+/// The way past the wolf bends round it and leaves its reach on a later stretch, on the far side. The
+/// preview names the wolf there, and the move stops for that wolf's Reaction.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_move_preview_warns_on_every_stretch_of_the_way() {
+    let past = [16.0, 0.0, 0.0];
+    let warned = json!([{"subject": "receipt", "path": ["preview", "summary", 1, "value"],
+                         "equals": "Wolf may attack as you leave its reach"}]);
+    the_bard_among_beasts(
+        "move-preview-round",
+        &[("wolf-1", "Wolf", [5.0, 0.0, 0.0], true)],
+        vec![],
+        vec![
+            neri_moves(past, true, warned),
+            neri_moves(
+                past,
+                false,
+                json!([{"subject": "state", "path": [LASTING, "pending_srd_movement", "candidates", 0, "actor"],
+                        "equals": "wolf-1"},
+                       {"subject": "state", "path": [LASTING, "pending_srd_movement", "destination"],
+                        "equals": past}]),
+            ),
+        ],
+        vec![],
+    );
+}
+
+/// The rule passes over a creature the way doesn't come near. The preview still names every other whose
+/// reach she leaves: the wolf beside her and the worg she only passes. It names neither the jackal,
+/// near the way but short of reaching it by half a foot, nor the hyena far off.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_move_preview_names_an_enemy_she_only_passes() {
+    the_bard_among_beasts(
+        "move-preview-passes",
+        &[
+            ("wolf-1", "Wolf", [5.0, 0.0, 0.0], true),
+            ("wolf-2", "Worg", [-10.0, 5.5, 0.0], true),
+            ("wolf-3", "Jackal", [-10.0, -10.5, 0.0], true),
+            ("wolf-4", "Hyena", [-10.0, 40.0, 0.0], true),
+        ],
+        vec![],
+        vec![neri_moves(
+            [-20.0, 0.0, 0.0],
+            true,
+            move_rows(20.0, Some("Wolf and Worg may attack as you leave their reach")),
+        )],
+        vec![],
+    );
+}
+
+/// The way with the most bends, past fifteen enemies and over ten patches of mud, takes most of what
+/// pricing a way may. Looking for who may attack on it doesn't count towards that, so the player isn't
+/// refused a move that could be made.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_move_preview_warns_on_the_longest_way_through_a_crowd() {
+    let ids: Vec<String> = (1..=AMONG_WALLS.len()).map(|index| format!("wolf-{index:02}")).collect();
+    let beasts: Vec<_> = ids
+        .iter()
+        .zip(&AMONG_WALLS)
+        .map(|(id, at)| (id.as_str(), id.as_str(), [at[0], at[1], 0.0], true))
+        .collect();
+    the_bard_and_others(
+        "move-preview-crowd",
+        &beasts,
+        |party, scene| {
+            party[0].1["speed"] = json!(750);
+            scene["entities"][0]["position"] = json!([-40.0, 0.0, 0.0]);
+            scene["geometry"] = (0..)
+                .zip(&WALLS)
+                .map(|(index, [left, near, right, far])| {
+                    yard_wall(&format!("wall-{index}"), [*left, *near, 0.0], [*right, *far, 10.0])
+                })
+                .collect();
+            scene["zones"] = mud(10);
+        },
+        vec![],
+        vec![neri_moves(
+            [40.0, 0.0, 0.0],
+            true,
+            json!([{"subject": "receipt", "path": ["preview", "summary", 1, "label"],
+                    "equals": "Opportunity Attack"}]),
+        )],
+        vec![],
+    );
 }
 
 const COMBAT: &str = "sylvia.srd-lite.bg3.combat";
