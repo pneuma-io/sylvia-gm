@@ -1,0 +1,5 @@
+# The fights that hold every creature of Challenge Rating 1 and up against its stat block write tool names,
+# inputs and stat block fields. The reader names the book's words for a push, a harder hit on a held creature
+# and what lasts while a grapple does.
+ruleset-names crates/sylvia-owner +40
+ruleset-names xtask +14

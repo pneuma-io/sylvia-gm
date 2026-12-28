@@ -12,11 +12,12 @@ fn creature(id: &str, name: &str, extra: J) -> J {
     prepared
 }
 
-/// The bard with `hp` of 40 Hit Points.
-fn sturdy_bard(hp: i64) -> (J, J) {
+/// The bard with 40 Hit Points, and `start` in place of its own values.
+fn sturdy_bard(start: &J) -> (J, J) {
     let (bard, mut state) = rift_member(0, "neri", None);
     state["max_hp"] = json!(40);
-    state["hp"] = json!(hp);
+    state["hp"] = json!(40);
+    state.as_object_mut().unwrap().extend(start.as_object().unwrap().clone());
     (bard, state)
 }
 
@@ -46,18 +47,18 @@ impl Fight {
     /// is: once it is over, there is time to stand up.
     fn play_on(mut self, expect: J, saved: impl FnOnce(&Path)) {
         self.turn.push(ends_the_turn());
-        let result = self.result(40, vec![], expect, false, saved);
+        let result = self.result(&json!({"hp": 40}), vec![], expect, false, saved);
         assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
     }
 
     /// With the bard at `hp` when the fight starts, and `after` it is over.
     fn play_with(self, hp: i64, after: Vec<J>, expect: J, saved: impl FnOnce(&Path)) {
-        let result = self.result(hp, after, expect, true, saved);
+        let result = self.result(&json!({"hp": hp}), after, expect, true, saved);
         assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
     }
 
-    fn result(self, hp: i64, after: Vec<J>, expect: J, ends: bool, saved: impl FnOnce(&Path)) -> JsonMap {
-        let (bard, state) = sturdy_bard(hp);
+    fn result(self, start: &J, after: Vec<J>, expect: J, ends: bool, saved: impl FnOnce(&Path)) -> JsonMap {
+        let (bard, state) = sturdy_bard(start);
         let first = self.prepared[0]["arguments"]["creature_id"].clone();
         let mut replies = self.prepared;
         replies.push(tool(
@@ -299,7 +300,7 @@ fn a_pack_attacks_with_advantage() {
         ("pack-stunned", true, vec![d20(2), d20(2)]),
     ] {
         let hit = !stunned;
-        let (bard, state) = sturdy_bard(40);
+        let (bard, state) = sturdy_bard(&json!({}));
         let mut scene = wolf_and_bard();
         scene.push(body("wolf-2", [-5.0, 0.0, 0.0], "beast"));
         let mut start = vec![d20(18), d20(10), d20(2)];
@@ -498,7 +499,7 @@ fn a_book_attack_reaches_as_far_as_the_book_says() {
 /// with `weapon` and no numbers. The bard ends their own turn after it, and the creature Dodges.
 /// A move that the hit makes impossible (`held`) is over by itself; any other is ended first.
 fn the_bard_steps_away(id: &str, creature: J, weapon: J, rolls: Vec<J>, then: Vec<J>, does: J, held: bool) {
-    let (bard, state) = sturdy_bard(40);
+    let (bard, state) = sturdy_bard(&json!({"hp": 40}));
     let mut prepare = json!({
         "reactor_state": "wolf-1", "actor_can_see_target": true, "target_can_see_actor": true,
         "take_reaction": true});
@@ -634,6 +635,34 @@ fn a_satyrs_hooves_push_their_target_away_on_the_map() {
     .play(json!([committed(3), holds("horse-1", "hp", json!(35))]), |directory| {
         assert_eq!(all_beside(directory, WHAT_IT_DOES), [] as [J; 0]);
     });
+}
+
+/// A breath that pushes 30 feet carries its target as far as the map goes, and lays it down.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_long_push_goes_as_far_as_the_way_is_free() {
+    let mut bodies = wolf_and_bard();
+    bodies[0]["position"] = json!([-40.0, 0.0, 0.0]);
+    bodies[1]["position"] = json!([-45.0, 0.0, 0.0]);
+    let dragon = json!({"stat_block": "Bronze Dragon Wyrmling", "creature_type": "dragon"});
+    Fight {
+        id: "breath-pushes-to-the-edge".into(),
+        prepared: vec![creature("wolf-1", "Old Bell", dragon)],
+        second: "neri",
+        bodies,
+        turn: vec![uses("wolf-1", "Repulsion Breath", json!({"direction": [-1, 0]}))],
+        rolls: vec![d20(2)],
+    }
+    .play_on(
+        json!([committed(2), holds("neri", "hp", json!(40)), holds("neri", "conditions", json!(["prone"]))]),
+        |directory| {
+            let position = bard_position(directory);
+            let feet = -45.0 - position[0];
+            assert!((10.0..=15.0).contains(&feet), "{position:?}");
+            let cards = serde_json::to_string(&cards(directory)).unwrap();
+            assert!(cards.contains(&format!("Pushed {feet} feet away")), "{cards}");
+        },
+    );
 }
 
 fn hound() -> J {
@@ -829,7 +858,7 @@ fn a_breath_with_names_burns_what_stands_in_it() {
             refused(
                 4,
                 "The first creature in 'targets' is 25 feet away and outside the area of Fire Breath, which is 15 \
-                 feet. Move first, or give another 'direction'."
+                 feet, or behind something solid. Move first, or give another 'direction'."
             ),
             holds("neri", "hp", json!(40))
         ]),
@@ -883,6 +912,106 @@ fn a_command_to_enemies_spares_an_ally_when_one_of_the_two_is_unseen() {
             },
         );
     }
+}
+
+/// `creature` uses `entry` on `targets` beside the bard and a door guard, with `walls` on the map.
+/// Exactly the `caught` have a row on its card.
+fn an_area_touches(
+    id: &str,
+    creature_used: J,
+    bodies: Vec<J>,
+    walls: Vec<J>,
+    turn: J,
+    rolls: Vec<J>,
+    caught: &[&str],
+) {
+    let (bard, state) = sturdy_bard(&json!({"hp": 40}));
+    let mut scene = field(bodies);
+    scene["geometry"] = J::Array(walls);
+    let title = turn["arguments"]["entry"].clone();
+    let result = play_then(
+        json!({
+            "id": id, "description": "A creature's area on a map with walls.", "covers": [],
+            "initial_state": [{"key": "entities", "value": {"neri": state}}],
+            "participants": [bard], "rolls": ([vec![d20(15), d20(5)], rolls].concat()),
+            "steps": [step("I stand my ground.", vec![
+                creature_used,
+                creature("guard-1", "Door Guard", json!({"creature_type": "humanoid"})),
+                tool("start_combat_encounter_entities", json!({
+                    "first_actor": "wolf-1", "second_actor": "neri", "first_surprised": false,
+                    "second_surprised": false, "tie_winner": "first", "combat_scenes": [scene]})),
+                turn,
+                ends_the_fight(),
+            ], json!([committed(3)]))]
+        }),
+        |directory| {
+            let cards = cards(directory);
+            let used = cards.iter().find(|card| card["title"] == title).unwrap();
+            for name in ["Neri Vale", "Door Guard"] {
+                assert_eq!(beside(used, name).is_some(), caught.contains(&name), "{id}: {name} on {used}");
+            }
+        },
+    );
+    assert!(passed(&result), "{id}: {}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A sphere is round, as a player's blast is, and doesn't go through a wall: the guard ten feet off on
+/// both axes is outside ten feet, and the one eight feet off stands behind a wall.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_spittle_catches_what_a_round_blast_would() {
+    let mouther = || {
+        creature(
+            "wolf-1",
+            "Babbler",
+            json!({"stat_block": "Gibbering Mouther", "creature_type": "aberration"}),
+        )
+    };
+    let around = |guard: [f64; 3]| {
+        vec![
+            body("wolf-1", [20.0, 0.0, 0.0], "aberration"),
+            body("neri", [0.0, 0.0, 0.0], "humanoid"),
+            body("guard-1", guard, "humanoid"),
+        ]
+    };
+    let spits = || uses("wolf-1", "Blinding Spittle", json!({"targets": ["neri"]}));
+    let one = || vec![d6(2), d6(2), d20(2)];
+    let wall = vec![yard_wall("low-wall", [-10.0, 4.0, 0.0], [10.0, 5.0, 12.0])];
+    let both = [one(), vec![d20(2)]].concat();
+    an_area_touches(
+        "spittle-corner",
+        mouther(),
+        around([10.4, 10.4, 0.0]),
+        vec![],
+        spits(),
+        one(),
+        &["Neri Vale"],
+    );
+    an_area_touches(
+        "spittle-near",
+        mouther(),
+        around([0.0, 8.0, 0.0]),
+        vec![],
+        spits(),
+        both,
+        &["Neri Vale", "Door Guard"],
+    );
+    an_area_touches("spittle-wall", mouther(), around([0.0, 8.0, 0.0]), wall, spits(), one(), &["Neri Vale"]);
+}
+
+/// A Dretch's Fetid Cloud reaches the guard beside it and not the bard behind the wall.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_cloud_stops_at_a_wall() {
+    let bodies = vec![
+        body("wolf-1", [5.0, 0.0, 0.0], "fiend"),
+        body("neri", [0.0, 0.0, 0.0], "humanoid"),
+        body("guard-1", [10.0, 0.0, 0.0], "humanoid"),
+    ];
+    let dretch = creature("wolf-1", "Stinker", json!({"stat_block": "Dretch", "creature_type": "fiend"}));
+    let wall = vec![yard_wall("cellar-wall", [2.0, -10.0, 0.0], [3.0, 10.0, 12.0])];
+    let cloud = uses("wolf-1", "Fetid Cloud", json!({}));
+    an_area_touches("cloud-wall", dretch, bodies, wall, cloud, vec![d20(2)], &["Door Guard"]);
 }
 
 /// A mephit that dies leaves word for the Game Master that its Death Burst comes now, and the burst takes
@@ -1034,6 +1163,26 @@ fn an_entry_that_is_not_built_is_refused() {
 const REACTION_SPENT: &str =
     "The Reaction is spent until the next turn, or until six seconds pass outside combat.";
 
+/// A fight that 0.4.2 saved beside a barrel nobody marked as an object: a howl all around the wolf touches the
+/// fighter and leaves the barrel alone.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_howl_in_a_042_fight_leaves_a_barrel_alone() {
+    let howl = uses(
+        "wolf-1",
+        "Howl",
+        json!({"effect": [{
+            "cost": "action", "save_ability": "wisdom", "save_dc": 30, "condition": "frightened",
+            "condition_ends": "one_minute", "area_shape": "emanation", "area_feet": 30}]}),
+    );
+    a_042_fight_goes_on(
+        "update-042-howl-at-a-barrel",
+        &[15, 5, 2],
+        vec![body("barrel", [5.0, 10.0, 0.0], "object")],
+        vec![ends_the_turn(), howl, the_fight_stops()],
+    );
+}
+
 /// An entry of a creature of the Plan's own: a small shock that takes `cost`.
 fn spark(cost: &str) -> J {
     uses(
@@ -1047,7 +1196,7 @@ fn spark(cost: &str) -> J {
 
 /// The bard beside a creature that is already there, with `under` on it. No fight is on.
 fn beside_a_crackling_wolf(id: &str, under: J, replies: Vec<J>, rolls: Vec<J>, expect: J) {
-    let (bard, bard_state) = sturdy_bard(40);
+    let (bard, bard_state) = sturdy_bard(&json!({}));
     let mut wolf = json!({
         "name": "Crackle", "source": "A creature of the Plan's own.", "creature_kind": "monster",
         "creature_type": "beast", "hp": 40, "max_hp": 40, "temp_hp": 0, "armor_class": 12, "speed": 40,
@@ -1182,7 +1331,7 @@ fn a_roar_frightens_until_the_lions_next_turn() {
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_trap_hurts_and_poisons_and_a_skeleton_is_immune() {
-    let (bard, state) = sturdy_bard(40);
+    let (bard, state) = sturdy_bard(&json!({}));
     let darts = tool(
         "resolve_srd_creature_effect",
         json!({"entry": "Poison Darts", "targets": ["neri", "bones-1"], "effect": [{
@@ -1242,7 +1391,7 @@ fn life_drain_lowers_the_hit_point_maximum() {
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_traps_name_is_text_and_its_numbers_are_bounded() {
-    let (bard, state) = sturdy_bard(40);
+    let (bard, state) = sturdy_bard(&json!({}));
     let trap = |name: &str, dc: i64, dice: &str| {
         tool(
             "resolve_srd_creature_effect",
@@ -1418,6 +1567,28 @@ fn a_cockatrices_bite_turns_to_stone_at_the_second_failure() {
     }
 }
 
+/// An entry for a target its creature holds is refused on one it doesn't hold, and costs nothing.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_slam_needs_a_creature_the_otyugh_holds() {
+    let fight = Fight {
+        id: "otyugh-holds-nobody".into(),
+        prepared: vec![creature("wolf-1", "Old Maw", json!({"stat_block": "Otyugh"}))],
+        second: "neri",
+        bodies: wolf_and_bard(),
+        turn: vec![
+            uses("wolf-1", "Tentacle Slam", json!({"targets": ["neri"]})),
+            wolf_attacks(json!({"attack_name": "Tentacle"})),
+        ],
+        rolls: [rolled(20, &[15]), rolled(8, &[2, 2])].concat(),
+    };
+    let reason = "Tentacle Slam needs a creature it has Grappled. Choose another target or action.";
+    fight.play(
+        json!([refused(2, reason), committed(3), holds("neri", "grappled_by", json!("wolf-1"))]),
+        |_| {},
+    );
+}
+
 /// How one entry is played: what the dice and the field are before it, and how many turns end after.
 #[derive(Clone, Copy, Default)]
 struct Way {
@@ -1426,7 +1597,15 @@ struct Way {
     bloodied: bool,
     hurt: bool,
     advantage: bool,
+    /// The creature holds its target when the fight starts.
+    held: bool,
+    /// The target has been knocked Prone before the entry is used.
+    lying: bool,
+    /// A weapon that can be thrown is.
+    thrown: bool,
     turns: usize,
+    /// How the save made again at the end of the target's turn goes.
+    again: Option<bool>,
 }
 
 /// The stat block entries the rules carry out, as SRD Lite ships them.
@@ -1469,7 +1648,9 @@ fn rows(value: &J) -> &[J] {
 fn ways(entry: &J) -> Vec<Way> {
     let effects = rows(&entry["effects"]);
     let charges = effects.iter().any(|effect| effect["only"]["charged_feet"].is_i64());
-    let usual = Way { charges, ..Way::default() };
+    let needs =
+        |condition: &str| effects.iter().any(|effect| effect["targets"]["has_condition"] == condition);
+    let usual = Way { charges, held: needs("grappled"), lying: needs("prone"), ..Way::default() };
     let mut ways = vec![usual];
     if effects.iter().any(|effect| effect["save"].is_object()) {
         ways.push(Way { saves: true, ..usual });
@@ -1486,6 +1667,16 @@ fn ways(entry: &J) -> Vec<Way> {
     if entry["attack"]["advantage_if"] == "hurt" {
         ways.push(Way { hurt: true, ..usual });
     }
+    if entry["attack"]["advantage_if"] == "held" {
+        ways.push(Way { held: true, ..usual });
+    }
+    if entry["attack"]["mode"] == "either" {
+        ways.push(Way { thrown: true, ..usual });
+    }
+    if conditions(entry, false).iter().any(saves_again) {
+        ways.push(Way { turns: 2, again: Some(false), ..usual });
+        ways.push(Way { turns: 2, again: Some(true), ..usual });
+    }
     // A condition that ends at a turn is still there on the bard's own turn, with the fight going on, and
     // gone after the turn it ends with. (The end of a fight ends the turn under way.)
     if let Some(turns) = turns_held(entry) {
@@ -1493,6 +1684,28 @@ fn ways(entry: &J) -> Vec<Way> {
         ways.push(Way { turns, ..usual });
     }
     ways
+}
+
+/// Whether a target with this condition saves again at the end of its turn.
+fn saves_again(row: &J) -> bool {
+    row["ends"]["repeats_save"] == true || row["ends"]["save_each_turn"] == true
+}
+
+/// The conditions `names` with those the book has each of them bring.
+fn with_what_they_bring(names: Vec<String>) -> Vec<String> {
+    let mut all: Vec<String> = Vec::new();
+    for name in names {
+        let brings: &[&str] = match name.as_str() {
+            "unconscious" => &["prone"],
+            _ => &[],
+        };
+        for word in std::iter::once(name.as_str()).chain(brings.iter().copied()) {
+            if !all.iter().any(|held| held == word) {
+                all.push(word.to_owned());
+            }
+        }
+    }
+    all
 }
 
 /// How many turns end before the first condition the entry gives is over, by the turn it ends at. The
@@ -1508,6 +1721,15 @@ fn turns_held(entry: &J) -> Option<usize> {
     }
 }
 
+/// What a failed save does besides to a bard: a Medium Humanoid.
+fn also_done(effect: &J) -> impl Iterator<Item = &J> {
+    let fits = |only: &J| {
+        only["max_size_rank"].as_i64().is_none_or(|rank| rank >= 2)
+            && (only["types"].is_null() || rows(&only["types"]).contains(&json!("humanoid")))
+    };
+    rows(&effect["failure_also"]).iter().filter(move |also| fits(&also["only"])).map(|also| &also["outcome"])
+}
+
 /// The conditions the entry gives a target that fails its save, or one that makes it.
 fn conditions(entry: &J, saves: bool) -> Vec<J> {
     let mut given = rows(&entry["hit"]["conditions"]).to_vec();
@@ -1515,6 +1737,9 @@ fn conditions(entry: &J, saves: bool) -> Vec<J> {
         given.extend_from_slice(rows(&effect["always"]["conditions"]));
         if !saves {
             given.extend_from_slice(rows(&effect["failure"]["conditions"]));
+            for also in also_done(effect) {
+                given.extend_from_slice(rows(&also["conditions"]));
+            }
         }
     }
     given
@@ -1523,38 +1748,48 @@ fn conditions(entry: &J, saves: bool) -> Vec<J> {
 /// What went wrong when `block`'s entry `name` was played this `way`, or nothing.
 fn plays_wrong(block: &str, name: &str, entry: &J, way: Way) -> Option<String> {
     let id: String = format!(
-        "{block} {name} {}{}{}{}{}{}",
+        "{block} {name} {}{}{}{}{}{}{}{}{}",
         if way.saves { "saved " } else { "" },
         if way.charges { "charged " } else { "" },
         if way.bloodied { "bloodied " } else { "" },
         if way.hurt { "hurt " } else { "" },
         if way.advantage { "advantage " } else { "" },
-        way.turns
+        if way.held { "held " } else { "" },
+        if way.thrown { "thrown " } else { "" },
+        way.turns,
+        way.again.map_or("", |saves| if saves { " then saved" } else { " then failed" })
     )
     .to_lowercase()
     .chars()
     .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
     .collect();
+    if !in_this_shard(&id) {
+        return None;
+    }
     let attack = entry["attack"].is_object();
     let dies = entry["on_death"] == true;
     let target_bloodied = way.bloodied && entry["hit"]["bloodied_target"] == true;
     let source_bloodied = way.bloodied && !target_bloodied;
-    let start = if target_bloodied {
-        20
-    } else if way.hurt {
-        39
-    } else {
-        40
-    };
-    let far = entry["attack"]["mode"] == "ranged";
+    // As many Hit Points as it takes to live through the entry, and saves good enough to make its own.
+    let given = rows(&entry["effects"]).iter().flat_map(|effect| [&effect["always"], &effect["failure"]]);
+    let toll: i64 = given.chain([&entry["hit"]]).flat_map(|part| twos(rows(&part["damage"])).0).sum();
+    let whole = if toll < 20 { 40 } else { 200 };
+    let start = if target_bloodied { whole / 2 } else { whole - i64::from(way.hurt) };
+    let hardest = rows(&entry["effects"]).iter().filter_map(|effect| effect["save"]["dc"].as_i64()).max();
+    let good = hardest.filter(|dc| *dc > 15).map(|dc| (dc - 19).max(0));
+    let far = entry["attack"]["mode"] == "ranged" || way.thrown;
+    let pulls = rows(&entry["effects"]).iter().any(|effect| effect["always"]["moves"]["toward"] == true);
     let beside = if way.charges {
-        30.0
+        40.0
+    } else if far && pulls {
+        20.0
     } else if far {
         15.0
     } else {
         5.0
     };
-    let (mut turn, mut dice, mut hp) = (Vec::new(), Vec::new(), start);
+    let (mut turn, mut dice, mut hp, mut maximum) = (Vec::new(), Vec::new(), start, whole);
+    let mut lowered = Vec::new();
     if source_bloodied || dies {
         turn.push(tool(
             "resolve_srd_creature_effect",
@@ -1565,13 +1800,31 @@ fn plays_wrong(block: &str, name: &str, entry: &J, way: Way) -> Option<String> {
         ));
         dice.extend([d6(6), d6(6), d6(6), d6(6), d20(2)]);
     }
+    // Whoever lay on the ground before the fight has stood up when it starts.
+    if way.lying {
+        turn.push(tool(
+            "resolve_srd_creature_effect",
+            json!({
+            "entry": "Loose Stones", "targets": ["neri"], "effect": [{
+                "cost": "none", "save_ability": "dexterity", "save_dc": 30, "condition": "prone"}]}),
+        ));
+        dice.push(d20(2));
+    }
     if way.charges {
         turn.push(wolf_moves_to(5.0));
     }
     if attack {
         let hit = &entry["hit"];
-        let first = if way.bloodied { &hit["bloodied_damage"][0] } else { &hit["damage"][0] };
-        let printed = &hit["damage"][0];
+        let first = if way.bloodied {
+            &hit["bloodied_damage"][0]
+        } else if way.held && hit["held_damage"].is_array() {
+            &hit["held_damage"][0]
+        } else {
+            &hit["damage"][0]
+        };
+        let none = json!({"dice": "", "modifier": 0, "damage_type": "bludgeoning"});
+        let harmless = rows(&hit["damage"]).is_empty();
+        let (first, printed) = if harmless { (&none, &none) } else { (first, &hit["damage"][0]) };
         let flat = printed["dice"] == "";
         let modifier = printed["modifier"].as_i64().unwrap() - i64::from(flat);
         let reach = &entry["attack"]["reach"];
@@ -1583,10 +1836,10 @@ fn plays_wrong(block: &str, name: &str, entry: &J, way: Way) -> Option<String> {
             "damage_expression": if flat { json!("fixed-1") } else { printed["dice"].clone() },
             "damage_type": printed["damage_type"], "advantage": way.advantage})));
         dice.push(d20(15));
-        if way.advantage || way.hurt {
+        if way.advantage || way.hurt || way.held {
             dice.push(d20(3));
         }
-        let mut more = rows(&hit["damage"])[1..].to_vec();
+        let mut more = rows(&hit["damage"]).iter().skip(1).cloned().collect::<Vec<J>>();
         if way.advantage {
             more.extend_from_slice(rows(&hit["advantage_damage"]));
         }
@@ -1594,6 +1847,12 @@ fn plays_wrong(block: &str, name: &str, entry: &J, way: Way) -> Option<String> {
             let (amounts, rolled) = twos(part);
             hp -= amounts.iter().sum::<i64>();
             dice.extend(rolled);
+            for (row, amount) in part.iter().zip(amounts) {
+                if hit["lowers_maximum"] == row["damage_type"] {
+                    maximum -= amount;
+                    lowered.push(format!("Hit Point maximum {amount} lower"));
+                }
+            }
         }
     } else {
         let mut aim = json!({});
@@ -1605,7 +1864,10 @@ fn plays_wrong(block: &str, name: &str, entry: &J, way: Way) -> Option<String> {
         turn.push(uses("wolf-1", name, aim));
     }
     let called = 1 + turn.len();
-    let mut told = Vec::new();
+    let mut told = lowered;
+    if let Some(feet) = entry["hit"]["moves"]["feet"].as_i64() {
+        told.push(format!("Pushed {feet} feet away"));
+    }
     for effect in rows(&entry["effects"]) {
         let (always, first) = twos(rows(&effect["always"]["damage"]));
         let (failed, second) = twos(rows(&effect["failure"]["damage"]));
@@ -1627,33 +1889,72 @@ fn plays_wrong(block: &str, name: &str, entry: &J, way: Way) -> Option<String> {
                 .sum::<i64>();
             told.push(if way.saves { "Saved".to_owned() } else { "Failed the save".to_owned() });
         }
-        if let Some(feet) = effect["always"]["moves"]["feet"].as_i64() {
-            told.push(format!("Pushed {feet} feet away"));
+        let mut moves = vec![&effect["always"]["moves"]];
+        if !way.saves {
+            moves.push(&effect["failure"]["moves"]);
+            moves.extend(also_done(effect).map(|also| &also["moves"]));
+        }
+        for (toward, feet) in
+            moves.iter().filter_map(|row| Some((row["toward"] == true, row["feet"].as_i64()?)))
+        {
+            if !toward {
+                told.push(format!("Pushed {feet} feet away"));
+            } else if far {
+                told.push(format!("Pulled {feet} feet closer"));
+            }
+        }
+        // Life Drain and its like: what they took is gone from the maximum too.
+        let given = if way.saves { &effect["always"] } else { &effect["failure"] };
+        if effect["always"]["lowers_maximum"] == "all" || given["lowers_maximum"] == "all" {
+            maximum = whole - (start - hp);
+            told.push(format!("Hit Point maximum {} lower", start - hp));
         }
     }
     let short_of_a_charge =
         !way.charges && rows(&entry["effects"]).iter().any(|effect| effect["only"]["charged_feet"].is_i64());
     let over = turns_held(entry) == Some(way.turns);
-    let held = if short_of_a_charge || over { Vec::new() } else { conditions(entry, way.saves) };
-    let mut expect = vec![committed(called), holds("neri", "hp", json!(hp))];
+    let mut held = if short_of_a_charge || over { Vec::new() } else { conditions(entry, way.saves) };
+    if let Some(saves) = way.again {
+        dice.push(d20(if saves { 19 } else { 2 }));
+        let next: Vec<J> = rows(&entry["effects"])
+            .iter()
+            .flat_map(|e| rows(&e["second_failure"]["conditions"]))
+            .cloned()
+            .collect();
+        let over: Vec<J> = held
+            .iter()
+            .filter(|row| saves_again(row) && (saves || row["ends"]["save_each_turn"] != true))
+            .map(|row| row["condition"].clone())
+            .collect();
+        held.retain(|row| !over.contains(&row["condition"]) && !over.contains(&row["ends"]["with"]));
+        held.extend(if saves { Vec::new() } else { next });
+    }
+    let mut expect =
+        vec![committed(called), holds("neri", "hp", json!(hp)), holds("neri", "max_hp", json!(maximum))];
     for row in &held {
         if row["ends"]["escape_dc"].is_i64() {
             expect.push(holds("neri", "grapple_escape_dc", row["ends"]["escape_dc"].clone()));
             expect.push(holds("neri", "grappled_by", json!("wolf-1")));
         }
     }
-    let names: Vec<&J> = held.iter().map(|row| &row["condition"]).collect();
-    expect.push(holds("neri", "conditions", json!(names)));
+    let before = [(way.held, "grappled"), (way.lying, "prone")];
+    let names = before.into_iter().filter(|(is, _)| *is).map(|(_, name)| name.to_owned());
+    let names = names.chain(held.iter().map(|row| row["condition"].as_str().unwrap().to_owned()));
+    let mut names = with_what_they_bring(names.collect());
+    names.sort_unstable();
     turn.extend((0..way.turns).map(|_| ends_the_turn()));
     // A used entry's recharge is rolled when the creature's turn comes round.
     if way.turns >= 2 && entry["recharge"].is_i64() {
         dice.push(d6(1));
     }
     let mut bodies = wolf_and_bard();
-    bodies[0]["position"] = json!([beside, 0.0, 0.0]);
+    // The longest push needs more of the map behind the bard than there is from its middle.
+    let start_at = if attack { 0.0 } else { 40.0 };
+    bodies[0]["position"] = json!([start_at + beside, 0.0, 0.0]);
+    bodies[1]["position"] = json!([start_at, 0.0, 0.0]);
     let hit_points = if dies { 20 } else { 40 };
     // Once a fight is over there is time to stand up, so Prone is looked for on the bard's own turn.
-    let prone = names.iter().any(|name| *name == "prone");
+    let prone = names.iter().any(|name| name == "prone");
     if prone && way.turns.is_multiple_of(2) {
         turn.push(ends_the_turn());
     }
@@ -1670,10 +1971,21 @@ fn plays_wrong(block: &str, name: &str, entry: &J, way: Way) -> Option<String> {
         turn,
         rolls: dice,
     };
-    let mut unsaid = Vec::new();
-    let result = fight.result(start, vec![], json!(expect), ends, |directory| {
+    let (mut unsaid, mut left) = (Vec::new(), J::Null);
+    let mut before = json!({"hp": start, "max_hp": whole});
+    if way.held {
+        before["grappled_by"] = json!("wolf-1");
+        before["grapple_escape_dc"] = json!(12);
+        before["conditions"] = json!(["grappled"]);
+    }
+    if let Some(good) = good {
+        let saves = ["strength", "dexterity", "constitution", "intelligence", "wisdom", "charisma"];
+        before["saving_throw_modifiers"] = saves.into_iter().map(|save| (save, good)).collect();
+    }
+    let result = fight.result(&before, vec![], json!(expect), ends, |directory| {
         let cards = serde_json::to_string(&cards(directory)).unwrap();
         unsaid = told.into_iter().filter(|words| !cards.contains(words)).collect();
+        left = saved_state(directory, "neri")["conditions"].clone();
     });
     if !passed(&result) {
         let result = J::Object(result);
@@ -1682,6 +1994,11 @@ fn plays_wrong(block: &str, name: &str, entry: &J, way: Way) -> Option<String> {
             failures.extend_from_slice(rows(&step["failures"]));
         }
         return Some(format!("{id}: {}", J::Array(failures)).chars().take(1500).collect());
+    }
+    let mut left: Vec<&str> = rows(&left).iter().filter_map(J::as_str).collect();
+    left.sort_unstable();
+    if left != names {
+        return Some(format!("{id}: the bard is {left:?}, not {names:?}"));
     }
     (!unsaid.is_empty()).then(|| format!("{id}: no card says {unsaid:?}"))
 }
@@ -1740,6 +2057,106 @@ fn the_weakest_creatures_entries_play_by_the_book_3() {
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn the_weakest_creatures_entries_play_by_the_book_4() {
     a_quarter_of_the_entries_play_by_the_book(-1.0, 0.5, 3);
+}
+
+/// The next: Challenge Rating 1 and 2.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn the_next_creatures_entries_play_by_the_book_1() {
+    a_quarter_of_the_entries_play_by_the_book(0.5, 2.0, 0);
+}
+
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn the_next_creatures_entries_play_by_the_book_2() {
+    a_quarter_of_the_entries_play_by_the_book(0.5, 2.0, 1);
+}
+
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn the_next_creatures_entries_play_by_the_book_3() {
+    a_quarter_of_the_entries_play_by_the_book(0.5, 2.0, 2);
+}
+
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn the_next_creatures_entries_play_by_the_book_4() {
+    a_quarter_of_the_entries_play_by_the_book(0.5, 2.0, 3);
+}
+
+/// Challenge Rating 3.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn the_strong_creatures_entries_play_by_the_book_1() {
+    a_quarter_of_the_entries_play_by_the_book(2.0, 3.0, 0);
+}
+
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn the_strong_creatures_entries_play_by_the_book_2() {
+    a_quarter_of_the_entries_play_by_the_book(2.0, 3.0, 1);
+}
+
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn the_strong_creatures_entries_play_by_the_book_3() {
+    a_quarter_of_the_entries_play_by_the_book(2.0, 3.0, 2);
+}
+
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn the_strong_creatures_entries_play_by_the_book_4() {
+    a_quarter_of_the_entries_play_by_the_book(2.0, 3.0, 3);
+}
+
+/// Challenge Rating 4 and 5.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn the_stronger_creatures_entries_play_by_the_book_1() {
+    a_quarter_of_the_entries_play_by_the_book(3.0, 5.0, 0);
+}
+
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn the_stronger_creatures_entries_play_by_the_book_2() {
+    a_quarter_of_the_entries_play_by_the_book(3.0, 5.0, 1);
+}
+
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn the_stronger_creatures_entries_play_by_the_book_3() {
+    a_quarter_of_the_entries_play_by_the_book(3.0, 5.0, 2);
+}
+
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn the_stronger_creatures_entries_play_by_the_book_4() {
+    a_quarter_of_the_entries_play_by_the_book(3.0, 5.0, 3);
+}
+
+/// Challenge Rating 6 and up.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn the_strongest_creatures_entries_play_by_the_book_1() {
+    a_quarter_of_the_entries_play_by_the_book(5.0, 30.0, 0);
+}
+
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn the_strongest_creatures_entries_play_by_the_book_2() {
+    a_quarter_of_the_entries_play_by_the_book(5.0, 30.0, 1);
+}
+
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn the_strongest_creatures_entries_play_by_the_book_3() {
+    a_quarter_of_the_entries_play_by_the_book(5.0, 30.0, 2);
+}
+
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn the_strongest_creatures_entries_play_by_the_book_4() {
+    a_quarter_of_the_entries_play_by_the_book(5.0, 30.0, 3);
 }
 
 /// A Steam Mephit bursts when it dies, once: not while it lives, and not a second time.
