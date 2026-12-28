@@ -51542,6 +51542,7 @@ state_kinds:
           properties:
             feature: {type: string}
             from: {type: string}
+            kept: {type: object}
             through: {type: boolean}
             turn_of: {type: string}
             until: {type: integer}
