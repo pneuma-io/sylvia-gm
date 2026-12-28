@@ -1,0 +1,2 @@
+# Plays of the areas that last, on SRD Lite's own spells, wolves and saved fight.
+ruleset-names crates/sylvia-owner +50

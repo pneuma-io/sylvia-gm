@@ -86,11 +86,21 @@ impl Table {
         for (field, value) in changed.as_object().into_iter().flatten() {
             participant[field] = value.clone();
         }
+        let mut character = self.joined(participant, &row["entity_state"]);
+        if id == "warlock" {
+            character.state["class_options"] = json!([{"class_id": "warlock", "set": "eldritch_invocations",
+                                                       "id": "eldritch_mind", "name": "Eldritch Mind"}]);
+        }
+        character
+    }
+
+    /// `participant` with the state its file starts it with, as a campaign holds it.
+    fn joined(&self, participant: J, entity_state: &J) -> Character {
         let calculations: Vec<J> =
             self.declaration.initial_state_calculations.iter().cloned().map(J::Object).collect();
         let state = materialize_initial_character_state(
             &participant,
-            row["entity_state"].as_object().expect("a starter has state"),
+            entity_state.as_object().expect("a starter has state"),
             self.declaration.entity_state_schema.as_ref().expect("the kind declares its state"),
             &calculations,
             self.declaration.initial_state_validation.clone().map(J::Object).as_ref(),
@@ -105,12 +115,7 @@ impl Table {
             None,
         )
         .expect("the starter joins the campaign");
-        let mut state = J::Object(state);
-        if id == "warlock" {
-            state["class_options"] = json!([{"class_id": "warlock", "set": "eldritch_invocations",
-                                             "id": "eldritch_mind", "name": "Eldritch Mind"}]);
-        }
-        Character { data: participant, state, ..self.rules.blank_character() }
+        Character { data: participant, state: J::Object(state), ..self.rules.blank_character() }
     }
 
     /// `given`, with every other choice the offer reaches answered by its first options.
@@ -1809,6 +1814,91 @@ fn the_druids_land_frees_the_spells_it_gives() {
     assert_eq!(own.len(), leveled(&takes(&table, &druid, &land("arid")), "druid").len());
     assert!(!own.contains(&"fog_cloud".to_owned()), "{own:?}");
     assert!(leveled(&taken, "land_polar").contains(&"fog_cloud".to_owned()));
+}
+
+/// What the rules move on a saved character when a campaign takes them: everything on this list, and
+/// nothing else.
+#[test]
+fn an_update_moves_only_what_is_listed_here() {
+    let rules = runtime_of(SRD_LITE);
+    let tool = rules["character_building"]["after_update"].as_str().expect("the rules name their tool");
+    let effects = rules["tools"][tool]["effects"].as_array().expect("it has steps");
+    let step = |effect: &J| (effect["condition"].clone(), effect["on_true"].as_array().map(Vec::len));
+    // The class options its recorded levels chose, for a character without the list.
+    let moves = [(json!("character_state.class_options == null"), Some(3))];
+    assert_eq!(effects.iter().map(step).collect::<Vec<_>>(), moves);
+    assert_eq!(effects[0]["on_true"][2]["set"]["field"], "{_character_state_id}.class_options");
+}
+
+/// No character that comes with the game is ever one an update leaves behind.
+#[test]
+fn no_shipped_character_is_left_behind_by_an_update() {
+    let table = srd_lite();
+    let ready = read_json("app-data/campaign/ready-campaigns.json");
+    let party = ready["campaigns"].as_array().unwrap().iter().flat_map(|campaign| {
+        campaign["party"].as_array().unwrap().iter().filter_map(|member| member.get("character"))
+    });
+    let rift = read_json("app-data/campaign/the-rift-awakening.json");
+    let tavin = read_json("campaign-plans/a-debt-in-iron/setting-files/characters/tavin-bell.json");
+    let starters = table.starters.as_array().unwrap();
+    let shipped: Vec<&J> = starters
+        .iter()
+        .chain(party)
+        .chain(rift["player_archetypes"].as_array().unwrap())
+        .chain(rift["companions"].as_array().unwrap())
+        .chain([&tavin])
+        .collect();
+    assert!(shipped.len() > starters.len() + 4, "the ready campaigns bring their own");
+    let left: Vec<String> = shipped
+        .iter()
+        .filter_map(|file| {
+            let (sheet, state) = (file["participant"].clone(), file["entity_state"].clone());
+            // A file that names the character in its state holds everything a campaign does.
+            let character = match state.get("name") {
+                Some(_) => Character { data: sheet, state, ..table.rules.blank_character() },
+                None => table.joined(sheet, &state),
+            };
+            let fault = table.rules.after_update(&character, &table.campaign).err()?;
+            Some(format!("{}: {fault}", file["participant"]["name"]))
+        })
+        .collect();
+    assert_eq!(left, Vec::<String>::new());
+}
+
+/// Earlier versions named an option only in the level that brought it. An update puts it in the
+/// character's list, once. It leaves a character with a list, or with levels that name none, alone, and
+/// a Divine Order stays in the sheet's own field.
+#[test]
+fn an_update_puts_the_options_a_level_names_in_the_list() {
+    let table = srd_lite();
+    let update = |saved: &Character| {
+        table.rules.after_update(saved, &table.campaign).expect("it is brought up to date")
+    };
+    let saved = |class: &str, feature: Option<(&str, &str)>| {
+        let mut saved = raised(&table, &table.starter(class, &json!({})), class);
+        saved.state.as_object_mut().unwrap().remove("class_options");
+        for level in saved.data["advancements"].as_array_mut().expect("its levels") {
+            level["features"] = json!([{"id": "gained", "source": class, "choice": "none"}]);
+        }
+        if let Some((id, choice)) = feature {
+            let level = saved.data["advancements"].as_array_mut().unwrap().last_mut().expect("a level");
+            let features = level["features"].as_array_mut().unwrap();
+            features.push(json!({"id": id, "source": class, "choice": choice}));
+        }
+        saved
+    };
+    let row = |id: &str, name: &str| json!({"class_id": "warlock", "set": "eldritch_invocations", "id": id, "name": name});
+    let listed = json!([row("armor_of_shadows", "Armor of Shadows"), row("devils_sight", "Devil's Sight")]);
+    for words in ["Armor of Shadows, Devil's Sight", "armor_of_shadows and devils_sight"] {
+        let moved = update(&saved("warlock", Some(("eldritch_invocations", words))));
+        assert_eq!(moved.state["class_options"], listed, "{words}");
+        assert_eq!(update(&moved), moved, "{words}");
+    }
+    let taken = raised(&table, &table.starter("warlock", &json!({})), "warlock");
+    let order = saved("cleric", Some(("divine_order", "Protector")));
+    for unchanged in [saved("warlock", None), saved("fighter", None), order, taken] {
+        assert_eq!(update(&unchanged), unchanged);
+    }
 }
 
 /// A class's Hit Point Die in the printed rules.
