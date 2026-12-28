@@ -33,13 +33,16 @@ use sylvia_engine::ruleset::{validate_parameter_declarations, validate_ruleset_d
 use sylvia_engine::{EngineError, ErrorKind};
 
 pub const PACKAGE_RUNTIME_PATH: &str = "runtime/ruleset.yaml";
-pub const PACKAGE_RUNTIME_BYTE_LIMIT: usize = 16 * 1024 * 1024;
+/// The most bytes a runtime file may hold. What the file passes on its way has to hold more: the
+/// Builder's payload (`package_materializer`), an archive's members (`sylvia_domain::package_archive`)
+/// and a portable campaign (`sylvia_store::campaign_archive`).
+pub const PACKAGE_RUNTIME_BYTE_LIMIT: usize = 32 * 1024 * 1024;
 const RUNTIME_FORMAT: i64 = 1;
 const MAX_RUNTIME_DEPTH: usize = 64;
 /// The most nodes a runtime may hold, before and after its parameter declarations are expanded.
-/// SRD Lite needs more than 501,000. The engine's cap on a new entity's state
-/// (`sylvia_engine::exec::shape`) is separate.
-const MAX_RUNTIME_NODES: usize = 600_000;
+/// The engine's cap on a new entity's state (`sylvia_engine::exec::shape`) is separate. The rulesets
+/// that come with Sylvia have to leave room below both limits (`package_runtime_room_tests.rs`).
+const MAX_RUNTIME_NODES: usize = 1_200_000;
 const MAX_OBJECT_MEMBERS: usize = 25_000;
 
 /// An admitted package's executable bytes are invalid or inconsistent.
@@ -149,8 +152,8 @@ fn load_yaml(runtime_bytes: &[u8], authoring: bool) -> Outcome<Data> {
 }
 
 /// Depth, node count, member count, text keys and JSON values; each key is checked just before
-/// its value is visited.
-fn validate_shape(value: &Data) -> Result<(), PackageRuntimeError> {
+/// its value is visited. Returns the node count.
+fn validate_shape(value: &Data) -> Result<usize, PackageRuntimeError> {
     fn visit(item: &Data, depth: usize, nodes: &mut usize) -> Result<(), PackageRuntimeError> {
         if depth > MAX_RUNTIME_DEPTH {
             return Err(PackageRuntimeError::new("Package runtime nesting is too deep"));
@@ -186,7 +189,9 @@ fn validate_shape(value: &Data) -> Result<(), PackageRuntimeError> {
             }
         }
     }
-    visit(value, 1, &mut 0)
+    let mut nodes = 0;
+    visit(value, 1, &mut nodes)?;
+    Ok(nodes)
 }
 
 /// A value already known to be JSON (it passed [`validate_shape`]).
@@ -656,12 +661,13 @@ fn load_runtime_with(
     if !validate_parameter_declarations(raw_pairs)?.is_empty() {
         return reject("Package runtime parameter declarations are invalid");
     }
-    let resolved =
-        match resolve_parameter_declarations_with(raw_pairs, &mut |value: &Data| validate_shape(value)) {
-            Ok(resolved) => resolved,
-            Err(ResolveError::Declaration(error)) => return reject(error.message),
-            Err(ResolveError::Shape(error)) => return Err(error.into()),
-        };
+    let resolved = match resolve_parameter_declarations_with(raw_pairs, &mut |value: &Data| {
+        validate_shape(value).map(drop)
+    }) {
+        Ok(resolved) => resolved,
+        Err(ResolveError::Declaration(error)) => return reject(error.message),
+        Err(ResolveError::Shape(error)) => return Err(error.into()),
+    };
     let mut resolved_data = Data::Dict(resolved);
     feature_uses::expand(&mut resolved_data);
     let descriptor_ok = matches!(resolved_data.get_str("sylvia_gm_runtime"), Some(Data::Dict(pairs))
@@ -1952,3 +1958,7 @@ mod state_declaration_tests {
         assert!(declared > 0, "a repository runtime declares its state");
     }
 }
+
+#[cfg(test)]
+#[path = "package_runtime_room_tests.rs"]
+mod room_tests;
