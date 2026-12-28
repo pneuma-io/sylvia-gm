@@ -1,4 +1,4 @@
-# Played scenarios of a move over the map's own difficult squares (#1536).
+# Played scenarios of a move over the map's own difficult ground (#1536).
 # They name the SRD Lite tools, fields, buttons and creatures they play.
 ruleset-names crates/sylvia-owner +22
 # The map question that cuts a straight line where the ground's cost changes takes and gives a JSON map, as every

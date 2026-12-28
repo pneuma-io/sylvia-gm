@@ -5497,14 +5497,18 @@ fn map_fly_grants_flight_to_the_chosen_creatures() {
         .passes("map-cast-fly", json!([card_row(5, "Neri Vale", json!("Fly Speed 60 feet; can hover"))]));
 }
 
-/// Rubble on four squares in a row, from 5 to 25 ft, as the scene's own ground of `cost`. Neri stands
+/// Rubble in a strip from 5 to 25 ft, as the scene's own ground of `cost`. Neri stands
 /// 2.5 ft before it and her turn is first; the wolf is far off.
 fn beside_rubble(cost: i64) -> J {
     let mut scene =
         field(vec![body("neri", [2.5, 2.5, 0.0], "humanoid"), body("wolf-1", [2.5, 42.5, 0.0], "beast")]);
-    let squares = [[13, 12], [14, 12], [15, 12], [16, 12]];
-    scene["terrain"] = json!(squares.map(|cell| json!({"cell": cell, "layer_id": "ground", "cost": cost})));
+    scene["terrain"] = rubble(&[[13, 12], [14, 12], [15, 12], [16, 12]], cost);
     scene
+}
+
+/// Ground of `cost` in the scene's 5-ft `cells`, of which [12, 12] begins at the map's middle.
+fn rubble(cells: &[[i64; 2]], cost: i64) -> J {
+    cells.iter().map(|cell| json!({"cell": cell, "layer_id": "ground", "cost": cost})).collect()
 }
 
 fn the_two_meet(scene: J) -> Vec<J> {
@@ -5589,7 +5593,7 @@ fn a_difficult_area_nobody_named_is_shown_and_priced_before_the_move() {
 /// are too far, and she is told what to do.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
-fn a_move_over_the_maps_difficult_squares_costs_double() {
+fn a_move_over_the_maps_difficult_ground_costs_double() {
     let too_far = json!({
         "kind": "action_sequence",
         "steps": [{"step_id": "too-far",
@@ -5604,7 +5608,7 @@ fn a_move_over_the_maps_difficult_squares_costs_double() {
 /// The map's own number is what a foot costs: 7.5 of these 10 ft cost three feet each.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
-fn a_square_the_map_prices_higher_costs_what_the_map_says() {
+fn ground_the_map_prices_higher_costs_what_the_map_says() {
     over_rubble("rubble-costs-triple", beside_rubble(3), json!({}), walks_from_the_map(12.5, 25.0).into());
 }
 
@@ -5612,7 +5616,7 @@ fn a_square_the_map_prices_higher_costs_what_the_map_says() {
 /// rubble, take 12.5.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
-fn crawling_over_the_maps_difficult_squares_pays_for_both() {
+fn crawling_over_the_maps_difficult_ground_pays_for_both() {
     let prone = json!({"conditions": ["prone"]});
     over_rubble("rubble-crawled", beside_rubble(2), prone, walks_from_the_map(7.5, 12.5).into());
 }
@@ -5621,7 +5625,7 @@ fn crawling_over_the_maps_difficult_squares_pays_for_both() {
 /// so 15 ft take 30.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
-fn difficult_squares_under_a_difficult_area_are_paid_for_once() {
+fn difficult_ground_under_a_difficult_area_is_paid_for_once() {
     let mut scene = beside_rubble(2);
     scene["zones"] = mud(1);
     over_rubble("rubble-in-mud", scene, json!({}), walks_from_the_map(17.5, 30.0).into());
@@ -5630,7 +5634,7 @@ fn difficult_squares_under_a_difficult_area_are_paid_for_once() {
 /// Flying over the rubble costs what the way is long: 12 ft on and 5 ft up are 13 ft of Neri's 60.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
-fn flying_over_the_maps_difficult_squares_costs_nothing_extra() {
+fn flying_over_the_maps_difficult_ground_costs_nothing_extra() {
     let flies = tool(
         "move_srd_scene_creature",
         json!({"actor_state": "neri", "destination": [14.5, 2.5, 5], "mode": "fly"}),
@@ -5645,12 +5649,11 @@ fn flying_over_the_maps_difficult_squares_costs_nothing_extra() {
 /// Neri's Thunderwave then pushes it 10 ft back over the same rubble, which takes nothing from it.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
-fn a_pushed_creature_pays_nothing_for_difficult_squares() {
+fn a_pushed_creature_pays_nothing_for_difficult_ground() {
     let (bard, bard_state) = rift_member(0, "neri", None);
     let mut scene =
         field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"), body("wolf-1", [20.0, 0.0, 0.0], "beast")]);
-    let squares = [[14, 11], [15, 11], [14, 12], [15, 12]];
-    scene["terrain"] = json!(squares.map(|cell| json!({"cell": cell, "layer_id": "ground", "cost": 2})));
+    scene["terrain"] = rubble(&[[14, 11], [15, 11], [14, 12], [15, 12]], 2);
     let left =
         json!({"subject": "state", "path": [ENTITIES, "wolf-1", "movement_remaining"], "equals": 20.0});
     let mut replies = the_two_meet(scene);
@@ -20391,7 +20394,7 @@ fn a_jump_clears_a_low_table_and_mud_but_no_wall() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
-/// Landing in Difficult Terrain asks for Acrobatics against DC 10. A failed check asks a Fighter about Tactical
+/// Landing in Difficult Terrain, a spell's or the map's own, asks for Acrobatics against DC 10. A failed check asks a Fighter about Tactical
 /// Mind first; he lets it stand, and the jump ends Prone.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
@@ -20415,8 +20418,80 @@ fn a_jump_into_mud_may_end_prone() {
     on_his_feet.extend(lands(json!([])));
     let stands = vec![step("I leap into the mud.", leaps(), J::Array(on_his_feet))];
     for (id, steps, rolls) in [("falls", falls, vec![d20(2), d20(2)]), ("stands", stands, vec![d20(19)])] {
-        let result =
-            bram_leaps(&format!("jump-into-mud-{id}"), |scene| scene["zones"] = mud(1), steps, rolls, |_| {});
+        for (ground, key, value) in [("mud", "zones", mud(1)), ("rubble", "terrain", rubble(&[[13, 12]], 2))]
+        {
+            let id = format!("jump-into-{ground}-{id}");
+            let result = bram_leaps(&id, |scene| scene[key] = value, steps.clone(), rolls.clone(), |_| {});
+            assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+        }
+    }
+}
+
+/// A jump over the map's rubble costs its own 16 feet and, landing clear of it, asks for no check.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_jump_over_the_maps_difficult_ground_costs_nothing_extra() {
+    let result = bram_leaps(
+        "jump-over-rubble",
+        |scene| scene["terrain"] = rubble(&[[14, 12], [15, 12], [16, 12]], 2),
+        vec![step(
+            "I run and leap the rubble.",
+            vec![bram_goes(10.0, "walk"), bram_goes(26.0, "long_jump")],
+            json!([
+                committed(0),
+                committed(1),
+                bram_is_at([26.0, 0.0, 0.0]),
+                holds("bram", "conditions", json!([])),
+                holds("bram", "movement_remaining", json!(4.0))
+            ]),
+        )],
+        vec![],
+        |_| {},
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A run-up counts the feet covered, not what they cost: 5.5 feet that take 10.5 are too few. Neither do
+/// 2 feet crawled over rubble for 6 and the 15 it takes to stand up there.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_run_up_over_the_maps_difficult_ground_counts_the_feet_covered() {
+    let runs = vec![
+        bram_goes(5.5, "walk"),
+        bram_goes(15.0, "long_jump"),
+        bram_goes(9.96875, "walk"),
+        bram_goes(24.46875, "long_jump"),
+    ];
+    let ran = json!([
+        committed(0),
+        refused(1, TOO_FAR_TO_JUMP),
+        committed(2),
+        committed(3),
+        holds("bram", "movement_remaining", json!(0.53125))
+    ]);
+    let crawls = vec![
+        takes_a_stance("bram", "prone"),
+        bram_goes(2.0, "walk"),
+        takes_a_stance("bram", "standing"),
+        bram_goes(11.0, "long_jump"),
+        bram_goes(10.0, "long_jump"),
+    ];
+    let crawled = json!([
+        committed(0),
+        committed(1),
+        committed(2),
+        refused(3, TOO_FAR_TO_JUMP),
+        committed(4),
+        holds("bram", "movement_remaining", json!(1.0))
+    ]);
+    for (id, goes, expect) in [("run", runs, ran), ("crawled", crawls, crawled)] {
+        let result = bram_leaps(
+            &format!("run-up-over-rubble-{id}"),
+            |scene| scene["terrain"] = rubble(&[[12, 12]], 2),
+            vec![step("I cross the rubble and leap.", goes, expect)],
+            vec![],
+            |_| {},
+        );
         assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
     }
 }

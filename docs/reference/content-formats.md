@@ -48,8 +48,8 @@ counts.
 An optional `origin` prices or checks a later segment without relocating the mover.
 The neutral `crossed_terrain` query takes a `start` and an `end` and returns that line as `pieces`, in
 order, cut where the ground's cost changes: `entry` and `exit` as shares of the line, and the `cost` of
-the scene's `terrain` square there, or 1 where there is none. A square counts on its own layer only. Its
-edge belongs to it, and where two squares with a cost share the line the dearer counts. SRD Lite takes a
+the scene's `terrain` cell there, or 1 where there is none. A cell counts on its own layer only. Its
+edge belongs to it, and where two cells with a cost share the line the dearer counts. SRD Lite takes a
 cost above 1 as what a foot of moving on that ground costs; 2 is Difficult Terrain.
 Within an action, an identical explicit-origin overlap can reuse its first proof when
 the fixed position and both body heights are unchanged. Current body admission runs
