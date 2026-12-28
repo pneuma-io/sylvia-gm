@@ -46500,7 +46500,7 @@ definitions:
     hold_monster: {"action": "cast-group", "limits": {"spell_slot_5": 1, "spell_slot_6": 2, "spell_slot_7": 3, "spell_slot_8": 4, "spell_slot_9": 5}}
     hold_person: {"action": "cast-group", "limits": {"spell_slot_2": 1, "spell_slot_3": 2, "spell_slot_4": 3, "spell_slot_5": 4, "spell_slot_6": 5, "spell_slot_7": 6, "spell_slot_8": 7, "spell_slot_9": 8}}
     hunters_mark: {"action": "cast-spell"}
-    ice_knife: {"action": "cast-spell"}
+    ice_knife: {"action": "cast-spell", "shape": "sphere", "size": 5}
     ice_storm: {"action": "cast-point", "shape": "cylinder", "size": 20}
     lightning_bolt: {"action": "cast-direction", "shape": "line", "size": 100}
     longstrider: {"action": "cast-group", "limits": {"spell_slot_1": 1, "spell_slot_2": 2, "spell_slot_3": 3, "spell_slot_4": 4, "spell_slot_5": 5, "spell_slot_6": 6, "spell_slot_7": 7, "spell_slot_8": 8, "spell_slot_9": 9}}
