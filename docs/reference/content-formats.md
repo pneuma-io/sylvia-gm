@@ -359,6 +359,22 @@ already in a campaign. So the new version's actions must still work for a saved 
 check would refuse, such as one without a choice it now asks for. A stricter check can refuse an older
 character file when it is loaded for a new campaign.
 
+`initial_state_validation.replaces` lists authored fields the Ruleset works out itself when a character is made:
+
+```yaml
+replaces:
+- set: {field: max_hp, value: rules._first_level_hit_points}
+  condition: rules._first_level_hit_points > 0
+  from: rules._first_level_hit_points_from
+```
+
+`value`, `condition` and `from` read what the calculations read, but no campaign state; `rules` holds what
+the validation's `effects` worked out. Where the value differs from the written one, it takes its place, the
+calculations run again, and whoever made the character is told both, and `from`: a text saying what the
+value is made of, such as "10 + Con 2". New Campaign shows it beside the number. The field stays authored,
+so no calculation may set it. A saved character, and a copy of one, keeps what it has. A package that uses
+`replaces` names `character_replaces.v1` in `compatibility.requires`; a Builder draft does so by itself.
+
 Two rows are exceptions to the question. A dropped optional input is ignored if a saved call still
 passes it; a dropped field isn't, because a saved object is passed on whole. A value typed for the first time can be refused later, if a campaign saved one that the
 new type leaves out, so list every value the old rules took.

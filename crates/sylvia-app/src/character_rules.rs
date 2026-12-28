@@ -24,6 +24,9 @@ use sylvia_engine::Dice;
 
 /// The read-only runtime effects a character validation may use.
 const HANDLERS: [&str; 6] = ["set", "list_push", "require", "condition", "for_each", "table_lookup"];
+/// The optional part of a program that names the values the rules work out themselves
+/// (`initial_character_state`).
+pub(crate) const REPLACES: &str = "replaces";
 const INVALID: &str = "character_initial_state_validation_invalid";
 const FAILED: &str = "character_initial_state_validation_failed";
 const NOT_VALIDATED: &str = "The Ruleset could not validate the character's declared choices.";
@@ -96,7 +99,8 @@ fn keys_among<'a>(effect: &JsonMap, names: &[&'a str]) -> Vec<&'a str> {
 pub fn validate_character_rules(program: Option<&Json>) -> DomainResult<Option<JsonMap>> {
     let Some(program) = program else { return Ok(None) };
     let Some(_) = program.as_object().filter(|map| {
-        map.len() == 3 && ["description", "definitions", "effects"].iter().all(|key| map.contains_key(*key))
+        map.len() == 3 + usize::from(map.contains_key(REPLACES))
+            && ["description", "definitions", "effects"].iter().all(|key| map.contains_key(*key))
     }) else {
         return Err(reject(INVALID, "Character validation needs description, definitions and effects."));
     };

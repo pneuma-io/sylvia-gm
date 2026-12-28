@@ -1249,6 +1249,7 @@ Builder compilation infers clearance support from path queries or explicit `occu
 support from `shot_effect`, and the last two from `away_from` and `dry_run`, and sorts the requirements
 from the emitted runtime so an older host rejects a package before activation rather than failing during
 play. A package that uses either of the last two without naming it is refused, with the name to add.
+`character_replaces.v1` marks a character validation that `replaces` written values, by the same rule.
 
 When a ruleset is present, the active campaign lock manifest references one complete exact dependency closure and missing or corrupt required bytes block load/play. A no-ruleset campaign has an empty closure and no ruleset package bytes to resolve.
 

@@ -1,0 +1,2 @@
+# `replaces` is a word of the ruleset format, for any Ruleset: a character validation lists the values the rules work out
+# themselves. Its tests use a made-up ruleset of sailors.

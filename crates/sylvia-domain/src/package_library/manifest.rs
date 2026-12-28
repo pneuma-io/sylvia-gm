@@ -32,6 +32,8 @@ pub const ENGINE_FEATURE_DRY_RUN: &str = "dry_run.v1";
 pub const ENGINE_FEATURE_SHOT_EFFECTS: &str = "shot_effects.v1";
 pub const ENGINE_FEATURE_EFFECTS: &str = "effects.v1";
 pub const ENGINE_FEATURE_CHARACTER_FEATURES: &str = "character_features.v1";
+/// A character validation that lists, under `replaces`, the values the rules work out themselves.
+pub const ENGINE_FEATURE_CHARACTER_REPLACES: &str = "character_replaces.v1";
 pub const ENGINE_FEATURE_PANEL_WORKSPACES: &str = "panel_workspaces.v1";
 pub const ENGINE_FEATURE_TACTICAL_GRID: &str = "tactical_grid.v1";
 /// The runtime's `character_building` section. A Sylvia without it plays such a package with the
@@ -70,6 +72,7 @@ pub const SUPPORTED_ENGINE_FEATURES: &[&str] = &[
     "entity_creation.v1",
     ENGINE_FEATURE_CHARACTER_BUILDING,
     ENGINE_FEATURE_CHARACTER_FEATURES,
+    ENGINE_FEATURE_CHARACTER_REPLACES,
 ];
 
 str_enum! {

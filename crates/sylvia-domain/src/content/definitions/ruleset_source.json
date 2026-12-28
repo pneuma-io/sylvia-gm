@@ -3374,6 +3374,50 @@
         "items": {
          "type": "object"
         }
+       },
+       "replaces": {
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 128,
+        "items": {
+         "type": "object",
+         "required": [
+          "set",
+          "from"
+         ],
+         "additionalProperties": false,
+         "properties": {
+          "condition": {
+           "type": "string",
+           "minLength": 1,
+           "maxLength": 500
+          },
+          "set": {
+           "type": "object",
+           "required": [
+            "field",
+            "value"
+           ],
+           "additionalProperties": false,
+           "properties": {
+            "field": {
+             "type": "string",
+             "minLength": 1
+            },
+            "value": {
+             "type": "string",
+             "minLength": 1
+            }
+           }
+          },
+          "from": {
+           "type": "string",
+           "minLength": 1,
+           "maxLength": 500
+          }
+         }
+        },
+        "description": "Authored fields the Ruleset works out itself when a character is made: its value takes the place of a written one that differs, and the maker is told both. `from` is a text expression saying what the value is made of. Saved characters keep what they have. Needs the character_replaces.v1 engine feature."
        }
       },
       "additionalProperties": false,

@@ -437,3 +437,40 @@ fn replay(nulls: bool) {
     }
     intended::assert_all_met("character_tools");
 }
+
+/// A maker who writes a value the rules work out is told what it was, what it is now and what that is made
+/// of, beside the finished state. One who writes the rules' own value is told nothing.
+#[test]
+fn a_checked_draft_tells_what_the_rules_put_right() {
+    let sailor = declaration(&json!({
+        "kind": "sailor", "schema_id": "example.sailor.v1", "schema_sha256": "0".repeat(64),
+        "schema": {"type": "object", "properties": {"name": {"type": "string"}, "grit": {"type": "integer"}}},
+        "entity_state_schema": {"type": "object", "required": ["stamina"], "additionalProperties": false,
+                                "properties": {"stamina": {"type": "integer"}}},
+        "initial_state_calculations": [],
+        "initial_state_validation": {
+            "description": "A new hand's stamina is 8 and their grit.", "definitions": {},
+            "effects": [{"set": {"field": "_stamina", "value": "8 + participant.grit"}}],
+            "replaces": [{"set": {"field": "stamina", "value": "rules._stamina"},
+                          "from": "'8 + grit ' + text(participant.grit)"}]},
+    }));
+    let named = std::slice::from_ref(&sailor);
+    let check = participant_draft_check_tool(Some("player_character"), named, None, None).expect("the tool");
+    let draft = |stamina: i64| {
+        let written = json!({"summary": "A new hand.", "authored_profile": "Ondine has never been to sea.",
+                             "participant": {"name": "Ondine", "grit": 3},
+                             "entity_state": json!({"stamina": stamina}).to_string()});
+        answer(&check, &written, false)["result"].clone()
+    };
+    let told = draft(4);
+    assert_eq!(told["complete_entity_state"], json!({"stamina": 11}), "{told}");
+    let put_right = json!([{"field": "stamina", "written": 4, "value": 11, "from": "8 + grit 3"}]);
+    assert_eq!(told["values_put_right"], put_right);
+    assert!(told["values_put_right_note"].as_str().is_some_and(|note| note.contains("authored_profile")));
+    assert!(draft(11).get("values_put_right").is_none());
+
+    let read = content_definition_tool(named, None).expect("the tool");
+    let creation = &answer(&read, &json!({"name": "character_creation"}), false)["result"];
+    let entry = &creation["definition"]["declarations"][0];
+    assert_eq!(entry["replaced_by_rules"], json!(["stamina"]), "{creation}");
+}
