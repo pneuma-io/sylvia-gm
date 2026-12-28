@@ -291,11 +291,14 @@ async fn stand_in(
     sequence: &mut usize,
     roles: &Roles,
     creatures: &[&str],
+    decided: &[String],
 ) -> Result<String, String> {
     let tools =
         catalog(store, CAMPAIGN, false).await.map_err(|error| format!("reading the catalog: {error}"))?;
-    let waiting: Vec<_> =
+    let mut waiting: Vec<_> =
         tools.iter().filter(|tool| GM_DECISIONS.contains(&tool.model_behavior.as_str())).collect();
+    // A decision may stay open to be changed, such as which weapon a Reaction uses: go on to the next one first.
+    waiting.sort_by_key(|tool| decided.iter().filter(|made| **made == tool.name).count());
     trace(|| {
         format!(
             "GM decisions waiting: {:?}",
@@ -337,7 +340,7 @@ async fn hand_over(
     roles: &Roles,
     creatures: &[&str],
 ) -> Result<Vec<String>, String> {
-    let mut decided = Vec::new();
+    let mut decided: Vec<String> = Vec::new();
     for round in 0..=STAND_IN_ROUNDS {
         let (_, now) = state(store).await;
         match active_participant(roles, &now) {
@@ -351,7 +354,7 @@ async fn hand_over(
         if round == STAND_IN_ROUNDS {
             break;
         }
-        let tool = match stand_in(store, sequence, roles, creatures).await {
+        let tool = match stand_in(store, sequence, roles, creatures, &decided).await {
             Ok(tool) => tool,
             Err(reason) if decided.is_empty() => return Err(reason),
             Err(reason) => return Err(format!("after {}: {reason}", decided.join(", "))),
@@ -435,9 +438,9 @@ pub async fn way_out(
         return Exit::Player;
     }
     // The Game Master stand-in, for a decision the player can't get past.
-    let mut decided = Vec::new();
+    let mut decided: Vec<String> = Vec::new();
     for _ in 0..STAND_IN_ROUNDS {
-        match stand_in(store, &mut sequence, roles, &creatures).await {
+        match stand_in(store, &mut sequence, roles, &creatures, &decided).await {
             Ok(tool) => decided.push(tool),
             Err(reason) => {
                 return Exit::Jam(if player_tried.is_empty() {
