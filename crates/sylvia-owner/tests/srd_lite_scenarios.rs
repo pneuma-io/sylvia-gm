@@ -18040,11 +18040,11 @@ fn a_042_barbarian_chooses_the_mastery_level_4_never_asked_for() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
-/// A Sorcerer's level 2 gives Metamagic. The card asks for the one option that has a rule, and with it saved the
-/// feature is hers: all that stops it here is that there is no fight.
+/// A Sorcerer's level 2 gives two Metamagic options. The card asks for both, one is not enough, and with them saved
+/// the features are hers: all that stops this one here is that there is no fight.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
-fn a_sorcerers_level_2_offers_the_metamagic_option_that_works() {
+fn a_sorcerers_level_2_offers_the_metamagic_options_that_work() {
     let (luma, mut state) = starter("sorcerer", "luma");
     state["advancement_target"] = json!(2);
     let card = |picks: &J, missing: J| {
@@ -18054,17 +18054,20 @@ fn a_sorcerers_level_2_offers_the_metamagic_option_that_works() {
     let mut picks = json!({"class": "sorcerer", "hit_points": "fixed",
                            "spell_learning": {"sorcerer_spells": ["burning_hands", "sleep"]}});
     let without = picks.clone();
-    picks["option_learning"] = json!({"metamagic": ["quickened_spell"]});
+    let mut one = picks.clone();
+    one["option_learning"] = json!({"metamagic": ["quickened_spell"]});
+    picks["option_learning"] = json!({"metamagic": ["quickened_spell", "twinned_spell"]});
     let uses = tool("use_srd_feature", json!({"actor": "luma", "feature": "quickened_spell"}));
     let result = play_then(
         json!({
-            "id": "sorcerer-2-metamagic", "description": "A Sorcerer chooses Quickened Spell at level 2.",
+            "id": "sorcerer-2-metamagic", "description": "A Sorcerer chooses Quickened and Twinned Spell at level 2.",
             "covers": [],
             "initial_state": [{"key": "entities", "value": {"luma": state}},
                               {"key": "state", "value": rift_041_state()}],
             "participants": [luma], "rolls": [],
             "steps": [
                 card(&without, json!(["option_learning.metamagic"])),
+                card(&one, json!(["option_learning.metamagic"])),
                 card(&picks, json!([])),
                 {"kind": "player_action", "source": {"kind": "level_up"},
                  "selection": {"character": "luma", "picks": picks},
@@ -18082,7 +18085,7 @@ fn a_sorcerers_level_2_offers_the_metamagic_option_that_works() {
             let chosen = options.as_array().into_iter().flatten();
             let chosen: Vec<&J> =
                 chosen.filter(|option| option["set"] == "metamagic").map(|option| &option["id"]).collect();
-            assert_eq!(chosen, ["quickened_spell"], "{options}");
+            assert_eq!(chosen, ["quickened_spell", "twinned_spell"], "{options}");
         },
     );
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
