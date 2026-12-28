@@ -70,10 +70,10 @@ fn a_crowded_ruleset_is_told_which_limit_and_what_to_do() {
 /// The limits a Builder reads with the format are the ones admission holds a runtime to.
 #[test]
 fn the_format_states_the_limits_admission_uses() {
-    let format = Json::Object(sylvia_domain::content::get_content_definition("package_runtime").unwrap());
-    let stated = find(&format, "limits").expect("the format states its limits");
+    let format = sylvia_domain::content::get_content_definition("package_runtime").unwrap();
+    let stated = format.values().find_map(|part| find(part, "limits"));
     assert_eq!(
-        stated,
+        stated.expect("the format states its limits"),
         &serde_json::json!({
             "bytes": PACKAGE_RUNTIME_BYTE_LIMIT,
             "depth": MAX_RUNTIME_DEPTH,
@@ -84,6 +84,6 @@ fn the_format_states_the_limits_admission_uses() {
 }
 
 fn find<'a>(value: &'a Json, key: &str) -> Option<&'a Json> {
-    let Json::Object(map) = value else { return None };
+    let map = value.as_object()?;
     map.get(key).or_else(|| map.values().find_map(|child| find(child, key)))
 }

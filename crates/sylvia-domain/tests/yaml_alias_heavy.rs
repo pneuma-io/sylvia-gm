@@ -6,7 +6,8 @@
 //! when the check passes. Parsing builds one node per written node (an alias is a reference,
 //! never a copy), so the graph stays small however large the expansion would be; the bounds
 //! count the expansion without performing it, and refuse before construction. The outcomes were
-//! recorded from main's loader before #625 replaced it; a text main refused while constructing
+//! recorded from main's loader before #625 replaced it, except that the text of 790,123 values now
+//! fits a runtime (`differences/larger-rulesets-install.md`); a text main refused while constructing
 //! (`ConstructorError`) is refused with a value error now.
 //!
 //! `SYLVIA_YAML_ALIAS_WRITE=1` rewrites the recorded outcomes; only on the commit that defines
