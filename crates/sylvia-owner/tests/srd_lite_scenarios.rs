@@ -20391,7 +20391,7 @@ fn a_character_healed_from_0_hit_points_is_still_prone() {
                     committed(4),
                     committed(5),
                     holds("bram", "conditions", json!(["prone"])),
-                    holds("bram", "movement_remaining", json!(30.0))
+                    holds("bram", "movement_remaining", json!(30))
                 ]),
             ),
             step(
@@ -20400,7 +20400,7 @@ fn a_character_healed_from_0_hit_points_is_still_prone() {
                 json!([
                     result_row(0, 2, "Movement", "15 feet, then 15 left"),
                     holds("bram", "conditions", json!([])),
-                    holds("bram", "movement_remaining", json!(15.0))
+                    holds("bram", "movement_remaining", json!(15))
                 ]),
             ),
         ],
@@ -20581,7 +20581,7 @@ fn a_fight_starts_with_an_old_prone_gone() {
             vec![],
             json!([
                 holds("bram", "conditions", json!([])),
-                holds("bram", "movement_remaining", json!(30.0)),
+                holds("bram", "movement_remaining", json!(30)),
                 holds("neri", "conditions", json!(["restrained", "prone"]))
             ]),
         )],
