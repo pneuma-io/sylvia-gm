@@ -113,9 +113,10 @@ Its first and last points retain the actor position and requested destination, i
 elevation. Full-scene execution can take a different route without exposing hidden creatures
 in advance.
 
-The runtime admission and Lite builder limits are 501,000 structural nodes. The additional
-1,000 nodes accommodate route declarations above the retained 499,980-node package; depth,
-member, byte and per-action execution limits are unchanged.
+A runtime file may hold 32 MiB and 1,200,000 structural nodes, counted once its parameter
+declarations are filled in, with a depth of 64 and 25,000 members in one object. A larger one is
+refused when the package is installed. All the files of a ruleset the Builder makes may hold
+64 MiB together.
 
 `player_controls.preflight` may name up to four deterministic private tools, in order,
 under `player_action_preflight.v1`. They receive the action's matching parameters and

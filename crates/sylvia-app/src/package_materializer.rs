@@ -23,7 +23,9 @@ pub const RULESET_DRAFT_FILES_DIRECTORY: &str = "files";
 pub const RULESET_OUTPUT_DIRECTORY: &str = "output";
 
 const DESCRIPTOR_BYTE_LIMIT: usize = 2 * 1024 * 1024;
-const PAYLOAD_BYTE_LIMIT: usize = 32 * 1024 * 1024;
+/// All of a ruleset's files together, so more than its runtime alone may hold
+/// (`PACKAGE_RUNTIME_BYTE_LIMIT`).
+const PAYLOAD_BYTE_LIMIT: usize = 64 * 1024 * 1024;
 const PAYLOAD_FILE_LIMIT: usize = 256;
 const PAYLOAD_ENTRY_LIMIT: usize = 1024;
 const PAYLOAD_PATH_DEPTH_LIMIT: usize = 12;
