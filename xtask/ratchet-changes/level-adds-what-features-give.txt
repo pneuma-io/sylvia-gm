@@ -1,0 +1,4 @@
+# The Hit Points of SRD Lite's own characters are held to the printed rules: the new tests and plays name its classes, a
+# subclass, a species and the fields that hold them.
+ruleset-names crates/sylvia-app +16
+ruleset-names crates/sylvia-owner +13

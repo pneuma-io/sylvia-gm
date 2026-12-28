@@ -78,6 +78,7 @@ function harness(savedStorage = new Map(), { shippedDom = false } = {}) {
   });
   const timers = new Map();
   let timerId = 0;
+  const clock = { ahead: 0 };
   const storage = {
     getItem: (key) => savedStorage.get(key) ?? null,
     setItem: (key, value) => savedStorage.set(key, value),
@@ -143,6 +144,7 @@ function harness(savedStorage = new Map(), { shippedDom = false } = {}) {
     navigator: { clipboard: { writeText: async (text) => { clipboard.push(text); } } },
     document, sessionStorage: storage, localStorage: storage,
     crypto: webcrypto, console, AbortController,
+    Date: class extends Date { static now() { return super.now() + clock.ahead; } },
     setInterval: (fn, ms) => { const id = ++timerId; timers.set(id, { fn, ms }); return id; },
     clearInterval: (id) => timers.delete(id),
     setTimeout: (fn, ms) => { const id = ++timerId; timers.set(id, { fn, ms }); return id; },
@@ -199,7 +201,7 @@ function harness(savedStorage = new Map(), { shippedDom = false } = {}) {
     },
     provider_stream_status: async () => ({ status: 'active' }),
   };
-  return { ...api, calls, pending, node, timers, window: context.window, storage: savedStorage, clipboard,
+  return { ...api, calls, pending, node, timers, clock, window: context.window, storage: savedStorage, clipboard,
     makeElement: element, dialogs,
     set answerDialog(answer) { answers.answer = answer; },
     flush: async () => { for (let n = 0; n < 15; n++) await Promise.resolve(); } };
@@ -2617,6 +2619,84 @@ test("a newer panel read that overtakes the opening's own is no failure, and the
   assert.doesNotMatch(h.node('campaign-loading-status').innerHTML, /could not be loaded/);
   assert.equal(h.node('send-btn').disabled, false);
 });
+
+for (const order of ['before', 'after'])
+  test(`panels come back by themselves when the newer read fails ${order} the opening gives way to it`, async () => {
+    const h = harness();
+    configureGM(h);
+    const projection = { campaign_id: 'campaign', ruleset_id: 'test', revision: 1, surfaces: [] };
+    let read = async () => projection;
+    h.state.bridge.campaign_panels = () => read();
+    // Nothing moves in this campaign, so only the failed read itself can ask for the next one.
+    h.state.bridge.display_changes = async () => ({ epoch: 7, campaign: 0, gated: 0, busy: false });
+    await h.openCampaign('campaign', 'gm');
+    await h.flush();
+    const reads = [];
+    read = () => { reads.push(deferred()); return reads.at(-1).promise; };
+    const opening = h.openCampaign('campaign', 'gm');
+    for (let n = 0; n < 5; n++) await h.flush();
+    const newer = h.window.SylviaGamePanels.renderRulesetPanels('campaign', true);
+    for (let n = 0; n < 5; n++) await h.flush();
+    assert.equal(reads.length, 2);
+    // The next two reads fail as well, and the one after them answers.
+    let failures = 2;
+    read = async () => { if (failures-- > 0) throw new Error('unavailable'); return projection; };
+    const steps = [() => reads[1].reject(new Error('unavailable')), () => reads[0].resolve(projection)];
+    for (const step of order === 'before' ? steps : steps.reverse()) {
+      step();
+      await h.flush();
+    }
+    assert.equal(await newer, false);
+    await opening;
+    assert.equal(h.node('send-btn').disabled, false);
+    for (let n = 0; n < 8 && !h.state.panelProjection; n++) {
+      for (const timer of [...h.timers.values()]) if (timer.ms === 500) timer.fn();
+      for (let i = 0; i < 5; i++) await h.flush();
+    }
+    assert.equal(h.state.panelProjection?.revision, 1, 'the panels are drawn again');
+    assert.equal(failures, -1, 'and are not read again after that');
+  });
+
+for (const refreshed of [false, true])
+  test(`panels unread for ten seconds say so with Retry and come back by themselves (${refreshed ? 'refreshed' : 'opened'} chat)`, async () => {
+    const h = harness();
+    configureGM(h);
+    const projection = { campaign_id: 'campaign', ruleset_id: 'test', revision: 1, surfaces: [] };
+    let answers = true;
+    let reads = 0;
+    const answer = (value) => async () => { if (!answers) throw new Error('unavailable'); return value; };
+    const panels = answer(projection);
+    h.state.bridge.campaign_panels = () => { reads++; return panels(); };
+    h.state.bridge.display_changes = answer({ epoch: 7, campaign: 0, gated: 0, busy: false });
+    await h.openCampaign('campaign', 'gm');
+    // Opening the open chat again only refreshes it, as after an action on the map.
+    if (refreshed) await h.openCampaign('campaign', 'gm');
+    assert.equal(Boolean(h.state.campaignOpening), !refreshed);
+    const pass = async (ms) => {
+      h.clock.ahead += ms;
+      for (const timer of [...h.timers.values()]) if (timer.ms === 500) timer.fn();
+      for (let n = 0; n < 5; n++) await h.flush();
+    };
+    const notice = h.node('campaign-loading-status');
+    answers = false;
+    assert.equal(await h.window.SylviaGamePanels.renderRulesetPanels('campaign', true), false);
+    for (let n = 0; n < 5; n++) await h.flush();
+    await pass(5000);
+    assert.equal(notice.hidden, true, 'a short failure says nothing');
+    await pass(5000);
+    assert.equal(notice.hidden, false);
+    assert.match(notice.innerHTML, /Some campaign data could not be loaded[\s\S]*Retry loading/);
+    assert.equal(h.state.panelProjection.loading, 'error');
+    const before = reads;
+    await pass(500);
+    assert.ok(reads > before, 'the reads go on behind the notice');
+    answers = true;
+    await pass(500);
+    await pass(500);
+    assert.equal(h.state.panelProjection.revision, 1);
+    assert.equal(notice.hidden, true);
+    assert.equal(h.node('send-btn').disabled, false);
+  });
 
 test('leaving while snapshot loads skips its remaining panel work and preserves the new selection', async () => {
   const h = harness();

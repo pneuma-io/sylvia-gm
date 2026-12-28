@@ -90,7 +90,10 @@ order rather than checking every outgoing edge before advancing. Every selected 
 continuous circle overlap, physical footprint clearance and map bounds. Intermediate
 endpoints also avoid passable creatures: a corner inside one moves straight out from the
 creature it goes round until it is clear. A goal where the body cannot stand is no way at
-once, without a search. Search is bounded to 16 blocking circles and
+once, without a search. A body that already overlaps something solid where
+it stands may leave it: that solid doesn't block a leg on which the overlap grows at no point, and one
+whose middle is inside comes out on the nearest side only. A `sweep` answers the same, and stays blocked
+for a move of no length, so it still tells whether a body fits where it is. Search is bounded to 16 blocking circles and
 16,384 edge tests; exhaustion is reported, and no continuous-space shortest-path claim is made.
 `spatial_route_pricing.v1` names what a package needs to price such a route and walk it: `thorough`
 and `along_route`, described here. A package that uses either requires it, so a Sylvia without them
@@ -212,9 +215,10 @@ The steps and their map questions count towards the action's limits all the same
 goes past one fails: an action keeps the answers of 128 map questions. So try a fixed, small number of
 times.
 
-The runtime admission and Lite builder limits are 501,000 structural nodes. The additional
-1,000 nodes accommodate route declarations above the retained 499,980-node package; depth,
-member, byte and per-action execution limits are unchanged.
+A runtime file may hold 32 MiB and 1,200,000 structural nodes, counted once its parameter
+declarations are filled in, with a depth of 64 and 25,000 members in one object. A larger one is
+refused when the package is installed. All the files of a ruleset the Builder makes may hold
+64 MiB together.
 
 `player_controls.preflight` may name up to four deterministic private tools, in order,
 under `player_action_preflight.v1`. They receive the action's matching parameters and
