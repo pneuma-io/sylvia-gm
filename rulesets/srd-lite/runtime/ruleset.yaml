@@ -78469,13 +78469,12 @@ tools:
         condition: _equipped_two_handed == false or 'versatile' in _reaction_weapon.properties or 'two_handed'
           in _reaction_weapon.properties or 'two_handed_unless_mounted' in _reaction_weapon.properties
         error: This weapon has no two-handed attack mode.
-    - set:
-        field: _reaction_reach
-        value: 5
-    - set:
-        field: _reaction_reach
-        value: 10
-      condition: '''reach'' in _reaction_weapon.properties'
+    - call: read_srd_opportunity_reach
+      params:
+        actor_state: '{_actor_state_id}'
+        weapon: '{_equipped_weapon}'
+      export_context:
+        _reaction_reach: _opportunity_reach
     - require:
         condition: attack_distance <= _reaction_reach
         error: The target is beyond the selected melee weapon reach.
@@ -392552,6 +392551,35 @@ tools:
     - param_time_stop_state_ffde41c75687f2dd
     - param_celestial_entry_choices_6d83a3fc02b48b76
     - param_known_spell_effect_c456f907323fe8b9
+  read_srd_opportunity_reach:
+    description: 'How far a creature''s Opportunity Attack reaches, in feet: its own reach, and 5 more with a reach
+      weapon. Without a weapon named, a character strikes with the one in the main hand. Exports _opportunity_reach.'
+    effects:
+    - set:
+        field: _opportunity_reach
+        value: if(actor_state.melee_reach != null, actor_state.melee_reach, 5)
+    - set:
+        field: _opportunity_weapon
+        value: weapon
+    - set:
+        field: _opportunity_weapon
+        value: actor_state.weapon_sets[actor_state.weapon_sets.active_set].main_hand
+      condition: weapon == '' and actor_state.creature_kind == 'character' and actor_state.form_statistics_replaced
+        != true and actor_state.weapon_sets != null and actor_state.weapon_sets.active_set != null and actor_state.weapon_sets[actor_state.weapon_sets.active_set]
+        != null
+    - set:
+        field: _opportunity_reach
+        value: _opportunity_reach + 5
+      condition: _opportunity_weapon != null and _opportunity_weapon in definitions.weapons and 'reach' in definitions.weapons[_opportunity_weapon].properties
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - name: weapon
+      type: string
+      required: false
+      default: ''
   qualify_srd_coordinate_opportunity_reactor:
     description: Locate an actual hostile body's reach exit without spending or rolling a Reaction.
     parameters:
@@ -392645,9 +392673,14 @@ tools:
               which: 1
             export_context:
               _coordinate_reactor_radius: _circle_radius
+          - call: read_srd_opportunity_reach
+            params:
+              actor_state: '{_reactor_state_id}'
+            export_context:
+              _opportunity_reach: _opportunity_reach
           - set:
               field: _coordinate_reactor_edge
-              value: reactor_state.melee_reach + 0.0499
+              value: _opportunity_reach + 0.0499
           - spatial_query:
               scene: state.spatial_scene
               operation: body_proximity
@@ -392680,7 +392713,7 @@ tools:
                     actor: _reactor_state_id
                     exit: _coordinate_reach.exit
                     exit_point: _coordinate_reach.exit_point
-                    reach: reactor_state.melee_reach
+                    reach: _opportunity_reach
     metadata:
       category: internal
       visible_to_player: false

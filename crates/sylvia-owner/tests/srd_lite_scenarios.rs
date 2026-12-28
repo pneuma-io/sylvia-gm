@@ -8388,6 +8388,11 @@ fn bookkeeping_words_beside_completing_a_pending_action_are_never_shown() {
 
 /// Where the bard ends a move she started at `destination`, read from the saved scene.
 fn bard_position(directory: &Path) -> [f64; 3] {
+    position_of(directory, "neri")
+}
+
+/// Where `who` stands in the campaign saved in `directory`.
+fn position_of(directory: &Path, who: &str) -> [f64; 3] {
     passes_startup_check(directory);
     let connection = rusqlite::Connection::open(directory.join("campaign.sqlite3")).unwrap();
     let state: String = connection
@@ -8395,8 +8400,8 @@ fn bard_position(directory: &Path) -> [f64; 3] {
         .unwrap();
     let state: J = serde_json::from_str(&state).unwrap();
     let bodies = state["spatial_scene"]["entities"].as_array().unwrap();
-    let bard = bodies.iter().find(|body| body["id"] == "neri").unwrap();
-    [0, 1, 2].map(|i| bard["position"][i].as_f64().unwrap())
+    let stands = bodies.iter().find(|body| body["id"] == who).unwrap();
+    [0, 1, 2].map(|i| stands["position"][i].as_f64().unwrap())
 }
 
 /// The bard steps diagonally out of the wolf's reach; the wolf's Opportunity Attack misses, and
@@ -8792,6 +8797,182 @@ fn a_move_preview_names_no_friend() {
             },
             vec![],
             vec![neri_moves(away, true, move_rows(20.0, Some(warning)))],
+            vec![],
+        );
+    }
+}
+
+/// The player's starter Fighter with `held` in both hands, and a greatsword and a halberd on him.
+fn a_fighter_who_holds(held: &str) -> (J, J) {
+    starter_with("fighter", "bram", |_, state| {
+        state["inventory"].as_array_mut().unwrap().push(json!("halberd"));
+        state["inventory_quantities"]["halberd"] = json!(1);
+        state["weapon_sets"]["melee"] = json!({"main_hand": held, "off_hand": held});
+    })
+}
+
+/// The wolf beside the Fighter walks 5 ft away on its turn, which draws nothing, and then runs. He
+/// strikes it as it leaves the reach of the weapon he holds, and it stops there, `gap` ft from him.
+/// `first` is what he does before that, on his own turn.
+fn the_wolf_runs_from_a_fighter(
+    id: &str,
+    held: &str,
+    first: Vec<J>,
+    strikes_with: &str,
+    gap: f64,
+    dice: Vec<J>,
+) {
+    let (fighter, state) = a_fighter_who_holds(held);
+    let mut replies = vec![
+        wolf(),
+        hostile("bram", "wolf-1"),
+        tool(
+            "start_combat_encounter_entities",
+            json!({"first_actor": "bram", "second_actor": "wolf-1", "first_surprised": false,
+                   "second_surprised": false, "tie_winner": "first",
+                   "combat_scenes": [field(vec![body("bram", [0.0, 0.0, 0.0], "humanoid"),
+                                                body("wolf-1", [5.0, 0.0, 0.0], "beast")])]}),
+        ),
+    ];
+    replies.extend(first);
+    replies.push(ends_the_turn());
+    replies.extend([
+        wolf_moves_to(10.0),
+        wolf_moves_to(30.0),
+        tool(
+            "prepare_srd_coordinate_opportunity",
+            json!({"reactor_state": "bram", "actor_can_see_target": true, "target_can_see_actor": true,
+                   "take_reaction": true, "weapon": strikes_with, "attack_ability": "strength"}),
+        ),
+        tool(
+            "resolve_opportunity_attack",
+            json!({"target_is_charmer": false, "fear_source_in_sight": false, "advantage": false,
+                   "disadvantage": false}),
+        ),
+        tool("complete_srd_coordinate_movement", json!({"continue_movement": false})),
+        ends_the_fight(),
+    ]);
+    let committed = (0..replies.len()).map(committed).collect();
+    let rolls = [rolled(20, &[15, 5, 15]), dice].concat();
+    let mut stopped = None;
+    let result = play_then(
+        json!({"id": id, "description": "A wolf runs from a Fighter with a weapon in hand.", "covers": [],
+               "initial_state": [{"key": "entities", "value": {"bram": state}}], "participants": [fighter],
+               "rolls": rolls,
+               "steps": [step("I hold my ground.", replies, committed)]}),
+        |directory| {
+            stopped = Some(position_of(directory, "wolf-1"));
+        },
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+    let from_him = stopped.unwrap()[0] - 5.0;
+    assert!((from_him - gap - 0.0499).abs() <= 1e-9, "struck {from_him} ft from the Fighter, not {gap}");
+}
+
+/// A halberd reaches 10 ft, for an Opportunity Attack too: a wolf that steps from beside the Fighter to
+/// 5 ft away draws nothing, and he strikes it 10 ft away. It was struck at 5 ft.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_halberds_opportunity_attack_comes_ten_feet_away() {
+    the_wolf_runs_from_a_fighter("halberd-opportunity", "halberd", vec![], "halberd", 10.0, rolled(10, &[2]));
+}
+
+/// The weapon that counts is the one in hand now: the Fighter puts the halberd away for a greatsword on
+/// his turn, and strikes the wolf 5 ft away.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_change_from_a_halberd_to_a_sword_changes_the_opportunity_attack() {
+    let changes = tool(
+        "prepare_srd_weapon_set",
+        json!({"actor_state": "bram",
+               "loadout": [{"set_name": "melee", "main_hand": "greatsword", "off_hand": "greatsword"}]}),
+    );
+    the_wolf_runs_from_a_fighter(
+        "halberd-put-away",
+        "halberd",
+        vec![changes],
+        "greatsword",
+        5.0,
+        rolled(6, &[1, 2]),
+    );
+}
+
+/// An ogre whose own reach is 10 ft: the preview of the bard's walk names it only when she goes further,
+/// and it strikes her there, 10 ft away.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_creature_with_a_long_reach_strikes_the_player_where_it_ends() {
+    let (bard, bard_state) = rift_member(0, "neri", None);
+    let mut ogre = wolf();
+    ogre["arguments"]["name"] = json!("Ogre");
+    ogre["arguments"]["melee_reach"] = json!(10);
+    let mut stands = body("wolf-1", [5.0, 0.0, 0.0], "giant");
+    stands["metadata"]["player"]["label"] = json!("Ogre");
+    let begins = vec![
+        ogre,
+        hostile("wolf-1", "neri"),
+        tool(
+            "start_combat_encounter_entities",
+            json!({"first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+                   "second_surprised": false, "tie_winner": "first",
+                   "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"), stands])]}),
+        ),
+    ];
+    let mut leaves = vec![the_players_bard_backs_away()];
+    leaves.extend(the_wolf_snaps(false));
+    leaves.push(ends_the_fight());
+    let mut stopped = None;
+    let result = play_then(
+        json!({"id": "long-reach-opportunity", "description": "The bard walks away from an ogre.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state}}], "participants": [bard],
+        "rolls": rolled(20, &[15, 5, 1]),
+        "steps": [
+            step("I face it.", begins, json!([committed(2)])),
+            neri_moves([-9.0, 0.0, 0.0], true, move_rows(9.0, None)),
+            neri_moves(
+                [-20.0, 0.0, 0.0],
+                true,
+                move_rows(20.0, Some("Ogre may attack as you leave its reach")),
+            ),
+            step("I back away.", leaves, json!([committed(0), committed(1), committed(2), committed(3),
+                 holds("wolf-1", "last_reaction", json!("opportunity_attack"))]))
+        ]}),
+        |directory| stopped = Some(bard_position(directory)),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+    let from_it = -stopped.unwrap()[0];
+    assert!((from_it - 10.0499).abs() <= 1e-9, "struck {from_it} ft from the ogre");
+}
+
+/// The preview counts the weapon an enemy holds: the bard is warned of a hostile Fighter with a halberd
+/// only when she goes further than 10 ft from him. When the player's map doesn't show him, the same walks
+/// say nothing but their feet: no name, and no hint that somebody would answer.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_move_preview_counts_the_weapon_an_enemy_holds() {
+    for (id, shown) in [("move-preview-halberd", true), ("move-preview-hidden-halberd", false)] {
+        let warning = shown.then_some("Bram may attack as you leave its reach");
+        the_bard_and_others(
+            id,
+            // Too far to be left behind by either walk.
+            &[("wolf-1", "Wolf", [0.0, -20.0, 0.0], true)],
+            |party, scene| {
+                let (mut fighter, mut state) = a_fighter_who_holds("halberd");
+                fighter["data"]["party_role"] = json!("companion");
+                state["attitudes"] = json!({"neri": "hostile"});
+                party.push((fighter, state));
+                let mut bram = body("bram", [0.0, 5.0, 0.0], "humanoid");
+                bram["metadata"]["player"]["label"] = json!("Bram");
+                if !shown {
+                    bram["metadata"].as_object_mut().unwrap().remove("player");
+                }
+                scene["entities"].as_array_mut().unwrap().push(bram);
+            },
+            vec![],
+            vec![
+                neri_moves([0.0, -9.0, 0.0], true, move_rows(9.0, None)),
+                neri_moves([0.0, -12.0, 0.0], true, move_rows(12.0, warning)),
+            ],
             vec![],
         );
     }
