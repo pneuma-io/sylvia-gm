@@ -63,7 +63,8 @@ fn filled(value: &J, with: &J) -> J {
 }
 
 /// How a weapon is used: its name, what it is, and what `$mode`, `$ability` and `$distance` stand
-/// for. `$nearer` is a step short of the target, and `$farther` past it and out of reach.
+/// for. `$nearer` is a step short of the target, `$reach_end` right behind it, where the reach ends, and
+/// `$farther` past that.
 struct Use {
     weapon: String,
     info: J,
@@ -99,7 +100,8 @@ fn uses(game: &Game) -> Vec<Use> {
                 weapon: weapon.clone(),
                 info: info.clone(),
                 with: json!({"$weapon": weapon, "$mode": mode, "$ability": ability, "$distance": distance,
-                             "$nearer": distance - 5, "$farther": distance + 10, "$size": 2}),
+                             "$nearer": distance - 5, "$reach_end": distance + 5,
+                             "$farther": distance + 10, "$size": 2}),
             });
         }
     }
@@ -449,7 +451,8 @@ fn a_hit_goes_on_to_a_second_creature_when_the_weapon_lets_it() {
                 }
                 // A route that rolls other dice for the case, or answers it otherwise.
                 let other = !case["only_by"].is_null() && case["only_by"] != route["name"];
-                if other || case["not_by"] == route["name"] {
+                let elsewhere = !case["weapon"].is_null() && case["weapon"] != used.weapon.as_str();
+                if other || elsewhere || case["not_by"] == route["name"] {
                     continue;
                 }
                 played += 1;

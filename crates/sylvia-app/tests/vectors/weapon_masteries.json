@@ -1389,6 +1389,49 @@
     ]
    },
    {
+    "name": "exactly 5 feet from the first, on the attacker's other side",
+    "weapon": "greataxe",
+    "not_by": "an Opportunity Attack",
+    "beside_at": [
+     -5,
+     0,
+     0
+    ],
+    "attacks": [
+     {
+      "d20": [
+       15,
+       15
+      ],
+      "hurt": [
+       "brute",
+       "second"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "exactly at the end of the reach, right behind the first",
+    "not_by": "an Opportunity Attack",
+    "beside_at": [
+     "$reach_end",
+     0,
+     0
+    ],
+    "attacks": [
+     {
+      "d20": [
+       15,
+       15
+      ],
+      "hurt": [
+       "brute",
+       "second"
+      ]
+     }
+    ]
+   },
+   {
     "name": "within 5 feet of the first, but out of reach",
     "beside_at": [
      "$farther",
