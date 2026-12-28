@@ -22,7 +22,7 @@
     "fight": true,
     "initiative": [19, 19, 1],
     "wolf": {"name": "Bandit", "creature_type": "humanoid", "wisdom_save": 0},
-    "at": 35,
+    "at": 40,
     "rolls": [],
     "steps": [
       {"do": [{"use": "intimidating_presence"}], "shows": [
@@ -284,7 +284,7 @@
     "fight": true,
     "rolls": [[20, 15], [4, 1]],
     "steps": [
-      {"do": [{"use_srd_rage": {"actor": "hero"}}, {"ends_the_turn": true}, {"resolve_adjudicated_creature_attack": {"target": "hero", "attack_mode": "melee", "normal_range": 5, "long_range": 5, "target_is_charmer": false, "fear_source_in_sight": false, "attack_name": "Bite", "attack_modifier": 20, "damage_expression": "d4", "damage_modifier": 12, "damage_type": "slashing", "advantage": false, "disadvantage": false}}], "shows": [
+      {"do": [{"use_srd_rage": {"actor": "hero"}}, {"ends_the_turn": true}, {"resolve_adjudicated_creature_attack": {"target": "hero", "attack_mode": "melee", "normal_range": 5, "long_range": 5, "target_is_charmer": false, "fear_source_in_sight": false, "attack_name": "Gore", "attack_modifier": 20, "damage_expression": "d4", "damage_modifier": 12, "damage_type": "slashing", "advantage": false, "disadvantage": false}}], "shows": [
         {"at": "did.0.status", "equals": "action_committed"},
         {"at": "did.2.status", "equals": "action_committed"},
         {"at": "hero.hp", "from": 14, "book": "damage_taken"}
@@ -296,7 +296,7 @@
     "fight": true,
     "rolls": [[20, 15], [4, 1]],
     "steps": [
-      {"do": [{"use_srd_rage": {"actor": "hero"}}, {"ends_the_turn": true}, {"resolve_adjudicated_creature_attack": {"target": "hero", "attack_mode": "melee", "normal_range": 5, "long_range": 5, "target_is_charmer": false, "fear_source_in_sight": false, "attack_name": "Bite", "attack_modifier": 20, "damage_expression": "d4", "damage_modifier": 12, "damage_type": "fire", "advantage": false, "disadvantage": false}}], "shows": [
+      {"do": [{"use_srd_rage": {"actor": "hero"}}, {"ends_the_turn": true}, {"resolve_adjudicated_creature_attack": {"target": "hero", "attack_mode": "melee", "normal_range": 5, "long_range": 5, "target_is_charmer": false, "fear_source_in_sight": false, "attack_name": "Gore", "attack_modifier": 20, "damage_expression": "d4", "damage_modifier": 12, "damage_type": "fire", "advantage": false, "disadvantage": false}}], "shows": [
         {"at": "did.0.status", "equals": "action_committed"},
         {"at": "did.2.status", "equals": "action_committed"},
         {"at": "hero.hp", "from": 14, "book": "damage_taken"}
@@ -420,7 +420,7 @@
     "fight": true,
     "rolls": [[20, 15], [4, 1]],
     "steps": [
-      {"do": [{"use_srd_rage": {"actor": "hero"}}, {"ends_the_turn": true}, {"resolve_adjudicated_creature_attack": {"target": "hero", "attack_mode": "melee", "normal_range": 5, "long_range": 5, "target_is_charmer": false, "fear_source_in_sight": false, "attack_name": "Bite", "attack_modifier": 20, "damage_expression": "d4", "damage_modifier": 1, "damage_type": "slashing", "advantage": false, "disadvantage": false}}, {"ends_the_turn": true}], "shows": [
+      {"do": [{"use_srd_rage": {"actor": "hero"}}, {"ends_the_turn": true}, {"resolve_adjudicated_creature_attack": {"target": "hero", "attack_mode": "melee", "normal_range": 5, "long_range": 5, "target_is_charmer": false, "fear_source_in_sight": false, "attack_name": "Gore", "attack_modifier": 20, "damage_expression": "d4", "damage_modifier": 1, "damage_type": "slashing", "advantage": false, "disadvantage": false}}, {"ends_the_turn": true}], "shows": [
         {"at": "did.2.status", "equals": "action_committed"},
         {"at": "hero.hp", "equals": 13},
         {"at": "hero.rage_active", "equals": true}
@@ -738,7 +738,7 @@
               "long_range": 5,
               "target_is_charmer": false,
               "fear_source_in_sight": false,
-              "attack_name": "Bite",
+              "attack_name": "Gore",
               "attack_modifier": 4,
               "damage_expression": "d4",
               "damage_modifier": 1,
@@ -795,7 +795,7 @@
               "long_range": 5,
               "target_is_charmer": false,
               "fear_source_in_sight": false,
-              "attack_name": "Bite",
+              "attack_name": "Gore",
               "attack_modifier": 4,
               "damage_expression": "d4",
               "damage_modifier": 1,
@@ -898,7 +898,7 @@
               "long_range": 5,
               "target_is_charmer": false,
               "fear_source_in_sight": false,
-              "attack_name": "Bite",
+              "attack_name": "Gore",
               "attack_modifier": 4,
               "damage_expression": "d4",
               "damage_modifier": 1,

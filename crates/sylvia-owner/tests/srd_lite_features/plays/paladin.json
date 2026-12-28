@@ -3,7 +3,7 @@
     "hero": {"level": 3, "pools": {"channel_divinity": [2, 2]}},
     "fight": true,
     "wolf": {"name": "Zombie", "creature_type": "undead"},
-    "at": 50,
+    "at": 55,
     "others": [{"creature_id": "bandit", "name": "Bandit", "creature_type": "humanoid", "at": [0, 20]}],
     "rolls": [],
     "steps": [
@@ -87,7 +87,7 @@
     "hero": {"level": 3, "pools": {"channel_divinity": [2, 2]}},
     "fight": true,
     "wolf": {"name": "Wolf", "creature_type": "beast"},
-    "others": [{"creature_id": "imp", "name": "Imp", "creature_type": "fiend", "at": [65, 0]}],
+    "others": [{"creature_id": "imp", "name": "Imp", "creature_type": "fiend", "at": [70, 0]}],
     "rolls": [],
     "steps": [
       {"do": [{"use": "divine_sense"}], "shows": [

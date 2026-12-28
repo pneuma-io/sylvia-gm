@@ -23,14 +23,14 @@ Inputs the host fills are counted, not listed.
 
 ## Summary
 
-199 public tools. Model-visible inputs, each spell's own inputs included:
+200 public tools. Model-visible inputs, each spell's own inputs included:
 
 | After | Inputs |
 |---|---|
 | theatre of the mind only | 295 |
 | derived when saved | 16 |
-| always (caller) | 2472 |
-| always (GM rules) | 950 |
+| always (caller) | 2477 |
+| always (GM rules) | 958 |
 
 ## Tools
 
@@ -1680,6 +1680,25 @@ Inputs the host fills are counted, not listed.
 | `expertise` | optional | always (caller) | C1 |
 | `hp_method` | required | always (caller) | C1 |
 
+### `make_srd_check_action`
+
+| Input | Today | After | Why |
+|---|---|---|---|
+| `ability` | required | always (caller) | C1 |
+| `actor` | required | always (caller) | C2 |
+| `advantage` | optional | always (GM rules) | A3 |
+| `circumstantial_modifier` | required | always (GM rules) | A3 |
+| `disadvantage` | optional | always (GM rules) | A3 |
+| `fear_source_in_sight` | optional | always (GM rules) | A3 |
+| `known_spell_effect` | optional | always (GM rules) | A3 |
+| `requires_sight` | optional | always (GM rules) | A3 |
+| `skill` | optional | always (caller) | C1 |
+| `target_number` | required | always (GM rules) | A3 |
+| `tool` | optional | always (caller) | C1 |
+| `uses_action` | optional | always (GM rules) | A3 |
+
+3 more filled by the host and never shown to the model.
+
 ### `mount_srd_otherworldly_steed`
 
 | Input | Today | After | Why |
@@ -1711,7 +1730,7 @@ Inputs the host fills are counted, not listed.
 | `mode` | optional | always (caller) | C1 |
 | `witness_state_ids` | optional | always (GM rules) | A3 |
 
-2 more filled by the host and never shown to the model.
+3 more filled by the host and never shown to the model.
 
 ### `observe_srd_information_proxy`
 
@@ -3172,6 +3191,7 @@ Inputs the host fills are counted, not listed.
 | `actor` | required | always (caller) | C2 |
 | `created_slot` | optional | always (caller) | C1 |
 | `feature` | required | always (caller) | C1 |
+| `focus_use` | optional | always (caller) | C1 |
 | `level_1_slots` | optional | always (caller) | C1 |
 | `level_2_slots` | optional | always (caller) | C1 |
 | `level_3_slots` | optional | always (caller) | C1 |

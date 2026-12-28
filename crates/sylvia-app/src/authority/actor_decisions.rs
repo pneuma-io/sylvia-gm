@@ -45,7 +45,7 @@ pub async fn actor_decision_request(
             {
                 return Ok(Err(rejected("Isolated participant turn is unavailable")));
             }
-            let state = super::advancement::in_play(store, &snapshot.state, &declared)?;
+            let state = super::level_trial::in_play(store, &snapshot.state, &declared)?;
             let boundary = match project_model_decision_scope(&state, &declared) {
                 Ok(boundary) => boundary,
                 Err(error) => return Ok(Err(error.into())),

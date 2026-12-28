@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "about": "The try-everything check's ratchet (crates/sylvia-owner/tests/try_everything/ratchet.rs). Coverage can't fall (a control may go from lit to dark, but not untried), possible character-levels can't fall (owed levels close only by being checked), a skip the record doesn't list fails, failure counts can't rise, and a sample may only find causes recorded here. Only the complete run with TRY_EVERYTHING_UPDATE=1 moves it, and only when it passes; raising a failure count is a hand edit a reviewer sees.",
+  "about": "The try-everything check's ratchet (crates/sylvia-owner/tests/try_everything/ratchet.rs). Coverage can't fall (a control may go from lit to dark, but not untried), possible character-levels can't fall (owed levels close only by being played), a skip the record doesn't list fails, failure counts can't rise, and a sample may only find causes recorded here at the character-levels this record covers (played, and for a level-up built_to); one found only elsewhere is reported. Only the complete run with TRY_EVERYTHING_UPDATE=1 moves it, and only when it passes; raising a failure count is a hand edit a reviewer sees. waits_for names the issue a recorded cause waits for and leaves with the cause.",
   "failure_names": [
     "offered_refused",
     "checked_then_refused",
@@ -72,6 +72,7 @@
           "refused after an earlier step committed: The creature has no action remaining on this turn.",
           "refused after an earlier step committed: The selected attack mode is not available for this weapon.",
           "refused after an earlier step committed: The weapon in your hand isn't a melee weapon.",
+          "refused after an earlier step committed: The weapon in your hand isn't a ranged weapon.",
           "refused after an earlier step committed: There is no item worn in that slot.",
           "refused after an earlier step committed: This action's prerequisites are not currently met",
           "refused after an earlier step committed: This set has no main-hand weapon. Choose one and press Equip first."
@@ -111,6 +112,10 @@
           "only a Game Master decision gets out (prepare_srd_coordinate_opportunity, complete_srd_coordinate_movement, prepare_srd_coordinate_opportunity, resolve_opportunity_attack, complete_srd_coordinate_movement)",
           "only a Game Master decision gets out (prepare_srd_coordinate_opportunity, resolve_opportunity_attack, complete_srd_coordinate_movement)"
         ]
+      },
+      "waits_for": {
+        "refused after an earlier step committed: The weapon in your hand isn't a melee weapon.": "#1640",
+        "refused after an earlier step committed: The weapon in your hand isn't a ranged weapon.": "#1640"
       }
     },
     "pneuma.riichi-mahjong": {

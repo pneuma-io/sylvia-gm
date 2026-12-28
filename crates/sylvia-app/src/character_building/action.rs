@@ -6,8 +6,8 @@
 //! checks the picks against the choices on offer ([`Rules::begin_level`]), so a wrong or missing
 //! answer changes nothing. After it, [`Level::finish`] adds what every built character gets: the
 //! text answers, the derived fields and the check against the package's schemas. An action that
-//! leaves the character as it was (the player kept the current level) finishes nothing. A choice made
-//! outside a level has to be on the character afterwards ([`Level::unsaved`]).
+//! leaves the character as it was (the player kept the current level) finishes nothing. What was picked
+//! has to be on the character afterwards ([`Level::unsaved`]).
 
 use super::{
     picks_something, to_dict, Character, Checked, Disagreement, OfferedChoice, Refusal, Rules, Stage, FIGHT,
@@ -150,24 +150,50 @@ impl Level<'_> {
         Ok(disagreements)
     }
 
-    /// The first choice made outside a level that the character in `bridge` is still asked exactly as before, by
-    /// its key: the action saved nothing of the pick, and the player would believe they chose. `Err` is a
-    /// Ruleset defect.
-    pub(crate) fn unsaved(&self, bridge: &mut MemoryStateBridge) -> Result<Option<String>, String> {
-        if self.stage != Stage::BetweenLevels {
-            return Ok(None);
-        }
+    /// The first pick that isn't on the character in `bridge` once the action has run, by its choice's key: the
+    /// player would believe they chose. `answered` says that the player answered a question of the action's own,
+    /// so they may have taken a choice made outside a level back. `Err` is a Ruleset defect.
+    ///
+    /// A choice made outside a level was saved when it isn't asked exactly as before. A level's was when the level
+    /// leaves nothing more to choose there outside it: see [`owes`].
+    pub(crate) fn unsaved(
+        &self,
+        bridge: &mut MemoryStateBridge,
+        answered: bool,
+    ) -> Result<Option<String>, String> {
         let after = self.held(bridge)?;
-        let asked = self.rules.offer(self.stage, &after, &json!({}), &self.campaign).choices;
-        let pick = &self.checked.walk.pick;
-        let picked = |id: &str, row: Option<&String>| match (pick.get(id), row) {
-            (Some(Value::Dict(rows)), Some(row)) => rows.get(row).is_some_and(picks_something),
-            (answer, _) => answer.is_some_and(picks_something),
+        let outside = |character: &Character| {
+            self.rules.offer(Stage::BetweenLevels, character, &json!({}), &self.campaign).choices
         };
-        let offered = self.checked.walk.offered.iter();
-        let mut unsaved =
-            offered.filter(|choice| picked(&choice.id, choice.row.as_ref()) && asked.contains(choice));
-        Ok(unsaved.next().map(OfferedChoice::key))
+        let picked = |choice: &&OfferedChoice| self.answer(choice).is_some_and(picks_something);
+        let mut picked = self.checked.walk.offered.iter().filter(picked);
+        let unsaved = match self.stage {
+            Stage::BetweenLevels if !answered => {
+                let asked = outside(&after);
+                picked.find(|choice| asked.contains(choice))
+            }
+            // The player who kept the current level was given nothing.
+            Stage::Advancement if after != self.before => {
+                let (owed, asked) = (outside(&self.before), outside(&after));
+                picked.find(|choice| {
+                    let picks = self.answer(choice).map(option_ids).unwrap_or_default();
+                    asked.iter().any(|open| {
+                        let earlier = owed.iter().find(|earlier| earlier.key() == open.key());
+                        same_place(choice, open) && owes(open, earlier, &picks)
+                    })
+                })
+            }
+            _ => None,
+        };
+        Ok(unsaved.map(OfferedChoice::key))
+    }
+
+    /// The checked answer to `choice`: for a repeated one, its row's.
+    fn answer(&self, choice: &OfferedChoice) -> Option<&Value> {
+        match (self.checked.walk.pick.get(&choice.id), &choice.row) {
+            (Some(Value::Dict(rows)), Some(row)) => rows.get(row),
+            (answer, _) => answer,
+        }
     }
 
     /// The character as `bridge` holds them now.
@@ -181,6 +207,33 @@ impl Level<'_> {
             state: read(bridge.get_entity(&self.id))?,
             ..self.before.clone()
         })
+    }
+}
+
+/// Whether a choice of a level and one outside it ask for the same thing: the same row, or for choices without rows
+/// the same id.
+fn same_place(level: &OfferedChoice, outside: &OfferedChoice) -> bool {
+    match (&level.row, &outside.row) {
+        (None, None) => level.id == outside.id,
+        (level, outside) => level == outside,
+    }
+}
+
+/// Whether the choice `open` after a level still has one of the level's `picks` to give. It has to be a choice the
+/// level opened, or one that takes more than `earlier`, before the level: a choice that may be made again offers
+/// the same options whatever was saved.
+fn owes(open: &OfferedChoice, earlier: Option<&OfferedChoice>, picks: &[&str]) -> bool {
+    let most = |choice: &OfferedChoice| choice.count.map_or(1, |(_, most)| most);
+    earlier.is_none_or(|earlier| most(open) > most(earlier))
+        && open.options.iter().any(|option| option.available && picks.contains(&option.id.as_str()))
+}
+
+/// The option ids in an answer.
+fn option_ids(answer: &Value) -> Vec<&str> {
+    match answer {
+        Value::Str(id) => vec![id],
+        Value::List(ids) => ids.iter().flat_map(option_ids).collect(),
+        _ => Vec::new(),
     }
 }
 

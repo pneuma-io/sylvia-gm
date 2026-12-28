@@ -1,0 +1,2 @@
+# The new plays of one distance on the map name the ruleset's calls and inputs they use: attacks, moves, a door, Command and Fear, and an Unarmed Strike. Each is marked as a long scenario.
+ruleset-names crates/sylvia-owner +30
