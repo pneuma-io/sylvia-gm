@@ -1674,6 +1674,12 @@ fn review(
             if let Some(runtime) = &new_raw {
                 let corrected = corrected.get_or_insert_with(|| uncorrected(state));
                 settled = settle_party(store, state, (prior, incoming), runtime, corrected, &records)?;
+                if let Some(fault) = &settled.unreadable {
+                    report.report(
+                        &format!("{package_id}.character_building"),
+                        &format!("The new version's rules for characters can't be read: {fault}"),
+                    );
+                }
             }
         }
         for surface in &incoming.ui_surfaces {

@@ -7,7 +7,7 @@
 
 use super::actions::ActionError;
 use super::character_corrections::{entities_at, Corrected, Fits};
-use crate::character_building::{Character, Rules};
+use crate::character_building::{Character, Rules, Unavailable};
 use sylvia_base::Json;
 use sylvia_domain::authority::{CampaignState, Participant};
 use sylvia_domain::corrections::{value_at, values_changed, CorrectedRecord, ValueCorrection};
@@ -23,6 +23,16 @@ pub(super) struct Settled {
     pub updated: Vec<String>,
     /// Who stays as they were, and what the Ruleset got wrong.
     pub left: Vec<(String, String)>,
+    /// Why the new version's rules for its characters can't be read, so whether it has a step isn't
+    /// known. The update can't be taken.
+    pub unreadable: Option<String>,
+}
+
+const NO_STATE: &str = "The campaign holds no saved state for this character.";
+
+/// The name on `member`'s sheet.
+fn known_as(member: &Participant) -> String {
+    member.data().get("name").and_then(Json::as_str).unwrap_or(member.participant_id()).to_owned()
 }
 
 /// Run `incoming`'s step on every character of the campaign, after its corrections, and add what it
@@ -37,34 +47,51 @@ pub(super) fn settle_party(
     fits: &dyn Fits,
 ) -> Outcome<Settled> {
     let mut settled = Settled::default();
-    let artifact = incoming.participant_artifacts.first();
-    let Ok(rules) = Rules::load(&incoming.package_id, runtime, artifact) else { return Ok(settled) };
+    let rules = match Rules::of_package(&incoming.package_id, runtime, &incoming.participant_artifacts) {
+        Ok(rules) => rules,
+        Err(Unavailable::NoCharacterBuilding) => return Ok(settled),
+        Err(Unavailable::Invalid(faults)) => {
+            settled.unreadable = Some(faults.join("; "));
+            return Ok(settled);
+        }
+    };
     if rules.declaration().after_update.is_none() {
         return Ok(settled);
     }
-    let Some((namespace, key)) = entities_at(store, prior)? else { return Ok(settled) };
-    let Some((first, rest)) = key.split_first() else { return Ok(settled) };
+    let ours = |member: &&Participant| {
+        member.package_id() == incoming.package_id && member.kind() == rules.declaration().participant_kind
+    };
+    let place = entities_at(store, prior)?;
+    let Some((namespace, first, rest)) = place
+        .as_ref()
+        .and_then(|(namespace, key)| key.split_first().map(|(first, rest)| (namespace, first, rest)))
+    else {
+        let party = campaign.participants.iter().filter(ours);
+        settled.left = party.map(|member| (known_as(member), NO_STATE.to_owned())).collect();
+        return Ok(settled);
+    };
     let entities = CorrectedRecord::State { namespace: namespace.clone(), key: first.clone() };
     let held = format!("{namespace}.{first}");
     let known = fits.state(&corrected.state)?;
     let shared = corrected.state.get(&format!("{}.state", incoming.package_id)).cloned();
-    for member in &campaign.participants {
-        let ours = member.package_id() == incoming.package_id
-            && member.kind() == rules.declaration().participant_kind;
+    for member in campaign.participants.iter().filter(ours) {
+        let name = known_as(member);
         let path: Vec<String> = rest.iter().cloned().chain([member.participant_id().to_owned()]).collect();
         let state = corrected.state.get(&held).and_then(|record| value_at(record, &path));
-        let (true, Some(state)) = (ours, state) else { continue };
+        let Some(state) = state else {
+            settled.left.push((name, NO_STATE.to_owned()));
+            continue;
+        };
         let before = Character {
             data: sheet(member, &corrected.corrections),
             state: state.clone(),
             ..rules.blank_character()
         };
-        let name = member.data().get("name").and_then(Json::as_str).unwrap_or(member.participant_id());
         let after = match rules.after_update(&before, shared.as_ref().unwrap_or(&Json::Null)) {
             Ok(after) if after == before => continue,
             Ok(after) => after,
             Err(fault) => {
-                settled.left.push((name.to_owned(), fault));
+                settled.left.push((name, fault));
                 continue;
             }
         };
@@ -83,9 +110,9 @@ pub(super) fn settle_party(
             changes.extend(moved);
             corrected.state = next;
             corrected.corrections.extend(changes);
-            settled.updated.push(name.to_owned());
+            settled.updated.push(name);
         } else {
-            settled.left.push((name.to_owned(), "The result doesn't fit the saved character.".to_owned()));
+            settled.left.push((name, "The result doesn't fit the saved character.".to_owned()));
         }
     }
     Ok(settled)
