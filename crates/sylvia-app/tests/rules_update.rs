@@ -465,7 +465,7 @@ async fn rules_that_came_with_sylvia_are_known_by_their_contents() {
         assert_eq!(known, expected, "{}", candidate.install_id());
     }
     drop(store);
-    thread.join();
+    tokio::task::spawn_blocking(move || thread.join()).await.unwrap();
 }
 
 /// A campaign on the first version of what `install` makes takes the revised one: no conflicts, its
