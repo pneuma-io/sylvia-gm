@@ -6182,5 +6182,1090 @@
         ]
       }
     ]
+  },
+  "distant_spell/pressed-then-cast-on-the-map": {
+    "situation": "Pressed on the character sheet, still ready once the campaign has been closed and opened again, and used by a cast on the map at a creature 200 feet away.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "distant_spell", "name": "Distant Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 200,
+    "field": {"min": [-20, -40, 0], "max": [340, 40, 20]},
+    "rolls": [[20, 15], [10, 4], [10, 4]],
+    "steps": [
+      {
+        "press": "distant_spell",
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "hero.spell_option_ready", "equals": "distant_spell"},
+          {"at": "hero.resources.sorcery_point", "equals": 5}
+        ]
+      },
+      {
+        "on_the_map": "cast-spell",
+        "with": {"spell": "fire_bolt", "slot": "cantrip", "target": "wolf-1"},
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "wolf.hp", "equals": 32},
+          {"at": "hero.resources.sorcery_point", "equals": 4},
+          {"at": "hero.spell_option_ready", "equals": null}
+        ]
+      }
+    ]
+  },
+  "distant_spell/just-too-far": {
+    "situation": "Fire Bolt still doesn't reach 250 feet. Nothing is spent, and the option stays ready.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "distant_spell", "name": "Distant Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 250,
+    "field": {"min": [-20, -40, 0], "max": [340, 40, 20]},
+    "rolls": [],
+    "steps": [
+      {
+        "do": [
+          {"use": "distant_spell"},
+          {
+            "cast_spell": {
+              "spell": "fire_bolt",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "cantrip",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "target": "wolf-1"
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.1.status", "equals": "rejected"},
+          {"at": "hero.resources.sorcery_point", "equals": 5},
+          {"at": "hero.spell_option_ready", "equals": "distant_spell"},
+          {"at": "hero.action", "equals": null}
+        ]
+      }
+    ]
+  },
+  "distant_spell/only-that-spell": {
+    "situation": "The next spell has its own range again.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "distant_spell", "name": "Distant Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 200,
+    "field": {"min": [-20, -40, 0], "max": [340, 40, 20]},
+    "rolls": [[20, 15], [10, 4], [10, 4]],
+    "steps": [
+      {
+        "do": [
+          {"use": "distant_spell"},
+          {
+            "cast_spell": {
+              "spell": "fire_bolt",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "cantrip",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "target": "wolf-1"
+            }
+          },
+          {"ends_the_turn": true},
+          {"ends_the_turn": true},
+          {
+            "cast_spell": {
+              "spell": "fire_bolt",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "cantrip",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "target": "wolf-1"
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "did.4.status", "equals": "rejected"},
+          {"at": "wolf.hp", "equals": 32},
+          {"at": "hero.resources.sorcery_point", "equals": 4}
+        ]
+      }
+    ]
+  },
+  "distant_spell/range-self": {
+    "situation": "A spell with a range of Self has nothing to double. The map says so.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "knows": {"sorcerer": ["false_life"]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "distant_spell", "name": "Distant Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [],
+    "steps": [
+      {"press": "distant_spell", "shows": [{"at": "answered.status", "equals": "committed"}]},
+      {
+        "on_the_map": "cast-self",
+        "with": {"spell": "false_life", "slot": "spell_slot_1"},
+        "refused": true,
+        "shows": [
+          {"at": "answered.refused", "equals": "Distant Spell is ready, but this spell's range is Self."},
+          {"at": "hero.resources.sorcery_point", "equals": 5}
+        ]
+      }
+    ]
+  },
+  "distant_spell/fireball": {
+    "situation": "Fireball bursts 280 feet away.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "knows": {"sorcerer": ["fireball"]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "distant_spell", "name": "Distant Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 280,
+    "field": {"min": [-20, -40, 0], "max": [340, 40, 20]},
+    "rolls": [[6, 1], [6, 1], [6, 1], [6, 1], [6, 1], [6, 1], [6, 1], [6, 1], [20, 1]],
+    "steps": [
+      {
+        "do": [
+          {"use": "distant_spell"},
+          {
+            "cast_spell": {
+              "spell": "fireball",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "spell_slot_3",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "material_component_available": true,
+              "material_item_ids": ["arcane_focus"],
+              "environment_origin": [280, 0, 0]
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "wolf.hp", "equals": 32},
+          {"at": "hero.resources.sorcery_point", "equals": 4}
+        ]
+      }
+    ]
+  },
+  "distant_spell/fireball-begun-by-the-game-master": {
+    "situation": "Begun and finished in two steps, it bursts as far away and is paid once.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "knows": {"sorcerer": ["fireball"]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "distant_spell", "name": "Distant Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 280,
+    "field": {"min": [-20, -40, 0], "max": [340, 40, 20]},
+    "rolls": [[6, 1], [6, 1], [6, 1], [6, 1], [6, 1], [6, 1], [6, 1], [6, 1], [20, 1]],
+    "steps": [
+      {
+        "do": [
+          {"use": "distant_spell"},
+          {
+            "begin_srd_spell_action": {
+              "spell": "fireball",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "spell_slot_3",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "material_component_available": true,
+              "material_item_ids": ["arcane_focus"],
+              "spell_arguments": {"environment_origin": [280, 0, 0]}
+            }
+          },
+          {"complete_srd_pending_action": {"pending_action_id": "action-1"}}
+        ],
+        "shows": [
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "did.2.status", "equals": "action_committed"},
+          {"at": "wolf.hp", "equals": 32},
+          {"at": "hero.resources.sorcery_point", "equals": 4}
+        ]
+      }
+    ]
+  },
+  "distant_spell/magic-missile": {
+    "situation": "Three darts reach a creature 200 feet away.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "knows": {"sorcerer": ["magic_missile"]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "distant_spell", "name": "Distant Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 200,
+    "field": {"min": [-20, -40, 0], "max": [340, 40, 20]},
+    "rolls": [[4, 2], [4, 2], [4, 2]],
+    "steps": [
+      {
+        "do": [
+          {"use": "distant_spell"},
+          {
+            "cast_spell": {
+              "spell": "magic_missile",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "spell_slot_1",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "projectile_targets": ["wolf-1", "wolf-1", "wolf-1"]
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "wolf.hp", "equals": 31},
+          {"at": "hero.resources.sorcery_point", "equals": 4}
+        ]
+      }
+    ]
+  },
+  "distant_spell/blindness": {
+    "situation": "A creature 200 feet away has to save.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "knows": {"sorcerer": ["blindness_deafness"]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "distant_spell", "name": "Distant Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 200,
+    "field": {"min": [-20, -40, 0], "max": [340, 40, 20]},
+    "rolls": [[20, 1]],
+    "steps": [
+      {
+        "do": [
+          {"use": "distant_spell"},
+          {
+            "cast_spell": {
+              "spell": "blindness_deafness",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "spell_slot_2",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "targets": ["wolf-1"],
+              "blinded_targets": ["wolf-1"]
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "wolf.conditions", "equals": ["blinded"]},
+          {"at": "hero.resources.sorcery_point", "equals": 4}
+        ]
+      }
+    ]
+  },
+  "distant_spell/fly": {
+    "situation": "Fly, a spell with a range of Touch, reaches a friend 25 feet away.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "knows": {"sorcerer": ["fly"]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "distant_spell", "name": "Distant Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 25,
+    "ally": {"class": "fighter", "level": 1},
+    "rolls": [],
+    "steps": [
+      {
+        "do": [
+          {"use": "distant_spell"},
+          {
+            "cast_spell": {
+              "spell": "fly",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "spell_slot_3",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "material_component_available": true,
+              "material_item_ids": ["arcane_focus"],
+              "targets": ["ally"]
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "hero.concentration_spell_id", "equals": "fly"},
+          {"at": "hero.resources.sorcery_point", "equals": 4}
+        ]
+      }
+    ]
+  },
+  "distant_spell/fly-without-it": {
+    "situation": "Without the option the friend is out of reach.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "knows": {"sorcerer": ["fly"]},
+      "state": {"class_options": []}
+    },
+    "fight": true,
+    "at": 25,
+    "ally": {"class": "fighter", "level": 1},
+    "rolls": [],
+    "steps": [
+      {
+        "do": [
+          {
+            "cast_spell": {
+              "spell": "fly",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "spell_slot_3",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "material_component_available": true,
+              "material_item_ids": ["arcane_focus"],
+              "targets": ["ally"]
+            }
+          }
+        ],
+        "shows": [{"at": "did.0.status", "equals": "rejected"}, {"at": "hero.resources.spell_slot_3", "equals": 2}]
+      }
+    ]
+  },
+  "distant_spell/darkvision": {
+    "situation": "Darkvision reaches a friend 25 feet away.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "knows": {"sorcerer": ["darkvision"]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "distant_spell", "name": "Distant Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 25,
+    "ally": {"class": "fighter", "level": 1},
+    "rolls": [],
+    "steps": [
+      {
+        "do": [
+          {"use": "distant_spell"},
+          {
+            "cast_spell": {
+              "spell": "darkvision",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "spell_slot_2",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "material_component_available": true,
+              "material_item_ids": ["arcane_focus"],
+              "targets": ["ally"]
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "hero.resources.sorcery_point", "equals": 4},
+          {"at": "hero.resources.spell_slot_2", "equals": 2}
+        ]
+      }
+    ]
+  },
+  "distant_spell/dragons-breath": {
+    "situation": "Dragon's Breath reaches a friend 25 feet away.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "knows": {"sorcerer": ["dragons_breath"]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "distant_spell", "name": "Distant Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 25,
+    "ally": {"class": "fighter", "level": 1},
+    "rolls": [],
+    "steps": [
+      {
+        "do": [
+          {"use": "distant_spell"},
+          {
+            "cast_spell": {
+              "spell": "dragons_breath",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "spell_slot_2",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "material_component_available": true,
+              "material_item_ids": ["arcane_focus"],
+              "target": "ally",
+              "selected_damage_type": "fire"
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "hero.resources.sorcery_point", "equals": 4},
+          {"at": "hero.concentration_spell_id", "equals": "dragons_breath"}
+        ]
+      }
+    ]
+  },
+  "extended_spell/blur": {
+    "situation": "Blur lasts 2 minutes.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 9,
+      "pools": {"sorcery_point": [5, 9], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "knows": {"sorcerer": ["blur"]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "extended_spell", "name": "Extended Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [],
+    "steps": [
+      {
+        "do": [
+          {"use": "extended_spell"},
+          {
+            "cast_spell": {
+              "spell": "blur",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "spell_slot_2",
+              "verbal_component_available": true,
+              "somatic_component_available": true
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "hero.concentration_expires_tick", "equals": 40},
+          {"at": "hero.resources.sorcery_point", "equals": 4}
+        ]
+      }
+    ]
+  },
+  "extended_spell/fly": {
+    "situation": "Fly lasts 20 minutes.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 9,
+      "pools": {"sorcery_point": [5, 9], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "knows": {"sorcerer": ["fly"]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "extended_spell", "name": "Extended Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [],
+    "steps": [
+      {
+        "do": [
+          {"use": "extended_spell"},
+          {
+            "cast_spell": {
+              "spell": "fly",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "spell_slot_3",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "material_component_available": true,
+              "material_item_ids": ["arcane_focus"],
+              "targets": ["hero"]
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "hero.concentration_expires_tick", "equals": 400},
+          {"at": "hero.resources.sorcery_point", "equals": 4}
+        ]
+      }
+    ]
+  },
+  "extended_spell/polymorph": {
+    "situation": "Polymorph lasts 2 hours.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 9,
+      "pools": {"sorcery_point": [5, 9], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "knows": {"sorcerer": ["polymorph"]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "extended_spell", "name": "Extended Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [[20, 1]],
+    "steps": [
+      {
+        "do": [
+          {"use": "extended_spell"},
+          {
+            "cast_spell": {
+              "spell": "polymorph",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "spell_slot_4",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "material_component_available": true,
+              "material_item_ids": ["arcane_focus"],
+              "target": "wolf-1"
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "hero.concentration_expires_tick", "equals": 2400},
+          {"at": "hero.resources.sorcery_point", "equals": 4}
+        ]
+      }
+    ]
+  },
+  "extended_spell/web": {
+    "situation": "Web lasts 2 hours.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 9,
+      "pools": {"sorcery_point": [5, 9], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "knows": {"sorcerer": ["web"]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "extended_spell", "name": "Extended Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [],
+    "steps": [
+      {
+        "do": [
+          {"use": "extended_spell"},
+          {
+            "cast_spell": {
+              "spell": "web",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "spell_slot_2",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "material_component_available": true,
+              "material_item_ids": ["arcane_focus"],
+              "environment_origin": [30, 0, 0]
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "hero.concentration_expires_tick", "equals": 2400},
+          {"at": "hero.resources.sorcery_point", "equals": 4}
+        ]
+      }
+    ]
+  },
+  "extended_spell/dragons-breath": {
+    "situation": "Dragon's Breath lasts 2 minutes.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 9,
+      "pools": {"sorcery_point": [5, 9], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "knows": {"sorcerer": ["dragons_breath"]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "extended_spell", "name": "Extended Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [],
+    "steps": [
+      {
+        "do": [
+          {"use": "extended_spell"},
+          {
+            "cast_spell": {
+              "spell": "dragons_breath",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "spell_slot_2",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "material_component_available": true,
+              "material_item_ids": ["arcane_focus"],
+              "target": "hero",
+              "selected_damage_type": "fire"
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "hero.concentration_expires_tick", "equals": 40},
+          {"at": "hero.resources.sorcery_point", "equals": 4}
+        ]
+      }
+    ]
+  },
+  "extended_spell/sleep": {
+    "situation": "Sleep lasts 2 minutes.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 9,
+      "pools": {"sorcery_point": [5, 9], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "knows": {"sorcerer": ["sleep"]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "extended_spell", "name": "Extended Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [[20, 1]],
+    "steps": [
+      {
+        "do": [
+          {"use": "extended_spell"},
+          {
+            "cast_spell": {
+              "spell": "sleep",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "spell_slot_1",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "material_component_available": true,
+              "material_item_ids": ["arcane_focus"],
+              "environment_origin": [30, 0, 0]
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "hero.concentration_expires_tick", "equals": 40},
+          {"at": "hero.resources.sorcery_point", "equals": 4}
+        ]
+      }
+    ]
+  },
+  "extended_spell/pressed-then-cast-on-the-map": {
+    "situation": "Pressed on the character sheet, still ready once the campaign has been closed and opened again, and used by a cast on the map.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "knows": {"sorcerer": ["blur"]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "extended_spell", "name": "Extended Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [],
+    "steps": [
+      {
+        "press": "extended_spell",
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "hero.spell_option_ready", "equals": "extended_spell"}
+        ]
+      },
+      {
+        "on_the_map": "cast-self",
+        "with": {"spell": "blur", "slot": "spell_slot_2"},
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "hero.concentration_expires_tick", "equals": 40},
+          {"at": "hero.resources.sorcery_point", "equals": 4}
+        ]
+      }
+    ]
+  },
+  "extended_spell/another-spell": {
+    "situation": "The Advantage was for the longer spell. A new Concentration spell is kept or lost with one roll.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "knows": {"sorcerer": ["blur", "enhance_ability"]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "extended_spell", "name": "Extended Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [[6, 1], [20, 2]],
+    "steps": [
+      {
+        "do": [
+          {"use": "extended_spell"},
+          {
+            "cast_spell": {
+              "spell": "blur",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "spell_slot_2",
+              "verbal_component_available": true,
+              "somatic_component_available": true
+            }
+          },
+          {"ends_the_turn": true},
+          {"ends_the_turn": true},
+          {
+            "cast_spell": {
+              "spell": "enhance_ability",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "spell_slot_2",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "material_component_available": true,
+              "material_item_ids": ["arcane_focus"],
+              "targets": ["hero"],
+              "strength_targets": ["hero"]
+            }
+          },
+          {"resolve_srd_fall": {"target_state": "hero", "distance": 10, "landing": "ground"}}
+        ],
+        "shows": [
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "did.4.status", "equals": "action_committed"},
+          {"at": "did.5.status", "equals": "action_committed"},
+          {"at": "hero.concentration_spell_id", "equals": null}
+        ]
+      }
+    ]
+  },
+  "extended_spell/instantaneous": {
+    "situation": "Fire Bolt lasts no time at all. The map says so.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "extended_spell", "name": "Extended Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [],
+    "steps": [
+      {"press": "extended_spell", "shows": [{"at": "answered.status", "equals": "committed"}]},
+      {
+        "on_the_map": "cast-spell",
+        "with": {"spell": "fire_bolt", "slot": "cantrip", "target": "wolf-1"},
+        "refused": true,
+        "shows": [
+          {
+            "at": "answered.refused",
+            "equals": "Extended Spell is ready, but this spell lasts less than 1 minute."
+          },
+          {"at": "hero.resources.sorcery_point", "equals": 5}
+        ]
+      }
+    ]
+  },
+  "twinned_spell/pressed-then-cast-on-the-map": {
+    "situation": "Pressed on the character sheet, still ready once the campaign has been closed and opened again, and used by a cast on two creatures of the map.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "knows": {"sorcerer": ["hold_person"]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "twinned_spell", "name": "Twinned Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "wolf": {"name": "Bandit", "creature_type": "humanoid", "wisdom_save": 0},
+    "others": [
+      {
+        "creature_id": "bandit-2",
+        "at": [0, 25],
+        "name": "Bandit",
+        "creature_type": "humanoid",
+        "wisdom_save": 0
+      }
+    ],
+    "rolls": [[20, 1], [20, 1]],
+    "steps": [
+      {
+        "press": "twinned_spell",
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "hero.spell_option_ready", "equals": "twinned_spell"}
+        ]
+      },
+      {
+        "on_the_map": "cast-group",
+        "with": {"spell": "hold_person", "slot": "spell_slot_2", "targets": ["wolf-1", "bandit-2"]},
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "wolf.conditions", "equals": ["paralyzed"]},
+          {"at": "bandit-2.conditions", "equals": ["paralyzed"]},
+          {"at": "hero.resources.sorcery_point", "equals": 4},
+          {"at": "hero.resources.spell_slot_2", "equals": 2}
+        ]
+      }
+    ]
+  },
+  "twinned_spell/three-creatures": {
+    "situation": "A level 2 slot holds two creatures with it, not three.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "knows": {"sorcerer": ["hold_person"]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "twinned_spell", "name": "Twinned Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "wolf": {"name": "Bandit", "creature_type": "humanoid", "wisdom_save": 0},
+    "others": [
+      {
+        "creature_id": "bandit-2",
+        "at": [0, 25],
+        "name": "Bandit",
+        "creature_type": "humanoid",
+        "wisdom_save": 0
+      },
+      {
+        "creature_id": "bandit-3",
+        "at": [0, -25],
+        "name": "Bandit",
+        "creature_type": "humanoid",
+        "wisdom_save": 0
+      }
+    ],
+    "rolls": [],
+    "steps": [
+      {
+        "do": [
+          {"use": "twinned_spell"},
+          {
+            "cast_spell": {
+              "spell": "hold_person",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "spell_slot_2",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "material_component_available": true,
+              "material_item_ids": ["arcane_focus"],
+              "targets": ["wolf-1", "bandit-2", "bandit-3"]
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.1.status", "equals": "rejected"},
+          {"at": "hero.resources.sorcery_point", "equals": 5},
+          {"at": "hero.resources.spell_slot_2", "equals": 3}
+        ]
+      }
+    ]
+  },
+  "twinned_spell/without-it": {
+    "situation": "Without it a level 2 slot holds one creature.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "knows": {"sorcerer": ["hold_person"]},
+      "state": {"class_options": []}
+    },
+    "fight": true,
+    "at": 30,
+    "wolf": {"name": "Bandit", "creature_type": "humanoid", "wisdom_save": 0},
+    "others": [
+      {
+        "creature_id": "bandit-2",
+        "at": [0, 25],
+        "name": "Bandit",
+        "creature_type": "humanoid",
+        "wisdom_save": 0
+      }
+    ],
+    "rolls": [],
+    "steps": [
+      {
+        "do": [
+          {
+            "cast_spell": {
+              "spell": "hold_person",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "spell_slot_2",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "material_component_available": true,
+              "material_item_ids": ["arcane_focus"],
+              "targets": ["wolf-1", "bandit-2"]
+            }
+          }
+        ],
+        "shows": [{"at": "did.0.status", "equals": "rejected"}, {"at": "hero.resources.spell_slot_2", "equals": 3}]
+      }
+    ]
+  },
+  "twinned_spell/begun-by-the-game-master": {
+    "situation": "Begun and finished in two steps, it holds two creatures and is paid once.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "knows": {"sorcerer": ["hold_person"]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "twinned_spell", "name": "Twinned Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "wolf": {"name": "Bandit", "creature_type": "humanoid", "wisdom_save": 0},
+    "others": [
+      {
+        "creature_id": "bandit-2",
+        "at": [0, 25],
+        "name": "Bandit",
+        "creature_type": "humanoid",
+        "wisdom_save": 0
+      }
+    ],
+    "rolls": [[20, 1], [20, 1]],
+    "steps": [
+      {
+        "do": [
+          {"use": "twinned_spell"},
+          {
+            "begin_srd_spell_action": {
+              "spell": "hold_person",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "spell_slot_2",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "material_component_available": true,
+              "material_item_ids": ["arcane_focus"],
+              "spell_arguments": {"targets": ["wolf-1", "bandit-2"]}
+            }
+          },
+          {"complete_srd_pending_action": {"pending_action_id": "action-1"}}
+        ],
+        "shows": [
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "did.2.status", "equals": "action_committed"},
+          {"at": "wolf.conditions", "equals": ["paralyzed"]},
+          {"at": "bandit-2.conditions", "equals": ["paralyzed"]},
+          {"at": "hero.resources.sorcery_point", "equals": 4}
+        ]
+      }
+    ]
+  },
+  "twinned_spell/scorching-ray": {
+    "situation": "A higher slot adds a ray to Scorching Ray, not a creature. The map says so.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "knows": {"sorcerer": ["scorching_ray"]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "twinned_spell", "name": "Twinned Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [],
+    "steps": [
+      {"press": "twinned_spell", "shows": [{"at": "answered.status", "equals": "committed"}]},
+      {
+        "on_the_map": "cast-spell",
+        "with": {"spell": "scorching_ray", "slot": "spell_slot_2", "target": "wolf-1"},
+        "refused": true,
+        "shows": [
+          {
+            "at": "answered.refused",
+            "equals": "Twinned Spell is ready, but a higher slot doesn't add a creature to this spell."
+          },
+          {"at": "hero.resources.sorcery_point", "equals": 5}
+        ]
+      }
+    ]
   }
 }
