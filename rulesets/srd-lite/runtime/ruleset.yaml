@@ -17546,14 +17546,14 @@ definitions:
       record:
         cleric: life_domain
       name: Life Domain
-      note: 'Life Domain spells, always prepared: Aid, Bless, Cure Wounds and Lesser Restoration, and more at later levels.'
+      note: 'Your healing spells restore more, and Channel Divinity can heal several hurt creatures at once. Life Domain spells, always prepared: Aid, Bless, Cure Wounds and Lesser Restoration, and more at later levels.'
       choices: []
     druid:
     - id: circle_of_land
       record:
         druid: circle_of_land
       name: Circle of the Land
-      note: 'The spells of a land you choose, always prepared, and more at later levels.'
+      note: 'The spells of a land you choose, always prepared, and more at later levels. A use of Wild Shape can harm enemies in an area and heal an ally.'
       choices:
       - id: land
         label: Land
@@ -17583,7 +17583,7 @@ definitions:
       record:
         fighter: champion
       name: Champion
-      note: 'The only Fighter subclass in these rules.'
+      note: 'Critical Hits on a roll of 19 or 20. Advantage on Initiative rolls and Strength (Athletics) checks.'
       choices: []
     monk:
     - id: warrior_of_the_open_hand
@@ -17597,7 +17597,7 @@ definitions:
       record:
         paladin: oath_of_devotion
       name: Oath of Devotion
-      note: 'Oath of Devotion spells, always prepared, and more at later levels.'
+      note: 'Channel Divinity can add your Charisma modifier to your weapon''s attack rolls. Oath of Devotion spells, always prepared, and more at later levels.'
       choices: []
     ranger:
     - id: hunter
@@ -17720,7 +17720,7 @@ definitions:
     choices: []
   - id: alert
     name: Alert
-    note: 'Add your Proficiency Bonus to Initiative rolls.'
+    note: 'Add your Proficiency Bonus to Initiative rolls. As a fight begins, you can swap Initiative with an ally.'
     category: origin
     min_level: 1
     repeatable: false
