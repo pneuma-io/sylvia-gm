@@ -57015,6 +57015,13 @@
               "arcane_recovery",
               "divine_spark",
               "turn_undead",
+              "preserve_life",
+              "lands_aid",
+              "lands_aid_heal",
+              "sacred_weapon",
+              "sacred_weapon_radiant",
+              "sacred_weapon_normal",
+              "end_sacred_weapon",
               "intimidating_presence",
               "restore_intimidating_presence",
               "divine_sense",
@@ -57150,6 +57157,36 @@
           },
           "beast_form": {
             "description": "The Beast form Wild Shape takes, by its id, one of the forms the Druid knows.",
+            "type": "string",
+            "x-sylvia-gm-role": "choice"
+          },
+          "members": {
+            "description": "Every character of the party, by entity ID, for a feature that heals whoever needs it. In a fight the map says who is near enough.",
+            "items": {
+              "type": "string",
+              "x-sylvia-gm-reference": "entity"
+            },
+            "maxItems": 12,
+            "minItems": 1,
+            "type": "array",
+            "x-sylvia-gm-role": "choice"
+          },
+          "feature_point": {
+            "description": "The point on the map a feature with an area is centered on.",
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 3,
+            "minItems": 3,
+            "type": "array",
+            "x-sylvia-gm-role": "choice"
+          },
+          "imbued_hand": {
+            "description": "Which hand holds the weapon Sacred Weapon imbues.",
+            "enum": [
+              "main_hand",
+              "off_hand"
+            ],
             "type": "string",
             "x-sylvia-gm-role": "choice"
           }
